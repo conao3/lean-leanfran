@@ -24,15 +24,18 @@ private def sectionDoc (s : LockSection) : Doc :=
   .obj [
     ("inputs", .obj [("compiler", .json (toJson s.inputs.compiler)), ("library", .json (toJson s.inputs.library)),
       ("host", .json (toJson s.inputs.host)), ("proofs", .json (toJson s.inputs.proofs))]),
-    ("functions", .arr (s.functions.map fun f => .obj [("id", .json (toJson f.id)), ("hash", .json (toJson f.hash)),
+    ("functions", .arr (s.functions.map fun f => .obj [("id", .json (toJson f.id)),
+      ("source", .json (toJson f.source)), ("hash", .json (toJson f.hash)),
       ("model", .json (toJson f.model)), ("dependencies", .json (toJson f.dependencies)),
       ("obligations", .arr (f.obligations.map obligationJson)), ("data", .json f.data)]))]
 
 private def sectionOf (j : Json) : Except String LockSection := do
   let inputs ← j.getObjVal? "inputs"
-  let functions ← (← j.getObjValAs? (Array Json) "functions").mapM fun f => do
+  let rows ← j.getObjValAs? (Array Json) "functions"
+  let functions := rows.filterMap fun f => Except.toOption do
     return ({
-      id := ← f.getObjValAs? String "id", hash := ← f.getObjValAs? String "hash"
+      id := ← f.getObjValAs? String "id", source := ← f.getObjValAs? String "source"
+      hash := ← f.getObjValAs? String "hash"
       model := ← f.getObjValAs? String "model"
       dependencies := (f.getObjValAs? (Array String) "dependencies").toOption.getD #[]
       obligations := ← (← f.getObjValAs? (Array Json) "obligations").mapM obligationOf
@@ -95,14 +98,14 @@ structure FunctionStatus where
 def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : Lock) :
     IO (Except Failure FunctionStatus) := do
   let s := lock.section? backend.lang
-  let saved := (s.map (·.functions)).getD #[]
+  let saved := ((s.map (·.functions)).getD #[]).filter (inScope scan.scope ·.source)
   if let some error := scan.functionsError then
     let place ← display root error.file
     IO.eprintln (if error.file.isEmpty then error.message
       else s!"{place}:{error.line}:{error.column}: {error.message}")
     let rows := saved.flatMap fun f => f.obligations.map fun o => row f.id o.label "stale"
     return .ok {rows, stale := true, proved := false}
-  if scan.functions.isEmpty && s.isNone then return .ok {}
+  if scan.functions.isEmpty && saved.isEmpty then return .ok {}
   let proofs ← match ← proofSources root with
     | .ok proofs => pure proofs
     | .error failure => return .error failure
@@ -149,6 +152,16 @@ private def proofOutput (dir : FilePath) (relative : String) (output : String) :
   let output := output.replace s!"{dir}/Proofs/" "lean/Proofs/"
   let output := if relative == "." then output else output.replace s!"{relative}/Proofs/" "lean/Proofs/"
   (output.replace "Proofs/" "lean/Proofs/").replace "lean/lean/Proofs/" "lean/Proofs/"
+
+def merge (saved : Option LockSection) (scan : Scan) (current : Option LockSection) : Option LockSection :=
+  let kept := ((saved.map (·.functions)).getD #[]).filter (!inScope scan.scope ·.source)
+  match current with
+  | some c =>
+    let kept := if saved.any (·.inputs == c.inputs) then
+        kept.filter fun k => !c.functions.any (·.id == k.id)
+      else #[]
+    some {c with functions := (kept ++ c.functions).qsort (·.id < ·.id)}
+  | none => if kept.isEmpty then none else saved.map ({· with functions := kept})
 
 structure Outcome where
   code : UInt32
@@ -231,20 +244,25 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     verified := verified.push a.module
   let outputs : Std.HashSet String := .ofList ((translation.modules ++ translation.aggregates).toList.map (·.module))
   let proofImports : Std.HashMap String (Array String) := .ofList (proofs.toList.map fun (m, _, t) => (m, imports t))
+  let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
+  let partialScope := !scan.scope.contains "."
   let reaches := fun (mod : String) => Id.run do
     let mut pending := #[mod]
     let mut seen : Std.HashSet String := {}
     let mut found := #[]
+    let mut foreign := false
     while let some next := pending.back? do
       pending := pending.pop
       if seen.contains next then continue
       seen := seen.insert next
       if outputs.contains next then found := found.push next
+      else if ((next.splitOn ".").head?.any modelRoots.contains) then foreign := true
       pending := pending ++ (proofImports[next]?.getD #[])
-    return found
+    return (found, foreign)
   let mut failedSources := #[]
   for (mod, _, text) in proofs do
-    let targets := reaches mod
+    let (targets, foreign) := reaches mod
+    if partialScope && foreign then continue
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue
@@ -297,7 +315,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       rows := rows.push (row f.id label o.status)
       obligations := obligations.push o
     entries := entries.push ({
-      id := f.id, hash := f.hash, model := (t.map (·.model)).getD ""
+      id := f.id, source := f.origin.file, hash := f.hash, model := (t.map (·.model)).getD ""
       dependencies := (t.map (·.dependencies)).getD #[], obligations
       data := (t.map (·.data)).getD (Json.mkObj [])} : LockFunction)
   for line in rows do IO.println line

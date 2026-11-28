@@ -65,8 +65,9 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
     throw (.content (if e.file.isEmpty then e.message else s!"{place}:{e.line}:{e.column}: {e.message}"))
   if scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
   let outcome ← Verify.obligations backend ctx state scan synced require
-  Verify.writeLock ctx.root lock backend.lang outcome.section?
-  let next := backend.supportModules (outcome.section?.getD {}) scan
+  let section? := Verify.merge (lock.section? backend.lang) scan outcome.section?
+  Verify.writeLock ctx.root lock backend.lang section?
+  let next := backend.supportModules (section?.getD {}) scan
   if (← Sync.supportHash next) != (← Sync.supportHash support) then
     discard <| Sync.sync backend ctx state scan next
   return outcome.code
