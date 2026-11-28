@@ -65,6 +65,7 @@ def test_status_marks_changed_functions(project, tmp_path):
     d = tmp_path / "p"
     shutil.copytree(project, d, ignore=shutil.ignore_patterns(".leanfran"))
     r = run(["status", "--package", "calc"], d)
+    assert r.returncode == 0, r.stderr
     assert statuses(r.stdout) == EXPECTED
     calc = d / "calc/calc.py"
     calc.write_text(calc.read_text().replace("    if x > hi:\n        return hi\n", ""))
@@ -93,6 +94,9 @@ def test_wrong_proof_and_wrong_statement(project, tmp_path):
     assert got[("calc.calc:first_or", "refines")] == "mismatch"
     assert got[("calc.calc:sum_to", "returns_nat")] == "failed"
     assert got[("calc.calc:clamp", "refines")] == "proved"
+    s = run(["status", "--package", "calc"], d)
+    assert s.returncode == 1
+    assert statuses(s.stdout) == got
 
 
 def test_untranslatable_function(project, tmp_path):
@@ -111,8 +115,9 @@ def test_untranslatable_function(project, tmp_path):
     assert got[("calc.calc:clamp", "refines")] == "proved"
     assert f"calc/calc.py:{line}:" in r.stderr
     assert "unextracted calc.calc:loose: unsupported expression GeneratorExp" in r.stderr
-    r = run(["status", "--package", "calc", "--require", "proved"], d)
+    r = run(["status", "--package", "calc"], d)
     assert r.returncode == 1
+    assert statuses(r.stdout) == got
 
 
 def test_property_checks(project):

@@ -20,10 +20,10 @@ def lakefile : String :=
 def launch : Host.Launch := fun ctx => do
   let install := s!"in your Go project, run `go get -tool {tool}` with the Go module version that matches this compiler"
   match ← (IO.Process.output {cmd := "go", args := #["tool", "-n", tool], cwd := some ctx.root}).toBaseIO with
-  | .error error => return .error (.environment s!"leanfran --lang go: could not run Go ({error}); put Go on PATH, then {install}")
+  | .error error => return .error (.environment s!"could not run Go ({error}); put Go on PATH, then {install}")
   | .ok out =>
     unless out.exitCode == 0 do
-      return .error (.environment s!"{out.stderr}leanfran --lang go: could not load the leanfran-go module tool; {install}")
+      return .error (.environment s!"could not load the leanfran-go module tool; {install}" out.stderr)
     return .ok ("go", #["tool", tool])
 
 partial def findModule (dir : FilePath) : IO (Option FilePath) := do

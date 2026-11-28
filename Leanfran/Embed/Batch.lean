@@ -83,7 +83,7 @@ def run (job : Block → FilePath → Json) (generateArgs : Array String) (ctx :
     | .error failure => return .error failure
   let results ← match Json.parse child.stdout >>= (·.getArr?) with
     | .ok results => pure results
-    | .error _ => return .error (.environment s!"{child.stderr}{child.command} exited with {child.exitCode}")
+    | .error _ => return .error (.environment s!"{child.command} exited with {child.exitCode}" child.stderr)
   unless child.stderr.isEmpty do IO.eprint child.stderr
   let mut generated := #[]
   for (block, i) in blocks.zipIdx do

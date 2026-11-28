@@ -137,7 +137,7 @@ Python and TypeScript take the package directory with `--package <dir>`. PHP tak
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success. |
-| 1 | `status` printed a `stale`, `missing`, or `removed` line, `check` found an `unextracted` or `failed` obligation, or an obligation is not `proved` under `--require proved`. |
+| 1 | `status` printed a `stale`, `missing`, or `removed` line, `check` or `status` found an `unextracted` or `failed` obligation, or an obligation is not `proved` under `--require proved`. |
 | 252 | An argument is invalid. |
 | 254 | The project has an error: a Lean error (reported at the line in your source file), a block the host package cannot read, or a file in the way that leanfran did not generate. |
 | 255 | The environment has an error: the host package, `lake`, `lean`, or clang is missing, or versions differ. |

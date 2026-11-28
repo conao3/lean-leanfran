@@ -6,52 +6,12 @@ namespace Leanfran.Embed.Verify
 
 def lockName := "leanfran.lock"
 
-private def obligationJson (o : LockObligation) : Doc :=
-  .obj <| [("label", .json (toJson o.label)), ("status", .json (toJson o.status))] ++
-    (if o.detail.isEmpty then [] else [("detail", .json (toJson o.detail))]) ++
-    (if o.axioms.isEmpty then [] else [("axioms", .json (toJson o.axioms))]) ++
-    (if o.file.isEmpty then [] else [("file", .json (toJson o.file)), ("line", .json (toJson o.line))])
-
-private def obligationOf (j : Json) : Except String LockObligation := do
-  return {
-    label := ← j.getObjValAs? String "label", status := ← j.getObjValAs? String "status"
-    detail := (j.getObjValAs? String "detail").toOption.getD ""
-    axioms := (j.getObjValAs? (Array String) "axioms").toOption.getD #[]
-    file := (j.getObjValAs? String "file").toOption.getD ""
-    line := (j.getObjValAs? Nat "line").toOption.getD 0}
-
-private def sectionDoc (s : LockSection) : Doc :=
-  .obj [
-    ("inputs", .obj [("compiler", .json (toJson s.inputs.compiler)), ("library", .json (toJson s.inputs.library)),
-      ("host", .json (toJson s.inputs.host)), ("proofs", .json (toJson s.inputs.proofs))]),
-    ("functions", .arr (s.functions.map fun f => .obj [("id", .json (toJson f.id)),
-      ("source", .json (toJson f.source)), ("hash", .json (toJson f.hash)),
-      ("model", .json (toJson f.model)), ("dependencies", .json (toJson f.dependencies)),
-      ("obligations", .arr (f.obligations.map obligationJson)), ("data", .json f.data)]))]
-
-private def sectionOf (j : Json) : Except String LockSection := do
-  let inputs ← j.getObjVal? "inputs"
-  let rows ← j.getObjValAs? (Array Json) "functions"
-  let functions := rows.filterMap fun f => Except.toOption do
-    return ({
-      id := ← f.getObjValAs? String "id", source := ← f.getObjValAs? String "source"
-      hash := ← f.getObjValAs? String "hash"
-      model := ← f.getObjValAs? String "model"
-      dependencies := (f.getObjValAs? (Array String) "dependencies").toOption.getD #[]
-      obligations := ← (← f.getObjValAs? (Array Json) "obligations").mapM obligationOf
-      data := (f.getObjVal? "data").toOption.getD (Json.mkObj [])} : LockFunction)
-  return {
-    inputs := {
-      compiler := ← inputs.getObjValAs? String "compiler", library := ← inputs.getObjValAs? String "library"
-      host := ← inputs.getObjValAs? String "host", proofs := ← inputs.getObjValAs? String "proofs"}
-    functions}
-
 structure Lock where
   languages : Array (String × Json) := #[]
   deriving Inhabited
 
 def Lock.section? (lock : Lock) (lang : String) : Option LockSection :=
-  (lock.languages.find? (·.1 == lang)).bind fun (_, j) => (sectionOf j).toOption
+  (lock.languages.find? (·.1 == lang)).bind fun (_, j) => (fromJson? j).toOption
 
 def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
   let .ok text ← (IO.FS.readFile (root / lockName)).toBaseIO | return .ok {}
@@ -64,7 +24,7 @@ def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
 def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSection) : IO Unit := do
   let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, Doc.ofJson v)
   let mine := match s with
-    | some s => #[(lang, sectionDoc s)]
+    | some s => #[(lang, s.doc)]
     | none => #[]
   let languages := (others ++ mine).qsort (·.1 < ·.1)
   IO.FS.writeFile (root / lockName) (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
@@ -88,11 +48,16 @@ def inputs (backend : Backend) (scan : Scan) (proofs : Array (String × String �
     compiler := backend.compiler, library := ← Sync.filesHash backend.supportFiles, host := scan.proofInputs
     proofs := ← sha256 (Json.compress (toJson (proofs.map fun (_, path, text) => (path, text))))}
 
-def row (id label status : String) : String := s!"{id} [{label}]: {status}"
+def sourceFailure (root : FilePath) (error : SourceError) : IO Failure := do
+  if error.file.isEmpty then return Diagnostics.failure 254 error.message
+  return .content "" s!"{← display root error.file}:{error.line}:{error.column}: {error.message}"
+
+def row (id label : String) (status : Status) : String := s!"{id} [{label}]: {status}"
 
 structure FunctionStatus where
   rows : Array String := #[]
   stale : Bool := false
+  unmet : Bool := false
   proved : Bool := true
 
 def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : Lock) :
@@ -100,10 +65,8 @@ def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : L
   let s := lock.section? backend.lang
   let saved := ((s.map (·.functions)).getD #[]).filter (inScope scan.scope ·.source)
   if let some error := scan.functionsError then
-    let place ← display root error.file
-    IO.eprintln (if error.file.isEmpty then error.message
-      else s!"{place}:{error.line}:{error.column}: {error.message}")
-    let rows := saved.flatMap fun f => f.obligations.map fun o => row f.id o.label "stale"
+    (← sourceFailure root error).report
+    let rows := saved.flatMap fun f => f.obligations.map fun o => row f.id o.label .stale
     return .ok {rows, stale := true, proved := false}
   if scan.functions.isEmpty && saved.isEmpty then return .ok {}
   let proofs ← match ← proofSources root with
@@ -126,14 +89,15 @@ def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : L
     let ok := sameInputs && fresh (scan.functions.size + 1) f.id
     for label in f.labels.qsort (· < ·) do
       let status := if ok then
-          ((byId[f.id]?.bind fun l => l.obligations.find? (·.label == label)).map (·.status)).getD "stale"
-        else "stale"
-      if status == "stale" then result := {result with stale := true}
-      if status != "proved" then result := {result with proved := false}
+          ((byId[f.id]?.bind fun l => l.obligations.find? (·.label == label)).map (·.status)).getD .stale
+        else .stale
+      if status == .stale then result := {result with stale := true}
+      if status.unmet then result := {result with unmet := true}
+      if status != .proved then result := {result with proved := false}
       result := {result with rows := result.rows.push (row f.id label status)}
   for f in saved.qsort (·.id < ·.id) do
     unless functions.contains f.id do
-      result := {result with rows := result.rows.push s!"{f.id}: removed", stale := true}
+      result := {result with rows := result.rows.push s!"{f.id}: {Status.removed}", stale := true}
   return .ok result
 
 private def imports (text : String) : Array String :=
@@ -284,21 +248,22 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       #["--obligations", request.toString]
     let output ← IO.Process.output {cmd := ctx.lake, cwd := some ctx.workspace, args}
     unless output.exitCode == 0 do
-      throw (.environment s!"{output.stderr}leanfran --lang {ctx.lang} obligations check exited with {output.exitCode}")
+      throw (.environment s!"leanfran --lang {ctx.lang} obligations check exited with {output.exitCode}" output.stderr)
     let checked ← match Json.parse output.stdout >>= (·.getArr?) with
       | .ok checked => pure checked
       | .error _ => throw (.environment s!"invalid obligations check response: {output.stdout}")
     unless checked.size == refs.size do throw (.environment s!"invalid obligations check response: {output.stdout}")
     for ((id, model, _), j) in refs.zip checked do
-      let o ← Sync.ofExcept (obligationOf j |>.mapError Failure.environment)
+      let o : LockObligation ← Sync.ofExcept ((fromJson? j).mapError fun message =>
+        .environment s!"invalid obligations check response: {message}")
       let o := if o.file.startsWith "Proofs/" then {o with file := "lean/" ++ o.file} else o
-      if ["failed", "unextracted", "mismatch"].contains o.status && !o.detail.isEmpty then
+      if (o.status.unmet || o.status == .mismatch) && !o.detail.isEmpty then
         IO.eprintln s!"error: {o.file}{if o.line == 0 then "" else s!":{o.line}"}: {o.detail}"
       let fn := (model.splitOn ".").getLast!
       let proof := s!"{fn}.proof.{o.label}"
-      let isFailed := o.status == "missing" &&
+      let isFailed := o.status == .missing &&
         failedSources.any fun s => ((s.replace "«" "").replace "»" "").contains proof
-      results := results.insert (id, o.label) (if isFailed then {o with status := "failed"} else o)
+      results := results.insert (id, o.label) (if isFailed then {o with status := .failed} else o)
   let mut entries := #[]
   let mut code : UInt32 := 0
   let mut rows := #[]
@@ -310,9 +275,9 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     let mut obligations := #[]
     for label in f.labels.qsort (· < ·) do
       let o : LockObligation := match error with
-        | some e => {label, status := "unextracted", detail := s!"{e.file}:{e.line}:{e.column}: {e.message}"}
-        | none => (results[(f.id, label)]?).getD {label, status := "missing"}
-      if o.status == "unextracted" || o.status == "failed" || (require && o.status != "proved") then code := 1
+        | some e => {label, status := .unextracted, detail := s!"{e.file}:{e.line}:{e.column}: {e.message}"}
+        | none => (results[(f.id, label)]?).getD {label, status := .missing}
+      if o.status.unmet || (require && o.status != .proved) then code := 1
       rows := rows.push (row f.id label o.status)
       obligations := obligations.push o
     entries := entries.push ({
@@ -320,7 +285,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       dependencies := (t.map (·.dependencies)).getD #[], obligations
       data := (t.map (·.data)).getD (Json.mkObj [])} : LockFunction)
   for line in rows do IO.println line
-  if code != 0 then IO.eprintln "obligations did not pass check"
+  if code != 0 then Cli.Exit.message "obligations did not pass check"
   return {code, section? := some {inputs := ← inputs backend scan proofs, functions := entries}}
 
 end Leanfran.Embed.Verify

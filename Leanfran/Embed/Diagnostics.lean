@@ -61,6 +61,10 @@ private def parse (line : String) : Option Message := do
   let some severity := severities.find? (text.startsWith s!"{·}: ") | none
   return {path, row, column, severity, text := (text.drop (severity.length + 2)).trimAscii.toString}
 
+def failure (code : UInt32) (text : String) : Failure :=
+  let first := (text.splitOn "\n").headD ""
+  if (parse first).isSome then {code, output := text} else {code, message := text}
+
 private partial def normalize (workspace : FilePath) (path : String) : String :=
   if path.startsWith "./" then normalize workspace (path.drop 2).toString
   else match relativeTo workspace path with
