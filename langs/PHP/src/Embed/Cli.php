@@ -26,6 +26,17 @@ final class Cli
     public static function run(array $args): int
     {
         $command = array_shift($args);
+        if (in_array($command, ['sync', 'check', 'status'], true)) {
+            fwrite(
+                STDERR,
+                'leanfran-php: the leanfran compiler that ran this package is older than conao3/leanfran '
+                . Lean::VERSION
+                . '; '
+                . sprintf(self::INSTALL, Lean::VERSION)
+                . "\n",
+            );
+            return 255;
+        }
         if (in_array($command, [null, '-h', '--help'], true)) {
             fwrite(STDOUT, self::USAGE . "\n");
             return 0;

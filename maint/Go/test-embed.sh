@@ -143,6 +143,18 @@ done
 expect_failure 255 env PATH="$out/test-bin:$PATH" WRONG_VAR=LEANFRAN_GENERATOR_VERSION WRONG_VERSION=0 leanfran --lang go sync
 grep -Fq "compiler generator version \"0\", expected $version" result.err
 unchanged
+for command in sync check status; do
+    expect_failure 255 go tool "$tool" "$command" --dir .
+    test "$(cat result.err)" = "leanfran-go: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go $release; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v$release#leanfran'"
+done
+mkdir -p other-module/cmd/leanfran-go other-project
+printf 'module github.com/conao3/leanfran-go\n\ngo 1.26\n' > other-module/go.mod
+printf 'package leanfran\n\nconst Version = "0.0.0"\n' > other-module/leanfran.go
+printf 'package main\n\nimport "os"\n\nfunc main() { os.Exit(2) }\n' > other-module/cmd/leanfran-go/main.go
+printf 'module example.com/other\n\ngo 1.26\n\nrequire github.com/conao3/leanfran-go v0.0.0\n\nreplace github.com/conao3/leanfran-go => ../other-module\n\ntool %s\n' "$tool" > other-project/go.mod
+expect_failure 255 leanfran --lang go sync --dir other-project
+test "$(cat result.err)" = "leanfran --lang go: github.com/conao3/leanfran-go 0.0.0 is installed, but this compiler is $release; install the package of this compiler's release with \`go get -tool $tool@v$release\`"
+rm -rf other-module other-project
 
 mv consumer/consumer.go consumer/consumer.go.saved
 mv consumer/consumer_test.go consumer/consumer_test.go.saved
