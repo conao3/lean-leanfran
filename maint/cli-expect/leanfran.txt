@@ -1,0 +1,18 @@
+# leanfran without --lang. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c> <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c> <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c> <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module generate	stderr	252	leanfran: unknown command 'module'
+leanfran	--lang	stderr	252	leanfran: missing value for '--lang'
+leanfran	--lang --version	stderr	252	leanfran: missing value for '--lang'
+leanfran	--lang ruby module generate	stderr	252	leanfran: expected '--lang rust|python|typescript|clojure|php|go|c', got '--lang ruby'
+leanfran	generate --help	stdout	0	usage: leanfran generate [options]
+leanfran	generate -h	stdout	0	usage: leanfran generate [options]
+leanfran	generate	stderr	252	leanfran: {any}/leanfran.toml not found
+leanfran	generate --bogus	stderr	252	leanfran: unknown option '--bogus' for generate
+leanfran	generate --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	generate --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	generate --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	generate --dir missing	stderr	254	leanfran: not a directory: missing

@@ -6,6 +6,7 @@ tag=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 
 current=$(
   {
     echo "${tag#v}"
+    sed -n 's/^def version : String := "\([0-9.]*\)"$/\1/p' Leanfran/Version.lean
     sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' langs/Rust/Cargo.toml
     sed -n 's/^version = "\(.*\)"/\1/p' langs/Python/pyproject.toml
     sed -n 's/^  "version": "\(.*\)",$/\1/p' langs/TypeScript/package.json

@@ -4,19 +4,13 @@ import LeanTs.Marshal
 import LeanPhp.Marshal
 import LeanClj.Cli
 import LeanC.Export
+import Leanfran.Cli
 
 open Lean Lake System
 
 namespace Leanfran.Generate
 
-def usage : String := "usage: leanfran generate [--dir <dir>] [--output json|text]
-
-Runs every [[generate]] table of leanfran.toml:
-
-  --dir <dir>            Directory of leanfran.toml (default: the working directory)
-  --output json|text     Format of the summary (default: text)
-
-[[generate]]
+def details : String := "[[generate]]
   lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\"
   lake-dir = \"<Lake package>\"
   out-dir = \"<directory of the generated code>\"
@@ -24,7 +18,7 @@ Runs every [[generate]] table of leanfran.toml:
   modules = [\"<Module>\", \"<Module>.*\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
 
-exit codes: 0 success, 252 invalid parameters or leanfran.toml, 254 input that cannot be converted, 255 other errors"
+An invalid leanfran.toml exits with 252."
 
 structure ModuleSpec where
   name : Name
@@ -244,26 +238,12 @@ structure Opts where
   dir : FilePath := "."
   output : String := "text"
 
-private def parseOpts : List String → Opts → Except String Opts
-  | [], o => pure o
-  | "--dir" :: v :: rest, o => parseOpts rest { o with dir := v }
-  | "--output" :: v :: rest, o =>
-    if v == "json" || v == "text" then parseOpts rest { o with output := v }
-    else throw s!"--output must be json or text, got '{v}'"
-  | a :: _, _ => throw s!"unknown parameter: {a}"
+private def fail (code : UInt32) (message : String) : IO UInt32 :=
+  Leanfran.Cli.Exit.fail code message
 
-private def fail (code : UInt32) (message : String) : IO UInt32 := do
-  IO.eprintln s!"leanfran: {message}"
-  return code
-
-def main (args : List String) : IO UInt32 := do
-  if args == ["--help"] || args == ["help"] then
-    IO.println usage
-    return 0
-  let o ← match parseOpts args {} with
-    | .ok o => pure o
-    | .error e => return ← fail 252 e
-  unless ← o.dir.isDir do return ← fail 252 s!"not a directory: {o.dir}"
+def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
+  let o : Opts := {dir := parsed.getD "--dir" ".", output := parsed.getD "--output" "text"}
+  unless ← o.dir.isDir do return ← fail 254 s!"not a directory: {o.dir}"
   let root ← IO.FS.realPath o.dir
   let entries ← match ← readConfig root with
     | .ok entries => pure entries
@@ -355,5 +335,14 @@ def main (args : List String) : IO UInt32 := do
         IO.FS.writeFile (dir / "mod.rs") (LeanRust.Cli.modRs (modules.map (·.output)))
   if o.output == "json" then IO.println (Json.arr summaries).compress
   return code
+
+def command : Leanfran.Cli.Command := {
+  name := "generate"
+  summary := "Run every [[generate]] table of leanfran.toml."
+  options := #[
+    {name := "--dir", metavar := "<dir>", default? := some ".", description := "Directory of leanfran.toml."},
+    {name := "--output", choices := #["json", "text"], default? := some "text", description := "Format of the summary."}]
+  details
+  run }
 
 end Leanfran.Generate

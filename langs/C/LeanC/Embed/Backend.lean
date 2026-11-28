@@ -157,12 +157,12 @@ private def projectRoot (dir : FilePath) : IO (Except Leanfran.Embed.Failure Fil
   return .ok root
 
 unsafe def backend : Leanfran.Embed.Backend := {
-  lang := "c", version := releaseVersion, generatorVersion, dirOption := "--dir", dirRequired := false
+  lang := "c", generatorVersion, dirOption := "--dir", dirRequired := false
   State, root := projectRoot, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."
   generatedHeaders := #["#ifndef LEANFRAN_", "Name: leanfran", "LEANFRAN_CFLAGS := ", "if(NOT TARGET leanfran::leanfran)"]
-  columnUnit := .codePoint, job := fun _ _ => Json.mkObj [], generateArgs := #[]
+  columnUnit := .codePoint
   generate := generateProject, supportModules := fun _ _ => #[], extraOutputs}
 
 end LeanC.Embed
