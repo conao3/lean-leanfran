@@ -81,6 +81,9 @@ def run (backend : Backend) (command : String) (args : List String) : IO UInt32 
   unless ["sync", "check", "status"].contains command do
     IO.eprintln s!"leanfran --lang {backend.lang}: unknown command '{command}'\n{usage backend}"
     return 252
+  if let some message ← sha256Missing then
+    IO.eprintln s!"leanfran --lang {backend.lang}: {message}"
+    return 255
   let dir := FilePath.mk (options.dir.getD ".")
   let fail := fun (failure : Failure) => do
     unless failure.message.isEmpty do IO.eprintln failure.message
