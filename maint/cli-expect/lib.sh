@@ -64,12 +64,12 @@ cli_expect_run() {
                 break
             fi
         done
-        argv=("${words[@]}")
+        argv=(${words[@]+"${words[@]}"})
         local code=0
-        (cd "$work/cwd" && printf '%s' "$input" | env "${env[@]}" "$@" "${argv[@]}" >"$work/.out" 2>"$work/.err") || code=$?
+        (cd "$work/cwd" && printf '%s' "$input" | env ${env[@]+"${env[@]}"} "$@" ${argv[@]+"${argv[@]}"} >"$work/.out" 2>"$work/.err") || code=$?
         cli_expect_count=$((cli_expect_count + 1))
         local shown
-        shown=$(echo "$(basename "$1")" "${@:2}" $args)
+        shown=$(echo "$(basename "$1")" ${2+"${@:2}"} $args)
         local main=$work/.out other=$work/.err
         if [[ $stream == stderr ]]; then main=$work/.err other=$work/.out; fi
         local got

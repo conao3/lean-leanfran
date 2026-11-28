@@ -47,4 +47,6 @@ if [[ $cli_expect_failures -gt 0 ]]; then
     echo "test-cli.sh: $cli_expect_failures of $cli_expect_count checks failed" >&2
     exit 1
 fi
-echo "test-cli.sh: $cli_expect_count checks passed${skipped[*]:+ (no expectation file: ${skipped[*]})}"
+note=
+if [[ ${#skipped[@]} -gt 0 ]]; then note=" (no expectation file: ${skipped[*]})"; fi
+echo "test-cli.sh: $cli_expect_count checks passed$note"
