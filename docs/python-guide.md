@@ -241,9 +241,13 @@ The states:
 | `mismatch`    | the theorem states something else         |
 | `unextracted` | the obligation's statement is not defined |
 
-With `--require proved`, `leanfran --lang python check` exits with 254 unless every obligation is proved. It
-writes the result to `leanfran.lock` with a hash of each function's source. `leanfran --lang python status`
-reads the lock file without Lean and marks changed functions `stale`.
+With `--require proved`, `leanfran --lang python check` exits with 1 unless every obligation is proved. It
+writes the result to `leanfran.lock` with each function's source file and a hash of its source and of the
+blocks of its package. `leanfran --lang python status` reads the lock file without Lean and marks changed
+functions `stale`. The packages under one `pyproject.toml` share the lock: `check --package <dir>` rewrites
+the functions of `<dir>` and keeps those of the other packages. Import the model modules of the function's own
+package in each proof file (`import LeanPythonModel.<module>`); `check` of one package skips the proof files
+that import the models of another package.
 
 - `refines=s`: `f x = s x` (`Except.ok (s x)` for a function that may fail); `requires=p`: `p x = true →`
   before each obligation; `ensures={"label": q}`: `q x (f x) = true`. A function annotated `-> Nat`
