@@ -70,10 +70,10 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
     let (blocks, sources, verified) ← scan root config
     if let some src := sources[0]? then
       unless ← clangFound do
-        return .error (.environment s!"{relative root src.path}:{src.line}:1: error: LF_STRUCT requires clang on PATH")
+        return .error (.environment "" s!"{relative root src.path}:{src.line}:1: error: LF_STRUCT requires clang on PATH")
     if let some path := verified[0]? then
       unless ← clangFound do
-        return .error (.environment s!"{relative root path}: error: LF_MODEL requires clang on PATH")
+        return .error (.environment "" s!"{relative root path}: error: LF_MODEL requires clang on PATH")
     let models ← readModels root config blocks sources
     let functions ← (discoverModels root config blocks verified models.source config.out).toBaseIO
     let out := outDir root config
@@ -112,7 +112,7 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
       proofInputs}
     return .ok (scan, state)
   catch error =>
-    return .error (.content (toString error))
+    return .error (Leanfran.Embed.Diagnostics.failure 254 (toString error))
 
 private unsafe def generateProject (ctx : Leanfran.Embed.Context) (state : State) (scan : Leanfran.Embed.Scan)
     (_ : Array Leanfran.Embed.Block) : IO (Except Leanfran.Embed.Failure (Array Leanfran.Embed.Generated)) := do
@@ -130,7 +130,7 @@ private unsafe def generateProject (ctx : Leanfran.Embed.Context) (state : State
     state.built.set (some {stage := output, files := ← Leanfran.Embed.Batch.filesUnder output})
     return .ok (state.blocks.map fun block => {block := block.name, stage := output, files := #[s!"{block.name}.h"]})
   catch error =>
-    return .error (.content (toString error))
+    return .error (Leanfran.Embed.Diagnostics.failure 254 (toString error))
 
 private def extraOutputs (ctx : Leanfran.Embed.Context) (state : State) (_ : Leanfran.Embed.Scan)
     (_ : Leanfran.Embed.Summaries) : IO (Except Leanfran.Embed.Failure (Array Leanfran.Embed.ProjectFile)) := do
@@ -144,7 +144,7 @@ private def translateProject (_ : Leanfran.Embed.Context) (state : State) (_ : L
     IO (Except Leanfran.Embed.Failure Leanfran.Embed.Translation) :=
   return match state.functions with
     | .ok models => .ok (translation models (!state.models.source.isEmpty))
-    | .error message => .error (.content message)
+    | .error message => .error (Leanfran.Embed.Diagnostics.failure 254 message)
 
 private def projectRoot (dir : FilePath) : IO (Except Leanfran.Embed.Failure FilePath) := do
   let root ← match ← (IO.FS.realPath dir).toBaseIO with

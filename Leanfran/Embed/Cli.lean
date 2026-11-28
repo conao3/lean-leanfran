@@ -15,7 +15,7 @@ def statusCommand (backend : Backend) (ctx : Context) (require : Bool) : ExceptT
   for line in blockRows do IO.println line
   let functions ← ofIO (Verify.functionStatus backend ctx.root scan lock)
   for line in functions.rows do IO.println line
-  if !blockRows.isEmpty || functions.stale || (require && !functions.proved) then return 1
+  if !blockRows.isEmpty || functions.stale || functions.unmet || (require && !functions.proved) then return 1
   return 0
 
 def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : ExceptT Failure IO UInt32 := do
@@ -26,9 +26,7 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
   unless check do return 0
   let (scan, state) ← if scan.functionsError.isSome || synced.changed then ofIO (backend.scan ctx)
     else pure (scan, state)
-  if let some e := scan.functionsError then
-    let place ← display ctx.root e.file
-    throw (.content (if e.file.isEmpty then e.message else s!"{place}:{e.line}:{e.column}: {e.message}"))
+  if let some e := scan.functionsError then throw (← Verify.sourceFailure ctx.root e)
   if scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
   let outcome ← Verify.obligations backend ctx state scan synced require
   let section? := Verify.merge (lock.section? backend.lang) scan outcome.section?
@@ -42,7 +40,7 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
   let dir := FilePath.mk (parsed.getD backend.dirOption ".")
   let require := parsed.flag "--require"
   let fail := fun (failure : Failure) => do
-    unless failure.message.isEmpty do IO.eprintln failure.message
+    failure.report
     return failure.code
   let root ← match ← backend.root dir with
     | .ok root => pure root

@@ -23,10 +23,10 @@ def launch : Host.Launch := fun ctx => do
     cmd := python, args := #["-c", "import leanfran.cli"], cwd := some ctx.root
     env := #[("PYTHONDONTWRITEBYTECODE", some "1")]}
   match ← (IO.Process.output probe).toBaseIO with
-  | .error _ => return .error (.environment s!"leanfran --lang python: `{python}` is not on PATH; {install}")
+  | .error _ => return .error (.environment s!"`{python}` is not on PATH; {install}")
   | .ok out =>
     unless out.exitCode == 0 do
-      return .error (.environment s!"leanfran --lang python: {python} cannot import the Python package `leanfran`; {install}")
+      return .error (.environment s!"{python} cannot import the Python package `leanfran`; {install}")
     return .ok (python, #["-m", "leanfran.cli"])
 
 partial def findProject (dir : FilePath) : IO (Option FilePath) := do

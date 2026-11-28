@@ -138,6 +138,10 @@ src/calc.ts:sumAbs [nonneg]: proved
 src/calc.ts:sumTo [refines]: sorry
 src/calc.ts:sumTo [returnsNat]: failed
 src/calc.ts:twice [refines]: axioms" "check with a wrong statement and a failing proof"
+code=0
+again="$(cd "$out/wrong-proof" && "${lts[@]}" status --package .)" || code=$?
+[[ $code -eq 1 ]] || fail "status with a failed obligation exited with $code, expected 1"
+[[ "$again" == "$rows" ]] || fail "status printed other states than check: $again"
 
 scene outside "$out/base"
 cat >>"$out/outside/src/calc.ts" <<'EOF'

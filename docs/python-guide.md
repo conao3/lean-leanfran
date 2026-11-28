@@ -273,8 +273,8 @@ and checks that the generated files exist, then compares the functions with the 
 (`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
 `_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
 blocks or proofs changed and `<id>: removed` for a locked function of the package without `@model`. It prints no
-row for a fresh block. `status` exits 1 when it prints a block row or a `stale` or `removed`
-function, and with `--require proved` when an obligation is not `proved`. It hashes with
+row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
+`unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
 `sha256sum` (`shasum` on macOS), so that command must be on `PATH`.
 
 - `refines=s`: `f x = s x` (`Except.ok (s x)` for a function that may fail); `requires=p`: `p x = true →`

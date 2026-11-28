@@ -256,8 +256,8 @@ leanfran --lang typescript status --package <dir> [--require proved]
   form, without Lean, and prints `stale` for a function whose hash differs from the lock or
   that the lock does not have (`src/calc.ts:clamp [refines]: stale`) and
   `<module>:<function>: removed` for a function of the lock that the sources do not have.
-  It exits with 1 when it prints `stale` or `removed`, and with `--require proved` also
-  when an obligation is not `proved`.
+  It exits with 1 when it prints `stale`, `removed`, `unextracted` or `failed`, and with
+  `--require proved` also when an obligation is not `proved`.
 - The subset: parameters and results annotated with `number`, `bigint`, `boolean`,
   `string`, `T[]`, `readonly T[]`, `[A, B]`, `T | null`, `T | undefined`, `Nat` and `Int`
   of `leanfran/schema`, the structures, inductive types and enums generated from a block

@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Leanfran.Cli.Exit
 
 open Lean System
 
@@ -23,12 +24,18 @@ structure Context where
 
 structure Failure where
   code : UInt32
-  message : String
+  message : String := ""
+  output : String := ""
   deriving Inhabited
 
-def Failure.content (message : String) : Failure := {code := 254, message}
+def Failure.content (message : String) (output : String := "") : Failure := {code := 254, message, output}
 
-def Failure.environment (message : String) : Failure := {code := 255, message}
+def Failure.environment (message : String) (output : String := "") : Failure := {code := 255, message, output}
+
+def Failure.report (failure : Failure) : IO Unit := do
+  let output := failure.output.trimAsciiEnd.toString
+  unless output.isEmpty do IO.eprintln output
+  unless failure.message.isEmpty do Cli.Exit.message failure.message
 
 def sha256 (text : String) : IO String := do
   let args : IO.Process.SpawnArgs := if Platform.isOSX then
@@ -258,37 +265,6 @@ instance : FromJson Translation where
       aggregates := ← j.getObjValAs? (Array ModelModule) "aggregates"
       functions := ← j.getObjValAs? (Array TranslatedFunction) "functions"}
 
-structure LockObligation where
-  label : String
-  status : String
-  detail : String := ""
-  axioms : Array String := #[]
-  file : String := ""
-  line : Nat := 0
-  deriving Inhabited, BEq
-
-structure LockFunction where
-  id : String
-  source : String
-  hash : String
-  model : String
-  dependencies : Array String := #[]
-  obligations : Array LockObligation := #[]
-  data : Json := Json.mkObj []
-  deriving Inhabited
-
-structure LockInputs where
-  compiler : String := ""
-  library : String := ""
-  host : String := ""
-  proofs : String := ""
-  deriving Inhabited, BEq
-
-structure LockSection where
-  inputs : LockInputs := {}
-  functions : Array LockFunction := #[]
-  deriving Inhabited
-
 inductive Doc where
   | json (value : Json)
   | arr (items : Array Doc)
@@ -305,6 +281,11 @@ partial def Doc.ofJson : Json → Doc
   | .arr items => .arr (items.map Doc.ofJson)
   | .obj fields => .obj ((objFields (.obj fields)).toList.map fun (k, v) => (k, Doc.ofJson v))
   | value => .json value
+
+partial def Doc.toJson : Doc → Json
+  | .json value => value
+  | .arr items => .arr (items.map Doc.toJson)
+  | .obj fields => Json.mkObj (fields.map fun (k, v) => (k, Doc.toJson v))
 
 partial def Doc.render (doc : Doc) (indent : String := "") : String :=
   let inner := indent ++ "  "
@@ -323,6 +304,121 @@ partial def Doc.render (doc : Doc) (indent : String := "") : String :=
     if fields.isEmpty then "{}"
     else "{\n" ++ ",\n".intercalate (fields.map fun (k, v) => s!"{inner}{quote k}: {v.render inner}") ++
       "\n" ++ indent ++ "}"
+
+inductive Status where
+  | proved
+  | «sorry»
+  | axioms
+  | missing
+  | mismatch
+  | failed
+  | unextracted
+  | stale
+  | removed
+  deriving DecidableEq, Repr, Inhabited
+
+def Status.all : Array Status :=
+  #[.proved, .sorry, .axioms, .missing, .mismatch, .failed, .unextracted, .stale, .removed]
+
+def Status.name : Status → String
+  | .proved => "proved"
+  | .sorry => "sorry"
+  | .axioms => "axioms"
+  | .missing => "missing"
+  | .mismatch => "mismatch"
+  | .failed => "failed"
+  | .unextracted => "unextracted"
+  | .stale => "stale"
+  | .removed => "removed"
+
+def Status.unmet (status : Status) : Bool :=
+  status == .failed || status == .unextracted
+
+instance : ToString Status := ⟨Status.name⟩
+
+instance : ToJson Status := ⟨fun status => toJson status.name⟩
+
+instance : FromJson Status where
+  fromJson? j := do
+    let text ← j.getStr?
+    let some status := Status.all.find? (·.name == text) | throw s!"unknown status '{text}'"
+    return status
+
+structure LockObligation where
+  label : String
+  status : Status
+  detail : String := ""
+  axioms : Array String := #[]
+  file : String := ""
+  line : Nat := 0
+  deriving Inhabited, BEq, Repr
+
+def LockObligation.doc (o : LockObligation) : Doc :=
+  .obj <| [("label", .json (toJson o.label)), ("status", .json (toJson o.status))] ++
+    (if o.detail.isEmpty then [] else [("detail", .json (toJson o.detail))]) ++
+    (if o.axioms.isEmpty then [] else [("axioms", .json (toJson o.axioms))]) ++
+    (if o.file.isEmpty then [] else [("file", .json (toJson o.file)), ("line", .json (toJson o.line))])
+
+instance : ToJson LockObligation := ⟨fun o => o.doc.toJson⟩
+
+instance : FromJson LockObligation where
+  fromJson? j := return {
+    label := ← j.getObjValAs? String "label", status := ← j.getObjValAs? Status "status"
+    detail := ← fieldD j "detail" "", axioms := ← fieldD j "axioms" #[]
+    file := ← fieldD j "file" "", line := ← fieldD j "line" 0}
+
+structure LockFunction where
+  id : String
+  source : String
+  hash : String
+  model : String
+  dependencies : Array String := #[]
+  obligations : Array LockObligation := #[]
+  data : Json := Json.mkObj []
+  deriving Inhabited
+
+def LockFunction.doc (f : LockFunction) : Doc :=
+  .obj [("id", .json (toJson f.id)), ("source", .json (toJson f.source)), ("hash", .json (toJson f.hash)),
+    ("model", .json (toJson f.model)), ("dependencies", .json (toJson f.dependencies)),
+    ("obligations", .arr (f.obligations.map (·.doc))), ("data", .json f.data)]
+
+instance : ToJson LockFunction := ⟨fun f => f.doc.toJson⟩
+
+instance : FromJson LockFunction where
+  fromJson? j := return {
+    id := ← j.getObjValAs? String "id", source := ← j.getObjValAs? String "source"
+    hash := ← j.getObjValAs? String "hash", model := ← j.getObjValAs? String "model"
+    dependencies := ← fieldD j "dependencies" #[]
+    obligations := ← j.getObjValAs? (Array LockObligation) "obligations"
+    data := ← fieldD j "data" (Json.mkObj [])}
+
+structure LockInputs where
+  compiler : String := ""
+  library : String := ""
+  host : String := ""
+  proofs : String := ""
+  deriving Inhabited, BEq, FromJson
+
+def LockInputs.doc (i : LockInputs) : Doc :=
+  .obj [("compiler", .json (toJson i.compiler)), ("library", .json (toJson i.library)),
+    ("host", .json (toJson i.host)), ("proofs", .json (toJson i.proofs))]
+
+instance : ToJson LockInputs := ⟨fun i => i.doc.toJson⟩
+
+structure LockSection where
+  inputs : LockInputs := {}
+  functions : Array LockFunction := #[]
+  deriving Inhabited
+
+def LockSection.doc (s : LockSection) : Doc :=
+  .obj [("inputs", s.inputs.doc), ("functions", .arr (s.functions.map (·.doc)))]
+
+instance : ToJson LockSection := ⟨fun s => s.doc.toJson⟩
+
+instance : FromJson LockSection where
+  fromJson? j := return {
+    inputs := ← j.getObjValAs? LockInputs "inputs"
+    functions := (← j.getObjValAs? (Array Json) "functions").filterMap fun f => (fromJson? f).toOption}
 
 def writeChanged (path : FilePath) (text : String) : IO Bool := do
   if (← (IO.FS.readFile path).toBaseIO).toOption == some text then return false

@@ -20,7 +20,7 @@ def launch : Host.Launch := fun ctx => do
   let cli := ctx.root / "node_modules" / "leanfran" / "dist" / "cli.js"
   unless ← cli.pathExists do
     return .error (.environment
-      s!"leanfran --lang typescript: cannot find the TypeScript package `leanfran` in {ctx.root / "node_modules"}; run `npm install leanfran` or `pnpm add leanfran` in {ctx.root}")
+      s!"cannot find the TypeScript package `leanfran` in {ctx.root / "node_modules"}; run `npm install leanfran` or `pnpm add leanfran` in {ctx.root}")
   return .ok ("node", #["--", cli.toString])
 
 def projectRoot (dir : FilePath) : IO (Except Failure FilePath) := do
@@ -51,7 +51,7 @@ def supportModules (lock : LockSection) (scan : Scan) : Array WorkspaceFile := I
   let mut files : Array (String × String × Array String × Array String) := #[]
   for f in scan.functions do
     let some l := saved[f.id]? | continue
-    unless l.hash == f.hash && l.obligations.any (fun o => o.label == "refines" && o.status == "proved") do continue
+    unless l.hash == f.hash && l.obligations.any (fun o => o.label == "refines" && o.status == .proved) do continue
     let some c := Csimp.ofData l.data | continue
     let parts := f.id.splitOn ":"
     let module := ":".intercalate parts.dropLast

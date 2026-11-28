@@ -22,6 +22,16 @@ run() {
     fi
 }
 
+run_unmet_status() {
+    run 1 status
+    if grep -Eq ': (stale|removed)$|: missing ' "$scratch/out"; then
+        echo "expected status to fail on unmet obligations without out-of-date rows" >&2
+        exit 1
+    fi
+    grep -Eq ': (failed|unextracted)$' "$scratch/out"
+    test ! -s "$scratch/err"
+}
+
 expect_state() {
     grep -Fxq "states.$1 [$2]: $3" "$scratch/out" || {
         echo "expected states.$1 [$2]: $3" >&2
@@ -44,7 +54,7 @@ grep -F '"status": "proved"' "$app/leanfran.lock"
 run 1 check
 expect_state sorry_case refines sorry
 
-run 0 status
+run_unmet_status
 expect_state proved refines proved
 expect_state sorry_case refines sorry
 
@@ -65,7 +75,7 @@ cp "$scratch/states.c" "$source"
 run 1 check
 sed 's/^uint32_t proved(uint32_t n) { return n + 1; }/uint32_t proved(uint32_t n)   {  return n + 1;  }/' \
     "$scratch/states.c" >"$source"
-run 0 status
+run_unmet_status
 expect_state proved refines proved
 cp "$scratch/states.c" "$source"
 
@@ -138,7 +148,7 @@ expect_dead() {
         echo "expected no module errors for a block without translated functions" >&2
         exit 1
     fi
-    run 0 status
+    run_unmet_status
     grep -Fxq "$1: unextracted" "$scratch/out"
     test "$(grep -c '\]: ' "$scratch/out")" -eq 1
     if grep -E 'no such file or directory|bad import' "$scratch/out" "$scratch/err"; then
@@ -295,7 +305,7 @@ grep -Fq 'error: lean/Proofs/Inst.lean:5: the translated definition uses the ins
 for model in fp.muladd fp.widen lim.below; do
     expect_model "$model [refines]" proved
 done
-run 0 status
+run_unmet_status
 
 cp "$app/src/lim.c" "$scratch/lim.c"
 sed 's/LIMIT = 10/LIMIT = 11/' "$scratch/lim.c" >"$app/src/lim.c"
@@ -306,7 +316,7 @@ run 1 check
 expect_model 'lim.below [refines]' failed
 cp "$scratch/lim.c" "$app/src/lim.c"
 run 1 check
-run 0 status
+run_unmet_status
 
 flags_case() {
     local flags=$1

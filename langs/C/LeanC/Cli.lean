@@ -1,7 +1,7 @@
 import LeanC
 import LeanC.Embed.Backend
 import LeanC.Verify.Command
-import LeanC.Verify.Obligations
+import Leanfran.Check
 
 open Lean LeanC System
 
@@ -75,7 +75,15 @@ unsafe def main (args : List String) : IO UInt32 := do
     return 0
   let command :: rest := args | IO.eprintln usage; return 252
   if command == "translate" then return ← Verify.translateMain rest
-  if command == "obligations" then return ← Verify.obligationsMain rest
+  if command == "obligations" then
+    let policy : Leanfran.Check.Policy := {library := #[`LeanCLib], models := #[`LeanCModel]}
+    match Leanfran.Cli.find? #[Leanfran.Check.command "c" policy] args with
+    | some (check, rest) =>
+      enableInitializersExecution
+      return ← Leanfran.Cli.runCommand "leanfran --lang c" check rest
+    | none =>
+      let shown := " ".intercalate (args.take 2)
+      return ← Leanfran.Cli.Exit.usageError "leanfran --lang c" s!"unknown command '{shown}'"
   if ["sync", "status", "check"].contains command then return ← Leanfran.Embed.run Embed.backend command rest
   let cmd ← match parse command rest with
     | .ok cmd => pure cmd

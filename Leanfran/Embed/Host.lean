@@ -38,10 +38,11 @@ def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ct
     | .ok value =>
       unless stderr.isEmpty do IO.eprint stderr
       return .ok value
-    | .error message => return .error (.environment s!"{stderr}{name} printed output that leanfran cannot read: {message}")
-  | 254 => return .error (.content stderr.trimAsciiEnd.toString)
-  | 255 => return .error (.environment stderr.trimAsciiEnd.toString)
-  | code => return .error (.environment s!"{stderr}{name} exited with {code}")
+    | .error message => return .error (.environment s!"{name} printed output that leanfran cannot read: {message}" stderr)
+  | code =>
+    let known := code == Cli.Exit.content || code == Cli.Exit.environment
+    let message := if known && !stderr.trimAscii.isEmpty then "" else s!"{name} exited with {code}"
+    return .error {code := if code == Cli.Exit.content then code else Cli.Exit.environment, message, output := stderr}
 
 def scan (launch : Launch) (version generatorVersion : String) (ctx : Context) :
     IO (Except Failure (Scan × Unit)) := do
