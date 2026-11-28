@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "src/account.ts:withdraw",
+          "source": "src/account.ts",
           "hash": "982802d51ecfc59a12c70927773af4c5a978960a3db81a38bec3cb1081284cfd",
           "model": "LeanTsModel.account.withdraw",
           "dependencies": [],

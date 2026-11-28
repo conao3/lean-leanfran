@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "App\\Cart\\total",
+          "source": "src/Cart.php",
           "hash": "957430278e5aba2cee5d5cb1c6a1fb7606a57b0912914b070a97645803a747cc",
           "model": "LeanPhpModel.App.Cart.total",
           "dependencies": [],

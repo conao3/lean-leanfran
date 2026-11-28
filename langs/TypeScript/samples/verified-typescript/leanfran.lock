@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "src/sort.ts:insertSorted",
+          "source": "src/sort.ts",
           "hash": "bfbba453dc7b6d7de3b9d134a5a088366d47d06b147b5a8d681cb30c7f77cc3a",
           "model": "LeanTsModel.sort.insertSorted",
           "dependencies": [],
@@ -35,6 +36,7 @@
         },
         {
           "id": "src/sum.ts:sumTo",
+          "source": "src/sum.ts",
           "hash": "9f3f8aab0d12a3fa8efffc68482679ad59ebf820dc07e57c2386242a71e0809d",
           "model": "LeanTsModel.sum.sumTo",
           "dependencies": [],

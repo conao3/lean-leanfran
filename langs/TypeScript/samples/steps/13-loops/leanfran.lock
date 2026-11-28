@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "src/sums.ts:sumAbs",
+          "source": "src/sums.ts",
           "hash": "8d642026abc10cf82ad91548ab8fc189bd10100f7cab8acbdcf8d04ccec6178f",
           "model": "LeanTsModel.sums.sumAbs",
           "dependencies": [],
@@ -28,6 +29,7 @@
         },
         {
           "id": "src/sums.ts:sumOdd",
+          "source": "src/sums.ts",
           "hash": "84b24a7bef6e138341af195fd02cfc9c700f0714f432381675227710ca7264d2",
           "model": "LeanTsModel.sums.sumOdd",
           "dependencies": [],

@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "App\\Calc\\clamp",
+          "source": "src/Calc.php",
           "hash": "d8660ce4def3663c00744e5f3327be47f60d8577a2e864975f6b09fdb59ded7c",
           "model": "LeanPhpModel.App.Calc.clamp",
           "dependencies": [],

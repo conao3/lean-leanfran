@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "example.com/verified-nibble.Nibble",
+          "source": "nibble.go",
           "hash": "bfa8b49cd79e6c0cbd1036e1d7a833db50837330c0a8f5a9372642aa2572b31e",
           "model": "LeanGoModel.B6578616d706c652e636f6d2f76657269666965642d6e6962626c65.Nibble",
           "dependencies": [],
