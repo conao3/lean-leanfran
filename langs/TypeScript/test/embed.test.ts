@@ -146,7 +146,7 @@ describe("leanfran --lang typescript sync", () => {
   test("checks the proofs and generates modules whose functions run", () => {
     expect(appSync.stderr).toContain("6 blocks checked and generated")
     expect(appSync.status).toBe(0)
-    const r = run(process.execPath, ["--test", "--test-reporter=tap", "test/"], app)
+    const r = run(process.execPath, ["--test", "--test-reporter=tap", "test/app.test.ts"], app)
     expect(r.stdout).toContain("# pass 5")
     expect(r.status).toBe(0)
   })
@@ -381,7 +381,7 @@ describe("without Lean", () => {
       expect(r.error?.message).toContain("ENOENT")
     }
     const dir = copyProject(FIXTURE, "no-lean")
-    const r = run("node", ["--test", "--test-reporter=tap", "test/"], dir, env)
+    const r = run("node", ["--test", "--test-reporter=tap", "test/app.test.ts"], dir, env)
     expect(r.stdout).toContain("# pass 5")
     expect(r.status).toBe(0)
   })
