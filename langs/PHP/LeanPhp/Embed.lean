@@ -21,6 +21,12 @@ def launch (version : String) : Host.Launch := fun ctx => do
     let found := (text.splitOn "\n").findSome? fun line =>
       ((line.trimAscii.toString.dropPrefix? "public const VERSION = '").bind (·.toString.dropSuffix? "';")).map (·.toString)
     unless found == some version do
+      let installed ← (IO.FS.readFile (ctx.root / "vendor" / "composer" / "installed.json")).toBaseIO
+      let found := found <|> (installed.toOption.bind fun text => (do
+        let packages ← (← Json.parse text).getObjValAs? (Array Json) "packages"
+        let some package := packages.find? fun (p : Json) => (p.getObjValAs? String "name").toOption == some "conao3/leanfran"
+          | throw "conao3/leanfran is not in installed.json"
+        package.getObjValAs? String "version" : Except String String).toOption)
       return .error (Host.mismatch "php" "conao3/leanfran" version s!"composer require conao3/leanfran:{version}" found)
   unless ← cli.pathExists do
     return .error (.environment

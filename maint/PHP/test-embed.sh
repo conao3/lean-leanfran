@@ -62,18 +62,22 @@ for command in sync check status; do
     assert_status 255 "older-compiler-$command" php "$package_cli" "$command" --package "$project"
     test "$(cat "$out/older-compiler-$command.log")" = "leanfran-php: the leanfran compiler that ran this package is older than conao3/leanfran $release; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v$release#leanfran'"
 done
-for found in 0.0.0 ''; do
-    other="$out/other-release-${found:-earlier}"
-    mkdir -p "$other/vendor/conao3/leanfran/src" "$other/vendor/conao3/leanfran/bin"
+for case in constant installed earlier; do
+    other="$out/other-release-$case"
+    mkdir -p "$other/vendor/conao3/leanfran/src" "$other/vendor/conao3/leanfran/bin" "$other/vendor/composer"
     printf '{}\n' > "$other/composer.json"
     printf '<?php exit(2);\n' > "$other/vendor/conao3/leanfran/bin/leanfran"
     printf '<?php\nfinal class Lean\n{\n' > "$other/vendor/conao3/leanfran/src/Lean.php"
-    [[ -z $found ]] || printf "    public const VERSION = '%s';\n" "$found" >> "$other/vendor/conao3/leanfran/src/Lean.php"
+    [[ $case != constant ]] || printf "    public const VERSION = '0.0.0';\n" >> "$other/vendor/conao3/leanfran/src/Lean.php"
     printf '}\n' >> "$other/vendor/conao3/leanfran/src/Lean.php"
-    assert_status 255 "other-release-${found:-earlier}" "$compiler" --lang php sync --package "$other"
-    installed="conao3/leanfran $found is installed"
-    [[ -n $found ]] || installed='conao3/leanfran of an earlier release is installed'
-    test "$(cat "$out/other-release-${found:-earlier}.log")" = "leanfran --lang php: $installed, but this compiler is $release; install the package of this compiler's release with \`composer require conao3/leanfran:$release\`"
+    [[ $case == earlier ]] || printf '{"packages": [{"name": "conao3/leanfran", "version": "0.0.1"}]}\n' > "$other/vendor/composer/installed.json"
+    assert_status 255 "other-release-$case" "$compiler" --lang php sync --package "$other"
+    case $case in
+        constant) installed='conao3/leanfran 0.0.0 is installed' ;;
+        installed) installed='conao3/leanfran 0.0.1 is installed' ;;
+        earlier) installed='conao3/leanfran of an earlier release is installed' ;;
+    esac
+    test "$(cat "$out/other-release-$case.log")" = "leanfran --lang php: $installed, but this compiler is $release; install the package of this compiler's release with \`composer require conao3/leanfran:$release\`"
 done
 printf 'Repeated sync: PHP and manifests are byte-identical\n'
 
