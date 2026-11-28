@@ -275,7 +275,8 @@ and checks that the generated files exist, then compares the functions with the 
 blocks or proofs changed and `<id>: removed` for a locked function of the package without `@model`. It prints no
 row for a fresh block. `status` exits 1 when it prints a block row or a `stale` or `removed`
 function, and with `--require proved` when an obligation is not `proved`. It hashes with
-`sha256sum` (`shasum` on macOS), so that command must be on `PATH`.
+`sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
+and `status` exit 255.
 
 - `refines=s`: `f x = s x` (`Except.ok (s x)` for a function that may fail); `requires=p`: `p x = true →`
   before each obligation; `ensures={"label": q}`: `q x (f x) = true`. A function annotated `-> Nat`
@@ -326,7 +327,10 @@ Run `leanfran` where `python3` imports the project's `leanfran`, for example
 `uv run leanfran --lang python sync --package src/myapp`; otherwise it prints that example and
 exits 255. The Python package installs no command. The release version, generator version and
 Lean version of the executable must match the installed Python package, so install both from the
-same release. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.35.0,
+same release. The executable reads the version of the installed `leanfran` distribution before it
+runs the package and, for another release, exits 255 with the command that installs the package of
+its release (`uv add leanfran==<version>`). The package exits 255 when an older executable passes
+it `sync`, `check` or `status`, and names the compiler release to install. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.35.0,
 and a `lean-toolchain` next to `pyproject.toml` must name the same version for `sync` and `check`.
 A mismatch exits 255.
 

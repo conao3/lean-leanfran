@@ -76,7 +76,7 @@ Run the commands from the Go module where you registered the tool. `--dir <dir>`
 
 `status` prints `<import path>: stale` for a block whose Lean or inputs changed, `<import path>: missing <file>` for a missing generated file, `go: missing <file>` for a missing `leanfran_model_test.go`, `<import path>: removed` for a block that is gone, and `<file>: removed` for a generated file that no block produces. It prints nothing for a current block. It then prints the saved state of each obligation, as described in [Obligations and proof status](#obligations-and-proof-status).
 
-The `leanfran-go` module tool provides two commands, `scan` and `translate`, which read the Go sources and print JSON. The compiler runs them with `go tool` in the module root and does the Lake build, the generation, and the installation itself. It passes its release, generator version, and Lean version to the tool. The tool exits with status 255 and names the version to install when they differ from its own, so install the compiler and the Go module from the same release. In a module without the registered tool, the commands print the `go get -tool` instruction and exit with status 255. Put `lean` and `lake` from Lean 4.35.0, the version the compiler was built with, on PATH. A `lean-toolchain` file at the module root is optional, and when present it must select `leanprover/lean4:v4.35.0`.
+The `leanfran-go` module tool provides two commands, `scan` and `translate`, which read the Go sources and print JSON. The compiler runs them with `go tool` in the module root and does the Lake build, the generation, and the installation itself. It passes its release, generator version, and Lean version to the tool. The tool exits with status 255 and names the version to install when they differ from its own, so install the compiler and the Go module from the same release. Before it runs the tool, the compiler reads `Version` of the module's `leanfran.go` and, for another release, exits with status 255 and `go get -tool github.com/conao3/leanfran-go/cmd/leanfran-go@v<version>` for its own release. The tool exits with status 255 and names the compiler release to install when an older compiler passes it `sync`, `check` or `status`. In a module without the registered tool, the commands print the `go get -tool` instruction and exit with status 255. Put `lean` and `lake` from Lean 4.35.0, the version the compiler was built with, on PATH. A `lean-toolchain` file at the module root is optional, and when present it must select `leanprover/lean4:v4.35.0`.
 
 An optional `leanfran.config.json` at the module root takes a `paths` array of directories to scan and a `require` array of Lake dependencies. Dependency entries use the keys of Lake's `[[require]]` entries. Relative dependency paths start at the Go module root.
 
@@ -101,7 +101,7 @@ The commands exit with status 0 on success and 1 when `status` prints a `stale`,
 
 ### Check generated files in CI
 
-The freshness check for committed files requires Go and the `leanfran` compiler. In a module with `//leanfran:model` functions or a `go` section in `leanfran.lock`, it also runs `sha256sum` (`shasum` on macOS), so put that command on PATH.
+The freshness check for committed files requires Go, the `leanfran` compiler, and `sha256sum` (`shasum` on macOS) on PATH.
 
 ```sh
 leanfran --lang go status
