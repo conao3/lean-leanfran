@@ -5,6 +5,8 @@ import LeanPhp.Marshal
 import LeanClj.Cli
 import LeanC.Export
 import Leanfran.Cli
+import Leanfran.Module.Job
+import Leanfran.Module.Summary
 
 open Lean Lake System
 
@@ -166,6 +168,38 @@ def job (e : Entry) (m : Module) : Json :=
       ("go_path", path), ("package", m.output), ("output_dir", (e.outDir / m.output).toString),
       ("type_modules", Json.arr (bind.map fun (ns, path) => Json.str s!"{ns}={path}"))]
 
+/-- The source file of the namespace of a module of a Clojure table, as `project generate` writes it. -/
+def cljFile (e : Entry) (m : Module) : FilePath :=
+  e.outDir / LeanClj.Cli.namespacePath (target e.lang e.path m.output)
+
+def outputOf (e : Entry) (m : Module) : Leanfran.Module.Output :=
+  match e.lang with
+  | "rust" => .file (e.outDir / s!"{m.output}.rs")
+  | "python" => .file (e.outDir / s!"{m.output}.py")
+  | "typescript" => .file (e.outDir / s!"{m.output}.ts")
+  | "clojure" => .file (cljFile e m)
+  | _ => .dir (e.outDir / m.output)
+
+def commonJob (e : Entry) (m : Module) : Json :=
+  let job : Leanfran.Module.Common := {
+    module := m.name
+    output? := some (outputOf e m)
+    path? := if e.lang == "typescript" || e.lang == "c" then none else some (target e.lang e.path m.output)
+    typeGroup? := some (toString e.index)
+    typeModules := (bindingsOf e m).map fun (ns, target) => {ns, target} }
+  job.json <| match e.lang with
+    | "php" => [("facade", toJson m.output)]
+    | "go" => [("package", toJson m.output)]
+    | "c" => [("prefix", toJson m.output)]
+    | _ => []
+
+def commonSummaries (stdout : String) : Except String (Array Json) :=
+  return (← Leanfran.Module.readSummaries stdout).map toJson
+
+def summariesOf (lang stdout : String) : Except String (Array Json) :=
+  match lang with
+  | _ => Json.parse stdout >>= (·.getArr?)
+
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do
   let out ← IO.Process.output { cmd := lake, args, cwd }
   if out.exitCode != 0 then
@@ -200,10 +234,6 @@ def cljNamespace (s : String) : Bool :=
   (s.splitOn ".").all fun seg => match seg.toList with
     | c :: cs => c.isAlpha && cs.all fun c => c.isAlphanum || c == '-' || c == '_'
     | [] => false
-
-/-- The source file of the namespace of a module of a Clojure table, as `project generate` writes it. -/
-def cljFile (e : Entry) (m : Module) : FilePath :=
-  e.outDir / LeanClj.Cli.namespacePath (target e.lang e.path m.output)
 
 private def expand (e : Entry) (built : Array Name) : Except String (Array Module) := do
   let mut out : Array Module := #[]
@@ -326,7 +356,7 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
         IO.eprint child.stderr
         pure (child.exitCode, child.stdout)
       if o.output == "json" then
-        match Json.parse status.2 >>= (·.getArr?) with
+        match summariesOf lang status.2 with
         | .ok arr => summaries := summaries ++ arr
         | .error _ => IO.print status.2
       else IO.print status.2
