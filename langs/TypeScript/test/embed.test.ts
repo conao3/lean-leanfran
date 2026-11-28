@@ -19,6 +19,9 @@ const FIXTURE = join(ROOT, "test/embed/app")
 const OUT = join(ROOT, "test-out/embed")
 const NODE_ONLY = join(OUT, "node-only-bin")
 const TIMEOUT = 300_000
+const RELEASE = String(
+  Reflect.get(Object(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))), "version"),
+)
 
 interface Run {
   readonly status: number
@@ -146,7 +149,7 @@ describe("leanfran --lang typescript sync", () => {
   test("checks the proofs and generates modules whose functions run", () => {
     expect(appSync.stderr).toContain("6 blocks checked and generated")
     expect(appSync.status).toBe(0)
-    const r = run(process.execPath, ["--test", "--test-reporter=tap", "test/"], app)
+    const r = run(process.execPath, ["--test", "--test-reporter=tap", "test/app.test.ts"], app)
     expect(r.stdout).toContain("# pass 5")
     expect(r.status).toBe(0)
   })
@@ -381,7 +384,7 @@ describe("without Lean", () => {
       expect(r.error?.message).toContain("ENOENT")
     }
     const dir = copyProject(FIXTURE, "no-lean")
-    const r = run("node", ["--test", "--test-reporter=tap", "test/"], dir, env)
+    const r = run("node", ["--test", "--test-reporter=tap", "test/app.test.ts"], dir, env)
     expect(r.stdout).toContain("# pass 5")
     expect(r.status).toBe(0)
   })
@@ -463,6 +466,29 @@ describe("cli parameters", () => {
     expect(r.status).toBe(255)
     expect(r.stderr).toContain("npm install leanfran")
   })
+
+  test("sync with the npm package of another release names the package to install", () => {
+    const dir = join(OUT, "other-release")
+    mkdirSync(join(dir, "node_modules/leanfran/dist"), { recursive: true })
+    writeFileSync(join(dir, "node_modules/leanfran/package.json"), '{"version": "0.0.0"}\n')
+    writeFileSync(join(dir, "node_modules/leanfran/dist/cli.js"), "process.exit(2)\n")
+    const r = leanTs(["sync", "--package", dir])
+    expect(r.status).toBe(255)
+    expect(r.stderr).toBe(
+      `leanfran --lang typescript: the npm package leanfran 0.0.0 is installed, but this compiler is ${RELEASE}; install the package of this compiler's release with \`npm install leanfran@${RELEASE}\`\n`,
+    )
+  })
+
+  test.each(["sync", "check", "status", "generate"])(
+    "the npm package exits with 255 when an older compiler passes it %s",
+    (command) => {
+      const r = run(process.execPath, [join(ROOT, "dist/cli.js"), command, "--package", "."], ROOT)
+      expect(r.status).toBe(255)
+      expect(r.stderr).toBe(
+        `leanfran-typescript: the leanfran compiler that ran this package is older than the npm package leanfran ${RELEASE}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v${RELEASE}#leanfran'\n`,
+      )
+    },
+  )
 
   test("leanfran --lang typescript --batch with an invalid file exits with 252", () => {
     const f = join(OUT, "bad-batch.json")

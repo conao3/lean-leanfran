@@ -30,11 +30,17 @@ def Failure.content (message : String) : Failure := {code := 254, message}
 
 def Failure.environment (message : String) : Failure := {code := 255, message}
 
+def sha256Tool : String := if Platform.isOSX then "shasum" else "sha256sum"
+
+def sha256Args : Array String := if Platform.isOSX then #["-a", "256"] else #[]
+
+def sha256Missing : IO (Option String) := do
+  let probe ← (IO.Process.output {cmd := sha256Tool, args := sha256Args.push "/dev/null"}).toBaseIO
+  if probe.toOption.any (·.exitCode == 0) then return none
+  return some s!"{sha256Tool} is not on PATH; leanfran runs it to compute sha256 hashes"
+
 def sha256 (text : String) : IO String := do
-  let args : IO.Process.SpawnArgs := if Platform.isOSX then
-    {cmd := "shasum", args := #["-a", "256"]}
-  else {cmd := "sha256sum"}
-  let output ← IO.Process.run args (some text)
+  let output ← IO.Process.run {cmd := sha256Tool, args := sha256Args} (some text)
   return (output.splitOn " ").head!
 
 private def field? [FromJson α] (j : Json) (key : String) : Except String (Option α) :=

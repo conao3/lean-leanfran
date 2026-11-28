@@ -16,8 +16,12 @@ def lakefile : String :=
   "\n[[lean_lib]]\nname = \"LeanTsModel\"\n" ++
   "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
 
-def launch : Host.Launch := fun ctx => do
+def launch (version : String) : Host.Launch := fun ctx => do
   let cli := ctx.root / "node_modules" / "leanfran" / "dist" / "cli.js"
+  if let .ok text ← (IO.FS.readFile (ctx.root / "node_modules" / "leanfran" / "package.json")).toBaseIO then
+    let found := (Json.parse text >>= (·.getObjValAs? String "version")).toOption
+    unless found == some version do
+      return .error (Host.mismatch "typescript" "the npm package leanfran" version s!"npm install leanfran@{version}" found)
   unless ← cli.pathExists do
     return .error (.environment
       s!"leanfran --lang typescript: cannot find the TypeScript package `leanfran` in {ctx.root / "node_modules"}; run `npm install leanfran` or `pnpm add leanfran` in {ctx.root}")
@@ -72,8 +76,8 @@ def supportModules (lock : LockSection) (scan : Scan) : Array WorkspaceFile := I
 def backend (version generatorVersion : String) : Backend := {
   lang := "typescript", version, generatorVersion, dirOption := "--package", dirRequired := true, State := Unit
   root := projectRoot
-  scan := Host.scan launch version generatorVersion
-  translate := Host.translate launch version generatorVersion
+  scan := Host.scan (launch version) version generatorVersion
+  translate := Host.translate (launch version) version generatorVersion
   lakefile
   supportFiles := #[{path := "LeanTsLib/Ts.lean", text := tsLibSource}, {path := "LeanTsLib.lean", text := "import LeanTsLib.Ts\n"}]
   ownedDirs := #["LeanTsEmbed", "LeanTsModels", "LeanTsCsimp"], verificationDir := "."

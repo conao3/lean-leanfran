@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 
 	"github.com/conao3/leanfran-go"
@@ -42,6 +43,10 @@ func versions() (embed.Versions, bool) {
 }
 
 func run(args []string) int {
+	if len(args) > 0 && slices.Contains([]string{"sync", "check", "status"}, args[0]) {
+		fmt.Fprintf(os.Stderr, "leanfran-go: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go %s; %s\n", leanfran.Version, install)
+		return 255
+	}
 	if len(args) == 0 || args[0] != "scan" && args[0] != "translate" {
 		fmt.Fprintln(os.Stderr, "usage: leanfran-go scan --root <root> --dir <dir>\n       leanfran-go translate --root <root>")
 		return 252

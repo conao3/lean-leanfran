@@ -140,13 +140,13 @@ Python and TypeScript take the package directory with `--package <dir>`. PHP tak
 | 1 | `status` printed a `stale`, `missing`, or `removed` line, `check` found an `unextracted` or `failed` obligation, or an obligation is not `proved` under `--require proved`. |
 | 252 | An argument is invalid. |
 | 254 | The project has an error: a Lean error (reported at the line in your source file), a block the host package cannot read, or a file in the way that leanfran did not generate. |
-| 255 | The environment has an error: the host package, `lake`, `lean`, or clang is missing, or versions differ. |
+| 255 | The environment has an error: the host package, `lake`, `lean`, clang, or `sha256sum` (`shasum` on macOS) is missing, or the compiler and the host package come from different releases. |
 
-Use the compiler and the host package from the same release; the host package stops with 255 when they differ. `status` runs `sha256sum` on Linux and `shasum` on macOS, so CI jobs that run it need that command on PATH.
+Use the compiler and the host package from the same release. When they come from different releases, `sync`, `check` and `status` exit with 255 and one line that names the release to install: the compiler reads the version of the installed host package before it runs it, and the host package stops when an older compiler passes it `sync`, `check` or `status`. `sync`, `check` and `status` run `sha256sum` on Linux and `shasum` on macOS and exit with 255 when that command is not on PATH, so CI jobs that run them need it.
 
 ### Upgrade from 0.14.0
 
-Upgrade the compiler and the host package to the same release, then run the commands below once in each project and commit the result. `status` prints the files that `sync` will delete as `<path>: removed` lines. Delete `.leanfran/workspace/` and `.leanfran/sync.lock` if they are in the project.
+Upgrade the compiler and the host package to the same release (a 0.15.0 compiler with a 0.14.0 host package, or the reverse, exits with 255 and names the release to install), then run the commands below once in each project and commit the result. `status` prints the files that `sync` will delete as `<path>: removed` lines. Delete `.leanfran/workspace/` and `.leanfran/sync.lock` if they are in the project.
 
 | Language | Run once | Commit |
 | --- | --- | --- |
