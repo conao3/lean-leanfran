@@ -107,6 +107,7 @@ jobs:
       - run: maint/test-compiler.sh result/bin/leanfran
       - run: nix develop .#go -c maint/test-generate.sh result/bin/leanfran go
       - run: nix develop .#c -c maint/test-embed.sh
+      - run: nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer -c maint/test-status.sh result/bin/leanfran
   check-c-linux-models:
     name: C Linux (models and packaging)
     needs: changes
