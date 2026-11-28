@@ -8,8 +8,9 @@ host-language runtimes. Match Lean's runtime semantics and extern conventions.
 Give the backend a Lake project under `langs/<LANGUAGE>/` for its tests and oracles, and
 compare its public calls with the native Lean oracle. Put its command line in the module
 `Lean<X>.Cli`, add its library to the root `lakefile.toml` and to the `leanfran` package of
-`flake.nix`, and add its `--lang` value to the root `Main.lean` and to
-`maint/test-compiler.sh`. Add host-language tests, runnable examples
+`flake.nix`, and add its `--lang` value to the root `Main.lean` and to `maint/test-cli.sh`. Write
+the expected command-line output of the language in `maint/cli-expect/<language>.txt` (the format is in
+`maint/cli-expect/lib.sh`). Add host-language tests, runnable examples
 and documentation covering setup, usage and supported features.
 
 To embed Lean blocks in host-language sources, join `leanfran --lang <language> sync`,

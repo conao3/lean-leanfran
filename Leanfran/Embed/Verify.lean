@@ -145,7 +145,8 @@ private def removeTree (path : FilePath) : IO Unit := do
   else if ← path.pathExists then IO.FS.removeFile path
 
 private def lakeIn (ctx : Context) (dir : FilePath) (args : Array String) : IO (UInt32 × String) := do
-  let result ← IO.Process.output {cmd := ctx.lake, cwd := some dir, args := #["--no-ansi"] ++ args}
+  let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
+  let result ← IO.Process.output {cmd := ctx.lake, cwd := some dir, args := flags ++ args}
   return (result.exitCode, result.stdout ++ result.stderr)
 
 private def proofOutput (dir : FilePath) (relative : String) (output : String) : String :=

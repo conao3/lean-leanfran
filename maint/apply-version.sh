@@ -13,12 +13,13 @@ patches=(version-*.patch)
 applied=0
 for patch in "${patches[@]}"; do
   if [[ -s "$patch" ]]; then
-    git apply "$patch"
+    git apply --exclude=Leanfran/Version.lean "$patch"
     applied=$((applied + 1))
   fi
   rm "$patch"
 done
 [[ $applied -gt 0 ]] || { echo "apply-version.sh: every patch is empty" >&2; exit 1; }
+maint/set-core-version.sh "$version"
 
 check_version() {
   local actual versions
@@ -32,6 +33,7 @@ check_version() {
   done <<< "$versions"
 }
 
+check_version Leanfran/Version.lean 's/^def version : String := "([^"]*)"$/\1/p'
 for cli in Rust/LeanRust Python/LeanPython TypeScript/LeanTs Clojure/LeanClj PHP/LeanPhp Go/LeanGo; do
   check_version "langs/$cli/Cli.lean" 's/^def version : String := "([^"]*)"$/\1/p'
 done
