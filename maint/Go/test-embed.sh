@@ -59,6 +59,11 @@ unchanged
 
 mkdir tools
 ln -s "$(command -v go)" tools/go
+for hash in sha256sum shasum; do
+    if command -v "$hash" > /dev/null; then
+        ln -s "$(command -v "$hash")" "tools/$hash"
+    fi
+done
 PATH="$out/tools" "$LEANFRAN_CLI" --lang go status
 expect_failure() {
     local expected=$1 status=0
