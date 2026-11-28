@@ -264,4 +264,29 @@ scope b B one
 expect 0 --lang fake-byte status
 contains out 'b.one [refines]: proved'
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, the lock and two scopes in one root passed"
+mkdir -p "$work/common/fake" "$work/common/lean/Proofs"
+cd "$work/common"
+write_scan a1 "$alias" '' "$double"
+cat >fake/translate.json <<'JSON'
+{"format": 1,
+ "modules": [{"module": "FakeModel.Double", "path": "FakeModel/Double.lean",
+   "text": "import FakeBlocks.Alpha\n\ndef FakeModel.double (n : Nat) : Nat := n + n + alpha\n", "functions": ["fake.double"]}],
+ "aggregates": [{"module": "FakeModel.All", "path": "FakeModel/All.lean", "text": "import FakeModel.Double\n"}],
+ "functions": [{"id": "fake.double", "model": "FakeModel.double", "dependencies": []}]}
+JSON
+printf 'import FakeModel.All\n\ntheorem double_refines : True := trivial\n' >lean/Proofs/Double.lean
+LEANFRAN_FAKE_INPUT="$work/translate-common.json" expect 0 --lang fake-common check
+contains err 'leanfran: skipped FakeBlocks.Alpha.skip: fake'
+for file in gen/alpha.txt gen/beta.txt gen/alias.txt; do
+    test -f "$file" || fail "$file was not placed from a shared job"
+done
+grep -Eq '"summary": *\{"fake": *1\}' "$work/translate-common.json" || fail 'translate did not receive the data of the summary'
+write_scan a2 "$alias" "$failing"
+expect 254 --lang fake-common sync
+contains err 'delta: cannot generate delta'
+write_scan a2 "$alias" "${failing/\"fail\"/\"file\"}"
+expect 255 --lang fake-common sync
+contains err "job 2: unknown key 'file'"
+contains err 'module generate exited with 252'
+
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, shared jobs and summaries, the lock and two scopes in one root passed"
