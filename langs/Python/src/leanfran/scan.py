@@ -261,9 +261,10 @@ def function_labels(spec, hints):
     return labels
 
 
-def source_hash(fn):
+def source_hash(fn, registry):
     src = textwrap.dedent(inspect.getsource(fn))
-    return hashlib.sha256(ast.dump(ast.parse(src)).encode()).hexdigest()
+    text = json.dumps({"blocks": registry, "source": ast.dump(ast.parse(src))}, sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def hints_of(fn):
@@ -404,7 +405,7 @@ def scan(root, pkg_dir):
             {
                 "id": s.qualname,
                 "labels": function_labels(s, hints_of(fn)),
-                "hash": source_hash(fn),
+                "hash": source_hash(fn, registry),
                 "origin": {
                     "file": relative(root, fn.__code__.co_filename),
                     "line": fn.__code__.co_firstlineno,
@@ -414,9 +415,7 @@ def scan(root, pkg_dir):
             }
         )
 
-    proof_inputs = hashlib.sha256(
-        json.dumps({"blocks": registry, "translator": translator_sources()}, sort_keys=True).encode()
-    ).hexdigest()
+    proof_inputs = hashlib.sha256(json.dumps({"translator": translator_sources()}, sort_keys=True).encode()).hexdigest()
 
     return {
         "format": 1,

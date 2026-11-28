@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "example.com/verified-clamp.Clamp",
+          "source": "clamp.go",
           "hash": "80b65f14e29cc447269e42bf0040756ecb3d9e8bbeae43d7b2793e76a43fddb7",
           "model": "LeanGoModel.B6578616d706c652e636f6d2f76657269666965642d636c616d70.Clamp",
           "dependencies": [],

@@ -71,6 +71,68 @@ def test_removed_block(two):
     assert [b["name"] for b in manifest(two)["blocks"]] == ["b.m:m"]
 
 
+SPEC = 'from leanfran import lean\n\nspec = lean("spec", r"""\ndef firstOr (xs : List Int) (d : Int) : Int := xs.headD d\n""")\n'
+
+CALC = (
+    "from {pkg}.spec import spec\nfrom leanfran.verify import model\n\n\n@model(refines=spec.firstOr)\n"
+    "def first_or(xs: list[int], d: int) -> int:\n    if len(xs) == 0:\n        return d\n    return xs[0]\n"
+)
+
+PROOF = """import LeanPythonModel.{pkg}.calc
+
+open LeanPythonEmbed.{pkg}.spec.spec
+
+namespace LeanPythonModel.«{pkg}».«calc»
+
+theorem first_or.proof.refines : first_or.obligation.refines := by
+  intro xs d
+  cases xs with
+  | nil => rfl
+  | cons h t =>
+    simp [first_or, Py.getItem, Py.len, firstOr]
+    rfl
+
+end LeanPythonModel.«{pkg}».«calc»
+"""
+
+
+def verified(root, pkg):
+    (root / pkg).mkdir()
+    (root / pkg / "__init__.py").write_text("")
+    (root / pkg / "spec.py").write_text(SPEC)
+    (root / pkg / "calc.py").write_text(CALC.format(pkg=pkg))
+    (root / "lean/Proofs").mkdir(parents=True, exist_ok=True)
+    (root / "lean/Proofs" / f"{pkg.upper()}.lean").write_text(PROOF.format(pkg=pkg))
+
+
+def test_packages_share_the_lock(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "two"\nversion = "0"\n')
+    env = {"PYTHONPATH": str(tmp_path)}
+    for pkg in ("a", "b"):
+        verified(tmp_path, pkg)
+    for pkg in ("a", "b"):
+        r = run(["check", "--package", pkg, "--require", "proved"], tmp_path, env)
+        assert (r.returncode, r.stdout) == (0, f"{pkg}.calc:first_or [refines]: proved\n"), r.stderr
+        assert "error" not in r.stderr, r.stderr
+    lock = json.loads((tmp_path / "leanfran.lock").read_text())["languages"]["python"]
+    assert [(f["id"], f["source"]) for f in lock["functions"]] == [
+        ("a.calc:first_or", "a/calc.py"),
+        ("b.calc:first_or", "b/calc.py"),
+    ]
+    for pkg in ("a", "b"):
+        r = run(["status", "--package", pkg, "--require", "proved"], tmp_path, env)
+        assert (r.returncode, r.stdout) == (0, f"{pkg}.calc:first_or [refines]: proved\n"), r.stderr
+    r = run(["check", "--package", "a", "--require", "proved"], tmp_path, env)
+    assert r.returncode == 0, r.stderr
+    r = run(["status", "--package", "b", "--require", "proved"], tmp_path, env)
+    assert (r.returncode, r.stdout) == (0, "b.calc:first_or [refines]: proved\n"), r.stderr
+    (tmp_path / "a/calc.py").write_text("")
+    r = run(["status", "--package", "a"], tmp_path, env)
+    assert (r.returncode, r.stdout) == (1, "a.calc:first_or: removed\n"), r.stderr
+    r = run(["status", "--package", "b"], tmp_path, env)
+    assert (r.returncode, r.stdout) == (0, "b.calc:first_or [refines]: proved\n"), r.stderr
+
+
 def test_old_layout(tmp_path):
     d = tmp_path / "p"
     shutil.copytree(ROOT / "tests/embed", d)

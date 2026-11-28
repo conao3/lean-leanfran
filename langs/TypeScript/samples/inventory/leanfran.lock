@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "src/stock.ts:discard",
+          "source": "src/stock.ts",
           "hash": "e998389f3757df02d63ab30868538634948abbc1661d8ca0f08f6475a3e54368",
           "model": "LeanTsModel.stock.discard",
           "dependencies": [],
@@ -35,6 +36,7 @@
         },
         {
           "id": "src/stock.ts:restock",
+          "source": "src/stock.ts",
           "hash": "ff5d2753655e9cd6c2500a60e9483d811ad68e5827f471f9cf8e123f980de20c",
           "model": "LeanTsModel.stock.restock",
           "dependencies": [],
@@ -58,6 +60,7 @@
         },
         {
           "id": "src/stock.ts:total",
+          "source": "src/stock.ts",
           "hash": "d9b9b0352618c53a09751a0309da51379d79f6e4ddbab1d9125b1271163ee8fd",
           "model": "LeanTsModel.stock.total",
           "dependencies": [],

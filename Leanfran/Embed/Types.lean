@@ -269,6 +269,7 @@ structure LockObligation where
 
 structure LockFunction where
   id : String
+  source : String
   hash : String
   model : String
   dependencies : Array String := #[]

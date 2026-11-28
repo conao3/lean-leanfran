@@ -12,6 +12,7 @@
       "functions": [
         {
           "id": "src/dist.ts:distance",
+          "source": "src/dist.ts",
           "hash": "76cc7726c29f4252b3bfd11c1d7b42d435f517c4b12c59db678b12a1ccc579f6",
           "model": "LeanTsModel.dist.distance",
           "dependencies": [],

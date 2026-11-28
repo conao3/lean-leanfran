@@ -261,12 +261,18 @@ A function that cannot be translated also prints
 an obligation is not `proved`. It writes the results to `leanfran.lock` next to `pyproject.toml`;
 commit the lock with the manifest.
 
+The packages under one `pyproject.toml` share the lock. Each function row records its source file, and its
+hash covers its source and the blocks of its package. `check --package <dir>` rewrites the functions of `<dir>`
+and keeps those of the other packages. Import the model modules of the function's own package in each proof
+file (`import LeanPythonModel.<module>`); `check` of one package skips the proof files that import the models
+of another package.
+
 `leanfran --lang python status` runs without Lean and Lake. It compares the blocks with the manifest
 and checks that the generated files exist, then compares the functions with the lock. It prints
 `<block>: stale`, `<block>: missing <path>` and `<block>: removed` for blocks
 (`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
 `_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
-blocks or proofs changed and `<id>: removed` for a locked function without `@model`. It prints no
+blocks or proofs changed and `<id>: removed` for a locked function of the package without `@model`. It prints no
 row for a fresh block. `status` exits 1 when it prints a block row or a `stale` or `removed`
 function, and with `--require proved` when an obligation is not `proved`. It hashes with
 `sha256sum` (`shasum` on macOS), so that command must be on `PATH`.
