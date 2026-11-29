@@ -137,13 +137,13 @@ end LeanPhpModel.App.Calc
 
 | State | Meaning |
 | --- | --- |
-| `proved` | The theorem's type is definitionally equal to the obligation and its axioms are limited to `propext`, `Quot.sound`, and `Classical.choice`. |
+| `proved` | The theorem's type is definitionally equal to the obligation, the kernel accepts the theorem and every declaration outside the Lean toolchain that it or the obligation uses, and its axioms are limited to `propext`, `Quot.sound`, and `Classical.choice`. |
 | `sorry` | The proof depends on `sorryAx`. |
 | `axioms` | The proof depends on an axiom outside the allowed set. |
-| `failed` | A proof file declares the expected proof but fails to build. |
+| `failed` | A proof file declares the expected proof but fails to build, or the kernel rejects the proof or a declaration it uses. |
 | `missing` | The expected theorem is absent from the built proof modules. |
 | `mismatch` | The theorem's type differs from the obligation. |
-| `unextracted` | The translator or Lean could not produce the obligation. |
+| `unextracted` | The translator or Lean could not produce the obligation, or the translated definition uses an instance on standard types from another module. |
 
 `check` and `status` print `<id> [<label>]: <state>` lines, where `<id>` is the namespaced function or method name such as `App\Calc\clamp`. An unextracted function also prints `<file>:<line>:<column>: unextracted <id>: <reason>` to standard error. `check` exits 1 if any obligation is `unextracted` or `failed`, and with `--require proved` if any obligation has a state other than `proved`. `status` runs without Lean, parses the model source using the same PHP parser, and compares the lock with the current model bodies, the Lean blocks, the translator sources and the proof files. It reports a function as `stale` when its saved result is missing or one of these inputs or a function it calls has changed, and a locked function without `#[Model]` as `<id>: removed`. Stale outputs, stale proof results and saved `unextracted` or `failed` states produce exit 1. The other fresh saved states give a successful `status`, unless `--require proved` is given.
 
