@@ -12,7 +12,7 @@ test:
 	for s in $(STEPS) $(SAMPLES); do ./run.sh $$s || exit 1; done
 
 verify:
-	for s in $(VERIFY); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript check --package . --require proved) || exit 1; done
+	for s in $(VERIFY); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript check --require proved) || exit 1; done
 
 status:
-	for s in $(SYNCED); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript status --package .) || exit 1; done
+	for s in $(SYNCED); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript status) || exit 1; done

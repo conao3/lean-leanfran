@@ -1,7 +1,9 @@
 import Lean
 import LeanTs.EmitTs
+import Leanfran.Names
 
 open Lean Meta Lean.IR
+open Leanfran (componentString sanitize stripName)
 
 namespace LeanTs
 
@@ -12,13 +14,6 @@ def tsReserved : List String :=
    "typeof", "var", "void", "while", "with", "yield", "let", "static", "implements", "interface",
    "package", "private", "protected", "public", "await", "arguments", "eval", "undefined", "NaN",
    "Infinity", "L"]
-
-def sanitize (s : String) : String :=
-  s.foldl (fun acc c => acc ++ match c with
-    | '?' => "_q"
-    | '!' => "_bang"
-    | '\'' => "_prime"
-    | c => if (c.isAlphanum && c.toNat < 128) || c == '_' then c.toString else "_") ""
 
 def tsIdent (s : String) : String :=
   if s.isEmpty then "_"
@@ -45,14 +40,6 @@ def namespaceIdent (s : String) : String :=
     | [] => ""
     | p :: ps => p ++ String.join (ps.map String.capitalize)
 
-def componentString : Name → String
-  | .str _ s => s
-  | .num _ n => toString n
-  | .anonymous => ""
-
-def stripName (strip n : Name) : Name :=
-  if strip != .anonymous && strip.isPrefixOf n && strip != n then n.replacePrefix strip .anonymous else n
-
 def tsPath (strip n : Name) : Array String :=
   let cs := (stripName strip n).components.toArray.map componentString
   match cs.back? with
@@ -71,11 +58,6 @@ def isJsIdent (s : String) : Bool :=
   | c :: cs =>
     let start (c : Char) := (c.isAlpha && c.toNat < 128) || c == '_' || c == '$'
     start c && cs.all fun c => start c || (c.isDigit && c.toNat < 128)
-
-def Settings.check (s : Settings) : Except String Unit := do
-  unless isJsIdent s.tagKey do throw s!"tagKey must be a JavaScript identifier (got {s.tagKey.quote})"
-  unless s.option == "null" || s.option == "undefined" do
-    throw s!"option must be \"null\" or \"undefined\" (got {s.option.quote})"
 
 inductive Desc where
   | nat | int | bool | char | string | float | float32 | unit

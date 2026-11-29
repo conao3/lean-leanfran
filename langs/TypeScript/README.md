@@ -35,10 +35,10 @@ arith.double(21n) // 42n
 Generate modules from the package root:
 
 ```sh
-leanfran --lang typescript sync --package .
+leanfran --lang typescript sync
 ```
 
-Commit `src/_lean/` and `leanfran.manifest.json`; `sync` writes `.leanfran/.gitignore`, which ignores `.leanfran/typescript/` and `.leanfran/lock`. Run sync again when you change a block; `leanfran --lang typescript status --package .` checks whether generated code is current without Lean, prints `src/arith.ts:arith: stale` for a changed block and exits with 1.
+Commit `src/_lean/` and `leanfran.manifest.json`; `sync` writes `.leanfran/.gitignore`, which ignores `.leanfran/typescript/` and `.leanfran/lock`. Run sync again when you change a block; `leanfran --lang typescript status` checks whether generated code is current without Lean, prints `src/arith.ts:arith: stale` for a changed block and exits with 1.
 
 ## Next steps
 

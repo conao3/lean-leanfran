@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#typescript -c make check`.
 
-.PHONY: install build pack gen-externs externs-check test test-public test-generate fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture test-verify samples bench check
+.PHONY: install build pack gen-externs externs-check test test-public test-generate check-cli fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture test-verify samples bench check
 
 LEANFRAN := ../../.lake/build/bin/leanfran --lang typescript
 
@@ -35,6 +35,9 @@ test-public: build
 test-generate: build pack
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran typescript
 
+check-cli: build pack
+	../../maint/test-host.sh ../../.lake/build/bin/leanfran typescript
+
 # Type-check and lint every module the diff-test generated (test-out/ is gitignored, so it is passed explicitly).
 typecheck-generated: test test-public fuzz
 	vp lint $$(find test-out -name '*.ts' -not -path 'test-out/embed/*' -not -path 'test-out/project/*' -not -path 'test-out/verify/*')
@@ -47,12 +50,12 @@ embed-links: install
 
 # Regenerate the committed modules of the embedding fixture.
 embed-fixture: build pack embed-links
-	$(LEANFRAN) sync --package test/embed/app
+	$(LEANFRAN) sync --dir test/embed/app
 
 # The committed modules of the embedding fixture are fresh (without running Lake).
 status: build pack embed-links verify-links
-	$(LEANFRAN) status --package test/embed/app
-	$(LEANFRAN) status --package test/verify/app
+	$(LEANFRAN) status --dir test/embed/app
+	$(LEANFRAN) status --dir test/verify/app
 
 test-embed: build pack
 	vp test test/embed.test.ts
@@ -63,7 +66,7 @@ verify-links: install
 	ln -sfn ../../../../node_modules/zod test/verify/app/node_modules/zod
 
 verify-fixture: build pack verify-links
-	$(LEANFRAN) check --package test/verify/app
+	$(LEANFRAN) check --dir test/verify/app
 
 test-verify: build pack
 	test/verify/test.sh
@@ -87,5 +90,5 @@ format-check: install
 	treefmt --ci
 	vp fmt --check
 
-check: format-check externs-check test test-public test-generate fuzz typecheck-generated status build pack verify-links test-verify samples
+check: format-check externs-check test test-public test-generate check-cli fuzz typecheck-generated status build pack verify-links test-verify samples
 	vp run check

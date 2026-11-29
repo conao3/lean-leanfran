@@ -9,6 +9,10 @@ defaultTargets = ["LeanTs"]
 name = "LeanTs"
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanTsLib"
 srcDir = "src/lean"
 

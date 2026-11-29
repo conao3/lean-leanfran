@@ -14,7 +14,7 @@ gen=(../../.lake/build/bin/leanfran --lang typescript module generate --module-n
 ../../.lake/build/bin/leanfran --lang typescript module generate --module-name LeanTsTest.TsModel --search-path .lake/build/lib/lean \
   --runtime-path ../src/runtime/index.ts --output-file test-out/ts-model.ts --output json > test-out/ts-model.summary.json
 set +e
-"${gen[@]}" --output-file test-out/public-clash.ts --tag-key amount 2> test-out/public-clash.stderr
+"${gen[@]}" --output-file test-out/public-clash.ts --tag-key amount > test-out/public-clash.summary.json
 echo $? > test-out/public-clash.status
 "${gen[@]}" --output-file test-out/public-badkey.ts --tag-key not-an-identifier 2> test-out/public-badkey.stderr
 echo $? > test-out/public-badkey.status

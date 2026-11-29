@@ -15,7 +15,7 @@ def mismatch (package version install : String) (found : Option String) : Failur
 def environment (ctx : Context) (version generatorVersion : String) : Array (String × Option String) := #[
   ("LEANFRAN_CLI", some ctx.app.toString), ("LEANFRAN_VERSION", some version),
   ("LEANFRAN_GENERATOR_VERSION", some generatorVersion), ("LEANFRAN_LEAN_VERSION", some Lean.versionString),
-  ("LEANFRAN_PYTHON_AUTO_SYNC", some "0"), ("LEANFRAN_TS_AUTO_SYNC", some "0"),
+  ("LEANFRAN_PYTHON_AUTO_SYNC", some "0"), ("LEANFRAN_AUTO_SYNC", some "0"),
   ("PYTHONDONTWRITEBYTECODE", some "1")]
 
 def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ctx : Context) (command : String)
@@ -58,5 +58,15 @@ def scan (launch : Launch) (version generatorVersion : String) (ctx : Context) :
 def translate (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)
     (input : TranslateInput) : IO (Except Failure Translation) :=
   call launch version generatorVersion ctx "translate" #["--root", ctx.root.toString] (some (toJson input).compress)
+
+def scanInput (launch : Launch) (version generatorVersion : String) (ctx : Context) :
+    IO (Except Failure (Scan × Unit)) := do
+  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString)]
+  return (·, ()) <$> (← call launch version generatorVersion ctx "scan" #[] (some input.compress))
+
+def translateInput (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)
+    (input : TranslateInput) : IO (Except Failure Translation) :=
+  let input := (toJson input).setObjVal! "root" (toJson ctx.root.toString)
+  call launch version generatorVersion ctx "translate" #[] (some input.compress)
 
 end Leanfran.Embed.Host
