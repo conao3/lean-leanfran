@@ -85,7 +85,7 @@
             (catch clojure.lang.ExceptionInfo e e))]
     (t/is (some? e))
     (t/is (re-find #"Lean rejected deflean wrong" (ex-message e)))
-    (t/is (re-find #"deflean wrong:1:" (ex-message e)))
+    (t/is (re-find #"(?m)^NO_SOURCE_FILE:1:1: error: \(lean block leanfran\.core-test/wrong, Lean 1:\d+\) \S" (ex-message e)))
     (t/is (re-find #"1 \| theorem bad : \(\(1 \+ 1\) = 3\)" (ex-message e)))))
 
 
@@ -146,7 +146,7 @@
                                           (theorem bad [] (= (+ 1 1) 3) (by decide))))
             nil
             (catch clojure.lang.Compiler$CompilerException e (ex-cause e)))]
-    (t/is (re-find #"NO_SOURCE_\w+:\d+: deflean bad-line:3:" (ex-message e)))))
+    (t/is (re-find #"(?m)^NO_SOURCE_\w+:\d+:43: error: \(lean block [^ /]+/bad-line, Lean 3:\d+\) \S" (ex-message e)))))
 
 
 (t/deftest unexportable-definitions-are-reported
@@ -157,16 +157,46 @@
                                     (def my-member
                                       [(implicit α Type) (inst (BEq α)) x α xs (List α)] Bool
                                       (.contains xs x)))))
-    (t/is (re-find #"deflean poly-skip: skipped .*myMember" (str err)))))
+    (t/is (re-find #"(?m)^leanfran: skipped \S+\.PolySkip\.myMember: " (str err)))))
+
+
+(defn- leanfran
+  [& args]
+  (apply clojure.java.shell/sh (or (System/getenv "LEANFRAN_CLI") "leanfran") args))
+
+
+(t/deftest the-library-and-the-compiler-have-the-same-generator-version
+  (t/is (= (str lean/generator-version "\n") (:out (leanfran "--lang" "clojure" "--generator-version")))))
+
+
+(t/deftest another-generator-version-is-rejected
+  (with-redefs [lean/generator-version "0"
+                lean/cli-checked (atom false)]
+    (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"^leanfran: \S+ generates code of version \d+; this library needs version 0\."
+            (#'lean/check-cli!)))))
+
+
+(t/deftest deflean-runs-the-lake-of-LAKE
+  (let [getenv (fn [value] (fn [name] (if (= name "LAKE") value (System/getenv name))))
+        lake (io/file "test-out/lake")]
+    (io/make-parents lake)
+    (spit lake "#!/bin/sh\necho lake of the test: $* >&2\nexit 3\n")
+    (.setExecutable lake true)
+    (with-redefs [lean/env (getenv "test-out/lake")]
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"lake of the test: build LeanCljEmbed\.Leanfran\.CoreTest\.LakeOfTheTest"
+              (lean/expand 'leanfran.core-test 'lake-of-the-test {} (str "def k : Nat := " (System/nanoTime))))))
+    (with-redefs [lean/env (getenv "lake-of-the-test")]
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"`lake-of-the-test` was not found on PATH"
+              (#'lean/lake-exe))))))
 
 
 (t/deftest the-cli-generates-a-lake-project
-  (let [out "test-out/project"
-        {:keys [exit err]} (clojure.java.shell/sh (or (System/getenv "LEANFRAN_CLI") "leanfran")
-                                                  "--lang" "clojure" "project" "generate"
-                                                  "--lake-dir" "samples/roman-numerals/lean"
-                                                  "--namespace-prefix" "gen"
-                                                  "--output-dir" out)]
-    (t/is (zero? exit) err)
+  (let [out (io/file "test-out/project")]
+    (.mkdirs out)
+    (spit (io/file out "leanfran.toml")
+          (str "[[generate]]\nlang = \"clojure\"\nlake-dir = \"../../samples/roman-numerals/lean\"\n"
+               "out-dir = \".\"\npath = \"gen\"\nmodules = [\"Roman\"]\n"))
+    (let [{:keys [exit err]} (leanfran "generate" "--dir" (str out))]
+      (t/is (zero? exit) err))
     (load-file (str out "/gen/roman.clj"))
     (t/is (= "MCMXCIV" ((resolve 'gen.roman/to-roman) 1994)))))

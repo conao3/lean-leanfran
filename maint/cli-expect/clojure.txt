@@ -1,0 +1,31 @@
+# leanfran --lang clojure. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang clojure <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang clojure <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang clojure <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	help	stderr	252	leanfran: unknown command 'help'
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module	stderr	252	leanfran: unknown command 'module'
+leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
+leanfran	project generate	stderr	252	leanfran: unknown command 'project'
+leanfran	module generate-namespace	stderr	252	leanfran: unknown command 'module generate-namespace'
+leanfran	obligations check	stderr	252	leanfran: unknown command 'obligations'
+leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+leanfran	module generate --help	stdout	0	usage: leanfran --lang clojure module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang clojure module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name A	stderr	252	leanfran: --clojure-namespace is required
+leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
+leanfran	module generate --strip-namespace A	stderr	252	leanfran: unknown option '--strip-namespace' for module generate
+leanfran	module generate --no-forms-only	stderr	252	leanfran: unknown option '--no-forms-only' for module generate
+leanfran	module generate --type-module A=b	stderr	252	leanfran: unknown option '--type-module' for module generate
+leanfran	module generate --lake-dir .	stderr	252	leanfran: unknown option '--lake-dir' for module generate
+leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
+leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: duplicate option '--module-name'
+leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
+leanfran	module generate --batch a.json --clojure-namespace a	stderr	252	leanfran: '--clojure-namespace' cannot be used with '--batch'
+leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --module-name Missing --clojure-namespace missing	stderr	254	leanfran: no .olean for Missing in the search path

@@ -147,7 +147,7 @@ def bindingsOf (e : Entry) (m : Module) : Array (Name × String) := Id.run do
     if a.1.components.length == b.1.components.length then a.1.toString < b.1.toString
     else a.1.components.length > b.1.components.length
 
-/-- The source file of the namespace of a module of a Clojure table, as `project generate` writes it. -/
+/-- The source file of the namespace of a module of a Clojure table. -/
 def cljFile (e : Entry) (m : Module) : FilePath :=
   e.outDir / LeanClj.Cli.namespacePath (target e.lang e.path m.output)
 
@@ -175,7 +175,7 @@ def commonJob (e : Entry) (m : Module) : Json :=
 def job (e : Entry) (m : Module) : Json :=
   let bind := bindingsOf e m
   let path := target e.lang e.path m.output
-  if e.lang == "rust" then commonJob e m else
+  if e.lang == "rust" || e.lang == "clojure" then commonJob e m else
   Json.mkObj <| [("module", toJson m.name.toString), ("type_group", toJson e.index)] ++ match e.lang with
   | "python" | "typescript" =>
     let outputFile := e.outDir / s!"{m.output}{if e.lang == "python" then ".py" else ".ts"}"
@@ -196,7 +196,7 @@ def commonSummaries (stdout : String) : Except String (Array Json) :=
 
 def summariesOf (lang stdout : String) : Except String (Array Json) :=
   match lang with
-  | "rust" => commonSummaries stdout
+  | "rust" | "clojure" => commonSummaries stdout
   | _ => Json.parse stdout >>= (·.getArr?)
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do
@@ -287,31 +287,6 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
     let pkg ← match ← package lake lakeDir mine with
       | .ok pkg => pure pkg
       | .error e => return ← fail 255 e
-    for e in mine.filter (·.lang == "clojure") do
-      let modules ← match expand e pkg.built with
-        | .ok modules => pure modules
-        | .error message => return ← fail 252 s!"[[generate]] {e.index}: {message}"
-      for m in modules do
-        let ns := target e.lang e.path m.output
-        let file := cljFile e m
-        let child ← IO.Process.output {
-          cmd := self.toString
-          args := #["--lang", "clojure", "module", "generate-namespace", "--module-name", m.name.toString,
-            "--namespace", ns, "--output-file", file.toString, "--output", o.output, "--search-path"] ++ pkg.searchPath
-          cwd := root
-          env := #[("LEAN_SYSROOT", some pkg.sysroot)] }
-        IO.eprint child.stderr
-        code := max code child.exitCode
-        if o.output == "json" then
-          match Json.parse child.stdout with
-          | .ok (.obj fields) =>
-            summaries := summaries.push <| Json.mkObj ([("module", toJson m.name.toString), ("namespace", toJson ns)] ++
-              fields.toArray.toList.map fun ⟨k, v⟩ => (k, v))
-          | _ => IO.print child.stdout
-        else if child.exitCode == 0 then
-          IO.println s!"{m.name}: namespace {ns}\n  wrote {file}"
-          for line in child.stdout.splitOn "\n" do
-            unless line.isEmpty do IO.println s!"  {line}"
     for e in mine.filter (·.lang == "c") do
       let modules ← match expand e pkg.built with
         | .ok modules => pure modules
@@ -332,7 +307,7 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
           summaries := summaries.push <| Json.mkObj [("module", toJson m.name.toString), ("prefix", toJson m.output),
             ("output_dir", toJson dir.toString)]
         else IO.println s!"{m.name}: prefix {m.output}\n  wrote {dir}"
-    for lang in (languages.erase "clojure").erase "c" do
+    for lang in languages.erase "c" do
       let mut jobs : Array Json := #[]
       let mut rustDirs : Array (FilePath × Array Module) := #[]
       for e in mine.filter (·.lang == lang) do

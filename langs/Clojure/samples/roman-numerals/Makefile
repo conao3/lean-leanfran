@@ -11,7 +11,7 @@ leanfran:
 .PHONY: generate
 generate: leanfran
 	cd lean && lake build
-	$(LEANFRAN_CLI) --lang clojure module generate-namespace --module-name Roman --namespace roman.core \
+	$(LEANFRAN_CLI) --lang clojure module generate --module-name Roman --clojure-namespace roman.core \
 	  --search-path lean/.lake/build/lib/lean --output-file src/roman/core.clj --output text
 	cljstyle fix src/roman/core.clj
 

@@ -7,8 +7,8 @@ ulimit -s 65536
 lake --dir ../.. build leanfran
 lake build oracle LeanCljTest
 mkdir -p test-out/leanfran_test
-../../.lake/build/bin/leanfran --lang clojure module generate-namespace \
-  --module-name LeanCljTest.Vectors --namespace leanfran-test.vectors \
+../../.lake/build/bin/leanfran --lang clojure module generate \
+  --module-name LeanCljTest.Vectors --clojure-namespace leanfran-test.vectors \
   --roots LeanCljTest.Vectors.report --search-path .lake/build/lib/lean \
   --output-file test-out/leanfran_test/vectors.clj --output text
 .lake/build/bin/oracle > test-out/oracle.txt
