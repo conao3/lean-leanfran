@@ -230,7 +230,7 @@ grep -F '"files": ["native/clamp/generated/clamp.h"]' "$nested/leanfran.manifest
 make --no-print-directory -s -f "$native/generated/leanfran.mk" leanfran-model-test
 eval 'cc -std=c11 -Wall -Wextra -Werror "$native/src/main.c" "$native/src/clamp.c" -o "$scratch/nested-consumer" '"$(
     PKG_CONFIG_PATH="$native/generated" pkg-config --cflags --libs leanfran)"
-rm "$native/generated/leanfran_model_test"
+rm -rf "$native/generated/leanfran_model_test" "$native/generated/leanfran_model_test.dSYM"
 "$scratch/nested-consumer" | grep -Fx 'clamp(0, 10, 12) = 10, spec 10'
 
 generator=$("$compiler" --lang c --generator-version)
