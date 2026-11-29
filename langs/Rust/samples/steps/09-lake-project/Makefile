@@ -10,7 +10,7 @@ leanfran:
 # Check the Lean library (proofs included) and regenerate src/generated/.
 .PHONY: generate
 generate: leanfran
-	$(LEANFRAN) --lang rust project generate --lake-dir lean --output-dir src/generated --output text
+	$(LEANFRAN) generate
 	rustfmt --edition 2021 src/generated/mod.rs
 
 .PHONY: test

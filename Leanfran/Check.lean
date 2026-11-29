@@ -162,18 +162,25 @@ def options : Array Cli.Opt := #[
    description := "JSON array of {\"model\": <Lean name>, \"label\": <label>}."},
   {name := "--search-path", arity := .many, metavar := "<dir>", description := "More .olean search directories."}]
 
-def run (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UInt32 := do
-  let modules ← match (parsed.many "--modules").mapM (Module.optionName "--modules") with
-    | .ok modules => pure modules
-    | .error message => return ← Cli.Exit.usageError s!"leanfran --lang {lang} obligations check" message
-  let refs ← match ← readRefs (parsed.getD "--obligations" "") with
+def check (policy : Policy) (obligations : String) (modules : Array Name) (searchPath : Array FilePath)
+    (sysroot? : Option FilePath := none) : IO UInt32 := do
+  let refs ← match ← readRefs obligations with
     | .ok refs => pure refs
     | .error (code, message) => return ← Cli.Exit.fail code message
-  match ← Module.importAll ((parsed.many "--search-path").map FilePath.mk) modules with
+  match ← Module.importAll searchPath modules (sysroot? := sysroot?) with
   | .error module => Cli.Exit.fail Cli.Exit.content (Module.missingOlean module)
   | .ok env =>
-    IO.println (toJson (← judgeAll policy (← findSysroot) env refs)).compress
+    IO.println (toJson (← judgeAll policy (← sysroot?.getDM findSysroot) env refs)).compress
     return Cli.Exit.ok
+
+def moduleNames (parsed : Cli.Parsed) : Except String (Array Name) :=
+  (parsed.many "--modules").mapM (Module.optionName "--modules")
+
+def run (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UInt32 := do
+  match moduleNames parsed with
+  | .ok modules =>
+    check policy (parsed.getD "--obligations" "") modules ((parsed.many "--search-path").map FilePath.mk)
+  | .error message => Cli.Exit.usageError s!"leanfran --lang {lang} obligations check" message
 
 def command (lang : String) (policy : Policy) : Cli.Command := {
   name := "obligations check"

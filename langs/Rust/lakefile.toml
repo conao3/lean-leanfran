@@ -5,6 +5,10 @@ defaultTargets = ["LeanRust"]
 name = "LeanRust"
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanRustTest"
 
 [[lean_exe]]

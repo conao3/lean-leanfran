@@ -1,9 +1,9 @@
 # 09-lake-project
 
 A lake project instead of a `lean!` block: [`lean/`](lean) is an ordinary Lean library with the
-modules `Stats.Mean` and `Stats.Median`, and `leanfran --lang rust project generate` writes a Rust module
-per Lean module to [`src/generated/`](src/generated), which is committed. Building the crate
-needs no Lean.
+modules `Stats.Mean` and `Stats.Median`, and `leanfran generate` writes a Rust module per Lean module
+of [`leanfran.toml`](leanfran.toml) to [`src/generated/`](src/generated), which is committed. Building
+the crate needs no Lean.
 
 ```
 make generate   # lake build (the proofs included), then the Rust modules

@@ -11,9 +11,9 @@ def missingOlean (module : Name) : String :=
 def distinct (modules : Array Name) : Array Name :=
   modules.foldl (fun out m => if out.contains m then out else out.push m) #[]
 
-def importAll (searchPath : Array FilePath) (modules : Array Name) (loadExts := true) :
-    IO (Except Name Environment) := do
-  initSearchPath (← findSysroot) searchPath.toList
+def importAll (searchPath : Array FilePath) (modules : Array Name) (loadExts := true)
+    (sysroot? : Option FilePath := none) : IO (Except Name Environment) := do
+  initSearchPath (← sysroot?.getDM findSysroot) searchPath.toList
   let path ← searchPathRef.get
   let modules := distinct modules
   for m in modules do
