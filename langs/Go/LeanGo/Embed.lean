@@ -49,11 +49,6 @@ def launch (version : String) : Host.Launch := fun ctx => do
           return .error (Host.mismatch goModule version s!"go get -tool {tool}@v{version}" found)
     return .ok ("go", #["-C", (moduleDir ctx).toString, "tool", tool])
 
-def translate (version generatorVersion : String) (ctx : Context) (_ : Unit) (input : TranslateInput) :
-    IO (Except Failure Translation) :=
-  let input := (toJson input).setObjVal! "root" (toJson ctx.root.toString)
-  Host.call (launch version) version generatorVersion ctx "translate" (input.setObjVal! "config" ctx.settings.config)
-
 def goQuote (text : String) : String :=
   "\"" ++ String.join (text.toList.map fun
     | '"' => "\\\""
@@ -183,7 +178,7 @@ def backend (version generatorVersion : String) : Backend := {
   lang := "go", generatorVersion, State := Unit
   projectFile? := some "go.mod", ready
   scan := Host.scan (launch version) version generatorVersion
-  translate := translate version generatorVersion
+  translate := Host.translate (launch version) version generatorVersion
   lakefile, supportFiles := #[{path := "LeanGoLib/Go.lean", text := goLibSource}]
   ownedDirs := #["LeanGoEmbed"], verificationDir := "verification"
   generatedHeaders := #[LeanGo.generatedHeader]

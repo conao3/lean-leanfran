@@ -94,7 +94,7 @@ func Check(t *testing.T, m Model, opts ...Option) {
 			continue
 		}
 		if failure != nil {
-			t.Errorf("%s%s (seed %d, run %d)\n  input: %s%s", m.Name, failure.message, cfg.seed, trial, arguments(m.Params, input), failure.detail)
+			t.Errorf("%s%s (seed %d, run %d)\n  input: %s%s", m.Name, failure.message, cfg.seed, accepted, arguments(m.Params, input), failure.detail)
 			return
 		}
 		accepted++
