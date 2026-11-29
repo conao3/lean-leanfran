@@ -51,7 +51,7 @@ cp -R src/{Basket,Pricing,Catalog,Receipt} "$out/saved/"
 assert_status 0 sync-second env PATH="$(dirname "$compiler"):$PATH" composer lean:sync
 compare_generated
 package_cli=vendor/conao3/leanfran/bin/leanfran
-assert_status 255 package-scan php "$package_cli" scan --root "$project" --dir "$project"
+assert_status 255 package-scan php "$package_cli" scan
 grep -Fxq 'leanfran: run leanfran --lang php sync, check or status in the Composer project' "$out/package-scan.log"
 assert_status 252 bad-argument "$compiler" --lang php status --unknown
 grep -Fq "unknown option '--unknown' for status" "$out/bad-argument.log"
