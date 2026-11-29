@@ -29,7 +29,12 @@
   "The `leanfran --lang clojure --generator-version` that the library works
   with. Part of the cache key, so that cached output is regenerated when the
   generator changes."
-  "1")
+  "2")
+
+
+(def lean-version
+  "The version of Lean that the library works with. Part of the cache key."
+  "4.35.0")
 
 
 (defn- env
@@ -38,21 +43,22 @@
 
 
 (defn- project-root
-  "The nearest directory from the working directory up that holds a
-  `deps.edn`, or the working directory."
-  ^File []
-  (let [cwd (.getAbsoluteFile (io/file (System/getProperty "user.dir")))]
-    (or (first (filter #(.exists (io/file % "deps.edn")) (take-while some? (iterate #(.getParentFile ^File %) cwd))))
-        cwd)))
+  "The nearest directory from `dir` up that holds a `leanfran.toml`, or else a
+  `deps.edn`, or `dir`."
+  ^File [^File dir]
+  (let [dirs (take-while some? (iterate #(.getParentFile ^File %) dir))
+        holding (fn [name] (first (filter #(.isFile (io/file % name)) dirs)))]
+    (or (holding "leanfran.toml") (holding "deps.edn") dir)))
 
 
 (def ^:dynamic *workspace*
-  "Directory of the lake workspace and the generated-code cache: the
-  environment variable `LEANFRAN_CLOJURE_WORKSPACE`, or `.leanfran/` of the
-  project root (the nearest directory with a `deps.edn`)."
+  "Directory of the lake workspace, `workspace/`, and of the generated code,
+  `cache/`: the environment variable `LEANFRAN_CLOJURE_WORKSPACE`, or
+  `.leanfran/clojure/` of the project root (the nearest directory with a
+  `leanfran.toml`, or else with a `deps.edn`)."
   (if-let [dir (env "LEANFRAN_CLOJURE_WORKSPACE")]
     (io/file dir)
-    (io/file (project-root) ".leanfran")))
+    (io/file (project-root (.getAbsoluteFile (io/file (System/getProperty "user.dir")))) ".leanfran" "clojure")))
 
 
 (defn- camel
@@ -135,10 +141,27 @@
     (spit f content)))
 
 
+(defn- ignore-state!
+  "Add the lines that keep `dir` and the lock file out of git to the
+  `.gitignore` of the `.leanfran` that holds `dir`."
+  [^File dir]
+  (let [parent (.getParentFile (.getAbsoluteFile dir))]
+    (when (= ".leanfran" (.getName parent))
+      (let [f (io/file parent ".gitignore")
+            text (if (.exists f) (slurp f) "")
+            missing (remove (set (map str/trim (str/split-lines text))) ["/lock" (str "/" (.getName dir) "/")])]
+        (when (seq missing)
+          (spit f
+                (str (when-not (or (= "" text) (str/ends-with? text "\n")) "\n")
+                     (str/join (map #(str % "\n") missing)))
+                :append true))))))
+
+
 (defn- ensure-workspace!
   ^File []
-  (let [ws (io/file *workspace*)]
+  (let [ws (io/file *workspace* "workspace")]
     (.mkdirs ws)
+    (ignore-state! (io/file *workspace*))
     (spit-if-changed (io/file ws "lakefile.toml") lakefile)
     (doseq [[f text] clj-files] (spit-if-changed (io/file ws f) text))
     ws))
@@ -186,17 +209,37 @@
     (str (or file "NO_SOURCE_FILE") ":" (or (:line pos) 1) ":" (or (:column pos) 1))))
 
 
+(defn- diagnostic
+  "A message of Lean at `line` and `col` of the Lean source of a block."
+  [where block severity line col message]
+  (str (location where line) ": " severity ": (lean block " block ", Lean " line ":" col ")" message))
+
+
+(defn- message-pattern
+  "Matches `<severity>: <path>:<line>:<col>:<message>` in the output of lake."
+  [severity ^String path]
+  (re-pattern (str "(?m)^(" severity "): " (java.util.regex.Pattern/quote path) ":(\\d+):(\\d+):(.*)$")))
+
+
 (defn- relocate-messages
   "Rewrite `<severity>: <file>:<line>:<col>:` in Lean's output to the position
   in the Clojure source followed by the severity, the block, and the position
   in the Lean source of the block."
-  [out ^String path offset block where]
+  [out path offset block where]
   (-> out
       (str/replace #"(?m)^(✖|trace:|Some required targets|- LeanCljEmbed|error: build failed|info: leanfran-embed|info: toolchain).*\n?" "")
-      (str/replace (re-pattern (str "(?m)^(error|warning|info): " (java.util.regex.Pattern/quote path) ":(\\d+):(\\d+):"))
-                   (fn [[_ severity line col]]
-                     (let [l (- (parse-long line) offset)]
-                       (str (location where l) ": " severity ": (lean block " block ", Lean " l ":" col ")"))))))
+      (str/replace (message-pattern "error|warning|info" path)
+                   (fn [[_ severity line col message]]
+                     (diagnostic where block severity (- (parse-long line) offset) col message)))))
+
+
+(defn- sorry-notes
+  "Comment lines for the declarations of the block whose proof or value is
+  `sorry`, with positions in the Lean source of the block."
+  [out path offset]
+  (for [[_ _ line col message] (re-seq (message-pattern "warning" path) out)
+        :when (re-find #"^ declaration uses .?sorry.?" message)]
+    (str ";; warning: " (- (parse-long line) offset) ":" col ":" message)))
 
 
 (defn- numbered
@@ -209,50 +252,74 @@
 (def ^:private cli-checked (atom false))
 
 
+(defn- cli-line
+  "What the compiler `exe` prints for `option`."
+  [exe option]
+  (let [{:keys [exit out err]} (sh/sh exe "--lang" "clojure" option)]
+    (when-not (zero? exit)
+      (throw (ex-info (str "leanfran: " exe " --lang clojure " option " exited with " exit "\n" err)
+                      {:cli exe :exit exit})))
+    (str/trim out)))
+
+
 (defn- check-cli!
   "Check that the compiler generates the code that the library works with."
   []
   (when-not @cli-checked
     (let [exe (compiler-exe)
-          {:keys [exit out err]} (sh/sh exe "--lang" "clojure" "--generator-version")
-          v (str/trim out)]
-      (when-not (zero? exit)
-        (throw (ex-info (str "leanfran: " exe " --lang clojure --generator-version exited with " exit "\n" err)
-                        {:cli exe :exit exit})))
+          v (cli-line exe "--generator-version")
+          lean (second (re-find #"\(Lean (\S+)\)" (cli-line exe "--version")))]
       (when-not (= v generator-version)
         (throw (ex-info (str "leanfran: " exe " generates code of version " v
                              "; this library needs version " generator-version
                              ". Install the compiler of the same release as the library.")
                         {:cli v :library generator-version})))
+      (when-not (= lean lean-version)
+        (throw (ex-info (str "leanfran: " exe " is built with Lean " lean
+                             "; this library needs Lean " lean-version
+                             ". Install the compiler of the same release as the library.")
+                        {:cli lean :library lean-version})))
       (reset! cli-checked true))))
 
 
 (defn- generate!
-  [^File ws ns-name block module {:keys [text offset]} src where]
+  [^File ws ns-name block module {:keys [offset]} src where]
   (check-cli!)
   (let [rel (module-path module)
-        out (io/file ws "out" (str (sha256 text) ".clj"))]
-    (let [{:keys [exit] :as r} (sh! ws (lake-exe) "build" module)]
-      (when-not (zero? exit)
-        (throw (ex-info (str "leanfran: Lean rejected deflean " block "\n"
-                             (relocate-messages (str (:out r) (:err r)) rel offset (str ns-name "/" block) where)
-                             "\nLean source of the block:\n" (numbered src))
-                        {:block block :module module :exit exit}))))
-    (let [{:keys [exit err]} (sh! ws (compiler-exe)
-                                  "--lang" "clojure"
-                                  "module" "generate"
-                                  "--module-name" module
-                                  "--clojure-namespace" (str ns-name)
-                                  "--search-path" (.getAbsolutePath (io/file ws ".lake" "build" "lib" "lean"))
-                                  "--forms-only"
-                                  "--output-file" (.getAbsolutePath out)
-                                  "--output" "text")]
-      (when-not (zero? exit)
-        (throw (ex-info (str "leanfran: code generation failed for deflean " block "\n" err)
-                        {:block block :module module :exit exit})))
-      (str (str/join (for [l (str/split-lines (str err)) :when (str/starts-with? l "leanfran: skipped")]
-                       (str ";; " l "\n")))
-           (slurp out)))))
+        build (sh! ws (lake-exe) "build" module)
+        lake-out (str (:out build) (:err build))
+        _ (when-not (zero? (:exit build))
+            (throw (ex-info (str "leanfran: Lean rejected deflean " block "\n"
+                                 (relocate-messages lake-out rel offset (str ns-name "/" block) where)
+                                 "\nLean source of the block:\n" (numbered src))
+                            {:block block :module module :exit (:exit build)})))
+        {:keys [exit out err]} (sh! ws (compiler-exe)
+                                    "--lang" "clojure"
+                                    "module" "generate"
+                                    "--module-name" module
+                                    "--clojure-namespace" (str ns-name)
+                                    "--search-path" (.getAbsolutePath (io/file ws ".lake" "build" "lib" "lean"))
+                                    "--forms-only"
+                                    "--output" "text")
+        _ (when-not (zero? exit)
+            (throw (ex-info (str "leanfran: code generation failed for deflean " block "\n" err)
+                            {:block block :module module :exit exit})))
+        [header body] (str/split out #"\n" 2)]
+    (str/join (map #(str % "\n")
+                   (concat [header]
+                           (for [l (str/split-lines err) :when (str/starts-with? l "leanfran: skipped")] (str ";; " l))
+                           (sorry-notes lake-out rel offset)
+                           [body])))))
+
+
+(defn- print-notes
+  "Print the notes of the generated code `text` on the standard error."
+  [text block where]
+  (binding [*out* *err*]
+    (doseq [[_ msg] (re-seq #"(?m)^;; (leanfran: skipped .*)$" text)]
+      (println msg))
+    (doseq [[_ line col msg] (re-seq #"(?m)^;; warning: (\d+):(\d+):(.*)$" text)]
+      (println (diagnostic where block "warning" (parse-long line) col msg)))))
 
 
 (defn- read-forms
@@ -267,26 +334,25 @@
 (defn expand
   "Clojure forms for the deflean block `block` in `ns-name`, given its Lean
   source. Generated code is cached in `*workspace*`/cache under a hash of the
-  Lean module and of the deflean modules it imports. `where` locates the block
-  in its Clojure file for error messages."
+  Lean module, of the deflean modules it imports, and of the versions of Lean
+  and the generator. `where` locates the block in its Clojure file for
+  messages."
   ([ns-name block opts src] (expand ns-name block opts src {}))
   ([ns-name block opts src where]
    (let [ws (ensure-workspace!)
          module (module-name ns-name block)
          lean (lean-file module opts src)
          _ (spit-if-changed (io/file ws (module-path module)) (:text lean))
-         key (sha256 (pr-str [generator-version (sha256 (pr-str clj-files)) (str ns-name) (:text lean)
+         key (sha256 (pr-str [lean-version generator-version (sha256 (pr-str clj-files)) (str ns-name) (:text lean)
                               (embedded-sources ws (:imports opts))]))
-         cached (io/file ws "cache" (str key ".clj"))
+         cached (io/file *workspace* "cache" (str key ".clj"))
          text (if (.exists cached)
                 (slurp cached)
                 (let [t (generate! ws ns-name block module lean src where)]
                   (io/make-parents cached)
                   (spit cached t)
                   t))]
-     (doseq [[_ msg] (re-seq #"(?m)^;; (leanfran: skipped .*)$" text)]
-       (binding [*out* *err*]
-         (println msg)))
+     (print-notes text (str ns-name "/" block) where)
      (read-forms text))))
 
 
@@ -357,15 +423,19 @@
 
 
 (defn options
-  "deflean options in the namespace `ns`: `:use` of other blocks (`ns/block`,
+  "deflean options in the namespace `ns`: `:uses` of other blocks (`ns/block`,
   or `block` of the same namespace) becomes imports and opens of their
   modules, and a body that translates Clojure functions imports `Clj`."
   [ns opts body]
+  (when-let [unknown (seq (remove #{:imports :uses :opens} (keys opts)))]
+    (throw (ex-info (str "leanfran: unknown deflean option " (str/join ", " (map pr-str unknown))
+                         "; the options are :imports, :uses and :opens")
+                    {:options unknown})))
   (let [used (map (fn [b]
                     (module-name (or (some-> (namespace b) symbol) (ns-name ns)) (symbol (name b))))
-                  (:use opts))]
+                  (:uses opts))]
     (cond-> (-> opts
-                (dissoc :use)
+                (dissoc :uses)
                 (update :imports #(vec (distinct (concat % used))))
                 (update :opens #(vec (distinct (concat % used)))))
       (some translate/clojure-command? body) (-> (update :imports #(vec (distinct (cons "Clj" %))))
@@ -384,12 +454,13 @@
 
   The body is a sequence of `leanfran.dsl` commands; a string in the body is
   Lean source taken as is. An optional map before the body takes `:imports`,
-  a vector of Lean modules to import, and `:use`, a vector of other blocks
+  a vector of Lean modules to import, `:uses`, a vector of other blocks
   (`ns/block`, or `block` of this namespace) whose definitions the block
-  uses. The block becomes the Lean module returned by `module-name`, whose
-  definitions are wrapped in a namespace of the same name. Lean checks the
-  whole block, proofs included, when the macro expands; a rejected block stops
-  compilation with Lean's messages, located in this file."
+  uses, and `:opens`, a vector of Lean namespaces to open. The block becomes
+  the Lean module returned by `module-name`, whose definitions are wrapped in a
+  namespace of the same name. Lean checks the whole block, proofs included,
+  when the macro expands; a rejected block stops compilation with Lean's
+  messages, located in this file."
   [block & args]
   (let [[opts body] (if (map? (first args)) [(first args) (rest args)] [{} args])
         {:keys [source modules parts]} (render *ns* block body true)

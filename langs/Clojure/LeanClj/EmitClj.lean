@@ -1,5 +1,6 @@
 import Lean
 import LeanClj.Sx
+import Leanfran.Names
 
 /-! # leanfran: a Lean IR -> Clojure backend
 
@@ -11,6 +12,7 @@ and `isShared` always answers "shared" so that the compiler's in-place update
 branches are never taken on values that Clojure code may alias. -/
 
 open Lean Lean.IR
+open Leanfran (csimpTarget)
 
 namespace LeanClj
 
@@ -619,16 +621,6 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
       return { params, result := if io? then .io d else d }
     return { params, result := ← descOf body }
 
-/-- The function compiled code runs for `name`: the target of a `@[csimp]`
-    lemma `@name = @target` in the module of `name` or in one of `imports`,
-    or `name` itself. -/
-def csimpTarget (env : Environment) (imports : Array Name) (name : Name) : Name := Id.run do
-  for idx in (env.getModuleIdxFor? name).toArray ++ imports.filterMap env.getModuleIdx? do
-    for e in Compiler.CSimp.ext.ext.getModuleEntries env idx do
-      match e with
-      | .global e | .scoped _ e => if e.fromDeclName == name then return e.toDeclName
-  return name
-
 /-- The public function `name`, which runs `target`. A target that is an
     extern to a Clojure var is called with the Clojure arguments as they are. -/
 def emitPublic (strip : Name) (name target : Name) (module : String) (ps : Array Param) (sig : PublicSig)
@@ -657,9 +649,9 @@ structure Output where
   functions : Array Name
   externs : Array String
 
-def generate (roots : Array Name) (strip : Name) (imports : Array Name := #[]) : MetaM Output := do
+def generate (roots : Array Name) (strip : Name) : MetaM Output := do
   let env ← getEnv
-  let targets := roots.map (csimpTarget env imports)
+  let targets := roots.map (csimpTarget env)
   let decls ← match collect env (roots ++ targets) with
     | .ok ds => pure ds
     | .error e => throwError e

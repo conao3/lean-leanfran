@@ -152,6 +152,44 @@
       (t/is (not= (get-in r [:counterexample :clojure]) (get-in r [:counterexample :model]))))))
 
 
+(defn- with-env
+  [vars f]
+  (with-redefs [lean/env (fn [name] (get vars name (System/getenv name)))] (f)))
+
+
+(t/deftest check-takes-the-runs-and-the-seed-from-the-environment
+  (let [unset {"LEANFRAN_RUNS" nil "LEANFRAN_SEED" nil}
+        check (fn [vars opts]
+                (select-keys (with-env (merge unset vars) #(lt/check #'clamp opts)) [:num-tests :seed]))]
+    (t/is (= {:num-tests 200 :seed 1} (check {} {})))
+    (t/is (= {:num-tests 200 :seed 1} (check {"LEANFRAN_RUNS" "" "LEANFRAN_SEED" ""} {})))
+    (t/is (= {:num-tests 7 :seed 3} (check {"LEANFRAN_RUNS" "7" "LEANFRAN_SEED" "3"} {})))
+    (t/is (= {:num-tests 5 :seed 4} (check {"LEANFRAN_RUNS" "7" "LEANFRAN_SEED" "3"} {:num-tests 5 :seed 4})))
+    (doseq [[vars opts message] [[{"LEANFRAN_RUNS" "many"} {} #"^leanfran: LEANFRAN_RUNS must be a decimal number \(got \"many\"\)$"]
+                                 [{"LEANFRAN_SEED" "-1"} {} #"^leanfran: LEANFRAN_SEED must be a decimal number \(got \"-1\"\)$"]
+                                 [{"LEANFRAN_SEED" "99999999999999999999"} {} #"LEANFRAN_SEED must be a decimal number"]
+                                 [{"LEANFRAN_RUNS" "0"} {} #"^leanfran: the number of runs \(:num-tests or LEANFRAN_RUNS\) must be a positive integer \(got 0\)$"]
+                                 [{} {:num-tests 0} #"must be a positive integer \(got 0\)$"]]]
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo message (check vars opts))))))
+
+
+(t/deftest check-says-how-a-failure-is-reproduced
+  (with-redefs [clamp (fn [_ _ x] x)]
+    (let [unset {"LEANFRAN_RUNS" nil "LEANFRAN_SEED" nil}
+          check (fn [vars] (with-env (merge unset vars) #(lt/check #'clamp)))
+          {:keys [message counterexample] :as r} (check {})
+          {[lo hi x] :args} counterexample
+          run (dec (:num-tests r))]
+      (t/is (= (str "leanfran.typed-test/clamp: mismatch (seed 1, run " run ")\n"
+                    "  input: lo=" lo ", hi=" hi ", x=" x "\n"
+                    "  expected: " (max lo (min hi x)) ", got: " x)
+               message))
+      (t/is (= message (:message (check {}))))
+      (t/is (= message (:message (check {"LEANFRAN_RUNS" (str (inc run))}))))
+      (t/is (pos? run))
+      (t/is (:pass? (check {"LEANFRAN_RUNS" (str run)}))))))
+
+
 (lt/defn throws-on-zero
   [n Int]
   Int
@@ -161,3 +199,10 @@
 (t/deftest throws-fail-counts-exceptions
   (t/is (:pass? (lt/check #'throws-on-zero {:seed 1})))
   (t/is (not (:pass? (lt/check #'throws-on-zero {:seed 1 :throws :fail :gens {'n (gen/return 0)}})))))
+
+
+(t/deftest a-call-that-throws-is-shown-in-the-message
+  (t/is (= (str "leanfran.typed-test/throws-on-zero: mismatch (seed 1, run 0)\n"
+                "  input: n=0\n"
+                "  expected: 0, got: threw java.lang.ArithmeticException: Divide by zero")
+           (:message (lt/check #'throws-on-zero {:throws :fail :gens {'n (gen/return 0)}})))))

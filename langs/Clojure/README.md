@@ -35,7 +35,7 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 (double 21) ;=> 42
 ```
 
-`deflean` checks the block with Lean at macro expansion and caches the generated namespace in `.leanfran/cache/`. A failed proof stops compilation. You can also write blocks as Lean source strings.
+`deflean` checks the block with Lean at macro expansion and caches the generated namespace in `.leanfran/clojure/cache/`. A failed proof stops compilation. You can also write blocks as Lean source strings.
 
 ## Next steps
 
