@@ -12,7 +12,7 @@ current=$(
     sed -n 's/^  "version": "\(.*\)",$/\1/p' langs/TypeScript/package.json
     sed -n 's/.*:version "\([0-9.]*\)".*/\1/p' langs/Clojure/deps.edn
     sed -n "s/^    public const VERSION = '\([0-9.]*\)';$/\1/p" langs/PHP/src/Lean.php
-    sed -n 's/^def version : String := "\([0-9.]*\)"$/\1/p' langs/Go/LeanGo/Cli.lean
+    sed -n 's/^const Version = "\([0-9.]*\)"$/\1/p' langs/Go/leanfran.go
     sed -n 's/^version = "\([0-9.]*\)"$/\1/p' langs/C/lakefile.toml
   } | sort -V | tail -n 1
 )

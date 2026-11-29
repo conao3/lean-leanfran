@@ -5,6 +5,10 @@ defaultTargets = ["LeanGo"]
 name = "LeanGo"
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanGoTest"
 
 [[lean_exe]]

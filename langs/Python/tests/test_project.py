@@ -146,12 +146,25 @@ def test_old_layout(tmp_path):
 
 
 def test_bad_parameters(tmp_path):
-    for args in (["sync"], ["sync", "--dir", "a", "--bogus"], ["status", "--dir", "a", "--verbose"]):
+    for args in (["sync", "--dir"], ["sync", "--dir", "a", "--bogus"], ["status", "--dir", "a", "--verbose"]):
         r = run(args, tmp_path)
         assert r.returncode == 252, (args, r.stderr)
     r = run(["check", "--dir", "a", "--require", "maybe"], tmp_path)
     assert r.returncode == 252
     assert "expected '--require proved'" in r.stderr
+
+
+def test_default_directory(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "p"\nversion = "0"\n')
+    package(tmp_path, "p")
+    r = run(["sync"], tmp_path)
+    assert (r.returncode, r.stdout) == (254, "")
+    assert r.stderr == (
+        f"leanfran: {tmp_path} is a project, not a Python package; pass the package directory with --dir\n"
+    )
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["p", "pyproject.toml"]
+    r = run(["status"], tmp_path / "p")
+    assert (r.returncode, r.stdout) == (1, "p.m:m: stale\n"), r.stderr
 
 
 def test_import_failure(tmp_path):
