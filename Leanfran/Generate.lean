@@ -176,10 +176,11 @@ def job (e : Entry) (m : Module) : Json :=
   let bind := bindingsOf e m
   let path := target e.lang e.path m.output
   if #["rust", "python", "go", "typescript", "clojure"].contains e.lang then commonJob e m else
-  Json.mkObj <| [("module", toJson m.name.toString), ("type_group", toJson e.index)] ++ [
-      ("php_namespace", path), ("facade", m.output), ("output_dir", (e.outDir / m.output).toString),
-      ("type_modules", Json.arr (bind.map fun (ns, path) =>
-        Json.mkObj [("namespace", ns.toString), ("php_namespace", path)]))]
+  Json.mkObj [("module", toJson m.name.toString), ("type_group", toJson e.index),
+    ("php_namespace", toJson path), ("facade", toJson m.output),
+    ("output_dir", toJson (e.outDir / m.output).toString),
+    ("type_modules", Json.arr (bind.map fun (ns, path) =>
+      Json.mkObj [("namespace", toJson ns.toString), ("php_namespace", toJson path)]))]
 
 def commonSummaries (stdout : String) : Except String (Array Json) :=
   return (← Leanfran.Module.readSummaries stdout).map toJson
