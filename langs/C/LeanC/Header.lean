@@ -1,4 +1,5 @@
 import LeanC.Export
+import LeanC.Link
 import LeanC.Ref
 
 open Lean
@@ -14,10 +15,10 @@ def Export.prototype (entry : Export) : String :=
   let params := if entry.result == .unit then params else params ++ [s!"{entry.result.cName} *out"]
   s!"lf_status {entry.symbol}({String.intercalate ", " (params ++ ["lf_error *err"])})"
 
-def emitHeader (cPrefix : String) (exports : Array Export) (descs : Array Desc) (apis : Array JsonApi) : String :=
+def emitHeader (generatorVersion : String) (mod : Name) (cPrefix : String) (exports : Array Export) (descs : Array Desc) (apis : Array JsonApi) : String :=
   let guard := s!"LEANFRAN_{cPrefix}_H"
   let headers := ((descs.filterMap (·.externalType.map (·.header))).toList.eraseDups).mergeSort
-  s!"#ifndef {guard}\n#define {guard}\n\n#include \"leanfran.h\"\n\n" ++
+  generatedC generatorVersion mod ++ s!"#ifndef {guard}\n#define {guard}\n\n#include \"leanfran.h\"\n\n" ++
     String.join (headers.map (fun header => s!"#include \"{header}\"\n")) ++
     (if headers.isEmpty then "" else "\n") ++
     "#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n" ++
@@ -170,9 +171,9 @@ def emitProjectInitializer (init : String) : String :=
     "extern lf_status lf_set_error(lf_error *, lf_status, const char *);\n" ++
     emitInitializer "leanfran" init
 
-def emitSource (mod : Name) (cPrefix : String) (exports : Array Export) (descs : Array Desc)
+def emitSource (generatorVersion : String) (mod : Name) (cPrefix : String) (exports : Array Export) (descs : Array Desc)
     (apis : Array JsonApi) (projectInit : Bool := false) : String :=
-  s!"#include \"{cPrefix}.h\"\n" ++
+  generatedC generatorVersion mod ++ s!"#include \"{cPrefix}.h\"\n" ++
     "#include <lean/lean.h>\n#include <pthread.h>\n#include <stdatomic.h>\n#include <stdlib.h>\n#include <string.h>\n" ++
     leanVersionCheck ++
     "extern lf_status lf_set_error(lf_error *, lf_status, const char *);\n" ++

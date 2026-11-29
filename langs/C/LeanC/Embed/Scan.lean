@@ -80,7 +80,7 @@ structure Block where
   line : Nat
   bodyLine : Nat
   source : String
-  imports : Array String := #[]
+  uses : Array String := #[]
   deriving Inhabited
 
 def Block.moduleName (name : String) : String := s!"LeanfranBlocks.{name}"
@@ -120,12 +120,12 @@ private def blockAt (file : FilePath) (line headerLine : Nat) (comment : String)
   unless validBlockName name do failAt file line s!"invalid Lean block name '{name}'"
   let lines := (comment.splitOn "\n").drop 1
   let first := (lines.headD "").trimAscii.toString
-  if first.startsWith "imports:" then
-    let imports := ((first.drop "imports:".length).toString.splitOn ",").map (·.trimAscii.toString)
-    for name in imports do
-      unless validBlockName name do failAt file (headerLine + 1) s!"invalid Lean block import '{name}'"
+  if first.startsWith "uses:" then
+    let uses := ((first.drop "uses:".length).toString.splitOn ",").map (·.trimAscii.toString)
+    for name in uses do
+      unless validBlockName name do failAt file (headerLine + 1) s!"invalid Lean block name '{name}' in uses"
     return some {
-      name, file, line, bodyLine := headerLine + 2, imports := imports.toArray,
+      name, file, line, bodyLine := headerLine + 2, uses := uses.toArray,
       source := "\n".intercalate (lines.drop 1)}
   return some {name, file, line, bodyLine := headerLine + 1, source := "\n".intercalate lines}
 
@@ -202,9 +202,9 @@ def scan (root : FilePath) (config : Config) : IO (Array Block × Array ModelSou
       failAt block.file block.line s!"duplicate Lean block '{block.name}' (first at {first.file}:{first.line})"
     seen := seen.insert block.name block
   for block in blocks do
-    for name in block.imports do
+    for name in block.uses do
       unless seen.contains name do
-        failAt block.file (block.bodyLine - 1) s!"unknown Lean block import '{name}'"
+        failAt block.file (block.bodyLine - 1) s!"Lean block '{block.name}' uses unknown block '{name}'"
   return (blocks.qsort (·.name < ·.name), models, verified)
 
 end LeanC.Embed

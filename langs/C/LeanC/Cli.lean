@@ -11,7 +11,7 @@ open Leanfran.Module (Job Language Summary)
 
 namespace LeanC.Cli
 
-def generatorVersion : String := "2"
+def generatorVersion : String := "3"
 
 structure Data where
   prefix? : Option String
@@ -40,7 +40,7 @@ where
 def emit (lean : Lake.LeanInstall) (job : Job Data) : CoreM Summary := do
   let target := targetOf job
   let some out := job.output? | return .failure job.module Leanfran.Cli.Exit.usage "--output-dir is required"
-  match ← (generateFiles (← getEnv) lean target out.path job.roots job.data.checks job.data.renames).run with
+  match ← (generateFiles generatorVersion (← getEnv) lean target out.path job.roots job.data.checks job.data.renames).run with
   | .error message => return .failure job.module Leanfran.Cli.Exit.content message
   | .ok generated => return {
       module := target.moduleName
@@ -94,7 +94,7 @@ def buildCommand : Leanfran.Cli.Command := {
     {name := "--output-dir", metavar := "<dir>", required := true, description := "Directory of the generated C."},
     {name := "--shared", arity := .flag, description := "Build a shared library (default: a static library)."}]
   run := fun parsed => do
-    match ← build (← IO.currentDir) (parsed.getD "--output-dir" "") (parsed.flag "--shared") with
+    match ← build generatorVersion (← IO.currentDir) (parsed.getD "--output-dir" "") (parsed.flag "--shared") with
     | .ok () => return Leanfran.Cli.Exit.ok
     | .error message => Leanfran.Cli.Exit.fail Leanfran.Cli.Exit.content message }
 

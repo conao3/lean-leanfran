@@ -92,6 +92,9 @@ private def lineOf (source : ByteArray) (offset : Nat) : Nat :=
 private def validLabel (label : String) : Bool :=
   cIdentifier label && label.toList.all (fun c => c.toNat < 128)
 
+private def validEnsuresLabel (label : String) : Bool :=
+  label.toList.head?.any Char.isLower && label.toList.all fun c => c.isLower || c.isDigit || c == '_'
+
 private def validName (name : String) : Bool :=
   !name.isEmpty && (name.splitOn ".").all validLabel
 
@@ -116,7 +119,9 @@ private def parseModel (args : Array String) : Except String (Option String × O
       checks := checks.push {label := "refines", predicate := value}
     | "ensures" =>
       let [label, predicate] := value.splitOn ":" | throw s!"expected ensures=<label>:<name>, got '{arg}'"
-      unless validLabel label do throw s!"invalid ensures label '{label}'"
+      unless validEnsuresLabel label do
+        throw s!"invalid ensures label '{label}'; expected lowercase letters, digits and underscores after a lowercase letter"
+      if label == "refines" then throw "the ensures label 'refines' is reserved"
       unless validName predicate do throw s!"invalid Lean name '{predicate}' in ensures="
       checks := checks.push {label, predicate}
     | _ => throw s!"unknown LF_MODEL key '{key}'"
@@ -145,7 +150,7 @@ private def blockClosure (blocks : Array Block) (name : String) : Array Block :=
     seen := seen.insert next
     let some block := blocks.find? (·.name == next) | continue
     result := result.push block
-    pending := pending ++ block.imports
+    pending := pending ++ block.uses
   return result.qsort (·.name < ·.name)
 
 private partial def calleeClosure (byName : Std.HashMap String Node) (name : String)
@@ -240,7 +245,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let specBlocks := if model.block.isEmpty then #[] else blockClosure blocks model.block
     let hash ← sha256 (Json.compress (Lean.toJson #[
       Json.str (Json.compress (Lean.toJson (attrs.map Lean.toJson))), Json.arr asts, Json.arr recordJson,
-      Lean.toJson (specBlocks.map fun b => (b.name, b.imports, b.source)), Json.str modelSource,
+      Lean.toJson (specBlocks.map fun b => (b.name, b.uses, b.source)), Json.str modelSource,
       Lean.toJson target, Lean.toJson (float.filter fun _ => closureDefs.any Verify.usesDouble)]))
     result := result.push {model with hash}
   for node in ast.children do

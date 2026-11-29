@@ -20,7 +20,7 @@ def imports (modules : Array String) : String :=
 private def content (action : ExceptT String IO α) : ExceptT Leanfran.Embed.Failure IO α :=
   action.adapt (Leanfran.Embed.Diagnostics.failure 254)
 
-unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models)
+unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (blocks : Array Block) (models : Models)
     (scratch stage out : FilePath) (lake : Array String → ExceptT Leanfran.Embed.Failure IO Unit) :
     ExceptT Leanfran.Embed.Failure IO (Std.HashMap String (Array Export) × Array Desc) := do
   let ws ← content (loadWorkspace dir)
@@ -32,15 +32,16 @@ unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models
   IO.FS.createDirAll scratch
   IO.FS.createDirAll stage
   for block in blocks do
+    let file ← Leanfran.Embed.display root block.file.toString
     let target := {moduleName := Block.moduleName block.name, cPrefix := block.name : Target}
-    let generated ← content <| (generate ws target scratch #[] true models.types).adapt
-      (s!"{block.file}:{block.line}:1: error: {·}")
+    let generated ← content <| (generate generatorVersion ws target scratch #[] true models.types).adapt
+      (s!"{file}:{block.line}:1: error: {·}")
     for skipped in generated.skipped do Leanfran.Cli.Exit.message skipped.text
     exports := exports.insert block.name generated.exports
     types := types ++ generated.descs
     for name in generated.names do
       if symbols.contains name then
-        throw (Leanfran.Embed.Diagnostics.failure 254 s!"{block.file}:{block.line}:1: error: C name collision: {name}")
+        throw (Leanfran.Embed.Diagnostics.failure 254 s!"{file}:{block.line}:1: error: C name collision: {name}")
       symbols := symbols.insert name
     let header := s!"{block.name}.h"
     let text ← IO.FS.readFile (scratch / header)
@@ -62,7 +63,7 @@ unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models
   let flags ← moduleLinkFlags ws mod
   let support := scratch / "leanfran.c"
   let init := scratch / "leanfran-init.c"
-  let header := supportHeader.replace "void lf_error_clear("
+  let header := generatedC generatorVersion ++ supportHeader.replace "void lf_error_clear("
     "lf_status leanfran_init(lf_error *err);\nvoid lf_error_clear("
   IO.FS.writeFile (stage / "leanfran.h") header
   IO.FS.writeFile (scratch / "leanfran.h") header
@@ -79,17 +80,17 @@ unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models
   let some () ← (Lake.compileStaticLib library (native ++ objects) lean.ar).toBaseIO
     | throw (.environment s!"could not create {archive}")
   IO.FS.rename library (stage / archive)
-  writeLinkFiles stage "leanfran" archive Leanfran.version flags.staticFlags out
+  writeLinkFiles generatorVersion stage "leanfran" archive Leanfran.version flags.staticFlags out
   return (exports, types)
 
-def writeModelTest (root scratch stage out : FilePath) (config : Config) (blocks : Array Block)
+def writeModelTest (generatorVersion : String) (root scratch stage out : FilePath) (config : Config) (blocks : Array Block)
     (models : Models) (verified : Array FilePath) (exports : Std.HashMap String (Array Export))
     (types : Array Desc) : IO Unit := do
   let functions ← discoverModels root config blocks verified models.source scratch
   if functions.isEmpty then return
   let (source, files) := modelTest functions blocks exports types
-  IO.FS.writeFile (stage / modelTestSource) source
-  IO.FS.writeFile (stage / "leanfran_model_test.h") modelTestSupport
+  IO.FS.writeFile (stage / modelTestSource) (generatedC generatorVersion ++ source)
+  IO.FS.writeFile (stage / "leanfran_model_test.h") (generatedC generatorVersion ++ modelTestSupport)
   let mk := stage / "leanfran.mk"
   IO.FS.writeFile mk ((← IO.FS.readFile mk) ++ modelTestMake out config (files.map (root / ·)))
 
