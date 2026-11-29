@@ -5,6 +5,10 @@ defaultTargets = ["LeanPython"]
 name = "LeanPython"
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanPythonTest"
 
 [[lean_exe]]

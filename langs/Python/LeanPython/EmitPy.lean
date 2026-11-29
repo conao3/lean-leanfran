@@ -1,3 +1,4 @@
+import Leanfran.Names
 import Lean
 import LeanPython.RuntimeExterns
 
@@ -162,11 +163,6 @@ def litStr (ty : IRType) : LitVal → String
 
 /-- Byte offset of a scalar field: `n` words of objects and `usize`s, then `off` bytes. -/
 def scalarKey (n off : Nat) : Nat := 8 * n + off
-
-def liftExcept (e : Except String α) : EmitM α :=
-  match e with
-  | .ok a => pure a
-  | .error m => throw m
 
 /-- One `let` binding: statements assigning `x`. -/
 def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
@@ -389,17 +385,7 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
         unless seen.contains c do stack := stack.push c
   return out
 
-/-- The function compiled code runs for `name`: the target of a `@[csimp]`
-    lemma `@name = @target` in an imported module (the module of `name` first), or `name`
-    itself. -/
-def csimpTarget (env : Environment) (name : Name) : Name := Id.run do
-  let own := (env.getModuleIdxFor? name).map (·.toNat)
-  let idxs := own.toList ++ ((List.range env.header.moduleNames.size).filter (some · != own))
-  for idx in idxs do
-    for e in Compiler.CSimp.ext.ext.getModuleEntries env idx do
-      match e with
-      | .global e | .scoped _ e => if e.fromDeclName == name then return e.toDeclName
-  return name
+open Leanfran (csimpTarget)
 
 /-- C names of the externs the collected functions call. -/
 def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Except String (Array String) := do
