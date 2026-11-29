@@ -175,12 +175,10 @@ def commonJob (e : Entry) (m : Module) : Json :=
 def job (e : Entry) (m : Module) : Json :=
   let bind := bindingsOf e m
   let path := target e.lang e.path m.output
-  if e.lang == "rust" || e.lang == "clojure" || e.lang == "go" then commonJob e m else
+  if e.lang == "rust" || e.lang == "clojure" || e.lang == "python" || e.lang == "go" then commonJob e m else
   Json.mkObj <| [("module", toJson m.name.toString), ("type_group", toJson e.index)] ++ match e.lang with
-  | "python" | "typescript" =>
-    let outputFile := e.outDir / s!"{m.output}{if e.lang == "python" then ".py" else ".ts"}"
-    (if e.lang == "python" then [("python_path", Json.str path)] else []) ++ [
-      ("output_file", Json.str outputFile.toString),
+  | "typescript" => [
+      ("output_file", Json.str (e.outDir / s!"{m.output}.ts").toString),
       ("type_modules", Json.arr (bind.map fun (ns, path) =>
         Json.mkObj [("namespace", ns.toString), ("module", path)]))]
   | _ => [
@@ -193,7 +191,7 @@ def commonSummaries (stdout : String) : Except String (Array Json) :=
 
 def summariesOf (lang stdout : String) : Except String (Array Json) :=
   match lang with
-  | "rust" | "clojure" | "go" => commonSummaries stdout
+  | "rust" | "clojure" | "python" | "go" => commonSummaries stdout
   | _ => Json.parse stdout >>= (·.getArr?)
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do

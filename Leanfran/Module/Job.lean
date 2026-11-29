@@ -102,7 +102,7 @@ def typeModules (entries : Array TypeModule) : Except String (Array TypeModule) 
     if (entries.extract 0 i).any (·.ns == entry.ns) then throw s!"namespace '{entry.ns}' is listed twice"
   return sortTypeModules entries
 
-private def readTypeModule (fields : Fields) : Except String TypeModule := do
+def readTypeModule (fields : Fields) : Except String TypeModule := do
   fields.known #["namespace", "target"]
   let text ← fields.string "namespace"
   let some ns := leanName text | throw s!"'{text}' is not a Lean name"

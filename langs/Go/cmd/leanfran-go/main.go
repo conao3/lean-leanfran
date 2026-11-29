@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strconv"
@@ -78,25 +79,25 @@ func run(args []string) int {
 		fmt.Printf("usage: leanfran-go %s\n\n%s\n\n%s\n", command, summary, codes)
 		return 0
 	}
-	if len(args) > 1 {
-		return usageError("leanfran-go "+command, fmt.Sprintf("unknown option '%s' for %s", args[1], command))
-	}
 	v, ok := versions()
 	if !ok {
 		return 255
 	}
+	if len(args) > 1 {
+		return usageError("leanfran-go "+command, fmt.Sprintf("unknown option '%s' for %s", args[1], command))
+	}
 	var input embed.Input
-	if err := json.NewDecoder(os.Stdin).Decode(&input); err != nil {
-		return fail(252, fmt.Sprintf("%s: invalid input: %v", command, err))
+	data, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return fail(255, fmt.Sprintf("%s: %v", command, err))
 	}
-	if input.Format != 1 {
-		return fail(252, fmt.Sprintf("%s: invalid input: expected format 1", command))
+	if !json.Valid(data) {
+		return fail(252, fmt.Sprintf("the input of %s is not JSON: %v", command, json.Unmarshal(data, &input)))
 	}
-	if input.Root == "" {
-		return fail(252, fmt.Sprintf("%s: invalid input: 'root' is required", command))
+	if err := json.Unmarshal(data, &input); err != nil || input.Root == "" {
+		return fail(252, fmt.Sprintf("the input of %s must be an object with the string \"root\"", command))
 	}
 	var result any
-	var err error
 	if command == "scan" {
 		result, err = embed.Scan(input.Root, v)
 	} else {

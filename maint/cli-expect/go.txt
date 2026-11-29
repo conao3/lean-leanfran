@@ -53,15 +53,21 @@ host	scan --help	stdout	0	usage: leanfran-go scan
 host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
 host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
 host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
-host	scan	stderr	252	leanfran: scan: invalid input: {any}	{
-host	scan	stderr	252	leanfran: scan: invalid input: 'root' is required	{"format":1}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
 host	scan	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
 host	translate --help	stdout	0	usage: leanfran-go translate
 host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
 host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
-host	translate	stderr	252	leanfran: translate: invalid input: {any}	{
-host	translate	stderr	252	leanfran: translate: invalid input: 'root' is required	{"format":1}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
 host	translate	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
 host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
 host	sync	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go {version}; {any}
