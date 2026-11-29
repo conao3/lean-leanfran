@@ -107,12 +107,12 @@ final class Scan
             'hash' => $project->digest($block),
             'job' => [
                 'module' => $block->module,
-                'php_namespace' => $block->name,
+                'path' => $block->name,
                 'facade' => 'Functions',
                 'facade_kind' => 'trait',
                 'type_modules' => array_values(array_map(static fn(Block $dep): array => [
                     'namespace' => $dep->module,
-                    'php_namespace' => $dep->name,
+                    'target' => $dep->name,
                 ], $types)),
                 'models' => array_keys($models),
             ],
