@@ -22,4 +22,4 @@ export function withdraw(a: z.infer<typeof Account>, n: number): number {
   return a.balance - n
 }
 
-model(withdraw, { ensures: { inLimits: spec.inLimits } })
+model(withdraw, { ensures: { in_limits: spec.inLimits } })

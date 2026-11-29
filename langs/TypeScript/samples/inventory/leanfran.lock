@@ -4,16 +4,16 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "10/4.35.0",
+        "compiler": "11/4.35.0",
         "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
         "host": "",
-        "proofs": "7fff2e23b7680d6be307793d56b234295892005d02bb6560edf327abca30dcc4"
+        "proofs": "f6a040db524474a122531a064311d29a5bd7a5993f270b211d18d4740d0832b0"
       },
       "functions": [
         {
           "id": "src/stock.ts:discard",
           "source": "src/stock.ts",
-          "hash": "e998389f3757df02d63ab30868538634948abbc1661d8ca0f08f6475a3e54368",
+          "hash": "fbcd3c670fb0a88ea87e65d39f528ab95ab3a4e02f6a6feb6b5621a0a637e632",
           "model": "LeanTsModel.stock.discard",
           "dependencies": [],
           "obligations": [
@@ -37,7 +37,7 @@
         {
           "id": "src/stock.ts:restock",
           "source": "src/stock.ts",
-          "hash": "ff5d2753655e9cd6c2500a60e9483d811ad68e5827f471f9cf8e123f980de20c",
+          "hash": "47bc062bc2ee03bf8cfa762bfed4fdfb479fd128acb002fa36fcee9ec5122a90",
           "model": "LeanTsModel.stock.restock",
           "dependencies": [],
           "obligations": [
@@ -49,7 +49,7 @@
               "line": 49
             },
             {
-              "label": "sameLength",
+              "label": "same_length",
               "status": "proved",
               "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Stock.lean",
@@ -61,7 +61,7 @@
         {
           "id": "src/stock.ts:total",
           "source": "src/stock.ts",
-          "hash": "d9b9b0352618c53a09751a0309da51379d79f6e4ddbab1d9125b1271163ee8fd",
+          "hash": "22d02a10ef485696e114525879b61a8e9249b1b952578b82dff8ab777d0b4753",
           "model": "LeanTsModel.stock.total",
           "dependencies": [],
           "obligations": [

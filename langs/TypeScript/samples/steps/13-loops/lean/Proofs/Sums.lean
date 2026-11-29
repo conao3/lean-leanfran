@@ -18,7 +18,7 @@ theorem sumOdd.proof.refines : sumOdd.obligation.refines := by
   simp
   exact loop_square n
 
-theorem sumOdd.proof.returnsNat : sumOdd.obligation.returnsNat := by
+theorem sumOdd.proof.returns_nat : sumOdd.obligation.returns_nat := by
   intro n
   rw [sumOdd.proof.refines n]
   omega
