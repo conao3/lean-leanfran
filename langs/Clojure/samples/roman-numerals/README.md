@@ -42,7 +42,7 @@ make generate
 It checks the proofs with `lake build`, then runs
 
 ```
-leanfran --lang clojure module generate-namespace --module-name Roman --namespace roman.core \
+leanfran --lang clojure module generate --module-name Roman --clojure-namespace roman.core \
   --search-path lean/.lake/build/lib/lean --output-file src/roman/core.clj
 ```
 

@@ -120,10 +120,14 @@ MANIFEST
         php check.php "$root/langs/PHP/vendor/autoload.php"
         ;;
     clojure)
-        "$leanfran" --lang clojure project generate --lake-dir . --namespace-prefix generated --output-dir compare \
-            --modules Report Shapes.Area Shapes > /dev/null
-        for file in generated/report.clj generated/shapes.clj generated/shapes/area.clj; do
-            diff "compare/$file" "clojure/src/$file" || fail "$file differs from project generate"
+        lean_path=$(lake env printenv LEAN_PATH)
+        IFS=: read -ra search_path <<< "$lean_path"
+        for module in Report:report Shapes.Area:shapes.area Shapes:shapes; do
+            name=${module#*:}
+            file=generated/${name//.//}.clj
+            "$leanfran" --lang clojure module generate --module-name "${module%:*}" --clojure-namespace "generated.$name" \
+                --search-path "${search_path[@]}" --output-file "compare/$file" > /dev/null
+            diff "compare/$file" "clojure/src/$file" || fail "$file differs from module generate"
         done
         cd clojure
         cat > deps.edn <<DEPS

@@ -118,8 +118,8 @@ band bor land lor xor <<< >>> in not-in cons |> <| >>= <$> comp`.
 
 The block becomes the Lean module `LeanCljEmbed.<Namespace>.<Block>` (for
 `demo.core` and `arith`: `LeanCljEmbed.Demo.Core.Arith`) in the lake workspace
-`.leanfran/`. The workspace is `$LEANFRAN_CLJ_WORKSPACE`, or `.leanfran/` of the
-project root, the nearest directory up from the working directory with a
+`.leanfran/`. The workspace is `$LEANFRAN_CLOJURE_WORKSPACE`, or `.leanfran/` of
+the project root, the nearest directory up from the working directory with a
 `deps.edn`.
 
 - `{:use [other-block demo.types/types]}` imports and opens other blocks, of
@@ -128,16 +128,24 @@ project root, the nearest directory up from the working directory with a
 - `(export f {:at {α Int} :as name})` adds a monomorphic definition that calls
   the polymorphic definition `f` of the block. Clojure calls it as `name`
   (by default `f-int`). A definition that cannot be a Clojure function (one
-  with instance arguments, say) is reported when the block expands.
+  with instance arguments, say) is reported on standard error when the block
+  expands, as `leanfran: skipped <name>: <reason>`.
 - Each Clojure function that a block defines carries `:lean/name` and
   `:lean/module` metadata.
 - leanfran caches the generated code in `.leanfran/cache/` under a hash of the
   block's Lean module and of the deflean modules it imports, so changing a
   block regenerates the blocks that use it. With the cache present, expanding a
   block needs no Lean.
-- An error from Lean points at the Clojure file and line of the form it came
-  from, followed by the Lean source of the block.
-- `deflean` calls `leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset, `leanfran` on `PATH`. The compiler and the library must have the same version.
+- An error from Lean is reported as
+  `<file>:<line>:<column>: error: (lean block <ns>/<block>, Lean <line>:<column>) <message>`.
+  The first position is the start of the form that the error came from, or of
+  the block for a string of Lean source; the second is in the Lean source of
+  the block, which follows.
+- `deflean` builds with the `lake` of `LAKE` or, if unset, of `PATH`, and calls
+  `leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset,
+  `leanfran` on `PATH`. The compiler must generate code of the version that the
+  library works with (`leanfran --lang clojure --generator-version`); a compiler
+  of the same release does.
 
 clj-kondo picks up the names a block defines through the hook exported in
 `resources/clj-kondo.exports/io.github.conao3/leanfran`.
@@ -261,23 +269,31 @@ function schemas of the `lt/defn` functions of namespaces and instruments them
 Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'`.
 
 ```
-leanfran --lang clojure module generate-namespace --module-name <Lean module> --namespace <Clojure ns>
-         [--roots <Lean name> ...] [--strip-namespace <Lean namespace>]
+leanfran --lang clojure --help | --version | --generator-version
+leanfran --lang clojure module generate (--module-name <Name> --clojure-namespace <ns> | --batch <file>)
+         [--roots <Name> ...] [--namespace <Name>] [--import <Name> ...]
          [--search-path <dir> ...] [--output-file <path>] [--forms-only]
          [--output json|text]
-
-leanfran --lang clojure project generate --lake-dir <dir> --namespace-prefix <ns>
-         --output-dir <dir> [--modules <Lean module> ...]
 ```
 
-`module generate-namespace` emits one module. Without `--roots`, the CLI
-exports the public definitions of the module that have a supported signature,
-and reports the others on standard error. `--search-path` adds directories of
-`.olean` files (in a lake package, `.lake/build/lib/lean`). `project generate`
-builds a lake project, takes the search path of its dependencies from
-`lake env`, and writes a namespace `<prefix>.<module>` for each module under
-the project (or each of `--modules`). Exit codes: 0 success, 252 invalid
-parameters, 254 input the backend cannot handle, 255 other failures.
+`module generate` generates the Clojure namespace of one module, or with
+`--batch` the namespaces of the jobs of a JSON array. A job has the keys
+`module`, `output_file`, `path` (the Clojure namespace), `roots`, `namespace`,
+and `type_group`. Without `--roots`, the public definitions of the module that
+have a supported signature are generated, and the others are listed in the
+summary as skipped. `--search-path` adds directories of `.olean` files (in a
+lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
+`@[csimp]` lemmas apply to the roots.
+`leanfran --lang clojure module generate --help` prints the options.
+
+The summary is a JSON array with the `module`, `files`, `functions`, `externs`,
+`skipped`, `data` (the `namespace` and the `public` functions), and for a
+failed job the `error` of each job; `--output text` prints a line per job. It
+goes to standard output, or to standard error when the code goes to standard
+output.
+
+Exit codes: 0 success, 252 invalid parameters, 254 input that cannot be
+converted (a missing module, an unsupported definition), 255 other errors.
 
 To generate namespaces from several Lake packages and modules with one command,
 list them in `leanfran.toml` with `lang = "clojure"` and run
@@ -285,7 +301,7 @@ list them in `leanfran.toml` with `lang = "clojure"` and run
 table keys and the names and files of the namespaces.
 
 Public functions take the Lean name relative to the module (or
-`--strip-namespace`) in kebab-case: `Point.add` → `point-add`, `isEven?` →
+`--namespace`) in kebab-case: `Point.add` → `point-add`, `isEven?` →
 `is-even?`. An `IO` action runs when called and returns its value, or throws
 for an error; its output goes to `*out*` and `*err*`.
 
