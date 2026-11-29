@@ -48,14 +48,21 @@ def projectRoot (dir : FilePath) : IO (Except Failure FilePath) := do
     | .error _ => return .error (.content s!"{dir}: no such Python package directory")
   unless ← start.isDir do return .error (.content s!"{dir}: not a Python package directory")
   match ← findProject start with
-  | some root => return .ok root
+  | some root =>
+    if root == start && !(← (root / "__init__.py").pathExists) then
+      return .error (.content s!"{root} is a project, not a Python package; pass the package directory with --dir")
+    return .ok root
   | none => return .ok (start.parent.getD start)
 
+def scan (version generatorVersion : String) (ctx : Context) : IO (Except Failure (Scan × Unit)) := do
+  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString), ("dir", toJson ctx.dir.toString)]
+  return (·, ()) <$> (← Host.call (launch version) version generatorVersion ctx "scan" #[] (some input.compress))
+
 def backend (version generatorVersion : String) : Backend := {
-  lang := "python", generatorVersion, dirOption := "--dir", dirRequired := true, State := Unit
+  lang := "python", generatorVersion, dirOption := "--dir", dirRequired := false, State := Unit
   root := projectRoot
-  scan := Host.scan (launch version) version generatorVersion
-  translate := Host.translate (launch version) version generatorVersion
+  scan := scan version generatorVersion
+  translate := Host.translateInput (launch version) version generatorVersion
   lakefile
   supportFiles := #[{path := "LeanPythonLib.lean", text := "import LeanPythonLib.Py\n"},
     {path := "LeanPythonLib/Py.lean", text := pyLibSource}]
