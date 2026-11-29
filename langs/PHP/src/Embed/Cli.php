@@ -7,18 +7,22 @@ namespace Conao3\Leanfran\Embed;
 use Conao3\Leanfran\Lean;
 use Conao3\Leanfran\Verify\Check;
 use JsonException;
+use stdClass;
 use Throwable;
 
 /** Entry point that `leanfran --lang php sync|check|status` runs in the project to read its sources. */
 final class Cli
 {
-    private const USAGE = <<<'USAGE'
-        usage: php vendor/conao3/leanfran/bin/leanfran scan --root <root> --dir <dir>
-               php vendor/conao3/leanfran/bin/leanfran translate --root <root>
+    private const PLACE = 'php vendor/conao3/leanfran/bin/leanfran';
 
-        Run leanfran --lang php sync, leanfran --lang php check or leanfran --lang php status
-        in the Composer project; they start these commands.
-        USAGE;
+    private const COMMANDS = [
+        'scan' => 'Print the Lean blocks and the #[Model] functions of the project as JSON.',
+        'translate' => 'Print the Lean modules of the #[Model] functions of the project as JSON.',
+    ];
+
+    private const EXIT_CODES =
+        'exit codes: 0 success, 1 out-of-date output or unmet obligations (status, check), '
+            . '252 invalid parameters, 254 input that cannot be converted, 255 other errors';
 
     private const INSTALL = "install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v%s#leanfran'";
 
@@ -37,65 +41,100 @@ final class Cli
             );
             return 255;
         }
-        if (in_array($command, [null, '-h', '--help'], true)) {
-            fwrite(STDOUT, self::USAGE . "\n");
+        if ($command === null) {
+            fwrite(STDERR, self::usage());
+            return 252;
+        }
+        if (in_array($command, ['-h', '--help'], true)) {
+            fwrite(STDOUT, self::usage());
             return 0;
         }
-        $root = self::root($command, $args);
-        if ($root === null) {
-            fwrite(STDERR, self::USAGE . "\n");
-            return 252;
+        if (!isset(self::COMMANDS[$command])) {
+            return self::invalid(self::PLACE, "unknown command '$command'");
+        }
+        if (array_intersect(['-h', '--help'], $args) !== []) {
+            fwrite(STDOUT, self::commandUsage($command));
+            return 0;
         }
         $error = self::versions();
         if ($error !== null) {
-            fwrite(STDERR, "leanfran-php: $error\n");
-            return 255;
+            return self::fail(255, $error);
+        }
+        if ($args !== []) {
+            return self::invalid(self::PLACE . " $command", "unknown option '$args[0]' for $command");
         }
         try {
-            if ($command === 'scan') {
-                $result = Scan::run($root);
-            } else {
-                json_decode((string) stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);
-                $result = Check::run($root);
-            }
+            $input = json_decode((string) stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            return self::fail(252, "the input of $command is not JSON: {$error->getMessage()}");
+        }
+        $root = $input instanceof stdClass ? $input->root ?? null : null;
+        if (!is_string($root)) {
+            return self::fail(252, "the input of $command must be an object with the string \"root\"");
+        }
+        try {
+            $result = $command === 'scan' ? Scan::run($root) : Check::run($root);
             fwrite(
                 STDOUT,
                 json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
             );
             return 0;
         } catch (EnvironmentError $error) {
-            fwrite(STDERR, $error->getMessage() . "\n");
-            return 255;
+            return self::fail(255, $error->getMessage());
         } catch (JsonException $error) {
-            fwrite(STDERR, "leanfran-php $command: {$error->getMessage()}\n");
-            return 255;
+            return self::fail(255, "$command: {$error->getMessage()}");
         } catch (Throwable $error) {
-            fwrite(STDERR, $error->getMessage() . "\n");
-            return 254;
+            $message = $error->getMessage();
+            if (preg_match('~^([^:\n]+\.php:[0-9]+)(:[0-9]+)?: (.*)$~Ds', $message, $match) === 1) {
+                $column = $match[2] === '' ? ':1' : $match[2];
+                fwrite(STDERR, "$match[1]$column: error: $match[3]\n");
+                return 254;
+            }
+            return self::fail(254, $message);
         }
     }
 
-    /** @param list<string> $args */
-    private static function root(string $command, array $args): ?string
+    private static function fail(int $code, string $message): int
     {
-        $flags = match ($command) {
-            'scan' => ['--root', '--dir'],
-            'translate' => ['--root'],
-            default => null,
-        };
-        if ($flags === null || count($args) !== (2 * count($flags))) {
-            return null;
+        fwrite(STDERR, "leanfran: $message\n");
+        return $code;
+    }
+
+    private static function invalid(string $place, string $message): int
+    {
+        fwrite(STDERR, "leanfran: $message\nleanfran: see '$place --help'\n");
+        return 252;
+    }
+
+    private static function usage(): string
+    {
+        $place = self::PLACE;
+        $text = "usage: $place <command> [options]\n\ncommands:\n";
+        foreach (self::COMMANDS as $name => $summary) {
+            $text .= "  $name\n      $summary\n";
         }
-        $options = [];
-        while ($args !== []) {
-            $flag = array_shift($args);
-            $value = array_shift($args);
-            if (!in_array($flag, $flags, true) || isset($options[$flag]) || $value === null || $value === '') {
-                return null;
-            }
-            $options[$flag] = $value;
-        }
-        return $options['--root'] ?? null;
+        return (
+            $text
+            . "\nleanfran --lang php sync, leanfran --lang php check and leanfran --lang php status\n"
+            . "start these commands in the Composer project.\n"
+            . "\n`$place <command> --help` prints the options of a command.\n\n"
+            . self::EXIT_CODES
+            . "\n"
+        );
+    }
+
+    private static function commandUsage(string $command): string
+    {
+        return (
+            'usage: '
+            . self::PLACE
+            . " $command [options]\n\n"
+            . self::COMMANDS[$command]
+            . "\n\noptions:\n  --help, -h\n      Print this help.\n\n"
+            . "The standard input is a JSON object with the directory of the project as \"root\".\n\n"
+            . self::EXIT_CODES
+            . "\n"
+        );
     }
 
     private static function versions(): ?string

@@ -1,7 +1,9 @@
 import Lean
+import Leanfran.Names
 import LeanPhp.RuntimeExterns
 
 open Lean Lean.IR
+open Leanfran (csimpTarget)
 
 namespace LeanPhp
 
@@ -80,15 +82,6 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
 /-- The function compiled code runs for `name`: the target of a `@[csimp]`
     lemma `@name = @target` in an imported module (the module of `name` first), or `name`
     itself. -/
-def csimpTarget (env : Environment) (name : Name) : Name := Id.run do
-  let own := (env.getModuleIdxFor? name).map (·.toNat)
-  let idxs := own.toList ++ ((List.range env.header.moduleNames.size).filter (some · != own))
-  for idx in idxs do
-    for e in Compiler.CSimp.ext.ext.getModuleEntries env idx do
-      match e with
-      | .global e | .scoped _ e => if e.fromDeclName == name then return e.toDeclName
-  return name
-
 def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
 def varName (x : VarId) : String := s!"$x_{x.idx}"
@@ -180,11 +173,6 @@ def indented (k : EmitM Unit) : EmitM Unit := do
   modify fun st => { st with indent := st.indent + 1 }
   k
   modify fun st => { st with indent := st.indent - 1 }
-
-def liftExcept (e : Except String α) : EmitM α :=
-  match e with
-  | .ok a => pure a
-  | .error msg => throw msg
 
 def argStr : Arg → EmitM String
   | .erased => pure "0"
@@ -496,8 +484,8 @@ def emitMain (env : Environment) (methods : Std.HashMap Name String) (inits : In
 
 structure Output where
   items : String
-  functions : Nat
-  externs : Nat
+  functions : Array (Name × String)
+  externs : Array String
   methods : Std.HashMap Name String
 
 def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Option Name) : Except String Output := do
@@ -536,6 +524,9 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Opti
   let mut items ← decls.mapM (emitDecl env declMap methods exports directExterns edges tailTargets cores inits.globals)
   if let some m := main? then
     items := items.push (← emitMain env methods inits declMap[m]!)
-  return { items := "\n".intercalate items.toList, functions := decls.size, externs := externs.size, methods }
+  let functions := decls.filterMap fun
+    | .fdecl (f := f) .. => some (f, methods[f]!)
+    | .extern .. => none
+  return { items := "\n".intercalate items.toList, functions, externs := externs.toArray.qsort (· < ·), methods }
 
 end LeanPhp
