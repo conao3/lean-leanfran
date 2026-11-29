@@ -434,7 +434,7 @@ echo "cargo $* in $(pwd -P) with ${LEANFRAN_CLI##*/}" >&2
 exit "${FAKE_CARGO_STATUS:-0}"
 SH
 chmod +x bin/cargo
-PATH="$PWD/bin:$PATH"
+export PATH="$PWD/bin:$PATH"
 write_scan a1 '' '' "$double"
 printf '[embed.fake-utf16]\n\n[embed.rust]\n\n[embed.fake-byte]\n' >leanfran.toml
 (cd inner && expect 1 status)
@@ -451,6 +451,17 @@ expect 0 check --verbose --require proved
 line err "cargo leanfran check --require proved in $(pwd -P) with leanfran-embed-test"
 [[ $(grep -c '^fake.double \[refines\]: proved$' "$work/out") == 2 ]] || fail 'check without --lang did not check both languages'
 cp leanfran.lock "$work/leanfran.lock"
+printf 'import LeanGoModel.Other\n\ntheorem double.proof.missing : True := trivial\n' >lean/Proofs/Go.lean
+printf 'import Proofs.Go\n' >lean/Proofs/OfGo.lean
+expect 0 check
+lacks err 'error'
+write_scan a1 '' '' "${double/\"refines\"/\"refines\", \"missing\"}"
+expect 0 check
+contains out 'fake.double [missing]: missing'
+rm lean/Proofs/Go.lean lean/Proofs/OfGo.lean
+write_scan a1 '' '' "$double"
+expect 0 check
+cmp leanfran.lock "$work/leanfran.lock" || fail 'the lock differs after the proofs of another language are gone'
 cp leanfran.manifest.json "$work/leanfran.manifest.json"
 expect 0 --lang fake-utf16 check
 cmp leanfran.lock "$work/leanfran.lock" || fail 'the lock depends on the language that was checked last'

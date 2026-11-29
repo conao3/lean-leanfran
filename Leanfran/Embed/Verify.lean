@@ -227,24 +227,28 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let outputs : Std.HashSet String := .ofList ((translation.modules ++ translation.aggregates).toList.map (·.module))
   let proofImports : Std.HashMap String (Array String) := .ofList (proofs.toList.map fun (m, _, t) => (m, imports t))
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
+  let otherLanguages : Std.HashSet String := .ofList
+    (backend.languages.filter (·.name != backend.lang) |>.flatMap (·.modules)).toList
   let partialScope := !scan.scope.contains "."
   let reaches := fun (mod : String) => Id.run do
     let mut pending := #[mod]
     let mut seen : Std.HashSet String := {}
     let mut found := #[]
     let mut foreign := false
+    let mut other := false
     while let some next := pending.back? do
       pending := pending.pop
       if seen.contains next then continue
       seen := seen.insert next
+      if ((next.splitOn ".").head?.any otherLanguages.contains) then other := true
       if outputs.contains next then found := found.push next
       else if ((next.splitOn ".").head?.any modelRoots.contains) then foreign := true
       pending := pending ++ (proofImports[next]?.getD #[])
-    return (found, foreign)
+    return (found, foreign, other)
   let mut failedSources := #[]
   for (mod, _, text) in proofs do
-    let (targets, foreign) := reaches mod
-    if partialScope && foreign then continue
+    let (targets, foreign, other) := reaches mod
+    if other || (partialScope && foreign) then continue
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue

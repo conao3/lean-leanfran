@@ -93,16 +93,20 @@ structure Key where
 structure Language where
   name : String
   keys : Array Key := #[]
+  modules : Array String := #[]
 
 def languages : Array Language := #[
-  {name := "rust"},
-  {name := "python", keys := #[{name := "paths", kind := .paths}]},
+  {name := "rust", modules := #["LeanRustGen"]},
+  {name := "python", keys := #[{name := "paths", kind := .paths}], modules := hosted "Python"},
   {name := "typescript", keys := #[{name := "paths", kind := .paths}, {name := "tag-key", kind := .string},
-    {name := "option", kind := .string}]},
-  {name := "php", keys := #[{name := "paths", kind := .paths}]},
-  {name := "go", keys := #[{name := "paths", kind := .paths}]},
+    {name := "option", kind := .string}], modules := hosted "Ts" |>.push "LeanTsCsimp"},
+  {name := "php", keys := #[{name := "paths", kind := .paths}], modules := hosted "Php"},
+  {name := "go", keys := #[{name := "paths", kind := .paths}], modules := hosted "Go"},
   {name := "c", keys := #[{name := "sources", kind := .patterns, required := true}, {name := "lean-files", kind := .patterns},
-    {name := "cflags", kind := .strings}, {name := "output-dir", kind := .outputDir}]}]
+    {name := "cflags", kind := .strings}, {name := "output-dir", kind := .outputDir}]
+   modules := #["LeanfranBlocks", "LeanfranExport", "LeanfranModels", "LeanfranProject", "LeanfranC", "LeanCLib", "LeanCModel"]}]
+where
+  hosted (language : String) := #["Embed", "Models", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
 
 structure Embed where
   lang : String
