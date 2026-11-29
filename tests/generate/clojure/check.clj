@@ -1,8 +1,12 @@
 (ns check
   (:require
     [external.choice]
+    [external.deep]
+    [external.deep.inner]
     [external.settings]
+    [generated.same :as same]
     [generated.flags]
+    [generated.nested :as nested]
     [generated.report :as report]
     [generated.shapes :as shapes]
     [generated.shapes.area :as area]))
@@ -37,3 +41,8 @@
 (check! {:enabled false} (report/external-flag {:enabled false}))
 (check! {:value 3} (report/setting {:value 3}))
 (check! 7 (report/grams (area/weigh 7)))
+
+(check! 2 (same/same 1))
+(check! 3 (same/twice 1))
+(check! {:y 2} (nested/into {:x 1}))
+(check! {:x 3} (nested/out {:y 2}))

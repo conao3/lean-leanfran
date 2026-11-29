@@ -3,14 +3,16 @@ lang = "python"
 lake-dir = "."
 out-dir = "python/external"
 path = "external"
-modules = ["Choice", "Settings"]
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "python"
 lake-dir = "."
 out-dir = "python/generated"
 path = "generated"
-modules = [{ name = "Report", bind = { "Choice" = "external.choice" } }, { name = "Shapes.Area", as = "area" }, "Shapes", "Choice"]
+modules = [{ name = "Report", bind = { "Choice" = "external.choice" } }, { name = "Shapes.Area", as = "area" }, "Shapes", "Choice", "Same", "Nested"]
 
 [generate.bind]
 "Settings" = "external.settings"
+"Deep" = "external.deep"
+"Deep.Inner" = "external.deep_inner"

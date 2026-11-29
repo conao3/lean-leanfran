@@ -2,7 +2,7 @@
 lang = "typescript"
 lake-dir = "."
 out-dir = "typescript/external"
-modules = ["Choice", "Settings"]
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "typescript"
@@ -13,7 +13,11 @@ modules = [
   "Shapes.+",
   { name = "Shapes", as = "models/Shapes" },
   "Choice",
+  "Same",
+  "Nested",
 ]
 
 [generate.bind]
 "Settings" = "../external/Settings.ts"
+"Deep" = "../external/Deep.ts"
+"Deep.Inner" = "../external/Deep/Inner.ts"

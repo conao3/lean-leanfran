@@ -1,7 +1,7 @@
 mod external;
 mod generated;
 
-use generated::{choice, report, shapes, shapes_area};
+use generated::{choice, nested, report, same, shapes, shapes_area};
 
 pub fn check(point: shapes::Point) -> bool {
     let template = shapes::Template {
@@ -21,6 +21,9 @@ pub fn check(point: shapes::Point) -> bool {
         report::external_flag(external::choice::Flag { enabled: true });
     let setting: external::settings::Level =
         report::setting(external::settings::Level { value: 3 });
+    let into: external::deep_inner::Point = nested::into(external::deep::Point { x: 1u64.into() });
+    let out: external::deep::Point = nested::out(into);
+    let _ = (same::same(1u64.into()), same::twice(1u64.into()), out);
     count.value == 5
         && matches!(report::status(packet), shapes::Status::Ready)
         && report::boolean(report::ShapesPacketBool { payload: true })

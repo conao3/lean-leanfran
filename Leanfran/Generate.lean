@@ -4,6 +4,7 @@ import LeanPhp.Marshal
 import LeanClj.Cli
 import LeanC.Export
 import Leanfran.Cli
+import Leanfran.Embed.Workspace
 import Leanfran.Names
 import Leanfran.Module.Job
 import Leanfran.Module.Summary
@@ -173,9 +174,7 @@ def job (e : Entry) (m : Module) : Json :=
     | _ => []
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : ExceptT (UInt32 × String) IO String := do
-  let out ← match ← (IO.Process.output { cmd := lake, args, cwd }).toBaseIO with
-    | .ok out => pure out
-    | .error error => throw (Leanfran.Cli.Exit.environment, s!"could not run {lake}: {error}")
+  let out ← IO.Process.output { cmd := lake, args, cwd }
   if out.exitCode != 0 then
     IO.eprint (out.stdout ++ out.stderr)
     throw (Leanfran.Cli.Exit.content, s!"{lake} {" ".intercalate args.toList} in {cwd} exited with {out.exitCode}")
@@ -189,6 +188,8 @@ structure Package where
 private def package (lake : String) (lakeDir : FilePath) (entries : Array Entry) :
     ExceptT (UInt32 × String) IO Package := do
   unless ← lakeDir.isDir do throw (Leanfran.Cli.Exit.content, s!"not a directory: {lakeDir}")
+  if let .error failure ← Leanfran.Embed.Workspace.checkLake lake (some lakeDir) then
+    throw (failure.code, failure.message)
   let specs := entries.flatMap (·.modules)
   let names := (specs.filter (·.glob.isNone)).map (·.name.toString)
   if specs.any (·.glob.isSome) then

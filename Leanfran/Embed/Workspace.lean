@@ -30,15 +30,20 @@ def requirements (root : FilePath) (require : Array Json) : String := Id.run do
       out := out ++ s!"{tomlKey key} = {tomlValue value}\n"
   return out
 
-private def versionOf (cmd : String) (marker : String) : IO (Except Failure Unit) := do
-  match ← (IO.Process.output {cmd, args := #["--version"]}).toBaseIO with
-  | .error _ => return .error (.environment s!"{cmd} not found on PATH; leanfran needs Lean {Lean.versionString}")
+private def versionOf (cmd : String) (marker : String) (cwd : Option FilePath := none) : IO (Except Failure Unit) := do
+  let missing : Failure := .environment s!"could not run {cmd} --version; leanfran needs Lean {Lean.versionString}"
+  match ← (IO.Process.output {cmd, args := #["--version"], cwd}).toBaseIO with
+  | .error _ => return .error missing
   | .ok output =>
     let text := output.stdout.trimAscii.toString
-    unless output.exitCode == 0 && (text.splitOn marker).length > 1 do
+    if output.exitCode != 0 then return .error missing
+    unless (text.splitOn marker).length > 1 do
       return .error (.environment
         s!"{cmd} --version printed '{text}'; leanfran was built with Lean {Lean.versionString}, so put that Lean on PATH")
     return .ok ()
+
+def checkLake (lake : String) (cwd : Option FilePath := none) : IO (Except Failure Unit) :=
+  versionOf lake s!"Lean version {Lean.versionString})" cwd
 
 def checkVersions (ctx : Context) : IO (Except Failure Unit) := do
   let toolchain := ctx.root / "lean-toolchain"
@@ -48,7 +53,7 @@ def checkVersions (ctx : Context) : IO (Except Failure Unit) := do
     unless text == expected do
       return .error (.environment s!"{toolchain} selects {text}, but leanfran was built with {expected}")
   if let .error failure ← versionOf "lean" s!"version {Lean.versionString}," then return .error failure
-  versionOf ctx.lake s!"Lean version {Lean.versionString})"
+  checkLake ctx.lake
 
 def runLake (ctx : Context) (unit : ColumnUnit) (scan : Scan) (args : Array String) : IO (Except Failure Unit) := do
   let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]

@@ -15,3 +15,21 @@ name = "Settings"
 
 [[lean_lib]]
 name = "Inheritance"
+
+[[lean_lib]]
+name = "Same"
+
+[[lean_lib]]
+name = "Deep"
+
+[[lean_lib]]
+name = "Nested"
+
+[[lean_lib]]
+name = "Slow"
+
+[[lean_lib]]
+name = "Quick"
+
+[[lean_lib]]
+name = "Broken"
