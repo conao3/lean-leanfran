@@ -73,7 +73,9 @@ host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	scan	stderr	252	leanfran: "config" of the input of scan must be an object	{"root": ".", "config": []}
 host	scan	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
+host	scan	stderr	254	leanfran: leanfran.toml: [embed.php] paths must be a list of paths	{"format":1,"root":".","config":{"paths":"src"}}
 host	translate --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran translate [options]
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
 host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
@@ -85,4 +87,6 @@ host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	translate	stderr	252	leanfran: "config" of the input of translate must be an object	{"root": ".", "config": []}
 host	translate	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
+host	translate	stderr	254	leanfran: leanfran.toml: [embed.php] paths must be a list of paths	{"format":1,"root":".","config":{"paths":"src"}}

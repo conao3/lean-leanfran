@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "php": {
-      "compiler": "7/4.35.0",
+      "compiler": "8/4.35.0",
       "require": [],
       "inputs": "",
       "support": "",
@@ -11,7 +11,7 @@
         {
           "name": "App\\Pricing",
           "source": "src/Pricing.php",
-          "hash": "ba2d241a718e46e755b15b93051b48d65273eb6300e6734ae7e77f2d45db44a7",
+          "hash": "df345671890139598b4101067d35eccdaec18fb89bf022f705c69ac6ecf6371b",
           "files": ["src/Pricing/Functions.php", "src/Pricing/Internal/LeanPricing.php", "src/Pricing/Range.php"]
         }
       ],

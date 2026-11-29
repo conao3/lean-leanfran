@@ -13,14 +13,11 @@ final readonly class Manifest
     public const FILE = 'leanfran.manifest.json';
 
     /**
-     * @param list<mixed> $require
-     * @param array<string, array{hash: string, files: list<string>}> $blocks
+     * @param array<string, array{source: string, hash: string, files: list<string>}> $blocks
      * @param list<string> $files
      */
     private function __construct(
         public string $compiler,
-        public array $require,
-        public string $inputs,
         public string $support,
         public array $blocks,
         public array $files,
@@ -42,8 +39,6 @@ final readonly class Manifest
         if (
             !$section instanceof stdClass
             || !is_string($section->compiler ?? null)
-            || !is_array($section->require ?? null)
-            || !is_string($section->inputs ?? null)
             || !is_string($section->support ?? null)
             || !is_array($section->blocks ?? null)
             || !is_array($section->files ?? null)
@@ -52,19 +47,21 @@ final readonly class Manifest
         }
         $blocks = [];
         foreach ($section->blocks as $entry) {
-            if (!$entry instanceof stdClass || !is_string($entry->name ?? null) || !is_string($entry->hash ?? null)) {
+            if (
+                !$entry instanceof stdClass
+                || !is_string($entry->name ?? null)
+                || !is_string($entry->source ?? null)
+                || !is_string($entry->hash ?? null)
+            ) {
                 throw new RuntimeException("$path: invalid block in the php section");
             }
-            $blocks[$entry->name] = ['hash' => $entry->hash, 'files' => self::paths($path, $entry->files ?? null)];
+            $blocks[$entry->name] = [
+                'source' => $entry->source,
+                'hash' => $entry->hash,
+                'files' => self::paths($path, $entry->files ?? null),
+            ];
         }
-        return new self(
-            $section->compiler,
-            array_values($section->require),
-            $section->inputs,
-            $section->support,
-            $blocks,
-            self::paths($path, $section->files),
-        );
+        return new self($section->compiler, $section->support, $blocks, self::paths($path, $section->files));
     }
 
     /**
@@ -79,22 +76,6 @@ final readonly class Manifest
             array_push($files, ...$entry['files']);
         }
         return $files;
-    }
-
-    /** Encodes a JSON value with object keys in order, as `sync` compares requirements. */
-    public static function canonical(mixed $value): string
-    {
-        return json_encode(self::sorted($value), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    }
-
-    private static function sorted(mixed $value): mixed
-    {
-        if ($value instanceof stdClass) {
-            $fields = get_object_vars($value);
-            ksort($fields, SORT_STRING);
-            return (object) array_map(self::sorted(...), $fields);
-        }
-        return is_array($value) ? array_map(self::sorted(...), $value) : $value;
     }
 
     /** @return list<string> */
