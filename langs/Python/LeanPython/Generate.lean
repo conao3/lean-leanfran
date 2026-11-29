@@ -127,7 +127,7 @@ def generate (roots : Array Name) (strip : Name) (internalOnly : Bool)
       setEnv savedEnv
       skipped := skipped.push { name, reason := ← e.toMessageData.toString }
   for r in roots do
-    let target := csimpTarget env r
+    let target := Leanfran.csimpTarget env r
     let some d := IR.findEnvDecl (← getEnv) target | skipped := skipped.push { name := r, reason := "no IR" }; continue
     let saved := st
     let res : Except String (PublicSig × MarshalState) ← try
