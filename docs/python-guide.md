@@ -311,12 +311,12 @@ feature at a time, from functions on `Nat` (01) to types shared between blocks w
 Every command is a command of the executable `leanfran`:
 
 ```
-leanfran --lang python sync --dir <dir> [--verbose]
-leanfran --lang python check --dir <dir> [--verbose] [--require proved]
-leanfran --lang python status --dir <dir> [--require proved]
+leanfran --lang python sync [--dir <dir>] [--verbose]
+leanfran --lang python check [--dir <dir>] [--verbose] [--require proved]
+leanfran --lang python status [--dir <dir>] [--require proved]
 ```
 
-The project root is the nearest directory at or above the package with a `pyproject.toml`. The
+`--dir` is the package directory (default: the working directory). The project root is the nearest directory at or above the package with a `pyproject.toml`. The
 executable reads the package with `python3 -m leanfran.cli scan` and, during `check`,
 `translate`, run in the root. These two commands print JSON and write no file; the executable
 builds the Lake workspace in `.leanfran/python/workspace`, generates the Python, installs it, and

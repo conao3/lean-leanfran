@@ -9,7 +9,7 @@ mkdir -p "$out" "$source"
 compiler=../../.lake/build/bin/leanfran
 
 lean --root=samples/sum-to -o "$out/SumTo.olean" samples/sum-to/SumTo.lean
-"$compiler" --lang go module generate --module-name SumTo --roots sumTo --package arith \
+"$compiler" --lang go module generate --module-name SumTo --roots sumTo --go-package arith \
     --search-path "$out" --internal-only --output text --output-file "$source/arith.go"
 test -z "$(gofmt -l "$source/arith.go")"
 go vet "$source/arith.go"

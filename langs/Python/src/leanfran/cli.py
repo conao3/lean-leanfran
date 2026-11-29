@@ -1,9 +1,9 @@
 """The commands ``scan`` and ``translate`` that ``leanfran --lang python sync|check|status`` runs.
 
-``scan --root <root> --dir <package>`` prints the Lean blocks, models and ``@model`` functions of the
-package as JSON; ``translate --root <root>`` reads the request of ``check`` on standard input and
-prints the Lean translation of the functions. Neither writes a file. Errors of the project with a
-position are printed as ``<file>:<line>:<column>: error: ...``, other errors as ``leanfran: ...``.
+``scan`` reads ``{"format", "root", "dir"}`` on standard input and prints the Lean blocks, models and
+``@model`` functions of the package ``dir`` as JSON; ``translate`` reads the request of ``check`` with
+``root`` and prints the Lean translation of the functions. Neither writes a file. Errors of the project
+with a position are printed as ``<file>:<line>:<column>: error: ...``, other errors as ``leanfran: ...``.
 """
 
 import importlib.metadata
@@ -22,14 +22,15 @@ CODES = (
     "252 invalid parameters, 254 input that cannot be converted, 255 other errors"
 )
 
-ROOT = ("--root", "<root>", "The project root.")
-
 COMMANDS = {
     "scan": (
         "Print the Lean blocks, models and @model functions of a package as JSON.",
-        (ROOT, ("--dir", "<dir>", "The package directory.")),
+        'The standard input is a JSON object with the project root as "root" and the package directory as "dir".',
     ),
-    "translate": ("Print the Lean translation of the functions of the request on the standard input.", (ROOT,)),
+    "translate": (
+        "Print the Lean translation of the functions of a package as JSON.",
+        'The standard input is a JSON object with the project root as "root" and the result of scan as "scan".',
+    ),
 }
 
 INSTALL = "use the leanfran Python package and the leanfran compiler of the same release"
@@ -62,39 +63,15 @@ def program_usage():
 
 
 def command_usage(command):
-    summary, options = COMMANDS[command]
-    lines = "".join(f"  {name} {metavar} (required)\n      {text}\n" for name, metavar, text in options)
+    summary, details = COMMANDS[command]
     return (
-        f"usage: {PLACE} {command} [options]\n\n{summary}\n\noptions:\n{lines}"
-        f"  --help, -h\n      Print this help.\n\n{CODES}\n"
+        f"usage: {PLACE} {command} [options]\n\n{summary}\n\noptions:\n"
+        f"  --help, -h\n      Print this help.\n\n{details}\n\n{CODES}\n"
     )
-
-
-class UsageError(Exception):
-    pass
 
 
 class InputError(Exception):
     pass
-
-
-def parse(command, args):
-    names = [name for name, _, _ in COMMANDS[command][1]]
-    values = {}
-    rest = list(args)
-    while rest:
-        key = rest.pop(0)
-        if key not in names:
-            raise UsageError(f"unknown option '{key}' for {command}")
-        if key in values:
-            raise UsageError(f"duplicate option '{key}'")
-        if not rest or not rest[0] or rest[0].startswith("--"):
-            raise UsageError(f"missing value for '{key}'")
-        values[key] = rest.pop(0)
-    for name in names:
-        if name not in values:
-            raise UsageError(f"{name} is required")
-    return values
 
 
 def check_versions(env):
@@ -111,40 +88,43 @@ def check_versions(env):
     return None
 
 
-def read_request(stream):
-    """The request of ``translate``: the fields that ``translate`` reads, checked."""
+def read_input(command, stream):
+    """The JSON object of the standard input, with the fields that the command reads checked."""
     try:
         request = json.load(stream)
     except (ValueError, RecursionError) as e:
-        raise InputError(str(e)) from None
-    if not isinstance(request, dict):
-        raise InputError("expected an object")
-    scan = request.get("scan")
-    if not isinstance(scan, dict):
-        raise InputError("'scan' must be an object")
-    scope = scan.get("scope")
-    if not isinstance(scope, list) or not scope or not all(isinstance(s, str) for s in scope):
-        raise InputError("'scan.scope' must be a non-empty array of strings")
-    functions = scan.get("functions")
-    if not isinstance(functions, list) or not all(
-        isinstance(f, dict) and isinstance(f.get("id"), str) for f in functions
-    ):
-        raise InputError("'scan.functions' must be an array of objects with a string 'id'")
+        raise InputError(f"is not JSON: {e}") from None
+    for key in ("root", "dir") if command == "scan" else ("root",):
+        if not isinstance(request, dict) or not isinstance(request.get(key), str) or not request[key]:
+            raise InputError(f'must be an object with the string "{key}"')
+    if command == "translate":
+        scan = request.get("scan")
+        scope = scan.get("scope") if isinstance(scan, dict) else None
+        functions = scan.get("functions") if isinstance(scan, dict) else None
+        if (
+            not isinstance(scope, list)
+            or not scope
+            or not all(isinstance(s, str) for s in scope)
+            or not isinstance(functions, list)
+            or not all(isinstance(f, dict) and isinstance(f.get("id"), str) for f in functions)
+        ):
+            raise InputError('must be an object with the result of scan as "scan"')
     return request
 
 
-def run(command, values):
+def run(command):
     from leanfran import models, scan, translation
 
     out = sys.stdout
     sys.stdout = sys.stderr
     try:
+        request = read_input(command, sys.stdin)
         if command == "scan":
-            result = scan.scan(values["--root"], values["--dir"])
+            result = scan.scan(request["root"], request["dir"])
         else:
-            result = translation.translate_package(values["--root"], read_request(sys.stdin))
+            result = translation.translate_package(request["root"], request)
     except InputError as e:
-        message(f"standard input: {e}")
+        message(f"the input of {command} {e}")
         return USAGE
     except scan.ScanError as e:
         print(e, file=sys.stderr)
@@ -183,15 +163,13 @@ def main(argv=None):
     if "--help" in args or "-h" in args:
         print(command_usage(command), end="")
         return OK
-    try:
-        values = parse(command, args)
-    except UsageError as e:
-        return usage_error(f"{PLACE} {command}", e)
     error = check_versions(os.environ)
     if error is not None:
         message(error)
         return ENVIRONMENT
-    return run(command, values)
+    if args:
+        return usage_error(f"{PLACE} {command}", f"unknown option '{args[0]}' for {command}")
+    return run(command)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ check_version() {
 }
 
 check_version Leanfran/Version.lean 's/^def version : String := "([^"]*)"$/\1/p'
-for cli in TypeScript/LeanTs Go/LeanGo; do
+for cli in TypeScript/LeanTs; do
   check_version "langs/$cli/Cli.lean" 's/^def version : String := "([^"]*)"$/\1/p'
 done
 
