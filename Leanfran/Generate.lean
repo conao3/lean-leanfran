@@ -277,27 +277,7 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
     let pkg ← match ← package lake lakeDir mine with
       | .ok pkg => pure pkg
       | .error e => return ← fail 255 e
-    for e in mine.filter (·.lang == "c") do
-      let modules ← match expand e pkg.built with
-        | .ok modules => pure modules
-        | .error message => return ← fail 252 s!"[[generate]] {e.index}: {message}"
-      for m in modules do
-        let dir := e.outDir / m.output
-        let child ← IO.Process.output {
-          cmd := self.toString
-          args := #["--lang", "c", "generate", "--module-name", m.name.toString, "--prefix", m.output,
-            "--out-dir", dir.toString]
-          cwd := lakeDir
-          env := #[("LEAN_SYSROOT", some pkg.sysroot)] }
-        IO.eprint child.stderr
-        if o.output == "json" then IO.eprint child.stdout else IO.print child.stdout
-        code := max code child.exitCode
-        if child.exitCode != 0 then continue
-        if o.output == "json" then
-          summaries := summaries.push <| Json.mkObj [("module", toJson m.name.toString), ("prefix", toJson m.output),
-            ("output_dir", toJson dir.toString)]
-        else IO.println s!"{m.name}: prefix {m.output}\n  wrote {dir}"
-    for lang in languages.erase "c" do
+    for lang in languages do
       let mut jobs : Array Json := #[]
       let mut rustDirs : Array (FilePath × Array Module) := #[]
       for e in mine.filter (·.lang == lang) do

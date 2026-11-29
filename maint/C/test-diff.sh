@@ -9,44 +9,46 @@ trap 'rm -rf "$scratch"' EXIT
 
 release=$(sed -nE 's/^#define LEANFRAN_VERSION "([^"]*)"$/\1/p' "$backend/support/leanfran.h")
 lean_version=$(lean --version | sed -E 's/^Lean \(version ([0-9.]+).*/\1/')
-test "$("$compiler" --lang c --version)" = "leanfran --lang c $release (Lean $lean_version)"
+test "$("$compiler" --lang c --version)" = "leanfran $release (Lean $lean_version)"
 "$compiler" --lang c --generator-version | grep -Eqx '[0-9]+'
 "$compiler" --lang c --help | grep -Fx 'exit codes: 0 success, 1 out-of-date output or unmet obligations (status, check), 252 invalid parameters, 254 input that cannot be converted, 255 other errors'
 
 cd "$backend/tests/cases"
+lake build Examples.PublicApi Examples.Dependent Examples.Broken Examples.SharedFirst Examples.SharedSecond
 out="$scratch/public"
-"$compiler" --lang c generate --module-name Examples.PublicApi --out-dir "$out"
-"$compiler" --lang c generate --module-name Examples.PublicApi --out-dir "$scratch/repeat"
+lake env "$compiler" --lang c module generate --module-name Examples.PublicApi --output-dir "$out"
+lake env "$compiler" --lang c module generate --module-name Examples.PublicApi --output-dir "$scratch/repeat"
 diff -r "$out" "$scratch/repeat"
-"$compiler" --lang c build --out-dir "$out"
+"$compiler" --lang c build --output-dir "$out"
 
 status=0
-"$compiler" --lang c generate --module-name Examples.PublicApi --roots Example.unsupported \
-    --out-dir "$scratch/invalid" >"$scratch/rejected" 2>&1 || status=$?
+lake env "$compiler" --lang c module generate --module-name Examples.PublicApi --roots Example.unsupported \
+    --output text --output-dir "$scratch/invalid" >"$scratch/rejected" 2>&1 || status=$?
 test "$status" -eq 254
 grep -F 'unsupported parameter type' "$scratch/rejected"
 test ! -e "$scratch/invalid"
 for root in safeHalf lastIndex; do
     status=0
-    "$compiler" --lang c generate --module-name Examples.Dependent --roots "Dependent.$root" \
-        --out-dir "$scratch/dependent" >"$scratch/rejected" 2>&1 || status=$?
+    lake env "$compiler" --lang c module generate --module-name Examples.Dependent --roots "Dependent.$root" \
+        --output text --output-dir "$scratch/dependent" >"$scratch/rejected" 2>&1 || status=$?
     test "$status" -eq 254
-    grep -Fx "leanfran --lang c: 'Dependent.$root' has a parameter or result type that depends on parameter 'n'" \
+    grep -Fx "leanfran: Examples.Dependent: 'Dependent.$root' has a parameter or result type that depends on parameter 'n'" \
         "$scratch/rejected"
     if grep -E 'PANIC|backtrace' "$scratch/rejected"; then
         exit 1
     fi
     test ! -e "$scratch/dependent"
 done
-"$compiler" --lang c generate --module-name Examples.Dependent --out-dir "$scratch/dependent" 2>"$scratch/skipped"
+lake env "$compiler" --lang c module generate --module-name Examples.Dependent --output text \
+    --output-dir "$scratch/dependent" 2>"$scratch/skipped"
 grep -F 'dependent_half(' "$scratch/dependent/dependent.h"
-test "$(grep -c "^leanfran --lang c: skipping 'Dependent\.[a-zA-Z]*' has a parameter or result type that depends on parameter 'n'$" \
+test "$(grep -c "^leanfran: skipped Dependent\.[a-zA-Z]*: has a parameter or result type that depends on parameter 'n'$" \
     "$scratch/skipped")" -eq 2
 if grep -E 'PANIC|backtrace' "$scratch/skipped"; then
     exit 1
 fi
-"$compiler" --lang c generate --module-name Examples.PublicApi --roots Example.lookup \
-    --prefix selected --out-dir "$scratch/selected"
+lake env "$compiler" --lang c module generate --module-name Examples.PublicApi --roots Example.lookup \
+    --prefix selected --output-dir "$scratch/selected"
 grep -F 'lf_status selected_lookup(' "$scratch/selected/selected.h"
 if grep -F 'selected_counter(' "$scratch/selected/selected.h" ||
     grep -F 'public_api_hidden(' "$out/public_api.h"; then
@@ -94,15 +96,15 @@ for source in missing_dec extra_dec; do
     grep -F 'mimalloc live blocks changed' "$scratch/refcount.log"
 done
 
-"$compiler" --lang c generate --module-name Examples.Broken --roots sample --out-dir "$scratch/broken"
-"$compiler" --lang c build --out-dir "$scratch/broken"
+lake env "$compiler" --lang c module generate --module-name Examples.Broken --roots sample --output-dir "$scratch/broken"
+"$compiler" --lang c build --output-dir "$scratch/broken"
 leanc -UNDEBUG -I"$scratch/broken" "$backend/tests/initialization_failure.c" \
     "$scratch/broken/libbroken.a" -o "$scratch/initialization_failure"
 LEANFRAN_TEST_INIT_ERROR=1 "$scratch/initialization_failure" </dev/null
 
 for module in SharedFirst SharedSecond; do
-    "$compiler" --lang c generate --module-name "Examples.$module" --out-dir "$scratch/$module"
-    "$compiler" --lang c build --out-dir "$scratch/$module"
+    lake env "$compiler" --lang c module generate --module-name "Examples.$module" --output-dir "$scratch/$module"
+    "$compiler" --lang c build --output-dir "$scratch/$module"
 done
 leanc -UNDEBUG -I"$scratch/SharedFirst" -I"$scratch/SharedSecond" \
     "$backend/tests/shared_initialization.c" "$scratch/SharedFirst/libshared_first.a" \
@@ -123,29 +125,30 @@ if [[ $(uname -s) == Linux ]]; then
 fi
 
 cd "$backend/tests/types"
+lake build PublicTypes ValueHandles
 types="$scratch/types"
-roots=Typed.mixed,Typed.checkMixed,Typed.tree,Typed.checkTree,Typed.color,Typed.single
-roots+=,Typed.arrays,Typed.lists,Typed.bytes,Typed.naturals,Typed.integers,Typed.options
-roots+=,Checked.echo,Checked.batch,Schema.sample
-roots+=,Typed.multiple,Typed.checked,Typed.checkUnit,Typed.sampleArray,Typed.empty,Typed.positional
-roots+=,Typed.floats,Typed.floatSum,Typed.floatMake,Typed.samples
-roots+=,Typed.wrapText,Typed.wrapByte,Typed.wrapNat,Typed.wrapFloat,Typed.wrapPoint,Typed.bounded
-roots+=,Typed.boundedByte,Typed.wrapped
-"$compiler" --lang c generate --module-name PublicTypes --roots "$roots" --out-dir "$types"
-"$compiler" --lang c build --out-dir "$types"
+roots=(Typed.mixed Typed.checkMixed Typed.tree Typed.checkTree Typed.color Typed.single)
+roots+=(Typed.arrays Typed.lists Typed.bytes Typed.naturals Typed.integers Typed.options)
+roots+=(Checked.echo Checked.batch Schema.sample)
+roots+=(Typed.multiple Typed.checked Typed.checkUnit Typed.sampleArray Typed.empty Typed.positional)
+roots+=(Typed.floats Typed.floatSum Typed.floatMake Typed.samples)
+roots+=(Typed.wrapText Typed.wrapByte Typed.wrapNat Typed.wrapFloat Typed.wrapPoint Typed.bounded)
+roots+=(Typed.boundedByte Typed.wrapped)
+lake env "$compiler" --lang c module generate --module-name PublicTypes --roots "${roots[@]}" --output-dir "$types"
+"$compiler" --lang c build --output-dir "$types"
 
 rejected() {
     local diagnostic=$1
     shift
     local status=0
-    "$compiler" --lang c generate --module-name PublicTypes --out-dir "$scratch/collision" "$@" \
+    lake env "$compiler" --lang c module generate --module-name PublicTypes --output text --output-dir "$scratch/collision" "$@" \
         >"$scratch/rejected" 2>&1 || status=$?
     test "$status" -eq 254
     grep -F "$diagnostic" "$scratch/rejected"
     test ! -e "$scratch/collision"
 }
 
-rejected 'C name collision: public_types_foo_bar' --roots Collision.fooBar,Collision.foo_bar
+rejected 'C name collision: public_types_foo_bar' --roots Collision.fooBar Collision.foo_bar
 rejected 'C name collision: public_types_collision_fields.foo_bar' --roots Collision.echo
 rejected 'unsupported parameter type' --roots Typed.unsupported
 not_constructor='the Lean runtime does not represent it as a constructor object'
@@ -159,14 +162,14 @@ rejected "unsupported type Task UInt8: $not_constructor (field Typed.Pending.tas
 rejected 'Checked.Undecidable.proof has no Decidable instance' --roots Checked.bad
 
 renamed="$scratch/renamed"
-"$compiler" --lang c generate --module-name PublicTypes --out-dir "$renamed" \
-    --roots Collision.echo,Collision.fooBar,Collision.foo_bar \
-    --rename Collision.fooBar=camel_case --rename Collision.Fields.fooBar=camel_case \
-    --rename Collision.Fields=renamed_fields
+lake env "$compiler" --lang c module generate --module-name PublicTypes --output-dir "$renamed" \
+    --roots Collision.echo Collision.fooBar Collision.foo_bar \
+    --rename Collision.fooBar=camel_case Collision.Fields.fooBar=camel_case \
+    Collision.Fields=renamed_fields
 grep -F 'lf_status public_types_camel_case(' "$renamed/public_types.h"
 grep -F 'bool camel_case LF_LEAN("fooBar");' "$renamed/public_types.h"
 grep -F 'typedef struct public_types_renamed_fields' "$renamed/public_types.h"
-"$compiler" --lang c build --out-dir "$renamed"
+"$compiler" --lang c build --output-dir "$renamed"
 
 types_args=(-I"$types" -UNDEBUG -Wall -Wextra -Werror "$backend/tests/types/roundtrip.c")
 leanc "${types_args[@]}" "$types/libpublic_types.a" -o "$scratch/roundtrip"
@@ -198,8 +201,8 @@ if [[ $(uname -s) == Linux ]]; then
 fi
 
 handles="$scratch/handles"
-"$compiler" --lang c generate --module-name ValueHandles --out-dir "$handles"
-"$compiler" --lang c build --out-dir "$handles"
+lake env "$compiler" --lang c module generate --module-name ValueHandles --output-dir "$handles"
+"$compiler" --lang c build --output-dir "$handles"
 handles_args=(-I"$handles" -UNDEBUG -Wall -Wextra -Werror "$backend/tests/types/value_handles.c")
 leanc "${handles_args[@]}" "$handles/libvalue_handles.a" -o "$scratch/value_handles"
 "$scratch/value_handles" </dev/null

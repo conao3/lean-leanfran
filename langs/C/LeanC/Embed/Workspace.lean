@@ -2,6 +2,7 @@ import LeanC.Build
 import LeanC.Embed.Models
 import LeanC.Embed.ModelTest
 import Leanfran.Embed.Types
+import Leanfran.Version
 
 open Lean Lake System
 
@@ -19,7 +20,7 @@ def imports (modules : Array String) : String :=
 unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models)
     (scratch stage out : FilePath) (lake : Array String → IO Unit) :
     IO (Std.HashMap String (Array Export) × Array Desc) := do
-  let ws ← loadWorkspace dir
+  let ws ← orThrow (loadWorkspace dir)
   let mut exports : Std.HashMap String (Array Export) := {}
   let mut types : Array Desc := #[]
   let mut symbols : Std.HashSet String := .ofList ["leanfran_init", "lf_project_initialized"]
@@ -29,13 +30,13 @@ unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models
   IO.FS.createDirAll stage
   for block in blocks do
     let target := {moduleName := Block.moduleName block.name, cPrefix := block.name : Target}
-    let names ← match ← generate ws target scratch #[] {} {} true models.types with
-      | .ok (names, entries, descs) =>
-        exports := exports.insert block.name entries
-        types := types ++ descs
-        pure names
+    let generated ← match ← generate ws target scratch #[] true models.types with
+      | .ok generated => pure generated
       | .error error => throw <| IO.userError s!"{block.file}:{block.line}:1: error: {error}"
-    for name in names do
+    for skipped in generated.skipped do Leanfran.Cli.Exit.message skipped.text
+    exports := exports.insert block.name generated.exports
+    types := types ++ generated.descs
+    for name in generated.names do
       if symbols.contains name then
         throw <| IO.userError s!"{block.file}:{block.line}:1: error: C name collision: {name}"
       symbols := symbols.insert name
@@ -53,9 +54,9 @@ unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models
   let projectModule := "LeanfranProject"
   discard <| Leanfran.Embed.writeChanged (dir / s!"{projectModule}.lean") (imports modules)
   lake #["build", s!"+{projectModule}:olean"]
-  let ws ← loadWorkspace dir
-  let mod ← findModule ws {moduleName := projectModule, cPrefix := "leanfran"}
-  let objects ← moduleObjects ws mod
+  let ws ← orThrow (loadWorkspace dir)
+  let mod ← orThrow (findModule ws {moduleName := projectModule, cPrefix := "leanfran"})
+  let objects ← orThrow (moduleObjects ws mod)
   let flags ← moduleLinkFlags ws mod
   let support := scratch / "leanfran.c"
   let init := scratch / "leanfran-init.c"
@@ -74,7 +75,7 @@ unsafe def buildProject (dir : FilePath) (blocks : Array Block) (models : Models
   let some () ← (Lake.compileStaticLib library (native ++ objects) lean.ar).toBaseIO
     | throw <| IO.userError s!"could not create {archive}"
   IO.FS.rename library (stage / archive)
-  writeLinkFiles stage "leanfran" archive releaseVersion flags.staticFlags out
+  writeLinkFiles stage "leanfran" archive Leanfran.version flags.staticFlags out
   return (exports, types)
 
 def writeModelTest (root scratch stage out : FilePath) (config : Config) (blocks : Array Block)

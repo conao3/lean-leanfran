@@ -1,0 +1,61 @@
+# leanfran --lang c. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang c <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang c <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang c <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	help	stderr	252	leanfran: unknown command 'help'
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module	stderr	252	leanfran: unknown command 'module'
+leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
+leanfran	project generate	stderr	252	leanfran: unknown command 'project'
+leanfran	project generate	stderr	252	leanfran: unknown command 'project'
+leanfran	generate	stderr	252	leanfran: unknown command 'generate'
+leanfran	module generate --help	stdout	0	usage: leanfran --lang c module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang c module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name A	stderr	252	leanfran: --output-dir is required
+leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
+leanfran	module generate --out-dir out	stderr	252	leanfran: unknown option '--out-dir' for module generate
+leanfran	module generate --output-file a.c	stderr	252	leanfran: unknown option '--output-file' for module generate
+leanfran	module generate --namespace A	stderr	252	leanfran: unknown option '--namespace' for module generate
+leanfran	module generate --type-module A=b	stderr	252	leanfran: unknown option '--type-module' for module generate
+leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
+leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: duplicate option '--module-name'
+leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name A --output-dir out --prefix lf	stderr	252	leanfran: invalid C prefix 'lf'
+leanfran	module generate --module-name A --output-dir out --rename A.f	stderr	252	leanfran: expected '--rename <Name>=<c_name>', got '--rename A.f'
+leanfran	module generate --module-name A --output-dir out --rename A.f=x A.f=y	stderr	252	leanfran: '--rename': 'A.f' is listed twice
+leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
+leanfran	module generate --batch a.json --prefix a	stderr	252	leanfran: '--prefix' cannot be used with '--batch'
+leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'namespace'	[{"module": "A", "output_dir": "out", "namespace": "A"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'allow_sorry' must be a boolean	[{"module": "A", "output_dir": "out", "allow_sorry": 1}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'rename' must be an object of strings	[{"module": "A", "output_dir": "out", "rename": {"A.f": 1}}]
+leanfran	module generate --module-name Missing --output-dir out	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	build --help	stdout	0	usage: leanfran --lang c build [options]
+leanfran	build	stderr	252	leanfran: --output-dir is required
+leanfran	build --out-dir out	stderr	252	leanfran: unknown option '--out-dir' for build
+leanfran	build --output-dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	build --output-dir .	stderr	254	leanfran: {any}/leanfran.json not found
+leanfran	sync --help	stdout	0	usage: leanfran --lang c sync [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir missing	stderr	254	leanfran: {any}
+leanfran	status	stderr	254	leanfran: {any}/leanfran.toml not found; {any}
+leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	translate --help	stdout	0	usage: leanfran --lang c translate [options]
+leanfran	translate	stderr	252	leanfran: --block is required
+leanfran	translate --block b	stderr	252	leanfran: --out is required
+leanfran	translate --block b --out b.lean	stderr	252	leanfran: <file.c> is required
+leanfran	translate --block 1b --out b.lean b.c	stderr	252	leanfran: '--block': '1b' is not a C identifier
+leanfran	translate --block b --block c	stderr	252	leanfran: duplicate option '--block'
+leanfran	translate --block b --out b.lean b.c c.c	stderr	252	leanfran: unknown option 'c.c' for translate
+leanfran	translate -x b.c	stderr	252	leanfran: unknown option '-x' for translate
+leanfran	translate b.c --block b --out b.lean --import A B -- --help	stderr	254	leanfran: b.c: no such file
+leanfran	translate /dev/null --block b --out missing/b.lean	stderr	254	leanfran: not a directory: missing
+leanfran	PATH=/nonexistent translate /dev/null --block b --out b.lean	stderr	255	leanfran: translate requires clang on PATH
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang c obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: {any}

@@ -10,10 +10,11 @@ scratch=$(mktemp -d "$backend/test-out/schema.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 cd "$backend/tests/types"
+lake build PublicTypes
 for spec in schema:Schema.sample range:Checked.echo mixed:Typed.mixed; do
     name=${spec%%:*}
-    "$compiler" --lang c generate --module-name PublicTypes --roots "${spec#*:}" \
-        --prefix "$name" --out-dir "$scratch/$name"
+    lake env "$compiler" --lang c module generate --module-name PublicTypes --roots "${spec#*:}" \
+        --prefix "$name" --output-dir "$scratch/$name"
 done
 
 "$compiler" --lang go module generate --module-name PublicTypes \

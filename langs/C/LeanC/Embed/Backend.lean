@@ -46,10 +46,6 @@ private def lineMap (block : Block) : Array Leanfran.Embed.MapEntry := Id.run do
       entries := entries.push {offset := i + 1, line := block.bodyLine + entries.size, column := 1}
   return entries
 
-private def clangFound : IO Bool := do
-  let clang ← (IO.Process.output {cmd := "clang", args := #["--version"]}).toBaseIO
-  return clang.toOption.any (·.exitCode == 0)
-
 private def oldOutputs (root : FilePath) (config : Config) : IO (Array String) := do
   let manifest := config.out / "leanfran.manifest.json"
   let .ok text ← (IO.FS.readFile manifest).toBaseIO | return #[]
@@ -69,10 +65,10 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
     let config ← readConfig root
     let (blocks, sources, verified) ← scan root config
     if let some src := sources[0]? then
-      unless ← clangFound do
+      unless ← ClangAst.found do
         return .error (.environment "" s!"{relative root src.path}:{src.line}:1: error: LF_STRUCT requires clang on PATH")
     if let some path := verified[0]? then
-      unless ← clangFound do
+      unless ← ClangAst.found do
         return .error (.environment "" s!"{relative root path}: error: LF_MODEL requires clang on PATH")
     let models ← readModels root config blocks sources
     let functions ← (discoverModels root config blocks verified models.source config.out).toBaseIO
@@ -156,7 +152,7 @@ private def projectRoot (dir : FilePath) : IO (Except Leanfran.Embed.Failure Fil
       s!"{path} not found; create leanfran.toml with at least `sources = [\"src/**/*.c\"]` in the project root")
   return .ok root
 
-unsafe def backend : Leanfran.Embed.Backend := {
+unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
   lang := "c", generatorVersion, dirOption := "--dir", dirRequired := false
   State, root := projectRoot, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]

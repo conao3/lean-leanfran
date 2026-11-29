@@ -30,9 +30,9 @@ same_text 'import LeanCModel.clamp' "$backend/samples/verified-clamp/lean/Proofs
 
 cd "$scratch/pricing"
 lake build
-lake env "$compiler" --lang c generate --module-name Pricing.Core --roots Pricing.total \
-    --prefix pricing --out-dir out
-lake env "$compiler" --lang c build --out-dir out
+lake env "$compiler" --lang c module generate --module-name Pricing.Core --roots Pricing.total \
+    --prefix pricing --output-dir out
+lake env "$compiler" --lang c build --output-dir out
 flags=$(PKG_CONFIG_PATH=out pkg-config --cflags --libs pricing)
 eval 'cc -std=c11 -Wall -Wextra -Werror main.c -o pricing-demo '"$flags"
 test "$(./pricing-demo)" = 3600

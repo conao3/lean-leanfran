@@ -144,6 +144,10 @@ def readDatabase (root : FilePath) : IO (Array CompileCommand) := do
       return (← (IO.FS.realPath path).toBaseIO).toOption.getD path
     return {command with directory := ← real command.directory, file := ← real command.file}
 
+def found : IO Bool := do
+  let clang ← (IO.Process.output {cmd := "clang", args := #["--version"]}).toBaseIO
+  return clang.toOption.any (·.exitCode == 0)
+
 def dump (command : CompileCommand) (extra : Array String := #[]) : IO Node := do
   let output ← IO.Process.output {
     cmd := "clang", cwd := some command.directory
