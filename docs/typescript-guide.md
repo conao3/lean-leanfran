@@ -343,7 +343,8 @@ leanfran --lang typescript --help | --version | --generator-version
 ```
 
 `--help` (or `-h`) after a command prints its options. `--version` prints
-`leanfran <version> (Lean <version>)`.
+`leanfran <version> (Lean <version>)`. `--import` adds modules; of their `@[csimp]` lemmas, those that
+name a `ts:` extern apply.
 
 The roots default to the module's public definitions with IR. Each root becomes a
 public function that takes and returns TypeScript values; the internal functions it

@@ -140,6 +140,7 @@ def moduleGenerate : Language Data := {
   lang := "typescript"
   summary := "Generate a TypeScript module for functions of a Lean module."
   target := "<specifier>"
+  csimp := " (their @[csimp] lemmas that name a `ts:` extern apply)"
   pathOption? := some {
     name := "--ts-root", metavar := "<specifier>"
     description := "Prefix of the TypeScript modules of `ts:` externs (default: ./)." }

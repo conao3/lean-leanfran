@@ -176,7 +176,7 @@ Use [`leanfran generate`](generate-guide.md) to generate PHP from the modules li
 | --- | --- |
 | `--module-name <Name>` | Selects the compiled Lean module. Required for a single job. |
 | `--roots <Name> ...` | Selects the definitions to generate. Defaults to public definitions in the selected module. |
-| `--import <Name> ...` | Imports additional Lean modules. |
+| `--import <Name> ...` | Imports additional Lean modules, whose `@[csimp]` lemmas apply. |
 | `--search-path <dir> ...` | Adds directories to the search path for `.olean` files. |
 | `--output-dir <dir>` | Writes PSR-4 public types, a facade, and an internal class. |
 | `--php-namespace <NS>` | Sets the PHP namespace. Required with `--output-dir`. |

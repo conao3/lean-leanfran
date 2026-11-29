@@ -167,6 +167,55 @@ Upgrade the compiler and the host package to the same release (a 0.15.0 compiler
 
 `sync` deletes the files named in the deletions above. Commit after `check`: until then, `status` reports every function as `stale`, and in TypeScript the generated modules lack the calls into proved TypeScript functions. In C, `sync` also deletes `<out-dir>/leanfran.manifest.json`; if `.gitignore` lists `leanfran.lock`, remove that line so that the lock can be committed.
 
+### Upgrade from 0.15.0
+
+The options, commands, environment variables and exit codes of every language follow one form. The old names are gone: an old option or command exits with 252. Change the scripts and CI jobs that use them.
+
+| Commands and options | 0.15.0 | Now |
+| --- | --- | --- |
+| Project directory of `sync`, `check` and `status` in Python, TypeScript and PHP | `--package <dir>`, required in Python and TypeScript | `--dir <dir>`, the working directory by default |
+| Build a Lake package and generate its modules in Rust, TypeScript and Clojure | `project generate`, TypeScript `generate` | A `[[generate]]` table of `leanfran.toml` and `leanfran generate` |
+| Rust proof check | `crate check --lake-dir <dir>` | `obligations check --lake-dir <dir>` |
+| Clojure generation | `module generate-namespace --namespace <ns> --strip-namespace <Name>` | `module generate --clojure-namespace <ns> --namespace <Name>` |
+| Clojure `ns` form | `--forms-only`, `--no-forms-only` | `--forms-only` |
+| C generation | `generate --roots a,b --out-dir <dir>`, which builds the module with Lake | `lake build <Module>`, then `lake env leanfran --lang c module generate --roots a b --output-dir <dir>` |
+| C library | `build --out-dir <dir>` | `build --output-dir <dir>` |
+| Go package name of `module generate` | `--package <name>` | `--go-package <name>` |
+| Types defined outside the module in Rust | `--type-path <Name>=<path>` | `--type-module <Name>=<path>` |
+| Lean version of the compiler | `--lang go --lean-version` | `--version`, which prints `leanfran <version> (Lean <version>)` with and without `--lang` |
+| Usage | `help`, `module help` | `--help` or `-h` after `leanfran`, after `--lang <language>` and after each command |
+| `cargo leanfran --version` | `cargo-leanfran <version>` | `leanfran <version> (Lean <version>)` |
+| Arguments of a command | Rust, Python, TypeScript and Clojure accept the options of another command | An option that the command does not list, or a repeated one with a single value, exits with 252 |
+
+| JSON of `module generate` | 0.15.0 | Now |
+| --- | --- | --- |
+| Name of the generated module in a job | `rust_path`, `python_path`, `go_path`, `php_namespace`, `ts_root` | `path` |
+| Types defined outside the job | `type_paths` in Rust; `type_modules` with `module`, `php_namespace`, or strings | `type_modules`, an array of `{"namespace", "target"}` |
+| Python models in a job | `"adopt": true` in `type_modules` | `model_modules`, an array of `{"namespace", "target"}` |
+| A job with an unknown key or a value of another type | Ignored in Rust, Python and TypeScript | Exits with 252 and names the job and the key |
+| Summary | Counts or lists, different in each language | `module`, `files`, `functions`, `externs`, `skipped`, `data`, and `error` for a failed job |
+
+| Environment variable | 0.15.0 | Now |
+| --- | --- | --- |
+| Automatic `sync` of the Python and TypeScript runtimes | `LEANFRAN_PYTHON_AUTO_SYNC`, `LEANFRAN_TS_AUTO_SYNC` | `LEANFRAN_AUTO_SYNC` |
+| Clojure workspace | `LEANFRAN_CLJ_WORKSPACE` | `LEANFRAN_CLOJURE_WORKSPACE` |
+| `lake` of Clojure `deflean` and Rust `lean!` | `lake` on PATH | `LAKE`, or `lake` on PATH |
+
+| Exit code | 0.15.0 | Now |
+| --- | --- | --- |
+| `--lang <language>` without a command | 0, and the usage on standard output (252 in C) | 252, and the usage on standard error |
+| `status` with a `failed` or `unextracted` function | 0 without `--require proved` | 1 |
+| `--modules` or `--module-name` names a module that is not in the search path | 252 | 254 |
+| A missing directory | 252 for `generate --dir` and the Rust `--lake-dir`, 255 for the C `build` | 254 |
+| `leanfran generate` with a failed `lake build` | 255 | 254 |
+| Several failed `--batch` jobs | The first code in Python, TypeScript, PHP and Go | The largest code |
+| An uncaught error in Clojure | 254 | 255 |
+| `cargo leanfran` with invalid arguments | 2 | 252 |
+| `cargo leanfran` with an error in the project or the environment | 1 | 254 or 255 |
+| `cargo leanfran status` with stale, `failed` or `unextracted` functions | 0 | 1 |
+
+Messages start with `leanfran: ` in every language, where 0.15.0 writes `leanfran --lang <language>: `, `leanfran-go: `, `cargo leanfran: ` and others. Errors with a position start with `<file>:<line>:<column>: error: `.
+
 ## Documentation
 
 | Language   | Quick start                                   | Full guide                                                | Examples                                           |

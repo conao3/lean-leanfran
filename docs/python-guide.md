@@ -392,7 +392,8 @@ nix develop ../..#python -c make bench
 ```
 
 - `LeanPython/EmitPy.lean`: IR → Python. `LeanPython/Marshal.lean`, `LeanPython/Generate.lean`: public
-  types and functions. `LeanPython/Check.lean`: `obligations check`. `LeanPython/Cli.lean`: the CLI.
+  types and functions. `LeanPython/Cli.lean`: the CLI (the options of `module generate`, its jobs and the
+  policy of `obligations check`, on the modules of `Leanfran/`).
 - `src/leanfran/runtime.py`, `io_externs.py`: the runtime (`lean_*` are the C names of Lean's
   externs). `marshal.py`, `types.py`: pydantic types. `embed.py`, `models.py`: `lean(...)`.
   `cli.py`, `scan.py`, `translation.py`: the commands `scan` and `translate` that

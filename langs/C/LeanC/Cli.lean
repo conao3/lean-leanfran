@@ -54,6 +54,7 @@ def moduleGenerate : Language Data := {
   lang := "c"
   summary := "Generate a C API for functions of a Lean module."
   shape := {namespaces := false, path := false, outputFile := false, outputDir := true, typeModules := false}
+  csimp := ""
   jobOptions := #[
     {name := "--prefix", metavar := "<prefix>"
      description := "Prefix of the C names (default: the last component of the module name in snake case)."},

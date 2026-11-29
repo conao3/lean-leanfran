@@ -30,7 +30,7 @@ lake env leanfran --lang c module generate --module-name Pricing.Core --roots Pr
 lake env leanfran --lang c build --output-dir out
 ```
 
-`module generate` reads the `.olean` files of built modules from `LEAN_PATH`, which `lake env` sets, and from the directories of `--search-path`. Both commands use the Lean toolchain of `LEAN_SYSROOT`, or of the `lean` on PATH when it is not set. `build` runs in the Lake workspace of the working directory.
+`module generate` reads the `.olean` files of built modules from `LEAN_PATH`, which `lake env` sets, and from the directories of `--search-path`. `--import` adds modules; Lean's C emitter compiles the functions, so their `@[csimp]` lemmas do not apply. Both commands use the Lean toolchain of `LEAN_SYSROOT`, or of the `lean` on PATH when it is not set. `build` runs in the Lake workspace of the working directory.
 
 Pass fully qualified declarations separated by spaces to `--roots`. Omit it to select supported public definitions declared in the module. The default prefix is the last component of the module name in snake case, such as `core` for `Pricing.Core`. Use `--rename <Name>=<c_name> ...` to choose the C names of functions, types, constructors, and fields. Use the same output directory for generation and build. `module generate` writes `<prefix>.h`, `<prefix>.c`, `leanfran.h`, `leanfran.c`, `leanfran.json`, the Lean export module under `LeanfranExport/`, and the JSON runtime under `LeanfranC/`, which `build` compiles, together with `<prefix>.externs.txt`, `<prefix>.implemented-by.txt`, and `<prefix>.schema.json`, described in [Generation checks](#generation-checks) and [Validation and JSON](#validation-and-json).
 

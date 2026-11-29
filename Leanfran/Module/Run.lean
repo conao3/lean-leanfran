@@ -18,6 +18,7 @@ structure Language (α : Type) where
   target : String := "<target>"
   jobOptions : Array Opt := #[]
   runOptions : Array Opt := #[]
+  csimp : String := " (their @[csimp] lemmas apply)"
   details : String := ""
   keys : Array String := #[]
   read : Parsed → Fields → Except String α
@@ -56,7 +57,7 @@ def options (l : Language α) : Array Opt :=
   #[
     {name := "--batch", metavar := "<file>", description := "Run the jobs of a JSON array."},
     {name := "--import", arity := .many, metavar := "<Name>"
-     description := "More modules to import (their @[csimp] lemmas apply)."},
+     description := s!"More modules to import{l.csimp}."},
     {name := "--search-path", arity := .many, metavar := "<dir>", description := "More .olean search directories."}] ++
   l.runOptions ++
   #[{name := "--output", choices := #["json", "text"], default? := some "json", description := "Format of the summary."}]
