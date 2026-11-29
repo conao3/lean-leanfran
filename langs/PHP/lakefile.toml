@@ -2,6 +2,10 @@ name = "leanfran-php"
 defaultTargets = ["LeanPhp"]
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanPhp"
 
 [[lean_lib]]
