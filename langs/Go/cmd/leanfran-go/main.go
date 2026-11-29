@@ -2,8 +2,8 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strconv"
@@ -13,6 +13,21 @@ import (
 )
 
 const install = "install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v" + leanfran.Version + "#leanfran'"
+
+const codes = "exit codes: 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors"
+
+const usage = "usage: leanfran-go <command>\n\ncommands:\n  scan\n      " + scanSummary + "\n  translate\n      " + translateSummary +
+	"\n\nThe leanfran compiler runs these commands with JSON on the standard input.\n\n" + codes + "\n"
+
+const (
+	scanSummary      = "Print the Lean blocks and the modeled functions of a Go module as JSON."
+	translateSummary = "Print the Lean models of the modeled functions as JSON."
+)
+
+var summaries = map[string]string{
+	"scan":      scanSummary,
+	"translate": translateSummary,
+}
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -31,11 +46,11 @@ func versions() (embed.Versions, bool) {
 		{"Lean version", v.Lean, embed.LeanVersion, "use a compiler built with the Lean version of the Go module's release"},
 	} {
 		if check.got == "" {
-			fmt.Fprintln(os.Stderr, "leanfran-go: run leanfran --lang go sync, check or status in the Go project")
+			fmt.Fprintln(os.Stderr, "leanfran: run leanfran --lang go sync, check or status in the Go project")
 			return v, false
 		}
 		if check.got != check.want {
-			fmt.Fprintf(os.Stderr, "leanfran-go: compiler %s %q, expected %s; %s, or %s\n", check.name, check.got, check.want, check.fix, install)
+			fmt.Fprintf(os.Stderr, "leanfran: compiler %s %q, expected %s; %s, or %s\n", check.name, check.got, check.want, check.fix, install)
 			return v, false
 		}
 	}
@@ -47,43 +62,68 @@ func run(args []string) int {
 		fmt.Fprintf(os.Stderr, "leanfran: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go %s; %s\n", leanfran.Version, install)
 		return 255
 	}
-	if len(args) == 0 || args[0] != "scan" && args[0] != "translate" {
-		fmt.Fprintln(os.Stderr, "usage: leanfran-go scan --root <root> --dir <dir>\n       leanfran-go translate --root <root>")
+	if len(args) == 0 {
+		fmt.Fprint(os.Stderr, usage)
 		return 252
+	}
+	if isHelp(args[0]) {
+		fmt.Print(usage)
+		return 0
 	}
 	command := args[0]
-	flags := flag.NewFlagSet("leanfran-go "+command, flag.ContinueOnError)
-	root := flags.String("root", "", "root of the Go module")
-	if command == "scan" {
-		flags.String("dir", "", "directory within the Go module")
+	summary, ok := summaries[command]
+	if !ok {
+		return usageError("leanfran-go", fmt.Sprintf("unknown command '%s'", command))
 	}
-	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || *root == "" {
-		fmt.Fprintf(os.Stderr, "leanfran-go %s: expected --root <root>\n", command)
-		return 252
+	if slices.ContainsFunc(args[1:], isHelp) {
+		fmt.Printf("usage: leanfran-go %s\n\n%s\n\n%s\n", command, summary, codes)
+		return 0
 	}
 	v, ok := versions()
 	if !ok {
 		return 255
 	}
+	if len(args) > 1 {
+		return usageError("leanfran-go "+command, fmt.Sprintf("unknown option '%s' for %s", args[1], command))
+	}
+	var input embed.Input
+	data, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return fail(255, fmt.Sprintf("%s: %v", command, err))
+	}
+	if !json.Valid(data) {
+		return fail(252, fmt.Sprintf("the input of %s is not JSON: %v", command, json.Unmarshal(data, &input)))
+	}
+	if err := json.Unmarshal(data, &input); err != nil || input.Root == "" {
+		return fail(252, fmt.Sprintf("the input of %s must be an object with the string \"root\"", command))
+	}
 	var result any
-	var err error
 	if command == "scan" {
-		result, err = embed.Scan(*root, v)
+		result, err = embed.Scan(input.Root, v)
 	} else {
-		var input embed.TranslateInput
-		if err := json.NewDecoder(os.Stdin).Decode(&input); err != nil {
-			fmt.Fprintf(os.Stderr, "leanfran-go translate: invalid input: %v\n", err)
-			return 255
-		}
-		result, err = embed.Translate(*root, v, input)
+		result, err = embed.Translate(input.Root, v, input)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, embed.Diagnostic(input.Root, err))
 		return 254
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
-		fmt.Fprintf(os.Stderr, "leanfran-go %s: %v\n", command, err)
-		return 255
+		return fail(255, fmt.Sprintf("%s: %v", command, err))
 	}
 	return 0
+}
+
+func isHelp(arg string) bool {
+	return arg == "--help" || arg == "-h"
+}
+
+func fail(code int, message string) int {
+	fmt.Fprintln(os.Stderr, "leanfran: "+message)
+	return code
+}
+
+func usageError(place, message string) int {
+	code := fail(252, message)
+	fmt.Fprintf(os.Stderr, "leanfran: see '%s --help'\n", place)
+	return code
 }

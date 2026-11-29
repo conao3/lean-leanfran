@@ -11,19 +11,16 @@ leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
 leanfran	obligations	stderr	252	leanfran: unknown command 'obligations'
 leanfran	project generate	stderr	252	leanfran: unknown command 'project'
 leanfran	sync --help	stdout	0	usage: leanfran --lang python sync [options]
-leanfran	sync	stderr	252	leanfran: --dir is required
 leanfran	sync --package p	stderr	252	leanfran: unknown option '--package' for sync
 leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
 leanfran	sync --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
 leanfran	sync --dir missing	stderr	254	leanfran: {any}missing{any}
 leanfran	check --help	stdout	0	usage: leanfran --lang python check [options]
-leanfran	check	stderr	252	leanfran: --dir is required
 leanfran	check --package p	stderr	252	leanfran: unknown option '--package' for check
 leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
 leanfran	check --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
 leanfran	check --dir missing	stderr	254	leanfran: {any}missing{any}
 leanfran	status --help	stdout	0	usage: leanfran --lang python status [options]
-leanfran	status	stderr	252	leanfran: --dir is required
 leanfran	status --package p	stderr	252	leanfran: unknown option '--package' for status
 leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
 leanfran	status --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
@@ -64,18 +61,20 @@ host	sync	stderr	255	leanfran: the leanfran compiler that ran this package is ol
 host	check	stderr	255	leanfran: the leanfran compiler that ran this package is older than the Python package leanfran {version}; {any}
 host	status	stderr	255	leanfran: the leanfran compiler that ran this package is older than the Python package leanfran {version}; {any}
 host	scan --help	stdout	0	usage: python3 -m leanfran.cli scan [options]
-host	scan	stderr	252	leanfran: --root is required
-host	scan --root .	stderr	252	leanfran: --dir is required
-host	scan --bogus	stderr	252	leanfran: unknown option '--bogus' for scan
-host	scan --root . --dir	stderr	252	leanfran: missing value for '--dir'
-host	scan --root . --root .	stderr	252	leanfran: duplicate option '--root'
-host	-u LEANFRAN_VERSION scan --root . --dir .	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
-host	-u LEANFRAN_GENERATOR_VERSION scan --root . --dir .	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
-host	-u LEANFRAN_LEAN_VERSION scan --root . --dir .	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
-host	LEANFRAN_VERSION=0.0.0 scan --root . --dir .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
 host	translate --help	stdout	0	usage: python3 -m leanfran.cli translate [options]
-host	translate	stderr	252	leanfran: --root is required
-host	translate --root .	stderr	252	leanfran: standard input: {any}
-host	translate --root .	stderr	252	leanfran: standard input: {any}	{
-host	translate --root .	stderr	252	leanfran: standard input: {any}	[]
-host	translate --root .	stderr	252	leanfran: standard input: {any}	{}
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}

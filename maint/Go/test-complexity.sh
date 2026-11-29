@@ -12,7 +12,7 @@ for name in arrayPush arraySet stringPush stringAppend bytePush byteSet; do
     roots+=("$module.$name")
 done
 ../../.lake/build/bin/leanfran --lang go module generate --module-name "$module" --roots "${roots[@]}" \
-    --package complexity --search-path .lake/build/lib/lean --internal-only --output text \
+    --go-package complexity --search-path .lake/build/lib/lean --internal-only --output text \
     --output-file "$out/complexity.go"
 test -z "$(gofmt -l "$out/complexity.go")"
 cp testdata/control/complexity/complexity_test.go "$out/"

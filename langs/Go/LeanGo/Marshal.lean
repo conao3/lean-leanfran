@@ -1,15 +1,9 @@
 import LeanGo.EmitGo
 
 open Lean Meta Lean.IR
+open Leanfran (componentString sanitize stripName)
 
 namespace LeanGo
-
-def sanitize (s : String) : String :=
-  s.foldl (fun acc c => acc ++ match c with
-    | '?' => "_q"
-    | '!' => "_bang"
-    | '\'' => "_prime"
-    | c => if (c.isAlphanum && c.toNat < 128) || c == '_' then c.toString else "_") ""
 
 def camelParts (s : String) : List String :=
   ((sanitize s).splitOn "_").filter (!·.isEmpty)
@@ -18,14 +12,6 @@ def camelJoin (s : String) : String :=
   match camelParts s with
     | [] => ""
     | p :: ps => p.decapitalize ++ String.join (ps.map String.capitalize)
-
-def componentString : Name → String
-  | .str _ s => s
-  | .num _ n => toString n
-  | .anonymous => ""
-
-def stripName (strip n : Name) : Name :=
-  if strip != .anonymous && strip.isPrefixOf n && strip != n then n.replacePrefix strip .anonymous else n
 
 def goReserved : List String :=
   ("break default func interface select case defer go map struct chan else goto package switch " ++
