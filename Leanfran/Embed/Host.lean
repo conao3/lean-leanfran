@@ -59,4 +59,14 @@ def translate (launch : Launch) (version generatorVersion : String) (ctx : Conte
     (input : TranslateInput) : IO (Except Failure Translation) :=
   call launch version generatorVersion ctx "translate" #["--root", ctx.root.toString] (some (toJson input).compress)
 
+def scanInput (launch : Launch) (version generatorVersion : String) (ctx : Context) :
+    IO (Except Failure (Scan × Unit)) := do
+  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString)]
+  return (·, ()) <$> (← call launch version generatorVersion ctx "scan" #[] (some input.compress))
+
+def translateInput (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)
+    (input : TranslateInput) : IO (Except Failure Translation) :=
+  let input := (toJson input).setObjVal! "root" (toJson ctx.root.toString)
+  call launch version generatorVersion ctx "translate" #[] (some input.compress)
+
 end Leanfran.Embed.Host

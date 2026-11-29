@@ -1,0 +1,69 @@
+# leanfran --lang go. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang go <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang go <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang go <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	help	stderr	252	leanfran: unknown command 'help'
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module	stderr	252	leanfran: unknown command 'module'
+leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
+leanfran	project generate	stderr	252	leanfran: unknown command 'project'
+leanfran	module generate --help	stdout	0	usage: leanfran --lang go module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang go module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
+leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
+leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: duplicate option '--module-name'
+leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
+leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang go obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: {any}
+leanfran	--lean-version	stderr	252	leanfran: unknown command '--lean-version'
+leanfran	module generate --package p	stderr	252	leanfran: unknown option '--package' for module generate
+leanfran	module generate --module-name A --go-package switch	stderr	252	leanfran: invalid Go package name: switch
+leanfran	module generate --module-name A --type-module B=c	stderr	252	leanfran: type modules require an output directory
+leanfran	module generate --module-name A --type-module B	stderr	252	leanfran: expected '--type-module <Name>=<target>', got '--type-module B'
+leanfran	module generate --module-name A --output-dir d --output-file f	stderr	252	leanfran: '--output-dir' cannot be used with '--output-file'
+leanfran	module generate --module-name A --output-dir d --internal-only	stderr	252	leanfran: an output directory cannot be used with internal-only generation
+leanfran	module generate --batch a.json --go-package p	stderr	252	leanfran: '--go-package' cannot be used with '--batch'
+leanfran	sync --help	stdout	0	usage: leanfran --lang go sync [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: {any}
+leanfran	check --help	stdout	0	usage: leanfran --lang go check [options]
+leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: {any}
+leanfran	status --help	stdout	0	usage: leanfran --lang go status [options]
+leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: {any}
+leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+host		stderr	252	usage: leanfran-go <command>
+host	--help	stdout	0	usage: leanfran-go <command>
+host	-h	stdout	0	usage: leanfran-go <command>
+host	scan --help	stdout	0	usage: leanfran-go scan
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan	stderr	252	leanfran: scan: invalid input: {any}	{
+host	scan	stderr	252	leanfran: scan: invalid input: 'root' is required	{"format":1}
+host	scan	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	translate --help	stdout	0	usage: leanfran-go translate
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang go sync, check or status in the Go project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate	stderr	252	leanfran: translate: invalid input: {any}	{
+host	translate	stderr	252	leanfran: translate: invalid input: 'root' is required	{"format":1}
+host	translate	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go {version}; {any}
+host	check	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go {version}; {any}
+host	status	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go {version}; {any}
