@@ -297,6 +297,24 @@ scope b B one
 expect 0 --lang fake-byte status
 contains out 'b.one [refines]: proved'
 
+tool=sha256sum
+[[ $(uname) == Darwin ]] && tool=shasum
+nosha="$work/nosha"
+mkdir "$nosha"
+IFS=: read -ra path_dirs <<<"$PATH"
+for dir in "${path_dirs[@]}"; do
+    for file in "$dir"/*; do
+        name=${file##*/}
+        [[ $name == sha256sum || $name == shasum || -e $nosha/$name || ! -x $file ]] || ln -s "$file" "$nosha/$name"
+    done
+done
+for command in sync check status; do
+    PATH="$nosha" expect 255 --lang fake-byte "$command"
+    line err "leanfran: $tool is not on PATH; leanfran runs it to compute sha256 hashes"
+    [[ $(wc -l <"$work/err") == 1 ]] || { cat "$work/err" >&2; fail "$command without $tool printed more than one line"; }
+done
+PATH="$nosha" expect 252 --lang fake-byte status --unknown
+
 mkdir -p "$work/common/fake" "$work/common/lean/Proofs"
 cd "$work/common"
 write_scan a1 "$alias" '' "$double"
@@ -322,4 +340,4 @@ expect 255 --lang fake-common sync
 contains err "job 2: unknown key 'file'"
 contains err 'module generate exited with 252'
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, shared jobs and summaries, the lock and two scopes in one root passed"
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, shared jobs and summaries, the lock, two scopes in one root and a missing sha256 tool passed"

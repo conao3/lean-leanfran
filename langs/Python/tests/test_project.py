@@ -182,6 +182,25 @@ def test_package_not_installed(tmp_path):
     assert "cannot import the Python package `leanfran`" in r.stderr
 
 
+@pytest.mark.parametrize("cli", ["", "import sys\n\nsys.exit(2)\n"])
+def test_package_of_another_release(tmp_path, cli):
+    package(tmp_path, "p")
+    site = tmp_path / "site"
+    (site / "leanfran").mkdir(parents=True)
+    (site / "leanfran/__init__.py").write_text("")
+    if cli:
+        (site / "leanfran/cli.py").write_text(cli)
+    (site / "leanfran-0.0.0.dist-info").mkdir()
+    (site / "leanfran-0.0.0.dist-info/METADATA").write_text("Metadata-Version: 2.1\nName: leanfran\nVersion: 0.0.0\n")
+    release = run(["--version"], tmp_path).stdout.strip()
+    r = run(["sync", "--package", "p"], tmp_path, {"PYTHONPATH": str(site)})
+    assert r.returncode == 255
+    assert r.stderr == (
+        f"leanfran: the Python package leanfran 0.0.0 is installed, but this compiler is {release}; "
+        f"install the package of this compiler's release with `uv add leanfran=={release}`\n"
+    )
+
+
 @pytest.mark.parametrize(
     ("var", "name"),
     [

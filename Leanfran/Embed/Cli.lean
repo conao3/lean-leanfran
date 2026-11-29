@@ -37,6 +37,7 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
   return outcome.code
 
 def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UInt32 := do
+  if let some message ← sha256Missing then return ← Cli.Exit.fail Cli.Exit.environment message
   let dir := FilePath.mk (parsed.getD backend.dirOption ".")
   let require := parsed.flag "--require"
   let fail := fun (failure : Failure) => do

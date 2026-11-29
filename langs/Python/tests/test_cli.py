@@ -6,13 +6,25 @@ from leanfran import cli, embed
 
 @pytest.mark.parametrize(
     "args",
-    [[], ["sync", "--package", "p"], ["scan", "--root", "."], ["scan", "--root", ".", "--dir"], ["translate"]],
+    [[], ["scan", "--root", "."], ["scan", "--root", ".", "--dir"], ["translate"]],
 )
 def test_invalid_parameters(args, capsys):
     assert cli.main(args) == 252
     output = capsys.readouterr()
     assert not output.out
     assert "usage: python -m leanfran.cli scan --root <root> --dir <package>" in output.err
+
+
+@pytest.mark.parametrize("command", ["sync", "check", "status"])
+def test_commands_of_an_older_compiler(command, capsys):
+    assert cli.main([command, "--package", "p"]) == 255
+    output = capsys.readouterr()
+    assert not output.out
+    release = cli.package_version()
+    assert output.err == (
+        f"leanfran: the leanfran compiler that ran this package is older than the Python package leanfran {release}; "
+        f"install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{release}#leanfran'\n"
+    )
 
 
 def test_versions_come_from_the_compiler(monkeypatch, capsys):

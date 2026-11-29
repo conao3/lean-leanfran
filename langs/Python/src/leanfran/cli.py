@@ -55,6 +55,14 @@ def parse(args, names):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("sync", "check", "status"):
+        release = package_version()
+        print(
+            f"leanfran: the leanfran compiler that ran this package is older than the Python package leanfran {release}; "
+            f"install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{release}#leanfran'",
+            file=sys.stderr,
+        )
+        return 255
     if not argv or argv[0] not in ("scan", "translate"):
         print(USAGE, file=sys.stderr)
         return 252
