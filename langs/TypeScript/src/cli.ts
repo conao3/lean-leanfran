@@ -373,20 +373,21 @@ interface Input {
   readonly blocks: unknown
 }
 
+function inputError(text: string): ProjectError {
+  return new ProjectError(`standard input: ${text}`, 252)
+}
+
 async function readInput(): Promise<Input> {
-  const fail = (text: string): never => {
-    throw new ProjectError(`standard input: ${text}`, 252)
-  }
   const text = await readStdin()
   let value: unknown
   try {
     value = JSON.parse(text)
   } catch (e) {
-    return fail(e instanceof Error ? e.message : String(e))
+    throw inputError(e instanceof Error ? e.message : String(e))
   }
   const root = isRecord(value) ? value["root"] : undefined
   if (!isRecord(value) || typeof root !== "string")
-    return fail("expected an object with the string 'root'")
+    throw inputError("expected an object with the string 'root'")
   return { root, blocks: value["blocks"] }
 }
 
