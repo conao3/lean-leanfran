@@ -35,7 +35,7 @@ export function clamp(x: number, lo: number, hi: number): number {
 model(clamp, {
   refines: spec.clampSpec,
   requires: spec.ordered,
-  ensures: { inRange: spec.inRange },
+  ensures: { in_range: spec.inRange },
 })
 
 export function firstOr(xs: readonly number[], d: number): number {

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, resolve } from "node:path"
 import {
   type ArrowFunctionExpression,
   type Expression,
@@ -22,7 +22,7 @@ import {
   type Summary,
 } from "../project.ts"
 import { resolve as resolveDesc, type TypeDesc } from "../runtime/marshal.ts"
-import { posixRelative, ProjectError, tsFiles } from "../scan.ts"
+import { posixRelative, ProjectError } from "../scan.ts"
 import {
   astHash,
   BIG,
@@ -211,12 +211,12 @@ export function readSource(root: string, file: string): Source {
             if (q.type !== "Property" || q.computed || q.key.type !== "Identifier")
               throw new ProjectError(`${where(q.start)}: the labels of ensures must be names`, 254)
             if (
-              !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(q.key.name) ||
+              !/^[a-z][a-z0-9_]*$/u.test(q.key.name) ||
               q.key.name === "refines" ||
-              q.key.name === "returnsNat"
+              q.key.name === "returns_nat"
             )
               throw new ProjectError(
-                `${where(q.start)}: ${q.key.name} cannot be a label of ensures`,
+                `${where(q.start)}: ${q.key.name} cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)`,
                 254,
               )
             ensures.push([q.key.name, specRef(q.value, q.key.name)])
@@ -242,8 +242,8 @@ export function readSource(root: string, file: string): Source {
   return { file, where, module, program: parsed.program, imports, fns, models }
 }
 
-export function readSources(root: string): Source[] {
-  return tsFiles(join(root, "src")).map((f) => readSource(root, f))
+export function readSources(pkg: Package): Source[] {
+  return pkg.files.map((f) => readSource(pkg.root, f))
 }
 
 function blockOf(pkg: Package, file: string): Block | undefined {
@@ -581,7 +581,7 @@ function obligations(
     )
   }
   if (fn.retNat)
-    props.set("returnsNat", wrap(fn.fails ? `∀ r, ${call} = Except.ok r → 0 ≤ r` : `0 ≤ ${call}`))
+    props.set("returns_nat", wrap(fn.fails ? `∀ r, ${call} = Except.ok r → 0 ≤ r` : `0 ≤ ${call}`))
   return { props, imports }
 }
 
@@ -674,7 +674,7 @@ function labelsOf(pkg: Package, src: Source, m: ModelCall): string[] {
   return [
     ...(m.refines === undefined ? [] : ["refines"]),
     ...m.ensures.map(([l]) => l),
-    ...(retNat ? ["returnsNat"] : []),
+    ...(retNat ? ["returns_nat"] : []),
   ]
 }
 
@@ -683,7 +683,7 @@ export function scanFunctions(
 ): { readonly functions: readonly ScannedFunction[] } | { readonly error: SourceError } {
   try {
     const out: ScannedFunction[] = []
-    for (const src of readSources(pkg.root)) {
+    for (const src of readSources(pkg)) {
       const seen = new Set<string>()
       for (const m of src.models) {
         if (seen.has(m.fn))
@@ -727,7 +727,7 @@ export function translatePackage(
   pkg: Package,
   summaries: ReadonlyMap<string, Summary>,
 ): Translation {
-  const sources = readSources(pkg.root).filter((s) => s.models.length !== 0)
+  const sources = readSources(pkg).filter((s) => s.models.length !== 0)
   const descs = loadDescs(pkg, sources)
   const modules: ModelModuleOut[] = []
   const functions: TranslatedFunction[] = []

@@ -70,11 +70,11 @@ final readonly class Declaration
                         || $item->byRef
                         || $item->unpack
                         || $item->key->value === 'refines'
-                        || !self::dotted($item->key->value)
+                        || preg_match('/^[a-z][a-z0-9_]*$/D', $item->key->value) !== 1
                         || !self::dotted($item->value->value)
                         || array_key_exists($item->key->value, $value)
                     ) {
-                        $error = 'ensures must map unique Lean labels to names';
+                        $error = 'ensures must map unique labels of the form [a-z][a-z0-9_]* to Lean names';
                         continue;
                     }
                     $value[$item->key->value] = $item->value->value;

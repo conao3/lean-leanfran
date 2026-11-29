@@ -4,16 +4,16 @@
   "languages": {
     "php": {
       "inputs": {
-        "compiler": "7/4.35.0",
+        "compiler": "8/4.35.0",
         "library": "58fd39a147692115a785968d9a7585874f39221bac84ed919006fbac32b7359b",
-        "host": "21fd59243e0fb47cc7f1590bb6b9139f9ee1ab0b6fd30e567de7d55ea030d34b",
+        "host": "cf7912265c8cb791168249b8863defd2265a481a097e0244d1aab2da6a436bf1",
         "proofs": "904eda141776293e6ceac5b06bcd4584151011037f2f1f8bfa953c82c36093b5"
       },
       "functions": [
         {
           "id": "App\\Calc\\clamp",
           "source": "src/Calc.php",
-          "hash": "d8660ce4def3663c00744e5f3327be47f60d8577a2e864975f6b09fdb59ded7c",
+          "hash": "2c1da367a1620ca6f72e7614f577e3fbd110fbca59ff462c77076cb50b07e283",
           "model": "LeanPhpModel.App.Calc.clamp",
           "dependencies": [],
           "obligations": [

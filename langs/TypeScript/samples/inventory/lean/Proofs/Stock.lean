@@ -42,7 +42,7 @@ theorem total_bump (stock : List Item) (name : String) (n : Nat) :
       unfold bump; split <;> simp <;> omega
     omega
 
-theorem restock.proof.sameLength : restock.obligation.sameLength := by
+theorem restock.proof.same_length : restock.obligation.same_length := by
   intro stock name n
   simp [LeanTsEmbed.stock.spec.sameLength, restock_eq]
 

@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "typescript": {
-      "compiler": "10/4.35.0",
+      "compiler": "11/4.35.0",
       "require": [],
       "inputs": "",
       "support": "7d1a678fd2dd13e5c9e1d0b4d79cd1a28fdd2b06d5087fa213f7c06a0167399b",
@@ -11,7 +11,7 @@
         {
           "name": "src/code.ts:bank",
           "source": "src/code.ts",
-          "hash": "87c4f405411470a4bceb9346a572c74e78b51aab3fe5c768dd209586eac240a5",
+          "hash": "4eb7d4f3f1a54ece369cb86ed4d444c3d8074d28510eb69d17b2a825fb09e082",
           "files": ["src/_lean/code.ts", "src/_lean/code__bank.ts"]
         }
       ],

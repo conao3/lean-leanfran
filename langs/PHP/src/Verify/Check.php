@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conao3\Leanfran\Verify;
 
 use Conao3\Leanfran\Embed\Project;
+use stdClass;
 
 /** Translates the #[Model] functions to the Lean modules that `leanfran --lang php check` builds. */
 final class Check
@@ -37,9 +38,9 @@ final class Check
      *
      * @return array<string, mixed>
      */
-    public static function run(string $root): array
+    public static function run(string $root, stdClass $config): array
     {
-        $project = Project::load($root);
+        $project = Project::load($root, $config);
         $discovery = Discover::project($project);
         $check = new self($project, $discovery->models, $discovery->functions);
         foreach (array_keys($discovery->models) as $key) {

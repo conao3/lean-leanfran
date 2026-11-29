@@ -8,7 +8,7 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   simp only [clamp, LeanTsEmbed.calc.spec.clampSpec]
   split <;> (try split) <;> simp_all <;> omega
 
-theorem clamp.proof.inRange : clamp.obligation.inRange := by
+theorem clamp.proof.in_range : clamp.obligation.in_range := by
   intro x lo hi h
   simp only [LeanTsEmbed.calc.spec.ordered, decide_eq_true_eq] at h
   simp only [clamp, LeanTsEmbed.calc.spec.inRange]

@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "6/4.35.0",
+      "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
       "support": "",
@@ -11,13 +11,13 @@
         {
           "name": "step09.code:report",
           "source": "step09/code.py",
-          "hash": "f593ecf0c2f2acc2cea997b6c8e50e543ed5802ca3ea1ed1a81b7f1654fd5e25",
+          "hash": "01b00324d53f34e399ac71407499cf7a0a9a5c1ddc9d805388931873e14c1542",
           "files": ["step09/_lean/step09__code__report.py"]
         },
         {
           "name": "step09.code:shapes",
           "source": "step09/code.py",
-          "hash": "f79acdcd84320ee21ee3aa756b69adb75a7648a0875ea02fb03f46a4f08306d2",
+          "hash": "4a1a7a2cacd4306a3e91b3cfc19d2077e669d761ec97b3b8c915a0238546da09",
           "files": ["step09/_lean/step09__code__shapes.py"]
         }
       ],

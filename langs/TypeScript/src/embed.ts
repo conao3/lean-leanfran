@@ -1,8 +1,8 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "@standard-schema/spec"
 import { canonicalJson, fnv1a64, type Json, toJson } from "./key.ts"
-import { type BlockEntry, blockRegistry, type BlockSettings } from "./runtime/block.ts"
+import { type BlockEntry, blockRegistry } from "./runtime/block.ts"
 
-export const GENERATOR_VERSION: string = "10"
+export const GENERATOR_VERSION: string = "11"
 
 export const LEAN_VERSION: string = "4.35.0"
 
@@ -128,18 +128,28 @@ function nodeProcess(): NodeJS.Process | undefined {
     : undefined
 }
 
-function packageRoot(proc: NodeJS.Process, entries: readonly BlockEntry[]): string {
+export function projectRoot(proc: NodeJS.Process, start: string): string | undefined {
   const fs = proc.getBuiltinModule("node:fs")
+  const path = proc.getBuiltinModule("node:path")
+  for (const file of ["leanfran.toml", "package.json"])
+    for (let dir = start; ; dir = path.dirname(dir)) {
+      if (fs.existsSync(path.join(dir, file))) return dir
+      if (path.dirname(dir) === dir) break
+    }
+  return undefined
+}
+
+function entriesRoot(proc: NodeJS.Process, entries: readonly BlockEntry[]): string {
   const path = proc.getBuiltinModule("node:path")
   const url = proc.getBuiltinModule("node:url")
   const first = entries[0]
-  let dir = first === undefined ? proc.cwd() : path.dirname(url.fileURLToPath(first.url))
-  for (;;) {
-    if (fs.existsSync(path.join(dir, "package.json"))) return dir
-    const up = path.dirname(dir)
-    if (up === dir) throw new LeanBlockStale(`leanfran: no package.json above ${dir}`)
-    dir = up
-  }
+  const dir = first === undefined ? proc.cwd() : path.dirname(url.fileURLToPath(first.url))
+  const root = projectRoot(proc, dir)
+  if (root === undefined)
+    throw new LeanBlockStale(
+      `leanfran: no leanfran.toml or package.json in ${dir} or a directory above it`,
+    )
+  return root
 }
 
 function compiler(proc: NodeJS.Process): string | undefined {
@@ -161,7 +171,7 @@ function compiler(proc: NodeJS.Process): string | undefined {
 
 function autoSync(proc: NodeJS.Process, name: string, entries: readonly BlockEntry[]): boolean {
   if (proc.env["LEANFRAN_AUTO_SYNC"] !== "1") return false
-  const root = packageRoot(proc, entries)
+  const root = entriesRoot(proc, entries)
   const cli = compiler(proc)
   if (cli === undefined)
     throw new LeanBlockStale(
@@ -183,39 +193,6 @@ function autoSync(proc: NodeJS.Process, name: string, entries: readonly BlockEnt
   return true
 }
 
-const packageSettingsCache = new Map<string, Readonly<Record<string, unknown>>>()
-
-function packageSettings(
-  proc: NodeJS.Process,
-  entry: BlockEntry,
-): Readonly<Record<string, unknown>> {
-  const root = packageRoot(proc, [entry])
-  const cached = packageSettingsCache.get(root)
-  if (cached !== undefined) return cached
-  const file = proc.getBuiltinModule("node:path").join(root, "package.json")
-  const pkg: unknown = JSON.parse(proc.getBuiltinModule("node:fs").readFileSync(file, "utf8"))
-  const field: unknown = isRecord(pkg) ? pkg["leanfran"] : undefined
-  const settings = isRecord(field) ? field : {}
-  packageSettingsCache.set(root, settings)
-  return settings
-}
-
-function settingString(v: unknown): string | undefined {
-  return typeof v === "string" ? v : undefined
-}
-
-function currentSettings(
-  proc: NodeJS.Process,
-  entry: BlockEntry,
-  output: OutputOptions,
-): BlockSettings {
-  const pkg = packageSettings(proc, entry)
-  return {
-    tagKey: output.tagKey ?? settingString(pkg["tagKey"]) ?? "ctor",
-    option: output.option ?? settingString(pkg["option"]) ?? "null",
-  }
-}
-
 export function lean(name: string, source: string, options?: LeanBlockOptions): LeanBlock {
   const registry = blockRegistry()
   const models = options?.models ?? {}
@@ -227,21 +204,13 @@ export function lean(name: string, source: string, options?: LeanBlockOptions): 
   const fnv = blockFnv(inputs)
   for (const [k, m] of Object.entries(models)) registry.models.set(`${fnv}:${k}`, m)
   const entries = registry.blocks.get(name) ?? []
-  const same = entries.filter((e) => e.fnv === fnv)
+  if (entries.some((e) => e.fnv === fnv)) return { name, key: fnv, models }
   const proc = nodeProcess()
-  const fresh = same.filter((e) => {
-    if (proc === undefined) return true
-    const s = currentSettings(proc, e, inputs.output)
-    return s.tagKey === e.settings.tagKey && s.option === e.settings.option
-  })
-  if (fresh.length !== 0) return { name, key: fnv, models }
   if (proc !== undefined && autoSync(proc, name, entries)) return { name, key: fnv, models }
   const where =
     entries.length === 0
       ? "its generated module was not imported"
-      : same.length !== 0
-        ? "the leanfran settings of its package.json changed since `leanfran --lang typescript sync` generated it"
-        : "it has changed since `leanfran --lang typescript sync` generated it"
+      : "it has changed since `leanfran --lang typescript sync` generated it"
   throw new LeanBlockStale(
     `the Lean block ${JSON.stringify(name)} is stale (${where}); run \`leanfran --lang typescript sync\` (or set LEANFRAN_AUTO_SYNC=1)`,
   )

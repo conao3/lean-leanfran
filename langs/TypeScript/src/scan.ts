@@ -69,12 +69,14 @@ function normalizeNewlines(s: string): string {
   return s.replaceAll("\r\n", "\n").replaceAll("\r", "\n")
 }
 
+export const SKIPPED_DIRS: ReadonlySet<string> = new Set([".git", ".leanfran", "node_modules"])
+
 export function tsFiles(dir: string): string[] {
   const out: string[] = []
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name)
     if (e.isDirectory()) {
-      if (e.name !== "_lean" && e.name !== "node_modules") out.push(...tsFiles(p))
+      if (e.name !== "_lean" && !SKIPPED_DIRS.has(e.name)) out.push(...tsFiles(p))
     } else if (e.name.endsWith(".ts") && !e.name.endsWith(".d.ts")) out.push(p)
   }
   return out.toSorted()

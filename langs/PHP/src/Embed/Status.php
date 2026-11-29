@@ -27,7 +27,7 @@ final class Status
         }
         $outputs = [];
         $stray = [];
-        foreach (Files::walk($project->root, stopAtPackages: true) as $file) {
+        foreach (self::candidates($project) as $file) {
             $dir = dirname($file);
             if ($dir === $project->root) {
                 continue;
@@ -62,7 +62,8 @@ final class Status
     }
 
     /**
-     * Reports stale inputs, removed blocks and missing generated files recorded in leanfran.manifest.json.
+     * Reports stale blocks, removed blocks and missing generated files recorded in leanfran.manifest.json.
+     * `leanfran --lang php status` also compares the settings of leanfran.toml.
      *
      * @return list<string>
      */
@@ -72,8 +73,6 @@ final class Status
         $fresh =
             $manifest !== null
             && $manifest->compiler === Lean::GENERATOR_VERSION . '/' . Lean::LEAN_VERSION
-            && Manifest::canonical($manifest->require) === Manifest::canonical($project->requirements)
-            && $manifest->inputs === ''
             && $manifest->support === '';
         $changes = [];
         $names = [];
@@ -103,6 +102,15 @@ final class Status
         return $changes;
     }
 
+    /** @return iterable<string> */
+    private static function candidates(Project $project): iterable
+    {
+        yield from Files::walk($project->root, stopAtPackages: true);
+        foreach ($project->dirs as $dir) {
+            yield from Files::walk($dir);
+        }
+    }
+
     private static function owns(string $dir, string $block): bool
     {
         return basename($dir) === substr($block, (int) strrpos('\\' . $block, '\\'));
@@ -127,7 +135,7 @@ final class Status
         $header = Files::generatedHeader($file);
         if (
             $header === null
-            || !preg_match('/from LeanPhpEmbed\.B((?:[0-9a-f]{2})+)\. Do not edit\./', $header, $match)
+            || !preg_match('/from LeanPhpEmbed\.B((?:[0-9a-f]{2})+)\. DO NOT EDIT\./', $header, $match)
         ) {
             return null;
         }

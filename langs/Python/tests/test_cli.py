@@ -6,7 +6,7 @@ from conftest import ROOT
 
 from leanfran import cli, embed
 
-SCAN = '{"format": 1, "root": ".", "dir": "."}'
+SCAN = '{"format": 1, "root": ".", "config": {}, "require": []}'
 
 
 @pytest.fixture
@@ -38,6 +38,7 @@ def test_usage(capsys):
         assert (output.out, output.err) == (usage.err, "")
 
 
+PATHS = 'must have an array of strings as "paths" of "config"'
 SCANNED = 'must be an object with the result of scan as "scan"'
 
 
@@ -46,13 +47,16 @@ SCANNED = 'must be an object with the result of scan as "scan"'
     [
         ("scan", "", "is not JSON: Expecting value: line 1 column 1 (char 0)"),
         ("scan", "[]", 'must be an object with the string "root"'),
-        ("scan", '{"root": "."}', 'must be an object with the string "dir"'),
+        ("scan", '{"root": "."}', 'must be an object with the object "config"'),
+        ("scan", '{"root": ".", "config": {"paths": []}}', PATHS),
+        ("scan", '{"root": ".", "config": {"paths": [1]}}', PATHS),
+        ("translate", '{"root": ".", "config": {"paths": "a"}}', PATHS),
         ("translate", "{", "is not JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"),
         ("translate", "[]", 'must be an object with the string "root"'),
         ("translate", '{"root": 1}', 'must be an object with the string "root"'),
-        ("translate", '{"root": "."}', SCANNED),
-        ("translate", '{"root": ".", "scan": {"scope": [], "functions": []}}', SCANNED),
-        ("translate", '{"root": ".", "scan": {"scope": ["p"], "functions": [{}]}}', SCANNED),
+        ("translate", '{"root": "."}', 'must be an object with the object "config"'),
+        ("translate", '{"root": ".", "config": {}}', SCANNED),
+        ("translate", '{"root": ".", "config": {}, "scan": {"functions": [{}]}}', SCANNED),
     ],
 )
 def test_invalid_input(command, text, error, compiler, monkeypatch, capsys):
@@ -63,7 +67,7 @@ def test_invalid_input(command, text, error, compiler, monkeypatch, capsys):
 
 
 def test_unexpected_error(compiler, monkeypatch, capsys):
-    def fail(root, pkg_dir):
+    def fail(root, config):
         raise RuntimeError("boom")
 
     monkeypatch.setattr("leanfran.scan.scan", fail)
@@ -74,7 +78,7 @@ def test_unexpected_error(compiler, monkeypatch, capsys):
 
 
 def test_result(compiler, monkeypatch, capsys):
-    def found(root, pkg_dir):
+    def found(root, config):
         print("printed by the package")
         return {"root": root}
 

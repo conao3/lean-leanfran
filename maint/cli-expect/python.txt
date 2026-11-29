@@ -79,6 +79,8 @@ host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the object "config"	{"root": "."}
+host	scan	stderr	252	leanfran: the input of scan must have an array of strings as "paths" of "config"	{"root": ".", "config": {"paths": "a"}}
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
 host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
 host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
@@ -89,3 +91,5 @@ host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the object "config"	{"root": "."}
+host	translate	stderr	252	leanfran: the input of translate must have an array of strings as "paths" of "config"	{"root": ".", "config": {"paths": "a"}}

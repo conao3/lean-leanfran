@@ -60,7 +60,7 @@ def scan (launch : Launch) (version generatorVersion : String) (ctx : Context) :
 
 def translate (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)
     (input : TranslateInput) : IO (Except Failure Translation) :=
-  let input := (toJson input).setObjVal! "root" (toJson ctx.root.toString)
+  let input := ((toJson input).setObjVal! "root" (toJson ctx.root.toString)).setObjVal! "config" ctx.settings.config
   call launch version generatorVersion ctx "translate" input
 
 end Leanfran.Embed.Host
