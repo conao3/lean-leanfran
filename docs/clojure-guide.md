@@ -266,7 +266,7 @@ function schemas of the `lt/defn` functions of namespaces and instruments them
 
 ## The CLI
 
-Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'`.
+Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is the release of the library.
 
 ```
 leanfran --lang clojure --help | --version | --generator-version

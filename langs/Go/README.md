@@ -5,8 +5,10 @@ Embed Lean definitions and proofs in a Go package. `leanfran --lang go sync` che
 Install the `leanfran` compiler and add it to your PATH.
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
+
+`<version>` is the release of the Go module.
 
 ```go
 package arithmetic

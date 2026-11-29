@@ -2,7 +2,7 @@
 
 Generate a C API for Lean 4 definitions in a Lake workspace. Link the generated library with Lean's runtime using pkg-config, Make, or CMake.
 
-Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'`. To build from a clone, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Run the following commands from the Lake workspace that contains your Lean code.
+Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is a [release](https://github.com/conao3/lean-leanfran/releases). To build from a clone, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Run the following commands from the Lake workspace that contains your Lean code.
 
 ```sh
 lake build Pricing.Core

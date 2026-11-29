@@ -9,10 +9,10 @@ Commands and source paths below are relative to `langs/Rust/`.
 Install the compiler and see the [Rust quick start](../langs/Rust/README.md) for the Cargo dependencies.
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-For Rust verification, install the Cargo command with `nix profile install 'github:conao3/lean-leanfran#cargo-leanfran'` and use the Charon and Aeneas tools from the repository's `nix develop .#rust` environment.
+`<version>` is the release of the crates. For Rust verification, install the Cargo command with `nix profile install 'github:conao3/lean-leanfran/v<version>#cargo-leanfran'` and use the Charon and Aeneas tools from the repository's `nix develop .#rust` environment.
 
 ## Quick start: `lean!`
 

@@ -6,10 +6,10 @@
 
 ```sh
 uv add leanfran
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-Install the Python package and the compiler from the same release; `leanfran` exits 255 when their versions differ. Generation also requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated modules run with the Python package and pydantic.
+`<version>` is the release of the Python package. Install the Python package and the compiler from the same release; `leanfran` exits 255 when their versions differ. Generation also requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated modules run with the Python package and pydantic.
 
 ## First Lean block
 

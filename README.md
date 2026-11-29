@@ -37,13 +37,13 @@ leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, and C. Wri
 
 ## Quick look
 
-Install the compiler `leanfran` and Lean 4.35.0, and start a project:
+Install the compiler `leanfran` and Lean 4.35.0, and start a project. The two install lines take the compiler and the Python package from `master`:
 
 ```console
 $ nix profile install 'github:conao3/lean-leanfran#leanfran'
 $ elan default leanprover/lean4:v4.35.0
 $ uv init --lib myapp && cd myapp
-$ uv add leanfran
+$ uv add 'leanfran @ git+https://github.com/conao3/lean-leanfran#subdirectory=langs/Python'
 ```
 
 Put a Lean function and its proof in a Python file:
@@ -118,14 +118,14 @@ Proofs are theorems about Lean definitions. The code that runs is generated from
 
 ## Get started
 
-Choose a language above and install its host package and the compiler. Lean 4.35.0 is required for generation and proof checking. One executable, `leanfran`, compiles to every language; `--lang` selects the language. With Nix, install it from this repository:
+Choose a language above and install its host package and the compiler. Lean 4.35.0 is required for generation and proof checking. One executable, `leanfran`, compiles to every language; `--lang` selects the language. With Nix, install the compiler of the release of your host package:
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 leanfran --lang python module generate --module-name MyModule --search-path .lake/build/lib/lean --output-file my_module.py
 ```
 
-`--lang` takes `rust`, `python`, `typescript`, `clojure`, `php`, `go` or `c`. The package also holds the Lean library of the Go backend and the C support files. The `#rust` package adds the Cargo CLI and the Aeneas verification tools to the compiler. Without Nix, build the compiler from a checkout of a release tag with `lake build leanfran`.
+`--lang` takes `rust`, `python`, `typescript`, `clojure`, `php`, `go` or `c`. Take the compiler and the host package from the same release, or both from the same commit of `master`. The pages on `master` describe the commands of `master`: for a release, read the pages of its tag, such as [v0.15.0](https://github.com/conao3/lean-leanfran/tree/v0.15.0), and put the tag in the URL. Without `/v<version>`, the URL installs the compiler of `master`. The package also holds the Lean library of the Go backend and the C support files. The `#rust` package adds the Cargo CLI and the Aeneas verification tools to the compiler. Without Nix, build the compiler from a checkout of a release tag with `lake build leanfran`.
 
 To compile the modules of a Lake package to several languages, list them in `leanfran.toml` and run `leanfran generate`. It binds the types the generated modules share. See the [generate guide](docs/generate-guide.md).
 

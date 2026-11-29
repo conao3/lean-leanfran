@@ -5,10 +5,10 @@
 Nix can install the `leanfran` compiler from any directory.
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-Add `lean`, `lake`, and the `leanfran` compiler to your PATH. Use Lean and Lake from Lean 4.35.0 and match the compiler's release to the Go module version. To pin a release, use `github:conao3/lean-leanfran/<tag>#leanfran` and add the same tag as a version suffix to `go get -tool`.
+Add `lean`, `lake`, and the `leanfran` compiler to your PATH. Use Lean and Lake from Lean 4.35.0 and use the release of the Go module as `<version>`. To pin a release of the module, add its tag as a version suffix to `go get -tool`.
 
 Use Go 1.26 or later. In your Go module, install the tool and add a top-level block to a Go file.
 

@@ -8,10 +8,10 @@ Commands and source paths below are relative to `langs/TypeScript/`.
 
 ```sh
 pnpm add leanfran
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-Run `leanfran --lang typescript` with the compiler executable on PATH.
+`<version>` is the release of the npm package. Run `leanfran --lang typescript` with the compiler executable on PATH.
 
 ## Lean blocks
 

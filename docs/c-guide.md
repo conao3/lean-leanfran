@@ -4,7 +4,7 @@
 
 ## Set up the compiler
 
-Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'`. To build from a clone with elan, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Use Lean 4.35.0 and a C compiler in the consuming workspace. The clang bundled with an elan toolchain does not find the system C headers on NixOS, so build there inside `nix develop .#c`. The linking examples use pkg-config, GNU Make, or CMake.
+Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is a [release](https://github.com/conao3/lean-leanfran/releases). To build from a clone with elan, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Use Lean 4.35.0 and a C compiler in the consuming workspace. The clang bundled with an elan toolchain does not find the system C headers on NixOS, so build there inside `nix develop .#c`. The linking examples use pkg-config, GNU Make, or CMake.
 
 `leanfran --lang c --version` prints the release and the Lean version, as in `leanfran <version> (Lean 4.35.0)`. `leanfran --lang c --generator-version` prints the version of the generated code and the C translation; `sync`, `status`, and `check` record it with the Lean version, so outputs and proof results stay current across releases that keep it. `leanfran --lang c --help` lists the commands and the exit codes, and `leanfran --lang c <command> --help` lists the options of a command. The exit codes are: 0 for success, 1 when `status` finds out-of-date output or `check` finds obligations that did not pass, 252 for invalid parameters, 254 for input that cannot be converted, and 255 for other errors.
 

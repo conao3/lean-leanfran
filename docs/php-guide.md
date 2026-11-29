@@ -4,7 +4,7 @@
 
 ## Installation
 
-Generation uses Lean 4.35.0 and the `leanfran` compiler. Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'` and follow the [quick start](../langs/PHP/README.md) to install the Composer runtime. Running the generated code requires 64-bit PHP 8.4 or later, `ext-gmp`, and `ext-tokenizer`.
+Generation uses Lean 4.35.0 and the `leanfran` compiler. Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is the release of the Composer package, and follow the [quick start](../langs/PHP/README.md) to install the Composer runtime. Running the generated code requires 64-bit PHP 8.4 or later, `ext-gmp`, and `ext-tokenizer`.
 
 ## Embedded Lean
 
