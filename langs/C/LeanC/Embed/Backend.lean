@@ -115,18 +115,17 @@ private unsafe def generateProject (ctx : Leanfran.Embed.Context) (state : State
   let stage ← Leanfran.Embed.Batch.stageDir ctx
   let scratch := stage / "build"
   let output := stage / "output"
-  let lake := fun (args : Array String) => do
-    match ← Leanfran.Embed.Workspace.runLake ctx .codePoint scan args with
-    | .ok () => pure ()
-    | .error failure => throw (IO.userError failure.message)
-  try
+  let lake := fun (args : Array String) => ExceptT.mk (Leanfran.Embed.Workspace.runLake ctx .codePoint scan args)
+  let action : ExceptT Leanfran.Embed.Failure IO (Array Leanfran.Embed.Generated) := do
     let config := state.config
     let (exports, types) ← buildProject ctx.workspace state.blocks state.models scratch output config.out lake
-    writeModelTest ctx.root scratch output config.out config state.blocks state.models state.verified exports types
+    let written ←
+      (writeModelTest ctx.root scratch output config.out config state.blocks state.models state.verified exports types).toBaseIO
+    if let .error error := written then throw (Leanfran.Embed.Diagnostics.failure 254 (toString error))
     state.built.set (some {stage := output, files := ← Leanfran.Embed.Batch.filesUnder output})
-    return .ok (state.blocks.map fun block => {block := block.name, stage := output, files := #[s!"{block.name}.h"]})
-  catch error =>
-    return .error (Leanfran.Embed.Diagnostics.failure 254 (toString error))
+    return state.blocks.map fun block => {block := block.name, stage := output, files := #[s!"{block.name}.h"]}
+  try action.run
+  catch error => return .error (.environment (toString error))
 
 private def extraOutputs (ctx : Leanfran.Embed.Context) (state : State) (_ : Leanfran.Embed.Scan)
     (_ : Leanfran.Embed.Summaries) : IO (Except Leanfran.Embed.Failure (Array Leanfran.Embed.ProjectFile)) := do
@@ -153,7 +152,7 @@ private def projectRoot (dir : FilePath) : IO (Except Leanfran.Embed.Failure Fil
   return .ok root
 
 unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
-  lang := "c", generatorVersion, dirOption := "--dir", dirRequired := false
+  lang := "c", generatorVersion
   State, root := projectRoot, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."

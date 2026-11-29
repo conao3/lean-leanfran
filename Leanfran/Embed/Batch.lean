@@ -18,14 +18,6 @@ def order (blocks : Array Block) : Array Block := Id.run do
     pending := pending.filter (!done.contains ·.name)
   return result
 
-def withOutput (block : Block) (dir : FilePath) : Json :=
-  let (key, value) := match block.output with
-    | .dir _ => ("output_dir", dir.toString)
-    | .file path => ("output_file", (dir / ((FilePath.mk path).fileName.getD path)).toString)
-  match block.job with
-  | .obj _ => block.job.setObjVal! key (toJson value)
-  | _ => Json.mkObj [(key, toJson value)]
-
 def stageDir (ctx : Context) : IO FilePath :=
   return ctx.state / s!"stage-{← IO.Process.getPID}"
 
@@ -37,7 +29,7 @@ partial def filesUnder (dir : FilePath) : IO (Array String) := do
       if let some relative := relativeTo dir path then files := files.push relative
   return files.qsort (· < ·)
 
-def commonJob (block : Block) (dir : FilePath) : Json :=
+def job (block : Block) (dir : FilePath) : Json :=
   let output : Module.Output := match block.output with
     | .dir _ => .dir dir
     | .file path => .file (dir / ((FilePath.mk path).fileName.getD path))
@@ -56,8 +48,8 @@ private def Run.failed (child : Run) : Failure :=
   let code := if child.exitCode == 254 then 254 else 255
   {code, message := s!"{child.command} exited with {child.exitCode}"}
 
-private def moduleGenerate (job : Block → FilePath → Json) (generateArgs : Array String) (ctx : Context)
-    (stage : FilePath) (blocks : Array Block) : IO (Except Failure Run) := do
+private def moduleGenerate (generateArgs : Array String) (ctx : Context) (stage : FilePath) (blocks : Array Block) :
+    IO (Except Failure Run) := do
   let mut jobs := #[]
   for (block, i) in blocks.zipIdx do
     let out := stage / toString i
@@ -73,40 +65,12 @@ private def moduleGenerate (job : Block → FilePath → Json) (generateArgs : A
       command := s!"{ctx.lake} env leanfran --lang {ctx.lang} module generate" }
   | .error error => return .error (.environment s!"could not run {ctx.lake}: {error}")
 
-def run (job : Block → FilePath → Json) (generateArgs : Array String) (ctx : Context) (blocks : Array Block) :
+def run (generateArgs : Array String) (ctx : Context) (blocks : Array Block) :
     IO (Except Failure (Array Generated)) := do
   if blocks.isEmpty then return .ok #[]
   let stage ← stageDir ctx
   let blocks := order blocks
-  let child ← match ← moduleGenerate job generateArgs ctx stage blocks with
-    | .ok child => pure child
-    | .error failure => return .error failure
-  let results ← match Json.parse child.stdout >>= (·.getArr?) with
-    | .ok results => pure results
-    | .error _ => return .error (.environment s!"{child.command} exited with {child.exitCode}" child.stderr)
-  unless child.stderr.isEmpty do IO.eprint child.stderr
-  let mut generated := #[]
-  for (block, i) in blocks.zipIdx do
-    let summary := results[i]?.getD Json.null
-    if let .ok message := (summary.getObjValD "error").getStr? then
-      let code := (summary.getObjValAs? Nat "code").toOption.getD 255
-      return .error {code := if code == 254 then 254 else 255, message := s!"{block.name}: {message}"}
-    for skipped in (summary.getObjValD "skipped").getArr?.toOption.getD #[] do
-      let name := (skipped.getObjValD "name").getStr?.toOption.getD ""
-      let reason := (skipped.getObjValD "reason").getStr?.toOption.getD ""
-      IO.eprintln s!"leanfran: skipped {name}: {reason}"
-    let out := stage / toString i
-    generated := generated.push {block := block.name, stage := out, files := ← filesUnder out, summary}
-  unless child.exitCode == 0 do
-    return .error (.environment s!"{child.command} exited with {child.exitCode}")
-  return .ok generated
-
-def runCommon (generateArgs : Array String) (ctx : Context) (blocks : Array Block) :
-    IO (Except Failure (Array Generated)) := do
-  if blocks.isEmpty then return .ok #[]
-  let stage ← stageDir ctx
-  let blocks := order blocks
-  let child ← match ← moduleGenerate commonJob generateArgs ctx stage blocks with
+  let child ← match ← moduleGenerate generateArgs ctx stage blocks with
     | .ok child => pure child
     | .error failure => return .error failure
   unless child.stderr.isEmpty do IO.eprint child.stderr

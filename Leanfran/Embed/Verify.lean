@@ -50,7 +50,7 @@ def inputs (backend : Backend) (scan : Scan) (proofs : Array (String × String �
 
 def sourceFailure (root : FilePath) (error : SourceError) : IO Failure := do
   if error.file.isEmpty then return Diagnostics.failure 254 error.message
-  return .content "" s!"{← display root error.file}:{error.line}:{error.column}: {error.message}"
+  return .content "" s!"{← display root error.file}:{error.line}:{error.column}: error: {error.message}"
 
 def row (id label : String) (status : Status) : String := s!"{id} [{label}]: {status}"
 
@@ -113,10 +113,13 @@ private def lakeIn (ctx : Context) (dir : FilePath) (args : Array String) : IO (
   let result ← IO.Process.output {cmd := ctx.lake, cwd := some dir, args := flags ++ args}
   return (result.exitCode, result.stdout ++ result.stderr)
 
+private def lakeOutput (output : String) : String :=
+  "\n".intercalate ((output.splitOn "\n").map fun line => ((Diagnostics.parse line).map (·.render)).getD line)
+
 private def proofOutput (dir : FilePath) (relative : String) (output : String) : String :=
   let output := output.replace s!"{dir}/Proofs/" "lean/Proofs/"
   let output := if relative == "." then output else output.replace s!"{relative}/Proofs/" "lean/Proofs/"
-  (output.replace "Proofs/" "lean/Proofs/").replace "lean/lean/Proofs/" "lean/Proofs/"
+  lakeOutput ((output.replace "Proofs/" "lean/Proofs/").replace "lean/lean/Proofs/" "lean/Proofs/")
 
 def merge (saved : Option LockSection) (scan : Scan) (current : Option LockSection) : Option LockSection :=
   let kept := ((saved.map (·.functions)).getD #[]).filter (!inScope scan.scope ·.source)
@@ -127,6 +130,15 @@ def merge (saved : Option LockSection) (scan : Scan) (current : Option LockSecti
       else #[]
     some {c with functions := (kept ++ c.functions).qsort (·.id < ·.id)}
   | none => if kept.isEmpty then none else saved.map ({· with functions := kept})
+
+private def judgementLine (backend : Backend) (ctx : Context) (scan : Scan) (function? : Option Function)
+    (o : LockObligation) (column : Nat) : IO String := do
+  if o.file.isEmpty || o.line == 0 then
+    let some f := function? | return s!"error: {o.detail}"
+    return s!"{← display ctx.root f.origin.file}:{f.origin.line}:{f.origin.column}: error: {o.detail}"
+  if o.file.startsWith "Proofs/" then return s!"lean/{o.file}:{o.line}:{column}: error: {o.detail}"
+  Diagnostics.remapLine ctx.root ctx.workspace backend.columnUnit scan.blocks scan.workspace
+    s!"{o.file}:{o.line}:{column}: error: {o.detail}"
 
 structure Outcome where
   code : UInt32
@@ -169,7 +181,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
         let (code, output) ← lakeIn ctx ctx.workspace #["build", s!"+{m.module}"]
         if code == 0 then built := built.insert m.module
         else
-          IO.eprint output
+          IO.eprint (lakeOutput output)
           failed := failed.insert m.module
   let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
   let translated : Std.HashMap String TranslatedFunction :=
@@ -203,7 +215,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     discard <| writeChanged (ctx.workspace / a.path) ("\n".intercalate lines)
     let (code, output) ← lakeIn ctx ctx.workspace #["build", s!"+{a.module}"]
     if code != 0 then
-      IO.eprint output
+      IO.eprint (lakeOutput output)
       throw (.content s!"could not build {a.module}")
     built := built.insert a.module
     verified := verified.push a.module
@@ -256,9 +268,10 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     for ((id, model, _), j) in refs.zip checked do
       let o : LockObligation ← Sync.ofExcept ((fromJson? j).mapError fun message =>
         .environment s!"invalid obligations check response: {message}")
-      let o := if o.file.startsWith "Proofs/" then {o with file := "lean/" ++ o.file} else o
       if (o.status.unmet || o.status == .mismatch) && !o.detail.isEmpty then
-        IO.eprintln s!"error: {o.file}{if o.line == 0 then "" else s!":{o.line}"}: {o.detail}"
+        let column := (j.getObjValAs? Nat "column").toOption.getD 0
+        IO.eprintln (← judgementLine backend ctx scan functions[id]? o column)
+      let o := if o.file.startsWith "Proofs/" then {o with file := "lean/" ++ o.file} else o
       let fn := (model.splitOn ".").getLast!
       let proof := s!"{fn}.proof.{o.label}"
       let isFailed := o.status == .missing &&

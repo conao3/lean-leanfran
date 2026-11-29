@@ -32,9 +32,6 @@ def run (args : IO.Process.SpawnArgs) : IO String := do
 private def environmentError (message : String) : IO α :=
   throw (IO.userError message)
 
-def orThrow (action : ExceptT String IO α) : IO α := do
-  IO.ofExcept (← action.run)
-
 private def runContent (args : IO.Process.SpawnArgs) : ExceptT String IO Unit := do
   let output ← IO.Process.output args
   unless output.exitCode == 0 do

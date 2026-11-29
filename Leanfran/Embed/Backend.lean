@@ -7,8 +7,6 @@ namespace Leanfran.Embed
 structure Backend where
   lang : String
   generatorVersion : String
-  dirOption : String
-  dirRequired : Bool
   State : Type
   root : FilePath → IO (Except Failure FilePath)
   scan : Context → IO (Except Failure (Scan × State))

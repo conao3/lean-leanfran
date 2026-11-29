@@ -38,7 +38,7 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
 
 def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UInt32 := do
   if let some message ← sha256Missing then return ← Cli.Exit.fail Cli.Exit.environment message
-  let dir := FilePath.mk (parsed.getD backend.dirOption ".")
+  let dir := FilePath.mk (parsed.getD "--dir" ".")
   let require := parsed.flag "--require"
   let fail := fun (failure : Failure) => do
     failure.report
@@ -61,9 +61,7 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
 
 def commands (backend : Backend) : Array Cli.Command :=
   let dir : Cli.Opt := {
-    name := backend.dirOption, metavar := "<dir>", required := backend.dirRequired
-    default? := if backend.dirRequired then none else some "."
-    description := "The project directory."}
+    name := "--dir", metavar := "<dir>", default? := some ".", description := "The project directory."}
   let verbose : Cli.Opt := {name := "--verbose", arity := .flag, description := "Print the full output of lake."}
   let require : Cli.Opt := {
     name := "--require", choices := #["proved"]

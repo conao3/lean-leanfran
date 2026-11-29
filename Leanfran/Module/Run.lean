@@ -103,7 +103,7 @@ def batchConflict? (l : Language α) (parsed : Parsed) : Option String :=
 
 private def batchJobs (l : Language α) (parsed : Parsed) (file : String) : IO (Except (UInt32 × String) (Array (Job α))) := do
   match ← (IO.FS.readFile file).toBaseIO with
-  | .error error => return .error (Cli.Exit.content, toString error)
+  | .error error => return .error (Cli.Exit.content, Cli.Exit.fileError file error)
   | .ok text =>
     return (Json.parse text >>= readJobs l.shape l.keys (l.read parsed) l.check).mapError
       fun message => (Cli.Exit.usage, s!"{file}: {message}")

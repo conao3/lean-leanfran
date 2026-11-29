@@ -43,9 +43,12 @@ instance : FromJson ObligationRef where
 structure Judgement where
   model : Name
   obligation : LockObligation
+  column : Nat := 0
 
 instance : ToJson Judgement where
-  toJson j := (toJson j.obligation).setObjVal! "model" (toJson j.model.toString)
+  toJson j :=
+    let json := (toJson j.obligation).setObjVal! "model" (toJson j.model.toString)
+    if j.obligation.line == 0 then json else json.setObjVal! "column" (toJson j.column)
 
 structure Judge where
   policy : Policy
@@ -118,11 +121,12 @@ def checkObligation (judge : Judge) (o : ObligationRef) : MetaM Judgement := do
   let label := o.label
   let stmt := o.statement
   let thm := o.proof
-  let result := fun (obligation : LockObligation) => ({model := o.model, obligation} : Judgement)
+  let position := ((← findDeclarationRanges? thm).map (·.range.pos)).getD ⟨0, 0⟩
+  let line := position.line
+  let result := fun (obligation : LockObligation) => ({model := o.model, obligation, column := position.column} : Judgement)
   unless env.contains stmt do return result {label, status := .unextracted, detail := s!"{stmt} is not defined"}
   let some ci := env.find? thm | return result {label, status := .missing}
   let file := ((moduleOf env thm).map moduleFile).getD ""
-  let line := ((← findDeclarationRanges? thm).map (·.range.pos.line)).getD 0
   let expected := mkConst stmt
   let same ← if ci.type == expected then pure true
     else try withTransparency .default (isDefEq ci.type expected) catch _ => pure false
@@ -151,7 +155,7 @@ def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : 
 
 def readRefs (file : String) : IO (Except (UInt32 × String) (Array ObligationRef)) := do
   match ← (IO.FS.readFile file).toBaseIO with
-  | .error error => return .error (Cli.Exit.content, toString error)
+  | .error error => return .error (Cli.Exit.content, Cli.Exit.fileError file error)
   | .ok text =>
     return (Json.parse text >>= fromJson?).mapError fun message => (Cli.Exit.usage, s!"{file}: {message}")
 
@@ -186,7 +190,7 @@ def command (lang : String) (policy : Policy) : Cli.Command := {
   name := "obligations check"
   summary := "Check the proofs of the obligations."
   options
-  details := "Prints a JSON array of {\"model\", \"label\", \"status\", \"detail\"?, \"axioms\"?, \"file\"?, \"line\"?}."
+  details := "Prints a JSON array of {\"model\", \"label\", \"status\", \"detail\"?, \"axioms\"?, \"file\"?, \"line\"?, \"column\"?}."
   run := run lang policy }
 
 end Leanfran.Check
