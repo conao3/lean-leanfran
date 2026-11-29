@@ -121,7 +121,7 @@ mv original consumer/consumer.go
 cp types/types.go original
 sed -i 's/List \[\]int/List map[string]int/' types/types.go
 expect_failure 254 leanfran --lang go status
-grep -Eq 'Record.List: unsupported field type map\[string\]int' result.err
+grep -Eq '^types/types.go:[0-9]+:[0-9]+: error: .*Record.List: unsupported field type map\[string\]int' result.err
 mv original types/types.go
 unchanged
 
@@ -135,8 +135,8 @@ fi
 exec "$REAL_GO" "$@"
 GO
 chmod +x test-bin/go
-release=$("$LEANFRAN_CLI" --lang go --version)
-lean=$("$LEANFRAN_CLI" --lang go --lean-version)
+read -r _ release _ lean <<< "$("$LEANFRAN_CLI" --lang go --version)"
+lean=${lean%)}
 for mode in sync check; do
     expect_failure 255 env PATH="$out/test-bin:$PATH" WRONG_VAR=LEANFRAN_VERSION WRONG_VERSION=9.9.9 leanfran --lang go "$mode"
     grep -Fq "compiler release version \"9.9.9\", expected $release" result.err
@@ -149,7 +149,7 @@ expect_failure 255 env PATH="$out/test-bin:$PATH" WRONG_VAR=LEANFRAN_GENERATOR_V
 grep -Fq "compiler generator version \"0\", expected $version" result.err
 unchanged
 for command in sync check status; do
-    expect_failure 255 go tool "$tool" "$command" --dir .
+    expect_failure 255 go tool "$tool" "$command"
     test "$(cat result.err)" = "leanfran: the leanfran compiler that ran this module tool is older than github.com/conao3/leanfran-go $release; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v$release#leanfran'"
 done
 mkdir -p other-module/cmd/leanfran-go other-project

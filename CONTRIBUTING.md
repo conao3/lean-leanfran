@@ -51,4 +51,4 @@ Start the `Release` workflow once per release. It chooses the next version from 
 
 The PHP Publish job checks the shared tag against `LeanPhp/Cli.lean`, pushes the snapshot and the same tag to the mirror, then requests and verifies the Packagist update. For the registry and required environment secrets, see the [PHP publishing guide](docs/php-development.md#publishing).
 
-The Go Publish job checks the shared tag against `LeanGo/Cli.lean` and `leanfran.go`, pushes the snapshot and tag to the mirror, and verifies that Go resolves the tag. See the [Go publishing guide](docs/go-development.md#publishing) for the deployment environment and local consumer check.
+The Go Publish job checks the shared tag against `Leanfran/Version.lean` and `leanfran.go`, pushes the snapshot and tag to the mirror, and verifies that Go resolves the tag. See the [Go publishing guide](docs/go-development.md#publishing) for the deployment environment and local consumer check.

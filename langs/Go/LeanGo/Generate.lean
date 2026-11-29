@@ -1,6 +1,7 @@
 import LeanGo.Marshal
 
 open Lean Meta Lean.IR
+open Leanfran (csimpTarget)
 
 namespace LeanGo
 
@@ -131,11 +132,9 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
     conversions := conversions.push { desc, stem }
   return { state := ← get, functions, skipped, handles, conversions }
 
-def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) :
-    IO (PublicModule × Environment) := do
-  let ctx : Core.Context := { fileName := "<leanfran --lang go>", fileMap := default, maxHeartbeats := 0 }
-  let ((r, _), st) ← ((((collectPublic types roots).run { foreignTypes := cfg.shared.defs }).run cfg).run').toIO ctx { env }
-  return (r, st.env)
+def inspectPublic (cfg : MarshalCfg) (types roots : Array Name) : CoreM (PublicModule × Environment) := do
+  let (r, _) ← (((collectPublic types roots).run { foreignTypes := cfg.shared.defs }).run cfg).run'
+  return (r, ← getEnv)
 
 private partial def qualifyDesc (qualify : String → Desc) : Desc → Desc
   | .named name => qualify name
@@ -781,7 +780,7 @@ def packageCodecs (cfg : RenderCfg) (types : Array TypeDef) : String := Id.run d
     "func init() { _lfCodecsOnce.Do(_lfBuildCodecs) }\n\n"
 
 def publicSources (env : Environment) (mod : Name) (pkg version goPath : String) (collected : PublicModule) :
-    Except String (Array (String × String)) := do
+    Except String (Array (String × String) × Output) := do
   let paths := collected.state.foreignTypes.toArray.map (·.1.1) ++
     (collected.state.foreignTypes.toArray.filterMap (·.2.model.map (·.path))).filter (· != goPath) ++
     (collected.state.types.filterMap (·.model.map (·.path))).filter (· != goPath)
@@ -805,8 +804,10 @@ def publicSources (env : Environment) (mod : Name) (pkg version goPath : String)
   let handleAPI := if handles.isEmpty then "" else valueNamespace "Handle" ++ String.join valueBody.toList
   let lean ← generate env mod (collected.functions.map (·.target.name) ++ collected.handles.map (·.target.name) ++
       cfg.state.deciders) pkg none version false
-  return #[("leanfran_types_gen.go", packageSource cfg mod pkg version (packageCodecs cfg types ++ String.join typeBody.toList ++ markerBody ++ valueAPI)),
+  let sources := #[
+    ("leanfran_types_gen.go", packageSource cfg mod pkg version (packageCodecs cfg types ++ String.join typeBody.toList ++ markerBody ++ valueAPI)),
     ("leanfran_funcs_gen.go", packageSource cfg mod pkg version (String.join funcBody.toList ++ handleAPI)),
-    ("leanfran_lean_gen.go", lean)]
+    ("leanfran_lean_gen.go", lean.source)]
+  return (sources, lean)
 
 end LeanGo

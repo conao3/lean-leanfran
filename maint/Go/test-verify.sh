@@ -71,7 +71,7 @@ LAKE
     (
         cd "$workspace"
         lake env lean -o .lake/build/lib/lean/ModelOps.olean ModelOps.lean
-        lake env "$cli" --lang go module generate --module-name ModelOps --package models             --output-dir "$out/translation/models" --output text
+        lake env "$cli" --lang go module generate --module-name ModelOps --go-package models             --output-dir "$out/translation/models" --output text
     )
     cp "$root/testdata/verify/model/model_test.go" .
     go test -count=1 -run '^TestGoOperations$' .

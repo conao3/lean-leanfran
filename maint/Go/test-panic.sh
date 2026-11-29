@@ -23,7 +23,7 @@ generate() {
 }
 generate --roots main --main main --output text --output-file "$tmp/command/main.go"
 generate --roots LeanGoTest.Panic.unreachable LeanGoTest.Panic.unreadableRef \
-    LeanGoTest.Panic.increment LeanGoTest.Panic.leanPanic --package fixture \
+    LeanGoTest.Panic.increment LeanGoTest.Panic.leanPanic --go-package fixture \
     --output text --output-file "$tmp/library/fixture.go"
 cp testdata/panic/panic_test.go "$tmp/library/"
 test -z "$(gofmt -l "$tmp/command/main.go" "$tmp/library/fixture.go")"
