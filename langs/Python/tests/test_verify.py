@@ -141,6 +141,10 @@ def total(xs: list[int]) -> int:
 def first(xs: list[int], d: int) -> int:
     return xs[0]
 
+@model(ensures={"nonneg": spec.nonneg})
+def last(xs: list[int]) -> int:
+    return abs(xs[-1])
+
 def failure(*args, **kwargs):
     try:
         check_model(*args, **kwargs)
@@ -164,19 +168,30 @@ def test_property_checks(project):
 
 
 @pytest.mark.parametrize(
-    ("function", "label", "detail"),
+    ("function", "label", "message", "detail"),
     [
-        ("bad_clamp", "refines", r"x=-?\d+, lo=-?\d+, hi=-?\d+\n  expected: -?\d+, got: -?\d+"),
-        ("total", "nonneg", r"xs=\[.*\]\n  expected: True, got: False \(result -\d+\)"),
-        ("first", "refines", r"xs=\[\], d=0\n  expected: 0, got: raised IndexError\('list index out of range'\)"),
+        ("bad_clamp", "refines", "mismatch", r"x=-?\d+, lo=-?\d+, hi=-?\d+\n  expected: -?\d+, got: -?\d+"),
+        ("total", "nonneg", "LeanPythonEmbed.calc.spec.spec.nonneg does not hold", r"xs=\[.*\]\n  result: -\d+"),
+        (
+            "last",
+            "nonneg",
+            "LeanPythonEmbed.calc.spec.spec.nonneg does not hold",
+            r"xs=\[\]\n  result: raised IndexError\('list index out of range'\)",
+        ),
+        (
+            "first",
+            "refines",
+            "mismatch",
+            r"xs=\[\], d=0\n  expected: 0, got: raised IndexError\('list index out of range'\)",
+        ),
     ],
 )
-def test_property_failure(project, function, label, detail):
+def test_property_failure(project, function, label, message, detail):
     for env, seed in (({}, 1), ({"LEANFRAN_SEED": "7"}, 7), ({"LEANFRAN_SEED": "", "LEANFRAN_RUNS": ""}, 1)):
         outputs = [python(project, f"print(failure({function}))\n", **env) for _ in range(2)]
         assert outputs[0].stdout == outputs[1].stdout
         assert re.fullmatch(
-            rf"__main__:{function} \[{label}\]: mismatch \(seed {seed}, run \d+\)\n  input: {detail}\n",
+            rf"__main__:{function} \[{label}\]: {message} \(seed {seed}, run \d+\)\n  input: {detail}\n",
             outputs[0].stdout,
         ), outputs[0].stdout + outputs[0].stderr
 

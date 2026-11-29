@@ -158,31 +158,46 @@ def check_model(fn, max_examples=None, seed=None):
         current = runs
         runs += 1
 
-        def fail(label, expected, got):
+        def fail(label, message, *details):
             nonlocal failed_run
             if failed_run is None:
                 failed_run = current
             shown = ", ".join(f"{p}={a!r}" for p, a in zip(params, args, strict=True))
             raise PropertyFailure(
-                f"{spec.qualname} [{label}]: mismatch (seed {seed}, run {failed_run})\n"
-                f"  input: {shown}\n  expected: {expected!r}, got: {got}"
+                "\n  ".join(
+                    [
+                        f"{spec.qualname} [{label}]: {message} (seed {seed}, run {failed_run})",
+                        f"input: {shown}",
+                        *details,
+                    ]
+                )
             ) from None
+
+        def mismatch(expected, got):
+            fail("refines", "mismatch", f"expected: {expected!r}, got: {got}")
+
+        def broken(label, predicate, result):
+            name = getattr(predicate, "__lean_name__", None) or getattr(predicate, "__name__", label)
+            fail(label, f"{name} does not hold", f"result: {result}")
 
         if spec.requires is not None:
             hypothesis.assume(spec.requires(*args))
         try:
             result = fn(*args)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             if spec.refines is not None:
-                fail("refines", spec.refines(*args), f"raised {e!r}")
-            fail(next(iter(spec.ensures), "requires"), True, f"raised {e!r}")
+                mismatch(spec.refines(*args), f"raised {e!r}")
+            if spec.ensures:
+                label, predicate = next(iter(spec.ensures.items()))
+                broken(label, predicate, f"raised {e!r}")
+            raise
         if spec.refines is not None:
             expected = spec.refines(*args)
             if result != expected:
-                fail("refines", expected, repr(result))
+                mismatch(expected, repr(result))
         for label, e in spec.ensures.items():
             if not e(*args, result):
-                fail(label, True, f"False (result {result!r})")
+                broken(label, e, repr(result))
 
     run()
 

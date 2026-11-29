@@ -309,8 +309,8 @@ and `status` exit 255.
     expected: 0, got: 1
   ```
 
-  An `ensures` specification shows `expected: True, got: False (result <value>)`, and a function that raises
-  shows `got: raised <exception>`.
+  An `ensures` specification shows `<Lean name> does not hold` in place of `mismatch` and `result: <value>` in
+  place of the last line. A function that raises shows `raised <exception>` as its value.
 - The labels of `ensures` match `[a-z][a-z0-9_]*`; `refines` and `returns_nat` are reserved.
 
 ## Examples
