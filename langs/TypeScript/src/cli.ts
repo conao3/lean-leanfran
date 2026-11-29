@@ -373,21 +373,20 @@ interface Input {
   readonly blocks: unknown
 }
 
-function inputError(text: string): ProjectError {
-  return new ProjectError(`standard input: ${text}`, 252)
-}
-
-async function readInput(): Promise<Input> {
+async function readInput(command: Command): Promise<Input> {
+  const fail = (text: string): never => {
+    throw new ProjectError(`the input of ${command} ${text}`, 252)
+  }
   const text = await readStdin()
   let value: unknown
   try {
     value = JSON.parse(text)
   } catch (e) {
-    throw inputError(e instanceof Error ? e.message : String(e))
+    return fail(`is not JSON: ${e instanceof Error ? e.message : String(e)}`)
   }
   const root = isRecord(value) ? value["root"] : undefined
   if (!isRecord(value) || typeof root !== "string")
-    throw inputError("expected an object with the string 'root'")
+    return fail('must be an object with the string "root"')
   return { root, blocks: value["blocks"] }
 }
 
@@ -449,7 +448,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const unknown = rest[0]
   if (unknown !== undefined)
     return usageError(`${PLACE} ${command}`, `unknown option '${unknown}' for ${command}`)
-  const input = await readInput()
+  const input = await readInput(command)
   const result = command === "scan" ? await scan(input) : await translate(input)
   process.stdout.write(`${JSON.stringify(result)}\n`)
   return 0
