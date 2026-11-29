@@ -166,38 +166,44 @@ theorem total_empty : total #[] = 0 := rfl
 
 A block starts at a `/* leanfran:lean <name>` line and ends at the next `*/`. The name is an ASCII C identifier other than `lf` or `leanfran`, in any letter case. It becomes the C prefix and the Lean module `LeanfranBlocks.<name>`. A line `imports: <name>, …` directly after the first line imports other blocks, and the importing block uses their definitions by their unqualified names. The definitions of all blocks share one namespace, so two blocks cannot define the same name. `sync` reports such a pair at the second block, as in `src/b.c:1:1: error: Lean blocks 'a' (src/a.c:1) and 'b' both define 'spec'; …`. Put a block's helper definitions in a `namespace` to keep their names apart. The block's Lean code can begin with `import` lines for modules of the `[[require]]` packages and for `LeanCLib.C`, which defines the C operations and `C.Status` used in [Verify a C function in Lean](#verify-a-c-function-in-lean). A Lean string that needs `*/` can write it as `"*" ++ "/"`.
 
-Put `leanfran.toml` in the project root. The commands stop with status 254 when it is missing. A file with only `sources` is enough.
+Put `leanfran.toml` in the project root. The commands search for it from the working directory, or from `--dir <dir>`, upwards, and stop with status 254 when it or its `[embed.c]` table is missing. A table with only `sources` is enough.
 
 ```toml
 # leanfran.toml
+[embed.c]
 sources = ["src/**/*.c", "src/**/*.h"]
 ```
 
 The other keys are optional. The following file uses every key. `sync` stops with status 254 when a `[[require]]` path does not contain a Lake package.
 
 ```toml
-sources = ["src/**/*.c", "src/**/*.h"]
-lean-files = ["lean/*.lean"]
-out-dir = "leanfran"
-cflags = ["-Isrc/include"]
+[check]
+require = "proved"
 
 [[require]]
 name = "pricing_rules"
 path = "../pricing-rules"
+
+[embed.c]
+sources = ["src/**/*.c", "src/**/*.h"]
+lean-files = ["lean/*.lean"]
+output-dir = "leanfran"
+cflags = ["-Isrc/include"]
 ```
 
-| Key | Meaning |
+| Key of `[embed.c]` | Meaning |
 | --- | --- |
 | `sources` | Glob patterns for C files to scan. `**` matches any number of directories. |
 | `lean-files` | Lean files added as blocks. The file name is the block name. |
-| `out-dir` | Output directory inside the project. The default is `leanfran`. |
+| `output-dir` | Output directory inside the project. The default is `leanfran`. |
 | `cflags` | Compiler flags clang uses to read files with `LF_STRUCT` or `LF_MODEL` that `compile_commands.json` does not cover. |
-| `[[require]]` | Lake dependencies, copied to the workspace. A relative `path` is resolved from the project root. |
+
+`[[require]]` tables are Lake dependencies, copied to the workspace. A relative `path` is resolved from the project root. With `require = "proved"` in `[check]`, `check` and `status` work as with `--require proved`. An unknown key, a value of another type, or an `[embed]` table of an unknown language stops with status 254 and its position, as in `leanfran.toml:4:1: error: unknown key 'source'`.
 
 The output directory contains `<name>.h` for each block, `leanfran.h`, `libleanfran.a`, `leanfran.pc`, `leanfran.mk`, and `leanfran-config.cmake`. `sync` writes `leanfran.manifest.json` in the project root with the hash of each block and the files it generated; commit it with the sources, together with the `leanfran.lock` that `check` writes. The link settings in the output directory hold absolute paths, so keep the output directory out of version control and run `sync` in each checkout. `sync` replaces only files that it generated, and stops with status 254 before it would overwrite any other file. `leanfran_init` initializes every block, and each `<name>_init` calls it. Link with the generated settings as described in [Link the library](#link-the-library), using `leanfran` as the package name.
 
 - `leanfran --lang c sync` builds with warnings treated as errors, so a failed proof or a `sorry` stops the build. Lean diagnostics use the C file and line, as in `src/pricing.c:12:5: error: (lean block pricing, Lean 3:4) …`. A failure leaves the previous outputs unchanged.
-- `leanfran --lang c status` prints `<block>: stale` for each block whose Lean changed and for every block after a change of `leanfran.toml`, the `LF_STRUCT` inputs, or the compiler's generator version or Lean version, `<block>: missing <file>` for a missing block header, `c: missing <file>` for another missing output file, and `<block>: removed` for a block that is gone. It then prints the saved state of each `LF_MODEL` obligation, as described in [Obligations and proof status](#obligations-and-proof-status), and exits with status 1 when it prints a block row or a `stale`, `failed`, or `unextracted` obligation. Otherwise it exits with status 0. `status` runs neither Lean nor Lake.
+- `leanfran --lang c status` prints `<block>: stale` for each block whose Lean changed and for every block after a change of `[embed.c]`, `[[require]]`, or `[check]` in `leanfran.toml`, the `LF_STRUCT` inputs, or the compiler's generator version or Lean version, `<block>: missing <file>` for a missing block header, `c: missing <file>` for another missing output file, and `<block>: removed` for a block that is gone. It then prints the saved state of each `LF_MODEL` obligation, as described in [Obligations and proof status](#obligations-and-proof-status), and exits with status 1 when it prints a block row or a `stale`, `failed`, or `unextracted` obligation. Otherwise it exits with status 0. `status` runs neither Lean nor Lake.
 - `leanfran --lang c check` runs `sync` and checks the `LF_MODEL` obligations described in [Verify a C function in Lean](#verify-a-c-function-in-lean).
 - `sync`, `status`, and `check` hash the blocks and inputs with `sha256sum`, or `shasum -a 256` on macOS, so put that command on PATH. Without it they exit with 255.
 - The commands exit with status 252 for invalid parameters, 254 for an error in the project (a Lean diagnostic, an invalid block, `LF_STRUCT`, or `leanfran.toml`), and 255 when a tool such as `lake`, `lean`, or clang is missing or has another Lean version.
@@ -298,7 +304,7 @@ leanfran --lang c check --require proved
 leanfran --lang c status
 ```
 
-`check` prints one line per obligation, such as `clamp.clamp [refines]: proved`, and writes the `c` section of `leanfran.lock` in the project root with the states and SHA-256 hashes of the inputs. Commit the lock with the sources. For a function outside the translated subset, `check` also prints `<file>:<line>:<column>: unextracted <id>: <message>` on stderr.
+`check` prints one line per obligation, such as `clamp.clamp [refines]: proved`, and writes the `c` section of `leanfran.lock` in the project root with the states and SHA-256 hashes of the inputs. Commit the lock with the sources. For a function outside the translated subset, `check` also prints `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr.
 
 | State | Meaning |
 | --- | --- |
@@ -309,7 +315,7 @@ leanfran --lang c status
 | `mismatch` | The declaration's type differs from the obligation. |
 | `failed` | A proof file that declares the proof fails to build, or the kernel rejects the proof or a declaration it uses, such as one added with `debug.skipKernelTC`. |
 | `unextracted` | The function is outside the translated subset, its translation does not elaborate, its compile flags do not match the translation (below), or the translated definition uses an instance on types from the Lean toolchain or `LeanCLib` that a module outside them declares, such as a Lean block or a Lake dependency. The diagnostic gives the file, position, and reason. |
-| `stale` | `status` found a change to the function, a function it calls, a struct or enum it uses, the spec block, the proofs, `leanfran.toml`, the compiler's generator version or Lean version, or the verdict on its compile flags since the lock was written. |
+| `stale` | `status` found a change to the function, a function it calls, a struct or enum it uses, the spec block, the proofs, `[embed.c]` or `[[require]]` in `leanfran.toml`, the compiler's generator version or Lean version, or the verdict on its compile flags since the lock was written. |
 
 `check --require proved` exits with status 1 unless every obligation is `proved`. Plain `check` exits with status 1 when a function is `unextracted` or a proof fails to build. `status` reads the lock, prints each obligation's saved state in the same form, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. When every `LF_MODEL` function of a Lean block is `unextracted`, there is no `LeanCModel.<block>` module, and `check` skips the proof files whose `LeanCModel` imports, direct or through other proof files, name only such blocks.
 

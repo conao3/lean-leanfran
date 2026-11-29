@@ -1,4 +1,4 @@
-import Leanfran.Embed.Types
+import Leanfran.Embed.Backend
 
 open Lean System
 
@@ -16,6 +16,34 @@ def checkDirectory (root path : FilePath) : IO (Except Failure Unit) := do
     let some next := parent.parent | break
     parent := next
   return .ok ()
+
+partial def findUp (file : String) (dir : FilePath) : IO (Option FilePath) := do
+  if ← (dir / file).pathExists then return some dir
+  match dir.parent with
+  | some parent => if parent == dir then return none else findUp file parent
+  | none => return none
+
+def start (dir : FilePath) : IO (Except Failure FilePath) := do
+  match ← (IO.FS.realPath dir).toBaseIO with
+  | .ok path => if ← path.isDir then return .ok path
+  | .error _ => pure ()
+  return .error (.content s!"not a directory: {dir}")
+
+def root (lang : String) (projectFile? : Option String) (dir : FilePath) : IO (Except Failure FilePath) := do
+  if let some root ← findUp Config.fileName dir then return .ok root
+  if let some file := projectFile? then
+    if let some root ← findUp file dir then return .ok root
+  match projectFile? with
+  | some file => return .error (.content s!"no {Config.fileName} or {file} in {dir} or a directory above it")
+  | none => return .error (.content
+      s!"no {Config.fileName} in {dir} or a directory above it; create one with an [embed.{lang}] table")
+
+def settings (backend : Backend) (root : FilePath) : IO (Except Failure Settings) := do
+  match ← Config.load root backend.languages with
+  | .error message => return .error (.content "" message)
+  | .ok none => return .ok {}
+  | .ok (some config) => return .ok {
+      config := (config.embed? backend.lang).getD (Json.mkObj []), require := config.require, proved := config.proved}
 
 def stateDir (root : FilePath) : FilePath := root / ".leanfran"
 

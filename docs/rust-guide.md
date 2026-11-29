@@ -88,7 +88,7 @@ List the modules in `leanfran.toml`:
 [[generate]]
 lang = "rust"
 lake-dir = "lean"
-out-dir = "src/generated"
+output-dir = "src/generated"
 path = "crate::generated"
 modules = ["Roman"]
 ```

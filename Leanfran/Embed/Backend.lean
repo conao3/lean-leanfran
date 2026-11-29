@@ -1,4 +1,5 @@
 import Leanfran.Embed.Types
+import Leanfran.Config
 
 open Lean System
 
@@ -8,7 +9,8 @@ structure Backend where
   lang : String
   generatorVersion : String
   State : Type
-  root : FilePath → IO (Except Failure FilePath)
+  projectFile? : Option String
+  languages : Array Config.Language := Config.languages
   scan : Context → IO (Except Failure (Scan × State))
   translate : Context → State → TranslateInput → IO (Except Failure Translation)
   lakefile : String

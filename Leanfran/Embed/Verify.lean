@@ -21,8 +21,13 @@ def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
   let .ok languages := json.getObjVal? "languages" | return .ok {}
   return .ok {languages := objFields languages}
 
+def sectionDoc (j : Json) : Doc :=
+  match fromJson? (α := LockSection) j with
+  | .ok s => if s.doc.toJson == j then s.doc else .ofJson j
+  | .error _ => .ofJson j
+
 def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSection) : IO Unit := do
-  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, Doc.ofJson v)
+  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, sectionDoc v)
   let mine := match s with
     | some s => #[(lang, s.doc)]
     | none => #[]
@@ -284,7 +289,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     let t := translated[f.id]?
     let error := errors[f.id]?
     if let some e := error then
-      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: unextracted {f.id}: {e.message}"
+      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: error: unextracted {f.id}: {e.message}"
     let mut obligations := #[]
     for label in f.labels.qsort (· < ·) do
       let o : LockObligation := match error with

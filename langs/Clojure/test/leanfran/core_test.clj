@@ -195,7 +195,7 @@
     (.mkdirs out)
     (spit (io/file out "leanfran.toml")
           (str "[[generate]]\nlang = \"clojure\"\nlake-dir = \"../../samples/roman-numerals/lean\"\n"
-               "out-dir = \".\"\npath = \"gen\"\nmodules = [\"Roman\"]\n"))
+               "output-dir = \".\"\npath = \"gen\"\nmodules = [\"Roman\"]\n"))
     (let [{:keys [exit err]} (leanfran "generate" "--dir" (str out))]
       (t/is (zero? exit) err))
     (load-file (str out "/gen/roman.clj"))

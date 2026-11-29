@@ -1,79 +1,27 @@
-import Lake.Toml.Load
 import LeanC.Export
 
-open Lean Lake System
+open Lean System
 
 namespace LeanC.Embed
 
 structure Config where
-  source : String
   sources : Array String
   leanFiles : Array String
   cflags : Array String
   out : FilePath
-  requirements : Array Json
 
 private def failAt (file : FilePath) (line : Nat) (message : String) : IO α :=
   throw <| IO.userError s!"{file}:{line}:1: error: {message}"
 
-private def strings (table : Toml.Table) (key : Name) : Except String (Array String) := do
-  match table.find? key with
-  | none => return #[]
-  | some (.array _ values) => values.mapM fun
-    | .string _ value => pure value
-    | _ => throw s!"'{key}' must be an array of strings"
-  | _ => throw s!"'{key}' must be an array of strings"
+private def relativeParts (path : String) : List String :=
+  (path.splitOn "/").filter (· != ".")
 
-private def relativeParts (path : String) : Except String (List String) := do
-  let parts := (path.splitOn "/").filter (· != ".")
-  if (FilePath.mk path).isAbsolute || parts.isEmpty ||
-      parts.any (fun part => part.isEmpty || part == ".." || part.contains '\x00') then
-    throw s!"expected a path inside the project, got '{path}'"
-  return parts
-
-private partial def tomlJson : Toml.Value → Json
-  | .string _ value => .str value
-  | .integer _ value => toJson value
-  | .float _ value => (JsonNumber.fromFloat? value).elim (fun _ => .null) .num
-  | .boolean _ value => .bool value
-  | .dateTime _ value => .str (toString value)
-  | .array _ values => .arr (values.map tomlJson)
-  | .table' _ table => Json.mkObj (table.items.toList.map fun (k, v) => (k.toString (escape := false), tomlJson v))
-
-def readConfig (root : FilePath) : IO Config := do
-  let path := root / "leanfran.toml"
-  unless ← path.pathExists do
-    throw <| IO.userError s!"{path} not found; create leanfran.toml with at least `sources = [\"src/**/*.c\"]` in the project root"
-  let source ← IO.FS.readFile path
-  let table ← match ← (Toml.loadToml (Parser.mkInputContext source path.toString)).toBaseIO with
-    | .ok table => pure table
-    | .error messages =>
-      throw <| IO.userError ("".intercalate (← messages.toList.mapM (fun message => (message.toString : IO String))))
-  let result : Except String Config := do
-    let sources ← strings table `sources
-    let leanFiles ← strings table `«lean-files»
-    let cflags ← strings table `cflags
-    for pattern in sources ++ leanFiles do discard <| relativeParts pattern
-    let out ← match table.find? `«out-dir» with
-      | none => pure "leanfran"
-      | some (.string _ value) => pure value
-      | _ => throw "'out-dir' must be a string"
-    let parts ← relativeParts out
-    if [".leanfran", ".git", "leanfran.toml"].contains parts.head!.toLower then
-      throw s!"reserved output path '{out}'"
-    let requirements ← match table.find? `require with
-      | none => pure #[]
-      | some (.array _ values) => values.mapM fun
-          | .table ref dep => do
-            match dep.find? `path with
-            | some (.string _ _) | none => pure (tomlJson (.table ref dep))
-            | _ => throw "a Lake dependency 'path' must be a string"
-          | _ => throw "'require' must contain Lake dependency tables"
-      | _ => throw "'require' must contain Lake dependency tables"
-    return {source, sources, leanFiles, cflags, out := root / String.intercalate "/" parts, requirements}
-  match result with
-  | .ok config => return config
-  | .error message => failAt path 1 message
+/-- The values of `[embed.c]`, which `Leanfran.Config` has checked. -/
+def Config.ofJson (root : FilePath) (config : Json) : Config :=
+  let strings (key : String) := ((config.getObjValAs? (Array String) key).toOption).getD #[]
+  let out := ((config.getObjValAs? String "output-dir").toOption).getD "leanfran"
+  { sources := strings "sources", leanFiles := strings "lean-files", cflags := strings "cflags"
+    out := root / String.intercalate "/" (relativeParts out) }
 
 private def inClass (c : Char) : List Char → Bool
   | first :: '-' :: last :: rest => (first ≤ c && c ≤ last) || inClass c rest
@@ -123,8 +71,7 @@ private partial def matchFiles (dir out : FilePath) (pattern : List String) : IO
 private def filesFor (root out : FilePath) (patterns : Array String) : IO (Array FilePath) := do
   let mut files : Std.HashSet FilePath := {}
   for pattern in patterns do
-    let parts ← IO.ofExcept (relativeParts pattern)
-    for path in ← matchFiles root out parts do
+    for path in ← matchFiles root out (relativeParts pattern) do
       files := files.insert path
   return files.toArray.qsort (fun a b => a.toString < b.toString)
 

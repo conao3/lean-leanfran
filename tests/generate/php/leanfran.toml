@@ -1,14 +1,14 @@
 [[generate]]
 lang = "php"
 lake-dir = "."
-out-dir = "php/external"
+output-dir = "php/external"
 path = 'GenerateTest\External'
 modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "php"
 lake-dir = "."
-out-dir = "php/generated"
+output-dir = "php/generated"
 path = 'GenerateTest\Generated'
 modules = [
   { name = "Report", bind = { "Choice" = 'GenerateTest\External\Choice' } },

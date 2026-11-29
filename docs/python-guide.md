@@ -255,8 +255,8 @@ The states:
 | `unextracted` | the obligation's statement is not defined |
 
 A function that cannot be translated also prints
-`<file>:<line>:<column>: unextracted <id>: <message>` on stderr, for example
-`calc/calc.py:40:16: unextracted calc.calc:distinct: unsupported expression SetComp`.
+`<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr, for example
+`calc/calc.py:40:16: error: unextracted calc.calc:distinct: unsupported expression SetComp`.
 `check` exits 1 when an obligation is `unextracted` or `failed`, and with `--require proved` when
 an obligation is not `proved`. It writes the results to `leanfran.lock` next to `pyproject.toml`;
 commit the lock with the manifest.

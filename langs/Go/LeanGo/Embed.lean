@@ -35,20 +35,6 @@ def launch (version : String) : Host.Launch := fun ctx => do
           return .error (Host.mismatch goModule version s!"go get -tool {tool}@v{version}" found)
     return .ok ("go", #["tool", tool])
 
-partial def findModule (dir : FilePath) : IO (Option FilePath) := do
-  if ← (dir / "go.mod").pathExists then return some dir
-  match dir.parent with
-  | some parent => if parent == dir then return none else findModule parent
-  | none => return none
-
-def projectRoot (dir : FilePath) : IO (Except Failure FilePath) := do
-  let start ← match ← (IO.FS.realPath dir).toBaseIO with
-    | .ok start => pure start
-    | .error error => return .error (.content s!"{dir}: {error}")
-  match ← findModule start with
-  | some root => return .ok root
-  | none => return .error (.content s!"{start} is outside a Go module; run leanfran --lang go in a directory with go.mod")
-
 def goQuote (text : String) : String :=
   "\"" ++ String.join (text.toList.map fun
     | '"' => "\\\""
@@ -168,7 +154,7 @@ def extraOutputs (_ : Context) (_ : Unit) (scan : Scan) (summaries : Summaries) 
 
 def backend (version generatorVersion : String) : Backend := {
   lang := "go", generatorVersion, State := Unit
-  root := projectRoot
+  projectFile? := some "go.mod"
   scan := Host.scan (launch version) version generatorVersion
   translate := Host.translate (launch version) version generatorVersion
   lakefile, supportFiles := #[{path := "LeanGoLib/Go.lean", text := goLibSource}]

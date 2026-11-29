@@ -28,7 +28,7 @@ done
         read -r fn state <<< "$row"
         grep -Fx "fixture.test/states.$fn [refines]: $state" "$out/states.txt"
     done
-    grep -E 'states.go:[0-9]+:[0-9]+: unextracted fixture.test/states.Unsupported: unsupported' "$out/states.err"
+    grep -E 'states.go:[0-9]+:[0-9]+: error: unextracted fixture.test/states.Unsupported: unsupported' "$out/states.err"
     code=0
     PATH="$out/tools" "$cli" --lang go status > "$out/fresh.txt" || code=$?
     test "$code" = 1

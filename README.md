@@ -141,7 +141,9 @@ In Python, TypeScript, PHP, Go, and C, Lean blocks live in your source files. Th
 | `leanfran --lang <language> check` | Runs `sync`, translates the functions bound to Lean specifications, checks their proofs, and records the results in `leanfran.lock`. |
 | `leanfran --lang <language> status` | Compares the sources with `leanfran.manifest.json`, the generated files, and `leanfran.lock` without Lean or Lake. |
 
-`--dir <dir>` selects the project directory, which is the package directory in Python, and defaults to the working directory. `leanfran --lang <language> <command> --help` lists the options of a command. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
+`leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for every `[embed.<language>]` table of `leanfran.toml` in their order, and exit with the largest code. `[embed.rust]` runs `cargo leanfran check` and `cargo leanfran status`.
+
+`--dir <dir>` selects the project directory, which is the package directory in Python, and defaults to the working directory. The project root is the nearest directory from there upwards with `leanfran.toml`, or else with the project file of the language (`pyproject.toml`, `package.json`, `composer.json`, or `go.mod`). `leanfran --lang <language> <command> --help` lists the options of a command. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -180,6 +182,8 @@ The options, commands, environment variables and exit codes of every language fo
 | Clojure `ns` form | `--forms-only`, `--no-forms-only` | `--forms-only` |
 | C generation | `generate --roots a,b --out-dir <dir>`, which builds the module with Lake | `lake build <Module>`, then `lake env leanfran --lang c module generate --roots a b --output-dir <dir>` |
 | C library | `build --out-dir <dir>` | `build --output-dir <dir>` |
+| Directory of the generated code in `[[generate]]` | `out-dir` | `output-dir` |
+| C settings of `leanfran.toml` | `sources`, `lean-files`, `cflags` and `out-dir` at the top level | `sources`, `lean-files`, `cflags` and `output-dir` in `[embed.c]` |
 | Go package name of `module generate` | `--package <name>` | `--go-package <name>` |
 | Types defined outside the module in Rust | `--type-path <Name>=<path>` | `--type-module <Name>=<path>` |
 | Lean version of the compiler | `--lang go --lean-version` | `--version`, which prints `leanfran <version> (Lean <version>)` with and without `--lang` |
@@ -208,6 +212,7 @@ The options, commands, environment variables and exit codes of every language fo
 | `--modules` or `--module-name` names a module that is not in the search path | 252 | 254 |
 | A missing directory | 252 for `generate --dir` and the Rust `--lake-dir`, 255 for the C `build` | 254 |
 | `leanfran generate` with a failed `lake build` | 255 | 254 |
+| `leanfran generate` with an invalid `leanfran.toml` | 252 | 254 |
 | Several failed `--batch` jobs | The first code in Python, TypeScript, PHP and Go | The largest code |
 | An uncaught error in Clojure | 254 | 255 |
 | `cargo leanfran` with invalid arguments | 2 | 252 |

@@ -19,7 +19,7 @@ structure ModelError where
   message : String
 
 def ModelError.report (e : ModelError) (name : String) : String :=
-  s!"{e.file}:{e.line}:{e.column}: unextracted {name}: {e.message}"
+  s!"{e.file}:{e.line}:{e.column}: error: unextracted {name}: {e.message}"
 
 structure ModelCheck where
   label : String
