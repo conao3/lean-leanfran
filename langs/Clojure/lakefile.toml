@@ -5,6 +5,10 @@ defaultTargets = ["LeanClj"]
 name = "LeanClj"
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanCljTest"
 
 [[lean_exe]]

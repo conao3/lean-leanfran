@@ -107,7 +107,7 @@
   (max a b c))
 
 
-(lean/deflean checks {:use [types]}
+(lean/deflean checks {:uses [types]}
               (clojure inc-or-zero first-or both owners display-name sum-below-plus-one twice-fee
                        swap-pair balance-of head-or-zero small-primes biggest)
 

@@ -10,6 +10,7 @@
   about."
   (:refer-clojure :exclude [defn loop letfn])
   (:require
+    [clojure.string :as str]
     [clojure.test]
     [clojure.test.check :as tc]
     [clojure.test.check.generators :as gen]
@@ -134,6 +135,28 @@
 (declare check*)
 
 
+(clojure.core/defn- setting
+  "The number `value`, or else that of the environment variable `name`, or
+  `default`."
+  [value name default]
+  (let [text (#'core/env name)]
+    (cond
+      (some? value) value
+      (or (nil? text) (= "" text)) default
+      (and (re-matches #"[0-9]+" text) (parse-long text)) (parse-long text)
+      :else (throw (ex-info (str "leanfran: " name " must be a decimal number (got " (pr-str text) ")")
+                            {:name name :value text})))))
+
+
+(clojure.core/defn- failure-message
+  "What a failure of the test.check result `r` of the function `id` says. The
+  run is the number, from 0, of the first input that failed, before shrinking."
+  [id seed r params args expected got]
+  (str id ": mismatch (seed " seed ", run " (dec (:num-tests r)) ")\n"
+       "  input: " (str/join ", " (map (fn [p a] (str (pr-str p) "=" (pr-str a))) params args)) "\n"
+       "  expected: " expected ", got: " got))
+
+
 (clojure.core/defn check
   "Compare the `leanfran.typed/defn` function `v` with its Lean model on
   inputs generated from the signature, as `clojure.test.check/quick-check`,
@@ -141,16 +164,18 @@
   model describes and passes; a result that is not a value of the return type
   fails. The result is that of the first arity that fails, or of the last.
 
-  Options: `:num-tests` (100), `:seed`, `:gens`, a map from parameter names
-  to generators that replace the ones of their types, `:at`, the types of the
-  type variables of a polymorphic function (`{α Int}`, `Int` for the ones it
-  leaves out), `:big-ints?`, to generate integers beyond `Long` (which
-  recursion on a `Nat` would take that many steps to finish), `:max-size`, the
-  largest size of generated collections (200), and `:throws`, `:pass` (the
-  default) or `:fail` to count a call that throws as a failure.
+  Options: `:num-tests` (`LEANFRAN_RUNS`, or 200), `:seed` (`LEANFRAN_SEED`,
+  or 1), `:gens`, a map from parameter names to generators that replace the
+  ones of their types, `:at`, the types of the type variables of a polymorphic
+  function (`{α Int}`, `Int` for the ones it leaves out), `:big-ints?`, to
+  generate integers beyond `Long` (which recursion on a `Nat` would take that
+  many steps to finish), `:max-size`, the largest size of generated
+  collections (200), and `:throws`, `:pass` (the default) or `:fail` to count
+  a call that throws as a failure.
 
   A failure carries `:counterexample`: the arity, the shrunk arguments, and the
-  values of the function and of the model on them."
+  values of the function and of the model on them, and `:message`, which says
+  the same with the seed and the run."
   ([v] (check v {}))
   ([v opts]
    (binding [types/*preferred-module-prefix* (module-prefix (:ns (:lean/sig (meta v))))]
@@ -158,8 +183,14 @@
 
 
 (clojure.core/defn- check*
-  [v {:keys [num-tests seed gens big-ints? at max-size throws] :or {num-tests 100 max-size 200 throws :pass}}]
-  (let [arities (:arities (:lean/sig (meta v)))
+  [v {:keys [num-tests seed gens big-ints? at max-size throws] :or {max-size 200 throws :pass}}]
+  (let [num-tests (setting num-tests "LEANFRAN_RUNS" 200)
+        _ (when-not (and (int? num-tests) (pos? num-tests))
+            (throw (ex-info (str "leanfran: the number of runs (:num-tests or LEANFRAN_RUNS) must be a positive integer (got "
+                                 (pr-str num-tests) ")")
+                            {:num-tests num-tests})))
+        seed (setting seed "LEANFRAN_SEED" 1)
+        arities (:arities (:lean/sig (meta v)))
         models (model-fns v at)
         f @v]
     (clojure.core/loop [i 0 last-result nil]
@@ -182,30 +213,32 @@
                             (and (types/valid? ret actual) (= (apply model args) actual)))))
               r (apply tc/quick-check num-tests
                        (prop/for-all [args (apply gen/tuple g)] (agrees? args))
-                       :max-size max-size
-                       (when seed [:seed seed]))]
+                       [:max-size max-size :seed seed])]
           (if (:pass? r)
             (recur (inc i) r)
             (let [args (first (get-in r [:shrunk :smallest]))
-                  actual (run args)]
-              (assoc r :counterexample {:arity (count ps)
-                                        :args args
-                                        :clojure (if (and (vector? actual) (= ::threw (first actual)))
-                                                   (second actual)
-                                                   actual)
-                                        :model (try (apply model args) (catch Exception e e))}))))))))
+                  actual (run args)
+                  threw? (and (vector? actual) (= ::threw (first actual)))
+                  actual (if threw? (second actual) actual)
+                  expected (try (apply model args) (catch Exception e e))
+                  shown (fn [threw? x] (if threw? (str "threw " x) (pr-str x)))]
+              (assoc r
+                     :counterexample {:arity (count ps) :args args :clojure actual :model expected}
+                     :message (failure-message (subs (str v) 2) seed r (map first ps) args
+                                               (shown (instance? Exception expected) expected)
+                                               (shown threw? actual))))))))))
 
 
 (defmacro defcheck
   "A `clojure.test` test that runs `check` on the `leanfran.typed/defn`
-  function `f` and reports the counterexample of a failure.
+  function `f` and reports the message of a failure.
 
     (defcheck sort-ints-agrees sort-ints {:num-tests 200})"
   ([name f] `(defcheck ~name ~f {}))
   ([name f opts]
    `(clojure.test/deftest ~name
       (let [r# (check (var ~f) ~opts)]
-        (clojure.test/is (:pass? r#) (pr-str (:counterexample r#)))))))
+        (clojure.test/is (:pass? r#) (:message r#))))))
 
 
 (defmacro letfn
