@@ -1,4 +1,5 @@
 import Leanfran.Embed
+import LeanGo.EmitGo
 
 open Lean System Leanfran.Embed
 
@@ -19,21 +20,39 @@ def lakefile : String :=
   "\n[[lean_lib]]\nname = \"LeanGoModel\"\nsrcDir = \"verification\"\n" ++
   "\n[[lean_lib]]\nname = \"Proofs\"\nsrcDir = \"verification\"\n"
 
+def paths (ctx : Context) : Array String :=
+  ((ctx.settings.config.getObjValAs? (Array String) "paths").toOption).getD #["."]
+
+def moduleDir (ctx : Context) : FilePath := ctx.root / (paths ctx)[0]!
+
+def ready (ctx : Context) : IO (Except Failure Unit) := do
+  for path in paths ctx do
+    unless ← (ctx.root / path).isDir do
+      return .error (.content s!"{Leanfran.Config.fileName} [embed.go] paths: expected a directory: {path}")
+    if (← Project.findUp "go.mod" (← IO.FS.realPath (ctx.root / path))).isNone then
+      return .error (.content s!"no go.mod in {path} or a directory above it; set the paths of [embed.go] in {Leanfran.Config.fileName} to directories of the Go module")
+  return .ok ()
+
 def launch (version : String) : Host.Launch := fun ctx => do
   let install := s!"in your Go project, run `go get -tool {tool}` with the Go module version that matches this compiler"
-  match ← (IO.Process.output {cmd := "go", args := #["tool", "-n", tool], cwd := some ctx.root}).toBaseIO with
+  match ← (IO.Process.output {cmd := "go", args := #["tool", "-n", tool], cwd := some (moduleDir ctx)}).toBaseIO with
   | .error error => return .error (.environment s!"could not run Go ({error}); put Go on PATH, then {install}")
   | .ok out =>
     unless out.exitCode == 0 do
       return .error (.environment s!"could not load the leanfran-go module tool; {install}" out.stderr)
-    let list ← IO.Process.output {cmd := "go", args := #["list", "-m", "-f", "{{.Dir}}", goModule], cwd := some ctx.root}
+    let list ← IO.Process.output {cmd := "go", args := #["list", "-m", "-f", "{{.Dir}}", goModule], cwd := some (moduleDir ctx)}
     if list.exitCode == 0 then
       if let .ok text ← (IO.FS.readFile (FilePath.mk list.stdout.trimAscii.toString / "leanfran.go")).toBaseIO then
         let found := (text.splitOn "\n").findSome? fun line =>
           ((line.dropPrefix? "const Version = \"").bind (·.toString.dropSuffix? "\"")).map (·.toString)
         unless found == some version do
           return .error (Host.mismatch goModule version s!"go get -tool {tool}@v{version}" found)
-    return .ok ("go", #["tool", tool])
+    return .ok ("go", #["-C", (moduleDir ctx).toString, "tool", tool])
+
+def translate (version generatorVersion : String) (ctx : Context) (_ : Unit) (input : TranslateInput) :
+    IO (Except Failure Translation) :=
+  let input := (toJson input).setObjVal! "root" (toJson ctx.root.toString)
+  Host.call (launch version) version generatorVersion ctx "translate" (input.setObjVal! "config" ctx.settings.config)
 
 def goQuote (text : String) : String :=
   "\"" ++ String.join (text.toList.map fun
@@ -62,6 +81,7 @@ structure Model where
   dir : String
   package : String
   function : String
+  params : Array String
   spec : String
   requires : String
   checks : Array (String × String)
@@ -77,7 +97,7 @@ def Model.ofFunction (f : Function) : Except String Model := do
     | _ => throw "expected [label, name]"
   return {
     id := f.id, dir := ← d.getObjValAs? String "dir", package := ← d.getObjValAs? String "package"
-    function := ← d.getObjValAs? String "function", spec := ← d.getObjValAs? String "spec"
+    function := ← d.getObjValAs? String "function", params := ← d.getObjValAs? (Array String) "params", spec := ← d.getObjValAs? String "spec"
     requires := (d.getObjValAs? String "requires").toOption.getD "", checks
     valid := !(d.getObjVal? "error").toBool}
 
@@ -85,7 +105,8 @@ def wrapper (module : String) (summary : Json) (name : String) : String :=
   let rows := ((summary.getObjValAs? (Array Leanfran.Module.Function) "public").toOption).getD #[]
   ((rows.find? fun f => f.lean == s!"{module}.{name}" || f.lean == name).map (·.name)).getD ""
 
-def testSource (modules : Array (String × String)) (pkg : String) (models : Array Model) (summaries : Summaries) : String := Id.run do
+def testSource (modules : Array (String × String)) (pkg : String) (models : Array Model) (summaries : Summaries)
+    (generatorVersion : String) : String := Id.run do
   let mut imports : Array (String × String) := #[]
   let mut cases := ""
   let mut testerNeeded := false
@@ -111,7 +132,9 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
             imports := imports.push (m.spec, alias)
             pure alias
         pre := alias ++ "."
-      cases := cases ++ s!"\t\tleanfrantest.Check(t, leanfrantest.Model\{Name: {goQuote m.function}, Function: {m.function},\n"
+      cases := cases ++ s!"\t\tleanfrantest.Check(t, leanfrantest.Model\{Name: {goQuote m.id}, Function: {m.function},\n"
+      unless m.params.isEmpty do
+        cases := cases ++ s!"\t\t\tParams: []string\{{", ".intercalate (m.params.map goQuote).toList}},\n"
       unless m.requires.isEmpty do
         cases := cases ++ s!"\t\t\tRequires: {pre}{wrapper m.requires},\n"
       for (label, name) in m.checks do
@@ -124,13 +147,13 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
         cases := cases ++ "\t\t\t},\n"
       cases := cases ++ "\t\t})\n"
     cases := cases ++ "\t})\n"
-  let mut source := s!"// Code generated by leanfran-go model tests. DO NOT EDIT.\n\npackage {pkg}\n\nimport (\n\t\"testing\"\n"
+  let mut source := s!"{LeanGo.generatedHeader}(generator {generatorVersion}). DO NOT EDIT.\n\npackage {pkg}\n\nimport (\n\t\"testing\"\n"
   if testerNeeded then source := source ++ "\t\"github.com/conao3/leanfran-go/leanfrantest\"\n"
   for (path, alias) in imports.qsort (·.1 < ·.1) do
     source := source ++ s!"\t{alias} {goQuote path}\n"
   return source ++ s!")\n\nfunc TestLeanfranModels(t *testing.T) \{\n{cases}}\n"
 
-def extraOutputs (_ : Context) (_ : Unit) (scan : Scan) (summaries : Summaries) :
+def extraOutputs (generatorVersion : String) (_ : Context) (_ : Unit) (scan : Scan) (summaries : Summaries) :
     IO (Except Failure (Array ProjectFile)) := do
   let mut packages : Array (String × String × Array Model) := #[]
   for f in scan.functions do
@@ -145,7 +168,7 @@ def extraOutputs (_ : Context) (_ : Unit) (scan : Scan) (summaries : Summaries) 
   let mut files := #[]
   for (_, dir, models) in packages do
     let pkg := models[0]!.package
-    let text ← match ← gofmt (testSource modules pkg models summaries) with
+    let text ← match ← gofmt (testSource modules pkg models summaries generatorVersion) with
       | .ok text => pure text
       | .error failure => return .error failure
     let path := if dir == "." then "leanfran_model_test.go" else s!"{dir}/leanfran_model_test.go"
@@ -154,14 +177,14 @@ def extraOutputs (_ : Context) (_ : Unit) (scan : Scan) (summaries : Summaries) 
 
 def backend (version generatorVersion : String) : Backend := {
   lang := "go", generatorVersion, State := Unit
-  projectFile? := some "go.mod"
+  projectFile? := some "go.mod", ready
   scan := Host.scan (launch version) version generatorVersion
-  translate := Host.translate (launch version) version generatorVersion
+  translate := translate version generatorVersion
   lakefile, supportFiles := #[{path := "LeanGoLib/Go.lean", text := goLibSource}]
   ownedDirs := #["LeanGoEmbed"], verificationDir := "verification"
-  generatedHeaders := #["// Code generated by leanfran-go (generator ", "// Code generated by leanfran-go model tests. DO NOT EDIT."]
+  generatedHeaders := #[LeanGo.generatedHeader]
   columnUnit := .byte
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
-  supportModules := fun _ _ => #[], extraOutputs}
+  supportModules := fun _ _ => #[], extraOutputs := extraOutputs generatorVersion}
 
 end LeanGo.Embed

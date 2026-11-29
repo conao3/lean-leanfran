@@ -54,6 +54,8 @@ func (f *Function) problem(pos token.Pos, format string, args ...any) error {
 
 var dotted = regexp.MustCompile(`^[A-Za-z_][A-Za-z_0-9']*(\.[A-Za-z_][A-Za-z_0-9']*)*$`)
 
+var ensuresLabel = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
 func Discover(path string, files *token.FileSet, decls []*ast.File) []*Function {
 	var result []*Function
 	for _, file := range decls {
@@ -109,7 +111,7 @@ func (f *Function) parse(fields []string) error {
 		case "ensures":
 			for _, item := range strings.Split(value, ",") {
 				label, name, _ := strings.Cut(item, ":")
-				if !dotted.MatchString(label) || !dotted.MatchString(name) || labels[label] {
+				if !ensuresLabel.MatchString(label) || !dotted.MatchString(name) || labels[label] {
 					return fmt.Errorf("invalid or duplicate ensures entry %q", item)
 				}
 				labels[label] = true

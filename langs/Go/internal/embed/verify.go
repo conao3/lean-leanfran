@@ -98,8 +98,8 @@ func (p *project) proofInputs() (string, error) {
 			return "", err
 		}
 	}
-	for _, name := range []string{"go.mod", "go.sum", configName} {
-		data, err := readRegular(filepath.Join(p.root, name))
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := readRegular(filepath.Join(p.moduleDir, name))
 		if err != nil && !os.IsNotExist(err) {
 			return "", err
 		}

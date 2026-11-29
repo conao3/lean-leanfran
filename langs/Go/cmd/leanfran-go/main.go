@@ -99,9 +99,9 @@ func run(args []string) int {
 	}
 	var result any
 	if command == "scan" {
-		result, err = embed.Scan(input.Root, v)
+		result, err = embed.Scan(input, v)
 	} else {
-		result, err = embed.Translate(input.Root, v, input)
+		result, err = embed.Translate(input, v)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, embed.Diagnostic(input.Root, err))

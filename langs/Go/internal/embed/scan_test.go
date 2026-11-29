@@ -17,7 +17,7 @@ func scannerProject(t *testing.T, files map[string]string) *project {
 		t.Fatal(err)
 	}
 	p := &project{
-		root: root, module: "example.com/test",
+		root: root, moduleDir: root, paths: []string{root}, module: "example.com/test",
 		blocks: make(map[string]*block), packages: make(map[string]*goPackage),
 	}
 	for name, data := range files {
