@@ -3,7 +3,8 @@ import { pathToFileURL } from "node:url"
 import type * as FastCheck from "fast-check"
 import { leanNameOf } from "../runtime/block.ts"
 import { standardValidate, type TypeDesc } from "../runtime/marshal.ts"
-import { modelSchema } from "../embed.ts"
+import { modelSchema, projectRoot } from "../embed.ts"
+import { posixRelative } from "../scan.ts"
 import { arbitrary, type FC } from "../schema/arbitrary.ts"
 import { modelStruct, readSource } from "./check.ts"
 import { astHash, BIG, Fn, type TsType, type TypeResolver } from "./translate.ts"
@@ -92,10 +93,6 @@ function show(v: unknown): string {
   return String(v)
 }
 
-function call(name: string, args: unknown[]): string {
-  return `${name}(${args.map(show).join(", ")})`
-}
-
 function normal(v: unknown): unknown {
   if (typeof v === "number" && Number.isInteger(v)) return BigInt(v)
   if (v === undefined) return null
@@ -136,7 +133,34 @@ interface Tables {
   readonly models: Map<string, unknown>
 }
 
-async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables }> {
+function envNumber(name: string): number | undefined {
+  const text = process.env[name]
+  if (text === undefined || text === "") return undefined
+  const value = Number(text)
+  if (!/^[0-9]+$/u.test(text) || !Number.isSafeInteger(value))
+    throw new TypeError(`leanfran: ${name} must be a decimal number (got ${JSON.stringify(text)})`)
+  return value
+}
+
+function modelId(entry: ModelEntry, file: string): string {
+  return `${posixRelative(projectRoot(process, dirname(file)) ?? dirname(file), file)}:${entry.name}`
+}
+
+interface Mismatch {
+  readonly label?: string
+  readonly what: string
+  readonly detail: string
+}
+
+class Counterexample extends Error {
+  readonly mismatch: Mismatch
+  constructor(mismatch: Mismatch) {
+    super(mismatch.what)
+    this.mismatch = mismatch
+  }
+}
+
+async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; file: string }> {
   const file = entry.file
   if (file === undefined)
     throw new TypeError(`leanfran: the source file of the model call of ${entry.name} is unknown`)
@@ -190,7 +214,7 @@ async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables }
       return modelStruct(modelSchema(exportName, v), key, exportName, src.where(at))
     },
   }
-  return { fn: new Fn(entry.name, node, src, types), tables: { descs, models } }
+  return { fn: new Fn(entry.name, node, src, types), tables: { descs, models }, file }
 }
 
 function arbOf(
@@ -247,48 +271,70 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   const entry = modelRegistry().get(fn)
   if (entry === undefined) throw new TypeError(`leanfran: ${fn.name} has no model(...) call`)
   const fc: FC = await loadFastCheck()
-  const { fn: sig, tables } = await paramTypes(entry)
+  const { fn: sig, tables, file } = await paramTypes(entry)
   const arbs = sig.params.map((p) => arbOf(fc, p.type, p.nat, tables, options))
-  const { refines, requires, ensures } = entry.options
+  const { refines, requires } = entry.options
+  const ensures = Object.entries(entry.options.ensures ?? {})
   const name = entry.name
   if (refines !== undefined) checkSpec(name, "refines", refines)
   if (requires !== undefined) checkSpec(name, "requires", requires)
-  for (const [label, s] of Object.entries(ensures ?? {})) checkSpec(name, label, s)
+  for (const [label, s] of ensures) checkSpec(name, label, s)
+  const expected = (args: unknown[]): unknown =>
+    refines === undefined ? undefined : Reflect.apply(refines, undefined, args)
+  const broken = (label: string, s: Spec | undefined, result: string): Counterexample =>
+    new Counterexample({
+      label,
+      what: `${leanNameOf(s) ?? label} does not hold`,
+      detail: `result: ${result}`,
+    })
+  const mismatch = (want: string, got: string): Counterexample =>
+    new Counterexample({
+      label: "refines",
+      what: "mismatch",
+      detail: `expected: ${want}, got: ${got}`,
+    })
   const property = fc.property(fc.tuple(...arbs), (args: unknown[]) => {
     if (requires !== undefined) fc.pre(Reflect.apply(requires, undefined, args) === true)
     let result: unknown
     try {
       result = Reflect.apply(fn, undefined, args)
     } catch (e) {
-      throw new PropertyFailure(
-        `${call(name, args)} raised ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`,
-      )
+      const raised = e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+      if (refines !== undefined) throw mismatch(show(expected(args)), raised)
+      const first = ensures[0]
+      if (first === undefined)
+        throw new Counterexample({ what: "raised an error", detail: `result: ${raised}` })
+      throw broken(first[0], first[1], raised)
     }
     fc.pre(!unsafeNumber(result))
     if (refines !== undefined) {
-      const expected: unknown = Reflect.apply(refines, undefined, args)
-      if (show(normal(result)) !== show(normal(expected)))
-        throw new PropertyFailure(
-          `${call(name, args)} = ${show(result)}, the spec gives ${show(expected)}`,
-        )
+      const want = expected(args)
+      if (show(normal(result)) !== show(normal(want))) throw mismatch(show(want), show(result))
     }
-    for (const [label, e] of Object.entries(ensures ?? {}))
+    for (const [label, e] of ensures)
       if (Reflect.apply(e, undefined, [...args, result]) !== true)
-        throw new PropertyFailure(`${call(name, args)} = ${show(result)} breaks ${label}`)
+        throw broken(label, e, show(result))
     return true
   })
-  try {
-    fc.assert(property, {
-      numRuns: options.numRuns ?? 200,
-      ...(options.seed === undefined ? {} : { seed: options.seed }),
-    })
-  } catch (e) {
-    if (e instanceof Error) {
-      const c: unknown = e.cause
-      throw new PropertyFailure(c instanceof PropertyFailure ? c.message : e.message, e)
-    }
-    throw e
-  }
+  const seed = options.seed ?? envNumber("LEANFRAN_SEED") ?? 1
+  const numRuns = options.numRuns ?? envNumber("LEANFRAN_RUNS") ?? 200
+  if (!Number.isSafeInteger(numRuns) || numRuns < 1)
+    throw new TypeError(
+      `leanfran: the number of runs (numRuns or LEANFRAN_RUNS) must be a positive integer (got ${numRuns})`,
+    )
+  const details = fc.check(property, { numRuns, seed })
+  if (!details.failed) return
+  const id = modelId(entry, file)
+  const failure: unknown = details.errorInstance
+  if (!(failure instanceof Counterexample) || details.counterexample === null)
+    throw new PropertyFailure(`${id}: ${fc.defaultReportMessage(details) ?? "failed"}`, failure)
+  const { label, what, detail } = failure.mismatch
+  const input = details.counterexample[0]
+    .map((v, i) => `${sig.params[i]?.name ?? i}=${show(v)}`)
+    .join(", ")
+  throw new PropertyFailure(
+    `${label === undefined ? id : `${id} [${label}]`}: ${what} (seed ${seed}, run ${details.numRuns - 1})\n  input: ${input}\n  ${detail}`,
+  )
 }
 
 export async function checkModule(

@@ -21,7 +21,7 @@ theorem sumTo.proof.refines : sumTo.obligation.refines := by
   have := two_mul_loop n
   omega
 
-theorem sumTo.proof.returnsNat : sumTo.obligation.returnsNat := by
+theorem sumTo.proof.returns_nat : sumTo.obligation.returns_nat := by
   intro n
   rw [sumTo.proof.refines n]
   omega

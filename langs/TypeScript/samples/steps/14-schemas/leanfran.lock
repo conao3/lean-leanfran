@@ -4,21 +4,21 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "10/4.35.0",
+        "compiler": "11/4.35.0",
         "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
         "host": "",
-        "proofs": "754be48b6126a579a5a111ebce4e1f4ce3119875c046f68358b59aa99b1efba0"
+        "proofs": "ad037c42f32db28b5022710b863b0a5622cc036929a1b71524700781b196b887"
       },
       "functions": [
         {
           "id": "src/account.ts:withdraw",
           "source": "src/account.ts",
-          "hash": "982802d51ecfc59a12c70927773af4c5a978960a3db81a38bec3cb1081284cfd",
+          "hash": "c370103ed5b8290f833e11eaac6c775cb5b79cbfe9ac0d704350eea2d6ed4559",
           "model": "LeanTsModel.account.withdraw",
           "dependencies": [],
           "obligations": [
             {
-              "label": "inLimits",
+              "label": "in_limits",
               "status": "proved",
               "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Account.lean",

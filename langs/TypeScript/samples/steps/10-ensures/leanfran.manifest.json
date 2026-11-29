@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "typescript": {
-      "compiler": "10/4.35.0",
+      "compiler": "11/4.35.0",
       "require": [],
       "inputs": "",
       "support": "7d1a678fd2dd13e5c9e1d0b4d79cd1a28fdd2b06d5087fa213f7c06a0167399b",
@@ -11,7 +11,7 @@
         {
           "name": "src/dist.ts:spec",
           "source": "src/dist.ts",
-          "hash": "d605fd6a50f2cc846b7a190ba14a01971f0fde338755789df3325540dcb0710a",
+          "hash": "8128b561ff799aa6df4acd7ab32a51097b84e45551a66e3d3ceaadc4d6c947ce",
           "files": ["src/_lean/dist.ts", "src/_lean/dist__spec.ts"]
         }
       ],

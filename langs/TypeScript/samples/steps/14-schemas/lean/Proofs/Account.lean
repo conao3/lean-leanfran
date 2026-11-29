@@ -2,7 +2,7 @@ import LeanTsModel.account
 
 namespace LeanTsModel.account
 
-theorem withdraw.proof.inLimits : withdraw.obligation.inLimits := by
+theorem withdraw.proof.in_limits : withdraw.obligation.in_limits := by
   intro a n
   have := a.balance_le
   simp only [withdraw, LeanTsEmbed.account.spec.inLimits]
