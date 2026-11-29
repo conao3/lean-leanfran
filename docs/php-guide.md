@@ -23,7 +23,7 @@ For `App\Pricing` in `src/Pricing.php`, leanfran writes the `App\Pricing\Functio
 
 ### Commands and configuration
 
-Run the `leanfran` executable with `--lang php` from the application directory. Pass `--package dir` to select a package in another directory.
+Run the `leanfran` executable with `--lang php` from the application directory. Pass `--dir <dir>` to select a package in another directory.
 
 | Command | Effect |
 | --- | --- |
@@ -170,7 +170,7 @@ You can run `leanfran --lang php status` in a job with PHP, `sha256sum` or `shas
 
 Use [`leanfran generate`](generate-guide.md) to generate PHP from the modules listed in your project's `leanfran.toml`. A PHP table maps its output directory to a Composer PSR-4 namespace and shares types between its modules.
 
-`leanfran --lang php module generate` reads a compiled Lean module and emits PHP source. Run `leanfran --lang php --help` to see the full usage, including the `obligations check` command used by `check`. `--version` prints the compiler's release version. `--generator-version` prints the emitted-code version.
+`leanfran --lang php module generate` reads a compiled Lean module and emits PHP source. Run `leanfran --lang php --help` to list the commands and `leanfran --lang php <command> --help` to list the options of a command. `--version` prints the compiler's release version and its Lean version. `--generator-version` prints the emitted-code version.
 
 | Option | Effect |
 | --- | --- |
@@ -182,21 +182,24 @@ Use [`leanfran generate`](generate-guide.md) to generate PHP from the modules li
 | `--php-namespace <NS>` | Sets the PHP namespace. Required with `--output-dir`. |
 | `--facade <Name>` | Names the public facade. Defaults to the last component of the module name. |
 | `--facade-kind class\|trait` | Emits a facade class or trait. The default is `class`. |
-| `--type-module <N=NS>` | Reuses types from Lean namespace `N` that were generated into PHP namespace `NS`. Repeat for multiple namespaces. |
+| `--type-module <N=NS> ...` | Reuses types from Lean namespace `N` that were generated into PHP namespace `NS`. The option takes several values. |
 | `--class <NS\Name>` | Sets the PHP class name for single-file output. |
 | `--main <Name>` | Generates a CLI entry point for a Lean IO definition in single-file output. |
 | `--output-file <path>` | Writes the PHP source to the given file. Defaults to stdout. |
 | `--output json\|text` | Sets the summary format. Defaults to JSON. The summary goes to stderr when source goes to stdout. |
 | `--internal-only` | Selects the runtime-facing class, also the default without `--output-dir`. |
 | `--namespace <Name>` | Removes a Lean namespace prefix from public names. Defaults to the module name. |
-| `--batch <file>` | Reads a JSON array of jobs. Each job has `module` and either `output_file` or `output_dir`. Embedding uses public jobs with `php_namespace`, `facade`, `facade_kind`, `type_modules`, and `models`. |
+| `--batch <file>` | Reads a JSON array of jobs. Each job has `module`, either `output_file` or `output_dir`, and optionally `roots` and `namespace`. A job with `output_file` also takes `class` and `main`. A job with `output_dir` requires `path`, the PHP namespace, and also takes `facade`, `facade_kind`, `type_modules` (objects with `namespace` and `target`), `models`, and `type_group` (a string shared by the jobs that share types). Unknown keys and values of another type are errors. |
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 252 | Invalid arguments, including a missing or unresolved module or an invalid class name |
-| 254 | Input that cannot be converted, such as a call to an extern outside the runtime's inventory |
+| 1 | Out-of-date output or unmet obligations (`status`, `check`) |
+| 252 | Invalid arguments or batch jobs, including an invalid class name |
+| 254 | Input that cannot be converted, such as a module without an `.olean` in the search path or a call to an extern outside the runtime's inventory |
 | 255 | Other errors, such as failure to write the output file |
+
+The JSON summary is an array with one object per job: `module`, `files`, `functions` (`lean` and `name` of every generated function), `externs` (the runtime functions that the code calls), `skipped` (`name` and `reason`), `error` (`code` and `message`) for a failed job, and `data`. `data` has the generated `class` and, for `--output-dir`, `public` with the facade methods. The exit code of a batch is the highest code of its jobs.
 
 Use `--output-dir` together with `--php-namespace`. Options for single-file output (`--output-file`, `--internal-only`, `--class`, and `--main`) are incompatible with `--output-dir`. The facade and shared-type options apply to directory output. `leanfran --lang php obligations check --modules … --obligations file` returns JSON states for the supplied obligations. Its exit status indicates whether the command ran successfully. Use `leanfran --lang php check --require proved` to enforce their states.
 

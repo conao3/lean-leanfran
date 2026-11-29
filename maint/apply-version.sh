@@ -34,9 +34,6 @@ check_version() {
 }
 
 check_version Leanfran/Version.lean 's/^def version : String := "([^"]*)"$/\1/p'
-for cli in PHP/LeanPhp; do
-  check_version "langs/$cli/Cli.lean" 's/^def version : String := "([^"]*)"$/\1/p'
-done
 
 check_version langs/Rust/Cargo.toml '/^\[workspace\.package\]/,/^\[/s/^version = "([^"]*)"$/\1/p'
 for manifest in langs/Rust/crates/*/Cargo.toml; do
@@ -59,6 +56,7 @@ check_version langs/Python/uv.lock '/^name = "leanfran"$/,/^\[\[package\]\]/s/^v
 check_version langs/TypeScript/package.json 's/^  "version": "([^"]*)",$/\1/p'
 check_version langs/Clojure/deps.edn 's/^[[:space:]]*:version "([^"]*)"$/\1/p'
 check_version langs/Clojure/README.md 's/.*\{:mvn\/version "([^"]*)"\}.*/\1/p'
+check_version langs/PHP/src/Lean.php "s/^    public const VERSION = '([^']*)';$/\1/p"
 check_version langs/Go/leanfran.go 's/^const Version = "([^"]*)"$/\1/p'
 git ls-files -z -- 'langs/Go/samples/*/go.mod' 'langs/Go/testdata/*/go.mod' |
   while IFS= read -r -d '' manifest; do

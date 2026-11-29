@@ -1,10 +1,10 @@
 import Lake.Toml.Load
 import LeanRust.Cli
-import Leanfran.Names
 import LeanPhp.Marshal
 import LeanClj.Cli
 import LeanC.Export
 import Leanfran.Cli
+import Leanfran.Names
 import Leanfran.Module.Job
 import Leanfran.Module.Summary
 
@@ -123,8 +123,8 @@ def defaultOutput (lang : String) (module : Name) : String :=
     match module with
     | .str _ s => s.toLower
     | _ => module.toString
-  else if lang == "typescript" then "/".intercalate (module.components.map Leanfran.componentString)
-  else if lang == "php" then LeanPhp.componentString module
+  else if lang == "typescript" then "/".intercalate (module.components.map componentString)
+  else if lang == "php" then componentString module
   else if lang == "clojure" then ".".intercalate (module.components.map fun c => LeanClj.kebab (c.toString (escape := false)))
   else if lang == "c" then LeanC.snakeCase (LeanC.lastComponent module)
   else LeanRust.Cli.rustModName module
@@ -159,7 +159,7 @@ def outputOf (e : Entry) (m : Module) : Leanfran.Module.Output :=
   | "clojure" => .file (cljFile e m)
   | _ => .dir (e.outDir / m.output)
 
-def commonJob (e : Entry) (m : Module) : Json :=
+def job (e : Entry) (m : Module) : Json :=
   let job : Leanfran.Module.Common := {
     module := m.name
     output? := some (outputOf e m)
@@ -172,23 +172,8 @@ def commonJob (e : Entry) (m : Module) : Json :=
     | "c" => [("prefix", toJson m.output)]
     | _ => []
 
-def job (e : Entry) (m : Module) : Json :=
-  let bind := bindingsOf e m
-  let path := target e.lang e.path m.output
-  if #["rust", "python", "go", "typescript", "clojure"].contains e.lang then commonJob e m else
-  Json.mkObj [("module", toJson m.name.toString), ("type_group", toJson e.index),
-    ("php_namespace", toJson path), ("facade", toJson m.output),
-    ("output_dir", toJson (e.outDir / m.output).toString),
-    ("type_modules", Json.arr (bind.map fun (ns, path) =>
-      Json.mkObj [("namespace", toJson ns.toString), ("php_namespace", toJson path)]))]
-
-def commonSummaries (stdout : String) : Except String (Array Json) :=
+def summariesOf (stdout : String) : Except String (Array Json) :=
   return (← Leanfran.Module.readSummaries stdout).map toJson
-
-def summariesOf (lang stdout : String) : Except String (Array Json) :=
-  match lang with
-  | "rust" | "python" | "go" | "typescript" | "clojure" => commonSummaries stdout
-  | _ => Json.parse stdout >>= (·.getArr?)
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do
   let out ← IO.Process.output { cmd := lake, args, cwd }
@@ -321,7 +306,7 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
         IO.eprint child.stderr
         pure (child.exitCode, child.stdout)
       if o.output == "json" then
-        match summariesOf lang status.2 with
+        match summariesOf status.2 with
         | .ok arr => summaries := summaries ++ arr
         | .error _ => IO.print status.2
       else IO.print status.2
