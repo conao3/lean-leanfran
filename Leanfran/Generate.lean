@@ -4,6 +4,7 @@ import LeanPhp.Marshal
 import LeanClj.Cli
 import LeanC.Export
 import Leanfran.Cli
+import Leanfran.Embed.Workspace
 import Leanfran.Names
 import Leanfran.Module.Job
 import Leanfran.Module.Summary
@@ -172,37 +173,34 @@ def job (e : Entry) (m : Module) : Json :=
     | "c" => [("prefix", toJson m.output)]
     | _ => []
 
-def summariesOf (stdout : String) : Except String (Array Json) :=
-  return (← Leanfran.Module.readSummaries stdout).map toJson
-
-private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do
+private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : ExceptT (UInt32 × String) IO String := do
   let out ← IO.Process.output { cmd := lake, args, cwd }
   if out.exitCode != 0 then
-    return .error s!"{lake} {" ".intercalate args.toList} failed in {cwd} ({out.exitCode}):\n{out.stdout}{out.stderr}"
-  return .ok out.stdout.trimAscii.toString
+    IO.eprint (out.stdout ++ out.stderr)
+    throw (Leanfran.Cli.Exit.content, s!"{lake} {" ".intercalate args.toList} in {cwd} exited with {out.exitCode}")
+  return out.stdout.trimAscii.toString
 
 structure Package where
   searchPath : Array String
   sysroot : String
   built : Array Name
 
-private def package (lake : String) (lakeDir : FilePath) (entries : Array Entry) : IO (Except String Package) := do
-  unless ← lakeDir.isDir do return .error s!"not a directory: {lakeDir}"
+private def package (lake : String) (lakeDir : FilePath) (entries : Array Entry) :
+    ExceptT (UInt32 × String) IO Package := do
+  unless ← lakeDir.isDir do throw (Leanfran.Cli.Exit.content, s!"not a directory: {lakeDir}")
+  if let .error failure ← Leanfran.Embed.Workspace.checkLake lake (some lakeDir) then
+    throw (failure.code, failure.message)
   let specs := entries.flatMap (·.modules)
   let names := (specs.filter (·.glob.isNone)).map (·.name.toString)
   if specs.any (·.glob.isSome) then
-    if let .error e ← lakeOutput lake #["build"] lakeDir then return .error e
+    discard <| lakeOutput lake #["build"] lakeDir
   unless names.isEmpty do
-    if let .error e ← lakeOutput lake (#["build"] ++ names.toList.eraseDups.toArray) lakeDir then return .error e
-  let leanPath ← match ← lakeOutput lake #["env", "printenv", "LEAN_PATH"] lakeDir with
-    | .ok s => pure s
-    | .error e => return .error e
-  let sysroot ← match ← lakeOutput lake #["env", "printenv", "LEAN_SYSROOT"] lakeDir with
-    | .ok s => pure s
-    | .error e => return .error e
+    discard <| lakeOutput lake (#["build"] ++ names.toList.eraseDups.toArray) lakeDir
+  let leanPath ← lakeOutput lake #["env", "printenv", "LEAN_PATH"] lakeDir
+  let sysroot ← lakeOutput lake #["env", "printenv", "LEAN_SYSROOT"] lakeDir
   let lib := lakeDir / ".lake" / "build" / "lib" / "lean"
   let built ← if ← lib.isDir then LeanRust.Cli.oleanModules lib lib .anonymous else pure #[]
-  return .ok { searchPath := ((leanPath.splitOn ":").filter (!·.isEmpty)).toArray, sysroot, built }
+  return { searchPath := ((leanPath.splitOn ":").filter (!·.isEmpty)).toArray, sysroot, built }
 
 /-- Dot-separated segments that start with a letter and continue with letters, digits, `-` and `_`. -/
 def cljNamespace (s : String) : Bool :=
@@ -239,30 +237,27 @@ private def expand (e : Entry) (built : Array Name) : Except String (Array Modul
       throw s!"two modules are generated as '{m.output}'; name one of them with 'as'"
   return out
 
-structure Opts where
-  dir : FilePath := "."
-  output : String := "text"
-
 private def fail (code : UInt32) (message : String) : IO UInt32 :=
   Leanfran.Cli.Exit.fail code message
 
 def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
-  let o : Opts := {dir := parsed.getD "--dir" ".", output := parsed.getD "--output" "text"}
-  unless ← o.dir.isDir do return ← fail 254 s!"not a directory: {o.dir}"
-  let root ← IO.FS.realPath o.dir
+  let dir : FilePath := parsed.getD "--dir" "."
+  let output := parsed.getD "--output" "text"
+  unless ← dir.isDir do return ← fail 254 s!"not a directory: {dir}"
+  let root ← IO.FS.realPath dir
   let entries ← match ← readConfig root with
     | .ok entries => pure entries
     | .error e => return ← fail 252 e
   let lake := (← IO.getEnv "LAKE").getD "lake"
   let self ← IO.appPath
   let mut code : UInt32 := 0
-  let mut summaries : Array Json := #[]
+  let mut summaries : Array Leanfran.Module.Summary := #[]
   let lakeDirs := (entries.map (·.lakeDir)).toList.eraseDups
   for lakeDir in lakeDirs do
     let mine := entries.filter (·.lakeDir == lakeDir)
-    let pkg ← match ← package lake lakeDir mine with
+    let pkg ← match ← (package lake lakeDir mine).run with
       | .ok pkg => pure pkg
-      | .error e => return ← fail 255 e
+      | .error (status, message) => return ← fail status message
     for lang in languages do
       let mut jobs : Array Json := #[]
       let mut rustDirs : Array (FilePath × Array Module) := #[]
@@ -274,26 +269,27 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
         jobs := jobs ++ modules.map (job e)
         if lang == "rust" then rustDirs := rustDirs.push (e.outDir, modules)
       if jobs.isEmpty then continue
-      let status ← IO.FS.withTempDir fun tmp => do
+      let child ← IO.FS.withTempDir fun tmp => do
         let batch := tmp / "batch.json"
         IO.FS.writeFile batch (Json.arr jobs).pretty
-        let child ← IO.Process.output {
+        IO.Process.output {
           cmd := self.toString
-          args := #["--lang", lang, "module", "generate", "--batch", batch.toString, "--output", o.output,
+          args := #["--lang", lang, "module", "generate", "--batch", batch.toString, "--output", output,
             "--search-path"] ++ pkg.searchPath
           cwd := root
           env := #[("LEAN_SYSROOT", some pkg.sysroot)] }
-        IO.eprint child.stderr
-        pure (child.exitCode, child.stdout)
-      if o.output == "json" then
-        match summariesOf status.2 with
-        | .ok arr => summaries := summaries ++ arr
-        | .error _ => IO.print status.2
-      else IO.print status.2
-      code := max code status.1
+      IO.eprint child.stderr
+      code := max code child.exitCode
+      if output == "text" then IO.print child.stdout
+      else match Leanfran.Module.readSummaries child.stdout with
+        | .ok read => summaries := summaries ++ read
+        | .error _ =>
+          let failed := if child.exitCode == 0 then Leanfran.Cli.Exit.environment else child.exitCode
+          code := max code failed
+          discard <| fail failed s!"leanfran --lang {lang} module generate exited with {child.exitCode}"
       for (dir, modules) in rustDirs do
         IO.FS.writeFile (dir / "mod.rs") (LeanRust.Cli.modRs (modules.map (·.output)))
-  if o.output == "json" then IO.println (Json.arr summaries).compress
+  if output == "json" then IO.println (toJson summaries).compress
   return code
 
 def command : Leanfran.Cli.Command := {

@@ -58,6 +58,9 @@ run_meta do
 #guard (toJson ({model := `A.«b-c», obligation := {label := "l", status := .missing}} : Judgement)).compress ==
   "{\"label\":\"l\",\"model\":\"A.«b-c»\",\"status\":\"missing\"}"
 
+#guard (toJson ({model := `A, obligation := {label := "l", status := .failed, file := "A.lean", line := 3}, column := 2} :
+  Judgement)).compress == "{\"column\":2,\"file\":\"A.lean\",\"label\":\"l\",\"line\":3,\"model\":\"A\",\"status\":\"failed\"}"
+
 def execute (args : List String) : IO (UInt32 × String × String) := do
   let out ← IO.mkRef {}
   let err ← IO.mkRef {}
@@ -79,8 +82,9 @@ run_meta do
     IO.FS.writeFile file "[]"
     expect "missing module" (← run ["Init.Prelude", "Init.Missing"])
       (254, "", "leanfran: no .olean for Init.Missing in the search path\n")
-    let (code, out, _) ← execute ["--modules", "Init.Prelude", "--obligations", (dir / "none.json").toString]
-    expect "missing file" (code, out) (254, "")
+    let missing := (dir / "none.json").toString
+    expect "missing file" (← execute ["--modules", "Init.Prelude", "--obligations", missing])
+      (254, "", s!"leanfran: {missing}: no such file\n")
   searchPathRef.set searchPath
 
 end LeanfranTest.Check

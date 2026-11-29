@@ -7,7 +7,7 @@ runs `node src/main.ts` and compares the output with `expected.txt`. Each synced
 `src/_lean/` and `leanfran.manifest.json`; `make -C samples status` runs `leanfran --lang typescript status`
 on them. The samples that verify TypeScript functions also have
 `lean/Proofs/` and a committed `leanfran.lock`; `make -C samples verify` runs
-`leanfran --lang typescript check --require proved` on them. `make samples` in `langs/TypeScript` runs
+`leanfran --lang typescript check --require proved` on them. `make check-samples` in `langs/TypeScript` runs
 `status`, `verify` and `test` and checks that the committed generated modules, the manifests and the
 locks are up to date. The Makefile runs the compiler of `LEANFRAN_CLI` (default: the repository's
 `.lake/build/bin/leanfran`). Run them inside `nix develop` of the repository root.

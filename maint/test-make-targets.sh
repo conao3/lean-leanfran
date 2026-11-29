@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Check that every backend's Makefile has the shared targets: test-make-targets.sh
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+targets=(build test test-generate check-samples check-verify check-cli check format format-check gen-externs)
+failed=0
+for backend in Rust Python TypeScript Clojure PHP Go C; do
+    for target in "${targets[@]}"; do
+        if ! make -C "$root/langs/$backend" -n "$target" >/dev/null 2>&1; then
+            printf 'test-make-targets.sh: langs/%s/Makefile has no target %s\n' "$backend" "$target" >&2
+            failed=1
+        fi
+    done
+done
+if [[ $failed != 0 ]]; then exit 1; fi
+echo "test-make-targets.sh: ${#targets[@]} shared targets in every backend passed"

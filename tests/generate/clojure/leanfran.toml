@@ -3,11 +3,11 @@ lang = "clojure"
 lake-dir = "."
 out-dir = "clojure/src"
 path = "external"
-modules = ["Choice", "Settings"]
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "clojure"
 lake-dir = "."
 out-dir = "clojure/src"
 path = "generated"
-modules = ["Report", "Shapes.+", "Shapes", { name = "Choice", as = "flags" }]
+modules = ["Report", "Shapes.+", "Shapes", { name = "Choice", as = "flags" }, "Same", "Nested"]

@@ -301,7 +301,7 @@ leanfran --lang typescript status [--dir <dir>] [--require proved]
 ## Examples
 
 [`samples/`](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples) holds packages with Lean blocks
-and verified TypeScript functions. `make samples` syncs each one, runs it, compares the output with
+and verified TypeScript functions. `make check-samples` syncs each one, runs it, compares the output with
 its `expected.txt`, checks the proofs of the verified ones with `leanfran --lang typescript check --require proved`,
 and fails when a committed generated module is out of date.
 
@@ -523,7 +523,7 @@ typescript status` of the embedding and verification fixtures, `test/verify/test
 `test/verify/app/` to `test-out/verify/<scene>/` and checks the states proved, sorry,
 axioms, missing, mismatch, failed and stale, `--require proved`, the TypeScript functions
 called through their specifications, an untranslatable function and a wrong
-implementation that `checkModel` rejects with a counterexample), `make samples` (`leanfran --lang typescript status`
+implementation that `checkModel` rejects with a counterexample), `make check-samples` (`leanfran --lang typescript status`
 on every synced sample, which must exit with 0 and leave `git status` clean, `leanfran --lang typescript check
 --require proved` on the verified samples, `samples/run.sh` on every sample, and no difference in
 the committed generated modules), and `vp run check` (`vp check && vp test`, which

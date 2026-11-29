@@ -20,7 +20,7 @@ structure Data where
   ns : String
 
 /-- Definitions of `mod` worth exporting by default. -/
-def defaultRoots (env : Environment) (mod : Name) : Array Name := Id.run do
+def defaultRoots (env : Environment) (mod strip : Name) : Array Name := Id.run do
   let some idx := env.getModuleIdx? mod | return #[]
   let insts : Std.HashSet Name := (Meta.instanceExtension.ext.getModuleEntries env idx).foldl
     (fun s e => match e with
@@ -34,7 +34,9 @@ def defaultRoots (env : Environment) (mod : Name) : Array Name := Id.run do
   let mut out := #[]
   for n in env.header.moduleData[idx.toNat]!.constNames do
     if n.isInternal || isPrivateName n || underInstance n then continue
-    if let some (.defnInfo _) := env.find? n.getPrefix then continue
+    if n.getPrefix == strip then
+      if n.isInternalDetail then continue
+    else if let some (.defnInfo _) := env.find? n.getPrefix then continue
     let some (.defnInfo _) := env.find? n | continue
     if (IR.findEnvDecl env n).isNone then continue
     if ((LeanClj.externSymbol env n).bind LeanClj.cljVar).isSome then continue
@@ -55,10 +57,11 @@ def exportable (roots : Array Name) : MetaM (Array Name × Array Leanfran.Module
   return (ok, skipped)
 
 def emit (o : Options) (job : Job Data) : CoreM Summary := do
+  let strip := job.namespace?.getD job.module
   let generated : MetaM (Output × Array Leanfran.Module.Skipped) := do
-    let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module)
+    let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip)
       else pure (job.roots, #[])
-    return (← generate roots (job.namespace?.getD job.module) o.imports, skipped)
+    return (← generate roots strip o.imports, skipped)
   let result ← try Except.ok <$> generated.run' catch e => Except.error <$> e.toMessageData.toString
   match result with
   | .error e => return .failure job.module Leanfran.Cli.Exit.content e

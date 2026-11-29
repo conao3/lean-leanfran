@@ -294,7 +294,7 @@ and `status` exit 255.
 ## Examples
 
 [`samples/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples) holds Python packages with Lean
-blocks. `make samples` syncs each one, runs it, and compares the output with its `expected.txt`.
+blocks. `make check-samples` syncs each one, runs it, and compares the output with its `expected.txt`.
 
 | sample                                                                                              | shows                                                                                          |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |

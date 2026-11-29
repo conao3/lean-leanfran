@@ -27,5 +27,12 @@ leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: du
 leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
 leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
 leanfran	module generate --batch a.json --clojure-namespace a	stderr	252	leanfran: '--clojure-namespace' cannot be used with '--batch'
-leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --batch missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected an array of jobs	{}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected at least one job	[]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_file": "a", "path": "p", "roots": "A.f"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_file": "a", "path": "p"}, {"output_file": "a", "path": "p"}]
+leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_file": "a", "path": "p"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'path' is required	[{"module": "A", "output_file": "a"}]
 leanfran	module generate --module-name Missing --clojure-namespace missing	stderr	254	leanfran: no .olean for Missing in the search path

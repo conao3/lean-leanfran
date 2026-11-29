@@ -13,6 +13,11 @@ def codes : String :=
 def message (text : String) : IO Unit :=
   IO.eprintln s!"leanfran: {text}"
 
+def fileError (file : String) (error : IO.Error) : String :=
+  match error with
+  | .noFileOrDirectory .. => s!"{file}: no such file"
+  | error => s!"{file}: {((toString error).splitOn "\n").headD ""}"
+
 def fail (code : UInt32) (text : String) : IO UInt32 := do
   message text
   return code

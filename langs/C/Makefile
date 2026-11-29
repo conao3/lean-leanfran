@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build check check-models check-model check-translate check-fuzz check-verify check-integration check-random check-samples test-generate format format-check
+.PHONY: build gen-externs test check check-cli check-models check-model check-translate check-fuzz check-verify check-integration check-random check-samples test-generate format format-check
 
 c_sources := $(wildcard support/*.c support/*.h tests/*.c tests/link/*.c tests/types/*.c \
 	tests/embed/app/src/*.c tests/embed/app/src/*.h tests/embed/app/src/nested/*.h \
@@ -14,11 +14,13 @@ build:
 	lake --dir ../.. build leanfran
 	lake build LeanCLib
 
-check: check-models $(VERIFY_TARGET) check-integration test-generate
+check: check-models $(VERIFY_TARGET) check-integration test-generate check-cli
 
 check-models: build format-check check-model check-translate check-fuzz
 
-check-integration: build check-random check-samples
+check-integration: test check-random check-samples
+
+test: build
 	../../maint/C/test-diff.sh
 	../../maint/C/test-link.sh
 	../../maint/C/test-embed.sh
@@ -45,6 +47,8 @@ check-samples: build
 
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran c
+
+check-cli gen-externs:
 
 format:
 	$(clang_format) -i $(c_sources)

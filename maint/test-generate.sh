@@ -28,7 +28,7 @@ esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$fixtures/"*.lean "$fixtures/"{lakefile.toml,lake-manifest.json,lean-toolchain} "$work/"
-cp -R "$fixtures/Shapes" "$fixtures/$lang" "$work/"
+cp -R "$fixtures/Deep" "$fixtures/Shapes" "$fixtures/$lang" "$work/"
 if [[ $lang == php ]]; then
     cp "$fixtures/php/Inheritance.lean" "$work/"
 fi
@@ -61,16 +61,22 @@ if [[ $lang == c ]]; then
 fi
 
 cp "$lang/leanfran.toml" leanfran.toml
+LAKE="$work/no-lake" expect_status 255 "$leanfran" generate
+sed 's|^lake-dir = .*|lake-dir = "missing"|' "$lang/leanfran.toml" > leanfran.toml
+expect_status 254 "$leanfran" generate
+sed 's|^modules = \["Choice", .*|modules = ["NoSuchModule"]|' "$lang/leanfran.toml" > leanfran.toml
+expect_status 254 "$leanfran" generate
+cp "$lang/leanfran.toml" leanfran.toml
 status=0
 "$leanfran" generate --output json > summary.json 2> generate.err || status=$?
 cat generate.err >&2
 [[ $status == 0 ]] || fail "leanfran generate exited with status $status"
 modules=$(grep -oE '"module":"[^"]+"' summary.json | cut -d '"' -f 4 | paste -sd ' ' -)
-expected='Choice Settings Report Shapes.Area Shapes Choice'
+expected='Choice Settings Deep Deep.Inner Report Shapes.Area Shapes Choice Same Nested'
 if [[ $lang == rust ]]; then
-    expected='Choice Settings Report Shapes Shapes.Area Choice'
+    expected='Choice Settings Deep Deep.Inner Report Shapes Shapes.Area Choice Same Nested'
 elif [[ $lang == php ]]; then
-    expected="$expected Inheritance"
+    expected='Choice Settings Deep Deep.Inner Report Shapes.Area Shapes Choice Inheritance Same Nested'
 fi
 [[ $modules == "$expected" ]] || fail "expected summary order '$expected', found '$modules'"
 if [[ $lang == c ]]; then
@@ -78,6 +84,95 @@ if [[ $lang == c ]]; then
 elif [[ $lang != clojure ]]; then
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
+
+lake build Slow Quick Broken > /dev/null
+lean_path=$(lake env printenv LEAN_PATH)
+IFS=: read -ra search_path <<< "$lean_path"
+
+# module_generate <module> <path without extension> <option...> writes one module to the path and its summary to <path>.json.
+module_generate() {
+    local module=$1 path=$2
+    shift 2
+    local -a output
+    case "$lang" in
+        rust) output=(--output-file "$path.rs") ;;
+        python) output=(--output-file "$path.py") ;;
+        typescript) output=(--output-file "$path.ts") ;;
+        clojure) output=(--output-file "$path.clj" --clojure-namespace "compare.$(basename "$path")") ;;
+        php) output=(--output-dir "$path" --php-namespace "Compare") ;;
+        *) output=(--output-dir "$path") ;;
+    esac
+    mkdir -p "$(dirname "$path")"
+    "$leanfran" --lang "$lang" module generate --module-name "$module" --search-path "${search_path[@]}" "${output[@]}" "$@" > "$path.json"
+}
+
+mkdir old
+cp .lake/build/lib/lean/Same.olean old/
+chmod u+w old/Same.olean
+printf '\001' | dd of=old/Same.olean bs=1 seek=5 conv=notrunc 2> /dev/null
+status=0
+saved_path=("${search_path[@]}")
+search_path=(old)
+module_generate Same compare/old 2> old.err || status=$?
+search_path=("${saved_path[@]}")
+[[ $status == 255 ]] || fail "an .olean of another Lean version: expected status 255, found $status: $(cat old.err)"
+grep -Eq '^leanfran: .*incompatible header' old.err || fail "an .olean of another Lean version: $(cat old.err)"
+
+module_generate Same compare/same
+for name in '"lean":"Same"' '"lean":"Same.twice"'; do
+    grep -Fq "$name" compare/same.json || fail "module generate of Same lacks $name: $(cat compare/same.json)"
+done
+case "$lang" in
+    rust) names='"name":"same" "name":"twice"' ;;
+    python) names='"name":"Same" "name":"twice"' ;;
+    typescript|clojure) names='"name":"same" "name":"twice"' ;;
+    php) names='"name":"same" "name":"twice"' ;;
+    go) names='"name":"Same" "name":"Twice"' ;;
+    c) names='"name":"same_same" "name":"same_twice"' ;;
+esac
+for name in $names; do
+    grep -Fq "$name" compare/same.json || fail "module generate of Same lacks $name: $(cat compare/same.json)"
+done
+
+if [[ $lang != clojure && $lang != c ]]; then
+    module_generate Nested compare/outer/nested --type-module Deep=outer Deep.Inner=inner
+    module_generate Nested compare/inner/nested --type-module Deep.Inner=inner Deep=outer
+    rm compare/outer/nested.json compare/inner/nested.json
+    diff -r compare/outer compare/inner || fail 'the order of nested --type-module entries changes the output'
+fi
+
+# TypeScript applies @[csimp] lemmas to TypeScript functions, and C compiles the functions with Lean's C emitter.
+if [[ $lang != typescript && $lang != c ]]; then
+    module_generate Slow compare/slow
+    module_generate Slow compare/quick --import Quick
+    if grep -Fq '"lean":"Quick.count"' compare/slow.json; then fail 'Slow alone calls Quick.count'; fi
+    grep -Fq '"lean":"Quick.count"' compare/quick.json || fail '--import Quick does not apply its @[csimp] lemma'
+fi
+
+case "$lang" in
+    php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
+    go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
+    clojure) batch_output() { printf '"output_file": "%s", "path": "batch.%s"' "$1" "$(basename "$1")"; } ;;
+    *) batch_output() { printf '"output_file": "%s"' "$1"; } ;;
+esac
+printf '[{"module": "Broken", "roots": ["Broken.missing", "Broken.run"], %s}, {"module": "Same", %s}]\n' \
+    "$(batch_output compare/batch/broken)" "$(batch_output compare/batch/same)" > batch.json
+for output in json text; do
+    rm -rf compare/batch
+    status=0
+    "$leanfran" --lang "$lang" module generate --batch batch.json --search-path "${search_path[@]}" --output "$output" \
+        > batch.out 2> batch.err || status=$?
+    [[ $status == 254 ]] || fail "a batch with a failing job: expected status 254, found $status: $(cat batch.err)"
+    [[ -e compare/batch/same ]] || fail 'the job after a failing job wrote no output'
+    if [[ $output == json ]]; then
+        grep -Eq '^\[\{[^]]*"error":\{"code":254,"message":"[^"]+"\}.*"module":"Broken".*"module":"Same"' batch.out ||
+            fail "the summary has no error of Broken: $(cat batch.out)"
+        [[ ! -s batch.err ]] || fail "the batch printed to the standard error: $(cat batch.err)"
+    else
+        grep -Eq '^leanfran: Broken: .' batch.err || fail "the batch did not report Broken: $(cat batch.err)"
+        grep -Eq '^Same: [0-9]+ functions, .* -> compare/batch/same$' batch.out || fail "the batch printed $(cat batch.out)"
+    fi
+done
 
 case "$lang" in
     rust)
@@ -120,8 +215,6 @@ MANIFEST
         php check.php "$root/langs/PHP/vendor/autoload.php"
         ;;
     clojure)
-        lean_path=$(lake env printenv LEAN_PATH)
-        IFS=: read -ra search_path <<< "$lean_path"
         for module in Report:report Shapes.Area:shapes.area Shapes:shapes; do
             name=${module#*:}
             file=generated/${name//.//}.clj
@@ -142,7 +235,7 @@ DEPS
             fail 'area.h does not define its Shapes.Point'
         grep -Fq 'struct LF_LEAN("Shapes.Packet") report_shapes_packet_shapes_status' c/generated/report/report.h ||
             fail 'report.h does not define its Shapes.Packet Shapes.Status'
-        lake env "$leanfran" --lang c module generate --module-name Shapes.Area --output-dir compare/area > /dev/null
+        module_generate Shapes.Area compare/area --prefix area
         diff -r compare/area c/generated/area || fail 'c/generated/area differs from module generate'
         for dir in c/external/* c/generated/*; do
             "$leanfran" --lang c build --output-dir "$dir" > /dev/null
@@ -158,4 +251,4 @@ DEPS
         ;;
 esac
 
-echo "test-generate.sh: $lang project generation and shared types passed"
+echo "test-generate.sh: $lang project generation, shared types, nested bindings, @[csimp] imports, failing batch jobs and another Lean version passed"

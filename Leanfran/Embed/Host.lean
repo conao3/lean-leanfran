@@ -19,20 +19,19 @@ def environment (ctx : Context) (version generatorVersion : String) : Array (Str
   ("PYTHONDONTWRITEBYTECODE", some "1")]
 
 def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ctx : Context) (command : String)
-    (args : Array String) (input : Option String) : IO (Except Failure α) := do
+    (input : Json) : IO (Except Failure α) := do
   let (cmd, prefixArgs) ← match ← launch ctx with
     | .ok launch => pure launch
     | .error failure => return .error failure
   let spawned ← (IO.Process.spawn {
-    cmd, args := prefixArgs ++ #[command] ++ args, cwd := some ctx.root
+    cmd, args := prefixArgs.push command, cwd := some ctx.root
     env := environment ctx version generatorVersion
     stdin := .piped, stdout := .piped, stderr := .piped}).toBaseIO
   let child ← match spawned with
     | .ok child => pure child
     | .error error => return .error (.environment s!"could not start {cmd}: {error}")
   let (stdin, child) ← child.takeStdin
-  stdin.putStr (input.getD "")
-  stdin.flush
+  discard <| (do stdin.putStr input.compress; stdin.flush : IO Unit).toBaseIO
   let stdout ← IO.asTask child.stdout.readToEnd Task.Priority.dedicated
   let stderr ← child.stderr.readToEnd
   let stdout ← IO.ofExcept stdout.get
@@ -52,21 +51,12 @@ def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ct
 
 def scan (launch : Launch) (version generatorVersion : String) (ctx : Context) :
     IO (Except Failure (Scan × Unit)) := do
-  return (·, ()) <$> (← call launch version generatorVersion ctx "scan"
-    #["--root", ctx.root.toString, "--dir", ctx.dir.toString] none)
+  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString)]
+  return (·, ()) <$> (← call launch version generatorVersion ctx "scan" input)
 
 def translate (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)
     (input : TranslateInput) : IO (Except Failure Translation) :=
-  call launch version generatorVersion ctx "translate" #["--root", ctx.root.toString] (some (toJson input).compress)
-
-def scanInput (launch : Launch) (version generatorVersion : String) (ctx : Context) :
-    IO (Except Failure (Scan × Unit)) := do
-  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString)]
-  return (·, ()) <$> (← call launch version generatorVersion ctx "scan" #[] (some input.compress))
-
-def translateInput (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)
-    (input : TranslateInput) : IO (Except Failure Translation) :=
   let input := (toJson input).setObjVal! "root" (toJson ctx.root.toString)
-  call launch version generatorVersion ctx "translate" #[] (some input.compress)
+  call launch version generatorVersion ctx "translate" input
 
 end Leanfran.Embed.Host

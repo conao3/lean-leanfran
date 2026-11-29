@@ -24,6 +24,7 @@ jobs:
         with:
           fetch-depth: 2
       - run: bash maint/test-ci-backends.sh
+      - run: bash maint/test-make-targets.sh
       - id: select
         shell: bash
         run: |

@@ -63,8 +63,13 @@ theorem double_eq (n : Nat) : double n = 2 * n := by
 Generate the module and call it as Python:
 
 ```console
-$ uv run leanfran --lang python sync --package src/myapp
-leanfran: 1 blocks of myapp checked and generated
+$ uv run leanfran --lang python sync --dir src/myapp
+info: leanfran-python-workspace: no previous manifest, creating one from scratch
+✔ [2/6] Built LeanPythonEmbed.myapp.arith.arith (236ms)
+✔ [3/6] Built LeanPythonModels (204ms)
+✔ [5/6] Built LeanPythonEmbed (196ms)
+Build completed successfully (6 jobs).
+leanfran: 1 blocks checked and generated
 $ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
 42
 ```
@@ -72,16 +77,20 @@ $ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
 Change the theorem to `double n = 3 * n` and generation stops at the proof:
 
 ```console
-$ uv run leanfran --lang python sync --package src/myapp
-leanfran: /tmp/myapp/src/myapp/arith.py:8: error: (lean block arith, Lean 5:17) omega could not prove the goal:
+$ uv run leanfran --lang python sync --dir src/myapp
+✖ [4/6] Building LeanPythonEmbed.myapp.arith.arith (200ms)
+src/myapp/arith.py:8:18: error: (lean block myapp.arith:arith, Lean 5:17) omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 1
 where
  a := ↑n
-leanfran: lake build failed
+Some required targets logged failures:
+- LeanPythonEmbed.myapp.arith.arith
+error: build failed
+leanfran: lake build exited with 1
 ```
 
-Every supported language embeds Lean the same way (see the table below). The output above is from leanfran 0.14.0 (PyPI and the Nix compiler) in `/tmp/myapp`.
+Every supported language embeds Lean the same way (see the table below). The output above is from the compiler and the Python package built from this repository with Lean 4.35.0.
 
 ## Lean at the core
 
@@ -132,7 +141,7 @@ In Python, TypeScript, PHP, Go, and C, Lean blocks live in your source files. Th
 | `leanfran --lang <language> check` | Runs `sync`, translates the functions bound to Lean specifications, checks their proofs, and records the results in `leanfran.lock`. |
 | `leanfran --lang <language> status` | Compares the sources with `leanfran.manifest.json`, the generated files, and `leanfran.lock` without Lean or Lake. |
 
-Python and TypeScript take the package directory with `--package <dir>`. PHP takes `--package <dir>`, and Go and C take `--dir <dir>`; these default to the working directory. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
+`--dir <dir>` selects the project directory, which is the package directory in Python, and defaults to the working directory. `leanfran --lang <language> <command> --help` lists the options of a command. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -150,7 +159,7 @@ Upgrade the compiler and the host package to the same release (a 0.15.0 compiler
 
 | Language | Run once | Commit |
 | --- | --- | --- |
-| Python | `leanfran --lang python sync --package <dir>` for each package, then `check` for a package with `@model` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
+| Python | `leanfran --lang python sync --dir <dir>` for each package, then `check` for a package with `@model` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | TypeScript | `leanfran --lang typescript sync`, then `check` for a package with `model(...)` functions | the deletion of `.leanfran/blocks.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | PHP | `leanfran --lang php sync`, then `check` for a project with `#[Model]` functions | the deletion of each output directory's `leanfran.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | Go | `leanfran --lang go sync`, then `check` for a module with `//leanfran:model` functions | the deletion of each package's `leanfran.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |

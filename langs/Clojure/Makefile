@@ -1,5 +1,7 @@
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
+VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test
+
 .PHONY: all
 all: build
 
@@ -24,15 +26,25 @@ lint:
 .PHONY: test
 test: build
 	../../maint/Clojure/test-diff.sh
-	clojure -M:test
+	clojure -M:test $(addprefix --skip ,$(VERIFY_TESTS))
+
+.PHONY: check-verify
+check-verify: build
+	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
+
+.PHONY: check-samples
+check-samples: build
 	$(MAKE) -C samples test
+
+.PHONY: check-cli gen-externs
+check-cli gen-externs:
 
 .PHONY: test-generate
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check
-check: format-check lint test test-generate
+check: format-check lint test check-verify test-generate check-samples check-cli
 
 .PHONY: jar
 jar:
