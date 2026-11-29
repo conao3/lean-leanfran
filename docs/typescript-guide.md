@@ -247,7 +247,7 @@ leanfran --lang typescript status [--dir <dir>] [--require proved]
   without positions and of the keys of its specification blocks, and prints one line per
   obligation on standard output, `<module>:<function> [<label>]: <status>`
   (`src/calc.ts:clamp [refines]: proved`). A construct outside the subset makes that
-  function `unextracted` and prints `<file>:<line>:<column>: unextracted <module>:<function>:
+  function `unextracted` and prints `<file>:<line>:<column>: error: unextracted <module>:<function>:
   <message>` on standard error, and the other functions are still checked. `check` exits
   with 1 when a function is `unextracted` or `failed`, and `--require proved` exits with 1
   unless every obligation is proved. Commit `leanfran.lock` with `_lean/` and

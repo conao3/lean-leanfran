@@ -36,31 +36,18 @@ def launch (version : String) : Host.Launch := fun ctx => do
       return .error (.environment s!"{python} cannot import the Python package `leanfran`; {install}")
     return .ok (python, #["-m", "leanfran.cli"])
 
-partial def findProject (dir : FilePath) : IO (Option FilePath) := do
-  if ← (dir / "pyproject.toml").pathExists then return some dir
-  match dir.parent with
-  | some parent => if parent == dir then return none else findProject parent
-  | none => return none
-
-def projectRoot (dir : FilePath) : IO (Except Failure FilePath) := do
-  let start ← match ← (IO.FS.realPath dir).toBaseIO with
-    | .ok start => pure start
-    | .error _ => return .error (.content s!"{dir}: no such Python package directory")
-  unless ← start.isDir do return .error (.content s!"{dir}: not a Python package directory")
-  match ← findProject start with
-  | some root =>
-    if root == start && !(← (root / "__init__.py").pathExists) then
-      return .error (.content s!"{root} is a project, not a Python package; pass the package directory with --dir")
-    return .ok root
-  | none => return .ok (start.parent.getD start)
+def ready (ctx : Context) : IO (Except Failure Unit) := do
+  if ctx.dir == ctx.root && !(← (ctx.root / "__init__.py").pathExists) then
+    return .error (.content s!"{ctx.root} is a project, not a Python package; pass the package directory with --dir")
+  return .ok ()
 
 def scan (version generatorVersion : String) (ctx : Context) : IO (Except Failure (Scan × Unit)) := do
-  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString), ("dir", toJson ctx.dir.toString)]
+  let input := (Host.scanInput ctx).setObjVal! "dir" (toJson ctx.dir.toString)
   return (·, ()) <$> (← Host.call (launch version) version generatorVersion ctx "scan" input)
 
 def backend (version generatorVersion : String) : Backend := {
   lang := "python", generatorVersion, State := Unit
-  root := projectRoot
+  projectFile? := some "pyproject.toml", ready
   scan := scan version generatorVersion
   translate := Host.translate (launch version) version generatorVersion
   lakefile

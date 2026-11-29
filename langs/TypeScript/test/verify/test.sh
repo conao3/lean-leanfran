@@ -157,7 +157,7 @@ msg="$(cd "$out/outside" && "${lts[@]}" check --dir . 2>&1 >/dev/null)"
 code=$?
 set -e
 [[ $code -eq 1 ]] || fail "check of a function outside the subset exited with $code, expected 1"
-grep -q 'src/calc.ts:[0-9]*:[0-9]*: unextracted src/calc.ts:loose: == is outside the subset' <<<"$msg" || fail "no position for the untranslatable function: $msg"
+grep -q 'src/calc.ts:[0-9]*:[0-9]*: error: unextracted src/calc.ts:loose: == is outside the subset' <<<"$msg" || fail "no position for the untranslatable function: $msg"
 
 scene wrong-impl "$out/base"
 cat >"$out/wrong-impl/wrong.ts" <<'EOF'

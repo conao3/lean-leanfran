@@ -114,7 +114,7 @@ def test_untranslatable_function(project, tmp_path):
     assert got[("calc.calc:loose", "nonneg")] == "unextracted"
     assert got[("calc.calc:clamp", "refines")] == "proved"
     assert f"calc/calc.py:{line}:" in r.stderr
-    assert "unextracted calc.calc:loose: unsupported expression GeneratorExp" in r.stderr
+    assert ": error: unextracted calc.calc:loose: unsupported expression GeneratorExp" in r.stderr
     r = run(["status", "--dir", "calc"], d)
     assert r.returncode == 1
     assert statuses(r.stdout) == got

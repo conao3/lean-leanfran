@@ -1,10 +1,11 @@
+[[require]]
+name = "embed_dependency"
+path = "../dependency"
+
+[embed.c]
 sources = [
   "src/**/*.c",
   "src/**/*.h",
 ]
 lean-files = ["lean/*.lean"]
-out-dir = "generated bindings"
-
-[[require]]
-name = "embed_dependency"
-path = "../dependency"
+output-dir = "generated bindings"

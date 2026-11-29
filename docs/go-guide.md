@@ -171,7 +171,7 @@ go test ./...
 leanfran --lang go status
 ```
 
-`check` runs `sync`, type-checks Go with the generated files present, builds the translated models and proof modules, and writes the `go` section of `leanfran.lock` in the Go module root. Commit the lock with the sources. `check` prints one row per obligation on stdout, as in `example.com/verified-clamp.Clamp [refines]: proved`. For a function that the translator cannot handle, it also prints `<file>:<line>:<column>: unextracted <id>: <message>` on stderr.
+`check` runs `sync`, type-checks Go with the generated files present, builds the translated models and proof modules, and writes the `go` section of `leanfran.lock` in the Go module root. Commit the lock with the sources. `check` prints one row per obligation on stdout, as in `example.com/verified-clamp.Clamp [refines]: proved`. For a function that the translator cannot handle, it also prints `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr.
 
 | State | Meaning |
 | --- | --- |

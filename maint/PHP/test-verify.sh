@@ -105,7 +105,7 @@ grep -Fx 'App\Negative\missing [refines]: missing' states.out
 grep -Fx 'App\Negative\mismatch [refines]: mismatch' states.out
 while IFS=$'\t' read -r method reason; do
     grep -Fx "App\Negative\\${method} [refines]: unextracted" states.out
-    row="$(grep -F ": unextracted App\Negative\\${method}: " states.out)"
+    row="$(grep -F ": error: unextracted App\Negative\\${method}: " states.out)"
     grep -Eq '^src/Negative\.php:[1-9][0-9]*:[1-9][0-9]*: ' <<< "$row"
     grep -Fq "$reason" <<< "$row"
 done < negative/unextracted.tsv

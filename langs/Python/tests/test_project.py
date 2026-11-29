@@ -220,6 +220,7 @@ def python_wrapper(tmp_path, body):
 
 
 def test_package_not_installed(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "p"\nversion = "0"\n')
     package(tmp_path, "p")
     env = python_wrapper(tmp_path, "exit 1")
     r = run(["status", "--dir", "p"], tmp_path, env)
@@ -229,6 +230,7 @@ def test_package_not_installed(tmp_path):
 
 @pytest.mark.parametrize("cli", ["", "import sys\n\nsys.exit(2)\n"])
 def test_package_of_another_release(tmp_path, cli):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "p"\nversion = "0"\n')
     package(tmp_path, "p")
     site = tmp_path / "site"
     (site / "leanfran").mkdir(parents=True)
@@ -255,6 +257,7 @@ def test_package_of_another_release(tmp_path, cli):
     ],
 )
 def test_version_mismatch(tmp_path, var, name):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "p"\nversion = "0"\n')
     package(tmp_path, "p")
     env = python_wrapper(tmp_path, f'{var}=0.0.0 exec {sys.executable} "$@"')
     for command in ("sync", "status"):

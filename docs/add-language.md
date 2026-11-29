@@ -19,14 +19,18 @@ writes the Lake workspace in `.leanfran/<language>/workspace`, builds the blocks
 errors to the host source, generates and installs the files, and writes
 `leanfran.manifest.json` and `leanfran.lock`. The backend supplies two things:
 
-- A `Leanfran.Embed.Backend` value in `Lean<X>/Embed.lean`. It names the language,
-  launches the language package, and gives the workspace `lakefile.toml`,
-  the Lean support modules and the headers of generated files. `Lean<X>.Cli` adds
-  `Leanfran.Embed.commands` of this value to its command table.
+- A `Leanfran.Embed.Backend` value in `Lean<X>/Embed.lean`. It names the language and the
+  project file that marks the project root, launches the language package, and gives the
+  workspace `lakefile.toml`, the Lean support modules and the headers of generated files.
+  `Lean<X>.Cli` adds
+  `Leanfran.Embed.commands` of this value to its command table, and `languages` of
+  `Leanfran/Config.lean` lists the keys of its `[embed.<language>]` table.
 - The commands `scan` and `translate` of the language package. Both take no arguments and
-  read one JSON object with the project root as `root` from standard input. `scan` reads the
-  project's sources and prints the blocks, their source positions and hashes, and the
-  functions to verify as one JSON object. `translate` also receives that result as `scan`
+  read one JSON object with the project root as `root` from standard input. `scan` also
+  receives the table `[embed.<language>]` of `leanfran.toml` as `config` (an empty object
+  without one) and the `[[require]]` tables as `require`, reads the project's sources and
+  prints the blocks, their source positions and hashes, and the functions to verify as one
+  JSON object. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
   functions. Both run in the project root, write no files, compare
   `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION` and `LEANFRAN_LEAN_VERSION` with the

@@ -137,10 +137,10 @@ done
 cd "$fixtures"
 "$compiler" --lang c translate --block unsupported --out "$scratch/Unsupported.lean" unsupported.c \
     -- "${clang_args[@]}" >"$scratch/unsupported.out" 2>"$scratch/unsupported.err"
-test "$(grep -c ': unextracted ' "$scratch/unsupported.err")" -eq "$(wc -l <unsupported.txt)"
+test "$(grep -c ': error: unextracted ' "$scratch/unsupported.err")" -eq "$(wc -l <unsupported.txt)"
 while read -r fn line reason; do
-    if ! grep -Fxq "unsupported.c:$line: unextracted $fn: $reason" "$scratch/unsupported.err"; then
-        echo "expected unsupported.c:$line: unextracted $fn: $reason" >&2
+    if ! grep -Fxq "unsupported.c:$line: error: unextracted $fn: $reason" "$scratch/unsupported.err"; then
+        echo "expected unsupported.c:$line: error: unextracted $fn: $reason" >&2
         cat "$scratch/unsupported.err" >&2
         exit 1
     fi

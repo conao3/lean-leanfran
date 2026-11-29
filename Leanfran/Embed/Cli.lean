@@ -7,9 +7,16 @@ namespace Leanfran.Embed
 
 private def ofIO (action : IO (Except Failure α)) : ExceptT Failure IO α := ExceptT.mk action
 
+private def scanProject (backend : Backend) (ctx : Context) : ExceptT Failure IO (Scan × backend.State) := do
+  let (scan, state) ← ofIO (backend.scan ctx)
+  let s := ctx.settings
+  return ({scan with
+    require := s.require ++ scan.require, inputs := ← s.inputs scan.inputs
+    proofInputs := ← s.proofInputs scan.proofInputs}, state)
+
 def statusCommand (backend : Backend) (ctx : Context) (require : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
-  let (scan, _) ← ofIO (backend.scan ctx)
+  let (scan, _) ← scanProject backend ctx
   let support ← Sync.supportHash (backend.supportModules ((lock.section? backend.lang).getD {}) scan)
   let blockRows ← Manifest.blockStatus ctx.root backend.lang backend.compiler support (← Manifest.read ctx.root) scan
   for line in blockRows do IO.println line
@@ -20,11 +27,11 @@ def statusCommand (backend : Backend) (ctx : Context) (require : Bool) : ExceptT
 
 def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
-  let (scan, state) ← ofIO (backend.scan ctx)
+  let (scan, state) ← scanProject backend ctx
   let support := backend.supportModules ((lock.section? backend.lang).getD {}) scan
   let synced ← Sync.sync backend ctx state scan support
   unless check do return 0
-  let (scan, state) ← if scan.functionsError.isSome || synced.changed then ofIO (backend.scan ctx)
+  let (scan, state) ← if scan.functionsError.isSome || synced.changed then scanProject backend ctx
     else pure (scan, state)
   if let some e := scan.functionsError then throw (← Verify.sourceFailure ctx.root e)
   if scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
@@ -38,19 +45,22 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
 
 def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UInt32 := do
   if let some message ← sha256Missing then return ← Cli.Exit.fail Cli.Exit.environment message
-  let dir := FilePath.mk (parsed.getD "--dir" ".")
-  let require := parsed.flag "--require"
   let fail := fun (failure : Failure) => do
     failure.report
     return failure.code
-  let root ← match ← backend.root dir with
-    | .ok root => pure root
+  let find : ExceptT Failure IO (FilePath × FilePath × Settings) := do
+    let dir ← ofIO (Project.start (parsed.getD "--dir" "."))
+    let root ← ofIO (Project.root backend.lang backend.projectFile? dir)
+    return (dir, root, ← ofIO (Project.settings backend root))
+  let (dir, root, settings) ← match ← find.run with
+    | .ok found => pure found
     | .error failure => return ← fail failure
-  let dir := (← (IO.FS.realPath dir).toBaseIO).toOption.getD dir
+  let require := parsed.flag "--require" || settings.proved
   let state := root / ".leanfran" / backend.lang
   let ctx : Context := {
     lang := backend.lang, root, dir, state, workspace := state / "workspace", app := ← IO.appPath
-    lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose"}
+    lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings}
+  if let .error failure ← backend.ready ctx then return ← fail failure
   let action : ExceptT Failure IO UInt32 := match command with
     | "status" => statusCommand backend ctx require
     | "check" => syncCommand backend ctx true require
@@ -59,19 +69,22 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
   | .ok code => return code
   | .error failure => fail failure
 
-def commands (backend : Backend) : Array Cli.Command :=
+def commandsWith (run : String → Cli.Parsed → IO UInt32) (each : String := "") : Array Cli.Command :=
   let dir : Cli.Opt := {
     name := "--dir", metavar := "<dir>", default? := some ".", description := "The project directory."}
   let verbose : Cli.Opt := {name := "--verbose", arity := .flag, description := "Print the full output of lake."}
   let require : Cli.Opt := {
     name := "--require", choices := #["proved"]
     description := "Exit with 1 unless every function in the lock is proved."}
-  #[{name := "sync", summary := "Generate code for the Lean blocks of the project.", options := #[dir, verbose],
-      run := execute backend "sync"},
-    {name := "check", summary := "Sync, then check the obligations of the functions and write the lock.",
-      options := #[dir, verbose, require], run := execute backend "check"},
-    {name := "status", summary := "Report out-of-date blocks and the proof status of the functions.",
-      options := #[dir, require], run := execute backend "status"}]
+  #[{name := "sync", summary := s!"Generate code for the Lean blocks of the project{each}.", options := #[dir, verbose],
+      run := run "sync"},
+    {name := "check", summary := s!"Sync, then check the obligations of the functions and write the lock{each}."
+     options := #[dir, verbose, require], run := run "check"},
+    {name := "status", summary := s!"Report out-of-date blocks and the proof status of the functions{each}."
+     options := #[dir, require], run := run "status"}]
+
+def commands (backend : Backend) : Array Cli.Command :=
+  commandsWith (execute backend)
 
 def run (backend : Backend) (command : String) (args : List String) : IO UInt32 := do
   let place := s!"leanfran --lang {backend.lang}"

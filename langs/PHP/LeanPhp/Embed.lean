@@ -35,14 +35,9 @@ def launch : Host.Launch := fun ctx => do
       s!"cannot find the PHP package conao3/leanfran in {ctx.root / "vendor"}; run `composer require conao3/leanfran` in {ctx.root}")
   return .ok ("php", #[cli.toString])
 
-def projectRoot (dir : FilePath) : IO (Except Failure FilePath) := do
-  match ← (IO.FS.realPath dir).toBaseIO with
-  | .ok root => return .ok root
-  | .error error => return .error (.content s!"{dir}: {error}")
-
 def backend (generatorVersion : String) : Backend := {
   lang := "php", generatorVersion, State := Unit
-  root := projectRoot
+  projectFile? := some "composer.json"
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
   lakefile, supportFiles := #[{path := "verification/LeanPhpLib/Php.lean", text := phpLibSource}]

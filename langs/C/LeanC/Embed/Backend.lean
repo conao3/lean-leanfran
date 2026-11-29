@@ -62,7 +62,7 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
     IO (Except Leanfran.Embed.Failure (Leanfran.Embed.Scan × State)) := do
   let root := ctx.root
   try
-    let config ← readConfig root
+    let config := Config.ofJson root ctx.settings.config
     let (blocks, sources, verified) ← scan root config
     if let some src := sources[0]? then
       unless ← ClangAst.found do
@@ -90,12 +90,9 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
     let built ← IO.mkRef none
     let state : State := {config, blocks, models, verified, functions := functions.mapError toString, built}
     let modelHash ← Leanfran.Embed.sha256 (Json.compress (toJson inputs))
-    let inputHash ← Leanfran.Embed.sha256 (Json.compress (toJson #[config.source, modelHash]))
     let stray ← oldOutputs root config
-    let proofInputs ← Leanfran.Embed.sha256 config.source
     let scan : Leanfran.Embed.Scan := {
-      require := config.requirements
-      inputs := inputHash
+      inputs := modelHash
       blocks := converted
       workspace := if models.source.isEmpty then #[] else #[{path := "LeanfranModels.lean", text := models.source}]
       stray
@@ -104,8 +101,7 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
         origin := {file := m.file.toString, line := m.line, column := m.column}}
       functionsError := match functions with
         | .ok _ => none
-        | .error error => some {file := "", line := 0, column := 0, message := toString error}
-      proofInputs}
+        | .error error => some {file := "", line := 0, column := 0, message := toString error}}
     return .ok (scan, state)
   catch error =>
     return .error (Leanfran.Embed.Diagnostics.failure 254 (toString error))
@@ -141,19 +137,14 @@ private def translateProject (_ : Leanfran.Embed.Context) (state : State) (_ : L
     | .ok models => .ok (translation models (!state.models.source.isEmpty))
     | .error message => .error (Leanfran.Embed.Diagnostics.failure 254 message)
 
-private def projectRoot (dir : FilePath) : IO (Except Leanfran.Embed.Failure FilePath) := do
-  let root ← match ← (IO.FS.realPath dir).toBaseIO with
-    | .ok root => pure root
-    | .error error => return .error (.content s!"{dir}: {error}")
-  let path := root / "leanfran.toml"
-  unless ← path.pathExists do
-    return .error (.content
-      s!"{path} not found; create leanfran.toml with at least `sources = [\"src/**/*.c\"]` in the project root")
-  return .ok root
+private def ready (ctx : Leanfran.Embed.Context) : IO (Except Leanfran.Embed.Failure Unit) := do
+  if (ctx.settings.config.getObjVal? "sources").toOption.isNone then
+    return .error (.content s!"no [embed.c] table in {ctx.root / Leanfran.Config.fileName}; add one with at least `sources = [\"src/**/*.c\"]`")
+  return .ok ()
 
 unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
   lang := "c", generatorVersion
-  State, root := projectRoot, scan := scanProject, translate := translateProject, lakefile
+  State, projectFile? := none, ready, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."
   generatedHeaders := #["#ifndef LEANFRAN_", "Name: leanfran", "LEANFRAN_CFLAGS := ", "if(NOT TARGET leanfran::leanfran)"]

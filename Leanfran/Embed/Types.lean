@@ -11,6 +11,11 @@ inductive ColumnUnit where
   | codePoint
   deriving BEq, Inhabited
 
+structure Settings where
+  config : Json := Json.mkObj []
+  require : Array Json := #[]
+  proved : Bool := false
+
 structure Context where
   lang : String
   root : FilePath
@@ -20,6 +25,7 @@ structure Context where
   app : FilePath
   lake : String
   verbose : Bool
+  settings : Settings := {}
   deriving Inhabited
 
 structure Failure where
@@ -49,6 +55,17 @@ def sha256Missing : IO (Option String) := do
 def sha256 (text : String) : IO String := do
   let output ← IO.Process.run {cmd := sha256Tool, args := sha256Args} (some text)
   return (output.splitOn " ").head!
+
+private def Settings.hashWith (settings : Settings) (check : List (String × Json)) (hash : String) : IO String := do
+  if check.isEmpty && settings.require.isEmpty && settings.config == Json.mkObj [] then return hash
+  sha256 (Json.compress (Json.mkObj ([("config", settings.config), ("require", toJson settings.require),
+    ("hash", toJson hash)] ++ check)))
+
+def Settings.inputs (settings : Settings) (hash : String) : IO String :=
+  settings.hashWith (if settings.proved then [("check", Json.mkObj [("require", "proved")])] else []) hash
+
+def Settings.proofInputs (settings : Settings) (hash : String) : IO String :=
+  settings.hashWith [] hash
 
 private def field? [FromJson α] (j : Json) (key : String) : Except String (Option α) :=
   match j.getObjVal? key with
@@ -425,6 +442,38 @@ instance : FromJson LockSection where
   fromJson? j := return {
     inputs := ← j.getObjValAs? LockInputs "inputs"
     functions := (← j.getObjValAs? (Array Json) "functions").filterMap fun f => (fromJson? f).toOption}
+
+namespace Rust
+
+structure Item where
+  rust : String
+  hash : String
+  deriving FromJson, ToJson, Inhabited, BEq, Repr
+
+structure Spec where
+  label : String
+  spec : String
+  block : String := ""
+  blockHash : String := ""
+  hash : String := ""
+  deriving Inhabited, BEq, Repr
+
+instance : ToJson Spec where
+  toJson s := Json.mkObj [("label", toJson s.label), ("spec", toJson s.spec), ("spec_block", toJson s.block),
+    ("spec_hash", toJson s.blockHash), ("hash", toJson s.hash)]
+
+instance : FromJson Spec where
+  fromJson? j := return {
+    label := ← j.getObjValAs? String "label", spec := ← j.getObjValAs? String "spec"
+    block := ← fieldD j "spec_block" "", blockHash := ← fieldD j "spec_hash" "", hash := ← fieldD j "hash" ""}
+
+structure Data where
+  instances : Array String := #[]
+  items : Array Item := #[]
+  specs : Array Spec := #[]
+  deriving FromJson, ToJson, Inhabited, BEq, Repr
+
+end Rust
 
 def writeChanged (path : FilePath) (text : String) : IO Bool := do
   if (← (IO.FS.readFile path).toBaseIO).toOption == some text then return false

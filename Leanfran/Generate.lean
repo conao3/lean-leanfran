@@ -1,4 +1,4 @@
-import Lake.Toml.Load
+import Leanfran.Config
 import LeanRust.Cli
 import LeanPhp.Marshal
 import LeanClj.Cli
@@ -16,14 +16,15 @@ namespace Leanfran.Generate
 def details : String := "[[generate]]
   lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\"
   lake-dir = \"<Lake package>\"
-  out-dir = \"<directory of the generated code>\"
+  output-dir = \"<directory of the generated code>\"
   path = \"<Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
   modules = [\"<Module>\", \"<Module>.*\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
 
-An invalid leanfran.toml exits with 252."
+An invalid leanfran.toml exits with 254."
 
 structure ModuleSpec where
+  ref : Syntax
   name : Name
   glob : Option Bool := none
   as? : Option String := none
@@ -31,6 +32,7 @@ structure ModuleSpec where
 
 structure Entry where
   index : Nat
+  ref : Syntax
   lang : String
   lakeDir : FilePath
   outDir : FilePath
@@ -45,78 +47,59 @@ structure Module where
 
 def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c"]
 
-private def keyString : Name → String
-  | .str .anonymous s => s
-  | n => n.toString (escape := false)
+open Leanfran.Config (Read failAt keyString known string string?)
 
-private def string (table : Toml.Table) (key : Name) (required := true) : Except String (Option String) :=
-  match table.find? key with
-  | some (.string _ value) => pure (some value)
-  | none => if required then throw s!"'{keyString key}' is required" else pure none
-  | _ => throw s!"'{keyString key}' must be a string"
-
-private def bindings (table : Toml.Table) (key : Name) : Except String (Array (Name × String)) :=
+private def bindings (table : Toml.Table) (key : Name) : Read (Array (Name × String)) :=
   match table.find? key with
   | none => pure #[]
   | some (.table _ t) => t.items.mapM fun
     | (ns, .string _ path) => pure ((keyString ns).toName, path)
-    | (ns, _) => throw s!"'{keyString key}.\"{keyString ns}\"' must be a string"
-  | _ => throw s!"'{keyString key}' must be a table"
+    | (ns, value) => failAt value.ref s!"'{keyString key}.\"{keyString ns}\"' must be a string"
+  | some value => failAt value.ref s!"'{keyString key}' must be a table"
 
-private def known (table : Toml.Table) (keys : List Name) : Except String Unit :=
-  for (key, _) in table.items do
-    unless keys.contains key do throw s!"unknown key '{keyString key}'"
+private def moduleSpec : Toml.Value → Read ModuleSpec
+  | .string ref value =>
+    pure <| if value.endsWith ".*" then { ref, name := (value.dropEnd 2).toString.toName, glob := some true }
+    else if value.endsWith ".+" then { ref, name := (value.dropEnd 2).toString.toName, glob := some false }
+    else { ref, name := value.toName }
+  | .table ref t => do
+    known t ["name", "as", "bind"]
+    return { ref, name := (← string ref t `name).toName, as? := ← string? t `as, bind := ← bindings t `bind }
+  | value => failAt value.ref "'modules' must contain module names or tables"
 
-private def moduleSpec : Toml.Value → Except String ModuleSpec
-  | .string _ value =>
-    if value.endsWith ".*" then pure { name := (value.dropEnd 2).toString.toName, glob := some true }
-    else if value.endsWith ".+" then pure { name := (value.dropEnd 2).toString.toName, glob := some false }
-    else pure { name := value.toName }
-  | .table _ t => do
-    known t [`name, `as, `bind]
-    let some name ← string t `name | throw "'name' is required"
-    return { name := name.toName, as? := ← string t `as false, bind := ← bindings t `bind }
-  | _ => throw "'modules' must contain module names or tables"
+private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table) : Read Entry := do
+  known t ["lang", "lake-dir", "output-dir", "path", "modules", "bind"]
+  let lang ← string ref t `lang
+  unless languages.contains lang do
+    failAt (((t.find? `lang).map (·.ref)).getD ref)
+      s!"'lang' must be one of {", ".intercalate languages.toList}, got '{lang}'"
+  let lakeDir ← string ref t `«lake-dir»
+  let outDir ← string ref t `«output-dir»
+  let path ← if lang == "typescript" || lang == "c" then pure ((← string? t `path).getD "") else string ref t `path
+  let modules ← match t.find? `modules with
+    | some (.array _ values) => values.mapM moduleSpec
+    | some value => failAt value.ref "'modules' must be an array"
+    | none => failAt ref "'modules' is required"
+  if modules.isEmpty then failAt (((t.find? `modules).map (·.ref)).getD ref) "'modules' is empty"
+  let bind ← bindings t `bind
+  let bound? := if bind.isEmpty then (modules.find? (!·.bind.isEmpty)).map (·.ref)
+    else (t.find? `bind).map (·.ref)
+  if let some bound := bound? then
+    if lang == "clojure" then
+      failAt bound "'bind' is not supported for clojure; generated namespaces pass values as maps"
+    if lang == "c" then
+      failAt bound "'bind' is not supported for c; each generated module defines its own C types"
+  return { index, ref, lang, lakeDir := root / lakeDir, outDir := root / outDir, path, modules, bind }
 
-private def entry (root : FilePath) (index : Nat) : Toml.Value → Except String Entry
-  | .table _ t => do
-    known t [`lang, `«lake-dir», `«out-dir», `path, `modules, `bind]
-    let some lang ← string t `lang | throw "'lang' is required"
-    unless languages.contains lang do
-      throw s!"'lang' must be one of {", ".intercalate languages.toList}, got '{lang}'"
-    let some lakeDir ← string t `«lake-dir» | throw "'lake-dir' is required"
-    let some outDir ← string t `«out-dir» | throw "'out-dir' is required"
-    let path := (← string t `path (lang != "typescript" && lang != "c")).getD ""
-    let modules ← match t.find? `modules with
-      | some (.array _ values) => values.mapM moduleSpec
-      | _ => throw "'modules' must be an array"
-    if modules.isEmpty then throw "'modules' is empty"
-    let bind ← bindings t `bind
-    if lang == "clojure" && (!bind.isEmpty || modules.any (!·.bind.isEmpty)) then
-      throw "'bind' is not supported for clojure; generated namespaces pass values as maps"
-    if lang == "c" && (!bind.isEmpty || modules.any (!·.bind.isEmpty)) then
-      throw "'bind' is not supported for c; each generated module defines its own C types"
-    return { index, lang, lakeDir := root / lakeDir, outDir := root / outDir, path, modules, bind }
-  | _ => throw "must be a table"
-
-def readConfig (root : FilePath) : IO (Except String (Array Entry)) := do
-  let path := root / "leanfran.toml"
-  unless ← path.pathExists do return .error s!"{path} not found"
-  let source ← IO.FS.readFile path
-  let table ← match ← (Toml.loadToml (Parser.mkInputContext source path.toString)).toBaseIO with
-    | .ok table => pure table
-    | .error messages =>
-      return .error ("".intercalate (← messages.toList.mapM (fun message => (message.toString : IO String)))).trimAscii.toString
-  let values ← match table.find? `generate with
-    | some (.array _ values) => pure values
-    | none => return .error s!"{path} has no [[generate]] table"
-    | _ => return .error s!"{path}: 'generate' must be an array of tables ([[generate]])"
-  let mut entries := #[]
-  for value in values, index in [1:values.size + 1] do
-    match entry root index value with
-    | .ok e => entries := entries.push e
-    | .error message => return .error s!"{path}: [[generate]] {index}: {message}"
-  return .ok entries
+def readConfig (root : FilePath) : IO (Except (UInt32 × String) (Config.Source × Array Entry)) := do
+  let path := root / Config.fileName
+  match ← Config.load root with
+  | .error message => return .error (Cli.Exit.content, message)
+  | .ok none => return .error (Cli.Exit.usage, s!"{path} not found")
+  | .ok (some config) =>
+    if config.generate.isEmpty then return .error (Cli.Exit.usage, s!"{path} has no [[generate]] table")
+    let entries : Read (Array Entry) := config.generate.zipIdx.mapM fun ((ref, t), i) => entry root (i + 1) ref t
+    return ((config.source, ·) <$> entries.run config.source).mapError (Cli.Exit.content, ·)
 
 /-- Name of the generated code of a module in the language, unless the table names it with `as`. -/
 def defaultOutput (lang : String) (module : Name) : String :=
@@ -208,34 +191,35 @@ def cljNamespace (s : String) : Bool :=
     | c :: cs => c.isAlpha && cs.all fun c => c.isAlphanum || c == '-' || c == '_'
     | [] => false
 
-private def expand (e : Entry) (built : Array Name) : Except String (Array Module) := do
-  let mut out : Array Module := #[]
+private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
+  let mut out : Array (Syntax × Module) := #[]
   for spec in e.modules do
     let names ← match spec.glob with
       | none => pure #[spec.name]
       | some self =>
         let found := (built.filter fun m => spec.name.isPrefixOf m && (self || m != spec.name)).qsort
           (·.toString < ·.toString)
-        if found.isEmpty then throw s!"no module of {e.lakeDir} matches '{spec.name}'"
+        if found.isEmpty then failAt spec.ref s!"no module of {e.lakeDir} matches '{spec.name}'"
         pure found
     for name in names do
-      if out.any (·.name == name) then throw s!"module '{name}' is listed twice"
+      if out.any (·.2.name == name) then failAt spec.ref s!"module '{name}' is listed twice"
       let output := spec.as?.getD (defaultOutput e.lang name)
       if e.lang == "php" && !LeanPhp.phpIdentifier output then
-        throw s!"'{output}' is not a PHP identifier; supply a PHP identifier with 'as' for module '{name}'"
+        failAt spec.ref s!"'{output}' is not a PHP identifier; supply a PHP identifier with 'as' for module '{name}'"
       if e.lang == "clojure" && !cljNamespace output then
-        throw s!"'{output}' is not a Clojure namespace; supply one with 'as' for module '{name}'"
+        failAt spec.ref s!"'{output}' is not a Clojure namespace; supply one with 'as' for module '{name}'"
       if e.lang == "c" && !LeanC.validPrefix output then
-        throw s!"'{output}' is not a C prefix; supply one with 'as' for module '{name}'"
-      out := out.push { name, output, bind := spec.bind }
-  for m in out do
+        failAt spec.ref s!"'{output}' is not a C prefix; supply one with 'as' for module '{name}'"
+      out := out.push (spec.ref, { name, output, bind := spec.bind })
+  let modules := out.map (·.2)
+  for (ref, m) in out do
     let sameName (other : Module) :=
       if e.lang == "php" || e.lang == "c" then other.output.toLower == m.output.toLower
       else if e.lang == "clojure" then cljFile e other == cljFile e m
       else other.output == m.output
-    if (out.filter sameName).size > 1 then
-      throw s!"two modules are generated as '{m.output}'; name one of them with 'as'"
-  return out
+    if (modules.filter sameName).size > 1 then
+      failAt ref s!"two modules are generated as '{m.output}'; name one of them with 'as'"
+  return modules
 
 private def fail (code : UInt32) (message : String) : IO UInt32 :=
   Leanfran.Cli.Exit.fail code message
@@ -245,9 +229,12 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
   let output := parsed.getD "--output" "text"
   unless ← dir.isDir do return ← fail 254 s!"not a directory: {dir}"
   let root ← IO.FS.realPath dir
-  let entries ← match ← readConfig root with
-    | .ok entries => pure entries
-    | .error e => return ← fail 252 e
+  let (source, entries) ← match ← readConfig root with
+    | .ok read => pure read
+    | .error (code, message) =>
+      if code == Cli.Exit.usage then return ← fail code message
+      IO.eprintln message
+      return code
   let lake := (← IO.getEnv "LAKE").getD "lake"
   let self ← IO.appPath
   let mut code : UInt32 := 0
@@ -262,9 +249,9 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
       let mut jobs : Array Json := #[]
       let mut rustDirs : Array (FilePath × Array Module) := #[]
       for e in mine.filter (·.lang == lang) do
-        let modules ← match expand e pkg.built with
+        let modules ← match (expand e pkg.built).run source with
           | .ok modules => pure modules
-          | .error message => return ← fail 252 s!"[[generate]] {e.index}: {message}"
+          | .error message => IO.eprintln message; return Cli.Exit.content
         IO.FS.createDirAll e.outDir
         jobs := jobs ++ modules.map (job e)
         if lang == "rust" then rustDirs := rustDirs.push (e.outDir, modules)

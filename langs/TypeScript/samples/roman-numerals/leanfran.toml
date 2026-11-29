@@ -1,5 +1,5 @@
 [[generate]]
 lang = "typescript"
 lake-dir = "lean"
-out-dir = "src/_lean"
+output-dir = "src/_lean"
 modules = ["Roman"]

@@ -69,7 +69,7 @@ private def run (place : String) (operands : Operands) (parsed : Parsed) : IO UI
       let bytes ← IO.FS.readBinFile file
       for (name, problem) in output.unextracted do
         let line := lineOf bytes problem.location.offset
-        IO.eprintln s!"{source}:{line}:{problem.location.column}: unextracted {name}: {problem.reason}"
+        IO.eprintln s!"{source}:{line}:{problem.location.column}: error: unextracted {name}: {problem.reason}"
       for fn in output.functions do
         IO.println s!"translated {fn.name}"
       IO.FS.writeFile ⟨out⟩ (emitModule block imports output.functions)

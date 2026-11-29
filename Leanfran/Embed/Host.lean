@@ -49,9 +49,13 @@ def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ct
     let message := if known && !stderr.trimAscii.isEmpty then "" else s!"{name} exited with {code}"
     return .error {code := if code == Cli.Exit.content then code else Cli.Exit.environment, message, output := stderr}
 
+def scanInput (ctx : Context) : Json :=
+  Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString), ("config", ctx.settings.config),
+    ("require", toJson ctx.settings.require)]
+
 def scan (launch : Launch) (version generatorVersion : String) (ctx : Context) :
     IO (Except Failure (Scan × Unit)) := do
-  let input := Json.mkObj [("format", toJson (1 : Nat)), ("root", toJson ctx.root.toString)]
+  let input := scanInput ctx
   return (·, ()) <$> (← call launch version generatorVersion ctx "scan" input)
 
 def translate (launch : Launch) (version generatorVersion : String) (ctx : Context) (_ : Unit)

@@ -156,7 +156,7 @@ cp "$scratch/random.c" "$source"
 
 if [[ $(uname -s) == Linux ]]; then
     cp "$app/leanfran.toml" "$scratch/leanfran.toml"
-    printf 'sources = ["src/*.c"]\n' >"$app/leanfran.toml"
+    printf '[embed.c]\nsources = ["src/*.c"]\n' >"$app/leanfran.toml"
     sed 's/^def negate (b : Bool) : Bool := !b$/&\ndef muladdSpec (a b c : Float) : Float := a * b + c/' \
         "$scratch/random.c" >"$source"
     cat >>"$source" <<'C'

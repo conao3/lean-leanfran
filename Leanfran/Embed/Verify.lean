@@ -21,8 +21,13 @@ def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
   let .ok languages := json.getObjVal? "languages" | return .ok {}
   return .ok {languages := objFields languages}
 
+def sectionDoc (j : Json) : Doc :=
+  match fromJson? (α := LockSection) j with
+  | .ok s => if s.doc.toJson == j then s.doc else .ofJson j
+  | .error _ => .ofJson j
+
 def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSection) : IO Unit := do
-  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, Doc.ofJson v)
+  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, sectionDoc v)
   let mine := match s with
     | some s => #[(lang, s.doc)]
     | none => #[]
@@ -222,24 +227,28 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let outputs : Std.HashSet String := .ofList ((translation.modules ++ translation.aggregates).toList.map (·.module))
   let proofImports : Std.HashMap String (Array String) := .ofList (proofs.toList.map fun (m, _, t) => (m, imports t))
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
+  let otherLanguages : Std.HashSet String := .ofList
+    (backend.languages.filter (·.name != backend.lang) |>.flatMap (·.modules)).toList
   let partialScope := !scan.scope.contains "."
   let reaches := fun (mod : String) => Id.run do
     let mut pending := #[mod]
     let mut seen : Std.HashSet String := {}
     let mut found := #[]
     let mut foreign := false
+    let mut other := false
     while let some next := pending.back? do
       pending := pending.pop
       if seen.contains next then continue
       seen := seen.insert next
+      if ((next.splitOn ".").head?.any otherLanguages.contains) then other := true
       if outputs.contains next then found := found.push next
       else if ((next.splitOn ".").head?.any modelRoots.contains) then foreign := true
       pending := pending ++ (proofImports[next]?.getD #[])
-    return (found, foreign)
+    return (found, foreign, other)
   let mut failedSources := #[]
   for (mod, _, text) in proofs do
-    let (targets, foreign) := reaches mod
-    if partialScope && foreign then continue
+    let (targets, foreign, other) := reaches mod
+    if other || (partialScope && foreign) then continue
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue
@@ -284,7 +293,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     let t := translated[f.id]?
     let error := errors[f.id]?
     if let some e := error then
-      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: unextracted {f.id}: {e.message}"
+      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: error: unextracted {f.id}: {e.message}"
     let mut obligations := #[]
     for label in f.labels.qsort (· < ·) do
       let o : LockObligation := match error with

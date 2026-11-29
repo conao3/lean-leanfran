@@ -20,9 +20,23 @@ expect_status() {
 
 mv "$app/leanfran.toml" "$scratch/leanfran.toml.saved"
 expect_status 254 status
-grep -F 'leanfran.toml not found; create leanfran.toml' "$scratch/diagnostics"
+grep -Fx "leanfran: no leanfran.toml in $app or a directory above it; create one with an [embed.c] table" "$scratch/diagnostics"
+printf 'sources = ["src/*.c"]\n' >"$app/leanfran.toml"
+expect_status 254 status
+grep -Fx "leanfran.toml:1:1: error: move the leanfran settings to leanfran.toml ([embed.c]): 'sources' is 'sources' of [embed.c]" \
+    "$scratch/diagnostics"
+printf '[embed.go]\n' >"$app/leanfran.toml"
+for command in sync check status; do
+    expect_status 254 "$command"
+    grep -Fx "leanfran: no [embed.c] table in $app/leanfran.toml; add one with at least \`sources = [\"src/**/*.c\"]\`" "$scratch/diagnostics"
+done
+test ! -e "$app/.leanfran"
 mv "$scratch/leanfran.toml.saved" "$app/leanfran.toml"
 expect_status 1 status
+status=0
+(cd "$app/src" && "$compiler" status) >"$scratch/all" 2>&1 || status=$?
+test "$status" -eq 1
+cmp "$scratch/all" "$scratch/diagnostics"
 toolchain="$scratch/toolchain"
 mkdir -p "$toolchain/bin"
 sysroot=$(lean --print-prefix)
@@ -162,7 +176,7 @@ JSON
 rm "$app/compile_commands.json"
 expect_status 254 sync
 cp "$app/leanfran.toml" "$scratch/leanfran.toml"
-{ printf 'cflags = ["-Isrc/config"]\n'; cat "$scratch/leanfran.toml"; } >"$app/leanfran.toml"
+{ cat "$scratch/leanfran.toml"; printf 'cflags = ["-Isrc/config"]\n'; } >"$app/leanfran.toml"
 "$compiler" --lang c check --dir "$app"
 cp "$scratch/leanfran.toml" "$app/leanfran.toml"
 cp "$scratch/models.h" "$models"

@@ -16,7 +16,7 @@ Each `[[generate]]` table compiles modules of one Lake package to one language a
 [[generate]]
 lang = "rust"
 lake-dir = "lean"
-out-dir = "src/gen"
+output-dir = "src/gen"
 path = "crate::generated"
 modules = ["Shop.Cart", "Shop.Order"]
 
@@ -26,7 +26,7 @@ modules = ["Shop.Cart", "Shop.Order"]
 [[generate]]
 lang = "python"
 lake-dir = "lean"
-out-dir = "python/shop/gen"
+output-dir = "python/shop/gen"
 path = "shop.gen"
 modules = [
   { name = "Shop.Cart", as = "cart" },
@@ -38,8 +38,8 @@ modules = [
 |---|---|---|
 | `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, or `c` |
 | `lake-dir` | yes | The Lake package that holds the modules |
-| `out-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, and Clojure | The Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix of `out-dir` |
+| `output-dir` | yes | The directory of the generated code |
+| `path` | Rust, Python, Go, PHP, and Clojure | The Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix of `output-dir` |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -53,23 +53,23 @@ An entry of `modules` is one of:
 
 | Language | Default name of a module | Files | Path of the module's types |
 |---|---|---|---|
-| Rust | The module name in snake case, `Shop.Cart` → `shop_cart` | `<out-dir>/<name>.rs` and `<out-dir>/mod.rs`, which declares every module of the table | `<path>::<name>` |
-| Python | The same as Rust | `<out-dir>/<name>.py` | `<path>.<name>` |
-| Go | The last component in lower case, `Shop.Cart` → `cart` | The package `<name>` in `<out-dir>/<name>/` | `<path>/<name>` |
-| TypeScript | Module components separated by slashes, `Shop.Cart` → `Shop/Cart` | `<out-dir>/<name>.ts` | A relative import between the generated files, including the `.ts` extension |
-| PHP | The last component, `Shop.Cart` → `Cart` | PSR-4 classes in `<out-dir>/<name>/` | `<path>\<name>` |
-| Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<out-dir>`, `shop.gen.shop.line-item` → `<out-dir>/shop/gen/shop/line_item.clj` | None: values are maps |
-| C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<out-dir>/<name>/` | None: each module defines its own types |
+| Rust | The module name in snake case, `Shop.Cart` → `shop_cart` | `<output-dir>/<name>.rs` and `<output-dir>/mod.rs`, which declares every module of the table | `<path>::<name>` |
+| Python | The same as Rust | `<output-dir>/<name>.py` | `<path>.<name>` |
+| Go | The last component in lower case, `Shop.Cart` → `cart` | The package `<name>` in `<output-dir>/<name>/` | `<path>/<name>` |
+| TypeScript | Module components separated by slashes, `Shop.Cart` → `Shop/Cart` | `<output-dir>/<name>.ts` | A relative import between the generated files, including the `.ts` extension |
+| PHP | The last component, `Shop.Cart` → `Cart` | PSR-4 classes in `<output-dir>/<name>/` | `<path>\<name>` |
+| Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` | None: values are maps |
+| C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<output-dir>/<name>/` | None: each module defines its own types |
 
-For PHP, map the `path` namespace to `out-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
+For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
-For Clojure, `out-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A Clojure namespace passes structures as maps, so it does not define types and does not need `bind`.
+For Clojure, `output-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A Clojure namespace passes structures as maps, so it does not define types and does not need `bind`.
 
-For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <out-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <out-dir>/<name>`, as described in the [C guide](c-guide.md#generate-and-build). `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
+For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <output-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <output-dir>/<name>`, as described in the [C guide](c-guide.md#generate-and-build). `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
 
 A C module does not share types with the other modules of its table. Its header defines a C type with the module's prefix for each Lean type its functions use, so `Shapes.Point` is `area_shapes_point` in the `area` module and `report_shapes_point` in the `report` module. To pass a value from one module to another, encode it with the first module's `<type>_to_json` and decode it with the second module's `<type>_from_json`. A program can link the libraries of several modules of a package, as long as their prefixes differ and it links each Lean module once: two prefixes of the same Lean module define the same Lean initializer. Initialization of several libraries in one program follows [Call the generated API](c-guide.md#call-the-generated-api).
 
-`leanfran.toml` can also hold the keys of `leanfran --lang c sync` (`sources`, `lean-files`, `cflags`, `out-dir`, and `[[require]]`, described in [Embed Lean in C sources](c-guide.md#embed-lean-in-c-sources)). Write them before the first `[[generate]]` table so that TOML reads them as top-level keys. `leanfran generate` reads only the `[[generate]]` tables, and `sync`, `status`, and `check` read only the top-level keys. Keep the `out-dir` of each `[[generate]]` table out of the `sources` patterns, because `sync` scans every file that they match.
+`leanfran.toml` also holds the settings of `sync`, `check` and `status`: the tables `[check]`, `[[require]]` and `[embed.<language>]`, such as [`[embed.c]`](c-guide.md#embed-lean-in-c-sources). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
 ## Shared types
 
@@ -85,4 +85,4 @@ The summary lists the modules of each Lake package and language in their configu
 
 ## Exit codes
 
-`0` success; `252` a missing or invalid `leanfran.toml`, or invalid parameters; `254` an error in the project, such as a missing `lake-dir`, a failed `lake build`, or a module that cannot be converted; `255` other errors, such as a missing `lake` or a Lake package that uses another Lean version. The modules after a failed one are still generated, and the command exits with the largest code of its languages.
+`0` success; `252` a missing `leanfran.toml`, one without `[[generate]]`, or invalid parameters; `254` an error in the project, such as an invalid `leanfran.toml` (`leanfran.toml:<line>:<column>: error: <message>`), a missing `lake-dir`, a failed `lake build`, or a module that cannot be converted; `255` other errors, such as a missing `lake` or a Lake package that uses another Lean version. The modules after a failed one are still generated, and the command exits with the largest code of its languages.
