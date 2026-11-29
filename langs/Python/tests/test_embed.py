@@ -20,7 +20,7 @@ def project(tmp_path_factory):
     d = tmp_path_factory.mktemp("embed")
     shutil.copytree(ROOT / "tests/embed/pricing", d / "pricing")
     (d / "pyproject.toml").write_text('[project]\nname = "pricing"\nversion = "0"\n')
-    r = run([str(CLI), "--lang", "python", "sync", "--package", "pricing"], d)
+    r = run([str(CLI), "--lang", "python", "sync", "--dir", "pricing"], d)
     assert r.returncode == 0, r.stderr
     return d
 
@@ -108,7 +108,7 @@ def test_lean_error_points_at_python(tmp_path):
     (d / "bad/m.py").write_text(
         'from leanfran import lean\n\nm = lean("m", r"""\ndef f (n : Nat) : Nat := n\n\ntheorem wrong : f 1 = 2 := by rfl\n""")\n'
     )
-    r = run([str(CLI), "--lang", "python", "sync", "--package", "bad"], d)
+    r = run([str(CLI), "--lang", "python", "sync", "--dir", "bad"], d)
     assert r.returncode == 254
     assert "bad/m.py:6:31: error:" in r.stderr, r.stderr
     assert "lean block bad.m:m" in r.stderr
@@ -119,7 +119,7 @@ def test_auto_sync(project, tmp_path):
     shutil.copytree(project, d)
     api = d / "pricing/api.py"
     api.write_text(api.read_text().replace("width {r.width}", "w={r.width}"))
-    env_code = "import os; os.environ['LEANFRAN_PYTHON_AUTO_SYNC']='1'\nfrom pricing.api import report, geometry\nprint(report.describe(geometry.Range(lo=0, hi=2)))"
+    env_code = "import os; os.environ['LEANFRAN_AUTO_SYNC']='1'\nfrom pricing.api import report, geometry\nprint(report.describe(geometry.Range(lo=0, hi=2)))"
     out = check(d, env_code)
     assert out.strip().endswith("[0, 2] w=2")
 

@@ -1,3 +1,4 @@
+import Leanfran.Names
 import Lean
 import LeanPython.EmitPy
 
@@ -20,25 +21,14 @@ def pythonKeywords : List String :=
    "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
    "match", "case", "type"]
 
+open Leanfran (componentString stripName)
+
 def sanitize (s : String) : String := Id.run do
-  let mut out := ""
-  for c in s.toList do
-    out := out ++ match c with
-      | '?' => "_q"
-      | '!' => "_bang"
-      | '\'' => "_prime"
-      | c => if c.isAlphanum || c == '_' then c.toString else "_"
+  let mut out := Leanfran.sanitize s
   if out.isEmpty then return "_"
   if out.front.isDigit then out := "_" ++ out
   if pythonKeywords.contains out then out := out ++ "_"
   return out
-
-def componentString : Name → String
-  | .str _ s => s
-  | .num _ n => toString n
-  | .anonymous => ""
-
-def stripName (strip n : Name) : Name := n.replacePrefix strip .anonymous
 
 /-- Python path (dotted) of a Lean name under the stripped namespace. -/
 def pyPath (strip n : Name) : Array String :=
