@@ -8,14 +8,10 @@ python_dir=$PWD
 cli=$(cd ../.. && pwd)/.lake/build/bin/leanfran
 projects=(samples/*/ samples/steps/*/ tests/embed/)
 
-package_of() {
-    basename "$(find "$1" -mindepth 2 -maxdepth 2 -name __init__.py -not -path '*/_lean/*' | head -1 | xargs dirname)"
-}
-
 before=$(git status --porcelain --untracked-files=all -- samples tests/embed)
 for p in "${projects[@]}"; do
     [ -f "$p/leanfran.manifest.json" ] || continue
-    (cd "$p" && uv run --project "$python_dir" "$cli" --lang python status --dir "$(package_of .)") || {
+    (cd "$p" && uv run --project "$python_dir" "$cli" --lang python status) || {
         echo "test-samples.sh: status of $p failed" >&2
         exit 1
     }
@@ -30,7 +26,7 @@ for s in samples/*/ samples/steps/*/; do
     [ -f "$s/expected.txt" ] || continue
     LEANFRAN_CLI=$cli samples/run.sh "$s"
 done
-(cd tests/embed && uv run --project "$python_dir" "$cli" --lang python sync --dir pricing 2>/dev/null)
+(cd tests/embed && uv run --project "$python_dir" "$cli" --lang python sync 2>/dev/null)
 git diff --exit-code -- samples tests/embed
 for p in "${projects[@]}"; do
     [ -f "$p/pyproject.toml" ] || continue

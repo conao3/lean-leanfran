@@ -8,13 +8,13 @@ use Conao3\Leanfran\Lean;
 use RuntimeException;
 use stdClass;
 
-/** The Composer configuration and dependency graph of Lean blocks. */
+/** The sources and dependency graph of Lean blocks. */
 final class Project
 {
     /**
      * @param array<string, Block> $blocks
      * @param list<string> $sources
-     * @param list<stdClass> $requirements
+     * @param list<string> $dirs
      * @param array<string, array<string, string>> $models
      * @param array<string, string> $hashes
      */
@@ -22,43 +22,21 @@ final class Project
         public readonly string $root,
         public readonly array $blocks,
         public readonly array $sources,
-        public readonly array $requirements,
+        public readonly array $dirs,
         public readonly array $models,
         private array $hashes = [],
     ) {}
 
-    /** Loads the Composer project and scans its configured PHP directories. */
-    public static function load(string $dir): self
+    /** Scans the directories of the `[embed.php]` table, or those of `autoload.psr-4` without `paths`. */
+    public static function load(string $dir, stdClass $config): self
     {
-        $root = realpath($dir);
-        if ($root === false || !is_file("$root/composer.json")) {
-            throw new RuntimeException("no composer.json in $dir");
-        }
-        $composer = Files::json("$root/composer.json");
-        if (!$composer instanceof stdClass) {
-            throw new RuntimeException("$root/composer.json: expected an object");
-        }
-        $extra = self::object($composer->extra ?? new stdClass(), 'extra');
-        $config = self::object($extra->leanfran ?? new stdClass(), 'extra.leanfran');
-        $autoload = self::object($composer->autoload ?? new stdClass(), 'autoload');
-        $psr = self::object($autoload->{'psr-4'} ?? new stdClass(), 'autoload.psr-4');
-        $paths = [];
-        if (property_exists($config, 'paths')) {
-            array_push($paths, ...self::paths($config->paths, 'extra.leanfran.paths'));
-        } else {
-            foreach (get_object_vars($psr) as $value) {
-                array_push($paths, ...is_string($value) ? [$value] : self::paths($value, 'autoload.psr-4'));
-            }
-        }
-        $require = $config->require ?? [];
-        if (!is_array($require) || !array_is_list($require)) {
-            throw new RuntimeException('composer.json: extra.leanfran.require must be a list of Lake requirements');
-        }
-        $requirements = [];
-        foreach ($require as $item) {
-            $requirements[] = self::object($item, 'extra.leanfran.require entry');
-        }
+        $root = self::root($dir);
+        $explicit = $config->paths ?? null;
+        $field = $explicit === null ? 'composer.json: autoload.psr-4' : 'leanfran.toml: [embed.php] paths';
+        $paths = $explicit === null ? self::autoloaded($root) : self::paths($explicit, $field);
         $files = [];
+        $dirs = [];
+        self::settings("$root/composer.json", 'composer.json');
         foreach ($paths as $path) {
             $candidate = str_starts_with($path, '/') ? $path : "$root/$path";
             $resolved = realpath($candidate);
@@ -66,14 +44,83 @@ final class Project
                 continue;
             }
             if ($resolved === false || !is_dir($resolved) || !str_starts_with("$resolved/", "$root/")) {
-                throw new RuntimeException("composer.json: scan path must be a directory in the package: $path");
+                throw new RuntimeException("$field must contain directories in the project: $path");
             }
+            for ($parent = $resolved; $parent !== $root; $parent = dirname($parent)) {
+                self::settings("$parent/composer.json", substr($parent, strlen($root) + 1) . '/composer.json');
+            }
+            $dirs[] = $resolved;
             foreach (Files::walk($resolved) as $from) {
                 if (str_ends_with($from, '.php')) {
                     $files[$from] = true;
                 }
             }
         }
+        return self::build($root, $files, $dirs);
+    }
+
+    /**
+     * Reads the files that the last `sync` found a block in, and one more file.
+     *
+     * @param list<string> $sources
+     */
+    public static function fromSources(string $root, array $sources, string $file): self
+    {
+        $root = self::root($root);
+        $files = [];
+        foreach ($sources as $source) {
+            if (is_file("$root/$source")) {
+                $files["$root/$source"] = true;
+            }
+        }
+        $resolved = realpath($file);
+        if ($resolved === false || !str_starts_with($resolved, "$root/")) {
+            throw new RuntimeException("$file is outside the project $root");
+        }
+        $files[$resolved] = true;
+        return self::build($root, $files, []);
+    }
+
+    private static function root(string $dir): string
+    {
+        $root = realpath($dir);
+        if ($root === false) {
+            throw new RuntimeException("not a directory: $dir");
+        }
+        return $root;
+    }
+
+    /** @return list<string> */
+    private static function autoloaded(string $root): array
+    {
+        if (!is_file("$root/composer.json")) {
+            throw new RuntimeException("no composer.json in $root; set paths of [embed.php] in leanfran.toml");
+        }
+        $composer = self::object(Files::json("$root/composer.json"), 'the file');
+        $autoload = self::object($composer->autoload ?? new stdClass(), 'autoload');
+        $psr = self::object($autoload->{'psr-4'} ?? new stdClass(), 'autoload.psr-4');
+        $paths = [];
+        foreach (get_object_vars($psr) as $value) {
+            array_push($paths, ...is_string($value) ? [$value] : self::paths($value, 'composer.json: autoload.psr-4'));
+        }
+        return $paths;
+    }
+
+    private static function settings(string $file, string $name): void
+    {
+        $composer = is_file($file) ? Files::json($file) : null;
+        $extra = $composer instanceof stdClass ? $composer->extra ?? null : null;
+        if ($extra instanceof stdClass && property_exists($extra, 'leanfran')) {
+            throw new RuntimeException("$name: move the leanfran settings to leanfran.toml ([embed.php])");
+        }
+    }
+
+    /**
+     * @param array<string, true> $files
+     * @param list<string> $dirs
+     */
+    private static function build(string $root, array $files, array $dirs): self
+    {
         ksort($files, SORT_STRING);
         $blocks = [];
         $outputs = [];
@@ -104,7 +151,7 @@ final class Project
         foreach ($blocks as $key => $block) {
             $models[$key] = $block->models === [] ? [] : ($collector ??= new Models($root))->block($block);
         }
-        $project = new self($root, $blocks, $sources, $requirements, $models);
+        $project = new self($root, $blocks, $sources, $dirs, $models);
         foreach ($blocks as $block) {
             $project->hash($block, []);
         }
@@ -183,32 +230,21 @@ final class Project
                 'facade' => 'Functions',
                 'facade_kind' => 'trait',
             ],
-            'require' => self::canonical($this->requirements),
             'generator_version' => Lean::GENERATOR_VERSION,
             'lean-toolchain' => 'leanprover/lean4:v' . Lean::LEAN_VERSION,
         ], JSON_THROW_ON_ERROR));
     }
 
-    private static function canonical(mixed $value): mixed
-    {
-        if ($value instanceof stdClass) {
-            $fields = get_object_vars($value);
-            ksort($fields, SORT_STRING);
-            return (object) array_map(self::canonical(...), $fields);
-        }
-        return is_array($value) ? array_map(self::canonical(...), $value) : $value;
-    }
-
     /** @return list<string> */
-    public static function paths(mixed $value, string $field): array
+    private static function paths(mixed $value, string $field): array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new RuntimeException("composer.json: $field must be a list of paths");
+            throw new RuntimeException("$field must be a list of paths");
         }
         $paths = [];
         foreach ($value as $path) {
             if (!is_string($path) || str_contains($path, "\0")) {
-                throw new RuntimeException("composer.json: $field must contain paths");
+                throw new RuntimeException("$field must contain paths");
             }
             $paths[] = $path;
         }

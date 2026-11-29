@@ -50,7 +50,7 @@ export function restock(stock: readonly Item[], name: string, n: Nat): Item[] {
   return out
 }
 
-model(restock, { ensures: { sameLength: spec.sameLength, grows: spec.grows } })
+model(restock, { ensures: { same_length: spec.sameLength, grows: spec.grows } })
 
 export function discard(stock: readonly Item[], kind: Kind): Item[] {
   return stock.filter((i) => i.kind !== kind)

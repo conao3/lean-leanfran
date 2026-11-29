@@ -4,16 +4,16 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "10/4.35.0",
+        "compiler": "11/4.35.0",
         "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
         "host": "",
-        "proofs": "7808b05be7010dcea109b7998f592f4fceb791705cf6a5143765427dcf57cbd3"
+        "proofs": "11c5e7d644fef9374cb172c5de981b3917745a54cdc46752ea64e1c1d2ac049d"
       },
       "functions": [
         {
           "id": "src/sums.ts:sumAbs",
           "source": "src/sums.ts",
-          "hash": "8d642026abc10cf82ad91548ab8fc189bd10100f7cab8acbdcf8d04ccec6178f",
+          "hash": "fec4eeada254a62d1e643f8b60a4a194338ff8f80784b4bfb292bc017f859b53",
           "model": "LeanTsModel.sums.sumAbs",
           "dependencies": [],
           "obligations": [
@@ -30,7 +30,7 @@
         {
           "id": "src/sums.ts:sumOdd",
           "source": "src/sums.ts",
-          "hash": "84b24a7bef6e138341af195fd02cfc9c700f0714f432381675227710ca7264d2",
+          "hash": "043a8e70e360d8e96e3bc8cad101d8886c0c943e52f4eadcef1674eeea981fe2",
           "model": "LeanTsModel.sums.sumOdd",
           "dependencies": [],
           "obligations": [
@@ -42,7 +42,7 @@
               "line": 15
             },
             {
-              "label": "returnsNat",
+              "label": "returns_nat",
               "status": "proved",
               "axioms": ["Quot.sound", "propext"],
               "file": "lean/Proofs/Sums.lean",
