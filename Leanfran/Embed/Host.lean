@@ -6,6 +6,12 @@ namespace Leanfran.Embed.Host
 
 abbrev Launch := Context → IO (Except Failure (String × Array String))
 
+def mismatch (package version install : String) (found : Option String) : Failure :=
+  let installed := match found with
+    | some found => s!"{package} {found} is installed"
+    | none => s!"{package} of an earlier release is installed"
+  .environment s!"{installed}, but this compiler is {version}; install the package of this compiler's release with `{install}`"
+
 def environment (ctx : Context) (version generatorVersion : String) : Array (String × Option String) := #[
   ("LEANFRAN_CLI", some ctx.app.toString), ("LEANFRAN_VERSION", some version),
   ("LEANFRAN_GENERATOR_VERSION", some generatorVersion), ("LEANFRAN_LEAN_VERSION", some Lean.versionString),

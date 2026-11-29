@@ -350,8 +350,17 @@ function option(args: readonly string[], name: string): string | undefined {
   return v === undefined || v.startsWith("--") ? undefined : v
 }
 
+const COMPILER_COMMANDS = ["sync", "check", "status", "generate"]
+
 async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv
+  if (command !== undefined && COMPILER_COMMANDS.includes(command)) {
+    const release = packageVersion()
+    log(
+      `leanfran: the leanfran compiler that ran this package is older than the npm package leanfran ${release}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v${release}#leanfran'`,
+    )
+    return 255
+  }
   const root = option(rest, "--root")
   if ((command !== "scan" && command !== "translate") || root === undefined) {
     process.stderr.write(USAGE)

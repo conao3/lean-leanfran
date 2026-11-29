@@ -17,14 +17,21 @@ def lakefile : String :=
 
 def python : String := "python3"
 
-def launch : Host.Launch := fun ctx => do
+def probeScript : String :=
+  "import importlib.metadata\ntry:\n    print(importlib.metadata.version('leanfran'), flush=True)\n" ++
+  "except importlib.metadata.PackageNotFoundError:\n    pass\nimport leanfran.cli\n"
+
+def launch (version : String) : Host.Launch := fun ctx => do
   let install := s!"run leanfran in the environment of the project, for example `uv run leanfran --lang python sync --package <dir>`"
   let probe : IO.Process.SpawnArgs := {
-    cmd := python, args := #["-c", "import leanfran.cli"], cwd := some ctx.root
+    cmd := python, args := #["-c", probeScript], cwd := some ctx.root
     env := #[("PYTHONDONTWRITEBYTECODE", some "1")]}
   match ← (IO.Process.output probe).toBaseIO with
   | .error _ => return .error (.environment s!"`{python}` is not on PATH; {install}")
   | .ok out =>
+    let found := out.stdout.trimAscii.toString
+    unless found.isEmpty || found == version do
+      return .error (Host.mismatch "the Python package leanfran" version s!"uv add leanfran=={version}" found)
     unless out.exitCode == 0 do
       return .error (.environment s!"{python} cannot import the Python package `leanfran`; {install}")
     return .ok (python, #["-m", "leanfran.cli"])
@@ -47,8 +54,8 @@ def projectRoot (dir : FilePath) : IO (Except Failure FilePath) := do
 def backend (version generatorVersion : String) : Backend := {
   lang := "python", generatorVersion, dirOption := "--package", dirRequired := true, State := Unit
   root := projectRoot
-  scan := Host.scan launch version generatorVersion
-  translate := Host.translate launch version generatorVersion
+  scan := Host.scan (launch version) version generatorVersion
+  translate := Host.translate (launch version) version generatorVersion
   lakefile
   supportFiles := #[{path := "LeanPythonLib.lean", text := "import LeanPythonLib.Py\n"},
     {path := "LeanPythonLib/Py.lean", text := pyLibSource}]
