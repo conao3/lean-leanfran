@@ -29,7 +29,7 @@ theorem double_eq (n : Nat) : double n = 2 * n := by
 Generate the Python modules:
 
 ```sh
-uv run leanfran --lang python sync --package src/myapp
+uv run leanfran --lang python sync --dir src/myapp
 ```
 
 Then call the function from your application:
@@ -40,7 +40,7 @@ from myapp.arith import arith
 assert arith.double(21) == 42
 ```
 
-Commit `src/myapp/_lean/` and `leanfran.manifest.json` with your package. `sync` writes `.leanfran/.gitignore`, which keeps its workspace out of git. Run sync again when you change a Lean block, and run `uv run leanfran --lang python status --package src/myapp` in CI to check that the committed files are up to date.
+Commit `src/myapp/_lean/` and `leanfran.manifest.json` with your package. `sync` writes `.leanfran/.gitignore`, which keeps its workspace out of git. Run sync again when you change a Lean block, and run `uv run leanfran --lang python status --dir src/myapp` in CI to check that the committed files are up to date.
 
 ## Next steps
 

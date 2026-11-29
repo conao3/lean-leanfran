@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#python -c make check`.
 
-.PHONY: build gen-externs test test-generate samples format format-check bench check
+.PHONY: build gen-externs test test-generate check-cli samples format format-check bench check
 
 build:
 	lake --dir ../.. build leanfran
@@ -18,6 +18,9 @@ test: build
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran python
 
+check-cli: build
+	../../maint/test-host.sh ../../.lake/build/bin/leanfran python
+
 # Check the committed samples with status, then sync, run and compare every sample.
 samples: build
 	../../maint/Python/test-samples.sh
@@ -31,4 +34,4 @@ format-check:
 bench: build
 	uv run python samples/bench/bench.py
 
-check: format-check test samples test-generate
+check: format-check test samples test-generate check-cli
