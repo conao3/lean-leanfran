@@ -5,14 +5,15 @@ Generate a C API for Lean 4 definitions in a Lake workspace. Link the generated 
 Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'`. To build from a clone, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Run the following commands from the Lake workspace that contains your Lean code.
 
 ```sh
-leanfran --lang c generate --module-name Pricing.Core --roots Pricing.total --out-dir out
-leanfran --lang c build --out-dir out
+lake build Pricing.Core
+lake env leanfran --lang c module generate --module-name Pricing.Core --roots Pricing.total --output-dir out
+lake env leanfran --lang c build --output-dir out
 cc main.c $(pkg-config --cflags --libs out/core.pc) -o main
 ```
 
-Run the generator and build commands through `lake env` when your Lake installation supplies custom compiler or archiver settings.
+`lake env` gives `module generate` the search path of the built modules. `build` uses the Lake workspace of the working directory.
 
-The module must belong to a Lake library. With no `--roots`, the generator selects supported public definitions declared by the module. Pass a comma-separated list of fully qualified names to select specific definitions. The C prefix defaults to the last component of the module name in snake case. Use `--prefix` to set it explicitly.
+The module must belong to a Lake library. With no `--roots`, the generator selects supported public definitions declared by the module. Pass fully qualified names separated by spaces to select specific definitions. The C prefix defaults to the last component of the module name in snake case. Use `--prefix` to set it explicitly.
 
 Generation rejects exported definitions that depend on `sorryAx` and prints the import chain when the module uses the Lean compiler. Use `--allow-sorry` to turn the first check into a warning and `--allow-lean-import` to link the compiler. See `core.externs.txt` for external C symbols to supply and `core.implemented-by.txt` for Lean declarations that use a different native implementation.
 

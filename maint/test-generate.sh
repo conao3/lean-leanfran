@@ -74,7 +74,7 @@ elif [[ $lang == php ]]; then
 fi
 [[ $modules == "$expected" ]] || fail "expected summary order '$expected', found '$modules'"
 if [[ $lang == c ]]; then
-    grep -Fq "skipping 'Shapes.Unsupported.run'" generate.err || fail 'unsupported declaration missing from the warnings'
+    grep -Fq '"name":"Shapes.Unsupported.run"' summary.json || fail 'unsupported declaration missing from skipped'
 elif [[ $lang != clojure ]]; then
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
@@ -142,10 +142,10 @@ DEPS
             fail 'area.h does not define its Shapes.Point'
         grep -Fq 'struct LF_LEAN("Shapes.Packet") report_shapes_packet_shapes_status' c/generated/report/report.h ||
             fail 'report.h does not define its Shapes.Packet Shapes.Status'
-        "$leanfran" --lang c generate --module-name Shapes.Area --out-dir compare/area
-        diff -r compare/area c/generated/area || fail 'c/generated/area differs from leanfran --lang c generate'
+        lake env "$leanfran" --lang c module generate --module-name Shapes.Area --output-dir compare/area > /dev/null
+        diff -r compare/area c/generated/area || fail 'c/generated/area differs from module generate'
         for dir in c/external/* c/generated/*; do
-            "$leanfran" --lang c build --out-dir "$dir" > /dev/null
+            "$leanfran" --lang c build --output-dir "$dir" > /dev/null
         done
         "$leanfran" --lang c sync > /dev/null
         "$leanfran" --lang c status

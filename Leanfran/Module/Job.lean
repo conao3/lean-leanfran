@@ -31,12 +31,16 @@ structure Job (α : Type) extends Common where
   data : α
 
 structure Shape where
+  namespaces : Bool := true
+  path : Bool := true
   outputFile : Bool := true
   outputDir : Bool := false
   typeModules : Bool := true
 
 def Shape.keys (shape : Shape) : Array String :=
-  #["module", "roots", "namespace", "path", "type_group"] ++
+  #["module", "roots", "type_group"] ++
+    (if shape.namespaces then #["namespace"] else #[]) ++
+    (if shape.path then #["path"] else #[]) ++
     (if shape.outputFile then #["output_file"] else #[]) ++
     (if shape.outputDir then #["output_dir"] else #[]) ++
     (if shape.typeModules then #["type_modules"] else #[])

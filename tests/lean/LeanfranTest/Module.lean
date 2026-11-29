@@ -74,6 +74,10 @@ def fullJob : Common := {
 #guard ((jobs full).toOption.getD #[]).map (·.toCommon) == #[fullJob]
 #guard ((jobs full).toOption.getD #[]).map (·.data) == #[3]
 #guard ((jobs (Json.arr #[fullJob.json [("level", toJson 5)]]).compress).toOption.getD #[]).map (·.toCommon) == #[fullJob]
+#guard failures {namespaces := false} "[{\"module\": \"A\", \"output_file\": \"a\", \"namespace\": \"A\"}]" ==
+  "job 1: unknown key 'namespace'"
+#guard failures {path := false} "[{\"module\": \"A\", \"output_file\": \"a\", \"path\": \"p\"}]" ==
+  "job 1: unknown key 'path'"
 #guard ((jobs "[{\"module\": \"A\", \"output_file\": \"a\"}]").toOption.getD #[]).map (·.toCommon) ==
   #[{module := `A, output? := some (.file "a")}]
 #guard ({module := `A, output? := some (.file "a")} : Common).json.compress ==

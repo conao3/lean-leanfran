@@ -34,8 +34,8 @@ LAKE
 
 cd "$project"
 lake build FixtureTypes LeanCLib
-"$compiler" --lang c generate --module-name FixtureTypes --roots Geo.norm1,Geo.paint,Geo.shade --prefix shapes \
-    --out-dir "$scratch/shapes"
+lake env "$compiler" --lang c module generate --module-name FixtureTypes --roots Geo.norm1 Geo.paint Geo.shade --prefix shapes \
+    --output-dir "$scratch/shapes"
 grep -Fq 'struct LF_LEAN("Geo.Point") shapes_geo_point' "$scratch/shapes/shapes.h"
 grep -Fq 'struct LF_LEAN("Geo.Shape") shapes_geo_shape' "$scratch/shapes/shapes.h"
 
@@ -145,6 +145,15 @@ while read -r fn line reason; do
         exit 1
     fi
 done <unsupported.txt
+status=0
+printf 'int broken( {\n' >"$scratch/broken.c"
+"$compiler" --lang c translate "$scratch/broken.c" --block broken --out "$scratch/Broken.lean" \
+    >"$scratch/broken.out" 2>"$scratch/broken.err" || status=$?
+test "$status" -eq 254
+grep -Eq '^leanfran: .*/broken\.c: clang exited with 1$' "$scratch/broken.err"
+grep -Eq '/broken\.c:1:[0-9]+: error: ' "$scratch/broken.err"
+test ! -s "$scratch/broken.out"
+test ! -e "$scratch/Broken.lean"
 for fn in out_value byte_restrict union_restrict wide_out float_out bool_out wide_enum wide_struct; do
     grep -Fxq "translated $fn" "$scratch/unsupported.out"
 done

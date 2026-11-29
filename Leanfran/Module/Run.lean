@@ -36,9 +36,10 @@ private def ownOptions (l : Language α) : Array Opt :=
     {name := "--module-name", metavar := "<Name>"
      description := "Lean module to generate from (required unless --batch)."},
     {name := "--roots", arity := .many, metavar := "<Name>"
-     description := "Definitions to generate (default: the public definitions of the module)."},
+     description := "Definitions to generate (default: the public definitions of the module)."}] ++
+  when l.shape.namespaces
     {name := "--namespace", metavar := "<Name>"
-     description := "Lean namespace removed from the public names (default: the module name)."}] ++
+     description := "Lean namespace removed from the public names (default: the module name)."} ++
   l.pathOption?.toArray ++
   when l.shape.outputFile
     {name := "--output-file", metavar := "<path>"
