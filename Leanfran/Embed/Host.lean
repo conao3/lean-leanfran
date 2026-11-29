@@ -15,7 +15,7 @@ def mismatch (package version install : String) (found : Option String) : Failur
 def environment (ctx : Context) (version generatorVersion : String) : Array (String × Option String) := #[
   ("LEANFRAN_CLI", some ctx.app.toString), ("LEANFRAN_VERSION", some version),
   ("LEANFRAN_GENERATOR_VERSION", some generatorVersion), ("LEANFRAN_LEAN_VERSION", some Lean.versionString),
-  ("LEANFRAN_PYTHON_AUTO_SYNC", some "0"), ("LEANFRAN_AUTO_SYNC", some "0"),
+  ("LEANFRAN_AUTO_SYNC", some "0"),
   ("PYTHONDONTWRITEBYTECODE", some "1")]
 
 def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ctx : Context) (command : String)

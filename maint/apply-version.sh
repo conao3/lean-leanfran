@@ -34,7 +34,7 @@ check_version() {
 }
 
 check_version Leanfran/Version.lean 's/^def version : String := "([^"]*)"$/\1/p'
-for cli in Python/LeanPython PHP/LeanPhp Go/LeanGo; do
+for cli in PHP/LeanPhp Go/LeanGo; do
   check_version "langs/$cli/Cli.lean" 's/^def version : String := "([^"]*)"$/\1/p'
 done
 

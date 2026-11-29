@@ -73,8 +73,8 @@ host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang
 host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
 host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {any}
 host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
-host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
-host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: standard input: {any}	{
+host	scan	stderr	252	leanfran: standard input: expected an object with the string 'root'	{}
 host	scan	stderr	254	leanfran: no package.json in {any}	{"format":1,"root":"."}
 host	translate --help	stdout	0	usage: node node_modules/leanfran/dist/cli.js translate [options]
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
@@ -82,6 +82,6 @@ host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran -
 host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
 host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {any}
 host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
-host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
-host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: standard input: {any}	{
+host	translate	stderr	252	leanfran: standard input: expected an object with the string 'root'	{}
 host	translate	stderr	254	leanfran: no package.json in {any}	{"format":1,"root":"."}

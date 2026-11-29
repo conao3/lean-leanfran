@@ -175,12 +175,8 @@ def commonJob (e : Entry) (m : Module) : Json :=
 def job (e : Entry) (m : Module) : Json :=
   let bind := bindingsOf e m
   let path := target e.lang e.path m.output
-  if #["rust", "typescript", "clojure"].contains e.lang then commonJob e m else
+  if #["rust", "python", "typescript", "clojure"].contains e.lang then commonJob e m else
   Json.mkObj <| [("module", toJson m.name.toString), ("type_group", toJson e.index)] ++ match e.lang with
-  | "python" => [
-      ("python_path", path), ("output_file", (e.outDir / s!"{m.output}.py").toString),
-      ("type_modules", Json.arr (bind.map fun (ns, path) =>
-        Json.mkObj [("namespace", ns.toString), ("module", path)]))]
   | "php" => [
       ("php_namespace", path), ("facade", m.output), ("output_dir", (e.outDir / m.output).toString),
       ("type_modules", Json.arr (bind.map fun (ns, path) =>
@@ -194,7 +190,7 @@ def commonSummaries (stdout : String) : Except String (Array Json) :=
 
 def summariesOf (lang stdout : String) : Except String (Array Json) :=
   match lang with
-  | "rust" | "typescript" | "clojure" => commonSummaries stdout
+  | "rust" | "python" | "typescript" | "clojure" => commonSummaries stdout
   | _ => Json.parse stdout >>= (·.getArr?)
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do
