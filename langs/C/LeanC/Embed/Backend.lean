@@ -33,6 +33,11 @@ structure State where
 private def relative (root path : FilePath) : String :=
   (Leanfran.Embed.relativeTo root path).getD path.toString
 
+private def located (root : FilePath) (message : String) : IO String := do
+  let file :: rest := message.splitOn ":" | return message
+  if rest.isEmpty || file.isEmpty || !(← (root / file).pathExists) then return message
+  return ":".intercalate ((← Leanfran.Embed.display root file) :: rest)
+
 private def outDir (root : FilePath) (config : Config) : String := relative root config.out
 
 private def join (base file : String) : String :=
@@ -66,29 +71,32 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
     let (blocks, sources, verified) ← scan root config
     if let some src := sources[0]? then
       unless ← ClangAst.found do
-        return .error (.environment "" s!"{relative root src.path}:{src.line}:1: error: LF_STRUCT requires clang on PATH")
+        return .error (.environment "" s!"{← Leanfran.Embed.display root src.path.toString}:{src.line}:1: error: LF_STRUCT requires clang on PATH")
     if let some path := verified[0]? then
       unless ← ClangAst.found do
-        return .error (.environment "" s!"{relative root path}: error: LF_MODEL requires clang on PATH")
+        return .error (.environment "" s!"{← Leanfran.Embed.display root path.toString}: error: LF_MODEL requires clang on PATH")
     let models ← readModels root config blocks sources
     let functions ← (discoverModels root config blocks verified models.source config.out).toBaseIO
+    let functions ← match functions with
+      | .ok models => pure (.ok models)
+      | .error error => Except.error <$> located root (toString error)
     let out := outDir root config
     let mut converted := #[]
     for block in blocks do
-      let deps := block.imports.map Block.moduleName
+      let deps := block.uses.map Block.moduleName
       let deps := if models.blocks.contains block.name then deps.push "LeanfranModels" else deps
-      let hash ← Leanfran.Embed.sha256 (Json.compress (toJson (block.imports, block.source)))
+      let hash ← Leanfran.Embed.sha256 (Json.compress (toJson (block.uses, block.source)))
       let entry : Leanfran.Embed.Block := {
         name := block.name, module := Block.moduleName block.name, path := s!"LeanfranBlocks/{block.name}.lean"
         prelude := imports deps, text := block.source, postlude := "", map := lineMap block
-        origin := {file := block.file.toString, line := block.line, column := 1}, uses := block.imports
+        origin := {file := block.file.toString, line := block.line, column := 1}, uses := block.uses
         hash, job := Json.mkObj [], output := .dir out}
       converted := converted.push entry
     let mut inputs := #[models.source]
     for path in models.inputs do
       inputs := inputs.push s!"{relative root path}:{← Leanfran.Embed.sha256 (← IO.FS.readFile path)}"
     let built ← IO.mkRef none
-    let state : State := {config, blocks, models, verified, functions := functions.mapError toString, built}
+    let state : State := {config, blocks, models, verified, functions, built}
     let modelHash ← Leanfran.Embed.sha256 (Json.compress (toJson inputs))
     let stray ← oldOutputs root config
     let scan : Leanfran.Embed.Scan := {
@@ -101,12 +109,12 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
         origin := {file := m.file.toString, line := m.line, column := m.column}}
       functionsError := match functions with
         | .ok _ => none
-        | .error error => some {file := "", line := 0, column := 0, message := toString error}}
+        | .error error => some {file := "", line := 0, column := 0, message := error}}
     return .ok (scan, state)
   catch error =>
-    return .error (Leanfran.Embed.Diagnostics.failure 254 (toString error))
+    return .error (Leanfran.Embed.Diagnostics.failure 254 (← located root (toString error)))
 
-private unsafe def generateProject (ctx : Leanfran.Embed.Context) (state : State) (scan : Leanfran.Embed.Scan)
+private unsafe def generateProject (generatorVersion : String) (ctx : Leanfran.Embed.Context) (state : State) (scan : Leanfran.Embed.Scan)
     (_ : Array Leanfran.Embed.Block) : IO (Except Leanfran.Embed.Failure (Array Leanfran.Embed.Generated)) := do
   let stage ← Leanfran.Embed.Batch.stageDir ctx
   let scratch := stage / "build"
@@ -114,10 +122,11 @@ private unsafe def generateProject (ctx : Leanfran.Embed.Context) (state : State
   let lake := fun (args : Array String) => ExceptT.mk (Leanfran.Embed.Workspace.runLake ctx .codePoint scan args)
   let action : ExceptT Leanfran.Embed.Failure IO (Array Leanfran.Embed.Generated) := do
     let config := state.config
-    let (exports, types) ← buildProject ctx.workspace state.blocks state.models scratch output config.out lake
+    let (exports, types) ← buildProject generatorVersion ctx.root ctx.workspace state.blocks state.models scratch output config.out lake
     let written ←
-      (writeModelTest ctx.root scratch output config.out config state.blocks state.models state.verified exports types).toBaseIO
-    if let .error error := written then throw (Leanfran.Embed.Diagnostics.failure 254 (toString error))
+      (writeModelTest generatorVersion ctx.root scratch output config.out config state.blocks state.models state.verified exports types).toBaseIO
+    if let .error error := written then
+      throw (Leanfran.Embed.Diagnostics.failure 254 (← located ctx.root (toString error)))
     state.built.set (some {stage := output, files := ← Leanfran.Embed.Batch.filesUnder output})
     return state.blocks.map fun block => {block := block.name, stage := output, files := #[s!"{block.name}.h"]}
   try action.run
@@ -147,8 +156,8 @@ unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
   State, projectFile? := none, ready, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."
-  generatedHeaders := #["#ifndef LEANFRAN_", "Name: leanfran", "LEANFRAN_CFLAGS := ", "if(NOT TARGET leanfran::leanfran)"]
+  generatedHeaders := #["/* Code generated by leanfran --lang c ", "# Code generated by leanfran --lang c "]
   columnUnit := .codePoint
-  generate := generateProject, supportModules := fun _ _ => #[], extraOutputs}
+  generate := generateProject generatorVersion, supportModules := fun _ _ => #[], extraOutputs}
 
 end LeanC.Embed

@@ -215,7 +215,7 @@ private def testFunction (m : ModelFunction) (fn : Verify.Function) (blocks : Ar
     | .length _ => pure ()
     | .out => throw "out parameters are not generated"
   let mut headers := #[]
-  let display := s!"{m.block}.{m.name}"
+  let display := m.id
   let argName := fun (p : Param) => s!"lf_arg_{p.name}"
   let call := fun (block symbol : String) (extra : Array String) (out : String) =>
     let args := inputs.map fun i =>
@@ -323,7 +323,7 @@ def modelTest (models : Array ModelFunction) (allBlocks : Array Block)
   let mut calls := ""
   let mut headers : Array String := #[]
   for m in models do
-    let display := if m.block.isEmpty then m.name else s!"{m.block}.{m.name}"
+    let display := m.id
     let blocks := if m.block.isEmpty then #[] else
       (m.block :: (allBlocks.filter (·.name != m.block) |>.toList.map (·.name))).toArray
     let result : Except String _ := do

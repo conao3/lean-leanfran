@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* leanfran:lean invoice
-imports: catalog, limits
+uses: catalog, limits
 def invoicePrice (quantity : UInt32) : UInt32 := quantity * basePrice +
 minimumPrice
 
