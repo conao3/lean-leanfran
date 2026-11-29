@@ -20,20 +20,17 @@ const LeanVersion = "4.35.0"
 
 const (
 	runtimePath  = "github.com/conao3/leanfran-go"
-	configName   = "leanfran.config.json"
+	settingsName = "leanfran.toml"
+	oldSettings  = "leanfran.config.json"
 	manifestName = "leanfran.json"
 )
 
-type config struct {
-	Paths   []string         `json:"paths"`
-	Require []map[string]any `json:"require"`
-}
-
 type project struct {
 	root, module string
+	moduleDir    string
 	generator    string
 	lean         string
-	config       config
+	paths        []string
 	blocks       map[string]*block
 	packages     map[string]*goPackage
 	dirs         []string
@@ -68,44 +65,76 @@ func command(dir, name string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-func loadProject(root string, versions Versions) (*project, error) {
-	root, err := filepath.Abs(root)
+func pathError(format string, args ...any) error {
+	return fmt.Errorf("%s [embed.go] paths: %s", settingsName, fmt.Sprintf(format, args...))
+}
+
+func moduleRoot(dir string) string {
+	for {
+		if info, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil && !info.IsDir() {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
+func loadProject(input Input, versions Versions) (*project, error) {
+	root, err := filepath.EvalSymlinks(input.Root)
 	if err != nil {
 		return nil, err
 	}
-	cmd := command(root, "go", "list", "-m", "-json")
+	names := input.Config.Paths
+	if len(names) == 0 {
+		names = []string{"."}
+	}
+	var paths []string
+	for _, name := range names {
+		dir, err := resolveWithin(root, name)
+		if err != nil {
+			return nil, pathError("%v", err)
+		}
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			return nil, pathError("expected a directory: %s", name)
+		}
+		paths = append(paths, dir)
+	}
+	cmd := command(paths[0], "go", "list", "-m", "-json")
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	data, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("find Go module at %s: %w", root, processError(err))
+		return nil, fmt.Errorf("find Go module at %s: %w", paths[0], processError(err))
 	}
 	var module struct{ Path, Dir string }
 	if err := json.Unmarshal(data, &module); err != nil {
 		return nil, err
 	}
 	if module.Path == "" || module.Dir == "" {
-		return nil, fmt.Errorf("%s is outside a Go module", root)
+		return nil, fmt.Errorf("%s is outside a Go module", paths[0])
 	}
-	root, err = filepath.EvalSymlinks(module.Dir)
+	moduleDir, err := filepath.EvalSymlinks(module.Dir)
 	if err != nil {
 		return nil, err
 	}
+	for i, dir := range paths {
+		if moduleRoot(dir) != moduleDir {
+			return nil, pathError("%s and %s are in different Go modules", names[0], names[i])
+		}
+	}
 	p := &project{
-		root: root, module: module.Path, generator: versions.Generator, lean: versions.Lean,
+		root: root, module: module.Path, moduleDir: moduleDir, paths: paths, generator: versions.Generator, lean: versions.Lean,
 		blocks: make(map[string]*block), packages: make(map[string]*goPackage),
 	}
-	if data, err := os.ReadFile(filepath.Join(root, configName)); err == nil {
-		dec := json.NewDecoder(strings.NewReader(string(data)))
-		dec.DisallowUnknownFields()
-		dec.UseNumber()
-		if err := dec.Decode(&p.config); err != nil {
-			return nil, fmt.Errorf("%s: invalid configuration: %w", configName, err)
+	for _, dir := range []string{root, moduleDir} {
+		path := filepath.Join(dir, oldSettings)
+		if _, err := os.Lstat(path); err == nil {
+			return nil, fmt.Errorf("%s: move the leanfran settings to %s ([embed.go])", p.relative(path), settingsName)
+		} else if !os.IsNotExist(err) {
+			return nil, err
 		}
-		if !json.Valid(data) {
-			return nil, fmt.Errorf("%s: trailing configuration data", configName)
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, err
 	}
 	return p, nil
 }
@@ -168,7 +197,7 @@ func (p *project) order() ([]*block, error) {
 		}
 		values := []any{
 			b.pkg.path, b.pkg.name, b.source.text, b.imports, b.uses, dependencies,
-			b.models, modelSources, p.config, p.lean, p.generator,
+			b.models, modelSources, p.lean, p.generator,
 		}
 		data, err := json.Marshal(values)
 		if err != nil {

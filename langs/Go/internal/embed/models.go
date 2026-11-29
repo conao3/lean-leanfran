@@ -79,7 +79,7 @@ func (i *modelImporter) initBinary(files *token.FileSet) {
 	p := i.p
 	if i.binary == nil {
 		i.binary = importer.ForCompiler(files, "gc", func(path string) (io.ReadCloser, error) {
-			cmd := command(p.root, "go", "list", "-export", "-f", "{{.Export}}", path)
+			cmd := command(p.moduleDir, "go", "list", "-export", "-f", "{{.Export}}", path)
 			cmd.Env = append(os.Environ(), "GOWORK=off")
 			out, err := cmd.Output()
 			if err != nil {

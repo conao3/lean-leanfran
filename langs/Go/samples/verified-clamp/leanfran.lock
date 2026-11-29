@@ -4,9 +4,9 @@
   "languages": {
     "go": {
       "inputs": {
-        "compiler": "14/4.35.0",
+        "compiler": "15/4.35.0",
         "library": "376c0a4e095ba373794c5d5a1c8eb6df1b964b7352e394670abdccc38071212b",
-        "host": "b014752af7925d6f4c984cb3cad0d27fd27297d413396701c8dc1e8c6a7e6683",
+        "host": "d449fc2b8d340b0d7583f0480d27b24e8ebf5e3238f9c9acc9efa55520b302e4",
         "proofs": "20a0666ce4b46b313492987e8e2a725eddd8a451790f6ebc3fe9278f2c32b04a"
       },
       "functions": [
