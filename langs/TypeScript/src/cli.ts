@@ -281,10 +281,10 @@ function strayFiles(pkg: Package, expected: ReadonlySet<string>): string[] {
 function jobOf(pkg: Package, b: Block): Json {
   return {
     namespace: b.leanModule.join("."),
-    type_modules: b.uses.map((u) => {
-      const used = resolveUse(pkg, b, u)
-      return { namespace: used.leanModule.join("."), target: specifier(b.outFile, used.outFile) }
-    }),
+    type_modules: [...new Set(b.uses.map((u) => resolveUse(pkg, b, u)))].map((used) => ({
+      namespace: used.leanModule.join("."),
+      target: specifier(b.outFile, used.outFile),
+    })),
     model_modules: b.models.map((m) => ({
       namespace: [...modelsModule(b), m.name].join("."),
       key: `${b.fnv}:${m.name}`,

@@ -173,6 +173,20 @@ describe("leanfran --lang typescript sync", () => {
     expect(report).toContain("export function boxArea(b: $x0.Box): bigint")
   })
 
+  test(
+    "a block can list the block it uses twice",
+    () => {
+      const dir = copyProject(FIXTURE, "use-twice")
+      edit(
+        join(dir, "src/report.ts"),
+        'uses: ["./geometry.ts:geometry"]',
+        'uses: ["./geometry.ts:geometry", "./geometry.ts:geometry"]',
+      )
+      expect(sync(dir).status).toBe(0)
+    },
+    TIMEOUT,
+  )
+
   test("a model becomes a Lean structure whose constraints are proof fields", () => {
     const models = readFileSync(
       join(app, ".leanfran/typescript/workspace/LeanTsModels/pricing.lean"),
