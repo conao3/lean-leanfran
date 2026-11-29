@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "6/4.35.0",
+      "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
       "support": "",
@@ -11,7 +11,7 @@
         {
           "name": "step01.code:m",
           "source": "step01/code.py",
-          "hash": "900d7a78aa86aeac25a8e53436c65114dd12005f2a7779cd4c46d3b8615e823b",
+          "hash": "30a58bdfd8774406ed5a0a978bb79e4d80eed4c740a52484b22231dca6261276",
           "files": ["step01/_lean/step01__code__m.py"]
         }
       ],

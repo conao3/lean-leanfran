@@ -63,7 +63,7 @@ theorem double_eq (n : Nat) : double n = 2 * n := by
 Generate the module and call it as Python:
 
 ```console
-$ uv run leanfran --lang python sync --dir src/myapp
+$ uv run leanfran --lang python sync
 info: leanfran-python-workspace: no previous manifest, creating one from scratch
 ✔ [2/6] Built LeanPythonEmbed.myapp.arith.arith (236ms)
 ✔ [3/6] Built LeanPythonModels (204ms)
@@ -77,7 +77,7 @@ $ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
 Change the theorem to `double n = 3 * n` and generation stops at the proof:
 
 ```console
-$ uv run leanfran --lang python sync --dir src/myapp
+$ uv run leanfran --lang python sync
 ✖ [4/6] Building LeanPythonEmbed.myapp.arith.arith (200ms)
 src/myapp/arith.py:8:18: error: (lean block myapp.arith:arith, Lean 5:17) omega could not prove the goal:
 a possible counterexample may satisfy the constraints
@@ -143,7 +143,7 @@ In Python, TypeScript, PHP, Go, and C, Lean blocks live in your source files. Th
 
 `leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for every `[embed.<language>]` table of `leanfran.toml` in their order, and exit with the largest code. `[embed.rust]` runs `cargo leanfran check` and `cargo leanfran status`.
 
-`--dir <dir>` selects the project directory, which is the package directory in Python, and defaults to the working directory. The project root is the nearest directory from there upwards with `leanfran.toml`, or else with the project file of the language (`pyproject.toml`, `package.json`, `composer.json`, or `go.mod`). `leanfran --lang <language> <command> --help` lists the options of a command. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
+`--dir <dir>` selects the project directory and defaults to the working directory. The project root is the nearest directory from there upwards with `leanfran.toml`, or else with the project file of the language (`pyproject.toml`, `package.json`, `composer.json`, or `go.mod`). `leanfran --lang <language> <command> --help` lists the options of a command. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -184,6 +184,7 @@ The options, commands, environment variables and exit codes of every language fo
 | C library | `build --out-dir <dir>` | `build --output-dir <dir>` |
 | Directory of the generated code in `[[generate]]` | `out-dir` | `output-dir` |
 | C settings of `leanfran.toml` | `sources`, `lean-files`, `cflags` and `out-dir` at the top level | `sources`, `lean-files`, `cflags` and `output-dir` in `[embed.c]` |
+| Python packages of `sync`, `check` and `status` | `--package <dir>` for each package | `paths` in `[embed.python]` of `leanfran.toml`, or the package `src/<name>` or `<name>` of the project name in `pyproject.toml`; a package removed from them loses its generated files |
 | Go package name of `module generate` | `--package <name>` | `--go-package <name>` |
 | Types defined outside the module in Rust | `--type-path <Name>=<path>` | `--type-module <Name>=<path>` |
 | Lean version of the compiler | `--lang go --lean-version` | `--version`, which prints `leanfran <version> (Lean <version>)` with and without `--lang` |

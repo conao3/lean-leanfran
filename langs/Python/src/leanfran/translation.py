@@ -1,6 +1,6 @@
-"""``translate``: the ``@model`` functions of a package as Lean, for ``leanfran --lang python check``.
+"""``translate``: the ``@model`` functions of a project as Lean, for ``leanfran --lang python check``.
 
-The package is imported as usual, after ``sync`` placed its generated modules, so the
+The packages are imported as usual, after ``sync`` placed its generated modules, so the
 specifications are the functions of the generated modules. Every function becomes a definition of
 ``LeanPythonModel.<module>`` with one obligation per label (``<function>.obligation.<label>``); the
 proofs in ``lean/Proofs/`` prove ``<function>.proof.<label>``.
@@ -87,13 +87,13 @@ def calls(tfn, by_name):
     )
 
 
-def translate_package(root, request):
+def translate_project(root, request):
     root = pathlib.Path(root).resolve()
-    pkg_dir = root / request["scan"]["scope"][0]
+    packages = scan.package_dirs(root, request["config"])
     wanted = {f["id"] for f in request["scan"]["functions"]}
     verify.REGISTRY.clear()
-    scan.import_package(root, pkg_dir)
-    specs = [s for s in scan.model_specs(pkg_dir) if s.qualname in wanted]
+    scan.import_packages(root, packages)
+    specs = [s for s in scan.model_specs(packages) if s.qualname in wanted]
 
     by_module = {}
     for s in specs:

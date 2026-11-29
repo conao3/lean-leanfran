@@ -29,7 +29,7 @@ theorem double_eq (n : Nat) : double n = 2 * n := by
 Generate the Python modules:
 
 ```sh
-uv run leanfran --lang python sync --dir src/myapp
+uv run leanfran --lang python sync
 ```
 
 Then call the function from your application:
