@@ -27,7 +27,12 @@ trap 'rm -rf "$work"' EXIT
 case "$lang" in
     python) command=(env PYTHONDONTWRITEBYTECODE=1 uv run -q --project "$root/langs/Python" python -m leanfran.cli) ;;
     typescript) command=(node -- "$root/langs/TypeScript/dist/cli.js") ;;
-    php) command=(php "$root/langs/PHP/bin/leanfran") ;;
+    php)
+        mkdir -p "$work/vendor/conao3"
+        ln -s "$root/langs/PHP" "$work/vendor/conao3/leanfran"
+        printf '<?php\nrequire %s;\n' "'$root/langs/PHP/vendor/autoload.php'" > "$work/vendor/autoload.php"
+        command=(php "$work/vendor/conao3/leanfran/bin/leanfran")
+        ;;
     go)
         (cd "$root/langs/Go" && go build -o "$work/leanfran-go" ./cmd/leanfran-go)
         command=("$work/leanfran-go")

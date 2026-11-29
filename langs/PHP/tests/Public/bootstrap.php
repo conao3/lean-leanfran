@@ -34,7 +34,8 @@ function publicSummary(string $fixture): array
     if ($source === false) {
         throw new RuntimeException('Could not read the generation summary for ' . $fixture);
     }
-    $summary = json_decode($source, true, flags: JSON_THROW_ON_ERROR);
+    $summaries = json_decode($source, true, flags: JSON_THROW_ON_ERROR);
+    $summary = is_array($summaries) && count($summaries) === 1 ? $summaries[0] ?? null : null;
     if (!is_array($summary) || !is_array($summary['files'] ?? null) || !is_array($summary['skipped'] ?? null)) {
         throw new RuntimeException('Expected files and skipped definitions in the generation summary.');
     }
