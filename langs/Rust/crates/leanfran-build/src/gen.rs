@@ -453,7 +453,7 @@ pub fn loop_aliases(
     }
     if let Some((line, col)) = unlabeled(&f.loops) {
         return Err(format!(
-            "{}:{line}:{col}: a loop of the modelled function {} has no label; add one (`'name: for ..`) to name it in Lean",
+            "{}:{line}:{col}: error: a loop of the modelled function {} has no label; add one (`'name: for ..`) to name it in Lean",
             f.file, f.rust
         ));
     }
@@ -483,20 +483,20 @@ pub fn loop_aliases(
         for l in &all {
             let _ = writeln!(lean_tree, "{}{}", "  ".repeat(l.path.len()), l.name);
         }
-        return Err(format!(
-            "{}:{}: the loops of {} do not match its Lean model\n  Rust:\n{rust}  Aeneas:\n{lean_tree}",
-            f.file, f.line, f.rust
-        ));
+        return Err(f.error(format!(
+            "the loops of {} do not match its Lean model\n  Rust:\n{rust}  Aeneas:\n{lean_tree}",
+            f.rust
+        )));
     }
     for (labels, _) in &out {
         if let Some(r) = labels
             .iter()
             .find(|l| RESERVED_LABELS.contains(&l.as_str()))
         {
-            return Err(format!(
-                "{}:{}: the loop label '{r} of {} is reserved; rename it",
-                f.file, f.line, f.rust
-            ));
+            return Err(f.error(format!(
+                "the loop label '{r} of {} is reserved; rename it",
+                f.rust
+            )));
         }
     }
     Ok(out)

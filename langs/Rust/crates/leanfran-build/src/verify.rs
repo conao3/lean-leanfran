@@ -206,6 +206,23 @@ pub fn warnings(states: &[ModelState]) -> Vec<String> {
     out
 }
 
+/// `true` when a function, a function it calls or a spec changed since the extraction.
+pub fn stale(states: &[ModelState]) -> bool {
+    states
+        .iter()
+        .any(|m| m.obligations.iter().any(|o| o.status == "stale"))
+}
+
+/// `true` when a function is not extracted, or an obligation is `failed` or `unextracted`.
+pub fn unmet(states: &[ModelState]) -> bool {
+    states.iter().any(|m| {
+        m.lean.is_empty()
+            || m.obligations
+                .iter()
+                .any(|o| o.status == "failed" || o.status == "unextracted")
+    })
+}
+
 /// The obligations that are not `proved`, as `crate::f: label (state)`.
 pub fn not_proved(states: &[ModelState]) -> Vec<String> {
     let mut out = Vec::new();

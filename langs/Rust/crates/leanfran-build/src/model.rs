@@ -607,9 +607,18 @@ pub struct ModelFn {
     /// Path of the file relative to the crate root.
     pub file: String,
     pub line: usize,
+    pub column: usize,
 }
 
 impl ModelFn {
+    /// The diagnostic `<file>:<line>:<column>: error: <message>` at the name of the function.
+    pub fn error(&self, message: impl std::fmt::Display) -> String {
+        format!(
+            "{}:{}:{}: error: {message}",
+            self.file, self.line, self.column
+        )
+    }
+
     /// The name of the rustdoc file: `<module path>::<Self>::<Trait>::<f>.md` with the module
     /// path of `module_path!()`.
     pub fn doc_file(&self, crate_ident: &str) -> String {
@@ -824,7 +833,7 @@ impl Scanner<'_> {
     fn error(&mut self, span: proc_macro2::Span, msg: impl std::fmt::Display) {
         let at = span.start();
         self.out.errors.push(format!(
-            "{}:{}:{}: {msg}",
+            "{}:{}:{}: error: {msg}",
             self.file,
             at.line,
             at.column + 1
@@ -866,6 +875,7 @@ impl Scanner<'_> {
             loops: loops(block),
             file: self.file.clone(),
             line: sig.ident.span().start().line,
+            column: sig.ident.span().start().column + 1,
         });
     }
 

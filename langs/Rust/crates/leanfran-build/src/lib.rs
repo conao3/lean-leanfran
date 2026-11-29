@@ -16,6 +16,7 @@
 //! `cargo:warning`, and writes the rustdoc of their states.
 //!
 //! Environment variables: `LEANFRAN_CLI` (the `leanfran` executable, default from `PATH`),
+//! `LAKE` (the `lake` executable, default from `PATH`),
 //! `LEANFRAN_OFFLINE=1` (use the cache only), `LEANFRAN_EXTRACTING=1` (set by
 //! `cargo leanfran extract`: use the cache only and skip the lockfile),
 //! `LEANFRAN_REQUIRE=proved` (fail unless every obligation is proved, as
@@ -58,28 +59,81 @@ pub const AENEAS_MODEL_LEAN: &str = include_str!("../lean/AeneasModel.lean");
 /// The module of [`INSTANCES_LEAN`] in the crate's Lean package.
 pub const INSTANCES_MODULE: &str = "LeanRustGen.Lib.Instances";
 
-/// An error of the build script, with a message for the user.
+/// The exit code of an error in the content of the crate.
+pub const EXIT_CONTENT: u8 = 254;
+
+/// The exit code of an error of the environment: a missing tool, another version, a failed read
+/// or write.
+pub const EXIT_ENVIRONMENT: u8 = 255;
+
+/// An error for the user: the output of a child process or the diagnostics with the position in
+/// a source file, and a message, which is displayed with the prefix `leanfran:`.
 pub struct Error {
+    code: u8,
+    output: String,
     message: String,
 }
 
 impl Error {
-    fn new(message: impl Into<String>) -> Self {
+    /// An error in the content of the crate.
+    pub fn content(message: impl Into<String>) -> Self {
         Error {
+            code: EXIT_CONTENT,
+            output: String::new(),
             message: message.into(),
         }
+    }
+
+    /// An error of the environment.
+    pub fn environment(message: impl Into<String>) -> Self {
+        Error {
+            code: EXIT_ENVIRONMENT,
+            ..Error::content(message)
+        }
+    }
+
+    /// Diagnostics `<file>:<line>:<column>: error: <message>`.
+    pub fn diagnostics(lines: impl Into<String>) -> Self {
+        Error::content("").with_output(lines)
+    }
+
+    /// The error of a child process that exited with `status`.
+    pub fn child(status: std::process::ExitStatus, message: impl Into<String>) -> Self {
+        match status.code() {
+            Some(code) if code == i32::from(EXIT_CONTENT) => Error::content(message),
+            _ => Error::environment(message),
+        }
+    }
+
+    /// The error with `output` before its message.
+    pub fn with_output(mut self, output: impl Into<String>) -> Self {
+        self.output = output.into();
+        self
+    }
+
+    /// The exit code of a command that stops with this error.
+    pub fn code(&self) -> u8 {
+        self.code
     }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
+        let output = self.output.trim_end();
+        f.write_str(output)?;
+        if self.message.is_empty() {
+            return Ok(());
+        }
+        if !output.is_empty() {
+            f.write_str("\n")?;
+        }
+        write!(f, "leanfran: {}", self.message)
     }
 }
 
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
+        fmt::Display::fmt(self, f)
     }
 }
 
@@ -87,7 +141,7 @@ impl std::error::Error for Error {}
 
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Self {
-        Error::new(e.to_string())
+        Error::environment(e.to_string())
     }
 }
 
@@ -158,7 +212,7 @@ impl Default for Builder {
 fn env_required(name: &str) -> PathBuf {
     match std::env::var_os(name) {
         Some(v) => PathBuf::from(v),
-        None => panic!("leanfran-build: {name} is not set (run from a build script)"),
+        None => panic!("leanfran: {name} is not set (run from a build script)"),
     }
 }
 
@@ -170,7 +224,7 @@ impl Builder {
             manifest_dir: env_required("CARGO_MANIFEST_DIR"),
             out_dir: env_required("OUT_DIR"),
             crate_name: std::env::var("CARGO_PKG_NAME")
-                .expect("leanfran-build: CARGO_PKG_NAME is not set"),
+                .expect("leanfran: CARGO_PKG_NAME is not set"),
         }
     }
 
@@ -226,6 +280,7 @@ impl Builder {
         println!("cargo:rerun-if-env-changed=LEANFRAN_EXTRACTING");
         println!("cargo:rerun-if-env-changed=LEANFRAN_OFFLINE");
         println!("cargo:rerun-if-env-changed=LEANFRAN_CLI");
+        println!("cargo:rerun-if-env-changed=LAKE");
         println!("cargo:rerun-if-env-changed=LEANFRAN_REQUIRE");
         let extracting = std::env::var("LEANFRAN_EXTRACTING").as_deref() == Ok("1");
         let offline = std::env::var("LEANFRAN_OFFLINE").as_deref() == Ok("1");
@@ -265,8 +320,8 @@ impl Builder {
                         )
                     })
                     .collect();
-                return Err(Error::new(format!(
-                    "leanfran-build: LEANFRAN_OFFLINE=1 and these lean! blocks are not in {}:\n{}\nRestore the matching cache, or unset LEANFRAN_OFFLINE and rebuild with the required Lean toolchain and leanfran compiler.",
+                return Err(Error::content(format!(
+                    "LEANFRAN_OFFLINE=1 and these lean! blocks are not in {}:\n{}\nRestore the matching cache, or unset LEANFRAN_OFFLINE and rebuild with the required Lean toolchain and leanfran compiler.",
                     cache.display(),
                     names.join("\n")
                 )));
@@ -321,8 +376,8 @@ impl Builder {
     fn check_toolchain(&self) -> Result<(), Error> {
         let file = self.lean_dir().join("lean-toolchain");
         match fs::read_to_string(&file) {
-            Ok(t) if t.trim() != LEAN_TOOLCHAIN => Err(Error::new(format!(
-                "leanfran-build: {} is `{}`; this leanfran needs `{LEAN_TOOLCHAIN}`",
+            Ok(t) if t.trim() != LEAN_TOOLCHAIN => Err(Error::environment(format!(
+                "{} is `{}`; this leanfran needs `{LEAN_TOOLCHAIN}`",
                 file.display(),
                 t.trim()
             ))),
@@ -350,8 +405,14 @@ impl Builder {
         for f in &files {
             let rel = normalize_path(f.strip_prefix(&self.manifest_dir).unwrap_or(f));
             let text = fs::read_to_string(f)?;
-            let ast = syn::parse_file(&text)
-                .map_err(|e| Error::new(format!("leanfran-build: cannot parse {rel}: {e}")))?;
+            let ast = syn::parse_file(&text).map_err(|e| {
+                let at = e.span().start();
+                Error::diagnostics(format!(
+                    "{rel}:{}:{}: error: cannot parse the file: {e}",
+                    at.line,
+                    at.column + 1
+                ))
+            })?;
             visit(&rel, &ast)?;
         }
         Ok(files)
@@ -383,7 +444,7 @@ impl Builder {
             return Ok(false);
         };
         let value: toml::Value = toml::from_str(&text)
-            .map_err(|e| Error::new(format!("leanfran-build: {}: {e}", manifest.display())))?;
+            .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
         let require = value
             .get("package")
             .and_then(|p| p.get("metadata"))
@@ -393,8 +454,8 @@ impl Builder {
         match require {
             None => Ok(false),
             Some("proved") => Ok(true),
-            Some(other) => Err(Error::new(format!(
-                "leanfran-build: {}: [package.metadata.leanfran] require = \"{other}\"; the supported value is \"proved\"",
+            Some(other) => Err(Error::content(format!(
+                "{}: [package.metadata.leanfran] require = \"{other}\"; the supported value is \"proved\"",
                 manifest.display()
             ))),
         }
@@ -407,15 +468,12 @@ impl Builder {
         doc_dir: &Path,
     ) -> Result<(), Error> {
         if !items.errors.is_empty() {
-            return Err(Error::new(format!(
-                "leanfran-build: invalid #[leanfran::model]:\n{}",
-                items.errors.join("\n")
-            )));
+            return Err(Error::diagnostics(items.errors.join("\n")));
         }
         if items.models.is_empty() {
             return Ok(());
         }
-        let lock = lock::Lock::read(&self.lock_path()).map_err(Error::new)?;
+        let lock = lock::Lock::read(&self.lock_path()).map_err(Error::content)?;
         let spec_hashes = self.spec_hashes(blocks, items)?;
         let states = verify::states(items, &lock, &spec_hashes, &self.crate_ident());
         for m in &states {
@@ -427,8 +485,8 @@ impl Builder {
         if self.require_proved()? {
             let bad = verify::not_proved(&states);
             if !bad.is_empty() {
-                return Err(Error::new(format!(
-                    "leanfran-build: require = \"proved\" and these obligations are not proved:\n  {}",
+                return Err(Error::content(format!(
+                    "require = \"proved\" and these obligations are not proved:\n  {}",
                     bad.join("\n  ")
                 )));
             }
@@ -468,8 +526,8 @@ impl Builder {
         let mut seen: HashMap<Vec<String>, &Block> = HashMap::new();
         for b in &blocks {
             if let Some(o) = seen.insert(b.path.clone(), b) {
-                return Err(Error::new(format!(
-                    "leanfran-build: two lean! blocks define {} ({} and {})",
+                return Err(Error::content(format!(
+                    "two lean! blocks define {} ({} and {})",
                     module_path_string(&b.path),
                     o.file,
                     b.file
@@ -555,8 +613,8 @@ impl Builder {
                 .iter()
                 .find(|&&i| depends_on_model(&blocks[i], blocks))
             {
-                return Err(Error::new(format!(
-                    "leanfran-build: the lean! block {} ({}) imports the model of the crate, which `cargo leanfran extract` writes: run it first",
+                return Err(Error::content(format!(
+                    "the lean! block {} ({}) imports the model of the crate, which `cargo leanfran extract` writes: run it first",
                     module_path_string(&blocks[i].path),
                     blocks[i].file
                 )));
@@ -568,8 +626,8 @@ impl Builder {
             &format!("{} --lang rust --generator-version", cli.display()),
         )?;
         if version.trim() != GENERATOR_VERSION {
-            return Err(Error::new(format!(
-                "leanfran-build: {} generates code of version `{}`; this build needs version `{GENERATOR_VERSION}`",
+            return Err(Error::environment(format!(
+                "{} generates code of version `{}`; this build needs version `{GENERATOR_VERSION}`",
                 cli.display(),
                 version.trim()
             )));
@@ -607,12 +665,12 @@ impl Builder {
         if csimp {
             modules.push("LeanRustGen.Csimp".to_string());
         }
-        let build = Command::new("lake")
+        let build = Command::new(lake_path())
             .arg("build")
             .args(&modules)
             .current_dir(&lean)
             .output()
-            .map_err(|e| Error::new(format!("leanfran-build: cannot run lake: {e}")))?;
+            .map_err(|e| Error::environment(format!("cannot run lake: {e}")))?;
         let log = format!(
             "{}{}",
             String::from_utf8_lossy(&build.stdout),
@@ -635,12 +693,10 @@ impl Builder {
             } else {
                 diagnostics.join("\n")
             };
-            return Err(Error::new(format!(
-                "leanfran-build: Lean rejected the lean! blocks:\n{detail}"
-            )));
+            return Err(Error::content("Lean rejected the lean! blocks").with_output(detail));
         }
         let lean_path = run_output(
-            Command::new("lake")
+            Command::new(lake_path())
                 .args(["env", "printenv", "LEAN_PATH"])
                 .current_dir(&lean),
             "lake env",
@@ -652,15 +708,18 @@ impl Builder {
         let jobs: Vec<serde_json::Value> = missing
             .iter()
             .map(|&i| {
-                let type_paths: serde_json::Map<String, serde_json::Value> =
-                    used_closure(i, blocks, &by_path)
-                        .into_iter()
-                        .map(|u| (u.name.clone(), module_path_string(&u.path).into()))
-                        .collect();
+                let used: BTreeMap<String, String> = used_closure(i, blocks, &by_path)
+                    .into_iter()
+                    .map(|u| (u.name.clone(), module_path_string(&u.path)))
+                    .collect();
+                let type_modules: Vec<serde_json::Value> = used
+                    .into_iter()
+                    .map(|(ns, path)| serde_json::json!({ "namespace": ns, "target": path }))
+                    .collect();
                 serde_json::json!({
                     "module": blocks[i].lean_module(&crate_ident),
                     "namespace": blocks[i].name,
-                    "type_paths": type_paths,
+                    "type_modules": type_modules,
                     "model_namespace": crate_ident,
                     "output_file": tmp.join(format!("{}.rs", keys[i])).to_string_lossy(),
                 })
@@ -679,23 +738,21 @@ impl Builder {
         for p in lean_path.trim().split(':').filter(|p| !p.is_empty()) {
             cmd.arg(p);
         }
-        let out = cmd.output().map_err(|e| {
-            Error::new(format!("leanfran-build: cannot run {}: {e}", cli.display()))
-        })?;
+        let out = cmd
+            .output()
+            .map_err(|e| Error::environment(format!("cannot run {}: {e}", cli.display())))?;
         let summary: Option<serde_json::Value> = serde_json::from_slice(&out.stdout).ok();
         let mut errors = Vec::new();
         if let Some(serde_json::Value::Array(items)) = &summary {
             for (j, item) in items.iter().enumerate() {
                 let b = &blocks[missing[j]];
-                if let Some(e) = item.get("error").and_then(|e| e.as_str()) {
+                if let Some(e) = item.pointer("/error/message").and_then(|e| e.as_str()) {
                     errors.push(format!("{} ({}): {e}", b.file, module_path_string(&b.path)));
                 }
                 if let Some(serde_json::Value::Array(sk)) = item.get("skipped") {
                     for s in sk {
                         println!(
-                            "cargo:warning={} ({}): not public: {}: {}",
-                            b.file,
-                            module_path_string(&b.path),
+                            "cargo:warning=leanfran: skipped {}: {}",
                             s.get("name").and_then(|v| v.as_str()).unwrap_or(""),
                             s.get("reason").and_then(|v| v.as_str()).unwrap_or("")
                         );
@@ -704,13 +761,13 @@ impl Builder {
             }
         }
         if !out.status.success() || summary.is_none() {
-            if errors.is_empty() {
-                errors.push(String::from_utf8_lossy(&out.stderr).into_owned());
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let mut message = format!("{} --lang rust module generate failed", cli.display());
+            for e in &errors {
+                message.push_str("\n  ");
+                message.push_str(e);
             }
-            return Err(Error::new(format!(
-                "leanfran-build: leanfran --lang rust module generate failed:\n{}",
-                errors.join("\n")
-            )));
+            return Err(Error::child(out.status, message).with_output(stderr));
         }
         let cache = self.cache_dir();
         fs::create_dir_all(&cache)?;
@@ -787,8 +844,8 @@ impl<'ast> Visit<'ast> for Scanner {
             }
             Err(e) => {
                 let at = e.span().start();
-                self.error.get_or_insert(Error::new(format!(
-                    "leanfran-build: {}:{}:{}: invalid lean! block: {e}",
+                self.error.get_or_insert(Error::diagnostics(format!(
+                    "{}:{}:{}: error: invalid lean! block: {e}",
                     self.file,
                     at.line,
                     at.column + 1
@@ -894,8 +951,8 @@ fn cache_keys_with_inputs(
         }
         let b = &blocks[i];
         if stack.contains(&i) {
-            return Err(Error::new(format!(
-                "leanfran-build: lean! blocks use each other in a cycle through {}",
+            return Err(Error::content(format!(
+                "lean! blocks use each other in a cycle through {}",
                 module_path_string(&b.path)
             )));
         }
@@ -918,8 +975,8 @@ fn cache_keys_with_inputs(
         h.update([0]);
         for u in &b.uses {
             let Some(&j) = index.get(u.as_slice()) else {
-                return Err(Error::new(format!(
-                    "leanfran-build: {}: `uses` names {}, which is not a lean! block of this crate",
+                return Err(Error::content(format!(
+                    "{}: `uses` names {}, which is not a lean! block of this crate",
                     b.file,
                     module_path_string(u)
                 )));
@@ -1061,16 +1118,24 @@ fn compiler_path() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("leanfran"))
 }
 
+fn lake_path() -> PathBuf {
+    std::env::var_os("LAKE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("lake"))
+}
+
 fn run_output(cmd: &mut Command, what: &str) -> Result<String, Error> {
     let out = cmd
         .output()
-        .map_err(|e| Error::new(format!("leanfran-build: cannot run {what}: {e}")))?;
+        .map_err(|e| Error::environment(format!("cannot run {what}: {e}")))?;
     if !out.status.success() {
-        return Err(Error::new(format!(
-            "leanfran-build: {what} failed:\n{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        )));
+        return Err(
+            Error::child(out.status, format!("{what} failed")).with_output(format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            )),
+        );
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -1289,13 +1354,13 @@ impl Builder {
         let cli = compiler_path();
         let lean = self.lean_dir();
         run_output(
-            Command::new("lake")
+            Command::new(lake_path())
                 .args(["build", "External"])
                 .current_dir(&lean),
             "lake build External",
         )?;
         let lean_path = run_output(
-            Command::new("lake")
+            Command::new(lake_path())
                 .args(["env", "printenv", "LEAN_PATH"])
                 .current_dir(&lean),
             "lake env",
@@ -1337,10 +1402,7 @@ impl Builder {
             let mut text = fs::read_to_string(&gen)?;
             let public = summary
                 .get(i)
-                .and_then(|s| s.get("public"))
-                .and_then(|p| p.as_array())
-                .and_then(|p| p.first())
-                .and_then(|p| p.get("rust"))
+                .and_then(|s| s.pointer("/data/public/0/name"))
                 .and_then(|r| r.as_str());
             match public {
                 Some(r) => text.push_str(&format!(

@@ -11,6 +11,7 @@ are safe Rust functions that convert their arguments with `ToLean`, call the int
 and convert the result with `FromLean`. -/
 
 open Lean Lean.IR Meta
+open Leanfran (componentString csimpTarget sanitize stripName)
 
 namespace LeanRust
 
@@ -30,14 +31,6 @@ def rustIdent (s : String) : String :=
   else if s.front.isDigit then "_" ++ s
   else s
 
-/-- `?` → `_q`, `!` → `_bang`, `'` → `_prime`, other characters that Rust does not accept → `_`. -/
-def sanitize (s : String) : String :=
-  s.foldl (fun acc c => acc ++ match c with
-    | '?' => "_q"
-    | '!' => "_bang"
-    | '\'' => "_prime"
-    | c => if c.isAlphanum || c == '_' then c.toString else "_") ""
-
 def snakeCase (s : String) : String := Id.run do
   let cs := s.toList.toArray
   let mut acc := ""
@@ -51,17 +44,8 @@ def snakeCase (s : String) : String := Id.run do
     else acc := acc.push c
   return acc
 
-def componentString : Name → String
-  | .str _ s => s
-  | .num _ n => toString n
-  | .anonymous => ""
-
 def camelCase (s : String) : String :=
   String.join ((sanitize s).splitOn "_" |>.map String.capitalize)
-
-/-- `n` relative to the namespace `strip` (unchanged when `strip` is not a prefix). -/
-def stripName (strip n : Name) : Name :=
-  if strip != .anonymous && strip.isPrefixOf n && strip != n then n.replacePrefix strip .anonymous else n
 
 def rustFnName (strip n : Name) : String :=
   rustIdent ("_".intercalate ((stripName strip n).components.map fun c => sanitize (snakeCase (componentString c))))

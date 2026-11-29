@@ -147,27 +147,6 @@ def bindingsOf (e : Entry) (m : Module) : Array (Name × String) := Id.run do
     if a.1.components.length == b.1.components.length then a.1.toString < b.1.toString
     else a.1.components.length > b.1.components.length
 
-def job (e : Entry) (m : Module) : Json :=
-  let bind := bindingsOf e m
-  let path := target e.lang e.path m.output
-  Json.mkObj <| [("module", toJson m.name.toString), ("type_group", toJson e.index)] ++ match e.lang with
-  | "rust" => [
-      ("rust_path", path), ("output_file", (e.outDir / s!"{m.output}.rs").toString),
-      ("type_paths", Json.mkObj (bind.toList.map fun (ns, path) => (ns.toString, Json.str path)))]
-  | "python" | "typescript" =>
-    let outputFile := e.outDir / s!"{m.output}{if e.lang == "python" then ".py" else ".ts"}"
-    (if e.lang == "python" then [("python_path", Json.str path)] else []) ++ [
-      ("output_file", Json.str outputFile.toString),
-      ("type_modules", Json.arr (bind.map fun (ns, path) =>
-        Json.mkObj [("namespace", ns.toString), ("module", path)]))]
-  | "php" => [
-      ("php_namespace", path), ("facade", m.output), ("output_dir", (e.outDir / m.output).toString),
-      ("type_modules", Json.arr (bind.map fun (ns, path) =>
-        Json.mkObj [("namespace", ns.toString), ("php_namespace", path)]))]
-  | _ => [
-      ("go_path", path), ("package", m.output), ("output_dir", (e.outDir / m.output).toString),
-      ("type_modules", Json.arr (bind.map fun (ns, path) => Json.str s!"{ns}={path}"))]
-
 /-- The source file of the namespace of a module of a Clojure table, as `project generate` writes it. -/
 def cljFile (e : Entry) (m : Module) : FilePath :=
   e.outDir / LeanClj.Cli.namespacePath (target e.lang e.path m.output)
@@ -193,11 +172,31 @@ def commonJob (e : Entry) (m : Module) : Json :=
     | "c" => [("prefix", toJson m.output)]
     | _ => []
 
+def job (e : Entry) (m : Module) : Json :=
+  let bind := bindingsOf e m
+  let path := target e.lang e.path m.output
+  if e.lang == "rust" then commonJob e m else
+  Json.mkObj <| [("module", toJson m.name.toString), ("type_group", toJson e.index)] ++ match e.lang with
+  | "python" | "typescript" =>
+    let outputFile := e.outDir / s!"{m.output}{if e.lang == "python" then ".py" else ".ts"}"
+    (if e.lang == "python" then [("python_path", Json.str path)] else []) ++ [
+      ("output_file", Json.str outputFile.toString),
+      ("type_modules", Json.arr (bind.map fun (ns, path) =>
+        Json.mkObj [("namespace", ns.toString), ("module", path)]))]
+  | "php" => [
+      ("php_namespace", path), ("facade", m.output), ("output_dir", (e.outDir / m.output).toString),
+      ("type_modules", Json.arr (bind.map fun (ns, path) =>
+        Json.mkObj [("namespace", ns.toString), ("php_namespace", path)]))]
+  | _ => [
+      ("go_path", path), ("package", m.output), ("output_dir", (e.outDir / m.output).toString),
+      ("type_modules", Json.arr (bind.map fun (ns, path) => Json.str s!"{ns}={path}"))]
+
 def commonSummaries (stdout : String) : Except String (Array Json) :=
   return (← Leanfran.Module.readSummaries stdout).map toJson
 
 def summariesOf (lang stdout : String) : Except String (Array Json) :=
   match lang with
+  | "rust" => commonSummaries stdout
   | _ => Json.parse stdout >>= (·.getArr?)
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : IO (Except String String) := do

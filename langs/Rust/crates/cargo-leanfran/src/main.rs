@@ -10,37 +10,14 @@
 //! - `status` prints the states (`--output json`).
 
 mod check;
+mod cli;
 mod extract;
 
+use cli::{Parsed, Request, UNMET, USAGE_ERROR};
 use leanfran_build::model::{CrateItems, ModelFn, SpecRef};
-use leanfran_build::{Block, Builder, AENEAS_REV, LEAN_TOOLCHAIN};
+use leanfran_build::{Block, Builder, Error, AENEAS_REV, LEAN_TOOLCHAIN};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
-
-const USAGE: &str = "usage: cargo leanfran <command> [options]
-
-commands:
-  init      Create the crate's Lean package lean/ (requiring Aeneas) and fetch Mathlib's cache
-  extract   Translate the #[leanfran::model] functions to Lean and state their obligations
-  check     Build lean/, check the proofs of the obligations and record their states
-  status    Print the states of the obligations
-
-options:
-  --manifest-path <Cargo.toml>   The crate (default: the package in the current directory)
-  --packages-dir <dir>           init: Lake's packages directory, relative to lean/ (shared
-                                 between packages; default: lean/.lake/packages)
-  --no-cache                     init: do not run `lake exe cache get`
-  --output json|text             status: the format (default: text)
-
-environment: CHARON, AENEAS, LEANFRAN_CLI (the executables; default from PATH), LAKE
-";
-
-pub struct Opts {
-    pub manifest_path: Option<PathBuf>,
-    pub packages_dir: Option<String>,
-    pub no_cache: bool,
-    pub json: bool,
-}
 
 /// The crate being verified.
 pub struct Crate {
@@ -73,27 +50,32 @@ pub fn tool(var: &str, default: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(default))
 }
 
+/// Prints a message or the progress to the standard error.
+pub fn message(text: impl std::fmt::Display) {
+    eprintln!("leanfran: {text}");
+}
+
 /// Runs `cmd`; the error has its output.
-pub fn run(cmd: &mut Command, what: &str) -> Result<String, String> {
+pub fn run(cmd: &mut Command, what: &str) -> Result<String, Error> {
     let out = cmd
         .output()
-        .map_err(|e| format!("cannot run {what}: {e}"))?;
+        .map_err(|e| Error::environment(format!("cannot run {what}: {e}")))?;
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
     if !out.status.success() {
-        return Err(format!("{what} failed:\n{text}"));
+        return Err(Error::content(format!("{what} failed")).with_output(text));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn find_crate(opts: &Opts) -> Result<Crate, String> {
-    let manifest = match &opts.manifest_path {
-        Some(p) => p.clone(),
+fn find_crate(opts: &Parsed) -> Result<Crate, Error> {
+    let manifest = match opts.get("--manifest-path") {
+        Some(p) => PathBuf::from(p),
         None => {
-            let mut dir = std::env::current_dir().map_err(|e| e.to_string())?;
+            let mut dir = std::env::current_dir()?;
             loop {
                 let m = dir.join("Cargo.toml");
                 if m.is_file()
@@ -103,26 +85,25 @@ fn find_crate(opts: &Opts) -> Result<Crate, String> {
                     break m;
                 }
                 if !dir.pop() {
-                    return Err(
-                        "no Cargo.toml with a [package] in the current directory or its parents"
-                            .into(),
-                    );
+                    return Err(Error::content(
+                        "no Cargo.toml with a [package] in the current directory or its parents",
+                    ));
                 }
             }
         }
     };
     let manifest = manifest
         .canonicalize()
-        .map_err(|e| format!("{}: {e}", manifest.display()))?;
-    let text =
-        std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-    let value: toml::Value =
-        toml::from_str(&text).map_err(|e| format!("{}: {e}", manifest.display()))?;
+        .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
+    let text = std::fs::read_to_string(&manifest)
+        .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
+    let value: toml::Value = toml::from_str(&text)
+        .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
     let name = value
         .get("package")
         .and_then(|p| p.get("name"))
         .and_then(|n| n.as_str())
-        .ok_or_else(|| format!("{}: no package name", manifest.display()))?
+        .ok_or_else(|| Error::content(format!("{}: no package name", manifest.display())))?
         .to_string();
     let dir = manifest.parent().unwrap().to_path_buf();
     let meta = run(
@@ -137,7 +118,8 @@ fn find_crate(opts: &Opts) -> Result<Crate, String> {
             .arg(&manifest),
         "cargo metadata",
     )?;
-    let meta: serde_json::Value = serde_json::from_str(&meta).map_err(|e| e.to_string())?;
+    let meta: serde_json::Value = serde_json::from_str(&meta)
+        .map_err(|e| Error::environment(format!("cargo metadata: {e}")))?;
     let target_dir = meta
         .get("target_directory")
         .and_then(|t| t.as_str())
@@ -167,60 +149,61 @@ fn lakefile(c: &Crate, packages_dir: Option<&str>) -> String {
     )
 }
 
-fn init(c: &Crate, opts: &Opts) -> Result<(), String> {
+fn init(c: &Crate, opts: &Parsed) -> Result<(), Error> {
     let lean = c.lean_dir();
-    std::fs::create_dir_all(lean.join("Proofs")).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(lean.join("Proofs"))?;
     let lakefile_path = lean.join("lakefile.toml");
     match std::fs::read_to_string(&lakefile_path) {
         Ok(text) if text.contains("name = \"aeneas\"") => {
-            println!("{} requires Aeneas already", lakefile_path.display());
-        }
-        Ok(text) if text.contains("[[require]]") || lean.join("lakefile.lean").exists() => {
-            return Err(format!(
-                "{} has other requirements; add `require aeneas` (rev {AENEAS_REV}, subDir backends/lean) and the libraries External, ExternalTypes and Proofs by hand",
+            message(format!(
+                "{} requires Aeneas already",
                 lakefile_path.display()
             ));
         }
+        Ok(text) if text.contains("[[require]]") || lean.join("lakefile.lean").exists() => {
+            return Err(Error::content(format!(
+                "{} has other requirements; add `require aeneas` (rev {AENEAS_REV}, subDir backends/lean) and the libraries External, ExternalTypes and Proofs by hand",
+                lakefile_path.display()
+            )));
+        }
         _ => {
-            std::fs::write(&lakefile_path, lakefile(c, opts.packages_dir.as_deref()))
-                .map_err(|e| e.to_string())?;
-            println!("wrote {}", lakefile_path.display());
+            std::fs::write(&lakefile_path, lakefile(c, opts.get("--packages-dir")))?;
+            message(format!("wrote {}", lakefile_path.display()));
         }
     }
-    std::fs::write(lean.join("lean-toolchain"), format!("{LEAN_TOOLCHAIN}\n"))
-        .map_err(|e| e.to_string())?;
+    std::fs::write(lean.join("lean-toolchain"), format!("{LEAN_TOOLCHAIN}\n"))?;
     let gitignore = lean.join(".gitignore");
     if !gitignore.exists() {
-        std::fs::write(&gitignore, "/.lake/\n").map_err(|e| e.to_string())?;
+        std::fs::write(&gitignore, "/.lake/\n")?;
     }
     for f in ["External.lean", "ExternalTypes.lean"] {
         let p = lean.join(f);
         if !p.exists() {
-            std::fs::write(&p, STUB).map_err(|e| e.to_string())?;
+            std::fs::write(&p, STUB)?;
         }
     }
-    if !opts.no_cache {
-        println!("lake exe cache get (Mathlib's build cache)");
+    if !opts.flag("--no-cache") {
+        message("lake exe cache get (Mathlib's build cache)");
         let status = Command::new(tool("LAKE", "lake"))
             .args(["exe", "cache", "get"])
             .current_dir(&lean)
             .status()
-            .map_err(|e| format!("cannot run lake: {e}"))?;
+            .map_err(|e| Error::environment(format!("cannot run lake: {e}")))?;
         if !status.success() {
-            return Err("lake exe cache get failed (it needs elan's leanprover/lean4 toolchain and a C compiler)".into());
+            return Err(Error::environment("lake exe cache get failed (it needs elan's leanprover/lean4 toolchain and a C compiler)"));
         }
     }
     Ok(())
 }
 
 /// Checks that `lean/` is the package `init` creates.
-pub fn check_package(c: &Crate) -> Result<(), String> {
+pub fn check_package(c: &Crate) -> Result<(), Error> {
     let lean = c.lean_dir();
     let lakefile = std::fs::read_to_string(lean.join("lakefile.toml")).map_err(|_| {
-        format!(
+        Error::content(format!(
             "{} has no lakefile.toml: run `cargo leanfran init`",
             lean.display()
-        )
+        ))
     })?;
     for (needle, what) in [
         ("name = \"aeneas\"", "`require aeneas`"),
@@ -229,19 +212,19 @@ pub fn check_package(c: &Crate) -> Result<(), String> {
         ("name = \"Proofs\"", "`lean_lib Proofs`"),
     ] {
         if !lakefile.contains(needle) {
-            return Err(format!(
+            return Err(Error::content(format!(
                 "{}/lakefile.toml lacks {what} (see `cargo leanfran init`)",
                 lean.display()
-            ));
+            )));
         }
     }
     let toolchain = std::fs::read_to_string(lean.join("lean-toolchain")).unwrap_or_default();
     if toolchain.trim() != LEAN_TOOLCHAIN {
-        return Err(format!(
+        return Err(Error::environment(format!(
             "{}/lean-toolchain is `{}`; this leanfran needs `{LEAN_TOOLCHAIN}`",
             lean.display(),
             toolchain.trim()
-        ));
+        )));
     }
     Ok(())
 }
@@ -311,10 +294,10 @@ impl Specs {
             })
     }
 
-    pub fn new(c: &Crate) -> Result<Specs, String> {
+    pub fn new(c: &Crate) -> Result<Specs, Error> {
         let b = c.builder();
-        let (blocks, _) = b.scan().map_err(|e| e.to_string())?;
-        let keys = b.block_keys(&blocks, "").map_err(|e| e.to_string())?;
+        let (blocks, _) = b.scan()?;
+        let keys = b.block_keys(&blocks, "")?;
         Ok(Specs {
             blocks,
             keys,
@@ -322,6 +305,7 @@ impl Specs {
         })
     }
 
+    /// The spec in Lean, or a diagnostic at the function.
     pub fn resolve(
         &self,
         c: &Crate,
@@ -344,25 +328,24 @@ impl Specs {
             SpecRef::Path(p) => p,
         };
         let segs = items.resolve(&f.module, p);
-        let at = format!("{}:{}", f.file, f.line);
         let shown = leanfran_build::model::path_string(p);
         let Some((name, module)) = segs.split_last() else {
-            return Err(format!("{at}: `{shown}` is not a function"));
+            return Err(f.error(format!("`{shown}` is not a function")));
         };
         if let Some(i) = self.blocks.iter().position(|b| b.path == module) {
             let b = &self.blocks[i];
             let file = self.cached_file(i, &b.lean_module(&c.ident()));
             let fns = file.as_deref().and_then(exported_fns).ok_or_else(|| {
-                format!(
-                    "{at}: the lean! block {} is not generated; build the crate (`cargo build`) first",
+                f.error(format!(
+                    "the lean! block {} is not generated; build the crate (`cargo build`) first",
                     leanfran_build::module_path_string(&b.path)
-                )
+                ))
             })?;
             let Some((_, e)) = fns.iter().find(|(n, _)| n == name) else {
-                return Err(format!(
-                    "{at}: `{shown}` is not a public function of the lean! block {}",
+                return Err(f.error(format!(
+                    "`{shown}` is not a public function of the lean! block {}",
                     leanfran_build::module_path_string(&b.path)
-                ));
+                )));
             };
             return Ok(Resolved {
                 lean: e.lean.clone(),
@@ -386,30 +369,40 @@ impl Specs {
                 import: generated_module(&c.dir.join(file)),
             });
         }
-        Err(format!(
-            "{at}: `{shown}` ({unit}) is not a public function generated from Lean (by a lean! block or `leanfran --lang rust project generate`)"
-        ))
+        Err(f.error(format!(
+            "`{shown}` ({unit}) is not a public function generated from Lean (by a lean! block or `leanfran generate`)"
+        )))
     }
 }
 
-fn status(c: &Crate, opts: &Opts) -> Result<(), String> {
+fn status(c: &Crate, opts: &Parsed) -> Result<u8, Error> {
     let states = current_states(c)?;
-    if opts.json {
+    if opts.get("--output") == Some("json") {
         println!("{}", leanfran_build::verify::json(&states));
     } else {
         print!("{}", leanfran_build::verify::table(&states));
     }
-    Ok(())
+    Ok(exit_code(&states, opts.flag("--require")))
 }
 
-pub fn current_states(c: &Crate) -> Result<Vec<leanfran_build::verify::ModelState>, String> {
+/// The exit code of `status` and `check` for the states.
+pub fn exit_code(states: &[leanfran_build::verify::ModelState], require: bool) -> u8 {
+    use leanfran_build::verify;
+    if verify::stale(states)
+        || verify::unmet(states)
+        || (require && !verify::not_proved(states).is_empty())
+    {
+        return UNMET;
+    }
+    0
+}
+
+pub fn current_states(c: &Crate) -> Result<Vec<leanfran_build::verify::ModelState>, Error> {
     let b = c.builder();
-    let items = b.scan_items().map_err(|e| e.to_string())?;
+    let items = b.scan_items()?;
     let specs = Specs::new(c)?;
-    let lock = leanfran_build::lock::Lock::read(&b.lock_path())?;
-    let keys = b
-        .spec_hashes(&specs.blocks, &items)
-        .map_err(|e| e.to_string())?;
+    let lock = leanfran_build::lock::Lock::read(&b.lock_path()).map_err(Error::content)?;
+    let keys = b.spec_hashes(&specs.blocks, &items)?;
     Ok(leanfran_build::verify::states(
         &items,
         &lock,
@@ -418,68 +411,36 @@ pub fn current_states(c: &Crate) -> Result<Vec<leanfran_build::verify::ModelStat
     ))
 }
 
+fn execute(command: &str, opts: &Parsed) -> Result<u8, Error> {
+    let c = find_crate(opts)?;
+    match command {
+        "init" => init(&c, opts).map(|()| 0),
+        "extract" => extract::extract(&c).map(|()| 0),
+        "check" => check::check(&c, opts.flag("--require")),
+        _ => status(&c, opts),
+    }
+}
+
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "leanfran") {
         args.remove(0);
     }
-    let Some(cmd) = args.first().cloned() else {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
-    };
-    let mut opts = Opts {
-        manifest_path: None,
-        packages_dir: None,
-        no_cache: false,
-        json: false,
-    };
-    let mut it = args.into_iter().skip(1);
-    while let Some(a) = it.next() {
-        match a.as_str() {
-            "--manifest-path" => opts.manifest_path = it.next().map(PathBuf::from),
-            "--packages-dir" => opts.packages_dir = it.next(),
-            "--no-cache" => opts.no_cache = true,
-            "--output" => match it.next().as_deref() {
-                Some("json") => opts.json = true,
-                Some("text") => opts.json = false,
-                _ => {
-                    eprintln!("cargo leanfran: --output takes json or text");
-                    return ExitCode::from(2);
-                }
-            },
-            _ => {
-                eprintln!("cargo leanfran: unknown option {a}\n{USAGE}");
-                return ExitCode::from(2);
+    match cli::read(&args) {
+        Request::Print(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Request::Usage(text) => {
+            eprint!("{text}");
+            ExitCode::from(USAGE_ERROR)
+        }
+        Request::Run(command, opts) => match execute(command.name, &opts) {
+            Ok(code) => ExitCode::from(code),
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::from(e.code())
             }
-        }
-    }
-    let result = match cmd.as_str() {
-        "help" | "--help" | "-h" => {
-            print!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        "--version" => {
-            println!("cargo-leanfran {}", env!("CARGO_PKG_VERSION"));
-            return ExitCode::SUCCESS;
-        }
-        "init" | "extract" | "check" | "status" => {
-            find_crate(&opts).and_then(|c| match cmd.as_str() {
-                "init" => init(&c, &opts),
-                "extract" => extract::extract(&c),
-                "check" => check::check(&c),
-                _ => status(&c, &opts),
-            })
-        }
-        _ => {
-            eprint!("{USAGE}");
-            return ExitCode::from(2);
-        }
-    };
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("cargo leanfran: {e}");
-            ExitCode::FAILURE
-        }
+        },
     }
 }
