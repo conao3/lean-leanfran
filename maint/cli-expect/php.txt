@@ -18,11 +18,18 @@ leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: du
 leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
 leanfran	module generate --module-name A --type-module B	stderr	252	leanfran: expected '--type-module <Name>=<target>', got '--type-module B'
 leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
-leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --batch missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected an array of jobs	{}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected at least one job	[]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_dir": "a", "path": "p", "roots": "A.f"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_dir": "a", "path": "p"}, {"output_dir": "a", "path": "p"}]
+leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_dir": "a", "path": "p"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'output_dir' requires 'path'	[{"module": "A", "output_dir": "a"}]
 leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang php obligations check [options]
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
-leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: {any}
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
 leanfran	sync --help	stdout	0	usage: leanfran --lang php sync [options]
 leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
 leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
@@ -64,6 +71,8 @@ host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
 host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
 host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
 host	scan	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
 host	translate --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran translate [options]
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
@@ -74,4 +83,6 @@ host	translate --root .	stderr	252	leanfran: unknown option '--root' for transla
 host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
 host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
 host	translate	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}

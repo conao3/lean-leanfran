@@ -46,13 +46,20 @@ leanfran	module generate --module-name A --model-module B=b B=c	stderr	252	leanf
 leanfran	module generate --batch a.json --model-module B=b	stderr	252	leanfran: '--model-module' cannot be used with '--batch'
 leanfran	module generate --module-name A --type-module B=b --model-module B=c	stderr	252	leanfran: namespace 'B' is listed both as a type module and as a model module
 leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
-leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --batch missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected an array of jobs	{}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected at least one job	[]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_file": "a", "roots": "A.f"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_file": "a"}, {"output_file": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_file": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'type_group' requires 'path'	[{"module": "A", "output_file": "a", "type_group": "1"}]
 leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang python obligations check [options]
 leanfran	obligations check	stderr	252	leanfran: --modules is required
 leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
-leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: {any}
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
 host		stderr	252	usage: python3 -m leanfran.cli <command> [options]
 host	--help	stdout	0	usage: python3 -m leanfran.cli <command> [options]
 host	-h	stdout	0	usage: python3 -m leanfran.cli <command> [options]
@@ -70,6 +77,8 @@ host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
 host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
 host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
 host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
 host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang python sync, check or status in the Python project
@@ -78,3 +87,5 @@ host	translate --root .	stderr	252	leanfran: unknown option '--root' for transla
 host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
 host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}

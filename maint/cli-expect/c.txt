@@ -9,7 +9,6 @@ leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
 leanfran	module	stderr	252	leanfran: unknown command 'module'
 leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
 leanfran	project generate	stderr	252	leanfran: unknown command 'project'
-leanfran	project generate	stderr	252	leanfran: unknown command 'project'
 leanfran	generate	stderr	252	leanfran: unknown command 'generate'
 leanfran	module generate --help	stdout	0	usage: leanfran --lang c module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang c module generate [options]
@@ -29,7 +28,14 @@ leanfran	module generate --module-name A --output-dir out --rename A.f	stderr	25
 leanfran	module generate --module-name A --output-dir out --rename A.f=x A.f=y	stderr	252	leanfran: '--rename': 'A.f' is listed twice
 leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
 leanfran	module generate --batch a.json --prefix a	stderr	252	leanfran: '--prefix' cannot be used with '--batch'
-leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --batch missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected an array of jobs	{}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected at least one job	[]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_dir": "a", "roots": "A.f"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_dir": "a"}, {"output_dir": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_dir": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'path'	[{"module": "A", "output_dir": "a", "path": "p"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'namespace'	[{"module": "A", "output_dir": "out", "namespace": "A"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'allow_sorry' must be a boolean	[{"module": "A", "output_dir": "out", "allow_sorry": 1}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'rename' must be an object of strings	[{"module": "A", "output_dir": "out", "rename": {"A.f": 1}}]
@@ -58,4 +64,4 @@ leanfran	PATH=/nonexistent translate /dev/null --block b --out b.lean	stderr	255
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang c obligations check [options]
 leanfran	obligations check	stderr	252	leanfran: --modules is required
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
-leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: {any}
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
