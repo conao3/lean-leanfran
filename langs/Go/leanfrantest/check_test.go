@@ -31,7 +31,8 @@ func TestFailureText(t *testing.T) {
 		message, detail string
 	}{
 		{Model{Refines: func(n int64) (int64, int64) { return n + 1, n }}, " [refines]: mismatch", "\n  expected: (4, 3), got: (3, 4)"},
-		{Model{Ensures: map[string]any{"even": func(n, a, b int64) bool { return false }}}, " [even]: does not hold", "\n  result: (3, 4)"},
+		{Model{Ensures: map[string]any{"even": func(n, a, b int64) bool { return false }}}, " [even]: even does not hold", "\n  result: (3, 4)"},
+		{Model{Ensures: map[string]any{"even": func(n, a, b int64) bool { return false }}, Names: map[string]string{"even": "isEven"}}, " [even]: isEven does not hold", "\n  result: (3, 4)"},
 		{Model{Requires: func(n int64) bool { panic("stop") }}, " [requires]: the spec failed: panic: stop", ""},
 	} {
 		var labels []string

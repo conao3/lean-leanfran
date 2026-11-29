@@ -15,6 +15,9 @@ func TestLeanfranModels(t *testing.T) {
 			Ensures: map[string]any{
 				"in_range": InRange,
 			},
+			Names: map[string]string{
+				"in_range": "inRange",
+			},
 		})
 	})
 }

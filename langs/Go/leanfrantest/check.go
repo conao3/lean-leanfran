@@ -23,6 +23,7 @@ type Model struct {
 	Requires any
 	Refines  any
 	Ensures  map[string]any
+	Names    map[string]string
 }
 
 type settings struct {
@@ -272,7 +273,11 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string)
 			return &failure{message: fmt.Sprintf(" [%s]: the spec failed: %v", label, err)}, false
 		}
 		if !ok {
-			return &failure{" [" + label + "]: does not hold", "\n  result: " + results(actual)}, false
+			name := m.Names[label]
+			if name == "" {
+				name = label
+			}
+			return &failure{" [" + label + "]: " + name + " does not hold", "\n  result: " + results(actual)}, false
 		}
 	}
 	return nil, false

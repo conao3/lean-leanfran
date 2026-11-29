@@ -145,6 +145,10 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
         for (label, name) in ensures do
           cases := cases ++ s!"\t\t\t\t{goQuote label}: {pre}{wrapper name},\n"
         cases := cases ++ "\t\t\t},\n"
+        cases := cases ++ "\t\t\tNames: map[string]string{\n"
+        for (label, name) in ensures do
+          cases := cases ++ s!"\t\t\t\t{goQuote label}: {goQuote name},\n"
+        cases := cases ++ "\t\t\t},\n"
       cases := cases ++ "\t\t})\n"
     cases := cases ++ "\t})\n"
   let mut source := s!"{LeanGo.generatedHeader}(generator {generatorVersion}). DO NOT EDIT.\n\npackage {pkg}\n\nimport (\n\t\"testing\"\n"
