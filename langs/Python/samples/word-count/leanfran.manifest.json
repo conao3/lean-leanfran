@@ -3,15 +3,15 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "6/4.35.0",
+      "compiler": "7/4.35.0",
       "require": [],
-      "inputs": "",
+      "inputs": "5e029e0699f001251700ff6b61c56241cb897d17b3d78fbf3bfc124c05e3d5ea",
       "support": "",
       "blocks": [
         {
           "name": "wordcount.count:wc",
           "source": "wordcount/count.py",
-          "hash": "f0da85c22ca7b4895628aa95f14dcbe582bea304ccc41dd2a6d39ec0263b8718",
+          "hash": "1a40018fa86a6eee0ca24c3c9b5ff0099812396adea209d0255a63ba1900fc79",
           "files": ["wordcount/_lean/wordcount__count__wc.py"]
         }
       ],

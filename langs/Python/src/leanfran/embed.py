@@ -15,7 +15,7 @@ import sys
 import typing
 from dataclasses import dataclass, field
 
-GENERATOR_VERSION = "6"
+GENERATOR_VERSION = "7"
 LEAN_VERSION = "4.35.0"
 
 
@@ -69,6 +69,7 @@ def block_key(block):
 
 
 _recording = None
+_recorded_packages = frozenset()
 _registries = {}
 
 
@@ -114,7 +115,7 @@ def lean(name, source, *, imports=(), uses=(), models=()):
         file=frame.f_code.co_filename,
         line=frame.f_lineno,
     )
-    if _recording is not None:
+    if _recording is not None and block.top_package in _recorded_packages:
         _recording.append(block)
         return _Placeholder()
     block.key = block_key(block)
