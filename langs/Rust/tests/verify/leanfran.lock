@@ -33,6 +33,7 @@
                 "rust": "crate::arith::bigger"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:6b2fa2366424b53bd4fd8e71ae2956182579be0581d06575b0ce4dc036dd83bb",
@@ -67,6 +68,7 @@
                 "rust": "crate::arith::double"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:c328b74e76391dcafd4e24d675f03907ca305da36d590a6262a68a280a3c06cc",
@@ -102,6 +104,7 @@
                 "rust": "crate::arith::halve"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:10765500145b6aaf3d1728de54fbaa31e5a905e07fa008d1fde120530823be43",
@@ -136,6 +139,7 @@
                 "rust": "crate::arith::succ"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:22607b98e9353ad286d1ecd3728928f9a36976e182dcd5c6f2ddebe7a9b1d7dd",
@@ -167,6 +171,7 @@
                 "rust": "crate::arrays::sum3"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:92f1f6825cb04a116aec92434c3653a3e0d51f8e01c8027df46f1c1c005048ea",
@@ -205,6 +210,7 @@
                 "rust": "crate::counter::Counter::reset"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:c7a0e4ec1647b850d8994a530cff402b2686caf19dc75f4e53fd82255516cee5",
@@ -231,6 +237,7 @@
                 "rust": "crate::effects::capped"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": []
           }
         },
@@ -257,6 +264,7 @@
                 "rust": "crate::effects::guarded"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:a7555e7af324d7eb8abf7e14d98496d862f6cb65910a5c1bb61e6506c4e1de05",
@@ -295,6 +303,7 @@
                 "rust": "crate::generic::Pair::swap"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:c9281fcc841217db6b962dac1da7312c975cbbbe116f3928a6d07c335811a8c2",
@@ -336,6 +345,7 @@
                 "rust": "crate::generic::larger"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:531ae9d97a0f61e3bf1fc8c1e2436d53c2b6df3b121cb4c707c961264e3342a5",
@@ -377,6 +387,7 @@
                 "rust": "crate::generic::max_of"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:23bc9df6c403863301062d06085e7dbb838e120a1fabd57da5be271fb5aa5ee2",
@@ -408,6 +419,7 @@
                 "rust": "crate::vecs::zero_all"
               }
             ],
+            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:282c5f7bb320370040e4a6637c480acf7002fb34c0f52691518e957d1a4a4c1c",

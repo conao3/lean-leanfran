@@ -1,5 +1,5 @@
 //! The state of the obligations of a crate, from its source and its lockfile, without Lean or
-//! Charon: `stale` when an item a model was extracted from or a spec changed, `unextracted`
+//! Charon: `stale` when an item a model was extracted from, a spec or a proof changed, `unextracted`
 //! when a modelled function or an obligation is not in the lockfile, `removed` for a function
 //! that is only in the lockfile, the state recorded by `cargo leanfran check` otherwise.
 
@@ -32,6 +32,8 @@ pub struct ModelState {
     pub obligations: Vec<ObligationState>,
     /// What changed since the extraction.
     pub changed: Vec<String>,
+    /// `true` when the Lean files of the crate changed since `cargo leanfran check`.
+    pub proofs_changed: bool,
 }
 
 impl ModelState {
@@ -55,12 +57,14 @@ pub struct States {
 }
 
 /// The states of the modelled functions of `items`. `keys` are the current hashes of the specs
-/// ([`crate::Builder::spec_hashes`]).
+/// ([`crate::Builder::spec_hashes`]), `proofs` that of the Lean files of the crate
+/// ([`crate::Builder::proofs_hash`]), or `None` when they may be missing.
 pub fn states(
     items: &CrateItems,
     lock: &Lock,
     project: &Project,
     keys: &BTreeMap<String, String>,
+    proofs: Option<&str>,
     crate_ident: &str,
 ) -> States {
     let ids: BTreeSet<&str> = items.models.iter().map(|f| f.rust.as_str()).collect();
@@ -68,7 +72,7 @@ pub fn states(
         models: items
             .models
             .iter()
-            .map(|f| model_state(f, items, lock, project, keys, crate_ident))
+            .map(|f| model_state(f, items, lock, project, keys, proofs, crate_ident))
             .collect(),
         removed: lock
             .functions(project)
@@ -84,6 +88,7 @@ fn model_state(
     lock: &Lock,
     project: &Project,
     keys: &BTreeMap<String, String>,
+    proofs: Option<&str>,
     crate_ident: &str,
 ) -> ModelState {
     let entry = lock.functions(project).find(|m| m.id == f.rust);
@@ -123,6 +128,9 @@ fn model_state(
         }
         None => Vec::new(),
     };
+    let proofs_changed = entry
+        .zip(proofs)
+        .is_some_and(|(m, proofs)| m.data.proofs != proofs);
     let obligations = labels
         .into_iter()
         .map(|(label, spec, _)| {
@@ -135,7 +143,7 @@ fn model_state(
                 Some((m, o, s)) => {
                     let spec_changed =
                         !s.spec_block.is_empty() && keys.get(&s.spec_block) != Some(&s.spec_hash);
-                    let status = if !changed.is_empty() || spec_changed {
+                    let status = if !changed.is_empty() || spec_changed || proofs_changed {
                         "stale".to_string()
                     } else {
                         o.status.clone()
@@ -168,6 +176,7 @@ fn model_state(
         doc_file: f.doc_file(crate_ident),
         obligations,
         changed,
+        proofs_changed,
     }
 }
 
@@ -231,6 +240,8 @@ pub fn warnings(states: &States) -> Vec<String> {
                 )
             } else if m.obligations.iter().any(|o| o.spec_changed) {
                 "a spec changed since `cargo leanfran extract`".to_string()
+            } else if m.proofs_changed {
+                "lean/ changed since `cargo leanfran check`".to_string()
             } else {
                 "run `cargo leanfran check`".to_string()
             };
@@ -256,8 +267,9 @@ pub fn warnings(states: &States) -> Vec<String> {
     out
 }
 
-/// `true` when a function, a function it calls or a spec changed since the extraction, an
-/// obligation was not checked since the extraction, or a function was removed.
+/// `true` when a function, a function it calls or a spec changed since the extraction, the Lean
+/// files of the crate changed since the check, an obligation was not checked since the
+/// extraction, or a function was removed.
 pub fn stale(states: &States) -> bool {
     !states.removed.is_empty()
         || states

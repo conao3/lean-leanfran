@@ -100,6 +100,29 @@ line out 'crate::saturating_double [ge]: stale'
 cp "$work/both.lock" "$d/leanfran.lock"
 echo "project-test: the lines and codes of status of new, removed and changed functions"
 
+printf '\n-- edited\n' >>"$d/lean/Proofs/SaturatingDouble.lean"
+expect 1 "$d" cargo leanfran status
+line out 'crate::saturating_double [ge]: stale'
+expect 1 "$d" "$LEANFRAN_CLI" status
+line out 'crate::saturating_double [ge]: stale'
+expect 0 "$d" cargo build
+grep -Fq 'leanfran: crate::saturating_double: 1 obligation is stale (lean/ changed since `cargo leanfran check`)' "$work/err" ||
+  fail "cargo build of an edited proof"
+cp "$root/samples/steps/10-ensures/lean/Proofs/SaturatingDouble.lean" "$d/lean/Proofs/"
+expect 0 "$d" cargo leanfran status
+expect 0 "$d" cargo build
+lacks err 'leanfran:'
+printf 'import LeanGoModel.All\n' >"$d/lean/Proofs/More.lean"
+expect 0 "$d" cargo leanfran status
+printf 'theorem more : True := trivial\n' >"$d/lean/Proofs/More.lean"
+expect 1 "$d" cargo leanfran status
+rm "$d/lean/Proofs/More.lean"
+printf '\ndef more : Nat := 1\n' >>"$d/lean/External.lean"
+expect 1 "$d" cargo leanfran status
+cp "$root/samples/steps/10-ensures/lean/External.lean" "$d/lean/"
+expect 0 "$d" cargo leanfran status
+echo "project-test: an edit of lean/ makes the obligations stale"
+
 rust_status() {
   sed -i -z "s/\(\"label\": \"ge\",\n *\"status\": \)\"[a-z]*\"/\1\"$1\"/" "$d/leanfran.lock"
 }
@@ -150,6 +173,46 @@ grep -Fq 'leanfran: Cargo.toml: move the leanfran settings to leanfran.toml ([ch
 sed -i '/^\[package.metadata.leanfran\]/,/^$/d' "$d/Cargo.toml"
 echo "project-test: errors of leanfran.toml and of the settings of Cargo.toml"
 
+races="$work/races"
+mkdir -p "$races"
+(cd "$root/../C/samples/verified-clamp" && cp -r --parents src lean leanfran.toml "$races/")
+rm "$races/src/main.c"
+for i in {1..12}; do
+  mkdir -p "$races/c$i/src"
+  printf '[package]\nname = "c%s"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n' "$i" >"$races/c$i/Cargo.toml"
+  touch "$races/c$i/src/lib.rs"
+done
+section go "$root/../Go/samples/verified-clamp/leanfran.lock" >"$work/go.json"
+inputs=$(sed -n '/^    "rust": {$/,/^      },$/p' "$work/both.lock")
+row() {
+  printf '%s{"id": "crate::f", "source": "c%s/src/lib.rs", "hash": "h", "model": "m", "dependencies": [], "obligations": [], "data": {"instances": [], "items": [], "specs": []}}' "$2" "$1"
+}
+for round in {1..5}; do
+  rm -rf "$races/.leanfran"
+  {
+    printf '{\n  "format": "leanfran-lock",\n  "version": 2,\n  "languages": {\n'
+    sed 's/^    }$/    },/' "$work/go.json"
+    printf '%s\n      "functions": [' "$inputs"
+    row keep ''
+    for i in {1..12}; do row "$i" ', '; done
+    printf ']\n    }\n  }\n}\n'
+  } >"$races/leanfran.lock"
+  pids=()
+  "$LEANFRAN_CLI" --lang c check --dir "$races" >"$work/out" 2>"$work/err" & pids+=($!)
+  for i in {1..12}; do
+    (cd "$races/c$i" && cargo leanfran check) >"$work/race.$i" 2>&1 & pids+=($!)
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || fail "a check that runs at the same time as others failed: $(cat "$work"/race.*)"
+  done
+  grep -Fq '"source": "ckeep/src/lib.rs"' "$races/leanfran.lock" || fail "round $round: the lock lacks a function of another crate"
+  if grep '"source": "c[0-9]' "$races/leanfran.lock"; then fail "round $round: an update of the lock was lost"; fi
+  grep -Fq '"id": "clamp.clamp"' "$races/leanfran.lock" || fail "round $round: the lock lacks the section of C"
+  section go "$races/leanfran.lock" | sed 's/^    },$/    }/' | diff "$work/go.json" - || fail "round $round: the section of Go changed"
+done
+grep -Fxq /lock "$races/.leanfran/.gitignore" || fail ".leanfran/.gitignore: $(cat "$races/.leanfran/.gitignore")"
+echo "project-test: cargo leanfran check of 12 crates and leanfran --lang c check at the same time lose no update of the lock"
+
 printf 'version = 1\naeneas = "a"\n' >"$d/leanfran.lock"
 for command in check status; do
   expect 254 "$d" cargo leanfran "$command"
@@ -182,7 +245,7 @@ run_tests 0 LEANFRAN_SEED=1
 sed -i 's|^        x \* 2$|        x / 2|' "$d/src/lib.rs"
 run_tests 101 LEANFRAN_SEED=1
 cp "$work/failure" "$work/seed-1"
-grep -Eq '^crate::saturating_double \[ge\]: double::ge does not hold \(seed 1, run [0-9]+\)$' "$work/seed-1" &&
+grep -Eq '^crate::saturating_double \[ge\]: ge does not hold \(seed 1, run [0-9]+\)$' "$work/seed-1" &&
   grep -Fxq '  input: x=1' "$work/seed-1" && grep -Fxq '  result: 0' "$work/seed-1" ||
   fail "the message of a test that fails"
 run_tests 101 LEANFRAN_RUNS=
@@ -196,5 +259,5 @@ if [[ $runs -gt 0 ]]; then
   run_tests 0 LEANFRAN_RUNS="$runs"
 fi
 run_tests 101 LEANFRAN_RUNS=0
-grep -q 'leanfran: LEANFRAN_RUNS must be between 1 and 4294967295 (got 0)' "$work/out" || fail "LEANFRAN_RUNS=0"
+grep -Fq 'leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got "0")' "$work/out" || fail "LEANFRAN_RUNS=0"
 echo "project-test: the tests of a wrong function fail with the same input for a seed"

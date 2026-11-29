@@ -52,6 +52,7 @@
                 "rust": "crate::item::apply"
               }
             ],
+            "proofs": "3a344812ed68711f91a4379b2f76c416be5435f246e1cf867e158f3171c5af66",
             "specs": [
               {
                 "hash": "sha256:a99677600ebcc174dafb6fa316672ad7025ac4115d117d84f4f9f430cad29fbb",
@@ -85,6 +86,7 @@
                 "rust": "crate::stock::quantity"
               }
             ],
+            "proofs": "3a344812ed68711f91a4379b2f76c416be5435f246e1cf867e158f3171c5af66",
             "specs": []
           }
         }

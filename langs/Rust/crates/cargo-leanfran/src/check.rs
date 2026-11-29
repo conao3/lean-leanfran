@@ -5,11 +5,12 @@ use crate::extract::{
     instance_spec, instance_types, modelled_by_library, resolve_all, rust_extern,
 };
 use crate::{
-    check_package, exit_code, message, print_states, read_lock, states, tool, Crate, Specs,
+    check_package, exit_code, message, print_states, read_lock, states, tool, update_lock, Crate,
+    Specs,
 };
-use leanfran_build::gen;
+use leanfran_build::gen::{self, imports, module_name, proofs_of_other_languages};
 use leanfran_build::lake::{self, Message};
-use leanfran_build::lock::{Function, Lock, Obligation};
+use leanfran_build::lock::{Function, Obligation};
 use leanfran_build::model::CrateItems;
 use leanfran_build::{lake_build, Error};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,69 +31,6 @@ fn lean_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(p.strip_prefix(root).unwrap_or(&p).to_path_buf());
         }
     }
-}
-
-fn module_name(rel: &Path) -> String {
-    let s = leanfran_build::syntax::normalize_path(&rel.with_extension(""));
-    s.replace('/', ".")
-}
-
-fn imports(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|l| {
-            let l = l.trim_start();
-            let l = l.strip_prefix("public ").unwrap_or(l);
-            l.strip_prefix("import ").map(|m| m.trim().to_string())
-        })
-        .collect()
-}
-
-/// The proofs in `sources` that import a Lean library of another language of the project,
-/// directly or through other proofs, or that only such proofs import.
-fn proofs_of_other_languages(sources: &BTreeMap<String, String>) -> BTreeSet<String> {
-    let imports: BTreeMap<&str, Vec<String>> = sources
-        .iter()
-        .map(|(m, t)| (m.as_str(), imports(t)))
-        .collect();
-    let other = |module: &str| {
-        let root = module.split('.').next().unwrap_or("");
-        gen::OTHER_LIBRARIES.contains(&root)
-    };
-    let mut out: BTreeSet<String> = BTreeSet::new();
-    loop {
-        let more: Vec<String> = imports
-            .iter()
-            .filter(|(m, i)| !out.contains(**m) && i.iter().any(|i| other(i) || out.contains(i)))
-            .map(|(m, _)| m.to_string())
-            .collect();
-        if more.is_empty() {
-            break;
-        }
-        out.extend(more);
-    }
-    loop {
-        let more: Vec<String> = imports
-            .iter()
-            .filter(|(m, i)| {
-                let rust = i.iter().any(|i| i.starts_with("LeanRustGen."));
-                let mut users = imports
-                    .iter()
-                    .filter(|(_, i)| i.iter().any(|i| i == **m))
-                    .map(|(u, _)| *u)
-                    .peekable();
-                !out.contains(**m)
-                    && !rust
-                    && users.peek().is_some()
-                    && users.all(|u| out.contains(u))
-            })
-            .map(|(m, _)| m.to_string())
-            .collect();
-        if more.is_empty() {
-            break;
-        }
-        out.extend(more);
-    }
-    out
 }
 
 /// Builds the targets in `lean/`: everything, or without the proofs `skipped`. An error outside
@@ -172,7 +110,7 @@ fn judge(
         .iter()
         .map(|(f, o)| serde_json::json!({ "model": f.model, "label": o.label }))
         .collect();
-    let tmp = c.target_dir.join("leanfran");
+    let tmp = c.state_dir();
     fs::create_dir_all(&tmp)?;
     let qfile = tmp.join("obligations.json");
     fs::write(&qfile, serde_json::Value::Array(query).to_string())?;
@@ -236,7 +174,7 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
     let before = states(c, &lock)?;
     if before.models.is_empty() {
         if !before.removed.is_empty() {
-            Lock::update(&c.project, Vec::new()).map_err(Error::content)?;
+            update_lock(c, Vec::new())?;
         }
         return Ok(0);
     }
@@ -265,6 +203,7 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
     let specs = Specs::new(c)?;
     let resolved = resolve_all(c, &items, &specs)?;
     let lean = c.lean_dir();
+    let proofs_hash = b.proofs_hash(&c.project)?.unwrap_or_default();
     let mut proofs = Vec::new();
     lean_files(&lean, &lean.join("Proofs"), &mut proofs);
     let mut obligation_files = Vec::new();
@@ -409,7 +348,10 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
         }
         lake_build(&lean, &["LeanRustGen.Csimp"])?;
     }
-    Lock::update(&c.project, functions).map_err(Error::content)?;
+    for f in &mut functions {
+        f.data.proofs.clone_from(&proofs_hash);
+    }
+    update_lock(c, functions)?;
     let after = states(c, &read_lock(c)?)?;
     print_states(&after);
     let code = exit_code(&after, require);

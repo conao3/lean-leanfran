@@ -37,6 +37,7 @@
                 "rust": "crate::search::lower_bound"
               }
             ],
+            "proofs": "ac9b4bc970dbc14ea9958c66ee24a9490b8d7ed8b94091c9a0c488acdbf5cbc2",
             "specs": [
               {
                 "hash": "sha256:8fce249ca2d45fc9374b6f96f9d2e5aac3f87251bf51a618e6d909b3f0bd245b",
@@ -71,6 +72,7 @@
                 "rust": "crate::search::lower_bound"
               }
             ],
+            "proofs": "ac9b4bc970dbc14ea9958c66ee24a9490b8d7ed8b94091c9a0c488acdbf5cbc2",
             "specs": [
               {
                 "hash": "sha256:722e2b0e024e526adb4ad77db78087f7bb0e9bd720efb5756bf07da537abadb7",

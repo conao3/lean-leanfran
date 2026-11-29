@@ -502,6 +502,22 @@ cp leanfran.manifest.json "$work/leanfran.manifest.json"
 expect 0 --lang fake-utf16 check
 cmp leanfran.lock "$work/leanfran.lock" || fail 'the lock depends on the language that was checked last'
 cmp leanfran.manifest.json "$work/leanfran.manifest.json" || fail 'the manifest depends on the language that was synced last'
+for round in 1 2 3; do
+    sed 's/"status": "proved"/"status": "sorry"/' "$work/leanfran.lock" >leanfran.lock
+    rust_section "$work/leanfran.lock" >"$work/rust.json"
+    pids=()
+    for lang in fake-byte fake-utf16; do
+        "$driver" --lang "$lang" check >"$work/out.$lang" 2>"$work/err.$lang" & pids+=($!)
+    done
+    "$driver" --lang fake-byte sync >"$work/out.sync" 2>"$work/err.sync" & pids+=($!)
+    for pid in "${pids[@]}"; do
+        wait "$pid" || { cat "$work"/err.*; fail "round $round: a command that runs at the same time as others failed"; }
+    done
+    diff <(sed '/^    "rust": {$/,/^    }/d' "$work/leanfran.lock") <(sed '/^    "rust": {$/,/^    }/d' leanfran.lock) ||
+        fail "round $round: an update of the lock was lost"
+    cmp leanfran.manifest.json "$work/leanfran.manifest.json" || fail "round $round: an update of the manifest was lost"
+done
+cp "$work/leanfran.lock" leanfran.lock
 expect 0 status --dir inner
 [[ $(grep -c '^fake.double \[refines\]: proved$' "$work/out") == 2 ]] || fail 'status without --lang did not read both languages'
 printf '\n[check]\nrequire = "proved"\n' >>leanfran.toml

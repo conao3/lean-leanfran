@@ -33,6 +33,7 @@
                 "rust": "crate::is_leap"
               }
             ],
+            "proofs": "11a20040d9a460b0aa6a9d2f58be97d56ffe79d9f1ea5d8afa6eefc76905da35",
             "specs": [
               {
                 "hash": "sha256:2e4128562babb551b9c93e7b9343d94e6c3d1fa5526a23e10d694f03e6616b12",

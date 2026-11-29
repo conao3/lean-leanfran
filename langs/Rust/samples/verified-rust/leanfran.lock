@@ -40,6 +40,7 @@
                 "rust": "crate::bits::max_u32"
               }
             ],
+            "proofs": "356c8aa24497f42c4fa4cdd068615ab2dbdb49be78bead68d8d0b2a086841975",
             "specs": [
               {
                 "hash": "sha256:9f4d5ba1cf06a617e952cb971feacf78cb3f9cc786a634c2a96b8293a647e6be",
@@ -81,6 +82,7 @@
                 "rust": "crate::bits::popcount_fast"
               }
             ],
+            "proofs": "356c8aa24497f42c4fa4cdd068615ab2dbdb49be78bead68d8d0b2a086841975",
             "specs": [
               {
                 "hash": "sha256:9ac9842941dfbf503ff4e958ebe727059cec4ee11e7bccdbb06b0c18d4bb0492",
@@ -122,6 +124,7 @@
                 "rust": "crate::sort::insert_sorted"
               }
             ],
+            "proofs": "356c8aa24497f42c4fa4cdd068615ab2dbdb49be78bead68d8d0b2a086841975",
             "specs": [
               {
                 "hash": "sha256:edbfc7e21421a366cdcedfefb8bc43c0d4c41b081aebdb3d62a76316b4182620",

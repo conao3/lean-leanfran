@@ -4,6 +4,7 @@
 use crate::model::{LoopNode, Mode, ModelFn};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
+use std::path::Path;
 
 /// A line and a column.
 pub type Pos = (usize, usize);
@@ -937,4 +938,69 @@ pub fn crate_instance(funs: &str, trait_struct: &str, rust: &str) -> Option<Stri
         }
     }
     None
+}
+
+/// The Lean module of a file of `lean/`.
+pub fn module_name(rel: &Path) -> String {
+    let s = crate::syntax::normalize_path(&rel.with_extension(""));
+    s.replace('/', ".")
+}
+
+/// The modules that the Lean source `text` imports.
+pub fn imports(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let l = l.strip_prefix("public ").unwrap_or(l);
+            l.strip_prefix("import ").map(|m| m.trim().to_string())
+        })
+        .collect()
+}
+
+/// The proofs in `sources` that import a Lean library of another language of the project,
+/// directly or through other proofs, or that only such proofs import.
+pub fn proofs_of_other_languages(sources: &BTreeMap<String, String>) -> BTreeSet<String> {
+    let imports: BTreeMap<&str, Vec<String>> = sources
+        .iter()
+        .map(|(m, t)| (m.as_str(), imports(t)))
+        .collect();
+    let other = |module: &str| {
+        let root = module.split('.').next().unwrap_or("");
+        OTHER_LIBRARIES.contains(&root)
+    };
+    let mut out: BTreeSet<String> = BTreeSet::new();
+    loop {
+        let more: Vec<String> = imports
+            .iter()
+            .filter(|(m, i)| !out.contains(**m) && i.iter().any(|i| other(i) || out.contains(i)))
+            .map(|(m, _)| m.to_string())
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        out.extend(more);
+    }
+    loop {
+        let more: Vec<String> = imports
+            .iter()
+            .filter(|(m, i)| {
+                let rust = i.iter().any(|i| i.starts_with("LeanRustGen."));
+                let mut users = imports
+                    .iter()
+                    .filter(|(_, i)| i.iter().any(|i| i == **m))
+                    .map(|(u, _)| *u)
+                    .peekable();
+                !out.contains(**m)
+                    && !rust
+                    && users.peek().is_some()
+                    && users.all(|u| out.contains(u))
+            })
+            .map(|(m, _)| m.to_string())
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        out.extend(more);
+    }
+    out
 }

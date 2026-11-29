@@ -470,6 +470,7 @@ instance : FromJson Spec where
 structure Data where
   instances : Array String := #[]
   items : Array Item := #[]
+  proofs : String := ""
   specs : Array Spec := #[]
   deriving FromJson, ToJson, Inhabited, BEq, Repr
 
