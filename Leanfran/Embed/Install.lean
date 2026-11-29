@@ -18,11 +18,6 @@ structure Placement where
   content : Content
   deriving Inhabited
 
-private def firstLine (path : FilePath) : IO ByteArray := do
-  let bytes ← IO.FS.readBinFile path
-  let stop := (bytes.toList.findIdx? (· == 10)).getD bytes.size
-  return bytes.extract 0 stop
-
 private def startsWith (bytes pre : ByteArray) : Bool :=
   pre.size ≤ bytes.size && bytes.extract 0 pre.size == pre
 
@@ -30,8 +25,8 @@ def owned (root : FilePath) (known : Std.HashSet String) (headers : Array String
   let file := root / path
   if !(← file.pathExists) || known.contains path then return true
   if (← file.symlinkMetadata).type != .file then return false
-  let line ← firstLine file
-  return headers.any fun header => startsWith line header.toUTF8
+  let bytes ← IO.FS.readBinFile file
+  return headers.any fun header => startsWith bytes header.toUTF8
 
 private inductive Action where
   | created (dest : FilePath)

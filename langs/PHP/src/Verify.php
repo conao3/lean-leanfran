@@ -6,6 +6,7 @@ namespace Conao3\Leanfran;
 
 use Closure;
 use Conao3\Leanfran\Embed\Block;
+use Conao3\Leanfran\Embed\Manifest;
 use Conao3\Leanfran\Embed\Project;
 use Conao3\Leanfran\Embed\Status;
 use Conao3\Leanfran\Verify\Declaration;
@@ -15,6 +16,7 @@ use Conao3\Leanfran\Verify\Objects;
 use Conao3\Leanfran\Verify\PropertyFailure;
 use Conao3\Leanfran\Verify\Signature;
 use Conao3\Leanfran\Verify\Type;
+use PhpParser\Node\Expr\Variable;
 use ReflectionClass;
 use ReflectionFunction;
 use RuntimeException;
@@ -23,9 +25,14 @@ use Throwable;
 /** Tests PHP functions against their generated Lean specifications. */
 final class Verify
 {
-    /** Runs a reproducible property check for a modeled function. */
-    public static function checkModel(callable $f, int $runs = 200, int $seed = 1): void
+    /**
+     * Runs a reproducible property check for a modeled function. LEANFRAN_RUNS and LEANFRAN_SEED replace
+     * the defaults of 200 runs and the seed 1.
+     */
+    public static function checkModel(callable $f, ?int $runs = null, ?int $seed = null): void
     {
+        $runs ??= self::setting('LEANFRAN_RUNS', 200);
+        $seed ??= self::setting('LEANFRAN_SEED', 1);
         if ($runs < 1 || $runs > intdiv(PHP_INT_MAX, 100)) {
             throw new \InvalidArgumentException('runs must be positive and leave room for 100 attempts per run');
         }
@@ -39,7 +46,7 @@ final class Verify
         }
         $project = self::project($file);
         $declaration = Discover::project($project)->models[strtolower($name)] ?? throw new RuntimeException(
-            "$name: model source is outside the scanned Composer paths",
+            "$name: no Model attribute found in $file",
         );
         $objects = new Objects($project);
         [$types] = new Signature($project->root, $declaration, $objects)->read();
@@ -67,17 +74,37 @@ final class Verify
         }
     }
 
+    private static function setting(string $name, int $default): int
+    {
+        $value = getenv($name);
+        if ($value === false || $value === '') {
+            return $default;
+        }
+        $number = filter_var($value, FILTER_VALIDATE_INT);
+        return is_int($number)
+            ? $number
+            : throw new \InvalidArgumentException("$name must be a decimal number: $value");
+    }
+
     private static function project(string $file): Project
     {
-        $dir = dirname($file);
-        while (!is_file("$dir/composer.json")) {
+        $root = self::enclosing($file, 'leanfran.toml') ?? self::enclosing($file, 'composer.json');
+        if ($root === null) {
+            throw new RuntimeException("$file: no leanfran.toml or composer.json in a directory above it");
+        }
+        $sources = array_column(Manifest::read($root)->blocks ?? [], 'source');
+        return Project::fromSources($root, $sources, $file);
+    }
+
+    private static function enclosing(string $file, string $name): ?string
+    {
+        for ($dir = dirname($file); !is_file("$dir/$name"); $dir = $parent) {
             $parent = dirname($dir);
             if ($parent === $dir) {
-                throw new RuntimeException("$file: no enclosing Composer project");
+                return null;
             }
-            $dir = $parent;
         }
-        return Project::load($dir);
+        return $dir;
     }
 
     /**
@@ -93,7 +120,11 @@ final class Verify
         int $runs,
         int $seed,
     ): void {
-        $block = $model->block ?? throw new RuntimeException("$model->name: missing spec block");
+        $block = $model->block ?? throw new RuntimeException(
+            "$model->name: no Lean block for the specs in "
+            . Manifest::FILE
+            . '; run leanfran sync before testing models',
+        );
         $oracles = self::oracles($project, $block);
         $requires = self::oracle($oracles, $model, $model->requires);
         $refines = self::oracle($oracles, $model, $model->refines);
@@ -115,32 +146,62 @@ final class Verify
             if ($requires !== null && !self::predicate($requires(...$input), $model->requires)) {
                 continue;
             }
-            $accepted++;
             try {
                 $actual = $call(...$input);
             } catch (Throwable $cause) {
                 $label = $refines === null ? (string) array_key_first($ensures) : 'refines';
                 $expected = $refines === null ? true : $refines(...$input);
-                throw new PropertyFailure($model->name, $label, $seed, $input, $cause, $expected, $cause);
+                throw self::failure($model, $label, $seed, $accepted, $input, $cause, $expected, $cause);
             }
             if ($refines !== null) {
                 $expected = $refines(...$input);
                 if (!self::same($actual, $expected)) {
-                    throw new PropertyFailure($model->name, 'refines', $seed, $input, $actual, $expected);
+                    throw self::failure($model, 'refines', $seed, $accepted, $input, $actual, $expected);
                 }
             }
             foreach ($ensures as $label => $ensure) {
                 $holds = $ensure(...[...$input, $actual]);
                 if (!self::predicate($holds, $model->ensures[$label])) {
-                    throw new PropertyFailure($model->name, $label, $seed, $input, $actual, true, predicate: false);
+                    throw self::failure($model, $label, $seed, $accepted, $input, $actual, true, predicate: false);
                 }
             }
+            $accepted++;
         }
         if ($accepted < $runs) {
             throw new RuntimeException(
                 "$model->name: collected $accepted of $runs inputs in $limit attempts (seed=$seed)",
             );
         }
+    }
+
+    /** @param list<mixed> $input */
+    private static function failure(
+        Declaration $model,
+        string $label,
+        int $seed,
+        int $run,
+        array $input,
+        mixed $actual,
+        mixed $expected,
+        ?Throwable $cause = null,
+        ?bool $predicate = null,
+    ): PropertyFailure {
+        $names = [];
+        foreach ($model->node->params as $param) {
+            $names[] = $param->var instanceof Variable && is_string($param->var->name) ? $param->var->name : '';
+        }
+        return new PropertyFailure(
+            $model->name,
+            $label,
+            $seed,
+            $run,
+            array_combine($names, $input),
+            $actual,
+            $expected,
+            $cause,
+            $predicate,
+            $label === 'refines' ? $model->refines : $model->ensures[$label],
+        );
     }
 
     /** @return array<string, Closure> */

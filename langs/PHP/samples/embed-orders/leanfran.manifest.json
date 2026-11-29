@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "php": {
-      "compiler": "7/4.35.0",
+      "compiler": "8/4.35.0",
       "require": [],
       "inputs": "",
       "support": "",
@@ -11,13 +11,13 @@
         {
           "name": "App\\Checkout",
           "source": "src/Checkout.php",
-          "hash": "55520aeb06352965efa047ade9bf45138b52730341adb7589b1aa091e9d08950",
+          "hash": "f990e58d18858186e855dce386205d9828317164d0aa1ed0bd89e5da05cf70ad",
           "files": ["src/Checkout/Functions.php", "src/Checkout/Internal/LeanCheckout.php"]
         },
         {
           "name": "App\\Orders",
           "source": "src/Orders.php",
-          "hash": "e04a138eea6ad2f64f4f918705eef91bb37dcf8c8af073c7d7e8b4cbfb4cff62",
+          "hash": "47fde5329b6985236171c3797ce4885126ebabed80909511581902dc4f6d59bc",
           "files": ["src/Orders/Functions.php", "src/Orders/Internal/LeanOrders.php", "src/Orders/Order.php"]
         }
       ],

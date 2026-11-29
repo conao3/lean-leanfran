@@ -11,7 +11,7 @@ use Attribute;
 final readonly class Lean
 {
     public const VERSION = '0.15.0';
-    public const GENERATOR_VERSION = '7';
+    public const GENERATOR_VERSION = '8';
     public const LEAN_VERSION = '4.35.0';
 
     /**

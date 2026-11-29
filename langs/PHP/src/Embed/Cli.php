@@ -72,8 +72,12 @@ final class Cli
         if (!is_string($root)) {
             return self::fail(252, "the input of $command must be an object with the string \"root\"");
         }
+        $config = $input->config ?? new stdClass();
+        if (!$config instanceof stdClass) {
+            return self::fail(252, "\"config\" of the input of $command must be an object");
+        }
         try {
-            $result = $command === 'scan' ? Scan::run($root) : Check::run($root);
+            $result = $command === 'scan' ? Scan::run($root, $config) : Check::run($root, $config);
             fwrite(
                 STDOUT,
                 json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
@@ -131,7 +135,8 @@ final class Cli
             . " $command [options]\n\n"
             . self::COMMANDS[$command]
             . "\n\noptions:\n  --help, -h\n      Print this help.\n\n"
-            . "The standard input is a JSON object with the directory of the project as \"root\".\n\n"
+            . "The standard input is a JSON object with the directory of the project as \"root\"\n"
+            . "and the [embed.php] table of leanfran.toml as \"config\".\n\n"
             . self::EXIT_CODES
             . "\n"
         );
