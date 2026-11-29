@@ -2,7 +2,7 @@ CHECK_TARGETS += test-embed-samples test-embed-static
 
 .PHONY: test-embed-samples test-embed-static
 
-samples: test-embed-samples
+check-samples: test-embed-samples
 
 test-embed-samples: build
 	$(show-php-version)

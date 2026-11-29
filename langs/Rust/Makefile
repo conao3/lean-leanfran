@@ -2,7 +2,7 @@
 
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-.PHONY: build leanfran gen-externs test test-generate format format-check lint wasm check aeneas-packages check-verify
+.PHONY: build leanfran gen-externs test test-generate check-samples check-cli format format-check lint wasm check aeneas-packages check-verify
 
 build: leanfran
 	lake build oracle LeanRustTest
@@ -21,10 +21,14 @@ test: leanfran
 	cargo nextest run -p leanfran-runtime -p leanfran-build -p cargo-leanfran -p leanfran-embed-test -p leanfran-verify-test -p leanfran-wasm-test
 	cargo test -q --doc -p leanfran-runtime
 	tests/embed/test.sh
-	$(MAKE) -C samples test
 
 test-generate: leanfran
 	../../maint/test-generate.sh "$(LEANFRAN_CLI)" rust
+
+check-samples: leanfran
+	$(MAKE) -C samples test
+
+check-cli:
 
 format:
 	treefmt
@@ -40,14 +44,14 @@ wasm: leanfran
 	cargo clippy -p leanfran-runtime -p leanfran --no-default-features --target wasm32-unknown-unknown -- -D warnings
 	tests/wasm/test.sh
 
-check: format-check lint wasm test test-generate
+check: format-check lint wasm test test-generate check-samples check-cli
 
 # Lake's packages of the Lean packages of tests/verify and samples/ (Aeneas, Mathlib and its
 # build cache, 7.9 GB), shared through their `packagesDir`.
 aeneas-packages:
 	cd samples/verified-rust/lean && lake exe cache get
 
-# Extraction and proof checking with Charon, Aeneas and Mathlib.
+# Extraction and proof checking with Charon, Aeneas and Mathlib. `check` leaves it out.
 check-verify: aeneas-packages leanfran
 	tests/verify/test.sh
 	$(MAKE) -C samples verify

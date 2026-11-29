@@ -340,4 +340,24 @@ for command in sync check status; do
 done
 PATH="$nosha" expect 252 --lang fake-byte status --unknown
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, two scopes in one root and a missing sha256 tool passed"
+old="$work/old-lean"
+mkdir "$old"
+printf '#!/bin/sh\necho "Lean (version 4.0.0, Release)"\n' >"$old/lean"
+printf '#!/bin/sh\necho "Lake version 5.0.0 (Lean version 4.0.0)"\n' >"$old/lake"
+chmod +x "$old/lean" "$old/lake"
+for command in sync check; do
+    PATH="$old:$PATH" expect 255 --lang fake-byte "$command"
+    contains err "leanfran: lean --version printed 'Lean (version 4.0.0, Release)'"
+    LAKE="$old/lake" expect 255 --lang fake-byte "$command"
+    contains err "leanfran: $old/lake --version printed 'Lake version 5.0.0 (Lean version 4.0.0)'"
+    LAKE="$old/missing" expect 255 --lang fake-byte "$command"
+    contains err "leanfran: could not run $old/missing --version"
+done
+printf 'leanprover/lean4:v4.0.0\n' >lean-toolchain
+for command in sync check; do
+    expect 255 --lang fake-byte "$command"
+    contains err 'lean-toolchain selects leanprover/lean4:v4.0.0, but leanfran was built with'
+done
+rm lean-toolchain
+
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, two scopes in one root, a missing sha256 tool and another Lean version passed"

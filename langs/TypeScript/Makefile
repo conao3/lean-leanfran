@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#typescript -c make check`.
 
-.PHONY: install build pack gen-externs externs-check test test-public test-generate check-cli fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture test-verify samples bench check
+.PHONY: install build pack gen-externs externs-check test test-public test-generate check-cli fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture check-verify check-samples bench check
 
 LEANFRAN := ../../.lake/build/bin/leanfran --lang typescript
 
@@ -68,10 +68,10 @@ verify-links: install
 verify-fixture: build pack verify-links
 	$(LEANFRAN) check --dir test/verify/app
 
-test-verify: build pack
+check-verify: build pack
 	test/verify/test.sh
 
-samples: build pack
+check-samples: build pack
 	$(MAKE) -C samples status
 	test -z "$$(git status --porcelain --untracked-files=all -- samples)"
 	$(MAKE) -C samples verify test
@@ -90,5 +90,5 @@ format-check: install
 	treefmt --ci
 	vp fmt --check
 
-check: format-check externs-check test test-public test-generate check-cli fuzz typecheck-generated status build pack verify-links test-verify samples
+check: format-check externs-check test test-public test-generate check-cli fuzz typecheck-generated status build pack verify-links check-verify check-samples
 	vp run check

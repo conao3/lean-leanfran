@@ -106,6 +106,18 @@ module_generate() {
     "$leanfran" --lang "$lang" module generate --module-name "$module" --search-path "${search_path[@]}" "${output[@]}" "$@" > "$path.json"
 }
 
+mkdir old
+cp .lake/build/lib/lean/Same.olean old/
+chmod u+w old/Same.olean
+printf '\001' | dd of=old/Same.olean bs=1 seek=5 conv=notrunc 2> /dev/null
+status=0
+saved_path=("${search_path[@]}")
+search_path=(old)
+module_generate Same compare/old 2> old.err || status=$?
+search_path=("${saved_path[@]}")
+[[ $status == 255 ]] || fail "an .olean of another Lean version: expected status 255, found $status: $(cat old.err)"
+grep -Eq '^leanfran: .*incompatible header' old.err || fail "an .olean of another Lean version: $(cat old.err)"
+
 module_generate Same compare/same
 for name in '"lean":"Same"' '"lean":"Same.twice"'; do
     grep -Fq "$name" compare/same.json || fail "module generate of Same lacks $name: $(cat compare/same.json)"
@@ -239,4 +251,4 @@ DEPS
         ;;
 esac
 
-echo "test-generate.sh: $lang project generation, shared types, nested bindings, @[csimp] imports and failing batch jobs passed"
+echo "test-generate.sh: $lang project generation, shared types, nested bindings, @[csimp] imports, failing batch jobs and another Lean version passed"

@@ -23,6 +23,21 @@ expect_status 254 status
 grep -F 'leanfran.toml not found; create leanfran.toml' "$scratch/diagnostics"
 mv "$scratch/leanfran.toml.saved" "$app/leanfran.toml"
 expect_status 1 status
+toolchain="$scratch/toolchain"
+mkdir -p "$toolchain/bin"
+sysroot=$(lean --print-prefix)
+for file in "$sysroot"/*; do
+    [[ ${file##*/} == bin ]] || ln -s "$file" "$toolchain/"
+done
+for file in "$sysroot"/bin/*; do
+    [[ ${file##*/} == lean ]] || ln -s "$file" "$toolchain/bin/"
+done
+printf '#!/bin/sh\necho "Lean (version 4.0.0, Release)"\n' >"$toolchain/bin/lean"
+chmod +x "$toolchain/bin/lean"
+for command in sync check; do
+    LEAN_SYSROOT="$toolchain" expect_status 255 "$command"
+    grep -Ex 'leanfran: the compiler was built with Lean [0-9.]+, found Lean 4\.0\.0' "$scratch/diagnostics"
+done
 "$compiler" --lang c check --dir "$app"
 expect_status 0 status
 mkdir "$scratch/status-path"

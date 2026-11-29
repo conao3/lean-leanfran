@@ -44,7 +44,7 @@ The check compares output, errors, and exit status with Lean's C backend. It als
 ```sh
 nix develop .#go -c make -C langs/Go gen-externs
 nix develop .#go126 -c make -C langs/Go fuzz SEED=42 N=2000
-nix develop .#go -c make -C langs/Go samples
+nix develop .#go -c make -C langs/Go check-samples
 ```
 
 `test-embed-scan` checks literal scanning, source positions, and block dependencies. `test-embed` registers the module tool in a fixture, checks round-trip models and tags, and verifies that failed proofs and syntax errors preserve the installed Go. It runs `status` with only Go on PATH on a module without `//leanfran:model` functions. `test-embed-samples` rebuilds the two embedded modules, compares their generated files with the checkout, and compares the range sample with a native Lean C oracle.
@@ -57,7 +57,7 @@ go test ./test-out/_generated/kernel -run '^$' -bench '^Benchmark(Command|LastRo
   -benchmem -benchtime=300ms -cpu=1 -count=5
 ```
 
-Run `make test-verify` from `langs/Go/` to check obligation states, proof freshness with the compiler and Go, Go-to-Lean translation against the C backend, and model operations against native Go. `make test-verify-samples` checks both verified samples and demonstrates that changing the nibble mask makes the seeded test fail. `make samples` includes this target.
+Run `make check-verify` from `langs/Go/` to check obligation states, proof freshness with the compiler and Go, Go-to-Lean translation against the C backend, and model operations against native Go. `make test-verify-samples` checks both verified samples and demonstrates that changing the nibble mask makes the seeded test fail. `make check-samples` includes this target.
 
 The sum-to sample imports a generated package and calls it from Go. The greet-cli sample compiles a Lean `main` into a Go command and checks the greeting and usage paths. The pricing sample exercises generated public functions, proof validation and JSON. The value-server sample keeps an inventory snapshot under a mutex and tests a successful reservation, a rejection, and the next successful reservation through an HTTP handler. The sample executables are written to `langs/Go/test-out/samples/`.
 

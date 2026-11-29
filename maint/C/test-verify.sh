@@ -48,7 +48,8 @@ for row in 'proved refines proved' 'proved changes proved' 'clamp refines proved
 done
 test "$(grep -c '^states\.' "$scratch/out")" -eq 9
 grep -Fxq "src/states.c:39:57: unextracted states.unsupported: global variable 'counter'" "$scratch/err"
-grep -Eq '^error: lean/Proofs/Failed\.lean:7:[0-9]+: Type mismatch' "$scratch/err"
+grep -Eq '^lean/Proofs/Failed\.lean:7:[0-9]+: error: Type mismatch' "$scratch/err"
+grep -Eq '^lean/Proofs/States\.lean:[0-9]+:0: error: LeanCModel\.states\.mismatch_case\.proof\.refines : ' "$scratch/err"
 grep -F '"status": "proved"' "$app/leanfran.lock"
 
 run 1 check
@@ -69,7 +70,7 @@ expect_state sorry_case refines sorry
 run 1 check
 expect_state proved refines failed
 expect_state clamp refines failed
-grep -Eq '^error: lean/Proofs/States\.lean:[0-9]+:[0-9]+:' "$scratch/err"
+grep -Eq '^lean/Proofs/States\.lean:[0-9]+:[0-9]+: error: ' "$scratch/err"
 cp "$scratch/states.c" "$source"
 
 run 1 check
@@ -291,16 +292,16 @@ run 1 status
 expect_model 'dup.fb [refines]' stale
 run 1 check --require proved
 expect_model 'dup.fb [refines]' failed
-grep -Fq "lean/Proofs/Dup.lean:11:2: Tactic \`rfl\` failed" "$scratch/err"
+grep -Fq "lean/Proofs/Dup.lean:11:2: error: Tactic \`rfl\` failed" "$scratch/err"
 
 cp -R "$backend/tests/verify/trust" "$scratch/trust"
 app="$scratch/trust"
 run 1 check
 expect_model 'ch.inc [refines]' failed
-grep -Fq "error: lean/Proofs/Ch.lean:13: the kernel rejected LeanCModel.ch.inc.proof.refines or a declaration it uses: while replaying declaration 'LeanCModel.ch.unchecked'" \
+grep -Fq "lean/Proofs/Ch.lean:13:0: error: the kernel rejected LeanCModel.ch.inc.proof.refines or a declaration it uses: while replaying declaration 'LeanCModel.ch.unchecked'" \
     "$scratch/err"
 expect_model 'inst.bump [refines]' unextracted
-grep -Fq 'error: lean/Proofs/Inst.lean:5: the translated definition uses the instance instHAddUInt32_leanfranBlocks from LeanfranBlocks.inst on standard types' \
+grep -Fq 'lean/Proofs/Inst.lean:5:0: error: the translated definition uses the instance instHAddUInt32_leanfranBlocks from LeanfranBlocks.inst on standard types' \
     "$scratch/err"
 for model in fp.muladd fp.widen lim.below; do
     expect_model "$model [refines]" proved
