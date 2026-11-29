@@ -18,9 +18,10 @@ gen-externs:
 test: leanfran
 	../../maint/Rust/test-diff.sh
 	../../maint/Rust/test-public.sh
-	cargo nextest run -p leanfran-runtime -p leanfran-build -p cargo-leanfran -p leanfran-embed-test -p leanfran-verify-test -p leanfran-wasm-test
+	cargo nextest run -p leanfran -p leanfran-runtime -p leanfran-build -p cargo-leanfran -p leanfran-embed-test -p leanfran-verify-test -p leanfran-wasm-test
 	cargo test -q --doc -p leanfran-runtime
 	tests/embed/test.sh
+	tests/project/test.sh
 
 test-generate: leanfran
 	../../maint/test-generate.sh "$(LEANFRAN_CLI)" rust

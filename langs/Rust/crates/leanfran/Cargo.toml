@@ -18,4 +18,4 @@ check = ["dep:proptest"]
 [dependencies]
 leanfran-macros = { path = "../leanfran-macros", version = "0.15.0" }
 leanfran-runtime = { path = "../leanfran-runtime", version = "0.15.0" }
-proptest = { version = "1", optional = true }
+proptest = { version = "1.7", optional = true }

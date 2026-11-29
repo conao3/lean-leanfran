@@ -2,7 +2,9 @@
 //! the instances of Aeneas's library and of the crate, the keys `instances` and `obligations`,
 //! and the arguments of `exported`.
 
-use leanfran_build::gen::{crate_instance, decl_binders, generic_parts, library_instance, Binder};
+use leanfran_build::gen::{
+    crate_instance, decl_binders, generic_parts, library_instance, Binder, OTHER_LIBRARIES,
+};
 use leanfran_build::model::{instance_name, normalize_type, parse_exported, parse_model_args};
 
 const MAX_OF: &str = "def max_of
@@ -119,4 +121,61 @@ fn exported_attributes_of_generic_functions() {
     assert_eq!(parse_exported(&plain).unwrap().lean, "m.g");
     assert_eq!(normalize_type("(rt::Nat, String)"), "(Nat,String)");
     assert_eq!(normalize_type("(leanfran::Nat,String)"), "(Nat,String)");
+}
+
+/// `OTHER_LIBRARIES` has the Lean libraries of the languages other than Rust in
+/// `Leanfran/Config.lean`.
+#[test]
+fn other_libraries_match_the_compiler() {
+    let config = include_str!("../../../../../Leanfran/Config.lean");
+    let (_, languages) = config
+        .split_once("def languages : Array Language := #[")
+        .unwrap();
+    let (languages, rest) = languages.split_once("\nwhere\n").unwrap();
+    let strings = |text: &str| -> Vec<String> {
+        text.split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_string)
+            .collect()
+    };
+    let kinds = strings(rest.lines().next().unwrap().split(".map").next().unwrap());
+    assert_eq!(kinds, ["Embed", "Models", "Lib", "Model"]);
+    let mut libraries = Vec::new();
+    for modules in languages.split("modules := ").skip(1) {
+        let modules = modules.split('}').next().unwrap();
+        let names = strings(modules);
+        if modules.starts_with("hosted") {
+            libraries.extend(kinds.iter().map(|k| format!("Lean{}{k}", names[0])));
+            libraries.extend(names[1..].iter().cloned());
+        } else {
+            libraries.extend(names);
+        }
+    }
+    libraries.retain(|l| l != "LeanRustGen");
+    libraries.sort();
+    let mut expected: Vec<&str> = OTHER_LIBRARIES.to_vec();
+    expected.sort_unstable();
+    assert_eq!(libraries, expected);
+}
+
+/// A label of `ensures` is part of a Lean name and of the lockfile.
+#[test]
+fn ensures_labels() {
+    let error = |text: &str| {
+        parse_model_args(text.parse().unwrap())
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(parse_model_args("ensures(ge_2 = specs::ge)".parse().unwrap()).is_ok());
+    for label in ["Ge", "_ge", "refines", "returns_nat", "r#type"] {
+        assert_eq!(
+            error(&format!("ensures({label} = specs::ge)")),
+            format!("`{label}` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)")
+        );
+    }
+    assert_eq!(
+        error("ensures(ge = specs::ge, ge = specs::gt)"),
+        "the label `ge` is used twice"
+    );
 }

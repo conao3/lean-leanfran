@@ -20,7 +20,7 @@ leanfran::lean! {
 | `greet (name : String) : String` | `basics::greet(name: impl AsRef<str>) -> String` |
 
 Names become snake_case. The build script ([`build.rs`](build.rs)) runs Lean when
-`.leanfran/cache/` has no module for the block, and writes the module there; commit the cache
+`.leanfran/rust/cache/` has no module for the block, and writes the module there; commit the cache
 (and `lean/LeanRustGen/`), and the crate builds without Lean.
 
 ```

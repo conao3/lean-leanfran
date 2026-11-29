@@ -7,24 +7,27 @@
 //! ```
 //!
 //! [`Builder::compile`] finds the `lean!` blocks in `src/**/*.rs`, and for each block copies the
-//! cached Rust module from `.leanfran/cache/` to `OUT_DIR`. Blocks without a cache entry are
+//! cached Rust module from `.leanfran/rust/cache/` to `OUT_DIR`. Blocks without a cache entry are
 //! written into the crate's Lean package (`lean/LeanRustGen/Embed/`), checked with `lake build`
 //! and generated with `leanfran --lang rust module generate`.
 //!
 //! It also compares the `#[leanfran::model]` functions with the lockfile `leanfran.lock`
 //! (without Lean or Charon), reports the stale and unextracted obligations with
-//! `cargo:warning`, and writes the rustdoc of their states.
+//! `cargo:warning`, and writes the rustdoc of their states. `require = "proved"` of `[check]` in
+//! `leanfran.toml` fails the build unless every obligation is proved. `leanfran.toml` and
+//! `leanfran.lock` are in the first directory from the crate upwards that has `leanfran.toml`,
+//! or in the crate.
 //!
 //! Environment variables: `LEANFRAN_CLI` (the `leanfran` executable, default from `PATH`),
 //! `LAKE` (the `lake` executable, default from `PATH`),
 //! `LEANFRAN_OFFLINE=1` (use the cache only), `LEANFRAN_EXTRACTING=1` (set by
-//! `cargo leanfran extract`: use the cache only and skip the lockfile),
-//! `LEANFRAN_REQUIRE=proved` (fail unless every obligation is proved, as
-//! `[package.metadata.leanfran] require = "proved"`).
+//! `cargo leanfran extract`: use the cache only and skip the lockfile).
 
 pub mod gen;
+pub mod lake;
 pub mod lock;
 pub mod model;
+pub mod project;
 pub mod syntax;
 pub mod verify;
 
@@ -42,7 +45,7 @@ use syntax::{file_hash, normalize_path, LeanBlock};
 
 /// Version of the generated code: the `leanfran --lang rust --generator-version` this crate works with, and part of every
 /// cache key.
-pub const GENERATOR_VERSION: &str = "6";
+pub const GENERATOR_VERSION: &str = "7";
 
 /// The Lean toolchain of the crate's Lean package (`lean/lean-toolchain`).
 pub const LEAN_TOOLCHAIN: &str = "leanprover/lean4:v4.35.0";
@@ -246,16 +249,19 @@ impl Builder {
     }
 
     pub fn cache_dir(&self) -> PathBuf {
-        self.manifest_dir.join(".leanfran").join("cache")
+        self.manifest_dir
+            .join(".leanfran")
+            .join("rust")
+            .join("cache")
     }
 
     pub fn lean_dir(&self) -> PathBuf {
         self.manifest_dir.join("lean")
     }
 
-    /// The lockfile of the crate.
-    pub fn lock_path(&self) -> PathBuf {
-        self.manifest_dir.join("leanfran.lock")
+    /// The project of the crate.
+    pub fn project(&self) -> Result<project::Project, Error> {
+        project::Project::load(&self.manifest_dir)
     }
 
     /// The `@[csimp]` replacements `cargo leanfran check` writes.
@@ -281,9 +287,13 @@ impl Builder {
         println!("cargo:rerun-if-env-changed=LEANFRAN_OFFLINE");
         println!("cargo:rerun-if-env-changed=LEANFRAN_CLI");
         println!("cargo:rerun-if-env-changed=LAKE");
-        println!("cargo:rerun-if-env-changed=LEANFRAN_REQUIRE");
         let extracting = std::env::var("LEANFRAN_EXTRACTING").as_deref() == Ok("1");
         let offline = std::env::var("LEANFRAN_OFFLINE").as_deref() == Ok("1");
+        let project = self.project()?;
+        let config = project.config_path();
+        if config.is_file() {
+            println!("cargo:rerun-if-changed={}", config.display());
+        }
         self.check_toolchain()?;
         let mut items = model::CrateItems::default();
         let (blocks, files) = self.scan_blocks((!extracting).then_some(&mut items))?;
@@ -341,7 +351,7 @@ impl Builder {
             return Ok(());
         }
         if !items.models.is_empty() {
-            println!("cargo:rerun-if-changed={}", self.lock_path().display());
+            println!("cargo:rerun-if-changed={}", project.lock_path().display());
         }
         if !items.opaque.is_empty() {
             println!(
@@ -352,7 +362,7 @@ impl Builder {
             );
             self.compile_opaque(&items, offline)?;
         }
-        self.verify(&blocks, &items, &doc_dir)
+        self.verify(&project, &blocks, &items, &doc_dir)
     }
 
     /// Generates the cache entries of the `blocks` that `select` accepts and that are not
@@ -434,35 +444,9 @@ impl Builder {
         Ok(out)
     }
 
-    /// `require = "proved"` of `[package.metadata.leanfran]`, or `LEANFRAN_REQUIRE`.
-    fn require_proved(&self) -> Result<bool, Error> {
-        if let Ok(v) = std::env::var("LEANFRAN_REQUIRE") {
-            return Ok(v == "proved");
-        }
-        let manifest = self.manifest_dir.join("Cargo.toml");
-        let Ok(text) = fs::read_to_string(&manifest) else {
-            return Ok(false);
-        };
-        let value: toml::Value = toml::from_str(&text)
-            .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
-        let require = value
-            .get("package")
-            .and_then(|p| p.get("metadata"))
-            .and_then(|m| m.get("leanfran"))
-            .and_then(|l| l.get("require"))
-            .and_then(|r| r.as_str());
-        match require {
-            None => Ok(false),
-            Some("proved") => Ok(true),
-            Some(other) => Err(Error::content(format!(
-                "{}: [package.metadata.leanfran] require = \"{other}\"; the supported value is \"proved\"",
-                manifest.display()
-            ))),
-        }
-    }
-
     fn verify(
         &self,
+        project: &project::Project,
         blocks: &[Block],
         items: &model::CrateItems,
         doc_dir: &Path,
@@ -473,16 +457,16 @@ impl Builder {
         if items.models.is_empty() {
             return Ok(());
         }
-        let lock = lock::Lock::read(&self.lock_path()).map_err(Error::content)?;
+        let lock = lock::Lock::read(&project.lock_path()).map_err(Error::content)?;
         let spec_hashes = self.spec_hashes(blocks, items)?;
-        let states = verify::states(items, &lock, &spec_hashes, &self.crate_ident());
-        for m in &states {
+        let states = verify::states(items, &lock, project, &spec_hashes, &self.crate_ident());
+        for m in &states.models {
             write_if_changed(&doc_dir.join(&m.doc_file), verify::doc_text(m).as_bytes())?;
         }
         for w in verify::warnings(&states) {
             println!("cargo:warning={w}");
         }
-        if self.require_proved()? {
+        if project.proved {
             let bad = verify::not_proved(&states);
             if !bad.is_empty() {
                 return Err(Error::content(format!(
@@ -579,6 +563,13 @@ impl Builder {
                 fingerprints: &fingerprints,
             },
         )
+    }
+
+    fn create_cache(&self) -> Result<PathBuf, Error> {
+        let cache = self.cache_dir();
+        fs::create_dir_all(&cache)?;
+        project::write_gitignore(&self.manifest_dir)?;
+        Ok(cache)
     }
 
     fn ensure_package(&self) -> Result<(), Error> {
@@ -689,7 +680,7 @@ impl Builder {
         }
         if !build.status.success() {
             let detail = if diagnostics.is_empty() {
-                log
+                lake::errors(&log, &lean, "lean")
             } else {
                 diagnostics.join("\n")
             };
@@ -769,8 +760,7 @@ impl Builder {
             }
             return Err(Error::child(out.status, message).with_output(stderr));
         }
-        let cache = self.cache_dir();
-        fs::create_dir_all(&cache)?;
+        let cache = self.create_cache()?;
         for &i in missing {
             let gen = tmp.join(format!("{}.rs", keys[i]));
             run_output(
@@ -1140,6 +1130,28 @@ fn run_output(cmd: &mut Command, what: &str) -> Result<String, Error> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Runs `lake build <targets>` in `lean/`; the errors are diagnostics.
+pub fn lake_build(lean: &Path, targets: &[&str]) -> Result<(), Error> {
+    let out = Command::new(lake_path())
+        .arg("build")
+        .args(targets)
+        .current_dir(lean)
+        .output()
+        .map_err(|e| Error::environment(format!("cannot run lake: {e}")))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let log = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Err(
+        Error::content(format!("lake build {} failed", targets.join(" ")))
+            .with_output(lake::errors(&log, lean, "lean")),
+    )
+}
+
 fn write_if_changed(path: &Path, content: &[u8]) -> Result<(), Error> {
     if fs::read(path).ok().as_deref() == Some(content) {
         return Ok(());
@@ -1353,12 +1365,7 @@ impl Builder {
     fn generate_opaque(&self, models: &[&OpaqueModel]) -> Result<(), Error> {
         let cli = compiler_path();
         let lean = self.lean_dir();
-        run_output(
-            Command::new(lake_path())
-                .args(["build", "External"])
-                .current_dir(&lean),
-            "lake build External",
-        )?;
+        lake_build(&lean, &["External"])?;
         let lean_path = run_output(
             Command::new(lake_path())
                 .args(["env", "printenv", "LEAN_PATH"])
@@ -1395,8 +1402,7 @@ impl Builder {
             &format!("{} --lang rust module generate", cli.display()),
         )?;
         let summary: Vec<serde_json::Value> = serde_json::from_str(&summary).unwrap_or_default();
-        let cache = self.cache_dir();
-        fs::create_dir_all(&cache)?;
+        let cache = self.create_cache()?;
         for (i, m) in models.iter().enumerate() {
             let gen = tmp.join(format!("{}.rs", m.key));
             let mut text = fs::read_to_string(&gen)?;

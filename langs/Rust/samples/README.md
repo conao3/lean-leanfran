@@ -14,7 +14,7 @@ leanfran is used in three ways here, and the samples follow them.
 
 `lean!` holds Lean source in a Rust file. The build script (`leanfran-build`) checks the
 definitions and their proofs with Lean and generates a Rust module; the functions become Rust
-functions of that module. The generated code is cached in `.leanfran/cache/`, so a build
+functions of that module. The generated code is cached in `.leanfran/rust/cache/`, so a build
 without Lean works as long as the Lean source is unchanged.
 
 | Sample | What it shows |

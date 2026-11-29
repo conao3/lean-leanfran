@@ -1,8 +1,8 @@
 //! `cargo leanfran extract`.
 
-use crate::{check_package, message, run, tool, Crate, Resolved, Specs, STUB};
-use leanfran_build::gen::{self, AeneasDecl, Spec, LEAN_HEADER};
-use leanfran_build::lock::{Lock, LockItem, Model, Obligation, LOCK_VERSION};
+use crate::{check_package, message, read_lock, run, tool, Crate, Resolved, Specs, STUB};
+use leanfran_build::gen::{self, AeneasDecl, Spec};
+use leanfran_build::lock::{Function, Inputs, Item, Lock, Obligation};
 use leanfran_build::model::{CrateItems, ModelFn};
 use leanfran_build::{Error, AENEAS_REV, CHARON_VERSION};
 use sha2::{Digest, Sha256};
@@ -442,7 +442,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         }
         fs::write(
             model_dir.join(shim),
-            format!("{LEAN_HEADER}module\npublic import {import}\n"),
+            format!("{}module\npublic import {import}\n", gen::lean_header()),
         )?;
         let u = lean_dir.join(user);
         let current = fs::read_to_string(&u).unwrap_or_default();
@@ -466,7 +466,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
     let mut errors = Vec::new();
     let mut aliases: BTreeMap<Vec<String>, String> = BTreeMap::new();
     let mut externs: BTreeMap<Vec<String>, String> = BTreeMap::new();
-    let mut models: BTreeMap<String, Model> = BTreeMap::new();
+    let mut models: BTreeMap<String, Function> = BTreeMap::new();
     let mut binders: BTreeMap<String, Vec<gen::Binder>> = BTreeMap::new();
     for f in &items.models {
         let unit_of = |d: &AeneasDecl| d.rust.as_deref().and_then(|r| gen::aeneas_unit(r, &ident));
@@ -502,18 +502,19 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
             }
             Err(e) => errors.push(e),
         }
-        let mut model = Model {
-            rust: f.rust.clone(),
-            lean: lean.clone(),
-            instances: f
-                .attr
-                .instances
-                .iter()
-                .map(leanfran_build::model::type_text)
-                .collect(),
-            items: Vec::new(),
-            obligation: Vec::new(),
+        let mut model = Function {
+            id: f.rust.clone(),
+            source: c.project.path(&f.file),
+            hash: items.hashes.get(&f.rust).cloned().unwrap_or_default(),
+            model: lean.clone(),
+            ..Function::default()
         };
+        model.data.instances = f
+            .attr
+            .instances
+            .iter()
+            .map(leanfran_build::model::type_text)
+            .collect();
         let mut units = gen::reachable_units(&decls, &decl.lean, &ident);
         units.insert(f.rust.clone());
         let mut seen = BTreeSet::new();
@@ -528,7 +529,10 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
             };
             if let Some(h) = items.hashes.get(&unit) {
                 if seen.insert(unit.clone()) {
-                    model.items.push(LockItem {
+                    if unit != f.rust && items.models.iter().any(|m| m.rust == unit) {
+                        model.dependencies.push(unit.clone());
+                    }
+                    model.data.items.push(Item {
                         rust: unit,
                         hash: h.clone(),
                     });
@@ -560,7 +564,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         let m = module_of("Alias", &ident, module);
         write(
             &lean_dir.join(gen::module_path(&m)),
-            &format!("{LEAN_HEADER}import {funs}\n{open}\n{text}"),
+            &format!("{}import {funs}\n{open}\n{text}", gen::lean_header()),
             &mut written,
         )?;
     }
@@ -568,7 +572,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         let m = module_of("Extern", &ident, module);
         write(
             &lean_dir.join(gen::module_path(&m)),
-            &format!("{LEAN_HEADER}import {funs}\n{open}\n{text}"),
+            &format!("{}import {funs}\n{open}\n{text}", gen::lean_header()),
             &mut written,
         )?;
     }
@@ -597,13 +601,15 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         .map(|b| b.name.clone())
         .collect();
 
-    let old = Lock::read(&b.lock_path()).map_err(Error::content)?;
-    let mut lock = Lock {
-        version: LOCK_VERSION,
-        aeneas: AENEAS_REV.to_string(),
-        charon: charon_version,
-        model: Vec::new(),
-    };
+    let mut old = read_lock(c)?;
+    if old
+        .section
+        .as_ref()
+        .is_some_and(|s| s.inputs != Inputs::current())
+    {
+        old.section = None;
+    }
+    let mut functions: Vec<Function> = Vec::new();
     let funs_text = read("Funs.lean");
     let crate_instance = |head: &str, rust: &str| {
         gen::crate_instance(&funs_text, head, rust).map(|n| format!("{ident}.{n}"))
@@ -614,7 +620,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         let Some(mut model) = models.remove(&f.rust) else {
             continue;
         };
-        let lean = model.lean.clone();
+        let lean = model.model.clone();
         let entry = obligations.entry(f.module.clone()).or_default();
         if let Some(i) = requires.as_ref().and_then(|r| r.import.as_ref()) {
             entry.0.insert(i.clone());
@@ -645,26 +651,31 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
                     lean_label.join(".")
                 );
                 let h = hash(&format!("{stmt}\n{}", r.key));
-                let previous = old.model(&f.rust).and_then(|m| {
-                    m.obligation
-                        .iter()
-                        .find(|o| o.label == label && o.hash == h)
+                let previous = old
+                    .functions(&c.project)
+                    .filter(|m| m.id == f.rust)
+                    .find_map(|m| m.obligation(&label).zip(m.spec(&label)))
+                    .filter(|(_, s)| s.hash == h);
+                model.obligations.push(match previous {
+                    Some((o, _)) => o.clone(),
+                    None => Obligation {
+                        label: label.clone(),
+                        status: "stale".to_string(),
+                        ..Obligation::default()
+                    },
                 });
-                model.obligation.push(Obligation {
+                model.data.specs.push(leanfran_build::lock::Spec {
                     label: label.clone(),
                     spec: case.spec.lean.trim_start_matches("_root_.").to_string(),
                     spec_block: r.block.clone(),
                     spec_hash: r.key.clone(),
                     hash: h,
-                    status: previous
-                        .map(|o| o.status.clone())
-                        .unwrap_or("unchecked".into()),
-                    axioms: previous.map(|o| o.axioms.clone()).unwrap_or_default(),
-                    proof: previous.map(|o| o.proof.clone()).unwrap_or_default(),
                 });
             }
         }
-        lock.model.push(model);
+        model.obligations.sort_by(|a, b| a.label.cmp(&b.label));
+        model.data.specs.sort_by(|a, b| a.label.cmp(&b.label));
+        functions.push(model);
     }
     let laws = lean_dir.join(gen::module_path(gen::AENEAS_MODEL_MODULE));
     if uses_laws {
@@ -675,7 +686,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
 
     for (module, (imports, text)) in &obligations {
         let m = module_of("Obligation", &ident, module);
-        let mut head = format!("{LEAN_HEADER}import {funs}\n");
+        let mut head = format!("{}import {funs}\n", gen::lean_header());
         if aliases.get(module).is_some_and(|t| !t.is_empty()) {
             let _ = writeln!(head, "import {}", module_of("Alias", &ident, module));
         }
@@ -704,11 +715,11 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         &lean_dir.join("LeanRustGen").join("Obligation").join(&ident),
         &written,
     )?;
-    fs::write(b.lock_path(), lock.to_toml())?;
-    let n: usize = lock.model.iter().map(|m| m.obligation.len()).sum();
+    let n: usize = functions.iter().map(|m| m.obligations.len()).sum();
+    let count = functions.len();
+    Lock::update(&c.project, functions).map_err(Error::content)?;
     message(format!(
-        "extracted {} functions, {n} obligations: lean/LeanRustGen/{{Model,Alias,Obligation,Extern}}/, leanfran.lock",
-        lock.model.len()
+        "extracted {count} functions, {n} obligations: lean/LeanRustGen/{{Model,Alias,Obligation,Extern}}/, leanfran.lock"
     ));
     Ok(())
 }

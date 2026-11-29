@@ -48,7 +48,7 @@ fn main() {
 }
 ```
 
-`cargo build` checks the Lean source and generates Rust. Commit `lean/` and `.leanfran/cache/` so subsequent builds can use the generated code. See the guide for publishing a crate with its cache.
+`cargo build` checks the Lean source and generates Rust. Commit `lean/` and `.leanfran/rust/cache/` so subsequent builds can use the generated code. See the guide for publishing a crate with its cache.
 
 ## Next steps
 

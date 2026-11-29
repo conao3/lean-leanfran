@@ -1,21 +1,50 @@
-version = 1
-aeneas = "c5eb4a28cef65e0aa27743105308243e535a2a2b"
-charon = "0.1.313"
-
-[[model]]
-rust = "crate::clamp"
-lean = "step_17_generics.clamp"
-instances = ["u32", "i64"]
-items = [
-  { rust = "crate::clamp", hash = "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3" },
-]
-
-[[model.obligation]]
-label = "within"
-spec = "range.within"
-spec_block = "crate::spec::range"
-spec_hash = "sha256:3d754ffe8fb5c43022d0d1dcd349f25179f7e70f5374f37d58d6cfe906254250"
-hash = "sha256:1073bd141b89a0ea072d9a146bfc086b8c9936006883530d9e1317a50bf66da8"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/Clamp.lean:6"
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "rust": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "",
+        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "proofs": ""
+      },
+      "functions": [
+        {
+          "id": "crate::clamp",
+          "source": "src/lib.rs",
+          "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
+          "model": "step_17_generics.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "within",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Clamp.lean",
+              "line": 6
+            }
+          ],
+          "data": {
+            "instances": ["u32", "i64"],
+            "items": [
+              {
+                "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
+                "rust": "crate::clamp"
+              }
+            ],
+            "specs": [
+              {
+                "hash": "sha256:784ff490132bd68dbbf7eafd302dfd9ff1cebb959a4b1f6e14441da24d70544d",
+                "label": "within",
+                "spec": "range.within",
+                "spec_block": "crate::spec::range",
+                "spec_hash": "sha256:275e4f85a99d383ff4077fc901a0af35af088cf9645044695a2d61e6bbcee135"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

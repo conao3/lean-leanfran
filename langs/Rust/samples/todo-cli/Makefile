@@ -1,4 +1,4 @@
-# Building checks the lean! block with Lean when .leanfran/cache/ has no entry for it; the
+# Building checks the lean! block with Lean when .leanfran/rust/cache/ has no entry for it; the
 # leanfran CLI of the repository is used then.
 export LEANFRAN_CLI := $(abspath ../../../../.lake/build/bin/leanfran)
 

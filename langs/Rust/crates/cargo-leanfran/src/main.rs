@@ -4,17 +4,20 @@
 //!   build cache.
 //! - `extract` translates the modelled functions with Charon and Aeneas into
 //!   `lean/LeanRustGen/Model/`, writes the loop aliases, the obligations and the Rust externs,
-//!   and records the extracted items in `leanfran.lock`.
+//!   and records the extracted items in the section `rust` of `leanfran.lock`.
 //! - `check` builds the package, checks the proofs of the obligations, records their states and
 //!   writes the `@[csimp]` replacements of the proved `refines`.
-//! - `status` prints the states (`--output json`).
+//! - `status` prints the states, or the section of the lockfile (`--output json`).
 
 mod check;
 mod cli;
 mod extract;
 
 use cli::{Parsed, Request, UNMET, USAGE_ERROR};
+use leanfran_build::lock::Lock;
 use leanfran_build::model::{CrateItems, ModelFn, SpecRef};
+use leanfran_build::project::Project;
+use leanfran_build::verify::{self, States};
 use leanfran_build::{Block, Builder, Error, AENEAS_REV, LEAN_TOOLCHAIN};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -24,6 +27,7 @@ pub struct Crate {
     pub dir: PathBuf,
     pub name: String,
     pub target_dir: PathBuf,
+    pub project: Project,
 }
 
 impl Crate {
@@ -125,10 +129,12 @@ fn find_crate(opts: &Parsed) -> Result<Crate, Error> {
         .and_then(|t| t.as_str())
         .map(PathBuf::from)
         .unwrap_or_else(|| dir.join("target"));
+    let project = Project::load(&dir)?;
     Ok(Crate {
         dir,
         name,
         target_dir,
+        project,
     })
 }
 
@@ -272,7 +278,7 @@ fn generated_module(file: &Path) -> Option<String> {
     let text = std::fs::read_to_string(file).ok()?;
     let first = text.lines().next()?;
     let rest = first.split(" from ").nth(1)?;
-    Some(rest.trim_end_matches(". Do not edit.").to_string())
+    Some(rest.trim_end_matches(". DO NOT EDIT.").to_string())
 }
 
 impl Specs {
@@ -283,7 +289,7 @@ impl Specs {
         if exact.is_file() {
             return Some(exact);
         }
-        let header = format!(" from {module}. Do not edit.");
+        let header = format!(" from {module}. DO NOT EDIT.");
         std::fs::read_dir(&self.cache)
             .ok()?
             .flatten()
@@ -376,18 +382,29 @@ impl Specs {
 }
 
 fn status(c: &Crate, opts: &Parsed) -> Result<u8, Error> {
-    let states = current_states(c)?;
+    let lock = read_lock(c)?;
+    let states = states(c, &lock)?;
     if opts.get("--output") == Some("json") {
-        println!("{}", leanfran_build::verify::json(&states));
+        println!("{}", lock.section.unwrap_or_default().to_json());
     } else {
-        print!("{}", leanfran_build::verify::table(&states));
+        print_states(&states);
     }
-    Ok(exit_code(&states, opts.flag("--require")))
+    Ok(exit_code(&states, require(c, opts)))
+}
+
+/// `true` when every obligation has to be proved.
+fn require(c: &Crate, opts: &Parsed) -> bool {
+    c.project.proved || opts.flag("--require")
+}
+
+pub fn print_states(states: &States) {
+    for line in verify::table(states) {
+        println!("{line}");
+    }
 }
 
 /// The exit code of `status` and `check` for the states.
-pub fn exit_code(states: &[leanfran_build::verify::ModelState], require: bool) -> u8 {
-    use leanfran_build::verify;
+pub fn exit_code(states: &States, require: bool) -> u8 {
     if verify::stale(states)
         || verify::unmet(states)
         || (require && !verify::not_proved(states).is_empty())
@@ -397,18 +414,19 @@ pub fn exit_code(states: &[leanfran_build::verify::ModelState], require: bool) -
     0
 }
 
-pub fn current_states(c: &Crate) -> Result<Vec<leanfran_build::verify::ModelState>, Error> {
+pub fn read_lock(c: &Crate) -> Result<Lock, Error> {
+    Lock::read(&c.project.lock_path()).map_err(Error::content)
+}
+
+pub fn states(c: &Crate, lock: &Lock) -> Result<States, Error> {
     let b = c.builder();
     let items = b.scan_items()?;
+    if !items.errors.is_empty() {
+        return Err(Error::diagnostics(items.errors.join("\n")));
+    }
     let specs = Specs::new(c)?;
-    let lock = leanfran_build::lock::Lock::read(&b.lock_path()).map_err(Error::content)?;
     let keys = b.spec_hashes(&specs.blocks, &items)?;
-    Ok(leanfran_build::verify::states(
-        &items,
-        &lock,
-        &keys,
-        &c.ident(),
-    ))
+    Ok(verify::states(&items, lock, &c.project, &keys, &c.ident()))
 }
 
 fn execute(command: &str, opts: &Parsed) -> Result<u8, Error> {
@@ -416,7 +434,7 @@ fn execute(command: &str, opts: &Parsed) -> Result<u8, Error> {
     match command {
         "init" => init(&c, opts).map(|()| 0),
         "extract" => extract::extract(&c).map(|()| 0),
-        "check" => check::check(&c, opts.flag("--require")),
+        "check" => check::check(&c, require(&c, opts)),
         _ => status(&c, opts),
     }
 }
