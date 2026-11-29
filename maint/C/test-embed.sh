@@ -30,6 +30,7 @@ for command in sync check status; do
     expect_status 254 "$command"
     grep -Fx "leanfran: no [embed.c] table in $app/leanfran.toml; add one with at least \`sources = [\"src/**/*.c\"]\`" "$scratch/diagnostics"
 done
+test ! -e "$app/.leanfran"
 mv "$scratch/leanfran.toml.saved" "$app/leanfran.toml"
 expect_status 1 status
 status=0

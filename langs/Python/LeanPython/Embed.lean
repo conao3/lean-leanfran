@@ -36,15 +36,18 @@ def launch (version : String) : Host.Launch := fun ctx => do
       return .error (.environment s!"{python} cannot import the Python package `leanfran`; {install}")
     return .ok (python, #["-m", "leanfran.cli"])
 
-def scan (version generatorVersion : String) (ctx : Context) : IO (Except Failure (Scan × Unit)) := do
+def ready (ctx : Context) : IO (Except Failure Unit) := do
   if ctx.dir == ctx.root && !(← (ctx.root / "__init__.py").pathExists) then
     return .error (.content s!"{ctx.root} is a project, not a Python package; pass the package directory with --dir")
+  return .ok ()
+
+def scan (version generatorVersion : String) (ctx : Context) : IO (Except Failure (Scan × Unit)) := do
   let input := (Host.scanInput ctx).setObjVal! "dir" (toJson ctx.dir.toString)
   return (·, ()) <$> (← Host.call (launch version) version generatorVersion ctx "scan" input)
 
 def backend (version generatorVersion : String) : Backend := {
   lang := "python", generatorVersion, State := Unit
-  projectFile? := some "pyproject.toml"
+  projectFile? := some "pyproject.toml", ready
   scan := scan version generatorVersion
   translate := Host.translate (launch version) version generatorVersion
   lakefile

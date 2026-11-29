@@ -475,6 +475,7 @@ describe("cli parameters", () => {
   test("sync without the project's npm package exits with an installation hint", () => {
     const dir = join(OUT, "missing-package")
     mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "package.json"), "{}\n")
     const r = leanTs(["sync", "--dir", dir])
     expect(r.status).toBe(255)
     expect(r.stderr).toContain("npm install leanfran")
@@ -483,6 +484,7 @@ describe("cli parameters", () => {
   test("sync with the npm package of another release names the package to install", () => {
     const dir = join(OUT, "other-release")
     mkdirSync(join(dir, "node_modules/leanfran/dist"), { recursive: true })
+    writeFileSync(join(dir, "package.json"), "{}\n")
     writeFileSync(join(dir, "node_modules/leanfran/package.json"), '{"version": "0.0.0"}\n')
     writeFileSync(join(dir, "node_modules/leanfran/dist/cli.js"), "process.exit(2)\n")
     const r = leanTs(["sync", "--dir", dir])

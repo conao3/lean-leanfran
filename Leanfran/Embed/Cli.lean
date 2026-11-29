@@ -60,6 +60,7 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
   let ctx : Context := {
     lang := backend.lang, root, dir, state, workspace := state / "workspace", app := ← IO.appPath
     lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings}
+  if let .error failure ← backend.ready ctx then return ← fail failure
   let action : ExceptT Failure IO UInt32 := match command with
     | "status" => statusCommand backend ctx require
     | "check" => syncCommand backend ctx true require
