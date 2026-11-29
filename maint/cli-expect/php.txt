@@ -51,16 +51,27 @@ leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is req
 host		stderr	252	usage: php vendor/conao3/leanfran/bin/leanfran <command> [options]
 host	--help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran <command> [options]
 host	-h	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran <command> [options]
-host	scan --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran scan [options]
 host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
-host	scan	stderr	252	leanfran: --root is required
-host	scan --bogus	stderr	252	leanfran: unknown option '--bogus' for scan
-host	scan --root	stderr	252	leanfran: missing value for '--root'
-host	scan --root . --root .	stderr	252	leanfran: duplicate option '--root'
-host	-u LEANFRAN_VERSION translate --root .	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
-host	LEANFRAN_VERSION=0.0.1 translate --root .	stderr	255	leanfran: compiler release version "0.0.1", expected {version}; {any}
-host	translate --root .	stderr	255	leanfran: translate: Syntax error	{
-host	scan --root . --dir .	stderr	254	leanfran: no composer.json in {any}
 host	sync --package .	stderr	255	leanfran: the leanfran compiler that ran this package is older than conao3/leanfran {version}; {any}
 host	check --package .	stderr	255	leanfran: the leanfran compiler that ran this package is older than conao3/leanfran {version}; {any}
 host	status --package .	stderr	255	leanfran: the leanfran compiler that ran this package is older than conao3/leanfran {version}; {any}
+host	scan --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran scan [options]
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
+host	translate --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran translate [options]
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}

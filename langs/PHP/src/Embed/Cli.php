@@ -6,8 +6,8 @@ namespace Conao3\Leanfran\Embed;
 
 use Conao3\Leanfran\Lean;
 use Conao3\Leanfran\Verify\Check;
-use InvalidArgumentException;
 use JsonException;
+use stdClass;
 use Throwable;
 
 /** Entry point that `leanfran --lang php sync|check|status` runs in the project to read its sources. */
@@ -16,14 +16,8 @@ final class Cli
     private const PLACE = 'php vendor/conao3/leanfran/bin/leanfran';
 
     private const COMMANDS = [
-        'scan' => [
-            'Print the Lean blocks, the models and the functions of a Composer project as JSON.',
-            ['--root' => 'The project root.', '--dir' => 'The directory given to the compiler.'],
-        ],
-        'translate' => [
-            'Read a JSON object from the standard input and print the Lean modules of the functions as JSON.',
-            ['--root' => 'The project root.'],
-        ],
+        'scan' => 'Print the Lean blocks and the #[Model] functions of the project as JSON.',
+        'translate' => 'Print the Lean modules of the #[Model] functions of the project as JSON.',
     ];
 
     private const EXIT_CODES =
@@ -62,22 +56,24 @@ final class Cli
             fwrite(STDOUT, self::commandUsage($command));
             return 0;
         }
-        try {
-            $options = self::options($command, $args);
-        } catch (InvalidArgumentException $error) {
-            return self::invalid(self::PLACE . " $command", $error->getMessage());
-        }
         $error = self::versions();
         if ($error !== null) {
             return self::fail(255, $error);
         }
+        if ($args !== []) {
+            return self::invalid(self::PLACE . " $command", "unknown option '$args[0]' for $command");
+        }
         try {
-            if ($command === 'scan') {
-                $result = Scan::run($options['--root']);
-            } else {
-                json_decode((string) stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);
-                $result = Check::run($options['--root']);
-            }
+            $input = json_decode((string) stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            return self::fail(252, "the input of $command is not JSON: {$error->getMessage()}");
+        }
+        $root = $input instanceof stdClass ? $input->root ?? null : null;
+        if (!is_string($root)) {
+            return self::fail(252, "the input of $command must be an object with the string \"root\"");
+        }
+        try {
+            $result = $command === 'scan' ? Scan::run($root) : Check::run($root);
             fwrite(
                 STDOUT,
                 json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
@@ -114,7 +110,7 @@ final class Cli
     {
         $place = self::PLACE;
         $text = "usage: $place <command> [options]\n\ncommands:\n";
-        foreach (self::COMMANDS as $name => [$summary]) {
+        foreach (self::COMMANDS as $name => $summary) {
             $text .= "  $name\n      $summary\n";
         }
         return (
@@ -129,43 +125,16 @@ final class Cli
 
     private static function commandUsage(string $command): string
     {
-        [$summary, $options] = self::COMMANDS[$command];
-        $text = 'usage: ' . self::PLACE . " $command [options]\n\n$summary\n\noptions:\n";
-        foreach ($options as $name => $description) {
-            $text .= "  $name <dir> (required)\n      $description\n";
-        }
-        return $text . "  --help, -h\n      Print this help.\n\n" . self::EXIT_CODES . "\n";
-    }
-
-    /**
-     * @param 'scan'|'translate' $command
-     * @param list<string> $args
-     * @return array{'--root': string, ...}
-     */
-    private static function options(string $command, array $args): array
-    {
-        $known = self::COMMANDS[$command][1];
-        $options = [];
-        while ($args !== []) {
-            $option = array_shift($args);
-            if (!isset($known[$option])) {
-                throw new InvalidArgumentException("unknown option '$option' for $command");
-            }
-            if (isset($options[$option])) {
-                throw new InvalidArgumentException("duplicate option '$option'");
-            }
-            $value = array_shift($args);
-            if ($value === null || $value === '' || str_starts_with($value, '--')) {
-                throw new InvalidArgumentException("missing value for '$option'");
-            }
-            $options[$option] = $value;
-        }
-        foreach (array_keys($known) as $option) {
-            if (!isset($options[$option])) {
-                throw new InvalidArgumentException("$option is required");
-            }
-        }
-        return $options;
+        return (
+            'usage: '
+            . self::PLACE
+            . " $command [options]\n\n"
+            . self::COMMANDS[$command]
+            . "\n\noptions:\n  --help, -h\n      Print this help.\n\n"
+            . "The standard input is a JSON object with the directory of the project as \"root\".\n\n"
+            . self::EXIT_CODES
+            . "\n"
+        );
     }
 
     private static function versions(): ?string
