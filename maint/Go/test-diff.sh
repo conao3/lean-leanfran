@@ -86,7 +86,7 @@ grep -q 'lean_go_missing_alpha' test-out/unsupported.err
 grep -q 'lean_go_missing_beta' test-out/unsupported.err
 
 status=0
-generate --module-name LeanGoTest.Vectors --package switch \
+generate --module-name LeanGoTest.Vectors --go-package switch \
     > test-out/invalid.out 2> test-out/invalid.err || status=$?
 test "$status" = 252
 test ! -s test-out/invalid.out
