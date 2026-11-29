@@ -6,7 +6,7 @@ open Lean LeanGo
 
 namespace LeanGo.Cli
 
-def version : String := "0.14.0"
+def version : String := "0.15.0"
 def generatorVersion : String := "14"
 
 def usage : String := "leanfran --lang go --version | --generator-version | --lean-version
