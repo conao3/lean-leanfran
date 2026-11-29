@@ -16,18 +16,30 @@ which must belong to a package. The block's definitions live in the namespace
 (`Discount.percent`, `total`).
 
 ```sh
-uv run leanfran --lang python sync --dir src/myapp
+uv run leanfran --lang python sync
 ```
 
-`leanfran --lang python sync` imports every module of the package, writes each block to a Lake
-workspace in `.leanfran/python/workspace/` next to `pyproject.toml`, builds it, and generates
+`leanfran --lang python sync` imports every module of the packages of the project, writes each block to a Lake
+workspace in `.leanfran/python/workspace/` at the project root, builds it, and generates
 `src/myapp/_lean/<module>__<name>.py` and `src/myapp/_lean/blocks.json`. It records the blocks and
-the generated files in `leanfran.manifest.json` next to `pyproject.toml` and prints
+the generated files in `leanfran.manifest.json` at the project root and prints
 `leanfran: <N> blocks checked and generated`. Lean errors point at the Python file:
 
 ```
 src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` failed: The left-hand side ...
 ```
+
+The packages are the directories of `paths` in `[embed.python]` of `leanfran.toml`, relative to the project root:
+
+```toml
+[embed.python]
+paths = ["src/myapp", "src/mylib"]
+```
+
+Without `paths`, the package is `src/<name>`, or else `<name>`, where `<name>` is the project name of
+`pyproject.toml` at the project root in lower case with `_` for `-` and `.`. A package has an `__init__.py`.
+Packages of one project have different names, do not contain each other, and can use each other's blocks
+(`uses=["pkg.mod:name"]`). `[[require]]` tables of `leanfran.toml` add Lake packages to the workspace.
 
 Commit `<package>/_lean/` and `leanfran.manifest.json`. `sync` writes `.leanfran/.gitignore`, which
 keeps the workspace and the lock file `.leanfran/lock` out of git.
@@ -193,7 +205,7 @@ def clamp(x: int, lo: int, hi: int) -> int:
     return x
 ```
 
-`leanfran --lang python check --dir calc` runs `sync`, then writes the translation and one
+`leanfran --lang python check` runs `sync`, then writes the translation and one
 obligation per specification to `.leanfran/python/workspace/LeanPythonModel/calc/calc.lean`. In
 `tests/verify`, where the block is in `calc/spec.py`, the file starts:
 
@@ -213,8 +225,8 @@ abbrev LeanPythonModel.«calc».«calc».clamp.obligation.refines : Prop :=
   ∀ (x : Int) (lo : Int) (hi : Int), LeanPythonEmbed.calc.spec.spec.ordered x lo hi = true → (LeanPythonModel.«calc».«calc».clamp x lo hi) = (LeanPythonEmbed.calc.spec.spec.clampSpec x lo hi)
 ```
 
-Then it judges the theorems `<function>.proof.<label>` of `lean/Proofs/*.lean` next to
-`pyproject.toml`:
+Then it judges the theorems `<function>.proof.<label>` of `lean/Proofs/*.lean` at the
+project root:
 
 ```lean
 import LeanPythonModel.calc.calc
@@ -258,21 +270,18 @@ A function that cannot be translated also prints
 `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr, for example
 `calc/calc.py:40:16: error: unextracted calc.calc:distinct: unsupported expression SetComp`.
 `check` exits 1 when an obligation is `unextracted` or `failed`, and with `--require proved` when
-an obligation is not `proved`. It writes the results to `leanfran.lock` next to `pyproject.toml`;
+an obligation is not `proved`. It writes the results to `leanfran.lock` at the project root;
 commit the lock with the manifest.
 
-The packages under one `pyproject.toml` share the lock. Each function row records its source file, and its
-hash covers its source and the blocks of its package. `check --dir <dir>` rewrites the functions of `<dir>`
-and keeps those of the other packages. Import the model modules of the function's own package in each proof
-file (`import LeanPythonModel.<module>`); `check` of one package skips the proof files that import the models
-of another package.
+The hash of a function covers its source and the blocks of the project. Import the model module of the function
+in its proof file (`import LeanPythonModel.<module>`).
 
 `leanfran --lang python status` runs without Lean and Lake. It compares the blocks with the manifest
 and checks that the generated files exist, then compares the functions with the lock. It prints
 `<block>: stale`, `<block>: missing <path>` and `<block>: removed` for blocks
 (`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
 `_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
-blocks or proofs changed and `<id>: removed` for a locked function of the package without `@model`. It prints no
+blocks or proofs changed and `<id>: removed` for a locked function that the project no longer has. It prints no
 row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
 `unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
 `sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
@@ -289,7 +298,20 @@ and `status` exit 255.
   Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
   local lists, and calls of other `@model` functions of the module.
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
-  included), skip those failing `requires`, and compare with `refines` and `ensures`.
+  included), skip those failing `requires`, and compare with `refines` and `ensures`. `LEANFRAN_RUNS` sets the number of arguments (200 by
+  default) and `LEANFRAN_SEED` the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
+  A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0) of
+  the run that failed first:
+
+  ```
+  calc.calc:clamp [refines]: mismatch (seed 1, run 3)
+    input: x=1, lo=0, hi=0
+    expected: 0, got: 1
+  ```
+
+  An `ensures` specification shows `expected: True, got: False (result <value>)`, and a function that raises
+  shows `got: raised <exception>`.
+- The labels of `ensures` match `[a-z][a-z0-9_]*`; `refines` and `returns_nat` are reserved.
 
 ## Examples
 
@@ -316,22 +338,22 @@ leanfran --lang python check [--dir <dir>] [--verbose] [--require proved]
 leanfran --lang python status [--dir <dir>] [--require proved]
 ```
 
-`--dir` is the package directory (default: the working directory). The project root is the nearest directory at or above the package with a `pyproject.toml`. The
-executable reads the package with `python3 -m leanfran.cli scan` and, during `check`,
+`--dir` is the project directory (default: the working directory). The project root is the nearest directory at or above it with a
+`leanfran.toml`, or else with a `pyproject.toml`. The executable reads the packages with `python3 -m leanfran.cli scan` and, during `check`,
 `translate`, run in the root. These two commands print JSON and write no file; the executable
 builds the Lake workspace in `.leanfran/python/workspace`, generates the Python, installs it, and
 writes `leanfran.manifest.json` and `leanfran.lock`. A failed install restores the previous
 files. `sync` and `check` take `.leanfran/lock` for the whole run and `status` shares it.
 
 Run `leanfran` where `python3` imports the project's `leanfran`, for example
-`uv run leanfran --lang python sync --dir src/myapp`; otherwise it prints that example and
+`uv run leanfran --lang python sync`; otherwise it prints that example and
 exits 255. The Python package installs no command. The release version, generator version and
 Lean version of the executable must match the installed Python package, so install both from the
 same release. The executable reads the version of the installed `leanfran` distribution before it
 runs the package and, for another release, exits 255 with the command that installs the package of
 its release (`uv add leanfran==<version>`). The package exits 255 when an older executable passes
 it `sync`, `check` or `status`, and names the compiler release to install. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.35.0,
-and a `lean-toolchain` next to `pyproject.toml` must name the same version for `sync` and `check`.
+and a `lean-toolchain` at the project root must name the same version for `sync` and `check`.
 A mismatch exits 255.
 
 `sync`, `check` and `status` exit 0 on success, 1 for the rows and states described in

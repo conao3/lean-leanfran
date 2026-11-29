@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "6/4.35.0",
+      "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
       "support": "",
@@ -11,7 +11,7 @@
         {
           "name": "step08.code:bank",
           "source": "step08/code.py",
-          "hash": "ed523e67680eda47b60694353c9260b8207e2ed0ea0def953982eb31006d0f7a",
+          "hash": "628591247a1947baa8aa446e9b4889bd43fd9312c29c278ac01428bf8b2afcee",
           "files": ["step08/_lean/step08__code__bank.py"]
         }
       ],
