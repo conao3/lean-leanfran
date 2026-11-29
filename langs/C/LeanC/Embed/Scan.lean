@@ -16,7 +16,6 @@ private def failAt (file : FilePath) (line : Nat) (message : String) : IO α :=
 private def relativeParts (path : String) : List String :=
   (path.splitOn "/").filter (· != ".")
 
-/-- The values of `[embed.c]`, which `Leanfran.Config` has checked. -/
 def Config.ofJson (root : FilePath) (config : Json) : Config :=
   let strings (key : String) := ((config.getObjValAs? (Array String) key).toOption).getD #[]
   let out := ((config.getObjValAs? String "output-dir").toOption).getD "leanfran"
