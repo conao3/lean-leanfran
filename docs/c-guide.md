@@ -353,7 +353,7 @@ make -f leanfran/leanfran.mk leanfran-model-test
 LEANFRAN_RUNS=10000 LEANFRAN_SEED=7 make -f leanfran/leanfran.mk leanfran-model-test
 ```
 
-The `clamp` example prints `clamp.clamp: 109 inputs passed (seed 1)`. An implementation that returns `hi - 1` when `x >= hi` fails on the first boundary input.
+The `clamp` example prints `clamp.clamp: 200 inputs passed (seed 1)`. An implementation that returns `hi - 1` when `x >= hi` fails on the first boundary input.
 
 ```text
 clamp.clamp [refines]: mismatch (seed 1, run 0)

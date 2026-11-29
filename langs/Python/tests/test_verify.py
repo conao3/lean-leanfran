@@ -171,18 +171,18 @@ def test_property_checks(project):
     ("function", "label", "message", "detail"),
     [
         ("bad_clamp", "refines", "mismatch", r"x=-?\d+, lo=-?\d+, hi=-?\d+\n  expected: -?\d+, got: -?\d+"),
-        ("total", "nonneg", "LeanPythonEmbed.calc.spec.spec.nonneg does not hold", r"xs=\[.*\]\n  result: -\d+"),
+        ("total", "nonneg", "nonneg does not hold", r"xs=\[.*\]\n  result: -\d+"),
         (
             "last",
             "nonneg",
-            "LeanPythonEmbed.calc.spec.spec.nonneg does not hold",
-            r"xs=\[\]\n  result: raised IndexError\('list index out of range'\)",
+            "nonneg does not hold",
+            r"xs=\[\]\n  result: failed: IndexError: list index out of range",
         ),
         (
             "first",
             "refines",
             "mismatch",
-            r"xs=\[\], d=0\n  expected: 0, got: raised IndexError\('list index out of range'\)",
+            r"xs=\[\], d=0\n  expected: 0, got: failed: IndexError: list index out of range",
         ),
     ],
 )
@@ -217,16 +217,66 @@ print(runs)
     ):
         r = python(project, count.replace("{args}", args), **env)
         assert (r.returncode, r.stdout) == (0, f"{runs}\n"), r.stderr
+    runs_message = "leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got {})"
+    seed_message = "leanfran: LEANFRAN_SEED must be a decimal number between 0 and 9223372036854775807 (got {})"
     r = python(project, "print(failure(total, seed=4))\n", LEANFRAN_SEED="5")
     assert "(seed 4, run " in r.stdout, r.stderr
     for env, message in (
-        ({"LEANFRAN_RUNS": "x"}, "LEANFRAN_RUNS must be a decimal number, got 'x'"),
-        ({"LEANFRAN_SEED": "-1"}, "LEANFRAN_SEED must be a decimal number, got '-1'"),
-        ({"LEANFRAN_RUNS": "0"}, "the number of runs (max_examples or LEANFRAN_RUNS) must be positive"),
+        *(({"LEANFRAN_RUNS": v}, runs_message.format(f'"{v}"')) for v in ("x", "-1", "+5", " 5", "0", "2147483648")),
+        *(({"LEANFRAN_SEED": v}, seed_message.format(f'"{v}"')) for v in ("x", "-1", "1.5", "9223372036854775808")),
     ):
         r = python(project, "check_model(total)\n", **env)
         assert r.returncode == 1
         assert r.stderr.endswith(f"ValueError: {message}\n"), r.stderr
+    r = python(project, "check_model(total, max_examples=0)\n")
+    assert "leanfran: max_examples must be a decimal number between 1 and 2147483647 (got 0)" in r.stderr
+    r = python(project, "check_model(total, seed=-1)\n")
+    assert "leanfran: seed must be a decimal number between 0 and 9223372036854775807 (got -1)" in r.stderr
+    r = python(project, "print(failure(total))\n", LEANFRAN_SEED="9223372036854775807", LEANFRAN_RUNS="007")
+    assert "(seed 9223372036854775807, run " in r.stdout, r.stderr
+
+
+def test_property_runs_count_the_accepted_inputs(project):
+    code = """
+calls = first = 0
+
+@model(refines=spec.clampSpec, requires=spec.ordered)
+def late(x: int, lo: int, hi: int) -> int:
+    global calls, first
+    assert lo <= hi
+    calls += 1
+    if first == 0 and calls > 20 and x > hi:
+        first = calls
+    return hi + 1 if first else max(lo, min(hi, x))
+
+@model(refines=spec.clampSpec, requires=spec.ordered)
+def right(x: int, lo: int, hi: int) -> int:
+    global calls
+    calls += 1
+    return max(lo, min(hi, x))
+
+@model(refines=spec.clampSpec, requires=lambda x, lo, hi: False)
+def never(x: int, lo: int, hi: int) -> int:
+    return x
+
+@model(refines=spec.clampSpec, requires=lambda x, lo, hi: 1 // 0)
+def broken(x: int, lo: int, hi: int) -> int:
+    return x
+
+message = failure(late)
+print(f"run {first - 1})" in message, first > 20)
+calls = 0
+check_model(right, max_examples=50)
+print(calls)
+print(failure(never, max_examples=3))
+print(failure(broken))
+"""
+    r = python(project, code)
+    assert r.stdout == (
+        "True True\n50\n__main__:never: only 0 of 3 inputs satisfied requires (seed 1)\n"
+        "__main__:broken [requires]: the spec failed (seed 1, run 0)\n"
+        "  input: x=0, lo=0, hi=0\n  error: ZeroDivisionError: division by zero\n"
+    ), r.stdout + r.stderr
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,7 @@ use leanfran_build::model::{
 };
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
+use syn::ext::IdentExt;
 use syn::{Ident, ImplItem, Item, Path, Type};
 
 /// Where the function is: a free function, or a method of `self_ty` (implementing `trait_`).
@@ -66,6 +67,36 @@ fn copy_path(p: &Path, depth: usize) -> TokenStream {
         p.segments.push(l);
     }
     deeper(&p, depth)
+}
+
+fn name_ident(f: &Ident) -> Ident {
+    format_ident!("__leanfran_name_{}", f.unraw())
+}
+
+/// The path of the Lean name that `exported` adds to the spec at `p`.
+fn name_path(p: &Path, depth: usize) -> TokenStream {
+    let mut p = p.clone();
+    if let Some(last) = p.segments.last_mut() {
+        *last = syn::PathSegment::from(name_ident(&last.ident));
+    }
+    copy_path(&p, depth)
+}
+
+/// A generated function with its Lean name (the first argument of the attribute) and module.
+pub fn exported(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let Ok(f) = syn::parse2::<syn::ItemFn>(item.clone()) else {
+        return item;
+    };
+    let Some(lean) = attr.into_iter().next().filter(|_| !extracting()) else {
+        return item;
+    };
+    let name = name_ident(&f.sig.ident);
+    quote! {
+        #item
+        #[doc(hidden)]
+        #[allow(dead_code, non_upper_case_globals)]
+        pub const #name: (&str, &str) = (#lean, ::core::module_path!());
+    }
 }
 
 fn owned_type(t: &Type) -> TokenStream {
@@ -235,7 +266,7 @@ fn adapter_fns(
     }
     for (label, spec) in &attr.ensures {
         let SpecRef::Path(p) = spec else { continue };
-        let spec = leanfran_build::model::path_string(p);
+        let spec = name_path(p, 2);
         let p = spec_path(p);
         let f = format_ident!("ensures_{}{}", label, suffix);
         let results = &a.results;
@@ -258,10 +289,10 @@ fn adapter_fns(
                             if #p(#(#s,)* #(#names),*) {
                                 Ok(())
                             } else {
-                                Err(Failure::broken(#spec, &__shown))
+                                Err(Failure::broken(::leanfran::check::spec_name(#spec), &__shown))
                             }
                         }
-                        Err(__panic) => Err(Failure::broken(#spec, &__panic)),
+                        Err(__panic) => Err(Failure::broken(::leanfran::check::spec_name(#spec), &__panic)),
                     }
                 }
             }

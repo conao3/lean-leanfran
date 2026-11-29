@@ -25,17 +25,16 @@ use Throwable;
 /** Tests PHP functions against their generated Lean specifications. */
 final class Verify
 {
+    private const MAX_RUNS = 2_147_483_647;
+
     /**
-     * Runs a reproducible property check for a modeled function. LEANFRAN_RUNS and LEANFRAN_SEED replace
-     * the defaults of 200 runs and the seed 1.
+     * Runs a reproducible property check for a modeled function on inputs that satisfy its requires.
+     * LEANFRAN_RUNS and LEANFRAN_SEED replace the defaults of 200 runs and the seed 1.
      */
     public static function checkModel(callable $f, ?int $runs = null, ?int $seed = null): void
     {
-        $runs ??= self::setting('LEANFRAN_RUNS', 200);
-        $seed ??= self::setting('LEANFRAN_SEED', 1);
-        if ($runs < 1 || $runs > intdiv(PHP_INT_MAX, 100)) {
-            throw new \InvalidArgumentException('runs must be positive and leave room for 100 attempts per run');
-        }
+        $runs = self::setting($runs, 'runs', 'LEANFRAN_RUNS', 200, 1, self::MAX_RUNS);
+        $seed = self::setting($seed, 'seed', 'LEANFRAN_SEED', 1, 0, PHP_INT_MAX);
         $call = Closure::fromCallable($f);
         $reflection = new ReflectionFunction($call);
         $class = $reflection->getClosureScopeClass();
@@ -74,16 +73,32 @@ final class Verify
         }
     }
 
-    private static function setting(string $name, int $default): int
-    {
-        $value = getenv($name);
-        if ($value === false || $value === '') {
+    private static function setting(
+        ?int $value,
+        string $argument,
+        string $variable,
+        int $default,
+        int $least,
+        int $most,
+    ): int {
+        $text = getenv($variable);
+        if ($value === null && ($text === false || $text === '')) {
             return $default;
         }
-        $number = filter_var($value, FILTER_VALIDATE_INT);
-        return is_int($number)
-            ? $number
-            : throw new \InvalidArgumentException("$name must be a decimal number: $value");
+        $name = $value === null ? $variable : $argument;
+        $given = $value === null ? (string) $text : (string) $value;
+        $number = preg_match('/\A[0-9]+\z/', $given) === 1
+            ? filter_var(ltrim($given, '0') ?: '0', FILTER_VALIDATE_INT)
+            : false;
+        if (is_int($number) && $least <= $number && $number <= $most) {
+            return $number;
+        }
+        $shown = $value === null
+            ? json_encode($given, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)
+            : $given;
+        throw new \InvalidArgumentException(
+            "leanfran: $name must be a decimal number between $least and $most (got $shown)",
+        );
     }
 
     private static function project(string $file): Project
@@ -108,11 +123,11 @@ final class Verify
     }
 
     /**
-     * @param Closure(mixed...): mixed $call
+     * @param Closure(mixed...): mixed $function
      * @param list<Type> $types
      */
     private static function run(
-        Closure $call,
+        Closure $function,
         Project $project,
         Declaration $model,
         Inputs $generator,
@@ -136,41 +151,63 @@ final class Verify
             throw new \InvalidArgumentException("$model->name: property checks require refines or ensures");
         }
         $accepted = 0;
-        $limit = $runs * 100;
-        for ($attempt = 0; $attempt < $limit && $accepted < $runs; $attempt++) {
+        $rejected = 0;
+        for ($attempt = 0; $accepted < $runs; $attempt++) {
+            if ($rejected > ($runs * 100)) {
+                throw new RuntimeException(
+                    "$model->name: only $accepted of $runs inputs satisfied requires (seed $seed)",
+                );
+            }
             try {
                 $input = $generator->candidate($types, $attempt);
             } catch (ValidationError) {
+                $rejected++;
                 continue;
             }
-            if ($requires !== null && !self::predicate($requires(...$input), $model->requires)) {
+            $fail = static fn(
+                string $label,
+                mixed $actual,
+                mixed $expected,
+                ?bool $predicate,
+                ?Throwable $cause,
+            ) => self::failure($model, $label, $seed, $accepted, $input, $actual, $expected, $cause, $predicate);
+            $call = static function (string $label, Closure $spec, mixed ...$args) use (
+                $model,
+                $seed,
+                $accepted,
+                $input,
+            ) {
+                try {
+                    return $spec(...$args);
+                } catch (Throwable $cause) {
+                    throw self::failure($model, $label, $seed, $accepted, $input, null, null, $cause, specFailed: true);
+                }
+            };
+            if ($requires !== null && !self::predicate($call('requires', $requires, ...$input), $model->requires)) {
+                $rejected++;
                 continue;
             }
             try {
-                $actual = $call(...$input);
+                $actual = $function(...$input);
+                $cause = null;
             } catch (Throwable $cause) {
-                $label = $refines === null ? (string) array_key_first($ensures) : 'refines';
-                $expected = $refines === null ? true : $refines(...$input);
-                throw self::failure($model, $label, $seed, $accepted, $input, $cause, $expected, $cause);
+                $actual = $cause;
             }
             if ($refines !== null) {
-                $expected = $refines(...$input);
-                if (!self::same($actual, $expected)) {
-                    throw self::failure($model, 'refines', $seed, $accepted, $input, $actual, $expected);
+                $expected = $call('refines', $refines, ...$input);
+                if ($cause !== null || !self::same($actual, $expected)) {
+                    throw $fail('refines', $actual, $expected, null, $cause);
                 }
             }
             foreach ($ensures as $label => $ensure) {
-                $holds = $ensure(...[...$input, $actual]);
-                if (!self::predicate($holds, $model->ensures[$label])) {
-                    throw self::failure($model, $label, $seed, $accepted, $input, $actual, true, predicate: false);
+                if (
+                    $cause !== null
+                    || !self::predicate($call($label, $ensure, ...[...$input, $actual]), $model->ensures[$label])
+                ) {
+                    throw $fail($label, $actual, true, false, $cause);
                 }
             }
             $accepted++;
-        }
-        if ($accepted < $runs) {
-            throw new RuntimeException(
-                "$model->name: collected $accepted of $runs inputs in $limit attempts (seed=$seed)",
-            );
         }
     }
 
@@ -185,6 +222,7 @@ final class Verify
         mixed $expected,
         ?Throwable $cause = null,
         ?bool $predicate = null,
+        bool $specFailed = false,
     ): PropertyFailure {
         $names = [];
         foreach ($model->node->params as $param) {
@@ -200,7 +238,8 @@ final class Verify
             $expected,
             $cause,
             $predicate,
-            $label === 'refines' ? $model->refines : $model->ensures[$label],
+            $model->ensures[$label] ?? null,
+            $specFailed,
         );
     }
 

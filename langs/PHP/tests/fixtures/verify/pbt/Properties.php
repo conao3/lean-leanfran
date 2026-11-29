@@ -21,6 +21,14 @@ final class Properties
         return max($x, $lo);
     }
 
+    #[Model(spec: Calc::class, refines: 'clampSpec', requires: 'ordered')]
+    public static function late(int $x, int $lo, int $hi): int
+    {
+        self::$observed[] = [$x, $lo, $hi];
+        $late = count(self::$observed) > 20 && $x > $hi;
+        return $late ? $hi - 1 : max($lo, min($hi, $x));
+    }
+
     #[Model(spec: Calc::class, refines: 'idSpec', requires: 'impossible')]
     public static function rejected(int $value): int
     {

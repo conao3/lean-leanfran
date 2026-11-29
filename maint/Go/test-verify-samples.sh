@@ -40,12 +40,12 @@ done
         if run_tests "$name=x"; then
             exit 1
         fi
-        grep -Fq "example.com/verified-clamp.Clamp: $name must be a decimal number: \"x\"" "$out/runs.txt"
+        grep -Eq "leanfran: $name must be a decimal number between [01] and [0-9]+ \(got \"x\"\)" "$out/runs.txt"
     done
     if run_tests LEANFRAN_RUNS=0; then
         exit 1
     fi
-    grep -Fq 'example.com/verified-clamp.Clamp: runs must be positive' "$out/runs.txt"
+    grep -Fq 'leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got "0")' "$out/runs.txt"
 )
 (
     cd "$out/verified-nibble"

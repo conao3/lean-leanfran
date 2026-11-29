@@ -33,18 +33,27 @@ static inline lf_model_rng lf_model_rng_new(uint64_t seed, const char *name) {
     return rng;
 }
 
-static inline uint64_t lf_model_env(const char *name, uint64_t fallback) {
+#define LF_MODEL_MAX_RUNS UINT64_C(2147483647)
+#define LF_MODEL_MAX_SEED UINT64_C(9223372036854775807)
+
+static inline uint64_t lf_model_env(const char *name, uint64_t fallback,
+                                    uint64_t least, uint64_t most) {
     const char *value = getenv(name);
     if (value == NULL || *value == '\0')
         return fallback;
-    char *end = NULL;
-    unsigned long long parsed = strtoull(value, &end, 10);
-    if (*end != '\0') {
-        fprintf(stderr, "leanfran_model_test: %s must be a decimal number\n",
-                name);
+    uint64_t parsed = 0;
+    const char *c = value;
+    while (*c >= '0' && *c <= '9' &&
+           parsed <= (most - (uint64_t)(*c - '0')) / 10)
+        parsed = parsed * 10 + (uint64_t)(*c++ - '0');
+    if (*c != '\0' || parsed < least) {
+        fprintf(stderr,
+                "leanfran: %s must be a decimal number between %" PRIu64
+                " and %" PRIu64 " (got \"%s\")\n",
+                name, least, most, value);
         exit(2);
     }
-    return (uint64_t)parsed;
+    return parsed;
 }
 
 static inline uint64_t lf_model_cases(uint64_t total, uint64_t count) {
@@ -156,9 +165,8 @@ static inline bool lf_model_same_double(double a, double b) {
     return memcmp(&a, &b, sizeof a) == 0;
 }
 
-static inline int lf_model_lean_error(const char *function, const char *call,
-                                      lf_error *err) {
-    fprintf(stderr, "%s: %s failed: %s\n", function, call,
+static inline int lf_model_spec_error(lf_error *err) {
+    fprintf(stderr, "\n  error: %s\n",
             err->message ? err->message : "unknown error");
     lf_error_clear(err);
     return 1;
