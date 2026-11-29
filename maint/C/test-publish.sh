@@ -51,8 +51,9 @@ cp -R "$checkout/langs/C/tests" "$temp/consumer/"
 check_consumer() (
     local compiler=$1 out="$temp/$2" flags
     cd "$temp/consumer/tests/cases"
-    "$compiler" --lang c generate --module-name Examples.PublicApi --out-dir "$out"
-    "$compiler" --lang c build --out-dir "$out"
+    lake build Examples.PublicApi
+    lake env "$compiler" --lang c module generate --module-name Examples.PublicApi --output-dir "$out"
+    "$compiler" --lang c build --output-dir "$out"
     check_version "$out/leanfran.h" 's/^#define LEANFRAN_VERSION "([^"]*)"$/\1/p'
     flags=$(pkg-config --cflags --libs "$out/public_api.pc")
     eval 'cc -std=c11 ../link/main.c -o "$out/consumer" '"$flags"

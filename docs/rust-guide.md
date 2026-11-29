@@ -9,10 +9,10 @@ Commands and source paths below are relative to `langs/Rust/`.
 Install the compiler and see the [Rust quick start](../langs/Rust/README.md) for the Cargo dependencies.
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-For Rust verification, install the Cargo command with `nix profile install 'github:conao3/lean-leanfran#cargo-leanfran'` and use the Charon and Aeneas tools from the repository's `nix develop .#rust` environment.
+`<version>` is the release of the crates. For Rust verification, install the Cargo command with `nix profile install 'github:conao3/lean-leanfran/v<version>#cargo-leanfran'` and use the Charon and Aeneas tools from the repository's `nix develop .#rust` environment.
 
 ## Quick start: `lean!`
 
@@ -82,13 +82,20 @@ the refreshed cache and Lean files.
 
 ## Quick start: a lake project
 
-```
-leanfran --lang rust project generate --lake-dir lean --output-dir src/generated
+List the modules in `leanfran.toml`:
+
+```toml
+[[generate]]
+lang = "rust"
+lake-dir = "lean"
+out-dir = "src/generated"
+path = "crate::generated"
+modules = ["Roman"]
 ```
 
-builds the project, uses `lake env`'s `LEAN_PATH` as the search path, and writes
-`src/generated/<module>.rs` for each module built by the package (or for `--modules ...`) and a
-`mod.rs`. Declare `mod generated;` in the crate and depend on `leanfran`.
+`leanfran generate` builds the modules and writes `src/generated/<module>.rs` for each of them and a
+`mod.rs`. Declare `mod generated;` in the crate and depend on `leanfran`. The
+[generate guide](generate-guide.md) describes the keys.
 
 ## Values
 
@@ -238,7 +245,7 @@ dispatches through a sealed trait implemented for the instantiated types only (a
 a rustc error); the trait of a function with several type parameters is implemented for the
 first one, with the others as associated types (`T::T1`). The instantiations are also public
 functions (`largest_inst_nat`), and a `@[csimp]` lemma can replace one of them. A lake project
-compiled with `project generate` imports `LeanRust.Instances` from this repository's `LeanRust`
+compiled with `leanfran generate` imports `LeanRust.Instances` from this repository's `LeanRust`
 library.
 
 ## WebAssembly
@@ -306,7 +313,7 @@ crate::max_u32
 $ cargo test                  # proptest of each spec against the function
 ```
 
-Specs are public functions generated from Lean (`lean!` or `project generate`) and are named by
+Specs are public functions generated from Lean (`lean!` or `leanfran generate`) and are named by
 their Rust path, so rustc checks the name and the argument types; a string names a Lean
 definition (a `Prop` is fine) for an obligation without a test. Specs are written in the types
 of Aeneas's model: `Std.U8`…`Std.I128`, `Std.Usize` (Rust `u8`…`i128`, `usize`), `Slice α` and
@@ -404,7 +411,9 @@ The proof of `M.obligation.l` is `theorem M.proof.l : M.obligation.l` in `lean/P
 not build). `cargo build` adds `stale` (the function, a function it calls, or the spec changed
 since `extract`) and `unextracted`, warns about them, and fails on any state but `proved` with
 `[package.metadata.leanfran] require = "proved"` or `LEANFRAN_REQUIRE=proved`. The states
-are in the rustdoc of each function and in `cargo leanfran status` (`--output json`).
+are in the rustdoc of each function and in `cargo leanfran status` (`--output json`). `check` and
+`status` exit with 1 when an obligation is stale, `failed` or `unextracted`, and with
+`--require proved` also when one is in any state but `proved`.
 
 When a `refines` without `requires` is proved, `check` writes `lean/LeanRustGen/Csimp.lean`:
 a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_)"]` function, so
@@ -425,7 +434,7 @@ Commit all of them (and `.leanfran/cache/`). CI runs `cargo leanfran extract && 
 check` and `git diff --exit-code -- lean/LeanRustGen leanfran.lock`.
 
 `cargo leanfran` runs `charon` and `aeneas` (the flake's packages; Aeneas reads only the LLBC
-of its own Charon), `lake` from `PATH`, and `leanfran --lang rust` using the executable from
+of its own Charon), `lake` from `LAKE` or `PATH`, and `leanfran --lang rust` using the executable from
 `LEANFRAN_CLI` or `PATH`. Lean comes from elan:
 nixpkgs' `leantar` cannot unpack Mathlib's cache. `init --packages-dir <dir>` shares Lake's
 packages (Mathlib's 7.3 GB) between crates.
@@ -433,22 +442,31 @@ packages (Mathlib's 7.3 GB) between crates.
 ## The CLI
 
 ```
-leanfran --lang rust help | --help | --version | --generator-version
-leanfran --lang rust module generate (--module-name <Module> | --batch <jobs.json>) [--roots <Name> ...]
-          [--namespace <Name>] [--type-path <Namespace>=<path> ...] [--import <Module> ...]
+leanfran --lang rust --help | --version | --generator-version
+leanfran --lang rust module generate (--module-name <Name> | --batch <file>) [--roots <Name> ...]
+          [--namespace <Name>] [--type-module <Name>=<path> ...] [--import <Name> ...]
           [--model-namespace <Name>] [--search-path <dir> ...] [--output-file <path>]
           [--runtime-path <path>] [--facade-path <path>] [--internal-only] [--output json|text]
-leanfran --lang rust project generate --lake-dir <dir> --output-dir <dir> [--modules <Module> ...]
-          [--runtime-path <path>] [--facade-path <path>] [--output json|text]
-leanfran --lang rust crate check --lake-dir <dir> --obligations <file> [--modules <Module> ...]
+leanfran --lang rust obligations check --obligations <file> (--modules <Name> ... | --lake-dir <dir>)
+          [--search-path <dir> ...]
+cargo leanfran init [--manifest-path <Cargo.toml>] [--packages-dir <dir>] [--no-cache]
+cargo leanfran extract [--manifest-path <Cargo.toml>]
+cargo leanfran check [--manifest-path <Cargo.toml>] [--require proved]
+cargo leanfran status [--manifest-path <Cargo.toml>] [--require proved] [--output json|text]
 ```
 
 `--roots` defaults to the module's public definitions written in its source (not instances).
-`--batch` runs the jobs of a JSON file against one environment; `--import` adds modules whose
-`@[csimp]` lemmas apply, and `--model-namespace` maps the types of a crate's Aeneas model to its
-Rust types. `crate check` judges the proofs of obligations (used by `cargo leanfran check`).
-Exit codes: 0 success, 252 invalid parameters, 254 input that cannot be converted (externs the
-runtime lacks, unsupported IR, clashing Rust names), 255 other errors. `leanfran --lang rust help` prints all options.
+`--batch` runs the jobs of a JSON array against one environment; a job has the keys `module`,
+`output_file`, `roots`, `namespace`, `type_modules` (`{"namespace", "target"}`), `model_namespace`,
+`path`, and `type_group`. `--import` adds modules whose `@[csimp]` lemmas apply, and
+`--model-namespace` maps the types of a crate's Aeneas model to its Rust types. `obligations check`
+judges the proofs of obligations (used by `cargo leanfran check`); `--lake-dir` takes the search
+path and the toolchain from a built Lean package. `leanfran --lang rust <command> --help` and
+`cargo leanfran <command> --help` print the options.
+
+Exit codes: 0 success, 1 stale, `failed` or `unextracted` obligations (`cargo leanfran check` and
+`status`), 252 invalid parameters, 254 input that cannot be converted (externs the runtime lacks,
+unsupported IR, clashing Rust names, a missing module), 255 other errors.
 
 ## Samples
 

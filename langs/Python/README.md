@@ -6,10 +6,10 @@
 
 ```sh
 uv add leanfran
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-Install the Python package and the compiler from the same release; `leanfran` exits 255 when their versions differ. Generation also requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated modules run with the Python package and pydantic.
+`<version>` is the release of the Python package. Install the Python package and the compiler from the same release; `leanfran` exits 255 when their versions differ. Generation also requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated modules run with the Python package and pydantic.
 
 ## First Lean block
 
@@ -29,7 +29,7 @@ theorem double_eq (n : Nat) : double n = 2 * n := by
 Generate the Python modules:
 
 ```sh
-uv run leanfran --lang python sync --package src/myapp
+uv run leanfran --lang python sync --dir src/myapp
 ```
 
 Then call the function from your application:
@@ -40,7 +40,7 @@ from myapp.arith import arith
 assert arith.double(21) == 42
 ```
 
-Commit `src/myapp/_lean/` and `leanfran.manifest.json` with your package. `sync` writes `.leanfran/.gitignore`, which keeps its workspace out of git. Run sync again when you change a Lean block, and run `uv run leanfran --lang python status --package src/myapp` in CI to check that the committed files are up to date.
+Commit `src/myapp/_lean/` and `leanfran.manifest.json` with your package. `sync` writes `.leanfran/.gitignore`, which keeps its workspace out of git. Run sync again when you change a Lean block, and run `uv run leanfran --lang python status --dir src/myapp` in CI to check that the committed files are up to date.
 
 ## Next steps
 

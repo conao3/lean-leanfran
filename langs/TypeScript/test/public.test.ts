@@ -97,15 +97,22 @@ describe("exports", () => {
 
 describe("summary", () => {
   test("the skipped definitions and why", () => {
-    const summary: unknown = JSON.parse(
-      readFileSync(new URL("../test-out/public.summary.json", import.meta.url), "utf8"),
-    )
+    const summaries: unknown = JSON.parse(readText("public.summary.json"))
+    const summary: unknown = Reflect.get(Object(summaries), 0)
+    expect(summaries).toHaveLength(1)
     expect(summary).toMatchObject({
       module: "LeanTsTest.Public",
+      files: ["test-out/public.ts"],
+      functions: expect.arrayContaining([
+        { lean: "LeanTsTest.Public.double", name: "l_LeanTsTest_Public_double" },
+      ]),
+      externs: expect.arrayContaining(["lean_nat_mul"]),
+    })
+    expect(Reflect.get(Object(summary), "data")).toMatchObject({
       public: expect.arrayContaining([
-        { lean: "LeanTsTest.Public.double", typescript: "double" },
-        { lean: "LeanTsTest.Public.firstEven?", typescript: "firstEvenQ" },
-        { lean: "LeanTsTest.Public.Calc.add", typescript: "Calc.add" },
+        { lean: "LeanTsTest.Public.double", name: "double" },
+        { lean: "LeanTsTest.Public.firstEven?", name: "firstEvenQ" },
+        { lean: "LeanTsTest.Public.Calc.add", name: "Calc.add" },
       ]),
     })
     expect(Reflect.get(Object(summary), "skipped")).toEqual(
@@ -120,13 +127,13 @@ describe("summary", () => {
       ]),
     )
     expect(Reflect.get(Object(summary), "skipped")).toHaveLength(4)
-    expect(Reflect.get(Object(summary), "types")).toEqual(
+    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toEqual(
       expect.arrayContaining([
-        { lean: "LeanTsTest.Public.Range", typescript: "Range" },
-        { lean: "LeanTsTest.Public.Small", typescript: "Small" },
+        { lean: "LeanTsTest.Public.Range", name: "Range" },
+        { lean: "LeanTsTest.Public.Small", name: "Small" },
       ]),
     )
-    expect(Reflect.get(Object(summary), "types")).toHaveLength(12)
+    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(12)
   })
 })
 
@@ -488,18 +495,18 @@ describe("generation settings", () => {
     expect(S.toJSON(P.Labeled, l)).toEqual(S.toJSON(A.Labeled, al))
   })
 
-  test("a field named as the tagKey and invalid settings stop the generation with 254", () => {
+  test("a field named as the tagKey and invalid settings stop the generation", () => {
     expect(readText("public-clash.status").trim()).toBe("254")
-    expect(readText("public-clash.stderr")).toContain(
+    expect(readText("public-clash.summary.json")).toContain(
       "the constructor `LeanTsTest.Public.Discount.fixed` of `LeanTsTest.Public.Discount` has a field `amount`, which is the tagKey",
     )
-    expect(readText("public-badkey.status").trim()).toBe("254")
+    expect(readText("public-badkey.status").trim()).toBe("252")
     expect(readText("public-badkey.stderr")).toContain(
-      'tagKey must be a JavaScript identifier (got "not-an-identifier")',
+      "leanfran: '--tag-key' must be a JavaScript identifier, got 'not-an-identifier'\n",
     )
-    expect(readText("public-badopt.status").trim()).toBe("254")
+    expect(readText("public-badopt.status").trim()).toBe("252")
     expect(readText("public-badopt.stderr")).toContain(
-      'option must be "null" or "undefined" (got "none")',
+      "leanfran: expected '--option null|undefined', got '--option none'\n",
     )
   })
 })

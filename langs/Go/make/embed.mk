@@ -9,7 +9,7 @@ test-embed-scan:
 test-embed: build
 	bash ../../maint/Go/test-embed.sh
 
-samples: test-embed-samples
+check-samples: test-embed-samples
 
 test-embed-samples: build
 	bash ../../maint/Go/test-embed-samples.sh

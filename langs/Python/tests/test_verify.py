@@ -28,7 +28,7 @@ def project(tmp_path_factory):
             shutil.copytree(src, d / name, ignore=shutil.ignore_patterns("_lean", "__pycache__"))
         else:
             shutil.copy(src, d / name)
-    r = run(["check", "--package", "calc"], d)
+    r = run(["check", "--dir", "calc"], d)
     assert r.returncode == 0, r.stderr
     return d
 
@@ -57,18 +57,19 @@ def test_check(project):
     functions = lock["languages"]["python"]["functions"]
     got = {(f["id"], o["label"]): o["status"] for f in functions for o in f["obligations"]}
     assert got == EXPECTED
-    r = run(["check", "--package", "calc", "--require", "proved"], project)
+    r = run(["check", "--dir", "calc", "--require", "proved"], project)
     assert r.returncode == 1
 
 
 def test_status_marks_changed_functions(project, tmp_path):
     d = tmp_path / "p"
     shutil.copytree(project, d, ignore=shutil.ignore_patterns(".leanfran"))
-    r = run(["status", "--package", "calc"], d)
+    r = run(["status", "--dir", "calc"], d)
+    assert r.returncode == 0, r.stderr
     assert statuses(r.stdout) == EXPECTED
     calc = d / "calc/calc.py"
     calc.write_text(calc.read_text().replace("    if x > hi:\n        return hi\n", ""))
-    r = run(["status", "--package", "calc"], d)
+    r = run(["status", "--dir", "calc"], d)
     got = statuses(r.stdout)
     assert got[("calc.calc:clamp", "refines")] == "stale"
     assert got[("calc.calc:first_or", "refines")] == "proved"
@@ -88,11 +89,14 @@ def test_wrong_proof_and_wrong_statement(project, tmp_path):
         "import LeanPythonModel.calc.calc\n\ntheorem LeanPythonModel.«calc».«calc».sum_to.proof.returns_nat :\n"
         "    LeanPythonModel.«calc».«calc».sum_to.obligation.returns_nat := by\n  intro n\n  rfl\n"
     )
-    r = run(["check", "--package", "calc"], d)
+    r = run(["check", "--dir", "calc"], d)
     got = statuses(r.stdout)
     assert got[("calc.calc:first_or", "refines")] == "mismatch"
     assert got[("calc.calc:sum_to", "returns_nat")] == "failed"
     assert got[("calc.calc:clamp", "refines")] == "proved"
+    s = run(["status", "--dir", "calc"], d)
+    assert s.returncode == 1
+    assert statuses(s.stdout) == got
 
 
 def test_untranslatable_function(project, tmp_path):
@@ -104,15 +108,16 @@ def test_untranslatable_function(project, tmp_path):
         + '\n\n@model(ensures={"nonneg": spec.nonneg})\ndef loose(xs: list[int]) -> int:\n    return sum(x for x in xs)\n'
     )
     line = calc.read_text().splitlines().index("    return sum(x for x in xs)") + 1
-    r = run(["check", "--package", "calc"], d)
+    r = run(["check", "--dir", "calc"], d)
     assert r.returncode == 1, r.stderr
     got = statuses(r.stdout)
     assert got[("calc.calc:loose", "nonneg")] == "unextracted"
     assert got[("calc.calc:clamp", "refines")] == "proved"
     assert f"calc/calc.py:{line}:" in r.stderr
     assert "unextracted calc.calc:loose: unsupported expression GeneratorExp" in r.stderr
-    r = run(["status", "--package", "calc", "--require", "proved"], d)
+    r = run(["status", "--dir", "calc"], d)
     assert r.returncode == 1
+    assert statuses(r.stdout) == got
 
 
 def test_property_checks(project):

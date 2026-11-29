@@ -37,13 +37,13 @@ leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, and C. Wri
 
 ## Quick look
 
-Install the compiler `leanfran` and Lean 4.35.0, and start a project:
+Install the compiler `leanfran` and Lean 4.35.0, and start a project. The two install lines take the compiler and the Python package from `master`:
 
 ```console
 $ nix profile install 'github:conao3/lean-leanfran#leanfran'
 $ elan default leanprover/lean4:v4.35.0
 $ uv init --lib myapp && cd myapp
-$ uv add leanfran
+$ uv add 'leanfran @ git+https://github.com/conao3/lean-leanfran#subdirectory=langs/Python'
 ```
 
 Put a Lean function and its proof in a Python file:
@@ -63,8 +63,13 @@ theorem double_eq (n : Nat) : double n = 2 * n := by
 Generate the module and call it as Python:
 
 ```console
-$ uv run leanfran --lang python sync --package src/myapp
-leanfran: 1 blocks of myapp checked and generated
+$ uv run leanfran --lang python sync --dir src/myapp
+info: leanfran-python-workspace: no previous manifest, creating one from scratch
+✔ [2/6] Built LeanPythonEmbed.myapp.arith.arith (236ms)
+✔ [3/6] Built LeanPythonModels (204ms)
+✔ [5/6] Built LeanPythonEmbed (196ms)
+Build completed successfully (6 jobs).
+leanfran: 1 blocks checked and generated
 $ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
 42
 ```
@@ -72,16 +77,20 @@ $ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
 Change the theorem to `double n = 3 * n` and generation stops at the proof:
 
 ```console
-$ uv run leanfran --lang python sync --package src/myapp
-leanfran: /tmp/myapp/src/myapp/arith.py:8: error: (lean block arith, Lean 5:17) omega could not prove the goal:
+$ uv run leanfran --lang python sync --dir src/myapp
+✖ [4/6] Building LeanPythonEmbed.myapp.arith.arith (200ms)
+src/myapp/arith.py:8:18: error: (lean block myapp.arith:arith, Lean 5:17) omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 1
 where
  a := ↑n
-leanfran: lake build failed
+Some required targets logged failures:
+- LeanPythonEmbed.myapp.arith.arith
+error: build failed
+leanfran: lake build exited with 1
 ```
 
-Every supported language embeds Lean the same way (see the table below). The output above is from leanfran 0.14.0 (PyPI and the Nix compiler) in `/tmp/myapp`.
+Every supported language embeds Lean the same way (see the table below). The output above is from the compiler and the Python package built from this repository with Lean 4.35.0.
 
 ## Lean at the core
 
@@ -109,14 +118,14 @@ Proofs are theorems about Lean definitions. The code that runs is generated from
 
 ## Get started
 
-Choose a language above and install its host package and the compiler. Lean 4.35.0 is required for generation and proof checking. One executable, `leanfran`, compiles to every language; `--lang` selects the language. With Nix, install it from this repository:
+Choose a language above and install its host package and the compiler. Lean 4.35.0 is required for generation and proof checking. One executable, `leanfran`, compiles to every language; `--lang` selects the language. With Nix, install the compiler of the release of your host package:
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 leanfran --lang python module generate --module-name MyModule --search-path .lake/build/lib/lean --output-file my_module.py
 ```
 
-`--lang` takes `rust`, `python`, `typescript`, `clojure`, `php`, `go` or `c`. The package also holds the Lean library of the Go backend and the C support files. The `#rust` package adds the Cargo CLI and the Aeneas verification tools to the compiler. Without Nix, build the compiler from a checkout of a release tag with `lake build leanfran`.
+`--lang` takes `rust`, `python`, `typescript`, `clojure`, `php`, `go` or `c`. Take the compiler and the host package from the same release, or both from the same commit of `master`. The pages on `master` describe the commands of `master`: for a release, read the pages of its tag, such as [v0.15.0](https://github.com/conao3/lean-leanfran/tree/v0.15.0), and put the tag in the URL. Without `/v<version>`, the URL installs the compiler of `master`. The package also holds the Lean library of the Go backend and the C support files. The `#rust` package adds the Cargo CLI and the Aeneas verification tools to the compiler. Without Nix, build the compiler from a checkout of a release tag with `lake build leanfran`.
 
 To compile the modules of a Lake package to several languages, list them in `leanfran.toml` and run `leanfran generate`. It binds the types the generated modules share. See the [generate guide](docs/generate-guide.md).
 
@@ -132,12 +141,12 @@ In Python, TypeScript, PHP, Go, and C, Lean blocks live in your source files. Th
 | `leanfran --lang <language> check` | Runs `sync`, translates the functions bound to Lean specifications, checks their proofs, and records the results in `leanfran.lock`. |
 | `leanfran --lang <language> status` | Compares the sources with `leanfran.manifest.json`, the generated files, and `leanfran.lock` without Lean or Lake. |
 
-Python and TypeScript take the package directory with `--package <dir>`. PHP takes `--package <dir>`, and Go and C take `--dir <dir>`; these default to the working directory. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
+`--dir <dir>` selects the project directory, which is the package directory in Python, and defaults to the working directory. `leanfran --lang <language> <command> --help` lists the options of a command. Commit `leanfran.manifest.json` and `leanfran.lock`, which are at the project root, and the generated files; C keeps its output directory out of version control because its link settings hold absolute paths. `sync` keeps each language's Lake workspace in `.leanfran/<language>/` and writes `.leanfran/.gitignore`, which excludes that workspace and the lock file `.leanfran/lock`; commit `.leanfran/.gitignore` too.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success. |
-| 1 | `status` printed a `stale`, `missing`, or `removed` line, `check` found an `unextracted` or `failed` obligation, or an obligation is not `proved` under `--require proved`. |
+| 1 | `status` printed a `stale`, `missing`, or `removed` line, `check` or `status` found an `unextracted` or `failed` obligation, or an obligation is not `proved` under `--require proved`. |
 | 252 | An argument is invalid. |
 | 254 | The project has an error: a Lean error (reported at the line in your source file), a block the host package cannot read, or a file in the way that leanfran did not generate. |
 | 255 | The environment has an error: the host package, `lake`, `lean`, clang, or `sha256sum` (`shasum` on macOS) is missing, or the compiler and the host package come from different releases. |
@@ -150,13 +159,62 @@ Upgrade the compiler and the host package to the same release (a 0.15.0 compiler
 
 | Language | Run once | Commit |
 | --- | --- | --- |
-| Python | `leanfran --lang python sync --package <dir>` for each package, then `check` for a package with `@model` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
-| TypeScript | `leanfran --lang typescript sync --package <dir>`, then `check` for a package with `model(...)` functions | the deletion of `.leanfran/blocks.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
+| Python | `leanfran --lang python sync --dir <dir>` for each package, then `check` for a package with `@model` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
+| TypeScript | `leanfran --lang typescript sync`, then `check` for a package with `model(...)` functions | the deletion of `.leanfran/blocks.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | PHP | `leanfran --lang php sync`, then `check` for a project with `#[Model]` functions | the deletion of each output directory's `leanfran.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | Go | `leanfran --lang go sync`, then `check` for a module with `//leanfran:model` functions | the deletion of each package's `leanfran.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | C | `leanfran --lang c sync`, then `check` for a project with `LF_MODEL` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 
 `sync` deletes the files named in the deletions above. Commit after `check`: until then, `status` reports every function as `stale`, and in TypeScript the generated modules lack the calls into proved TypeScript functions. In C, `sync` also deletes `<out-dir>/leanfran.manifest.json`; if `.gitignore` lists `leanfran.lock`, remove that line so that the lock can be committed.
+
+### Upgrade from 0.15.0
+
+The options, commands, environment variables and exit codes of every language follow one form. The old names are gone: an old option or command exits with 252. Change the scripts and CI jobs that use them.
+
+| Commands and options | 0.15.0 | Now |
+| --- | --- | --- |
+| Project directory of `sync`, `check` and `status` in Python, TypeScript and PHP | `--package <dir>`, required in Python and TypeScript | `--dir <dir>`, the working directory by default |
+| Build a Lake package and generate its modules in Rust, TypeScript and Clojure | `project generate`, TypeScript `generate` | A `[[generate]]` table of `leanfran.toml` and `leanfran generate` |
+| Rust proof check | `crate check --lake-dir <dir>` | `obligations check --lake-dir <dir>` |
+| Clojure generation | `module generate-namespace --namespace <ns> --strip-namespace <Name>` | `module generate --clojure-namespace <ns> --namespace <Name>` |
+| Clojure `ns` form | `--forms-only`, `--no-forms-only` | `--forms-only` |
+| C generation | `generate --roots a,b --out-dir <dir>`, which builds the module with Lake | `lake build <Module>`, then `lake env leanfran --lang c module generate --roots a b --output-dir <dir>` |
+| C library | `build --out-dir <dir>` | `build --output-dir <dir>` |
+| Go package name of `module generate` | `--package <name>` | `--go-package <name>` |
+| Types defined outside the module in Rust | `--type-path <Name>=<path>` | `--type-module <Name>=<path>` |
+| Lean version of the compiler | `--lang go --lean-version` | `--version`, which prints `leanfran <version> (Lean <version>)` with and without `--lang` |
+| Usage | `help`, `module help` | `--help` or `-h` after `leanfran`, after `--lang <language>` and after each command |
+| `cargo leanfran --version` | `cargo-leanfran <version>` | `leanfran <version> (Lean <version>)` |
+| Arguments of a command | Rust, Python, TypeScript and Clojure accept the options of another command | An option that the command does not list, or a repeated one with a single value, exits with 252 |
+
+| JSON of `module generate` | 0.15.0 | Now |
+| --- | --- | --- |
+| Name of the generated module in a job | `rust_path`, `python_path`, `go_path`, `php_namespace`, `ts_root` | `path` |
+| Types defined outside the job | `type_paths` in Rust; `type_modules` with `module`, `php_namespace`, or strings | `type_modules`, an array of `{"namespace", "target"}` |
+| Python models in a job | `"adopt": true` in `type_modules` | `model_modules`, an array of `{"namespace", "target"}` |
+| A job with an unknown key or a value of another type | Ignored in Rust, Python and TypeScript | Exits with 252 and names the job and the key |
+| Summary | Counts or lists, different in each language | `module`, `files`, `functions`, `externs`, `skipped`, `data`, and `error` for a failed job |
+
+| Environment variable | 0.15.0 | Now |
+| --- | --- | --- |
+| Automatic `sync` of the Python and TypeScript runtimes | `LEANFRAN_PYTHON_AUTO_SYNC`, `LEANFRAN_TS_AUTO_SYNC` | `LEANFRAN_AUTO_SYNC` |
+| Clojure workspace | `LEANFRAN_CLJ_WORKSPACE` | `LEANFRAN_CLOJURE_WORKSPACE` |
+| `lake` of Clojure `deflean` and Rust `lean!` | `lake` on PATH | `LAKE`, or `lake` on PATH |
+
+| Exit code | 0.15.0 | Now |
+| --- | --- | --- |
+| `--lang <language>` without a command | 0, and the usage on standard output (252 in C) | 252, and the usage on standard error |
+| `status` with a `failed` or `unextracted` function | 0 without `--require proved` | 1 |
+| `--modules` or `--module-name` names a module that is not in the search path | 252 | 254 |
+| A missing directory | 252 for `generate --dir` and the Rust `--lake-dir`, 255 for the C `build` | 254 |
+| `leanfran generate` with a failed `lake build` | 255 | 254 |
+| Several failed `--batch` jobs | The first code in Python, TypeScript, PHP and Go | The largest code |
+| An uncaught error in Clojure | 254 | 255 |
+| `cargo leanfran` with invalid arguments | 2 | 252 |
+| `cargo leanfran` with an error in the project or the environment | 1 | 254 or 255 |
+| `cargo leanfran status` with stale, `failed` or `unextracted` functions | 0 | 1 |
+
+Messages start with `leanfran: ` in every language, where 0.15.0 writes `leanfran --lang <language>: `, `leanfran-go: `, `cargo leanfran: ` and others. Errors with a position start with `<file>:<line>:<column>: error: `.
 
 ## Documentation
 

@@ -7,10 +7,10 @@
 Install the leanfran compiler:
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-Use `leanfran --lang rust` to run the compiler directly. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Add these dependencies to your crate:
+`<version>` is the release of the crates. Use `leanfran --lang rust` to run the compiler directly. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Add these dependencies to your crate:
 
 ```toml
 [dependencies]

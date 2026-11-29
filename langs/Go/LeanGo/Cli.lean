@@ -1,149 +1,55 @@
 import LeanGo
-import LeanGo.Check
 import LeanGo.Embed
+import Leanfran.Check
+import Leanfran.Module
+import Leanfran.Version
 
-open Lean LeanGo
+open Lean LeanGo Leanfran
+open Leanfran.Cli (Parsed)
+open Leanfran.Module (Fields Job Language Summary)
 
 namespace LeanGo.Cli
 
-def version : String := "0.15.0"
 def generatorVersion : String := "14"
 
-def usage : String := "leanfran --lang go --version | --generator-version | --lean-version
-leanfran --lang go sync [--dir <dir>] [--verbose]
-leanfran --lang go check [--dir <dir>] [--verbose] [--require proved]
-leanfran --lang go status [--dir <dir>] [--require proved]
-leanfran --lang go module generate --module-name <Name> [options]
-leanfran --lang go obligations check --modules <Name> ... --obligations <file>
-
-Run sync, check and status in a Go project with the leanfran-go module tool.
-
-  --roots <Name> ...          Lean definitions to compile
-  --namespace <Name>          Strip this prefix from public names
-  --type-module <N=path>      Import public types from another Go package
-  --import <Name> ...         More modules to import
-  --search-path <dir> ...     Extra .olean search directories
-  --package <name>            Generated Go package name
-  --main <Name>               Generate an executable Go package
-  --internal-only             Generate runtime-facing functions
-  --output-dir <dir>          Generate a typed Go package
-  --output-file <path>        Output path (default: stdout)
-  --output json|text          Summary format (default: json)
-  --batch <file>              JSON jobs with module and output_file or output_dir
-                              type_group and go_path enable type sharing for output_dir jobs
-
-exit codes: 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors
-"
-
-structure JobOpts where
-  roots : Array Name := #[]
-  namespace? : Option Name := none
+structure Data where
   package? : Option String := none
   main? : Option Name := none
-  outputFile : Option System.FilePath := none
-  outputDir : Option System.FilePath := none
-  typeModules : Array (Name × String) := #[]
-  goPath : String := ""
   models : Array ModelSpec := #[]
   internalOnly : Bool := false
 
-structure Job extends JobOpts where
-  module : Name
-  typeGroup : Option Nat := none
+def modelMap (fields : Fields) (key : String) : Except String (Std.TreeMap String String) := do
+  let some object ← fields.object? key | return {}
+  object.entries.foldlM (init := {}) fun map (name, value) => match value with
+    | .str text => return map.insert name text
+    | _ => throw s!"'{key}.{name}' must be a string"
 
-structure Opts extends JobOpts where
-  moduleName : Option Name := none
-  batch : Option System.FilePath := none
-  searchPath : Array System.FilePath := #[]
-  output : String := "json"
-  imports : Array Name := #[]
+def readModel (fields : Fields) : Except String ModelSpec := do
+  fields.known #["lean", "path", "name", "fields", "cases", "plain", "restricted"]
+  return {
+    lean := ← fields.string "lean", path := ← fields.string "path", name := ← fields.string "name"
+    fields := ← modelMap fields "fields", cases := ← modelMap fields "cases"
+    plain := (← fields.bool? "plain").getD false, restricted := (← fields.bool? "restricted").getD false }
 
-partial def parseOpts (args : List String) (o : Opts) : Except String Opts := do
-  let flag :: rest := args | return o
-  if flag == "--internal-only" then
-    return ← parseOpts rest { o with internalOnly := true }
-  let isValue (s : String) := !s.isEmpty && !s.startsWith "--"
-  if #["--roots", "--import", "--search-path"].contains flag then
-    let vs := (rest.takeWhile isValue).toArray
-    if vs.isEmpty then throw s!"expected at least one value for {flag}"
-    let o := match flag with
-      | "--roots" => { o with roots := o.roots ++ vs.map String.toName }
-      | "--import" => { o with imports := o.imports ++ vs.map String.toName }
-      | _ => { o with searchPath := o.searchPath ++ vs.map System.FilePath.mk }
-    return ← parseOpts (rest.drop vs.size) o
-  unless #["--module-name", "--namespace", "--package", "--main", "--batch", "--output-file",
-      "--output", "--output-dir", "--type-module"].contains flag do
-    throw s!"unknown parameter: {flag}"
-  let v :: rest := rest | throw s!"expected a value for {flag}"
-  unless isValue v do throw s!"expected a value for {flag}"
-  match flag with
-  | "--module-name" => parseOpts rest { o with moduleName := v.toName }
-  | "--namespace" => parseOpts rest { o with namespace? := v.toName }
-  | "--package" => parseOpts rest { o with package? := some v }
-  | "--main" => parseOpts rest { o with main? := v.toName }
-  | "--batch" => parseOpts rest { o with batch := some v }
-  | "--output-file" => parseOpts rest { o with outputFile := some v }
-  | "--output-dir" => parseOpts rest { o with outputDir := some v }
-  | "--type-module" =>
-    let [ns, path] := v.splitOn "=" | throw "expected --type-module N=importpath"
-    if ns.isEmpty || path.isEmpty || o.typeModules.any (·.1 == ns.toName) then
-      throw s!"invalid or repeated --type-module: {v}"
-    parseOpts rest { o with typeModules := o.typeModules.push (ns.toName, path) }
-  | _ =>
-    if v == "json" || v == "text" then parseOpts rest { o with output := v }
-    else throw s!"--output must be json or text: {v}"
+def readData (parsed : Parsed) (fields : Fields) : Except String Data := do
+  let main? ← (← fields.string? "main").mapM fun text => match Module.leanName text with
+    | some name => pure name
+    | none => throw s!"'main': '{text}' is not a Lean name"
+  return {
+    package? := ← fields.string? "package", main?
+    models := ← ((← fields.objects "models").mapM readModel).mapError (s!"'models': {·}")
+    internalOnly := (← fields.bool? "internal_only").getD (parsed.flag "--internal-only") }
 
-def optionalField [FromJson α] (j : Json) (key : String) : Except String (Option α) :=
-  match j.getObjVal? key with
-  | .ok v => some <$> fromJson? v
-  | .error _ => .ok none
+def parseData (parsed : Parsed) : Except String Data := do
+  return {
+    package? := parsed.get? "--go-package"
+    main? := ← (parsed.get? "--main").mapM (Module.optionName "--main")
+    internalOnly := parsed.flag "--internal-only" }
 
-def modelMap (j : Json) (key : String) : Except String (Std.TreeMap String String) := do
-  let some obj ← optionalField (α := Json) j key | return {}
-  (← obj.getObj?).foldlM (fun acc k v => return acc.insert k (← v.getStr?)) {}
+def goPackage (job : Job Data) : String :=
+  if job.data.main?.isSome then "main" else job.data.package?.getD (componentString job.module).toLower
 
-def parseModel (j : Json) : Except String ModelSpec := do
-  let lean ← j.getObjValAs? String "lean"
-  let path ← j.getObjValAs? String "path"
-  let name ← j.getObjValAs? String "name"
-  let fields ← modelMap j "fields"
-  let cases ← modelMap j "cases"
-  let plain := (← optionalField (α := Bool) j "plain").getD false
-  let restricted := (← optionalField (α := Bool) j "restricted").getD false
-  return { lean, path, name, fields, cases, plain, restricted }
-
-def parseJobs (j : Json) (internalOnly : Bool) : Except String (Array Job) := do
-  let jobs ← j.getArr?
-  if jobs.isEmpty then throw "expected at least one job"
-  jobs.mapM fun e => do
-    let module := (← e.getObjValAs? String "module").toName
-    let roots := (← optionalField (α := Array String) e "roots").getD #[] |>.map String.toName
-    let namespace? := (← optionalField (α := String) e "namespace").map String.toName
-    let package? ← optionalField (α := String) e "package"
-    let main? := (← optionalField (α := String) e "main").map String.toName
-    let outputFile := (← optionalField (α := String) e "output_file").map System.FilePath.mk
-    let outputDir := (← optionalField (α := String) e "output_dir").map System.FilePath.mk
-    unless outputFile.isSome != outputDir.isSome do
-      throw s!"{module}: expected exactly one of output_file or output_dir"
-    let typeModules ← ((← optionalField (α := Array String) e "type_modules").getD #[]).mapM fun spec => do
-      let [ns, path] := spec.splitOn "=" | throw "expected type_modules entries in N=importpath form"
-      if ns.isEmpty || path.isEmpty then throw s!"invalid type module: {spec}"
-      pure (ns.toName, path)
-    let internalOnly := (← optionalField (α := Bool) e "internal_only").getD internalOnly
-    let goPath := (← optionalField (α := String) e "go_path").getD ""
-    let typeGroup ← optionalField (α := Nat) e "type_group"
-    if typeGroup.isSome && (goPath.isEmpty || outputDir.isNone) then
-      throw s!"{module}: type_group requires go_path and output_dir"
-    let models ← ((← optionalField (α := Array Json) e "models").getD #[]).mapM parseModel
-    return { module, roots, namespace?, package?, main?, outputFile, outputDir, typeModules, internalOnly, goPath, models, typeGroup }
-
-def goPackage (job : Job) : Except String String := do
-  let moduleName := match job.module with
-    | .str _ s => s.toLower
-    | .num _ n => toString n
-    | .anonymous => ""
-  let pkg := if job.main?.isSome then "main" else
-    job.package?.getD moduleName
+def checkPackage (pkg : String) : Except String Unit := do
   let letters (c : Char) := c.isAlpha || c == '_'
   let reserved := #["break", "default", "func", "interface", "select", "case", "defer", "go",
     "map", "struct", "chan", "else", "goto", "package", "switch", "const", "fallthrough",
@@ -151,9 +57,19 @@ def goPackage (job : Job) : Except String String := do
   unless (pkg.toList.head?.any letters) && pkg.toList.all (fun c => letters c || c.isDigit)
       && !reserved.contains pkg do
     throw s!"invalid Go package name: {pkg}"
-  return pkg
 
-def defaultRoots (env : Environment) (job : Job) : Array Name := Id.run do
+def checkJob (job : Job Data) : Except String Unit := do
+  checkPackage (goPackage job)
+  match job.output? with
+  | some (.dir _) =>
+    if job.data.main?.isSome then throw "an output directory cannot be used with a main function"
+    if job.data.internalOnly then throw "an output directory cannot be used with internal-only generation"
+    if job.typeGroup?.isSome && job.path?.isNone then throw "'type_group' requires 'path'"
+  | _ =>
+    unless job.typeModules.isEmpty do throw "type modules require an output directory"
+    if job.typeGroup?.isSome then throw "'type_group' requires 'output_dir'"
+
+def defaultRoots (env : Environment) (job : Job Data) : Array Name := Id.run do
   let some idx := env.getModuleIdx? job.module | return #[]
   let mut roots := #[]
   for c in env.header.moduleData[idx.toNat]!.constNames do
@@ -168,7 +84,7 @@ def defaultRoots (env : Environment) (job : Job) : Array Name := Id.run do
     | _ => pure ()
   return roots
 
-def publicDecls (env : Environment) (job : Job) : Array Name × Array Name := Id.run do
+def publicDecls (env : Environment) (job : Job Data) : Array Name × Array Name := Id.run do
   let some idx := env.getModuleIdx? job.module | return (#[], job.roots)
   let mut types := #[]
   let mut roots := #[]
@@ -178,7 +94,7 @@ def publicDecls (env : Environment) (job : Job) : Array Name × Array Name := Id
     if (declRangeExt.find? (level := .exported) env c).isNone && !isPrivateName c then continue
     match env.find? c with
     | some (.inductInfo i) =>
-      if job.typeGroup.isNone || i.numParams == 0 then types := types.push c
+      if job.typeGroup?.isNone || i.numParams == 0 then types := types.push c
     | some (.defnInfo d) =>
       if d.type.isSort then types := types.push c
       else if isPrivateName c || (IR.findEnvDecl env (csimpTarget env c)).isSome then roots := roots.push c
@@ -209,157 +125,101 @@ def writePublic (dir : System.FilePath) (sources : Array (String × String)) : I
           IO.FS.removeFile entry.path
   return sources.map (fun (name, _) => (dir / name).toString)
 
-def printSummary (o : Opts) (summary : Json) (toStderr : Bool) : IO Unit := do
-  let print := if toStderr || (summary.getObjVal? "error").isOk then IO.eprintln else IO.println
-  if o.output == "json" then print summary.compress
-  else
-    let mod := (summary.getObjValD "module").getStr?.toOption.getD ""
-    match (summary.getObjValD "error").getStr? with
-    | .ok e => print s!"leanfran --lang go: {mod}: {e}"
-    | .error _ =>
-      print s!"{mod}: package {(summary.getObjValD "package").getStr?.toOption.getD ""}"
-      for file in (summary.getObjValD "files").getArr?.toOption.getD #[] do
-        print s!"  wrote {file.getStr?.toOption.getD ""}"
-      for skipped in (summary.getObjValD "skipped").getArr?.toOption.getD #[] do
-        let name := (skipped.getObjValD "name").getStr?.toOption.getD ""
-        let reason := (skipped.getObjValD "reason").getStr?.toOption.getD ""
-        print s!"  skipped {name}: {reason}"
+def rows (functions : Array (Name × String)) : Array Module.Function :=
+  functions.map fun (lean, name) => {lean := lean.toString, name}
 
-def runJob (env : Environment) (job : Job) (groups : IO.Ref (Std.HashMap Nat SharedTypes)) :
-    IO (Json × UInt32) := do
-  let mod := toString job.module
-  let failed (code : UInt32) (msg : String) : IO (Json × UInt32) :=
-    pure (Json.mkObj [("module", mod), ("error", msg), ("code", code.toNat)], code)
-  let pkg ← match goPackage job with
-    | .ok name => pure name
-    | .error e => return ← failed 252 e
-  if let some dir := job.outputDir then
-    let (types, roots) := publicDecls env job
-    let strip := job.namespace?.getD job.module
-    let typeModules := job.typeModules.qsort (fun a b =>
-      if a.1.components.length == b.1.components.length then Name.lt a.1 b.1
-      else a.1.components.length > b.1.components.length)
-    let shared ← if let some group := job.typeGroup then do pure ((← groups.get).getD group {}) else pure {}
-    let (publicModule, env) ← try inspectPublic env { strip, typeModules, models := job.models, shared } types roots
-      catch e => return ← failed 254 e.toString
-    let sources ← match publicSources env job.module pkg generatorVersion job.goPath publicModule with
-      | .ok sources => pure sources
-      | .error reason => return ← failed 254 reason
+def publicData (pkg goPath : String) (m : PublicModule) : Json :=
+  let functions (head : String) (fs : Array PublicFn) :=
+    toJson (rows (fs.map fun f => (f.source, head ++ f.ident)))
+  let conversions := (m.conversions.qsort (fun a b => a.newIdent < b.newIdent)).map fun c =>
+    Json.mkObj [("type", toJson c.desc.valueStem), ("new", toJson ("Value." ++ c.newIdent)),
+      ("read", toJson ("Value." ++ c.readIdent)), ("newIn", toJson ("Value.In(scope)." ++ c.newIdent)),
+      ("readIn", toJson ("Value.In(scope)." ++ c.readIdent))]
+  Json.mkObj [("package", toJson pkg), ("public", functions "" m.functions),
+    ("valueFunctions", functions "Handle." m.handles),
+    ("scopedValueFunctions", functions "Handle.In(scope)." m.handles),
+    ("valueConversions", Json.arr conversions), ("types", verificationTypes m.state goPath)]
+
+def emitPublic (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) (dir : System.FilePath) :
+    CoreM Summary := do
+  let pkg := goPackage job
+  let goPath := job.path?.getD ""
+  let (types, roots) := publicDecls (← getEnv) job
+  let shared ← match job.typeGroup? with
+    | some group => pure ((← groups.get).getD group {})
+    | none => pure {}
+  let cfg : MarshalCfg := {
+    strip := job.namespace?.getD job.module, typeModules := job.typeModules.map fun t => (t.ns, t.target)
+    models := job.data.models, shared }
+  let result ← try
+      let (m, env) ← inspectPublic cfg types roots
+      pure <| (publicSources env job.module pkg generatorVersion goPath m).map (m, ·)
+    catch e => pure (.error (← e.toMessageData.toString))
+  match result with
+  | .error message => return .failure job.module Leanfran.Cli.Exit.content message
+  | .ok (m, sources, lean) =>
     let files ← writePublic dir sources
-    if let some group := job.typeGroup then
-      groups.modify (·.insert group (shareTypes job.goPath publicModule.state shared))
-    let skipped := publicModule.skipped.map fun s => Json.mkObj [("name", toString s.name), ("reason", s.reason)]
-    let functions := Json.mkObj (publicModule.functions.toList.map fun f =>
-      ((stripName strip f.source).toString, toJson f.ident))
-    let valueFunctions := Json.mkObj (publicModule.handles.toList.map fun f =>
-      ((stripName strip f.source).toString, toJson ("Handle." ++ f.ident)))
-    let scopedValueFunctions := Json.mkObj (publicModule.handles.toList.map fun f =>
-      ((stripName strip f.source).toString, toJson ("Handle.In(scope)." ++ f.ident)))
-    let valueConversions := Json.arr <| (publicModule.conversions.qsort (fun a b => a.newIdent < b.newIdent)).map fun c =>
-      Json.mkObj [("type", toJson c.desc.valueStem), ("new", toJson ("Value." ++ c.newIdent)), ("read", toJson ("Value." ++ c.readIdent)),
-        ("newIn", toJson ("Value.In(scope)." ++ c.newIdent)), ("readIn", toJson ("Value.In(scope)." ++ c.readIdent))]
-    return (Json.mkObj [("module", mod), ("package", pkg), ("files", toJson files),
-      ("skipped", toJson skipped), ("functions", functions), ("valueFunctions", valueFunctions),
-      ("scopedValueFunctions", scopedValueFunctions), ("valueConversions", valueConversions),
-      ("types", verificationTypes publicModule.state job.goPath)], 0)
+    if let some group := job.typeGroup? then
+      groups.modify (·.insert group (shareTypes goPath m.state shared))
+    return {
+      module := job.module.toString, files
+      functions := rows lean.functions
+      externs := lean.externs
+      skipped := m.skipped.map fun s => {name := s.name.toString, reason := s.reason}
+      data := publicData pkg goPath m }
+
+def emit (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : CoreM Summary := do
+  if let some (.dir dir) := job.output? then return ← emitPublic groups job dir
+  let env ← getEnv
   let roots := if job.roots.isEmpty then defaultRoots env job else job.roots.map (csimpTarget env)
-  let source ← match generate env job.module roots pkg job.main? generatorVersion job.internalOnly with
-    | .ok source => pure source
-    | .error e => return ← failed 254 e
-  match job.outputFile with
-  | none => IO.print source
-  | some path =>
-    if let some dir := path.parent then IO.FS.createDirAll dir
-    IO.FS.writeFile path source
-  return (Json.mkObj [("module", mod), ("package", pkg)], 0)
+  match generate env job.module roots (goPackage job) job.data.main? generatorVersion job.data.internalOnly with
+  | .error message => return .failure job.module Leanfran.Cli.Exit.content message
+  | .ok out =>
+    return {
+      module := job.module.toString, files := ← job.write out.source
+      functions := rows out.functions
+      externs := out.externs
+      data := Json.mkObj [("package", goPackage job)] }
 
-def fail (code : UInt32) (msg : String) : IO UInt32 := do
-  IO.eprintln s!"leanfran --lang go: {msg}"
-  return code
+def moduleGenerate : Language Data := {
+  lang := "go"
+  summary := "Generate a Go package for functions of a Lean module."
+  shape := {outputDir := true}
+  target := "<import path>"
+  jobOptions := #[
+    {name := "--go-package", metavar := "<name>"
+     description := "Name of the generated Go package (default: the last component of the module in lowercase)."},
+    {name := "--main", metavar := "<Name>"
+     description := "Generate package main, which runs this definition (with --output-file or the standard output)."}]
+  runOptions := #[
+    {name := "--internal-only", arity := .flag
+     description := "Generate runtime-facing functions (with --output-file or the standard output)."}]
+  details := "--output-dir receives the public Go types and functions; --output-file receives the Lean functions.\n\n" ++
+    "The keys of a --batch job are module, output_file or output_dir, roots, namespace, package, main,\n" ++
+    "internal_only, type_modules ({\"namespace\", \"target\"}), path (the import path of the generated package),\n" ++
+    "type_group (jobs that share types), and models."
+  keys := #["package", "main", "internal_only", "models"]
+  read := readData
+  parse := parseData
+  check := checkJob
+  loadExts := fun jobs => jobs.any fun job => job.output? matches some (.dir _)
+  emit := fun _ => return emit (← IO.mkRef {}) }
 
-unsafe def moduleGenerate (o : Opts) : IO UInt32 := do
-  let jobs ← match o.batch with
-    | some file =>
-      if o.moduleName.isSome || !o.roots.isEmpty || o.namespace?.isSome || o.package?.isSome ||
-          o.main?.isSome || o.outputFile.isSome || o.outputDir.isSome || !o.typeModules.isEmpty then
-        return ← fail 252 "put module and output options in the batch jobs"
-      match Json.parse (← IO.FS.readFile file) >>= (parseJobs · o.internalOnly) with
-      | .ok jobs => pure jobs
-      | .error e => return ← fail 252 s!"--batch: {e}"
-    | none =>
-      let some module := o.moduleName | return ← fail 252 "--module-name is required"
-      pure #[{ o.toJobOpts with module : Job }]
-  for job in jobs do
-    if (job.typeModules.map Prod.fst).toList.eraseDups.length != job.typeModules.size then
-      return ← fail 252 "duplicate type module namespace"
-    if job.outputDir.isSome && (job.outputFile.isSome || job.internalOnly || job.main?.isSome) then
-      return ← fail 252 "--output-dir requires a public library package"
-    if job.outputDir.isNone && !job.typeModules.isEmpty then
-      return ← fail 252 "--type-module requires --output-dir"
-  initSearchPath (← findSysroot) o.searchPath.toList
-  let searchPath ← searchPathRef.get
-  let mods := (jobs.map (·.module) ++ o.imports).foldl (fun a m => if a.contains m then a else a.push m) #[]
-  for m in mods do
-    if (← searchPath.findWithExt "olean" m).isNone then
-      return ← fail 252 s!"module not found: {m}"
-  let publicOutput := jobs.any (·.outputDir.isSome)
-  if publicOutput then enableInitializersExecution
-  let env ← importModules (mods.map fun m => { module := m }) {} (trustLevel := 1024) (loadExts := publicOutput)
-  let groups ← IO.mkRef ({} : Std.HashMap Nat SharedTypes)
-  let rank (job : Job) := if job.typeGroup.isSome then (env.getModuleIdx? job.module).map (·.toNat + 1) |>.getD 0 else 0
-  let order := jobs.zipIdx.qsort fun (a, i) (b, j) =>
-    if rank a == rank b then i < j else rank a < rank b
-  let mut results := Array.replicate jobs.size (Json.null, (0 : UInt32))
-  for (job, i) in order do
-    results := results.set! i (← runJob env job groups)
-  let summaries := results.map Prod.fst
-  let code := (results.find? (·.2 != 0)).map Prod.snd |>.getD 0
-  if o.batch.isSome && o.output == "json" then
-    IO.println (Json.arr summaries).compress
-  else
-    for summary in summaries do printSummary o summary (o.batch.isNone && o.outputFile.isNone && o.outputDir.isNone)
-  return code
+def policy : Check.Policy := {library := #[`LeanGoLib], models := #[`LeanGoModel]}
 
-unsafe def checkObligations (args : List String) : IO UInt32 := do
-  let modules := args.takeWhile (! ·.startsWith "--")
-  if modules.isEmpty then return ← fail 252 "--modules requires at least one name"
-  let ["--obligations", file] := args.drop modules.length
-    | return ← fail 252 "expected --modules <Name> ... --obligations <file>"
-  let refs ← match Json.parse (← IO.FS.readFile file) >>= parseObligations with
-    | .ok refs => pure refs
-    | .error message => return ← fail 252 s!"{file}: {message}"
-  enableInitializersExecution
-  initSearchPath (← findSysroot)
-  let names := modules.toArray.map String.toName
-  let searchPath ← searchPathRef.get
-  for m in names do
-    if (← searchPath.findWithExt "olean" m).isNone then
-      return ← fail 252 s!"module not found: {m}"
-  let env ← importModules (names.map fun m => { module := m }) {} (loadExts := true)
-  let ctx : Core.Context := { fileName := file, fileMap := default, maxHeartbeats := 0 }
-  let (results, _) ← ((refs.mapM checkObligation).run').toIO ctx { env }
-  IO.println (Json.arr results).compress
-  return 0
+def program : Leanfran.Cli.Program := {
+  name := moduleGenerate.place
+  synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
+    s!"{moduleGenerate.place} --generator-version"]
+  commands := Leanfran.Embed.commands (LeanGo.Embed.backend Leanfran.version generatorVersion) ++
+    #[Leanfran.Module.command moduleGenerate, Check.command "go" policy]
+  notes := "Run sync, check and status in a Go project with the leanfran-go module tool." }
 
 unsafe def main (args : List String) : IO UInt32 := do
+  enableInitializersExecution
   match args with
-  | "sync" :: rest => Leanfran.Embed.run (LeanGo.Embed.backend version generatorVersion) "sync" rest
-  | "check" :: rest => Leanfran.Embed.run (LeanGo.Embed.backend version generatorVersion) "check" rest
-  | "status" :: rest => Leanfran.Embed.run (LeanGo.Embed.backend version generatorVersion) "status" rest
-  | ["--version"] => IO.println version; return 0
+  | ["--version"] => IO.println Leanfran.versionLine; return 0
   | ["--generator-version"] => IO.println generatorVersion; return 0
-  | ["--lean-version"] => IO.println Lean.versionString; return 0
-  | [] | ["help"] | ["--help"] | ["module", "generate", "--help"] => IO.print usage; return 0
-  | "module" :: "generate" :: rest =>
-    match parseOpts rest {} with
-    | .error e => fail 252 e
-    | .ok o =>
-      try moduleGenerate o
-      catch e => fail 255 (toString e)
-  | ["obligations", "check", "--help"] => IO.print usage; return 0
-  | "obligations" :: "check" :: "--modules" :: rest =>
-    try checkObligations rest
-    catch e => fail 255 (toString e)
-  | _ => fail 252 "unknown command (see leanfran --lang go help)"
+  | _ => Leanfran.Cli.dispatch program args
 
 end LeanGo.Cli

@@ -120,7 +120,7 @@ def lean(name, source, *, imports=(), uses=(), models=()):
     block.key = block_key(block)
     pkg = block.top_package
     if _registry(pkg).get(block.qualname) != block.key:
-        if os.environ.get("LEANFRAN_PYTHON_AUTO_SYNC") == "1":
+        if os.environ.get("LEANFRAN_AUTO_SYNC") == "1":
             cli = find_cli()
             if cli is None:
                 raise LeanBlockStale(
@@ -128,9 +128,9 @@ def lean(name, source, *, imports=(), uses=(), models=()):
                     " on PATH (set LEANFRAN_CLI)"
                 )
             r = subprocess.run(
-                [cli, "--lang", "python", "sync", "--package", sys.modules[pkg].__path__[0]],
+                [cli, "--lang", "python", "sync", "--dir", sys.modules[pkg].__path__[0]],
                 check=False,
-                env={**os.environ, "LEANFRAN_PYTHON_AUTO_SYNC": "0"},
+                env={**os.environ, "LEANFRAN_AUTO_SYNC": "0"},
             )
             if r.returncode != 0:
                 raise LeanBlockStale(f"`leanfran sync` of {pkg} failed (exit {r.returncode})")
@@ -139,6 +139,6 @@ def lean(name, source, *, imports=(), uses=(), models=()):
         if _registry(pkg).get(block.qualname) != block.key:
             raise LeanBlockStale(
                 f"the Lean block {name!r} of {block.module} has changed since `leanfran sync` generated it;"
-                " run `leanfran --lang python sync` (or set LEANFRAN_PYTHON_AUTO_SYNC=1)"
+                " run `leanfran --lang python sync` (or set LEANFRAN_AUTO_SYNC=1)"
             )
     return importlib.import_module(f"{pkg}._lean.{block.stem}")

@@ -4,9 +4,9 @@
 
 ## Set up the compiler
 
-Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'`. To build from a clone with elan, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Use Lean 4.35.0 and a C compiler in the consuming workspace. The clang bundled with an elan toolchain does not find the system C headers on NixOS, so build there inside `nix develop .#c`. The linking examples use pkg-config, GNU Make, or CMake.
+Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is a [release](https://github.com/conao3/lean-leanfran/releases). To build from a clone with elan, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Use Lean 4.35.0 and a C compiler in the consuming workspace. The clang bundled with an elan toolchain does not find the system C headers on NixOS, so build there inside `nix develop .#c`. The linking examples use pkg-config, GNU Make, or CMake.
 
-`leanfran --lang c --version` prints the release and the Lean version, as in `leanfran --lang c <version> (Lean 4.35.0)`. `leanfran --lang c --generator-version` prints the version of the generated code and the C translation; `sync`, `status`, and `check` record it with the Lean version, so outputs and proof results stay current across releases that keep it. `leanfran --lang c --help` lists the commands and the exit codes: 0 for success, 1 when `status` finds out-of-date output or `check` finds obligations that did not pass, 252 for invalid parameters, 254 for input that cannot be converted, and 255 for other errors.
+`leanfran --lang c --version` prints the release and the Lean version, as in `leanfran <version> (Lean 4.35.0)`. `leanfran --lang c --generator-version` prints the version of the generated code and the C translation; `sync`, `status`, and `check` record it with the Lean version, so outputs and proof results stay current across releases that keep it. `leanfran --lang c --help` lists the commands and the exit codes, and `leanfran --lang c <command> --help` lists the options of a command. The exit codes are: 0 for success, 1 when `status` finds out-of-date output or `check` finds obligations that did not pass, 252 for invalid parameters, 254 for input that cannot be converted, and 255 for other errors.
 
 ## Generate and build
 
@@ -21,17 +21,20 @@ def total (quantity unitPrice : UInt64) : UInt64 :=
 end Pricing
 ```
 
-From that workspace, generate and build the bindings.
+From that workspace, build the module, then generate and build the bindings.
 
 ```sh
-lake env leanfran --lang c generate --module-name Pricing.Core --roots Pricing.total \
-  --prefix pricing --out-dir out
-lake env leanfran --lang c build --out-dir out
+lake build Pricing.Core
+lake env leanfran --lang c module generate --module-name Pricing.Core --roots Pricing.total \
+  --prefix pricing --output-dir out
+lake env leanfran --lang c build --output-dir out
 ```
 
-Pass a comma-separated list of fully qualified declarations to `--roots`. Omit it to select supported public definitions declared in the module. The default prefix is the last component of the module name in snake case, such as `core` for `Pricing.Core`. Use the same output directory for generation and build. `generate` writes `<prefix>.h`, `<prefix>.c`, `leanfran.h`, `leanfran.c`, `leanfran.json`, the Lean export module under `LeanfranExport/`, and the JSON runtime under `LeanfranC/`, which `build` compiles, together with `<prefix>.externs.txt`, `<prefix>.implemented-by.txt`, and `<prefix>.schema.json`, described in [Generation checks](#generation-checks) and [Validation and JSON](#validation-and-json).
+`module generate` reads the `.olean` files of built modules from `LEAN_PATH`, which `lake env` sets, and from the directories of `--search-path`. `--import` adds modules; Lean's C emitter compiles the functions, so their `@[csimp]` lemmas do not apply. Both commands use the Lean toolchain of `LEAN_SYSROOT`, or of the `lean` on PATH when it is not set. `build` runs in the Lake workspace of the working directory.
 
-To generate several modules with one command, list them in a `[[generate]]` table with `lang = "c"` in `leanfran.toml` and run `leanfran generate`. It runs `generate` for each module with its own prefix and output directory. See the [generation guide](generate-guide.md) for the table keys, prefixes, and output directories.
+Pass fully qualified declarations separated by spaces to `--roots`. Omit it to select supported public definitions declared in the module. The default prefix is the last component of the module name in snake case, such as `core` for `Pricing.Core`. Use `--rename <Name>=<c_name> ...` to choose the C names of functions, types, constructors, and fields. Use the same output directory for generation and build. `module generate` writes `<prefix>.h`, `<prefix>.c`, `leanfran.h`, `leanfran.c`, `leanfran.json`, the Lean export module under `LeanfranExport/`, and the JSON runtime under `LeanfranC/`, which `build` compiles, together with `<prefix>.externs.txt`, `<prefix>.implemented-by.txt`, and `<prefix>.schema.json`, described in [Generation checks](#generation-checks) and [Validation and JSON](#validation-and-json).
+
+To generate several modules with one command, list them in a `[[generate]]` table with `lang = "c"` in `leanfran.toml` and run `leanfran generate`. It runs `module generate` with one job for each module, which has its own prefix and output directory. See the [generation guide](generate-guide.md) for the table keys, prefixes, and output directories.
 
 Save this consumer as `main.c` in the Lake workspace.
 
@@ -66,7 +69,7 @@ The program prints `3600`.
 
 Call `<prefix>_init` before using the exported functions. Initialization runs once per generated module, and callers may invoke its initializer concurrently. Each wrapper returns an `lf_status` and writes its result through the output pointer on success. An `IO Unit` wrapper takes no output pointer, and failed Lean I/O returns `LF_IO`.
 
-The Lean runtime and its modules exist once per process. When a program links the output of several `generate` runs, the first `<prefix>_init` that succeeds ends Lean's initialization phase, so the `initialize` declarations of the modules that later initializers run see `IO.initializing` as `false`. A failed initialization leaves the modules it reached partly initialized, so after one `<prefix>_init` returns an error, every later `<prefix>_init` in the process returns the same status and message without running Lean code. To combine several Lean modules in one program, embed them as blocks and call `leanfran_init`, which initializes all blocks before ending the initialization phase ([Embed Lean in C sources](#embed-lean-in-c-sources)).
+The Lean runtime and its modules exist once per process. When a program links the output of several `module generate` runs, the first `<prefix>_init` that succeeds ends Lean's initialization phase, so the `initialize` declarations of the modules that later initializers run see `IO.initializing` as `false`. A failed initialization leaves the modules it reached partly initialized, so after one `<prefix>_init` returns an error, every later `<prefix>_init` in the process returns the same status and message without running Lean code. To combine several Lean modules in one program, embed them as blocks and call `leanfran_init`, which initializes all blocks before ending the initialization phase ([Embed Lean in C sources](#embed-lean-in-c-sources)).
 
 Initialize each `lf_error` with `{0}` and call `lf_error_clear` to release its message before reusing it. Pass `NULL` when you only need the status code.
 
@@ -78,7 +81,7 @@ Initialize each `lf_error` with `{0}` and call `lf_error_clear` to release its m
 - A Lean inductive with only nullary constructors uses a C enum. Each enumerator's value is its Lean constructor number. An inductive with payloads uses a struct with a `tag` and an `as` union. The tag selects the active union member. Recursive fields that would make a C value infinitely large use pointers. A structure or inductive with one constructor and one non-proof field keeps its C shape, and its conversion follows Lean's representation of the value as that field alone.
 - `Option α` uses a struct with `has_value` and `value`. `Array α` and `List α` use a typed `items` pointer and a `len` element count. An empty sequence has length zero. `ByteArray` uses `lf_byte_array` and `FloatArray` uses `lf_float_array` (`double *items`) with the same fields. `Prod α β` uses a pair struct with `fst` and `snd`.
 - `Except ε α` in a return type writes the success value to `out`. An error returns `LF_EXCEPT` and stores a UTF-8 JSON representation of the payload in `lf_error.message` when an error pointer is provided. An enclosing `IO` failure returns `LF_IO`.
-- Types that the Lean runtime stores in a dedicated object rather than a constructor, such as `Task` and `Thunk`, are not public types. Generation stops with status 254 when a definition in `--roots` uses one, naming the definition and, for a nested use, the field. Without `--roots`, generation skips such definitions and prints the same reason.
+- Types that the Lean runtime stores in a dedicated object rather than a constructor, such as `Task` and `Thunk`, are not public types. Generation stops with status 254 when a definition in `--roots` uses one, naming the definition and, for a nested use, the field. Without `--roots`, generation skips such definitions and lists them with the same reason in `skipped` of the summary, or as `leanfran: skipped <name>: <reason>` with `--output text`.
 
 Public function names use the module prefix and the snake case form of the final component of the Lean declaration name. Type names use the module prefix, the snake case form of the qualified Lean name, and the concrete type arguments. Pairs use `pair` as the base name. Generated identifiers that match a C keyword get a trailing underscore. A collision stops generation. Repeat `--rename Lean.Name=c_name` to choose names for individual functions, types, constructors, or fields using their qualified Lean names.
 
@@ -125,13 +128,13 @@ On an Intel Core i5-8400 with the standard Nix C development shell and Lean 4.35
 
 ## Generation checks
 
-- If a selected definition depends on `sorryAx`, generation reports the declaration and exits with status 254. `--allow-sorry` turns this check into a warning. The `generate` commands of the other leanfran backends accept such definitions.
+- If a selected definition depends on `sorryAx`, generation reports the declaration and exits with status 254. `--allow-sorry` turns this check into a warning. The `module generate` commands of the other leanfran backends accept such definitions.
 - If the module imports the Lean compiler directly or indirectly, generation reports the import chain and exits with status 254. `--allow-lean-import` enables the compiler dependency in the generated link configuration.
 - Supply the C symbols listed in `<prefix>.externs.txt` when linking the consumer. An extern for another backend, such as `go:foreign.Increment`, is rejected during generation. `<prefix>.implemented-by.txt` lists Lean declarations that call a replacement implementation.
 
 ## Link the library
 
-The default build produces `lib<prefix>.a`. Use `leanfran --lang c build --shared --out-dir out` for `lib<prefix>.so` on Linux or `lib<prefix>.dylib` on macOS, linked with `libleanshared`. The build also writes link settings for all three build tools.
+The default build produces `lib<prefix>.a`. Use `leanfran --lang c build --shared --output-dir out` for `lib<prefix>.so` on Linux or `lib<prefix>.dylib` on macOS, linked with `libleanshared`. The build also writes link settings for all three build tools.
 
 - **pkg-config** accepts `out/pricing.pc` in the command above. For a path containing spaces, get the flags through your build system so it can preserve argument boundaries.
 - **GNU Make** can include `out/pricing.mk`. Compile with `$(PRICING_CFLAGS)` and put `$(PRICING_LDLIBS)` after the source or object arguments.
@@ -194,7 +197,7 @@ path = "../pricing-rules"
 The output directory contains `<name>.h` for each block, `leanfran.h`, `libleanfran.a`, `leanfran.pc`, `leanfran.mk`, and `leanfran-config.cmake`. `sync` writes `leanfran.manifest.json` in the project root with the hash of each block and the files it generated; commit it with the sources, together with the `leanfran.lock` that `check` writes. The link settings in the output directory hold absolute paths, so keep the output directory out of version control and run `sync` in each checkout. `sync` replaces only files that it generated, and stops with status 254 before it would overwrite any other file. `leanfran_init` initializes every block, and each `<name>_init` calls it. Link with the generated settings as described in [Link the library](#link-the-library), using `leanfran` as the package name.
 
 - `leanfran --lang c sync` builds with warnings treated as errors, so a failed proof or a `sorry` stops the build. Lean diagnostics use the C file and line, as in `src/pricing.c:12:5: error: (lean block pricing, Lean 3:4) …`. A failure leaves the previous outputs unchanged.
-- `leanfran --lang c status` prints `<block>: stale` for each block whose Lean changed and for every block after a change of `leanfran.toml`, the `LF_STRUCT` inputs, or the compiler's generator version or Lean version, `<block>: missing <file>` for a missing block header, `c: missing <file>` for another missing output file, and `<block>: removed` for a block that is gone. It then prints the saved state of each `LF_MODEL` obligation, as described in [Obligations and proof status](#obligations-and-proof-status), and exits with status 1 when a block row or a `stale` obligation is printed. It exits with status 0 when the output and the obligations are current. `status` runs neither Lean nor Lake.
+- `leanfran --lang c status` prints `<block>: stale` for each block whose Lean changed and for every block after a change of `leanfran.toml`, the `LF_STRUCT` inputs, or the compiler's generator version or Lean version, `<block>: missing <file>` for a missing block header, `c: missing <file>` for another missing output file, and `<block>: removed` for a block that is gone. It then prints the saved state of each `LF_MODEL` obligation, as described in [Obligations and proof status](#obligations-and-proof-status), and exits with status 1 when it prints a block row or a `stale`, `failed`, or `unextracted` obligation. Otherwise it exits with status 0. `status` runs neither Lean nor Lake.
 - `leanfran --lang c check` runs `sync` and checks the `LF_MODEL` obligations described in [Verify a C function in Lean](#verify-a-c-function-in-lean).
 - `sync`, `status`, and `check` hash the blocks and inputs with `sha256sum`, or `shasum -a 256` on macOS, so put that command on PATH. Without it they exit with 255.
 - The commands exit with status 252 for invalid parameters, 254 for an error in the project (a Lean diagnostic, an invalid block, `LF_STRUCT`, or `leanfran.toml`), and 255 when a tool such as `lake`, `lean`, or clang is missing or has another Lean version.
@@ -308,7 +311,7 @@ leanfran --lang c status
 | `unextracted` | The function is outside the translated subset, its translation does not elaborate, its compile flags do not match the translation (below), or the translated definition uses an instance on types from the Lean toolchain or `LeanCLib` that a module outside them declares, such as a Lean block or a Lake dependency. The diagnostic gives the file, position, and reason. |
 | `stale` | `status` found a change to the function, a function it calls, a struct or enum it uses, the spec block, the proofs, `leanfran.toml`, the compiler's generator version or Lean version, or the verdict on its compile flags since the lock was written. |
 
-`check --require proved` exits with status 1 unless every obligation is `proved`. Plain `check` exits with status 1 when a function is `unextracted` or a proof fails to build. `status` reads the lock, prints each obligation's saved state in the same form, and exits with status 1 when an obligation is `stale` or, with `--require proved`, not `proved`. When every `LF_MODEL` function of a Lean block is `unextracted`, there is no `LeanCModel.<block>` module, and `check` skips the proof files whose `LeanCModel` imports, direct or through other proof files, name only such blocks.
+`check --require proved` exits with status 1 unless every obligation is `proved`. Plain `check` exits with status 1 when a function is `unextracted` or a proof fails to build. `status` reads the lock, prints each obligation's saved state in the same form, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. When every `LF_MODEL` function of a Lean block is `unextracted`, there is no `LeanCModel.<block>` module, and `check` skips the proof files whose `LeanCModel` imports, direct or through other proof files, name only such blocks.
 
 ### C subset and proof scope
 

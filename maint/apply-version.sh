@@ -13,12 +13,13 @@ patches=(version-*.patch)
 applied=0
 for patch in "${patches[@]}"; do
   if [[ -s "$patch" ]]; then
-    git apply "$patch"
+    git apply --exclude=Leanfran/Version.lean "$patch"
     applied=$((applied + 1))
   fi
   rm "$patch"
 done
 [[ $applied -gt 0 ]] || { echo "apply-version.sh: every patch is empty" >&2; exit 1; }
+maint/set-core-version.sh "$version"
 
 check_version() {
   local actual versions
@@ -32,9 +33,7 @@ check_version() {
   done <<< "$versions"
 }
 
-for cli in Rust/LeanRust Python/LeanPython TypeScript/LeanTs Clojure/LeanClj PHP/LeanPhp Go/LeanGo; do
-  check_version "langs/$cli/Cli.lean" 's/^def version : String := "([^"]*)"$/\1/p'
-done
+check_version Leanfran/Version.lean 's/^def version : String := "([^"]*)"$/\1/p'
 
 check_version langs/Rust/Cargo.toml '/^\[workspace\.package\]/,/^\[/s/^version = "([^"]*)"$/\1/p'
 for manifest in langs/Rust/crates/*/Cargo.toml; do
@@ -56,8 +55,8 @@ check_version langs/Python/pyproject.toml 's/^version = "([^"]*)"$/\1/p'
 check_version langs/Python/uv.lock '/^name = "leanfran"$/,/^\[\[package\]\]/s/^version = "([^"]*)"$/\1/p'
 check_version langs/TypeScript/package.json 's/^  "version": "([^"]*)",$/\1/p'
 check_version langs/Clojure/deps.edn 's/^[[:space:]]*:version "([^"]*)"$/\1/p'
-check_version langs/Clojure/src/leanfran/core.clj '/^\(def generator-version$/,/^$/s/^  "([^"]*)"\)$/\1/p'
 check_version langs/Clojure/README.md 's/.*\{:mvn\/version "([^"]*)"\}.*/\1/p'
+check_version langs/PHP/src/Lean.php "s/^    public const VERSION = '([^']*)';$/\1/p"
 check_version langs/Go/leanfran.go 's/^const Version = "([^"]*)"$/\1/p'
 git ls-files -z -- 'langs/Go/samples/*/go.mod' 'langs/Go/testdata/*/go.mod' |
   while IFS= read -r -d '' manifest; do

@@ -8,9 +8,10 @@ scratch=$(mktemp -d "$backend/test-out/model.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 cd "$backend"
+lake build ModelOps
 source_file="$backend/tests/verify/model.c"
-"$compiler" --lang c generate --module-name ModelOps --out-dir "$scratch"
-"$compiler" --lang c build --out-dir "$scratch"
+lake env "$compiler" --lang c module generate --module-name ModelOps --output-dir "$scratch"
+"$compiler" --lang c build --output-dir "$scratch"
 leanc -I"$scratch" -DLEAN_MODEL "$source_file" "$scratch/libmodel_ops.a" -o "$scratch/model"
 "$scratch/model" >"$scratch/model.out"
 

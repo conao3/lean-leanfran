@@ -510,7 +510,7 @@ impl<'a> LocalLean<'a> {
             }
             if !self.modules.contains_key(&path) {
                 let source = fs::read_to_string(&path)
-                    .map_err(|e| Error::new(format!("{}: {e}", path.display())))?;
+                    .map_err(|e| Error::content(format!("{}: {e}", path.display())))?;
                 let deps = header_imports(&source)
                     .into_iter()
                     .flat_map(|p| self.resolve(&p))

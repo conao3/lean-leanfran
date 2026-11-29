@@ -1,18 +1,88 @@
+import io
+import json
+
 import pytest
 from conftest import ROOT
 
 from leanfran import cli, embed
 
+SCAN = '{"format": 1, "root": ".", "dir": "."}'
+
+
+@pytest.fixture
+def compiler(monkeypatch):
+    monkeypatch.setenv("LEANFRAN_VERSION", cli.package_version())
+    monkeypatch.setenv("LEANFRAN_GENERATOR_VERSION", embed.GENERATOR_VERSION)
+    monkeypatch.setenv("LEANFRAN_LEAN_VERSION", embed.LEAN_VERSION)
+
+
+def test_invalid_parameters(compiler, capsys):
+    for args, place, text in (
+        (["frobnicate"], "", "unknown command 'frobnicate'"),
+        (["scan", "--root", "."], " scan", "unknown option '--root' for scan"),
+        (["translate", "extra"], " translate", "unknown option 'extra' for translate"),
+    ):
+        assert cli.main(args) == 252
+        output = capsys.readouterr()
+        assert not output.out
+        assert output.err == f"leanfran: {text}\nleanfran: see 'python3 -m leanfran.cli{place} --help'\n"
+
+
+def test_usage(capsys):
+    assert cli.main([]) == 252
+    usage = capsys.readouterr()
+    assert not usage.out
+    for flag in ("--help", "-h"):
+        assert cli.main([flag]) == 0
+        output = capsys.readouterr()
+        assert (output.out, output.err) == (usage.err, "")
+
+
+SCANNED = 'must be an object with the result of scan as "scan"'
+
 
 @pytest.mark.parametrize(
-    "args",
-    [[], ["scan", "--root", "."], ["scan", "--root", ".", "--dir"], ["translate"]],
+    ("command", "text", "error"),
+    [
+        ("scan", "", "is not JSON: Expecting value: line 1 column 1 (char 0)"),
+        ("scan", "[]", 'must be an object with the string "root"'),
+        ("scan", '{"root": "."}', 'must be an object with the string "dir"'),
+        ("translate", "{", "is not JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"),
+        ("translate", "[]", 'must be an object with the string "root"'),
+        ("translate", '{"root": 1}', 'must be an object with the string "root"'),
+        ("translate", '{"root": "."}', SCANNED),
+        ("translate", '{"root": ".", "scan": {"scope": [], "functions": []}}', SCANNED),
+        ("translate", '{"root": ".", "scan": {"scope": ["p"], "functions": [{}]}}', SCANNED),
+    ],
 )
-def test_invalid_parameters(args, capsys):
-    assert cli.main(args) == 252
+def test_invalid_input(command, text, error, compiler, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO(text))
+    assert cli.main([command]) == 252
     output = capsys.readouterr()
-    assert not output.out
-    assert "usage: python -m leanfran.cli scan --root <root> --dir <package>" in output.err
+    assert (output.out, output.err) == ("", f"leanfran: the input of {command} {error}\n")
+
+
+def test_unexpected_error(compiler, monkeypatch, capsys):
+    def fail(root, pkg_dir):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("leanfran.scan.scan", fail)
+    monkeypatch.setattr("sys.stdin", io.StringIO(SCAN))
+    assert cli.main(["scan"]) == 255
+    output = capsys.readouterr()
+    assert (output.out, output.err) == ("", "leanfran: RuntimeError: boom\n")
+
+
+def test_result(compiler, monkeypatch, capsys):
+    def found(root, pkg_dir):
+        print("printed by the package")
+        return {"root": root}
+
+    monkeypatch.setattr("leanfran.scan.scan", found)
+    monkeypatch.setattr("sys.stdin", io.StringIO(SCAN))
+    assert cli.main(["scan"]) == 0
+    output = capsys.readouterr()
+    assert (json.loads(output.out), output.err) == ({"root": "."}, "printed by the package\n")
 
 
 @pytest.mark.parametrize("command", ["sync", "check", "status"])
@@ -30,7 +100,7 @@ def test_commands_of_an_older_compiler(command, capsys):
 def test_versions_come_from_the_compiler(monkeypatch, capsys):
     for var in ("LEANFRAN_VERSION", "LEANFRAN_GENERATOR_VERSION", "LEANFRAN_LEAN_VERSION"):
         monkeypatch.delenv(var, raising=False)
-    assert cli.main(["scan", "--root", ".", "--dir", "."]) == 255
+    assert cli.main(["scan"]) == 255
     assert "run leanfran --lang python sync, check or status" in capsys.readouterr().err
 
 

@@ -1,0 +1,88 @@
+# leanfran --lang php. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang php <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang php <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang php <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	help	stderr	252	leanfran: unknown command 'help'
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module	stderr	252	leanfran: unknown command 'module'
+leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
+leanfran	module generate --help	stdout	0	usage: leanfran --lang php module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang php module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
+leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
+leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: duplicate option '--module-name'
+leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name A --type-module B	stderr	252	leanfran: expected '--type-module <Name>=<target>', got '--type-module B'
+leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
+leanfran	module generate --batch missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected an array of jobs	{}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected at least one job	[]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_dir": "a", "path": "p", "roots": "A.f"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_dir": "a", "path": "p"}, {"output_dir": "a", "path": "p"}]
+leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_dir": "a", "path": "p"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'output_dir' requires 'path'	[{"module": "A", "output_dir": "a"}]
+leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang php obligations check [options]
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	sync --help	stdout	0	usage: leanfran --lang php sync [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --help	stdout	0	usage: leanfran --lang php check [options]
+leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --help	stdout	0	usage: leanfran --lang php status [options]
+leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --require proved	stderr	252	leanfran: unknown option '--require' for sync
+leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --dir missing	stderr	254	leanfran: missing: {any}
+leanfran	module generate --module-name A --output-dir d	stderr	252	leanfran: '--output-dir' requires '--php-namespace'
+leanfran	module generate --module-name A --output-dir d --php-namespace N --class C	stderr	252	leanfran: '--output-dir' cannot be used with '--class'
+leanfran	module generate --module-name A --output-dir d --php-namespace N --internal-only	stderr	252	leanfran: '--output-dir' cannot be used with '--internal-only'
+leanfran	module generate --module-name A --output-dir d --output-file f	stderr	252	leanfran: '--output-dir' cannot be used with '--output-file'
+leanfran	module generate --module-name A --php-namespace N	stderr	252	leanfran: '--php-namespace' requires '--output-dir'
+leanfran	module generate --module-name A --facade F	stderr	252	leanfran: '--facade' requires '--output-dir'
+leanfran	module generate --module-name A --type-module B=C	stderr	252	leanfran: '--type-module' requires '--output-dir'
+leanfran	module generate --module-name A --output-dir d --php-namespace 1N	stderr	252	leanfran: invalid PHP namespace: 1N
+leanfran	module generate --module-name A --output-dir d --php-namespace N --facade 1F	stderr	252	leanfran: invalid PHP facade class name: 1F
+leanfran	module generate --module-name A --facade-kind enum	stderr	252	leanfran: expected '--facade-kind class|trait', got '--facade-kind enum'
+leanfran	module generate --module-name A --class 1C	stderr	252	leanfran: invalid PHP class name: 1C
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
+host		stderr	252	usage: php vendor/conao3/leanfran/bin/leanfran <command> [options]
+host	--help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran <command> [options]
+host	-h	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran <command> [options]
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync --package .	stderr	255	leanfran: the leanfran compiler that ran this package is older than conao3/leanfran {version}; {any}
+host	check --package .	stderr	255	leanfran: the leanfran compiler that ran this package is older than conao3/leanfran {version}; {any}
+host	status --package .	stderr	255	leanfran: the leanfran compiler that ran this package is older than conao3/leanfran {version}; {any}
+host	scan --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran scan [options]
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	scan	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
+host	translate --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran translate [options]
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	translate	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}

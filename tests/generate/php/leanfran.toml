@@ -3,7 +3,7 @@ lang = "php"
 lake-dir = "."
 out-dir = "php/external"
 path = 'GenerateTest\External'
-modules = ["Choice", "Settings"]
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "php"
@@ -16,7 +16,11 @@ modules = [
   { name = "Shapes", as = "Models" },
   "Choice",
   "Inheritance",
+  "Same",
+  "Nested",
 ]
 
 [generate.bind]
 "Settings" = 'GenerateTest\External\Settings'
+"Deep" = 'GenerateTest\External\Deep'
+"Deep.Inner" = 'GenerateTest\External\Inner'

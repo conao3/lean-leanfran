@@ -2,15 +2,11 @@
 set -euo pipefail
 
 command=$1
-shift
-root=
-while [[ $# -gt 0 ]]; do
-    case $1 in
-        --root) root=$2; shift 2 ;;
-        *) shift ;;
-    esac
-done
-fake="$root/fake"
+if [[ $# != 1 ]]; then
+    echo "unexpected argument $2" >&2
+    exit 252
+fi
+fake="$PWD/fake"
 expected=${LEANFRAN_FAKE_GENERATOR_VERSION:-1}
 if [[ ${LEANFRAN_GENERATOR_VERSION:-} != "$expected" ]]; then
     echo "compiler generator version \"${LEANFRAN_GENERATOR_VERSION:-}\", expected $expected; install the matching leanfran" >&2
@@ -18,6 +14,7 @@ if [[ ${LEANFRAN_GENERATOR_VERSION:-} != "$expected" ]]; then
 fi
 case $command in
     scan)
+        cat >"${LEANFRAN_FAKE_SCAN_INPUT:-/dev/null}"
         if [[ -f $fake/slow ]]; then
             echo "start $$" >>"$LEANFRAN_FAKE_LOG"
             sleep 3

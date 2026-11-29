@@ -24,6 +24,7 @@ jobs:
         with:
           fetch-depth: 2
       - run: bash maint/test-ci-backends.sh
+      - run: bash maint/test-make-targets.sh
       - id: select
         shell: bash
         run: |
@@ -104,9 +105,10 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: cachix/install-nix-action@v32.0.0
       - run: nix build .#leanfran
-      - run: maint/test-compiler.sh result/bin/leanfran
+      - run: maint/test-cli.sh result/bin/leanfran
       - run: nix develop .#go -c maint/test-generate.sh result/bin/leanfran go
       - run: nix develop .#c -c maint/test-embed.sh
+      - run: nix develop .#c -c lake build LeanfranTest
       - run: nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer -c maint/test-status.sh result/bin/leanfran
   check-c-linux-models:
     name: C Linux (models and packaging)

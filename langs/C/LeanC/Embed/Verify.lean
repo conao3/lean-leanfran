@@ -12,11 +12,6 @@ namespace LeanC.Embed
 def cLibSource : String := include_str "../../lean/LeanCLib/C.lean"
 private def supportHeader := include_str "../../support/leanfran.h"
 
-def releaseVersion : String :=
-  ((supportHeader.splitOn "#define LEANFRAN_VERSION \"")[1]!.splitOn "\"").head!
-
-def generatorVersion : String := "2"
-
 structure ModelError where
   file : FilePath
   line : Nat

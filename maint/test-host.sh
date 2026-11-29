@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Compare the scan and translate command of a language package with the `host` lines of
+# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <python|typescript|php|go>
+# A language without a file is skipped. maint/cli-expect/lib.sh describes the lines. The command runs with the
+# environment that leanfran gives it: LEANFRAN_CLI, LEANFRAN_VERSION, LEANFRAN_GENERATOR_VERSION and
+# LEANFRAN_LEAN_VERSION. Run it in the development environment of the language, after `make build`.
+set -euo pipefail
+
+usage='usage: maint/test-host.sh <path to leanfran> <python|typescript|php|go>'
+leanfran=${1:?$usage}
+lang=${2:?$usage}
+leanfran=$(cd "$(dirname "$leanfran")" && pwd)/$(basename "$leanfran")
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(dirname "$here")
+cli_expect_name=test-host.sh
+# shellcheck source=cli-expect/lib.sh
+source "$here/cli-expect/lib.sh"
+
+expect=$here/cli-expect/$lang.txt
+if [[ ! -f $expect ]]; then
+    echo "test-host.sh: no expectation file for $lang"
+    exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+case "$lang" in
+    python) command=(env PYTHONDONTWRITEBYTECODE=1 uv run -q --project "$root/langs/Python" python -m leanfran.cli) ;;
+    typescript) command=(node -- "$root/langs/TypeScript/dist/cli.js") ;;
+    php)
+        mkdir -p "$work/vendor/conao3"
+        ln -s "$root/langs/PHP" "$work/vendor/conao3/leanfran"
+        printf '<?php\nrequire %s;\n' "'$root/langs/PHP/vendor/autoload.php'" > "$work/vendor/autoload.php"
+        command=(php "$work/vendor/conao3/leanfran/bin/leanfran")
+        ;;
+    go)
+        (cd "$root/langs/Go" && go build -o "$work/leanfran-go" ./cmd/leanfran-go)
+        command=("$work/leanfran-go")
+        ;;
+    *) echo "test-host.sh: unknown language: $lang" >&2; exit 252 ;;
+esac
+
+export LEANFRAN_CLI=$leanfran
+export LEANFRAN_VERSION=$cli_expect_version
+LEANFRAN_GENERATOR_VERSION=$("$leanfran" --lang "$lang" --generator-version)
+export LEANFRAN_GENERATOR_VERSION
+export LEANFRAN_LEAN_VERSION=$cli_expect_lean
+
+cli_expect_run "$expect" host "${command[@]}"
+if [[ $cli_expect_failures -gt 0 ]]; then
+    echo "test-host.sh: $lang: $cli_expect_failures of $cli_expect_count checks failed" >&2
+    exit 1
+fi
+echo "test-host.sh: $lang: $cli_expect_count checks passed"

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use GenerateTest\External\Choice\Flag as ExternalFlag;
+use GenerateTest\External\Deep\Point as DeepPoint;
+use GenerateTest\External\Inner\Point as InnerPoint;
 use GenerateTest\External\Settings\Level;
 use GenerateTest\Generated\Area\Area;
 use GenerateTest\Generated\Area\Shapes_PacketShapesStatus;
@@ -13,9 +15,11 @@ use GenerateTest\Generated\Models\Counter;
 use GenerateTest\Generated\Models\Point;
 use GenerateTest\Generated\Models\Shapes;
 use GenerateTest\Generated\Models\Status;
+use GenerateTest\Generated\Nested\Nested;
 use GenerateTest\Generated\Report\Line;
 use GenerateTest\Generated\Report\Report;
 use GenerateTest\Generated\Report\Shapes_PacketBool;
+use GenerateTest\Generated\Same\Same;
 
 $loader = require $argv[1];
 $loader->addPsr4('GenerateTest\\External\\', __DIR__ . '/external');
@@ -46,6 +50,12 @@ check(Report::grams(Area::weigh(7)) === 7, 'Report shares the type outside the t
 check(Area::mainFlag(new Flag(true))->enabled, 'Area uses the current table’s Choice.Flag');
 check(Report::externalFlag(new ExternalFlag(true))->enabled, 'Report uses its module binding for Choice.Flag');
 check(Report::setting(new Level(3))->value === 3, 'Report uses the table binding for Settings.Level');
+
+check(Same::same(1) === 2, 'The definition named after its module is public');
+check(Same::twice(1) === 3, 'A definition below the definition named after its module is public');
+$into = Nested::into(new DeepPoint(1));
+check($into instanceof InnerPoint, 'The longer binding applies to Deep.Inner.Point');
+check(Nested::out($into) instanceof DeepPoint, 'The shorter binding applies to Deep.Point');
 
 foreach ([
     'Rect',

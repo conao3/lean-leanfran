@@ -1,10 +1,9 @@
 """The commands ``scan`` and ``translate`` that ``leanfran --lang python sync|check|status`` runs.
 
-``scan --root <root> --dir <package>`` prints the Lean blocks, models and ``@model`` functions of the
-package as JSON; ``translate --root <root>`` reads the request of ``check`` on standard input and
-prints the Lean translation of the functions. Neither writes a file. Exit codes: 0 success, 252
-invalid parameters, 254 an error in the project (printed as ``<file>:<line>: ...``), 255 an error of
-the environment (a compiler of another version).
+``scan`` reads ``{"format", "root", "dir"}`` on standard input and prints the Lean blocks, models and
+``@model`` functions of the package ``dir`` as JSON; ``translate`` reads the request of ``check`` with
+``root`` and prints the Lean translation of the functions. Neither writes a file. Errors of the project
+with a position are printed as ``<file>:<line>:<column>: error: ...``, other errors as ``leanfran: ...``.
 """
 
 import importlib.metadata
@@ -14,7 +13,25 @@ import sys
 
 from leanfran import embed
 
-USAGE = "usage: python -m leanfran.cli scan --root <root> --dir <package>\n       python -m leanfran.cli translate --root <root>"
+PLACE = "python3 -m leanfran.cli"
+
+OK, USAGE, CONTENT, ENVIRONMENT = 0, 252, 254, 255
+
+CODES = (
+    "exit codes: 0 success, 1 out-of-date output or unmet obligations (status, check), "
+    "252 invalid parameters, 254 input that cannot be converted, 255 other errors"
+)
+
+COMMANDS = {
+    "scan": (
+        "Print the Lean blocks, models and @model functions of a package as JSON.",
+        'The standard input is a JSON object with the project root as "root" and the package directory as "dir".',
+    ),
+    "translate": (
+        "Print the Lean translation of the functions of a package as JSON.",
+        'The standard input is a JSON object with the project root as "root" and the result of scan as "scan".',
+    ),
+}
 
 INSTALL = "use the leanfran Python package and the leanfran compiler of the same release"
 
@@ -26,6 +43,37 @@ def package_version():
         return "unknown"
 
 
+def message(text):
+    print(f"leanfran: {text}", file=sys.stderr)
+
+
+def usage_error(place, text):
+    message(text)
+    message(f"see '{place} --help'")
+    return USAGE
+
+
+def program_usage():
+    commands = "".join(f"  {name}\n      {summary}\n" for name, (summary, _) in COMMANDS.items())
+    return (
+        f"usage: {PLACE} <command> [options]\n\ncommands:\n{commands}\n"
+        "leanfran --lang python sync, check and status run these commands.\n\n"
+        f"`{PLACE} <command> --help` prints the options of a command.\n\n{CODES}\n"
+    )
+
+
+def command_usage(command):
+    summary, details = COMMANDS[command]
+    return (
+        f"usage: {PLACE} {command} [options]\n\n{summary}\n\noptions:\n"
+        f"  --help, -h\n      Print this help.\n\n{details}\n\n{CODES}\n"
+    )
+
+
+class InputError(Exception):
+    pass
+
+
 def check_versions(env):
     for name, var, expected in (
         ("release version", "LEANFRAN_VERSION", package_version()),
@@ -34,62 +82,94 @@ def check_versions(env):
     ):
         got = env.get(var)
         if got is None:
-            print("leanfran: run leanfran --lang python sync, check or status in the Python project", file=sys.stderr)
-            return False
+            return "run leanfran --lang python sync, check or status in the Python project"
         if got != expected:
-            print(f'leanfran: compiler {name} "{got}", expected {expected}; {INSTALL}', file=sys.stderr)
-            return False
-    return True
+            return f'compiler {name} "{got}", expected {expected}; {INSTALL}'
+    return None
 
 
-def parse(args, names):
-    values = {}
-    rest = list(args)
-    while rest:
-        key = rest.pop(0)
-        if key not in names or key in values or not rest:
-            return None
-        values[key] = rest.pop(0)
-    return values if set(values) == set(names) else None
+def read_input(command, stream):
+    """The JSON object of the standard input, with the fields that the command reads checked."""
+    try:
+        request = json.load(stream)
+    except (ValueError, RecursionError) as e:
+        raise InputError(f"is not JSON: {e}") from None
+    for key in ("root", "dir") if command == "scan" else ("root",):
+        if not isinstance(request, dict) or not isinstance(request.get(key), str) or not request[key]:
+            raise InputError(f'must be an object with the string "{key}"')
+    if command == "translate":
+        scan = request.get("scan")
+        scope = scan.get("scope") if isinstance(scan, dict) else None
+        functions = scan.get("functions") if isinstance(scan, dict) else None
+        if (
+            not isinstance(scope, list)
+            or not scope
+            or not all(isinstance(s, str) for s in scope)
+            or not isinstance(functions, list)
+            or not all(isinstance(f, dict) and isinstance(f.get("id"), str) for f in functions)
+        ):
+            raise InputError('must be an object with the result of scan as "scan"')
+    return request
 
 
-def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in ("sync", "check", "status"):
-        release = package_version()
-        print(
-            f"leanfran: the leanfran compiler that ran this package is older than the Python package leanfran {release}; "
-            f"install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{release}#leanfran'",
-            file=sys.stderr,
-        )
-        return 255
-    if not argv or argv[0] not in ("scan", "translate"):
-        print(USAGE, file=sys.stderr)
-        return 252
-    command = argv[0]
-    values = parse(argv[1:], ("--root", "--dir") if command == "scan" else ("--root",))
-    if values is None:
-        print(USAGE, file=sys.stderr)
-        return 252
-    if not check_versions(os.environ):
-        return 255
-    from leanfran import scan, translation
+def run(command):
+    from leanfran import models, scan, translation
 
     out = sys.stdout
     sys.stdout = sys.stderr
     try:
+        request = read_input(command, sys.stdin)
         if command == "scan":
-            result = scan.scan(values["--root"], values["--dir"])
+            result = scan.scan(request["root"], request["dir"])
         else:
-            result = translation.translate_package(values["--root"], json.load(sys.stdin))
+            result = translation.translate_package(request["root"], request)
+    except InputError as e:
+        message(f"the input of {command} {e}")
+        return USAGE
     except scan.ScanError as e:
         print(e, file=sys.stderr)
-        return e.code
+        return CONTENT
+    except models.ModelError as e:
+        message(e)
+        return CONTENT
+    except Exception as e:  # noqa: BLE001
+        message(f"{type(e).__name__}: {e}")
+        return ENVIRONMENT
     finally:
         sys.stdout = out
     json.dump(result, out, ensure_ascii=False)
     out.write("\n")
-    return 0
+    return OK
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        print(program_usage(), end="", file=sys.stderr)
+        return USAGE
+    command, *args = argv
+    if command in ("sync", "check", "status"):
+        release = package_version()
+        message(
+            f"the leanfran compiler that ran this package is older than the Python package leanfran {release}; "
+            f"install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{release}#leanfran'"
+        )
+        return ENVIRONMENT
+    if command in ("--help", "-h"):
+        print(program_usage(), end="")
+        return OK
+    if command not in COMMANDS:
+        return usage_error(PLACE, f"unknown command '{command}'")
+    if "--help" in args or "-h" in args:
+        print(command_usage(command), end="")
+        return OK
+    error = check_versions(os.environ)
+    if error is not None:
+        message(error)
+        return ENVIRONMENT
+    if args:
+        return usage_error(f"{PLACE} {command}", f"unknown option '{args[0]}' for {command}")
+    return run(command)
 
 
 if __name__ == "__main__":

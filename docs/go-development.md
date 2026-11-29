@@ -4,11 +4,11 @@ leanfran compiles Lean 4 IR into Go source. The bundled runtime uses the Go stan
 
 ## Layout
 
-- `langs/Go/LeanGo/Cli.lean` implements the compiler commands under `leanfran --lang go`. `langs/Go/LeanGo/EmitGo.lean` collects reachable IR, emits Go, and assembles package initialization and command entry points.
+- `langs/Go/LeanGo/Cli.lean` holds the command tables of `leanfran --lang go`; the shared `Leanfran.Cli`, `Leanfran.Module`, and `Leanfran.Check` read the arguments, run the jobs, and print the summaries. `langs/Go/LeanGo/EmitGo.lean` collects reachable IR, emits Go, and assembles package initialization and command entry points.
 - `langs/Go/LeanGo/Marshal.lean` inspects Lean signatures and constructor layouts and compiles proof deciders. `Generate.lean` emits public types, typed conversions, descriptors and function wrappers.
 - `langs/Go/LeanGo/Embed.lean` defines the Go `Backend` that `Leanfran.Embed` (`Leanfran/Embed/`) runs for `leanfran --lang go sync`, `check`, and `status`. The core writes the Lake workspace in `.leanfran/go/workspace`, maps Lean diagnostics to the Go sources, generates all blocks with one `module generate --batch`, installs the files with rollback, and keeps `leanfran.manifest.json` and `leanfran.lock`. The backend runs the module tool through `go tool` and writes `leanfran_model_test.go` for each modeled package. The batch generator uses the model's Go import path and fields to emit a codec against the original type.
-- `langs/Go/cmd/leanfran-go/` implements the module tool with the commands `scan --root <root> --dir <dir>` and `translate --root <root>`, which the compiler calls. It stops with status 255 when the compiler's `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION`, or `LEANFRAN_LEAN_VERSION` differs from its own. `internal/embed/` scans Go with `go/parser`, reads the selected model types with `go/types`, and prints the blocks, models, and `//leanfran:model` functions as one JSON result. The tool writes no project files and starts neither Lake nor the compiler.
-- `langs/Go/internal/verify/` reads directives and lowers typed Go ASTs into Lean `do` notation. `translate` invokes it on the installed generated Go files. `LeanGo/Check.lean` checks the compiled proof declarations.
+- `langs/Go/cmd/leanfran-go/` implements the module tool with the commands `scan` and `translate`, which the compiler calls with JSON that holds `format` and `root` on the standard input. `maint/test-host.sh <leanfran> go` (`make check-cli`) compares its command line with the `host` lines of `maint/cli-expect/go.txt`. It stops with status 255 when the compiler's `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION`, or `LEANFRAN_LEAN_VERSION` differs from its own. `internal/embed/` scans Go with `go/parser`, reads the selected model types with `go/types`, and prints the blocks, models, and `//leanfran:model` functions as one JSON result. The tool writes no project files and starts neither Lake nor the compiler.
+- `langs/Go/internal/verify/` reads directives and lowers typed Go ASTs into Lean `do` notation. `translate` invokes it on the installed generated Go files. The shared `Leanfran.Check` checks the compiled proof declarations with the `policy` of `LeanGo/Cli.lean`.
 - `langs/Go/lean/LeanGoLib/Go.lean` defines modeled failure and Go operations. `LeanGo/Embed.lean` includes its source and writes it into the Lake workspace. The module tool embeds the same source through `lean/assets.go` and hashes it into the proof inputs. The Nix compiler package also installs the source in `share/leanfran-go/LeanGoLib/`.
 - `langs/Go/leanfrantest/` runs seeded tests against public Lean spec wrappers. It is called by the Go files that `sync` generates in each modeled package.
 - `langs/Go/schema/` renders JSON and JSON Schema from generated descriptors. The root Go package provides validation errors and typed conversion combinators.
@@ -44,7 +44,7 @@ The check compares output, errors, and exit status with Lean's C backend. It als
 ```sh
 nix develop .#go -c make -C langs/Go gen-externs
 nix develop .#go126 -c make -C langs/Go fuzz SEED=42 N=2000
-nix develop .#go -c make -C langs/Go samples
+nix develop .#go -c make -C langs/Go check-samples
 ```
 
 `test-embed-scan` checks literal scanning, source positions, and block dependencies. `test-embed` registers the module tool in a fixture, checks round-trip models and tags, and verifies that failed proofs and syntax errors preserve the installed Go. It runs `status` with only Go on PATH on a module without `//leanfran:model` functions. `test-embed-samples` rebuilds the two embedded modules, compares their generated files with the checkout, and compares the range sample with a native Lean C oracle.
@@ -57,13 +57,13 @@ go test ./test-out/_generated/kernel -run '^$' -bench '^Benchmark(Command|LastRo
   -benchmem -benchtime=300ms -cpu=1 -count=5
 ```
 
-Run `make test-verify` from `langs/Go/` to check obligation states, proof freshness with the compiler and Go, Go-to-Lean translation against the C backend, and model operations against native Go. `make test-verify-samples` checks both verified samples and demonstrates that changing the nibble mask makes the seeded test fail. `make samples` includes this target.
+Run `make check-verify` from `langs/Go/` to check obligation states, proof freshness with the compiler and Go, Go-to-Lean translation against the C backend, and model operations against native Go. `make test-verify-samples` checks both verified samples and demonstrates that changing the nibble mask makes the seeded test fail. `make check-samples` includes this target.
 
 The sum-to sample imports a generated package and calls it from Go. The greet-cli sample compiles a Lean `main` into a Go command and checks the greeting and usage paths. The pricing sample exercises generated public functions, proof validation and JSON. The value-server sample keeps an inventory snapshot under a mutex and tests a successful reservation, a rejection, and the next successful reservation through an HTTP handler. The sample executables are written to `langs/Go/test-out/samples/`.
 
 ## Publishing
 
-The Go Publish job checks that the release tag matches `Version` in `leanfran.go` and `version` in `LeanGo/Cli.lean`. It snapshots the Go module and license at the root of the read-only mirror `conao3/leanfran-go`. The `go-mirror` environment supplies `GO_MIRROR_DEPLOY_KEY` to push `main` and the `vX.Y.Z` tag in one atomic operation. A retry with the same tag succeeds when the snapshot matches the tagged tree. A different tree for the same tag fails.
+The Go Publish job checks that the release tag matches `Version` in `leanfran.go` and `version` in `Leanfran/Version.lean`. It snapshots the Go module and license at the root of the read-only mirror `conao3/leanfran-go`. The `go-mirror` environment supplies `GO_MIRROR_DEPLOY_KEY` to push `main` and the `vX.Y.Z` tag in one atomic operation. A retry with the same tag succeeds when the snapshot matches the tagged tree. A different tree for the same tag fails.
 
 The job checks that Go resolves the tag directly from the mirror. Consumers can install the [published module](https://pkg.go.dev/github.com/conao3/leanfran-go) with `go get github.com/conao3/leanfran-go@vX.Y.Z`, substituting the published tag. The Lean compiler is available through `nix build .#leanfran` in the source repository. Go major versions from v2 onward require the corresponding `/vN` suffix in the module and import paths.
 

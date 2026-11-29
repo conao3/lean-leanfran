@@ -1,4 +1,5 @@
 import Lean
+import Leanfran.Names
 import LeanRust.RuntimeExterns
 
 /-! # leanfran: a Lean IR -> Rust backend
@@ -11,6 +12,7 @@ and `isShared` run as in C, so the in-place updates of the C backend happen in
 the same places. `goto` is replaced by a state machine over the join points. -/
 
 open Lean Lean.IR
+open Leanfran (csimpTarget)
 
 namespace LeanRust
 
@@ -199,11 +201,6 @@ def ssetFn : IRType → Except String String
 
 def offsetStr (n offset : Nat) : String :=
   s!"{n} * core::mem::size_of::<usize>() as u32 + {offset}"
-
-def liftExcept (e : Except String α) : EmitM α :=
-  match e with
-  | .ok a => pure a
-  | .error m => throw m
 
 /-- One `let` binding: statements assigning `x`. -/
 def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
@@ -465,18 +462,6 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
       for c in (bodyCallees b #[]).reverse do
         unless seen.contains c do stack := stack.push c
   return out
-
-/-- The function compiled code runs for `name`: the target of a `@[csimp]`
-    lemma `@name = @target` in an imported module (the module of `name` first), or `name`
-    itself. -/
-def csimpTarget (env : Environment) (name : Name) : Name := Id.run do
-  let own := (env.getModuleIdxFor? name).map (·.toNat)
-  let idxs := own.toList ++ ((List.range env.header.moduleNames.size).filter (some · != own))
-  for idx in idxs do
-    for e in Compiler.CSimp.ext.ext.getModuleEntries env idx do
-      match e with
-      | .global e | .scoped _ e => if e.fromDeclName == name then return e.toDeclName
-  return name
 
 /-- C names of the externs the collected functions call. -/
 def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Except String (Array String) := do

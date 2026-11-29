@@ -4,7 +4,7 @@
 
 ## Installation
 
-Generation uses Lean 4.35.0 and the `leanfran` compiler. Install the compiler with `nix profile install 'github:conao3/lean-leanfran#leanfran'` and follow the [quick start](../langs/PHP/README.md) to install the Composer runtime. Running the generated code requires 64-bit PHP 8.4 or later, `ext-gmp`, and `ext-tokenizer`.
+Generation uses Lean 4.35.0 and the `leanfran` compiler. Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is the release of the Composer package, and follow the [quick start](../langs/PHP/README.md) to install the Composer runtime. Running the generated code requires 64-bit PHP 8.4 or later, `ext-gmp`, and `ext-tokenizer`.
 
 ## Embedded Lean
 
@@ -23,7 +23,7 @@ For `App\Pricing` in `src/Pricing.php`, leanfran writes the `App\Pricing\Functio
 
 ### Commands and configuration
 
-Run the `leanfran` executable with `--lang php` from the application directory. Pass `--package dir` to select a package in another directory.
+Run the `leanfran` executable with `--lang php` from the application directory. Pass `--dir <dir>` to select a package in another directory.
 
 | Command | Effect |
 | --- | --- |
@@ -37,7 +37,7 @@ In `composer.json`, set `extra.leanfran.paths` to a list of package directories 
 
 The executable reads the package with `php vendor/conao3/leanfran/bin/leanfran scan` and, during `check`, `translate`. These two commands print JSON and write no file; the executable builds the Lean workspace, generates the PHP and installs it. If the package has no `vendor/conao3/leanfran`, the executable prints how to install the package and exits 255. The Composer package installs no `leanfran` command. The release version, generator version and Lean version of the executable must match the installed Composer package, and `lean` and `lake` on PATH must have the executable's Lean version, Lean 4.35.0. A `lean-toolchain` beside `composer.json` must name the same version. A mismatch exits 255. The executable reads `Lean::VERSION` of `vendor/conao3/leanfran` before it runs the package and, for another release, exits 255 with `composer require conao3/leanfran:<version>` for its own release. The package exits 255 and names the compiler release to install when an older executable passes it `sync`, `check` or `status`.
 
-`sync`, `check`, and `status` exit 0 on success. They exit 1 when `status` prints a stale, missing, or removed output or a stale or removed function, when `check` reports an `unextracted` or `failed` obligation, or when an obligation is not `proved` under `--require proved`. They exit 252 for an argument they cannot read, 254 for an error in the package (a Lean diagnostic, a scan error, a file leanfran did not generate at a path that `sync` writes) and 255 for an error in the environment (a missing package or tool such as `sha256sum`, `shasum` on macOS, a version mismatch).
+`sync`, `check`, and `status` exit 0 on success. They exit 1 when `status` prints a stale, missing, or removed output or a stale or removed function, when `check` or `status` reports an `unextracted` or `failed` obligation, or when an obligation is not `proved` under `--require proved`. They exit 252 for an argument they cannot read, 254 for an error in the package (a Lean diagnostic, a scan error, a file leanfran did not generate at a path that `sync` writes) and 255 for an error in the environment (a missing package or tool such as `sha256sum`, `shasum` on macOS, a version mismatch).
 
 A Lean error in a block has the form `<file>:<line>:<column>: error: (lean block <class>, Lean <line>:<column>) <message>`. It gives the block's fully qualified PHP class name and the Lean line and column within its source string. When a block fails to build, the previous generated PHP remains available. Proofs of PHP models run after sync has installed the generated files.
 
@@ -137,15 +137,15 @@ end LeanPhpModel.App.Calc
 
 | State | Meaning |
 | --- | --- |
-| `proved` | The theorem's type is definitionally equal to the obligation and its axioms are limited to `propext`, `Quot.sound`, and `Classical.choice`. |
+| `proved` | The theorem's type is definitionally equal to the obligation, the kernel accepts the theorem and every declaration outside the Lean toolchain that it or the obligation uses, and its axioms are limited to `propext`, `Quot.sound`, and `Classical.choice`. |
 | `sorry` | The proof depends on `sorryAx`. |
 | `axioms` | The proof depends on an axiom outside the allowed set. |
-| `failed` | A proof file declares the expected proof but fails to build. |
+| `failed` | A proof file declares the expected proof but fails to build, or the kernel rejects the proof or a declaration it uses. |
 | `missing` | The expected theorem is absent from the built proof modules. |
 | `mismatch` | The theorem's type differs from the obligation. |
-| `unextracted` | The translator or Lean could not produce the obligation. |
+| `unextracted` | The translator or Lean could not produce the obligation, or the translated definition uses an instance on standard types from another module. |
 
-`check` and `status` print `<id> [<label>]: <state>` lines, where `<id>` is the namespaced function or method name such as `App\Calc\clamp`. An unextracted function also prints `<file>:<line>:<column>: unextracted <id>: <reason>` to standard error. `check` exits 1 if any obligation is `unextracted` or `failed`, and with `--require proved` if any obligation has a state other than `proved`. `status` runs without Lean, parses the model source using the same PHP parser, and compares the lock with the current model bodies, the Lean blocks, the translator sources and the proof files. It reports a function as `stale` when its saved result is missing or one of these inputs or a function it calls has changed, and a locked function without `#[Model]` as `<id>: removed`. Stale outputs and stale proof results produce exit 1. A fresh saved non-proved state can still give a successful `status`, unless `--require proved` is given.
+`check` and `status` print `<id> [<label>]: <state>` lines, where `<id>` is the namespaced function or method name such as `App\Calc\clamp`. An unextracted function also prints `<file>:<line>:<column>: unextracted <id>: <reason>` to standard error. `check` exits 1 if any obligation is `unextracted` or `failed`, and with `--require proved` if any obligation has a state other than `proved`. `status` runs without Lean, parses the model source using the same PHP parser, and compares the lock with the current model bodies, the Lean blocks, the translator sources and the proof files. It reports a function as `stale` when its saved result is missing or one of these inputs or a function it calls has changed, and a locked function without `#[Model]` as `<id>: removed`. Stale outputs, stale proof results and saved `unextracted` or `failed` states produce exit 1. The other fresh saved states give a successful `status`, unless `--require proved` is given.
 
 ### Property tests and CI
 
@@ -170,33 +170,36 @@ You can run `leanfran --lang php status` in a job with PHP, `sha256sum` or `shas
 
 Use [`leanfran generate`](generate-guide.md) to generate PHP from the modules listed in your project's `leanfran.toml`. A PHP table maps its output directory to a Composer PSR-4 namespace and shares types between its modules.
 
-`leanfran --lang php module generate` reads a compiled Lean module and emits PHP source. Run `leanfran --lang php --help` to see the full usage, including the `obligations check` command used by `check`. `--version` prints the compiler's release version. `--generator-version` prints the emitted-code version.
+`leanfran --lang php module generate` reads a compiled Lean module and emits PHP source. Run `leanfran --lang php --help` to list the commands and `leanfran --lang php <command> --help` to list the options of a command. `--version` prints the compiler's release version and its Lean version. `--generator-version` prints the emitted-code version.
 
 | Option | Effect |
 | --- | --- |
 | `--module-name <Name>` | Selects the compiled Lean module. Required for a single job. |
 | `--roots <Name> ...` | Selects the definitions to generate. Defaults to public definitions in the selected module. |
-| `--import <Name> ...` | Imports additional Lean modules. |
+| `--import <Name> ...` | Imports additional Lean modules, whose `@[csimp]` lemmas apply. |
 | `--search-path <dir> ...` | Adds directories to the search path for `.olean` files. |
 | `--output-dir <dir>` | Writes PSR-4 public types, a facade, and an internal class. |
 | `--php-namespace <NS>` | Sets the PHP namespace. Required with `--output-dir`. |
 | `--facade <Name>` | Names the public facade. Defaults to the last component of the module name. |
 | `--facade-kind class\|trait` | Emits a facade class or trait. The default is `class`. |
-| `--type-module <N=NS>` | Reuses types from Lean namespace `N` that were generated into PHP namespace `NS`. Repeat for multiple namespaces. |
+| `--type-module <N=NS> ...` | Reuses types from Lean namespace `N` that were generated into PHP namespace `NS`. The option takes several values. |
 | `--class <NS\Name>` | Sets the PHP class name for single-file output. |
 | `--main <Name>` | Generates a CLI entry point for a Lean IO definition in single-file output. |
 | `--output-file <path>` | Writes the PHP source to the given file. Defaults to stdout. |
 | `--output json\|text` | Sets the summary format. Defaults to JSON. The summary goes to stderr when source goes to stdout. |
 | `--internal-only` | Selects the runtime-facing class, also the default without `--output-dir`. |
 | `--namespace <Name>` | Removes a Lean namespace prefix from public names. Defaults to the module name. |
-| `--batch <file>` | Reads a JSON array of jobs. Each job has `module` and either `output_file` or `output_dir`. Embedding uses public jobs with `php_namespace`, `facade`, `facade_kind`, `type_modules`, and `models`. |
+| `--batch <file>` | Reads a JSON array of jobs. Each job has `module`, either `output_file` or `output_dir`, and optionally `roots` and `namespace`. A job with `output_file` also takes `class` and `main`. A job with `output_dir` requires `path`, the PHP namespace, and also takes `facade`, `facade_kind`, `type_modules` (objects with `namespace` and `target`), `models`, and `type_group` (a string shared by the jobs that share types). Unknown keys and values of another type are errors. |
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 252 | Invalid arguments, including a missing or unresolved module or an invalid class name |
-| 254 | Input that cannot be converted, such as a call to an extern outside the runtime's inventory |
+| 1 | Out-of-date output or unmet obligations (`status`, `check`) |
+| 252 | Invalid arguments or batch jobs, including an invalid class name |
+| 254 | Input that cannot be converted, such as a module without an `.olean` in the search path or a call to an extern outside the runtime's inventory |
 | 255 | Other errors, such as failure to write the output file |
+
+The JSON summary is an array with one object per job: `module`, `files`, `functions` (`lean` and `name` of every generated function), `externs` (the runtime functions that the code calls), `skipped` (`name` and `reason`), `error` (`code` and `message`) for a failed job, and `data`. `data` has the generated `class` and, for `--output-dir`, `public` with the facade methods. The exit code of a batch is the highest code of its jobs.
 
 Use `--output-dir` together with `--php-namespace`. Options for single-file output (`--output-file`, `--internal-only`, `--class`, and `--main`) are incompatible with `--output-dir`. The facade and shared-type options apply to directory output. `leanfran --lang php obligations check --modules … --obligations file` returns JSON states for the supplied obligations. Its exit status indicates whether the command ran successfully. Use `leanfran --lang php check --require proved` to enforce their states.
 

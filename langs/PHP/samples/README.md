@@ -11,12 +11,12 @@
 The repository samples install `conao3/leanfran` from the PHP backend directory via a Composer path repository so they test the checked-out runtime. Applications can install the published runtime with `composer require conao3/leanfran`. From the repository root, verify the samples against their `expected.txt` files.
 
 ```sh
-nix develop .#php -c make -C langs/PHP samples
+nix develop .#php -c make -C langs/PHP check-samples
 ```
 
 The verified samples run `leanfran --lang php check --require proved` before executing their property checks and comparing their output. They install the PHP parser as a development dependency.
 
-After generating the CLI with `make samples`, run it with another name from its project directory.
+After generating the CLI with `make check-samples`, run it with another name from its project directory.
 
 ```sh
 cd langs/PHP/samples/greet-cli

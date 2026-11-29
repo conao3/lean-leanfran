@@ -2,7 +2,7 @@ CHECK_TARGETS += test-pricing-sample
 
 .PHONY: pricing-fixture test-pricing-sample
 
-samples: test-pricing-sample
+check-samples: test-pricing-sample
 
 PRICING_SAMPLE := samples/pricing
 PRICING_OUT := test-out/samples/pricing

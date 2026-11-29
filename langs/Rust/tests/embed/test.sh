@@ -70,6 +70,12 @@ grep -q "LEANFRAN_OFFLINE=1 and these lean! blocks are not in" "$fixture/offline
 grep -q "src/lib.rs (crate::bad::" "$fixture/offline.log"
 grep -q "Restore the matching cache, or unset LEANFRAN_OFFLINE" "$fixture/offline.log"
 echo "embed-test: LEANFRAN_OFFLINE=1 lists the block missing from the cache"
+if LAKE=/nonexistent/lake cargo build -q --manifest-path "$fixture/Cargo.toml" > "$fixture/lake.log" 2>&1; then
+  echo "embed-test: built with a lake that does not exist" >&2
+  exit 1
+fi
+grep -q "leanfran: cannot run lake: " "$fixture/lake.log"
+echo "embed-test: the build runs the lake of LAKE"
 if cargo build -q --manifest-path "$fixture/Cargo.toml" > "$fixture/build.log" 2>&1; then
   echo "embed-test: the wrong proof was accepted" >&2
   exit 1

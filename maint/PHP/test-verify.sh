@@ -109,6 +109,13 @@ while IFS=$'\t' read -r method reason; do
     grep -Eq '^src/Negative\.php:[1-9][0-9]*:[1-9][0-9]*: ' <<< "$row"
     grep -Fq "$reason" <<< "$row"
 done < negative/unextracted.tsv
+code=0
+PATH="$php_only" "$compiler" --lang php status > status-failed.out || code=$?
+test "$code" = 1
+grep -Fx 'App\Negative\unsafeAdd [refines]: failed' status-failed.out
+if grep -E ': (stale|removed)$' status-failed.out; then
+    exit 1
+fi
 printf 'All seven proof states, source positions and stale status checked.\n'
 
 composer install --no-dev --no-interaction --no-progress

@@ -11,10 +11,10 @@ path = "."
 lang = "c"
 lake-dir = "."
 out-dir = "c/external"
-modules = ["Choice", "Settings"]
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "c"
 lake-dir = "."
 out-dir = "c/generated"
-modules = ["Report", "Shapes.+", "Shapes", { name = "Choice", as = "flags" }]
+modules = ["Report", "Shapes.+", "Shapes", { name = "Choice", as = "flags" }, "Same", "Nested"]

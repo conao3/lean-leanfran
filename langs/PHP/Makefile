@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build check format format-check test test-numeric test-runtime gen-externs externs-check samples
+.PHONY: build check format format-check test test-numeric test-runtime gen-externs externs-check check-samples
 
 sample-sources := $(wildcard samples/embed-*/main.php samples/embed-*/src/*.php \
 	samples/verified-*/main.php samples/verified-*/src/*.php)
@@ -13,7 +13,7 @@ CHECK_TARGETS :=
 build:
 	lake --dir ../.. build leanfran
 
-check: format-check externs-check test test-numeric test-runtime $(CHECK_TARGETS) samples
+check: format-check externs-check test test-numeric test-runtime $(CHECK_TARGETS) check-samples
 
 format:
 	mago format src tests samples/sum-to/main.php samples/pricing/main.php $(sample-sources) ../../maint/PHP ../../tests/generate/php/check.php
@@ -54,7 +54,7 @@ test-runtime: vendor/autoload.php
 	$(show-php-version)
 	phpunit --cache-directory test-out/phpunit --bootstrap vendor/autoload.php tests/Runtime
 
-samples: build
+check-samples: build
 	$(show-php-version)
 	bash samples/run.sh samples/sum-to main.php
 	cd samples/greet-cli/lean && lake build

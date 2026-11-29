@@ -4,6 +4,7 @@ import LeanC.Header
 import LeanC.Check
 import LeanC.Link
 import LeanC.Schema
+import Leanfran.Module.Summary
 
 open Lean Lake System
 
@@ -23,27 +24,45 @@ def validModule (name : String) : Bool :=
 def run (args : IO.Process.SpawnArgs) : IO String := do
   let output ← IO.Process.output args
   unless output.exitCode == 0 do
-    throw <| IO.userError s!"{args.cmd} exited with {output.exitCode}\n{output.stdout}{output.stderr}"
+    IO.eprint (output.stdout ++ output.stderr)
+    throw <| IO.userError s!"{args.cmd} exited with {output.exitCode}"
   unless output.stderr.isEmpty do IO.eprint output.stderr
   return output.stdout
 
-def loadWorkspace (dir : FilePath) : IO Workspace := do
-  let version ← run {cmd := "lean", cwd := some dir, args := #["--version"]}
+private def environmentError (message : String) : IO α :=
+  throw (IO.userError message)
+
+private def runContent (args : IO.Process.SpawnArgs) : ExceptT String IO Unit := do
+  let output ← IO.Process.output args
+  unless output.exitCode == 0 do
+    IO.eprint (output.stdout ++ output.stderr)
+    throw s!"{args.cmd} exited with {output.exitCode}"
+  unless output.stderr.isEmpty do IO.eprint output.stderr
+
+private def runLake (ws : Workspace) (build : FetchM (Lake.Job α)) (target : String) : ExceptT String IO α := do
+  let .ok value ← (ws.runBuild build).toBaseIO | throw s!"Lake could not build {target}"
+  return value
+
+def findSysroot (dir : FilePath) : IO FilePath := do
+  if let some root ← IO.getEnv "LEAN_SYSROOT" then return ⟨root⟩
+  return ⟨(← run {cmd := "lean", cwd := some dir, args := #["--print-prefix"]}).trimAscii.toString⟩
+
+def loadWorkspace (dir : FilePath) : ExceptT String IO Workspace := do
+  let sysroot ← findSysroot dir
+  let lean ← Lake.LeanInstall.get sysroot
+  let version ← run {cmd := lean.lean.toString, cwd := some dir, args := #["--version"]}
   let some actual := (version.splitOn "version ")[1]?.map (fun s => (s.splitOn ",").head!)
-    | throw <| IO.userError s!"could not read Lean version: {version.trimAscii}"
+    | environmentError s!"could not read Lean version: {version.trimAscii}"
   unless actual == Lean.versionString do
-    throw <| IO.userError s!"leanfran --lang c was built with Lean {Lean.versionString}, found Lean {actual}"
-  let sysroot ← run {cmd := "lean", cwd := some dir, args := #["--print-prefix"]}
-  let lean ← Lake.LeanInstall.get ⟨sysroot.trimAscii.toString⟩
-  let lakeEnv ← (Lake.Env.compute (Lake.LakeInstall.ofLean lean) lean (← Lake.findElanInstall?))
-    |>.adapt IO.userError
+    environmentError s!"the compiler was built with Lean {Lean.versionString}, found Lean {actual}"
+  let lakeEnv ← ((Lake.Env.compute (Lake.LakeInstall.ofLean lean) lean (← Lake.findElanInstall?)).adapt IO.userError : IO _)
   let some ws ← (Lake.loadWorkspace {lakeEnv, wsDir := dir}).toBaseIO
-    | throw <| IO.userError "could not load Lake workspace"
+    | throw s!"could not load the Lake workspace in {dir}"
   return ws
 
-def findModule (ws : Workspace) (target : Target) : IO Lake.Module := do
+def findModule (ws : Workspace) (target : Target) : ExceptT String IO Lake.Module := do
   let some mod := ws.findModule? target.moduleName.toName
-    | throw <| IO.userError s!"Lake cannot find module '{target.moduleName}'"
+    | throw s!"Lake cannot find module '{target.moduleName}'"
   return mod
 
 def exportPath (target : Target) (dir : FilePath) : FilePath :=
@@ -52,6 +71,14 @@ def exportPath (target : Target) (dir : FilePath) : FilePath :=
 structure Checks where
   allowSorry : Bool := false
   allowLeanImport : Bool := false
+
+structure Generated where
+  files : Array FilePath
+  names : Array String
+  exports : Array Export
+  descs : Array Desc
+  externs : Array String
+  skipped : Array Leanfran.Module.Skipped
 
 private def missingExterns (lean : LeanInstall) (externs : Std.HashSet String) :
     IO (Array String) := do
@@ -75,13 +102,15 @@ private def missingExterns (lean : LeanInstall) (externs : Std.HashSet String) :
   return missing.toArray.qsort (· < ·)
 
 private def selectExports (env : Environment) (moduleName : Name) (cPrefix : String)
-    (roots : Array Name) (checks : Checks) (renames : Renames) (externalTypes : ExternalTypes) : ExceptT String IO (Array Export × Array Desc) := do
+    (roots : Array Name) (checks : Checks) (renames : Renames) (externalTypes : ExternalTypes) :
+    ExceptT String IO (Array Export × Array Desc × Array Leanfran.Module.Skipped) := do
   if let some chain := leanImportChain env moduleName then
     let message := s!"Lean compiler import: {" -> ".intercalate (chain.map Name.toString)}"
     unless checks.allowLeanImport do throw s!"{message} (use --allow-lean-import to allow)"
   let names := if roots.isEmpty then defaultRoots env moduleName else roots
   let mut exports := #[]
   let mut descs := #[]
+  let mut skipped := #[]
   for name in names.qsort Name.lt do
     let read : MetaM (Except String (Export × Array Desc)) := do
       try
@@ -92,7 +121,9 @@ private def selectExports (env : Environment) (moduleName : Name) (cPrefix : Str
     match described with
     | .error message =>
       if !roots.isEmpty || message.startsWith "C name collision:" || message.startsWith "C invariant:" then throw message
-      IO.eprintln s!"leanfran --lang c: skipping {message}"
+      let quoted := s!"'{name}' "
+      let reason := if message.startsWith quoted then (message.drop quoted.length).toString else message
+      skipped := skipped.push {name := name.toString, reason}
     | .ok (entry, types) =>
       exports := exports.push entry
       descs := types
@@ -113,7 +144,7 @@ private def selectExports (env : Environment) (moduleName : Name) (cPrefix : Str
   for name in reserved ++ supportNames ++ integerNames ++ typeNames ++ functionNames do
     if claimed.contains name then throw s!"C name collision: {name}"
     claimed := claimed.insert name
-  return (exports, descs)
+  return (exports, descs, skipped)
 
 private def reachableRoots (exports : Array Export) (descs : Array Desc) : Array Name :=
   let deciders := descs.flatMap (fun d => d.ctors.flatMap (·.invariants.flatMap (·.dependencies)))
@@ -126,21 +157,20 @@ private def checkSorry (env : Environment) (checks : Checks) (roots : Array Name
   if !sorryRoots.isEmpty then
     let names := ", ".intercalate (sorryRoots.toList.map fun name => s!"'{name}'")
     let message := s!"{names} depends on sorryAx"
-    if checks.allowSorry then IO.eprintln s!"leanfran --lang c: warning: {message}"
+    if checks.allowSorry then Leanfran.Cli.Exit.message s!"warning: {message}"
     else throw s!"{message} (use --allow-sorry to allow)"
 
 def jsonSupportSource : String := include_str "../lean/LeanfranC/Json.lean"
 
-private def generateFiles (env : Environment) (lean : LeanInstall) (target : Target)
-    (out : FilePath) (roots : Array Name) (checks : Checks) (renames : Renames)
-    (projectInit : Bool) (externalTypes : ExternalTypes) :
-    ExceptT String IO (Array String × Array Export × Array Desc) := do
+def generateFiles (env : Environment) (lean : LeanInstall) (target : Target)
+    (out : FilePath) (roots : Array Name) (checks : Checks := {}) (renames : Renames := {})
+    (projectInit : Bool := false) (externalTypes : ExternalTypes := {}) : ExceptT String IO Generated := do
   if projectInit then
     if let some idx := env.getModuleIdx? target.moduleName.toName then
       for info in env.header.moduleData[idx.toNat]!.constants do
         if info.type.hasSorry || (info.value? (allowOpaque := true)).any Expr.hasSorry then
           throw s!"'{info.name}' uses sorryAx"
-  let (exports, descs) ← selectExports env target.moduleName.toName target.cPrefix roots checks renames externalTypes
+  let (exports, descs, skipped) ← selectExports env target.moduleName.toName target.cPrefix roots checks renames externalTypes
   let reachable := reachableRoots exports descs
   checkSorry env checks reachable
   let calls ← foreignCalls env reachable
@@ -149,42 +179,43 @@ private def generateFiles (env : Environment) (lean : LeanInstall) (target : Tar
   let apis := exportJsonApis target.cPrefix exports descs
   let file := exportPath target out
   IO.FS.createDirAll file.parent.get!
+  let mut files := #[file]
   IO.FS.writeFile file (emitExportModule target.moduleName.toName target.cPrefix exports descs apis)
-  IO.FS.writeFile (out / s!"{target.cPrefix}.h") (emitHeader target.cPrefix exports descs apis)
-  IO.FS.writeFile (out / s!"{target.cPrefix}.c") (emitSource target.moduleName.toName target.cPrefix exports descs apis projectInit)
-  IO.FS.writeFile (out / s!"{target.cPrefix}.schema.json") (emitSchema target.moduleName.toName target.cPrefix descs exports)
-  IO.FS.writeFile (out / "leanfran.h") (include_str "../support/leanfran.h")
-  IO.FS.writeFile (out / "leanfran.c") (include_str "../support/leanfran.c")
-  let writeReport := fun suffix (lines : Array String) =>
-    IO.FS.writeFile (out / s!"{target.cPrefix}.{suffix}.txt")
-      (String.join (lines.toList.map (· ++ "\n")))
-  writeReport "externs" externs
-  writeReport "implemented-by" (implementations.qsort (· < ·))
   let jsonSupport := !apis.isEmpty
-  if jsonSupport then
-    IO.FS.createDirAll (out / "LeanfranC")
-    IO.FS.writeFile (out / "LeanfranC" / "Json.lean") jsonSupportSource
-  IO.FS.writeFile (out / "leanfran.json") ((toJson {target with jsonSupport}).compress ++ "\n")
-  return (·, exports, descs) <| #[s!"{target.cPrefix}_init", s!"lf_{target.cPrefix}_nat_decimal",
+  let report := fun (lines : Array String) => String.join (lines.toList.map (· ++ "\n"))
+  let sources : Array (String × String) := #[
+    (s!"{target.cPrefix}.h", emitHeader target.cPrefix exports descs apis),
+    (s!"{target.cPrefix}.c", emitSource target.moduleName.toName target.cPrefix exports descs apis projectInit),
+    (s!"{target.cPrefix}.schema.json", emitSchema target.moduleName.toName target.cPrefix descs exports),
+    ("leanfran.h", include_str "../support/leanfran.h"),
+    ("leanfran.c", include_str "../support/leanfran.c"),
+    (s!"{target.cPrefix}.externs.txt", report externs),
+    (s!"{target.cPrefix}.implemented-by.txt", report (implementations.qsort (· < ·)))] ++
+    (if jsonSupport then #[("LeanfranC/Json.lean", jsonSupportSource)] else #[]) ++
+    #[("leanfran.json", (toJson {target with jsonSupport}).compress ++ "\n")]
+  if jsonSupport then IO.FS.createDirAll (out / "LeanfranC")
+  for (path, text) in sources do
+    IO.FS.writeFile (out / path) text
+    files := files.push (out / path)
+  let names := #[s!"{target.cPrefix}_init", s!"lf_{target.cPrefix}_nat_decimal",
     s!"lf_{target.cPrefix}_int_decimal"] ++ (descs.toList.flatMap fun d => d.names ++ d.deciderNames).toArray ++
     (apis.toList.flatMap JsonApi.names).toArray ++
     ((refTypes exports descs).flatMap (refNames target.cPrefix)).toArray ++
     exports.flatMap (fun entry => #[entry.symbol, s!"lf_{entry.symbol}", entry.refSymbol false, entry.refSymbol true])
+  return {files, names, exports, descs, externs := calls.externs.toArray.qsort (· < ·), skipped}
 
 unsafe def generate (ws : Workspace) (target : Target) (out : FilePath) (roots : Array Name)
-    (checks : Checks := {}) (renames : Renames := {}) (projectInit : Bool := false)
-    (externalTypes : ExternalTypes := {}) :
-    IO (Except String (Array String × Array Export × Array Desc)) := do
+    (projectInit : Bool) (externalTypes : ExternalTypes) : ExceptT String IO Generated := do
   let mod ← findModule ws target
-  discard <| ws.runBuild mod.olean.fetch
+  discard <| runLake ws mod.olean.fetch target.moduleName
   Lean.initSearchPath ws.lakeEnv.lean.sysroot ws.leanPath
   Lean.enableInitializersExecution
   let env ← Lean.importModules #[{module := mod.name}] {} (loadExts := true)
-  (generateFiles env ws.lakeEnv.lean target out roots checks renames projectInit externalTypes).run
+  generateFiles env ws.lakeEnv.lean target out roots (projectInit := projectInit) (externalTypes := externalTypes)
 
-def moduleObjects (ws : Workspace) (mod : Lake.Module) : IO (Array FilePath) := do
-  let imports ← ws.runBuild mod.transImports.fetch
-  ws.runBuild (Job.collectArray <$> (imports.push mod).mapM (·.oExport.fetch))
+def moduleObjects (ws : Workspace) (mod : Lake.Module) : ExceptT String IO (Array FilePath) := do
+  let imports ← runLake ws mod.transImports.fetch mod.name.toString
+  runLake ws (Lake.Job.collectArray <$> (imports.push mod).mapM (·.oExport.fetch)) mod.name.toString
 
 def moduleLinkFlags (ws : Workspace) (mod : Lake.Module) : IO LinkFlags := do
   let lean := ws.lakeEnv.lean
@@ -208,18 +239,22 @@ def compileCObjects (lean : LeanInstall) (tmp : FilePath)
       | throw <| IO.userError s!"could not compile {source}"
     return obj
 
-def build (ws : Workspace) (out : FilePath) (shared : Bool := false) : IO Unit := do
+def build (dir out : FilePath) (shared : Bool := false) : ExceptT String IO Unit := do
+  unless ← out.isDir do throw s!"not a directory: {out}"
   let out ← IO.FS.realPath out
-  let manifest ← IO.FS.readFile (out / "leanfran.json")
-  let .ok (target : Target) := Json.parse manifest >>= fromJson?
-    | throw <| IO.userError "invalid leanfran.json"
+  let path := out / "leanfran.json"
+  unless ← path.pathExists do throw s!"{path} not found"
+  let .ok (target : Target) := Json.parse (← IO.FS.readFile path) >>= fromJson?
+    | throw s!"{path}: expected the moduleName, cPrefix, and jsonSupport that module generate writes"
   unless validPrefix target.cPrefix && validModule target.moduleName do
-    throw <| IO.userError "invalid prefix or module in leanfran.json"
+    throw s!"{path}: invalid prefix or module"
+  let ws ← loadWorkspace dir
   let mod ← findModule ws target
   let objects ← moduleObjects ws mod
   let lean := ws.lakeEnv.lean
   let flags ← moduleLinkFlags ws mod
-  IO.FS.withTempDir fun tmp => do
+  let tmp ← IO.FS.createTempDir
+  try
     let generated := tmp / "export.c"
     let mut envVars := ws.augmentedEnvVars
     let mut runtimeSources := #[]
@@ -227,7 +262,7 @@ def build (ws : Workspace) (out : FilePath) (shared : Bool := false) : IO Unit :
       let dir := tmp / "LeanfranC"
       IO.FS.createDirAll dir
       let jsonC := tmp / "json.c"
-      discard <| run {
+      runContent {
         cmd := lean.lean.toString
         env := envVars
         args := #["-R", out.toString, "-o", (dir / "Json.olean").toString,
@@ -235,7 +270,7 @@ def build (ws : Workspace) (out : FilePath) (shared : Bool := false) : IO Unit :
       envVars := envVars.filter (·.1 != "LEAN_PATH") |>.push
         ("LEAN_PATH", some (SearchPath.toString (tmp :: ws.augmentedLeanPath)))
       runtimeSources := #[(jsonC, s!"leanfran_{target.cPrefix}_json", false)]
-    discard <| run {
+    runContent {
       cmd := lean.lean.toString
       env := envVars
       args := #["-R", out.toString, "-c", generated.toString, (exportPath target out).toString]}
@@ -255,7 +290,7 @@ def build (ws : Workspace) (out : FilePath) (shared : Bool := false) : IO Unit :
           flags.sharedFlags}
     else
       let some () ← (Lake.compileStaticLib library (native ++ objects) lean.ar).toBaseIO
-        | throw <| IO.userError s!"could not create {file}"
+        | environmentError s!"could not create {file}"
     let staging := out / s!".{file}.{← IO.Process.getPID}"
     try
       IO.FS.writeBinFile staging (← IO.FS.readBinFile library)
@@ -266,5 +301,7 @@ def build (ws : Workspace) (out : FilePath) (shared : Bool := false) : IO Unit :
       writeLinkFiles out target.cPrefix file (toString mod.pkg.version) dependencies
     finally
       if ← staging.pathExists then IO.FS.removeFile staging
+  finally
+    IO.FS.removeDirAll tmp
 
 end LeanC

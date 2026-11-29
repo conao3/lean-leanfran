@@ -40,12 +40,15 @@ def locate (unit : ColumnUnit) (block : Block) (row col : Nat) : Position := Id.
 
 private def severities : List String := ["error", "warning", "info"]
 
-private structure Message where
+structure Message where
   path : String
   row : Nat
   column : Nat
   severity : String
   text : String
+
+def Message.render (m : Message) : String :=
+  s!"{m.path}:{m.row}:{m.column}: {m.severity}: {m.text}"
 
 private def parseLocated (rest : String) : Option (String × Nat × Nat × String) := do
   let path :: row :: column :: message := rest.splitOn ":" | none
@@ -53,13 +56,17 @@ private def parseLocated (rest : String) : Option (String × Nat × Nat × Strin
   let column ← column.toNat?
   return (path, row, column, (":".intercalate message).trimAscii.toString)
 
-private def parse (line : String) : Option Message := do
+def parse (line : String) : Option Message := do
   if let some severity := severities.find? (line.startsWith s!"{·}: ") then
     let (path, row, column, text) ← parseLocated (line.drop (severity.length + 2)).toString
     return {path, row, column, severity, text}
   let (path, row, column, text) ← parseLocated line
   let some severity := severities.find? (text.startsWith s!"{·}: ") | none
   return {path, row, column, severity, text := (text.drop (severity.length + 2)).trimAscii.toString}
+
+def failure (code : UInt32) (text : String) : Failure :=
+  let first := (text.splitOn "\n").headD ""
+  if (parse first).isSome then {code, output := text} else {code, message := text}
 
 private partial def normalize (workspace : FilePath) (path : String) : String :=
   if path.startsWith "./" then normalize workspace (path.drop 2).toString
@@ -90,7 +97,7 @@ def remapLine (root workspace : FilePath) (unit : ColumnUnit) (blocks : Array Bl
     if let some origin := file.origin then
       return s!"{← display root origin.file}:{origin.line}:{origin.column}: {message.severity}: " ++
         s!"(lean module {file.path}, Lean {message.row}:{message.column}) {message.text}"
-  return line
+  return message.render
 
 def remap (root workspace : FilePath) (unit : ColumnUnit) (blocks : Array Block) (files : Array WorkspaceFile)
     (verbose : Bool) (output : String) : IO String := do

@@ -1,10 +1,10 @@
 //! `cargo leanfran extract`.
 
-use crate::{check_package, run, tool, Crate, Resolved, Specs, STUB};
+use crate::{check_package, message, run, tool, Crate, Resolved, Specs, STUB};
 use leanfran_build::gen::{self, AeneasDecl, Spec, LEAN_HEADER};
 use leanfran_build::lock::{Lock, LockItem, Model, Obligation, LOCK_VERSION};
 use leanfran_build::model::{CrateItems, ModelFn};
-use leanfran_build::{AENEAS_REV, CHARON_VERSION};
+use leanfran_build::{Error, AENEAS_REV, CHARON_VERSION};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -69,19 +69,20 @@ fn hash(text: &str) -> String {
     format!("sha256:{hex}")
 }
 
-fn write(path: &Path, text: &str, written: &mut BTreeSet<PathBuf>) -> Result<(), String> {
+fn write(path: &Path, text: &str, written: &mut BTreeSet<PathBuf>) -> Result<(), Error> {
     if let Some(d) = path.parent() {
-        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        fs::create_dir_all(d)?;
     }
     if fs::read_to_string(path).ok().as_deref() != Some(text) {
-        fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        fs::write(path, text)
+            .map_err(|e| Error::environment(format!("{}: {e}", path.display())))?;
     }
     written.insert(path.to_path_buf());
     Ok(())
 }
 
 /// Removes the files below `dir` not in `live` and the empty directories.
-pub fn prune(dir: &Path, live: &BTreeSet<PathBuf>) -> Result<(), String> {
+pub fn prune(dir: &Path, live: &BTreeSet<PathBuf>) -> Result<(), Error> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Ok(());
     };
@@ -89,15 +90,11 @@ pub fn prune(dir: &Path, live: &BTreeSet<PathBuf>) -> Result<(), String> {
         let p = e.path();
         if p.is_dir() {
             prune(&p, live)?;
-            if fs::read_dir(&p)
-                .map_err(|e| e.to_string())?
-                .next()
-                .is_none()
-            {
-                fs::remove_dir(&p).map_err(|e| e.to_string())?;
+            if fs::read_dir(&p)?.next().is_none() {
+                fs::remove_dir(&p)?;
             }
         } else if !live.contains(&p) {
-            fs::remove_file(&p).map_err(|e| e.to_string())?;
+            fs::remove_file(&p)?;
         }
     }
     Ok(())
@@ -110,7 +107,7 @@ pub fn resolve_all<'a>(
     c: &Crate,
     items: &'a CrateItems,
     specs: &Specs,
-) -> Result<Vec<ResolvedFn<'a>>, String> {
+) -> Result<Vec<ResolvedFn<'a>>, Error> {
     let mut out = Vec::new();
     let mut errors = Vec::new();
     for f in &items.models {
@@ -136,7 +133,7 @@ pub fn resolve_all<'a>(
     if errors.is_empty() {
         Ok(out)
     } else {
-        Err(errors.join("\n"))
+        Err(Error::diagnostics(errors.join("\n")))
     }
 }
 
@@ -164,7 +161,7 @@ pub struct Case {
 }
 
 /// The spec `r` for the Rust types `types` of a polymorphic spec: its instantiation.
-pub fn instance_spec(r: &Resolved, types: &[String], at: &str) -> Result<Spec, String> {
+pub fn instance_spec(r: &Resolved, types: &[String], f: &ModelFn) -> Result<Spec, Error> {
     let mut s = to_spec(r);
     if r.instances.is_empty() || !r.boolean {
         return Ok(s);
@@ -184,10 +181,10 @@ pub fn instance_spec(r: &Resolved, types: &[String], at: &str) -> Result<Spec, S
             s.lean = format!("_root_.{lean}");
             Ok(s)
         }
-        None => Err(format!(
-            "{at}: the spec {} is not instantiated for `{key}`: add it to its `rust_instances`",
+        None => Err(Error::diagnostics(f.error(format!(
+            "the spec {} is not instantiated for `{key}`: add it to its `rust_instances`",
             r.lean
-        )),
+        )))),
     }
 }
 
@@ -212,8 +209,7 @@ pub fn cases(
     requires: Option<&Resolved>,
     r: &Resolved,
     instances_of_crate: &dyn Fn(&str, &str) -> Option<String>,
-) -> Result<Vec<Case>, String> {
-    let at = format!("{}:{}", f.file, f.line);
+) -> Result<Vec<Case>, Error> {
     if f.sig.generics.is_empty() {
         return Ok(vec![Case {
             suffix: String::new(),
@@ -228,16 +224,16 @@ pub fn cases(
         .map(|b| b.name.clone())
         .collect();
     if params.len() != f.sig.generics.len() {
-        return Err(format!(
-            "{at}: the model of {} has {} type parameters, the Rust function {}",
+        return Err(Error::diagnostics(f.error(format!(
+            "the model of {} has {} type parameters, the Rust function {}",
             f.rust,
             params.len(),
             f.sig.generics.len()
-        ));
+        ))));
     }
     if !f.attr.per_instance() {
         let parts = gen::generic_parts(binders, &gen::lean_params(f))
-            .map_err(|e| format!("{at}: {}: {e}", f.rust))?;
+            .map_err(|e| Error::diagnostics(f.error(format!("{}: {e}", f.rust))))?;
         return Ok(vec![Case {
             suffix: String::new(),
             parts,
@@ -249,11 +245,11 @@ pub fn cases(
     for inst in &f.attr.instances {
         let types = instance_types(f, inst);
         if types.len() != params.len() {
-            return Err(format!(
-                "{at}: an instance of {} needs {} types",
+            return Err(Error::diagnostics(f.error(format!(
+                "an instance of {} needs {} types",
                 f.rust,
                 params.len()
-            ));
+            ))));
         }
         let mut insts = Vec::new();
         let values = gen::lean_params(f);
@@ -272,9 +268,9 @@ pub fn cases(
             let name = gen::library_instance(head, rust)
                 .or_else(|| instances_of_crate(head, rust))
                 .ok_or_else(|| {
-                    format!(
-                        "{at}: no instance of `{head}` for `{rust}` in Aeneas's library or the crate's model"
-                    )
+                    Error::diagnostics(f.error(format!(
+                        "no instance of `{head}` for `{rust}` in Aeneas's library or the crate's model"
+                    )))
                 })?;
             insts.push(name);
         }
@@ -284,10 +280,8 @@ pub fn cases(
                 binders: String::new(),
                 insts,
             },
-            spec: instance_spec(r, &types, &at)?,
-            requires: requires
-                .map(|q| instance_spec(q, &types, &at))
-                .transpose()?,
+            spec: instance_spec(r, &types, f)?,
+            requires: requires.map(|q| instance_spec(q, &types, f)).transpose()?,
         });
     }
     Ok(out)
@@ -297,35 +291,37 @@ fn module_of(prefix: &str, ident: &str, module: &[String]) -> String {
     gen::module_of(prefix, ident, module)
 }
 
-pub fn extract(c: &Crate) -> Result<(), String> {
+pub fn extract(c: &Crate) -> Result<(), Error> {
     check_package(c)?;
     let b = c.builder();
-    let items = b.scan_items().map_err(|e| e.to_string())?;
+    let items = b.scan_items()?;
     if !items.errors.is_empty() {
-        return Err(items.errors.join("\n"));
+        return Err(Error::diagnostics(items.errors.join("\n")));
     }
     let ident = c.ident();
     let lean_dir = c.lean_dir();
     if items.models.is_empty() && items.opaque.is_empty() {
-        return Err("the crate has no #[leanfran::model] or #[leanfran::opaque] function".into());
+        return Err(Error::content(
+            "the crate has no #[leanfran::model] or #[leanfran::opaque] function",
+        ));
     }
     let untyped: Vec<String> = items
         .models
         .iter()
         .filter(|f| !f.sig.generics.is_empty() && f.attr.instances.is_empty())
         .map(|f| {
-            format!(
-                "{}:{}: {} is generic: give the types of its tests with `instances = [..]`",
-                f.file, f.line, f.rust
-            )
+            f.error(format!(
+                "{} is generic: give the types of its tests with `instances = [..]`",
+                f.rust
+            ))
         })
         .collect();
     if !untyped.is_empty() {
-        return Err(untyped.join("\n"));
+        return Err(Error::diagnostics(untyped.join("\n")));
     }
 
     let llbc_dir = c.target_dir.join("leanfran");
-    fs::create_dir_all(&llbc_dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&llbc_dir)?;
     let llbc = llbc_dir.join(format!("{ident}.llbc"));
     let mut charon = Command::new(tool("CHARON", "charon"));
     charon
@@ -360,12 +356,12 @@ pub fn extract(c: &Crate) -> Result<(), String> {
                     })
                     .collect();
                 if !clashes.is_empty() {
-                    return Err(format!(
+                    return Err(Error::content(format!(
                         "{}: #[leanfran::opaque] method {}: Charon matches the method of an impl block by its module and name only, and {} has the same: rename one",
                         o.file,
                         o.unit,
                         clashes.iter().map(|c| c.as_str()).collect::<Vec<_>>().join(", ")
-                    ));
+                    )));
                 }
                 (start, charon_path(&ident, &glob))
             }
@@ -380,11 +376,11 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         charon.arg("--opaque").arg(opaque);
     }
     charon.env("LEANFRAN_EXTRACTING", "1").current_dir(&c.dir);
-    println!(
+    message(format!(
         "charon cargo --preset=aeneas ({} functions, {} opaque)",
         items.models.len(),
         items.opaque.len()
-    );
+    ));
     run(&mut charon, "charon")?;
     let charon_version = run(
         Command::new(tool("CHARON", "charon")).arg("version"),
@@ -396,17 +392,17 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         .unwrap_or("")
         .to_string();
     if charon_version != CHARON_VERSION {
-        return Err(format!(
+        return Err(Error::environment(format!(
             "charon is {charon_version}; this leanfran needs the Charon {CHARON_VERSION} of Aeneas {AENEAS_REV}"
-        ));
+        )));
     }
 
     let sub = format!("LeanRustGen/Model/{ident}");
     let model_dir = lean_dir.join(&sub);
     if model_dir.exists() {
-        fs::remove_dir_all(&model_dir).map_err(|e| e.to_string())?;
+        fs::remove_dir_all(&model_dir)?;
     }
-    println!("aeneas -backend lean");
+    message("aeneas -backend lean");
     let out = run(
         Command::new(tool("AENEAS", "aeneas"))
             .args(["-backend", "lean"])
@@ -424,7 +420,7 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         "aeneas",
     )?;
     if out.contains("[Error]") {
-        return Err(format!("aeneas reported errors:\n{out}"));
+        return Err(Error::content("aeneas reported errors").with_output(out));
     }
     for (template, shim, user, import) in [
         (
@@ -447,15 +443,18 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         fs::write(
             model_dir.join(shim),
             format!("{LEAN_HEADER}module\npublic import {import}\n"),
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
         let u = lean_dir.join(user);
         let current = fs::read_to_string(&u).unwrap_or_default();
         if current.is_empty() || current == STUB {
-            fs::copy(&t, &u).map_err(|e| e.to_string())?;
-            println!("wrote lean/{user} from {sub}/{template}: replace its axioms by definitions");
+            fs::copy(&t, &u)?;
+            message(format!(
+                "wrote lean/{user} from {sub}/{template}: replace its axioms by definitions"
+            ));
         } else {
-            println!("note: {sub}/{template} lists the declarations lean/{user} must define");
+            message(format!(
+                "{sub}/{template} lists the declarations lean/{user} must define"
+            ));
         }
     }
 
@@ -479,12 +478,12 @@ pub fn extract(c: &Crate) -> Result<(), String> {
                 .iter()
                 .any(|d| unit_of(d).as_deref() == Some(f.rust.as_str()));
             errors.push(if opaque {
-                format!("{}:{}: {} is modelled and opaque", f.file, f.line, f.rust)
+                f.error(format!("{} is modelled and opaque", f.rust))
             } else {
-                format!(
-                    "{}:{}: Aeneas did not translate {} (see the output of charon and aeneas)",
-                    f.file, f.line, f.rust
-                )
+                f.error(format!(
+                    "Aeneas did not translate {} (see the output of charon and aeneas)",
+                    f.rust
+                ))
             });
             continue;
         };
@@ -548,7 +547,7 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         models.insert(f.rust.clone(), model);
     }
     if !errors.is_empty() {
-        return Err(errors.join("\n"));
+        return Err(Error::diagnostics(errors.join("\n")));
     }
 
     let mut written = BTreeSet::new();
@@ -577,9 +576,8 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         prune(&lean_dir.join("LeanRustGen").join(d).join(&ident), &written)?;
     }
 
-    let (blocks, _) = b.scan().map_err(|e| e.to_string())?;
-    b.generate_cache(&blocks, |_| true)
-        .map_err(|e| e.to_string())?;
+    let (blocks, _) = b.scan()?;
+    b.generate_cache(&blocks, |_| true)?;
     let specs = Specs::new(c)?;
     let resolved = resolve_all(c, &items, &specs)?;
     let all_blocks: Vec<String> = specs
@@ -599,7 +597,7 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         .map(|b| b.name.clone())
         .collect();
 
-    let old = Lock::read(&b.lock_path())?;
+    let old = Lock::read(&b.lock_path()).map_err(Error::content)?;
     let mut lock = Lock {
         version: LOCK_VERSION,
         aeneas: AENEAS_REV.to_string(),
@@ -672,7 +670,7 @@ pub fn extract(c: &Crate) -> Result<(), String> {
     if uses_laws {
         write(&laws, leanfran_build::AENEAS_MODEL_LEAN, &mut written)?;
     } else if laws.is_file() {
-        fs::remove_file(&laws).map_err(|e| e.to_string())?;
+        fs::remove_file(&laws)?;
     }
 
     for (module, (imports, text)) in &obligations {
@@ -706,12 +704,12 @@ pub fn extract(c: &Crate) -> Result<(), String> {
         &lean_dir.join("LeanRustGen").join("Obligation").join(&ident),
         &written,
     )?;
-    fs::write(b.lock_path(), lock.to_toml()).map_err(|e| e.to_string())?;
+    fs::write(b.lock_path(), lock.to_toml())?;
     let n: usize = lock.model.iter().map(|m| m.obligation.len()).sum();
-    println!(
+    message(format!(
         "extracted {} functions, {n} obligations: lean/LeanRustGen/{{Model,Alias,Obligation,Extern}}/, leanfran.lock",
         lock.model.len()
-    );
+    ));
     Ok(())
 }
 

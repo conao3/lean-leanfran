@@ -29,7 +29,13 @@ done
         grep -Fx "fixture.test/states.$fn [refines]: $state" "$out/states.txt"
     done
     grep -E 'states.go:[0-9]+:[0-9]+: unextracted fixture.test/states.Unsupported: unsupported' "$out/states.err"
-    PATH="$out/tools" "$cli" --lang go status > "$out/fresh.txt"
+    code=0
+    PATH="$out/tools" "$cli" --lang go status > "$out/fresh.txt" || code=$?
+    test "$code" = 1
+    grep -Fx "fixture.test/states.Failed [refines]: failed" "$out/fresh.txt"
+    if grep -E ': (stale|removed)$' "$out/fresh.txt"; then
+        exit 1
+    fi
     grep -Fx "fixture.test/states.Proved [refines]: proved" "$out/fresh.txt"
     sed -i 's/func Proved(n int64) int64 { return n + 1 }/func Proved(n int64) int64 { return n + 2 }/' states.go
     if PATH="$out/tools" "$cli" --lang go status > "$out/stale.txt"; then
@@ -65,7 +71,7 @@ LAKE
     (
         cd "$workspace"
         lake env lean -o .lake/build/lib/lean/ModelOps.olean ModelOps.lean
-        lake env "$cli" --lang go module generate --module-name ModelOps --package models             --output-dir "$out/translation/models" --output text
+        lake env "$cli" --lang go module generate --module-name ModelOps --go-package models             --output-dir "$out/translation/models" --output text
     )
     cp "$root/testdata/verify/model/model_test.go" .
     go test -count=1 -run '^TestGoOperations$' .

@@ -5,6 +5,10 @@ defaultTargets = ["leanfran"]
 name = "Leanfran"
 
 [[lean_lib]]
+name = "LeanfranTest"
+srcDir = "tests/lean"
+
+[[lean_lib]]
 name = "LeanRust"
 srcDir = "langs/Rust"
 

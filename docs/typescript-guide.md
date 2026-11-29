@@ -8,10 +8,10 @@ Commands and source paths below are relative to `langs/TypeScript/`.
 
 ```sh
 pnpm add leanfran
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-Run `leanfran --lang typescript` with the compiler executable on PATH.
+`<version>` is the release of the npm package. Run `leanfran --lang typescript` with the compiler executable on PATH.
 
 ## Lean blocks
 
@@ -34,10 +34,9 @@ arith.double(21n) // 42n
 ```
 
 ```
-leanfran --lang typescript sync --package <dir> [--verbose]
-leanfran --lang typescript check --package <dir> [--verbose] [--require proved]
-leanfran --lang typescript status --package <dir> [--require proved]
-leanfran --lang typescript generate --lake-dir <dir> --output-dir <dir> [--modules <Name> ...]
+leanfran --lang typescript sync [--dir <dir>] [--verbose]
+leanfran --lang typescript check [--dir <dir>] [--verbose] [--require proved]
+leanfran --lang typescript status [--dir <dir>] [--require proved]
 ```
 
 - `leanfran --lang typescript sync` runs the `scan` command of the project's npm package
@@ -79,7 +78,7 @@ leanfran --lang typescript generate --lake-dir <dir> --output-dir <dir> [--modul
   `lean(...)` throws `LeanBlockStale` when no registered module was generated from the
   same name, source, options, model JSON Schemas and generator version, or (in Node,
   where it reads the `package.json` above the generated module) with the current
-  settings. With `LEANFRAN_TS_AUTO_SYNC=1` it runs
+  settings. With `LEANFRAN_AUTO_SYNC=1` it runs
   `leanfran --lang typescript sync` instead, and the regenerated module is used from the next start.
 - `leanfran --lang typescript status` compares the keys (which also cover the module path and the
   `"leanfran"` field of `package.json`) with `leanfran.manifest.json` and the generated files
@@ -226,8 +225,8 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
 ```
 
 ```
-leanfran --lang typescript check --package <dir> [--require proved]
-leanfran --lang typescript status --package <dir> [--require proved]
+leanfran --lang typescript check [--dir <dir>] [--require proved]
+leanfran --lang typescript status [--dir <dir>] [--require proved]
 ```
 
 - `model(fn, { refines?, requires?, ensures? })` (`leanfran/verify`) returns the function
@@ -257,8 +256,8 @@ leanfran --lang typescript status --package <dir> [--require proved]
   form, without Lean, and prints `stale` for a function whose hash differs from the lock or
   that the lock does not have (`src/calc.ts:clamp [refines]: stale`) and
   `<module>:<function>: removed` for a function of the lock that the sources do not have.
-  It exits with 1 when it prints `stale` or `removed`, and with `--require proved` also
-  when an obligation is not `proved`.
+  It exits with 1 when it prints `stale`, `removed`, `unextracted` or `failed`, and with
+  `--require proved` also when an obligation is not `proved`.
 - The subset: parameters and results annotated with `number`, `bigint`, `boolean`,
   `string`, `T[]`, `readonly T[]`, `[A, B]`, `T | null`, `T | undefined`, `Nat` and `Int`
   of `leanfran/schema`, the structures, inductive types and enums generated from a block
@@ -302,14 +301,14 @@ leanfran --lang typescript status --package <dir> [--require proved]
 ## Examples
 
 [`samples/`](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples) holds packages with Lean blocks
-and verified TypeScript functions. `make samples` syncs each one, runs it, compares the output with
+and verified TypeScript functions. `make check-samples` syncs each one, runs it, compares the output with
 its `expected.txt`, checks the proofs of the verified ones with `leanfran --lang typescript check --require proved`,
 and fails when a committed generated module is out of date.
 
 | sample                                                                                                            | shows                                                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | [word-count](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples/word-count)                   | strings and lists, a proof by induction                                                                                    |
-| [roman-numerals](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples/roman-numerals)           | a lake project compiled with `leanfran --lang typescript generate`, a round-trip theorem checked for every number below 1000                 |
+| [roman-numerals](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples/roman-numerals)           | a lake project compiled with `leanfran generate`, a round-trip theorem checked for every number below 1000                 |
 | [todo-cli](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples/todo-cli)                       | an invariant over a list kept by every operation, JSON storage, tampered JSON rejected                                     |
 | [generic-search](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples/generic-search)           | polymorphic functions proved for every type, called through monomorphic definitions                                        |
 | [pricing-api](https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript/samples/pricing-api)                 | Hono with a zod model and a Lean inductive type as request body, 400 for invalid input, OpenAPI                            |
@@ -323,13 +322,12 @@ and the verification of TypeScript functions (10 to 14).
 
 ## The CLI
 
-The compiler runs `sync`, `check` and `status`: it writes the Lake workspace `.leanfran/typescript/workspace`, runs the Lake builds and the generation, installs the files and writes `leanfran.manifest.json` and `leanfran.lock`. The npm package `leanfran` provides the runtime of the generated modules and the two commands the compiler runs with Node.js, `scan` and `translate` of the project's `node_modules/leanfran/dist/cli.js`, which read the TypeScript sources and print JSON. The compiler looks up the npm package in the directory passed to `--package` and exits with 255 and an installation hint when it is missing. When the `version` of `node_modules/leanfran/package.json` is another release, the compiler exits with 255 and `npm install leanfran@<version>` for its own release before it runs the package. The npm package exits with 255 and names the compiler release to install when an older compiler passes it `sync`, `check`, `status` or `generate`. The npm package checks that the compiler's release, generator and Lean versions are its own and exits with 255 otherwise, so install the compiler and the npm package from the same release. `status` needs `sha256sum` (`shasum` on macOS) on PATH and exits with 255 without it. `generate` runs `project generate` in the compiler. Automatic sync (`LEANFRAN_TS_AUTO_SYNC=1`) runs `leanfran --lang typescript sync --package <root>` of `LEANFRAN_CLI` first, then of `leanfran` on PATH. Exit codes of `sync`, `check` and `status`: 0 success, 1 a `stale`, `missing <path>` or `removed` line of `status`, an `unextracted` or `failed` obligation of `check` or an unmet `--require proved`, 252 an argument the command cannot read, 254 an error in the project (the sources, a Lean diagnostic, a file without leanfran's header at an output path that `leanfran.manifest.json` does not list, which `sync` refuses to overwrite), 255 an error of the environment (the npm package, `lake`, `lean`, `sha256sum`, a version that does not match).
+The compiler runs `sync`, `check` and `status`: it writes the Lake workspace `.leanfran/typescript/workspace`, runs the Lake builds and the generation, installs the files and writes `leanfran.manifest.json` and `leanfran.lock`. The npm package `leanfran` provides the runtime of the generated modules and the two commands the compiler runs with Node.js, `scan` and `translate` of the project's `node_modules/leanfran/dist/cli.js`, which read the TypeScript sources and print JSON. The compiler looks up the npm package in the directory passed to `--dir` (default: the working directory) and exits with 255 and an installation hint when it is missing. When the `version` of `node_modules/leanfran/package.json` is another release, the compiler exits with 255 and `npm install leanfran@<version>` for its own release before it runs the package. The npm package exits with 255 and names the compiler release to install when an older compiler passes it `sync`, `check`, `status` or `generate`. The npm package checks that the compiler's release, generator and Lean versions are its own and exits with 255 otherwise, so install the compiler and the npm package from the same release. `status` needs `sha256sum` (`shasum` on macOS) on PATH and exits with 255 without it. Automatic sync (`LEANFRAN_AUTO_SYNC=1`) runs `leanfran --lang typescript sync --dir <root>` of `LEANFRAN_CLI` first, then of `leanfran` on PATH. Exit codes of `sync`, `check` and `status`: 0 success, 1 a `stale`, `missing <path>` or `removed` line of `status`, an `unextracted` or `failed` obligation of `check` or `status` or an unmet `--require proved`, 252 an argument the command cannot read, 254 an error in the project (the sources, a Lean diagnostic, a file without leanfran's header at an output path that `leanfran.manifest.json` does not list, which `sync` refuses to overwrite), 255 an error of the environment (the npm package, `lake`, `lean`, `sha256sum`, a version that does not match).
 
 ```text
-leanfran --lang typescript sync --package <dir> [--verbose]
-leanfran --lang typescript check --package <dir> [--verbose] [--require proved]
-leanfran --lang typescript status --package <dir> [--require proved]
-leanfran --lang typescript generate --lake-dir <dir> --output-dir <dir> [--modules <Name> ...]
+leanfran --lang typescript sync [--dir <dir>] [--verbose]
+leanfran --lang typescript check [--dir <dir>] [--verbose] [--require proved]
+leanfran --lang typescript status [--dir <dir>] [--require proved]
 ```
 
 The compiler also provides these lower-level commands:
@@ -340,10 +338,13 @@ leanfran --lang typescript module generate --module-name Foo.Bar [--roots <Name>
   [--runtime-path <specifier>] [--type-module <Name>=<specifier> ...] [--model-module <Name>=<key> ...]
   [--tag-key <key>] [--option null|undefined] [--ts-root <specifier>] [--batch <file>]
   [--internal-only] [--output json|text]
-leanfran --lang typescript project generate --lake-dir <dir> --output-dir <dir> [--modules <Name> ...]
 leanfran --lang typescript obligations check --modules <Name> ... --obligations <file> [--search-path <dir> ...]
-leanfran --lang typescript help | --version | --generator-version
+leanfran --lang typescript --help | --version | --generator-version
 ```
+
+`--help` (or `-h`) after a command prints its options. `--version` prints
+`leanfran <version> (Lean <version>)`. `--import` adds modules; of their `@[csimp]` lemmas, those that
+name a `ts:` extern apply.
 
 The roots default to the module's public definitions with IR. Each root becomes a
 public function that takes and returns TypeScript values; the internal functions it
@@ -354,12 +355,16 @@ cannot cross the boundary (type parameters, instance or proof arguments, functio
 values, nested `Option`, types without a Lean form such as a proposition without
 `Decidable`) is listed in the summary's `skipped` with the reason. The structures and
 inductive types of the module (and those the public functions use) are exported as
-types and schemas (summary `types`). Exit codes: 0 success, 252 invalid parameters,
-254 input that cannot be converted (an extern the runtime does not provide, a name
-without IR, a constructor field named as the `--tag-key`, an invalid `--tag-key` or
-`--option`), 255 other errors. `--batch` runs a JSON array of jobs against one environment (`leanfran --lang typescript sync`
-uses it); `project generate` builds a lake project and writes `<A>/<B>.ts` per module
-`A.B`.
+types and schemas. `--output json` prints an array with one summary per job: `module`,
+`files`, `functions` (`{"lean", "name"}` of every generated function), `externs` (the
+runtime functions the module calls), `skipped`, `error` of a failed job and `data`, whose
+`public` and `types` are `{"lean", "name"}` arrays of the public functions and types.
+Exit codes: 0 success, 252 invalid parameters (also an invalid `--tag-key` or `--option` and
+a `--batch` file with an unknown key or a value of another type), 254 input that cannot be
+converted (an extern the runtime does not provide, a name without IR, a constructor field
+named as the `--tag-key`, a module without `.olean`), 255 other errors. `--batch` runs a JSON
+array of jobs against one environment (`leanfran --lang typescript sync` and
+`leanfran generate` use it) and exits with the largest exit code of the jobs.
 
 ```ts
 // Generated by leanfran-typescript (generator 10) from LeanTsTest.Public. Do not edit.
@@ -392,8 +397,8 @@ L.leanName(double, "LeanTsTest.Public.double")
   public functions, namespace objects and the skipped roots.
 - `LeanTs/RuntimeExterns.lean` — the runtime functions the generated code may call
   (generated from `src/runtime` by `make gen-externs`).
-- `LeanTs/Check.lean` — `obligations check`: the state of each obligation from the type and the axioms of its proof.
-- `LeanTs/Cli.lean` — the CLI `leanfran --lang typescript`; `LeanTs/Embed.lean` — the TypeScript
+- `LeanTs/Cli.lean` — the CLI `leanfran --lang typescript` (the options of `module generate`, its jobs and the
+  policy of `obligations check`, on the modules of `Leanfran/`); `LeanTs/Embed.lean` — the TypeScript
   `Backend` that `sync`, `check` and `status` of `Leanfran/Embed/` run (the launch of `dist/cli.js`,
   the workspace's `lakefile.toml` and `LeanTsLib`, the `LeanTsCsimp` modules built from the lock).
 - `src/verify/` — `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) and the `model(...)` functions of `scan` and the `translate` command (`check.ts`); `src/lean/LeanTsLib/Ts.lean` — the meaning of the TypeScript operations; `src/schema/arbitrary.ts` — fast-check arbitraries of the descriptors.
@@ -421,11 +426,11 @@ L.leanName(double, "LeanTsTest.Public.double")
   public functions and schemas with both generation settings (`test/public.test.ts`),
   the JSON against Lean's `ToJson` (`test/json.test.ts`), Standard Schema with Hono and
   zod (`test/standard.test.ts`); `test/embed.test.ts` — `leanfran --lang typescript sync`,
-  `status` and `generate` on the fixtures `test/embed/app/` (with its committed
+  `status` and `leanfran generate` on the fixtures `test/embed/app/` (with its committed
   `src/_lean/` and `leanfran.manifest.json`) and `test/project/`.
 - `samples/` — the samples (pnpm workspace packages that link `leanfran`), `samples/run.sh` and
   `samples/Makefile` (`test`, `verify`, `status`).
-- `../../maint/TypeScript/bump-version.sh` — sets the version of `package.json` and `LeanTs/Cli.lean`;
+- `../../maint/TypeScript/bump-version.sh` — sets the version of `package.json`;
   the `Release` workflow runs it, tags `vX.Y.Z` and starts the `Publish` workflow, which packs and
   publishes the tag to npm with trusted publishing.
 
@@ -519,7 +524,7 @@ typescript status` of the embedding and verification fixtures, `test/verify/test
 `test/verify/app/` to `test-out/verify/<scene>/` and checks the states proved, sorry,
 axioms, missing, mismatch, failed and stale, `--require proved`, the TypeScript functions
 called through their specifications, an untranslatable function and a wrong
-implementation that `checkModel` rejects with a counterexample), `make samples` (`leanfran --lang typescript status`
+implementation that `checkModel` rejects with a counterexample), `make check-samples` (`leanfran --lang typescript status`
 on every synced sample, which must exit with 0 and leave `git status` clean, `leanfran --lang typescript check
 --require proved` on the verified samples, `samples/run.sh` on every sample, and no difference in
 the committed generated modules), and `vp run check` (`vp check && vp test`, which

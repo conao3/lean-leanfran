@@ -30,13 +30,22 @@ fail() {
   exit 1
 }
 
+expect_code() {
+  local expected="$1" code=0
+  shift
+  "$@" || code=$?
+  [[ $code == "$expected" ]] || fail "$*: expected code $expected, found $code"
+}
+
 expect_status() {
-  local d="$1" rust="$2" label="$3" status="$4"
-  "$clr" leanfran status --manifest-path "$d/Cargo.toml" | awk -v r="$rust" -v l="$label" -v s="$status" '
+  local d="$1" rust="$2" label="$3" status="$4" code=0
+  "$clr" leanfran status --manifest-path "$d/Cargo.toml" >"$work/status.txt" || code=$?
+  [[ $code == 0 || $code == 1 ]] || fail "status exited with $code in $d"
+  awk -v r="$rust" -v l="$label" -v s="$status" '
     $0 == r { inside = 1; next }
     /^crate::/ { inside = 0 }
     inside && $1 == l { found = ($2 == s) }
-    END { exit found ? 0 : 1 }' || fail "$rust $label is not $status in $d"
+    END { exit found ? 0 : 1 }' "$work/status.txt" || fail "$rust $label is not $status in $d"
 }
 
 d=$(copy fresh)
@@ -50,7 +59,12 @@ expect_status "$d" crate::arith::halve halved missing
 expect_status "$d" crate::arith::succ pos mismatch
 expect_status "$d" crate::effects::guarded same axioms
 expect_status "$d" crate::counter::Counter::reset refines proved
-(cd "$d" && "$clr" leanfran extract >/dev/null && "$clr" leanfran check >/dev/null)
+expect_code 0 "$clr" leanfran status --manifest-path "$d/Cargo.toml" >/dev/null
+expect_code 1 "$clr" leanfran status --require proved --manifest-path "$d/Cargo.toml" >/dev/null
+(cd "$d" && "$clr" leanfran extract && "$clr" leanfran check >/dev/null) 2>"$work/check.log" ||
+  fail "extract and check: $(cat "$work/check.log")"
+(cd "$d" && expect_code 1 "$clr" leanfran check --require proved >/dev/null 2>"$work/check.log")
+grep -q "^leanfran: obligations did not pass check$" "$work/check.log" || fail "check: $(cat "$work/check.log")"
 diff -r -I '^ *Source: ' "$src/lean/LeanRustGen" "$d/lean/LeanRustGen" ||
   fail "extract and check do not reproduce lean/LeanRustGen"
 diff <(grep -v '^proof = ' "$src/leanfran.lock") <(grep -v '^proof = ' "$d/leanfran.lock") ||
@@ -63,8 +77,9 @@ theorem leanfran_verify_test.arith.halve.proof.halved :
     leanfran_verify_test.arith.halve.obligation.halved := by
   exact 0
 LEAN
-(cd "$d" && "$clr" leanfran check >/dev/null)
+(cd "$d" && expect_code 1 "$clr" leanfran check >/dev/null 2>&1)
 expect_status "$d" crate::arith::halve halved failed
+expect_code 1 "$clr" leanfran status --manifest-path "$d/Cargo.toml" >/dev/null
 expect_status "$d" crate::arith::bigger refines proved
 echo "verify-test: a proof whose file does not build is failed, and the others are checked"
 
@@ -77,6 +92,10 @@ grep -q "leanfran: crate::arith::halve: 1 obligation is stale (crate::arith::hal
 grep -q "leanfran: crate::arith::bigger: 1 obligation is stale (crate::arith::bigger changed" "$work/stale.log" ||
   fail "a change of a modelled function is not reported: $(cat "$work/stale.log")"
 expect_status "$d" crate::arith::bigger refines stale
+expect_code 1 "$clr" leanfran status --manifest-path "$d/Cargo.toml" >/dev/null
+expect_code 1 "$clr" leanfran check --manifest-path "$d/Cargo.toml" >/dev/null 2>"$work/stale-check.log"
+grep -q "^leanfran: the source changed since .cargo leanfran extract. " "$work/stale-check.log" ||
+  fail "check of a changed source: $(cat "$work/stale-check.log")"
 expect_status "$d" crate::arith::double refines sorry
 sed -i 's|    def small (x : Std.U32) : Bool := decide (x.val < 1000)|    def small (x : Std.U32) : Bool := decide (x.val < 999)|' "$d/src/spec.rs"
 (cd "$d" && cargo build 2>"$work/spec.log")
@@ -162,9 +181,8 @@ impl Gauge {
     }
 }
 RS
-if (cd "$d" && "$clr" leanfran extract >"$work/opaque-method-clash.out" 2>&1); then
+(cd "$d" && expect_code 254 "$clr" leanfran extract >"$work/opaque-method-clash.out" 2>&1) ||
   fail "extract makes an opaque method that shares its module and name with another method"
-fi
 grep -q "#\[leanfran::opaque\] method crate::effects::Meter::lesser: .*crate::effects::Gauge::lesser has the same" "$work/opaque-method-clash.out" ||
   fail "opaque method clash: $(cat "$work/opaque-method-clash.out")"
 echo "verify-test: extract stops at an opaque method whose module and name another method shares"

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Write one version into the backends, each with its own tools: set-version.sh X.Y.Z [backend...]
-# Without backends it sets all of them. Release runs one job per backend.
+# Without backends it sets all of them. Release runs one job per backend. Every run also writes the version of
+# the compiler in Leanfran/Version.lean; apply-version.sh applies the patches without that file and writes it once.
 set -euo pipefail
 v="$1"
 shift
 [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "set-version.sh: not a version: $v" >&2; exit 2; }
 cd "$(dirname "$0")/.."
+maint/set-core-version.sh "$v"
 [[ $# -gt 0 ]] || set -- Rust Python TypeScript Clojure PHP Go C
 for backend in "$@"; do
   case "$backend" in

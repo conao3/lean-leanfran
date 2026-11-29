@@ -7,11 +7,13 @@
 Install the compiler with Nix. Clone leanfran for the sample files and enter the development shell for PHP, Composer, and Lean.
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran#leanfran'
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 git clone https://github.com/conao3/lean-leanfran.git
 cd lean-leanfran
 nix develop .#php -c sh
 ```
+
+`<version>` is the release of the Composer package.
 
 Create an application next to the clone and install [conao3/leanfran from Packagist](https://packagist.org/packages/conao3/leanfran).
 
