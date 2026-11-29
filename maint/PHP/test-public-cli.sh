@@ -11,7 +11,19 @@ gen() {
 }
 gen --roots LeanPhpTest.Public.total > "$dir/first.json"
 test -f "$dir/DiscountPercent.php"
+php -r '
+[$summary] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+$names = array_column($summary["functions"], "name", "lean");
+$same = array_keys($summary) === ["data", "externs", "files", "functions", "module", "skipped"]
+    && $names["LeanPhpTest.Public.total"] === "l_LeanPhpTest_Public_total"
+    && $summary["data"] === [
+        "class" => "App\\Lean\\Stale\\Public_",
+        "public" => [["lean" => "LeanPhpTest.Public.total", "name" => "total"]],
+    ];
+exit($same ? 0 : 1);
+' < "$dir/first.json"
 gen --roots LeanPhpTest.Public.rangeWidth --output text > "$dir/second.txt"
+grep -Eqx "LeanPhpTest\.Public: [0-9]+ functions, [0-9]+ externs, 0 skipped -> $dir" "$dir/second.txt"
 test ! -e "$dir/DiscountPercent.php"
 test -f "$dir/Range.php"
 test -f "$dir/UserFile.php"
@@ -22,7 +34,8 @@ gen --facade UserFile --roots LeanPhpTest.Public.total > "$dir/collision.json" 2
 status=$?
 set -e
 test "$status" -eq 255
-grep -F 'refusing to overwrite a non-generated file' "$dir/collision.log"
+grep -F 'refusing to overwrite a non-generated file' "$dir/collision.json"
+test ! -s "$dir/collision.log"
 test -f "$dir/Range.php"
 cmp "$dir/UserFile.php" <(printf '<?php\n')
 
@@ -33,5 +46,6 @@ set +e
 status=$?
 set -e
 test "$status" -eq 254
-grep -Fi 'PHP name collision: name_2' "$dir/name-collision.log"
+grep -Fi 'PHP name collision: name_2' "$dir/name-collision.json"
+test ! -s "$dir/name-collision.log"
 test -f "$dir/Range.php"

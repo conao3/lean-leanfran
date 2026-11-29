@@ -46,20 +46,20 @@ php_wrapper() {
 }
 
 test ! -e vendor/bin/leanfran
-assert_status 0 sync-first env LEANFRAN_CLI=not-the-compiler "$compiler" --lang php sync --package "$project"
+assert_status 0 sync-first env LEANFRAN_CLI=not-the-compiler "$compiler" --lang php sync --dir "$project"
 cp -R src/{Basket,Pricing,Catalog,Receipt} "$out/saved/"
 assert_status 0 sync-second env PATH="$(dirname "$compiler"):$PATH" composer lean:sync
 compare_generated
 package_cli=vendor/conao3/leanfran/bin/leanfran
-assert_status 255 package-scan php "$package_cli" scan --root "$project" --dir "$project"
-grep -Fxq 'leanfran-php: run leanfran --lang php sync, check or status in the Composer project' "$out/package-scan.log"
+assert_status 255 package-scan php "$package_cli" scan
+grep -Fxq 'leanfran: run leanfran --lang php sync, check or status in the Composer project' "$out/package-scan.log"
 assert_status 252 bad-argument "$compiler" --lang php status --unknown
 grep -Fq "unknown option '--unknown' for status" "$out/bad-argument.log"
-assert_status 255 missing-package "$compiler" --lang php status --package "$temp_path"
+assert_status 255 missing-package "$compiler" --lang php status --dir "$temp_path"
 grep -Fq 'run `composer require conao3/leanfran` in' "$out/missing-package.log"
 release=$(sed -n "s/^    public const VERSION = '\(.*\)';$/\1/p" vendor/conao3/leanfran/src/Lean.php)
 for command in sync check status; do
-    assert_status 255 "older-compiler-$command" php "$package_cli" "$command" --package "$project"
+    assert_status 255 "older-compiler-$command" php "$package_cli" "$command" --dir "$project"
     test "$(cat "$out/older-compiler-$command.log")" = "leanfran: the leanfran compiler that ran this package is older than conao3/leanfran $release; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v$release#leanfran'"
 done
 for case in constant installed earlier; do
@@ -71,7 +71,7 @@ for case in constant installed earlier; do
     [[ $case != constant ]] || printf "    public const VERSION = '0.0.0';\n" >> "$other/vendor/conao3/leanfran/src/Lean.php"
     printf '}\n' >> "$other/vendor/conao3/leanfran/src/Lean.php"
     [[ $case == earlier ]] || printf '{"packages": [{"name": "conao3/leanfran", "version": "0.0.1"}]}\n' > "$other/vendor/composer/installed.json"
-    assert_status 255 "other-release-$case" "$compiler" --lang php sync --package "$other"
+    assert_status 255 "other-release-$case" "$compiler" --lang php sync --dir "$other"
     case $case in
         constant) installed='conao3/leanfran 0.0.0 is installed' ;;
         installed) installed='conao3/leanfran 0.0.1 is installed' ;;
@@ -149,7 +149,7 @@ cat "$out/php"
 assert_status 0 model-constraints php validate.php
 grep -Fq 'o.percent: percent ≤ 100' "$out/model-constraints.log"
 
-assert_status 0 fresh php_status --package "$project"
+assert_status 0 fresh php_status --dir "$project"
 test ! -s "$out/fresh.log"
 
 cp composer.json "$out/fixture-composer.json"
@@ -215,20 +215,20 @@ cp "$OLDPWD/$project_template/src/Input/DetailFields.php" src/Input/DetailFields
 
 sed -i 's/OrderInput::class/UnknownModel::class/' src/Catalog.php
 assert_status 254 unknown-model php_status
-grep -E '^src/Catalog\.php:[0-9]+:[0-9]+: unknown Lean model class App\\UnknownModel' "$out/unknown-model.log"
+grep -E '^src/Catalog\.php:[0-9]+:[0-9]+: error: unknown Lean model class App\\UnknownModel' "$out/unknown-model.log"
 cp "$OLDPWD/$project_template/src/Catalog.php" src/Catalog.php
 
 php_wrapper LEANFRAN_GENERATOR_VERSION=0
 assert_status 255 generator-change env PATH="$out/wrapper:$temp_path" "$compiler" --lang php status
-grep -Fq 'leanfran-php: compiler generator version "0", expected' "$out/generator-change.log"
+grep -Fq 'leanfran: compiler generator version "0", expected' "$out/generator-change.log"
 assert_status 255 generator-mismatch env PATH="$out/wrapper:$PATH" "$compiler" --lang php sync
-grep -Fq 'leanfran-php: compiler generator version "0", expected' "$out/generator-mismatch.log"
+grep -Fq 'leanfran: compiler generator version "0", expected' "$out/generator-mismatch.log"
 php_wrapper LEANFRAN_VERSION=0.0.1
 assert_status 255 release-mismatch env PATH="$out/wrapper:$temp_path" "$compiler" --lang php status
-grep -Fq 'leanfran-php: compiler release version "0.0.1", expected' "$out/release-mismatch.log"
+grep -Fq 'leanfran: compiler release version "0.0.1", expected' "$out/release-mismatch.log"
 php_wrapper LEANFRAN_LEAN_VERSION=0.0.0
 assert_status 255 lean-mismatch env PATH="$out/wrapper:$temp_path" "$compiler" --lang php status
-grep -Fq 'leanfran-php: compiler Lean version "0.0.0", expected' "$out/lean-mismatch.log"
+grep -Fq 'leanfran: compiler Lean version "0.0.0", expected' "$out/lean-mismatch.log"
 compare_generated
 
 printf 'leanprover/lean4:v0.0.0\n' > lean-toolchain

@@ -1,6 +1,7 @@
 import LeanPhp.Marshal
 
 open Lean Meta
+open Leanfran (csimpTarget sanitize)
 
 namespace LeanPhp
 
