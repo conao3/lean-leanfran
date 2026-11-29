@@ -117,12 +117,6 @@ def writePublic (dir : System.FilePath) (sources : Array (String × String)) : I
   IO.FS.createDirAll dir
   for (name, source) in formatted do
     IO.FS.writeFile (dir / name) source
-  for entry in ← dir.readDir do
-    if entry.fileName.endsWith ".go" && !sources.any (·.1 == entry.fileName) then
-      if (← entry.path.metadata).type == .file then
-        let handle ← IO.FS.Handle.mk entry.path .read
-        if (← handle.getLine).startsWith LeanGo.generatedHeader then
-          IO.FS.removeFile entry.path
   return sources.map (fun (name, _) => (dir / name).toString)
 
 def rows (functions : Array (Name × String)) : Array Module.Function :=

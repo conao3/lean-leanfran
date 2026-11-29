@@ -146,7 +146,7 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
         cases := cases ++ "\t\t\t},\n"
       cases := cases ++ "\t\t})\n"
     cases := cases ++ "\t})\n"
-  let mut source := s!"{LeanGo.generatedHeader}(generator {generatorVersion}). DO NOT EDIT.\n\npackage {pkg}\n\nimport (\n\t\"testing\"\n"
+  let mut source := s!"{LeanGo.generatedLine generatorVersion}\npackage {pkg}\n\nimport (\n\t\"testing\"\n"
   if testerNeeded then source := source ++ "\t\"github.com/conao3/leanfran-go/leanfrantest\"\n"
   for (path, alias) in imports.qsort (·.1 < ·.1) do
     source := source ++ s!"\t{alias} {goQuote path}\n"
@@ -181,7 +181,6 @@ def backend (version generatorVersion : String) : Backend := {
   translate := Host.translate (launch version) version generatorVersion
   lakefile, supportFiles := #[{path := "LeanGoLib/Go.lean", text := goLibSource}]
   ownedDirs := #["LeanGoEmbed"], verificationDir := "verification"
-  generatedHeaders := #[LeanGo.generatedHeader]
   columnUnit := .byte
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
   supportModules := fun _ _ => #[], extraOutputs := extraOutputs generatorVersion}

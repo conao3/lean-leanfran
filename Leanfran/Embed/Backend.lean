@@ -1,5 +1,6 @@
 import Leanfran.Embed.Types
 import Leanfran.Config
+import Leanfran.Header
 
 open Lean System
 
@@ -18,11 +19,18 @@ structure Backend where
   supportFiles : Array WorkspaceFile
   ownedDirs : Array FilePath
   verificationDir : FilePath
-  generatedHeaders : Array String
   columnUnit : ColumnUnit
+  recognizes : (path text : String) → Bool := fun _ _ => false
   generate : Context → State → Scan → Array Block → IO (Except Failure (Array Generated))
   supportModules : LockSection → Scan → Array WorkspaceFile
   extraOutputs : Context → State → Scan → Summaries → IO (Except Failure (Array ProjectFile))
+
+def Backend.generated (backend : Backend) (header : Header) : Bool :=
+  header.lang == backend.lang && match header.module? with
+    | none => true
+    | some module =>
+      (backend.languages.filter (·.name == backend.lang)).any fun l =>
+        (module.splitOn ".").head?.any l.modules.contains
 
 def Backend.compiler (backend : Backend) : String :=
   s!"{backend.generatorVersion}/{Lean.versionString}"

@@ -103,7 +103,7 @@ elif [[ $lang != clojure ]]; then
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
 
-lake build Slow Quick Broken > /dev/null
+lake build Slow Quick Far Broken > /dev/null
 lean_path=$(lake env printenv LEAN_PATH)
 IFS=: read -ra search_path <<< "$lean_path"
 
@@ -165,6 +165,10 @@ if [[ $lang != typescript && $lang != c ]]; then
     module_generate Slow compare/quick --import Quick
     if grep -Fq '"lean":"Quick.count"' compare/slow.json; then fail 'Slow alone calls Quick.count'; fi
     grep -Fq '"lean":"Quick.count"' compare/quick.json || fail '--import Quick does not apply its @[csimp] lemma'
+    module_generate Slow compare/through --import Far
+    grep -Fq '"lean":"Quick.count"' compare/through.json || fail '--import Far does not apply the @[csimp] lemma of Quick, which Far imports'
+    module_generate Far compare/far
+    grep -Fq '"lean":"Quick.count"' compare/far.json || fail 'Far does not apply the @[csimp] lemma of its import Quick'
 fi
 
 case "$lang" in

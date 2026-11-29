@@ -707,8 +707,7 @@ def packageSource (cfg : RenderCfg) (mod : Name) (pkg generatorVersion body : St
     else none
   let imports := if imports.isEmpty then "" else
     "\nimport (\n" ++ String.join (imports.toList.map (fun i => s!"\t{i}\n")) ++ ")\n"
-  let mod := (toString mod).replace "\n" "\\n" |>.replace "\r" "\\r"
-  s!"{generatedHeader}(generator {generatorVersion}) from {mod}. DO NOT EDIT.\n\npackage {pkg}\n{imports}\n{body}"
+  s!"{generatedLine generatorVersion mod}\npackage {pkg}\n{imports}\n{body}"
 
 def verificationTypes (st : MarshalState) (goPath : String) : Json := Json.arr <| Id.run do
   let mut entries := #[]

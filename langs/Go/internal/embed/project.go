@@ -22,7 +22,6 @@ const (
 	runtimePath  = "github.com/conao3/leanfran-go"
 	settingsName = "leanfran.toml"
 	oldSettings  = "leanfran.config.json"
-	manifestName = "leanfran.json"
 )
 
 type project struct {

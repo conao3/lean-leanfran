@@ -1,3 +1,4 @@
+import Leanfran.Embed.Backend
 import Leanfran.Embed.Manifest
 
 open Lean System
@@ -18,15 +19,21 @@ structure Placement where
   content : Content
   deriving Inhabited
 
-private def startsWith (bytes pre : ByteArray) : Bool :=
-  pre.size ≤ bytes.size && bytes.extract 0 pre.size == pre
-
-def owned (root : FilePath) (known : Std.HashSet String) (headers : Array String) (path : String) : IO Bool := do
+def generated (backend : Backend) (root : FilePath) (path : String) : IO Bool := do
   let file := root / path
-  if !(← file.pathExists) || known.contains path then return true
-  if (← file.symlinkMetadata).type != .file then return false
-  let bytes ← IO.FS.readBinFile file
-  return headers.any fun header => startsWith bytes header.toUTF8
+  let .ok info ← file.symlinkMetadata.toBaseIO | return false
+  if info.type != .file then return false
+  let read : IO String := do
+    let handle ← IO.FS.Handle.mk file .read
+    return (← handle.getLine) ++ (← handle.getLine)
+  let .ok text ← read.toBaseIO | return false
+  if let some header := Header.find? text then return backend.generated header
+  let .ok text ← (IO.FS.readFile file).toBaseIO | return false
+  return backend.recognizes path text
+
+def owned (backend : Backend) (root : FilePath) (known : Std.HashSet String) (path : String) : IO Bool := do
+  if !(← (root / path).pathExists) || known.contains path then return true
+  generated backend root path
 
 private inductive Action where
   | created (dest : FilePath)
