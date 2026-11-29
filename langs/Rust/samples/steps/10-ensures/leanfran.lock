@@ -1,20 +1,50 @@
-version = 1
-aeneas = "c5eb4a28cef65e0aa27743105308243e535a2a2b"
-charon = "0.1.313"
-
-[[model]]
-rust = "crate::saturating_double"
-lean = "step_10_ensures.saturating_double"
-items = [
-  { rust = "crate::saturating_double", hash = "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855" },
-]
-
-[[model.obligation]]
-label = "ge"
-spec = "double.ge"
-spec_block = "crate::spec::double"
-spec_hash = "sha256:9d055918f6e907e7b4597c7ed09c32cc5b10453b04f1cc5812e4fb51263e049a"
-hash = "sha256:bf51d4ab85e9feaf89dc499c948374c1593fd85e16a370cf63c71ca5bc4ded19"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/SaturatingDouble.lean:6"
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "rust": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "",
+        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "proofs": ""
+      },
+      "functions": [
+        {
+          "id": "crate::saturating_double",
+          "source": "src/lib.rs",
+          "hash": "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855",
+          "model": "step_10_ensures.saturating_double",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "ge",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/SaturatingDouble.lean",
+              "line": 6
+            }
+          ],
+          "data": {
+            "instances": [],
+            "items": [
+              {
+                "hash": "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855",
+                "rust": "crate::saturating_double"
+              }
+            ],
+            "specs": [
+              {
+                "hash": "sha256:05815987852e03e21f779b27efd7f84292e5240b7e798261450645c3376f54b4",
+                "label": "ge",
+                "spec": "double.ge",
+                "spec_block": "crate::spec::double",
+                "spec_hash": "sha256:ce8f1dfdf354a8f716d96cedcf7bdebe60796e38b30c4b673c16e0146ca899da"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

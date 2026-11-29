@@ -153,7 +153,16 @@ pub fn parse_model_args(tokens: TokenStream) -> syn::Result<ModelAttr> {
                     return Err(inner.error("expected a label"));
                 };
                 let label = label.to_string();
-                if attr.ensures.iter().any(|(l, _)| *l == label) || label == "refines" {
+                let letters = label.starts_with(|c: char| c.is_ascii_lowercase())
+                    && label
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+                if !letters || label == "refines" || label == "returns_nat" {
+                    return Err(inner.error(format!(
+                        "`{label}` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)"
+                    )));
+                }
+                if attr.ensures.iter().any(|(l, _)| *l == label) {
                     return Err(inner.error(format!("the label `{label}` is used twice")));
                 }
                 attr.ensures.push((label, spec_value(inner.value()?)?));

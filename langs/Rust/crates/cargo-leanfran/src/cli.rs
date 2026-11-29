@@ -55,7 +55,7 @@ const REQUIRE: Opt = Opt {
     metavar: "<state>",
     choices: &["proved"],
     default: None,
-    description: "Exit with 1 unless every obligation is proved.",
+    description: "Exit with 1 unless every obligation is proved (default: require of [check] in leanfran.toml).",
 };
 
 pub const COMMANDS: &[Command] = &[
@@ -101,7 +101,7 @@ pub const COMMANDS: &[Command] = &[
                 metavar: "<format>",
                 choices: &["json", "text"],
                 default: Some("text"),
-                description: "Format of the states.",
+                description: "Format: the states, or the section of the lockfile as JSON.",
             },
         ],
     },

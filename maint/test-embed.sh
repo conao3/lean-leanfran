@@ -450,11 +450,29 @@ test ! -e inner/.leanfran || fail 'sync without --lang ran in the directory of -
 expect 0 check --verbose --require proved
 line err "cargo leanfran check --require proved in $(pwd -P) with leanfran-embed-test"
 [[ $(grep -c '^fake.double \[refines\]: proved$' "$work/out") == 2 ]] || fail 'check without --lang did not check both languages'
+rust_section() { sed -n '/^    "rust": {$/,/^    }/p' "$1"; }
+rust_section "$root/langs/Rust/samples/steps/17-generics/leanfran.lock" >"$work/rust.json"
+sed -i.bak '$d' leanfran.lock && sed -i.bak '$d' leanfran.lock && sed -i.bak '$d' leanfran.lock
+{ printf '    },\n'; cat "$work/rust.json"; printf '  }\n}\n'; } >>leanfran.lock
+rm leanfran.lock.bak
+expect 0 check --require proved
+rust_section leanfran.lock | cmp - "$work/rust.json" || fail 'the section of Rust changed'
 cp leanfran.lock "$work/leanfran.lock"
 printf 'import LeanGoModel.Other\n\ntheorem double.proof.missing : True := trivial\n' >lean/Proofs/Go.lean
 printf 'import Proofs.Go\n' >lean/Proofs/OfGo.lean
+printf 'import LeanGoModel.Other\nimport Proofs.GoHelper\n\ntheorem double.proof.missing : True := trivial\n' >lean/Proofs/Go.lean
+printf 'import Missing.Package\n' >lean/Proofs/GoHelper.lean
+printf 'import Missing.Package\n\ntheorem alone : True := trivial\n' >lean/Proofs/Alone.lean
 expect 0 check
 lacks err 'error'
+cp lean/Proofs/Double.lean "$work/Double.lean"
+sed 's/^import FakeModel.All/&\nimport Proofs.GoHelper/' "$work/Double.lean" >lean/Proofs/Double.lean
+expect 0 check
+contains err "lean/Proofs/GoHelper.lean:1:0: error: unknown module prefix 'Missing'"
+lacks err 'Proofs.Alone'
+cp "$work/Double.lean" lean/Proofs/Double.lean
+rm lean/Proofs/GoHelper.lean lean/Proofs/Alone.lean
+printf 'import LeanGoModel.Other\n\ntheorem double.proof.missing : True := trivial\n' >lean/Proofs/Go.lean
 write_scan a1 '' '' "${double/\"refines\"/\"refines\", \"missing\"}"
 expect 0 check
 contains out 'fake.double [missing]: missing'

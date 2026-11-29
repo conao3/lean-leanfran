@@ -38,7 +38,7 @@ leanfran::lean! {
 ```
 
 The build script finds every `lean!` in `src/**/*.rs`. For a block that is not in
-`.leanfran/cache/`, it writes the source (wrapped in `namespace <name>`) into the crate's Lean
+`.leanfran/rust/cache/`, it writes the source (wrapped in `namespace <name>`) into the crate's Lean
 package `lean/LeanRustGen/Embed/`, creating `lean/` with a `lakefile.toml` when it is missing,
 runs `lake build`, and runs `leanfran --lang rust module generate`. Lean errors are reported at the Rust
 file and line of the source. `imports` are Lean modules to import; `uses` are other `lean!`
@@ -69,13 +69,12 @@ are matched by path suffix instead.
 | `LEANFRAN_CLI`            | the `leanfran` executable (default: `leanfran` on `PATH`; `lake` is always taken from `PATH`)                                      |
 | `LEANFRAN_OFFLINE=1`      | use the cache only; list the blocks missing from it and stop                                                                       |
 | `LEANFRAN_EXTRACTING=1`   | set by `cargo leanfran extract` for Charon: use the cache only, skip the lockfile; `lean!` and `#[model]` expand to the bare items |
-| `LEANFRAN_REQUIRE=proved` | fail unless every obligation of the crate is `proved`                                                                              |
 
-Commit `.leanfran/cache/` and `lean/` (its `.gitignore` excludes `lean/.lake/`), and add
-`.leanfran/cache/**` to the crate's `include` when you publish it. The macro only includes the
+Commit `.leanfran/rust/cache/` and `lean/` (its `.gitignore` excludes `lean/.lake/`), and add
+`.leanfran/rust/cache/**` to the crate's `include` when you publish it. The macro only includes the
 generated file, so rust-analyzer never runs Lean.
 
-If an offline build reports a missing cache entry, restore `.leanfran/cache/` from the
+If an offline build reports a missing cache entry, restore `.leanfran/rust/cache/` from the
 same source revision. After editing a block or upgrading the generator, unset
 `LEANFRAN_OFFLINE`, rebuild with matching versions of Lean and the compiler, and commit
 the refreshed cache and Lean files.
@@ -269,7 +268,8 @@ output and error (with panic messages) are discarded.
 `#[leanfran::model]` binds a Rust function to specs written in Lean. Charon and Aeneas
 translate the function to a Lean model; leanfran states the obligations (Lean propositions)
 from the specs, checks the proofs written in the crate's `lean/` package, and records their
-states in `leanfran.lock`. The crate stays on stable Rust: only `cargo leanfran extract` runs
+states in the section `rust` of `leanfran.lock`, which is next to `leanfran.toml`: in the first
+directory from the crate upwards that has `leanfran.toml`, or else in the crate. The crate stays on stable Rust: only `cargo leanfran extract` runs
 Charon (with its own nightly), and `cargo build` reads the lockfile without Lean or Charon.
 
 ```rust
@@ -307,9 +307,8 @@ theorem max_u32.proof.refines : max_u32.obligation.refines := by
 $ cargo leanfran init        # lean/ requiring Aeneas; fetches Mathlib's build cache
 $ cargo leanfran extract     # Charon + Aeneas → lean/LeanRustGen/Model/, obligations, lockfile
 $ cargo leanfran check       # lake build, then the state of every obligation
-crate::max_u32
-  refines  proved    axioms: Quot.sound, propext
-  bound    sorry     lean/Proofs/Bits.lean:12
+crate::max_u32 [bound]: sorry
+crate::max_u32 [refines]: proved
 $ cargo test                  # proptest of each spec against the function
 ```
 
@@ -324,11 +323,25 @@ and the crate's structs and enums, which derive `leanfran::Model` (and `Clone`).
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `refines = spec`                        | `∀ args, M args = ok (spec args)` (label `refines`)                                                                                                                    |
 | `requires = pre`                        | the assumption `pre args = true →` of every obligation; the tests draw inputs satisfying it                                                                            |
-| `ensures(label = post, ..)`             | `∀ args, M args ⦃ r => post args r = true ⦄` (`post` takes the arguments, the result unless `()`, and the values of the `&mut` arguments after the call)               |
+| `ensures(label = post, ..)`             | `∀ args, M args ⦃ r => post args r = true ⦄` (`post` takes the arguments, the result unless `()`, and the values of the `&mut` arguments after the call); a label matches `[a-z][a-z0-9_]*` and is not `refines` or `returns_nat` |
 | `check = false`                         | no test                                                                                                                                                                |
 | `strategy = path`                       | the proptest strategy of the arguments (a value for one argument, a tuple otherwise); of a generic function, a generic function called with the types of each instance |
 | `instances = [u32, i64]`                | the types a generic function is tested with (a tuple per instance for several type parameters)                                                                         |
 | `obligations = generic \| per_instance` | the obligations of a generic function: one for every type (default), or one per type of `instances` (label `<label>.<type>`)                                           |
+
+`cargo test` runs each test with 200 inputs of the seed 1. `LEANFRAN_RUNS` sets the number of
+inputs and `LEANFRAN_SEED` the seed. A failure prints the smallest input proptest found and the
+number of the first input that failed:
+
+```
+crate::max_u32 [refines]: mismatch (seed 1, run 0)
+  input: a=1, b=0
+  expected: 1, got: 0
+```
+
+For `ensures`, the first line is `crate::max_u32 [bound]: bits::max_bound does not hold (seed 1,
+run 0)` and the last one `result: 0`. A label `opaque` is the test of a `#[leanfran::opaque]`
+function against its model.
 
 On an impl block, `#[leanfran::model]` models every method; a method's own
 `#[leanfran::model(..)]` gives its specs. `#[leanfran::opaque]` keeps the body of a function
@@ -408,12 +421,25 @@ names it with its Aeneas type (`generic.Pair Std.U32`).
 The proof of `M.obligation.l` is `theorem M.proof.l : M.obligation.l` in `lean/Proofs/`.
 `cargo leanfran check` records one of `proved` (the standard axioms only), `sorry`, `axioms`
 (others, listed), `missing`, `mismatch` (another statement) or `failed` (the proof's file does
-not build). `cargo build` adds `stale` (the function, a function it calls, or the spec changed
-since `extract`) and `unextracted`, warns about them, and fails on any state but `proved` with
-`[package.metadata.leanfran] require = "proved"` or `LEANFRAN_REQUIRE=proved`. The states
-are in the rustdoc of each function and in `cargo leanfran status` (`--output json`). `check` and
-`status` exit with 1 when an obligation is stale, `failed` or `unextracted`, and with
-`--require proved` also when one is in any state but `proved`.
+not build, or the kernel rejects it). `cargo build` adds `stale` (the function, a function it
+calls, or the spec changed since `extract`, or `check` did not run since), `unextracted` and
+`removed` (a function that is only in the lockfile), warns about them, and fails on any state but
+`proved` with the settings of `leanfran.toml`:
+
+```toml
+[check]
+require = "proved"
+
+[embed.rust]
+```
+
+The states are in the rustdoc of each function and in `cargo leanfran status`, one line
+`<function> [<label>]: <state>` per obligation; `--output json` prints the section of the
+lockfile. `check` and `status` exit with 1 when an obligation is `stale`, `failed` or
+`unextracted` or a function is `removed`, and with `--require proved` or `require = "proved"`
+also when one is in any state but `proved`. With the table `[embed.rust]`, `leanfran check` and
+`leanfran status` in the directory of `leanfran.toml` run `cargo leanfran` for its crate after
+the languages before it.
 
 When a `refines` without `requires` is proved, `check` writes `lean/LeanRustGen/Csimp.lean`:
 a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_)"]` function, so
@@ -428,9 +454,10 @@ function from Lean (a panic is `fail panic`).
 | `lean/LeanRustGen/{Alias,Obligation,Extern}/`, `Csimp.lean` | the loop aliases, the obligations, the `rs:` externs, the csimp replacements                 |
 | `lean/External.lean`, `lean/ExternalTypes.lean`             | hand-written models of opaque functions and unknown types                                    |
 | `lean/Proofs/`                                              | the proofs                                                                                   |
-| `leanfran.lock`                                             | the items each model was extracted from with their hashes, and the state of every obligation |
+| `leanfran.lock` (section `rust`)                            | the items each model was extracted from with their hashes, and the state of every obligation |
+| `leanfran.toml`                                             | `require` of `[check]` and `[embed.rust]`, written by hand                                   |
 
-Commit all of them (and `.leanfran/cache/`). CI runs `cargo leanfran extract && cargo leanfran
+Commit all of them (and `.leanfran/rust/cache/`). CI runs `cargo leanfran extract && cargo leanfran
 check` and `git diff --exit-code -- lean/LeanRustGen leanfran.lock`.
 
 `cargo leanfran` runs `charon` and `aeneas` (the flake's packages; Aeneas reads only the LLBC
@@ -486,7 +513,8 @@ make check
 
 runs the format check, clippy, the diff tests against Lean's C backend (`../../maint/Rust/test-diff.sh`), the
 public API tests (`../../maint/Rust/test-public.sh`), the runtime and build tests, the `lean!` tests
-(`tests/embed`), the tests of `tests/verify` and the samples, and builds the runtime for
+(`tests/embed`), the tests of `tests/verify` and the samples, the project files with the real
+`cargo leanfran` (`tests/project`), and builds the runtime for
 `wasm32-unknown-unknown` and runs `tests/wasm` in node, all without Charon or Mathlib.
 
 ```

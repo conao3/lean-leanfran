@@ -1,40 +1,94 @@
-version = 1
-aeneas = "c5eb4a28cef65e0aa27743105308243e535a2a2b"
-charon = "0.1.313"
-
-[[model]]
-rust = "crate::item::apply"
-lean = "inventory.item.apply"
-items = [
-  { rust = "crate::item::Event", hash = "sha256:964ee063eb3936dffabd5a1ea1e3a1958a7f7b402440b9280e6525fd98323d82" },
-  { rust = "crate::item::Item", hash = "sha256:40ffcf3009198f98d08a2370b71128b0ae31bec22d9c52f0f1748ae2d444e794" },
-  { rust = "crate::item::Kind", hash = "sha256:8f4fc8355fe8e321c17063db48bf7b164deddcb5885ded80da58716090bf8fb8" },
-  { rust = "crate::item::apply", hash = "sha256:5e8fd848abd5c4e0d1cfdc6cbde912a4e278c46711e06a4e21675226c86fc7ca" },
-]
-
-[[model.obligation]]
-label = "refines"
-spec = "items.apply"
-spec_block = "crate::spec::items"
-spec_hash = "sha256:e320599b5e0ec0213fc93d4bd370421c5f7e5a5ed57197d547ee76c7ba47e034"
-hash = "sha256:ec066fb1443c9a20ff4ec36d4bf746b93f2f6691f63f8533d0ff904bb0c822b2"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/Item.lean:6"
-
-[[model.obligation]]
-label = "same_id"
-spec = "items.same_id"
-spec_block = "crate::spec::items"
-spec_hash = "sha256:e320599b5e0ec0213fc93d4bd370421c5f7e5a5ed57197d547ee76c7ba47e034"
-hash = "sha256:b42cb052ccce5ca5df0d0c8d498bae14e445773fbee78e9d901b3d3f27d3f7b6"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/Item.lean:11"
-
-[[model]]
-rust = "crate::stock::quantity"
-lean = "inventory.stock.quantity"
-items = [
-  { rust = "crate::stock::quantity", hash = "sha256:adc8ce7a624e4ec744afe1824eae82144301eafb4edf0836d33a2fcb137c4cfb" },
-]
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "rust": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "",
+        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "proofs": ""
+      },
+      "functions": [
+        {
+          "id": "crate::item::apply",
+          "source": "src/item.rs",
+          "hash": "sha256:5e8fd848abd5c4e0d1cfdc6cbde912a4e278c46711e06a4e21675226c86fc7ca",
+          "model": "inventory.item.apply",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Item.lean",
+              "line": 6
+            },
+            {
+              "label": "same_id",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Item.lean",
+              "line": 11
+            }
+          ],
+          "data": {
+            "instances": [],
+            "items": [
+              {
+                "hash": "sha256:964ee063eb3936dffabd5a1ea1e3a1958a7f7b402440b9280e6525fd98323d82",
+                "rust": "crate::item::Event"
+              },
+              {
+                "hash": "sha256:40ffcf3009198f98d08a2370b71128b0ae31bec22d9c52f0f1748ae2d444e794",
+                "rust": "crate::item::Item"
+              },
+              {
+                "hash": "sha256:8f4fc8355fe8e321c17063db48bf7b164deddcb5885ded80da58716090bf8fb8",
+                "rust": "crate::item::Kind"
+              },
+              {
+                "hash": "sha256:5e8fd848abd5c4e0d1cfdc6cbde912a4e278c46711e06a4e21675226c86fc7ca",
+                "rust": "crate::item::apply"
+              }
+            ],
+            "specs": [
+              {
+                "hash": "sha256:a99677600ebcc174dafb6fa316672ad7025ac4115d117d84f4f9f430cad29fbb",
+                "label": "refines",
+                "spec": "items.apply",
+                "spec_block": "crate::spec::items",
+                "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
+              },
+              {
+                "hash": "sha256:1efe64e4f4c0d7cf7ffa9a4b86ae94ea7cf9a8ef7862857113a31bcbc2e1cdfa",
+                "label": "same_id",
+                "spec": "items.same_id",
+                "spec_block": "crate::spec::items",
+                "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
+              }
+            ]
+          }
+        },
+        {
+          "id": "crate::stock::quantity",
+          "source": "src/stock.rs",
+          "hash": "sha256:adc8ce7a624e4ec744afe1824eae82144301eafb4edf0836d33a2fcb137c4cfb",
+          "model": "inventory.stock.quantity",
+          "dependencies": [],
+          "obligations": [],
+          "data": {
+            "instances": [],
+            "items": [
+              {
+                "hash": "sha256:adc8ce7a624e4ec744afe1824eae82144301eafb4edf0836d33a2fcb137c4cfb",
+                "rust": "crate::stock::quantity"
+              }
+            ],
+            "specs": []
+          }
+        }
+      ]
+    }
+  }
+}

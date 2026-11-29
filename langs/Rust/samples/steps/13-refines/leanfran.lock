@@ -1,20 +1,50 @@
-version = 1
-aeneas = "c5eb4a28cef65e0aa27743105308243e535a2a2b"
-charon = "0.1.313"
-
-[[model]]
-rust = "crate::is_leap"
-lean = "step_13_refines.is_leap"
-items = [
-  { rust = "crate::is_leap", hash = "sha256:0f46c6f8e80162bbea969cb354e55cd226ec186a7e89855c7b2771cdf852184e" },
-]
-
-[[model.obligation]]
-label = "refines"
-spec = "calendar.leap"
-spec_block = "crate::spec::calendar"
-spec_hash = "sha256:4ef3c57c5ecd1dff3b2691bff5b27bda4cb24b3cbe72ff56324bd955dead96e4"
-hash = "sha256:c251197291901a6ff8b39b9f0e9158f50f325c17de840ff70e0afb2f17ef2124"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/IsLeap.lean:12"
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "rust": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "",
+        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "proofs": ""
+      },
+      "functions": [
+        {
+          "id": "crate::is_leap",
+          "source": "src/lib.rs",
+          "hash": "sha256:0f46c6f8e80162bbea969cb354e55cd226ec186a7e89855c7b2771cdf852184e",
+          "model": "step_13_refines.is_leap",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/IsLeap.lean",
+              "line": 12
+            }
+          ],
+          "data": {
+            "instances": [],
+            "items": [
+              {
+                "hash": "sha256:0f46c6f8e80162bbea969cb354e55cd226ec186a7e89855c7b2771cdf852184e",
+                "rust": "crate::is_leap"
+              }
+            ],
+            "specs": [
+              {
+                "hash": "sha256:2e4128562babb551b9c93e7b9343d94e6c3d1fa5526a23e10d694f03e6616b12",
+                "label": "refines",
+                "spec": "calendar.leap",
+                "spec_block": "crate::spec::calendar",
+                "spec_hash": "sha256:7acdda6237d28512b6e4d713ce8149da4c42d624719a75b16ef556b1e0ce67eb"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

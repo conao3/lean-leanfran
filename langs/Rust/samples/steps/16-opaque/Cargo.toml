@@ -3,7 +3,7 @@ name = "step-16-opaque"
 version = "0.1.0"
 edition = "2021"
 publish = false
-include = ["src/**", "build.rs", ".leanfran/cache/**", "lean/**", "leanfran.lock"]
+include = ["src/**", "build.rs", ".leanfran/rust/cache/**", "lean/**", "leanfran.lock"]
 
 [dependencies]
 leanfran = { path = "../../../crates/leanfran" }

@@ -229,26 +229,39 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
   let otherLanguages : Std.HashSet String := .ofList
     (backend.languages.filter (·.name != backend.lang) |>.flatMap (·.modules)).toList
+  let ownRoots : Std.HashSet String := .ofList (modelRoots.toList ++
+    ((backend.languages.filter (·.name == backend.lang)).flatMap (·.modules)).toList ++
+    scan.blocks.toList.filterMap (·.module.splitOn "." |>.head?))
+  let toolchainRoots := ["Init", "Std", "Lean", "Lake"]
+  let lock ← Sync.ofIO (readLock ctx.root ctx.lang)
+  let mixed := lock.languages.any (·.1 != ctx.lang)
   let partialScope := !scan.scope.contains "."
   let reaches := fun (mod : String) => Id.run do
     let mut pending := #[mod]
     let mut seen : Std.HashSet String := {}
     let mut found := #[]
     let mut foreign := false
-    let mut other := false
     while let some next := pending.back? do
       pending := pending.pop
       if seen.contains next then continue
       seen := seen.insert next
-      if ((next.splitOn ".").head?.any otherLanguages.contains) then other := true
       if outputs.contains next then found := found.push next
       else if ((next.splitOn ".").head?.any modelRoots.contains) then foreign := true
       pending := pending ++ (proofImports[next]?.getD #[])
-    return (found, foreign, other)
+    return (found, foreign, seen)
+  let reach := proofs.map fun (mod, _, _) => (mod, reaches mod)
+  let hasRoot := fun (seen : Std.HashSet String) (roots : Std.HashSet String) =>
+    seen.toList.any fun m => (m.splitOn ".").head?.any roots.contains
+  let ofOthers := reach.filter fun (_, _, _, seen) => hasRoot seen otherLanguages
+  let ofOthersOnly := fun (mod : String) (seen : Std.HashSet String) =>
+    if hasRoot seen otherLanguages then true
+    else if hasRoot seen ownRoots then false
+    else if reach.any (fun (_, _, _, s) => s.contains mod && hasRoot s ownRoots && !hasRoot s otherLanguages) then false
+    else ofOthers.any (fun (_, _, _, s) => s.contains mod) || (mixed && scan.require.isEmpty && seen.toList.any fun m =>
+      !proofImports.contains m && !(m.splitOn ".").head?.any toolchainRoots.contains)
   let mut failedSources := #[]
-  for (mod, _, text) in proofs do
-    let (targets, foreign, other) := reaches mod
-    if other || (partialScope && foreign) then continue
+  for ((mod, _, text), (_, targets, foreign, seen)) in proofs.zip reach do
+    if ofOthersOnly mod seen || (partialScope && foreign) then continue
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue
