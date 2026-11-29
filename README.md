@@ -151,7 +151,7 @@ Upgrade the compiler and the host package to the same release (a 0.15.0 compiler
 | Language | Run once | Commit |
 | --- | --- | --- |
 | Python | `leanfran --lang python sync --package <dir>` for each package, then `check` for a package with `@model` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
-| TypeScript | `leanfran --lang typescript sync --package <dir>`, then `check` for a package with `model(...)` functions | the deletion of `.leanfran/blocks.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
+| TypeScript | `leanfran --lang typescript sync`, then `check` for a package with `model(...)` functions | the deletion of `.leanfran/blocks.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | PHP | `leanfran --lang php sync`, then `check` for a project with `#[Model]` functions | the deletion of each output directory's `leanfran.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | Go | `leanfran --lang go sync`, then `check` for a module with `//leanfran:model` functions | the deletion of each package's `leanfran.json`, `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |
 | C | `leanfran --lang c sync`, then `check` for a project with `LF_MODEL` functions | `leanfran.manifest.json`, `.leanfran/.gitignore`, `leanfran.lock` |

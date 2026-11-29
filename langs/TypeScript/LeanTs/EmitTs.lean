@@ -1232,11 +1232,11 @@ def collectInitDecls (env : Environment) (mainName : Name)
       globals := globals.insert n
   return (roots, globals, initNames)
 
-/-- A generated module: its body (after the imports), the number of functions,
-    and the runtime functions it needs. -/
+/-- A generated module: its body (after the imports), the Lean names of its functions with
+    their identifiers, and the runtime functions it needs. -/
 structure Rendered where
   body : String
-  functions : Nat
+  functions : Array (Name × String)
   externs : Array String
   tsExterns : Array Decl := #[]
   subst : Std.HashMap Name Name := {}
@@ -1315,14 +1315,15 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
       live := live.insert n
       if let some p := byName[n]? then stack := stack ++ p.refs.toArray
   let mut body := ""
-  let mut functions := 0
   for p in pieces do
     if live.contains p.name then
-      functions := functions + 1
       body := body ++ (if exported.contains p.name then "export " ++ p.src else p.src) ++ "\n"
   for p in entry do
     body := body ++ p.src
   let externs := (required.fold (fun s x => s.insert x) st.syms).toArray.qsort (· < ·)
+  let functions := decls.filterMap fun d =>
+    if d matches .extern .. || initGlobals.contains d.name then none
+    else #[funRef d.name, tcRef d.name].find? live.contains |>.map (d.name, ·)
   return .ok { body, functions, externs, tsExterns, subst }
 
 end LeanTs

@@ -39,7 +39,7 @@ src/calc.ts:twice [refines]: axioms"
 scene base "$root/test/verify/app"
 rm -rf "$out/base/node_modules/leanfran" "$out/base/src/_lean" "$out/base/.leanfran" "$out/base/leanfran.lock" "$out/base/leanfran.manifest.json"
 ln -sfn ../../../.. "$out/base/node_modules/leanfran"
-rows="$(cd "$out/base" && "${lts[@]}" check --package . 2>"$out/base.stderr")"
+rows="$(cd "$out/base" && "${lts[@]}" check --dir . 2>"$out/base.stderr")"
 expect_rows "$rows" "$base_rows" "check"
 [[ "$(grep -c 'blocks checked and generated' "$out/base.stderr")" == 2 ]] || fail "the first check did not generate again once after the proved refines changed LeanTsCsimp"
 more_rows="src/more.ts:area [refines]: proved
@@ -69,17 +69,17 @@ snapshot() {
   (cd "$1" && find . -path ./node_modules -prune -o -path ./.leanfran/typescript -prune -o -type f -print0 | sort -z | xargs -0 sha256sum)
 }
 before="$(snapshot "$out/base")"
-(cd "$out/base" && "${lts[@]}" check --package . >/dev/null 2>"$out/base-again.stderr")
+(cd "$out/base" && "${lts[@]}" check --dir . >/dev/null 2>"$out/base-again.stderr")
 [[ "$(grep -c 'blocks checked and generated' "$out/base-again.stderr")" == 1 ]] || fail "a second check generated again"
 [[ "$(snapshot "$out/base")" == "$before" ]] || fail "a second check changed a file"
 
 set +e
-(cd "$out/base" && "${lts[@]}" check --package . --require proved >/dev/null 2>&1)
+(cd "$out/base" && "${lts[@]}" check --dir . --require proved >/dev/null 2>&1)
 code=$?
 set -e
 [[ $code -eq 1 ]] || fail "check --require proved exited with $code, expected 1"
 
-rows="$(cd "$out/base" && "${lts[@]}" status --package .)"
+rows="$(cd "$out/base" && "${lts[@]}" status --dir .)"
 expect_rows "$rows" "$base_rows" "status"
 
 grep -q '$s0.addOne(L.tsNumbers(' "$out/base/src/_lean/calc__spec.ts" || fail "the proved refines of addOne did not make succ call the TypeScript function"
@@ -91,7 +91,7 @@ got="$(cd "$out/base" && node --input-type=module -e 'const s = await import("./
 
 scene csimp-off "$out/base"
 sed -i 's/^  simp \[addOne, LeanTsEmbed.calc.spec.succ\]$/  sorry/' "$out/csimp-off/lean/Proofs/Calc.lean"
-(cd "$out/csimp-off" && "${lts[@]}" check --package . >/dev/null 2>&1)
+(cd "$out/csimp-off" && "${lts[@]}" check --dir . >/dev/null 2>&1)
 grep -q '$s0.addOne(' "$out/csimp-off/src/_lean/calc__spec.ts" && fail "a sorry refines still replaced the specification"
 grep -q '"sorry"' "$out/csimp-off/leanfran.lock" || fail "the lock of csimp-off has no sorry"
 
@@ -99,7 +99,7 @@ scene stale "$out/base"
 sed -i 's/  if (x > hi) return hi/  if (x >= hi) return hi/' "$out/stale/src/calc.ts"
 sed -i 's/^export function clamp/\/\/ moved down by a line\nexport function clamp/' "$out/stale/src/calc.ts"
 set +e
-rows="$(cd "$out/stale" && "${lts[@]}" status --package .)"
+rows="$(cd "$out/stale" && "${lts[@]}" status --dir .)"
 code=$?
 set -e
 [[ $code -eq 1 ]] || fail "status of a changed function exited with $code, expected 1"
@@ -114,7 +114,7 @@ src/calc.ts:twice [refines]: axioms" "status after a change"
 
 scene moved "$out/base"
 sed -i 's/^export function clamp/\/\/ a comment above the function\nexport function clamp/' "$out/moved/src/calc.ts"
-rows="$(cd "$out/moved" && "${lts[@]}" status --package .)"
+rows="$(cd "$out/moved" && "${lts[@]}" status --dir .)"
 expect_rows "$rows" "$base_rows" "status after moving a function"
 
 scene wrong-proof "$out/base"
@@ -128,7 +128,7 @@ theorem LeanTsModel.calc.sumTo.proof.returnsNat : LeanTsModel.calc.sumTo.obligat
   rfl
 EOF
 code=0
-rows="$(cd "$out/wrong-proof" && "${lts[@]}" check --package . 2>/dev/null)" || code=$?
+rows="$(cd "$out/wrong-proof" && "${lts[@]}" check --dir . 2>/dev/null)" || code=$?
 [[ $code -eq 1 ]] || fail "check with a failing proof exited with $code, expected 1"
 expect_rows "$rows" "src/calc.ts:addOne [refines]: proved
 src/calc.ts:clamp [inRange]: proved
@@ -139,7 +139,7 @@ src/calc.ts:sumTo [refines]: sorry
 src/calc.ts:sumTo [returnsNat]: failed
 src/calc.ts:twice [refines]: axioms" "check with a wrong statement and a failing proof"
 code=0
-again="$(cd "$out/wrong-proof" && "${lts[@]}" status --package .)" || code=$?
+again="$(cd "$out/wrong-proof" && "${lts[@]}" status --dir .)" || code=$?
 [[ $code -eq 1 ]] || fail "status with a failed obligation exited with $code, expected 1"
 [[ "$again" == "$rows" ]] || fail "status printed other states than check: $again"
 
@@ -153,7 +153,7 @@ export function loose(x: number): boolean {
 model(loose, { ensures: { nonneg: spec.nonneg } })
 EOF
 set +e
-msg="$(cd "$out/outside" && "${lts[@]}" check --package . 2>&1 >/dev/null)"
+msg="$(cd "$out/outside" && "${lts[@]}" check --dir . 2>&1 >/dev/null)"
 code=$?
 set -e
 [[ $code -eq 1 ]] || fail "check of a function outside the subset exited with $code, expected 1"

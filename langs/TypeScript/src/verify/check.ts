@@ -502,7 +502,7 @@ export function typeResolver(
         throw new TranslateError(
           `${src.where(at)}: ${exportName} is not a type generated from ${b.name}`,
         )
-      const names = new Map(summary.types.map((t) => [t.typescript, t.lean]))
+      const names = new Map(summary.types.map((t) => [t.name, t.lean]))
       return descType(d, names, new Set())
     },
     model(name, at) {
@@ -535,7 +535,7 @@ function specName(
   summaries: ReadonlyMap<string, Summary>,
 ): SpecName {
   const b = specBlock(pkg, src, ref)
-  const p = summaries.get(b.outFile)?.public.find((x) => x.typescript === ref.exportName)
+  const p = summaries.get(b.outFile)?.public.find((x) => x.name === ref.exportName)
   if (p === undefined)
     throw new ProjectError(
       `${src.where(ref.at)}: ${ref.exportName} is not a public function of the block ${b.name}`,

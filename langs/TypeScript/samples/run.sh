@@ -2,11 +2,11 @@
 set -euo pipefail
 dir=$(cd "$1" && pwd)
 cd "$dir"
-lts=("${LEANFRAN_CLI:-leanfran}" --lang typescript)
+leanfran="${LEANFRAN_CLI:-leanfran}"
 if [ -f lean/lakefile.toml ]; then
-  "${lts[@]}" generate --lake-dir lean --output-dir src/_lean > sync.log 2>&1 || { cat sync.log; exit 1; }
+  "$leanfran" generate > sync.log 2>&1 || { cat sync.log; exit 1; }
 else
-  "${lts[@]}" sync --package . > sync.log 2>&1 || { cat sync.log; exit 1; }
+  "$leanfran" --lang typescript sync > sync.log 2>&1 || { cat sync.log; exit 1; }
 fi
 node src/main.ts > out.txt 2> err.txt || { cat err.txt; exit 1; }
 diff -u expected.txt out.txt

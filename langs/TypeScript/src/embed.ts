@@ -160,22 +160,22 @@ function compiler(proc: NodeJS.Process): string | undefined {
 }
 
 function autoSync(proc: NodeJS.Process, name: string, entries: readonly BlockEntry[]): boolean {
-  if (proc.env["LEANFRAN_TS_AUTO_SYNC"] !== "1") return false
+  if (proc.env["LEANFRAN_AUTO_SYNC"] !== "1") return false
   const root = packageRoot(proc, entries)
   const cli = compiler(proc)
   if (cli === undefined)
     throw new LeanBlockStale(
-      "leanfran: LEANFRAN_TS_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)",
+      "leanfran: LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)",
     )
   const r = proc
     .getBuiltinModule("node:child_process")
-    .spawnSync(cli, ["--lang", "typescript", "sync", "--package", root], {
+    .spawnSync(cli, ["--lang", "typescript", "sync", "--dir", root], {
       stdio: "inherit",
-      env: { ...proc.env, LEANFRAN_TS_AUTO_SYNC: "0" },
+      env: { ...proc.env, LEANFRAN_AUTO_SYNC: "0" },
     })
   if (r.status !== 0)
     throw new LeanBlockStale(
-      `leanfran: \`leanfran --lang typescript sync --package ${root}\` failed (exit ${r.status})`,
+      `leanfran: \`leanfran --lang typescript sync --dir ${root}\` failed (exit ${r.status})`,
     )
   proc.stderr.write(
     `leanfran: regenerated the Lean block ${JSON.stringify(name)} of ${root}; the generated module takes effect when the program starts again\n`,
@@ -243,6 +243,6 @@ export function lean(name: string, source: string, options?: LeanBlockOptions): 
         ? "the leanfran settings of its package.json changed since `leanfran --lang typescript sync` generated it"
         : "it has changed since `leanfran --lang typescript sync` generated it"
   throw new LeanBlockStale(
-    `the Lean block ${JSON.stringify(name)} is stale (${where}); run \`leanfran --lang typescript sync\` (or set LEANFRAN_TS_AUTO_SYNC=1)`,
+    `the Lean block ${JSON.stringify(name)} is stale (${where}); run \`leanfran --lang typescript sync\` (or set LEANFRAN_AUTO_SYNC=1)`,
   )
 }

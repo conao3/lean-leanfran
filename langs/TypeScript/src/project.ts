@@ -303,7 +303,7 @@ export function packageModels(pkg: Package): Map<string[], string> {
 
 export interface Named {
   readonly lean: string
-  readonly typescript: string
+  readonly name: string
 }
 
 export interface Summary {
@@ -314,8 +314,8 @@ export interface Summary {
 export function named(v: unknown): Named[] {
   if (!Array.isArray(v)) return []
   return v.flatMap((x: unknown) =>
-    isRecord(x) && typeof x["lean"] === "string" && typeof x["typescript"] === "string"
-      ? [{ lean: x["lean"], typescript: x["typescript"] }]
+    isRecord(x) && typeof x["lean"] === "string" && typeof x["name"] === "string"
+      ? [{ lean: x["lean"], name: x["name"] }]
       : [],
   )
 }

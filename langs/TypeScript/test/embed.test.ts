@@ -33,7 +33,7 @@ function run(cmd: string, args: readonly string[], cwd: string, env: NodeJS.Proc
   const r = spawnSync(cmd, args, {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, LEANFRAN_CLI: undefined, LEANFRAN_TS_AUTO_SYNC: "0", ...env },
+    env: { ...process.env, LEANFRAN_CLI: undefined, LEANFRAN_AUTO_SYNC: "0", ...env },
   })
   if (r.error !== undefined) throw r.error
   return { status: r.status ?? -1, stdout: r.stdout, stderr: r.stderr }
@@ -63,7 +63,7 @@ function copyProject(from: string, name: string): string {
 }
 
 function sync(dir: string): Run {
-  return leanTs(["sync", "--package", dir])
+  return leanTs(["sync", "--dir", dir])
 }
 
 function nodeEval(dir: string, code: string, env: NodeJS.ProcessEnv = {}): Run {
@@ -142,7 +142,7 @@ beforeAll(() => {
     if (found !== "") symlinkSync(found, join(NODE_ONLY, cmd))
   }
   app = copyProject(FIXTURE, "app")
-  appSync = leanTs(["sync", "--package", app], ROOT, { LEANFRAN_CLI: "unused" })
+  appSync = leanTs(["sync", "--dir", app], ROOT, { LEANFRAN_CLI: "unused" })
 }, TIMEOUT)
 
 describe("leanfran --lang typescript sync", () => {
@@ -172,6 +172,20 @@ describe("leanfran --lang typescript sync", () => {
     expect(report).toContain('import * as $x0 from "./geometry__geometry.ts"')
     expect(report).toContain("export function boxArea(b: $x0.Box): bigint")
   })
+
+  test(
+    "a block can list the block it uses twice",
+    () => {
+      const dir = copyProject(FIXTURE, "use-twice")
+      edit(
+        join(dir, "src/report.ts"),
+        'uses: ["./geometry.ts:geometry"]',
+        'uses: ["./geometry.ts:geometry", "./geometry.ts:geometry"]',
+      )
+      expect(sync(dir).status).toBe(0)
+    },
+    TIMEOUT,
+  )
 
   test("a model becomes a Lean structure whose constraints are proof fields", () => {
     const models = readFileSync(
@@ -277,7 +291,7 @@ describe("leanfran --lang typescript sync", () => {
     const r = sync(dir)
     expect(r.status).toBe(254)
     expect(r.stderr).toContain(
-      `${join(dir, "src/arith.ts")}:6:3: the Lean source of lean(...) must be a template literal`,
+      `${join(dir, "src/arith.ts")}:6:3: error: the Lean source of lean(...) must be a template literal`,
     )
   })
 
@@ -303,16 +317,16 @@ describe("stale blocks", () => {
       const r = nodeEval(dir, 'await import("./src/arith.ts")')
       expect(r.status).not.toBe(0)
       expect(r.stderr).toContain('LeanBlockStale: the Lean block "arith" is stale')
-      const s = leanTs(["status", "--package", dir], ROOT, { PATH: NODE_ONLY })
+      const s = leanTs(["status", "--dir", dir], ROOT, { PATH: NODE_ONLY })
       expect(s.stdout).toBe("src/arith.ts:arith: stale\n")
       expect(s.status).toBe(1)
-      expect(leanTs(["status", "--package", app], ROOT, { PATH: NODE_ONLY }).status).toBe(0)
+      expect(leanTs(["status", "--dir", app], ROOT, { PATH: NODE_ONLY }).status).toBe(0)
     },
     TIMEOUT,
   )
 
   test(
-    "LEANFRAN_TS_AUTO_SYNC=1 runs sync and the next start uses the new module",
+    "LEANFRAN_AUTO_SYNC=1 runs sync and the next start uses the new module",
     () => {
       const dir = copyProject(app, "auto-sync")
       edit(join(dir, "src/arith.ts"), "xs.foldl (· + ·) 0", "xs.foldl (· + ·) 100")
@@ -320,7 +334,7 @@ describe("stale blocks", () => {
         'const a = await import("./src/_lean/arith.ts"); await import("./src/arith.ts"); console.log(String(a.sum([1n])))'
       const first = nodeEval(dir, code, {
         PATH: [dirname(LEANFRAN_CLI), process.env["PATH"]].join(delimiter),
-        LEANFRAN_TS_AUTO_SYNC: "1",
+        LEANFRAN_AUTO_SYNC: "1",
       })
       expect(first.stderr).toContain('leanfran: regenerated the Lean block "arith"')
       expect(first.stdout).toBe("1\n")
@@ -348,15 +362,15 @@ describe("stale blocks", () => {
       expect(ok.stdout).toBe("5 true\n")
       expect(ok.status).toBe(0)
       edit(join(dir, "src/schemas.ts"), "schema(1)", "schema(2)")
-      expect(leanTs(["status", "--package", dir]).stdout).toContain("src/priced.ts:priced: stale")
+      expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/priced.ts:priced: stale")
       const stale = nodeEval(dir, 'await import("./src/priced.ts")')
       expect(stale.stderr).toContain('LeanBlockStale: the Lean block "priced" is stale')
       edit(join(dir, "src/schemas.ts"), "schema(2)", "schema(1)")
       edit(join(dir, "src/priced.ts"), 'tagKey: "kind"', 'tagKey: "type"')
-      expect(leanTs(["status", "--package", dir]).stdout).toContain("src/priced.ts:priced: stale")
+      expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/priced.ts:priced: stale")
       edit(join(dir, "src/priced.ts"), 'tagKey: "type"', 'tagKey: "kind"')
       const pkg = join(dir, "package.json")
-      expect(leanTs(["status", "--package", dir]).status).toBe(0)
+      expect(leanTs(["status", "--dir", dir]).status).toBe(0)
       writeFileSync(
         pkg,
         JSON.stringify({
@@ -364,7 +378,7 @@ describe("stale blocks", () => {
           leanfran: { option: "undefined" },
         }),
       )
-      expect(leanTs(["status", "--package", dir]).stdout).toContain("src/arith.ts:arith: stale")
+      expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/arith.ts:arith: stale")
       const pkgStale = nodeEval(dir, 'await import("./src/arith.ts")')
       expect(pkgStale.stderr).toContain(
         'LeanBlockStale: the Lean block "arith" is stale (the leanfran settings of its package.json changed since `leanfran --lang typescript sync` generated it)',
@@ -390,12 +404,12 @@ describe("without Lean", () => {
   })
 })
 
-describe("leanfran --lang typescript generate", () => {
+describe("leanfran generate", () => {
   test(
     "emits a TypeScript module per module of a lake project",
     () => {
       const dir = copyProject(join(ROOT, "test/project"), "project")
-      const r = leanTs(["generate", "--lake-dir", ".", "--output-dir", "ts"], dir)
+      const r = run(LEANFRAN_CLI, ["generate"], dir)
       expect(r.status).toBe(0)
       expect(readdirSync(join(dir, "ts/Tally")).toSorted()).toEqual(["Basic.ts", "Format.ts"])
       const out = nodeEval(
@@ -439,30 +453,29 @@ describe("versions", () => {
       `#!/bin/sh\n${variable}=0.0.0 exec ${JSON.stringify(process.execPath)} "$@"\n`,
       { mode: 0o755 },
     )
-    const r = leanTs(["status", "--package", app], ROOT, {
+    const r = leanTs(["status", "--dir", app], ROOT, {
       PATH: [bin, NODE_ONLY].join(delimiter),
     })
-    expect(r.stderr).toContain(`compiler ${name} "0.0.0", expected `)
+    expect(r.stderr).toContain(`leanfran: compiler ${name} "0.0.0", expected `)
     expect(r.status).toBe(255)
   })
 
-  test("leanfran --version is the package version", () => {
-    const pkg: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))
-    expect(leanTs(["--version"]).stdout).toBe(`${String(Reflect.get(Object(pkg), "version"))}\n`)
+  test("leanfran --version prints the package version and the Lean version", () => {
+    expect(leanTs(["--version"]).stdout).toBe(`leanfran ${RELEASE} (Lean ${LEAN_VERSION})\n`)
   })
 })
 
 describe("cli parameters", () => {
-  test("sync without --package exits with 252", () => {
-    const r = leanTs(["sync"])
-    expect(r.status).toBe(252)
-    expect(r.stderr).toContain("--package is required")
+  test("status without --dir reads the package of the working directory", () => {
+    const r = leanTs(["status"], app)
+    expect(r.stderr).toBe("")
+    expect(r.status).toBe(0)
   })
 
   test("sync without the project's npm package exits with an installation hint", () => {
     const dir = join(OUT, "missing-package")
     mkdirSync(dir, { recursive: true })
-    const r = leanTs(["sync", "--package", dir])
+    const r = leanTs(["sync", "--dir", dir])
     expect(r.status).toBe(255)
     expect(r.stderr).toContain("npm install leanfran")
   })
@@ -472,7 +485,7 @@ describe("cli parameters", () => {
     mkdirSync(join(dir, "node_modules/leanfran/dist"), { recursive: true })
     writeFileSync(join(dir, "node_modules/leanfran/package.json"), '{"version": "0.0.0"}\n')
     writeFileSync(join(dir, "node_modules/leanfran/dist/cli.js"), "process.exit(2)\n")
-    const r = leanTs(["sync", "--package", dir])
+    const r = leanTs(["sync", "--dir", dir])
     expect(r.status).toBe(255)
     expect(r.stderr).toBe(
       `leanfran: the npm package leanfran 0.0.0 is installed, but this compiler is ${RELEASE}; install the package of this compiler's release with \`npm install leanfran@${RELEASE}\`\n`,
@@ -496,6 +509,6 @@ describe("cli parameters", () => {
     writeFileSync(f, '[{"module": "X"}]')
     const r = run(LEANFRAN_CLI, ["--lang", "typescript", "module", "generate", "--batch", f], ROOT)
     expect(r.status).toBe(252)
-    expect(r.stderr).toContain("invalid --batch file")
+    expect(r.stderr).toBe(`leanfran: ${f}: job 1: 'output_file' is required\n`)
   })
 })

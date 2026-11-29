@@ -24,13 +24,62 @@ import {
 import { posixRelative, ProjectError } from "./scan.ts"
 import { scanFunctions, translatePackage } from "./verify/check.ts"
 
-const USAGE = `usage: leanfran-typescript scan --root <root> --dir <dir>
-       leanfran-typescript translate --root <root>
+const PLACE = "node node_modules/leanfran/dist/cli.js"
+
+const EXIT_CODES =
+  "exit codes: 0 success, 1 out-of-date output or unmet obligations (status, check), 252 invalid parameters, 254 input that cannot be converted, 255 other errors"
+
+const COMMANDS = {
+  scan: "Print the Lean blocks and the model(...) functions of the package.",
+  translate: "Print the Lean modules of the model(...) functions of the package.",
+} as const
+
+type Command = keyof typeof COMMANDS
+
+const USAGE = `usage: ${PLACE} <command> [options]
+
+commands:
+${Object.entries(COMMANDS)
+  .map(([name, summary]) => `  ${name}\n      ${summary}\n`)
+  .join("")}
 Run leanfran --lang typescript sync, check or status in the package; the compiler starts these commands.
+
+\`${PLACE} <command> --help\` prints the options of a command.
+
+${EXIT_CODES}
 `
+
+function commandUsage(command: Command): string {
+  return `usage: ${PLACE} ${command} [options]
+
+${COMMANDS[command]}
+
+options:
+  --help, -h
+      Print this help.
+
+The standard input is a JSON object with the directory of the package as "root".
+
+${EXIT_CODES}
+`
+}
 
 function log(line: string): void {
   process.stderr.write(line.endsWith("\n") ? line : `${line}\n`)
+}
+
+function message(text: string): void {
+  log(`leanfran: ${text}`)
+}
+
+function usageError(place: string, text: string): number {
+  message(text)
+  message(`see '${place} --help'`)
+  return 252
+}
+
+function isHelp(arg: string): boolean {
+  return arg === "--help" || arg === "-h"
 }
 
 function packageVersion(): string {
@@ -65,15 +114,11 @@ function checkVersions(): boolean {
   for (const [name, variable, want, fix] of checks) {
     const got = process.env[variable]
     if (got === undefined || got === "") {
-      log(
-        "leanfran-typescript: run leanfran --lang typescript sync, check or status in the package",
-      )
+      message("run leanfran --lang typescript sync, check or status in the package")
       return false
     }
     if (got !== want) {
-      log(
-        `leanfran-typescript: compiler ${name} ${JSON.stringify(got)}, expected ${want}; ${fix}, or ${install}`,
-      )
+      message(`compiler ${name} ${JSON.stringify(got)}, expected ${want}; ${fix}, or ${install}`)
       return false
     }
   }
@@ -235,12 +280,11 @@ function strayFiles(pkg: Package, expected: ReadonlySet<string>): string[] {
 
 function jobOf(pkg: Package, b: Block): Json {
   return {
-    module: b.leanModule.join("."),
     namespace: b.leanModule.join("."),
-    type_modules: b.uses.map((u) => {
-      const used = resolveUse(pkg, b, u)
-      return { namespace: used.leanModule.join("."), module: specifier(b.outFile, used.outFile) }
-    }),
+    type_modules: [...new Set(b.uses.map((u) => resolveUse(pkg, b, u)))].map((used) => ({
+      namespace: used.leanModule.join("."),
+      target: specifier(b.outFile, used.outFile),
+    })),
     model_modules: b.models.map((m) => ({
       namespace: [...modelsModule(b), m.name].join("."),
       key: `${b.fnv}:${m.name}`,
@@ -250,11 +294,11 @@ function jobOf(pkg: Package, b: Block): Json {
     tag_key: b.settings["tagKey"] ?? "ctor",
     option: b.settings["option"] ?? "null",
     block: { name: b.name, module: b.module, fnv: b.fnv },
-    ts_root: `${posixRelative(dirname(b.outFile), pkg.root)}/`,
+    path: `${posixRelative(dirname(b.outFile), pkg.root)}/`,
   }
 }
 
-async function scan(root: string): Promise<unknown> {
+async function scan({ root }: Input): Promise<unknown> {
   placeholderHooks(root)
   const pkg = await readPackage(root)
   const outputs = outputsOf(pkg.blocks)
@@ -324,9 +368,29 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8")
 }
 
-async function translate(root: string): Promise<unknown> {
-  const input: unknown = JSON.parse(await readStdin())
-  const given = isRecord(input) ? input["blocks"] : undefined
+interface Input {
+  readonly root: string
+  readonly blocks: unknown
+}
+
+async function readInput(command: Command): Promise<Input> {
+  const fail = (text: string): never => {
+    throw new ProjectError(`the input of ${command} ${text}`, 252)
+  }
+  const text = await readStdin()
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch (e) {
+    return fail(`is not JSON: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  const root = isRecord(value) ? value["root"] : undefined
+  if (!isRecord(value) || typeof root !== "string")
+    return fail('must be an object with the string "root"')
+  return { root, blocks: value["blocks"] }
+}
+
+async function translate({ root, blocks: given }: Input): Promise<unknown> {
   placeholderHooks(root)
   const pkg = await readPackage(root)
   const summaries = new Map<string, Summary>()
@@ -344,30 +408,48 @@ async function translate(root: string): Promise<unknown> {
   return { format: 1, ...t }
 }
 
-function option(args: readonly string[], name: string): string | undefined {
-  const i = args.indexOf(name)
-  const v = i < 0 ? undefined : args[i + 1]
-  return v === undefined || v.startsWith("--") ? undefined : v
+function report(e: unknown): void {
+  const text = e instanceof Error ? e.message : String(e)
+  const located = /^((?:(?!: ).)+?:\d+:\d+): ([\s\S]*)$/u.exec(text)
+  if (e instanceof ProjectError && located !== null)
+    log(`${located[1] ?? ""}: error: ${located[2] ?? ""}`)
+  else message(text)
 }
 
 const COMPILER_COMMANDS = ["sync", "check", "status", "generate"]
 
+function isCommand(name: string): name is Command {
+  return Object.hasOwn(COMMANDS, name)
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv
-  if (command !== undefined && COMPILER_COMMANDS.includes(command)) {
-    const release = packageVersion()
-    log(
-      `leanfran: the leanfran compiler that ran this package is older than the npm package leanfran ${release}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v${release}#leanfran'`,
-    )
-    return 255
-  }
-  const root = option(rest, "--root")
-  if ((command !== "scan" && command !== "translate") || root === undefined) {
+  if (command === undefined) {
     process.stderr.write(USAGE)
     return 252
   }
+  if (COMPILER_COMMANDS.includes(command)) {
+    const release = packageVersion()
+    message(
+      `the leanfran compiler that ran this package is older than the npm package leanfran ${release}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v${release}#leanfran'`,
+    )
+    return 255
+  }
+  if (isHelp(command)) {
+    process.stdout.write(USAGE)
+    return 0
+  }
+  if (!isCommand(command)) return usageError(PLACE, `unknown command '${command}'`)
+  if (rest.some(isHelp)) {
+    process.stdout.write(commandUsage(command))
+    return 0
+  }
   if (!checkVersions()) return 255
-  const result = command === "scan" ? await scan(root) : await translate(root)
+  const unknown = rest[0]
+  if (unknown !== undefined)
+    return usageError(`${PLACE} ${command}`, `unknown option '${unknown}' for ${command}`)
+  const input = await readInput(command)
+  const result = command === "scan" ? await scan(input) : await translate(input)
   process.stdout.write(`${JSON.stringify(result)}\n`)
   return 0
 }
@@ -375,6 +457,6 @@ async function main(argv: readonly string[]): Promise<number> {
 try {
   process.exitCode = await main(process.argv.slice(2))
 } catch (e) {
-  log(e instanceof Error ? e.message : String(e))
+  report(e)
   process.exitCode = e instanceof ProjectError ? e.code : 255
 }

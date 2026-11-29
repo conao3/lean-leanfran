@@ -1,0 +1,5 @@
+[[generate]]
+lang = "typescript"
+lake-dir = "."
+out-dir = "ts"
+modules = ["Tally.*"]

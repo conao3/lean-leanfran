@@ -1,0 +1,87 @@
+# leanfran --lang typescript. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang typescript <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang typescript <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang typescript <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	help	stderr	252	leanfran: unknown command 'help'
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module	stderr	252	leanfran: unknown command 'module'
+leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
+leanfran	generate	stderr	252	leanfran: unknown command 'generate'
+leanfran	project generate	stderr	252	leanfran: unknown command 'project'
+leanfran	sync --help	stdout	0	usage: leanfran --lang typescript sync [options]
+leanfran	sync -h	stdout	0	usage: leanfran --lang typescript sync [options]
+leanfran	sync --bogus	stderr	252	leanfran: unknown option '--bogus' for sync
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: {any}
+leanfran	check --help	stdout	0	usage: leanfran --lang typescript check [options]
+leanfran	check -h	stdout	0	usage: leanfran --lang typescript check [options]
+leanfran	check --bogus	stderr	252	leanfran: unknown option '--bogus' for check
+leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: {any}
+leanfran	status --help	stdout	0	usage: leanfran --lang typescript status [options]
+leanfran	status -h	stdout	0	usage: leanfran --lang typescript status [options]
+leanfran	status --bogus	stderr	252	leanfran: unknown option '--bogus' for status
+leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: {any}
+leanfran	sync --require proved	stderr	252	leanfran: unknown option '--require' for sync
+leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --verbose	stderr	252	leanfran: unknown option '--verbose' for status
+leanfran	module generate --help	stdout	0	usage: leanfran --lang typescript module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang typescript module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
+leanfran	module generate extra	stderr	252	leanfran: unknown option 'extra' for module generate
+leanfran	module generate --lake-dir .	stderr	252	leanfran: unknown option '--lake-dir' for module generate
+leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
+leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: duplicate option '--module-name'
+leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name A --option none	stderr	252	leanfran: expected '--option null|undefined', got '--option none'
+leanfran	module generate --module-name A --tag-key a-b	stderr	252	leanfran: '--tag-key' must be a JavaScript identifier, got 'a-b'
+leanfran	module generate --module-name A --type-module B	stderr	252	leanfran: expected '--type-module <Name>=<target>', got '--type-module B'
+leanfran	module generate --module-name A --model-module B	stderr	252	leanfran: expected '--model-module <Name>=<target>', got '--model-module B'
+leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
+leanfran	module generate --batch a.json --ts-root ./	stderr	252	leanfran: '--ts-root' cannot be used with '--batch'
+leanfran	module generate --batch a.json --tag-key kind	stderr	252	leanfran: '--tag-key' cannot be used with '--batch'
+leanfran	module generate --batch missing.json	stderr	254	leanfran: {any}
+leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang typescript obligations check [options]
+leanfran	obligations check -h	stdout	0	usage: leanfran --lang typescript obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: {any}
+host		stderr	252	usage: node node_modules/leanfran/dist/cli.js <command> [options]
+host	--help	stdout	0	usage: node node_modules/leanfran/dist/cli.js <command> [options]
+host	-h	stdout	0	usage: node node_modules/leanfran/dist/cli.js <command> [options]
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	255	leanfran: the leanfran compiler that ran this package is older than the npm package leanfran {version}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{version}#leanfran'
+host	check	stderr	255	leanfran: the leanfran compiler that ran this package is older than the npm package leanfran {version}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{version}#leanfran'
+host	status	stderr	255	leanfran: the leanfran compiler that ran this package is older than the npm package leanfran {version}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{version}#leanfran'
+host	generate	stderr	255	leanfran: the leanfran compiler that ran this package is older than the npm package leanfran {version}; install the compiler of this release with nix profile install 'github:conao3/lean-leanfran/v{version}#leanfran'
+host	scan --help	stdout	0	usage: node node_modules/leanfran/dist/cli.js scan [options]
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {any}
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	254	leanfran: no package.json in {any}	{"format":1,"root":"."}
+host	translate --help	stdout	0	usage: node node_modules/leanfran/dist/cli.js translate [options]
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang typescript sync, check or status in the package
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {any}
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	254	leanfran: no package.json in {any}	{"format":1,"root":"."}
