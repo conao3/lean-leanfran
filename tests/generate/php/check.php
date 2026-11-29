@@ -9,7 +9,6 @@ use GenerateTest\External\Settings\Level;
 use GenerateTest\Generated\Area\Area;
 use GenerateTest\Generated\Area\Shapes_PacketShapesStatus;
 use GenerateTest\Generated\Choice\Flag;
-use GenerateTest\Generated\Same\Same;
 use GenerateTest\Generated\Inheritance\Sample;
 use GenerateTest\Generated\Models\Area_Seed;
 use GenerateTest\Generated\Models\Counter;
@@ -20,6 +19,7 @@ use GenerateTest\Generated\Nested\Nested;
 use GenerateTest\Generated\Report\Line;
 use GenerateTest\Generated\Report\Report;
 use GenerateTest\Generated\Report\Shapes_PacketBool;
+use GenerateTest\Generated\Same\Same;
 
 $loader = require $argv[1];
 $loader->addPsr4('GenerateTest\\External\\', __DIR__ . '/external');
