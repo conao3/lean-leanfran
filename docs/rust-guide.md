@@ -546,7 +546,7 @@ crate::max_u32 [refines]: mismatch (seed 1, run 0)
   expected: 1, got: 0
 ```
 
-For `ensures`, the first line is `crate::max_u32 [bound]: maxBound does not hold (seed 1,
+For `ensures`, the first line is `crate::max_u32 [bound]: max_bound does not hold (seed 1,
 run 0)`, with the name of the spec in its `lean!` block, and the last one `result: 0`. The value of a
 function that panics is `failed: panic: <message>`. When the spec panics, the first line says
 `the spec failed` and the last one `error: panic: <message>`. A label `opaque` is the test of a `#[leanfran::opaque]`
