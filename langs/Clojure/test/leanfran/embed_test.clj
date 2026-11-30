@@ -112,6 +112,41 @@
       (t/is (not (.exists (.getParentFile generated)))))))
 
 
+(defn- run-with-lean
+  [dir]
+  (let [{:keys [exit out err]} (sh/sh "clojure" "-M" "-m" "app.core" :dir (str dir))]
+    (t/is (zero? exit) err)
+    out))
+
+
+(t/deftest deflean-generates-what-sync-did-not
+  (let [dir (project "embed-mixed")
+        late (str (str/replace (sum "+") "[leanfran.core :as lean]" "[leanfran.core :as lean] [leanfran.typed :as lt]")
+                  "(lt/defn twice [n Nat] Nat (* 2 n))\n\n"
+                  "(lean/deflean late {:uses [app.base-types/types sums]}\n"
+                  "  (clojure twice)\n"
+                  "  (def twice-sum [p Point] Nat (twice (sum p))))\n\n"
+                  "(defn -main [& _] (prn (sum {:x 3 :y 4}) (twice-sum {:x 3 :y 4})))\n")
+        fresh (fn [] (t/is (= [0 ""] ((juxt :exit :out) (leanfran dir "status")))))]
+    (sync! dir)
+    (t/testing "an edited block that uses a block of sync"
+      (write! dir "src/app/core.clj" (sum "*"))
+      (t/is (= "12 {:x 0, :y 0}\n" (run-with-lean dir))))
+    (t/testing "an edited block, and the block of sync that uses it"
+      (write! dir "src/app/base_types.clj" (str/replace base "{:x 0 :y 0}" "{:x 1 :y 0}"))
+      (t/is (= "12 {:x 1, :y 0}\n" (run-with-lean dir))))
+    (t/testing "a block with translated functions that uses blocks of sync, in one workspace"
+      (write! dir "src/app/core.clj" late)
+      (dotimes [_ 2]
+        (sync! dir)
+        (fresh)
+        (t/is (= "7 14\n" (run-with-lean dir)))
+        (fresh))
+      (run! io/delete-file (reverse (file-seq (io/file dir ".leanfran"))))
+      (t/is (= "7 14\n" (run-with-lean dir)))
+      (t/is (= ["sums.clj"] (vec (.list (io/file dir "src/app/core/_lean"))))))))
+
+
 (t/deftest sync-reports-the-positions-of-lean
   (let [dir (project "embed-errors")
         failure (fn [text]
@@ -160,6 +195,8 @@
       (t/is (str/starts-with? err "leanfran: io.github.conao3/leanfran of an earlier release is installed, but this compiler is ")))
     (write! dir "old/leanfran/cli.clj" "(def version\n  \"The release.\"\n  \"0.0.1\")\n")
     (t/is (str/starts-with? (second (failure)) "leanfran: io.github.conao3/leanfran 0.0.1 is installed, but this compiler is "))
+    (write! dir "deps.edn" "{:paths [\"src\" \"m2/io/github/conao3/leanfran/0.0.2/leanfran-0.0.2.jar\"]}\n")
+    (t/is (str/starts-with? (second (failure)) "leanfran: io.github.conao3/leanfran 0.0.2 is installed, but this compiler is "))
     (io/delete-file (io/file dir "deps.edn"))
     (t/is (= [254 (str "leanfran: no deps.edn in " dir "\n")] (failure)))))
 
