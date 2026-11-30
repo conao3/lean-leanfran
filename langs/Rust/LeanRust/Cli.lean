@@ -173,7 +173,7 @@ def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Leanfran.Module.command moduleGenerate, obligationsCheck] }
+  commands := #[Leanfran.Module.command moduleGenerate, obligationsCheck, Check.theoremsCommand "rust" policy] }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

@@ -7,7 +7,7 @@ fresh() {
     local printed
     "$@"
     printed=$("$@" --output json)
-    [[ $printed == '{"blocks":[],"functions":[]}' ]] || { echo "test-status.sh: $*: $printed" >&2; return 1; }
+    [[ $printed == '{"blocks":[],"functions":[],"theorems":[]}' ]] || { echo "test-status.sh: $*: $printed" >&2; return 1; }
 }
 (cd "$root/langs/Python/samples/roman-numerals" && fresh uv run --project ../.. "$compiler" --lang python status)
 (cd "$root/langs/TypeScript" && pnpm install --frozen-lockfile && node node_modules/vite-plus/bin/vp pack)

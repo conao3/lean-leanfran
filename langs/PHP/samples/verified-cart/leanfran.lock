@@ -9,6 +9,14 @@
         "host": "cf7912265c8cb791168249b8863defd2265a481a097e0244d1aab2da6a436bf1",
         "proofs": "76cd4edd77a5fc426df6a6ec0d6f44a8c5ee4a5c52b8c839a84c5f25dd2078c8"
       },
+      "blocks": [
+        {
+          "name": "App\\Cart",
+          "source": "src/Cart.php",
+          "hash": "34c62b1acc15f730ab46ea98c2239d451e61d45a789064815da4e73c1bc70ce1"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "App\\Cart\\total",

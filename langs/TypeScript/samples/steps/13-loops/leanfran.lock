@@ -9,6 +9,14 @@
         "host": "",
         "proofs": "11c5e7d644fef9374cb172c5de981b3917745a54cdc46752ea64e1c1d2ac049d"
       },
+      "blocks": [
+        {
+          "name": "src/sums.ts:spec",
+          "source": "src/sums.ts",
+          "hash": "2889e11c301bc377ead972bd67474987b18787277cfab20114a408c63921e8a0"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/sums.ts:sumAbs",

@@ -197,74 +197,127 @@ def command (lang : String) (policy : Policy) : Cli.Command := {
   details := "Prints a JSON array of {\"model\", \"label\", \"status\", \"detail\"?, \"axioms\"?, \"file\"?, \"line\"?, \"column\"?}."
   run := run lang policy }
 
-structure Theorem where
+structure Declaration where
   name : Name
-  declaration : Name
   position : Position
+  theorems : Array Name := #[]
+  values : Array Name := #[]
 
 private def lastPart : Name → String
   | .str _ part => part
   | _ => ""
 
-def theorems (module : Name) : MetaM (Array Theorem) := do
+def declarations (module : Name) : MetaM (Array Declaration) := do
   let env ← getEnv
   let some idx := env.getModuleIdx? module | return #[]
   let some data := env.header.moduleData[idx.toNat]? | return #[]
-  let mut found := #[]
-  for name in data.constNames do
-    let some (.thmInfo _) := env.find? name | continue
-    let mut declaration := name
-    if (lastPart name).startsWith "_proof_" then
-      while (← findDeclarationRanges? declaration).isNone && !declaration.isAnonymous do
-        declaration := declaration.getPrefix
-    let some ranges ← findDeclarationRanges? declaration | continue
-    found := found.push {name, declaration, position := ranges.selectionRange.pos}
-  return found.qsort fun a b => a.position.lt b.position
+  let mut found : Std.HashMap Name Declaration := {}
+  for constant in data.constNames do
+    let some info := env.find? constant | continue
+    let isTheorem := info matches .thmInfo _
+    unless isTheorem || info matches .defnInfo _ | .opaqueInfo _ do continue
+    let mut name := constant
+    if !isTheorem || (lastPart constant).startsWith "_proof_" then
+      while (← findDeclarationRanges? name).isNone && !name.isAnonymous do name := name.getPrefix
+    let some ranges ← findDeclarationRanges? name | continue
+    let declaration := found.getD name {name, position := ranges.selectionRange.pos}
+    found := found.insert name <| if isTheorem then {declaration with theorems := declaration.theorems.push constant}
+      else {declaration with values := declaration.values.push constant}
+  return found.valuesArray.qsort fun a b =>
+    a.position.lt b.position || (!b.position.lt a.position && a.name.lt b.name)
 
-def checkTheorem (judge : Judge) (thm : Theorem) : MetaM (Option String) := do
+private def proofAxioms (constant : Name) : MetaM (Array Name) := do
+  let env ← getEnv
+  let some info := env.find? constant | return #[]
+  let value := (info.value? (allowOpaque := true)).map (·.getUsedConstants) |>.getD #[]
+  let axioms ← (info.type.getUsedConstants ++ value).foldlM (init := #[]) fun axioms used => do
+    match env.find? used with
+    | some (.axiomInfo _) => return axioms.push used
+    | some (.thmInfo _) => return axioms ++ (← collectAxioms used)
+    | _ => return axioms
+  return if info.isUnsafe then axioms.filter (· == ``sorryAx) else axioms
+
+structure TheoremJudgement where
+  module : Name
+  name : Name
+  status : Status
+  detail : String := ""
+  axioms : Array String := #[]
+  position : Position
+  deriving Inhabited
+
+instance : ToJson TheoremJudgement where
+  toJson j := Json.mkObj <| [("module", toJson j.module.toString), ("name", toJson j.name.toString),
+    ("status", toJson j.status), ("line", toJson j.position.line), ("column", toJson j.position.column)] ++
+    (if j.detail.isEmpty then [] else [("detail", toJson j.detail)]) ++
+    (if j.axioms.isEmpty then [] else [("axioms", toJson j.axioms)])
+
+def TheoremJudgement.text (j : TheoremJudgement) : String :=
+  let reason := match j.status with
+    | .failed => s!": {j.detail}"
+    | .axioms => ": " ++ ", ".intercalate (j.axioms.filter fun a => !standardAxioms.any (·.toString == a)).toList
+    | _ => ""
+  s!"{moduleFile j.module}:{j.position.line}:{j.position.column}: error: {j.name}: {j.status}{reason}"
+
+def checkDeclaration (judge : Judge) (module : Name) (d : Declaration) : MetaM (Option TheoremJudgement) := do
+  let name := (privateToUserName? d.name).getD d.name |>.replacePrefix module .anonymous
   if judge.policy.replay then
-    if let some detail ← rejection judge (← getEnv) thm.name then return some s!"{Status.failed}: {detail}"
-  let axioms ← collectAxioms thm.name
-  let others := (axioms.filter (!standardAxioms.contains ·)).map toString |>.qsort (· < ·)
-  match axiomStatus axioms with
-  | .proved => return none
-  | .sorry => return some (toString Status.sorry)
-  | status => return some s!"{status}: {", ".intercalate others.toList}"
+    for thm in d.theorems do
+      if let some detail ← rejection judge (← getEnv) thm then
+        return some {module, name, status := .failed, detail, position := d.position}
+  let axioms := (← d.theorems.flatMapM collectAxioms) ++ (← d.values.flatMapM proofAxioms)
+  let status := axiomStatus axioms
+  if status == .proved then return none
+  let axioms := (axioms.map toString).toList.eraseDups.toArray.qsort (· < ·)
+  return some {module, name, status, axioms, position := d.position}
 
-def unprovedTheorems (judge : Judge) (module : Name) : MetaM (Array String) := do
-  let mut lines := #[]
-  let mut reported : NameSet := {}
-  for thm in ← theorems module do
-    if reported.contains thm.declaration then continue
-    let some problem ← checkTheorem judge thm | continue
-    reported := reported.insert thm.declaration
-    let shown := (privateToUserName? thm.declaration).getD thm.declaration |>.replacePrefix module .anonymous
-    lines := lines.push s!"{moduleFile module}:{thm.position.line}:{thm.position.column}: error: {shown}: {problem}"
-  return lines
+def unprovedTheorems (judge : Judge) (module : Name) : MetaM (Array TheoremJudgement) := do
+  (← declarations module).filterMapM (checkDeclaration judge module)
 
-def checkTheorems (policy : Policy) (module : Name) (searchPath : Array FilePath)
-    (sysroot? : Option FilePath := none) : IO UInt32 := do
-  match ← Module.importAll searchPath #[module] (loadExts := false) (sysroot? := sysroot?) with
-  | .error module => Cli.Exit.fail Cli.Exit.content (Module.missingOlean module)
-  | .ok env =>
-    let judge ← Judge.new policy (← sysroot?.getDM findSysroot) env
-    let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
-    let lines := (← ((unprovedTheorems judge module).run').toIO ctx {env}).1
-    for line in lines do IO.println line
-    return if lines.isEmpty then Cli.Exit.ok else Cli.Exit.unmet
+private def judgeModules (policy : Policy) (sysroot : FilePath) (env : Environment) (modules : Array Name) :
+    IO (Array TheoremJudgement) := do
+  let judge ← Judge.new policy sysroot env
+  let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
+  return (← ((modules.flatMapM (unprovedTheorems judge)).run').toIO ctx {env}).1
+
+def judgeTheorems (policy : Policy) (modules : Array Name) (searchPath : Array FilePath)
+    (sysroot? : Option FilePath := none) : IO (Except Name (Array TheoremJudgement)) := do
+  let sysroot ← sysroot?.getDM findSysroot
+  let judge := fun (modules : Array Name) => do
+    match ← Module.importAll searchPath modules (loadExts := false) (sysroot? := sysroot?) with
+    | .error module => return .error module
+    | .ok env => return .ok (← judgeModules policy sysroot env modules)
+  let modules := Module.distinct modules
+  if modules.size < 2 then return ← judge modules
+  try judge modules
+  catch _ =>
+    let mut found := #[]
+    for module in modules do
+      match ← judge #[module] with
+      | .error module => return .error module
+      | .ok judged => found := found ++ judged
+    return .ok found
 
 def runTheorems (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UInt32 := do
-  match Module.optionName "--module-name" (parsed.getD "--module-name" "") with
-  | .ok module => checkTheorems policy module ((parsed.many "--search-path").map FilePath.mk)
-  | .error message => Cli.Exit.usageError s!"leanfran --lang {lang} theorems check" message
+  let modules ← match moduleNames parsed with
+    | .ok modules => pure modules
+    | .error message => return ← Cli.Exit.usageError s!"leanfran --lang {lang} theorems check" message
+  match ← judgeTheorems policy modules ((parsed.many "--search-path").map FilePath.mk) with
+  | .error module => Cli.Exit.fail Cli.Exit.content (Module.missingOlean module)
+  | .ok judged =>
+    if parsed.get? "--output" == some "json" then IO.println (toJson judged).compress
+    else for j in judged do IO.println j.text
+    return if judged.isEmpty then Cli.Exit.ok else Cli.Exit.unmet
 
 def theoremsCommand (lang : String) (policy : Policy) : Cli.Command := {
   name := "theorems check"
-  summary := "Check that the theorems of a Lean module are proved."
+  summary := "Check that the theorems of Lean modules, and the proofs inside their definitions, are proved."
   options := #[
-    {name := "--module-name", metavar := "<Name>", required := true, description := "Lean module with the theorems."},
+    {name := "--modules", arity := .many, metavar := "<Name>", required := true, description := "Lean modules with the theorems."},
+    {name := "--output", choices := #["json", "text"], default? := some "text", description := "The form of the output."},
     {name := "--search-path", arity := .many, metavar := "<dir>", description := "More .olean search directories."}]
-  details := "Prints a line for each declaration with a proof that is not proved: `<file>:<line>:<column>: error: <name>: <status>`."
+  details := "Prints each declaration that is not proved, as a line `<file>:<line>:<column>: error: <name>: <status>` or as an\n" ++
+    "element {\"module\", \"name\", \"status\", \"line\", \"column\", \"detail\"?, \"axioms\"?} of a JSON array."
   run := runTheorems lang policy }
 
 end Leanfran.Check

@@ -240,6 +240,10 @@ def lean_internal_panic_unreachable():
     lean_internal_panic("unreachable code has been reached")
 
 
+def lean_sorry(_synthetic):
+    lean_internal_panic("executed 'sorry'")
+
+
 def lean_dbg_trace(msg, fn):
     _eprint(_s(msg))
     return lean_apply(fn, [0])

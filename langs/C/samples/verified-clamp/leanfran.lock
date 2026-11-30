@@ -9,6 +9,14 @@
         "host": "7dc4f0859a51c1208fbcb9f50535e1287bc238713a5f61689ae857eeb6a8cc92",
         "proofs": "c2bf9f5c89b248fcdda552b765875bb2f1bce8bcf2088faf79871d66056cfb3e"
       },
+      "blocks": [
+        {
+          "name": "clamp",
+          "source": "src/clamp.c",
+          "hash": "88fa5bc8f3f204646c183694240a9ba1d582c56c7c58c6695e497f8f5dc22d81"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "clamp.clamp",

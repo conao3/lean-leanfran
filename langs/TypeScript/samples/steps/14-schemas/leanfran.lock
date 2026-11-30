@@ -9,6 +9,14 @@
         "host": "",
         "proofs": "ad037c42f32db28b5022710b863b0a5622cc036929a1b71524700781b196b887"
       },
+      "blocks": [
+        {
+          "name": "src/account.ts:spec",
+          "source": "src/account.ts",
+          "hash": "a2f08cee7ad4d3467576dd683f4b9ddfcbd0cdd902f0fa6b458eb0c11365fe7d"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/account.ts:withdraw",

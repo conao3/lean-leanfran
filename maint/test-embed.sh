@@ -318,6 +318,8 @@ expect 0 --lang fake-byte check
 contains out 'b.one [refines]: proved'
 lacks err 'Proofs/A'
 grep -Fq '"source": "a/one.fake"' leanfran.lock || fail 'the lock lost the functions of scope a'
+tr -d ' \n' <leanfran.lock | grep -Eq '"blocks":\[\{"name":"a","source":"a/one.fake",[^]]*\{"name":"b",' ||
+    fail 'the lock lost the blocks of scope a'
 expect 0 --lang fake-byte status
 contains out 'b.one [refines]: proved'
 lacks out 'a.one'
@@ -536,7 +538,7 @@ line err "cargo leanfran status --require proved in $(pwd -P) with leanfran-embe
 rm fake/scan.exit fake/scan.err
 cp "$work/leanfran.lock" leanfran.lock
 FAKE_CARGO_STATUS=0 expect 0 status --output json
-row='{"blocks":[],"functions":[{"id":"fake.double","label":"refines","status":"proved"}]}'
+row='{"blocks":[],"functions":[{"id":"fake.double","label":"refines","status":"proved"}],"theorems":[]}'
 [[ $(cat "$work/out") == "{\"fake-byte\":$row,\"fake-utf16\":$row}" ]] || fail "status --output json printed $(cat "$work/out")"
 line err "cargo leanfran status --require proved in $(pwd -P) with leanfran-embed-test"
 mv lean/Proofs/Double.lean lean/Proofs/Dou-ble.lean
@@ -546,7 +548,7 @@ mv lean/Proofs/Dou-ble.lean lean/Proofs/Double.lean
 write_scan a2 '' '' ''
 rm gen/alpha.txt
 expect 1 --lang fake-byte status --output json
-[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"}],"functions":[{"id":"fake.double","status":"removed"}]}' ]] ||
+[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"}],"functions":[{"id":"fake.double","status":"removed"}],"theorems":[{"block":"beta","status":"stale"}]}' ]] ||
     fail "status --output json printed $(cat "$work/out")"
 write_scan a1 '' '' ''
 expect 1 --lang fake-byte status --output json
@@ -556,7 +558,7 @@ rm bin/cargo
 mkdir -p "$work/json/fake"
 (cd "$work/json" && touch leanfran.toml && cp "$work/all/fake/translate.json" fake/ && write_scan a1 '' '' "$double")
 expect 1 --lang fake-byte status --output json --dir "$work/json"
-[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"},{"name":"beta","status":"stale"}],"functions":[{"id":"fake.double","label":"refines","status":"stale"}]}' ]] ||
+[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"},{"name":"beta","status":"stale"}],"functions":[{"id":"fake.double","label":"refines","status":"stale"}],"theorems":[]}' ]] ||
     fail "status --output json printed $(cat "$work/out")"
 expect 1 --lang fake-byte status --output text --dir "$work/json"
 line out 'fake.double [refines]: stale'
@@ -651,10 +653,14 @@ late_translation 'n + early'
 expect 254 --lang fake-byte sync
 grep -Fxq e2 gen/early.txt || fail 'sync did not place the blocks without models'
 expect 1 --lang fake-byte status
-[[ $(cat "$work/out") == $'late: stale\ntail: stale\nfake.double [refines]: proved' ]] ||
+[[ $(cat "$work/out") == $'late: stale\ntail: stale\nearly [theorems]: stale\nfake.double [refines]: proved' ]] ||
     fail "status after a failure of the second stage: $(cat "$work/out")"
 late_translation 'n + n + early'
 expect 0 --lang fake-byte sync
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == $'early [theorems]: stale\nfake.double [refines]: proved' ]] ||
+    fail "status after the sync of the second stage: $(cat "$work/out")"
+expect 0 --lang fake-byte check
 expect 0 --lang fake-byte status
 
 printf '{"format": 1, "modules": [], "aggregates": [], "functions": []}\n' >fake/translate.json
@@ -685,6 +691,82 @@ expect 0 --lang fake-byte sync
 translated 'translate'
 line err 'leanfran: 2 blocks checked and generated'
 unset LEANFRAN_FAKE_TRANSLATE_LOG
+
+mkdir -p "$work/theorems/fake"
+cd "$work/theorems"
+facts=', {"name": "facts", "module": "FakeBlocks.Facts", "path": "FakeBlocks/Facts.lean", "prelude": "import FakeBlocks.Alpha\n\nnamespace FakeBlocks.Facts\n",
+   "text": "theorem one : alpha = 1 := rfl\n", "postlude": "end FakeBlocks.Facts\n", "map": [[0, 3, 1], [31, 4, 1], [51, 5, 1], [86, 6, 1], [121, 7, 1]],
+   "origin": {"file": "src/facts.fake", "line": 2, "column": 1}, "uses": ["alpha"], "hash": "f1",
+   "job": {"module": "FakeBlocks.Facts"}, "output": {"dir": "gen"}}'
+unproved='theorem one : alpha = 1 := rfl\naxiom cheat : 1 = 2\n  theorem two : alpha = 2 := cheat\ntheorem three : alpha = 1 := sorry\ndef first (xs : Array Nat) : Nat := xs[0]'"'"'sorry\ndef held : {n : Nat // n = 2} := ⟨1, cheat⟩\ntheorem rests : alpha = 1 := three\n'
+written=${facts/theorem one : alpha = 1 := rfl\\n/$unproved}
+written=${written/\"f1\"/\"f2\"}
+write_scan a1 '' "$facts" ''
+expect 0 --lang fake-byte sync
+expect 0 --lang fake-byte status
+expect 1 --lang fake-byte status --require proved
+[[ $(cat "$work/out") == $'alpha [theorems]: stale\nbeta [theorems]: stale\nfacts [theorems]: stale' ]] ||
+    fail "status --require proved before a check: $(cat "$work/out")"
+expect 0 --lang fake-byte check --require proved
+test ! -s "$work/out" || fail "check printed rows for proved theorems: $(cat "$work/out")"
+grep -Fq '"theorems": [],' leanfran.lock || fail 'the lock of proved theorems'
+expect 0 --lang fake-byte status --require proved
+write_scan a1 '' "$written" ''
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == 'facts: stale' ]] || fail "status of an edited block: $(cat "$work/out")"
+expect 0 --lang fake-byte sync
+line err 'src/facts.fake:7:5: warning: (lean block facts, Lean 5:4) declaration uses `sorry`'
+for option in '' '--require proved'; do
+    expect 1 --lang fake-byte status $option
+    [[ $(cat "$work/out") == 'facts [theorems]: stale' ]] || fail "status $option after a sync: $(cat "$work/out")"
+done
+rows=$'facts [first]: sorry\nfacts [held]: axioms\nfacts [rests]: sorry\nfacts [three]: sorry\nfacts [two]: axioms'
+for command in check status; do
+    expect 0 --lang fake-byte "$command"
+    [[ $(cat "$work/out") == "$rows" ]] || fail "$command of unproved theorems: $(cat "$work/out")"
+    expect 1 --lang fake-byte "$command" --require proved
+    [[ $(cat "$work/out") == "$rows" ]] || fail "$command --require proved of unproved theorems: $(cat "$work/out")"
+done
+expect 1 --lang fake-byte check --require proved
+line err 'leanfran: theorems of the Lean blocks did not pass check'
+expect 0 --lang fake-byte status --output json
+contains out '"theorems":[{"block":"facts","name":"first","status":"sorry"},{"block":"facts","name":"held","status":"axioms"},'
+tr -d ' \n' <leanfran.lock >"$work/lock.text"
+grep -Fq '{"block":"facts","name":"two","status":"axioms","axioms":["FakeBlocks.Facts.cheat"],"file":"src/facts.fake","line":5}' "$work/lock.text" ||
+    fail 'the lock has no row of the theorem two'
+printf '[check]\nrequire = "proved"\n' >leanfran.toml
+expect 1 --lang fake-byte check
+[[ $(cat "$work/out") == "$rows" ]] || fail "check with [check] require of unproved theorems: $(cat "$work/out")"
+expect 1 --lang fake-byte status
+rm leanfran.toml
+expect 0 --lang fake-byte check
+write_scan a2 '' "$written" ''
+expect 0 --lang fake-byte sync
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == $'alpha [theorems]: stale\nbeta [theorems]: stale\nfacts [theorems]: stale' ]] ||
+    fail "status after an edit of a used block: $(cat "$work/out")"
+write_scan a1 '' '' ''
+expect 0 --lang fake-byte check --require proved
+expect 0 --lang fake-byte status --require proved
+grep -Fq facts leanfran.lock && fail 'the lock has the theorems of a removed block'
+twins=$(printf ', {"name": "%s", "module": "FakeBlocks.%s", "path": "FakeBlocks/%s.lean", "prelude": "", "text": "theorem same : 1 = 1 := sorry\\n",
+ "postlude": "", "map": [[0, 1, 1]], "origin": {"file": "src/%s.fake", "line": 1, "column": 1}, "uses": [], "hash": "t",
+ "job": {"module": "FakeBlocks.%s"}, "output": {"dir": "gen"}}' left Left Left left Left right Right Right right Right)
+write_scan a1 '' "$twins" ''
+expect 0 --lang fake-byte check
+[[ $(cat "$work/out") == $'left [same]: sorry\nright [same]: sorry' ]] ||
+    fail "check of blocks with the same names: $(cat "$work/out")"
+forged='import Lean\n\nopen Lean Elab Command in\nrun_cmd liftCoreM do\n  withOptions (fun o => o.setBool `debug.skipKernelTC true) (addDecl (.thmDecl {\n    name := `forged, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro}))\n\n'
+forged=$(printf ', {"name": "forged", "module": "FakeBlocks.Forged", "path": "FakeBlocks/Forged.lean", "prelude": "%s",
+ "text": "theorem broken : 1 = 2 := forged.elim\\n", "postlude": "", "map": [[0, 1, 1]], "origin": {"file": "src/forged.fake", "line": 1, "column": 1},
+ "uses": [], "hash": "t", "job": {"module": "FakeBlocks.Forged"}, "output": {"dir": "gen"}}' "$forged")
+write_scan a1 '' "$forged" ''
+expect 1 --lang fake-byte check
+[[ $(cat "$work/out") == 'forged [broken]: failed' ]] || fail "check of a theorem that the kernel rejects: $(cat "$work/out")"
+contains err 'src/forged.fake:1:9: error: (lean block forged, Lean 1:8) the kernel rejected broken or a declaration it uses:'
+line err 'leanfran: theorems of the Lean blocks did not pass check'
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == 'forged [broken]: failed' ]] || fail "status of a theorem that the kernel rejects: $(cat "$work/out")"
 
 mkdir -p "$work/path/fake" "$work/path/lean/Proofs" "$work/path/dep/.lake" "$work/path/dep/nested" "$work/path/dep/Dep"
 cd "$work/path"
@@ -839,4 +921,4 @@ for command in sync check; do
 done
 rm lean-toolchain
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"

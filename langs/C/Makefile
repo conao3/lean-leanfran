@@ -38,6 +38,7 @@ check-fuzz: build
 
 check-verify: build
 	../../maint/C/test-verify.sh
+	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c
 
 check-random: build
 	../../maint/C/test-random.sh

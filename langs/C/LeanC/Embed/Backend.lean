@@ -7,7 +7,6 @@ namespace LeanC.Embed
 
 private def lakefile : String :=
   "name = \"leanfran_project\"\n" ++
-  "moreLeanArgs = [\"-DwarningAsError=true\"]\n" ++
   "defaultTargets = [\"LeanfranBlocks\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranBlocks\"\nglobs = [\"LeanfranBlocks.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranExport\"\nglobs = [\"LeanfranExport.+\"]\n" ++
@@ -15,8 +14,8 @@ private def lakefile : String :=
   "\n[[lean_lib]]\nname = \"LeanfranProject\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranC\"\nglobs = [\"LeanfranC.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanCLib\"\nglobs = [\"LeanCLib.+\"]\n" ++
-  "\n[[lean_lib]]\nname = \"LeanCModel\"\nglobs = [\"LeanCModel.+\"]\nmoreLeanArgs = [\"-DwarningAsError=false\"]\n" ++
-  "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\nmoreLeanArgs = [\"-DwarningAsError=false\"]\n"
+  "\n[[lean_lib]]\nname = \"LeanCModel\"\nglobs = [\"LeanCModel.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
 
 structure Built where
   stage : FilePath

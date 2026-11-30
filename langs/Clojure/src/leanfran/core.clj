@@ -360,7 +360,7 @@
   "`[line column message]` of the theorems of the block that are not proved."
   [^File ws module offset]
   (let [{:keys [exit out err]} (sh! ws (lake-exe) "env" (compiler-exe)
-                                    "--lang" "clojure" "theorems" "check" "--module-name" module)]
+                                    "--lang" "clojure" "theorems" "check" "--modules" module)]
     (when-not (#{0 1} exit)
       (throw (ex-info (str "leanfran: theorems check exited with " exit "\n" out err) {:module module :exit exit})))
     (for [[_ line col message] (re-seq #"(?m)^\S+:(\d+):(\d+): error:(.*)$" out)]

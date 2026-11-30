@@ -106,7 +106,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanPython.Embed.backend Leanfran.version generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "python" policy]
+    #[Leanfran.Module.command moduleGenerate, Check.command "python" policy, Check.theoremsCommand "python" policy]
   notes := "sync, check and status run `python3 -m leanfran.cli scan` and `translate` in the Python environment of the project." }
 
 unsafe def main (args : List String) : IO UInt32 := do

@@ -115,6 +115,10 @@ export function lean_internal_panic_unreachable(): never {
   return lean_internal_panic("unreachable code has been reached")
 }
 
+export function lean_sorry(_synthetic: number): never {
+  return lean_internal_panic("executed 'sorry'")
+}
+
 // ---- io_result ----
 // Every compiled IO/BaseIO action is a function `(...args) => io_result`. The
 // `World` token is an IR `void` param; the emitter drops void params, so actions

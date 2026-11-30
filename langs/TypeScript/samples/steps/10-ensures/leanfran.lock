@@ -9,6 +9,14 @@
         "host": "",
         "proofs": "ba37deed0399a7dcfd0c034c482f4611446ed2421745b212dae0f01706ae6129"
       },
+      "blocks": [
+        {
+          "name": "src/dist.ts:spec",
+          "source": "src/dist.ts",
+          "hash": "89bfc02b54faba0a84f0bd09a330cbb563a5f14b38e9064aa1e5c85a9767da00"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/dist.ts:distance",

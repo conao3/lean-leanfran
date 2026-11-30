@@ -1405,6 +1405,11 @@
   (lean_panic_fn dflt msg))
 
 
+(defn lean_sorry
+  [_synthetic]
+  (throw (ex-info "leanfran: executed 'sorry'" {})))
+
+
 (defn lean_array_propagate_mark
   [_ ys]
   ys)

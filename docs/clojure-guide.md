@@ -241,12 +241,12 @@ lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
 
 ```
 leanfran --lang clojure settings [--dir <dir>]
-leanfran --lang clojure theorems check --module-name <Name> [--search-path <dir> ...]
+leanfran --lang clojure theorems check --modules <Name> ... [--output text|json] [--search-path <dir> ...]
 ```
 
 `deflean` runs these two. `settings` prints an EDN map of the settings of the project's `leanfran.toml`. `theorems
-check` exits with 1 and prints `<file>:<line>:<column>: error: <name>: <status>` for each declaration of the module with
-a theorem or a proof that is not proved.
+check` exits with 1 and prints `<file>:<line>:<column>: error: <name>: <status>` for each declaration of the modules with
+a theorem or a proof that is not proved, or a JSON array of them with `--output json`.
 
 The summary is a JSON array with the `module`, `files`, `functions`, `externs`,
 `skipped`, `data` (the `namespace` and the `public` functions), and for a
