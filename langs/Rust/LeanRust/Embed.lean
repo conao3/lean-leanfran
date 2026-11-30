@@ -5,7 +5,7 @@ open Lean System Leanfran.Embed
 
 namespace LeanRust.Embed
 
-def instancesSource : String := include_str "../crates/leanfran-build/lean/Instances.lean"
+def instancesSource : String := include_str "Instances.lean"
 
 def lakefile : String :=
   "name = \"leanfran-rust-workspace\"\n" ++
