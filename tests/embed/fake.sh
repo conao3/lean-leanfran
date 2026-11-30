@@ -28,6 +28,8 @@ case $command in
         ;;
     translate)
         cat >"${LEANFRAN_FAKE_INPUT:-/dev/null}"
+        echo "translate$(find gen -type f 2>/dev/null | sort | sed 's/^/ /' | tr -d '\n')" >>"${LEANFRAN_FAKE_TRANSLATE_LOG:-/dev/null}"
+        if [[ -f $fake/translate.hook ]]; then bash "$fake/translate.hook"; fi
         cat "$fake/translate.json"
         ;;
     *)

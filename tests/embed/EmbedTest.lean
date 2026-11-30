@@ -5,8 +5,10 @@ open Lean System Leanfran.Embed
 
 def fakeLakefile : String :=
   "name = \"fake\"\n" ++
-  "defaultTargets = [\"FakeBlocks\"]\n" ++
+  "defaultTargets = [\"FakeBlocks\", \"FakeShared\"]\n" ++
   "\n[[lean_lib]]\nname = \"FakeBlocks\"\nglobs = [\"FakeBlocks.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"FakeShared\"\nroots = [\"FakeShared.Embed\"]\nglobs = [\"FakeShared.Embed.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"FakeSharedModel\"\nroots = [\"FakeShared.Model\"]\nglobs = [\"FakeShared.Model.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"FakeLib\"\n" ++
   "\n[[lean_lib]]\nname = \"FakeModel\"\nglobs = [\"FakeModel.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
@@ -27,7 +29,7 @@ def backend (lang : String) (unit : ColumnUnit) : Backend := {
   lang, generatorVersion := "1", State := Unit
   projectFile? := some "fake", languages, scan := Host.scan launch "0" "1", translate := Host.translate launch "0" "1"
   lakefile := fakeLakefile, supportFiles := #[{path := "FakeLib.lean", text := "def fakeLib : Nat := 1\n"}]
-  ownedDirs := #["FakeBlocks"], verificationDir := "."
+  ownedDirs := #["FakeBlocks", "FakeShared/Embed"], verificationDir := "."
   columnUnit := unit
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
   supportModules := fun _ _ => #[], extraOutputs}

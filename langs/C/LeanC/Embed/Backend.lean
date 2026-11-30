@@ -132,14 +132,9 @@ private def translateProject (_ : Leanfran.Embed.Context) (state : State) (_ : L
     | .ok models => .ok (translation models (!state.models.source.isEmpty))
     | .error message => .error (Leanfran.Embed.Diagnostics.failure 254 message)
 
-private def ready (ctx : Leanfran.Embed.Context) : IO (Except Leanfran.Embed.Failure Unit) := do
-  if (ctx.settings.config.getObjVal? "sources").toOption.isNone then
-    return .error (.content s!"no [embed.c] table in {ctx.root / Leanfran.Config.fileName}; add one with at least `sources = [\"src/**/*.c\"]`")
-  return .ok ()
-
 unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
   lang := "c", generatorVersion
-  State, projectFile? := none, ready, scan := scanProject, translate := translateProject, lakefile
+  State, projectFile? := none, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."
   columnUnit := .codePoint

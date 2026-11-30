@@ -55,14 +55,20 @@ def inputs (backend : Backend) (scan : Scan) (proofs : Array (String × String �
     compiler := backend.compiler, library := ← Sync.filesHash backend.supportFiles, host := scan.proofInputs
     proofs := ← sha256 (Json.compress (toJson (proofs.map fun (_, path, text) => (path, text))))}
 
-def sourceFailure (root : FilePath) (error : SourceError) : IO Failure := do
-  if error.file.isEmpty then return Diagnostics.failure 254 error.message
-  return .content "" s!"{← display root error.file}:{error.line}:{error.column}: error: {error.message}"
+structure Row where
+  id : String
+  label? : Option String := none
+  status : Status
 
-def row (id label : String) (status : Status) : String := s!"{id} [{label}]: {status}"
+def Row.text (row : Row) : String :=
+  row.id ++ (row.label?.map (s!" [{·}]")).getD "" ++ s!": {row.status}"
+
+instance : ToJson Row where
+  toJson row := Json.mkObj <| [("id", toJson row.id), ("status", toJson row.status)] ++
+    (row.label?.map fun label => ("label", toJson label)).toList
 
 structure FunctionStatus where
-  rows : Array String := #[]
+  rows : Array Row := #[]
   stale : Bool := false
   unmet : Bool := false
   proved : Bool := true
@@ -72,8 +78,8 @@ def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : L
   let s := lock.section? backend.lang
   let saved := ((s.map (·.functions)).getD #[]).filter (inScope scan.scope ·.source)
   if let some error := scan.functionsError then
-    (← sourceFailure root error).report
-    let rows := saved.flatMap fun f => f.obligations.map fun o => row f.id o.label .stale
+    (← Diagnostics.sourceFailure root error).report
+    let rows := saved.flatMap fun f => f.obligations.map fun o => {id := f.id, label? := o.label, status := .stale}
     return .ok {rows, stale := true, proved := false}
   if scan.functions.isEmpty && saved.isEmpty then return .ok {}
   let proofs ← match ← proofSources root with
@@ -101,10 +107,10 @@ def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : L
       if status == .stale then result := {result with stale := true}
       if status.unmet then result := {result with unmet := true}
       if status != .proved then result := {result with proved := false}
-      result := {result with rows := result.rows.push (row f.id label status)}
+      result := {result with rows := result.rows.push {id := f.id, label? := label, status}}
   for f in saved.qsort (·.id < ·.id) do
     unless functions.contains f.id do
-      result := {result with rows := result.rows.push s!"{f.id}: {Status.removed}", stale := true}
+      result := {result with rows := result.rows.push {id := f.id, status := .removed}, stale := true}
   return .ok result
 
 private def imports (text : String) : Array String :=
@@ -114,6 +120,19 @@ private def imports (text : String) : Array String :=
 private def removeTree (path : FilePath) : IO Unit := do
   if ← path.isDir then IO.FS.removeDirAll path
   else if ← path.pathExists then IO.FS.removeFile path
+
+private def removeModules (ctx : Context) (dir : FilePath) (top : String) (kept : Std.HashSet String) : IO Unit := do
+  let source := dir / top
+  let files ← if ← source.isDir then source.walkDir else pure #[source]
+  let isKept := fun (path : FilePath) => (relativeTo dir path).any kept.contains
+  unless files.any isKept do
+    let build := ctx.workspace / ".lake" / "build"
+    for path in [source, build / "lib" / "lean" / top, build / "ir" / top] do removeTree path
+    return
+  for path in files do
+    unless path.extension == some "lean" && !isKept path do continue
+    IO.FS.removeFile path
+    if let some relative := relativeTo dir path then Workspace.removeArtifacts ctx relative
 
 private def lakeIn (ctx : Context) (dir : FilePath) (args : Array String) : IO (UInt32 × String) := do
   let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
@@ -150,30 +169,26 @@ private def judgementLine (backend : Backend) (ctx : Context) (scan : Scan) (fun
 structure Outcome where
   code : UInt32
   section? : Option LockSection
+  translation? : Option (Scan × Translation) := none
 
 def obligations (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (synced : Sync.Result)
     (require : Bool) : ExceptT Failure IO Outcome := do
   if scan.functions.isEmpty then
     return {code := 0, section? := none}
-  let blocks := synced.generated.filterMap fun g => do
-    let block ← scan.blocks.find? (·.name == g.block)
-    let files := ((synced.blockFiles.find? (·.1 == g.block)).map (·.2)).getD #[]
-    return (g.block, ({module := block.module, files, summary := g.summary} : TranslateBlock))
-  let translation ← Sync.ofIO (backend.translate ctx state {workspace := ctx.workspace, scan, blocks})
+  let translation ← Sync.translate backend ctx state scan synced
   let proofs ← Sync.ofIO (proofSources ctx.root)
   let dir := ctx.workspace / backend.verificationDir
   let vd := backend.verificationDir.toString
+  let kept : Std.HashSet String := .ofList <| scan.blocks.toList.map (·.path) ++
+    (scan.workspace ++ backend.supportFiles ++ synced.support).toList.map (·.path) ++
+    (if synced.translation?.isSome then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
   let tops := (translation.modules ++ translation.aggregates).filterMap fun m =>
-    let relative := if vd == "." then m.path else (relativeTo ⟨vd⟩ ⟨m.path⟩).getD m.path
-    (relative.splitOn "/").head?
+    ((Workspace.modelPath backend m.path).splitOn "/").head?
   for top in tops.toList.eraseDups ++ ["Proofs"] do
-    let build := ctx.workspace / ".lake" / "build"
-    for path in [dir / top, build / "lib" / "lean" / top, build / "ir" / top] do
-      removeTree path
+    removeModules ctx dir top kept
   for (mod, _, text) in proofs do
     discard <| writeChanged (dir / FilePath.mk ("/".intercalate (mod.splitOn ".") ++ ".lean")) text
-  for m in translation.modules do
-    discard <| writeChanged (ctx.workspace / m.path) m.text
+  Workspace.writeModels backend ctx translation translation.modules
   let mut built : Std.HashSet String := {}
   let mut failed : Std.HashSet String := {}
   if !translation.modules.isEmpty then
@@ -308,21 +323,23 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     let t := translated[f.id]?
     let error := errors[f.id]?
     if let some e := error then
-      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: error: unextracted {f.id}: {e.message}"
+      IO.eprintln (← Diagnostics.unextracted ctx.root f.id e)
     let mut obligations := #[]
     for label in f.labels.qsort (· < ·) do
       let o : LockObligation := match error with
         | some e => {label, status := .unextracted, detail := s!"{e.file}:{e.line}:{e.column}: {e.message}"}
         | none => (results[(f.id, label)]?).getD {label, status := .missing}
       if o.status.unmet || (require && o.status != .proved) then code := 1
-      rows := rows.push (row f.id label o.status)
+      rows := rows.push ({id := f.id, label? := label, status := o.status} : Row)
       obligations := obligations.push o
     entries := entries.push ({
       id := f.id, source := f.origin.file, hash := f.hash, model := (t.map (·.model)).getD ""
       dependencies := (t.map (·.dependencies)).getD #[], obligations
       data := (t.map (·.data)).getD (Json.mkObj [])} : LockFunction)
-  for line in rows do IO.println line
+  for row in rows do IO.println row.text
   if code != 0 then Cli.Exit.message "obligations did not pass check"
-  return {code, section? := some {inputs := ← inputs backend scan proofs, functions := entries}}
+  return {
+    code, section? := some {inputs := ← inputs backend scan proofs, functions := entries}
+    translation? := some (scan, translation)}
 
 end Leanfran.Embed.Verify

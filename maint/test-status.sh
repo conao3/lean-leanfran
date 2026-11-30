@@ -3,9 +3,15 @@
 set -euo pipefail
 compiler=$(realpath "$1")
 root=$(cd "$(dirname "$0")/.." && pwd)
-(cd "$root/langs/Python/samples/roman-numerals" && uv run --project ../.. "$compiler" --lang python status)
+fresh() {
+    local printed
+    "$@"
+    printed=$("$@" --output json)
+    [[ $printed == '{"blocks":[],"functions":[]}' ]] || { echo "test-status.sh: $*: $printed" >&2; return 1; }
+}
+(cd "$root/langs/Python/samples/roman-numerals" && fresh uv run --project ../.. "$compiler" --lang python status)
 (cd "$root/langs/TypeScript" && pnpm install --frozen-lockfile && node node_modules/vite-plus/bin/vp pack)
-(cd "$root/langs/TypeScript/samples/word-count" && "$compiler" --lang typescript status)
+(cd "$root/langs/TypeScript/samples/word-count" && fresh "$compiler" --lang typescript status)
 (cd "$root/langs/PHP/samples/embed-range" && COMPOSER_DISABLE_NETWORK=1 composer install --no-interaction &&
-    "$compiler" --lang php status)
+    fresh "$compiler" --lang php status)
 echo "test-status.sh: status of the Python, TypeScript and PHP samples passed"

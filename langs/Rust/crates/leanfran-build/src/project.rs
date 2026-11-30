@@ -14,7 +14,7 @@ pub const CONFIG: &str = "leanfran.toml";
 pub const LOCK: &str = "leanfran.lock";
 
 /// The tables of [`CONFIG`].
-const TABLES: &[&str] = &["check", "require", "embed", "generate"];
+const TABLES: &[&str] = &["check", "require", "lake", "embed", "generate"];
 
 /// The project of a crate.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -232,7 +232,7 @@ fn proved(text: &str) -> Result<bool, ConfigError> {
     known(config, TABLES)?;
     if let Some(embed) = table(config, "embed", "embed")? {
         if let Some(rust) = table(embed, "rust", "embed.rust")? {
-            known(rust, &[])?;
+            known(rust, &["paths"])?;
         }
     }
     let Some(check) = table(config, "check", "check")? else {
@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(proved("[check]\n"), Ok(false));
         assert_eq!(proved("[check]\nrequire = \"proved\"\n"), Ok(true));
         assert_eq!(
-            proved("[embed.rust]\n\n[embed.python]\npaths = [\"src/app\"]\n"),
+            proved("[lake]\npackages-dir = \"../packages\"\n\n[embed.rust]\npaths = [\".\"]\n"),
             Ok(false)
         );
     }
@@ -280,8 +280,8 @@ mod tests {
             "leanfran.toml:1:9: error: 'check' must be a table ([check])"
         );
         assert_eq!(
-            error("[embed.rust]\npaths = [\"src\"]\n"),
-            "leanfran.toml:2:1: error: unknown key 'paths'"
+            error("[embed.rust]\npath = [\"src\"]\n"),
+            "leanfran.toml:2:1: error: unknown key 'path'"
         );
         assert_eq!(
             error("[chekc]\n"),

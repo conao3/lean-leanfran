@@ -44,7 +44,8 @@ def loadSettings (lang : String) (languages : Array Config.Language) (root : Fil
   | .error message => return .error (.content "" message)
   | .ok none => return .ok {}
   | .ok (some config) => return .ok {
-      config := (config.embed? lang).getD (Json.mkObj []), require := config.require, proved := config.proved}
+      config := (config.embed? lang).getD (Json.mkObj []), require := config.require, proved := config.proved
+      packagesDir? := config.packagesDir?.map (root / ·)}
 
 def settings (backend : Backend) (root : FilePath) : IO (Except Failure Settings) :=
   loadSettings backend.lang backend.languages root

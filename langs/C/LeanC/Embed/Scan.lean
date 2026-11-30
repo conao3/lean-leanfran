@@ -17,9 +17,9 @@ private def relativeParts (path : String) : List String :=
   (path.splitOn "/").filter (· != ".")
 
 def Config.ofJson (root : FilePath) (config : Json) : Config :=
-  let strings (key : String) := ((config.getObjValAs? (Array String) key).toOption).getD #[]
+  let strings (key : String) (default : Array String := #[]) := ((config.getObjValAs? (Array String) key).toOption).getD default
   let out := ((config.getObjValAs? String "output-dir").toOption).getD "leanfran"
-  { sources := strings "sources", leanFiles := strings "lean-files", cflags := strings "cflags"
+  { sources := strings "sources" #["**/*.c", "**/*.h"], leanFiles := strings "lean-files", cflags := strings "cflags"
     out := root / String.intercalate "/" (relativeParts out) }
 
 private def inClass (c : Char) : List Char → Bool
@@ -55,7 +55,7 @@ private partial def matchFiles (dir out : FilePath) (pattern : List String) : IO
   if part == "**" && !tail.isEmpty then
     files ← matchFiles dir out tail
   for entry in ← dir.readDir do
-    if entry.path == out || [".git", ".leanfran"].contains entry.fileName then continue
+    if entry.path == out || [".git", ".lake", ".leanfran"].contains entry.fileName then continue
     if !matchComponent part entry.fileName then continue
     let metadata ← entry.path.symlinkMetadata
     if metadata.type == .dir then

@@ -438,7 +438,8 @@
                              "[check]\nrequire = \"sorry\"\n" "2:11: error: 'require' must be \"proved\""
                              "[[require]]\npath = \"a\"\n" "1:1: error: 'name' is required"
                              "[[require]]\nname = 1\n" "2:8: error: 'name' must be a string"
-                             "[embed.clojure]\n" "1:1: error: 'clojure' is not a language of [embed]; expected rust, python, typescript, php, go, c"
+                             "[embed.ruby]\n" "1:1: error: 'ruby' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c"
+                             "[embed.clojure]\npath = [\"src\"]\n" "2:1: error: unknown key 'path'"
                              "embed = 1\n" "1:9: error: 'embed' must be a table ([embed])"}]
       (t/is (= (str "test-out/mistakes/leanfran.toml:" expected) (error text)))
       (t/is (= (str "test-out/mistakes/leanfran.toml:" expected) (error text))))

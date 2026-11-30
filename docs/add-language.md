@@ -38,9 +38,13 @@ errors to the host source, generates and installs the files, and writes
   receives the table `[embed.<language>]` of `leanfran.toml` as `config` (an empty object
   without one) and the `[[require]]` tables as `require`, reads the project's sources and
   prints the blocks, their source positions and hashes, and the functions to verify as one
-  JSON object. `translate` also receives that result as `scan`
+  JSON object. A block whose Lean imports the translation of a function has
+  `"needs_models": true`. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
-  functions. Both run in the project root, write no files, compare
+  functions. `sync` builds, generates and installs the blocks without `needs_models` first,
+  then runs `translate` and does the same with the others and with the blocks that use them;
+  `blocks` has only the blocks of the first stage, and the lakefile must build them without
+  the modules of the second stage. Both run in the project root, write no files, compare
   `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION` and `LEANFRAN_LEAN_VERSION` with the
   package's own constants, and exit with 0, with 252 for arguments or an input that they
   cannot read, with 254 for an error in the project
