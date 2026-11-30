@@ -48,8 +48,8 @@ leanfran --lang typescript status [--dir <dir>] [--require proved]
   generates `_lean/<module>__<name>.ts` next to the module (and `_lean/<module>.ts` when the
   module has one block) and records the blocks and their files in the `typescript` section
   of `<dir>/leanfran.manifest.json`, then prints `leanfran: <N> blocks checked and generated`
-  on standard error. It removes the other files of the `_lean/` directories under `src/` and
-  the files of removed blocks. A Lean error is reported at the line and UTF-16 column
+  on standard error. It removes the files of removed blocks, and those that an earlier `sync` wrote in the
+  `_lean/` directories. Other files stay. A Lean error is reported at the line and UTF-16 column
   of the TypeScript file (`src/arith.ts:11:18: error: (lean block src/arith.ts:arith, Lean
   5:17) ...`) with exit code 254. `.leanfran/lock` keeps two runs from writing at once, and
   a failed install restores the previous files.
@@ -282,7 +282,8 @@ leanfran --lang typescript status [--dir <dir>] [--require proved]
   property test (fast-check is an optional peer dependency): it reads the parameter
   types from the source of the `model(...)` call, discards arguments that fail
   `requires` and results that are not safe integers, and throws `PropertyFailure` with
-  the counterexample. `checkModule(m)` runs it for every model function of a module.
+  the counterexample. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of the
+  other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module.
   `arbitrary(schema, fc)` of `leanfran/schema` generates the values of a descriptor.
 - A proved `refines` without `requires` replaces the specification: the lock records
   it, `sync` writes `LeanTsCsimp/<module>.lean` (`@[extern "ts:src/calc.ts#addOne(n)"]

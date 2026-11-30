@@ -298,10 +298,10 @@ and `status` exit 255.
   Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
   local lists, and calls of other `@model` functions of the module.
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
-  included), skip those failing `requires`, and compare with `refines` and `ensures`. `LEANFRAN_RUNS` sets the number of arguments (200 by
-  default) and `LEANFRAN_SEED` the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
-  A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0) of
-  the run that failed first:
+  included), skip those failing `requires`, and compare with `refines` and `ensures`. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
+  arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
+  A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of
+  the arguments that satisfy `requires`) of the run that failed first:
 
   ```
   calc.calc:clamp [refines]: mismatch (seed 1, run 3)
@@ -309,8 +309,10 @@ and `status` exit 255.
     expected: 0, got: 1
   ```
 
-  An `ensures` specification shows `<Lean name> does not hold` in place of `mismatch` and `result: <value>` in
-  place of the last line. A function that raises shows `raised <exception>` as its value.
+  An `ensures` specification shows `<name in the block> does not hold` in place of `mismatch` and `result: <value>`
+  in place of the last line. A function that raises shows `failed: <exception>` as its value, and a specification
+  that raises shows `the spec failed` and `error: <exception>`. `check_model` fails when fewer than one in 100
+  arguments satisfy `requires`.
 - The labels of `ensures` match `[a-z][a-z0-9_]*`; `refines` and `returns_nat` are reserved.
 
 ## Examples

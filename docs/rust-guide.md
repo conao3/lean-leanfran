@@ -329,9 +329,11 @@ and the crate's structs and enums, which derive `leanfran::Model` (and `Clone`).
 | `instances = [u32, i64]`                | the types a generic function is tested with (a tuple per instance for several type parameters)                                                                         |
 | `obligations = generic \| per_instance` | the obligations of a generic function: one for every type (default), or one per type of `instances` (label `<label>.<type>`)                                           |
 
-`cargo test` runs each test with 200 inputs of the seed 1. `LEANFRAN_RUNS` sets the number of
-inputs and `LEANFRAN_SEED` the seed. A failure prints the smallest input proptest found and the
-number of the first input that failed:
+`cargo test` runs each test with 200 inputs of the seed 1 that satisfy `requires`.
+`LEANFRAN_RUNS` (1 to 2147483647) sets the number of inputs and `LEANFRAN_SEED` (0 to
+9223372036854775807) the seed. A test fails when it rejects more than 100 inputs per run. A
+failure prints the smallest input proptest found and the number (from 0, of the inputs that
+satisfy `requires`) of the first input that failed:
 
 ```
 crate::max_u32 [refines]: mismatch (seed 1, run 0)
@@ -339,8 +341,10 @@ crate::max_u32 [refines]: mismatch (seed 1, run 0)
   expected: 1, got: 0
 ```
 
-For `ensures`, the first line is `crate::max_u32 [bound]: bits::max_bound does not hold (seed 1,
-run 0)` and the last one `result: 0`. A label `opaque` is the test of a `#[leanfran::opaque]`
+For `ensures`, the first line is `crate::max_u32 [bound]: maxBound does not hold (seed 1,
+run 0)`, with the name of the spec in its `lean!` block, and the last one `result: 0`. The value of a
+function that panics is `failed: panic: <message>`. When the spec panics, the first line says
+`the spec failed` and the last one `error: panic: <message>`. A label `opaque` is the test of a `#[leanfran::opaque]`
 function against its model.
 
 On an impl block, `#[leanfran::model]` models every method; a method's own
@@ -422,7 +426,8 @@ The proof of `M.obligation.l` is `theorem M.proof.l : M.obligation.l` in `lean/P
 `cargo leanfran check` records one of `proved` (the standard axioms only), `sorry`, `axioms`
 (others, listed), `missing`, `mismatch` (another statement) or `failed` (the proof's file does
 not build, or the kernel rejects it). `cargo build` adds `stale` (the function, a function it
-calls, or the spec changed since `extract`, or `check` did not run since), `unextracted` and
+calls, or the spec changed since `extract`, a Lean file of the crate's `lean/` changed since
+`check`, or `check` did not run since), `unextracted` and
 `removed` (a function that is only in the lockfile), warns about them, and fails on any state but
 `proved` with the settings of `leanfran.toml`:
 

@@ -239,7 +239,8 @@ the Clojure function `spec` itself, run the Clojure `impl`.
 `(lt/check #'f opts)` compares each arity of `f` with its model on inputs
 generated from the signature, with test.check, and returns the result with a
 `:counterexample` (the arguments and both values) when they differ. Options:
-`:num-tests`, `:seed`, `:gens` (generators by parameter name), `:at` (the
+`:num-tests` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
+(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:at` (the
 types of a polymorphic function's type variables), `:max-size`, `:big-ints?`
 (integers beyond `Long`), and `:throws :fail` (count a call that throws as a
 failure). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs
