@@ -2,11 +2,65 @@
 
 [leanfran](../README.md) | [Python quick start](../langs/Python/README.md)
 
-Commands and source paths below are relative to `langs/Python/`.
+Source paths below are relative to `langs/Python/`.
 
-## Installation
+## Install
 
-See the [Python quick start](../langs/Python/README.md) for installation.
+```sh
+uv add leanfran
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
+```
+
+`<version>` is the release of the Python package; the package and the compiler come from the same
+release. Put `lean` and `lake` of Lean 4.35.0 on `PATH`. Generated modules run with the Python package
+and pydantic alone.
+
+## Quick start
+
+Write a Lean block in a module of your package:
+
+```python
+# src/myapp/arith.py
+from leanfran import lean
+
+arith = lean("arith", r"""
+def double (n : Nat) : Nat := n + n
+
+theorem double_eq (n : Nat) : double n = 2 * n := by
+  unfold double; omega
+""")
+```
+
+Generate the code and call it:
+
+```console
+$ uv run leanfran --lang python sync
+leanfran: 1 blocks checked and generated
+$ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
+42
+```
+
+`sync` also prints the progress of Lake. A changed block is `stale` until the next `sync`:
+
+```console
+$ uv run leanfran --lang python status
+myapp.arith:arith: stale
+```
+
+### Samples
+
+[`samples/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples) holds Python packages with Lean
+blocks. `make check-samples` syncs each one, runs it, and compares the output with its `expected.txt`.
+
+| sample                                                                                              | shows                                                                                          |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [word-count](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/word-count)         | strings and lists, a proof by induction                                                        |
+| [roman-numerals](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/roman-numerals) | a round-trip theorem checked for every number below 1000 (`decide +kernel`)                    |
+| [todo-cli](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/todo-cli)             | an invariant over a list kept by every operation, JSON storage, tampered JSON rejected         |
+| [pricing-api](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/pricing-api)       | FastAPI with a pydantic model and a Lean inductive type as request body, 422 for invalid input |
+
+[`samples/steps/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/steps) introduces one
+feature at a time, from functions on `Nat` (01) to types shared between blocks with `uses=` (09).
 
 ## Lean blocks
 
@@ -15,45 +69,48 @@ which must belong to a package. The block's definitions live in the namespace
 `LeanPythonEmbed.<module>.<name>`. The returned module exposes them under their names relative to it
 (`Discount.percent`, `total`).
 
-```sh
-uv run leanfran --lang python sync
-```
-
-`leanfran --lang python sync` imports every module of the packages of the project, writes each block to a Lake
-workspace in `.leanfran/python/workspace/` at the project root, builds it, and generates
-`src/myapp/_lean/<module>__<name>.py` and `src/myapp/_lean/blocks.json`. It records the blocks and
-the generated files in `leanfran.manifest.json` at the project root and prints
-`leanfran: <N> blocks checked and generated`. Lean errors point at the Python file:
-
-```
-src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` failed: The left-hand side ...
-```
-
-The packages are the directories of `paths` in `[embed.python]` of `leanfran.toml`, relative to the project root:
-
-```toml
-[embed.python]
-paths = ["src/myapp", "src/mylib"]
-```
-
-Without `paths`, the package is `src/<name>`, or else `<name>`, where `<name>` is the project name of
-`pyproject.toml` at the project root in lower case with `_` for `-` and `.`. A package has an `__init__.py`.
-Packages of one project have different names, do not contain each other, and can use each other's blocks
-(`uses=["pkg.mod:name"]`). `[[require]]` tables of `leanfran.toml` add Lake packages to the workspace.
-
-Commit `<package>/_lean/` and `leanfran.manifest.json`. `sync` writes `.leanfran/.gitignore`, which
-keeps the workspace and the lock file `.leanfran/lock` out of git.
-
-At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
-of its models and the generator version) with `blocks.json`. If the block changed since the last
-sync, it raises `LeanBlockStale`. With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang python sync` instead.
-
 - `imports=["Std.Data.HashMap"]`: Lean modules to import.
 - `uses=["geometry"]`: other blocks of the module (or `"pkg.mod:name"`) to import and open. The
   block shares their types and does not generate them again.
 - `models=[LineItem]`: pydantic models available as Lean structures (below).
 
-## Values
+A Lean error points at the Python file:
+
+```
+src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` failed: The left-hand side ...
+```
+
+At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
+of its models and the generator version) with `blocks.json`. If the block changed since the last
+sync, it raises `LeanBlockStale`. With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang python sync` instead.
+
+### Your pydantic models in Lean
+
+`models=[LineItem]` writes a Lean structure for each model (and the models its fields use) to the
+namespace `LeanPythonModels.<python module>`, and the block opens that namespace:
+
+```lean
+structure LineItem where
+  sku : String
+  qty : Nat
+  qty_ge : 1 ≤ qty
+  unitPrice : Nat
+```
+
+`int` with a lower bound of at least 0 becomes `Nat`; the other bounds and `min_length`/`max_length`
+become proof fields. Field types:
+
+- `int`, `bool`, `str`, `float`, `list[T]`, `tuple[...]`, `T | None`, other models
+- enums: an inductive type `LeanPythonModels.<module>.<Enum>` with a constructor per member
+- `Literal["a", "b"]`: `LeanPythonLiterals.<module>.<Model>_<field>`
+- unions of models: `LeanPythonUnions.<module>.<Model>_<field>`, a constructor per model holding it
+  as `val`
+
+Lean proofs cannot assume `multiple_of`, `pattern` or validators; the structure's docstring lists
+them. Generated functions take and return your classes. Values that skipped validation
+(`model_construct`) go through validation again on the way to Lean.
+
+## Types
 
 | Lean                                           | Python                                                       |
 | ---------------------------------------------- | ------------------------------------------------------------ |
@@ -154,37 +211,155 @@ constructor without arguments is its name (`"dot"`), a constructor with named ar
 `Ok` is `{"ok": value}` and `Err` is `{"error": error}`, the JSON of `deriving instance ToJson for Except`.
 `tests/test_json.py` compares the generated models with a native Lean program that prints `toJson`.
 
-### Your pydantic models in Lean
+## Generated code
 
-`models=[LineItem]` writes a Lean structure for each model (and the models its fields use) to the
-namespace `LeanPythonModels.<python module>`, and the block opens that namespace:
+`leanfran --lang python sync` imports every module of the packages of the project, writes each block to a Lake
+workspace in `.leanfran/python/workspace/` at the project root, builds it, and generates
+`src/myapp/_lean/<module>__<name>.py` and `src/myapp/_lean/blocks.json`. It records the blocks and
+the generated files in `leanfran.manifest.json` at the project root and prints
+`leanfran: <N> blocks checked and generated`.
 
-```lean
-structure LineItem where
-  sku : String
-  qty : Nat
-  qty_ge : 1 ≤ qty
-  unitPrice : Nat
+`_lean/__init__.py` and the generated modules start with
+
+```python
+# Code generated by leanfran --lang python (generator 7) from LeanPythonEmbed.myapp.arith.arith. DO NOT EDIT.
 ```
 
-`int` with a lower bound of at least 0 becomes `Nat`; the other bounds and `min_length`/`max_length`
-become proof fields. Field types:
+where `from <Lean module>` is absent in `_lean/__init__.py`. `sync` replaces and deletes only the files
+of the manifest and those whose first line names a Lean module of leanfran (`LeanPythonEmbed` and the
+others of the workspace); it stops with 254 before it overwrites another file.
 
-- `int`, `bool`, `str`, `float`, `list[T]`, `tuple[...]`, `T | None`, other models
-- enums: an inductive type `LeanPythonModels.<module>.<Enum>` with a constructor per member
-- `Literal["a", "b"]`: `LeanPythonLiterals.<module>.<Model>_<field>`
-- unions of models: `LeanPythonUnions.<module>.<Model>_<field>`, a constructor per model holding it
-  as `val`
+Commit `<package>/_lean/` and `leanfran.manifest.json`. `sync` writes `.leanfran/.gitignore`, which
+keeps the workspace and the lock file `.leanfran/lock` out of git.
 
-Lean proofs cannot assume `multiple_of`, `pattern` or validators; the structure's docstring lists
-them. Generated functions take and return your classes. Values that skipped validation
-(`model_construct`) go through validation again on the way to Lean.
+### Performance
+
+`make bench` (CPython 3.14, x86_64; the native column is the C backend):
+
+| workload                  | n   | Python (s) | native C (s) |
+| ------------------------- | --- | ---------- | ------------ |
+| `Array.push`, `set!`, sum | 10⁴ | 0.017      | 0.005        |
+| `Array.push`, `set!`, sum | 10⁵ | 0.179      | 0.006        |
+| `Array.push`, `set!`, sum | 10⁶ | 1.796      | 0.017        |
+| `fib` (loop)              | 10⁵ | 0.176      | 0.074        |
+| `naiveFib`                | 25  | 0.149      | 0.005        |
+| `String.push`             | 10⁴ | 0.012      | 0.005        |
+| `String.push`             | 10⁵ | 0.227      | 0.006        |
+| `Array.qsort`             | 10⁵ | 1.929      | 0.020        |
+
+Passing 10⁴ models to a Lean function takes 0.036 s (pydantic's `TypeAdapter(list[Model])` validates
+10⁴ dicts in 0.009 s).
+
+## Commands
+
+Every command is a command of the executable `leanfran`:
+
+```
+leanfran --lang python sync [--dir <dir>] [--verbose]
+leanfran --lang python check [--dir <dir>] [--verbose] [--require proved]
+leanfran --lang python status [--dir <dir>] [--require proved]
+```
+
+`--dir` is the project directory (default: the working directory). The project root is the nearest directory at or above it with a
+`leanfran.toml`, or else with a `pyproject.toml`. The executable reads the packages with `python3 -m leanfran.cli scan` and, during `check`,
+`translate`, run in the root. These two commands print JSON and write no file; the executable
+builds the Lake workspace in `.leanfran/python/workspace`, generates the Python, installs it, and
+writes `leanfran.manifest.json` and `leanfran.lock`. A failed install restores the previous
+files. `sync` and `check` take `.leanfran/lock` for the whole run and `status` shares it.
+
+`leanfran --lang python status` runs without Lean and Lake. It compares the blocks with the manifest
+and checks that the generated files exist, then compares the functions with the lock. It prints
+`<block>: stale`, `<block>: missing <path>` and `<block>: removed` for blocks
+(`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
+`_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
+blocks or proofs changed and `<id>: removed` for a locked function that the project no longer has. It prints no
+row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
+`unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
+`sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
+and `status` exit 255.
+
+Run `leanfran` where `python3` imports the project's `leanfran`, for example
+`uv run leanfran --lang python sync`; otherwise it prints that example and
+exits 255. The Python package installs no command. The release version, generator version and
+Lean version of the executable must match the installed Python package, so install both from the
+same release. The executable reads the version of the installed `leanfran` distribution before it
+runs the package and, for another release, exits 255 with the command that installs the package of
+its release (`uv add leanfran==<version>`). The package exits 255 when an older executable passes
+it `sync`, `check` or `status`, and names the compiler release to install. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.35.0,
+and a `lean-toolchain` at the project root must name the same version for `sync` and `check`.
+A mismatch exits 255.
+
+### `module generate`
+
+The same executable compiles a built Lean module:
+
+```
+leanfran --lang python module generate --module-name <Name> [--roots <Name> ...] [--namespace <Name>]
+  [--output-file <path>] [--type-module <Name>=<module> ...] [--model-module <Name>=<module> ...]
+  [--import <Name> ...] [--search-path <dir> ...] [--internal-only] [--output json|text]
+leanfran --lang python module generate --batch <file> [--import <Name> ...] [--search-path <dir> ...]
+  [--internal-only] [--output json|text]
+leanfran --lang python obligations check --modules <Name> ... --obligations <file> [--search-path <dir> ...]
+leanfran --lang python --version | --generator-version | --help
+```
+
+`leanfran --lang python <command> --help` prints the options of a command.
+
+A job of a `--batch` file has the keys `module`, `output_file`, `roots`, `namespace`, `type_modules` and
+`model_modules` (arrays of `{"namespace", "target"}`), `path` (the Python name of the generated module) and
+`type_group` (jobs that share types). An unknown key or a value of another type exits 252. The exit code of a
+batch is the highest one of its jobs.
+
+`module generate` writes one Python module with the IR of the roots and of everything they call
+(Init and Std included), and public functions and types for the roots. It reports the definitions it
+cannot expose (polymorphic functions, functions over functions) as skipped. These commands use the
+exit codes 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors.
+
+### Exit codes
+
+`sync`, `check` and `status` exit 0 on success, 1 for the rows and states described in
+[Verifying Python functions](#verifying-python-functions), 252 for an argument they cannot read,
+254 for an error in the package (a Lean diagnostic, a module that fails to import such as
+`src/myapp/broken.py:1:1: error: RuntimeError: boom`, a file leanfran did not generate at a path that `sync`
+writes)
+and 255 for an error in the environment (a missing tool, a version mismatch).
+
+## Configuration
+
+The project file `leanfran.toml` is optional. The
+[settings of `sync`, `check` and `status`](generate-guide.md#settings-of-sync-check-and-status) describe
+the project root, `[check]`, `[[require]]` and projects with several languages.
+
+The packages are the directories of `paths` in `[embed.python]` of `leanfran.toml`, relative to the project root:
+
+```toml
+[embed.python]
+paths = ["src/myapp", "src/mylib"]
+```
+
+Without `paths`, the package is `src/<name>`, or else `<name>`, where `<name>` is the project name of
+`pyproject.toml` at the project root in lower case with `_` for `-` and `.`. A package has an `__init__.py`.
+Packages of one project have different names, do not contain each other, and can use each other's blocks
+(`uses=["pkg.mod:name"]`). `[[require]]` tables of `leanfran.toml` add Lake packages to the workspace.
+
+With `paths = ["."]` the project root is the package. The package then has the name of that directory, so
+Python imports it from the directory above: in `flat/`, `sync` generates the block of `flat/arith.py` as
+`flat.arith:arith`, and `from flat.arith import arith` works with the parent of `flat/` on `sys.path`.
+
+| Variable | Effect |
+| --- | --- |
+| `LEANFRAN_AUTO_SYNC=1` | A stale `lean(...)` runs `leanfran --lang python sync` instead of raising `LeanBlockStale`. |
+| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on `PATH`). |
+| `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
+| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on `PATH`). |
 
 ## Verifying Python functions
 
 `@model` binds a typed, pure Python function to specifications written in a Lean block. The function
 stays ordinary Python. `leanfran --lang python check` translates it to Lean and checks your proofs, and
-`check_model` runs the same specifications as a Hypothesis property test.
+`check_model` runs the same specifications as a Hypothesis random test.
+
+### Marking a function
 
 ```python
 from leanfran import lean
@@ -204,6 +379,22 @@ def clamp(x: int, lo: int, hi: int) -> int:
         return hi
     return x
 ```
+
+- `refines=s`: `f x = s x` (`Except.ok (s x)` for a function that may fail); `requires=p`: `p x = true →`
+  before each obligation; `ensures={"label": q}`: `q x (f x) = true`. A function annotated `-> Nat`
+  also gets `returns_nat` (`0 ≤ f x`).
+
+- The labels of `ensures` match `[a-z][a-z0-9_]*`; `refines` and `returns_nat` are reserved.
+
+- The translation: `int` is `Int` (a `Nat` parameter is a `Nat` converted to `Int` on entry);
+  statements become Lean `do` notation (`let mut`, `for`, `while`, `break`, `continue`, early
+  `return`); indexing, `//`, `%`, `assert` and `raise` make the function return
+  `Py.M α = Except Py.Exc α`, with Python's negative indices and floor division (`LeanPythonLib.Py`).
+  Supported: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, pydantic models (as the
+  Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
+  local lists, and calls of other `@model` functions of the module.
+
+### Obligations and proof status
 
 `leanfran --lang python check` runs `sync`, then writes the translation and one
 obligation per specification to `.leanfran/python/workspace/LeanPythonModel/calc/calc.lean`. In
@@ -276,27 +467,8 @@ commit the lock with the manifest.
 The hash of a function covers its source and the blocks of the project. Import the model module of the function
 in its proof file (`import LeanPythonModel.<module>`).
 
-`leanfran --lang python status` runs without Lean and Lake. It compares the blocks with the manifest
-and checks that the generated files exist, then compares the functions with the lock. It prints
-`<block>: stale`, `<block>: missing <path>` and `<block>: removed` for blocks
-(`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
-`_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
-blocks or proofs changed and `<id>: removed` for a locked function that the project no longer has. It prints no
-row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
-`unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
-`sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
-and `status` exit 255.
+### Random tests
 
-- `refines=s`: `f x = s x` (`Except.ok (s x)` for a function that may fail); `requires=p`: `p x = true →`
-  before each obligation; `ensures={"label": q}`: `q x (f x) = true`. A function annotated `-> Nat`
-  also gets `returns_nat` (`0 ≤ f x`).
-- The translation: `int` is `Int` (a `Nat` parameter is a `Nat` converted to `Int` on entry);
-  statements become Lean `do` notation (`let mut`, `for`, `while`, `break`, `continue`, early
-  `return`); indexing, `//`, `%`, `assert` and `raise` make the function return
-  `Py.M α = Except Py.Exc α`, with Python's negative indices and floor division (`LeanPythonLib.Py`).
-  Supported: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, pydantic models (as the
-  Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
-  local lists, and calls of other `@model` functions of the module.
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
   included), skip those failing `requires`, and compare with `refines` and `ensures`. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
   arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
@@ -313,122 +485,8 @@ and `status` exit 255.
   in place of the last line. A function that raises shows `failed: <exception>` as its value, and a specification
   that raises shows `the spec failed` and `error: <exception>`. `check_model` fails when fewer than one in 100
   arguments satisfy `requires`.
-- The labels of `ensures` match `[a-z][a-z0-9_]*`; `refines` and `returns_nat` are reserved.
 
-## Examples
-
-[`samples/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples) holds Python packages with Lean
-blocks. `make check-samples` syncs each one, runs it, and compares the output with its `expected.txt`.
-
-| sample                                                                                              | shows                                                                                          |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [word-count](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/word-count)         | strings and lists, a proof by induction                                                        |
-| [roman-numerals](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/roman-numerals) | a round-trip theorem checked for every number below 1000 (`decide +kernel`)                    |
-| [todo-cli](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/todo-cli)             | an invariant over a list kept by every operation, JSON storage, tampered JSON rejected         |
-| [pricing-api](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/pricing-api)       | FastAPI with a pydantic model and a Lean inductive type as request body, 422 for invalid input |
-
-[`samples/steps/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/steps) introduces one
-feature at a time, from functions on `Nat` (01) to types shared between blocks with `uses=` (09).
-
-## The CLI
-
-Every command is a command of the executable `leanfran`:
-
-```
-leanfran --lang python sync [--dir <dir>] [--verbose]
-leanfran --lang python check [--dir <dir>] [--verbose] [--require proved]
-leanfran --lang python status [--dir <dir>] [--require proved]
-```
-
-`--dir` is the project directory (default: the working directory). The project root is the nearest directory at or above it with a
-`leanfran.toml`, or else with a `pyproject.toml`. The executable reads the packages with `python3 -m leanfran.cli scan` and, during `check`,
-`translate`, run in the root. These two commands print JSON and write no file; the executable
-builds the Lake workspace in `.leanfran/python/workspace`, generates the Python, installs it, and
-writes `leanfran.manifest.json` and `leanfran.lock`. A failed install restores the previous
-files. `sync` and `check` take `.leanfran/lock` for the whole run and `status` shares it.
-
-Run `leanfran` where `python3` imports the project's `leanfran`, for example
-`uv run leanfran --lang python sync`; otherwise it prints that example and
-exits 255. The Python package installs no command. The release version, generator version and
-Lean version of the executable must match the installed Python package, so install both from the
-same release. The executable reads the version of the installed `leanfran` distribution before it
-runs the package and, for another release, exits 255 with the command that installs the package of
-its release (`uv add leanfran==<version>`). The package exits 255 when an older executable passes
-it `sync`, `check` or `status`, and names the compiler release to install. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.35.0,
-and a `lean-toolchain` at the project root must name the same version for `sync` and `check`.
-A mismatch exits 255.
-
-`sync`, `check` and `status` exit 0 on success, 1 for the rows and states described in
-[Verifying Python functions](#verifying-python-functions), 252 for an argument they cannot read,
-254 for an error in the package (a Lean diagnostic, a module that fails to import such as
-`src/myapp/broken.py:1:1: error: RuntimeError: boom`, a file leanfran did not generate at a path that `sync`
-writes)
-and 255 for an error in the environment (a missing tool, a version mismatch).
-
-When the package generates on its own (`LEANFRAN_AUTO_SYNC=1`), it takes the executable
-from `$LEANFRAN_CLI`, then `leanfran` on `PATH`. The same executable does the compilation:
-
-```
-leanfran --lang python module generate --module-name <Name> [--roots <Name> ...] [--namespace <Name>]
-  [--output-file <path>] [--type-module <Name>=<module> ...] [--model-module <Name>=<module> ...]
-  [--import <Name> ...] [--search-path <dir> ...] [--internal-only] [--output json|text]
-leanfran --lang python module generate --batch <file> [--import <Name> ...] [--search-path <dir> ...]
-  [--internal-only] [--output json|text]
-leanfran --lang python obligations check --modules <Name> ... --obligations <file> [--search-path <dir> ...]
-leanfran --lang python --version | --generator-version | --help
-```
-
-`leanfran --lang python <command> --help` prints the options of a command.
-
-A job of a `--batch` file has the keys `module`, `output_file`, `roots`, `namespace`, `type_modules` and
-`model_modules` (arrays of `{"namespace", "target"}`), `path` (the Python name of the generated module) and
-`type_group` (jobs that share types). An unknown key or a value of another type exits 252. The exit code of a
-batch is the highest one of its jobs.
-
-`module generate` writes one Python module with the IR of the roots and of everything they call
-(Init and Std included), and public functions and types for the roots. It reports the definitions it
-cannot expose (polymorphic functions, functions over functions) as skipped. These commands use the
-exit codes 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors.
-
-## Performance
-
-`make bench` (CPython 3.14, x86_64; the native column is the C backend):
-
-| workload                  | n   | Python (s) | native C (s) |
-| ------------------------- | --- | ---------- | ------------ |
-| `Array.push`, `set!`, sum | 10⁴ | 0.017      | 0.005        |
-| `Array.push`, `set!`, sum | 10⁵ | 0.179      | 0.006        |
-| `Array.push`, `set!`, sum | 10⁶ | 1.796      | 0.017        |
-| `fib` (loop)              | 10⁵ | 0.176      | 0.074        |
-| `naiveFib`                | 25  | 0.149      | 0.005        |
-| `String.push`             | 10⁴ | 0.012      | 0.005        |
-| `String.push`             | 10⁵ | 0.227      | 0.006        |
-| `Array.qsort`             | 10⁵ | 1.929      | 0.020        |
-
-Passing 10⁴ models to a Lean function takes 0.036 s (pydantic's `TypeAdapter(list[Model])` validates
-10⁴ dicts in 0.009 s).
-
-## Development
-
-```sh
-nix develop ../..#python -c make check   # treefmt, the diff tests against the C backend, pytest, the samples
-nix develop ../..#python -c make bench
-```
-
-- `LeanPython/EmitPy.lean`: IR → Python. `LeanPython/Marshal.lean`, `LeanPython/Generate.lean`: public
-  types and functions. `LeanPython/Cli.lean`: the CLI (the options of `module generate`, its jobs and the
-  policy of `obligations check`, on the modules of `Leanfran/`).
-- `src/leanfran/runtime.py`, `io_externs.py`: the runtime (`lean_*` are the C names of Lean's
-  externs). `marshal.py`, `types.py`: pydantic types. `embed.py`, `models.py`: `lean(...)`.
-  `cli.py`, `scan.py`, `translation.py`: the commands `scan` and `translate` that
-  `leanfran --lang python sync|check|status` runs. `verify.py`, `translate.py`: `@model` and its
-  translation; `lean/LeanPythonLib/Py.lean` holds Python's semantics in Lean.
-- `LeanPython/Embed.lean`: the Python `Backend` of the compiler's `Leanfran.Embed`, which runs
-  `sync`, `check` and `status`.
-- `LeanPythonTest/`: Lean programs of the tests; `../../maint/Python/test-diff.sh` runs `Vectors` and `Io` natively and
-  as Python.
-
-## Limitations
+## Limits
 
 - leanfran does not expose polymorphic functions, functions taking or returning functions, or
   `Thunk`/`Task`/`IO.Ref`/`ByteArray` in public signatures. They still run inside Lean code.
@@ -436,7 +494,3 @@ nix develop ../..#python -c make bench
 - Building a `String` with `String.push` copies the string each time (Python `bytes`), so it grows
   quadratically.
 - The translation of Python functions covers the subset above; the guarantee is partial correctness.
-
-## License
-
-[Apache-2.0](https://github.com/conao3/lean-leanfran/blob/master/LICENSE)

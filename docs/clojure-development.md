@@ -30,10 +30,24 @@ Paths in this guide are relative to `langs/Clojure/`.
 - New behaviour gets a case in `LeanCljTest/Vectors.lean`; the diff-test must
   match the C backend byte for byte.
 
-## Verification
+## Testing
 
 `make build` runs `lake --dir ../.. build leanfran`. The tests use that compiler with `--lang clojure`.
 
 ```
 nix develop ../..#clojure --command make check
 ```
+
+```
+make build     # build the shared compiler
+make test      # diff-test against the C backend, then the Clojure tests
+make check     # format check, lint, and all tests
+make format
+```
+
+`../../maint/Clojure/test-diff.sh` runs `LeanCljTest.Vectors.report` compiled by Lean's C backend
+and the same function generated as Clojure, and compares the output.
+
+## Publishing
+
+The `Release` and `Publish` workflows release every backend under one version, as [CONTRIBUTING.md](../CONTRIBUTING.md#releases) describes. The release writes the version with `clojure -T:build set-version :version '"X.Y.Z"'`, and the `Publish` job deploys the jar to Clojars.

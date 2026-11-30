@@ -42,7 +42,7 @@ composer require conao3/leanfran
 
 Use the compiler and `conao3/leanfran` from the same release; `leanfran` exits 255 when their versions differ.
 
-## First embedded block
+## First Lean block
 
 Save this as `src/Pricing.php`. The nowdoc contains a structure with a proof field, a function, and a theorem about that function.
 
@@ -103,7 +103,7 @@ The application prints the width.
 
 Commit the generated files under `src/Pricing/` and `leanfran.manifest.json`. `sync` writes `.leanfran/.gitignore`, which keeps its Lake workspace out of git. In CI, `leanfran --lang php status` checks that the committed files are up to date.
 
-## Verify a PHP function
+### Verify a PHP function
 
 Continue from the application directory. Save this as `src/Calc.php`. The `#[Model]` attribute links the PHP implementation to an executable Lean specification, an input condition, and a property of the result.
 
@@ -156,7 +156,7 @@ App\Calc\clamp [in_range]: proved
 App\Calc\clamp [refines]: proved
 ```
 
-Run the property test and call the implementation.
+Run the random test and call the implementation.
 
 ```sh
 php -r 'require "vendor/autoload.php"; Conao3\Leanfran\Verify::checkClass(App\Calc::class); echo App\Calc::clamp(12, 0, 10), PHP_EOL;'
@@ -166,7 +166,7 @@ php -r 'require "vendor/autoload.php"; Conao3\Leanfran\Verify::checkClass(App\Ca
 10
 ```
 
-## Generate from a Lake project
+### Generate from a Lake project
 
 You can also generate PHP directly from a compiled Lean module. From the application directory, build the standalone pricing sample and generate its PHP API.
 
@@ -177,4 +177,8 @@ leanfran --lang php module generate --module-name Pricing \
   --output-dir generated --php-namespace 'App\Lean\Pricing'
 ```
 
-The PHP guide covers embedded blocks, the compiler CLI, public types, JSON Schema, Valinor, IO, and PHP function verification. [PHP guide](https://github.com/conao3/lean-leanfran/blob/master/docs/php-guide.md)
+## Next steps
+
+- [Full PHP guide](https://github.com/conao3/lean-leanfran/blob/master/docs/php-guide.md): Lean blocks, public types, JSON Schema, Valinor, IO, verification, commands, configuration and limits.
+- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/PHP/samples/README.md).
+- [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/php-development.md).

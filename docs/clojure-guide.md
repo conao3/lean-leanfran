@@ -2,7 +2,14 @@
 
 [leanfran](../README.md) | [Clojure quick start](../langs/Clojure/README.md)
 
-Commands and source paths below are relative to `langs/Clojure/`.
+Source paths below are relative to `langs/Clojure/`.
+
+## Install
+
+Add the dependency to `deps.edn` (see the [Clojure quick start](../langs/Clojure/README.md#install)) and install
+the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is
+the release of the library. Clojure 1.12 and JDK 21 or later are required, and generation needs `lean` and `lake`
+of Lean 4.35.0 on `PATH`. Generated namespaces and cached blocks run without Lean.
 
 ## Quick start
 
@@ -30,52 +37,24 @@ Commands and source paths below are relative to `langs/Clojure/`.
 If a proof in the block fails, compilation stops and prints Lean's error
 messages next to the Lean source of the block.
 
-## Installation
+### Samples
 
-See the [Clojure quick start](../langs/Clojure/README.md) for installation.
+[`samples/`](../langs/Clojure/samples) holds small programs built with leanfran. Each one is a
+Clojure project with its own README and a `make test`.
 
-## Values
+| Use                                                                   | Samples                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Write functions in Lean and call them from Clojure (`deflean`)        | [`todo-cli`](../langs/Clojure/samples/todo-cli), [`word-count`](../langs/Clojure/samples/word-count)                                                                                                                                                                                |
+| Compile a Lean project to a Clojure namespace (the CLI)               | [`roman-numerals`](../langs/Clojure/samples/roman-numerals)                                                                                                                                                                                                                   |
+| Write functions in Clojure and verify them in Lean (`leanfran.typed`) | [`verified-clojure`](../langs/Clojure/samples/verified-clojure), [`sorted-search`](../langs/Clojure/samples/sorted-search), [`inventory`](../langs/Clojure/samples/inventory), [`generic-search`](../langs/Clojure/samples/generic-search), [`typed-schemas`](../langs/Clojure/samples/typed-schemas) |
 
-Public functions convert arguments and results between Clojure and Lean values
-according to the Lean signature:
+[`samples/README.md`](../langs/Clojure/samples/README.md) describes what each sample shows and
+where to start.
 
-| Lean                                              | Clojure                                                           |
-| ------------------------------------------------- | ----------------------------------------------------------------- |
-| `Nat`, `Int`, `UInt8`..`UInt64`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`)                                  |
-| `Unit`                                            | `nil`                                                             |
-| `Bool`                                            | `true` / `false`                                                  |
-| `Char`                                            | `Character`                                                       |
-| `String`                                          | string                                                            |
-| `List α` / `Array α`                              | list / vector                                                     |
-| `Option α`                                        | the value or `nil`                                                |
-| `α × β`                                           | two-element vector                                                |
-| structures                                        | maps with keyword keys (a one-field structure too)                |
-| enumerations                                      | keywords (`Suit.hearts` → `:hearts`)                              |
-| other inductives (`Except` too)                   | maps with a `:tag` (`{:tag :circle :r 1}`, `{:tag :ok :value 3}`) |
-| `Clj.Map κ ν` / `Clj.Set α`                       | map / set                                                         |
-| `IO α`                                            | the value of running the action, or an exception                  |
-
-Other types pass through in the runtime representation (`Ctor` objects, and
-`Closure` objects that also implement `IFn`).
-
-Inside generated code, `Nat` and `Int` are `Long`/`BigInt`, fixed-width
-integers and `Bool` are `Long`, `UInt64` holds the 64-bit pattern in a `Long`,
-`String` positions are UTF-8 byte offsets as in Lean, and `Array` is a
-persistent vector.
-
-At run time, only the JVM runs. Lean runs when a `deflean` block expands or
-when the CLI compiles a module, and `leanfran.runtime` replaces Lean's C
-runtime, so no Lean process, FFI, or second heap takes part. The values that
-cross between Clojure and generated code are immutable, and Lean's mutable
-state runs on Clojure's own: `IO.Ref` and `ST.Ref` are atoms, `Task` is a
-future, `Thunk` is a delay, a constant is a delay computed once per namespace,
-and the standard streams are `*out*`, `*err*`, and `*in*`, so `binding`
-redirects them.
-
-## `deflean`
+## Lean blocks
 
 ```clojure
-(deflean <block> [{:imports ["Std.Data.HashMap"]}] <command> ...)
+(deflean <block> [{:imports ["Std.Data.HashMap"], :uses [other-block], :opens ["Std"]}] <command> ...)
 ```
 
 Each command is an S-expression of `leanfran.dsl` or a string of Lean source.
@@ -114,17 +93,15 @@ Names:
 Binary operators: `+ - * / % pow ++ = == != not= < <= > >= and or iff && ||
 band bor land lor xor <<< >>> in not-in cons |> <| >>= <$> comp`.
 
-### Blocks, modules, and the cache
+### Blocks and modules
 
-The block becomes the Lean module `LeanCljEmbed.<Namespace>.<Block>` (for
-`demo.core` and `arith`: `LeanCljEmbed.Demo.Core.Arith`) in the lake workspace
-`.leanfran/`. The workspace is `$LEANFRAN_CLOJURE_WORKSPACE`, or `.leanfran/` of
-the project root, the nearest directory up from the working directory with a
-`deps.edn`.
+The block becomes the Lean module `LeanCljEmbed.<Namespace>.<Block>` (for `demo.core` and `arith`:
+`LeanCljEmbed.Demo.Core.Arith`) in the Lake workspace `.leanfran/clojure/workspace/`.
 
-- `{:use [other-block demo.types/types]}` imports and opens other blocks, of
-  the same namespace or of another one, so that a block uses their structures
-  and functions.
+- `:imports` are Lean modules to import, and `:opens` Lean namespaces to open.
+- `{:uses [other-block demo.types/types]}` imports and opens other blocks, of the same namespace or of another
+  one, so that a block uses their structures and functions. Another key of the map is an error.
+
 - `(export f {:at {α Int} :as name})` adds a monomorphic definition that calls
   the polymorphic definition `f` of the block. Clojure calls it as `name`
   (by default `f-int`). A definition that cannot be a Clojure function (one
@@ -132,121 +109,59 @@ the project root, the nearest directory up from the working directory with a
   expands, as `leanfran: skipped <name>: <reason>`.
 - Each Clojure function that a block defines carries `:lean/name` and
   `:lean/module` metadata.
-- leanfran caches the generated code in `.leanfran/cache/` under a hash of the
-  block's Lean module and of the deflean modules it imports, so changing a
-  block regenerates the blocks that use it. With the cache present, expanding a
-  block needs no Lean.
+
 - An error from Lean is reported as
   `<file>:<line>:<column>: error: (lean block <ns>/<block>, Lean <line>:<column>) <message>`.
   The first position is the start of the form that the error came from, or of
   the block for a string of Lean source; the second is in the Lean source of
   the block, which follows.
-- `deflean` builds with the `lake` of `LAKE` or, if unset, of `PATH`, and calls
-  `leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset,
-  `leanfran` on `PATH`. The compiler must generate code of the version that the
-  library works with (`leanfran --lang clojure --generator-version`); a compiler
-  of the same release does.
+
+- A block with `sorry` is generated and reported as
+  ``<file>:<line>:<column>: warning: (lean block <ns>/<block>, Lean <line>:<column>) declaration uses `sorry` `` on
+  standard error, also when it expands from the cache.
 
 clj-kondo picks up the names a block defines through the hook exported in
 `resources/clj-kondo.exports/io.github.conao3/leanfran`.
 
-## Verifying Clojure functions
-
-`leanfran.typed/defn` defines an ordinary Clojure function with a Lean
-signature. `(clojure f ...)` in a `deflean` block translates the function into
-a Lean definition, its model, to state and prove theorems about:
-
-```clojure
-(require '[leanfran.typed :as lt])
-
-(lt/defn insert-sorted [x Int xs (List Int)] (List Int)
-  (if-let [y (first xs)]
-    (if (<= x y) (cons x xs) (cons y (insert-sorted x (rest xs))))
-    (list x)))
-
-(deflean sorting
-  (clojure insert-sorted)
-
-  (theorem insert-sorted-length [x Int xs (List Int)]
-    (= (.length (insert-sorted x xs)) (+ (.length xs) 1))
-    (by (on-all (fun-induction insert-sorted x xs) simp-all grind))))
-```
-
-### Signatures
-
-- `[x T y U] R`, as in `deflean`. Parameters may be destructuring forms
-  (`[[a b] (Prod Int String) {:keys [owner]} Account]`), and `& xs (List T)`
-  takes the rest arguments.
-- `(lt/defn f ([x Int] Int ...) ([x Int y Int] Int ...))` has several arities;
-  their models are `f.arity1` and `f.arity2`.
-- `(implicit α Type)` and `(inst (BEq α))` make a polymorphic function. Its
-  model takes `[Clj.Truthy α]` too, so that a test of an `α` value means what
-  it means at the type the caller uses; theorems about it state
-  `(inst (Clj.Truthy α))` among their binders.
-- Types are Lean types, and `(Map K V)` and `(Set α)` are the models of Clojure
-  maps and sets.
-- `:termination-by` (a Lean term) and `:decreasing-by` metadata on the name
-  give Lean the termination argument; Lean finds it itself for recursion on
-  `(rest xs)` under `(if-let [y (first xs)] ...)`.
-
-### What the translation takes
-
-| Clojure                                                                                                                  | Lean model                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `if`, `when`, `when-not`, `if-not`, `cond`, `case` on keywords and literals                                              | `if h : truthy c = true`, `match`; a local tested by `if` stands for its non-nil value in the branch |
-| `if-let`, `when-let`, `if-some`, `when-some`                                                                             | `match h : v with \| some x => ...`                                                                  |
-| `and`, `or`                                                                                                              | `&&`, `\|\|` in conditions; the first falsy or truthy value elsewhere (`(or x 0)`)                   |
-| `let`, `fn`, destructuring                                                                                               | `let`, `fun`, projections (`Clj.elem i` of a vector: a pair's component, or an `Option` element)     |
-| `lt/loop` (`[i Nat 0 ...]`) and `recur`, `lt/letfn`                                                                      | a local `let rec`                                                                                    |
-| calls of `lt/defn` functions and of functions from `deflean`                                                             | calls of their models and Lean definitions; mutual recursion becomes `mutual`                        |
-| keywords: `(:k m)`, `(get m :k)`, `(map :k xs)`, `assoc`, `update`                                                       | structure fields                                                                                     |
-| `{k v}` with other keys, `#{...}`, `get`, `assoc`, `update`, `dissoc`, `merge`, `frequencies`, `group-by`, `clojure.set` | `Clj.Map`, `Clj.Set`                                                                                 |
-| `'(1 2)`, `[a b]`, macros that expand to these (`->`, `->>`, `cond->`)                                                   | list and vector literals; a two-element vector is a pair or a vector                                 |
-
-`do` with several forms, atoms, Java interop, `try`, `keys` and `vals` of a hash
-map (whose order is the hash order), and keyword-keyed maps other than
-structures stop the translation with the reason.
-
-### The models of clojure.core
-
-The Lean library `Clj`
-([`resources/leanfran/lean/Clj.lean`](../langs/Clojure/resources/leanfran/lean/Clj.lean)) models
-the arithmetic of `Nat`, `Int`, and `Float`; truthiness and `nil`; the sequence
-functions (`map`, `filter`, `reduce`, `some`, `every?`, `mapcat`, `keep`,
-`partition`, `distinct`, `sort`, `sort-by`, `take-while`, `interpose`, and
-more); maps and sets; `str` and `clojure.string`. Where Clojure's meaning
-depends on the type, a model has instances only for the types on which Lean can
-state it: `-` and `dec` take `Int` (Clojure's `(- 3 5)` is `-2`), and `first`,
-`next`, `seq`, and `get` return `Option`. `simp only [clj_simp]` rewrites the
-models to Lean's own operations. Each model is compared with `clojure.core` on
-generated inputs in `test/leanfran/core_model_test.clj`.
-
-A theorem holds for the Clojure function where the function returns a value:
-calls that throw (`Long` overflow, division by zero, an index out of range)
-are outside what the models describe. The models take integers in the `Long`
-range to be `Long`s, and `clojure.string` case conversion and whitespace to be
-those of ASCII.
-
-### Running Clojure from Lean
-
-The model of a monomorphic function is `@[extern]` to the Clojure var, so
-compiled Lean code that calls it runs the Clojure function. A `@[csimp]`
-theorem `(= (the (-> Nat Nat) spec) impl)` makes compiled calls of `spec`, and
-the Clojure function `spec` itself, run the Clojure `impl`.
-
-### Checking a function against its model
-
-`(lt/check #'f opts)` compares each arity of `f` with its model on inputs
-generated from the signature, with test.check, and returns the result with a
-`:counterexample` (the arguments and both values) when they differ. Options:
-`:num-tests` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
-(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:at` (the
-types of a polymorphic function's type variables), `:max-size`, `:big-ints?`
-(integers beyond `Long`), and `:throws :fail` (count a call that throws as a
-failure). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs
-it.
-
 ## Types
+
+Public functions convert arguments and results between Clojure and Lean values
+according to the Lean signature:
+
+| Lean                                              | Clojure                                                           |
+| ------------------------------------------------- | ----------------------------------------------------------------- |
+| `Nat`, `Int`, `UInt8`..`UInt64`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`)                                  |
+| `Unit`                                            | `nil`                                                             |
+| `Bool`                                            | `true` / `false`                                                  |
+| `Char`                                            | `Character`                                                       |
+| `String`                                          | string                                                            |
+| `List α` / `Array α`                              | list / vector                                                     |
+| `Option α`                                        | the value or `nil`                                                |
+| `α × β`                                           | two-element vector                                                |
+| structures                                        | maps with keyword keys (a one-field structure too)                |
+| enumerations                                      | keywords (`Suit.hearts` → `:hearts`)                              |
+| other inductives (`Except` too)                   | maps with a `:tag` (`{:tag :circle :r 1}`, `{:tag :ok :value 3}`) |
+| `Clj.Map κ ν` / `Clj.Set α`                       | map / set                                                         |
+| `IO α`                                            | the value of running the action, or an exception                  |
+
+Other types pass through in the runtime representation (`Ctor` objects, and
+`Closure` objects that also implement `IFn`).
+
+Inside generated code, `Nat` and `Int` are `Long`/`BigInt`, fixed-width
+integers and `Bool` are `Long`, `UInt64` holds the 64-bit pattern in a `Long`,
+`String` positions are UTF-8 byte offsets as in Lean, and `Array` is a
+persistent vector.
+
+At run time, only the JVM runs. Lean runs when a `deflean` block expands or
+when the CLI compiles a module, and `leanfran.runtime` replaces Lean's C
+runtime, so no Lean process, FFI, or second heap takes part. The values that
+cross between Clojure and generated code are immutable, and Lean's mutable
+state runs on Clojure's own: `IO.Ref` and `ST.Ref` are atoms, `Task` is a
+future, `Thunk` is a delay, a constant is a delay computed once per namespace,
+and the standard streams are `*out*`, `*err*`, and `*in*`, so `binding`
+redirects them.
+
+### Derived schemas and generators
 
 `leanfran.types` derives from a Lean type, written as in signatures:
 
@@ -265,9 +180,42 @@ name that one of them has. `leanfran.malli/instrument!` registers the malli
 function schemas of the `lt/defn` functions of namespaces and instruments them
 (malli is your dependency).
 
-## The CLI
+## Generated code
 
-Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is the release of the library.
+leanfran caches the generated code of a block in `.leanfran/clojure/cache/<key>.clj`. The key covers the block's
+Lean module, the `deflean` modules it imports, the Lean version and the generator version, so changing a block
+regenerates the blocks that use it, and a release with another generator or Lean version regenerates all. With the
+cache present, expanding a block runs neither Lean nor the compiler. `.leanfran/.gitignore` keeps
+`.leanfran/clojure/` and `.leanfran/lock` out of git; `deflean` adds the missing lines. Clojure has no section in
+`leanfran.manifest.json` and `leanfran.lock`.
+
+The cached code and the namespaces of `module generate` start with
+
+```clojure
+;; Code generated by leanfran --lang clojure (generator 2) from Roman. DO NOT EDIT.
+```
+
+Public functions take the Lean name relative to the module (or
+`--namespace`) in kebab-case: `Point.add` → `point-add`, `isEven?` →
+`is-even?`. An `IO` action runs when called and returns its value, or throws
+for an error; its output goes to `*out*` and `*err*`.
+
+The backend works on Lean's compiler IR. A hand-written runtime
+(`leanfran.runtime`) provides the C symbols of Lean's `@[extern]`
+declarations, including `Float32`, `ByteArray`, `FloatArray`, `Thunk`, `Task`,
+and the standard streams and references of `IO`. A generated namespace checks
+at load time that the runtime has the symbols it uses.
+
+## Commands
+
+Clojure has no `leanfran --lang clojure sync`, `check` and `status`: the Clojure compiler generates a block and checks
+its proofs when it expands the `deflean` form.
+
+`deflean` builds with the `lake` of `LAKE` or, if unset, of `PATH`, and calls
+`leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset,
+`leanfran` on `PATH`. The compiler must generate code of the version that the
+library works with (`leanfran --lang clojure --generator-version`); a compiler
+of the same release does.
 
 ```
 leanfran --lang clojure --help | --version | --generator-version
@@ -293,57 +241,148 @@ failed job the `error` of each job; `--output text` prints a line per job. It
 goes to standard output, or to standard error when the code goes to standard
 output.
 
-Exit codes: 0 success, 252 invalid parameters, 254 input that cannot be
-converted (a missing module, an unsupported definition), 255 other errors.
-
 To generate namespaces from several Lake packages and modules with one command,
 list them in `leanfran.toml` with `lang = "clojure"` and run
 `leanfran generate`. See the [generation guide](generate-guide.md) for the
 table keys and the names and files of the namespaces.
 
-Public functions take the Lean name relative to the module (or
-`--namespace`) in kebab-case: `Point.add` → `point-add`, `isEven?` →
-`is-even?`. An `IO` action runs when called and returns its value, or throws
-for an error; its output goes to `*out*` and `*err*`.
+### Exit codes
 
-The backend works on Lean's compiler IR. A hand-written runtime
-(`leanfran.runtime`) provides the C symbols of Lean's `@[extern]`
-declarations, including `Float32`, `ByteArray`, `FloatArray`, `Thunk`, `Task`,
-and the standard streams and references of `IO`. A generated namespace checks
-at load time that the runtime has the symbols it uses.
+0 success, 252 invalid parameters, 254 input that cannot be
+converted (a missing module, an unsupported definition), 255 other errors.
 
-## Samples
+## Configuration
 
-[`samples/`](../langs/Clojure/samples) holds small programs built with leanfran. Each one is a
-Clojure project with its own README and a `make test`.
+`deflean` uses the project file `leanfran.toml` only to find the project root: the nearest directory from the
+working directory up with a `leanfran.toml`, or else with a `deps.edn`, or else the working directory. It reads no
+key of the file, so `[[require]]` does not add Lake packages to the workspace of `deflean`, and there is no
+`[embed.clojure]` table. `leanfran generate` reads the [`[[generate]]` tables](generate-guide.md) with
+`lang = "clojure"`.
 
-| Use                                                                   | Samples                                                                                                                                                                                                                                                                 |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Write functions in Lean and call them from Clojure (`deflean`)        | [`todo-cli`](../langs/Clojure/samples/todo-cli), [`word-count`](../langs/Clojure/samples/word-count)                                                                                                                                                                                |
-| Compile a Lean project to a Clojure namespace (the CLI)               | [`roman-numerals`](../langs/Clojure/samples/roman-numerals)                                                                                                                                                                                                                   |
-| Write functions in Clojure and verify them in Lean (`leanfran.typed`) | [`verified-clojure`](../langs/Clojure/samples/verified-clojure), [`sorted-search`](../langs/Clojure/samples/sorted-search), [`inventory`](../langs/Clojure/samples/inventory), [`generic-search`](../langs/Clojure/samples/generic-search), [`typed-schemas`](../langs/Clojure/samples/typed-schemas) |
+| Variable | Effect |
+| --- | --- |
+| `LEANFRAN_CLOJURE_WORKSPACE` | The directory that holds `workspace/` and `cache/` instead of `.leanfran/clojure/`. |
+| `LEANFRAN_CLI` | The executable `leanfran` (default: `leanfran` on `PATH`). |
+| `LAKE` | The executable `lake` (default: `lake` on `PATH`). |
+| `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 
-[`samples/README.md`](../langs/Clojure/samples/README.md) describes what each sample shows and
-where to start.
+## Verifying Clojure functions
 
-## Development
+`leanfran.typed/defn` defines an ordinary Clojure function with a Lean
+signature. `(clojure f ...)` in a `deflean` block translates the function into
+a Lean definition, its model, to state and prove theorems about:
+
+```clojure
+(require '[leanfran.typed :as lt])
+
+(lt/defn insert-sorted [x Int xs (List Int)] (List Int)
+  (if-let [y (first xs)]
+    (if (<= x y) (cons x xs) (cons y (insert-sorted x (rest xs))))
+    (list x)))
+
+(deflean sorting
+  (clojure insert-sorted)
+
+  (theorem insert-sorted-length [x Int xs (List Int)]
+    (= (.length (insert-sorted x xs)) (+ (.length xs) 1))
+    (by (on-all (fun-induction insert-sorted x xs) simp-all grind))))
+```
+
+### Marking a function
+
+- `[x T y U] R`, as in `deflean`. Parameters may be destructuring forms
+  (`[[a b] (Prod Int String) {:keys [owner]} Account]`), and `& xs (List T)`
+  takes the rest arguments.
+- `(lt/defn f ([x Int] Int ...) ([x Int y Int] Int ...))` has several arities;
+  their models are `f.arity1` and `f.arity2`.
+- `(implicit α Type)` and `(inst (BEq α))` make a polymorphic function. Its
+  model takes `[Clj.Truthy α]` too, so that a test of an `α` value means what
+  it means at the type the caller uses; theorems about it state
+  `(inst (Clj.Truthy α))` among their binders.
+- Types are Lean types, and `(Map K V)` and `(Set α)` are the models of Clojure
+  maps and sets.
+- `:termination-by` (a Lean term) and `:decreasing-by` metadata on the name
+  give Lean the termination argument; Lean finds it itself for recursion on
+  `(rest xs)` under `(if-let [y (first xs)] ...)`.
+
+#### What the translation takes
+
+| Clojure                                                                                                                  | Lean model                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `if`, `when`, `when-not`, `if-not`, `cond`, `case` on keywords and literals                                              | `if h : truthy c = true`, `match`; a local tested by `if` stands for its non-nil value in the branch |
+| `if-let`, `when-let`, `if-some`, `when-some`                                                                             | `match h : v with \| some x => ...`                                                                  |
+| `and`, `or`                                                                                                              | `&&`, `\|\|` in conditions; the first falsy or truthy value elsewhere (`(or x 0)`)                   |
+| `let`, `fn`, destructuring                                                                                               | `let`, `fun`, projections (`Clj.elem i` of a vector: a pair's component, or an `Option` element)     |
+| `lt/loop` (`[i Nat 0 ...]`) and `recur`, `lt/letfn`                                                                      | a local `let rec`                                                                                    |
+| calls of `lt/defn` functions and of functions from `deflean`                                                             | calls of their models and Lean definitions; mutual recursion becomes `mutual`                        |
+| keywords: `(:k m)`, `(get m :k)`, `(map :k xs)`, `assoc`, `update`                                                       | structure fields                                                                                     |
+| `{k v}` with other keys, `#{...}`, `get`, `assoc`, `update`, `dissoc`, `merge`, `frequencies`, `group-by`, `clojure.set` | `Clj.Map`, `Clj.Set`                                                                                 |
+| `'(1 2)`, `[a b]`, macros that expand to these (`->`, `->>`, `cond->`)                                                   | list and vector literals; a two-element vector is a pair or a vector                                 |
+
+`do` with several forms, atoms, Java interop, `try`, `keys` and `vals` of a hash
+map (whose order is the hash order), and keyword-keyed maps other than
+structures stop the translation with the reason.
+
+#### Running Clojure from Lean
+
+The model of a monomorphic function is `@[extern]` to the Clojure var, so
+compiled Lean code that calls it runs the Clojure function. A `@[csimp]`
+theorem `(= (the (-> Nat Nat) spec) impl)` makes compiled calls of `spec`, and
+the Clojure function `spec` itself, run the Clojure `impl`.
+
+### Obligations and proof status
+
+The obligations of a Clojure function are the theorems that you state about its model in the `deflean` block. Lean
+checks them when the block expands: a failed proof stops the compilation, and a proof with `sorry` gives a warning.
+There is no lock and no list of states.
+
+#### The models of clojure.core
+
+The Lean library `Clj`
+([`resources/leanfran/lean/Clj.lean`](../langs/Clojure/resources/leanfran/lean/Clj.lean)) models
+the arithmetic of `Nat`, `Int`, and `Float`; truthiness and `nil`; the sequence
+functions (`map`, `filter`, `reduce`, `some`, `every?`, `mapcat`, `keep`,
+`partition`, `distinct`, `sort`, `sort-by`, `take-while`, `interpose`, and
+more); maps and sets; `str` and `clojure.string`. Where Clojure's meaning
+depends on the type, a model has instances only for the types on which Lean can
+state it: `-` and `dec` take `Int` (Clojure's `(- 3 5)` is `-2`), and `first`,
+`next`, `seq`, and `get` return `Option`. `simp only [clj_simp]` rewrites the
+models to Lean's own operations. Each model is compared with `clojure.core` on
+generated inputs in `test/leanfran/core_model_test.clj`.
+
+A theorem holds for the Clojure function where the function returns a value:
+calls that throw (`Long` overflow, division by zero, an index out of range)
+are outside what the models describe. The models take integers in the `Long`
+range to be `Long`s, and `clojure.string` case conversion and whitespace to be
+those of ASCII.
+
+### Random tests
+
+`(lt/check #'f opts)` compares each arity of `f` with its model on inputs
+generated from the signature, with test.check, and returns the result with a
+`:counterexample` (the arguments and both values) when they differ. Options:
+`:num-tests` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
+(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:at` (the
+types of a polymorphic function's type variables), `:max-size`, `:big-ints?`
+(integers beyond `Long`), and `:throws :fail` (count a call that throws as a
+failure). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs
+it.
+
+The `:message` of a failure, which `defcheck` reports, gives the seed and the number (from 0) of the input that
+failed first, and the arguments that test.check shrank:
 
 ```
-make build     # build the shared compiler
-make test      # diff-test against the C backend, then the Clojure tests
-make check     # format check, lint, and all tests
-make format
+demo.core/bad: mismatch (seed 1, run 0)
+  input: x=0
+  expected: 2, got: 0
 ```
 
-`../../maint/Clojure/test-diff.sh` runs `LeanCljTest.Vectors.report` compiled by Lean's C backend
-and the same function generated as Clojure, and compares the output.
+With `:throws :fail`, a function that throws shows `failed: <exception>` as its value. A model that throws shows
+`the spec failed` and `error: <exception>`.
 
-Releases come from the `Release` workflow of conao3/lean-leanfran, which
-releases the backends together under one version. It writes the version
-with `clojure -T:build set-version :version '"X.Y.Z"'`, runs `make check`,
-pushes the commit and the tag `vX.Y.Z` to `master`, and the `Publish` workflow
-deploys the jar to Clojars.
+## Limits
 
-## License
-
-Apache-2.0. See [LICENSE](https://github.com/conao3/lean-leanfran/blob/master/LICENSE).
+- `deflean` blocks share no lock, so `leanfran check` and `leanfran status` do not cover Clojure.
+- A definition whose signature has no Clojure form is skipped and reported, such as one with instance arguments.
+- The translation of `leanfran.typed` functions takes the forms [above](#what-the-translation-takes), and theorems
+  say nothing about calls that throw.

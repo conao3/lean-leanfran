@@ -29,7 +29,7 @@ leanfran compiles Lean 4 IR into PHP classes with a Composer runtime. See the [b
 - Add cases for public JSON shapes to the native C oracle and those for JSON Schema to the shared Lean fixtures. `make test-schema` uses the committed TypeScript output. Run `make schema-oracle-check` in the PHP Nix shell to regenerate it with the TypeScript Nix shell and compare all three targets. Review a changed oracle before copying `test-out/schema/typescript.json` to `tests/Public/schema/typescript.json`.
 - Keep optional host integrations in Composer's `suggest` and their test dependencies in `require-dev`. The pricing sample installs just `conao3/leanfran` and verifies the public API in that environment.
 
-## Verification
+## Testing
 
 From the repository root, run both PHP versions with the root Makefile.
 
@@ -49,6 +49,10 @@ To use the compiler from PATH, install it with `nix profile install 'github:cona
 nix develop .#php -c make -C langs/PHP gen-externs
 nix develop .#php85 -c make -C langs/PHP test
 ```
+
+The checks compare stdout, stderr, and exit status against Lean's C backend and also compare filesystem changes for 11 IO fixtures. The default fuzz run compares 2,026 inputs with the C backend, including 2,000 seeded random rows.
+
+The numeric test covers 427 extern declarations with 402 distinct C symbols. Its 423 call cases use products of boundary values and 2,000 seeded random inputs per case. The PHP 8.4 and 8.5 checks on x86-64 Linux each matched 1,707,520 numeric results byte for byte, 65 within 1 ULP, and 1,456 expected panic outputs byte for byte. The 1 ULP allowance applies to Float32 transcendental functions and binary64 `exp2` and `log2`.
 
 ## Publishing
 
