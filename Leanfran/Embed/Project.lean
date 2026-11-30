@@ -38,12 +38,16 @@ def root (lang : String) (projectFile? : Option String) (dir : FilePath) : IO (E
   | none => return .error (.content
       s!"no {Config.fileName} in {dir} or a directory above it; create one with an [embed.{lang}] table")
 
-def settings (backend : Backend) (root : FilePath) : IO (Except Failure Settings) := do
-  match ← Config.load root backend.languages with
+def loadSettings (lang : String) (languages : Array Config.Language) (root : FilePath) :
+    IO (Except Failure Settings) := do
+  match ← Config.load root languages with
   | .error message => return .error (.content "" message)
   | .ok none => return .ok {}
   | .ok (some config) => return .ok {
-      config := (config.embed? backend.lang).getD (Json.mkObj []), require := config.require, proved := config.proved}
+      config := (config.embed? lang).getD (Json.mkObj []), require := config.require, proved := config.proved}
+
+def settings (backend : Backend) (root : FilePath) : IO (Except Failure Settings) :=
+  loadSettings backend.lang backend.languages root
 
 def stateDir (root : FilePath) : FilePath := root / ".leanfran"
 

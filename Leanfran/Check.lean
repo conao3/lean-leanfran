@@ -16,6 +16,11 @@ open Leanfran.Embed (Status LockObligation)
 
 def standardAxioms : Array Name := #[``propext, ``Quot.sound, ``Classical.choice]
 
+def axiomStatus (axioms : Array Name) : Status :=
+  if axioms.contains ``sorryAx then .sorry
+  else if axioms.all standardAxioms.contains then .proved
+  else .axioms
+
 structure Policy where
   library : Array Name
   models : Array Name
@@ -95,6 +100,10 @@ def replayProblem (judge : Judge) (env : Environment) (names : List Name) : IO (
   catch e =>
     return some (" ".intercalate ((e.toString.take 1000).toString.splitOn "\n" |>.map (·.trimAscii.toString)))
 
+def rejection (judge : Judge) (env : Environment) (thm : Name) (uses : List Name := []) : IO (Option String) := do
+  let problem ← replayProblem judge env (thm :: uses)
+  return problem.map (s!"the kernel rejected {thm} or a declaration it uses: {·}")
+
 def orphanInstance (judge : Judge) (stmt : Name) : MetaM (Option (Name × Name)) := do
   let env ← getEnv
   let ours := fun (n : Name) => (moduleOf env n).any fun m =>
@@ -133,19 +142,14 @@ def checkObligation (judge : Judge) (o : ObligationRef) : MetaM Judgement := do
   unless same do
     return result {label, status := .mismatch, detail := s!"{thm} : {← ppExpr ci.type}", file, line}
   if judge.policy.replay then
-    if let some problem ← replayProblem judge env [thm, stmt] then
-      let detail := s!"the kernel rejected {thm} or a declaration it uses: {problem}"
+    if let some detail ← rejection judge env thm [stmt] then
       return result {label, status := .failed, detail, file, line}
   if judge.policy.instances then
     if let some (inst, module) ← orphanInstance judge stmt then
       let detail := s!"the translated definition uses the instance {inst} from {module} on standard types"
       return result {label, status := .unextracted, detail, file, line}
   let axioms ← collectAxioms thm
-  let status : Status :=
-    if axioms.contains ``sorryAx then .sorry
-    else if axioms.all standardAxioms.contains then .proved
-    else .axioms
-  return result {label, status, axioms := (axioms.map toString).qsort (· < ·), file, line}
+  return result {label, status := axiomStatus axioms, axioms := (axioms.map toString).qsort (· < ·), file, line}
 
 def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : Array ObligationRef) :
     IO (Array Judgement) := do
@@ -192,5 +196,75 @@ def command (lang : String) (policy : Policy) : Cli.Command := {
   options
   details := "Prints a JSON array of {\"model\", \"label\", \"status\", \"detail\"?, \"axioms\"?, \"file\"?, \"line\"?, \"column\"?}."
   run := run lang policy }
+
+structure Theorem where
+  name : Name
+  declaration : Name
+  position : Position
+
+private def lastPart : Name → String
+  | .str _ part => part
+  | _ => ""
+
+def theorems (module : Name) : MetaM (Array Theorem) := do
+  let env ← getEnv
+  let some idx := env.getModuleIdx? module | return #[]
+  let some data := env.header.moduleData[idx.toNat]? | return #[]
+  let mut found := #[]
+  for name in data.constNames do
+    let some (.thmInfo _) := env.find? name | continue
+    let mut declaration := name
+    if (lastPart name).startsWith "_proof_" then
+      while (← findDeclarationRanges? declaration).isNone && !declaration.isAnonymous do
+        declaration := declaration.getPrefix
+    let some ranges ← findDeclarationRanges? declaration | continue
+    found := found.push {name, declaration, position := ranges.selectionRange.pos}
+  return found.qsort fun a b => a.position.lt b.position
+
+def checkTheorem (judge : Judge) (thm : Theorem) : MetaM (Option String) := do
+  if judge.policy.replay then
+    if let some detail ← rejection judge (← getEnv) thm.name then return some s!"{Status.failed}: {detail}"
+  let axioms ← collectAxioms thm.name
+  let others := (axioms.filter (!standardAxioms.contains ·)).map toString |>.qsort (· < ·)
+  match axiomStatus axioms with
+  | .proved => return none
+  | .sorry => return some (toString Status.sorry)
+  | status => return some s!"{status}: {", ".intercalate others.toList}"
+
+def unprovedTheorems (judge : Judge) (module : Name) : MetaM (Array String) := do
+  let mut lines := #[]
+  let mut reported : NameSet := {}
+  for thm in ← theorems module do
+    if reported.contains thm.declaration then continue
+    let some problem ← checkTheorem judge thm | continue
+    reported := reported.insert thm.declaration
+    let shown := (privateToUserName? thm.declaration).getD thm.declaration |>.replacePrefix module .anonymous
+    lines := lines.push s!"{moduleFile module}:{thm.position.line}:{thm.position.column}: error: {shown}: {problem}"
+  return lines
+
+def checkTheorems (policy : Policy) (module : Name) (searchPath : Array FilePath)
+    (sysroot? : Option FilePath := none) : IO UInt32 := do
+  match ← Module.importAll searchPath #[module] (loadExts := false) (sysroot? := sysroot?) with
+  | .error module => Cli.Exit.fail Cli.Exit.content (Module.missingOlean module)
+  | .ok env =>
+    let judge ← Judge.new policy (← sysroot?.getDM findSysroot) env
+    let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
+    let lines := (← ((unprovedTheorems judge module).run').toIO ctx {env}).1
+    for line in lines do IO.println line
+    return if lines.isEmpty then Cli.Exit.ok else Cli.Exit.unmet
+
+def runTheorems (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UInt32 := do
+  match Module.optionName "--module-name" (parsed.getD "--module-name" "") with
+  | .ok module => checkTheorems policy module ((parsed.many "--search-path").map FilePath.mk)
+  | .error message => Cli.Exit.usageError s!"leanfran --lang {lang} theorems check" message
+
+def theoremsCommand (lang : String) (policy : Policy) : Cli.Command := {
+  name := "theorems check"
+  summary := "Check that the theorems of a Lean module are proved."
+  options := #[
+    {name := "--module-name", metavar := "<Name>", required := true, description := "Lean module with the theorems."},
+    {name := "--search-path", arity := .many, metavar := "<dir>", description := "More .olean search directories."}]
+  details := "Prints a line for each declaration with a proof that is not proved: `<file>:<line>:<column>: error: <name>: <status>`."
+  run := runTheorems lang policy }
 
 end Leanfran.Check

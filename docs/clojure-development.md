@@ -10,11 +10,14 @@ Paths in this guide are relative to `langs/Clojure/`.
 - `LeanClj/EmitClj.lean`: the emitter. Collects IR decls from roots, emits
   Clojure forms, and derives the marshalling descriptors of public functions.
 - `LeanClj/Sx.lean`: S-expression tree and layout.
-- `LeanClj/Cli.lean`: the commands of `leanfran --lang clojure`.
+- `LeanClj/Cli.lean`: the commands of `leanfran --lang clojure`. `settings` reads `leanfran.toml` with
+  `Leanfran.Embed.Project.loadSettings`, which the languages of `Leanfran.Embed` use too, and `theorems check` is
+  `Leanfran.Check.theoremsCommand`.
 - `src/leanfran/runtime.clj`: runtime. `lean_*` functions are named after the C
   symbols of Lean externs; generated code checks at load time that every
   symbol it uses exists (`check-symbols!`).
-- `src/leanfran/core.clj`: `deflean`.
+- `src/leanfran/core.clj`: `deflean`. `settings` runs `leanfran --lang clojure settings` when the cache has no entry for
+  the content of `leanfran.toml`.
 - `src/leanfran/dsl.clj`: S-expressions → Lean source for `deflean`.
 - `LeanCljTest/`: Lean test programs. `Vectors.lean` holds the diff-test
   cases; `OracleMain.lean` is the native oracle.

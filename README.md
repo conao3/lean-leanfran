@@ -195,6 +195,7 @@ In each project:
 | C | `sources`, `lean-files`, `cflags` and `out-dir` at the top level of `leanfran.toml` | `sources`, `lean-files`, `cflags` and `output-dir` in `[embed.c]` |
 | Rust | `[package.metadata.leanfran] require` of `Cargo.toml`, `LEANFRAN_REQUIRE` | `[check] require = "proved"`. `LEANFRAN_REQUIRE` has no effect |
 | Clojure | The workspace in `.leanfran/`, with `cache/` and `out/` | `.leanfran/clojure/` with `workspace/` and `cache/`. Delete `cache/`, `out/` and the Lake files of the old workspace directly in `.leanfran/` |
+| Clojure | No settings of `deflean` | `[check] require = "proved"` stops the expansion of a block with an unproved theorem, `[[require]]` adds Lake packages to the workspace, and a mistake in `leanfran.toml` stops the expansion |
 | `[[generate]]` | `out-dir` | `output-dir` |
 
 Settings left in an old place of TypeScript, PHP, Go, C or Rust exit with 254 and a message that names the new table.

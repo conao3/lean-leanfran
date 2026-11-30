@@ -118,7 +118,7 @@ The block becomes the Lean module `LeanCljEmbed.<Namespace>.<Block>` (for `demo.
 
 - A block with `sorry` is generated and reported as
   ``<file>:<line>:<column>: warning: (lean block <ns>/<block>, Lean <line>:<column>) declaration uses `sorry` `` on
-  standard error, also when it expands from the cache.
+  standard error, also when it expands from the cache. With [`require = "proved"`](#configuration) it is an error.
 
 clj-kondo picks up the names a block defines through the hook exported in
 `resources/clj-kondo.exports/io.github.conao3/leanfran`.
@@ -184,8 +184,12 @@ function schemas of the `lt/defn` functions of namespaces and instruments them
 
 leanfran caches the generated code of a block in `.leanfran/clojure/cache/<key>.clj`. The key covers the block's
 Lean module, the `deflean` modules it imports, the Lean version and the generator version, so changing a block
-regenerates the blocks that use it, and a release with another generator or Lean version regenerates all. With the
-cache present, expanding a block runs neither Lean nor the compiler. `.leanfran/.gitignore` keeps
+regenerates the blocks that use it, and a release with another generator or Lean version regenerates all. The key also
+covers the [settings](#configuration) that affect the block: `require = "proved"`, and for a block that imports a module
+outside Lean's own library, also through the blocks that it uses, the `[[require]]` tables and the Lean and Lake files
+of those with a `path`. `.leanfran/clojure/cache/<key>.edn` holds the settings that the compiler read from
+`leanfran.toml`, under a hash of the file. With the cache present, expanding a block runs neither Lean nor the compiler.
+After a change of `leanfran.toml`, the first expansion runs the compiler once to read it. `.leanfran/.gitignore` keeps
 `.leanfran/clojure/` and `.leanfran/lock` out of git; `deflean` adds the missing lines. Clojure has no section in
 `leanfran.manifest.json` and `leanfran.lock`.
 
@@ -235,6 +239,15 @@ lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
 `@[csimp]` lemmas apply to the roots.
 `leanfran --lang clojure module generate --help` prints the options.
 
+```
+leanfran --lang clojure settings [--dir <dir>]
+leanfran --lang clojure theorems check --module-name <Name> [--search-path <dir> ...]
+```
+
+`deflean` runs these two. `settings` prints an EDN map of the settings of the project's `leanfran.toml`. `theorems
+check` exits with 1 and prints `<file>:<line>:<column>: error: <name>: <status>` for each declaration of the module with
+a theorem or a proof that is not proved.
+
 The summary is a JSON array with the `module`, `files`, `functions`, `externs`,
 `skipped`, `data` (the `namespace` and the `public` functions), and for a
 failed job the `error` of each job; `--output text` prints a line per job. It
@@ -248,16 +261,42 @@ table keys and the names and files of the namespaces.
 
 ### Exit codes
 
-0 success, 252 invalid parameters, 254 input that cannot be
-converted (a missing module, an unsupported definition), 255 other errors.
+0 success, 1 unproved theorems (`theorems check`), 252 invalid parameters, 254 input that cannot be
+converted (a missing module, an unsupported definition, a mistake in `leanfran.toml`), 255 other errors.
 
 ## Configuration
 
-`deflean` uses the project file `leanfran.toml` only to find the project root: the nearest directory from the
-working directory up with a `leanfran.toml`, or else with a `deps.edn`, or else the working directory. It reads no
-key of the file, so `[[require]]` does not add Lake packages to the workspace of `deflean`, and there is no
-`[embed.clojure]` table. `leanfran generate` reads the [`[[generate]]` tables](generate-guide.md) with
-`lang = "clojure"`.
+The project root is the nearest directory from the working directory up with a `leanfran.toml`, or else with a
+`deps.edn`, or else the working directory. `deflean` takes two [shared settings](generate-guide.md#settings-of-sync-check-and-status)
+of the `leanfran.toml` of the root:
+
+```toml
+[check]
+require = "proved"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+```
+
+- `require = "proved"` makes a block with an unproved theorem stop the compilation, instead of a warning. A theorem is
+  proved when neither it nor a theorem or definition that it uses, in other blocks and packages too, depends on `sorry`
+  or on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one), and the kernel
+  accepts them again. This covers the theorems of the block that expands, the proofs inside its definitions, and
+  its definitions and `example`s that are themselves `sorry`:
+
+  ```text
+  leanfran: deflean demo.core/arith is not proved ([check] require = "proved")
+  demo/core.clj:9:3: error: (lean block demo.core/arith, Lean 3:8) double_eq: sorry
+  demo/core.clj:12:3: error: (lean block demo.core/arith, Lean 5:8) big: axioms: LeanCljEmbed.Demo.Core.Arith.big._native.native_decide.ax_1_1
+  ```
+
+- `[[require]]` adds Lake packages to the workspace of `deflean`; a block imports their modules with `:imports`.
+
+`deflean` ignores the `[embed.<language>]` tables, which have no `[embed.clojure]`, and the
+[`[[generate]]` tables](generate-guide.md), from which `leanfran generate` takes those with `lang = "clojure"`. An unknown
+key or a value of another type stops the expansion with an error such as
+`leanfran.toml:2:1: error: unknown key 'requires'`.
 
 | Variable | Effect |
 | --- | --- |
@@ -386,3 +425,4 @@ With `:throws :fail`, a function that throws shows `failed: <exception>` as its 
 - A definition whose signature has no Clojure form is skipped and reported, such as one with instance arguments.
 - The translation of `leanfran.typed` functions takes the forms [above](#what-the-translation-takes), and theorems
   say nothing about calls that throw.
+- The cache does not follow the files of a package that a `[[require]]` package with a `path` requires by `path` itself.

@@ -1,5 +1,6 @@
 import Leanfran.Check
 import LeanfranTest.Check.Proofs
+import LeanfranTest.Check.Theorems
 
 open Lean Meta Leanfran Leanfran.Check
 open Leanfran.Embed (Status LockObligation LockFunction LockInputs LockSection)
@@ -85,6 +86,34 @@ run_meta do
     let missing := (dir / "none.json").toString
     expect "missing file" (← execute ["--modules", "Init.Prelude", "--obligations", missing])
       (254, "", s!"leanfran: {missing}: no such file\n")
+  searchPathRef.set searchPath
+
+run_meta do
+  let module := `LeanfranTest.Check.Theorems
+  let judge ← Judge.new {library := #[], models := #[]} (← findSysroot) (← getEnv)
+  let lines ← unprovedTheorems judge module
+  let path := "LeanfranTest/Check/Theorems.lean"
+  expect "theorems" lines #[
+    s!"{path}:9:8: error: assumed: axioms: {module}.assumption",
+    s!"{path}:12:16: error: hidden: sorry",
+    s!"{path}:14:8: error: rests: sorry",
+    s!"{path}:16:4: error: inside: axioms: {module}.assumption"]
+  let calls ← checkTheorem judge {name := `LeanfranTest.Check.Model.double.proof.calls, declaration := .anonymous, position := ⟨0, 0⟩}
+  unless calls.any (contains · "failed: the kernel rejected LeanfranTest.Check.Model.double.proof.calls") do
+    throwError "kernel: {calls}"
+
+run_meta do
+  let searchPath ← searchPathRef.get
+  let run := fun (args : List String) => do
+    let out ← IO.mkRef {}
+    let err ← IO.mkRef {}
+    let code ← IO.withStdout (.ofBuffer out) <| IO.withStderr (.ofBuffer err) <|
+      Cli.runCommand "leanfran --lang toy" (theoremsCommand "toy" policy) args
+    return (code, String.fromUTF8! (← out.get).data, String.fromUTF8! (← err.get).data)
+  let dirs := searchPath.map (·.toString)
+  expect "proved" (← run (["--module-name", "LeanfranTest.Check.Library", "--search-path"] ++ dirs)) (0, "", "")
+  let (code, out, err) ← run (["--module-name", "LeanfranTest.Check.Theorems", "--search-path"] ++ dirs)
+  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 5, "")
   searchPathRef.set searchPath
 
 end LeanfranTest.Check
