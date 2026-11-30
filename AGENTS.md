@@ -17,11 +17,13 @@ This repository contains Lean 4 compiler backends released together as leanfran.
 
 - The root `lean-toolchain` selects Lean for all backends.
 - Runtime externs follow Lean's C symbols, argument order, erased arguments and ownership conventions. Inspect the toolchain's Lean sources and `lean.h` when implementing an extern.
+- Settings of a project are the tables of `leanfran.toml`, which `Leanfran/Config.lean` reads and passes to the language packages; only the Rust build script and `cargo leanfran` read the file themselves. The first line of a generated file is that of `Leanfran/Header.lean`.
 - Add runtime behavior to the backend's native-oracle differential tests; compare the generated program with Lean's C backend.
 - Regenerate runtime extern lists with the backend's `make gen-externs` where available.
 - Embedded Lean blocks of C, Go, Python, TypeScript and PHP go through `Leanfran.Embed`. A backend supplies a `Leanfran.Embed.Backend` value (`Lean<X>/Embed.lean`, `LeanC/Embed/Backend.lean`), and its language package supplies the runtime and the `scan` and `translate` commands that the compiler runs. Change the shared flow in `Leanfran/Embed/` and check it with `maint/test-embed.sh`.
-- When generated code changes, update both the emitter's generator version and its host-side freshness version together. `leanfran.manifest.json` and `leanfran.lock` record the generator version and the Lean version of each language. The C backend has one `generatorVersion`; raise it when the generated C, the block workspace, the C translation, or the obligations change.
+- When generated code changes, update both the emitter's generator version and its host-side freshness version together, once between two releases. `leanfran.manifest.json` and `leanfran.lock` record the generator version and the Lean version of each language. The C backend has one `generatorVersion`; raise it when the generated C, the block workspace, the C translation, or the obligations change.
 - Keep shared development rules here and backend implementation details in `docs/`.
+- The guides, the language READMEs and the development guides have the sections and the words that `docs/add-language.md` lists. `maint/C/test-samples.sh` compares code of `docs/c-guide.md` with the samples, and the version scripts edit the versions in `docs/rust-guide.md` and the READMEs of Rust and Clojure.
 
 ## Verification and releases
 

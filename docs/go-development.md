@@ -26,7 +26,7 @@ leanfran compiles Lean 4 IR into Go source. The bundled runtime uses the Go stan
 - Internal runtime errors and unreachable IR raise `*rt.InternalPanic`. A Go caller can recover and call the library again. The generated command entry point handles this panic during initialization and execution, prints its diagnostic, and exits with status 1.
 - Use `gofumpt` for handwritten Go and `gofmt` for generated Go. Run static checks and the native comparison in the backend shell.
 
-## Verification
+## Testing
 
 From the repository root, run the checks for Go 1.27 and 1.26 and build the Nix compiler package.
 

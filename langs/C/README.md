@@ -1,8 +1,60 @@
-# leanfran C backend
+# C
 
-Generate a C API for Lean 4 definitions in a Lake workspace. Link the generated library with Lean's runtime using pkg-config, Make, or CMake.
+[leanfran](../../README.md) for C: write Lean blocks in C comments, generate a C API for Lean 4 definitions, and verify supported C functions against Lean specifications. The library links with Lean's runtime through pkg-config, Make, or CMake.
 
-Install the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is a [release](https://github.com/conao3/lean-leanfran/releases). To build from a clone, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Run the following commands from the Lake workspace that contains your Lean code.
+## Install
+
+```sh
+nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
+```
+
+`<version>` is a [release](https://github.com/conao3/lean-leanfran/releases). To build from a clone, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, a C compiler, and `sha256sum` (`shasum` on macOS). Projects that use `LF_STRUCT` or `LF_MODEL` need clang on `PATH`.
+
+## First Lean block
+
+Put this in `main.c`:
+
+```c
+/* leanfran:lean arith
+def twice (n : UInt64) : UInt64 := n + n
+
+theorem twice_eq (n : UInt64) : twice n = n + n := rfl
+*/
+#include "arith.h"
+#include <inttypes.h>
+#include <stdio.h>
+
+int main(void) {
+    uint64_t out;
+    if (arith_init(NULL) != LF_OK || arith_twice(21, &out, NULL) != LF_OK)
+        return 1;
+    printf("%" PRIu64 "\n", out);
+    return 0;
+}
+```
+
+and the sources in `leanfran.toml`:
+
+```toml
+[embed.c]
+sources = ["*.c"]
+```
+
+Generate, build, and run:
+
+```console
+$ leanfran --lang c sync
+leanfran: 1 blocks checked and generated
+$ cc -std=c11 main.c $(pkg-config --cflags --libs leanfran/leanfran.pc) -o demo
+$ ./demo
+42
+```
+
+Commit the `leanfran.manifest.json` that `sync` writes and the `leanfran.lock` that `check` writes in the project root. `leanfran --lang c status` reports changed blocks and stale proofs, and `leanfran --lang c check` also translates the C functions marked with `LF_MODEL` to Lean and checks your proofs about the translated definitions.
+
+### Generate from a Lake workspace
+
+Run the following commands from a Lake workspace.
 
 ```sh
 lake build Pricing.Core
@@ -15,14 +67,10 @@ cc main.c $(pkg-config --cflags --libs out/core.pc) -o main
 
 The module must belong to a Lake library. With no `--roots`, the generator selects supported public definitions declared by the module. Pass fully qualified names separated by spaces to select specific definitions. The C prefix defaults to the last component of the module name in snake case. Use `--prefix` to set it explicitly.
 
-Generation rejects exported definitions that depend on `sorryAx` and prints the import chain when the module uses the Lean compiler. Use `--allow-sorry` to turn the first check into a warning and `--allow-lean-import` to link the compiler. See `core.externs.txt` for external C symbols to supply and `core.implemented-by.txt` for Lean declarations that use a different native implementation.
+Include `core.h` and call `core_init` before calling any generated function. The [guide](../../docs/c-guide.md#commands) describes the checks of the generation, and [how to link the library](../../docs/c-guide.md#link-the-library) with Make, CMake, or as a shared library.
 
-The build writes a static archive by default. Pass `--shared` to build a shared library linked with `libleanshared`. For Make, include `out/core.mk` and use `CORE_CFLAGS` and `CORE_LDLIBS`. For CMake, set `core_DIR` to the output directory, call `find_package(core CONFIG REQUIRED)`, and link against `core::core`. The link files refer to the output directory and the local Lean toolchain. Regenerate them after moving either directory.
+## Next steps
 
-Include `core.h` and call `core_init` before calling any generated function. The [C guide](../../docs/c-guide.md) describes the public type mappings, naming, and ownership rules. An `IO Unit` function takes no output pointer. String arguments are borrowed UTF-8 byte ranges. String results can contain zero bytes and include a trailing NUL after the reported length. Release the result's `ptr` with `lf_free`.
-
-Start each `lf_error` with `{0}` and release its message with `lf_error_clear`. Pass `NULL` to receive only the status code. Initialization may be called repeatedly or concurrently.
-
-A C project that is not a Lake workspace can write Lean in block comments of its C sources. `leanfran --lang c sync` builds the blocks into one library, `leanfran --lang c status` reports changed blocks and stale proofs, and `leanfran --lang c check` also translates the C functions marked with `LF_MODEL` to Lean and checks your proofs about the translated definitions. Commit the `leanfran.manifest.json` that `sync` writes and the `leanfran.lock` that `check` writes in the project root. The [proof scope](../../docs/c-guide.md#c-subset-and-proof-scope) lists the calling contract that the proofs assume and what they trust. Projects that use `LF_STRUCT` or `LF_MODEL` need clang on `PATH`, and the commands need `sha256sum` (`shasum` on macOS). See [Embed Lean in C sources](../../docs/c-guide.md#embed-lean-in-c-sources) and [Verify a C function in Lean](../../docs/c-guide.md#verify-a-c-function-in-lean).
-
-Run the C checks from the repository root with `make check BACKENDS=C`.
+- [Full C guide](../../docs/c-guide.md): Lean blocks, public types, ownership, linking, verification, commands, configuration and limits. The [proof scope](../../docs/c-guide.md#c-subset-and-proof-scope) lists the calling contract that the proofs assume and what they trust.
+- [Samples](samples/).
+- [Development](../../CONTRIBUTING.md) and [implementation notes](../../docs/c-development.md). Run the C checks from the repository root with `make check BACKENDS=C`.

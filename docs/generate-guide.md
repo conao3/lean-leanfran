@@ -65,11 +65,77 @@ For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configurat
 
 For Clojure, `output-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A Clojure namespace passes structures as maps, so it does not define types and does not need `bind`.
 
-For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <output-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <output-dir>/<name>`, as described in the [C guide](c-guide.md#generate-and-build). `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
+For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <output-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <output-dir>/<name>`, as described in the [C guide](c-guide.md#module-generate-and-build). `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
 
 A C module does not share types with the other modules of its table. Its header defines a C type with the module's prefix for each Lean type its functions use, so `Shapes.Point` is `area_shapes_point` in the `area` module and `report_shapes_point` in the `report` module. To pass a value from one module to another, encode it with the first module's `<type>_to_json` and decode it with the second module's `<type>_from_json`. A program can link the libraries of several modules of a package, as long as their prefixes differ and it links each Lean module once: two prefixes of the same Lean module define the same Lean initializer. Initialization of several libraries in one program follows [Call the generated API](c-guide.md#call-the-generated-api).
 
-`leanfran.toml` also holds the settings of `sync`, `check` and `status`: the tables `[check]`, `[[require]]` and `[embed.<language>]`, such as [`[embed.c]`](c-guide.md#embed-lean-in-c-sources). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
+`leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
+
+## Settings of sync, check and status
+
+The project file `leanfran.toml` has the settings of every language in the project.
+
+```toml
+[check]
+require = "proved"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[embed.python]
+paths = ["src/myapp"]
+
+[embed.typescript]
+paths = ["src"]
+tag-key = "ctor"
+option = "null"
+
+[embed.php]
+paths = ["src"]
+
+[embed.go]
+paths = ["."]
+
+[embed.c]
+sources = ["src/*.c"]
+lean-files = []
+cflags = []
+output-dir = "leanfran"
+
+[embed.rust]
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `[check] require` | none | `"proved"` makes `check`, `status` and the Rust build script work as with `--require proved` |
+| `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for the workspaces of Python, TypeScript, PHP, Go and C. `name` is required, and a relative `path` starts at the project root. Rust uses `lean/lakefile.toml`, and Clojure does not use these tables |
+| `paths` of [`[embed.python]`](python-guide.md#configuration) | The package `src/<name>` or `<name>` of the project name in `pyproject.toml` | The packages |
+| `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
+| `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
+| `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
+| `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
+| `sources` of [`[embed.c]`](c-guide.md#configuration) | required | The patterns of the C files to scan |
+| `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
+| [`[embed.rust]`](rust-guide.md#configuration) | | Has no keys. `leanfran check` and `leanfran status` run `cargo leanfran` for it |
+
+Every key is optional except `sources` of C, which needs the file and the table. An unknown key, a value of another type and a missing key are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
+
+### The project root
+
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254, except that `deflean` of Clojure uses the working directory. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; `.leanfran/rust/` and `lean/` of a Rust crate are in the crate.
+
+A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
+
+### Several languages in one project
+
+`leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for each `[embed.<language>]` table in the order of the file. They run the next language after a failure and exit with the largest code. Without a `leanfran.toml` or an `[embed.<language>]` table they exit with 252. For `[embed.rust]`, `sync` does nothing. Every language has its own section in `leanfran.manifest.json` and `leanfran.lock`, and a command for one language keeps the bytes of the others.
+
+The proofs of all languages are in `lean/Proofs/`. The `check` of a language does not build these files:
+
+- a file that imports a Lean library of another language (such as `LeanPythonModel` or `LeanRustGen`), directly or through other proofs;
+- a file that imports no library of this language, and that only files of the previous kind import, such as a lemma of a Rust proof that imports Mathlib;
+- a file that imports no library of this language, that no proof of this language uses, and that imports a package which the Lean toolchain does not have. This applies when the lock has a section of another language and there is no `[[require]]`.
 
 ## Shared types
 

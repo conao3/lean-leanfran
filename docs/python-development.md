@@ -19,6 +19,8 @@ Paths in this guide are relative to `langs/Python/`.
 - `src/leanfran/embed.py`, `models.py`: `lean(...)` and the Lean structures of the user's models.
 - `src/leanfran/cli.py`, `scan.py`, `translation.py`: the commands `scan` and `translate` of
   `python3 -m leanfran.cli`. They print JSON and write no file.
+- `src/leanfran/verify.py`, `translate.py`: `@model`, `check_model` and the translation of Python functions;
+  `src/leanfran/lean/LeanPythonLib/Py.lean` holds Python's semantics in Lean.
 - `LeanPython/Embed.lean`: the Python `Backend` of `Leanfran.Embed` (`../../Leanfran/Embed/`), which
   runs `leanfran --lang python sync|check|status`: it starts `scan` and `translate`, writes the Lake
   workspace, runs `lake`, generates the modules, installs them, and writes `leanfran.manifest.json`
@@ -40,8 +42,15 @@ Paths in this guide are relative to `langs/Python/`.
 - Raise `generatorVersion` in `LeanPython/Cli.lean` and `GENERATOR_VERSION` in `src/leanfran/embed.py`
   together when the generated code changes.
 
-## Verification
+## Testing
 
+```sh
+nix develop ../..#python -c make check   # treefmt, the diff tests against the C backend, pytest, the samples
+nix develop ../..#python -c make bench
 ```
-nix develop ../..#python --command make check
-```
+
+`../../maint/Python/test-diff.sh` runs `Vectors` and `Io` natively and as Python.
+
+## Publishing
+
+The `Release` and `Publish` workflows release every backend under one version, as [CONTRIBUTING.md](../CONTRIBUTING.md#releases) describes. `../../maint/Python/bump-version.sh` writes the version, and the `Publish` job publishes the package to PyPI with trusted publishing.
