@@ -11,6 +11,7 @@ srcDir = "tests/lean"
 [[lean_lib]]
 name = "LeanRust"
 srcDir = "langs/Rust"
+needs = ["rustInstances"]
 
 [[lean_lib]]
 name = "LeanPython"
@@ -50,6 +51,11 @@ text = true
 [[input_dir]]
 name = "jsonSupport"
 path = "langs/C/lean/LeanfranC"
+text = true
+
+[[input_file]]
+name = "rustInstances"
+path = "langs/Rust/LeanRust/Instances.lean"
 text = true
 
 [[input_dir]]

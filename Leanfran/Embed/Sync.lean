@@ -159,7 +159,7 @@ def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Sca
     ExceptT Failure IO Result := do
   ofIO (checkOutputs ctx scan)
   ofIO (Workspace.checkVersions ctx)
-  ofIO (Project.prepare ctx)
+  ofIO (Project.prepare backend ctx)
   let late := scan.late
   let early ← stage backend ctx state scan saved {} scan.early late
   let result ← if late.isEmpty then pure early else do
