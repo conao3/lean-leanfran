@@ -1,3 +1,6 @@
+import Leanfran.Check
+import Leanfran.Embed.Project
+import Leanfran.Embed.Workspace
 import Leanfran.Header
 import LeanClj
 import Leanfran.Module
@@ -103,11 +106,37 @@ def moduleGenerate : Language Data := {
 def namespacePath (ns : String) : System.FilePath :=
   System.mkFilePath ((ns.replace "-" "_").splitOn ".") |>.addExtension "clj"
 
+def settingsText (root : System.FilePath) (settings : Embed.Settings) : String :=
+  let string := fun (text : String) => (Json.str text).compress
+  let dirs := (Embed.Workspace.packageDirs root settings.require).toList.map (string ·.toString)
+  let text := string (Embed.Workspace.requirements root settings.require)
+  s!"\{:proved {settings.proved}, :require {text}, :package-dirs [{" ".intercalate dirs}]}"
+
+def runSettings (parsed : Parsed) : IO UInt32 := do
+  let found : ExceptT Embed.Failure IO String := do
+    let dir ← ExceptT.mk (Embed.Project.start (parsed.getD "--dir" "."))
+    let root ← ExceptT.mk (Embed.Project.root moduleGenerate.lang (some "deps.edn") dir)
+    return settingsText root (← ExceptT.mk (Embed.Project.loadSettings moduleGenerate.lang Config.languages root))
+  match ← found.run with
+  | .ok text => IO.println text; return Leanfran.Cli.Exit.ok
+  | .error failure => failure.report; return failure.code
+
+def settingsCommand : Leanfran.Cli.Command := {
+  name := "settings"
+  summary := "Print the settings of leanfran.toml that deflean uses."
+  options := #[
+    {name := "--dir", metavar := "<dir>", default? := some ".", description := "Directory in the project."}]
+  details := "Prints an EDN map of :proved ([check] require), :require (the [[require]] tables of the lakefile of the\n" ++
+    "workspace) and :package-dirs (the directories of the [[require]] tables with a path)."
+  run := runSettings }
+
+def policy : Check.Policy := {library := #[], models := #[]}
+
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Leanfran.Module.command moduleGenerate] }
+  commands := #[Leanfran.Module.command moduleGenerate, Check.theoremsCommand moduleGenerate.lang policy, settingsCommand] }
 
 def main (args : List String) : IO UInt32 := do
   match args with

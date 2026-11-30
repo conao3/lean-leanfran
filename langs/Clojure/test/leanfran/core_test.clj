@@ -276,10 +276,10 @@
 (t/deftest the-workspace-directory-of-the-environment-has-no-gitignore
   (let [dir (fresh-dir "elsewhere")]
     (binding [lean/*workspace* (io/file dir "state")]
-      (#'lean/ensure-workspace!))
+      (#'lean/ensure-workspace! {}))
     (t/is (= ["state"] (vec (.list dir))))
     (binding [lean/*workspace* (io/file dir ".leanfran" "clojure")]
-      (#'lean/ensure-workspace!))
+      (#'lean/ensure-workspace! {}))
     (t/is (= "/lock\n/clojure/\n" (slurp (io/file dir ".leanfran" ".gitignore"))))))
 
 
@@ -301,3 +301,147 @@
       (t/is (re-matches (expected "src/a\\.clj:6:5") (expand where)))
       (t/is (re-matches (expected "src/a\\.clj:6:5") (expand where)))
       (t/is (re-matches (expected "src/a\\.clj:16:5") (expand (assoc-in where [:parts 1 :line] 16)))))))
+
+
+(defn- in-project
+  "Run `f` with `dir` as the working directory of a project."
+  [dir f]
+  (with-redefs [lean/working-dir (constantly dir)]
+    (binding [lean/*workspace* (io/file dir ".leanfran" "clojure")]
+      (f))))
+
+
+(defn- expansion
+  "The forms of the block, or the message of the error."
+  ([dir block src] (expansion dir block {} src))
+  ([dir block opts src]
+   (in-project dir
+               (fn []
+                 (binding [*err* (java.io.StringWriter.)]
+                   (try
+                     (lean/expand 'leanfran.core-test block opts src {:file "src/a.clj" :line 3 :column 1})
+                     (catch clojure.lang.ExceptionInfo e (ex-message e))))))))
+
+
+(defn- without-executables
+  "Run `f` with a compiler and a lake that do not exist."
+  [f]
+  (with-redefs [lean/env (fn [name] (if (#{"LEANFRAN_CLI" "LAKE"} name) "/nonexistent/exe" (System/getenv name)))
+                lean/cli-checked (atom false)]
+    (f)))
+
+
+(def ^:private proved-header
+  "leanfran: deflean leanfran.core-test/proofs is not proved ([check] require = \"proved\")\n")
+
+
+(t/deftest require-proved-rejects-unproved-blocks
+  (let [dir (fresh-dir "proved")
+        toml (io/file dir "leanfran.toml")
+        sorry-src "def two : Nat := 2\n\ntheorem later : two = 2 := by sorry"
+        sorry-error (str proved-header "src/a.clj:3:1: error: (lean block leanfran.core-test/proofs, Lean 3:8) later: sorry")
+        done-src "def two : Nat := 2\n\ntheorem later : two = 2 := by rfl"
+        expand (fn [src] (expansion dir 'proofs src))]
+    (spit toml "")
+    (t/is (seq? (first (expand sorry-src))))
+    (spit toml "[check]\nrequire = \"proved\"\n")
+    (t/testing "a theorem with sorry, also after the same block was generated without the setting and after a failure"
+      (t/is (= sorry-error (expand sorry-src)))
+      (t/is (= sorry-error (expand sorry-src))))
+    (t/testing "proved theorems, and the standard axioms"
+      (t/is (seq? (first (expand done-src))))
+      (t/is (seq? (first (expand "def two : Nat := 2\n\ntheorem em (p : Prop) : p ∨ ¬p := Classical.em p")))))
+    (t/testing "the cache starts neither Lean nor the compiler"
+      (t/is (seq? (first (without-executables #(expand done-src))))))
+    (t/testing "theorems that depend on other axioms, and declarations that depend on them"
+      (t/is (= (str proved-header
+                    "src/a.clj:3:1: error: (lean block leanfran.core-test/proofs, Lean 3:8) direct: axioms: LeanCljEmbed.Leanfran.CoreTest.Proofs.ax\n"
+                    "src/a.clj:3:1: error: (lean block leanfran.core-test/proofs, Lean 4:16) hidden: axioms: LeanCljEmbed.Leanfran.CoreTest.Proofs.ax\n"
+                    "src/a.clj:3:1: error: (lean block leanfran.core-test/proofs, Lean 5:4) inside: axioms: LeanCljEmbed.Leanfran.CoreTest.Proofs.ax")
+               (expand (str "axiom ax : 1 = 2\n\n"
+                            "theorem direct : 1 = 2 := ax\n"
+                            "private theorem hidden : 2 = 1 := direct.symm\n"
+                            "def inside (xs : Array Nat) : Nat := xs[0]'(absurd ax (by decide))\n"))))
+      (t/is (re-find #"Lean 1:8\) native: axioms: \S" (expand "theorem native : 2 ^ 10 = 1024 := by native_decide")))
+      (t/is (= (str proved-header
+                    "src/a.clj:3:1: error: (lean block leanfran.core-test/proofs, Lean 1:8) later: sorry\n"
+                    "src/a.clj:3:1: error: (lean block leanfran.core-test/proofs, Lean 2:8) uses: sorry")
+               (expand "theorem later : 1 + 1 = 2 := by sorry\ntheorem uses : 1 + 1 = 2 := later"))))
+    (t/testing "sorry in a definition and an example"
+      (let [message (expand "def f : Nat := sorry\nexample : 1 = 1 := by sorry")]
+        (t/is (re-find #"error: \([^)]*Lean 1:4\) declaration uses .?sorry" message))
+        (t/is (re-find #"error: \([^)]*Lean 2:0\) declaration uses .?sorry" message))))
+    (t/testing "the theorems of a used block belong to that block, a theorem that rests on them does not"
+      (spit toml "")
+      (expansion dir 'used sorry-src)
+      (spit toml "[check]\nrequire = \"proved\"\n")
+      (let [opts (in-project dir #(lean/options (the-ns 'leanfran.core-test) '{:uses [used]} []))]
+        (t/is (seq? (first (expansion dir 'proofs opts "def four : Nat := two + two"))))
+        (t/is (re-find #"Lean 1:8\) rests: sorry" (expansion dir 'proofs opts "theorem rests : two = 2 := later")))))
+    (t/testing "without the setting, sorry is a warning again"
+      (spit toml "[check]\n")
+      (t/is (seq? (first (expand sorry-src)))))))
+
+
+(t/deftest the-require-tables-add-packages
+  (let [dir (fresh-dir "packages")
+        toml (io/file dir "leanfran.toml")
+        package (fn [path value]
+                  (io/make-parents (io/file dir path "Shared.lean"))
+                  (spit (io/file dir path "lakefile.toml") "name = \"shared\"\n\n[[lean_lib]]\nname = \"Shared\"\n")
+                  (spit (io/file dir path "Shared.lean") (str "def Shared.value : Nat := " value "\n")))
+        tables (fn [path]
+                 (str "[[require]]\nname = \"shared\"\npath = \"" path "\"\n\n[embed.python]\npaths = [\"src\"]\n\n"
+                      "[[generate]]\nlang = \"clojure\"\n"))
+        opts {:imports ["Shared"]}
+        src "def k : Nat := Shared.value\n\ntheorem same : k = Shared.value := by rfl"
+        run (fn []
+              (let [forms (expansion dir 'packages opts src)]
+                (if (string? forms)
+                  forms
+                  (binding [*ns* (create-ns 'leanfran.core-test.packages)]
+                    (refer-clojure)
+                    (doseq [f forms] (eval f))
+                    ((ns-resolve 'leanfran.core-test.packages 'k))))))]
+    (package "one" 1)
+    (package "two" 2)
+    (spit toml "")
+    (t/is (re-find #"Lean rejected deflean packages" (run)))
+    (spit toml (tables "one"))
+    (t/is (= 1 (run)))
+    (t/is (= 1 (without-executables run)))
+    (spit toml (tables "two"))
+    (t/is (= 2 (run)))
+    (t/testing "the files of a package with a path are in the key"
+      (package "two" 3)
+      (t/is (= 3 (run)))
+      (t/is (= 3 (without-executables run))))
+    (t/testing "a block without imports of packages keeps its cache"
+      (expansion dir 'alone "def k : Nat := 1")
+      (package "two" 4)
+      (t/is (seq? (first (without-executables #(expansion dir 'alone "def k : Nat := 1"))))))
+    (t/testing "require = proved and packages"
+      (spit toml (str "[check]\nrequire = \"proved\"\n\n" (tables "two")))
+      (t/is (= 4 (run))))
+    (spit toml "")
+    (t/is (re-find #"Lean rejected deflean packages" (run)))))
+
+
+(t/deftest mistakes-in-the-settings-stop-the-expansion
+  (let [dir (fresh-dir "mistakes")
+        toml (io/file dir "leanfran.toml")
+        error (fn [text]
+                (spit toml text)
+                (expansion dir 'mistakes "def k : Nat := 1"))]
+    (doseq [[text expected] {"[check]\nrequires = \"proved\"\n" "2:1: error: unknown key 'requires'"
+                             "[check]\nrequire = true\n" "2:11: error: 'require' must be \"proved\""
+                             "[check]\nrequire = \"sorry\"\n" "2:11: error: 'require' must be \"proved\""
+                             "[[require]]\npath = \"a\"\n" "1:1: error: 'name' is required"
+                             "[[require]]\nname = 1\n" "2:8: error: 'name' must be a string"
+                             "[embed.clojure]\n" "1:1: error: 'clojure' is not a language of [embed]; expected rust, python, typescript, php, go, c"
+                             "embed = 1\n" "1:9: error: 'embed' must be a table ([embed])"}]
+      (t/is (= (str "test-out/mistakes/leanfran.toml:" expected) (error text)))
+      (t/is (= (str "test-out/mistakes/leanfran.toml:" expected) (error text))))
+    (t/is (= ["leanfran.toml"] (vec (.list dir))))
+    (t/is (seq? (first (error ""))))
+    (t/is (re-find #"^/nonexistent|Cannot run program" (try (without-executables #(error "[check]\n")) (catch Exception e (ex-message e)))))))

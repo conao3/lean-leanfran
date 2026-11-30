@@ -17,6 +17,12 @@ private partial def tomlValue : Json → String
   | .null => "\"\""
   | value => value.compress
 
+private def packagePath (root : FilePath) (path : String) : FilePath :=
+  if (FilePath.mk path).isAbsolute then path else root / path
+
+def packageDirs (root : FilePath) (require : Array Json) : Array FilePath :=
+  require.filterMap fun table => (table.getObjValAs? String "path").toOption.map (packagePath root)
+
 def requirements (root : FilePath) (require : Array Json) : String := Id.run do
   let mut out := ""
   for table in require do
@@ -24,7 +30,7 @@ def requirements (root : FilePath) (require : Array Json) : String := Id.run do
     out := out ++ "\n[[require]]\n"
     for (key, value) in objFields table do
       let value := match key, value with
-        | "path", .str path => if (FilePath.mk path).isAbsolute then value else .str (root / path).toString
+        | "path", .str path => .str (packagePath root path).toString
         | _, value => value
       if value matches .null then continue
       out := out ++ s!"{tomlKey key} = {tomlValue value}\n"
