@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check a Lean block with unproved theorems in a new project: test-theorems.sh <leanfran> <python|typescript|php|go|c>
+# Check a Lean block with unproved theorems in a new project: test-theorems.sh <leanfran> <python|typescript|clojure|php|go|c>
 set -euo pipefail
 
-usage='usage: maint/test-theorems.sh <path to leanfran> <python|typescript|php|go|c>'
+usage='usage: maint/test-theorems.sh <path to leanfran> <python|typescript|clojure|php|go|c>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,6 +45,12 @@ case $lang in
         ln -s "$root/langs/TypeScript" node_modules/leanfran
         file=src/facts.ts block=src/facts.ts:facts
         before=$'import { lean, type LeanBlock } from "leanfran"\n\nexport const block: LeanBlock = lean(\n  "facts",\n  String.raw`' after=$'\n`,\n)'
+        ;;
+    clojure)
+        printf '{:paths ["src"] :deps {io.github.conao3/leanfran {:local/root "%s"}}}\n' "$root/langs/Clojure" >deps.edn
+        mkdir -p src/app
+        file=src/app/facts.clj block=app.facts/facts
+        before=$'(ns app.facts\n  (:require [leanfran.core :as lean]))\n\n(lean/deflean facts\n  "' after=$'")'
         ;;
     php)
         printf '{"name": "app/app", "autoload": {"psr-4": {"App\\\\": "src/"}}}\n' >composer.json
@@ -131,6 +137,7 @@ call() {
     case $lang in
         python) PYTHONPATH=src "${run[@]}" python -c "from app.facts import facts; print(facts.twice(3)); facts.unwritten($1)" ;;
         typescript) node --input-type=module -e "import * as facts from './src/_lean/facts.ts'; console.log(facts.twice(3)); facts.unwritten($1)" ;;
+        clojure) clojure -M -e "(require 'app.facts) (println (app.facts/twice 3)) (app.facts/unwritten $1)" ;;
         php)
             php -r "require 'vendor/autoload.php'; foreach (glob('src/Facts/{,Internal/}*.php', GLOB_BRACE) as \$f) require \$f;
                 require 'src/Facts.php'; echo App\\Facts::twice(3), PHP_EOL; App\\Facts::unwritten($1);"

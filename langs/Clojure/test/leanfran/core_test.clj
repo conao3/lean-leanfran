@@ -386,6 +386,12 @@
               ((requiring-resolve 'leanfran.runtime/lean_sorry) 0))))))
 
 
+(t/deftest mix-hash
+  (let [mix-hash (requiring-resolve 'leanfran.runtime/lean_uint64_mix_hash)]
+    (t/is (= (unchecked-long 16582581243253999004N) (mix-hash 1 2)))
+    (t/is (= 7213471192989788654 (mix-hash -1 (inc Long/MIN_VALUE))))))
+
+
 (t/deftest the-require-tables-add-packages
   (let [dir (fresh-dir "packages")
         toml (io/file dir "leanfran.toml")
