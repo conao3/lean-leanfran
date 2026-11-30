@@ -332,7 +332,7 @@
 
 
 (def ^:private proved-header
-  (str "leanfran: deflean leanfran.core-test/proofs is not proved ([check] require = \"proved\")\n"))
+  "leanfran: deflean leanfran.core-test/proofs is not proved ([check] require = \"proved\")\n")
 
 
 (t/deftest require-proved-rejects-unproved-blocks
