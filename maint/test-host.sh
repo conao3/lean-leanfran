@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compare the scan and translate command of a language package with the `host` lines of
-# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|php|go>
+# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go>
 # A language without a file is skipped. maint/cli-expect/lib.sh describes the lines. The command runs with the
 # environment that leanfran gives it: LEANFRAN_CLI, LEANFRAN_VERSION, LEANFRAN_GENERATOR_VERSION and
 # LEANFRAN_LEAN_VERSION. Run it in the development environment of the language, after `make build`.
 set -euo pipefail
 
-usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|php|go>'
+usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go>'
 leanfran=${1:?$usage}
 lang=${2:?$usage}
 leanfran=$(cd "$(dirname "$leanfran")" && pwd)/$(basename "$leanfran")
@@ -31,6 +31,11 @@ case "$lang" in
         ;;
     python) command=(env PYTHONDONTWRITEBYTECODE=1 uv run -q --project "$root/langs/Python" python -m leanfran.cli) ;;
     typescript) command=(node -- "$root/langs/TypeScript/dist/cli.js") ;;
+    clojure)
+        class_path=$(cd "$root/langs/Clojure" && clojure -Spath)
+        class_path=$(tr : '\n' <<<"$class_path" | sed "s|^[^/]|$root/langs/Clojure/&|" | paste -sd :)
+        command=(java -cp "$class_path" clojure.main -m leanfran.cli)
+        ;;
     php)
         mkdir -p "$work/vendor/conao3"
         ln -s "$root/langs/PHP" "$work/vendor/conao3/leanfran"

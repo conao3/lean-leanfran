@@ -34,10 +34,16 @@ check-verify: build
 
 .PHONY: check-samples
 check-samples: build
+	$(MAKE) -C samples status
+	test -z "$$(git status --porcelain --untracked-files=all -- samples)"
 	$(MAKE) -C samples test
 
-.PHONY: check-cli gen-externs
-check-cli gen-externs:
+.PHONY: check-cli
+check-cli: build
+	../../maint/test-host.sh $(LEANFRAN_CLI) clojure
+
+.PHONY: gen-externs
+gen-externs:
 
 .PHONY: test-generate
 test-generate: build

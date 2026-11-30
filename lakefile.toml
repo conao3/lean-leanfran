@@ -26,6 +26,7 @@ needs = ["tsLib"]
 [[lean_lib]]
 name = "LeanClj"
 srcDir = "langs/Clojure"
+needs = ["cljLib"]
 
 [[lean_lib]]
 name = "LeanPhp"
@@ -75,6 +76,11 @@ text = true
 [[input_dir]]
 name = "tsLib"
 path = "langs/TypeScript/src/lean/LeanTsLib"
+text = true
+
+[[input_dir]]
+name = "cljLib"
+path = "langs/Clojure/resources/leanfran/lean"
 text = true
 
 [[input_dir]]

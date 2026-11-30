@@ -3,6 +3,7 @@ import Leanfran.Embed.Project
 import Leanfran.Embed.Workspace
 import Leanfran.Header
 import LeanClj
+import LeanClj.Embed
 import Leanfran.Module
 import Leanfran.Version
 
@@ -136,7 +137,8 @@ def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Leanfran.Module.command moduleGenerate, Check.theoremsCommand moduleGenerate.lang policy, settingsCommand] }
+  commands := Embed.commands (LeanClj.Embed.backend generatorVersion) ++ #[Leanfran.Module.command moduleGenerate,
+    Check.theoremsCommand moduleGenerate.lang policy, settingsCommand] }
 
 def main (args : List String) : IO UInt32 := do
   match args with

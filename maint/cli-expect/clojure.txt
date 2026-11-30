@@ -11,7 +11,28 @@ leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
 leanfran	project generate	stderr	252	leanfran: unknown command 'project'
 leanfran	module generate-namespace	stderr	252	leanfran: unknown command 'module generate-namespace'
 leanfran	obligations check	stderr	252	leanfran: unknown command 'obligations'
-leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+leanfran	sync --help	stdout	0	usage: leanfran --lang clojure sync [options]
+leanfran	sync --package p	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	check --help	stdout	0	usage: leanfran --lang clojure check [options]
+leanfran	check --package p	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --help	stdout	0	usage: leanfran --lang clojure status [options]
+leanfran	status --package p	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	sync --dir . --require proved	stderr	252	leanfran: unknown option '--require' for sync
+leanfran	check --dir . --require maybe	stderr	252	leanfran: expected '--require proved', got '--require maybe'
+leanfran	status --dir . --verbose	stderr	252	leanfran: unknown option '--verbose' for status
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	sync	stderr	254	leanfran: no leanfran.toml or deps.edn in {any} or a directory above it
 leanfran	module generate --help	stdout	0	usage: leanfran --lang clojure module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang clojure module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
@@ -47,3 +68,21 @@ leanfran	settings --help	stdout	0	usage: leanfran --lang clojure settings [optio
 leanfran	settings --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	settings --bogus	stderr	252	leanfran: unknown option '--bogus' for settings
 leanfran	settings	stderr	254	leanfran: no leanfran.toml or deps.edn in {any} or a directory above it
+host		stderr	252	usage: clojure -M -m leanfran.cli <command> [options]
+host	--help	stdout	0	usage: clojure -M -m leanfran.cli <command> [options]
+host	-h	stdout	0	usage: clojure -M -m leanfran.cli <command> [options]
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	252	leanfran: unknown command 'sync'
+host	scan --help	stdout	0	usage: clojure -M -m leanfran.cli scan [options]
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the object "config"	{"root": "."}
+host	scan	stderr	252	leanfran: the input of scan must have an array of strings as "paths" of "config"	{"root": ".", "config": {"paths": "a"}}
