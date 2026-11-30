@@ -211,11 +211,11 @@ at load time that the runtime has the symbols it uses.
 Clojure has no `leanfran --lang clojure sync`, `check` and `status`: the Clojure compiler generates a block and checks
 its proofs when it expands the `deflean` form.
 
-- `deflean` builds with the `lake` of `LAKE` or, if unset, of `PATH`, and calls
-  `leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset,
-  `leanfran` on `PATH`. The compiler must generate code of the version that the
-  library works with (`leanfran --lang clojure --generator-version`); a compiler
-  of the same release does.
+`deflean` builds with the `lake` of `LAKE` or, if unset, of `PATH`, and calls
+`leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset,
+`leanfran` on `PATH`. The compiler must generate code of the version that the
+library works with (`leanfran --lang clojure --generator-version`); a compiler
+of the same release does.
 
 ```
 leanfran --lang clojure --help | --version | --generator-version
@@ -248,7 +248,7 @@ table keys and the names and files of the namespaces.
 
 ### Exit codes
 
-Exit codes: 0 success, 252 invalid parameters, 254 input that cannot be
+0 success, 252 invalid parameters, 254 input that cannot be
 converted (a missing module, an unsupported definition), 255 other errors.
 
 ## Configuration

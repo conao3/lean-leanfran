@@ -217,7 +217,7 @@ constructor without arguments is its name (`"dot"`), a constructor with named ar
 workspace in `.leanfran/python/workspace/` at the project root, builds it, and generates
 `src/myapp/_lean/<module>__<name>.py` and `src/myapp/_lean/blocks.json`. It records the blocks and
 the generated files in `leanfran.manifest.json` at the project root and prints
-`leanfran: <N> blocks checked and generated`. Lean errors point at the Python file:
+`leanfran: <N> blocks checked and generated`.
 
 `_lean/__init__.py` and the generated modules start with
 
@@ -352,9 +352,6 @@ Python imports it from the directory above: in `flat/`, `sync` generates the blo
 | `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on `PATH`). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 | `LAKE` | The `lake` of `sync` and `check` (default: `lake` on `PATH`). |
-
-When the package generates on its own (`LEANFRAN_AUTO_SYNC=1`), it takes the executable
-from `$LEANFRAN_CLI`, then `leanfran` on `PATH`. The same executable does the compilation:
 
 ## Verifying Python functions
 

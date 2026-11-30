@@ -68,8 +68,8 @@ and the verification of TypeScript functions (10 to 14).
 
 - `leanfran --lang typescript sync` runs the `scan` command of the project's npm package
   `leanfran` (`node node_modules/leanfran/dist/cli.js`), which reads the `lean(...)` calls of
-  the `.ts` files in `src/` (or the `paths` of `[embed.typescript]`) with oxc-parser (the name is a string literal, the source a template
-  literal or `String.raw`, the options `imports`, `uses`, `models` and `output` an object
+  the `.ts` files in `src/` (or the `paths` of `[embed.typescript]`) with oxc-parser (the name is a
+  string literal, the source a template literal or `String.raw`, the options `imports`, `uses`, `models` and `output` an object
   literal). The compiler writes each block to
   `.leanfran/typescript/workspace/LeanTsEmbed/<module>/<name>.lean`, builds it with Lake,
   generates `_lean/<module>__<name>.ts` next to the module (and `_lean/<module>.ts` when the
@@ -97,7 +97,6 @@ and the verification of TypeScript functions (10 to 14).
   functions take and return `StandardSchemaV1.InferOutput<typeof LineItem>` (a
   type-only import), run the model's `~standard.validate` on the arguments and return
   plain objects.
-
 - `output: { tagKey, option }` of a block replaces the `tag-key` and `option` of
   [`[embed.typescript]`](#configuration); a block and the blocks it uses must have the same settings.
 - A generated module registers its block when imported. `lean(...)` throws `LeanBlockStale` when no

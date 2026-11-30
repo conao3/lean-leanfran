@@ -510,7 +510,8 @@ not build, or the kernel rejects it). `cargo build` adds `stale` (the function, 
 calls, or the spec changed since `extract`, a Lean file of the crate's `lean/` changed since
 `check`, or `check` did not run since), `unextracted` and
 `removed` (a function that is only in the lockfile), warns about them, and fails on any state but
-`proved` with the settings of `leanfran.toml`:
+`proved` with `require = "proved"` in `[check]` of `leanfran.toml`. After an edit of a Lean file in `lean/`, such a
+build fails until `cargo leanfran check` runs again.
 
 When a `refines` without `requires` is proved, `check` writes `lean/LeanRustGen/Csimp.lean`:
 a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_)"]` function, so
