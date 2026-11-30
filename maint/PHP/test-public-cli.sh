@@ -22,7 +22,7 @@ $same = array_keys($summary) === ["data", "externs", "files", "functions", "modu
     ];
 exit($same ? 0 : 1);
 ' < "$dir/first.json"
-grep -Fxq '// Files: DiscountPercent.php, Public_.php, Internal/LeanLeanPhpTest_Public.php' "$dir/Internal/LeanLeanPhpTest_Public.php"
+grep -Fxq '// Files: Discount.php, DiscountNone.php, DiscountPercent.php, DiscountFixed.php, DiscountLimited.php, Public_.php, Internal/LeanLeanPhpTest_Public.php' "$dir/Internal/LeanLeanPhpTest_Public.php"
 for file in One:LeanPhpTest.Public:One Two:LeanPhpTest.PublicNames:Two Internal/Three:LeanPhpTest.Public:Three; do
     IFS=: read -r path module class <<< "$file"
     "$cli" --lang php module generate --search-path .lake/build/lib/lean --module-name "$module" \
