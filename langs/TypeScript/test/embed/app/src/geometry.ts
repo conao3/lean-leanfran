@@ -1,7 +1,7 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import * as geometryLean from "./_lean/geometry.ts"
 
-export const geometry = lean(
+export const geometry: LeanBlock = lean(
   "geometry",
   String.raw`
 structure Box where

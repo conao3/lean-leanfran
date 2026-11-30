@@ -1,9 +1,9 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import type { Nat } from "leanfran/schema"
 import { model } from "leanfran/verify"
 import * as sums from "./_lean/sum.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "sums",
   String.raw`
 def sumTo : Nat → Nat

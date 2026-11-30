@@ -1,8 +1,8 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import * as report from "./_lean/report.ts"
 import "./shapes.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "report",
   String.raw`
 def totalArea (xs : List Shape) : Nat := (xs.map Shape.area).foldl (· + ·) 0

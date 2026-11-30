@@ -1,7 +1,7 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import * as shapes from "./_lean/shapes.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "shapes",
   String.raw`
 inductive Shape where

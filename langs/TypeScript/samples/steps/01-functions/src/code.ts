@@ -1,7 +1,7 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import * as m from "./_lean/code.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "m",
   String.raw`
 def double (n : Nat) : Nat := 2 * n

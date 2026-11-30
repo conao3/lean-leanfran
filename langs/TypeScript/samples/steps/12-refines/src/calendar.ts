@@ -1,8 +1,8 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import { model } from "leanfran/verify"
 import * as calendar from "./_lean/calendar.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "calendar",
   String.raw`
 def leap (y : Int) : Bool := y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
