@@ -51,6 +51,9 @@ leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sy
 leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status	stderr	254	leanfran: no leanfran.toml in {any} or a directory above it; create one with an [embed.c] table
 leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
 leanfran	translate --help	stdout	0	usage: leanfran --lang c translate [options]
 leanfran	translate	stderr	252	leanfran: --block is required
 leanfran	translate --block b	stderr	252	leanfran: --out is required

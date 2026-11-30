@@ -10,38 +10,41 @@ private def ofIO (action : IO (Except Failure α)) : ExceptT Failure IO α := Ex
 private def scanProject (backend : Backend) (ctx : Context) : ExceptT Failure IO (Scan × backend.State) := do
   let (scan, state) ← ofIO (backend.scan ctx)
   let s := ctx.settings
+  let packages ← (Workspace.packages ctx.root s.require : IO Packages)
   return ({scan with
     stray := ← (scan.stray.filterM (Install.generated backend ctx.root) : IO (Array String))
-    require := s.require ++ scan.require, inputs := ← s.inputs scan.inputs
-    proofInputs := ← s.proofInputs scan.proofInputs}, state)
+    require := s.require ++ scan.require, inputs := ← s.inputs packages scan.inputs
+    proofInputs := ← s.proofInputs packages scan.proofInputs}, state)
 
-def statusCommand (backend : Backend) (ctx : Context) (require : Bool) : ExceptT Failure IO UInt32 := do
+def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
   let (scan, _) ← scanProject backend ctx
   let support ← Sync.supportHash (backend.supportModules ((lock.section? backend.lang).getD {}) scan)
   let blockRows ← Manifest.blockStatus ctx.root backend.lang backend.compiler support (← Manifest.read ctx.root) scan
-  for line in blockRows do IO.println line
+  unless json do
+    for row in blockRows do IO.println row.text
   let functions ← ofIO (Verify.functionStatus backend ctx.root scan lock)
-  for line in functions.rows do IO.println line
+  if json then IO.println (Json.mkObj [("blocks", toJson blockRows), ("functions", toJson functions.rows)]).compress
+  else
+    for row in functions.rows do IO.println row.text
   if !blockRows.isEmpty || functions.stale || functions.unmet || (require && !functions.proved) then return 1
   return 0
 
 def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
   let (scan, state) ← scanProject backend ctx
-  let support := backend.supportModules ((lock.section? backend.lang).getD {}) scan
-  let synced ← Sync.sync backend ctx state scan support
+  let synced ← Sync.sync backend ctx state scan ((lock.section? backend.lang).getD {}) (scanProject backend ctx)
   unless check do return 0
   let (scan, state) ← if scan.functionsError.isSome || synced.changed then scanProject backend ctx
     else pure (scan, state)
-  if let some e := scan.functionsError then throw (← Verify.sourceFailure ctx.root e)
+  if let some e := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root e)
   if scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
   let outcome ← Verify.obligations backend ctx state scan synced require
   let section? := Verify.merge (lock.section? backend.lang) scan outcome.section?
   Verify.writeLock ctx.root lock backend.lang section?
   let next := backend.supportModules (section?.getD {}) scan
-  if (← Sync.supportHash next) != (← Sync.supportHash support) then
-    discard <| Sync.sync backend ctx state scan next
+  if (← Sync.supportHash next) != (← Sync.supportHash synced.support) then
+    discard <| Sync.sync backend ctx state scan (section?.getD {}) (scanProject backend ctx) outcome.translation?
   return outcome.code
 
 def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UInt32 := do
@@ -63,7 +66,7 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
     lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings}
   if let .error failure ← backend.ready ctx then return ← fail failure
   let action : ExceptT Failure IO UInt32 := match command with
-    | "status" => statusCommand backend ctx require
+    | "status" => statusCommand backend ctx require (parsed.get? "--output" == some "json")
     | "check" => syncCommand backend ctx true require
     | _ => syncCommand backend ctx false false
   match ← Project.withLock root (command != "status") action.run with
@@ -77,12 +80,14 @@ def commandsWith (run : String → Cli.Parsed → IO UInt32) (each : String := "
   let require : Cli.Opt := {
     name := "--require", choices := #["proved"]
     description := "Exit with 1 unless every function in the lock is proved."}
+  let output : Cli.Opt := {
+    name := "--output", choices := #["json", "text"], default? := some "text", description := "The form of the rows."}
   #[{name := "sync", summary := s!"Generate code for the Lean blocks of the project{each}.", options := #[dir, verbose],
       run := run "sync"},
     {name := "check", summary := s!"Sync, then check the obligations of the functions and write the lock{each}."
      options := #[dir, verbose, require], run := run "check"},
     {name := "status", summary := s!"Report out-of-date blocks and the proof status of the functions{each}."
-     options := #[dir, require], run := run "status"}]
+     options := #[dir, require, output], run := run "status"}]
 
 def commands (backend : Backend) : Array Cli.Command :=
   commandsWith (execute backend)

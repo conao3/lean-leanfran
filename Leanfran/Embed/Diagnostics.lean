@@ -68,6 +68,13 @@ def failure (code : UInt32) (text : String) : Failure :=
   let first := (text.splitOn "\n").headD ""
   if (parse first).isSome then {code, output := text} else {code, message := text}
 
+def sourceFailure (root : FilePath) (error : SourceError) : IO Failure := do
+  if error.file.isEmpty then return failure 254 error.message
+  return .content "" s!"{← display root error.file}:{error.line}:{error.column}: error: {error.message}"
+
+def unextracted (root : FilePath) (id : String) (error : SourceError) : IO String :=
+  return s!"{← display root error.file}:{error.line}:{error.column}: error: unextracted {id}: {error.message}"
+
 private partial def normalize (workspace : FilePath) (path : String) : String :=
   if path.startsWith "./" then normalize workspace (path.drop 2).toString
   else match relativeTo workspace path with

@@ -25,12 +25,19 @@ printf 'sources = ["src/*.c"]\n' >"$app/leanfran.toml"
 expect_status 254 status
 grep -Fx "leanfran.toml:1:1: error: move the leanfran settings to leanfran.toml ([embed.c]): 'sources' is 'sources' of [embed.c]" \
     "$scratch/diagnostics"
-printf '[embed.go]\n' >"$app/leanfran.toml"
-for command in sync check status; do
-    expect_status 254 "$command"
-    grep -Fx "leanfran: no [embed.c] table in $app/leanfran.toml; add one with at least \`sources = [\"src/**/*.c\"]\`" "$scratch/diagnostics"
-done
 test ! -e "$app/.leanfran"
+defaults="$scratch/defaults"
+mkdir -p "$defaults/nested" "$defaults/leanfran" "$defaults/.lake" "$defaults/.git"
+for file in main.c nested/lib.h other.txt leanfran/out.c .lake/build.c .git/hook.c; do
+    name=${file##*/}
+    printf '/* leanfran:lean %s\ndef x : Nat := 1\n*/\n' "${name%.*}" >"$defaults/$file"
+done
+for table in '' '[embed.c]\n' '[embed.c]\ncflags = []\n'; do
+    printf "$table" >"$defaults/leanfran.toml"
+    app="$defaults" expect_status 1 status
+    test "$(cat "$scratch/diagnostics")" = $'lib: stale\nmain: stale'
+done
+test ! -e "$defaults/.leanfran"
 mv "$scratch/leanfran.toml.saved" "$app/leanfran.toml"
 expect_status 1 status
 status=0

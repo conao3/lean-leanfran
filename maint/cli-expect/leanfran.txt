@@ -37,3 +37,6 @@ leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	sync --require proved	stderr	252	leanfran: unknown option '--require' for sync
 leanfran	check --require maybe	stderr	252	leanfran: expected '--require proved', got '--require maybe'
 leanfran	status --verbose	stderr	252	leanfran: unknown option '--verbose' for status
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check

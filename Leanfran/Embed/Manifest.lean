@@ -11,7 +11,7 @@ structure BlockEntry where
   source : String
   hash : String
   files : Array String
-  deriving FromJson, ToJson, Inhabited
+  deriving FromJson, ToJson, Inhabited, BEq
 
 structure Section where
   compiler : String := ""
@@ -20,7 +20,7 @@ structure Section where
   support : String := ""
   blocks : Array BlockEntry := #[]
   files : Array String := #[]
-  deriving FromJson, ToJson, Inhabited
+  deriving FromJson, ToJson, Inhabited, BEq
 
 structure Manifest where
   languages : Array (String × Json) := #[]
@@ -62,35 +62,52 @@ def render (manifest : Manifest) (lang : String) (s : Option Section) : String :
   Doc.render (.obj [("format", .json (toJson "leanfran-manifest")), ("version", .json (toJson (1 : Nat))),
     ("languages", .obj languages.toList)]) ++ "\n"
 
+def recordedHash (scan : Scan) (late : Array Block) (block : Block) : IO String := do
+  unless late.any (·.name == block.name) do return block.hash
+  sha256 (Json.compress (toJson (block.hash, scan.proofInputs, (scan.functions.map fun f => (f.id, f.hash)).qsort (·.1 < ·.1))))
+
+structure BlockRow where
+  name : String
+  status : String
+  file? : Option String := none
+
+def BlockRow.text (row : BlockRow) : String :=
+  s!"{row.name}: {row.status}" ++ (row.file?.map (s!" {·}")).getD ""
+
+instance : ToJson BlockRow where
+  toJson row := Json.mkObj <| [("name", toJson row.name), ("status", toJson row.status)] ++
+    (row.file?.map fun file => ("file", toJson file)).toList
+
 def blockStatus (root : FilePath) (lang : String) (compiler support : String) (manifest : Manifest) (scan : Scan) :
-    IO (Array String) := do
+    IO (Array BlockRow) := do
   let s := manifest.section? lang
+  let late := scan.late
   let sectionFresh := s.any fun s => s.compiler == compiler && s.require == scan.require &&
     s.inputs == scan.inputs && s.support == support
-  let mut rows : Array (String × String) := #[]
+  let mut rows : Array BlockRow := #[]
   for block in scan.blocks do
     let entry := s.bind fun s => s.blocks.find? (·.name == block.name)
     match entry with
     | some entry =>
-      if !sectionFresh || entry.hash != block.hash then
-        rows := rows.push (block.name, s!"{block.name}: stale")
+      if !sectionFresh || entry.hash != (← recordedHash scan late block) then
+        rows := rows.push {name := block.name, status := "stale"}
       else
         let missing ← entry.files.filterM fun (file : String) => return !(← (root / file).pathExists)
-        if let some file := missing[0]? then rows := rows.push (block.name, s!"{block.name}: missing {file}")
-    | none => rows := rows.push (block.name, s!"{block.name}: stale")
+        if let some file := missing[0]? then rows := rows.push {name := block.name, status := "missing", file? := some file}
+    | none => rows := rows.push {name := block.name, status := "stale"}
   if let some s := s then
     for file in s.files do
       unless !inScope scan.scope file || (← (root / file).pathExists) do
-        rows := rows.push (lang, s!"{lang}: missing {file}")
+        rows := rows.push {name := lang, status := "missing", file? := some file}
     for entry in s.blocks do
       if inScope scan.scope entry.source && !scan.blocks.any (·.name == entry.name) then
-        rows := rows.push (entry.name, s!"{entry.name}: removed")
+        rows := rows.push {name := entry.name, status := "removed"}
   let known : Std.HashSet String := .ofList (manifest.files lang ++ scan.files.map (·.path) ++ scan.blocks.filterMap fun b =>
     match b.output with
     | .file path => some path
     | .dir _ => none).toList
   for path in scan.stray do
-    if !known.contains path && (← (root / path).pathExists) then rows := rows.push (path, s!"{path}: removed")
-  return (rows.qsort (·.1 < ·.1)).map (·.2)
+    if !known.contains path && (← (root / path).pathExists) then rows := rows.push {name := path, status := "removed"}
+  return rows.qsort (·.name < ·.name)
 
 end Leanfran.Embed.Manifest

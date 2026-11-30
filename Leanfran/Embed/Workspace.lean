@@ -23,6 +23,27 @@ private def packagePath (root : FilePath) (path : String) : FilePath :=
 def packageDirs (root : FilePath) (require : Array Json) : Array FilePath :=
   require.filterMap fun table => (table.getObjValAs? String "path").toOption.map (packagePath root)
 
+private def skipped (entry : IO.FS.DirEntry) : IO Bool := do
+  return entry.fileName.startsWith "." || (← entry.path.symlinkMetadata).type == .symlink ||
+    (← (entry.path / "lakefile.toml").pathExists) || (← (entry.path / "lakefile.lean").pathExists)
+
+private partial def packageFiles (base dir : FilePath) : IO (Array (String × String)) := do
+  unless ← dir.isDir do return #[]
+  let mut files := #[]
+  for entry in ← dir.readDir do
+    if ← entry.path.isDir then
+      unless ← skipped entry do files := files ++ (← packageFiles base entry.path)
+    else if entry.path.extension == some "lean" || (dir == base && entry.fileName == "lakefile.toml") then
+      if let .ok text ← (IO.FS.readFile entry.path).toBaseIO then
+        files := files.push ((relativeTo base entry.path).getD entry.fileName, text)
+  return files.qsort (·.1 < ·.1)
+
+def packages (root : FilePath) (require : Array Json) : IO Packages :=
+  require.filterMapM fun table => do
+    let some path := (table.getObjValAs? String "path").toOption | return none
+    let dir := packagePath root path
+    return some (path, ← packageFiles dir dir)
+
 def requirements (root : FilePath) (require : Array Json) : String := Id.run do
   let mut out := ""
   for table in require do
@@ -61,9 +82,10 @@ def checkVersions (ctx : Context) : IO (Except Failure Unit) := do
   if let .error failure ← versionOf "lean" s!"version {Lean.versionString}," then return .error failure
   checkLake ctx.lake
 
-def runLake (ctx : Context) (unit : ColumnUnit) (scan : Scan) (args : Array String) : IO (Except Failure Unit) := do
+def runLake (ctx : Context) (unit : ColumnUnit) (scan : Scan) (args : Array String)
+    (env : Array (String × Option String) := #[]) : IO (Except Failure Unit) := do
   let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
-  let spawn : IO.Process.SpawnArgs := {cmd := ctx.lake, cwd := some ctx.workspace, args := flags ++ args}
+  let spawn : IO.Process.SpawnArgs := {cmd := ctx.lake, cwd := some ctx.workspace, args := flags ++ args, env}
   let result ← match ← (IO.Process.output spawn).toBaseIO with
     | .ok result => pure result
     | .error error => return .error (.environment s!"could not run {ctx.lake}: {error}")
@@ -74,19 +96,26 @@ def runLake (ctx : Context) (unit : ColumnUnit) (scan : Scan) (args : Array Stri
     return .error (.content s!"lake {args[0]!} exited with {result.exitCode}")
   return .ok ()
 
-private def removeArtifacts (ctx : Context) (relative : FilePath) : IO Unit := do
+def removeArtifacts (ctx : Context) (relative : FilePath) : IO Unit := do
   let some parent := relative.parent | return
-  let lib := ctx.workspace / ".lake" / "build" / "lib" / "lean" / parent
-  unless ← lib.isDir do return
   let stem := relative.fileStem.getD ""
-  for artifact in ← lib.readDir do
-    if artifact.fileName.startsWith s!"{stem}." then IO.FS.removeFile artifact.path
+  for dir in [FilePath.mk "lib" / "lean", "ir"] do
+    let dir := ctx.workspace / ".lake" / "build" / dir / parent
+    unless ← dir.isDir do continue
+    for artifact in ← dir.readDir do
+      if artifact.fileName.startsWith s!"{stem}." then IO.FS.removeFile artifact.path
 
-def write (backend : Backend) (ctx : Context) (scan : Scan) (supportModules : Array WorkspaceFile) : IO Unit := do
+private def packagesLine (ctx : Context) : String :=
+  match ctx.settings.packagesDir? with
+  | some dir => s!"packagesDir = {tomlValue (.str dir.toString)}\n"
+  | none => ""
+
+def write (backend : Backend) (ctx : Context) (scan : Scan) (supportModules : Array WorkspaceFile)
+    (later : Array Block := #[]) : IO Unit := do
   let ws := ctx.workspace
   IO.FS.createDirAll ws
   discard <| writeChanged (ws / "lean-toolchain") s!"leanprover/lean4:v{Lean.versionString}\n"
-  discard <| writeChanged (ws / "lakefile.toml") (backend.lakefile ++ requirements ctx.root scan.require)
+  discard <| writeChanged (ws / "lakefile.toml") (packagesLine ctx ++ backend.lakefile ++ requirements ctx.root scan.require)
   let mut written : Std.HashSet String := {}
   for block in scan.blocks do
     discard <| writeChanged (ws / block.path) (block.prelude ++ block.text ++ block.postlude)
@@ -95,21 +124,60 @@ def write (backend : Backend) (ctx : Context) (scan : Scan) (supportModules : Ar
     discard <| writeChanged (ws / file.path) file.text
     written := written.insert file.path
   for dir in backend.ownedDirs do
-    unless ← (ws / dir).isDir do continue
+    IO.FS.createDirAll (ws / dir)
     for path in ← (ws / dir).walkDir do
       unless path.extension == some "lean" do continue
       let some relative := relativeTo ws path | continue
       unless written.contains relative do
         IO.FS.removeFile path
-        removeArtifacts ctx relative
+        unless later.any (·.path == relative) do removeArtifacts ctx relative
+
+def modelPath (backend : Backend) (path : String) : String :=
+  if backend.verificationDir.toString == "." then path else (relativeTo backend.verificationDir path).getD path
+
+private def modelsRecord (ctx : Context) : FilePath := ctx.workspace / "leanfran-models.json"
+
+def writeModels (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
+    IO Unit := do
+  let current := (translation.modules ++ translation.aggregates).map (·.path)
+  let saved := (← (IO.FS.readFile (modelsRecord ctx)).toBaseIO).toOption.bind fun text =>
+    (Json.parse text >>= fromJson? (α := Array String)).toOption
+  for path in saved.getD #[] do
+    if current.contains path then continue
+    if ← (ctx.workspace / path).pathExists then IO.FS.removeFile (ctx.workspace / path)
+    removeArtifacts ctx (modelPath backend path)
+  for m in modules do
+    discard <| writeChanged (ctx.workspace / m.path) m.text
+  discard <| writeChanged (modelsRecord ctx) (toJson current).compress
+
+private def noCache : String := "MATHLIB_NO_CACHE_ON_UPDATE"
+
+private def requiresMathlib (manifest : FilePath) : IO Bool := do
+  let .ok text ← (IO.FS.readFile manifest).toBaseIO | return false
+  let packages := (Json.parse text >>= (·.getObjValAs? (Array Json) "packages")).toOption.getD #[]
+  return packages.any fun p => (p.getObjValAs? String "name").toOption == some "mathlib"
+
+private def update (backend : Backend) (ctx : Context) (scan : Scan) (manifest : FilePath) :
+    IO (Except Failure Unit) := do
+  let lake := runLake ctx backend.columnUnit scan (env := #[(noCache, some "1")])
+  if let .error failure ← lake #["update", "--keep-toolchain"] then return .error failure
+  if (← IO.getEnv noCache) == some "1" || !(← requiresMathlib manifest) then return .ok ()
+  Cli.Exit.message "lake exe cache get (the build cache of Mathlib)"
+  if let .error failure ← lake #["exe", "cache", "get"] then
+    return .error (.environment (s!"lake exe cache get failed; it needs curl, a C compiler and the leantar of the toolchain " ++
+      s!"leanprover/lean4:v{Lean.versionString}, and {noCache}=1 builds Mathlib instead") failure.output)
+  return .ok ()
 
 def build (backend : Backend) (ctx : Context) (scan : Scan) : IO (Except Failure Unit) := do
-  let requirements := requirements ctx.root scan.require
+  let requirements := packagesLine ctx ++ requirements ctx.root scan.require
   let installed := ctx.workspace / "leanfran-requirements.toml"
-  let previous ← (IO.FS.readFile installed).toBaseIO
-  if !(← (ctx.workspace / "lake-manifest.json").pathExists) || previous.toOption != some requirements then
-    if let .error failure ← runLake ctx backend.columnUnit scan #["update", "--keep-toolchain"] then
-      return .error failure
+  let manifest := ctx.workspace / "lake-manifest.json"
+  let previous := (← (IO.FS.readFile installed).toBaseIO).toOption
+  if !(← manifest.pathExists) || previous != some requirements then
+    let line := (previous.map fun text => String.join ((text.splitOn "\n").filter (·.startsWith "packagesDir = ") |>.map (· ++ "\n")))
+    if line != some (packagesLine ctx) && (← manifest.pathExists) then IO.FS.removeFile manifest
+    if previous.isSome then IO.FS.removeFile installed
+    if let .error failure ← update backend ctx scan manifest then return .error failure
     discard <| writeChanged installed requirements
   runLake ctx backend.columnUnit scan #["build"]
 
