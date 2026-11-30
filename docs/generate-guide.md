@@ -83,6 +83,9 @@ require = "proved"
 name = "mathlib"
 scope = "leanprover-community"
 
+[lake]
+packages-dir = "../lake-packages"
+
 [embed.python]
 paths = ["src/myapp"]
 
@@ -110,16 +113,25 @@ output-dir = "leanfran"
 |---|---|---|
 | `[check] require` | none | `"proved"` makes `check`, `status` and the Rust build script work as with `--require proved`, and [`deflean`](clojure-guide.md#configuration) of Clojure reject a block with an unproved theorem |
 | `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for the workspaces of Python, TypeScript, Clojure, PHP, Go and C. `name` is required, and a relative `path` starts at the project root. Rust uses `lean/lakefile.toml` |
+| `[lake] packages-dir` | none | The directory of the [Lake packages](#lake-packages) of the workspaces |
 | `paths` of [`[embed.python]`](python-guide.md#configuration) | The package `src/<name>` or `<name>` of the project name in `pyproject.toml` | The packages |
 | `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
 | `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
-| `sources` of [`[embed.c]`](c-guide.md#configuration) | required | The patterns of the C files to scan |
+| `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
 | [`[embed.rust]`](rust-guide.md#configuration) | | Has no keys. `leanfran check` and `leanfran status` run `cargo leanfran` for it |
 
-Every key is optional except `sources` of C, which needs the file and the table. An unknown key, a value of another type and a missing key are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`. `deflean` stops the expansion with the same message.
+Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`. `deflean` stops the expansion with the same message.
+
+### Lake packages
+
+`sync` runs `lake update` in the workspace when the `[[require]]` tables or `packages-dir` change. When a package is, or depends on, Mathlib, it then runs `lake exe cache get`, which downloads the build cache of Mathlib; this needs `curl`, a C compiler and the `leantar` of the toolchain that elan installs, and a failure exits with 255. With `MATHLIB_NO_CACHE_ON_UPDATE=1`, `sync` does not run it.
+
+The content of a package with a `path` is a part of the state of every block and function: after a change of one of its `.lean` files or of its `lakefile.toml`, `status` prints `stale`. This leaves out directories whose name starts with a dot and directories with a lakefile of their own, such as a package that the package requires with a `path`.
+
+The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each language. `packages-dir` of `[lake]` puts them in one directory, relative to the project root, that languages and projects share. Projects that share a directory must select the same revisions of the packages. `packages-dir` is not a part of the state of the blocks.
 
 ### The project root
 
@@ -130,6 +142,18 @@ A `leanfran.toml` in a directory above a project makes that directory the root. 
 ### Several languages in one project
 
 `leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for each `[embed.<language>]` table in the order of the file. They run the next language after a failure and exit with the largest code. Without a `leanfran.toml` or an `[embed.<language>]` table they exit with 252. For `[embed.rust]`, `sync` does nothing. Every language has its own section in `leanfran.manifest.json` and `leanfran.lock`, and a command for one language keeps the bytes of the others.
+
+### Status as JSON
+
+`status --output json` prints the rows as one JSON object on standard output, with the exit code of `--output text`, which is the default:
+
+```json
+{"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}]}
+```
+
+A row of `blocks` has the status `stale`, `missing` (with the missing `file`) or `removed`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[]}}`; a language whose command fails has none.
+
+### The proofs
 
 The proofs of all languages are in `lean/Proofs/`. The `check` of a language does not build these files:
 

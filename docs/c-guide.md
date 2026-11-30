@@ -283,7 +283,7 @@ The other commands exit with 0 on success, 252 for invalid parameters, 254 for i
 
 C needs the project file `leanfran.toml`. The [settings of `sync`, `check` and `status`](generate-guide.md#settings-of-sync-check-and-status) describe the project root, `[check]`, `[[require]]` and projects with several languages.
 
-Put `leanfran.toml` in the project root. The commands search for it from the working directory, or from `--dir <dir>`, upwards, and stop with status 254 when it or its `[embed.c]` table is missing. A table with only `sources` is enough.
+Put `leanfran.toml` in the project root. The commands search for it from the working directory, or from `--dir <dir>`, upwards, and stop with status 254 when it is missing. An empty file is enough.
 
 ```toml
 # leanfran.toml
@@ -291,7 +291,7 @@ Put `leanfran.toml` in the project root. The commands search for it from the wor
 sources = ["src/**/*.c", "src/**/*.h"]
 ```
 
-The other keys are optional. The following file uses every key. `sync` stops with status 254 when a `[[require]]` path does not contain a Lake package.
+Every key is optional. The following file uses every key. `sync` stops with status 254 when a `[[require]]` path does not contain a Lake package.
 
 ```toml
 [check]
@@ -310,7 +310,7 @@ cflags = ["-Isrc/include"]
 
 | Key of `[embed.c]` | Meaning |
 | --- | --- |
-| `sources` | Glob patterns for C files to scan. `**` matches any number of directories. |
+| `sources` | Glob patterns for C files to scan. `**` matches any number of directories. The default is `["**/*.c", "**/*.h"]`. The output directory and `.git`, `.lake` and `.leanfran` are left out. |
 | `lean-files` | Lean files added as blocks. The file name is the block name. |
 | `output-dir` | Output directory inside the project. The default is `leanfran`. |
 | `cflags` | Compiler flags clang uses to read files with `LF_STRUCT` or `LF_MODEL` that `compile_commands.json` does not cover. |
