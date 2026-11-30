@@ -24,6 +24,7 @@ def removeStages (ctx : Context) : IO Unit := do
 structure Result where
   generated : Array Generated := #[]
   changed : Bool := false
+  placed : Bool := false
   blockFiles : Array (String × Array String) := #[]
   languageFiles : Array String := #[]
   removed : Array String := #[]
@@ -106,7 +107,7 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
     {p with blocks := #[], files := #[]} == head && entries.all p.blocks.contains
   let retained := (previous.map (·.blocks)).getD #[] |>.filter (isLater ·.name) |>.map fun entry =>
     if same then entry else {entry with hash := ""}
-  languageFiles := languageFiles ++ done.languageFiles
+  languageFiles := sorted (languageFiles ++ done.languageFiles)
   let otherFiles := ((previous.map (·.files)).getD #[]).filter fun f => !later.isEmpty || !inScope scan.scope f
   let s := {head with
     blocks := (entries ++ retained ++ kept).qsort (·.name < ·.name)
@@ -118,22 +119,29 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
     throw (.environment s!"could not install the generated files: {error}")
   return {
     generated := all, changed := done.changed || !changedPlacements.isEmpty || !removals.isEmpty || manifestChanged
+    placed := !changedPlacements.isEmpty || !removals.isEmpty
     blockFiles := blockFiles.toArray, languageFiles, removed := sorted (done.removed ++ removals)}
 
 private def stage (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
-    (done : Result) (blocks later : Array Block) : ExceptT Failure IO Result := do
+    (done : Result) (blocks later : Array Block) (models : Array WorkspaceFile := #[]) : ExceptT Failure IO Result := do
+  let isRedone := fun (name : String) => blocks.any (·.name == name)
+  let done := {done with
+    generated := done.generated.filter (!isRedone ·.block), blockFiles := done.blockFiles.filter (!isRedone ·.1)}
   let support := backend.supportModules saved scan
   let present := {scan with blocks := scan.blocks.filter fun block => !later.any (·.name == block.name)}
   Workspace.write backend ctx present (backend.supportModules saved present) later
-  ofIO (Workspace.build backend ctx scan)
+  ofIO (Workspace.build backend ctx {scan with workspace := scan.workspace ++ models})
   removeStages ctx
   try return {← install backend ctx state scan (← supportHash support) done blocks later with support}
   finally removeStages ctx
 
+private def sameInputs (a b : Scan) : Bool :=
+  a.proofInputs == b.proofInputs && toJson a.functions == toJson b.functions
+
 def translate (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (synced : Result) :
     ExceptT Failure IO Translation := do
   if let some (translated, translation) := synced.translation? then
-    if translated.proofInputs == scan.proofInputs && toJson translated.functions == toJson scan.functions then
+    if sameInputs translated scan then
       return translation
   let early := scan.early
   let blocks := synced.generated.filterMap fun g => do
@@ -142,17 +150,56 @@ def translate (backend : Backend) (ctx : Context) (state : backend.State) (scan 
     return (g.block, ({module := block.module, files, summary := g.summary} : TranslateBlock))
   ofIO (backend.translate ctx state {workspace := ctx.workspace, scan, blocks})
 
+private def modelFiles (scan : Scan) (translation : Translation) : Array WorkspaceFile :=
+  translation.modules.filterMap fun m => do
+    let f ← m.functions.findSome? fun id => scan.functions.find? (·.id == id)
+    return {path := m.path, text := m.text, origin := f.origin}
+
+/-- The blocks of `translation.blocked` that can be generated now: none of them uses a late block that is neither
+among them nor in `generated`. -/
+private def unblocked (late : Array Block) (translation : Translation) (generated : Array String) : Array Block := Id.run do
+  let mut found := late.filter fun b => translation.blocked.contains b.name && !generated.contains b.name
+  for _ in found do
+    found := found.filter fun b => b.uses.all fun u =>
+      generated.contains u || found.any (·.name == u) || !late.any (·.name == u)
+  return found
+
 private def syncLate (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
-    (done : Result) (late : Array Block) : ExceptT Failure IO Result := do
-  if let some error := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root error)
-  let translation ← translate backend ctx state scan done
-  Workspace.writeModels backend ctx translation (translation.modules ++ translation.aggregates)
-  let report := fun (failure : Failure) => do
-    for f in translation.functions do
-      if let some error := f.error then IO.eprintln (← Diagnostics.unextracted ctx.root f.id error)
-    throw failure
-  let result ← ExceptT.tryCatch (stage backend ctx state scan saved done late #[]) report
-  return {result with translation? := some (scan, translation)}
+    (rescan : ExceptT Failure IO (Scan × backend.State)) (early : Result) (late : Array Block) :
+    ExceptT Failure IO Result := do
+  let mut scan := scan
+  let mut state := state
+  let mut done := early
+  let mut generated : Array String := #[]
+  let mut rounds := 0
+  repeat
+    if rounds > late.size + 1 then
+      throw (.content "the code of the Lean blocks changes with every translation of the functions that use it")
+    if let some error := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root error)
+    let translation ← translate backend ctx state scan done
+    done := {done with translation? := none}
+    Workspace.writeModels backend ctx translation (translation.modules ++ translation.aggregates)
+    let blocked := !translation.blocked.isEmpty
+    let blocks := if blocked then unblocked late translation generated else late
+    if blocks.isEmpty then
+      throw (.content s!"cannot generate the Lean blocks {", ".intercalate translation.blocked.toList}, which the translation of the functions needs")
+    generated := generated ++ blocks.map (·.name)
+    let later := if blocked then late.filter (!generated.contains ·.name) else #[]
+    let report := fun (failure : Failure) => do
+      for f in translation.functions do
+        if let some error := f.error then IO.eprintln (← Diagnostics.unextracted ctx.root f.id error)
+      throw failure
+    done ← ExceptT.tryCatch (stage backend ctx state scan saved done blocks later (modelFiles scan translation)) report
+    unless blocked do
+      rounds := rounds + 1
+      unless done.placed do return {done with translation? := some (scan, translation)}
+    let (now, next) ← rescan
+    let current := {scan with
+      functions := now.functions, functionsError := now.functionsError, proofInputs := now.proofInputs}
+    if !blocked && sameInputs scan current then return {done with translation? := some (scan, translation)}
+    scan := current
+    state := next
+  return done
 
 def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
     (rescan : ExceptT Failure IO (Scan × backend.State)) (translation? : Option (Scan × Translation) := none) :
@@ -166,7 +213,7 @@ def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Sca
     let (now, state) ← if scan.functionsError.isSome || early.changed then rescan else pure (scan, state)
     let scan := {scan with
       functions := now.functions, functionsError := now.functionsError, proofInputs := now.proofInputs}
-    syncLate backend ctx state scan saved {early with translation?} late
+    syncLate backend ctx state scan saved rescan {early with translation?} late
   IO.eprintln s!"leanfran: {scan.blocks.size} blocks checked and generated"
   unless result.removed.isEmpty do IO.eprintln s!"leanfran: removed {", ".intercalate result.removed.toList}"
   return result

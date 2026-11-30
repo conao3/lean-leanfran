@@ -17,14 +17,15 @@
     [clojure.test.check.properties :as prop]
     [clojure.walk]
     [leanfran.core :as core]
+    [leanfran.translate :as translate]
     [leanfran.types :as types]))
 
 
 (set! *warn-on-reflection* true)
 
 
-(def ^:private termination-keys
-  [:termination-by :decreasing-by])
+(def ^:private model-keys
+  [:termination-by :decreasing-by :at])
 
 
 (clojure.core/defn- arity
@@ -49,7 +50,8 @@
   Binders take `(implicit α Type)` and `(inst (BEq α))` for a polymorphic
   function, and `& xs (List T)` last for the rest arguments.
   `:termination-by` and `:decreasing-by` metadata on the name give Lean the
-  termination argument of a recursive function."
+  termination argument of a recursive function, and `:at` the types, besides
+  `Int`, at which `check` runs a polymorphic function: `[{α String}]`."
   [nm & more]
   (let [[doc more] (if (string? (first more)) [(first more) (rest more)] [nil more])
         arities (if (vector? (first more)) [(arity nm more)] (mapv #(arity nm %) more))
@@ -58,8 +60,8 @@
                     :name nm
                     :file *file*
                     :line (:line (meta &form))}
-                   (select-keys (meta nm) termination-keys))
-        nm' (vary-meta nm #(-> (apply dissoc % termination-keys)
+                   (select-keys (meta nm) model-keys))
+        nm' (vary-meta nm #(-> (apply dissoc % model-keys)
                                (assoc :lean/sig (list 'quote sig))))]
     `(clojure.core/defn ~nm' ~@(when doc [doc])
        ~@(for [{:keys [binders body]} arities]
@@ -95,41 +97,80 @@
   (merge (zipmap (:type-vars (types/binder-parts (:binders a))) (repeat 'Int)) at))
 
 
+(clojure.core/defn- check-name
+  "The name of the model that `check` calls for the arity of number `i` of a
+  function at the types `inst`, given the Lean source of its models: another
+  one when the function or a function that it calls changes."
+  [{:keys [ns name]} i inst source]
+  (symbol (str "c" (subs (core/sha256 (pr-str [ns name i (sort-by pr-str inst) source])) 0 16))))
+
+
+(clojure.core/defn- model-source
+  [v]
+  (translate/source (translate/components [v] false)))
+
+
+(clojure.core/defn check-commands
+  "The `leanfran.dsl` commands of the functions that `check` calls for the
+  function `v`: its model at the types that a check may instantiate it at."
+  [v]
+  (let [{:keys [ns arities at] :as sig} (:lean/sig (meta v))
+        source (model-source v)]
+    (for [[i a] (map-indexed vector arities)
+          inst (distinct (map #(instantiation a %) (cons {} at)))
+          :let [{:keys [params rest]} (types/binder-parts (:binders a))
+                s (partial substitute inst)
+                xs (map #(symbol (str "a" %)) (range (count params)))
+                r (when rest 'arest)]]
+      (list 'def (check-name sig i inst source)
+            (vec (concat (mapcat (fn [x [_ t]] [x (s t)]) xs params)
+                         (when rest [r (s (second rest))])))
+            (s (:ret a))
+            (list* (symbol (str (translate/lean-namespace "LeanCljCheck" ns) "." (translate/arity-name sig a)))
+                   (concat xs (when rest [r])))))))
+
+
+(def ^:private loaded-checks
+  (atom {}))
+
+
+(clojure.core/defn- check-namespace
+  "The namespace of the models that sync generated for the functions of the
+  Clojure namespace `ns`, loaded."
+  [ns]
+  (let [[options source] (core/check-source ns)
+        text (core/generated ns core/check-block options source)
+        nm (symbol (str "leanfran.check." ns))]
+    (when-not text (throw (core/out-of-date ns core/check-block)))
+    (locking loaded-checks
+      (when-not (= text (get @loaded-checks nm))
+        (remove-ns nm)
+        (binding [*ns* (create-ns nm)]
+          (refer-clojure)
+          (doseq [f (core/read-forms text)] (eval f)))
+        (swap! loaded-checks assoc nm text)))
+    (the-ns nm)))
+
+
 (clojure.core/defn- model-fns
-  "The Lean models of the arities of the function `v`, compiled to Clojure in
-  a namespace of their own, instantiated at the types `at`: one function per
-  arity, taking the arguments of that arity."
+  "The Lean models of the arities of the function `v` as Clojure functions,
+  instantiated at the types `at`: one function per arity, taking the arguments
+  of that arity."
   [v at]
-  (let [{:keys [ns name arities]} (:lean/sig (meta v))
-        model-ns (symbol (str "leanfran.check." ns "." name))
-        model-ns-obj (create-ns model-ns)
+  (let [{:keys [ns arities] :as sig} (:lean/sig (meta v))
         insts (mapv #(instantiation % at) arities)
-        wrappers (vec (for [[i a] (map-indexed vector arities)
-                            :let [{:keys [params rest]} (types/binder-parts (:binders a))
-                                  s (partial substitute (insts i))
-                                  model (if (= 1 (count arities)) name (symbol (str name ".arity" (count params))))
-                                  xs (map #(symbol (str "a" %)) (range (count params)))
-                                  r (when rest 'arest)]]
-                        (list 'def (symbol (str "check-arity" i))
-                              (vec (concat (mapcat (fn [x [_ t]] [x (s t)]) xs params)
-                                           (when rest [r (s (second rest))])))
-                              (s (:ret a))
-                              (list* model (concat xs (when rest [r]))))))
-        body [(list 'clojure (symbol (str ns) (str name)))]
-        modules (->> (tree-seq coll? seq (mapv (fn [a i] (substitute i [(:binders a) (:ret a)])) arities insts))
-                     (filter symbol?)
-                     (keep #(try (types/module-of %) (catch clojure.lang.ExceptionInfo _ nil)))
-                     distinct
-                     vec)
-        {:keys [source] :as r} (core/render (the-ns ns) 'model (concat body wrappers) false)
-        forms (core/expand model-ns 'model
-                           (update (core/options model-ns-obj {:imports modules :opens modules} body)
-                                   :imports #(vec (distinct (concat % (:modules r)))))
-                           source)]
-    (binding [*ns* model-ns-obj]
-      (refer-clojure)
-      (doseq [f forms] (eval f)))
-    (mapv #(deref (ns-resolve model-ns (symbol (str "check-arity" %)))) (range (count arities)))))
+        listed (set (for [a arities at (cons {} (:at sig))] (instantiation a at)))]
+    (doseq [inst insts :when (not (contains? listed inst))]
+      (throw (ex-info (str "leanfran.typed: " (subs (str v) 2) " has no model at " (pr-str inst)
+                           "; list the types in ^{:at [" (pr-str inst) "]} of the function")
+                      {:function v :at at})))
+    (let [source (model-source v)
+          checks (check-namespace ns)]
+      (mapv (fn [i inst]
+              (if-let [f (ns-resolve checks (check-name sig i inst source))]
+                @f
+                (throw (core/out-of-date ns core/check-block))))
+            (range) insts))))
 
 
 (declare check*)
@@ -162,14 +203,17 @@
 (clojure.core/defn check
   "Compare the `leanfran.typed/defn` function `v` with its Lean model on
   inputs generated from the signature, as `clojure.test.check/quick-check`,
-  arity by arity. A call where the Clojure function throws is outside what the
+  arity by arity. The model is the one that `leanfran --lang clojure sync`
+  generated, for a function that a `deflean` block names in `(clojure f ...)` or
+  that such a function calls. A call where the Clojure function throws is outside what the
   model describes and passes; a result that is not a value of the return type
   fails. The result is that of the first arity that fails, or of the last.
 
   Options: `:num-tests` (`LEANFRAN_RUNS`, or 200), `:seed` (`LEANFRAN_SEED`,
   or 1), `:gens`, a map from parameter names to generators that replace the
   ones of their types, `:at`, the types of the type variables of a polymorphic
-  function (`{α Int}`, `Int` for the ones it leaves out), `:big-ints?`, to
+  function (`{α Int}`, `Int` for the ones it leaves out; the function lists
+  other ones in its `:at` metadata), `:big-ints?`, to
   generate integers beyond `Long` (which recursion on a `Nat` would take that
   many steps to finish), `:max-size`, the largest size of generated
   collections (200), and `:throws`, `:pass` (the default) or `:fail` to count

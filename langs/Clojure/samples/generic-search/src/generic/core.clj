@@ -6,7 +6,7 @@
     [leanfran.typed :as lt]))
 
 
-(lt/defn member?
+(lt/defn ^{:at [{α String}]} member?
   "Whether `x` is in `xs`, for any element type with equality."
   [(implicit α Type) (inst (BEq α)) x α xs (List α)]
   Bool

@@ -1,10 +1,12 @@
 (ns leanfran.translate
   "Lean models of Clojure functions defined with `leanfran.typed/defn`.
 
-  `models` turns the `:lean/sig` of each function into `leanfran.dsl`
+  `components` turns the `:lean/sig` of each function into `leanfran.dsl`
   commands: a `def` whose body is the Clojure body written with the models of
   `clojure.core` in `Clj`. Lean infers the types; the translation only follows
-  the syntax."
+  the syntax. The models of the functions of the Clojure namespace `a.b-c` are
+  in the Lean namespace `LeanCljModel.A.BC`, or `LeanCljCheck.A.BC` for the
+  ones that `leanfran.typed/check` runs."
   (:require
     [clojure.string :as str]
     [leanfran.dsl :as dsl]
@@ -24,7 +26,24 @@
   (let [{:keys [file line name]} *where*]
     (throw (ex-info (str (when file (str file ":" line ": ")) "leanfran.translate: "
                          (when name (str "in " name ": ")) msg ": " (pr-str form))
-                    {:form form :where *where*}))))
+                    {:form form :where *where* ::message (str msg ": " (pr-str form))}))))
+
+
+;; Names
+
+(defn camel
+  "The component of a Lean name for the component `s` of a Clojure name."
+  [s]
+  (->> (str/split (munge (str s)) #"[-_]")
+       (remove str/blank?)
+       (map #(str (str/upper-case (subs % 0 1)) (subs % 1)))
+       (apply str)))
+
+
+(defn lean-namespace
+  "The Lean name below `root` of the Clojure namespace `ns-name`."
+  [root ns-name]
+  (str/join "." (cons root (map camel (str/split (str ns-name) #"\.")))))
 
 
 ;; clojure.core
@@ -196,7 +215,7 @@
   (update ctx :locals merge (zipmap xs (repeat nil))))
 
 
-(declare tr tr-test typed-call pick-arity arity-name)
+(declare tr tr-test typed-call pick-arity model-ref)
 
 
 (defn- tr-all
@@ -679,7 +698,7 @@
                       (nil? v) (fail "unresolved symbol" x)
                       (typed-var? v) (do (swap! (:deps ctx) conj v)
                                          (let [sig (:lean/sig (meta v))]
-                                           (arity-name sig (pick-arity sig 1 x))))
+                                           (model-ref ctx sig (pick-arity sig 1 x))))
                       (lean-var? v) (do (swap! (:modules ctx) conj (:lean/module (meta v)))
                                         (symbol (:lean/name (meta v))))
                       (string-var? v) (or (:model (string-fns (.sym ^clojure.lang.Var v)))
@@ -707,13 +726,22 @@
   (types/binder-parts (:binders a)))
 
 
-(defn- arity-name
+(defn arity-name
   "Lean name of the model of the arity `a` of a translated function."
   [{:keys [name arities]} a]
   (if (= 1 (count arities))
     name
     (let [{:keys [params rest]} (arity-parts a)]
       (symbol (str name ".arity" (count params) (when rest "v"))))))
+
+
+(defn- model-ref
+  "The model of the arity `a` of `sig` in a model of the namespace of `ctx`."
+  [ctx sig a]
+  (let [nm (arity-name sig a)]
+    (if (= (:ns sig) (:ns ctx))
+      nm
+      (symbol (str (lean-namespace (:root ctx) (:ns sig)) "." nm)))))
 
 
 (defn- pick-arity
@@ -735,13 +763,20 @@
         a (pick-arity sig (count args) form)
         {:keys [params rest]} (arity-parts a)
         [fixed more] (split-at (count params) args)]
-    (list* (arity-name sig a)
+    (list* (model-ref ctx sig a)
            (concat (tr-all ctx fixed) (when rest [(tr-all ctx more)])))))
 
 
 (defn- extern-name
   [{:keys [ns name]} variadic?]
   (str (if variadic? "clj&:" "clj:") ns "/" name))
+
+
+(defn model-root
+  "The root of the Lean names of the models, with `extern?` of those that
+  compiled Lean replaces by the Clojure functions."
+  [extern?]
+  (if extern? "LeanCljModel" "LeanCljCheck"))
 
 
 (defn- model-of
@@ -764,6 +799,7 @@
                      destr (mapcat (fn [[p _] x] (when-not (symbol? p) [p x])) pairs xs)
                      model (arity-name sig a)
                      ctx {:ns (:ns sig)
+                          :root (model-root extern?)
                           :name model
                           :ret (:ret a)
                           :locals (zipmap xs (repeat nil))
@@ -772,9 +808,8 @@
                           :deps deps
                           :modules modules}
                      body (if (seq destr) (list 'clojure.core/let (vec destr) (:body a)) (:body a))
-                     body' (binding [*where* (select-keys sig [:file :line :name])] (tr ctx body))
+                     body' (binding [*where* (select-keys sig [:file :line :ns :name])] (tr ctx body))
                      m (cond-> (select-keys sig [:termination-by :decreasing-by])
-                         (seq type-params) (assoc :private true)
                          (and extern? (empty? type-params)) (assoc :attrs [(str "extern \"" (extern-name sig rest) "\"")]))]
                  (list 'def (with-meta model m)
                        (vec (concat type-params
@@ -812,31 +847,52 @@
     @out))
 
 
-(defn models
-  "`leanfran.dsl` commands of the Lean models of the `leanfran.typed/defn`
-  vars `vs` and of the functions they call, callees first and mutually
-  recursive ones in `mutual`, with the Lean modules they need. With `extern?`,
-  each model is `@[extern]` to its Clojure var, so that compiled Lean calls the
-  Clojure function."
+(defn- found-models
+  "The models of the vars `vs` and of the functions they call, by var."
   [vs extern?]
-  (let [found (loop [todo (vec vs) found {}]
-                (if-let [v (first todo)]
-                  (cond
-                    (contains? found v) (recur (subvec todo 1) found)
-                    (not (typed-var? v)) (throw (ex-info (str "leanfran.translate: " v " is not defined with leanfran.typed/defn") {:var v}))
-                    :else (let [m (model-of v extern?)]
-                            (recur (into (subvec todo 1) (sort-by str (:deps m))) (assoc found v m))))
-                  found))
-        names (map #(:name (:lean/sig (meta %))) (keys found))]
-    (when-not (apply distinct? (map str names))
-      (throw (ex-info "leanfran.translate: two translated functions share a name" {:names names})))
-    {:commands (vec (for [c (sccs (sort-by str (keys found)) #(sort-by str (:deps (found %))))]
-                      (if (= 1 (count c))
-                        (if (= 1 (count (:commands (found (first c)))))
-                          (first (:commands (found (first c))))
-                          (list* 'mutual (:commands (found (first c)))))
-                        (list* 'mutual (mapcat #(:commands (found %)) (sort-by str c))))))
-     :modules (set (mapcat :modules (vals found)))}))
+  (loop [todo (vec vs) found {}]
+    (if-let [v (first todo)]
+      (cond
+        (contains? found v) (recur (subvec todo 1) found)
+        (not (typed-var? v)) (throw (ex-info (str "leanfran.translate: " v " is not defined with leanfran.typed/defn")
+                                             {:var v ::message (str v " is not defined with leanfran.typed/defn")}))
+        :else (let [m (model-of v extern?)]
+                (recur (into (subvec todo 1) (sort-by str (:deps m))) (assoc found v m))))
+      found)))
+
+
+(defn components
+  "The Lean models of the `leanfran.typed/defn` vars `vs` and of the functions
+  they call, one map for each set of mutually recursive functions, callees
+  first: `:vars`, `:ns`, their Clojure namespace, `:commands`, their
+  `leanfran.dsl` commands, `:deps`, the other functions they call, `:calls`,
+  the functions that each of them calls, and `:modules`, the Lean modules of the functions from Lean they call. With
+  `extern?`, each model is `@[extern]` to its Clojure var, so that compiled
+  Lean calls the Clojure function."
+  [vs extern?]
+  (let [found (found-models vs extern?)]
+    (vec (for [c (sccs (sort-by str (keys found)) #(sort-by str (:deps (found %))))
+               :let [vars (vec (sort-by str c))
+                     namespaces (distinct (map #(:ns (:lean/sig (meta %))) vars))
+                     commands (vec (mapcat #(:commands (found %)) vars))]]
+           (do
+             (when (next namespaces)
+               (throw (ex-info (str "leanfran.translate: functions of two namespaces call each other: " (str/join ", " vars))
+                               {:vars vars ::message (str "functions of two namespaces call each other: " (str/join ", " vars))})))
+             {:vars vars
+              :ns (first namespaces)
+              :commands (if (= 1 (count commands)) commands [(list* 'mutual commands)])
+              :deps (reduce disj (into #{} (mapcat #(:deps (found %))) vars) vars)
+              :calls (into {} (map (juxt identity #(:deps (found %)))) vars)
+              :modules (into (sorted-set) (mapcat #(:modules (found %))) vars)})))))
+
+
+(defn source
+  "The Lean source of the models of `components`."
+  [components]
+  (str/join "\n\n"
+            (for [group (partition-by :ns components)]
+              (dsl/render (mapcat :commands group)))))
 
 
 (defn clojure-command?
@@ -845,15 +901,7 @@
   (and (seq? x) (= 'clojure (first x))))
 
 
-(defn render-command
-  "`(clojure f ...)` in the namespace `ns`: `:text`, the Lean source of the
-  models of the named functions and of the functions they call (`@[extern]` to
-  the Clojure vars with `extern?`), and `:modules`, the Lean modules they
-  need."
-  [ns [_ & syms :as cmd] extern?]
-  (let [vs (mapv (fn [s]
-                   (or (when (symbol? s) (ns-resolve ns s))
-                       (throw (ex-info (str "leanfran.translate: cannot resolve " s " in " (pr-str cmd)) {:command cmd}))))
-                 syms)
-        {:keys [commands modules]} (models vs extern?)]
-    {:text (dsl/render commands) :modules modules}))
+(defn named
+  "The symbols of the commands `(clojure f ...)` of the body of a block."
+  [body]
+  (distinct (mapcat rest (filter clojure-command? body))))
