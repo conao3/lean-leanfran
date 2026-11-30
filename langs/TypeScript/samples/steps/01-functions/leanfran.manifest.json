@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "typescript": {
-      "compiler": "10/4.35.0",
+      "compiler": "11/4.35.0",
       "require": [],
       "inputs": "",
       "support": "7d1a678fd2dd13e5c9e1d0b4d79cd1a28fdd2b06d5087fa213f7c06a0167399b",
@@ -11,7 +11,7 @@
         {
           "name": "src/code.ts:m",
           "source": "src/code.ts",
-          "hash": "ac660ea1a860dfcebff4cacf93e5aba89c23e5944a99b7079a72e83bb604ce55",
+          "hash": "74a55bc01e396fb2b2ee4541d2347660a20df798717c985305cf19ae953ecc8a",
           "files": ["src/_lean/code.ts", "src/_lean/code__m.ts"]
         }
       ],

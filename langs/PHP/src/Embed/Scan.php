@@ -13,10 +13,10 @@ use stdClass;
 final class Scan
 {
     /** @return array<string, mixed> */
-    public static function run(string $root): array
+    public static function run(string $root, stdClass $config): array
     {
         self::toolchain($root);
-        $project = Project::load($root);
+        $project = Project::load($root, $config);
         $blocks = [];
         $embed = '';
         $models = [];
@@ -39,7 +39,7 @@ final class Scan
         return [
             'format' => 1,
             'scope' => ['.'],
-            'require' => $project->requirements,
+            'require' => [],
             'inputs' => '',
             'blocks' => $blocks,
             'workspace' => [

@@ -51,7 +51,10 @@ def sectionDoc (s : Section) : Doc :=
     ("files", .json (toJson s.files))]
 
 def render (manifest : Manifest) (lang : String) (s : Option Section) : String :=
-  let others := manifest.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, Doc.ofJson v)
+  let others := manifest.languages.filter (·.1 != lang) |>.map fun (k, v) =>
+    match fromJson? (α := Section) v with
+    | .ok s => (k, if (sectionDoc s).toJson == v then sectionDoc s else .ofJson v)
+    | .error _ => (k, .ofJson v)
   let mine := match s with
     | some s => #[(lang, sectionDoc s)]
     | none => #[]

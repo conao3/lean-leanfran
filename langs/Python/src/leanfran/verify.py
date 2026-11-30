@@ -8,6 +8,9 @@ specifications as a property test with Hypothesis. The decorator returns the fun
 """
 
 import inspect
+import json
+import os
+import re
 import typing
 
 REGISTRY = []
@@ -24,6 +27,11 @@ class ModelSpec:
             self.ensures = dict(ensures)
         else:
             self.ensures = {"ensures": ensures}
+        for label in self.ensures:
+            if label in ("refines", "returns_nat"):
+                raise ValueError(f"the ensures label {label!r} is reserved")
+            if not isinstance(label, str) or not re.fullmatch("[a-z][a-z0-9_]*", label):
+                raise ValueError(f"the ensures label {label!r} does not match [a-z][a-z0-9_]*")
 
     @property
     def qualname(self):
@@ -109,39 +117,135 @@ class PropertyFailure(AssertionError):
     pass
 
 
-def check_model(fn, max_examples=200):
-    """Runs the function against its specifications on generated arguments; raises on a counterexample."""
-    from hypothesis import given, settings
+MAX_RUNS = 2**31 - 1
+MAX_SEED = 2**63 - 1
+
+
+def _setting(value, argument, variable, default, least, most):
+    """The argument, or else the environment variable, or else the default."""
+    if value is None:
+        text = os.environ.get(variable)
+        if not text:
+            return default
+        name, shown = variable, json.dumps(text, ensure_ascii=False)
+        valid = text.isascii() and text.isdecimal()
+        value = int(text) if valid else None
+    else:
+        name, shown = argument, repr(value)
+        valid = isinstance(value, int) and not isinstance(value, bool)
+    if not valid or not least <= value <= most:
+        raise ValueError(f"leanfran: {name} must be a decimal number between {least} and {most} (got {shown})")
+    return value
+
+
+def spec_name(spec):
+    """The Lean name of a spec as its block writes it: without the namespace of the block."""
+    name = getattr(spec, "__lean_name__", None) or getattr(spec, "__name__", repr(spec))
+    return name.removeprefix(f"{getattr(spec, '__lean_module__', None)}.")
+
+
+def _error(e):
+    text = str(e)
+    return f"{type(e).__name__}: {text}" if text else type(e).__name__
+
+
+class _Raised(Exception):
+    def __init__(self, label, cause):
+        self.label = label
+        self.cause = cause
+
+
+def _call(label, f, *args):
+    try:
+        return f(*args)
+    except Exception as e:
+        raise _Raised(label, e) from e
+
+
+def check_model(fn, max_examples=None, seed=None):
+    """Runs the function against its specifications on generated arguments; raises on a counterexample.
+
+    Without the arguments, ``$LEANFRAN_RUNS`` (200 by default) is the number of arguments that satisfy
+    ``requires`` and ``$LEANFRAN_SEED`` (1 by default) is the seed.
+    """
+    import hypothesis
     from hypothesis import strategies as st
 
+    max_examples = _setting(max_examples, "max_examples", "LEANFRAN_RUNS", 200, 1, MAX_RUNS)
+    seed = _setting(seed, "seed", "LEANFRAN_SEED", 1, 0, MAX_SEED)
     spec = fn.__lean_model__
     hints = typing.get_type_hints(fn, include_extras=True)
     params = list(inspect.signature(fn).parameters)
     strategies = st.tuples(*(strategy(hints[p]) for p in params))
+    accepted = 0
+    rejected = 0
+    failed_run = None
 
-    @settings(max_examples=max_examples, deadline=None, database=None)
-    @given(strategies)
-    def run(args):
-        from hypothesis import assume
-
-        if spec.requires is not None:
-            assume(spec.requires(*args))
+    def compare(args):
+        """The label (or None), what failed and the line after the input, or None."""
         try:
-            result = fn(*args)
-        except Exception as e:  # noqa: BLE001
-            raise PropertyFailure(f"{fn.__qualname__}{args} raised {e!r}") from None
+            result = _call(None, fn, *args)
+        except _Raised as e:
+            error = _error(e.cause)
+            shown = f"failed: {error}"
+            if spec.refines is not None:
+                expected = _call("refines", spec.refines, *args)
+                return "refines", "mismatch", f"expected: {expected!r}, got: {shown}"
+            if not spec.ensures:
+                return None, "the function failed", f"error: {error}"
+            label, predicate = next(iter(spec.ensures.items()))
+            return label, f"{spec_name(predicate)} does not hold", f"result: {shown}"
         if spec.refines is not None:
-            expected = spec.refines(*args)
+            expected = _call("refines", spec.refines, *args)
             if result != expected:
-                raise PropertyFailure(f"{fn.__qualname__}{args} = {result!r}, the spec gives {expected!r}")
-        for label, e in spec.ensures.items():
-            if not e(*args, result):
-                raise PropertyFailure(f"{fn.__qualname__}{args} = {result!r} breaks {label}")
+                return "refines", "mismatch", f"expected: {expected!r}, got: {result!r}"
+        for label, predicate in spec.ensures.items():
+            if not _call(label, predicate, *args, result):
+                return label, f"{spec_name(predicate)} does not hold", f"result: {result!r}"
+        return None
 
-    run()
+    def property_(args):
+        nonlocal accepted, rejected, failed_run
+        try:
+            if spec.requires is not None and not _call("requires", spec.requires, *args):
+                if failed_run is None:
+                    rejected += 1
+                hypothesis.reject()
+            failure = compare(args)
+        except _Raised as e:
+            failure = e.label, "the spec failed", f"error: {_error(e.cause)}"
+        if failure is None:
+            if failed_run is None:
+                accepted += 1
+            return
+        if failed_run is None:
+            failed_run = accepted
+        label, what, detail = failure
+        where = spec.qualname if label is None else f"{spec.qualname} [{label}]"
+        shown = ", ".join(f"{p}={a!r}" for p, a in zip(params, args, strict=True))
+        raise PropertyFailure(
+            f"{where}: {what} (seed {seed}, run {failed_run})\n  input: {shown}\n  {detail}"
+        ) from None
+
+    run = hypothesis.settings(
+        max_examples=max_examples,
+        deadline=None,
+        database=None,
+        report_multiple_bugs=False,
+        suppress_health_check=[hypothesis.HealthCheck.filter_too_much, hypothesis.HealthCheck.too_slow],
+    )(hypothesis.seed(seed)(hypothesis.given(strategies)(property_)))
+    try:
+        run()
+    except hypothesis.errors.Unsatisfiable:
+        if rejected == 0:
+            raise
+    if accepted < max_examples and rejected > 100 * accepted:
+        raise PropertyFailure(
+            f"{spec.qualname}: only {accepted} of {max_examples} inputs satisfied requires (seed {seed})"
+        )
 
 
-def check_module(module, max_examples=200):
+def check_module(module, max_examples=None, seed=None):
     """``check_model`` for every ``@model`` function of the module."""
     for spec in models_of(module):
-        check_model(spec.fn, max_examples)
+        check_model(spec.fn, max_examples, seed)

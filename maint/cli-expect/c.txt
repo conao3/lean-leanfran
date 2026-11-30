@@ -39,6 +39,7 @@ leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'namespace'	[{"module": "A", "output_dir": "out", "namespace": "A"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'allow_sorry' must be a boolean	[{"module": "A", "output_dir": "out", "allow_sorry": 1}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'rename' must be an object of strings	[{"module": "A", "output_dir": "out", "rename": {"A.f": 1}}]
+leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_dir": "/dev/null/out"}]
 leanfran	module generate --module-name Missing --output-dir out	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	build --help	stdout	0	usage: leanfran --lang c build [options]
 leanfran	build	stderr	252	leanfran: --output-dir is required
@@ -47,8 +48,8 @@ leanfran	build --output-dir missing	stderr	254	leanfran: not a directory: missin
 leanfran	build --output-dir .	stderr	254	leanfran: {any}/leanfran.json not found
 leanfran	sync --help	stdout	0	usage: leanfran --lang c sync [options]
 leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
-leanfran	sync --dir missing	stderr	254	leanfran: {any}
-leanfran	status	stderr	254	leanfran: {any}/leanfran.toml not found; {any}
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status	stderr	254	leanfran: no leanfran.toml in {any} or a directory above it; create one with an [embed.c] table
 leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
 leanfran	translate --help	stdout	0	usage: leanfran --lang c translate [options]
 leanfran	translate	stderr	252	leanfran: --block is required

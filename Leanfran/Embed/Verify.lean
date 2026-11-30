@@ -21,14 +21,21 @@ def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
   let .ok languages := json.getObjVal? "languages" | return .ok {}
   return .ok {languages := objFields languages}
 
+def sectionDoc (j : Json) : Doc :=
+  match fromJson? (α := LockSection) j with
+  | .ok s => if s.doc.toJson == j then s.doc else .ofJson j
+  | .error _ => .ofJson j
+
 def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSection) : IO Unit := do
-  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, Doc.ofJson v)
+  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, sectionDoc v)
   let mine := match s with
     | some s => #[(lang, s.doc)]
     | none => #[]
   let languages := (others ++ mine).qsort (·.1 < ·.1)
-  IO.FS.writeFile (root / lockName) (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
+  let temp := root / s!".{lockName}-{← IO.Process.getPID}"
+  IO.FS.writeFile temp (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
     ("version", .json (toJson (2 : Nat))), ("languages", .obj languages.toList)]) ++ "\n")
+  IO.FS.rename temp (root / lockName)
 
 def proofSources (root : FilePath) : IO (Except Failure (Array (String × String × String))) := do
   let dir := root / "lean" / "Proofs"
@@ -222,6 +229,14 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let outputs : Std.HashSet String := .ofList ((translation.modules ++ translation.aggregates).toList.map (·.module))
   let proofImports : Std.HashMap String (Array String) := .ofList (proofs.toList.map fun (m, _, t) => (m, imports t))
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
+  let otherLanguages : Std.HashSet String := .ofList
+    (backend.languages.filter (·.name != backend.lang) |>.flatMap (·.modules)).toList
+  let ownRoots : Std.HashSet String := .ofList (modelRoots.toList ++
+    ((backend.languages.filter (·.name == backend.lang)).flatMap (·.modules)).toList ++
+    scan.blocks.toList.filterMap (·.module.splitOn "." |>.head?))
+  let toolchainRoots := ["Init", "Std", "Lean", "Lake"]
+  let lock ← Sync.ofIO (readLock ctx.root ctx.lang)
+  let mixed := lock.languages.any (·.1 != ctx.lang)
   let partialScope := !scan.scope.contains "."
   let reaches := fun (mod : String) => Id.run do
     let mut pending := #[mod]
@@ -235,11 +250,20 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       if outputs.contains next then found := found.push next
       else if ((next.splitOn ".").head?.any modelRoots.contains) then foreign := true
       pending := pending ++ (proofImports[next]?.getD #[])
-    return (found, foreign)
+    return (found, foreign, seen)
+  let reach := proofs.map fun (mod, _, _) => (mod, reaches mod)
+  let hasRoot := fun (seen : Std.HashSet String) (roots : Std.HashSet String) =>
+    seen.toList.any fun m => (m.splitOn ".").head?.any roots.contains
+  let ofOthers := reach.filter fun (_, _, _, seen) => hasRoot seen otherLanguages
+  let ofOthersOnly := fun (mod : String) (seen : Std.HashSet String) =>
+    if hasRoot seen otherLanguages then true
+    else if hasRoot seen ownRoots then false
+    else if reach.any (fun (_, _, _, s) => s.contains mod && hasRoot s ownRoots && !hasRoot s otherLanguages) then false
+    else ofOthers.any (fun (_, _, _, s) => s.contains mod) || (mixed && scan.require.isEmpty && seen.toList.any fun m =>
+      !proofImports.contains m && !(m.splitOn ".").head?.any toolchainRoots.contains)
   let mut failedSources := #[]
-  for (mod, _, text) in proofs do
-    let (targets, foreign) := reaches mod
-    if partialScope && foreign then continue
+  for ((mod, _, text), (_, targets, foreign, seen)) in proofs.zip reach do
+    if ofOthersOnly mod seen || (partialScope && foreign) then continue
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue
@@ -284,7 +308,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     let t := translated[f.id]?
     let error := errors[f.id]?
     if let some e := error then
-      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: unextracted {f.id}: {e.message}"
+      IO.eprintln s!"{← display ctx.root e.file}:{e.line}:{e.column}: error: unextracted {f.id}: {e.message}"
     let mut obligations := #[]
     for label in f.labels.qsort (· < ·) do
       let o : LockObligation := match error with

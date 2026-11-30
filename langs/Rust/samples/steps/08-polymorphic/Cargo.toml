@@ -3,7 +3,7 @@ name = "step-08-polymorphic"
 version = "0.1.0"
 edition = "2021"
 publish = false
-include = ["src/**", "build.rs", ".leanfran/cache/**", "lean/**"]
+include = ["src/**", "build.rs", ".leanfran/rust/cache/**", "lean/**"]
 
 [dependencies]
 leanfran = { path = "../../../crates/leanfran" }

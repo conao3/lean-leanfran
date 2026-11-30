@@ -1,11 +1,12 @@
 //! The state of the obligations of a crate, from its source and its lockfile, without Lean or
-//! Charon: `stale` when an item a model was extracted from or a spec changed, `unextracted`
-//! when a modelled function or an obligation is not in the lockfile, the state recorded by
-//! `cargo leanfran check` otherwise.
+//! Charon: `stale` when an item a model was extracted from, a spec or a proof changed, `unextracted`
+//! when a modelled function or an obligation is not in the lockfile, `removed` for a function
+//! that is only in the lockfile, the state recorded by `cargo leanfran check` otherwise.
 
-use crate::lock::Lock;
+use crate::lock::{Inputs, Lock};
 use crate::model::{CrateItems, ModelFn, SpecRef};
-use std::collections::BTreeMap;
+use crate::project::Project;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,7 +18,8 @@ pub struct ObligationState {
     pub spec_lean: String,
     pub status: String,
     pub axioms: Vec<String>,
-    pub proof: String,
+    /// `true` when the spec changed since the extraction.
+    pub spec_changed: bool,
     /// `<model>.proof.<label>`, when extracted.
     pub theorem: String,
 }
@@ -26,36 +28,71 @@ pub struct ObligationState {
 pub struct ModelState {
     pub rust: String,
     pub lean: String,
-    pub file: String,
     pub doc_file: String,
     pub obligations: Vec<ObligationState>,
-    /// The items whose hashes changed since the extraction.
+    /// What changed since the extraction.
     pub changed: Vec<String>,
+    /// `true` when the Lean files of the crate changed since `cargo leanfran check`.
+    pub proofs_changed: bool,
+}
+
+impl ModelState {
+    /// `true` when `cargo leanfran extract` has to run before `cargo leanfran check`.
+    pub fn needs_extract(&self) -> bool {
+        self.lean.is_empty()
+            || !self.changed.is_empty()
+            || self
+                .obligations
+                .iter()
+                .any(|o| o.spec_changed || o.theorem.is_empty())
+    }
+}
+
+/// The states of a crate.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct States {
+    pub models: Vec<ModelState>,
+    /// The functions that are only in the lockfile.
+    pub removed: Vec<String>,
 }
 
 /// The states of the modelled functions of `items`. `keys` are the current hashes of the specs
-/// ([`crate::Builder::spec_hashes`]).
+/// ([`crate::Builder::spec_hashes`]), `proofs` that of the Lean files of the crate
+/// ([`crate::Builder::proofs_hash`]), or `None` when they may be missing.
 pub fn states(
     items: &CrateItems,
     lock: &Lock,
+    project: &Project,
     keys: &BTreeMap<String, String>,
+    proofs: Option<&str>,
     crate_ident: &str,
-) -> Vec<ModelState> {
-    items
-        .models
-        .iter()
-        .map(|f| model_state(f, items, lock, keys, crate_ident))
-        .collect()
+) -> States {
+    let ids: BTreeSet<&str> = items.models.iter().map(|f| f.rust.as_str()).collect();
+    States {
+        models: items
+            .models
+            .iter()
+            .map(|f| model_state(f, items, lock, project, keys, proofs, crate_ident))
+            .collect(),
+        removed: lock
+            .functions(project)
+            .filter(|f| !ids.contains(f.id.as_str()))
+            .map(|f| f.id.clone())
+            .collect(),
+    }
 }
 
 fn model_state(
     f: &ModelFn,
     items: &CrateItems,
     lock: &Lock,
+    project: &Project,
     keys: &BTreeMap<String, String>,
+    proofs: Option<&str>,
     crate_ident: &str,
 ) -> ModelState {
-    let entry = lock.model(&f.rust);
+    let entry = lock.functions(project).find(|m| m.id == f.rust);
+    let labels = f.attr.obligation_labels();
     let instances: Vec<String> = f
         .attr
         .instances
@@ -65,54 +102,69 @@ fn model_state(
     let changed: Vec<String> = match entry {
         Some(m) => {
             let mut c: Vec<String> = m
+                .data
                 .items
                 .iter()
                 .filter(|i| items.hashes.get(&i.rust) != Some(&i.hash))
                 .map(|i| i.rust.clone())
                 .collect();
-            if m.instances != instances {
+            if m.data.instances != instances {
                 c.push(format!("instances of {}", f.rust));
+            }
+            if m.obligations
+                .iter()
+                .any(|o| !labels.iter().any(|(l, _, _)| *l == o.label))
+            {
+                c.push(format!("the obligations of {}", f.rust));
+            }
+            if lock
+                .section
+                .as_ref()
+                .is_some_and(|s| s.inputs != Inputs::current())
+            {
+                c.push("leanfran".to_string());
             }
             c
         }
         None => Vec::new(),
     };
-    let obligations = f
-        .attr
-        .obligation_labels()
+    let proofs_changed = entry
+        .zip(proofs)
+        .is_some_and(|(m, proofs)| m.data.proofs != proofs);
+    let obligations = labels
         .into_iter()
         .map(|(label, spec, _)| {
             let spec_text = match spec {
                 SpecRef::Path(p) => crate::model::path_string(p),
                 SpecRef::Lean(s) => s.clone(),
             };
-            let recorded = entry.and_then(|m| m.obligation.iter().find(|o| o.label == label));
-            match (entry, recorded) {
-                (Some(m), Some(o)) => {
+            let recorded = entry.and_then(|m| Some((m, m.obligation(&label)?, m.spec(&label)?)));
+            match recorded {
+                Some((m, o, s)) => {
                     let spec_changed =
-                        !o.spec_block.is_empty() && keys.get(&o.spec_block) != Some(&o.spec_hash);
-                    let status = if !changed.is_empty() || spec_changed {
+                        !s.spec_block.is_empty() && keys.get(&s.spec_block) != Some(&s.spec_hash);
+                    let status = if !changed.is_empty() || spec_changed || proofs_changed {
                         "stale".to_string()
                     } else {
                         o.status.clone()
                     };
                     ObligationState {
-                        label: label.clone(),
                         spec: spec_text,
-                        spec_lean: o.spec.clone(),
+                        spec_lean: s.spec.clone(),
                         status,
                         axioms: o.axioms.clone(),
-                        proof: o.proof.clone(),
-                        theorem: o.theorem(&m.lean),
+                        spec_changed,
+                        theorem: m.theorem(&label),
+                        label,
                     }
                 }
-                _ => ObligationState {
-                    label: label.clone(),
+                None => ObligationState {
+                    label,
                     spec: spec_text,
                     spec_lean: String::new(),
                     status: "unextracted".to_string(),
                     axioms: Vec::new(),
-                    proof: String::new(),
+                    spec_changed: false,
                     theorem: String::new(),
                 },
             }
@@ -120,11 +172,11 @@ fn model_state(
         .collect();
     ModelState {
         rust: f.rust.clone(),
-        lean: entry.map(|m| m.lean.clone()).unwrap_or_default(),
-        file: f.file.clone(),
+        lean: entry.map(|m| m.model.clone()).unwrap_or_default(),
         doc_file: f.doc_file(crate_ident),
         obligations,
         changed,
+        proofs_changed,
     }
 }
 
@@ -163,10 +215,10 @@ pub fn doc_text(m: &ModelState) -> String {
     s
 }
 
-/// One warning per model with stale or unextracted obligations.
-pub fn warnings(states: &[ModelState]) -> Vec<String> {
+/// One warning per model with stale or unextracted obligations, and per removed function.
+pub fn warnings(states: &States) -> Vec<String> {
     let mut out = Vec::new();
-    for m in states {
+    for m in &states.models {
         let stale = m.obligations.iter().filter(|o| o.status == "stale").count();
         let unextracted = m
             .obligations
@@ -181,20 +233,24 @@ pub fn warnings(states: &[ModelState]) -> Vec<String> {
             continue;
         }
         if stale > 0 {
-            let why = if m.changed.is_empty() {
-                "a spec changed".to_string()
+            let why = if !m.changed.is_empty() {
+                format!(
+                    "{} changed since `cargo leanfran extract`",
+                    m.changed.join(", ")
+                )
+            } else if m.obligations.iter().any(|o| o.spec_changed) {
+                "a spec changed since `cargo leanfran extract`".to_string()
+            } else if m.proofs_changed {
+                "lean/ changed since `cargo leanfran check`".to_string()
             } else {
-                format!("{} changed", m.changed.join(", "))
+                "run `cargo leanfran check`".to_string()
             };
             let n = if stale == 1 {
                 "1 obligation is".to_string()
             } else {
                 format!("{stale} obligations are")
             };
-            out.push(format!(
-                "leanfran: {}: {n} stale ({why} since `cargo leanfran extract`)",
-                m.rust
-            ));
+            out.push(format!("leanfran: {}: {n} stale ({why})", m.rust));
         }
         if unextracted > 0 {
             out.push(format!(
@@ -203,19 +259,28 @@ pub fn warnings(states: &[ModelState]) -> Vec<String> {
             ));
         }
     }
+    for id in &states.removed {
+        out.push(format!(
+            "leanfran: {id}: removed since `cargo leanfran extract`"
+        ));
+    }
     out
 }
 
-/// `true` when a function, a function it calls or a spec changed since the extraction.
-pub fn stale(states: &[ModelState]) -> bool {
-    states
-        .iter()
-        .any(|m| m.obligations.iter().any(|o| o.status == "stale"))
+/// `true` when a function, a function it calls or a spec changed since the extraction, the Lean
+/// files of the crate changed since the check, an obligation was not checked since the
+/// extraction, or a function was removed.
+pub fn stale(states: &States) -> bool {
+    !states.removed.is_empty()
+        || states
+            .models
+            .iter()
+            .any(|m| m.obligations.iter().any(|o| o.status == "stale"))
 }
 
 /// `true` when a function is not extracted, or an obligation is `failed` or `unextracted`.
-pub fn unmet(states: &[ModelState]) -> bool {
-    states.iter().any(|m| {
+pub fn unmet(states: &States) -> bool {
+    states.models.iter().any(|m| {
         m.lean.is_empty()
             || m.obligations
                 .iter()
@@ -223,73 +288,47 @@ pub fn unmet(states: &[ModelState]) -> bool {
     })
 }
 
-/// The obligations that are not `proved`, as `crate::f: label (state)`.
-pub fn not_proved(states: &[ModelState]) -> Vec<String> {
+/// The line of an obligation.
+pub fn row(id: &str, label: &str, status: &str) -> String {
+    format!("{id} [{label}]: {status}")
+}
+
+/// The lines of the obligations that are not `proved`.
+pub fn not_proved(states: &States) -> Vec<String> {
+    rows(states, |o| o.status != "proved")
+}
+
+fn rows(states: &States, select: impl Fn(&ObligationState) -> bool) -> Vec<String> {
+    let mut models: Vec<&ModelState> = states.models.iter().collect();
+    models.sort_by_key(|m| &m.rust);
     let mut out = Vec::new();
-    for m in states {
-        for o in &m.obligations {
-            if o.status != "proved" {
-                out.push(format!("{}: {} ({})", m.rust, o.label, o.status));
-            }
-        }
+    for m in models {
+        let mut obligations: Vec<&ObligationState> =
+            m.obligations.iter().filter(|o| select(o)).collect();
+        obligations.sort_by_key(|o| &o.label);
+        out.extend(
+            obligations
+                .iter()
+                .map(|o| row(&m.rust, &o.label, &o.status)),
+        );
     }
     out
 }
 
-/// The table of `cargo leanfran status`.
-pub fn table(states: &[ModelState]) -> String {
-    let mut s = String::new();
-    for m in states {
-        let _ = writeln!(s, "{}", m.rust);
-        if m.obligations.is_empty() {
-            let state = if m.lean.is_empty() {
-                "unextracted"
-            } else {
-                "model only"
-            };
-            let _ = writeln!(s, "  {state}");
-        }
-        let w = m
-            .obligations
-            .iter()
-            .map(|o| o.label.len())
-            .max()
-            .unwrap_or(0);
-        for o in &m.obligations {
-            let detail = match o.status.as_str() {
-                "proved" | "axioms" => format!("axioms: {}", o.axioms.join(", ")),
-                "sorry" | "mismatch" | "failed" => o.proof.clone(),
-                "missing" => format!("theorem {} not found", o.theorem),
-                _ => String::new(),
-            };
-            let _ = writeln!(s, "  {:w$}  {:8}  {detail}", o.label, o.status, w = w);
-        }
-    }
-    s
-}
-
-/// The JSON of `cargo leanfran status --output json`.
-pub fn json(states: &[ModelState]) -> serde_json::Value {
-    serde_json::Value::Array(
-        states
-            .iter()
-            .map(|m| {
-                serde_json::json!({
-                    "rust": m.rust,
-                    "lean": m.lean,
-                    "file": m.file,
-                    "changed": m.changed,
-                    "obligations": m.obligations.iter().map(|o| serde_json::json!({
-                        "label": o.label,
-                        "spec": o.spec,
-                        "spec_lean": o.spec_lean,
-                        "status": o.status,
-                        "axioms": o.axioms,
-                        "proof": o.proof,
-                        "theorem": o.theorem,
-                    })).collect::<Vec<_>>(),
-                })
-            })
-            .collect(),
-    )
+/// The lines of `cargo leanfran status`: one per obligation, one per function without
+/// obligations that is not extracted, and one per removed function.
+pub fn table(states: &States) -> Vec<String> {
+    let mut out = rows(states, |_| true);
+    let mut unextracted: Vec<&str> = states
+        .models
+        .iter()
+        .filter(|m| m.lean.is_empty() && m.obligations.is_empty())
+        .map(|m| m.rust.as_str())
+        .collect();
+    unextracted.sort_unstable();
+    out.extend(unextracted.iter().map(|id| format!("{id}: unextracted")));
+    let mut removed: Vec<&str> = states.removed.iter().map(String::as_str).collect();
+    removed.sort_unstable();
+    out.extend(removed.iter().map(|id| format!("{id}: removed")));
+    out
 }

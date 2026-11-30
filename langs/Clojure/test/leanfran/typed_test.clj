@@ -152,6 +152,49 @@
       (t/is (not= (get-in r [:counterexample :clojure]) (get-in r [:counterexample :model]))))))
 
 
+(defn- with-env
+  [vars f]
+  (with-redefs [lean/env (fn [name] (get vars name (System/getenv name)))] (f)))
+
+
+(t/deftest check-takes-the-runs-and-the-seed-from-the-environment
+  (let [unset {"LEANFRAN_RUNS" nil "LEANFRAN_SEED" nil}
+        check (fn [vars opts]
+                (select-keys (with-env (merge unset vars) #(lt/check #'clamp opts)) [:num-tests :seed]))]
+    (t/is (= {:num-tests 200 :seed 1} (check {} {})))
+    (t/is (= {:num-tests 200 :seed 1} (check {"LEANFRAN_RUNS" "" "LEANFRAN_SEED" ""} {})))
+    (t/is (= {:num-tests 7 :seed 3} (check {"LEANFRAN_RUNS" "7" "LEANFRAN_SEED" "3"} {})))
+    (t/is (= {:num-tests 5 :seed 4} (check {"LEANFRAN_RUNS" "7" "LEANFRAN_SEED" "3"} {:num-tests 5 :seed 4})))
+    (t/is (= {:num-tests 7 :seed Long/MAX_VALUE} (check {"LEANFRAN_RUNS" "007" "LEANFRAN_SEED" "9223372036854775807"} {})))
+    (doseq [[vars opts message] (concat
+                                  (for [v ["many" "-1" "+5" " 5" "0" "2147483648"]]
+                                    [{"LEANFRAN_RUNS" v} {}
+                                     (str "leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got " (pr-str v) ")")])
+                                  (for [v ["x" "-1" "1.5" "9223372036854775808"]]
+                                    [{"LEANFRAN_SEED" v} {}
+                                     (str "leanfran: LEANFRAN_SEED must be a decimal number between 0 and 9223372036854775807 (got " (pr-str v) ")")])
+                                  [[{} {:num-tests 0} "leanfran: :num-tests must be a decimal number between 1 and 2147483647 (got 0)"]
+                                   [{} {:seed -1} "leanfran: :seed must be a decimal number between 0 and 9223372036854775807 (got -1)"]])]
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo (re-pattern (java.util.regex.Pattern/quote message)) (check vars opts))))))
+
+
+(t/deftest check-says-how-a-failure-is-reproduced
+  (with-redefs [clamp (fn [_ _ x] x)]
+    (let [unset {"LEANFRAN_RUNS" nil "LEANFRAN_SEED" nil}
+          check (fn [vars] (with-env (merge unset vars) #(lt/check #'clamp)))
+          {:keys [message counterexample] :as r} (check {})
+          {[lo hi x] :args} counterexample
+          run (dec (:num-tests r))]
+      (t/is (= (str "leanfran.typed-test/clamp: mismatch (seed 1, run " run ")\n"
+                    "  input: lo=" lo ", hi=" hi ", x=" x "\n"
+                    "  expected: " (max lo (min hi x)) ", got: " x)
+               message))
+      (t/is (= message (:message (check {}))))
+      (t/is (= message (:message (check {"LEANFRAN_RUNS" (str (inc run))}))))
+      (t/is (pos? run))
+      (t/is (:pass? (check {"LEANFRAN_RUNS" (str run)}))))))
+
+
 (lt/defn throws-on-zero
   [n Int]
   Int
@@ -161,3 +204,18 @@
 (t/deftest throws-fail-counts-exceptions
   (t/is (:pass? (lt/check #'throws-on-zero {:seed 1})))
   (t/is (not (:pass? (lt/check #'throws-on-zero {:seed 1 :throws :fail :gens {'n (gen/return 0)}})))))
+
+
+(t/deftest a-call-that-throws-is-shown-in-the-message
+  (t/is (= (str "leanfran.typed-test/throws-on-zero: mismatch (seed 1, run 0)\n"
+                "  input: n=0\n"
+                "  expected: 0, got: failed: java.lang.ArithmeticException: Divide by zero")
+           (:message (lt/check #'throws-on-zero {:throws :fail :gens {'n (gen/return 0)}})))))
+
+
+(t/deftest a-model-that-throws-is-the-spec-that-failed
+  (with-redefs-fn {#'lt/model-fns (fn [_ _] [(fn [_] (throw (ex-info "no model" {})))])}
+    #(t/is (= (str "leanfran.typed-test/throws-on-zero: the spec failed (seed 1, run 0)\n"
+                   "  input: n=2\n"
+                   "  error: clojure.lang.ExceptionInfo: no model {}")
+              (:message (lt/check #'throws-on-zero {:gens {'n (gen/return 2)}}))))))

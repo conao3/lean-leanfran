@@ -4,16 +4,16 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "10/4.35.0",
+        "compiler": "11/4.35.0",
         "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
         "host": "",
-        "proofs": "152c64a52d7aad62908aac5438eeb901a4121a80b517ebc73bf544b3aa43f2a9"
+        "proofs": "9219461f366a477764267e2a482adbc113f7ca843c6b80d0fc8cfa0885f01a6a"
       },
       "functions": [
         {
           "id": "src/sort.ts:insertSorted",
           "source": "src/sort.ts",
-          "hash": "bfbba453dc7b6d7de3b9d134a5a088366d47d06b147b5a8d681cb30c7f77cc3a",
+          "hash": "cd2ba2425d92a7c19a182b278e4b2320df7339c3db6d23ec05e362701a6dc336",
           "model": "LeanTsModel.sort.insertSorted",
           "dependencies": [],
           "obligations": [
@@ -37,7 +37,7 @@
         {
           "id": "src/sum.ts:sumTo",
           "source": "src/sum.ts",
-          "hash": "9f3f8aab0d12a3fa8efffc68482679ad59ebf820dc07e57c2386242a71e0809d",
+          "hash": "f74dca3e2000119f383424563fa2f836da1951855adea0a7599a4c2b76c359dc",
           "model": "LeanTsModel.sum.sumTo",
           "dependencies": [],
           "obligations": [
@@ -49,7 +49,7 @@
               "line": 15
             },
             {
-              "label": "returnsNat",
+              "label": "returns_nat",
               "status": "proved",
               "axioms": ["Quot.sound", "propext"],
               "file": "lean/Proofs/Sum.lean",

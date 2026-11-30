@@ -1,20 +1,21 @@
-sources = ["c/src/**/*.c"]
-lean-files = ["c/lean/*.lean"]
-cflags = ["-Ic/src"]
-out-dir = "c/embed"
-
 [[require]]
 name = "generate-test"
 path = "."
 
+[embed.c]
+sources = ["c/src/**/*.c"]
+lean-files = ["c/lean/*.lean"]
+cflags = ["-Ic/src"]
+output-dir = "c/embed"
+
 [[generate]]
 lang = "c"
 lake-dir = "."
-out-dir = "c/external"
+output-dir = "c/external"
 modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "c"
 lake-dir = "."
-out-dir = "c/generated"
+output-dir = "c/generated"
 modules = ["Report", "Shapes.+", "Shapes", { name = "Choice", as = "flags" }, "Same", "Nested"]

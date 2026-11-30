@@ -47,7 +47,7 @@ for row in 'proved refines proved' 'proved changes proved' 'clamp refines proved
     expect_state "$fn" "$label" "$state"
 done
 test "$(grep -c '^states\.' "$scratch/out")" -eq 9
-grep -Fxq "src/states.c:39:57: unextracted states.unsupported: global variable 'counter'" "$scratch/err"
+grep -Fxq "src/states.c:39:57: error: unextracted states.unsupported: global variable 'counter'" "$scratch/err"
 grep -Eq '^lean/Proofs/Failed\.lean:7:[0-9]+: error: Type mismatch' "$scratch/err"
 grep -Eq '^lean/Proofs/States\.lean:[0-9]+:0: error: LeanCModel\.states\.mismatch_case\.proof\.refines : ' "$scratch/err"
 grep -F '"status": "proved"' "$app/leanfran.lock"
@@ -90,13 +90,13 @@ sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "requires=no
     "$scratch/states.c" >"$source"
 run 1 check
 expect_state clamp refines unextracted
-grep -Fq 'src/states.c:15:9: unextracted states.clamp: could not elaborate the translated definition or its obligations' \
+grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: could not elaborate the translated definition or its obligations' \
     "$scratch/err"
 expect_state missing_case refines missing
 sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "spec=missing"/' \
     "$scratch/states.c" >"$source"
 run 1 check
-grep -Fq "src/states.c:15:9: unextracted clamp: LF_MODEL refers to unknown Lean block 'missing'" \
+grep -Fq "src/states.c:15:9: error: unextracted clamp: LF_MODEL refers to unknown Lean block 'missing'" \
     "$scratch/err"
 
 perl -0pe 's/LF_MODEL\("refines=incSpec"\)\nuint32_t (sorry|axioms|missing|mismatch|failed)_case\(uint32_t n\) \{ return n \+ 1; \}\n\n//g; s/LF_MODEL\("refines=incSpec"\)\nuint32_t unsupported[^\n]*\n//' \
@@ -117,7 +117,7 @@ run 0 status
 
 app="$scratch/dead"
 mkdir -p "$app/src" "$app/lean/Proofs"
-printf 'sources = ["src/*.c"]\n' >"$app/leanfran.toml"
+printf '[embed.c]\nsources = ["src/*.c"]\n' >"$app/leanfran.toml"
 cat >"$app/src/dead.c" <<'C'
 /* leanfran:lean dead
 def incSpec (n : UInt32) : UInt32 := n + 1
@@ -164,7 +164,7 @@ expect_dead 'unsupported [model]'
 
 app="$scratch/header"
 mkdir -p "$app/src" "$app/include"
-printf 'sources = ["src/*.c", "include/*.h"]\n' >"$app/leanfran.toml"
+printf '[embed.c]\nsources = ["src/*.c", "include/*.h"]\n' >"$app/leanfran.toml"
 cat >"$app/include/header.h" <<'C'
 /* leanfran:lean header
 def incSpec (n : UInt32) : UInt32 := n + 1
@@ -193,7 +193,7 @@ for row in 'inc refines missing' 'lost refines unextracted' 'add refines missing
     read -r fn label state <<<"$row"
     grep -Fxq "header.$fn [$label]: $state" "$scratch/out"
 done
-grep -Fxq 'include/header.h:13:10: unextracted header.lost: LF_MODEL function has no definition in the configured sources' \
+grep -Fxq 'include/header.h:13:10: error: unextracted header.lost: LF_MODEL function has no definition in the configured sources' \
     "$scratch/err"
 model="$app/.leanfran/c/workspace/LeanCModel/header/File_src_simpl_dc/Fn_add.lean"
 grep -Fq '= true → «add» «a» «b» = Except.ok (_root_.«addSpec» «a» «b»)' "$model"
@@ -262,10 +262,10 @@ for model in 'shop.line_total' 'shop.point_sum' 'shop.size_weight' 'shop.parcel_
     'shop.keep_point' 'shop.point_one' 'shop.keep_parcel' 'shop.parcel_one'; do
     expect_model "$model [refines]" stale
 done
-grep -Fq "/src/shop.c: clang exited with 1" "$scratch/err"
+grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
 grep -Eq '/src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
 run 254 check
-grep -Fq "/src/shop.c: clang exited with 1" "$scratch/err"
+grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
 cmp "$scratch/records.lock" "$app/leanfran.lock"
 cmp "$scratch/shop.h" "$app/leanfran/shop.h"
 cp "$scratch/shop.c" "$app/src/shop.c"
@@ -330,10 +330,10 @@ expect_model 'fp.muladd [refines]' stale
 expect_model 'fp.widen [refines]' proved
 run 1 check
 expect_model 'fp.muladd [refines]' unextracted
-grep -Fq 'src/fp.c:8:8: unextracted fp.muladd: compiled with -ffast-math, which changes double results' "$scratch/err"
+grep -Fq 'src/fp.c:8:8: error: unextracted fp.muladd: compiled with -ffast-math, which changes double results' "$scratch/err"
 flags_case '"-ffp-contract=fast", '
 run 1 check
-grep -Fq 'src/fp.c:8:8: unextracted fp.muladd: compiled with -ffp-contract=fast, which can contract double operations' \
+grep -Fq 'src/fp.c:8:8: error: unextracted fp.muladd: compiled with -ffp-contract=fast, which can contract double operations' \
     "$scratch/err"
 if [[ $(uname -s) == Linux ]]; then
     flags_case '"-mfma", '
@@ -341,13 +341,13 @@ else
     flags_case ''
 fi
 run 1 check
-grep -Fq 'src/fp.c:8:8: unextracted fp.muladd: the target has FMA instructions and the flags do not contain -ffp-contract=off' \
+grep -Fq 'src/fp.c:8:8: error: unextracted fp.muladd: the target has FMA instructions and the flags do not contain -ffp-contract=off' \
     "$scratch/err"
 if [[ $(uname -s) == Linux ]]; then
     flags_case '"-m32", "-ffreestanding", "-ffp-contract=off", '
     expect_model 'fp.widen [refines]' stale
     run 1 check
-    grep -Fq 'src/fp.c:11:15: unextracted fp.widen: the target is not LP64: long has 4 bytes, the translation needs 8' \
+    grep -Fq 'src/fp.c:11:15: error: unextracted fp.widen: the target is not LP64: long has 4 bytes, the translation needs 8' \
         "$scratch/err"
     expect_model 'fp.widen [refines]' unextracted
 fi

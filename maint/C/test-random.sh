@@ -44,9 +44,8 @@ grep -Fxq 'random.add [refines]: proved' "$scratch/check"
 for cc in "${compilers[@]}"; do
     model_test 0 "$cc"
     for fn in clamp at_most add sum midpoint; do
-        grep -Eq "^random\\.$fn: [0-9]+ inputs passed \\(seed 1\\)$" "$scratch/out"
+        grep -Fxq "random.$fn: 200 inputs passed (seed 1)" "$scratch/out"
     done
-    grep -Fxq 'random.add: 40 inputs passed (seed 1)' "$scratch/out"
     grep -Fxq 'random.hidden: skipped: static functions are not visible to the model test' "$scratch/out"
     for fn in level_of weight wide bigger; do
         grep -Fxq "kinds.$fn: 200 inputs passed (seed 1)" "$scratch/out"
@@ -56,6 +55,18 @@ done
 
 model_test 0 clang LEANFRAN_RUNS=6 LEANFRAN_SEED=7
 grep -Fxq 'random.at_most: 6 inputs passed (seed 7)' "$scratch/out"
+model_test 0 clang LEANFRAN_RUNS=007 LEANFRAN_SEED=9223372036854775807
+grep -Fxq 'random.at_most: 7 inputs passed (seed 9223372036854775807)' "$scratch/out"
+model_test 0 clang LEANFRAN_RUNS= LEANFRAN_SEED=
+grep -Fxq 'random.at_most: 200 inputs passed (seed 1)' "$scratch/out"
+for value in -1 +5 ' 5' x 0 2147483648 99999999999999999999; do
+    model_test 2 clang LEANFRAN_RUNS="$value"
+    grep -Fxq "leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got \"$value\")" "$scratch/err"
+done
+for value in -1 x 1.5 9223372036854775808; do
+    model_test 2 clang LEANFRAN_SEED="$value"
+    grep -Fxq "leanfran: LEANFRAN_SEED must be a decimal number between 0 and 9223372036854775807 (got \"$value\")" "$scratch/err"
+done
 
 cat >"$app/Makefile" <<'MAKE'
 include leanfran/leanfran.mk
@@ -85,7 +96,7 @@ for cc in "${compilers[@]}"; do
     grep -Fxq 'random.at_most [refines]: mismatch (seed 1, run 105)' "$scratch/err"
     grep -Fxq '  input: x=10' "$scratch/err"
     grep -Fxq '  expected: true, got: false' "$scratch/err"
-    grep -Fxq 'random.clamp: 104 inputs passed (seed 1)' "$scratch/out"
+    grep -Fxq 'random.clamp: 200 inputs passed (seed 1)' "$scratch/out"
     if grep -q 'runtime error' "$scratch/err"; then
         echo "an off-by-one implementation must not stop in UBSan" >&2
         exit 1
@@ -150,13 +161,26 @@ C
 "$compiler" --lang c sync --dir "$app" >/dev/null
 for cc in "${compilers[@]}"; do
     model_test 2 "$cc"
-    grep -Fxq 'random.vacuous: no input satisfied requires' "$scratch/err"
+    grep -Fxq 'random.vacuous: only 0 of 200 inputs satisfied requires (seed 1)' "$scratch/err"
+done
+sed 's/{ return a + b; }/{ return a >= 10 \&\& b > 0 ? a : a + b; }/' \
+    "$scratch/random.c" >"$source"
+"$compiler" --lang c sync --dir "$app" >/dev/null
+for cc in "${compilers[@]}"; do
+    model_test 2 "$cc"
+    grep 'random.add \[refines\]: mismatch' "$scratch/err" >"$scratch/first"
+    run=$(sed 's/.*run \([0-9]*\)).*/\1/' "$scratch/first")
+    model_test 2 "$cc"
+    grep -Fxq "$(cat "$scratch/first")" "$scratch/err"
+    model_test 2 "$cc" LEANFRAN_RUNS=200 LEANFRAN_SEED=1
+    grep -Fxq "$(cat "$scratch/first")" "$scratch/err"
+    ((run < 200)) || { echo "the run $run is not the number of an accepted input" >&2; exit 1; }
 done
 cp "$scratch/random.c" "$source"
 
 if [[ $(uname -s) == Linux ]]; then
     cp "$app/leanfran.toml" "$scratch/leanfran.toml"
-    printf 'sources = ["src/*.c"]\n' >"$app/leanfran.toml"
+    printf '[embed.c]\nsources = ["src/*.c"]\n' >"$app/leanfran.toml"
     sed 's/^def negate (b : Bool) : Bool := !b$/&\ndef muladdSpec (a b c : Float) : Float := a * b + c/' \
         "$scratch/random.c" >"$source"
     cat >>"$source" <<'C'

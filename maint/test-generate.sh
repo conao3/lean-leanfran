@@ -35,29 +35,47 @@ fi
 cd "$work"
 
 expect_status 252 "$leanfran" generate
-printf '[[generate]]\nlang = "ruby"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' > leanfran.toml
+
+expect_error() {
+    local file=$1 expected=$2 status=0
+    printf '%b' "$file" > leanfran.toml
+    "$leanfran" generate > invalid.out 2> invalid.err || status=$?
+    [[ $status == 254 ]] || fail "$file: expected status 254, found $status: $(cat invalid.err)"
+    [[ $(cat invalid.err) == "$expected" ]] || fail "$file: expected '$expected', found '$(cat invalid.err)'"
+}
+
+printf '[check]\nrequire = "proved"\n' > leanfran.toml
 expect_status 252 "$leanfran" generate
-printf '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\nmodules = ["A"]\n' > leanfran.toml
-expect_status 252 "$leanfran" generate
-printf '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\nmodule = "A"\n' > leanfran.toml
-expect_status 252 "$leanfran" generate
+table='[[generate]]\nlang = "rust"\nlake-dir = "."\noutput-dir = "out"\n'
+expect_error "${table/rust/ruby}"'path = "p"\nmodules = ["A"]\n' \
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, got 'ruby'"
+expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
+expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
+expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
+    "leanfran.toml:4:1: error: unknown key 'out-dir'"
+expect_error "$table"'path = "p"\nmodules = "A"\n' "leanfran.toml:6:11: error: 'modules' must be an array"
+expect_error "$table"'path = "p"\nmodules = [{ name = "A", like = "b" }]\n' "leanfran.toml:6:26: error: unknown key 'like'"
+expect_error "$table"'path = "p"\nmodules = ["A"]\n\n[embed.ruby]\n' \
+    "leanfran.toml:8:1: error: 'ruby' is not a language of [embed]; expected rust, python, typescript, php, go, c"
 if [[ $lang == clojure ]]; then
-    printf '[[generate]]\nlang = "clojure"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
-    printf '[[generate]]\nlang = "clojure"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = [{ name = "Choice", bind = { "Choice" = "q" } }]\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
-    printf '[[generate]]\nlang = "clojure"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = [{ name = "Choice", as = "1st" }]\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
+    table=${table/rust/clojure}
+    expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
+        "leanfran.toml:7:8: error: 'bind' is not supported for clojure; generated namespaces pass values as maps"
+    expect_error "$table"'path = "p"\nmodules = [{ name = "Choice", bind = { "Choice" = "q" } }]\n' \
+        "leanfran.toml:6:12: error: 'bind' is not supported for clojure; generated namespaces pass values as maps"
+    expect_error "$table"'path = "p"\nmodules = [{ name = "Choice", as = "1st" }]\n' \
+        "leanfran.toml:6:12: error: '1st' is not a Clojure namespace; supply one with 'as' for module 'Choice'"
 fi
 if [[ $lang == c ]]; then
-    printf '[[generate]]\nlang = "c"\nlake-dir = "."\nout-dir = "out"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
-    printf '[[generate]]\nlang = "c"\nlake-dir = "."\nout-dir = "out"\nmodules = [{ name = "Choice", bind = { "Choice" = "q" } }]\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
-    printf '[[generate]]\nlang = "c"\nlake-dir = "."\nout-dir = "out"\nmodules = [{ name = "Choice", as = "lf" }]\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
-    printf '[[generate]]\nlang = "c"\nlake-dir = "."\nout-dir = "out"\nmodules = ["Choice", { name = "Settings", as = "Choice" }]\n' > leanfran.toml
-    expect_status 252 "$leanfran" generate
+    table=${table/rust/c}
+    expect_error "$table"'modules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
+        "leanfran.toml:6:8: error: 'bind' is not supported for c; each generated module defines its own C types"
+    expect_error "$table"'modules = [{ name = "Choice", bind = { "Choice" = "q" } }]\n' \
+        "leanfran.toml:5:12: error: 'bind' is not supported for c; each generated module defines its own C types"
+    expect_error "$table"'modules = [{ name = "Choice", as = "lf" }]\n' \
+        "leanfran.toml:5:12: error: 'lf' is not a C prefix; supply one with 'as' for module 'Choice'"
+    expect_error "$table"'modules = ["Choice", { name = "Settings", as = "Choice" }]\n' \
+        "leanfran.toml:5:12: error: two modules are generated as 'choice'; name one of them with 'as'"
 fi
 
 cp "$lang/leanfran.toml" leanfran.toml
@@ -85,7 +103,7 @@ elif [[ $lang != clojure ]]; then
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
 
-lake build Slow Quick Broken > /dev/null
+lake build Slow Quick Far Broken > /dev/null
 lean_path=$(lake env printenv LEAN_PATH)
 IFS=: read -ra search_path <<< "$lean_path"
 
@@ -147,6 +165,10 @@ if [[ $lang != typescript && $lang != c ]]; then
     module_generate Slow compare/quick --import Quick
     if grep -Fq '"lean":"Quick.count"' compare/slow.json; then fail 'Slow alone calls Quick.count'; fi
     grep -Fq '"lean":"Quick.count"' compare/quick.json || fail '--import Quick does not apply its @[csimp] lemma'
+    module_generate Slow compare/through --import Far
+    grep -Fq '"lean":"Quick.count"' compare/through.json || fail '--import Far does not apply the @[csimp] lemma of Quick, which Far imports'
+    module_generate Far compare/far
+    grep -Fq '"lean":"Quick.count"' compare/far.json || fail 'Far does not apply the @[csimp] lemma of its import Quick'
 fi
 
 case "$lang" in

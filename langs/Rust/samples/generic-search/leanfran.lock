@@ -1,39 +1,86 @@
-version = 1
-aeneas = "c5eb4a28cef65e0aa27743105308243e535a2a2b"
-charon = "0.1.313"
-
-[[model]]
-rust = "crate::search::max_of"
-lean = "generic_search.search.max_of"
-instances = ["u32", "i64"]
-items = [
-  { rust = "crate::search::max_of", hash = "sha256:2c1fe35c5698bb0b225fa943c0b4afdb622d6adcd66bbc669e9cbb4c5f67b823" },
-]
-
-[[model.obligation]]
-label = "max"
-spec = "search.is_max"
-spec_block = "crate::spec::search"
-spec_hash = "sha256:36d86f2547b5536e83aadee8e4de6fe910cde25ab83a7f552986a0c2839e3e1c"
-hash = "sha256:a0deeb8765def063a842945c82c546f8a93829ae01eb3c156d804b30bb47341e"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/Search.lean:6"
-
-[[model]]
-rust = "crate::search::contains"
-lean = "generic_search.search.contains"
-instances = ["u32", "i64", "String"]
-items = [
-  { rust = "crate::search::contains", hash = "sha256:9dccdae5b2c28f4a4017a6be0bb776de8f84316e7189edcbd70eb7eb949d66a9" },
-]
-
-[[model.obligation]]
-label = "refines"
-spec = "search.mem"
-spec_block = "crate::spec::search"
-spec_hash = "sha256:36d86f2547b5536e83aadee8e4de6fe910cde25ab83a7f552986a0c2839e3e1c"
-hash = "sha256:982a86d1dfc651c8b1a79865d7a6c0a6985b6972282ec0c0e80bdf742caba910"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/Search.lean:65"
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "rust": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "",
+        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "proofs": ""
+      },
+      "functions": [
+        {
+          "id": "crate::search::contains",
+          "source": "src/search.rs",
+          "hash": "sha256:9dccdae5b2c28f4a4017a6be0bb776de8f84316e7189edcbd70eb7eb949d66a9",
+          "model": "generic_search.search.contains",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Search.lean",
+              "line": 65
+            }
+          ],
+          "data": {
+            "instances": ["u32", "i64", "String"],
+            "items": [
+              {
+                "hash": "sha256:9dccdae5b2c28f4a4017a6be0bb776de8f84316e7189edcbd70eb7eb949d66a9",
+                "rust": "crate::search::contains"
+              }
+            ],
+            "proofs": "dd414e3bf937145a3dd805f69bc2f2d6146bd923040b3cd3d9bcffd617c3b5d5",
+            "specs": [
+              {
+                "hash": "sha256:756da563cccc217caf097a51cb7bcb850e52590a4f4cc6d5a9dded3641f4e79a",
+                "label": "refines",
+                "spec": "search.mem",
+                "spec_block": "crate::spec::search",
+                "spec_hash": "sha256:b627033c4aea214d07108291fdc31912cdd06d7395915a67638f2a71aa3ad2b2"
+              }
+            ]
+          }
+        },
+        {
+          "id": "crate::search::max_of",
+          "source": "src/search.rs",
+          "hash": "sha256:2c1fe35c5698bb0b225fa943c0b4afdb622d6adcd66bbc669e9cbb4c5f67b823",
+          "model": "generic_search.search.max_of",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "max",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Search.lean",
+              "line": 6
+            }
+          ],
+          "data": {
+            "instances": ["u32", "i64"],
+            "items": [
+              {
+                "hash": "sha256:2c1fe35c5698bb0b225fa943c0b4afdb622d6adcd66bbc669e9cbb4c5f67b823",
+                "rust": "crate::search::max_of"
+              }
+            ],
+            "proofs": "dd414e3bf937145a3dd805f69bc2f2d6146bd923040b3cd3d9bcffd617c3b5d5",
+            "specs": [
+              {
+                "hash": "sha256:ece29e3469450c06e90ad76a037c9d67fe2379b0a7a588069f9665ef04d8e4df",
+                "label": "max",
+                "spec": "search.is_max",
+                "spec_block": "crate::spec::search",
+                "spec_hash": "sha256:b627033c4aea214d07108291fdc31912cdd06d7395915a67638f2a71aa3ad2b2"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

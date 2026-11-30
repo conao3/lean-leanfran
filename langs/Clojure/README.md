@@ -35,10 +35,10 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 (double 21) ;=> 42
 ```
 
-`deflean` checks the block with Lean at macro expansion and caches the generated namespace in `.leanfran/cache/`. A failed proof stops compilation. You can also write blocks as Lean source strings.
+`deflean` checks the block with Lean at macro expansion and caches the generated namespace in `.leanfran/clojure/cache/`. A failed proof stops compilation. You can also write blocks as Lean source strings.
 
 ## Next steps
 
-- [Full Clojure guide](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-guide.md): value conversions, Lean blocks, typed functions, malli, clj-kondo, verification and CLI.
+- [Full Clojure guide](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-guide.md): value conversions, Lean blocks, typed functions, malli, clj-kondo, verification, commands and limits.
 - [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/Clojure/samples/README.md), including typed schemas and step-by-step examples.
 - [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-development.md).

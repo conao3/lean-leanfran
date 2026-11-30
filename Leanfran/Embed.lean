@@ -10,3 +10,4 @@ import Leanfran.Embed.Install
 import Leanfran.Embed.Sync
 import Leanfran.Embed.Verify
 import Leanfran.Embed.Cli
+import Leanfran.Embed.All

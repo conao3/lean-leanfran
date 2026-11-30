@@ -8,16 +8,28 @@ import LeanC.Cli
 import Leanfran.Cli
 import Leanfran.Version
 import Leanfran.Generate
+import Leanfran.Embed.All
 
 open Leanfran.Cli
 
 def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c"]
 
-def program : Program := {
+unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
+  match lang with
+  | "rust" => LeanRust.Cli.main args
+  | "python" => LeanPython.Cli.main args
+  | "typescript" => LeanTs.Cli.main args
+  | "clojure" => LeanClj.Cli.main args
+  | "php" => LeanPhp.Cli.main args
+  | "go" => LeanGo.Cli.main args
+  | "c" => LeanC.Cli.main args
+  | _ => Exit.usageError "leanfran" s!"expected '--lang {"|".intercalate languages}', got '--lang {lang}'"
+
+unsafe def program : Program := {
   name := "leanfran"
   synopsis := #[s!"leanfran --lang <{"|".intercalate languages}> <command> [options]",
     "leanfran <command> [options]", "leanfran --version"]
-  commands := #[Leanfran.Generate.command]
+  commands := #[Leanfran.Generate.command] ++ Leanfran.Embed.All.commands runLanguage
   notes := "--lang selects the language to generate and may appear anywhere in the arguments.\n" ++
     "`leanfran --lang <language> --help` prints the commands of that language." }
 
@@ -42,13 +54,4 @@ unsafe def main (args : List String) : IO UInt32 := do
       IO.println Leanfran.versionLine
       return Exit.ok
     dispatch program args
-  | .given lang rest =>
-    match lang with
-    | "rust" => LeanRust.Cli.main rest
-    | "python" => LeanPython.Cli.main rest
-    | "typescript" => LeanTs.Cli.main rest
-    | "clojure" => LeanClj.Cli.main rest
-    | "php" => LeanPhp.Cli.main rest
-    | "go" => LeanGo.Cli.main rest
-    | "c" => LeanC.Cli.main rest
-    | _ => Exit.usageError "leanfran" s!"expected '--lang {"|".intercalate languages}', got '--lang {lang}'"
+  | .given lang rest => runLanguage lang rest

@@ -4,10 +4,15 @@ use crate::cli::UNMET;
 use crate::extract::{
     instance_spec, instance_types, modelled_by_library, resolve_all, rust_extern,
 };
-use crate::{check_package, current_states, exit_code, message, run, tool, Crate, Specs};
-use leanfran_build::gen::{self, LEAN_HEADER};
-use leanfran_build::lock::Lock;
-use leanfran_build::Error;
+use crate::{
+    check_package, exit_code, message, print_states, read_lock, states, tool, update_lock, Crate,
+    Specs,
+};
+use leanfran_build::gen::{self, imports, module_name, proofs_of_other_languages};
+use leanfran_build::lake::{self, Message};
+use leanfran_build::lock::{Function, Obligation};
+use leanfran_build::model::CrateItems;
+use leanfran_build::{lake_build, Error};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs;
@@ -28,68 +33,169 @@ fn lean_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn module_name(rel: &Path) -> String {
-    let s = leanfran_build::syntax::normalize_path(&rel.with_extension(""));
-    s.replace('/', ".")
-}
-
-fn imports(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|l| {
-            let l = l.trim_start();
-            let l = l.strip_prefix("public ").unwrap_or(l);
-            l.strip_prefix("import ").map(|m| m.trim().to_string())
-        })
-        .collect()
-}
-
-/// The files `lake build` reported errors in, relative to the package.
-fn failed_files(log: &str, lean: &Path) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let lean_abs = lean.canonicalize().unwrap_or(lean.to_path_buf());
-    for line in log.lines() {
-        let Some(rest) = line.strip_prefix("error: ") else {
-            continue;
-        };
-        let Some(end) = rest.find(".lean:") else {
-            continue;
-        };
-        let mut file = rest[..end + 5].to_string();
-        if let Ok(p) = Path::new(&file).strip_prefix(&lean_abs) {
-            file = leanfran_build::syntax::normalize_path(p);
-        }
-        while let Some(f) = file.strip_prefix("./") {
-            file = f.to_string();
-        }
-        out.insert(file);
+/// Builds the targets in `lean/`: everything, or without the proofs `skipped`. An error outside
+/// the proofs is an error; the errors in the proofs are printed, and the result is the files
+/// with them, relative to the package.
+fn build(
+    lean: &Path,
+    sources: &BTreeMap<String, String>,
+    skipped: &BTreeSet<String>,
+) -> Result<BTreeSet<String>, Error> {
+    let mut cmd = Command::new(tool("LAKE", "lake"));
+    cmd.arg("build").current_dir(lean);
+    if !skipped.is_empty() {
+        cmd.arg("LeanRustGen").args(
+            sources
+                .keys()
+                .filter(|m| !skipped.contains(*m))
+                .map(|m| format!("+{m}")),
+        );
     }
-    out
+    let out = cmd
+        .output()
+        .map_err(|e| Error::environment(format!("cannot run lake: {e}")))?;
+    if out.status.success() {
+        return Ok(BTreeSet::new());
+    }
+    let log = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let messages: Vec<Message> = lake::messages(&log, lean)
+        .into_iter()
+        .filter(|m| m.severity == "error")
+        .collect();
+    let failed: BTreeSet<String> = messages.iter().filter_map(|m| m.file.clone()).collect();
+    if failed.is_empty() {
+        return Err(
+            Error::content("lake build failed").with_output(lake::errors(&log, lean, "lean"))
+        );
+    }
+    let generated: Vec<&str> = failed
+        .iter()
+        .filter(|f| !f.starts_with("Proofs/"))
+        .map(String::as_str)
+        .collect();
+    if !generated.is_empty() {
+        return Err(Error::content(format!(
+            "lake build failed outside lean/Proofs/ ({})",
+            generated.join(", ")
+        ))
+        .with_output(lake::errors(&log, lean, "lean")));
+    }
+    for m in messages.iter().filter(|m| m.file.is_some()) {
+        eprintln!("{}", m.render("lean"));
+    }
+    Ok(failed)
+}
+
+/// The answer of `leanfran --lang rust obligations check` for an obligation.
+struct Judgement {
+    obligation: Obligation,
+    column: u64,
+}
+
+/// The states of the obligations of `functions`, whose proofs are in `modules`.
+fn judge(
+    c: &Crate,
+    functions: &[Function],
+    modules: &[String],
+) -> Result<BTreeMap<(String, String), Judgement>, Error> {
+    let refs: Vec<(&Function, &Obligation)> = functions
+        .iter()
+        .flat_map(|f| f.obligations.iter().map(move |o| (f, o)))
+        .collect();
+    let query: Vec<serde_json::Value> = refs
+        .iter()
+        .map(|(f, o)| serde_json::json!({ "model": f.model, "label": o.label }))
+        .collect();
+    let tmp = c.state_dir();
+    fs::create_dir_all(&tmp)?;
+    let qfile = tmp.join("obligations.json");
+    fs::write(&qfile, serde_json::Value::Array(query).to_string())?;
+    let what = "leanfran --lang rust obligations check";
+    message(what);
+    let out = Command::new(tool("LEANFRAN_CLI", "leanfran"))
+        .args(["--lang", "rust", "obligations", "check", "--lake-dir"])
+        .arg(c.lean_dir())
+        .arg("--obligations")
+        .arg(&qfile)
+        .arg("--modules")
+        .args(modules)
+        .output()
+        .map_err(|e| Error::environment(format!("cannot run leanfran: {e}")))?;
+    if !out.status.success() {
+        return Err(Error::child(out.status, format!("{what} failed"))
+            .with_output(String::from_utf8_lossy(&out.stderr)));
+    }
+    let result: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout)
+        .map_err(|e| Error::environment(format!("{what}: {e}")))?;
+    if result.len() != refs.len() {
+        return Err(Error::environment(format!(
+            "{what}: {} answers for {} obligations",
+            result.len(),
+            refs.len()
+        )));
+    }
+    let mut states = BTreeMap::new();
+    for ((f, _), answer) in refs.iter().zip(result) {
+        let column = answer.get("column").and_then(|c| c.as_u64()).unwrap_or(0);
+        let mut obligation: Obligation = serde_json::from_value(answer)
+            .map_err(|e| Error::environment(format!("{what}: {e}")))?;
+        if obligation.status == "sorry" {
+            obligation.axioms.retain(|a| a != "sorryAx");
+        }
+        states.insert(
+            (f.id.clone(), obligation.label.clone()),
+            Judgement { obligation, column },
+        );
+    }
+    Ok(states)
+}
+
+/// The diagnostic of an obligation that the compiler rejects.
+fn diagnostic(items: &CrateItems, f: &Function, j: &Judgement) -> String {
+    let o = &j.obligation;
+    if o.file.is_empty() || o.line == 0 {
+        return match items.models.iter().find(|m| m.rust == f.id) {
+            Some(m) => m.error(&o.detail),
+            None => format!("error: {}", o.detail),
+        };
+    }
+    format!(
+        "lean/{}:{}:{}: error: {}",
+        o.file, o.line, j.column, o.detail
+    )
 }
 
 pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
+    let lock = read_lock(c)?;
+    let before = states(c, &lock)?;
+    if before.models.is_empty() {
+        if !before.removed.is_empty() {
+            update_lock(c, Vec::new())?;
+        }
+        return Ok(0);
+    }
     check_package(c)?;
     let b = c.builder();
-    let lock_path = b.lock_path();
-    let mut lock = Lock::read(&lock_path).map_err(Error::content)?;
-    let states = current_states(c)?;
-    if lock.model.is_empty() {
+    let mut functions: Vec<Function> = lock.functions(&c.project).cloned().collect();
+    if functions.is_empty() {
         message("leanfran.lock has no models: run `cargo leanfran extract`");
         return Ok(UNMET);
     }
-    let stale: Vec<String> = states
+    let mut changed: Vec<&str> = before
+        .models
         .iter()
-        .filter(|m| {
-            m.lean.is_empty()
-                || m.obligations
-                    .iter()
-                    .any(|o| o.status == "stale" || o.theorem.is_empty())
-        })
-        .map(|m| m.rust.clone())
+        .filter(|m| m.needs_extract())
+        .map(|m| m.rust.as_str())
         .collect();
-    if !stale.is_empty() {
+    changed.extend(before.removed.iter().map(String::as_str));
+    if !changed.is_empty() {
         message(format!(
             "the source changed since `cargo leanfran extract` ({}): run it again",
-            stale.join(", ")
+            changed.join(", ")
         ));
         return Ok(UNMET);
     }
@@ -97,44 +203,7 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
     let specs = Specs::new(c)?;
     let resolved = resolve_all(c, &items, &specs)?;
     let lean = c.lean_dir();
-    let lake = tool("LAKE", "lake");
-
-    message("lake build");
-    let out = Command::new(&lake)
-        .arg("build")
-        .current_dir(&lean)
-        .output()
-        .map_err(|e| Error::environment(format!("cannot run lake: {e}")))?;
-    let log = format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let failed = if out.status.success() {
-        BTreeSet::new()
-    } else {
-        failed_files(&log, &lean)
-    };
-    if !out.status.success() && failed.is_empty() {
-        return Err(Error::content("lake build failed").with_output(log));
-    }
-    let generated: Vec<&String> = failed
-        .iter()
-        .filter(|f| !f.starts_with("Proofs/"))
-        .collect();
-    if !generated.is_empty() {
-        let errors: Vec<&str> = log.lines().filter(|l| l.starts_with("error: ")).collect();
-        return Err(Error::content(format!(
-            "lake build failed outside lean/Proofs/ ({})",
-            generated
-                .iter()
-                .map(|s| s.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ))
-        .with_output(errors.join("\n")));
-    }
-
+    let proofs_hash = b.proofs_hash(&c.project)?.unwrap_or_default();
     let mut proofs = Vec::new();
     lean_files(&lean, &lean.join("Proofs"), &mut proofs);
     let mut obligation_files = Vec::new();
@@ -152,7 +221,11 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
             )
         })
         .collect();
+    let skipped = proofs_of_other_languages(&sources);
+    message("lake build");
+    let failed = build(&lean, &sources, &skipped)?;
     let mut bad: BTreeSet<String> = failed.iter().map(|f| module_name(Path::new(f))).collect();
+    bad.extend(skipped);
     loop {
         let more: Vec<String> = sources
             .iter()
@@ -167,91 +240,35 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
     let mut modules: Vec<String> = obligation_files.iter().map(|p| module_name(p)).collect();
     modules.extend(sources.keys().filter(|m| !bad.contains(*m)).cloned());
 
-    let query: Vec<serde_json::Value> = lock
-        .model
-        .iter()
-        .flat_map(|m| {
-            m.obligation
-                .iter()
-                .map(move |o| serde_json::json!({ "model": m.lean, "label": o.label }))
-        })
-        .collect();
-    let tmp = c.target_dir.join("leanfran");
-    fs::create_dir_all(&tmp)?;
-    let qfile = tmp.join("obligations.json");
-    fs::write(&qfile, serde_json::Value::Array(query).to_string())?;
-    let what = "leanfran --lang rust obligations check";
-    message(what);
-    let out = Command::new(tool("LEANFRAN_CLI", "leanfran"))
-        .args(["--lang", "rust", "obligations", "check", "--lake-dir"])
-        .arg(&lean)
-        .arg("--obligations")
-        .arg(&qfile)
-        .arg("--modules")
-        .args(&modules)
-        .output()
-        .map_err(|e| Error::environment(format!("cannot run leanfran: {e}")))?;
-    if !out.status.success() {
-        return Err(Error::child(out.status, format!("{what} failed"))
-            .with_output(String::from_utf8_lossy(&out.stderr)));
-    }
-    let result: serde_json::Value = serde_json::from_slice(&out.stdout)
-        .map_err(|e| Error::environment(format!("{what}: {e}")))?;
-    let result = result.as_array().cloned().unwrap_or_default();
-    let get = |j: &serde_json::Value, k: &str| {
-        j.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
-    };
-    for m in &mut lock.model {
-        for o in &mut m.obligation {
-            let Some(r) = result
-                .iter()
-                .find(|r| get(r, "model") == m.lean && get(r, "label") == o.label)
-            else {
+    let judged = judge(c, &functions, &modules)?;
+    for f in &mut functions {
+        for i in 0..f.obligations.len() {
+            let label = f.obligations[i].label.clone();
+            let Some(j) = judged.get(&(f.id.clone(), label.clone())) else {
                 continue;
             };
-            let mut status = get(r, "status");
-            let detail = get(r, "detail");
-            if !detail.is_empty()
-                && ["failed", "unextracted", "mismatch"].contains(&status.as_str())
+            let mut o = j.obligation.clone();
+            if !o.detail.is_empty()
+                && ["failed", "unextracted", "mismatch"].contains(&o.status.as_str())
             {
-                message(format!("{} [{}]: {detail}", m.rust, o.label));
+                eprintln!("{}", diagnostic(&items, f, j));
             }
-            o.axioms = r
-                .get("axioms")
-                .and_then(|a| a.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|x| x.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default();
-            o.axioms.retain(|a| a != "sorryAx" || status != "sorry");
-            let file = get(r, "file");
-            o.proof = if file.is_empty() {
-                String::new()
-            } else {
-                let line = r.get("line").and_then(|l| l.as_u64()).unwrap_or(0);
-                format!("lean/{file}:{line}")
-            };
-            if status == "missing" {
-                let short = o.theorem(&m.lean);
-                let short = short.rsplitn(4, '.').collect::<Vec<_>>();
-                let tail = short
-                    .iter()
-                    .take(3)
-                    .rev()
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(".");
-                if let Some(f) = failed
+            if !o.file.is_empty() {
+                o.file = c.project.path(&format!("lean/{}", o.file));
+            }
+            if o.status == "missing" {
+                let theorem = f.theorem(&label);
+                let short: Vec<&str> = theorem.rsplitn(4, '.').take(3).collect();
+                let tail = short.into_iter().rev().collect::<Vec<_>>().join(".");
+                if let Some(file) = failed
                     .iter()
                     .find(|f| fs::read_to_string(lean.join(f)).is_ok_and(|t| t.contains(&tail)))
                 {
-                    status = "failed".to_string();
-                    o.proof = format!("lean/{f}");
+                    o.status = "failed".to_string();
+                    o.file = c.project.path(&format!("lean/{file}"));
                 }
             }
-            o.status = status;
+            f.obligations[i] = o;
         }
     }
 
@@ -259,7 +276,7 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
     let mut csimp_imports = BTreeSet::new();
     let mut replaced = BTreeSet::new();
     for (f, requires, obls) in &resolved {
-        let Some(m) = lock.model.iter().find(|m| m.rust == f.rust) else {
+        let Some(m) = functions.iter().find(|m| m.id == f.rust) else {
             continue;
         };
         if requires.is_some() {
@@ -271,11 +288,7 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
         if !spec.boolean {
             continue;
         }
-        let proved = |label: &str| {
-            m.obligation
-                .iter()
-                .any(|o| o.label == label && o.status == "proved")
-        };
+        let proved = |label: &str| m.obligation(label).is_some_and(|o| o.status == "proved");
         let mut replacements: Vec<(String, String, Vec<String>)> = Vec::new();
         if f.sig.generics.is_empty() {
             if proved("refines") {
@@ -303,7 +316,7 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
             if let Some(i) = &spec.import {
                 csimp_imports.insert(i.clone());
             }
-            let lean_name = &m.lean;
+            let lean_name = &m.model;
             let _ = writeln!(
                 csimp,
                 "/-- `{s}` runs the Rust function `{}`: `{lean_name}.proof.{label}` proves that it computes the spec. -/\n\
@@ -320,7 +333,11 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
             fs::remove_file(&csimp_path)?;
         }
     } else {
-        let mut text = format!("{LEAN_HEADER}import {}\n", gen::model_module(&c.ident()));
+        let mut text = format!(
+            "{}import {}\n",
+            gen::lean_header(),
+            gen::model_module(&c.ident())
+        );
         for i in &csimp_imports {
             let _ = writeln!(text, "import {i}");
         }
@@ -329,17 +346,15 @@ pub fn check(c: &Crate, require: bool) -> Result<u8, Error> {
         if fs::read_to_string(&csimp_path).ok().as_deref() != Some(text.as_str()) {
             fs::write(&csimp_path, &text)?;
         }
-        run(
-            Command::new(&lake)
-                .args(["build", "LeanRustGen.Csimp"])
-                .current_dir(&lean),
-            "lake build LeanRustGen.Csimp",
-        )?;
+        lake_build(&lean, &["LeanRustGen.Csimp"])?;
     }
-    fs::write(&lock_path, lock.to_toml())?;
-    let states = current_states(c)?;
-    print!("{}", leanfran_build::verify::table(&states));
-    let code = exit_code(&states, require);
+    for f in &mut functions {
+        f.data.proofs.clone_from(&proofs_hash);
+    }
+    update_lock(c, functions)?;
+    let after = states(c, &read_lock(c)?)?;
+    print_states(&after);
+    let code = exit_code(&after, require);
     if code != 0 {
         message("obligations did not pass check");
     }

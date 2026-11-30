@@ -7,6 +7,7 @@ use App\Color;
 use App\Properties;
 use Conao3\Leanfran\Verify;
 use Conao3\Leanfran\Verify\PropertyFailure;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PropertiesTest extends TestCase
@@ -31,8 +32,121 @@ final class PropertiesTest extends TestCase
             self::assertSame([0, 0, 0], $error->input);
             self::assertSame(-1, $error->actual);
             self::assertSame(0, $error->expected);
-            self::assertStringContainsString('seed=23, input=[0, 0, 0]', $error->getMessage());
+            self::assertSame(0, $error->run);
+            self::assertSame(
+                "App\\Properties\\offByOne [refines]: mismatch (seed 23, run 0)\n"
+                . "  input: x=0, lo=0, hi=0\n"
+                . '  expected: 0, got: -1',
+                $error->getMessage(),
+            );
         }
+    }
+
+    public function testEnvironmentSetsTheDefaultsOfRunsAndSeed(): void
+    {
+        try {
+            putenv('LEANFRAN_RUNS=7');
+            putenv('LEANFRAN_SEED=29');
+            Properties::$observed = [];
+            Verify::checkModel(Properties::record(...));
+            $environment = Properties::$observed;
+            self::assertCount(7, $environment);
+            Properties::$observed = [];
+            Verify::checkModel(Properties::record(...), runs: 5);
+            self::assertSame(array_slice($environment, 0, 5), Properties::$observed);
+            try {
+                Verify::checkModel(Properties::offByOne(...));
+                self::fail('Expected the offset boundary to fail');
+            } catch (PropertyFailure $error) {
+                self::assertSame(29, $error->seed);
+            }
+            putenv('LEANFRAN_RUNS=1');
+            Properties::$observed = [];
+            Verify::checkModel(Properties::record(...), seed: 31);
+            self::assertCount(1, Properties::$observed);
+            putenv('LEANFRAN_RUNS');
+            putenv('LEANFRAN_SEED');
+            Properties::$observed = [];
+            Verify::checkModel(Properties::record(...));
+            $default = Properties::$observed;
+            self::assertCount(200, $default);
+            Properties::$observed = [];
+            Verify::checkModel(Properties::record(...), seed: 1);
+            self::assertSame($default, Properties::$observed);
+        } finally {
+            putenv('LEANFRAN_RUNS');
+            putenv('LEANFRAN_SEED');
+            Properties::$observed = [];
+        }
+    }
+
+    #[DataProvider('invalidSettings')]
+    public function testEnvironmentMustHoldNumbers(string $name, string $value): void
+    {
+        $range = $name === 'LEANFRAN_RUNS' ? '1 and 2147483647' : '0 and 9223372036854775807';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("leanfran: $name must be a decimal number between $range (got \"$value\")");
+        try {
+            putenv("$name=$value");
+            Verify::checkModel(Properties::record(...));
+        } finally {
+            putenv($name);
+        }
+    }
+
+    /** @return list<array{string, string}> */
+    public static function invalidSettings(): array
+    {
+        return [
+            ['LEANFRAN_RUNS', 'many'],
+            ['LEANFRAN_RUNS', '1.5'],
+            ['LEANFRAN_RUNS', '-1'],
+            ['LEANFRAN_RUNS', '+5'],
+            ['LEANFRAN_RUNS', ' 5'],
+            ['LEANFRAN_RUNS', '0'],
+            ['LEANFRAN_RUNS', '2147483648'],
+            ['LEANFRAN_SEED', '0x10'],
+            ['LEANFRAN_SEED', '-1'],
+            ['LEANFRAN_SEED', '9223372036854775808'],
+        ];
+    }
+
+    public function testArgumentsHaveTheRangesOfTheVariables(): void
+    {
+        foreach ([['runs' => 0], ['seed' => -1]] as $arguments) {
+            try {
+                Verify::checkModel(Properties::record(...), ...$arguments);
+                self::fail('Expected an error');
+            } catch (InvalidArgumentException $error) {
+                $name = array_key_first($arguments);
+                self::assertStringStartsWith("leanfran: $name must be a decimal number between ", $error->getMessage());
+                self::assertStringEndsWith(" (got {$arguments[$name]})", $error->getMessage());
+            }
+        }
+        try {
+            putenv('LEANFRAN_RUNS=007');
+            putenv('LEANFRAN_SEED=9223372036854775807');
+            Verify::checkModel(Properties::offByOne(...));
+            self::fail('Expected the offset boundary to fail');
+        } catch (PropertyFailure $error) {
+            self::assertSame(PHP_INT_MAX, $error->seed);
+        } finally {
+            putenv('LEANFRAN_RUNS');
+            putenv('LEANFRAN_SEED');
+        }
+    }
+
+    public function testRunsCountTheInputsThatSatisfyRequires(): void
+    {
+        Properties::$observed = [];
+        try {
+            Verify::checkModel(Properties::late(...));
+            self::fail('Expected the late failure');
+        } catch (PropertyFailure $error) {
+            self::assertGreaterThan(20, count(Properties::$observed));
+            self::assertSame(count(Properties::$observed) - 1, $error->run);
+        }
+        Properties::$observed = [];
     }
 
     public function testSameSeedProducesTheSameValidInputs(): void
@@ -66,7 +180,7 @@ final class PropertiesTest extends TestCase
 
     public function testImpossiblePreconditionReportsTheAcceptedCount(): void
     {
-        $this->expectExceptionMessage('collected 0 of 3 inputs in 300 attempts (seed=7)');
+        $this->expectExceptionMessage('App\Properties\rejected: only 0 of 3 inputs satisfied requires (seed 7)');
         Verify::checkModel(Properties::rejected(...), runs: 3, seed: 7);
     }
 
@@ -82,7 +196,10 @@ final class PropertiesTest extends TestCase
             self::assertSame($error->actual, $error->getPrevious());
             self::assertInstanceOf(GMP::class, $error->expected);
             self::assertSame('18446744073709551614', gmp_strval($error->expected));
-            self::assertStringContainsString('spec expected 18446744073709551614', $error->getMessage());
+            self::assertStringContainsString(
+                'expected: 18446744073709551614, got: failed: TypeError: ',
+                $error->getMessage(),
+            );
         }
     }
 
@@ -96,6 +213,11 @@ final class PropertiesTest extends TestCase
             self::assertSame(1, $error->actual);
             self::assertFalse($error->predicate);
             self::assertTrue($error->expected);
+            self::assertMatchesRegularExpression(
+                '/\AApp\\\\Properties\\\\badPostcondition \[in_range\]: inRange does not hold \(seed 1, run \d+\)\n'
+                . '  input: x=-?\d+, lo=-?\d+, hi=-?\d+\n  result: 1\z/',
+                $error->getMessage(),
+            );
         }
     }
 
@@ -107,7 +229,12 @@ final class PropertiesTest extends TestCase
         } catch (PropertyFailure $error) {
             self::assertSame('in_range', $error->label);
             self::assertInstanceOf(DomainException::class, $error->actual);
-            self::assertNull($error->predicate);
+            self::assertFalse($error->predicate);
+            self::assertMatchesRegularExpression(
+                '/\AApp\\\\Properties\\\\throwing \[in_range\]: inRange does not hold \(seed 1, run 0\)\n'
+                . '  input: x=-?\d+, lo=-?\d+, hi=-?\d+\n  result: failed: DomainException: example failure\z/',
+                $error->getMessage(),
+            );
         }
     }
 }

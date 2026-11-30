@@ -37,6 +37,7 @@
 /langs/Clojure/target/
 !/langs/Clojure/resources/clj-kondo.exports/io.github.conao3/
 /langs/PHP/.lake/
+/langs/PHP/**/.leanfran/
 /langs/PHP/vendor/
 /langs/PHP/test-out/
 /langs/PHP/samples/*/composer.lock

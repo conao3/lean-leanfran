@@ -3,15 +3,15 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "6/4.35.0",
+      "compiler": "7/4.35.0",
       "require": [],
-      "inputs": "",
+      "inputs": "8b9606258c4a5da1fbc5bd0bb783e9d97c1f325a6d0a3fe1bea3f6d99c926113",
       "support": "",
       "blocks": [
         {
           "name": "pricing.api:pricing",
           "source": "pricing/api.py",
-          "hash": "5a1e010172fb51e0e76c6cd782726ac8199602f0e33368d6cbc4379a34e21ff3",
+          "hash": "a6291c7dab0337030e8e6db729952f3d30eeca20fcca4574ee0d7aadb0d4508f",
           "files": ["pricing/_lean/pricing__api__pricing.py"]
         }
       ],

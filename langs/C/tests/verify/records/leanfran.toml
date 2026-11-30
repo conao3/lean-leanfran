@@ -1,1 +1,2 @@
+[embed.c]
 sources = ["src/*.c", "src/*.h"]

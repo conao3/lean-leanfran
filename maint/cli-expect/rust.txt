@@ -31,6 +31,7 @@ leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_file": "a"}, {"output_file": "a"}]
 leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_file": "a"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'type_group' requires 'path'	[{"module": "A", "output_file": "a", "type_group": "1"}]
+leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_file": "/dev/null/out"}]
 leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang rust obligations check [options]
 leanfran	obligations check	stderr	252	leanfran: --obligations is required

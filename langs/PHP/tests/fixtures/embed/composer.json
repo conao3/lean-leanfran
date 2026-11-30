@@ -10,11 +10,6 @@
     "autoload": {
         "psr-4": {"App\\": ["src/", "optional/"]}
     },
-    "extra": {
-        "leanfran": {
-            "require": [{"name": "support", "path": "support"}]
-        }
-    },
     "scripts": {
         "lean:sync": "leanfran --lang php sync"
     }

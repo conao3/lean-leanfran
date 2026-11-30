@@ -9,24 +9,39 @@ use Throwable;
 /** A sampled counterexample with the values needed to reproduce it. */
 final class PropertyFailure extends \RuntimeException
 {
-    /** @param list<mixed> $input */
+    /** @var list<mixed> */
+    public readonly array $input;
+
+    /** @param array<string, mixed> $input The arguments by parameter name. */
     public function __construct(
         public readonly string $function,
         public readonly string $label,
         public readonly int $seed,
-        public readonly array $input,
+        public readonly int $run,
+        array $input,
         public readonly mixed $actual,
         public readonly mixed $expected,
         ?Throwable $cause = null,
         public readonly ?bool $predicate = null,
+        ?string $spec = null,
+        public readonly bool $specFailed = false,
     ) {
-        $args = implode(', ', array_map(self::display(...), $input));
-        $result = $cause === null
-            ? 'returned ' . self::display($actual)
-            : 'threw ' . $cause::class . ': ' . $cause->getMessage();
-        $spec = $predicate === null ? 'expected ' . self::display($expected) : 'returned false, expected true';
+        $this->input = array_values($input);
+        $args = [];
+        foreach ($input as $name => $value) {
+            $args[] = "$name=" . self::display($value);
+        }
+        $error = $cause === null
+            ? ''
+            : $cause::class . ($cause->getMessage() === '' ? '' : ': ' . $cause->getMessage());
+        $got = $cause === null ? self::display($actual) : "failed: $error";
+        [$problem, $detail] = match (true) {
+            $specFailed => ['the spec failed', "error: $error"],
+            $predicate === null => ['mismatch', 'expected: ' . self::display($expected) . ", got: $got"],
+            default => ["$spec does not hold", "result: $got"],
+        };
         parent::__construct(
-            "$function [$label] failed (seed=$seed, input=[$args]): implementation $result; spec $spec",
+            "$function [$label]: $problem (seed $seed, run $run)\n  input: " . implode(', ', $args) . "\n  $detail",
             previous: $cause,
         );
     }

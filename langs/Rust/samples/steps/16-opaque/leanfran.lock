@@ -1,20 +1,51 @@
-version = 1
-aeneas = "c5eb4a28cef65e0aa27743105308243e535a2a2b"
-charon = "0.1.313"
-
-[[model]]
-rust = "crate::bar_width"
-lean = "step_16_opaque.bar_width"
-items = [
-  { rust = "crate::bar_width", hash = "sha256:9db20cb6caebebfd3dcd6f5ff05588d7428b233f73f1597a6a4ce4269d57b99a" },
-]
-
-[[model.obligation]]
-label = "fits"
-spec = "bar.fits"
-spec_block = "crate::spec::bar"
-spec_hash = "sha256:ad8435d05d26dda753955e94fc7bb7793fb71832ca5b855b949aa7416a84a503"
-hash = "sha256:70083ab7d24f682ae793d501087d30c54e9cdb0521ae1bcf293f12136e8690eb"
-status = "proved"
-axioms = ["Classical.choice", "Quot.sound", "propext"]
-proof = "lean/Proofs/BarWidth.lean:6"
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "rust": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "",
+        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "proofs": ""
+      },
+      "functions": [
+        {
+          "id": "crate::bar_width",
+          "source": "src/lib.rs",
+          "hash": "sha256:9db20cb6caebebfd3dcd6f5ff05588d7428b233f73f1597a6a4ce4269d57b99a",
+          "model": "step_16_opaque.bar_width",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "fits",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/BarWidth.lean",
+              "line": 6
+            }
+          ],
+          "data": {
+            "instances": [],
+            "items": [
+              {
+                "hash": "sha256:9db20cb6caebebfd3dcd6f5ff05588d7428b233f73f1597a6a4ce4269d57b99a",
+                "rust": "crate::bar_width"
+              }
+            ],
+            "proofs": "f5393cc7335c645b303c90baaed9cc06e7f58d3407bba91cd544125efbf98926",
+            "specs": [
+              {
+                "hash": "sha256:df78eeaece948743f0f970bf74cc565cc24b9ce9547362e3a6475baeda5ab8b3",
+                "label": "fits",
+                "spec": "bar.fits",
+                "spec_block": "crate::spec::bar",
+                "spec_hash": "sha256:5c4d78641cbbbaa71e3619f17f0122bbaec1ad6fab0385d15b58b4fbc3a522ed"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

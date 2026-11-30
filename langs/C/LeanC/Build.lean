@@ -162,7 +162,7 @@ private def checkSorry (env : Environment) (checks : Checks) (roots : Array Name
 
 def jsonSupportSource : String := include_str "../lean/LeanfranC/Json.lean"
 
-def generateFiles (env : Environment) (lean : LeanInstall) (target : Target)
+def generateFiles (generatorVersion : String) (env : Environment) (lean : LeanInstall) (target : Target)
     (out : FilePath) (roots : Array Name) (checks : Checks := {}) (renames : Renames := {})
     (projectInit : Bool := false) (externalTypes : ExternalTypes := {}) : ExceptT String IO Generated := do
   if projectInit then
@@ -177,21 +177,22 @@ def generateFiles (env : Environment) (lean : LeanInstall) (target : Target)
   let externs ← missingExterns lean calls.externs
   let implementations := calls.implementations.map fun pair => s!"{pair.1} -> {pair.2}"
   let apis := exportJsonApis target.cPrefix exports descs
+  let mod := target.moduleName.toName
   let file := exportPath target out
   IO.FS.createDirAll file.parent.get!
   let mut files := #[file]
-  IO.FS.writeFile file (emitExportModule target.moduleName.toName target.cPrefix exports descs apis)
+  IO.FS.writeFile file (generatedLean generatorVersion mod ++ emitExportModule mod target.cPrefix exports descs apis)
   let jsonSupport := !apis.isEmpty
   let report := fun (lines : Array String) => String.join (lines.toList.map (· ++ "\n"))
   let sources : Array (String × String) := #[
-    (s!"{target.cPrefix}.h", emitHeader target.cPrefix exports descs apis),
-    (s!"{target.cPrefix}.c", emitSource target.moduleName.toName target.cPrefix exports descs apis projectInit),
-    (s!"{target.cPrefix}.schema.json", emitSchema target.moduleName.toName target.cPrefix descs exports),
-    ("leanfran.h", include_str "../support/leanfran.h"),
-    ("leanfran.c", include_str "../support/leanfran.c"),
+    (s!"{target.cPrefix}.h", emitHeader generatorVersion mod target.cPrefix exports descs apis),
+    (s!"{target.cPrefix}.c", emitSource generatorVersion mod target.cPrefix exports descs apis projectInit),
+    (s!"{target.cPrefix}.schema.json", emitSchema mod target.cPrefix descs exports),
+    ("leanfran.h", generatedC generatorVersion ++ include_str "../support/leanfran.h"),
+    ("leanfran.c", generatedC generatorVersion ++ include_str "../support/leanfran.c"),
     (s!"{target.cPrefix}.externs.txt", report externs),
     (s!"{target.cPrefix}.implemented-by.txt", report (implementations.qsort (· < ·)))] ++
-    (if jsonSupport then #[("LeanfranC/Json.lean", jsonSupportSource)] else #[]) ++
+    (if jsonSupport then #[("LeanfranC/Json.lean", generatedLean generatorVersion ++ jsonSupportSource)] else #[]) ++
     #[("leanfran.json", (toJson {target with jsonSupport}).compress ++ "\n")]
   if jsonSupport then IO.FS.createDirAll (out / "LeanfranC")
   for (path, text) in sources do
@@ -204,14 +205,14 @@ def generateFiles (env : Environment) (lean : LeanInstall) (target : Target)
     exports.flatMap (fun entry => #[entry.symbol, s!"lf_{entry.symbol}", entry.refSymbol false, entry.refSymbol true])
   return {files, names, exports, descs, externs := calls.externs.toArray.qsort (· < ·), skipped}
 
-unsafe def generate (ws : Workspace) (target : Target) (out : FilePath) (roots : Array Name)
+unsafe def generate (generatorVersion : String) (ws : Workspace) (target : Target) (out : FilePath) (roots : Array Name)
     (projectInit : Bool) (externalTypes : ExternalTypes) : ExceptT String IO Generated := do
   let mod ← findModule ws target
   discard <| runLake ws mod.olean.fetch target.moduleName
   Lean.initSearchPath ws.lakeEnv.lean.sysroot ws.leanPath
   Lean.enableInitializersExecution
   let env ← Lean.importModules #[{module := mod.name}] {} (loadExts := true)
-  generateFiles env ws.lakeEnv.lean target out roots (projectInit := projectInit) (externalTypes := externalTypes)
+  generateFiles generatorVersion env ws.lakeEnv.lean target out roots (projectInit := projectInit) (externalTypes := externalTypes)
 
 def moduleObjects (ws : Workspace) (mod : Lake.Module) : ExceptT String IO (Array FilePath) := do
   let imports ← runLake ws mod.transImports.fetch mod.name.toString
@@ -239,7 +240,7 @@ def compileCObjects (lean : LeanInstall) (tmp : FilePath)
       | throw <| IO.userError s!"could not compile {source}"
     return obj
 
-def build (dir out : FilePath) (shared : Bool := false) : ExceptT String IO Unit := do
+def build (generatorVersion : String) (dir out : FilePath) (shared : Bool := false) : ExceptT String IO Unit := do
   unless ← out.isDir do throw s!"not a directory: {out}"
   let out ← IO.FS.realPath out
   let path := out / "leanfran.json"
@@ -298,7 +299,7 @@ def build (dir out : FilePath) (shared : Bool := false) : ExceptT String IO Unit
       let dependencies := if shared then
           #[s!"-Wl,-rpath,{out}"] ++ flags.sharedFlags
         else flags.staticFlags
-      writeLinkFiles out target.cPrefix file (toString mod.pkg.version) dependencies
+      writeLinkFiles generatorVersion out target.cPrefix file (toString mod.pkg.version) dependencies
     finally
       if ← staging.pathExists then IO.FS.removeFile staging
   finally

@@ -1,0 +1,6 @@
+[[require]]
+name = "Domain"
+path = "lean-dependency"
+
+[embed.go]
+paths = ["."]

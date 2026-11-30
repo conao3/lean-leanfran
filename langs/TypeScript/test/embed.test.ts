@@ -369,25 +369,197 @@ describe("stale blocks", () => {
       edit(join(dir, "src/priced.ts"), 'tagKey: "kind"', 'tagKey: "type"')
       expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/priced.ts:priced: stale")
       edit(join(dir, "src/priced.ts"), 'tagKey: "type"', 'tagKey: "kind"')
-      const pkg = join(dir, "package.json")
       expect(leanTs(["status", "--dir", dir]).status).toBe(0)
-      writeFileSync(
-        pkg,
-        JSON.stringify({
-          ...JSON.parse(readFileSync(pkg, "utf8")),
-          leanfran: { option: "undefined" },
-        }),
-      )
+      writeFileSync(join(dir, "leanfran.toml"), '[embed.typescript]\noption = "undefined"\n')
       expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/arith.ts:arith: stale")
-      const pkgStale = nodeEval(dir, 'await import("./src/arith.ts")')
-      expect(pkgStale.stderr).toContain(
-        'LeanBlockStale: the Lean block "arith" is stale (the leanfran settings of its package.json changed since `leanfran --lang typescript sync` generated it)',
-      )
       expect(sync(dir).status).toBe(0)
       expect(nodeEval(dir, 'await import("./src/arith.ts")').status).toBe(0)
+      expect(leanTs(["status", "--dir", dir]).status).toBe(0)
     },
     TIMEOUT,
   )
+})
+
+const NESTED = `import { lean } from "leanfran"
+import { model } from "leanfran/verify"
+import * as spec from "./_lean/calc.ts"
+
+export const calcBlock = lean(
+  "spec",
+  String.raw\`
+def succ (n : Int) : Int := n + 1
+
+inductive Choice where
+  | left (n : Nat)
+  | right
+
+def pick (b : Bool) : Choice := if b then .left 1 else .right
+
+def first (xs : List Nat) : Option Nat := xs.head?
+\`,
+)
+
+export function addOne(n: number): number {
+  return n + 1
+}
+
+model(addOne, { refines: spec.succ })
+`
+
+const NESTED_PROOF = `import LeanTsModel
+
+namespace LeanTsModel.web.lib.calc
+
+theorem addOne.proof.refines : addOne.obligation.refines := by
+  intro n
+  simp [addOne, LeanTsEmbed.web.lib.calc.spec.succ]
+
+end LeanTsModel.web.lib.calc
+`
+
+function nestedProject(name: string): string {
+  const dir = join(OUT, name)
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(join(dir, "node_modules"), { recursive: true })
+  symlinkSync(relative(join(dir, "node_modules"), ROOT), join(dir, "node_modules/leanfran"))
+  mkdirSync(join(dir, "web/lib"), { recursive: true })
+  mkdirSync(join(dir, "lean/Proofs"), { recursive: true })
+  writeFileSync(
+    join(dir, "leanfran.toml"),
+    '[check]\nrequire = "proved"\n\n[embed.typescript]\npaths = ["web/lib"]\ntag-key = "kind"\noption = "undefined"\n',
+  )
+  writeFileSync(join(dir, "web/package.json"), '{ "type": "module" }\n')
+  writeFileSync(join(dir, "web/lib/calc.ts"), NESTED)
+  writeFileSync(join(dir, "lean/Proofs/Calc.lean"), NESTED_PROOF)
+  return dir
+}
+
+describe("leanfran.toml", () => {
+  test(
+    "a package below leanfran.toml is checked with the paths and the tag-key of [embed.typescript]",
+    () => {
+      const dir = nestedProject("nested")
+      const r = leanTs(["check", "--dir", join(dir, "web/lib")])
+      expect(r.stderr).toContain("1 blocks checked and generated")
+      expect(r.stdout).toBe("web/lib/calc.ts:addOne [refines]: proved\n")
+      expect(r.status).toBe(0)
+      expect(existsSync(join(dir, "leanfran.lock"))).toBe(true)
+      expect(existsSync(join(dir, "web/leanfran.lock"))).toBe(false)
+      const generated = readFileSync(join(dir, "web/lib/_lean/calc__spec.ts"), "utf8")
+      expect(generated).toContain('readonly kind: "left"')
+      expect(generated).toContain("): bigint | undefined {")
+      const all = run(LEANFRAN_CLI, ["status"], join(dir, "web"))
+      expect(all.stdout).toBe("web/lib/calc.ts:addOne [refines]: proved\n")
+      expect(all.status).toBe(0)
+      writeFileSync(
+        join(dir, "web/wrong.ts"),
+        'import { checkModel, model } from "leanfran/verify"\nimport * as spec from "./lib/_lean/calc.ts"\nfunction same(n: number): number {\n  return n\n}\nmodel(same, { refines: spec.succ })\nawait checkModel(same).catch((e: unknown) => console.log(String(e).split("\\n")[0]))\n',
+      )
+      const wrong = run(process.execPath, ["web/wrong.ts"], dir)
+      expect(wrong.stdout).toBe(
+        "PropertyFailure: web/wrong.ts:same [refines]: mismatch (seed 1, run 0)\n",
+      )
+      edit(join(dir, "leanfran.toml"), 'tag-key = "kind"', 'tag-key = "type"')
+      const stale = leanTs(["status", "--dir", dir])
+      expect(stale.stdout).toContain("web/lib/calc.ts:spec: stale")
+      expect(stale.status).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test.each([
+    ["package.json", "leanfran: package.json: move"],
+    ["web/package.json", "leanfran: web/package.json: move"],
+  ])("settings left in %s stop with 254", (file, message) => {
+    const dir = nestedProject("moved")
+    writeFileSync(join(dir, file), '{ "type": "module", "leanfran": { "tagKey": "kind" } }\n')
+    for (const command of ["sync", "check", "status"]) {
+      const r = leanTs([command, "--dir", dir])
+      expect(r.stderr).toBe(
+        `${message} the leanfran settings to leanfran.toml ([embed.typescript])\n`,
+      )
+      expect(r.status).toBe(254)
+    }
+  })
+
+  test.each([
+    ['tag-key = "a-b"', 'tag-key must be a JavaScript identifier (got "a-b")'],
+    ['option = "none"', 'option must be "null" or "undefined" (got "none")'],
+  ])("%s stops with 254", (line, message) => {
+    const dir = nestedProject("bad-table")
+    writeFileSync(join(dir, "leanfran.toml"), `[embed.typescript]\npaths = ["web/lib"]\n${line}\n`)
+    const r = sync(dir)
+    expect(r.stderr).toBe(`leanfran: leanfran.toml ([embed.typescript]): ${message}\n`)
+    expect(r.status).toBe(254)
+  })
+
+  test("a missing directory of paths stops with 254", () => {
+    const dir = nestedProject("no-path")
+    writeFileSync(join(dir, "leanfran.toml"), '[embed.typescript]\npaths = ["web/src"]\n')
+    const r = sync(dir)
+    expect(r.stderr).toBe(`leanfran: no web/src directory in ${dir}\n`)
+    expect(r.status).toBe(254)
+  })
+
+  test.each(["inRange", "returns_nat", "refines"])("%s is not a label of ensures", (label) => {
+    const dir = nestedProject("bad-label")
+    edit(
+      join(dir, "web/lib/calc.ts"),
+      "{ refines: spec.succ }",
+      `{ ensures: { ${label}: spec.succ } }`,
+    )
+    const r = leanTs(["check", "--dir", dir])
+    expect(r.stderr).toContain(`${label} cannot be a label of ensures`)
+    expect(r.status).toBe(254)
+  })
+})
+
+describe("files in _lean that sync did not generate", () => {
+  test("stay, and only orphans of sync are removed", () => {
+    const dir = nestedProject("others")
+    expect(sync(dir).status).toBe(0)
+    const head = "// Code generated by leanfran --lang typescript (generator 1)"
+    const kept: readonly (readonly [string, string])[] = [
+      ["mine.ts", "export const x = 1\n"],
+      ["notes.txt", "mine\n"],
+      ["kernel.ts", `${head} from Notes.Kernel. DO NOT EDIT.\n`],
+    ]
+    const lean = join(dir, "web/lib/_lean")
+    for (const [name, text] of kept) writeFileSync(join(lean, name), text)
+    const orphan = join(lean, "old.ts")
+    writeFileSync(orphan, `${head} from LeanTsEmbed.old.old. DO NOT EDIT.\n`)
+    const status = leanTs(["status", "--dir", dir])
+    expect(status.stdout).toContain("web/lib/_lean/old.ts: removed\n")
+    for (const [name] of kept) expect(status.stdout).not.toContain(name)
+    const synced = sync(dir)
+    expect(synced.status).toBe(0)
+    expect(synced.stderr).toContain("leanfran: removed web/lib/_lean/old.ts\n")
+    expect(existsSync(orphan)).toBe(false)
+    for (const [name, text] of kept) expect(readFileSync(join(lean, name), "utf8")).toBe(text)
+    const target = join(lean, "calc__spec.ts")
+    rmSync(join(dir, "leanfran.manifest.json"))
+    writeFileSync(target, `${head} from Notes.Kernel. DO NOT EDIT.\n`)
+    const refused = sync(dir)
+    expect(refused.status).toBe(254)
+    expect(refused.stderr).toContain(
+      "leanfran: refusing to overwrite web/lib/_lean/calc__spec.ts, which leanfran did not generate\n",
+    )
+  })
+})
+
+describe("the first line of a generated file", () => {
+  test("names the generator, its version and the Lean module", () => {
+    const line = (module: string): string =>
+      `// Code generated by leanfran --lang typescript (generator ${GENERATOR_VERSION}) from ${module}. DO NOT EDIT.`
+    const first = (dir: string, file: string): string | undefined =>
+      readFileSync(join(dir, file), "utf8").split("\n")[0]
+    expect(first(app, "src/_lean/arith.ts")).toBe(line("LeanTsEmbed.arith.arith"))
+    expect(first(app, "src/_lean/arith__arith.ts")).toBe(line("LeanTsEmbed.arith.arith"))
+    const verify = join(ROOT, "test/verify/app")
+    expect(first(verify, "src/_lean/calc__spec.block.ts")).toBe(line("LeanTsEmbed.calc.spec"))
+    const roman = join(ROOT, "samples/roman-numerals")
+    expect(first(roman, "src/_lean/Roman.ts")).toBe(line("Roman"))
+  })
 })
 
 describe("without Lean", () => {
@@ -475,6 +647,7 @@ describe("cli parameters", () => {
   test("sync without the project's npm package exits with an installation hint", () => {
     const dir = join(OUT, "missing-package")
     mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "package.json"), "{}\n")
     const r = leanTs(["sync", "--dir", dir])
     expect(r.status).toBe(255)
     expect(r.stderr).toContain("npm install leanfran")
@@ -483,6 +656,7 @@ describe("cli parameters", () => {
   test("sync with the npm package of another release names the package to install", () => {
     const dir = join(OUT, "other-release")
     mkdirSync(join(dir, "node_modules/leanfran/dist"), { recursive: true })
+    writeFileSync(join(dir, "package.json"), "{}\n")
     writeFileSync(join(dir, "node_modules/leanfran/package.json"), '{"version": "0.0.0"}\n')
     writeFileSync(join(dir, "node_modules/leanfran/dist/cli.js"), "process.exit(2)\n")
     const r = leanTs(["sync", "--dir", dir])

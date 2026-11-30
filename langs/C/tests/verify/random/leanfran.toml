@@ -1,2 +1,3 @@
+[embed.c]
 sources = ["src/*.c"]
 cflags = ["-ffp-contract=off"]

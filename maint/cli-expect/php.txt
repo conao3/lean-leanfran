@@ -26,6 +26,7 @@ leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_dir": "a", "path": "p"}, {"output_dir": "a", "path": "p"}]
 leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_dir": "a", "path": "p"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'output_dir' requires 'path'	[{"module": "A", "output_dir": "a"}]
+leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_dir": "/dev/null/out", "path": "App"}]
 leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang php obligations check [options]
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
@@ -41,7 +42,7 @@ leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for 
 leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
 leanfran	sync --require proved	stderr	252	leanfran: unknown option '--require' for sync
 leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
-leanfran	status --dir missing	stderr	254	leanfran: missing: {any}
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	module generate --module-name A --output-dir d	stderr	252	leanfran: '--output-dir' requires '--php-namespace'
 leanfran	module generate --module-name A --output-dir d --php-namespace N --class C	stderr	252	leanfran: '--output-dir' cannot be used with '--class'
 leanfran	module generate --module-name A --output-dir d --php-namespace N --internal-only	stderr	252	leanfran: '--output-dir' cannot be used with '--internal-only'
@@ -73,7 +74,9 @@ host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
 host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	scan	stderr	252	leanfran: "config" of the input of scan must be an object	{"root": ".", "config": []}
 host	scan	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
+host	scan	stderr	254	leanfran: leanfran.toml: [embed.php] paths must be a list of paths	{"format":1,"root":".","config":{"paths":"src"}}
 host	translate --help	stdout	0	usage: php vendor/conao3/leanfran/bin/leanfran translate [options]
 host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
 host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang php sync, check or status in the Composer project
@@ -85,4 +88,6 @@ host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
 host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	translate	stderr	252	leanfran: "config" of the input of translate must be an object	{"root": ".", "config": []}
 host	translate	stderr	254	leanfran: no composer.json in {any}	{"format":1,"root":"."}
+host	translate	stderr	254	leanfran: leanfran.toml: [embed.php] paths must be a list of paths	{"format":1,"root":".","config":{"paths":"src"}}

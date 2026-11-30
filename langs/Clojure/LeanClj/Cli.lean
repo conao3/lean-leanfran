@@ -1,3 +1,4 @@
+import Leanfran.Header
 import LeanClj
 import Leanfran.Module
 import Leanfran.Version
@@ -10,14 +11,16 @@ namespace LeanClj.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes, together with
     `leanfran.core/generator-version`, which the library checks and puts into its cache keys. -/
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 structure Options where
   formsOnly : Bool
-  imports : Array Name
 
 structure Data where
   ns : String
+
+def header (mod : Name) : String :=
+  s!";; {({lang := "clojure", generator := generatorVersion, module? := some mod.toString} : Leanfran.Header).text}\n"
 
 /-- Definitions of `mod` worth exporting by default. -/
 def defaultRoots (env : Environment) (mod strip : Name) : Array Name := Id.run do
@@ -61,13 +64,13 @@ def emit (o : Options) (job : Job Data) : CoreM Summary := do
   let generated : MetaM (Output × Array Leanfran.Module.Skipped) := do
     let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip)
       else pure (job.roots, #[])
-    return (← generate roots strip o.imports, skipped)
+    return (← generate roots strip, skipped)
   let result ← try Except.ok <$> generated.run' catch e => Except.error <$> e.toMessageData.toString
   match result with
   | .error e => return .failure job.module Leanfran.Cli.Exit.content e
   | .ok (out, skipped) =>
     let body := renderForms out.forms
-    let files ← job.write <| if o.formsOnly then body
+    let files ← job.write <| header job.module ++ if o.formsOnly then body
       else (nsForm job.data.ns (out.publics.map (·.2))).render 0 ++ "\n\n" ++ body
     return {
       module := job.module.toString, files
@@ -95,9 +98,7 @@ def moduleGenerate : Language Data := {
     | some ns => pure {ns}
     | none => throw s!"{namespaceOption.name} is required"
   loadExts := fun _ => false
-  emit := fun parsed => return emit {
-    formsOnly := parsed.flag "--forms-only"
-    imports := (parsed.many "--import").map String.toName } }
+  emit := fun parsed => return emit {formsOnly := parsed.flag "--forms-only"} }
 
 def namespacePath (ns : String) : System.FilePath :=
   System.mkFilePath ((ns.replace "-" "_").splitOn ".") |>.addExtension "clj"

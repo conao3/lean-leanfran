@@ -16,34 +16,7 @@ pub use leanfran_runtime::{
     Array, Fin, FromLean, Int, IntoLean, Lean, LeanRepr, List, Local, Model, Nat, Owned, ToLean,
 };
 
-pub mod spec;
-
-/// The property-based testing of `#[model]` (the `proptest` crate).
 #[cfg(feature = "check")]
-pub mod check {
-    pub use proptest;
+pub mod check;
 
-    /// A value in the message of a failed test: `(&Shown(&v)).show()` is the `Debug` form of
-    /// `v` when its type implements `Debug` ([`ShowDebug`]), and `_` otherwise ([`ShowOther`]).
-    pub struct Shown<'a, T>(pub &'a T);
-
-    pub trait ShowDebug {
-        fn show(&self) -> String;
-    }
-
-    impl<T: std::fmt::Debug> ShowDebug for Shown<'_, T> {
-        fn show(&self) -> String {
-            format!("{:?}", self.0)
-        }
-    }
-
-    pub trait ShowOther {
-        fn show(&self) -> String;
-    }
-
-    impl<T> ShowOther for &Shown<'_, T> {
-        fn show(&self) -> String {
-            "_".to_string()
-        }
-    }
-}
+pub mod spec;

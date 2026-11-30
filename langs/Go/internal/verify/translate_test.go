@@ -69,11 +69,11 @@ func TestRejectsUnsupportedGo(t *testing.T) {
 }
 
 func TestDirective(t *testing.T) {
-	d := testModel(t, "//leanfran:model spec=fixture.test/spec requires=ordered refines=independent.spec ensures=range.ok:bounded\nfunc f(x int64) int64 { return x }")
+	d := testModel(t, "//leanfran:model spec=fixture.test/spec requires=ordered refines=independent.spec ensures=range_ok:bounded\nfunc f(x int64) int64 { return x }")
 	if d.Err != nil {
 		t.Fatal(d.Err)
 	}
-	for _, text := range []string{"∀", "ordered", "«independent».«spec»", "«range».«ok»", "bounded"} {
+	for _, text := range []string{"∀", "ordered", "«independent».«spec»", "«range_ok»", "bounded"} {
 		if !strings.Contains(d.Source, text) {
 			t.Fatalf("generated source lacks %q: %s", text, d.Source)
 		}
@@ -84,6 +84,8 @@ func TestDirective(t *testing.T) {
 		"ensures=refines:foo",
 		"requires=precondition",
 		"ensures=no-separator",
+		"ensures=range.ok:bounded",
+		"ensures=inRange:bounded",
 		"refines=foo invalid=bar",
 	} {
 		d := testModel(t, "//leanfran:model "+directive+"\nfunc f(n int64) int64 { return n }")

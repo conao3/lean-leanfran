@@ -85,6 +85,6 @@ Global options: `--data-file <path>` (default `todo.json` in the working directo
 
 Changing the Lean source makes the next build run Lean: `lake` and the `leanfran` CLI must be
 available (`make` sets `LEANFRAN_CLI` to the CLI of the repository). The build writes the new
-module to `.leanfran/cache/` and the Lean file to `lean/LeanRustGen/`; commit both.
+module to `.leanfran/rust/cache/` and the Lean file to `lean/LeanRustGen/`; commit both.
 
 `make test` runs a session and compares its output with `expected.txt`.

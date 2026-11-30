@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "10/4.35.0",
+        "compiler": "11/4.35.0",
         "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
         "host": "",
         "proofs": "f50504f342a39258a9f11c9d6717efe79836c7c02177497207027d5a76558923"
@@ -13,7 +13,7 @@
         {
           "id": "src/search.ts:sortedIncludes",
           "source": "src/search.ts",
-          "hash": "d17fa076a9b16f9c11c49af590f10b3a3a85320225ac25687c729477194f383f",
+          "hash": "9c170cc3e6a8944bf6b1413b1a34c4dd62af6e39009ef7344e249ac0bf541842",
           "model": "LeanTsModel.search.sortedIncludes",
           "dependencies": [],
           "obligations": [

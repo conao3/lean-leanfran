@@ -32,4 +32,7 @@ name = "Slow"
 name = "Quick"
 
 [[lean_lib]]
+name = "Far"
+
+[[lean_lib]]
 name = "Broken"

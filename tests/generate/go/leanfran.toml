@@ -1,14 +1,14 @@
 [[generate]]
 lang = "go"
 lake-dir = "."
-out-dir = "go/external"
+output-dir = "go/external"
 path = "example.com/shapes/external"
 modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
 
 [[generate]]
 lang = "go"
 lake-dir = "."
-out-dir = "go/generated"
+output-dir = "go/generated"
 path = "example.com/shapes/generated"
 modules = [{ name = "Report", bind = { "Choice" = "example.com/shapes/external/choice" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
 

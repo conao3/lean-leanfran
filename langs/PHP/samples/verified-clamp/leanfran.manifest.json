@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "php": {
-      "compiler": "7/4.35.0",
+      "compiler": "8/4.35.0",
       "require": [],
       "inputs": "",
       "support": "",
@@ -11,7 +11,7 @@
         {
           "name": "App\\Calc",
           "source": "src/Calc.php",
-          "hash": "70458277837e39a578503e5e1a1144ece712357595072d4ddbae3ae8854ad06e",
+          "hash": "4aee262528a787b0784104f65d23973faa83d119d11fe1bf396868b509bbcac9",
           "files": ["src/Calc/Functions.php", "src/Calc/Internal/LeanCalc.php"]
         }
       ],

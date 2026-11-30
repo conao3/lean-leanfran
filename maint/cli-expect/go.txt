@@ -40,18 +40,19 @@ leanfran	module generate --module-name A --type-module B	stderr	252	leanfran: ex
 leanfran	module generate --module-name A --output-dir d --output-file f	stderr	252	leanfran: '--output-dir' cannot be used with '--output-file'
 leanfran	module generate --module-name A --output-dir d --internal-only	stderr	252	leanfran: an output directory cannot be used with internal-only generation
 leanfran	module generate --batch a.json --go-package p	stderr	252	leanfran: '--go-package' cannot be used with '--batch'
+leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_dir": "/dev/null/out"}]
 leanfran	sync --help	stdout	0	usage: leanfran --lang go sync [options]
 leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
 leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
-leanfran	sync --dir missing	stderr	254	leanfran: {any}
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	check --help	stdout	0	usage: leanfran --lang go check [options]
 leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
 leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
-leanfran	check --dir missing	stderr	254	leanfran: {any}
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status --help	stdout	0	usage: leanfran --lang go status [options]
 leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
 leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
-leanfran	status --dir missing	stderr	254	leanfran: {any}
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
 host		stderr	252	usage: leanfran-go <command>
 host	--help	stdout	0	usage: leanfran-go <command>

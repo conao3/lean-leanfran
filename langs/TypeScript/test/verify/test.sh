@@ -28,12 +28,12 @@ expect_rows() {
 }
 
 base_rows="src/calc.ts:addOne [refines]: proved
-src/calc.ts:clamp [inRange]: proved
+src/calc.ts:clamp [in_range]: proved
 src/calc.ts:clamp [refines]: proved
 src/calc.ts:firstOr [refines]: proved
 src/calc.ts:sumAbs [nonneg]: proved
 src/calc.ts:sumTo [refines]: sorry
-src/calc.ts:sumTo [returnsNat]: missing
+src/calc.ts:sumTo [returns_nat]: missing
 src/calc.ts:twice [refines]: axioms"
 
 scene base "$root/test/verify/app"
@@ -104,12 +104,12 @@ code=$?
 set -e
 [[ $code -eq 1 ]] || fail "status of a changed function exited with $code, expected 1"
 expect_rows "$rows" "src/calc.ts:addOne [refines]: proved
-src/calc.ts:clamp [inRange]: stale
+src/calc.ts:clamp [in_range]: stale
 src/calc.ts:clamp [refines]: stale
 src/calc.ts:firstOr [refines]: proved
 src/calc.ts:sumAbs [nonneg]: proved
 src/calc.ts:sumTo [refines]: sorry
-src/calc.ts:sumTo [returnsNat]: missing
+src/calc.ts:sumTo [returns_nat]: missing
 src/calc.ts:twice [refines]: axioms" "status after a change"
 
 scene moved "$out/base"
@@ -123,7 +123,7 @@ sed -i 's/^theorem firstOr.proof.refines : firstOr.obligation.refines := by$/the
 cat >"$out/wrong-proof/lean/Proofs/Broken.lean" <<'EOF'
 import LeanTsModel.calc
 
-theorem LeanTsModel.calc.sumTo.proof.returnsNat : LeanTsModel.calc.sumTo.obligation.returnsNat := by
+theorem LeanTsModel.calc.sumTo.proof.returns_nat : LeanTsModel.calc.sumTo.obligation.returns_nat := by
   intro n
   rfl
 EOF
@@ -131,12 +131,12 @@ code=0
 rows="$(cd "$out/wrong-proof" && "${lts[@]}" check --dir . 2>/dev/null)" || code=$?
 [[ $code -eq 1 ]] || fail "check with a failing proof exited with $code, expected 1"
 expect_rows "$rows" "src/calc.ts:addOne [refines]: proved
-src/calc.ts:clamp [inRange]: proved
+src/calc.ts:clamp [in_range]: proved
 src/calc.ts:clamp [refines]: proved
 src/calc.ts:firstOr [refines]: mismatch
 src/calc.ts:sumAbs [nonneg]: proved
 src/calc.ts:sumTo [refines]: sorry
-src/calc.ts:sumTo [returnsNat]: failed
+src/calc.ts:sumTo [returns_nat]: failed
 src/calc.ts:twice [refines]: axioms" "check with a wrong statement and a failing proof"
 code=0
 again="$(cd "$out/wrong-proof" && "${lts[@]}" status --dir .)" || code=$?
@@ -157,7 +157,7 @@ msg="$(cd "$out/outside" && "${lts[@]}" check --dir . 2>&1 >/dev/null)"
 code=$?
 set -e
 [[ $code -eq 1 ]] || fail "check of a function outside the subset exited with $code, expected 1"
-grep -q 'src/calc.ts:[0-9]*:[0-9]*: unextracted src/calc.ts:loose: == is outside the subset' <<<"$msg" || fail "no position for the untranslatable function: $msg"
+grep -q 'src/calc.ts:[0-9]*:[0-9]*: error: unextracted src/calc.ts:loose: == is outside the subset' <<<"$msg" || fail "no position for the untranslatable function: $msg"
 
 scene wrong-impl "$out/base"
 cat >"$out/wrong-impl/wrong.ts" <<'EOF'
@@ -176,10 +176,14 @@ try {
   console.log("no counterexample")
 } catch (e) {
   if (!(e instanceof PropertyFailure)) throw e
-  console.log(e.message.includes("the spec gives") ? "counterexample" : e.message)
+  console.log(e.message.replaceAll(/-?\d+(?=n?[,\n]|n?$)/gu, "N"))
 }
 EOF
 got="$(cd "$out/wrong-impl" && node wrong.ts)"
-[[ "$got" == counterexample ]] || fail "checkModel of a wrong implementation printed: $got"
+want='wrong.ts:badClamp [refines]: mismatch (seed N, run R)
+  input: x=N, lo=N, _hi=N
+  expected: Nn, got: N'
+[[ "$(sed 's/run [0-9]*)/run R)/' <<<"$got")" == "$want" ]] || fail "checkModel of a wrong implementation printed: $got"
+[[ "$(cd "$out/wrong-impl" && LEANFRAN_SEED=1 node wrong.ts)" == "$got" ]] || fail "the default seed is not 1"
 
 printf 'test/verify: ok\n'

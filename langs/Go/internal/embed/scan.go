@@ -18,26 +18,15 @@ import (
 var leanModule = regexp.MustCompile(`^[A-Za-z_][A-Za-z_0-9']*(\.[A-Za-z_][A-Za-z_0-9']*)*$`)
 
 func (p *project) scan() error {
-	roots := p.config.Paths
-	if len(roots) == 0 {
-		roots = []string{"."}
+	start := p.moduleDir
+	if within(p.moduleDir, p.root) {
+		start = p.root
 	}
-	var dirs []string
-	for _, root := range roots {
-		dir, err := resolveWithin(p.root, root)
-		if err != nil {
-			return fmt.Errorf("%s paths: %w", configName, err)
-		}
-		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-			return fmt.Errorf("%s paths: expected a directory: %s", configName, root)
-		}
-		dirs = append(dirs, dir)
-	}
-	return filepath.WalkDir(p.root, func(path string, entry fs.DirEntry, walkErr error) error {
+	return filepath.WalkDir(start, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || !entry.IsDir() {
 			return walkErr
 		}
-		if path != p.root {
+		if path != start {
 			name := entry.Name()
 			if name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 				return filepath.SkipDir
@@ -51,9 +40,8 @@ func (p *project) scan() error {
 			}
 		}
 		p.dirs = append(p.dirs, path)
-		for _, dir := range dirs {
-			rel, err := filepath.Rel(dir, path)
-			if err == nil && filepath.IsLocal(rel) {
+		for _, dir := range p.paths {
+			if within(dir, path) {
 				return p.scanPackage(path)
 			}
 		}
@@ -61,8 +49,13 @@ func (p *project) scan() error {
 	})
 }
 
+func within(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && filepath.IsLocal(rel)
+}
+
 func (p *project) packagePath(dir string) (string, error) {
-	rel, err := filepath.Rel(p.root, dir)
+	rel, err := filepath.Rel(p.moduleDir, dir)
 	if err != nil {
 		return "", err
 	}

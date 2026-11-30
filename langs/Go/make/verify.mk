@@ -4,6 +4,7 @@ GO_SOURCES += lean/assets.go leanfrantest testdata/verify/states/states.go testd
 CHECK_TARGETS += check-verify
 
 check-verify: build
+	go test ./leanfrantest
 	bash ../../maint/Go/test-verify.sh
 
 check-samples: test-verify-samples

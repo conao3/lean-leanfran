@@ -10,7 +10,7 @@ Install the leanfran compiler:
 nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-`<version>` is the release of the crates. Use `leanfran --lang rust` to run the compiler directly. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Add these dependencies to your crate:
+`<version>` is the release of the crates. Use `leanfran --lang rust` to run the compiler directly. The crates require Rust 1.88, and `cargo-leanfran`, which checks verified functions, requires Rust 1.89. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Add these dependencies to your crate:
 
 ```toml
 [dependencies]
@@ -48,10 +48,10 @@ fn main() {
 }
 ```
 
-`cargo build` checks the Lean source and generates Rust. Commit `lean/` and `.leanfran/cache/` so subsequent builds can use the generated code. See the guide for publishing a crate with its cache.
+`cargo build` checks the Lean source and generates Rust. Commit `lean/` and `.leanfran/rust/cache/` so subsequent builds can use the generated code. See the guide for publishing a crate with its cache.
 
 ## Next steps
 
-- [Full Rust guide](https://github.com/conao3/lean-leanfran/blob/master/docs/rust-guide.md): value conversions, Lean projects, `#[model]`, Cargo verification, WebAssembly and limitations.
+- [Full Rust guide](https://github.com/conao3/lean-leanfran/blob/master/docs/rust-guide.md): value conversions, Lake projects, `#[model]`, Cargo verification, WebAssembly, configuration and limits.
 - [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/Rust/samples/README.md) and [step-by-step examples](https://github.com/conao3/lean-leanfran/blob/master/langs/Rust/samples/steps/README.md).
 - [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/rust-development.md).
