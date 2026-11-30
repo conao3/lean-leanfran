@@ -1037,7 +1037,7 @@ def lean_uint64_mix_hash(a, b):
     r = 47
     b = (b * m) & _M64
     b ^= b >> r
-    b = (b * m) & _M64
+    b ^= m
     a ^= b
     a = (a * m) & _M64
     return a
