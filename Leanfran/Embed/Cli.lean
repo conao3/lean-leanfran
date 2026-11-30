@@ -11,6 +11,7 @@ private def scanProject (backend : Backend) (ctx : Context) : ExceptT Failure IO
   let (scan, state) ← ofIO (backend.scan ctx)
   let s := ctx.settings
   return ({scan with
+    stray := ← (scan.stray.filterM (Install.generated backend ctx.root) : IO (Array String))
     require := s.require ++ scan.require, inputs := ← s.inputs scan.inputs
     proofInputs := ← s.proofInputs scan.proofInputs}, state)
 

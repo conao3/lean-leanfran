@@ -85,6 +85,28 @@ impl Project {
         self.root.join(LOCK)
     }
 
+    /// Creates `.leanfran/lock` of the project. The commands of every language that write the
+    /// lockfile hold an exclusive `flock` of it.
+    pub fn create_flock(&self) -> Result<fs::File, Error> {
+        let dir = self.root.join(".leanfran");
+        fs::create_dir_all(&dir)?;
+        Ok(fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("lock"))?)
+    }
+
+    /// Adds the line of `.leanfran/lock` to `.leanfran/.gitignore` of the project, which other
+    /// commands write while they hold the `flock`.
+    pub fn ignore_flock(&self) -> Result<(), Error> {
+        ignore(&self.root, &["/lock"])
+    }
+
+    /// `true` when the crate is a package of `cargo package`, which may leave `lean/` out.
+    pub fn packaged(&self) -> bool {
+        packaged(&self.root.join(&self.member))
+    }
+
     /// The path of the file `file` of the crate, relative to the root.
     pub fn path(&self, file: &str) -> String {
         if self.member.is_empty() {
@@ -126,10 +148,16 @@ impl Project {
 /// Adds the lines of the Rust cache to `.leanfran/.gitignore` of the crate in `dir`: only the
 /// cache is committed.
 pub fn write_gitignore(dir: &Path) -> Result<(), Error> {
+    ignore(dir, &["/rust/*", "!/rust/cache/"])
+}
+
+/// Adds the missing ones of `lines` to `.leanfran/.gitignore` of `dir`.
+fn ignore(dir: &Path, lines: &[&str]) -> Result<(), Error> {
     let path = dir.join(".leanfran").join(".gitignore");
     let mut text = fs::read_to_string(&path).unwrap_or_default();
-    let missing: Vec<&str> = ["/rust/*", "!/rust/cache/"]
-        .into_iter()
+    let missing: Vec<&str> = lines
+        .iter()
+        .copied()
         .filter(|l| !text.lines().any(|t| t.trim() == *l))
         .collect();
     if missing.is_empty() {

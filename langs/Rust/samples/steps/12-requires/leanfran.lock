@@ -33,6 +33,7 @@
                 "rust": "crate::midpoint"
               }
             ],
+            "proofs": "e8dd8b834a4b37ba4ad01996fca347de85f91fcec7b1757ba83115c3f4b154fc",
             "specs": [
               {
                 "hash": "sha256:8f6dd0da8b4333045dddfc1e302cb2e68014ca31a772b6d44c8e3fb7b2f606ec",

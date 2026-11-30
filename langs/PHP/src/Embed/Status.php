@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace Conao3\Leanfran\Embed;
 
 use Conao3\Leanfran\Lean;
-use stdClass;
 
 /** Checks generated output without invoking the Lean toolchain. */
 final class Status
 {
-    private const OLD_MANIFEST = 'leanfran.json';
+    private const MODULE = 'LeanPhpEmbed.B';
 
     /**
-     * Lists earlier generated files that leanfran.manifest.json does not track: the old per-class
-     * manifests and the generated files of output directories that no current block owns.
+     * Lists generated files that leanfran.manifest.json does not track: those of output directories that
+     * no current block owns.
      *
      * @return list<string>
      */
@@ -32,25 +31,16 @@ final class Status
             if ($dir === $project->root) {
                 continue;
             }
-            $path = substr($dir, strlen($project->root) + 1);
-            $block = match (basename($file)) {
-                self::OLD_MANIFEST => self::oldManifest($file),
-                'Functions.php' => self::facade($file),
-                default => null,
-            };
-            if ($block === null || !self::owns($dir, $block)) {
-                continue;
-            }
-            $outputs[$path] = true;
-            if (basename($file) === self::OLD_MANIFEST) {
-                $stray[] = "$path/" . self::OLD_MANIFEST;
+            $module = basename($file) === 'Functions.php' ? self::embeddedModule($file) : null;
+            if ($module !== null && self::owns($dir, $module)) {
+                $outputs[substr($dir, strlen($project->root) + 1)] = $module;
             }
         }
-        foreach (array_keys($outputs) as $path) {
+        foreach ($outputs as $path => $module) {
             if (isset($current[$path])) {
                 continue;
             }
-            foreach (self::generated("$project->root/$path") as $file) {
+            foreach (self::generated("$project->root/$path", $module) as $file) {
                 if (!isset($tracked["$path/$file"])) {
                     $stray[] = "$path/$file";
                 }
@@ -111,51 +101,36 @@ final class Status
         }
     }
 
-    private static function owns(string $dir, string $block): bool
+    /** Tests whether a directory is the output of the block of a Lean module. */
+    private static function owns(string $dir, string $module): bool
     {
-        return basename($dir) === substr($block, (int) strrpos('\\' . $block, '\\'));
+        $block = (string) hex2bin(substr($module, strlen(self::MODULE)));
+        return $block !== '' && basename($dir) === substr($block, (int) strrpos('\\' . $block, '\\'));
     }
 
-    private static function oldManifest(string $file): ?string
+    /** The Lean module of the block that a file was generated from. */
+    private static function embeddedModule(string $file): ?string
     {
-        if (is_link($file) || !is_file($file)) {
-            return null;
-        }
-        $data = json_decode((string) @file_get_contents($file));
-        return $data instanceof stdClass
-        && ($data->format ?? null) === 'leanfran-php-embed'
-        && is_string($data->block ?? null)
-        && $data->block !== ''
-            ? $data->block
+        $header = Files::generatedHeader($file);
+        return $header !== null
+        && preg_match('/ from (LeanPhpEmbed\.B(?:[0-9a-f]{2})+)\. DO NOT EDIT\./', $header, $match) === 1
+            ? $match[1]
             : null;
     }
 
-    private static function facade(string $file): ?string
-    {
-        $header = Files::generatedHeader($file);
-        if (
-            $header === null
-            || !preg_match('/from LeanPhpEmbed\.B((?:[0-9a-f]{2})+)\. DO NOT EDIT\./', $header, $match)
-        ) {
-            return null;
-        }
-        $block = hex2bin($match[1]);
-        return $block === false ? null : $block;
-    }
-
     /** @return list<string> */
-    private static function generated(string $dir): array
+    private static function generated(string $dir, string $module): array
     {
         $files = [];
         foreach (Files::entries($dir) as $path) {
             $name = basename($path);
             if ($name === 'Internal' && is_dir($path) && !is_link($path)) {
                 foreach (Files::entries($path) as $child) {
-                    if (Files::generated($child)) {
+                    if (self::embeddedModule($child) === $module) {
                         $files[] = 'Internal/' . basename($child);
                     }
                 }
-            } elseif (Files::generated($path)) {
+            } elseif (self::embeddedModule($path) === $module) {
                 $files[] = $name;
             }
         }

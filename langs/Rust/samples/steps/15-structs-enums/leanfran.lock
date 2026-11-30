@@ -41,6 +41,7 @@
                 "rust": "crate::apply"
               }
             ],
+            "proofs": "957a119460934479dcab1a2fc41247fcdfc634b0c5f9fb4c45dd1010a99c83f9",
             "specs": [
               {
                 "hash": "sha256:647632b029c6761923aa54a0ec9da0bd468e8c9cf3f73d7c5e6f48895915a6cf",

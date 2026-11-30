@@ -14,7 +14,7 @@ mod cli;
 mod extract;
 
 use cli::{Parsed, Request, UNMET, USAGE_ERROR};
-use leanfran_build::lock::Lock;
+use leanfran_build::lock::{Function, Lock};
 use leanfran_build::model::{CrateItems, ModelFn, SpecRef};
 use leanfran_build::project::Project;
 use leanfran_build::verify::{self, States};
@@ -39,12 +39,14 @@ impl Crate {
         self.dir.join("lean")
     }
 
+    /// The directory of the files that a command writes for another tool. The crates of a
+    /// workspace share the target directory.
+    pub fn state_dir(&self) -> PathBuf {
+        self.target_dir.join("leanfran").join(&self.name)
+    }
+
     pub fn builder(&self) -> Builder {
-        Builder::with_dirs(
-            &self.dir,
-            self.target_dir.join("leanfran").join("out"),
-            &self.name,
-        )
+        Builder::with_dirs(&self.dir, self.state_dir().join("out"), &self.name)
     }
 }
 
@@ -418,6 +420,19 @@ pub fn read_lock(c: &Crate) -> Result<Lock, Error> {
     Lock::read(&c.project.lock_path()).map_err(Error::content)
 }
 
+/// Replaces the functions of the crate in the lockfile of the project, which the commands of other
+/// crates and languages may have written since the crate was read: they and this hold the same
+/// `flock`.
+pub fn update_lock(c: &Crate, functions: Vec<Function>) -> Result<(), Error> {
+    let flock = c.project.create_flock()?;
+    flock.lock()?;
+    c.project.ignore_flock()?;
+    let path = c.project.lock_path();
+    let mut lock = Lock::read(&path).map_err(Error::content)?;
+    lock.replace(&c.project, functions);
+    lock.write(&path).map_err(Error::environment)
+}
+
 pub fn states(c: &Crate, lock: &Lock) -> Result<States, Error> {
     let b = c.builder();
     let items = b.scan_items()?;
@@ -426,7 +441,15 @@ pub fn states(c: &Crate, lock: &Lock) -> Result<States, Error> {
     }
     let specs = Specs::new(c)?;
     let keys = b.spec_hashes(&specs.blocks, &items)?;
-    Ok(verify::states(&items, lock, &c.project, &keys, &c.ident()))
+    let proofs = b.proofs_hash(&c.project)?;
+    Ok(verify::states(
+        &items,
+        lock,
+        &c.project,
+        &keys,
+        proofs.as_deref(),
+        &c.ident(),
+    ))
 }
 
 fn execute(command: &str, opts: &Parsed) -> Result<u8, Error> {

@@ -33,6 +33,7 @@
                 "rust": "crate::saturating_double"
               }
             ],
+            "proofs": "1e481ee17cd357f710271f5fa83e07416f8f103a194477ae98aef03e13983b76",
             "specs": [
               {
                 "hash": "sha256:05815987852e03e21f779b27efd7f84292e5240b7e798261450645c3376f54b4",

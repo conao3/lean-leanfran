@@ -16,8 +16,8 @@ use syn::parse_macro_input;
 /// Marks a generated public function with the full name of the Lean definition it runs. It
 /// changes nothing; tools read it to map Rust paths to Lean names.
 #[proc_macro_attribute]
-pub fn exported(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
+pub fn exported(attr: TokenStream, item: TokenStream) -> TokenStream {
+    model::exported(attr.into(), item.into()).into()
 }
 
 /// Binds a function (or the methods of an impl block) to Lean specs.

@@ -62,7 +62,7 @@ cmp leanfran.lock "$backend/samples/verified-clamp/leanfran.lock"
 "$compiler" --lang c status
 make --no-print-directory -s leanfran-model-test >"$scratch/model.out"
 cat "$scratch/model.out"
-grep -Fx 'clamp.clamp: 109 inputs passed (seed 1)' "$scratch/model.out"
+grep -Fx 'clamp.clamp: 200 inputs passed (seed 1)' "$scratch/model.out"
 expected='clamp(0, 10, -5) = 0, spec 0
 clamp(0, 10, 0) = 0, spec 0
 clamp(0, 10, 7) = 7, spec 7

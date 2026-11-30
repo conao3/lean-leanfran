@@ -74,9 +74,9 @@ def install (backend : Backend) (ctx : Context) (state : backend.State) (scan : 
   removals := removals ++ scan.stray.filter (!current.contains ·)
   removals := removals.toList.eraseDups.toArray.qsort (· < ·)
   let changedPlacements ← (placements.filterM (Install.changed ctx.root) : IO (Array Install.Placement))
-  let known : Std.HashSet String := .ofList ((manifest.files backend.lang) ++ scan.stray).toList
+  let known : Std.HashSet String := .ofList (manifest.files backend.lang).toList
   for path in changedPlacements.map (·.path) ++ removals do
-    unless ← Install.owned ctx.root known backend.generatedHeaders path do
+    unless ← Install.owned backend ctx.root known path do
       throw (.content s!"refusing to overwrite {path}, which leanfran did not generate")
   let sort := fun (files : Array String) => files.toList.eraseDups.toArray.qsort (· < ·)
   let kept := (previous.map (·.blocks)).getD #[] |>.filter fun entry =>

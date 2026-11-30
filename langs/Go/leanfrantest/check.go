@@ -26,44 +26,70 @@ type Model struct {
 	Names    map[string]string
 }
 
+const (
+	maxRuns = math.MaxInt32
+	maxSeed = math.MaxInt64
+)
+
 type settings struct {
-	runs int
-	seed uint64
+	runs *int
+	seed *uint64
 }
 
 type Option func(*settings)
 
-func Runs(n int) Option    { return func(s *settings) { s.runs = n } }
-func Seed(n uint64) Option { return func(s *settings) { s.seed = n } }
+func Runs(n int) Option    { return func(s *settings) { s.runs = &n } }
+func Seed(n uint64) Option { return func(s *settings) { s.seed = &n } }
 
-func environment(name string, bits int, fallback uint64) (uint64, error) {
+func outOfRange(name string, least, most uint64, got any) error {
+	return fmt.Errorf("leanfran: %s must be a decimal number between %d and %d (got %v)", name, least, most, got)
+}
+
+func environment(name string, fallback, least, most uint64) (uint64, error) {
 	text := os.Getenv(name)
 	if text == "" {
 		return fallback, nil
 	}
-	n, err := strconv.ParseUint(text, 10, bits)
-	if err != nil {
-		return 0, fmt.Errorf("%s must be a decimal number: %q", name, text)
+	n, err := strconv.ParseUint(text, 10, 64)
+	if err != nil || n < least || n > most {
+		return 0, outOfRange(name, least, most, strconv.Quote(text))
 	}
 	return n, nil
 }
 
+func (s settings) values() (int, uint64, error) {
+	var runs, seed uint64
+	var err error
+	if s.runs == nil {
+		if runs, err = environment("LEANFRAN_RUNS", 200, 1, maxRuns); err != nil {
+			return 0, 0, err
+		}
+	} else if *s.runs < 1 || *s.runs > maxRuns {
+		return 0, 0, outOfRange("Runs", 1, maxRuns, *s.runs)
+	} else {
+		runs = uint64(*s.runs)
+	}
+	if s.seed == nil {
+		if seed, err = environment("LEANFRAN_SEED", 1, 0, maxSeed); err != nil {
+			return 0, 0, err
+		}
+	} else if *s.seed > maxSeed {
+		return 0, 0, outOfRange("Seed", 0, maxSeed, *s.seed)
+	} else {
+		seed = *s.seed
+	}
+	return int(runs), seed, nil
+}
+
 func Check(t *testing.T, m Model, opts ...Option) {
 	t.Helper()
-	runs, err := environment("LEANFRAN_RUNS", strconv.IntSize-1, 200)
-	if err != nil {
-		t.Fatalf("%s: %v", m.Name, err)
-	}
-	seed, err := environment("LEANFRAN_SEED", 64, 1)
-	if err != nil {
-		t.Fatalf("%s: %v", m.Name, err)
-	}
-	cfg := settings{runs: int(runs), seed: seed}
+	var cfg settings
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	if cfg.runs < 1 {
-		t.Fatalf("%s: runs must be positive", m.Name)
+	runs, seed, err := cfg.values()
+	if err != nil {
+		t.Fatal(err)
 	}
 	fn := reflect.ValueOf(m.Function)
 	if fn.Kind() != reflect.Func || fn.IsNil() || fn.Type().IsVariadic() {
@@ -77,37 +103,57 @@ func Check(t *testing.T, m Model, opts ...Option) {
 		names = append(names, label)
 	}
 	slices.Sort(names)
-	rng := rand.New(rand.NewPCG(cfg.seed, 0))
-	accepted := 0
+	if message := m.search(fn, names, runs, seed); message != "" {
+		t.Error(message)
+		return
+	}
+	t.Logf("%s: %d inputs passed (seed %d)", m.Name, runs, seed)
+}
+
+func (m Model) search(fn reflect.Value, labels []string, runs int, seed uint64) string {
+	rng := rand.New(rand.NewPCG(seed, 0))
+	accepted, rejected := 0, int64(0)
 	signature := fn.Type()
-	for trial := 0; trial/cfg.runs < 100 && accepted < cfg.runs; trial++ {
+	for trial := 0; accepted < runs; trial++ {
+		if rejected > 100*int64(runs) {
+			return fmt.Sprintf("%s: only %d of %d inputs satisfied requires (seed %d)", m.Name, accepted, runs, seed)
+		}
 		input := make([]reflect.Value, signature.NumIn())
 		for i := range input {
 			v, err := sample(signature.In(i), rng, trial, 0)
 			if err != nil {
-				t.Fatalf("%s: argument %d: %v", m.Name, i+1, err)
+				return fmt.Sprintf("%s: argument %d: %v", m.Name, i+1, err)
 			}
 			input[i] = v
 		}
-		failure, discard := compare(m, fn, input, names)
+		failure, discard := compare(m, fn, input, labels)
 		if discard {
+			rejected++
 			continue
 		}
 		if failure != nil {
-			t.Errorf("%s%s (seed %d, run %d)\n  input: %s%s", m.Name, failure.message, cfg.seed, accepted, arguments(m.Params, input), failure.detail)
-			return
+			return fmt.Sprintf("%s [%s]: %s (seed %d, run %d)\n  input: %s\n  %s",
+				m.Name, failure.label, failure.what, seed, accepted, arguments(m.Params, input), failure.detail)
 		}
 		accepted++
 	}
-	if accepted != cfg.runs {
-		t.Errorf("%s: requires accepted %d of %d requested inputs (seed %d)", m.Name, accepted, cfg.runs, cfg.seed)
-		return
-	}
-	t.Logf("%s: %d inputs passed (seed %d)", m.Name, accepted, cfg.seed)
+	return ""
 }
 
 type failure struct {
-	message, detail string
+	label, what, detail string
+}
+
+func specFailed(label string, err error) *failure {
+	return &failure{label, "the spec failed", "error: " + err.Error()}
+}
+
+func (m Model) broken(label, result string) *failure {
+	name := m.Names[label]
+	if name == "" {
+		name = label
+	}
+	return &failure{label, name + " does not hold", "result: " + result}
 }
 
 func arguments(names []string, args []reflect.Value) string {
@@ -229,7 +275,7 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string)
 			if _, invalid := err.(*leanfran.ValidationError); invalid {
 				return nil, true
 			}
-			return &failure{message: fmt.Sprintf(" [requires]: the spec failed: %v", err)}, false
+			return specFailed("requires", err), false
 		}
 		if !ok {
 			return nil, true
@@ -242,16 +288,20 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string)
 			if _, invalid := err.(*leanfran.ValidationError); invalid {
 				return nil, true
 			}
-			return &failure{message: fmt.Sprintf(" [refines]: the spec failed: %v", err)}, false
+			return specFailed("refines", err), false
 		}
 		expected = result
 	}
 	actual, err := invoke(fn.Interface(), inputs)
 	if err != nil {
-		return &failure{message: fmt.Sprintf(": the function failed: %v", err)}, false
+		got := "failed: " + err.Error()
+		if m.Refines != nil {
+			return &failure{"refines", "mismatch", "expected: " + results(expected) + ", got: " + got}, false
+		}
+		return m.broken(labels[0], got), false
 	}
 	if m.Refines != nil && !equalResults(actual, expected) {
-		return &failure{" [refines]: mismatch", "\n  expected: " + results(expected) + ", got: " + results(actual)}, false
+		return &failure{"refines", "mismatch", "expected: " + results(expected) + ", got: " + results(actual)}, false
 	}
 	for _, label := range labels {
 		oracle := m.Ensures[label]
@@ -270,14 +320,10 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string)
 		}
 		ok, err := predicate(oracle, args)
 		if err != nil {
-			return &failure{message: fmt.Sprintf(" [%s]: the spec failed: %v", label, err)}, false
+			return specFailed(label, err), false
 		}
 		if !ok {
-			name := m.Names[label]
-			if name == "" {
-				name = label
-			}
-			return &failure{" [" + label + "]: " + name + " does not hold", "\n  result: " + results(actual)}, false
+			return m.broken(label, results(actual)), false
 		}
 	}
 	return nil, false

@@ -32,8 +32,10 @@ def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSe
     | some s => #[(lang, s.doc)]
     | none => #[]
   let languages := (others ++ mine).qsort (·.1 < ·.1)
-  IO.FS.writeFile (root / lockName) (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
+  let temp := root / s!".{lockName}-{← IO.Process.getPID}"
+  IO.FS.writeFile temp (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
     ("version", .json (toJson (2 : Nat))), ("languages", .obj languages.toList)]) ++ "\n")
+  IO.FS.rename temp (root / lockName)
 
 def proofSources (root : FilePath) : IO (Except Failure (Array (String × String × String))) := do
   let dir := root / "lean" / "Proofs"

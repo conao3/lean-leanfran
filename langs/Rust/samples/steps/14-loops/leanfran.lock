@@ -33,6 +33,7 @@
                 "rust": "crate::sum_to"
               }
             ],
+            "proofs": "f60181ddb90218adc21169a1f94d53274dcdc782494b05e5d0fd822fa0bd8b7a",
             "specs": [
               {
                 "hash": "sha256:b6e9ec17b9bf6c18630d4aa29e30e3186011f8421355d09d85be5c7bcadf5181",

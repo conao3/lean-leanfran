@@ -24,15 +24,22 @@ final class PropertyFailure extends \RuntimeException
         ?Throwable $cause = null,
         public readonly ?bool $predicate = null,
         ?string $spec = null,
+        public readonly bool $specFailed = false,
     ) {
         $this->input = array_values($input);
         $args = [];
         foreach ($input as $name => $value) {
             $args[] = "$name=" . self::display($value);
         }
-        $problem = $predicate === null ? 'mismatch' : "$spec does not hold";
-        $got = $cause === null ? self::display($actual) : 'threw ' . $cause::class . ': ' . $cause->getMessage();
-        $detail = $predicate === null ? 'expected: ' . self::display($expected) . ", got: $got" : "result: $got";
+        $error = $cause === null
+            ? ''
+            : $cause::class . ($cause->getMessage() === '' ? '' : ': ' . $cause->getMessage());
+        $got = $cause === null ? self::display($actual) : "failed: $error";
+        [$problem, $detail] = match (true) {
+            $specFailed => ['the spec failed', "error: $error"],
+            $predicate === null => ['mismatch', 'expected: ' . self::display($expected) . ", got: $got"],
+            default => ["$spec does not hold", "result: $got"],
+        };
         parent::__construct(
             "$function [$label]: $problem (seed $seed, run $run)\n  input: " . implode(', ', $args) . "\n  $detail",
             previous: $cause,

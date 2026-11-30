@@ -33,6 +33,7 @@
                 "rust": "crate::clamp"
               }
             ],
+            "proofs": "fe00102c20c25994bf0b16b08a7124bbcd6662d6b559d256f9e79373f21de75b",
             "specs": [
               {
                 "hash": "sha256:784ff490132bd68dbbf7eafd302dfd9ff1cebb959a4b1f6e14441da24d70544d",

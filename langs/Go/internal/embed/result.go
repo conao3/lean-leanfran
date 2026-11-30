@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"go/format"
 	"os"
@@ -269,17 +268,7 @@ func (p *project) stray(models []*verify.Function) ([]string, error) {
 				}
 			}
 		}
-		path := filepath.Join(dir, manifestName)
-		var m struct {
-			Block string   `json:"block"`
-			Hash  string   `json:"hash"`
-			Files []string `json:"files"`
-		}
-		if data, err := readRegular(path); err == nil && json.Unmarshal(data, &m) == nil && m.Block == name &&
-			m.Hash != "" && slices.Equal(m.Files, generatedNames) {
-			stray = append(stray, p.relative(path))
-		}
-		path = filepath.Join(dir, verify.TestFile)
+		path := filepath.Join(dir, verify.TestFile)
 		if data, err := readRegular(path); err == nil && !tested[name] && isGenerated(data) {
 			stray = append(stray, p.relative(path))
 		}

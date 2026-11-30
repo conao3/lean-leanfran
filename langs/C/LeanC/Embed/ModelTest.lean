@@ -225,14 +225,6 @@ private def testFunction (m : ModelFunction) (fn : Verify.Function) (blocks : Ar
       else i.ty.ref (argName i.param)
     s!"{symbol}({", ".intercalate (args ++ extra ++ #[out, "&lf_err"]).toList})"
   let mut body := ""
-  let mut requiresCode := ""
-  if let some name := m.requires then
-    let (block, entry) ← checkExport blocks exports name (leanArgs inputs) .bool
-    headers := headers.push block
-    requiresCode := s!"        bool lf_allowed = false;\n" ++
-      s!"        if ({call block entry.symbol #[] "&lf_allowed"} != LF_OK)\n" ++
-      s!"            return lf_model_lean_error({cString display}, {cString name}, &lf_err);\n" ++
-      "        if (!lf_allowed)\n            continue;\n"
   let printInput := String.join (inputs.toList.zipIdx.map fun (i, n) =>
     let sep := if n == 0 then "" else "fprintf(stderr, \", \"); "
     let name := argName i.param
@@ -244,15 +236,24 @@ private def testFunction (m : ModelFunction) (fn : Verify.Function) (blocks : Ar
       "            fprintf(stderr, \"]\");\n"
     else s!"            {sep}fprintf(stderr, \"{i.param.name}=\"); {i.ty.print name}\n")
   let failure := fun (label message : String) (extra : String) =>
-    s!"            fprintf(stderr, \"%s [%s]: {message} (seed %\" PRIu64 \", run %\" PRIu64 \")\\n  input: \", {cString display}, {cString label}, lf_seed, lf_run);\n" ++
+    s!"            fprintf(stderr, \"%s [%s]: {message} (seed %\" PRIu64 \", run %\" PRIu64 \")\\n  input: \", {cString display}, {cString label}, lf_seed, lf_accepted);\n" ++
     printInput ++ "            fprintf(stderr, \"\\n\");\n" ++ extra ++ "            return 1;\n"
+  let specError := fun (label : String) =>
+    s!"            fprintf(stderr, \"%s [%s]: the spec failed (seed %\" PRIu64 \", run %\" PRIu64 \")\\n  input: \", {cString display}, {cString label}, lf_seed, lf_accepted);\n" ++
+    printInput ++ "            return lf_model_spec_error(&lf_err);\n"
+  let mut requiresCode := ""
+  if let some name := m.requires then
+    let (block, entry) ← checkExport blocks exports name (leanArgs inputs) .bool
+    headers := headers.push block
+    requiresCode := s!"        bool lf_allowed = false;\n" ++
+      s!"        if ({call block entry.symbol #[] "&lf_allowed"} != LF_OK) \{\n" ++ specError "requires" ++ "        }\n" ++
+      "        if (!lf_allowed) {\n            lf_rejected++;\n            continue;\n        }\n"
   for check in m.checks do
     if check.label == "refines" then
       let (block, entry) ← checkExport blocks exports check.predicate (leanArgs inputs) result.cType
       headers := headers.push block
       body := body ++ s!"        {result.cName} lf_expected;\n" ++
-        s!"        if ({call block entry.symbol #[] "&lf_expected"} != LF_OK)\n" ++
-        s!"            return lf_model_lean_error({cString display}, {cString check.predicate}, &lf_err);\n" ++
+        s!"        if ({call block entry.symbol #[] "&lf_expected"} != LF_OK) \{\n" ++ specError "refines" ++ "        }\n" ++
         s!"        if (!({result.same "lf_expected" "lf_actual"})) \{\n" ++
         failure "refines" "mismatch"
           (s!"            fprintf(stderr, \"  expected: \"); {result.print "lf_expected"}\n" ++
@@ -263,8 +264,8 @@ private def testFunction (m : ModelFunction) (fn : Verify.Function) (blocks : Ar
         (fun b => leanArgs inputs b |>.push result.cType) .bool
       headers := headers.push block
       body := body ++ "        {\n            bool lf_holds = false;\n" ++
-        s!"            if ({call block entry.symbol #[result.ref "lf_actual"] "&lf_holds"} != LF_OK)\n" ++
-        s!"                return lf_model_lean_error({cString display}, {cString check.predicate}, &lf_err);\n" ++
+        s!"            if ({call block entry.symbol #[result.ref "lf_actual"] "&lf_holds"} != LF_OK) \{\n" ++
+        specError check.label ++ "            }\n" ++
         "            if (!lf_holds) {\n" ++
         failure check.label s!"{check.predicate} does not hold"
           (s!"            fprintf(stderr, \"  result: \"); {result.print "lf_actual"}\n" ++
@@ -294,19 +295,18 @@ private def testFunction (m : ModelFunction) (fn : Verify.Function) (blocks : Ar
   let source :=
     s!"static int {fnName}(uint64_t lf_runs, uint64_t lf_seed) \{\n" ++
     s!"    lf_model_rng lf_rng = lf_model_rng_new(lf_seed, {cString display});\n" ++
-    s!"    uint64_t lf_cases = {cases};\n    uint64_t lf_accepted = 0;\n" ++
-    "    for (uint64_t lf_run = 0; lf_run < lf_runs; lf_run++) {\n" ++
-    "        uint64_t lf_index = lf_run;\n" ++
-    "        uint64_t *lf_pick = lf_run < lf_cases && lf_run < lf_runs / 2 ? &lf_index : NULL;\n" ++
+    s!"    uint64_t lf_cases = {cases};\n    uint64_t lf_accepted = 0;\n    uint64_t lf_rejected = 0;\n" ++
+    "    for (uint64_t lf_attempt = 0; lf_accepted < lf_runs; lf_attempt++) {\n" ++
+    "        if (lf_rejected > 100 * lf_runs) {\n" ++
+    "            fprintf(stderr, \"%s: only %\" PRIu64 \" of %\" PRIu64 \" inputs satisfied requires (seed %\" PRIu64 \")\\n\", " ++
+    s!"{cString display}, lf_accepted, lf_runs, lf_seed);\n            return 1;\n        }\n" ++
+    "        uint64_t lf_index = lf_attempt;\n" ++
+    "        uint64_t *lf_pick = lf_attempt < lf_cases && lf_attempt < lf_runs / 2 ? &lf_index : NULL;\n" ++
     "        (void)lf_pick;\n" ++
     "        lf_error lf_err = {0};\n" ++
     generate ++ requiresCode ++
-    "        lf_accepted++;\n" ++
     s!"        {result.cName} lf_actual = {m.name}({", ".intercalate cArgs.toList});\n" ++
-    body ++ "    }\n" ++
-    "    if (lf_accepted == 0) {\n" ++
-    s!"        fprintf(stderr, \"%s: no input satisfied requires\\n\", {cString display});\n" ++
-    "        return 1;\n    }\n" ++
+    body ++ "        lf_accepted++;\n    }\n" ++
     s!"    printf(\"%s: %\" PRIu64 \" inputs passed (seed %\" PRIu64 \")\\n\", {cString display}, lf_accepted, lf_seed);\n" ++
     "    return 0;\n}\n"
   let used := (inputs.filter (!·.array) |>.map (·.ty)).push result
@@ -347,11 +347,12 @@ def modelTest (models : Array ModelFunction) (allBlocks : Array Block)
   return (·, sources) <| "#include \"leanfran.h\"\n#include \"leanfran_model_test.h\"\n" ++ includes ++ "\n" ++
     prototypes ++ (if support.isEmpty then "" else "\n" ++ (support.dropEnd 1).toString) ++ functions ++
     "\nint main(void) {\n" ++
-    "    uint64_t lf_runs = lf_model_env(\"LEANFRAN_RUNS\", 200);\n" ++
-    "    uint64_t lf_seed = lf_model_env(\"LEANFRAN_SEED\", 1);\n" ++
+    "    uint64_t lf_runs = lf_model_env(\"LEANFRAN_RUNS\", 200, 1, LF_MODEL_MAX_RUNS);\n" ++
+    "    uint64_t lf_seed = lf_model_env(\"LEANFRAN_SEED\", 1, 0, LF_MODEL_MAX_SEED);\n" ++
     "    lf_error lf_err = {0};\n" ++
-    "    if (leanfran_init(&lf_err) != LF_OK)\n" ++
-    "        return lf_model_lean_error(\"leanfran_model_test\", \"leanfran_init\", &lf_err);\n" ++
+    "    if (leanfran_init(&lf_err) != LF_OK) {\n" ++
+    "        fprintf(stderr, \"leanfran: leanfran_init failed\");\n" ++
+    "        return lf_model_spec_error(&lf_err);\n    }\n" ++
     "    int lf_failed = 0;\n" ++ calls ++ "    return lf_failed;\n}\n"
 
 def modelTestMake (out : FilePath) (config : Config) (sources : Array FilePath) : String :=

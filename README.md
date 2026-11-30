@@ -157,7 +157,7 @@ Use the compiler and the host package from the same release. When they come from
 
 ### Upgrade from 0.14.0
 
-Upgrade the compiler and the host package to the same release (a 0.15.0 compiler with a 0.14.0 host package, or the reverse, exits with 255 and names the release to install), then run the commands below once in each project and commit the result. `status` prints the files that `sync` will delete as `<path>: removed` lines. Delete `.leanfran/workspace/` and `.leanfran/sync.lock` if they are in the project.
+Upgrade to 0.15.0 first: later compilers do not recognize the files that 0.14.0 generated. Upgrade the compiler and the host package to the same release (a 0.15.0 compiler with a 0.14.0 host package, or the reverse, exits with 255 and names the release to install), then run the commands below once in each project and commit the result. `status` prints the files that `sync` will delete as `<path>: removed` lines. Delete `.leanfran/workspace/` and `.leanfran/sync.lock` if they are in the project.
 
 | Language | Run once | Commit |
 | --- | --- | --- |

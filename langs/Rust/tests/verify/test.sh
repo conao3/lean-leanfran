@@ -282,3 +282,51 @@ grep -q '^crate::saturating_double \[ge\]: failed$' "$work/mixed.out" && grep -q
 grep -Eq '^lean/Proofs/SaturatingDouble.lean:[0-9]+:[0-9]+: error: ' "$work/mixed.err" ||
   fail "a Rust proof that does not build: $(cat "$work/mixed.err")"
 echo "verify-test: leanfran check and status of Rust and Python in one directory with one lockfile"
+
+# Two crates in one root: cargo leanfran of both at the same time keeps the functions of both, a
+# build reads the lockfile only, and an edit of a proof concerns its crate.
+project="$work/members"
+for step in 10-ensures 13-refines; do
+  d="$project/$step"
+  mkdir -p "$d"
+  (cd "$root/samples/steps/$step" && git ls-files -z | xargs -0 cp --parents -t "$d")
+  sed -i "s|path = \"../../../crates/|path = \"$root/crates/|" "$d/Cargo.toml"
+  sed -i "s|^packagesDir = .*|packagesDir = \"$root/.lake-aeneas/packages\"|" "$d/lean/lakefile.toml"
+  rm "$d/leanfran.lock"
+done
+printf '[workspace]\nresolver = "2"\nmembers = ["10-ensures", "13-refines"]\n' >"$project/Cargo.toml"
+cp "$root/Cargo.lock" "$project/"
+printf '[embed.rust]\n' >"$project/leanfran.toml"
+members() {
+  local pids=() pid
+  for step in 10-ensures 13-refines; do
+    (cd "$project/$step" && "$@") >"$work/members.$step" 2>&1 & pids+=($!)
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || fail "$* in two crates at the same time: $(cat "$work"/members.1*)"
+  done
+}
+for round in 1 2 3; do
+  rm -f "$project/leanfran.lock"
+  members "$clr" leanfran extract
+  members "$clr" leanfran check
+  [[ $(grep -c '"status": "proved"' "$project/leanfran.lock") == 2 ]] || fail "round $round: $(cat "$project/leanfran.lock")"
+  [[ -f $work/members.lock ]] || cp "$project/leanfran.lock" "$work/members.lock"
+  diff "$work/members.lock" "$project/leanfran.lock" || fail "round $round: another lockfile"
+done
+members "$clr" leanfran check
+diff "$work/members.lock" "$project/leanfran.lock" || fail "a second check changed the lockfile"
+for round in 1 2 3; do
+  touch "$project"/*/src/lib.rs "$project"/*/build.rs
+  (cd "$project" && cargo build --workspace 2>"$work/members.log") || fail "cargo build: $(cat "$work/members.log")"
+  if grep -q 'leanfran:' "$work/members.log"; then fail "cargo build: $(cat "$work/members.log")"; fi
+  cmp "$work/members.lock" "$project/leanfran.lock" || fail "cargo build changed the lockfile"
+done
+printf '\n-- edited\n' >>"$project/13-refines/lean/Proofs/IsLeap.lean"
+expect_status "$project/13-refines" crate::is_leap refines stale
+expect_status "$project/10-ensures" crate::saturating_double ge proved
+(cd "$project/13-refines" && "$clr" leanfran check >"$work/members.out" 2>&1) || fail "check after an edit: $(cat "$work/members.out")"
+expect_status "$project/13-refines" crate::is_leap refines proved
+diff <(grep -v '"proofs": "[0-9a-f]' "$work/members.lock") <(grep -v '"proofs": "[0-9a-f]' "$project/leanfran.lock") ||
+  fail "an edit of a comment changed more than the hash of the proofs"
+echo "verify-test: two crates in one root at the same time, with one lockfile"

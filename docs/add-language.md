@@ -21,10 +21,11 @@ errors to the host source, generates and installs the files, and writes
 
 - A `Leanfran.Embed.Backend` value in `Lean<X>/Embed.lean`. It names the language and the
   project file that marks the project root, launches the language package, and gives the
-  workspace `lakefile.toml`, the Lean support modules and the headers of generated files.
-  `Lean<X>.Cli` adds
+  workspace `lakefile.toml` and the Lean support modules. `Lean<X>.Cli` adds
   `Leanfran.Embed.commands` of this value to its command table, and `languages` of
-  `Leanfran/Config.lean` lists the keys of its `[embed.<language>]` table.
+  `Leanfran/Config.lean` lists the keys of its `[embed.<language>]` table and its Lean libraries.
+  Generated files start with the line of `Leanfran.Header.text`: `sync` removes and overwrites the
+  files of the manifest and those whose line names a module of these libraries.
 - The commands `scan` and `translate` of the language package. Both take no arguments and
   read one JSON object with the project root as `root` from standard input. `scan` also
   receives the table `[embed.<language>]` of `leanfran.toml` as `config` (an empty object

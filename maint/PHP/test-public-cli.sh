@@ -22,12 +22,23 @@ $same = array_keys($summary) === ["data", "externs", "files", "functions", "modu
     ];
 exit($same ? 0 : 1);
 ' < "$dir/first.json"
+grep -Fxq '// Files: Discount.php, DiscountNone.php, DiscountPercent.php, DiscountFixed.php, DiscountLimited.php, Public_.php, Internal/LeanLeanPhpTest_Public.php' "$dir/Internal/LeanLeanPhpTest_Public.php"
+for file in One:LeanPhpTest.Public:One Two:LeanPhpTest.PublicNames:Two Internal/Three:LeanPhpTest.Public:Three; do
+    IFS=: read -r path module class <<< "$file"
+    "$cli" --lang php module generate --search-path .lake/build/lib/lean --module-name "$module" \
+        --class "App\\Lean\\Stale\\$class" --output-file "$dir/$path.php" > /dev/null
+    cp "$dir/$path.php" "$dir/$class.saved"
+done
 gen --roots LeanPhpTest.Public.rangeWidth --output text > "$dir/second.txt"
 grep -Eqx "LeanPhpTest\.Public: [0-9]+ functions, [0-9]+ externs, 0 skipped -> $dir" "$dir/second.txt"
 test ! -e "$dir/DiscountPercent.php"
 test -f "$dir/Range.php"
 test -f "$dir/UserFile.php"
 cmp "$dir/UserFile.php" <(printf '<?php\n')
+for path in One Two Internal/Three; do
+    cmp "$dir/$path.php" "$dir/${path##*/}.saved"
+    rm "$dir/$path.php" "$dir/${path##*/}.saved"
+done
 
 set +e
 gen --facade UserFile --roots LeanPhpTest.Public.total > "$dir/collision.json" 2> "$dir/collision.log"

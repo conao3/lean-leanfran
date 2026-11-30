@@ -90,6 +90,10 @@ pub struct Data {
     /// The types of `instances` of a generic function, as written (without spaces).
     pub instances: Vec<String>,
     pub items: Vec<Item>,
+    /// The hash of the Lean files of the crate when `cargo leanfran check` ran
+    /// ([`crate::Builder::proofs_hash`]), or empty.
+    #[serde(default)]
+    pub proofs: String,
     /// The spec of each obligation.
     pub specs: Vec<Spec>,
 }
@@ -282,6 +286,7 @@ impl Data {
         Doc::Obj(vec![
             ("instances", strings(&self.instances)),
             ("items", Doc::Arr(items.collect())),
+            ("proofs", string(&self.proofs)),
             ("specs", Doc::Arr(specs.collect())),
         ])
     }
@@ -349,16 +354,13 @@ impl Lock {
         )
     }
 
-    /// Replaces the functions of the crate in the lockfile of the project, which other languages
-    /// may have written since the crate was read.
-    pub fn update(project: &Project, functions: Vec<Function>) -> Result<(), String> {
-        let path = project.lock_path();
-        let mut lock = Lock::read(&path)?;
-        lock.replace(project, functions);
-        let error = |e: std::io::Error| format!("{}: {e}", crate::project::display(&path));
-        let new = path.with_extension("lock.new");
-        std::fs::write(&new, lock.to_json()).map_err(error)?;
-        std::fs::rename(&new, &path).map_err(error)
+    /// Writes the lockfile to a temporary file and renames it to `path`, so that a build script
+    /// that reads it meanwhile reads the old or the new file.
+    pub fn write(&self, path: &Path) -> Result<(), String> {
+        let error = |e: std::io::Error| format!("{}: {e}", crate::project::display(path));
+        let new = path.with_file_name(format!(".{}-{}", crate::project::LOCK, std::process::id()));
+        std::fs::write(&new, self.to_json()).map_err(error)?;
+        std::fs::rename(&new, path).map_err(error)
     }
 
     /// The functions of the crate.
@@ -422,6 +424,7 @@ mod tests {
                     rust: id.into(),
                     hash: "sha256:1".into(),
                 }],
+                proofs: "4".into(),
                 specs: vec![Spec {
                     label: "ge".into(),
                     spec: "s.«ge \"1\"»".into(),
@@ -488,6 +491,7 @@ mod tests {
                 "rust": "crate::f"
               }}
             ],
+            "proofs": "4",
             "specs": [
               {{
                 "hash": "sha256:3",

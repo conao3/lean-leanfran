@@ -136,25 +136,27 @@
 
 
 (clojure.core/defn- setting
-  "The number `value`, or else that of the environment variable `name`, or
-  `default`."
-  [value name default]
-  (let [text (#'core/env name)]
-    (cond
-      (some? value) value
-      (or (nil? text) (= "" text)) default
-      (and (re-matches #"[0-9]+" text) (parse-long text)) (parse-long text)
-      :else (throw (ex-info (str "leanfran: " name " must be a decimal number (got " (pr-str text) ")")
-                            {:name name :value text})))))
+  "The number `value`, or else that of the environment variable `variable`,
+  or `default`; from `least` to `most`."
+  [value option variable default least most]
+  (let [text (#'core/env variable)
+        [name shown n] (cond
+                         (some? value) [option (pr-str value) (when (int? value) value)]
+                         (or (nil? text) (= "" text)) [nil nil default]
+                         :else [variable (pr-str text) (when (re-matches #"[0-9]+" text) (parse-long text))])]
+    (if (and n (<= least n most))
+      n
+      (throw (ex-info (str "leanfran: " name " must be a decimal number between " least " and " most " (got " shown ")")
+                      {:name name :value (if (some? value) value text)})))))
 
 
 (clojure.core/defn- failure-message
   "What a failure of the test.check result `r` of the function `id` says. The
   run is the number, from 0, of the first input that failed, before shrinking."
-  [id seed r params args expected got]
-  (str id ": mismatch (seed " seed ", run " (dec (:num-tests r)) ")\n"
+  [id seed r params args problem detail]
+  (str id ": " problem " (seed " seed ", run " (dec (:num-tests r)) ")\n"
        "  input: " (str/join ", " (map (fn [p a] (str (pr-str p) "=" (pr-str a))) params args)) "\n"
-       "  expected: " expected ", got: " got))
+       "  " detail))
 
 
 (clojure.core/defn check
@@ -184,12 +186,8 @@
 
 (clojure.core/defn- check*
   [v {:keys [num-tests seed gens big-ints? at max-size throws] :or {max-size 200 throws :pass}}]
-  (let [num-tests (setting num-tests "LEANFRAN_RUNS" 200)
-        _ (when-not (and (int? num-tests) (pos? num-tests))
-            (throw (ex-info (str "leanfran: the number of runs (:num-tests or LEANFRAN_RUNS) must be a positive integer (got "
-                                 (pr-str num-tests) ")")
-                            {:num-tests num-tests})))
-        seed (setting seed "LEANFRAN_SEED" 1)
+  (let [num-tests (setting num-tests :num-tests "LEANFRAN_RUNS" 200 1 Integer/MAX_VALUE)
+        seed (setting seed :seed "LEANFRAN_SEED" 1 0 Long/MAX_VALUE)
         arities (:arities (:lean/sig (meta v)))
         models (model-fns v at)
         f @v]
@@ -221,12 +219,13 @@
                   threw? (and (vector? actual) (= ::threw (first actual)))
                   actual (if threw? (second actual) actual)
                   expected (try (apply model args) (catch Exception e e))
-                  shown (fn [threw? x] (if threw? (str "threw " x) (pr-str x)))]
+                  [problem detail] (if (instance? Exception expected)
+                                     ["the spec failed" (str "error: " expected)]
+                                     ["mismatch" (str "expected: " (pr-str expected)
+                                                      ", got: " (if threw? (str "failed: " actual) (pr-str actual)))])]
               (assoc r
                      :counterexample {:arity (count ps) :args args :clojure actual :model expected}
-                     :message (failure-message (subs (str v) 2) seed r (map first ps) args
-                                               (shown (instance? Exception expected) expected)
-                                               (shown threw? actual))))))))))
+                     :message (failure-message (subs (str v) 2) seed r (map first ps) args problem detail)))))))))
 
 
 (defmacro defcheck

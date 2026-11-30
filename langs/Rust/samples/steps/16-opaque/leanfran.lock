@@ -33,6 +33,7 @@
                 "rust": "crate::bar_width"
               }
             ],
+            "proofs": "f5393cc7335c645b303c90baaed9cc06e7f58d3407bba91cd544125efbf98926",
             "specs": [
               {
                 "hash": "sha256:df78eeaece948743f0f970bf74cc565cc24b9ce9547362e3a6475baeda5ab8b3",

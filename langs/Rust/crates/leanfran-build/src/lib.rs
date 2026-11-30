@@ -352,6 +352,10 @@ impl Builder {
         }
         if !items.models.is_empty() {
             println!("cargo:rerun-if-changed={}", project.lock_path().display());
+            println!("cargo:rerun-if-changed={}", lean.join("Proofs").display());
+            for f in self.lean_sources() {
+                println!("cargo:rerun-if-changed={}", f.display());
+            }
         }
         if !items.opaque.is_empty() {
             println!(
@@ -459,7 +463,14 @@ impl Builder {
         }
         let lock = lock::Lock::read(&project.lock_path()).map_err(Error::content)?;
         let spec_hashes = self.spec_hashes(blocks, items)?;
-        let states = verify::states(items, &lock, project, &spec_hashes, &self.crate_ident());
+        let states = verify::states(
+            items,
+            &lock,
+            project,
+            &spec_hashes,
+            self.proofs_hash(project)?.as_deref(),
+            &self.crate_ident(),
+        );
         for m in &states.models {
             write_if_changed(&doc_dir.join(&m.doc_file), verify::doc_text(m).as_bytes())?;
         }
@@ -529,6 +540,41 @@ impl Builder {
             collect_user_files(&lean, &lean, packages.as_deref(), true, &mut out);
         }
         out
+    }
+
+    /// The Lean files of `lean/` that `cargo leanfran` does not write: the proofs and what they
+    /// import.
+    fn lean_sources(&self) -> Vec<PathBuf> {
+        let mut files = self.lean_user_files();
+        files.retain(|f| f.extension().is_some_and(|e| e == "lean"));
+        files.sort();
+        files
+    }
+
+    /// The hash of the proofs of the crate and the Lean files they may import, without the proofs
+    /// of other languages: the verdicts of `cargo leanfran check` hold for them. `None` for a packaged crate, which may leave them out.
+    pub fn proofs_hash(&self, project: &project::Project) -> Result<Option<String>, Error> {
+        if project.packaged() {
+            return Ok(None);
+        }
+        let lean = self.lean_dir();
+        let mut files = Vec::new();
+        for f in self.lean_sources() {
+            let path = normalize_path(f.strip_prefix(&lean).unwrap_or(&f));
+            files.push((path, fs::read_to_string(&f)?));
+        }
+        let proofs = files
+            .iter()
+            .filter(|(path, _)| path.starts_with("Proofs/"))
+            .map(|(path, text)| (gen::module_name(Path::new(path)), text.clone()))
+            .collect();
+        let others = gen::proofs_of_other_languages(&proofs);
+        let parts: Vec<&[u8]> = files
+            .iter()
+            .filter(|(path, _)| !others.contains(&gen::module_name(Path::new(path))))
+            .flat_map(|(path, text)| [path.as_bytes(), text.as_bytes()])
+            .collect();
+        Ok(Some(sha_hex(&parts)))
     }
 
     /// Cache keys including local Lean sources for blocks importing modules from `lean/`.

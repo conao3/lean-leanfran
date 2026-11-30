@@ -3,6 +3,7 @@ import * as calc from "./verify/app/src/calc.ts"
 import * as more from "./verify/app/src/more.ts"
 import * as orders from "./verify/app/src/orders.ts"
 import * as spec from "./verify/app/src/_lean/calc.ts"
+import { leanName } from "../src/runtime/block.ts"
 import { checkModel, checkModule, model, PropertyFailure } from "../src/verify/index.ts"
 
 function badClamp(x: number, lo: number, _hi: number): number {
@@ -34,6 +35,32 @@ function counted(n: number): number {
 }
 
 model(counted, { refines: spec.succ })
+
+let firstFailure = 0
+
+function late(x: number, lo: number, hi: number): number {
+  calls++
+  if (firstFailure === 0 && calls > 20 && x > hi) firstFailure = calls
+  return firstFailure === 0 ? Math.max(lo, Math.min(hi, x)) : hi + 1
+}
+
+model(late, { refines: spec.clampSpec, requires: spec.ordered })
+
+function ordered(x: number, lo: number, hi: number): number {
+  calls++
+  return Math.max(lo, Math.min(hi, x))
+}
+
+model(ordered, { refines: spec.clampSpec, requires: spec.ordered })
+
+function never(x: number, lo: number, hi: number): number {
+  return Math.max(lo, hi, x)
+}
+
+model(never, {
+  refines: spec.clampSpec,
+  requires: leanName(() => false, "LeanTsEmbed.calc.spec.never"),
+})
 
 function identity(x: number): number {
   return x
@@ -73,14 +100,14 @@ describe("checkModel", () => {
   test("a broken postcondition names its label", async () => {
     const err: unknown = await checkModel(badSum).catch((e: unknown) => e)
     expect(String(err)).toMatch(
-      /^PropertyFailure: test\/verify\.test\.ts:badSum \[nonneg\]: LeanTsEmbed\.calc\.spec\.nonneg does not hold \(seed 1, run \d+\)\n {2}input: xs=\[.*\]\n {2}result: -\d+$/u,
+      /^PropertyFailure: test\/verify\.test\.ts:badSum \[nonneg\]: nonneg does not hold \(seed 1, run \d+\)\n {2}input: xs=\[.*\]\n {2}result: -\d+$/u,
     )
   })
 
   test("a function that raises fails with the error as its result", async () => {
     const err: unknown = await checkModel(raises).catch((e: unknown) => e)
     expect(String(err)).toMatch(
-      /^PropertyFailure: test\/verify\.test\.ts:raises \[refines\]: mismatch \(seed 1, run 0\)\n {2}input: n=-?\d+\n {2}expected: -?\d+n, got: RangeError: no$/u,
+      /^PropertyFailure: test\/verify\.test\.ts:raises \[refines\]: mismatch \(seed 1, run 0\)\n {2}input: n=-?\d+\n {2}expected: -?\d+n, got: failed: RangeError: no$/u,
     )
   })
 
@@ -107,17 +134,48 @@ describe("checkModel", () => {
   test.each([
     ["LEANFRAN_RUNS", "many"],
     ["LEANFRAN_RUNS", "-1"],
+    ["LEANFRAN_RUNS", "+5"],
+    ["LEANFRAN_RUNS", " 5"],
+    ["LEANFRAN_RUNS", "0"],
+    ["LEANFRAN_RUNS", "2147483648"],
     ["LEANFRAN_SEED", "0x1"],
-  ])("%s=%s is not a decimal number", async (variable, value) => {
+    ["LEANFRAN_SEED", "-1"],
+    ["LEANFRAN_SEED", "9223372036854775808"],
+  ])("%s=%s is not a number of the range", async (variable, value) => {
     vi.stubEnv(variable, value)
+    const range = variable === "LEANFRAN_RUNS" ? "1 and 2147483647" : "0 and 9223372036854775807"
     await expect(checkModel(counted)).rejects.toThrow(
-      `leanfran: ${variable} must be a decimal number (got "${value}")`,
+      `leanfran: ${variable} must be a decimal number between ${range} (got "${value}")`,
     )
   })
 
-  test("the number of runs is positive", async () => {
-    vi.stubEnv("LEANFRAN_RUNS", "0")
-    await expect(checkModel(counted)).rejects.toThrow(/must be a positive integer \(got 0\)/u)
+  test("numRuns and seed have the ranges of the variables", async () => {
+    await expect(checkModel(counted, { numRuns: 0 })).rejects.toThrow(
+      "leanfran: numRuns must be a decimal number between 1 and 2147483647 (got 0)",
+    )
+    await expect(checkModel(counted, { seed: -1 })).rejects.toThrow(
+      "leanfran: seed must be a decimal number between 0 and 9223372036854775807 (got -1)",
+    )
+    vi.stubEnv("LEANFRAN_SEED", "9223372036854775807")
+    vi.stubEnv("LEANFRAN_RUNS", "007")
+    await expect(checkModel(raises)).rejects.toThrow("(seed 9223372036854775807, run 0)")
+  })
+
+  test("the run counts the inputs that satisfy requires", async () => {
+    calls = 0
+    firstFailure = 0
+    const message = String(await checkModel(late).catch((e: unknown) => e))
+    expect(firstFailure).toBeGreaterThan(20)
+    expect(message).toContain(`(seed 1, run ${firstFailure - 1})`)
+    calls = 0
+    await checkModel(ordered, { numRuns: 50 })
+    expect(calls).toBe(50)
+  })
+
+  test("too few inputs satisfy requires", async () => {
+    await expect(checkModel(never, { numRuns: 3 })).rejects.toThrow(
+      "test/verify.test.ts:never: only 0 of 3 inputs satisfied requires (seed 1)",
+    )
   })
 
   test("a specification must come from a lean(...) block", async () => {

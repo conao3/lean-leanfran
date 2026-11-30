@@ -1,8 +1,10 @@
 //! `cargo leanfran extract`.
 
-use crate::{check_package, message, read_lock, run, tool, Crate, Resolved, Specs, STUB};
+use crate::{
+    check_package, message, read_lock, run, tool, update_lock, Crate, Resolved, Specs, STUB,
+};
 use leanfran_build::gen::{self, AeneasDecl, Spec};
-use leanfran_build::lock::{Function, Inputs, Item, Lock, Obligation};
+use leanfran_build::lock::{Function, Inputs, Item, Obligation};
 use leanfran_build::model::{CrateItems, ModelFn};
 use leanfran_build::{Error, AENEAS_REV, CHARON_VERSION};
 use sha2::{Digest, Sha256};
@@ -320,7 +322,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         return Err(Error::diagnostics(untyped.join("\n")));
     }
 
-    let llbc_dir = c.target_dir.join("leanfran");
+    let llbc_dir = c.state_dir();
     fs::create_dir_all(&llbc_dir)?;
     let llbc = llbc_dir.join(format!("{ident}.llbc"));
     let mut charon = Command::new(tool("CHARON", "charon"));
@@ -620,6 +622,9 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
         let Some(mut model) = models.remove(&f.rust) else {
             continue;
         };
+        if let Some(m) = old.functions(&c.project).find(|m| m.id == f.rust) {
+            model.data.proofs.clone_from(&m.data.proofs);
+        }
         let lean = model.model.clone();
         let entry = obligations.entry(f.module.clone()).or_default();
         if let Some(i) = requires.as_ref().and_then(|r| r.import.as_ref()) {
@@ -717,7 +722,7 @@ pub fn extract(c: &Crate) -> Result<(), Error> {
     )?;
     let n: usize = functions.iter().map(|m| m.obligations.len()).sum();
     let count = functions.len();
-    Lock::update(&c.project, functions).map_err(Error::content)?;
+    update_lock(c, functions)?;
     message(format!(
         "extracted {count} functions, {n} obligations: lean/LeanRustGen/{{Model,Alias,Obligation,Extern}}/, leanfran.lock"
     ));
