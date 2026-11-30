@@ -246,14 +246,57 @@
   (str (str/replace module "." "/") ".lean"))
 
 
+(defn surroundings
+  "The Lean source before and after the body of the module `module` of a block
+  with the options `opts`: `[prelude postlude]`."
+  [module {:keys [imports opens]}]
+  [(str (str/join (map #(str "import " % "\n") imports))
+        "namespace " module "\n\n"
+        (str/join (map #(str "open " % "\n") opens))
+        (when (seq opens) "\n"))
+   (str "\n\nend " module "\n")])
+
+
 (defn- lean-file
-  [module {:keys [imports opens]} src]
-  (let [header (str (str/join (map #(str "import " % "\n") imports))
-                    "namespace " module "\n\n"
-                    (str/join (map #(str "open " % "\n") opens))
-                    (when (seq opens) "\n"))]
-    {:text (str header src "\n\nend " module "\n")
-     :offset (count (filter #{\newline} header))}))
+  [module opts src]
+  (let [[prelude postlude] (surroundings module opts)]
+    {:text (str prelude src postlude)
+     :offset (count (filter #{\newline} prelude))}))
+
+
+(defn block-hash
+  "The hash of a block: of its namespace, its Lean module with the options
+  `opts`, and the version of the generator."
+  [ns-name block opts src]
+  (sha256 (pr-str [generator-version (str ns-name) (:text (lean-file (module-name ns-name block) opts src))])))
+
+
+(defn generated-path
+  "The file of the code that `leanfran --lang clojure sync` generates for a
+  block, relative to the directory of the classpath that holds the namespace."
+  [ns-name block]
+  (str (str/replace (munge (str ns-name)) "." "/") "/_lean/" (munge (str block)) ".clj"))
+
+
+(def ^:private blocks
+  "The blocks that this process expanded, by Lean module: `:generated?`, whether
+  to the code that sync generated, and then `:text`, the Lean module."
+  (atom {}))
+
+
+(defn- generated
+  "The code that sync generated for a block, if it is the code of this source
+  and of these blocks that the block uses."
+  [ns-name block opts src]
+  (let [module (module-name ns-name block)
+        text (some-> (io/resource (generated-path ns-name block)) slurp)
+        [_ line] (some-> text (str/split #"\n" 3))
+        own? (and (= line (str ";; leanfran: block " (block-hash ns-name block opts src)))
+                  (every? #(:generated? (get @blocks %) true) (:imports opts)))]
+    (swap! blocks assoc module (if own?
+                                 {:generated? true :text (:text (lean-file module opts src))}
+                                 {:generated? false}))
+    (when own? text)))
 
 
 (defn- embedded-sources
@@ -264,7 +307,9 @@
     (if-let [[m & more] (seq todo)]
       (if (contains? seen m)
         (recur more seen acc)
-        (let [f (io/file ws (module-path m))]
+        (let [f (io/file ws (module-path m))
+              {:keys [text generated?]} (get @blocks m)]
+          (when generated? (spit-if-changed f text))
           (when-not (.exists f)
             (throw (ex-info (str "leanfran: the deflean module " m " is not defined; load the namespace that defines it first")
                             {:module m})))
@@ -555,6 +600,12 @@
                                                  (update :opens #(vec (distinct (cons "Clj (Map Set)" %))))))))
 
 
+(defn block-args
+  "The options and the body of the arguments after the name of a block."
+  [args]
+  (if (map? (first args)) [(first args) (rest args)] [{} args]))
+
+
 (defmacro deflean
   "Define the functions of a block of Lean in the current namespace.
 
@@ -571,13 +622,20 @@
   (`ns/block`, or `block` of this namespace) whose definitions the block
   uses, and `:opens`, a vector of Lean namespaces to open. The block becomes
   the Lean module returned by `module-name`, whose definitions are wrapped in a
-  namespace of the same name. Lean checks the whole block, proofs included,
-  when the macro expands; a rejected block stops compilation with Lean's
-  messages, located in this file. With `require = \"proved\"` in the
-  `[check]` table of `leanfran.toml`, so does a block with an unproved theorem."
+  namespace of the same name.
+
+  The macro expands to the code that `leanfran --lang clojure sync` generated
+  for the block. For a block without such code, or with that of another
+  source, Lean checks the whole block, proofs included, when the macro expands;
+  a rejected block stops compilation with Lean's messages, located in this
+  file. With `require = \"proved\"` in the `[check]` table of `leanfran.toml`,
+  so does a block with an unproved theorem."
   [block & args]
-  (let [[opts body] (if (map? (first args)) [(first args) (rest args)] [{} args])
+  (let [[opts body] (block-args args)
         {:keys [source modules parts]} (render *ns* block body true)
+        opts (update (options *ns* opts body) :imports #(vec (distinct (concat % modules))))
+        text (generated (ns-name *ns*) block opts source)
         where (assoc (select-keys (meta &form) [:line :column]) :file *file* :parts parts)]
-    `(do ~@(expand (ns-name *ns*) block (update (options *ns* opts body) :imports #(vec (distinct (concat % modules))))
-                   source where))))
+    `(do ~@(if text
+             (read-forms text)
+             (expand (ns-name *ns*) block opts source where)))))

@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "",
+      "blocks": [
+        {
+          "name": "todo.model/model",
+          "source": "src/todo/model.clj",
+          "hash": "aa24b6adf1fa445d12b89b59fcef90878111fee4f37a5267209dc866c449d879",
+          "files": ["src/todo/model/_lean/model.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}
