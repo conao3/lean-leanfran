@@ -426,6 +426,7 @@ pub fn read_lock(c: &Crate) -> Result<Lock, Error> {
 pub fn update_lock(c: &Crate, functions: Vec<Function>) -> Result<(), Error> {
     let flock = c.project.create_flock()?;
     flock.lock()?;
+    c.project.ignore_flock()?;
     let path = c.project.lock_path();
     let mut lock = Lock::read(&path).map_err(Error::content)?;
     lock.replace(&c.project, functions);

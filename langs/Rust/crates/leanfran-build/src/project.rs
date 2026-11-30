@@ -90,11 +90,16 @@ impl Project {
     pub fn create_flock(&self) -> Result<fs::File, Error> {
         let dir = self.root.join(".leanfran");
         fs::create_dir_all(&dir)?;
-        ignore(&self.root, &["/lock"])?;
         Ok(fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(dir.join("lock"))?)
+    }
+
+    /// Adds the line of `.leanfran/lock` to `.leanfran/.gitignore` of the project, which other
+    /// commands write while they hold the `flock`.
+    pub fn ignore_flock(&self) -> Result<(), Error> {
+        ignore(&self.root, &["/lock"])
     }
 
     /// `true` when the crate is a package of `cargo package`, which may leave `lean/` out.
