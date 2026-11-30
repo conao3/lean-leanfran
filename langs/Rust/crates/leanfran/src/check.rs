@@ -160,9 +160,9 @@ pub fn run<S: Strategy>(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn search<'a, S: Strategy>(
+fn search<S: Strategy>(
     id: &str,
-    label: &'a str,
+    label: &str,
     runs: u32,
     seed: u64,
     strategy: S,
