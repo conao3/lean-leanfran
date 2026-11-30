@@ -1,14 +1,14 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import { model } from "leanfran/verify"
 import * as z from "zod"
 import * as spec from "./_lean/account.ts"
 
-export const Account = z.object({
+export const Account: z.ZodObject<{ owner: z.ZodString; balance: z.ZodNumber }> = z.object({
   owner: z.string().min(1),
   balance: z.number().int().min(0).max(1_000_000),
 })
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "spec",
   String.raw`
 def inLimits (_a : Account) (_n : Int) (r : Int) : Bool := 0 ≤ r && r ≤ 1000000

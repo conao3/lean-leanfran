@@ -1,8 +1,8 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import { model } from "leanfran/verify"
 import * as spec from "./_lean/search.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "spec",
   String.raw`
 def sorted (xs : List Int) : Bool := decide (xs.Pairwise (· ≤ ·))

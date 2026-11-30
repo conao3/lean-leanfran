@@ -1,10 +1,10 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import type { Nat } from "leanfran/schema"
 import { model } from "leanfran/verify"
 import * as spec from "./_lean/stock.ts"
 import type { Item, Kind } from "./_lean/stock.ts"
 
-export const block = lean(
+export const block: LeanBlock = lean(
   "spec",
   String.raw`
 inductive Kind where

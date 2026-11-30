@@ -1,8 +1,8 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import * as report from "./_lean/report.ts"
 import "./geometry.ts"
 
-export const reportBlock = lean(
+export const reportBlock: LeanBlock = lean(
   "report",
   String.raw`
 def describe (w h : Nat) : String := s!"{w}x{h} has area {(Box.mk w h).area}"

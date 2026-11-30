@@ -1,9 +1,9 @@
-import { lean } from "leanfran"
+import { lean, type LeanBlock } from "leanfran"
 import { model } from "leanfran/verify"
 import * as more from "./_lean/more.ts"
 import type { Color, Point, Shape } from "./_lean/more.ts"
 
-export const moreBlock = lean(
+export const moreBlock: LeanBlock = lean(
   "more",
   String.raw`
 structure Point where
