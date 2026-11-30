@@ -402,7 +402,7 @@ theorem max_u32.proof.refines : max_u32.obligation.refines := by
 $ cargo leanfran init        # lean/ requiring Aeneas; fetches Mathlib's build cache
 $ cargo leanfran extract     # Charon + Aeneas → lean/LeanRustGen/Model/, obligations, lockfile
 $ cargo leanfran check       # lake build, then the state of every obligation
-crate::max_u32 [bound]: sorry
+crate::max_u32 [bound]: missing
 crate::max_u32 [refines]: proved
 $ cargo test                  # proptest of each spec against the function
 ```
