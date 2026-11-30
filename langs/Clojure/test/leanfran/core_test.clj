@@ -369,7 +369,7 @@
                (expand "theorem later : 1 + 1 = 2 := by sorry\ntheorem uses : 1 + 1 = 2 := later"))))
     (t/testing "sorry in a definition and an example"
       (let [message (expand "def f : Nat := sorry\nexample : 1 = 1 := by sorry")]
-        (t/is (re-find #"error: \([^)]*Lean 1:4\) declaration uses .?sorry" message))
+        (t/is (re-find #"error: \([^)]*Lean 1:4\) f: sorry" message))
         (t/is (re-find #"error: \([^)]*Lean 2:0\) declaration uses .?sorry" message))))
     (t/testing "the theorems of a used block belong to that block, a theorem that rests on them does not"
       (spit toml "")
@@ -378,9 +378,12 @@
       (let [opts (in-project dir #(lean/options (the-ns 'leanfran.core-test) '{:uses [used]} []))]
         (t/is (seq? (first (expansion dir 'proofs opts "def four : Nat := two + two"))))
         (t/is (re-find #"Lean 1:8\) rests: sorry" (expansion dir 'proofs opts "theorem rests : two = 2 := later")))))
-    (t/testing "without the setting, sorry is a warning again"
+    (t/testing "without the setting, sorry is a warning again, and the code stops where it runs"
       (spit toml "[check]\n")
-      (t/is (seq? (first (expand sorry-src)))))))
+      (t/is (seq? (first (expand sorry-src))))
+      (t/is (seq? (first (expand "def f (n : UInt32) : UInt32 := if n = 0 then 1 else sorry"))))
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"executed 'sorry'"
+              ((requiring-resolve 'leanfran.runtime/lean_sorry) 0))))))
 
 
 (t/deftest the-require-tables-add-packages

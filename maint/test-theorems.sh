@@ -92,6 +92,12 @@ $block [rests]: sorry
 $block [unfinished]: sorry
 $block [unwritten]: sorry"
 
+others() { sed -n '/^    "[a-z]*": {$/,/^    }/p' "$1" | awk -v own="    \"$lang\": {" '/^    "/ { keep = $0 != own } keep' | sed 's/^    },$/    }/'; }
+cp "$root/langs/Go/samples/verified-clamp/leanfran.lock" leanfran.lock
+if [[ $lang == go ]]; then cp "$root/langs/PHP/samples/verified-clamp/leanfran.lock" leanfran.lock; fi
+others leanfran.lock >others
+[[ -s others ]] || fail 'the lock has no other language'
+
 write "$proved"
 expect 0 sync
 expect 0 status
@@ -151,4 +157,5 @@ printf '\n[check]\nrequire = "proved"\n' >>leanfran.toml
 expect 1 check
 rows "$expected" 'check with [check] require'
 expect 1 status
+others leanfran.lock | cmp - others || fail 'the section of another language changed'
 echo "test-theorems.sh: $lang passed"
