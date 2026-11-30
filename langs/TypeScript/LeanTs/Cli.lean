@@ -72,7 +72,7 @@ def bridges (decls : Array IR.Decl) : MarshalM (Array Bridge) := decls.mapM fun 
   if sig.io then throwError "{d.name}: a TypeScript extern cannot be an IO action"
   return { decl := d, sig, target }
 
-def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : CoreM Summary := do
+def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : CoreM (CoreM Summary) := do
   let env ← getEnv
   let settings := job.data.settings
   let file? := match job.output? with
@@ -102,28 +102,30 @@ def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (j
   let (inline, imports) := match companion? with
     | some c => ("", s!"import \"./{c.fileName.getD ""}\"\n" ++ pub.imports)
     | none => (reg, pub.imports)
-  let mut files ← job.write (header o.runtimePath job.module imports (inline ++ body) ++ inline ++ body)
-  if let some c := companion? then
-    IO.FS.writeFile c (firstLine job.module ++ s!"import * as L from \"{o.runtimePath}\"\n\n{reg}")
-    files := files.push c.toString
-  if let some (group, file) := group? then
-    groups.modify fun all => all.insert group (state.byType.fold (fun types ty desc =>
-      match desc with
-      | .named ident => types.insert ty (file, ident)
-      | _ => types) (all.getD group {}))
-  let names (entries : Array (Name × String)) := Json.arr (entries.map fun (lean, name) =>
-    Json.mkObj [("lean", toString lean), ("name", name)])
-  return {
-    module := job.module.toString, files
-    functions := r.functions.map fun (lean, name) => {lean := lean.toString, name}
-    externs := r.externs
-    skipped := col.skipped.map fun s => {name := s.name.toString, reason := s.reason}
-    data := Json.mkObj [("public", names (col.publics.map fun f => (f.lean, f.dotted))),
-      ("types", names (pub.types.map fun t => (t.lean, t.ident)))] }
+  return do
+    let mut files ← job.write (header o.runtimePath job.module imports (inline ++ body) ++ inline ++ body)
+    if let some c := companion? then
+      IO.FS.writeFile c (firstLine job.module ++ s!"import * as L from \"{o.runtimePath}\"\n\n{reg}")
+      files := files.push c.toString
+    if let some (group, file) := group? then
+      groups.modify fun all => all.insert group (state.byType.fold (fun types ty desc =>
+        match desc with
+        | .named ident => types.insert ty (file, ident)
+        | _ => types) (all.getD group {}))
+    let names (entries : Array (Name × String)) := Json.arr (entries.map fun (lean, name) =>
+      Json.mkObj [("lean", toString lean), ("name", name)])
+    return {
+      module := job.module.toString, files
+      functions := r.functions.map fun (lean, name) => {lean := lean.toString, name}
+      externs := r.externs
+      skipped := col.skipped.map fun s => {name := s.name.toString, reason := s.reason}
+      data := Json.mkObj [("public", names (col.publics.map fun f => (f.lean, f.dotted))),
+        ("types", names (pub.types.map fun t => (t.lean, t.ident)))] }
 
 def emit (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : CoreM Summary := do
-  try generate o groups job
-  catch e => return .failure job.module Leanfran.Cli.Exit.content (← e.toMessageData.toString)
+  let write ← try generate o groups job
+    catch e => pure (return .failure job.module Leanfran.Cli.Exit.content (← e.toMessageData.toString))
+  write
 
 def tagKey (key text : String) : Except String String :=
   if isJsIdent text then pure text else throw s!"'{key}' must be a JavaScript identifier, got '{text}'"

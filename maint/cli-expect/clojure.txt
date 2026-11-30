@@ -35,4 +35,5 @@ leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_file": "a", "path": "p"}, {"output_file": "a", "path": "p"}]
 leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_file": "a", "path": "p"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'path' is required	[{"module": "A", "output_file": "a"}]
+leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_file": "/dev/null/out", "path": "app.core"}]
 leanfran	module generate --module-name Missing --clojure-namespace missing	stderr	254	leanfran: no .olean for Missing in the search path
