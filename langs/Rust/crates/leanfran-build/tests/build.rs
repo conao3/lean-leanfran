@@ -16,6 +16,7 @@ fn block(name: &str, source: &str, uses: Vec<Vec<String>>) -> Block {
         uses,
         source: source.into(),
         line: 3,
+        column: 1,
     }
 }
 

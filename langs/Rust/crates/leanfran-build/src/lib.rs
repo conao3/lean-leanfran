@@ -166,6 +166,8 @@ pub struct Block {
     pub source: String,
     /// Line of the Rust file where the source literal starts.
     pub line: usize,
+    /// Column of that line where the text of the literal starts, after its opening quote.
+    pub column: usize,
 }
 
 impl Block {
@@ -204,6 +206,7 @@ pub struct Builder {
     manifest_dir: PathBuf,
     out_dir: PathBuf,
     crate_name: String,
+    prefix: String,
 }
 
 impl Default for Builder {
@@ -228,6 +231,7 @@ impl Builder {
             out_dir: env_required("OUT_DIR"),
             crate_name: std::env::var("CARGO_PKG_NAME")
                 .expect("leanfran: CARGO_PKG_NAME is not set"),
+            prefix: String::new(),
         }
     }
 
@@ -241,7 +245,14 @@ impl Builder {
             manifest_dir: manifest_dir.into(),
             out_dir: out_dir.into(),
             crate_name: crate_name.into(),
+            prefix: String::new(),
         }
+    }
+
+    /// The builder with `prefix` (`crates/a/`) before the files of the crate in its errors.
+    pub fn with_prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.prefix = prefix.into();
+        self
     }
 
     pub fn crate_ident(&self) -> String {
@@ -422,7 +433,8 @@ impl Builder {
             let ast = syn::parse_file(&text).map_err(|e| {
                 let at = e.span().start();
                 Error::diagnostics(format!(
-                    "{rel}:{}:{}: error: cannot parse the file: {e}",
+                    "{}{rel}:{}:{}: error: cannot parse the file: {e}",
+                    self.prefix,
                     at.line,
                     at.column + 1
                 ))
@@ -503,6 +515,7 @@ impl Builder {
             let module = file_module(rel);
             let mut v = Scanner {
                 file: rel.to_owned(),
+                prefix: self.prefix.clone(),
                 hash: file_hash(rel),
                 module: module.clone(),
                 blocks: Vec::new(),
@@ -522,10 +535,11 @@ impl Builder {
         for b in &blocks {
             if let Some(o) = seen.insert(b.path.clone(), b) {
                 return Err(Error::content(format!(
-                    "two lean! blocks define {} ({} and {})",
+                    "two lean! blocks define {} ({prefix}{} and {prefix}{})",
                     module_path_string(&b.path),
                     o.file,
-                    b.file
+                    b.file,
+                    prefix = self.prefix
                 )));
             }
         }
@@ -580,7 +594,12 @@ impl Builder {
     /// Cache keys including local Lean sources for blocks importing modules from `lean/`.
     pub fn block_keys(&self, blocks: &[Block], extra: &str) -> Result<Vec<String>, Error> {
         if blocks.iter().all(|b| b.imports.is_empty()) {
-            return cache_keys(&self.crate_name, blocks, extra);
+            let inputs = CacheInputs {
+                extra,
+                fingerprints: &[],
+                prefix: &self.prefix,
+            };
+            return cache_keys_with_inputs(&self.crate_name, blocks, inputs);
         }
         let lean = self.lean_dir();
         self.block_keys_with_local(
@@ -607,6 +626,7 @@ impl Builder {
             CacheInputs {
                 extra,
                 fingerprints: &fingerprints,
+                prefix: &self.prefix,
             },
         )
     }
@@ -745,21 +765,10 @@ impl Builder {
         let jobs: Vec<serde_json::Value> = missing
             .iter()
             .map(|&i| {
-                let used: BTreeMap<String, String> = used_closure(i, blocks, &by_path)
-                    .into_iter()
-                    .map(|u| (u.name.clone(), module_path_string(&u.path)))
-                    .collect();
-                let type_modules: Vec<serde_json::Value> = used
-                    .into_iter()
-                    .map(|(ns, path)| serde_json::json!({ "namespace": ns, "target": path }))
-                    .collect();
-                serde_json::json!({
-                    "module": blocks[i].lean_module(&crate_ident),
-                    "namespace": blocks[i].name,
-                    "type_modules": type_modules,
-                    "model_namespace": crate_ident,
-                    "output_file": tmp.join(format!("{}.rs", keys[i])).to_string_lossy(),
-                })
+                let mut job = job(i, blocks, &crate_ident);
+                job["module"] = blocks[i].lean_module(&crate_ident).into();
+                job["output_file"] = tmp.join(format!("{}.rs", keys[i])).to_string_lossy().into();
+                job
             })
             .collect();
         let batch = tmp.join("batch.json");
@@ -831,6 +840,7 @@ impl Builder {
 
 struct Scanner {
     file: String,
+    prefix: String,
     hash: String,
     module: Vec<String>,
     blocks: Vec<Block>,
@@ -876,12 +886,14 @@ impl<'ast> Visit<'ast> for Scanner {
                     uses,
                     source: b.source.value(),
                     line: b.source.span().start().line,
+                    column: b.source.span().start().column + opening(&b.source) + 1,
                 });
             }
             Err(e) => {
                 let at = e.span().start();
                 self.error.get_or_insert(Error::diagnostics(format!(
-                    "{}:{}:{}: error: invalid lean! block: {e}",
+                    "{}{}:{}:{}: error: invalid lean! block: {e}",
+                    self.prefix,
                     self.file,
                     at.line,
                     at.column + 1
@@ -889,6 +901,12 @@ impl<'ast> Visit<'ast> for Scanner {
             }
         }
     }
+}
+
+/// The length of the opening quote of a literal (`r#"`).
+fn opening(source: &syn::LitStr) -> usize {
+    let text = source.token().to_string();
+    text.find('"').map_or(0, |i| i + 1)
 }
 
 fn resolve_path(module: &[String], p: &syn::Path) -> Vec<String> {
@@ -933,6 +951,25 @@ fn used_closure<'a>(
     out
 }
 
+/// The keys of the job of `blocks[i]` for `leanfran --lang rust module generate` besides `module`
+/// and `output_file`.
+pub fn job(i: usize, blocks: &[Block], crate_ident: &str) -> serde_json::Value {
+    let by_path = blocks.iter().map(|b| (b.path.as_slice(), b)).collect();
+    let used: BTreeMap<String, String> = used_closure(i, blocks, &by_path)
+        .into_iter()
+        .map(|u| (u.name.clone(), module_path_string(&u.path)))
+        .collect();
+    let type_modules: Vec<serde_json::Value> = used
+        .into_iter()
+        .map(|(ns, path)| serde_json::json!({ "namespace": ns, "target": path }))
+        .collect();
+    serde_json::json!({
+        "namespace": blocks[i].name,
+        "type_modules": type_modules,
+        "model_namespace": crate_ident,
+    })
+}
+
 pub fn module_path_string(path: &[String]) -> String {
     let mut s = String::from("crate");
     for p in path {
@@ -952,6 +989,7 @@ pub fn cache_keys(crate_name: &str, blocks: &[Block], extra: &str) -> Result<Vec
         CacheInputs {
             extra,
             fingerprints: &[],
+            prefix: "",
         },
     )
 }
@@ -960,6 +998,8 @@ pub fn cache_keys(crate_name: &str, blocks: &[Block], extra: &str) -> Result<Vec
 struct CacheInputs<'a> {
     extra: &'a str,
     fingerprints: &'a [Option<&'a str>],
+    /// [`Builder::with_prefix`].
+    prefix: &'a str,
 }
 
 fn cache_keys_with_inputs(
@@ -1012,7 +1052,8 @@ fn cache_keys_with_inputs(
         for u in &b.uses {
             let Some(&j) = index.get(u.as_slice()) else {
                 return Err(Error::content(format!(
-                    "{}: `uses` names {}, which is not a lean! block of this crate",
+                    "{}{}: `uses` names {}, which is not a lean! block of this crate",
+                    inputs.prefix,
                     b.file,
                     module_path_string(u)
                 )));
@@ -1039,25 +1080,47 @@ fn cache_keys_with_inputs(
         .collect()
 }
 
+/// The Lean file of a block.
+pub struct LeanFile {
+    /// The lines before the source.
+    pub prelude: String,
+    /// The source without the common indentation.
+    pub text: String,
+    /// The line after the source.
+    pub postlude: String,
+    /// The indentation removed from the source.
+    pub indent: usize,
+}
+
 /// The Lean file of a block, the number of lines before the source and the indentation
 /// removed from the source.
 pub fn lean_source(b: &Block, used: &[&Block], crate_ident: &str) -> (String, usize, usize) {
-    let mut text = String::new();
+    let f = lean_file(b, used, crate_ident);
+    let header = f.prelude.lines().count();
+    (
+        format!("{}{}{}", f.prelude, f.text, f.postlude),
+        header,
+        f.indent,
+    )
+}
+
+/// The Lean file of a block that uses the blocks `used`.
+pub fn lean_file(b: &Block, used: &[&Block], crate_ident: &str) -> LeanFile {
+    let mut prelude = String::new();
     for imp in &b.imports {
-        text.push_str(&format!("import {imp}\n"));
+        prelude.push_str(&format!("import {imp}\n"));
     }
     if b.uses_instances() {
-        text.push_str(&format!("import {INSTANCES_MODULE}\n"));
+        prelude.push_str(&format!("import {INSTANCES_MODULE}\n"));
     }
     for u in used {
-        text.push_str(&format!("import {}\n", u.lean_module(crate_ident)));
+        prelude.push_str(&format!("import {}\n", u.lean_module(crate_ident)));
     }
     if !used.is_empty() {
         let names: Vec<&str> = used.iter().map(|u| u.name.as_str()).collect();
-        text.push_str(&format!("open {}\n", names.join(" ")));
+        prelude.push_str(&format!("open {}\n", names.join(" ")));
     }
-    text.push_str(&format!("namespace {}\n", b.name));
-    let header = text.lines().count();
+    prelude.push_str(&format!("namespace {}\n", b.name));
     let indent = b
         .source
         .lines()
@@ -1065,6 +1128,7 @@ pub fn lean_source(b: &Block, used: &[&Block], crate_ident: &str) -> (String, us
         .map(|l| l.len() - l.trim_start().len())
         .min()
         .unwrap_or(0);
+    let mut text = String::new();
     for line in b.source.lines() {
         if line.trim().is_empty() {
             text.push('\n');
@@ -1073,8 +1137,12 @@ pub fn lean_source(b: &Block, used: &[&Block], crate_ident: &str) -> (String, us
             text.push('\n');
         }
     }
-    text.push_str(&format!("end {}\n", b.name));
-    (text, header, indent)
+    LeanFile {
+        prelude,
+        text,
+        postlude: format!("end {}\n", b.name),
+        indent,
+    }
 }
 
 /// The diagnostics of a `lake build` log, with the positions of the Lean files of the blocks

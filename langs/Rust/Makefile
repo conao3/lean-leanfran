@@ -21,6 +21,7 @@ test: leanfran
 	cargo nextest run -p leanfran -p leanfran-runtime -p leanfran-build -p cargo-leanfran -p leanfran-embed-test -p leanfran-verify-test -p leanfran-wasm-test
 	cargo test -q --doc -p leanfran-runtime
 	tests/embed/test.sh
+	tests/embed/sync.sh
 	tests/project/test.sh
 
 test-generate: leanfran
@@ -29,7 +30,8 @@ test-generate: leanfran
 check-samples: leanfran
 	$(MAKE) -C samples test
 
-check-cli:
+check-cli: leanfran
+	../../maint/test-host.sh "$(LEANFRAN_CLI)" rust
 
 format:
 	treefmt

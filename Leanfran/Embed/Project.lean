@@ -52,7 +52,7 @@ def settings (backend : Backend) (root : FilePath) : IO (Except Failure Settings
 
 def stateDir (root : FilePath) : FilePath := root / ".leanfran"
 
-def prepare (ctx : Context) : IO (Except Failure Unit) := do
+def prepare (backend : Backend) (ctx : Context) : IO (Except Failure Unit) := do
   if let .error failure ← checkDirectory ctx.root ctx.workspace then return .error failure
   let dir := stateDir ctx.root
   IO.FS.createDirAll dir
@@ -61,7 +61,7 @@ def prepare (ctx : Context) : IO (Except Failure Unit) := do
     | .ok text => pure text
     | .error _ => pure ""
   let lines := current.splitOn "\n" |>.map (·.trimAscii.toString)
-  let missing := #["/lock", s!"/{ctx.lang}/"].filter (!lines.contains ·)
+  let missing := (#["/lock"] ++ backend.ignored).filter (!lines.contains ·)
   unless missing.isEmpty do
     let base := if current.isEmpty || current.endsWith "\n" then current else current ++ "\n"
     IO.FS.writeFile ignore (base ++ String.join (missing.toList.map (· ++ "\n")))

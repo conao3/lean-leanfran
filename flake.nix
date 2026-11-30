@@ -141,6 +141,7 @@
                   ./Leanfran
                   ./langs/Rust/LeanRust.lean
                   ./langs/Rust/LeanRust
+                  ./langs/Rust/crates/leanfran-build/lean
                   ./langs/Python/LeanPython.lean
                   ./langs/Python/LeanPython
                   ./langs/Python/src/leanfran/lean/LeanPythonLib

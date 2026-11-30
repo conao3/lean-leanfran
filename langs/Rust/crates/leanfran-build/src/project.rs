@@ -124,7 +124,8 @@ impl Project {
                 .is_some_and(|rest| rest.starts_with('/'))
     }
 
-    fn check_moved(&self, dir: &Path) -> Result<(), Error> {
+    /// Rejects the settings in the `Cargo.toml` of the crate in `dir`.
+    pub fn check_moved(&self, dir: &Path) -> Result<(), Error> {
         let Ok(text) = fs::read_to_string(dir.join("Cargo.toml")) else {
             return Ok(());
         };
