@@ -1,5 +1,5 @@
-import LeanC.ClangAst
 import LeanC.Desc
+import LeanC.Verify.Flags
 
 open Lean System
 open LeanC.ClangAst
@@ -95,6 +95,8 @@ structure Env where
   enumerators : Std.HashMap String Int := {}
   variants : Std.HashMap String Variant := {}
   names : Std.HashMap String String := {}
+  typedefs : Std.HashMap String String := {}
+  flags : Flags := {}
   functions : Std.HashMap String Function := {}
   defined : Std.HashSet String := {}
   deriving Inhabited
@@ -124,7 +126,7 @@ def Env.resolve (env : Env) (qual : String) (desugared : String := "") : Option 
   if qual.contains "volatile" || desugared.contains "volatile" then none
   let names := [strip qual] ++ (if desugared.isEmpty then [] else [strip desugared])
   names.findSome? fun name =>
-    sugarTypes.lookup name <|> (env.names[name]? >>= fun id =>
+    ((standardType env.typedefs name).bind fun n => sugarTypes.lookup n) <|> (env.names[name]? >>= fun id =>
       if env.records.contains id then some (Ty.record id)
       else if env.variants.contains id then some (Ty.variant id)
       else env.enums[id]?.map fun e => if e.lean.isEmpty then e.underlying else Ty.enum id)
@@ -153,8 +155,8 @@ private partial def Env.leaves (env : Env) : Ty → Option (Array Ty)
 
 def Env.mayOverlap (env : Env) (a b : Ty) : Bool :=
   let char : Ty → Bool := fun | .int _ _ 8 => true | _ => false
-  char a || char b || match env.leaves a, env.leaves b with
-    | some xs, some ys => xs.any ys.contains
+  env.flags.overlap || match env.leaves a, env.leaves b with
+    | some xs, some ys => xs.any char || ys.any char || xs.any ys.contains
     | _, _ => true
 
 private def boundaryOf (env : Env) (qual : String) (ty : Ty) : String :=
@@ -173,10 +175,16 @@ private def annotations (node : Node) (kind : String) : Array (Array String) :=
     guard (args[0]? == some kind)
     return args.extract 1 args.size
 
-private def tagId (node : Node) : Option String := do
-  let info ← node.get? "ownedTagDecl" <|> node.get? "decl"
-  guard ((info.getObjValAs? String "kind").toOption |>.any (["RecordDecl", "EnumDecl"].contains ·))
-  (info.getObjValAs? String "id").toOption
+private def mayAlias (node : Node) : Bool :=
+  node.children.any (·.kind == "MayAliasAttr")
+
+private partial def namedTag (aliasing : Std.HashSet String) (type : Node) : Option String := do
+  let decl := (type.get? "decl").bind fun decl => (decl.getObjValAs? String "id").toOption
+  if ["RecordType", "EnumType"].contains type.kind then decl
+  else
+    guard (["ElaboratedType", "TypedefType", "QualType", "ParenType", "AttributedType"].contains type.kind)
+    guard !(type.kind == "TypedefType" && decl.any aliasing.contains)
+    namedTag aliasing (← type.children[0]?)
 
 private def leanPath (name : String) : String :=
   if name.contains '«' then name else ".".intercalate ((name.splitOn ".").map leanIdent)
@@ -184,16 +192,25 @@ private def leanPath (name : String) : String :=
 private def leanName (node : Node) : Option String :=
   (annotations node "lean")[0]? >>= (·[0]?)
 
-private def readEnum (node : Node) : Option Enum := do
-  let constants := node.children.filter (·.kind == "EnumConstantDecl")
+private partial def constantValue (node : Node) : Option Int :=
+  match node.kind with
+  | "ConstantExpr" => (node.string "value").toInt?
+  | "ImplicitCastExpr" | "ParenExpr" => node.children[0]? >>= constantValue
+  | _ => none
+
+private def enumeratorValues (constants : Array Node) : Option (Array Int) := do
   let mut values := #[]
   let mut next : Int := 0
   for c in constants do
-    let value ← match c.children.find? (·.kind == "ConstantExpr") with
-      | some init => (init.string "value").toInt?
+    let value ← match c.children.find? (!·.kind.endsWith "Attr") with
+      | some init => constantValue init
       | none => some next
     values := values.push value
     next := value + 1
+  return values
+
+private def readEnum (node : Node) (values : Array Int) (constants : Array Node) : Option Enum := do
+  guard ((node.get? "fixedUnderlyingType").isNone && !mayAlias node && !node.children.any (·.kind == "PackedAttr"))
   let underlying ← if values.all (fun v => 0 ≤ v ∧ v < 2 ^ 32) then some (intTy "UInt32")
     else if values.all (fun v => -(2 ^ 31) ≤ v ∧ v < 2 ^ 31) then some (intTy "Int32") else none
   let lean := (leanName node).map leanPath |>.getD ""
@@ -202,26 +219,29 @@ private def readEnum (node : Node) : Option Enum := do
     guard (ctors.size == constants.size && values == (Array.range values.size).map Int.ofNat)
   return {lean, ctors, count := constants.size, underlying}
 
-def readRecords (nodes : Array Node) : Env := Id.run do
-  let mut env : Env := {}
+def readRecords (nodes : Array Node) (flags : Flags) : Env := Id.run do
+  let mut env : Env := {flags, typedefs := typedefs nodes}
   for node in nodes do
     if node.kind != "EnumDecl" then continue
-    let some info := readEnum node | continue
+    let constants := node.children.filter (·.kind == "EnumConstantDecl")
+    let some values := enumeratorValues constants | continue
+    for (c, value) in constants.zip values do
+      env := {env with enumerators := env.enumerators.insert (c.string "id") value}
+    if flags.layout.isSome then continue
+    let some info := readEnum node values constants | continue
     let id := node.string "id"
     let tag := node.string "name"
     unless tag.isEmpty do env := {env with names := env.names.insert s!"enum {tag}" id}
     env := {env with enums := env.enums.insert id info}
-    let mut next : Int := 0
-    for c in node.children.filter (·.kind == "EnumConstantDecl") do
-      let value := ((c.children.find? (·.kind == "ConstantExpr")).bind fun (e : Node) => (e.string "value").toInt?).getD next
-      env := {env with enumerators := env.enumerators.insert (c.string "id") value}
-      next := value + 1
   let mut tagged : Array (String × Node × String) := #[]
   let mut variants : Array (String × Node) := #[]
   let mut structs : Std.HashMap String Node := {}
   for node in nodes do
     if node.kind != "RecordDecl" || (node.get? "completeDefinition") != some (.bool true) ||
         node.string "tagUsed" != "struct" then continue
+    if flags.layout.isSome || mayAlias node then continue
+    let packed := node.children.any fun c => ["PackedAttr", "MaxFieldAlignmentAttr"].contains c.kind
+    if (leanName node).isSome && packed then continue
     let id := node.string "id"
     let tag := node.string "name"
     structs := structs.insert id node
@@ -236,11 +256,13 @@ def readRecords (nodes : Array Node) : Env := Id.run do
     else if (annotations node "struct").size == 1 then
       tagged := tagged.push (id, node, if cIdentifier tag then leanIdent tag else "")
   let mut aliases : Std.HashMap String (Array String) := {}
+  let aliasing : Std.HashSet String := nodes.foldl (init := {}) fun ids node =>
+    if node.kind == "TypedefDecl" && mayAlias node then ids.insert (node.string "id") else ids
   for node in nodes do
-    if node.kind != "TypedefDecl" then continue
+    if node.kind != "TypedefDecl" || mayAlias node then continue
     let byTag := env.names[strip node.typeName]?
-    let some id := byTag <|> (node.walk.filterMap tagId).findSome? fun id =>
-      if tagged.any (·.1 == id) || env.enums.contains id || structs.contains id then some id else none | continue
+    let some id := byTag <|> (node.children[0]? >>= namedTag aliasing).filter fun id =>
+      tagged.any (·.1 == id) || env.enums.contains id || structs.contains id | continue
     let name := node.string "name"
     env := {env with names := env.names.insert name id}
     aliases := aliases.insert id ((aliases[id]?.getD #[]).push name)
@@ -340,11 +362,16 @@ private def fresh (base : String) : M String := do
   modify fun s => {s with counter := s.counter + 1}
   return leanIdent s!"{base}#{(← get).counter}"
 
+/-- The names that the translation writes and that a variable with the same name would hide. -/
+private def writtenNames : List String :=
+  ["C", "Id", "Array", "Bool", "Float", "Int", "Int8", "Int16", "Int32", "Int64", "Option", "UInt8", "UInt16", "UInt32",
+    "UInt64", "USize", "Unit"]
+
 private def localName (name : String) : M String := do
   let s ← get
   let mut candidate := name
   let mut i := 0
-  while s.used.contains candidate do
+  while s.used.contains candidate || writtenNames.contains candidate do
     i := i + 1
     candidate := s!"{name}'{i}"
   modify fun s => {s with used := s.used.insert candidate}
@@ -358,9 +385,17 @@ private def child (node : Node) (i : Nat) : M Node := do
   let some c := node.children[i]? | fail node s!"malformed {node.kind}"
   return c
 
+private def unsupported (node : Node) (what qual : String) : M α := do
+  let env ← read
+  let canonical := env.typedefs[strip qual]?.getD (strip qual)
+  let reason := match env.flags.layout with
+    | some reason => if canonical.startsWith "enum " || canonical.startsWith "struct " then s!": {reason}" else ""
+    | none => ""
+  fail node s!"unsupported {what} '{qual}'{reason}"
+
 private def resolve (node : Node) (qual : String) (desugared : String := "") : M Ty := do
   if strip qual == "lf_status" then return .status
-  let some ty := (← read).resolve qual desugared | fail node s!"unsupported type '{qual}'"
+  let some ty := (← read).resolve qual desugared | unsupported node "type" qual
   if ty == .unit then fail node "unsupported type 'void'"
   return ty
 
@@ -384,7 +419,7 @@ private def castCode (node : Node) (code : Code) (to : Ty) : M Code := do
   | .bool, .int .. =>
     return {code with text := s!"(C.cast {code.text} : {target})", ty := to, bool := some code.text, literal := none}
   | .int .., .bool | .double, .bool =>
-    let literal := code.literal.map fun value => if value == 0 then "false" else "true"
+    let literal := code.literal.map fun value => if value == 0 then "Bool.false" else "Bool.true"
     let text := (code.bool <|> literal).getD s!"(C.cast {code.text} : Bool)"
     return {code with text, ty := .bool, bool := some text, literal := none}
   | .int .., .double | .bool, .double =>
@@ -410,14 +445,6 @@ private def boolOf (node : Node) (code : Code) : M String := do
 private def condition (node : Node) (code : Code) : M String := do
   if let some prop := code.prop then return prop
   boolOf node code
-
-private partial def literalValue (node : Node) : Option Int :=
-  match node.kind with
-  | "IntegerLiteral" => (node.string "value").toNat?.map Int.ofNat
-  | "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" => node.children[0]? >>= literalValue
-  | "UnaryOperator" =>
-    if node.string "opcode" == "-" then (node.children[0]? >>= literalValue).map (- ·) else none
-  | _ => none
 
 private def boundaryIn (code : String) (boundary : String) (ty : Ty) : M String := do
   if boundary == (← leanOf ty) then return code
@@ -456,6 +483,32 @@ private def statusName (node : Node) : Option String := do
 private def isStatus (node : Node) : Bool :=
   (statusName node).isSome || strip node.typeName == "lf_status"
 
+private def wrapped (ty : Ty) (value : Int) : Option Int :=
+  match ty with
+  | .int _ true width => some (value.bmod (2 ^ width))
+  | .int _ false width => some (value.emod (2 ^ width))
+  | _ => none
+
+private def integerLiteral (node : Node) : M Nat := do
+  let some value := (node.string "value").toNat? | fail node s!"unsupported integer constant '{node.string "value"}'"
+  if (← read).flags.wideLiterals.contains value then
+    fail node s!"decimal constant {value}, which no signed integer type holds"
+  return value
+
+private partial def labelValue (node : Node) : M Int := do
+  let invalid := fail node "case label that is not an integer constant"
+  let value ← match node.kind with
+    | "IntegerLiteral" => pure (some (Int.ofNat (← integerLiteral node)))
+    | "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" => pure (some (← labelValue (← child node 0)))
+    | "UnaryOperator" =>
+      if node.string "opcode" == "-" then pure (some (-(← labelValue (← child node 0)))) else pure none
+    | "DeclRefExpr" =>
+      let enumerators := (← read).enumerators
+      pure ((referenced node).bind fun (id, _, _) => enumerators[id]?)
+    | _ => pure none
+  let some value := value >>= wrapped (← nodeTy node) | invalid
+  return value
+
 private def arith (node : Node) (op : String) (ty : Ty) (a b : Code) : M Code := do
   let lifted := a.lifts || b.lifts
   let pure' (text : String) : Code := {text, ty, lifts := lifted}
@@ -493,7 +546,8 @@ private partial def expr (node : Node) : M Code := do
   | "ImplicitCastExpr" | "CStyleCastExpr" => cast node
   | "IntegerLiteral" =>
     let ty ← nodeTy node
-    return {text := s!"({node.string "value"} : {← leanOf ty})", ty, literal := (node.string "value").toNat?.map Int.ofNat}
+    let value ← integerLiteral node
+    return {text := s!"({value} : {← leanOf ty})", ty, literal := some (Int.ofNat value)}
   | "FloatingLiteral" =>
     let ty ← nodeTy node
     let value := node.string "value"
@@ -525,7 +579,7 @@ private partial def expr (node : Node) : M Code := do
     let b ← expr (← child node 2)
     let ty ← nodeTy node
     if a.lifts || b.lifts then
-      let text ← lift s!"(if {c} then (do pure {a.text}) else (do pure {b.text}) : C.M {← leanOf ty})"
+      let text ← lift s!"(if {c} then (do Pure.pure {a.text}) else (do Pure.pure {b.text}) : C.M {← leanOf ty})"
       return {text, ty, lifts := true}
     return {text := s!"(if {c} then {a.text} else {b.text})", ty, lifts := cond.lifts}
   | "ArraySubscriptExpr" =>
@@ -558,8 +612,8 @@ private partial def expr (node : Node) : M Code := do
       let args := if field.lean.startsWith "#" then
           String.join (List.replicate (field.lean.drop 1).toString.toNat! "_ ") ++ var
         else s!"({leanIdent field.lean} := {var})"
-      let other := if variant.ctors > 1 then " | _ => throw C.Exc.inactiveMember" else ""
-      let read' ← lift s!"(match {base.text} with | {variant.lean}.{leanIdent info.ctor} {args} .. => pure {var}{other} : C.M {field.boundary})"
+      let other := if variant.ctors > 1 then " | _ => MonadExcept.throw C.Exc.inactiveMember" else ""
+      let read' ← lift s!"(match {base.text} with | {variant.lean}.{leanIdent info.ctor} {args} .. => Pure.pure {var}{other} : C.M {field.boundary})"
       return {text := ← boundaryIn read' field.boundary ty, ty, lifts := true}
     | _ => pure ()
     let .record key := base.ty | fail node "member access on a non-struct value"
@@ -594,7 +648,7 @@ private partial def binary (node : Node) : M Code := do
     let bBool ← boolOf node b
     if b.lifts then
       let fn := if op == "&&" then "C.andThen" else "C.orElse"
-      let text ← lift s!"{fn} {aBool} (fun () => do pure {bBool})"
+      let text ← lift s!"{fn} {aBool} (fun () => do Pure.pure {bBool})"
       return {truth text with lifts := true}
     let bool := if op == "&&" then s!"({aBool} && {bBool})" else s!"({aBool} || {bBool})"
     let prop := match a.prop, b.prop with
@@ -609,7 +663,7 @@ private partial def binary (node : Node) : M Code := do
       let b ← expr sb
       unless a.ty == .status && b.ty == .status do fail node "lf_status compared with an integer"
       let prop := if op == "==" then s!"({a.text} = {b.text})" else s!"({a.text} ≠ {b.text})"
-      return {truth s!"(decide {prop})" (some prop) with lifts := a.lifts || b.lifts}
+      return {truth s!"(Decidable.decide {prop})" (some prop) with lifts := a.lifts || b.lifts}
   let a ← expr (← child node 0)
   let b ← expr (← child node 1)
   if ["<", "<=", ">", ">=", "==", "!="].contains op then
@@ -617,12 +671,12 @@ private partial def binary (node : Node) : M Code := do
     let rel := [("<", "<"), ("<=", "≤"), (">", ">"), (">=", "≥")].lookup op
     if let some rel := rel then
       let prop := s!"({a.text} {rel} {b.text})"
-      return {truth s!"(decide {prop})" (some prop) with lifts}
+      return {truth s!"(Decidable.decide {prop})" (some prop) with lifts}
     if a.ty == .double then
       let bool := if op == "==" then s!"({a.text} == {b.text})" else s!"({a.text} != {b.text})"
       return {truth bool with lifts}
     let prop := if op == "==" then s!"({a.text} = {b.text})" else s!"({a.text} ≠ {b.text})"
-    return {truth s!"(decide {prop})" (some prop) with lifts}
+    return {truth s!"(Decidable.decide {prop})" (some prop) with lifts}
   arith node op (← nodeTy node) a b
 
 private partial def unary (node : Node) : M Code := do
@@ -697,6 +751,10 @@ private partial def call (node : Node) : M Code := do
   let some fn := (← read).functions[name]?
     | fail node (if (← read).defined.contains name then s!"call to unextracted function '{name}'"
         else s!"call to '{name}', which has no definition in this file")
+  if !fn.params.isEmpty && (stripCasts (← child node 0)).typeName.endsWith "()" then
+    fail node s!"call to '{name}' without a prototype"
+  if node.children.size != fn.params.size + 1 then
+    fail node s!"call to '{name}' with {node.children.size - 1} arguments for {fn.params.size} parameters"
   let outCall := (← get).outCall
   modify fun s => {s with outCall := false}
   if let .status .. := fn.result then
@@ -709,6 +767,7 @@ private partial def call (node : Node) : M Code := do
     match param.kind with
     | .value =>
       let arg ← expr argNode
+      unless arg.ty == param.ty do fail argNode s!"argument of another type than parameter '{param.name}' of '{name}'"
       lifts := lifts || arg.lifts
       args := args.push (← boundaryOut arg.text param.boundary param.ty)
     | .array elem boundary length =>
@@ -739,10 +798,10 @@ private partial def call (node : Node) : M Code := do
     let callerOut := (← get).out.any (·.lean == var.lean)
     let stored ← if callerOut then
         match (← get).result with
-        | .status _ b => pure s!"some {← boundaryOut value b ty}"
+        | .status _ b => pure s!"Option.some {← boundaryOut value b ty}"
         | _ => fail node s!"malformed call to '{name}'"
       else pure value
-    emit s!"if let some {v} := {r}.2 then {var.lean} := {stored}"
+    emit s!"if let Option.some {v} := {r}.2 then {var.lean} := {stored}"
     return {text := s!"{r}.1", ty := .status}
 
 end
@@ -774,7 +833,7 @@ private def assignOut (node : Node) (value : Node) : M Bool := do
   unless (← get).locals[id]?.any (·.lean == out.lean) do fail lhs "pointer dereference"
   let v ← castCode value (← expr value) out.ty
   let .status _ boundary := (← get).result | fail lhs "pointer dereference"
-  emit s!"{out.lean} := some {← boundaryOut v.text boundary out.ty}"
+  emit s!"{out.lean} := Option.some {← boundaryOut v.text boundary out.ty}"
   return true
 
 private def update (node : Node) (var : Local) (opTy : Ty) (op : String) (rhs : Code) : M Unit := do
@@ -811,12 +870,21 @@ private partial def alwaysReturns (node : Node) : Bool :=
     | none => false
   | _ => false
 
+private def unknownAttribute (node : Node) (known : List String) : Option Node :=
+  node.children.find? fun c => c.kind.endsWith "Attr" && !known.contains c.kind
+
+private def attributeProblem (attr : Node) (name : String) : String :=
+  s!"attribute '{attr.kind.dropEnd 4}' of '{name}'"
+
+private def localAttributes : List String :=
+  ["AnnotateAttr", "UnusedAttr", "AlignedAttr", "DeprecatedAttr", "UninitializedAttr"]
+
 mutual
 
 private partial def block (nodes : Array Node) : M Unit := do
   let before := (← get).lines.size
   for node in nodes do stmt node
-  if (← get).lines.size == before || (← get).lastLet then emit "pure ()"
+  if (← get).lines.size == before || (← get).lastLet then emit "Pure.pure ()"
 
 private partial def body (node : Node) : M Unit := indented do
   if node.kind == "CompoundStmt" then block node.children else block #[node]
@@ -841,7 +909,8 @@ private partial def stmt (node : Node) : M Unit := do
       let name := decl.string "name"
       unless (decl.string "storageClass").isEmpty do
         fail decl s!"'{decl.string "storageClass"}' local variable '{name}'"
-      let some init := decl.children.find? (·.kind != "AnnotateAttr")
+      if let some attr := unknownAttribute decl localAttributes then fail attr (attributeProblem attr name)
+      let some init := decl.children.find? (!·.kind.endsWith "Attr")
         | fail decl s!"local variable '{name}' without an initializer"
       let id := decl.string "id"
       if let some self := init.walk.find? fun n => (referenced n).any (·.1 == id) then
@@ -879,10 +948,10 @@ private partial def stmt (node : Node) : M Unit := do
   | "DoStmt" =>
     let cond ← child node 1
     let first ← fresh "first"
-    emit s!"let mut {first} := true"
+    emit s!"let mut {first} := Bool.true"
     loop (do
       emit s!"if {first} then"
-      indented (emit s!"{first} := false")
+      indented (emit s!"{first} := Bool.false")
       emit "else"
       indented (emit s!"unless {← condition cond (← topExpr cond)} do break")) (← child node 0)
   | "ForStmt" =>
@@ -893,13 +962,13 @@ private partial def stmt (node : Node) : M Unit := do
     let inc := parts[3]!
     let first ← if inc.kind != "" then
         let first ← fresh "first"
-        emit s!"let mut {first} := true"
+        emit s!"let mut {first} := Bool.true"
         pure (some first)
       else pure none
     loop (do
       if let some first := first then
         emit s!"if {first} then"
-        indented (emit s!"{first} := false")
+        indented (emit s!"{first} := Bool.false")
         emit "else"
         indented (stmt inc)
       if parts[2]!.kind != "" then
@@ -959,6 +1028,7 @@ private partial def switch (node : Node) : M Unit := do
     let mut current := item
     while current.kind == "CaseStmt" || current.kind == "DefaultStmt" do
       if current.kind == "CaseStmt" then
+        if current.children.size != 2 then fail current "case range"
         labels := labels.push (some (← child current 0))
         current ← child current 1
       else
@@ -982,11 +1052,8 @@ private partial def switch (node : Node) : M Unit := do
   for (labels, stmts) in cases do
     let mut tests := #[]
     for label in labels do
-      let env ← read
-      let enumerator := (label.map stripCasts).bind fun n =>
-        (referenced n).bind fun (id, _, _) => env.enumerators[id]?
-      let some value := (label.bind literalValue) <|> enumerator
-        | fail node "case label that is not an integer literal"
+      let some label := label | continue
+      let value ← labelValue label
       tests := tests.push s!"{name} = ({value} : {← leanOf scrutinee.ty})"
     emit s!"{if first then "if" else "else if"} {" ∨ ".intercalate tests.toList} then"
     emitGroup stmts
@@ -1024,6 +1091,21 @@ private def pointee? (qual : String) : Option (String × Bool) :=
   let pointer := if isRestrict then (pointer.dropEnd 8).toString else pointer
   if pointer.endsWith "*" then some ((pointer.dropEnd 1).trimAscii.toString, isRestrict) else none
 
+private def sourceOffset (node : Node) (key : String) : Option Nat := do
+  let range ← node.get? "range"
+  ((← (range.getObjVal? key).toOption).getObjValAs? Nat "offset").toOption
+
+/-- Whether the parameter can have the form `xs[static <length>]`, which clang's AST does not keep: the file has the
+    form, and the parameter comes from a macro or ends after its name. -/
+private def staticArray (flags : Flags) (param : Node) : Bool :=
+  flags.staticArrays && match sourceOffset param "end", (param.get? "loc").bind fun loc =>
+      (loc.getObjValAs? Nat "offset").toOption with
+    | some last, some name => last != name
+    | _, _ => true
+
+private def paramAttributes : List String :=
+  ["AnnotateAttr", "UnusedAttr", "DeprecatedAttr", "NonNullAttr", "NoEscapeAttr"]
+
 private def signature (node : Node) : M Signature := do
   if (node.get? "variadic") == some (.bool true) then fail node "variadic function"
   if node.typeName.contains "(*" then fail node "function pointer type"
@@ -1033,13 +1115,14 @@ private def signature (node : Node) : M Signature := do
   let mut result : Result := .value .unit "Unit"
   unless isStatus do
     let some ty := (← read).resolve resultQual resultDesugared
-      | fail node s!"unsupported result type '{resultQual}'"
+      | unsupported node "result type" resultQual
     let env ← read
     result := .value ty (if ty == .unit then "Unit" else boundaryOf env resultQual ty)
   let mut out : Array Param := #[]
   for (param, index) in params.zipIdx do
     let pname := param.string "name"
     if pname.isEmpty then fail param "unnamed parameter"
+    if let some attr := unknownAttribute param paramAttributes then fail attr (attributeProblem attr pname)
     let qual := param.typeName
     let lean ← localName pname
     let id := param.string "id"
@@ -1047,12 +1130,13 @@ private def signature (node : Node) : M Signature := do
       let arrays := annotations param "array"
       if let some #[length] := arrays[0]? then
         unless qual.trimAscii.startsWith "const " do fail param s!"LF_ARRAY parameter '{pname}' must point to const"
-        let some elem := (← read).resolve pointee | fail param s!"unsupported element type '{pointee}'"
+        if staticArray (← read).flags param then fail param s!"LF_ARRAY parameter '{pname}' with a static length"
+        let some elem := (← read).resolve pointee | unsupported param "element type" pointee
         if elem == .unit then fail param s!"unsupported element type '{pointee}'"
         let boundary := boundaryOf (← read) pointee elem
         out := out.push {name := pname, id, lean, ty := elem, boundary, kind := .array elem boundary length, cType := strip pointee}
       else if isStatus && index + 1 == params.size && !pointee.startsWith "const " then
-        let some ty := (← read).resolve pointee | fail param s!"unsupported out type '{pointee}'"
+        let some ty := (← read).resolve pointee | unsupported param "out type" pointee
         if ty == .unit then fail param s!"unsupported out type '{pointee}'"
         let boundary := boundaryOf (← read) pointee ty
         result := .status ty boundary
@@ -1096,7 +1180,7 @@ private def translateFunction (node : Node) : M Function := do
     | .out =>
       let var : Local := {lean := p.lean, ty := p.ty}
       modify fun s => {s with locals := s.locals.insert p.id var, out := some var}
-      emit s!"let mut {p.lean} : Option {p.boundary} := none"
+      emit s!"let mut {p.lean} : Option {p.boundary} := Option.none"
     | .value =>
       modify fun s => {s with locals := s.locals.insert p.id {lean := p.lean, ty := p.ty}}
       if p.boundary != (← leanOf p.ty) then
@@ -1110,8 +1194,8 @@ private def translateFunction (node : Node) : M Function := do
   unless alwaysReturns bodyNode do
     if returnsValue then
       modify fun s => {s with fallible := true}
-      emit "throw C.Exc.missingReturn"
-    else emit "pure ()"
+      emit "MonadExcept.throw C.Exc.missingReturn"
+    else emit "Pure.pure ()"
   let st ← get
   let binders := params.filterMap fun p =>
     match p.kind with
@@ -1158,37 +1242,52 @@ private partial def visit (byName : Std.HashMap String Node) (name : String) (pa
   modify fun (order, done, recursive) =>
     if done.contains name then (order, done, recursive) else (order.push name, done.insert name, recursive)
 
-def targetProblem (macros : Std.HashMap String String) : Option String :=
-  [("__SIZEOF_SHORT__", "short", "2"), ("__SIZEOF_INT__", "int", "4"), ("__SIZEOF_LONG__", "long", "8"),
-    ("__SIZEOF_LONG_LONG__", "long long", "8"), ("__SIZEOF_SIZE_T__", "size_t", "8")].findSome?
-    fun (key, name, size) =>
-      let actual := macros[key]?.getD "unknown"
-      if actual == size then none
-      else some s!"the target is not LP64: {name} has {actual} bytes, the translation needs {size}"
-
-private def unsafeFloatFlags : List String :=
-  ["-Ofast", "-funsafe-math-optimizations", "-fassociative-math", "-freciprocal-math", "-fno-signed-zeros",
-    "-ffinite-math-only", "-fno-honor-nans", "-fno-honor-infinities", "-fapprox-func"]
-
-def floatProblem (flags : Array String) (macros : Std.HashMap String String) : Option String :=
-  let contract := (flags.filter (·.startsWith "-ffp-contract=")).back?
-  if macros.contains "__FAST_MATH__" then some "compiled with -ffast-math, which changes double results"
-  else if let some flag := flags.find? unsafeFloatFlags.contains then
-    some s!"compiled with {flag}, which changes double results"
-  else if let some flag := contract.filter (· != "-ffp-contract=off") then
-    some s!"compiled with {flag}, which can contract double operations"
-  else if contract.isNone && (macros.contains "__FP_FAST_FMA" || macros.contains "__FMA__") then
-    some "the target has FMA instructions and the flags do not contain -ffp-contract=off"
-  else none
-
 def usesDouble (node : Node) : Bool :=
   node.walk.any fun n => (n.typeName.splitOn "double").length > 1 ||
     ((n.typeName "desugaredQualType").splitOn "double").length > 1
 
-def translate (root : Node) (file : FilePath) (directory : FilePath) (target : Option String := none)
-    (float : Option String := none) : Output := Id.run do
-  let nodes := root.walk
-  let mut env := readRecords nodes
+private def functionAttributes : List String :=
+  ["AlwaysInlineAttr", "AnnotateAttr", "AvailabilityAttr", "CFICanonicalJumpTableAttr", "ColdAttr", "ConstAttr",
+    "ConstructorAttr", "DeprecatedAttr", "DestructorAttr", "DisableTailCallsAttr", "FlattenAttr", "HotAttr", "LeafAttr",
+    "MinSizeAttr", "NoDebugAttr", "NoDuplicateAttr", "NoInlineAttr", "NoInstrumentFunctionAttr", "NoMergeAttr",
+    "NoProfileFunctionAttr", "NoSanitizeAttr", "NoSplitStackAttr", "NoStackProtectorAttr", "NoThrowAttr", "NonNullAttr",
+    "OptimizeNoneAttr", "PureAttr", "RetainAttr", "SectionAttr", "SpeculativeLoadHardeningAttr", "UnusedAttr", "UsedAttr",
+    "VisibilityAttr", "WarnUnusedResultAttr", "XRayInstrumentAttr"]
+
+private def targetAttributes : List String :=
+  ["TargetAttr", "TargetClonesAttr"]
+
+/-- Functions of arithmetic types that GCC replaces by its own, in addition to those that clang marks with `BuiltinAttr`. -/
+private def gccBuiltins : List String :=
+  ["acospi", "asinpi", "atan2pi", "atanpi", "cospi", "drem", "exp10", "ffs", "ffsimax", "ffsl", "ffsll", "finite", "gamma",
+    "isascii", "isinf", "isnan", "j0", "j1", "jn", "pow10", "roundeven", "scalb", "signbit", "significand", "sinpi",
+    "tanpi", "toascii", "uabs", "ulabs", "ullabs", "umaxabs", "y0", "y1", "yn"]
+
+/-- Why a call of the function `node` with the declarations `decls` may run other code than its body, or another code
+    than the one that clang's AST describes. -/
+private def definitionProblem (flags : Flags) (decls : Array Node) (node : Node) : Option Problem := Id.run do
+  let name := node.string "name"
+  let at' (node : Node) (reason : String) : Option Problem := some {location := node.location, reason}
+  let known := functionAttributes ++ if usesDouble node then [] else targetAttributes
+  let isStatic := decls.any (·.string "storageClass" == "static")
+  if (node.typeName.splitOn "__attribute__").length > 1 then
+    return at' node s!"function type '{node.typeName}'"
+  if flags.builtins && !isStatic &&
+      (gccBuiltins.contains name || decls.any fun d => d.children.any (·.kind == "BuiltinAttr")) then
+    return at' node s!"the compiler may replace '{name}' by its function of the same name"
+  for decl in decls do
+    if let some attr := unknownAttribute decl ("BuiltinAttr" :: known) then
+      return at' node (attributeProblem attr name)
+  let isInline (d : Node) := (d.get? "inline") == some (.bool true)
+  let isExtern (d : Node) := d.string "storageClass" == "extern"
+  let onlyInline := if flags.gnuInline then decls.any fun d => isInline d && isExtern d
+    else decls.all fun d => isInline d && !isExtern d
+  if onlyInline && !isStatic then return at' node "inline definition, which a call need not use"
+  return none
+
+def translate (root : Node) (file : FilePath) (directory : FilePath) (flags : Flags := {}) : Output := Id.run do
+  let nodes := root.fileScope
+  let mut env := readRecords nodes flags
   let defs := root.children.filter fun n =>
     n.kind == "FunctionDecl" && n.children.any (·.kind == "CompoundStmt") &&
       absolute directory n.location.file == file
@@ -1199,11 +1298,15 @@ def translate (root : Node) (file : FilePath) (directory : FilePath) (target : O
   let mut unextracted := #[]
   for name in order do
     let some node := byName[name]? | continue
-    if let some reason := target then
+    if let some reason := flags.target then
       unextracted := unextracted.push (name, {location := node.location, reason})
       continue
-    if let some reason := float.filter fun _ => usesDouble node then
+    if let some reason := flags.float.filter fun _ => usesDouble node then
       unextracted := unextracted.push (name, {location := node.location, reason})
+      continue
+    let decls := root.children.filter fun n => n.kind == "FunctionDecl" && n.string "name" == name
+    if let some problem := definitionProblem flags decls node then
+      unextracted := unextracted.push (name, problem)
       continue
     if recursive.contains name then
       unextracted := unextracted.push (name, {location := node.location, reason := "recursion"})

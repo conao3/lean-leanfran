@@ -214,10 +214,8 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     n.kind == "FunctionDecl" && n.children.any (·.kind == "CompoundStmt") &&
       absolute command.directory n.location.file == file
   let byName : Std.HashMap String Node := defs.foldl (init := {}) fun m n => m.insert (n.string "name") n
-  let macros ← predefined command extra
-  let target := Verify.targetProblem macros
-  let float := Verify.floatProblem command.flags macros
-  let output := Verify.translate ast file command.directory target float
+  let flags ← Verify.Flags.read command extra
+  let output := Verify.translate ast file command.directory flags
   let translated : Std.HashMap String Verify.Function :=
     output.functions.foldl (init := {}) fun m fn => m.insert fn.name fn
   let records := ast.walk.filter fun n =>
@@ -289,7 +287,9 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let hash ← sha256 (Json.compress (Lean.toJson #[
       Json.str (Json.compress (Lean.toJson (attrs.map Lean.toJson))), Json.arr asts, Json.arr recordJson,
       Lean.toJson (specBlocks.map fun b => (b.name, b.uses, b.source)), Json.str modelSource,
-      Lean.toJson target, Lean.toJson (float.filter fun _ => closureDefs.any Verify.usesDouble)]))
+      Lean.toJson flags.target, Lean.toJson (flags.float.filter fun _ => closureDefs.any Verify.usesDouble),
+      Lean.toJson (output.unextracted.filterMap fun (fn, problem) =>
+        if names.contains fn then some problem.reason else none)]))
     result := result.push {model with hash}
   for node in ast.children do
     unless node.kind == "FunctionDecl" && !node.children.any (·.kind == "CompoundStmt") &&
