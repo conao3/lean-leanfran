@@ -66,6 +66,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         file=src/app/calc.py prefix=app.calc: model=LeanPythonModel.app.calc module=$model
         head() { printf 'from leanfran import lean\nfrom leanfran.verify import model\n\nspec = lean(\n    "spec",\n    """\n%s\n""",\n)\n' "$spec"; }
         define() { printf '\n\n@model(refines=spec.%s)\ndef %s(x: int) -> int:\n    return %s\n' "$2" "$1" "$3"; }
+        marked() { printf '\n\n@model(ensures={"Bad": spec.same})\ndef marked(x: int) -> int:\n    return x\n'; }
         unsupported='x ** 2'
         ;;
     typescript)
@@ -75,6 +76,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         file=src/calc.ts prefix=src/calc.ts: model=LeanTsModel.calc module=$model
         head() { printf 'import { lean, type LeanBlock } from "leanfran"\nimport { model } from "leanfran/verify"\nimport * as spec from "./_lean/calc.ts"\n\nexport const block: LeanBlock = lean(\n  "spec",\n  String.raw`\n%s\n`,\n)\n' "$spec"; }
         define() { printf '\nexport function %s(x: bigint): bigint {\n  return %s\n}\nmodel(%s, { refines: spec.%s })\n' "$1" "$3" "$1" "$2"; }
+        marked() { printf '\nexport function marked(x: bigint): bigint {\n  return x\n}\nmodel(marked, { ensures: { Bad: spec.same } })\n'; }
         unsupported='x ** 2n' endless='x + 1n'
         ;;
     clojure)
@@ -83,6 +85,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         file=src/app/calc.clj prefix=app.calc/ model=LeanCljModel.App.Calc module=$model
         head() { printf '(ns app.calc\n  (:require [leanfran.core :as lean]\n            [leanfran.typed :as lt]))\n\n(declare after)\n\n(lean/deflean spec\n  "%s")\n' "$spec"; }
         define() { printf '\n(lt/defn %s\n  {:refines %s}\n  [x Int] Int\n  %s)\n' "$1" "$2" "$3"; }
+        marked() { printf '\n(lt/defn marked\n  {:ensures {Bad same}}\n  [x Int] Int\n  x)\n'; }
         call() { printf '(%s x)' "$1"; }
         unsupported='(rand-int x)' endless='(inc x)'
         sum=x
@@ -95,6 +98,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         file=src/Calc.php prefix='App\Calc\' model=LeanPhpModel.App.Calc module=$model
         head() { printf "<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nuse Conao3\\Leanfran\\Lean;\nuse Conao3\\Leanfran\\Model;\n\n#[Lean(<<<'LEAN'\n%s\nLEAN)]\nfinal class Calc\n{\n    use Calc\\Functions;\n" "$spec"; }
         define() { printf "\n    #[Model(refines: '%s')]\n    public static function %s(int \$x): int\n    {\n        return %s;\n    }\n" "$2" "$1" "${3//x/\$x}"; }
+        marked() { printf "\n    #[Model(ensures: ['Bad' => 'same'])]\n    public static function marked(int \$x): int\n    {\n        return \$x;\n    }\n"; }
         tail() { printf '}\n'; }
         call() { printf 'self::%s(x)' "$1"; }
         unsupported='x ** 2'
@@ -105,6 +109,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         spec=${spec//Int/Int64}
         head() { printf 'package calc\n\nimport "github.com/conao3/leanfran-go"\n\nvar _ = leanfran.Lean(`\n%s\n`)\n' "$spec"; }
         define() { printf '\n//leanfran:model refines=%s\nfunc %s(x int64) int64 {\n\treturn %s\n}\n' "$2" "$1" "$3"; }
+        marked() { printf '\n//leanfran:model ensures=Bad:same\nfunc marked(x int64) int64 {\n\treturn x\n}\n'; }
         unsupported='*(&x)'
         ;;
     c)
@@ -114,6 +119,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         spec=${spec//Int/UInt32}
         head() { printf '/* leanfran:lean calc\n%s\n*/\n#include "leanfran.h"\n\nuint32_t after(uint32_t x);\n' "$spec"; }
         define() { printf '\nLF_MODEL("refines=%s")\nuint32_t %s(uint32_t x) {\n    return %s;\n}\n' "$2" "$1" "$3"; }
+        marked() { printf '\nLF_MODEL("ensures=Bad:same")\nuint32_t marked(uint32_t x) {\n    return x;\n}\n'; }
         unsupported='*(&x)'
         sum=$(printf 'x == %s ? 1 : ' {1..600})x
         ;;
@@ -124,6 +130,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
 esac
 declare -F call >/dev/null || call() { printf '%s(x)' "$1"; }
 declare -F tail >/dev/null || tail() { :; }
+declare -F marked >/dev/null || marked() { :; }
 
 # proof <name>: a theorem for the obligation of a function.
 proof() {
@@ -168,6 +175,7 @@ failures() {
         esac
         rejected+=(deep endless)
     fi
+    marked
     define later same "$(call after)"
     define after same x
     define wrong same x
@@ -190,6 +198,14 @@ failed=(after=missing later=missing wrong=failed)
 [[ $lang != rust ]] || failed+=(endless=missing)
 expect 1 check
 rows "${base[@]}" "${failed[@]}" "${rejected[@]/%/=unextracted}" >rows
+if [[ $lang != rust ]]; then
+    # The macro of Rust rejects a wrong label, so the crate does not compile.
+    marked_id=${prefix}marked
+    [[ $lang != c ]] || marked_id=marked
+    rejected+=(marked)
+    { cat rows; printf '%s [model]: unextracted\n' "$marked_id"; } | LC_ALL=C sort >all
+    mv all rows
+fi
 diff rows <(LC_ALL=C sort out) || fail 'the rows with functions that a tool rejects'
 grep -Fxq 'leanfran: obligations did not pass check' err || fail 'the message of check'
 reported=$(sed -nE "s#^$file:[0-9]+:[0-9]+: error: unextracted ([^ ]+): .+#\1#p" err | sed "s#.*[^A-Za-z]##" | LC_ALL=C sort)

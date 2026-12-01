@@ -153,6 +153,15 @@ def reached(graph, start):
     return out
 
 
+def translated_function(spec):
+    if spec.problem is not None:
+        raise translate.TranslateError(spec.problem, spec.fn)
+    problem = scan.models_text(scan.function_classes(spec))[1]
+    if problem is not None:
+        raise translate.TranslateError(problem, spec.fn)
+    return translate.Fn(spec.fn, function_name(spec.fn))
+
+
 def translate_module(root, module, ss):
     """The Lean module of the functions of one Python module, or None, and the entries of the functions."""
     errors = {}
@@ -166,7 +175,7 @@ def translate_module(root, module, ss):
             return None
 
     for s in ss:
-        tfn = attempt(s, lambda s=s: translate.Fn(s.fn, function_name(s.fn)))
+        tfn = attempt(s, lambda s=s: translated_function(s))
         if tfn is not None:
             tfns[s.qualname] = tfn
     tr = translate.Translator(list(tfns.values()))
