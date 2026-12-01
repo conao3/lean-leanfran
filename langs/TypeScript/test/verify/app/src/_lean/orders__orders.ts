@@ -84,6 +84,20 @@ function l_LeanTsGen_LeanTsModels_Orders_Line_mk_qty_le_decide(x_1: Obj, x_2: Ob
   return L.lean_unbox(L.lean_trampoline(l_LeanTsGen_LeanTsModels_Orders_Line_mk_qty_le_decide__tc(x_1, x_2, x_3)))
 }
 
+function l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(x_1: Obj): Obj {
+  const x_2: Obj = L.lean_ctor_get(x_1, 1)
+  L.lean_inc(x_2)
+  const x_3: Obj = L.lean_ctor_get(x_1, 2)
+  L.lean_inc(x_3)
+  L.lean_dec(x_1)
+  const x_4: Obj = L.lean_int_of_nat(x_3)
+  const x_5: Obj = L.lean_int_of_nat(x_2)
+  const x_6: Obj = L.lean_int_mul(x_4, x_5)
+  L.lean_dec(x_5)
+  L.lean_dec(x_4)
+  return x_6
+}
+
 
 const $v0 = (a0: Obj, a1: Obj): boolean => l_LeanTsGen_LeanTsModels_Orders_Line_mk_price_le_decide(a0, a1) !== 0
 const $v1 = (a0: Obj, a1: Obj, a2: Obj): boolean => l_LeanTsGen_LeanTsModels_Orders_Line_mk_qty_ge_decide(a0, a1, a2) !== 0
@@ -104,6 +118,7 @@ export function lineTotal(l: L.InferOutput<typeof $m0>): bigint {
   return L.toTs($d1, l_LeanTsCsimp_orders_lineTotal(L.toLean($d0, l, "l")))
 }
 L.leanName(lineTotal, "LeanTsEmbed.orders.orders.lineTotal")
+L.leanSpec(lineTotal, (l: L.InferOutput<typeof $m0>): bigint => L.toTs($d1, l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(L.toLean($d0, l, "l"))))
 
 /** Lean `LeanTsEmbed.orders.orders.positive : LeanTsModels.orders.Line → Int → Bool`. */
 export function positive(l: L.InferOutput<typeof $m0>, r: bigint | number): boolean {

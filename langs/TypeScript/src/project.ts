@@ -274,6 +274,16 @@ export async function readPackage(
   return { root, dirs, files, blocks }
 }
 
+/** The hash of the content of a block of a source file, or `"models"` for a block with models. */
+export function scannedFnv(file: string, name: string): string | undefined {
+  const b = scanFile(dirname(file), file).find((x) => x.name === name)
+  if (b === undefined) return undefined
+  if (b.modelNames.length !== 0) return "models"
+  return blockFnv(
+    blockInputs(b.name, b.source, { imports: b.imports, uses: b.uses, output: b.output }),
+  )
+}
+
 export function resolveUse(pkg: Package, b: Block, use: string): Block {
   const i = use.lastIndexOf(":")
   const module =

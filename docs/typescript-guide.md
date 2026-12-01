@@ -101,8 +101,10 @@ and the verification of TypeScript functions (10 to 14).
   [`[embed.typescript]`](#configuration); a block and the blocks it uses must have the same settings.
 - A generated module registers its block when imported. `lean(...)` throws `LeanBlockStale` when no
   registered module was generated from the same name, source, options, model JSON Schemas and
-  generator version. With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang typescript sync` instead, and
-  the regenerated module is used from the next start. `lean(...)` does not read `leanfran.toml`: after a
+  generator version: `leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'`.
+  With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang typescript sync` instead, and
+  the regenerated module is used from the next start. When the generated module of the block exists and its module does not
+  import it, the error names the module to import. `lean(...)` does not read `leanfran.toml`: after a
   change of `[embed.typescript]`, `leanfran --lang typescript status` prints `stale`.
 
 ## Types
@@ -449,7 +451,8 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   def addOne := @spec.succ` and an `rfl` `@[csimp]` theorem), and the emitter makes the
   public function of the specification and every Lean function of the block that calls
   it call the TypeScript function (the arguments pass through `toTs`, and `tsNumbers`
-  for `number` parameters, the result through `toLean`). The generated module then
+  for `number` parameters, the result through `toLean`). Their Lean bodies stay in the generated module
+  as the functions that `checkModel` calls (`L.leanSpec`). The generated module then
   imports the user's module; it registers its block in `<module>__<name>.block.ts`
   first so that either module can be imported first.
 - The proofs hold for the translation of the function and assume that `number`
@@ -464,11 +467,15 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   random test (fast-check is an optional peer dependency): it reads the parameter
   types from the source of the `model(...)` call, discards arguments that fail
   `requires` and results that are not safe integers, and throws `PropertyFailure` with
-  the counterexample that fast-check shrank. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
+  the smallest failing arguments it found: integers near 0, short arrays and strings, each field of an object. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
   the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module.
   `arbitrary(schema, fc)` of `leanfran/schema` generates the values of a descriptor.
 
-  `run` is the number (from 0, of the arguments that satisfy `requires`) of the arguments that failed first:
+  A specification runs the Lean definitions of its block, also when the generated code calls a proved TypeScript function
+  in their place. `checkModel` throws `LeanBlockStale` when the block of a specification is out of date.
+
+  `run` is the number (from 0, of the arguments that satisfy `requires`) of the arguments that failed first, and `input`
+  is what they shrank to with the same label, in up to 1000 calls of the function:
 
   ```
   src/calc.ts:clamp [refines]: mismatch (seed 1, run 0)

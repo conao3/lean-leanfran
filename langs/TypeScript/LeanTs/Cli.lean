@@ -90,12 +90,14 @@ def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (j
     else Prod.fst <$> (((collectPublics types roots).run {}).run cfg).run'
   unless col.fatal.isEmpty do throwError "{"; ".intercalate col.fatal.toList}"
   let env ← getEnv
-  let internalRoots := if o.internalOnly then roots else col.publics.map (·.lean) ++ col.state.deciders
-  let r ← ofExcept (renderModule env internalRoots job.data.main? (exportRoots := o.internalOnly))
+  let publics := col.publics.map (·.lean)
+  let deciders := col.state.deciders.filter (!publics.contains ·)
+  let internalRoots := if o.internalOnly then roots else publics ++ deciders
+  let r ← ofExcept (renderModule env internalRoots job.data.main? (exportRoots := o.internalOnly) (specOnly := deciders))
   let missing := r.externs.filter (!runtimeExterns.contains ·)
   unless missing.isEmpty do throwError "externs not in the runtime: {", ".intercalate missing.toList}"
   let (bs, state) ← (((bridges r.tsExterns).run col.state).run cfg).run'
-  let pub ← ofExcept (renderPublic env settings col.publics state bs (job.path?.getD "./") r.subst)
+  let pub ← ofExcept (renderPublic env settings col.publics state bs (job.path?.getD "./") r.subst r.specs)
   let body := if pub.body.isEmpty then r.body else r.body ++ "\n" ++ pub.body
   let reg := job.data.block?.map registration |>.getD ""
   let companion? := if bs.isEmpty || job.data.block?.isNone then none else file?.map (·.withExtension "block.ts")

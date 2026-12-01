@@ -446,6 +446,289 @@ function l_LeanTsEmbed_calendar_calendar_leapYears(x_1: Obj, x_2: Obj): Obj {
   return L.lean_trampoline(l_LeanTsEmbed_calendar_calendar_leapYears__tc(x_1, x_2))
 }
 
+function l_LeanTsEmbed_calendar_calendar_leap__closed_0(): Obj {
+  const x_1: Obj = 4n
+  const x_2: Obj = L.lean_int_of_nat(x_1)
+  return x_2
+}
+
+function l_LeanTsEmbed_calendar_calendar_leap__closed_1(): Obj {
+  const x_1: Obj = 0n
+  const x_2: Obj = L.lean_int_of_nat(x_1)
+  return x_2
+}
+
+function l_LeanTsEmbed_calendar_calendar_leap__closed_2(): Obj {
+  const x_1: Obj = 100n
+  const x_2: Obj = L.lean_int_of_nat(x_1)
+  return x_2
+}
+
+function l_LeanTsEmbed_calendar_calendar_leap__closed_3(): Obj {
+  const x_1: Obj = 400n
+  const x_2: Obj = L.lean_int_of_nat(x_1)
+  return x_2
+}
+
+function l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(x_1: Obj): number {
+  const x_2: Obj = l_LeanTsEmbed_calendar_calendar_leap__closed_0()
+  const x_3: Obj = L.lean_int_emod(x_1, x_2)
+  const x_4: Obj = l_LeanTsEmbed_calendar_calendar_leap__closed_1()
+  const x_5: number = L.lean_int_dec_eq(x_3, x_4)
+  L.lean_dec(x_3)
+  switch (x_5) {
+    case 0: {
+      return x_5
+    }
+    case 1: {
+      const x_6: Obj = l_LeanTsEmbed_calendar_calendar_leap__closed_2()
+      const x_7: Obj = L.lean_int_emod(x_1, x_6)
+      const x_8: number = L.lean_int_dec_eq(x_7, x_4)
+      L.lean_dec(x_7)
+      switch (x_8) {
+        case 0: {
+          return x_5
+        }
+        case 1: {
+          const x_9: Obj = l_LeanTsEmbed_calendar_calendar_leap__closed_3()
+          const x_10: Obj = L.lean_int_emod(x_1, x_9)
+          const x_11: number = L.lean_int_dec_eq(x_10, x_4)
+          L.lean_dec(x_10)
+          return x_11
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  for (;;) {
+    switch (L.lean_tag(x_1)) {
+      case 0: {
+        return { tc: 1, f: l_List_reverse__redArg__tc, a: [x_2] }
+      }
+      case 1: {
+        const x_4: Obj = L.lean_ctor_get(x_1, 0)
+        const x_5: Obj = L.lean_ctor_get(x_1, 1)
+        const x_16: number = L.lean_is_shared(x_1)
+        switch (x_16) {
+          case 0: {
+            const x_7: Obj = x_1
+            const x_8: number = x_16
+            L.lean_inc(x_4)
+            const x_9: Obj = L.lean_int_of_nat(x_4)
+            const x_10: number = l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(x_9)
+            L.lean_dec(x_9)
+            switch (x_10) {
+              case 0: {
+                L.lean_dec(x_4)
+                const t_1: Obj = x_5
+                const t_2: Obj = x_2
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              case 1: {
+                switch (x_8) {
+                  case 0: {
+                    L.lean_ctor_set(x_7, 1, x_2)
+                    const x_13: Obj = x_7
+                    const t_1: Obj = x_5
+                    const t_2: Obj = x_13
+                    x_1 = t_1
+                    x_2 = t_2
+                    continue
+                  }
+                  case 1: {
+                    const x_15: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
+                    const x_13: Obj = x_15
+                    const t_1: Obj = x_5
+                    const t_2: Obj = x_13
+                    x_1 = t_1
+                    x_2 = t_2
+                    continue
+                  }
+                  default: {
+                    throw new Error("no matching case")
+                  }
+                }
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          case 1: {
+            L.lean_inc(x_5)
+            L.lean_inc(x_4)
+            L.lean_dec(x_1)
+            const x_7: Obj = undefined
+            const x_8: number = x_16
+            L.lean_inc(x_4)
+            const x_9: Obj = L.lean_int_of_nat(x_4)
+            const x_10: number = l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(x_9)
+            L.lean_dec(x_9)
+            switch (x_10) {
+              case 0: {
+                L.lean_dec(x_4)
+                const t_1: Obj = x_5
+                const t_2: Obj = x_2
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              case 1: {
+                switch (x_8) {
+                  case 0: {
+                    L.lean_ctor_set(x_7, 1, x_2)
+                    const x_13: Obj = x_7
+                    const t_1: Obj = x_5
+                    const t_2: Obj = x_13
+                    x_1 = t_1
+                    x_2 = t_2
+                    continue
+                  }
+                  case 1: {
+                    const x_15: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
+                    const x_13: Obj = x_15
+                    const t_1: Obj = x_5
+                    const t_2: Obj = x_13
+                    x_1 = t_1
+                    x_2 = t_2
+                    continue
+                  }
+                  default: {
+                    throw new Error("no matching case")
+                  }
+                }
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          default: {
+            throw new Error("no matching case")
+          }
+        }
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1__leanfran_spec__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  switch (L.lean_tag(x_1)) {
+    case 0: {
+      return { tc: 1, f: l_List_reverse__redArg__tc, a: [x_2] }
+    }
+    case 1: {
+      const x_4: Obj = L.lean_ctor_get(x_1, 0)
+      const x_5: Obj = L.lean_ctor_get(x_1, 1)
+      const x_16: number = L.lean_is_shared(x_1)
+      switch (x_16) {
+        case 0: {
+          const x_7: Obj = x_1
+          const x_8: number = x_16
+          L.lean_inc(x_4)
+          const x_9: Obj = L.lean_int_of_nat(x_4)
+          const x_10: number = l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(x_9)
+          L.lean_dec(x_9)
+          switch (x_10) {
+            case 0: {
+              L.lean_dec(x_4)
+              return { tc: 1, f: l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc, a: [x_5, x_2] }
+            }
+            case 1: {
+              switch (x_8) {
+                case 0: {
+                  L.lean_ctor_set(x_7, 1, x_2)
+                  const x_13: Obj = x_7
+                  return { tc: 1, f: l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc, a: [x_5, x_13] }
+                }
+                case 1: {
+                  const x_15: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
+                  const x_13: Obj = x_15
+                  return { tc: 1, f: l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc, a: [x_5, x_13] }
+                }
+                default: {
+                  throw new Error("no matching case")
+                }
+              }
+            }
+            default: {
+              throw new Error("no matching case")
+            }
+          }
+        }
+        case 1: {
+          L.lean_inc(x_5)
+          L.lean_inc(x_4)
+          L.lean_dec(x_1)
+          const x_7: Obj = undefined
+          const x_8: number = x_16
+          L.lean_inc(x_4)
+          const x_9: Obj = L.lean_int_of_nat(x_4)
+          const x_10: number = l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(x_9)
+          L.lean_dec(x_9)
+          switch (x_10) {
+            case 0: {
+              L.lean_dec(x_4)
+              return { tc: 1, f: l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc, a: [x_5, x_2] }
+            }
+            case 1: {
+              switch (x_8) {
+                case 0: {
+                  L.lean_ctor_set(x_7, 1, x_2)
+                  const x_13: Obj = x_7
+                  return { tc: 1, f: l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc, a: [x_5, x_13] }
+                }
+                case 1: {
+                  const x_15: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
+                  const x_13: Obj = x_15
+                  return { tc: 1, f: l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1_spec_1__leanfran_spec__tc, a: [x_5, x_13] }
+                }
+                default: {
+                  throw new Error("no matching case")
+                }
+              }
+            }
+            default: {
+              throw new Error("no matching case")
+            }
+          }
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_LeanTsEmbed_calendar_calendar_leapYears__leanfran_spec__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  const x_3: Obj = L.lean_nat_sub(x_2, x_1)
+  const x_4: Obj = l_List_range(x_3)
+  const x_5: Obj = 0
+  const x_6: Obj = l_List_mapTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_0(x_1, x_4, x_5)
+  return { tc: 1, f: l_List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_1__leanfran_spec__tc, a: [x_6, x_5] }
+}
+
+function l_LeanTsEmbed_calendar_calendar_leapYears__leanfran_spec(x_1: Obj, x_2: Obj): Obj {
+  return L.lean_trampoline(l_LeanTsEmbed_calendar_calendar_leapYears__leanfran_spec__tc(x_1, x_2))
+}
+
 
 const $d0: L.TypeDesc<bigint> = L.intDesc
 const $d1: L.TypeDesc<boolean> = L.boolDesc
@@ -461,10 +744,12 @@ export function leap(y: bigint | number): boolean {
   return L.toTs($d1, l_LeanTsCsimp_calendar_isLeap(L.toLean($d0, y, "y")))
 }
 L.leanName(leap, "LeanTsEmbed.calendar.calendar.leap")
+L.leanSpec(leap, (y: bigint | number): boolean => L.toTs($d1, l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(L.toLean($d0, y, "y"))))
 
 /** Lean `LeanTsEmbed.calendar.calendar.leapYears : Nat → Nat → List Nat`. */
 export function leapYears(lo: bigint | number, hi: bigint | number): bigint[] {
   return L.toTs($d3, l_LeanTsEmbed_calendar_calendar_leapYears(L.toLean($d2, lo, "lo"), L.toLean($d2, hi, "hi")))
 }
 L.leanName(leapYears, "LeanTsEmbed.calendar.calendar.leapYears")
+L.leanSpec(leapYears, (lo: bigint | number, hi: bigint | number): bigint[] => L.toTs($d3, l_LeanTsEmbed_calendar_calendar_leapYears__leanfran_spec(L.toLean($d2, lo, "lo"), L.toLean($d2, hi, "hi"))))
 
