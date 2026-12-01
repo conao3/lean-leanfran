@@ -146,9 +146,23 @@
               (run command)))))
 
 
+(def ^:private stack-size
+  "The bytes of the stack of the commands, which walk nested forms."
+  (* 512 1024 1024))
+
+
+(defn- on-large-stack
+  "The value of `f`, which runs on a thread of its own."
+  [f]
+  (let [result (promise)
+        run (bound-fn [] (deliver result (try {:value (f)} (catch Throwable e {:error e}))))]
+    (doto (Thread. nil run "leanfran" stack-size) (.start) (.join))
+    (if-let [e (:error @result)] (throw e) (:value @result))))
+
+
 (defn -main
   [& args]
-  (let [code (main args)]
+  (let [code (on-large-stack #(main args))]
     (flush)
     (shutdown-agents)
     (System/exit code)))

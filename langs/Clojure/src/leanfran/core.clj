@@ -117,11 +117,11 @@
 
 
 (defn block-hash
-  "The hash of a block: of its namespace, its Lean module with the options
-  `opts`, and the version of the generator."
+  "The hash of a block: of its namespace and its Lean module with the options
+  `opts`."
   [ns-name block opts src]
   (let [[prelude postlude] (surroundings (module-name ns-name block) opts)]
-    (sha256 (pr-str [generator-version (str ns-name) (str prelude src postlude)]))))
+    (sha256 (pr-str [(str ns-name) (str prelude src postlude)]))))
 
 
 (defn generated-path

@@ -346,10 +346,10 @@
         (t/is (= [1 judged] [exit out]) err)
         (doseq [line ["src/app/core.clj:16:1: error: unextracted app.core/bad-label: invalid ensures label 'Bad'; expected lowercase letters, digits and underscores after a lowercase letter\n"
                       "src/app/core.clj:17:1: error: unextracted app.core/no-spec: spec/nothing is not a function of a deflean block\n"
-                      "src/app/core.clj:15:1: error: unextracted app.core/rejected: could not elaborate the translated definition or its obligations\n"
+                      "src/app/core.clj:15:1: error: unextracted app.core/rejected: Lean rejects the translation: "
                       "src/app/core.clj:14:1: error: unextracted app.core/throws: cannot translate the call: (throw (ex-info \"too big\" {}))\n"
                       "src/app/core.clj:18:1: error: unextracted app.core/two-arities: a function with verification marks has one arity\n"
-                      "src/app/core.clj:19:1: error: unextracted app.core/head: could not elaborate the translated definition or its obligations\n"
+                      "src/app/core.clj:19:1: error: unextracted app.core/head: Lean rejects the translation: "
                       "src/app/core.clj:20:1: error: unextracted app.core/tail: clojure.core/subs has no model in Clj: it takes UTF-16 code units, and a half of a character above U+FFFF is no Lean Char: (subs s 1)\n"
                       "lean/Proofs/Core.lean:18:0: error: LeanCljModel.App.Core.between.proof.high : ∀ (x : Int), x = x\n"]]
           (t/is (str/includes? err line) err)))

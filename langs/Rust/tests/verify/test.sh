@@ -185,7 +185,7 @@ echo "verify-test: rustc rejects a wrong spec path and a spec of other argument 
 
 # The coercions of Lean prove functions whose types are not those of the spec: no spec is replaced.
 d=$(copy coerced)
-sed -i 's|^    def double |    @[noinline] def is_zero (x : Nat) : Bool := x == 0\n\n    @[noinline] def is_some (x : Option (Option Std.U32)) : Bool := x.isSome\n\n&|' "$d/src/spec.rs"
+sed -i 's|^    def double |    @[noinline] def is_zero (x : Nat) : Bool := x == 0\n\n    @[noinline] def is_some (x : Option (Option Std.U32)) : Bool := x.isSome\n\n    @[noinline] def is_tiny (x : Nat) : Bool := x == 1\n\n    @[noinline] def is_any (x : Option (Option Std.U32)) : Bool := x.isSome\n\n&|' "$d/src/spec.rs"
 cat >>"$d/src/arith.rs" <<'RS'
 
 #[leanfran::model(refines = specs::is_zero)]
@@ -195,6 +195,23 @@ pub fn is_zero(x: u32) -> bool {
 
 #[leanfran::model(refines = specs::is_some)]
 pub fn is_some(x: Option<u32>) -> bool {
+    match x {
+        Some(_) => true,
+        None => false,
+    }
+}
+
+pub type Small = u32;
+
+#[leanfran::model(refines = specs::is_tiny)]
+pub fn is_tiny(x: Small) -> bool {
+    x == 1
+}
+
+pub type Maybe = Option<u32>;
+
+#[leanfran::model(refines = specs::is_any)]
+pub fn is_any(x: Maybe) -> bool {
     match x {
         Some(_) => true,
         None => false,
@@ -214,15 +231,34 @@ theorem leanfran_verify_test.arith.is_some.proof.refines :
     leanfran_verify_test.arith.is_some.obligation.refines := by
   intro x
   cases x <;> rfl
+
+theorem leanfran_verify_test.arith.is_tiny.proof.refines :
+    leanfran_verify_test.arith.is_tiny.obligation.refines := by
+  intro x
+  unfold leanfran_verify_test.arith.is_tiny specs.is_tiny
+  rw [ok.injEq, Bool.eq_iff_iff]
+  simp [UScalar.eq_equiv]
+
+theorem leanfran_verify_test.arith.is_any.proof.refines :
+    leanfran_verify_test.arith.is_any.obligation.refines := by
+  intro x
+  cases x <;> rfl
 LEAN
 run 0 "$d" check
 expect_status "$d" "arith::is_zero [refines]" proved
 expect_status "$d" "arith::is_some [refines]" proved
+expect_status "$d" "arith::is_tiny [refines]" proved
+expect_status "$d" "arith::is_any [refines]" proved
 expect_status "$d" "arith::bigger [refines]" proved
-if grep -rqE 'LeanRustCsimp_specs_is__(zero|some)' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
+if grep -rqE 'LeanRustCsimp_specs_is__(zero|some|tiny|any)' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
+if sed -n '/"csimp"/,/\]/p' "$d/leanfran.lock" | grep -qE 'specs\.is_(zero|some|tiny|any)"'; then fail "the lock replaces a spec by a function of other types"; fi
 grep -rq 'LeanRustCsimp_specs_bigger' "$d/.leanfran/rust/cache" || fail "no function replaces its spec"
+# rustc rejects the arguments that the attributes pass to the specs, and accepts the generated code.
 if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a spec of other types compiles"; fi
 grep -q 'mismatched types' "$work/err" || fail "a spec of other types: $(cat "$work/err")"
+if grep -A1 '^error\[' "$work/err" | grep -E '^ *--> ' | grep -qv '^ *--> src/arith.rs:'; then fail "the generated code does not compile: $(cat "$work/err")"; fi
+sed -i '/^#\[leanfran::model(refines = specs::is_\(zero\|some\|tiny\|any\))/d' "$d/src/arith.rs"
+(cd "$d" && cargo build -q 2>"$work/err") || fail "the generated code does not compile: $(cat "$work/err")"
 echo "verify-test: a function whose types are not those of its spec does not replace the spec"
 
 # The tests of a wrong function or model: wrong <name> <test> <function> <label>

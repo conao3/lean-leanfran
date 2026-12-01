@@ -13,7 +13,7 @@
         {
           "name": "src/account.ts:spec",
           "source": "src/account.ts",
-          "hash": "5d8ef4b90c96314dd75525807305e550f2367c457884b02d58ee91413dbcbae2"
+          "hash": "7a9be17da0c7fd94e0004dc429875425492440455a27a2042cdf8a445ff9c899"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/account.ts:withdraw",
           "source": "src/account.ts",
-          "hash": "c370103ed5b8290f833e11eaac6c775cb5b79cbfe9ac0d704350eea2d6ed4559",
+          "hash": "2689dfd34492dea38665f48032056bbf301ee758554e4e858e2af4bd29240fae",
           "model": "LeanTsModel.account.withdraw",
           "dependencies": [],
           "obligations": [

@@ -10,7 +10,7 @@ import sys
 import pytest
 from conftest import CLI, ROOT
 
-from leanfran.verify import model
+from leanfran.verify import check_model, model
 
 
 def execute(cmd, cwd):
@@ -258,7 +258,7 @@ def test_function_hash_covers_the_models_of_its_types(tmp_path):
     fns = tmp_path / "shop/fns.py"
     fns.write_text("""from pydantic import BaseModel
 from leanfran import lean
-from leanfran.verify import model
+from leanfran.verify import check_model, model
 
 class Item(BaseModel):
     qty: int
@@ -541,8 +541,9 @@ print(failure(broken))
     ],
 )
 def test_ensures_labels(label, message):
+    fn = model(ensures={label: bool})(lambda x: x)
     with pytest.raises(ValueError, match=re.escape(message)):
-        model(ensures={label: bool})(lambda x: x)
+        check_model(fn)
 
 
 PROBES = ["", "ab", "ba", "aab", "aaab", "a\0", "\r\n", "e\u0301", "ss", "i\u0307", "a😀", "😀a"]

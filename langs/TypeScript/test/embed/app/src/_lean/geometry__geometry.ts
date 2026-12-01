@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "geometry", module: "src/geometry.ts", fnv: "646cf798f3686a98", url: import.meta.url })
+L.registerBlock({ name: "geometry", module: "src/geometry.ts", fnv: "0ddaa00edf30dc53", url: import.meta.url })
 
 function l_LeanTsEmbed_geometry_geometry_square(x_1: Obj): Obj {
   L.lean_inc(x_1)

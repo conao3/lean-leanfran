@@ -150,8 +150,6 @@ def publicData (pkg goPath : String) (m : PublicModule) : Json :=
     ("valueFunctions", functions "Handle." m.handles),
     ("scopedValueFunctions", functions "Handle.In(scope)." m.handles),
     ("valueConversions", Json.arr conversions), ("types", verificationTypes m.state goPath),
-    ("signatures", Json.mkObj (m.functions.toList.filterMap fun f =>
-      (f.sig.hostText m.state goPath).map fun text => (f.source.toString, toJson text))),
     ("specs", toJson (rows (m.functions.filterMap fun f => if m.hasCopy f then some (f.source, f.ident) else none))),
     ("implementations", Json.arr (m.bridges.filterMap fun b => if b.form == .variable then some (Json.mkObj
       [("extern", toJson b.extern), ("name", toJson b.impl)]) else none))]

@@ -114,7 +114,6 @@ export function blockContent(b: BlockInputs): Json {
       uses: b.uses,
       models: b.models,
       output: b.output,
-      generator: GENERATOR_VERSION,
     },
     "block",
   )

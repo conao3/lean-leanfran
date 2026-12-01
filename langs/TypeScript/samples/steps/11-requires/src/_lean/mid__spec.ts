@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "spec", module: "src/mid.ts", fnv: "a8e2b413b254e968", url: import.meta.url })
+L.registerBlock({ name: "spec", module: "src/mid.ts", fnv: "854f9b3769020927", url: import.meta.url })
 
 function l_LeanTsEmbed_mid_spec_ordered__closed_0(): Obj {
   const x_1: Obj = 9007199254740991n

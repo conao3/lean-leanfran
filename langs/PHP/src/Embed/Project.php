@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Embed;
 
-use Conao3\Leanfran\Lean;
 use RuntimeException;
 use stdClass;
 
@@ -237,8 +236,6 @@ final class Project
                 'facade' => 'Functions',
                 'facade_kind' => 'trait',
             ],
-            'generator_version' => Lean::GENERATOR_VERSION,
-            'lean-toolchain' => 'leanprover/lean4:v' . Lean::LEAN_VERSION,
         ], JSON_THROW_ON_ERROR));
     }
 

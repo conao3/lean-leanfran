@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "search", module: "src/search.ts", fnv: "563916cd4e3b606e", url: import.meta.url })
+L.registerBlock({ name: "search", module: "src/search.ts", fnv: "149d77e872b94705", url: import.meta.url })
 
 function l_List_foldl__at__LeanTsEmbed_search_search_maxOf__at__LeanTsEmbed_search_search_maxNat_spec_0_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   for (;;) {

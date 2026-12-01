@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "greeting", module: "src/text.ts", fnv: "d7528a1267760cea", url: import.meta.url })
+L.registerBlock({ name: "greeting", module: "src/text.ts", fnv: "33363657051d776b", url: import.meta.url })
 
 function l_LeanTsEmbed_text_greeting_greet__closed_0(): Obj {
   const x_1: Obj = "hello, "

@@ -10,7 +10,7 @@
         {
           "name": "src/dist.ts:spec",
           "source": "src/dist.ts",
-          "hash": "8128b561ff799aa6df4acd7ab32a51097b84e45551a66e3d3ceaadc4d6c947ce",
+          "hash": "70419d108b7c02b68e18550a4e403386dff0bc38af20fcfc65079aef37e4a45c",
           "files": ["src/_lean/dist.ts", "src/_lean/dist__spec.ts"]
         }
       ],

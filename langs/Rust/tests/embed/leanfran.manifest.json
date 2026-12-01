@@ -10,32 +10,32 @@
         {
           "name": "leanfran_embed_test::arith",
           "source": "src/lib.rs",
-          "hash": "1c7e914ec34e01b07a0923d386ecdb097db9b36b58f52e55397d6a57e46bb998",
-          "files": [".leanfran/rust/cache/1c7e914ec34e01b07a0923d386ecdb097db9b36b58f52e55397d6a57e46bb998.rs"]
+          "hash": "9feb96c22fa3a69c963a609475307969650666dc53fdb0aad0125842aade6287",
+          "files": [".leanfran/rust/cache/9feb96c22fa3a69c963a609475307969650666dc53fdb0aad0125842aade6287.rs"]
         },
         {
           "name": "leanfran_embed_test::counts",
           "source": "src/lib.rs",
-          "hash": "a4805c58279e1234b6af8ef505187a5bf2077611dd421830fbf78dc9078870d3",
-          "files": [".leanfran/rust/cache/a4805c58279e1234b6af8ef505187a5bf2077611dd421830fbf78dc9078870d3.rs"]
+          "hash": "321e4343d256e5491dc8a968e8cd93df321265c08122bc148b95b85a7a279736",
+          "files": [".leanfran/rust/cache/321e4343d256e5491dc8a968e8cd93df321265c08122bc148b95b85a7a279736.rs"]
         },
         {
           "name": "leanfran_embed_test::generic",
           "source": "src/lib.rs",
-          "hash": "7e05094fc45bc38dd1908bbfdcb88eeaff5a26424895a410b391329673064845",
-          "files": [".leanfran/rust/cache/7e05094fc45bc38dd1908bbfdcb88eeaff5a26424895a410b391329673064845.rs"]
+          "hash": "6866fc17150b7644afa5944df21be6abb4ad1a031acd870aebc4e8bd74d1ca8e",
+          "files": [".leanfran/rust/cache/6866fc17150b7644afa5944df21be6abb4ad1a031acd870aebc4e8bd74d1ca8e.rs"]
         },
         {
           "name": "leanfran_embed_test::geometry::shapes",
           "source": "src/geometry.rs",
-          "hash": "da85961db667be903e957613e955df1e87b62ee25125f998c67c331b269f3a87",
-          "files": [".leanfran/rust/cache/da85961db667be903e957613e955df1e87b62ee25125f998c67c331b269f3a87.rs"]
+          "hash": "1a9c766e18fe480edc959743d317a7faaacb49e0624071124b801051d120ad04",
+          "files": [".leanfran/rust/cache/1a9c766e18fe480edc959743d317a7faaacb49e0624071124b801051d120ad04.rs"]
         },
         {
           "name": "leanfran_embed_test::scaled",
           "source": "src/lib.rs",
-          "hash": "2022623fc95d0b50cc41572b6848d5831d6958565e1ffcd0c1834b491b32d59f",
-          "files": [".leanfran/rust/cache/2022623fc95d0b50cc41572b6848d5831d6958565e1ffcd0c1834b491b32d59f.rs"]
+          "hash": "06f2a9e7187b3663a4481096a69a4904ad570c9b7e2075fb1decd047eaecbc5e",
+          "files": [".leanfran/rust/cache/06f2a9e7187b3663a4481096a69a4904ad570c9b7e2075fb1decd047eaecbc5e.rs"]
         }
       ],
       "files": []

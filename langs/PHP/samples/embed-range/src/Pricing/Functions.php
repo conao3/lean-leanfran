@@ -13,7 +13,7 @@ trait Functions
      */
     public static function width(\App\Pricing\Range $r): int|\GMP
     {
-        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "fbc8356a15c3acde8f796ce56cbfd0e8");
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "42d6a06ba7bba80c245596117528c81f");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("ref", get: static fn (): \Conao3\Leanfran\Schema\Desc => \App\Pricing\Internal\LeanPricing::desc_Range()), $r, "r"]]);
         return \App\Pricing\Internal\LeanPricing::result_width(\App\Pricing\Internal\LeanPricing::l_LeanPhpEmbed_B4170705c50726963696e67_width($__leanArgs[0]));
     }

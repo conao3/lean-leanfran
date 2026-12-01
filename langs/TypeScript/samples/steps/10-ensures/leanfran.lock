@@ -13,7 +13,7 @@
         {
           "name": "src/dist.ts:spec",
           "source": "src/dist.ts",
-          "hash": "8c4a618d5f7aabb19c971f9636987dd7b24efc2728de2930781ca7efe3b991fb"
+          "hash": "94c6c8a756194475b7853757db6f3d5236cc21f3fc298743d26c09bb7cbef8ea"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/dist.ts:distance",
           "source": "src/dist.ts",
-          "hash": "27896db10a3f3458e54db7ddb0b2b7b9a646fd3a5423565a2fe70fafcfaf1d06",
+          "hash": "ca043663e5697cc9b39e4d40088be5dad4ca7033e77d1ad42c6b0c8f6e771820",
           "model": "LeanTsModel.dist.distance",
           "dependencies": [],
           "obligations": [

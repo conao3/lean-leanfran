@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "spec", module: "src/sort.ts", fnv: "2aff7d9a63214ef5", url: import.meta.url })
+L.registerBlock({ name: "spec", module: "src/sort.ts", fnv: "a393dcb04a13ad8c", url: import.meta.url })
 
 function l_LeanTsEmbed_sort_spec_inputSorted__tc(_x_1: Obj, x_2: Obj): number | L.Bounce {
   return { tc: 1, f: l_LeanTsEmbed_sort_spec_sorted__tc, a: [x_2] }

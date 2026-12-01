@@ -13,7 +13,7 @@
         {
           "name": "src/search.ts:spec",
           "source": "src/search.ts",
-          "hash": "1eebbc6532984ce687a65c60e7d7afa7e9f12957aaca34da67ebe0f20ab9067d"
+          "hash": "71e0a25b58613bfaf9c5eece8c77e920400dbb986258af70f99847854b5a1ecf"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/search.ts:sortedIncludes",
           "source": "src/search.ts",
-          "hash": "9c170cc3e6a8944bf6b1413b1a34c4dd62af6e39009ef7344e249ac0bf541842",
+          "hash": "06d65d1b8daee32a2e6b55be67d70dff9eaf073b9dbb90e74cf3bf7496d29fc9",
           "model": "LeanTsModel.search.sortedIncludes",
           "dependencies": [],
           "obligations": [

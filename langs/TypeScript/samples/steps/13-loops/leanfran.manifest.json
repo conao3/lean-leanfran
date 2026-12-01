@@ -10,7 +10,7 @@
         {
           "name": "src/sums.ts:spec",
           "source": "src/sums.ts",
-          "hash": "44cf8d845280cd613c90efecbffd5d6604be8d9efd1f8c3a10ceae54ffede8e4",
+          "hash": "3e396bdfc065dc88330b4e6a02d6b4fcb42dbfd23801f841cc4fda103d972989",
           "support": "ce7f42532328825bf92c81fb5b36f799db7e7e9f5b09c717c02ef51bc1d7edb6",
           "files": ["src/_lean/sums.ts", "src/_lean/sums__spec.block.ts", "src/_lean/sums__spec.ts"]
         }
