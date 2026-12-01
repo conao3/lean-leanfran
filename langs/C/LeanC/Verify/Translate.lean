@@ -1251,7 +1251,7 @@ def usesDouble (node : Node) : Bool :=
     ((n.typeName "desugaredQualType").splitOn "double").length > 1
 
 private def functionAttributes : List String :=
-  ["AlwaysInlineAttr", "AnnotateAttr", "AvailabilityAttr", "CFICanonicalJumpTableAttr", "ColdAttr", "ConstAttr",
+  ["AlignedAttr", "AlwaysInlineAttr", "AnnotateAttr", "AvailabilityAttr", "CFICanonicalJumpTableAttr", "ColdAttr", "ConstAttr",
     "ConstructorAttr", "DeprecatedAttr", "DestructorAttr", "DisableTailCallsAttr", "FlattenAttr", "HotAttr", "LeafAttr",
     "MinSizeAttr", "NoDebugAttr", "NoDuplicateAttr", "NoInlineAttr", "NoInstrumentFunctionAttr", "NoMergeAttr",
     "NoProfileFunctionAttr", "NoSanitizeAttr", "NoSplitStackAttr", "NoStackProtectorAttr", "NoThrowAttr", "NonNullAttr",

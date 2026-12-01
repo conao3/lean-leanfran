@@ -192,13 +192,16 @@ def dump (command : CompileCommand) (extra : Array String := #[]) : IO Node := d
     throw <| IO.userError s!"{command.file}: clang exited with {output.exitCode}\n{output.stderr}"
   IO.ofExcept ((parse command.file output.stdout).mapError fun message => s!"{command.file}: {message}")
 
+/-- The preprocessed text of the file, with `\uFFFD` for each byte outside ASCII. -/
 def preprocessed (command : CompileCommand) (extra : Array String := #[]) : IO String := do
-  let output ← IO.Process.output {
-    cmd := "clang", cwd := some command.directory
+  let child ← IO.Process.spawn {
+    cmd := "clang", cwd := some command.directory, stdin := .null, stdout := .piped, stderr := .null
     args := extra ++ command.flags ++ #["-E", "-P", command.file.toString] }
-  unless output.exitCode == 0 do
-    throw <| IO.userError s!"{command.file}: clang exited with {output.exitCode}\n{output.stderr}"
-  return output.stdout
+  let bytes ← child.stdout.readBinToEnd
+  let exitCode ← child.wait
+  unless exitCode == 0 do throw <| IO.userError s!"{command.file}: clang -E exited with {exitCode}"
+  return bytes.foldl (init := "") fun text byte =>
+    text.push (if byte < 128 then Char.ofNat byte.toNat else '\uFFFD')
 
 def predefined (command : CompileCommand) (extra : Array String := #[]) :
     IO (Std.HashMap String String) := do

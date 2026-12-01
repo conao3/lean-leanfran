@@ -200,9 +200,15 @@ every_refuse() {
 every_refuse 'compiled with -fsanitize=unsigned-integer-overflow, which stops operations that the translation computes' \
     -fsanitize=unsigned-integer-overflow -fno-sanitize-recover=all
 flags_refuse '' -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=all
+printf 'const char *name = "\xe9";\nint same(int a) { return a; }\n' >"$scratch/latin.c"
+"$compiler" --lang c translate --block flags --out "$scratch/Flags.lean" "$scratch/latin.c" | grep -Fxq 'translated same'
 printf '#include <stdint.h>\nint32_t same(int32_t a) { return a; }\n' >"$scratch/cxx.c"
 "$compiler" --lang c translate --block flags --out "$scratch/Flags.lean" "$scratch/cxx.c" -- -x c++ 2>"$scratch/flags.err"
 grep -Eq ': error: unextracted same: compiled with -x c\+\+, the translation needs C$' "$scratch/flags.err"
+cp "$scratch/flags.c" "$scratch/flags.saved"
+printf 'typedef unsigned char byte __attribute__((hardbool));\n' | cat - "$scratch/flags.saved" >"$scratch/flags.c"
+every_refuse "the attribute 'hardbool' changes a type for GCC" -ffp-contract=off
+mv "$scratch/flags.saved" "$scratch/flags.c"
 pragma_refuse() {
     local expected=$1
     cp "$scratch/flags.c" "$scratch/flags.saved"
@@ -221,6 +227,11 @@ pragma_refuse "doubles: '#pragma GCC optimize(\"fast-math\")' changes double res
 $wide_problem" '#pragma GCC optimize("fast-math")'
 pragma_refuse "doubles: the attribute 'optimize' can change double results
 $wide_problem" '__attribute__((optimize("fast-math"))) void unused(void);'
+pragma_refuse "doubles: the attribute 'optimize' can change double results
+$wide_problem" '[[gnu::__optimize__(2, "fast-math")]] void unused(void);'
+pragma_refuse "doubles: the attribute 'target' can change double results" \
+    '__attribute__((target("fpmath=387"))) void unused(void);'
+pragma_refuse '' 'int optimize(int a); int target(const char *a);'
 pragma_refuse "doubles: '#pragma float_control(precise, off)' changes double results" '_Pragma("float_control(precise, off)")'
 status=0
 printf 'int broken( {\n' >"$scratch/broken.c"

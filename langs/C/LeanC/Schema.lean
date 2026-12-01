@@ -31,6 +31,54 @@ private def withBounds (schema : Json) (bounds : Array (String × Int)) : Json :
         | .error _ => value
       s.setObjVal! key (integer value)
 
+private def digitRange (low high : Char) : String :=
+  if low == high then toString low else s!"[{low}-{high}]"
+
+private def anyDigits : Nat → String
+  | 0 => ""
+  | 1 => "[0-9]"
+  | n => s!"[0-9]\{{n}}"
+
+private def alternatives (patterns : List String) : String :=
+  match patterns with
+  | [pattern] => pattern
+  | patterns => s!"({"|".intercalate patterns})"
+
+/-- The decimals from `low` to `high`, which have the same number of digits. -/
+private partial def sameLength : List Char → List Char → String
+  | a :: as, b :: bs =>
+    if a == b then toString a ++ sameLength as bs
+    else
+      let zeros := as.map fun _ => '0'
+      let nines := bs.map fun _ => '9'
+      let next := Char.ofNat (a.toNat + 1)
+      let last := Char.ofNat (b.toNat - 1)
+      let first := if as == zeros then (a, none) else (next, some (toString a ++ sameLength as nines))
+      let final := if bs == nines then (b, none) else (last, some (toString b ++ sameLength zeros bs))
+      let middle := if first.1 ≤ final.1 then some (digitRange first.1 final.1 ++ anyDigits as.length) else none
+      alternatives ([first.2, middle, final.2].filterMap id)
+  | _, _ => ""
+
+/-- The pattern of the decimals from `low` to `high`. -/
+private def decimals (low high : Nat) : String :=
+  let digits := fun (n : Nat) => (toString n).length
+  let lengths := (List.range (digits high + 1)).filter fun n => digits low ≤ n && low ≤ high
+  let patterns := lengths.map fun n =>
+    let least := if n ≤ 1 then 0 else 10 ^ (n - 1)
+    sameLength (toString (max low least)).toList (toString (min high (10 ^ n - 1))).toList
+  if patterns.isEmpty then "(?!)" else s!"^{alternatives patterns}$"
+
+private def decimalString (bounds : Array (String × Int)) : Json :=
+  let (low, high) := bounds.foldl (init := ((0 : Int), (2 ^ 64 - 1 : Int))) fun (low, high) (key, value) =>
+    match key with
+    | "minimum" => (max low value, high)
+    | "exclusiveMinimum" => (max low (value + 1), high)
+    | "maximum" => (low, min high value)
+    | "exclusiveMaximum" => (low, min high (value - 1))
+    | _ => (low, high)
+  let (low, high) := if high < low then (1, 0) else (low.toNat, high.toNat)
+  obj [("type", "string"), ("pattern", toJson (decimals low high))]
+
 private def record (properties : Array (String × Json)) (required : Array String) : Json :=
   obj [("type", "object"), ("properties", obj properties.toList),
     ("required", toJson required), ("additionalProperties", toJson false)]
@@ -92,7 +140,7 @@ private def primitive (ty : CType) : Json :=
   | .uint8 => unsigned 8
   | .uint16 => unsigned 16
   | .uint32 => unsigned 32
-  | .uint64 | .usize => obj [("type", "string"), ("pattern", "^(0|[1-9][0-9]*)$")]
+  | .uint64 | .usize => decimalString #[]
   | .int8 => signed 8
   | .int16 => signed 16
   | .int32 => signed 32
@@ -104,6 +152,11 @@ private def primitive (ty : CType) : Json :=
 
 mutual
 
+private partial def generateField (ty : CType) (bounds : Array (String × Int)) : SchemaM Json := do
+  match ty with
+  | .uint64 | .usize => return decimalString bounds
+  | ty => return withBounds (← generateType ty) bounds
+
 private partial def generateType (ty : CType) : SchemaM Json := do
   let .named key := ty | return primitive ty
   let ctx ← read
@@ -113,7 +166,7 @@ private partial def generateType (ty : CType) : SchemaM Json := do
   match desc.shape with
   | .subtype =>
     let field := desc.ctors[0]!.fields[0]!
-    return withBounds (← generateType field.type) field.bounds
+    generateField field.type field.bounds
   | .list | .array => return array (← generateType desc.item)
   | .option =>
     let item ← generateType desc.ctors[1]!.fields[0]!.type
@@ -147,7 +200,7 @@ private partial def generateNamed (desc : Desc) : SchemaM Json := do
             let (props, keys) ← generateFields ctor false
             pure (record props keys)
           else do
-            let items ← ctor.fields.mapM fun f => return withBounds (← generateType f.type) f.bounds
+            let items ← ctor.fields.mapM fun f => generateField f.type f.bounds
             pure (if items.size == 1 then items[0]! else tuple items)
         return tagged ctor.leanName payload
       pure (obj [("oneOf", .arr variants)])
@@ -170,7 +223,7 @@ private partial def generateFields (ctor : Constructor) (isRecord : Bool) :
         keys := keys ++ required
     else
       let key := field.jsonKey descs isRecord
-      props := props.push (key, withBounds (← generateType field.type) field.bounds)
+      props := props.push (key, ← generateField field.type field.bounds)
       unless field.jsonOptional descs do keys := keys.push key
   return (props, keys)
 

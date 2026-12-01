@@ -90,27 +90,41 @@ private def relaxedAliasing (flags : Array String) : Bool :=
   (flags.filter (["-fstrict-aliasing", "-fno-strict-aliasing", "-relaxed-aliasing"].contains ·)).back?.any
     (· != "-fstrict-aliasing")
 
-/-- The words, numbers, string starts, and punctuation of C source, with the pragmas as whole lines. -/
+/-- The state of reading the tokens of preprocessed C source. -/
 private structure Scan where
   word : String := ""
-  words : List String := []
+  last : String := ""
   brackets : Nat := 0
+  within : Option (String × Nat) := none
   quote : Option Char := none
+  text : String := ""
   escaped : Bool := false
   staticArrays : Bool := false
-  optimize : Bool := false
+  float : Option String := none
+  layout : Option String := none
   wide : Std.HashSet Nat := {}
 
+private def bare (name : String) : String :=
+  if name.startsWith "__" && name.endsWith "__" then ((name.drop 2).dropEnd 2).toString else name
+
 private def Scan.token (s : Scan) (token : String) : Scan :=
-  let static := token == "static" && s.brackets > 0
-  let optimize := token == "\"" && match s.words with
-    | "(" :: name :: _ => name == "optimize" || name == "__optimize__"
-    | _ => false
+  let name := bare s.last
   {s with
-    words := token :: s.words.take 1
-    staticArrays := s.staticArrays || static
-    optimize := s.optimize || optimize
+    last := token
+    staticArrays := s.staticArrays || (token == "static" && s.brackets > 0)
+    layout := s.layout <|> if ["hardbool", "scalar_storage_order"].contains (bare token) then some (bare token) else none
+    within := match s.within, token with
+      | some (name, depth), "(" => some (name, depth + 1)
+      | some (name, depth), ")" => if depth == 1 then none else some (name, depth - 1)
+      | none, "(" => if name == "optimize" || name == "target" then some (name, 1) else none
+      | within, _ => within
     brackets := if token == "[" then s.brackets + 1 else if token == "]" then s.brackets - 1 else s.brackets}
+
+private def Scan.literal (s : Scan) : Scan :=
+  match s.within with
+  | some ("optimize", _) => {s with float := s.float <|> some "optimize"}
+  | some (name, _) => if (s.text.splitOn "fpmath").length > 1 then {s with float := s.float <|> some name} else s
+  | none => s
 
 private def decimal? (word : String) : Option Nat := do
   let digits := (word.takeWhile Char.isDigit).toString
@@ -131,15 +145,15 @@ private def Scan.char (s : Scan) (c : Char) : Scan :=
   | some quote =>
     if s.escaped then {s with escaped := false}
     else if c == '\\' then {s with escaped := true}
-    else if c == quote then {s with quote := none}
-    else s
+    else if c == quote then {s.literal with quote := none}
+    else {s with text := s.text.push c}
   | none =>
     if c.isAlphanum || c == '_' || c == '$' || (c == '.' && s.word.toList.head?.any Char.isDigit) ||
         c.toNat > 127 then {s with word := s.word.push c}
     else
       let s := s.flush
       if c.isWhitespace then s
-      else if c == '"' || c == '\'' then {s.token (toString c) with quote := some c}
+      else if c == '"' || c == '\'' then {s.token (toString c) with quote := some c, text := ""}
       else s.token (toString c)
 
 private def pragmaOf (line : String) : Option String :=
@@ -167,12 +181,13 @@ def Flags.of (command : CompileCommand) (macros : Std.HashMap String String) (so
     match (if scan.quote.isNone then pragmaOf line else none) with
     | some text => if pragma.isNone && floatPragma text then pragma := some text
     | none => scan := (line.foldl Scan.char scan).char '\n'
-  let optimize := scan.optimize || pragma.any (·.startsWith "GCC optimize")
+  let optimize := scan.float == some "optimize" || pragma.any (·.startsWith "GCC optimize")
   let float := floatProblem command.flags macros
     <|> pragma.map (s!"'#pragma {·}' changes double results")
-    <|> (if scan.optimize then some "the attribute 'optimize' can change double results" else none)
+    <|> scan.float.map (s!"the attribute '{·}' can change double results")
   return {
-    target := targetProblem command macros, float, layout := layoutProblem command.flags
+    target := targetProblem command macros <|> scan.layout.map (s!"the attribute '{·}' changes a type for GCC")
+    float, layout := layoutProblem command.flags
     overlap := relaxedAliasing command.flags || optimize
     gnuInline := macros.contains "__GNUC_GNU_INLINE__"
     builtins := !command.flags.any fun flag => flag == "-fno-builtin" || flag == "-ffreestanding"

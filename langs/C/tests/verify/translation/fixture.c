@@ -500,6 +500,11 @@ uint32_t plain_enum(uint32_t x) {
     return p - PLAIN_B;
 }
 
+int64_t plain_wide(uint32_t x) {
+    enum plain p = x;
+    return p;
+}
+
 int32_t unsigned_labels(uint64_t x) {
     switch (x) {
     case -1u:

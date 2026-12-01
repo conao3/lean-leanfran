@@ -166,6 +166,7 @@ def evaluate (name : String) : P String := do
   | "sign_end" => return result toString («sign_end» (← i32))
   | "enumerator" => return toString («enumerator» (← i32))
   | "plain_enum" => return toString («plain_enum» (← u32))
+  | "plain_wide" => return toString («plain_wide» (← u32))
   | "unsigned_labels" => return toString («unsigned_labels» (← u64))
   | "signed_labels" => return toString («signed_labels» (← i64))
   | "narrow_labels" => return toString («narrow_labels» (← i8))

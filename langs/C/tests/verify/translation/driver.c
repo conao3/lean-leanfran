@@ -82,6 +82,7 @@ static const spec specs[] = {
     {"enumerator", "i"},
     {"plain_enum", "u"},
     {"unsigned_labels", "V"},
+    {"plain_wide", "u"},
     {"signed_labels", "v"},
     {"narrow_labels", "c"},
     {"decide", "b"},
@@ -661,6 +662,8 @@ static void evaluate(char *line) {
         printf("%" PRId64, enumerator(read_int()));
     } else if (NAME("plain_enum")) {
         printf("%" PRIu32, plain_enum(read_uint()));
+    } else if (NAME("plain_wide")) {
+        printf("%" PRId64, plain_wide(read_uint()));
     } else if (NAME("unsigned_labels")) {
         printf("%" PRId32, unsigned_labels(read_uint()));
     } else if (NAME("signed_labels")) {
