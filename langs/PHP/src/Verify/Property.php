@@ -122,7 +122,12 @@ final class Property
 
     private static function same(mixed $actual, mixed $expected): bool
     {
-        if ($actual === $expected) {
+        if (is_float($actual) && is_float($expected)) {
+            return is_nan($actual)
+                ? is_nan($expected)
+                : $actual === $expected && fdiv(1.0, $actual) === fdiv(1.0, $expected);
+        }
+        if (!is_array($actual) && $actual === $expected) {
             return true;
         }
         if ($actual instanceof \GMP || $expected instanceof \GMP) {

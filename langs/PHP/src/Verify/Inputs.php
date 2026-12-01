@@ -17,9 +17,41 @@ use function Conao3\Leanfran\Runtime\utf8Scalar;
  */
 final readonly class Inputs
 {
-    private const INTS = [0, 1, -1, PHP_INT_MAX, PHP_INT_MIN, PHP_INT_MAX - 1, PHP_INT_MIN + 1];
-    private const FLOATS = [0.0, 1.0, -1.0, PHP_FLOAT_MAX, -PHP_FLOAT_MAX, PHP_FLOAT_MIN, -0.0];
-    private const STRINGS = ['', 'a', 'é', '♥', "\0", '🙂', 'éa'];
+    private const INTS = [
+        0,
+        1,
+        -1,
+        PHP_INT_MAX,
+        PHP_INT_MIN,
+        PHP_INT_MAX - 1,
+        PHP_INT_MIN + 1,
+        2 ** 53 + 1,
+        -2 ** 53 - 1,
+        2 ** 53 - 1,
+        2 ** 31,
+        -2 ** 31 - 1,
+    ];
+    private const FLOATS = [
+        0.0,
+        1.0,
+        -1.0,
+        PHP_FLOAT_MAX,
+        -PHP_FLOAT_MAX,
+        PHP_FLOAT_MIN,
+        -0.0,
+        NAN,
+        INF,
+        -INF,
+        5e-324,
+        9007199254740992.0,
+    ];
+    private const STRINGS = ['', 'a', 'é', '♥', "\0", '🙂', 'éa', "e\u{301}", "\r\n", '"', "\u{ffff}", "\u{10ffff}"];
+    private const WIDE = [
+        '9223372036854775808',
+        '-9223372036854775809',
+        '18446744073709551616',
+        '1180591620717411303424',
+    ];
 
     private Randomizer $random;
 
@@ -70,7 +102,8 @@ final readonly class Inputs
     {
         return match ($type->kind) {
             'int' => $this->integer($edge),
-            'nat' => max(0, $this->integer($edge)),
+            'integer' => $this->wide($edge),
+            'nat' => $this->natural($edge),
             'bool' => (($edge ?? $this->random->getInt(0, 1)) % 2) === 1,
             'float' => $this->float($edge),
             'string' => $edge === null ? $this->string() : self::STRINGS[$edge],
@@ -101,8 +134,29 @@ final readonly class Inputs
         };
     }
 
+    /** Samples an integer of a generated class, which is a GMP outside the range of int. */
+    private function wide(?int $edge): int|\GMP
+    {
+        return $edge === null && $this->random->getInt(0, 5) === 0
+            ? gmp_init(self::WIDE[$this->random->getInt(0, count(self::WIDE) - 1)])
+            : $this->integer($edge);
+    }
+
+    private function natural(?int $edge): int|\GMP
+    {
+        $value = $this->wide($edge);
+        return match (true) {
+            $value === PHP_INT_MIN => 0,
+            is_int($value) => abs($value),
+            default => gmp_abs($value),
+        };
+    }
+
     private function string(): string
     {
+        if ($this->random->getInt(0, 7) === 0) {
+            return self::STRINGS[$this->random->getInt(0, count(self::STRINGS) - 1)];
+        }
         $text = '';
         $length = $this->random->getInt(0, 8);
         for ($i = 0; $i < $length; $i++) {
@@ -119,9 +173,12 @@ final readonly class Inputs
         if ($edge !== null) {
             return self::FLOATS[$edge];
         }
-        return $this->random->getInt(0, 1) === 0
-            ? $this->random->getFloat(-1000.0, 1000.0)
-            : $this->random->getFloat(-1.0, 1.0) * (2.0 ** $this->random->getInt(-1074, 1023));
+        return match ($this->random->getInt(0, 4)) {
+            0 => self::FLOATS[$this->random->getInt(0, count(self::FLOATS) - 1)],
+            1 => (float) $this->integer(null),
+            2 => $this->random->getFloat(-1.0, 1.0) * (2.0 ** $this->random->getInt(-1074, 1023)),
+            default => $this->random->getFloat(-1000.0, 1000.0),
+        };
     }
 
     /** @return list<mixed> */
@@ -130,11 +187,15 @@ final readonly class Inputs
         $length = match (true) {
             $depth >= 5, $edge === 0 => 0,
             $edge === null => $this->random->getInt(0, 8),
+            $edge === 2 => 2,
             default => 1,
         };
         $list = [];
         for ($i = 0; $i < $length; $i++) {
-            $list[] = $this->value($item, $edge, $depth + 1);
+            $list[] =
+                $edge === null && $list !== [] && $this->random->getInt(0, 3) === 0
+                    ? $list[$this->random->getInt(0, count($list) - 1)]
+                    : $this->value($item, $edge, $depth + 1);
         }
         return $list;
     }
@@ -290,6 +351,14 @@ final readonly class Inputs
             }
         } elseif (is_float($draft)) {
             yield from self::smallerFloats($draft);
+        } elseif ($draft instanceof \GMP) {
+            foreach ([PHP_INT_MAX, PHP_INT_MIN] as $limit) {
+                $next = gmp_init($limit) + ($limit <=> 0);
+                if (gmp_sign($draft) === ($limit <=> 0) && gmp_cmp($draft, $next) !== 0) {
+                    yield $limit;
+                    yield $next;
+                }
+            }
         } elseif (is_int($draft)) {
             yield from self::smallerInts($draft);
         }
@@ -340,6 +409,16 @@ final readonly class Inputs
     /** @return \Generator<int, float> */
     private static function smallerFloats(float $value): \Generator
     {
+        if (!is_finite($value)) {
+            yield 0.0;
+            if ($value === -INF) {
+                yield INF;
+            }
+            if (!is_nan($value)) {
+                yield $value < 0.0 ? -PHP_FLOAT_MAX : PHP_FLOAT_MAX;
+            }
+            return;
+        }
         if ($value === 0.0) {
             if (fdiv(1.0, $value) < 0.0) {
                 yield 0.0;

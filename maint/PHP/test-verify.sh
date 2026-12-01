@@ -17,11 +17,16 @@ name = "verify-oracle"
 root = "Oracle"
 TOML
 generate_semantics() {
+    local class roots=()
+    for class in Grid Names.Names; do
+        mapfile -t -O "${#roots[@]}" roots < <(sed -nE "s/^    public static function (\w+)\(.*/LeanPhpModel.App.$class.\1/p" "$app/src/${class//.//}.php")
+    done
     lake env "$compiler" --lang php module generate --internal-only --module-name Semantics --class 'Verification\Semantics' \
-        --roots Php.add Php.sub Php.mul Php.neg Php.abs Php.intdiv Php.mod Php.fdiv Php.strlen Php.concat Php.minFloat Php.maxFloat \
+        --roots "${roots[@]}" LeanPhpModel.App.Names.difference \
+        Php.add Php.sub Php.mul Php.neg Php.abs Php.intdiv Php.mod Php.fdiv Php.strlen Php.concat \
         Semantics.intCompare Semantics.intMin Semantics.intMax Semantics.floatCompare Semantics.boolCompare Semantics.stringEqual \
         Semantics.index Semantics.count Semantics.matchOne Semantics.floatAdd Semantics.floatSub Semantics.floatMul \
-        Semantics.floatNeg Semantics.floatAbs Semantics.natOption --output-file "$app/Generated.php" > "$app/generated.json"
+        Semantics.floatNeg Semantics.floatAbs Semantics.natOption Semantics.integerCompare Semantics.intFloat --output-file "$app/Generated.php" > "$app/generated.json"
 }
 (
     cd "$workspace"
@@ -93,12 +98,15 @@ grep -Fx 'App\Calc\clamp [in_range]: proved' sorry.out
 cp "$app/../../tests/fixtures/verify/lean/Proofs/Calc.lean" lean/Proofs/Calc.lean
 
 cp negative/Negative.php src/
-cp negative/{States,Overflow}.lean lean/Proofs/
+cp negative/{States,Overflow,Escapes}.lean lean/Proofs/
 check_result 1 states.out
 grep -Fx 'App\Calc\clamp [refines]: proved' states.out
 grep -Fx 'App\Negative\withSorry [refines]: sorry' states.out
 grep -Fx 'App\Negative\withAxiom [refines]: axioms' states.out
 grep -Fx 'App\Negative\unsafeAdd [refines]: failed' states.out
+grep -Fx 'App\Negative\afterOverflow [one]: failed' states.out
+grep -Fx 'App\Negative\afterUndefined [filled]: failed' states.out
+grep -Fx 'App\Negative\endless [refines]: failed' states.out
 grep -Fx 'App\Negative\missing [refines]: missing' states.out
 grep -Fx 'App\Negative\mismatch [refines]: mismatch' states.out
 while IFS=$'\t' read -r method reason; do
@@ -107,6 +115,9 @@ while IFS=$'\t' read -r method reason; do
     grep -Eq '^src/Negative\.php:[1-9][0-9]*:[1-9][0-9]*: ' <<< "$row"
     grep -Fq "$reason" <<< "$row"
 done < negative/unextracted.tsv
+grep -F ': error: unextracted App\Shadow\value: the namespace App\Shadow defines PHP_INT_MAX' states.out
+grep -F ': error: unextracted App\Shadow\smallest: app\shadow\min hides the global function min' states.out
+grep -F ': error: unextracted App\Shadow\length: app\shadow\count hides the global function count' states.out
 code=0
 PATH="$php_only" "$compiler" --lang php status > status-failed.out || code=$?
 test "$code" = 1
@@ -125,6 +136,10 @@ cp "$app/../../tests/fixtures/verify/src/Plain.php" src/Plain.php
 sed -i 's/^use Conao3/use ArrayObject;\n&/' src/Negative.php
 check_stale ''
 cp negative/Negative.php src/
+printf '<?php\n\nnamespace App;\n\nfunction max(int $a, int $b): int\n{\n    return 0;\n}\n' > lib/late.php
+check_stale $'App\\Negative\\maxFloats [refines]: stale\n'
+rm lib/late.php
+check_stale ''
 printf 'All seven proof states, source positions and stale status checked.\n'
 
 composer install --no-dev --no-interaction --no-progress

@@ -30,6 +30,7 @@ final readonly class Declaration
         public ?string $requires,
         public array $ensures,
         public ?string $error,
+        public bool $trait = false,
     ) {}
 
     /**
@@ -44,6 +45,7 @@ final readonly class Declaration
         array $imports,
         ?string $class,
         Stmt\Function_|Stmt\ClassMethod $node,
+        bool $trait = false,
     ): ?self {
         $attributes = [];
         foreach ($node->attrGroups as $group) {
@@ -131,6 +133,7 @@ final readonly class Declaration
             is_string($requires) ? $requires : null,
             is_array($ensures) ? $ensures : [],
             $error,
+            $trait,
         );
     }
 

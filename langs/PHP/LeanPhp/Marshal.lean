@@ -170,6 +170,29 @@ def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
   if let some n ← (evalNat e).run then return some (Int.ofNat n)
   return none
 
+/-- Whether the literal `n` of the type has the value `n`: the literals of a bounded type wrap, and those of
+    a float round. -/
+def exactLiteral (type : Lean.Expr) (n : Int) : MetaM Bool := do
+  let type ← whnfR type
+  let signed (bits : Nat) := decide (-(2 ^ (bits - 1) : Int) ≤ n ∧ n < 2 ^ (bits - 1))
+  let unsigned (bits : Nat) := decide (0 ≤ n ∧ n < 2 ^ bits)
+  match type.getAppFnArgs with
+  | (``Nat, #[]) | (``Int, #[]) => return true
+  | (``UInt8, #[]) => return unsigned 8
+  | (``UInt16, #[]) => return unsigned 16
+  | (``UInt32, #[]) => return unsigned 32
+  | (``UInt64, #[]) => return unsigned 64
+  | (``USize, #[]) => return unsigned 32
+  | (``Int8, #[]) => return signed 8
+  | (``Int16, #[]) => return signed 16
+  | (``Int32, #[]) => return signed 32
+  | (``Int64, #[]) => return signed 64
+  | (``ISize, #[]) => return signed 32
+  | (``Fin, #[m]) => return (← (evalNat m).run).any fun m => decide (0 ≤ n ∧ n < m)
+  | (``Float, #[]) => return n.natAbs < 2 ^ 53
+  | (``Float32, #[]) => return n.natAbs < 2 ^ 24
+  | _ => return false
+
 def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := do
   let p := p.consumeMData
   let (op, a, b) ← match p.getAppFnArgs with
@@ -193,7 +216,7 @@ def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := 
       | "le" => (s!"max{k}", c)
       | "gt" => (s!"min{k}", c + 1)
       | _ => (s!"min{k}", c)
-  unless target == v do return none
+  unless target == v && (← exactLiteral (← inferType v) c) do return none
   return some <| match op with
     | "lt" => ("exclusiveMaximum", c)
     | "le" => ("maximum", c)

@@ -68,7 +68,7 @@ final class JsonSchema
             'sint', 'isize' => $d->kind === 'isize' || $d->bits === 64
                 ? ['type' => 'integer', 'minimum' => PHP_INT_MIN, 'exclusiveMaximum' => 2 ** 63]
                 : ['type' => 'integer', 'minimum' => -(1 << ($d->bits - 1)), 'maximum' => (1 << ($d->bits - 1)) - 1],
-            'fin' => ['type' => 'integer', 'minimum' => 0, 'exclusiveMaximum' => self::number($d->bound)],
+            'fin' => ['type' => 'integer', 'minimum' => 0, ...self::numbers(['exclusiveMaximum' => $d->bound])],
             'bool' => ['type' => 'boolean'],
             'char' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 1],
             'string' => ['type' => 'string'],
@@ -224,10 +224,22 @@ final class JsonSchema
         ];
     }
 
-    private static function number(string $decimal): int|float
+    /**
+     * Reads the bounds that an int or a float holds exactly.
+     *
+     * @param array<string, string> $bounds
+     * @return array<string, int|float>
+     */
+    private static function numbers(array $bounds): array
     {
-        $float = (float) $decimal;
-        return abs($float) < (2 ** 53) ? (int) $float : $float;
+        $numbers = [];
+        foreach ($bounds as $key => $decimal) {
+            $number = (string) (int) $decimal === $decimal ? (int) $decimal : (float) $decimal;
+            if (is_int($number) || is_finite($number) && sprintf('%.0f', $number) === $decimal) {
+                $numbers[$key] = $number;
+            }
+        }
+        return $numbers;
     }
 
     /**
@@ -237,10 +249,10 @@ final class JsonSchema
      */
     private static function withBounds(array $schema, array $bounds): array
     {
-        if ($bounds === []) {
+        $numbers = self::numbers($bounds);
+        if ($numbers === []) {
             return $schema;
         }
-        $numbers = array_map(self::number(...), $bounds);
         if (isset($schema['$ref']) || isset($schema['anyOf']) || isset($schema['oneOf']) || isset($schema['allOf'])) {
             return ['allOf' => [$schema, $numbers]];
         }

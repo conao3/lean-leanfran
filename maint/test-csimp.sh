@@ -1348,9 +1348,11 @@ theorem firstOr.proof.refines : firstOr.obligation.refines := by
 
 theorem norm.proof.refines : norm.obligation.refines := by
   intro p
+  have x : (-9223372036854775808 ≤ min (max p.x 0) 1000 ∧ min (max p.x 0) 1000 ≤ 9223372036854775807) := by omega
+  have y : (-9223372036854775808 ≤ min (max p.y 0) 1000 ∧ min (max p.y 0) 1000 ≤ 9223372036854775807) := by omega
   have r : (-9223372036854775808 ≤ min (max p.x 0) 1000 + min (max p.y 0) 1000 ∧
       min (max p.x 0) 1000 + min (max p.y 0) 1000 ≤ 9223372036854775807) := by omega
-  simp [norm, LeanPhpEmbed.App.Sums.norm, Php.add, Php.checked, r]
+  simp [norm, LeanPhpEmbed.App.Sums.norm, Php.add, Php.int, Php.checked, bind, Except.bind, x, y, r]
 
 theorem succ.proof.refines : succ.obligation.refines := by
   intro x

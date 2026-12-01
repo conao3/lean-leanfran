@@ -79,7 +79,7 @@ final class ValueTypes
                             !$stmt instanceof Node\Stmt\TraitUse
                             && (
                                 !$stmt instanceof Node\Stmt\ClassMethod
-                                || $stmt->name->toLowerString() === '__construct'
+                                || in_array($stmt->name->toLowerString(), ['__construct', '__destruct'], true)
                             )
                         ),
                     ));

@@ -11,9 +11,20 @@ inductive Exc where
 
 abbrev M := Except Exc
 
+/-- A call that throws satisfies every postcondition. After an overflow or an undefined index PHP continues
+    with a value that the model does not have, so a call with one of them satisfies none. -/
+def Ensures (call : M α) (p : α → Prop) : Prop :=
+  match call with
+  | .ok value => p value
+  | .error .overflow | .error .undefinedIndex => False
+  | .error _ => True
+
 def checked (n : Int) : M Int :=
   if -9223372036854775808 ≤ n ∧ n ≤ 9223372036854775807 then .ok n
   else .error .overflow
+
+/-- The `int` of an integer that generated classes hold as `int|\GMP`. -/
+def int (n : Int) : M Int := checked n
 
 def add (a b : Int) : M Int := checked (a + b)
 def sub (a b : Int) : M Int := checked (a - b)
@@ -43,8 +54,5 @@ def strlen (s : String) : Int := s.utf8ByteSize
 def concat (a b : String) : String := a ++ b
 
 def isNull (v : Option α) : Bool := v.isNone
-
-def minFloat (a b : Float) : Float := if a < b then a else b
-def maxFloat (a b : Float) : Float := if b ≤ a then a else b
 
 end Php

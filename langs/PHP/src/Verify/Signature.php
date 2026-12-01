@@ -49,6 +49,13 @@ final readonly class Signature
             if ($param->byRef || $param->variadic || !$param->var instanceof Expr\Variable) {
                 $this->fail($param, 'reference or variadic parameter');
             }
+            if (
+                $param->default instanceof Expr\ConstFetch
+                && $param->default->name->toLowerString() === 'null'
+                && !$param->type instanceof Node\NullableType
+            ) {
+                $this->fail($param, 'a parameter with the default null needs a nullable type');
+            }
             $name = self::variable($this->model, $param->var);
             $type = $this->signatureType($param, $param->type, $paramDocs[$name] ?? null);
             $params[$name] = $type;
@@ -64,13 +71,35 @@ final readonly class Signature
             || !Declaration::dotted($expr->name)
             || in_array(
                 $expr->name,
-                ['this', 'GLOBALS', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_SERVER', '_ENV'],
+                [
+                    '_root_',
+                    'this',
+                    'GLOBALS',
+                    '_GET',
+                    '_POST',
+                    '_FILES',
+                    '_COOKIE',
+                    '_SESSION',
+                    '_REQUEST',
+                    '_SERVER',
+                    '_ENV',
+                ],
                 true,
             )
         ) {
             throw new TranslateError($model->where($expr) . ': expected a local variable');
         }
         return $expr->name;
+    }
+
+    /** Returns the class that `self` names. In a trait it is the class that uses the trait. */
+    public static function self(Declaration $model, Node $at): string
+    {
+        return match (true) {
+            $model->class === null => throw new TranslateError($model->where($at) . ': self outside a class'),
+            $model->trait => throw new TranslateError($model->where($at) . ': self in a trait'),
+            default => $model->class,
+        };
     }
 
     private function signatureType(Node $where, ?Node $node, ?string $doc): Type
@@ -80,12 +109,9 @@ final readonly class Signature
             return new Type('option', [$this->signatureType($where, $node->type, $innerDoc)]);
         }
         if ($node instanceof Node\Name) {
+            $name = $node->toLowerString() === 'self' ? self::self($this->model, $node) : $node->toString();
             try {
-                return $this->objects->type(
-                    $node->toLowerString() === 'self'
-                        ? $this->model->class ?? $this->fail($node, 'self outside a class')
-                        : $node->toString(),
-                );
+                return $this->objects->type($name);
             } catch (RuntimeException $error) {
                 $this->fail($where, $error->getMessage());
             }
