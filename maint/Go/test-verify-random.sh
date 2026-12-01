@@ -27,13 +27,25 @@ failure() {
     cmp "$out/failure1.txt" "$out/failure2.txt"
     printf '%s\n' "$@" | diff -u - "$out/failure1.txt"
 }
-failure Wrong "$fixture.Wrong [refines]: mismatch (seed 1, run 7)" 'input: x=102' 'expected: 103, got: 102'
+failure Wrong "$fixture.Wrong [refines]: mismatch (seed 1, run 3)" 'input: x=102' 'expected: 103, got: 102'
 failure Panics "$fixture.Panics [refines]: mismatch (seed 1, run 4)" 'input: x=101' 'expected: 102, got: failed: panic: too big'
 failure Two "$fixture.Two [negated]: negated does not hold (seed 1, run 0)" 'input: x=0' 'result: -1'
 failure BadSpec "$fixture.BadSpec [refines]: the spec failed (seed 1, run 4)" 'input: x=101' 'error: panic: spec too big'
 failure BadEnsures "$fixture.BadEnsures [small]: the spec failed (seed 1, run 4)" 'input: x=101' 'error: panic: ensures too big'
 failure NoteSize "$fixture.NoteSize [refines]: mismatch (seed 1, run 5)" 'input: a=Amount{Value=0, Note="🙂"}' 'expected: 4, got: 3'
 failure Bytes "$fixture.Bytes [refines]: mismatch (seed 1, run 5)" 'input: s="🙂"' 'expected: 3, got: 4'
+failure Ordered "$fixture.Ordered [refines]: mismatch (seed 1, run 24)" 'input: x=NaN' 'expected: true, got: false'
+failure SameNumber "$fixture.SameNumber [refines]: mismatch (seed 1, run 1)" 'input: x=-0' 'expected: -0, got: 0'
+failure Finite "$fixture.Finite [refines]: mismatch (seed 1, run 23)" 'input: x=+Inf' 'expected: false, got: true'
+failure Magnitude "$fixture.Magnitude [refines]: mismatch (seed 1, run 3)" 'input: x=-9223372036854775808' \
+    'expected: 9223372036854775807, got: -9223372036854775808'
+failure Shifted "$fixture.Shifted [refines]: mismatch (seed 1, run 2)" 'input: x=1, s=8' 'expected: 1, got: 0'
+failure Exact "$fixture.Exact [refines]: mismatch (seed 1, run 68)" 'input: x=9007199254740993' \
+    'expected: 9007199254740992, got: 9007199254740993'
+failure Distinct "$fixture.Distinct [refines]: mismatch (seed 1, run 6)" 'input: xs=[32767, 32767]' 'expected: 2, got: 1'
+failure Keyed "$fixture.Keyed [refines]: mismatch (seed 1, run 4)" \
+    'input: a=Amount{Value=9223372036854775807, Note="界"}, b=Amount{Value=9223372036854775807, Note="界"}' \
+    'expected: false, got: true'
 go test -count=1 -v -run '^TestLeanfranModels/Flip$' . > "$out/result.txt"
 grep -Fq "$fixture.Flip: 200 inputs passed (seed 1)" "$out/result.txt"
 go test -count=1 ./host
@@ -59,14 +71,16 @@ edit() {
     mv "$out/original" "$file"
 }
 edit properties.go 's/return x - 1/return x - 2/' "$fixture.Two [negated]" "$fixture.Two [at_least]"
-edit properties.go 's/Note  string/Note  string \/\/ text/; s/^import /\/\/ text\nimport /' "$fixture.NoteSize [refines]"
+edit properties.go 's/Note  string/Note  string \/\/ text/; s/^import /\/\/ text\nimport /' "$fixture.NoteSize [refines]" "$fixture.Keyed [refines]"
 edit host/host.go 's/return x + limits.One/return limits.One + x/' "$fixture/host.Far [refines]"
 edit host/host.go 's/return x + near/return near + x/' "$fixture/host.Near [refines]" "$fixture/host.Calls [refines]"
 edit host/near.go 's/near = 1/near = 2/' "$fixture/host.Near [refines]" "$fixture/host.Calls [refines]"
 edit limits/limits.go 's/Zero = iota/Zero = iota + 1/' "$fixture/host.Far [refines]"
 edit properties.go 's/:= x + 1$/:= 1 + x/' "$fixture" "$fixture.Wrong [refines]" "$fixture.Panics [refines]" \
     "$fixture.Two [negated]" "$fixture.Two [at_least]" "$fixture.Flip [refines]" "$fixture.BadSpec [refines]" "$fixture.BadEnsures [small]" \
-    "$fixture.NoteSize [refines]" "$fixture.Bytes [refines]" "$fixture/host.Far [refines]" "$fixture/host.Near [refines]" "$fixture/host.Calls [refines]"
+    "$fixture.NoteSize [refines]" "$fixture.Bytes [refines]" "$fixture.Ordered [refines]" "$fixture.SameNumber [refines]" \
+    "$fixture.Finite [refines]" "$fixture.Magnitude [refines]" "$fixture.Shifted [refines]" "$fixture.Exact [refines]" \
+    "$fixture.Distinct [refines]" "$fixture.Keyed [refines]" "$fixture/host.Far [refines]" "$fixture/host.Near [refines]" "$fixture/host.Calls [refines]"
 sed -i '1s/$/ \/\/ text/' limits/limits.go
 status
 test "$code" = 0

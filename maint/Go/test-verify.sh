@@ -81,11 +81,12 @@ LAKE
 
 (
     cd "$out/refused"
+    printf 'module fixture.test/ext\n\ngo 1.26\n' > ext/go.mod
     if "$cli" --lang go check > "$out/refused.txt" 2> "$out/refused.err"; then
         exit 1
     fi
     sed -n 's/.*error: unextracted fixture\.test\/refused\.//p' "$out/refused.err" | LC_ALL=C sort | diff -u refused.txt -
-    diff -u <(echo 'fixture.test/refused.Standard [result]: missing') <(grep -v ': unextracted$' "$out/refused.txt")
+    diff -u <(printf 'fixture.test/refused.%s [result]: missing\n' OtherField Standard) <(grep -v ': unextracted$' "$out/refused.txt")
 )
 
 (

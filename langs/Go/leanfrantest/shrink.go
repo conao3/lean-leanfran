@@ -188,9 +188,17 @@ func shrinkFloat(f float64, keep func(float64) bool) {
 		if math.Signbit(f) {
 			keep(0)
 		}
+	case math.IsNaN(f):
+		_ = keep(0) || keep(1)
 	case math.Abs(whole) >= 1<<53:
 		if keep(0) || keep(1<<52) || keep(-1<<52) {
 			return
+		}
+		if math.IsInf(f, 0) {
+			f = math.Copysign(math.MaxFloat64, f)
+			if !keep(f) {
+				return
+			}
 		}
 		for keep(f / 2) {
 			f /= 2

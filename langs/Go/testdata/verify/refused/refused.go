@@ -108,6 +108,9 @@ func Standard(n int64) (int64, string) { return n + http.StatusOK, names.Fixed }
 func FinValue(n uint64) Digit { return Digit{N: n} }
 
 //leanfran:model ensures=result:unary
+func OtherField(a Digit) uint64 { return a.N }
+
+//leanfran:model ensures=result:unary
 func ListField(a Digit) []int64 { return a.Xs }
 
 //leanfran:model ensures=result:unary
