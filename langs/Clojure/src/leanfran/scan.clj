@@ -544,7 +544,8 @@
      "hash" (core/block-hash ns block options source)
      "job" {"path" (str ns)}
      "output" {"file" (output-file {:dir dir :ns ns :block block})}
-     "functions" (mapv #(get % "id") functions)}))
+     "functions" (mapv #(get % "id") functions)
+     "theorems" false}))
 
 
 ;; Projects

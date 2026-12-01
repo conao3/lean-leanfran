@@ -82,7 +82,7 @@
   "The result of the specification `spec` as `attempt` returns it, where a Lean
   panic fails."
   [{:keys [var]} args]
-  (attempt #(binding [runtime/*raise-panics* true] (apply @var args))))
+  (attempt #(binding [runtime/*raise-panics* true] (apply (core/lean-function var) args))))
 
 
 (defn- shown-error

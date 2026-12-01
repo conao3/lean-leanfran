@@ -28,6 +28,9 @@ structure Policy where
   models : Array Name
   replay : Bool := true
   instances : Bool := true
+  /-- Whether generated code may replace the constant by the function that an obligation with the statement
+      is about, besides what `replaceable` asks of it. -/
+  replaces : (statement spec : Name) → MetaM Bool := fun _ _ => pure true
   deriving Inhabited
 
 structure ObligationRef where
@@ -206,8 +209,11 @@ def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : 
     IO (Array Judgement) := do
   let judge ← Judge.new policy sysroot env
   let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
-  let judged := (← ((refs.mapM (checkObligation judge)).run').toIO ctx {env}).1
-  return judged.zipWith (fun j specs => {j with specs}) (replaceable env refs)
+  let judged : MetaM (Array Judgement) := do
+    (refs.zip (replaceable env refs)).mapM fun (r, specs) => do
+      let specs ← specs.filterM fun (spec, _) => try policy.replaces r.statement spec catch _ => pure false
+      return {← checkObligation judge r with specs}
+  return (← judged.run'.toIO ctx {env}).1
 
 def readRefs (file : String) : IO (Except (UInt32 × String) (Array ObligationRef)) := do
   match ← (IO.FS.readFile file).toBaseIO with

@@ -151,6 +151,13 @@
       text)))
 
 
+(defn lean-function
+  "The function that runs the Lean code of `var`, a function of a `deflean`
+  block: the one that calls no Clojure function that replaces Lean code."
+  [var]
+  (:lean/spec (meta var) @var))
+
+
 (defn out-of-date
   "The exception for a block whose generated code is missing or that of another
   source."

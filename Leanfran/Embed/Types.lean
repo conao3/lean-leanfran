@@ -149,6 +149,8 @@ structure Block where
   output : Output
   needsModels : Bool := false
   functions? : Option (Array String) := none
+  /-- Whether `check` judges the theorems of the block. -/
+  theorems : Bool := true
   deriving Inhabited
 
 instance : ToJson Block where
@@ -156,7 +158,7 @@ instance : ToJson Block where
     ("prelude", toJson b.prelude), ("text", toJson b.text), ("postlude", toJson b.postlude), ("map", toJson b.map),
     ("origin", toJson b.origin), ("uses", toJson b.uses), ("hash", toJson b.hash), ("job", b.job),
     ("output", toJson b.output)] [("needs_models", if b.needsModels then some true else none),
-      ("functions", b.functions?.map toJson)]
+      ("functions", b.functions?.map toJson), ("theorems", if b.theorems then none else some false)]
 
 instance : FromJson Block where
   fromJson? j := return {
@@ -166,7 +168,8 @@ instance : FromJson Block where
     map := ← j.getObjValAs? (Array MapEntry) "map", origin := ← j.getObjValAs? Origin "origin"
     uses := ← j.getObjValAs? (Array String) "uses", hash := ← j.getObjValAs? String "hash"
     job := ← j.getObjVal? "job", output := ← j.getObjValAs? Output "output"
-    needsModels := ← fieldD j "needs_models" false, functions? := ← field? j "functions"}
+    needsModels := ← fieldD j "needs_models" false, functions? := ← field? j "functions"
+    theorems := ← fieldD j "theorems" true}
 
 structure WorkspaceFile where
   path : String

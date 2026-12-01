@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "27f0ce664d42f9abc36fd3ca59f76214005cd3d56b44f90f645a9549f7f01a0b",
+        "library": "9c2e3353cb75681343096da24eee0d97fb0e9e28861617cdf40bd2fc3df513da",
         "host": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
@@ -13,132 +13,102 @@
         {
           "name": "leanfran.core-model-test/core-model",
           "source": "leanfran/core_model_test.clj",
-          "hash": "61c95be40516f03e45674e46fbf0bec246f06ab2f1f63c49d4ca979b7825852e"
+          "hash": "c0094a03a464895b0dcf866611623008452e46913b1e0615a3eed5a1df8a32e1"
         },
         {
           "name": "leanfran.core-test/arith",
           "source": "leanfran/core_test.clj",
-          "hash": "e41304d6f5e9e54474a8fa7085d0e1529a4b8d7a2ac4b044d577308d57c9b390"
+          "hash": "3c113eb48b4ff06d8f222bf50af31afb7de10dcf58da8e2d39a83d472481925f"
         },
         {
           "name": "leanfran.core-test/collections",
           "source": "leanfran/core_test.clj",
-          "hash": "b0afd77409ed29f21254faefe0b774dca439bb845162eb4a3e8cab0ec8a7f43b"
+          "hash": "f6c1c4af096e94d2d0ae36940c52065eea6e58b3daeeb22018b5032a2a5c4077"
         },
         {
           "name": "leanfran.core-test/shared-types",
           "source": "leanfran/core_test.clj",
-          "hash": "8a15862dbf409599bb52c1f4f0d5918909393f7a1ecd36b7841b9c17661312da"
+          "hash": "18c4054e5b61fa5317d01f5ddc7e4168480f7035096724fffd33a6a470bf5e3c"
         },
         {
           "name": "leanfran.core-test/uses-shared",
           "source": "leanfran/core_test.clj",
-          "hash": "3722ac9d90ae1d76f03e8b9b344f27d0c03d6a2f11de111ae1015fe8442a6644"
+          "hash": "3045fd3e4aa36a19f22cefa73e94218b3ba75f593ee3a527a122f4013016cfad"
         },
         {
           "name": "leanfran.io-test/actions",
           "source": "leanfran/io_test.clj",
-          "hash": "d974646a86f78a884f3f4d09e1451894ef7ad79a9136680c868d4633965e853a"
+          "hash": "f12d1e5aa9fd2fead104ab8e4dcc5f3bc12e2d99508f6370682047583be5202b"
         },
         {
           "name": "leanfran.poly-test/generic",
           "source": "leanfran/poly_test.clj",
-          "hash": "6716ee5b0276a7f4a77d7120c60817ce1868c3dad10dbf828857daec583abe19"
-        },
-        {
-          "name": "leanfran.poly-test/leanfran.typed",
-          "source": "leanfran/poly_test.clj",
-          "hash": "79231472eeed0dfed6668d8dd00fe9de5da1473b8a7d78e65ca0d8007fb745c0"
+          "hash": "8424aa89cb8b134fb6800544c3f861aa8337a7b95ce23bc6d089607a8fae7144"
         },
         {
           "name": "leanfran.poly-test/proofs",
           "source": "leanfran/poly_test.clj",
-          "hash": "21ccee2d64a39e3c48e271db4a8362e81df706f7f22314cf247eaece259b0a64"
-        },
-        {
-          "name": "leanfran.property-test/leanfran.typed",
-          "source": "leanfran/property_test.clj",
-          "hash": "2dcd092acebbb84fc2e8020d3d53d3c44f9bbab128c3dd8d6d1cb19fccde70c1"
+          "hash": "03054364382ce5497abbcf040ee3896e08dfb68236f01c0f3b41b55172aa025f"
         },
         {
           "name": "leanfran.property-test/specs",
           "source": "leanfran/property_test.clj",
-          "hash": "47f6fba07a065edc52e36b8bcfe2c4f801a3ca9d9dd2c5e70e20c75c4431ed95"
+          "hash": "bf797d4131a48dcf647e1a906ab1f67c354699bff0ff7f1726fa34be03e2d839"
         },
         {
           "name": "leanfran.translate-more-test/checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "b3344d0b18882c5fa04dfba761c9c80459e6579586fbe2882fa49b6f80123535"
-        },
-        {
-          "name": "leanfran.translate-more-test/leanfran.typed",
-          "source": "leanfran/translate_more_test.clj",
-          "hash": "9b879a99ebf00e200cd7ec9623c943c0bb282e2b9d30e3602fb3293b867c887c"
+          "hash": "62d2fdb52541db106e872fb3edd589f556a97d48fcd006b707e811dd26374ac0"
         },
         {
           "name": "leanfran.translate-more-test/more-checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "caac182f7cba24f3f12ba64c80b877d5959d75d9d41b8a9292b1bc03c45b743e"
+          "hash": "97c96d40b9772e4094d4e7fa443c4789594a21d5a663f4d1a3280c6c715969f0"
         },
         {
           "name": "leanfran.translate-more-test/types",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "54dd9c4d5b9f5e2527bcb6e8d5042a090b7dc0b47bf20168d2fd26159d857d69"
+          "hash": "58c255716f0f8830356c82f4e350ffeff00d314a7e23c66b28164bd1cb3d4b94"
         },
         {
           "name": "leanfran.typed-test/coin-models",
           "source": "leanfran/typed_test.clj",
-          "hash": "0af1cd23e2e89af7636a9a60cf6d001bcccf1465f031134bd4171f93b1dc049c"
-        },
-        {
-          "name": "leanfran.typed-test/leanfran.typed",
-          "source": "leanfran/typed_test.clj",
-          "hash": "af3b71bb63dee6646d77e0589af2d85cd6038019941e9522bc2474ee482e9bdd"
+          "hash": "3a2900edc2690c751516a66b90fded66d589866ab2c66ecd3d7aa9b2df37d1d1"
         },
         {
           "name": "leanfran.typed-test/models",
           "source": "leanfran/typed_test.clj",
-          "hash": "ef36314aea800171c3df36698ba90807373a9ce9e455ab4663b40265f3dda1a9"
+          "hash": "b3c03b2660fe800541847c860c788574e8f4d58a769a558c5f1946f708d50bd5"
         },
         {
           "name": "leanfran.typed-test/throwing-models",
           "source": "leanfran/typed_test.clj",
-          "hash": "afdd4663fb4b6c6100f32861dd0c132e1580e3e075f38738353ac2be5008242b"
+          "hash": "cb08890b343d3f0742bf0bc0149ffe17da1d9b8a4a69b6ea39ae780959daa0e3"
         },
         {
           "name": "leanfran.typed-test/wallet",
           "source": "leanfran/typed_test.clj",
-          "hash": "5539e6623a2e9887d138db88abdea221d2d549b66b210ea0fdaf1e1929ecfa9b"
-        },
-        {
-          "name": "leanfran.values-test/leanfran.typed",
-          "source": "leanfran/values_test.clj",
-          "hash": "4ad8a0d2d96f70b1f977ad6ff7807f4ba4f9e6729ea3c5fa2aca1c459cd92ad4"
+          "hash": "8504d1fad275ff51202faaa0c6434cb37690d32852fa8262585d45ef80a3b014"
         },
         {
           "name": "leanfran.values-test/models",
           "source": "leanfran/values_test.clj",
-          "hash": "58c337c4f686a23d638cf0dda217ac5313810313af875f4fe1ac9af889cde8e5"
+          "hash": "17fa0b596aeeb62ed5b059222c5ee22c65a7074088f7fc06d55e0f60afb4b3c4"
         },
         {
           "name": "leanfran.values-test/shapes",
           "source": "leanfran/values_test.clj",
-          "hash": "98d3fca6011f9e111e62776e0e3d02164c8b99bc15dd364fc245742c4fbe52c6"
-        },
-        {
-          "name": "leanfran.verify-test/leanfran.typed",
-          "source": "leanfran/verify_test.clj",
-          "hash": "9abdb7b86e97a6f892adfca65d26b867c4817ae3ac27da3625668b843ee61299"
+          "hash": "ed467fb651463a1acafc73254de1db9fc50cee32fb65854da8fdd9d83e47291f"
         },
         {
           "name": "leanfran.verify-test/sorting",
           "source": "leanfran/verify_test.clj",
-          "hash": "3eb96997b7c7b218324d5a91b4b2ef93a19bc570f33134017da85b9004dddcfa"
+          "hash": "87d0100fd51e4817c98121d64d6565ab8315484d674ab3403abb5626473764cd"
         },
         {
           "name": "leanfran.verify-test/sums",
           "source": "leanfran/verify_test.clj",
-          "hash": "9c1109cfbc723a8265a924d04ed877d5d4d927f6a3c9912e86ba4729cf52e2d9"
+          "hash": "fa43c2e4f3474127c88015959d984248f4515874f69063dfaa0326e7ed3ecadb"
         }
       ],
       "theorems": [],
@@ -191,6 +161,14 @@
               "status": "missing"
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.credit",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/capped"
+            }
+          ],
           "data": {}
         },
         {
@@ -217,6 +195,14 @@
             {
               "label": "refines",
               "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.odd",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/negated"
             }
           ],
           "data": {}
@@ -288,6 +274,14 @@
               "status": "missing"
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.ends",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj&:leanfran.property-test/rest-args"
+            }
+          ],
           "data": {}
         },
         {
@@ -316,6 +310,14 @@
               "status": "missing"
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.panics",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/spec-panics"
+            }
+          ],
           "data": {}
         },
         {
@@ -330,6 +332,14 @@
               "status": "missing"
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.same",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/spoiled"
+            }
+          ],
           "data": {}
         },
         {
@@ -342,6 +352,14 @@
             {
               "label": "refines",
               "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.total",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/total-of"
             }
           ],
           "data": {}
@@ -656,10 +674,23 @@
         {
           "id": "leanfran.verify-test/sum-to-fast",
           "source": "leanfran/verify_test.clj",
-          "hash": "109a0bac504e1d70418227d55b405fb6c1661f0c4f3bc5f0df5ab2b29818e1e3",
+          "hash": "43dd9fe81e66fcd2bfdfdfe449897288049d4efe33f901ac7ad42daef085f8b8",
           "model": "LeanCljModel.Leanfran.VerifyTest.sumToFast",
           "dependencies": [],
-          "obligations": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.VerifyTest.Sums.sumTo",
+              "module": "LeanCljEmbed.Leanfran.VerifyTest.Sums",
+              "extern": "clj:leanfran.verify-test/sum-to-fast"
+            }
+          ],
           "data": {}
         }
       ]
