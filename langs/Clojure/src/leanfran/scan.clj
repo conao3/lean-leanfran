@@ -298,9 +298,13 @@
 
 
 (defn late-blocks
-  "The blocks of a project that name Clojure functions."
+  "The blocks of a project that name Clojure functions, and those that use them."
   [{:keys [blocks]}]
-  (vec (filter needs-models? (vals blocks))))
+  (loop [late (into #{} (comp (filter (comp needs-models? val)) (map key)) blocks)]
+    (let [more (into late (for [[m b] blocks :when (some late (:imports (:options b)))] m))]
+      (if (= late more)
+        (vec (filter (comp late :module) (vals blocks)))
+        (recur more)))))
 
 
 (defn- with-options

@@ -110,9 +110,11 @@
 
 
 (defn- opened
-  "The text that opens the namespaces of a component."
+  "The text that opens the namespaces of a component. A parameter that the
+  function does not use is not a mistake of the Lean source."
   [{:keys [imports opens]}]
-  (str "open " core/clj-opens "\n"
+  (str "set_option linter.unusedVariables false\n"
+       "open " core/clj-opens "\n"
        (str/join (for [o opens
                        :when (or (not (str/starts-with? o "LeanCljEmbed.")) (contains? imports o))]
                    (str "open " o "\n")))))
@@ -309,7 +311,7 @@
      "modules" (vec (concat
                       (for [m ordered :let [c (components m)]]
                         (module m (str (imported (:imports c)) (component-text "LeanCljModel" c)) (map id-of (:vars c))))
-                      (for [b blocks]
+                      (for [b blocks :when (some translate/clojure-command? (:body b))]
                         (try (block-module components b)
                              (catch clojure.lang.ExceptionInfo e (fail (:file b) (:line b) (:column b) (ex-message e)))))
                       (sort-by #(get % "module") (keep :module (vals of-obligations)))

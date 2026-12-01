@@ -408,11 +408,18 @@
       (write! dir "src/app/core.clj"
               (str "(ns app.core\n  (:require [app.base-types :as types] [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
                    "(lt/defn f [n Nat] Nat (inc n))\n\n(deflean early (def g [] Nat 2))\n\n(deflean late (clojure f) (def h [] Nat (f 1)))\n\n"
-                   "(defn -main [& _] (prn (g) (h) (types/origin)))\n"))
+                   "(deflean over {:uses [late]} (def k [] Nat (+ h 1)))\n\n"
+                   "(defn -main [& _] (prn (g) (h) (k) (types/origin)))\n"))
       (t/is (= (out-of-date "app.core/late") (load {})))
       (t/is (.exists (io/file dir "src/app/core/_lean/early.clj")))
       (sync! dir)
-      (t/is (= "2 2 {:x 0, :y 0}\n" (load {"LEANFRAN_CLI" "/nonexistent/leanfran"}))))))
+      (t/is (= "2 2 3 {:x 0, :y 0}\n" (load {"LEANFRAN_CLI" "/nonexistent/leanfran"}))))
+    (t/testing "a block that uses such a block stops"
+      (write! dir "src/app/core.clj" (str/replace (slurp (io/file dir "src/app/core.clj")) "(+ h 1)" "(+ h 2)"))
+      (t/is (= (out-of-date "app.core/over") (load {})))
+      (sync! dir)
+      (t/is (= "2 2 4 {:x 0, :y 0}\n" (load {})))
+      (t/is (zero? (:exit (leanfran dir "check")))))))
 
 
 (t/deftest sync-leaves-other-files-as-they-are
