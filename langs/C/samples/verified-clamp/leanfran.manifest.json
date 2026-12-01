@@ -14,7 +14,7 @@
           "files": ["leanfran/clamp.h"]
         }
       ],
-      "files": ["leanfran/leanfran-check.sh", "leanfran/leanfran-config.cmake", "leanfran/leanfran.h", "leanfran/leanfran.mk", "leanfran/leanfran.pc", "leanfran/leanfran_model_test.c", "leanfran/leanfran_model_test.h", "leanfran/libleanfran.a"]
+      "files": ["leanfran/leanfran-check.sh", "leanfran/leanfran-config.cmake", "leanfran/leanfran-spec.pc", "leanfran/leanfran.h", "leanfran/leanfran.mk", "leanfran/leanfran.pc", "leanfran/leanfran_model_test.c", "leanfran/leanfran_model_test.h", "leanfran/libleanfran.a", "leanfran/libleanfran_spec.a"]
     }
   }
 }

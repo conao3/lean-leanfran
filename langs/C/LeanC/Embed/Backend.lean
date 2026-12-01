@@ -109,14 +109,19 @@ private unsafe def generateProject (generatorVersion : String) (ctx : Leanfran.E
   let lake := fun (args : Array String) => ExceptT.mk (Leanfran.Embed.Workspace.runLake ctx .codePoint scan args)
   let action : ExceptT Leanfran.Embed.Failure IO (Array Leanfran.Embed.Generated) := do
     let config := state.config
-    let (exports, types) ← buildProject generatorVersion ctx.root ctx.workspace state.blocks state.models scratch output config.out lake
+    let models := (state.functions.toOption.getD #[])
+    let (exports, types) ← buildProject generatorVersion ctx.root ctx.workspace state.blocks state.models models
+      (!state.verified.isEmpty) scratch output config.out lake
     let written ←
       (writeModelTest generatorVersion ctx.root scratch output config.out config state.blocks state.models state.verified exports types).toBaseIO
     if let .error error := written then
       throw (Leanfran.Embed.Diagnostics.failure 254 (← located ctx.root (toString error)))
-    writeCheck generatorVersion ctx.root output config.out
+    writeCheck generatorVersion ctx.root output config.out config state.models
+      (!state.verified.isEmpty || !state.models.source.isEmpty)
     state.built.set (some {stage := output, files := ← Leanfran.Embed.Batch.filesUnder output})
-    return state.blocks.map fun block => {block := block.name, stage := output, files := #[s!"{block.name}.h"]}
+    return state.blocks.map fun block => {
+      block := block.name, stage := output, files := #[s!"{block.name}.h"]
+      summary := Csimp.summary (exports[block.name]?.getD #[]) types}
   try action.run
   catch error => return .error (.environment (toString error))
 
@@ -128,17 +133,19 @@ private def extraOutputs (ctx : Leanfran.Embed.Context) (state : State) (_ : Lea
   return .ok (built.files.filter (!headers.contains ·) |>.map fun file =>
     {path := join out file, source := some (built.stage / file)})
 
-private def translateProject (_ : Leanfran.Embed.Context) (state : State) (_ : Leanfran.Embed.TranslateInput) :
+private def translateProject (_ : Leanfran.Embed.Context) (state : State) (input : Leanfran.Embed.TranslateInput) :
     IO (Except Leanfran.Embed.Failure Leanfran.Embed.Translation) :=
   return match state.functions with
-    | .ok models => .ok (translation models (!state.models.source.isEmpty))
+    | .ok models =>
+      let replaced := fun m => (Csimp.replaced? models (input.blocks.map (·.2.summary)) m).toArray
+      .ok (translation models (!state.models.source.isEmpty) replaced)
     | .error message => .error (Leanfran.Embed.Diagnostics.failure 254 message)
 
 unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
   lang := "c", generatorVersion
   State, projectFile? := none, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
-  csimp := "LeanCCsimp"
+  csimp := Csimp.library
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."
   columnUnit := .codePoint
   generate := generateProject generatorVersion, extraOutputs}

@@ -76,6 +76,29 @@ def CType.ofName : Name → Option CType
   | `FloatArray => some .floats
   | _ => none
 
+/-- The Lean type of a primitive C type. -/
+def CType.leanName : CType → String
+  | .bool => "Bool"
+  | .uint8 => "UInt8"
+  | .uint16 => "UInt16"
+  | .uint32 => "UInt32"
+  | .uint64 => "UInt64"
+  | .int8 => "Int8"
+  | .int16 => "Int16"
+  | .int32 => "Int32"
+  | .int64 => "Int64"
+  | .usize => "USize"
+  | .float => "Float"
+  | .float32 => "Float32"
+  | .char => "Char"
+  | .string => "String"
+  | .unit => "Unit"
+  | .nat => "Nat"
+  | .int => "Int"
+  | .bytes => "ByteArray"
+  | .floats => "FloatArray"
+  | .named name => name
+
 def CType.cName : CType → String
   | .bool => "bool"
   | .uint8 => "uint8_t"

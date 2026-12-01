@@ -431,7 +431,7 @@ def modelTestMake (out : FilePath) (config : Config) (sources : Array FilePath) 
   "leanfran-model-test:\n" ++
   "\t$(CC) -std=c11 -g -fno-wrapv -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all " ++
   s!"$(CFLAGS) $(LEANFRAN_MODEL_CFLAGS) $(LEANFRAN_CFLAGS) {source} $(LEANFRAN_MODEL_SOURCES) " ++
-  s!"$(LEANFRAN_LDLIBS) $(LDLIBS) -o {binary}\n" ++
+  s!"$(LEANFRAN_SPEC_LDLIBS) $(LDLIBS) -o {binary}\n" ++
   s!"\t{binary}\n" ++
   ".DEFAULT_GOAL := $(leanfran_default_goal)\n"
 
