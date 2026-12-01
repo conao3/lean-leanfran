@@ -155,26 +155,40 @@
             (map id-of vars))))
 
 
-(defn- check-module
-  "The module of the models that `leanfran.typed/check` runs for the functions
-  of the Clojure namespace `ns`, given those that have models."
-  [components ns]
-  (let [by-var (into {} (for [[m c] components v (:vars c)] [v m]))
-        vars (sort-by str (filter #(= ns (:ns (sig-of %))) (keys by-var)))
-        groups (translate/components vars false)
+(defn- check-component-module
+  "The module of the models of `component` that `leanfran.typed/check` runs."
+  [component]
+  (str/replace (component-module component) #"\.f_([^.]*)$" ".c_$1"))
+
+
+(defn- check-modules
+  "The modules of the models that `leanfran.typed/check` runs, given
+  `components`: one for each component, and one for each of the Clojure
+  `namespaces` with the functions that a check calls."
+  [components namespaces]
+  (let [vars (sort-by str (mapcat :vars (vals components)))
+        by-var (into {} (for [[m c] components v (:vars c)] [v m]))
         surroundings (fn [c] (get components (by-var (first (:vars c)))))
-        own? #(str/starts-with? % "LeanCljModel.")
-        imports (into (sorted-set "Clj") (remove own?) (mapcat #(:imports (surroundings %)) groups))]
-    (module (core/check-module ns)
-            (str (imported imports)
-                 (in-namespace (core/checks-namespace ns))
-                 (str/join "\n" (for [g groups]
-                                  (component-text "LeanCljCheck" (merge (surroundings g) (select-keys g [:ns :commands])))))
-                 (str/join "\n" (for [v vars]
-                                  (in-namespace (core/checks-namespace ns)
-                                                (opened (surroundings {:vars [v]}))
-                                                "\n" (dsl/render (typed/check-commands v)) "\n"))))
-            (map id-of vars))))
+        checks (fn [{:keys [imports]}]
+                 (into (sorted-set) (map #(if-let [c (get components %)] (check-component-module c) %)) imports))]
+    (concat
+      (for [c (translate/components vars false)]
+        (module (check-component-module c)
+                (str (imported (checks (surroundings c)))
+                     (component-text "LeanCljCheck" (merge (surroundings c) (select-keys c [:ns :commands]))))
+                (map id-of (:vars c))))
+      (for [ns namespaces
+            :let [own (filter #(= ns (:ns (sig-of %))) vars)]]
+        (module (core/check-module ns)
+                (str (imported (reduce into (sorted-set "Clj")
+                                       (for [v own :let [c (components (by-var v))]]
+                                         (conj (checks c) (check-component-module c)))))
+                     (in-namespace (core/checks-namespace ns))
+                     (str/join "\n" (for [v own]
+                                      (in-namespace (core/checks-namespace ns)
+                                                    (opened (components (by-var v)))
+                                                    "\n" (dsl/render (typed/check-commands v)) "\n"))))
+                (map id-of own))))))
 
 
 (defn- position
@@ -260,7 +274,7 @@
                       (for [b blocks]
                         (try (block-module components b)
                              (catch clojure.lang.ExceptionInfo e (fail (:file b) (:line b) (:column b) (ex-message e)))))
-                      (when (empty? stopped) (for [ns check-namespaces] (check-module components ns)))))
+                      (when (empty? stopped) (check-modules components check-namespaces))))
      "aggregates" (vec (for [[ns cs] (sort-by key (group-by #(:ns (components %)) ordered))]
                          (module (translate/lean-namespace "LeanCljModel" ns) (str/join (map #(str "import " % "\n") (sort cs))) [])))
      "functions" (vec (for [{:strs [id labels origin]} functions

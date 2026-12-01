@@ -10,14 +10,14 @@
          lean--LeanCljCheck-Leanfran-ValuesTest-wordCounts-_lam_0
          lean--LeanCljCheck-Leanfran-ValuesTest-wordCounts-_lam_1
          lean--Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0
-         lean--Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-_redArg
-         lean--List-find?-_at_-Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-spec_1-_redArg
-         lean--Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-_redArg
-         lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-_redArg
-         lean--List-filterTR-loop-_at_-Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-spec_3-_redArg
+         lean--Clj-Map-get-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-_redArg
+         lean--List-find?-_at_-Clj-Map-get-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-_redArg
+         lean--Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-_redArg
+         lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-spec_3-_redArg
+         lean--List-filterTR-loop-_at_-Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-spec_3-spec_5-_redArg
          lean--List-reverse-_redArg
          lean--List-reverseAux-_redArg
-         lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_1-spec_2-_redArg
+         lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_1-spec_3-_redArg
          lean--LeanCljEmbed-Leanfran-ValuesTest-Leanfran-typed-c727c26715cda4f42
          lean--LeanCljCheck-Leanfran-ValuesTest-addTag
          lean--List-elem-_at_-Lean-Linter-List-indexLinter-spec_1
@@ -29,6 +29,8 @@
          lean--Nat-add-_boxed
          lean--LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-_lam_0-_boxed
          lean--LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-_lam_0
+         lean--Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-_redArg
+         lean--List-find?-_at_-Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-spec_1-_redArg
          lean--Clj-map-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_1-_redArg
          lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_1-spec_2-_redArg
          lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_2-spec_4-_redArg)
@@ -76,6 +78,39 @@
                       (lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_1-spec_2-_redArg x_1
                                                                                                                                      x_2
                                                                                                                                      x_3)))
+
+(clojure.core/defn- lean--List-find?-_at_-Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-spec_1-_redArg
+                    [x_1 x_2]
+                    (loop [x_1 x_1
+                           x_2 x_2]
+                      (case (leanfran.runtime/tag x_2)
+                        0 (let [x_3 0] x_3)
+                        1
+                          (let [x_4 (leanfran.runtime/proj x_2 0)
+                                x_5 (leanfran.runtime/proj x_2 1)
+                                x_6 (leanfran.runtime/proj x_4 0)
+                                x_7 (leanfran.runtime/lean_string_dec_eq x_6 x_1)]
+                            (case (long x_7)
+                              0 (recur x_1 x_5)
+                              1 (let [x_9 (leanfran.runtime/ctor 1 1 0 x_4)] x_9)
+                              (leanfran.runtime/unreachable)))
+                        (leanfran.runtime/unreachable))))
+
+(clojure.core/defn- lean--Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-_redArg
+                    [x_1 x_2]
+                    (let [x_3 (lean--List-find?-_at_-Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-spec_1-_redArg x_2
+                                                                                                                                                                x_1)]
+                      (case (leanfran.runtime/tag x_3)
+                        0 (let [x_4 0] x_4)
+                        1
+                          (let [x_5 (leanfran.runtime/proj x_3 0)]
+                            (letfn [(block_6 [x_7 x_8] (let [x_9 (leanfran.runtime/proj x_5 1)] (letfn [(block_10 [x_11] x_11)] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 0 x_9) (block_10 x_7)) 1 (let [x_12 (leanfran.runtime/ctor 1 1 0 x_9)] (block_10 x_12)) (leanfran.runtime/unreachable)))))]
+                              (let [x_13 1]
+                                (case (long x_13)
+                                  0 (block_6 x_3 x_13)
+                                  1 (block_6 nil x_13)
+                                  (leanfran.runtime/unreachable)))))
+                        (leanfran.runtime/unreachable))))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-_lam_0
                     [x_1 x_2 x_3]
@@ -155,7 +190,7 @@
                     [x_1 x_2]
                     (lean--LeanCljCheck-Leanfran-ValuesTest-addTag x_1 x_2))
 
-(clojure.core/defn- lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_1-spec_2-_redArg
+(clojure.core/defn- lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_1-spec_3-_redArg
                     [x_1 x_2 x_3]
                     (loop [x_1 x_1
                            x_2 x_2
@@ -194,7 +229,7 @@
                     [x_1]
                     (let [x_2 0] (lean--List-reverseAux-_redArg x_1 x_2)))
 
-(clojure.core/defn- lean--List-filterTR-loop-_at_-Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-spec_3-_redArg
+(clojure.core/defn- lean--List-filterTR-loop-_at_-Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-spec_3-spec_5-_redArg
                     [x_1 x_2 x_3]
                     (loop [x_1 x_1
                            x_2 x_2
@@ -217,22 +252,22 @@
                                    (leanfran.runtime/restart-arg r__ 2))
                             r__))))
 
-(clojure.core/defn- lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-_redArg
+(clojure.core/defn- lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-spec_3-_redArg
                     [x_1 x_2]
                     (let [x_3 0]
-                      (lean--List-filterTR-loop-_at_-Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-spec_3-_redArg x_2
+                      (lean--List-filterTR-loop-_at_-Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-spec_3-spec_5-_redArg x_2
                                                                                                                                                                                             x_1
                                                                                                                                                                                             x_3)))
 
-(clojure.core/defn- lean--Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-_redArg
+(clojure.core/defn- lean--Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-_redArg
                     [x_1 x_2 x_3]
                     (let [x_4 (leanfran.runtime/ctor 0 2 0 x_2 x_3)
-                          x_5 (lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-_redArg x_1
+                          x_5 (lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-spec_3-_redArg x_1
                                                                                                                                                                      x_2)
                           x_6 (leanfran.runtime/ctor 1 2 0 x_4 x_5)]
                       x_6))
 
-(clojure.core/defn- lean--List-find?-_at_-Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-spec_1-_redArg
+(clojure.core/defn- lean--List-find?-_at_-Clj-Map-get-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-_redArg
                     [x_1 x_2]
                     (loop [x_1 x_1
                            x_2 x_2]
@@ -249,10 +284,10 @@
                               (leanfran.runtime/unreachable)))
                         (leanfran.runtime/unreachable))))
 
-(clojure.core/defn- lean--Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-_redArg
+(clojure.core/defn- lean--Clj-Map-get-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-_redArg
                     [x_1 x_2]
-                    (let [x_3 (lean--List-find?-_at_-Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-spec_1-_redArg x_2
-                                                                                                                                                                x_1)]
+                    (let [x_3 (lean--List-find?-_at_-Clj-Map-get-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-spec_1-_redArg x_2
+                                                                                                                                                               x_1)]
                       (case (leanfran.runtime/tag x_3)
                         0 (let [x_4 0] x_4)
                         1
@@ -267,10 +302,10 @@
 
 (clojure.core/defn- lean--Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0
                     [x_1 x_2 x_3]
-                    (let [x_4 (lean--Clj-Map-get-_at_-Clj-get-_at_-LeanCljCheck-Leanfran-ValuesTest-inventoryTotal-spec_0-spec_0-_redArg x_1
-                                                                                                                                         x_2)
+                    (let [x_4 (lean--Clj-Map-get-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-_redArg x_1
+                                                                                                                                        x_2)
                           x_5 (leanfran.runtime/apply x_3 x_4)]
-                      (lean--Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_0-_redArg x_1
+                      (lean--Clj-Map-insert-_at_-Clj-update-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_0-spec_1-_redArg x_1
                                                                                                                                    x_2
                                                                                                                                    x_5)))
 
@@ -309,7 +344,7 @@
                     [x_1]
                     (let [x_2 (force lean--LeanCljCheck-Leanfran-ValuesTest-wordCounts-_closed_1)
                           x_3 0]
-                      (lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_1-spec_2-_redArg x_2
+                      (lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-ValuesTest-wordCounts-spec_1-spec_3-_redArg x_2
                                                                                                                                x_3
                                                                                                                                x_1)))
 

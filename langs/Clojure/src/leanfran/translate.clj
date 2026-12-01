@@ -9,6 +9,7 @@
   ones that `leanfran.typed/check` runs."
   (:require
     [clojure.string :as str]
+    [clojure.walk :as walk]
     [leanfran.dsl :as dsl]
     [leanfran.types :as types]))
 
@@ -767,6 +768,21 @@
            (concat (tr-all ctx fixed) (when rest [(tr-all ctx more)])))))
 
 
+(defn- with-stable-names
+  "The commands `commands` of one function with the names that the reader and
+  `gensym` invent, which each process invents anew, numbered in the order of
+  their occurrence."
+  [commands]
+  (let [names (atom {})
+        number (fn [s]
+                 (get (swap! names #(if (contains? % s) % (assoc % s (symbol (str "g_" (count %)))))) s))]
+    (walk/postwalk (fn [x]
+                     (if (and (symbol? x) (re-matches #"G__\d+|.*__\d+(__auto__|#)" (str x)))
+                       (with-meta (number x) (meta x))
+                       x))
+                   commands)))
+
+
 (defn- extern-name
   [{:keys [ns name]} variadic?]
   (str (if variadic? "clj&:" "clj:") ns "/" name))
@@ -816,7 +832,7 @@
                                     (for [[kind tv] type-params :when (= 'implicit kind)] (list 'inst (list 'Clj.Truthy tv)))
                                     (mapcat (fn [x [_ t]] [x t]) xs pairs)))
                        (:ret a) body'))))]
-    {:commands commands
+    {:commands (with-stable-names commands)
      :deps (disj @deps v)
      :modules @modules}))
 

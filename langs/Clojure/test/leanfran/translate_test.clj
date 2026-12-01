@@ -46,6 +46,12 @@
   (.length s))
 
 
+(lt/defn with-invented-names
+  [xs (List Nat) n Nat]
+  (List Nat)
+  (cond-> xs (pos? n) rest))
+
+
 (defn- render
   [& syms]
   (tr/source (tr/components (map #(ns-resolve 'leanfran.translate-test %) syms) true)))
@@ -73,3 +79,9 @@
 (t/deftest rejects-what-it-cannot-model
   (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"has no model in Clj|outside|cannot translate"
           (render 'uses-interop))))
+
+
+(t/deftest models-have-the-same-names-in-every-process
+  (let [text (render 'with-invented-names)]
+    (t/is (str/includes? text "(let g_0 := xs; "))
+    (t/is (not (re-find #"__\d" text)))))

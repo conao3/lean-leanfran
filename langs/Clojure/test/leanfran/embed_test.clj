@@ -193,6 +193,33 @@
       (t/is (= "1 0 0 [true true]\n" (run "check"))))))
 
 
+(t/deftest functions-call-those-of-other-namespaces
+  (let [dir (project "embed-namespaces")
+        main (fn [k]
+               (str "(ns app.core\n  (:require [app.more :as more :refer [half]] [app.macros :as m] [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                    "(lt/defn f [n Nat] Nat (m/twice (half n)))\n"
+                    "(lt/defn g [n Nat] Nat (f (more/third n)))\n\n"
+                    "(deflean b (clojure g half)\n  (theorem g-half [n Nat] (= (f n) (+ (half n) " k "))\n    (by (simp [f half Clj.add]))))\n\n"
+                    "(defn -main [& _]\n"
+                    "  (prn (g 12) (mapv (comp :pass? lt/check) [#'f #'g #'half #'more/third])))\n"))]
+    (io/delete-file (io/file dir "src/app/base_types.clj"))
+    (write! dir "src/app/macros.clj" "(ns app.macros)\n\n(defmacro twice [x] `(let [y# ~x] (+ y# y#)))\n")
+    (write! dir "src/app/more.clj"
+            (str "(ns app.more\n  (:require [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                 "(lt/defn half [n Nat] Nat (quot n 2))\n"
+                 "(lt/defn third [n Nat] Nat (quot n 3))\n\n"
+                 "(deflean halves (clojure half)\n  (def halves [xs (List Nat)] (List Nat) (.map xs half)))\n"))
+    (write! dir "src/app/core.clj" (main "(half n)"))
+    (let [{:keys [exit err]} (leanfran dir "check" "--require" "proved")]
+      (t/is (zero? exit) err))
+    (t/is (= [0 ""] ((juxt :exit :out) (leanfran dir "status" "--require" "proved"))))
+    (t/is (= "4 [true true true true]\n" (:out (run-without-lean dir))))
+    (t/testing "an edited macro"
+      (write! dir "src/app/macros.clj" "(ns app.macros)\n\n(defmacro twice [x] `(let [y# ~x] (+ y# 1)))\n")
+      (t/is (str/includes? (:out (leanfran dir "status")) "app.core/b: stale\n"))
+      (t/is (= 254 (:exit (leanfran dir "check")))))))
+
+
 (t/deftest sync-reports-the-functions-that-have-no-model
   (let [dir (project "embed-no-model")
         failure (fn [f]

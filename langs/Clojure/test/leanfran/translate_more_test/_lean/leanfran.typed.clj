@@ -24,11 +24,11 @@
 
 (declare lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c450a289dcb38ced0
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply
-         lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-_closed_0
          lean--Int-add-_boxed
-         lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-_closed_1
          lean--Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-spec_0-_redArg
-         lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-total-spec_0-spec_0-_redArg
+         lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-spec_0-spec_0-_redArg
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-ca661bfb1242b911b
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-addToAll
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-addToAll-_lam_0-_boxed
@@ -52,15 +52,16 @@
          lean--List-mapTR-loop-_at_-Clj-Str'-upperCase-spec_0
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-cfced54d6704ac1fa
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero
-         lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_1
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero-_closed_1
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-cf99c2bc59d454a5f
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-biggest
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-ccdffc148bb37f3f1
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst
-         lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_closed_0
-         lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0-_boxed
-         lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_0-_boxed
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_1
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_1-_boxed
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_1
          lean--Clj-sortBy-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_0
@@ -77,8 +78,8 @@
          lean--List-MergeSort-Internal-splitRevInTwo'-_redArg
          lean--List-MergeSort-Internal-mergeTR-_redArg
          lean--_private-Init-Data-List-Sort-Impl-0-List-MergeSort-Internal-mergeTR-go-_redArg
-         lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-_redArg
-         lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-spec_0-_redArg
+         lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_2-_redArg
+         lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_2-spec_2-_redArg
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c091a2a9dc190db55
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-smallPrimes
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-smallPrimes-_closed_3
@@ -87,13 +88,24 @@
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-smallPrimes-_closed_0
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c22bce63f7ea3eea5
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0-_boxed
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0
+         lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-_redArg
+         lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-spec_0-_redArg
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c25492ac76ac63640
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_closed_0
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_lam_0-_boxed
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_lam_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_lam_0-_closed_0
+         lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-spec_0-_redArg
+         lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-spec_0-spec_0-_redArg
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c83f19c4876495001
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-total
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_1
+         lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-total-spec_0-spec_0-_redArg
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c088e28f61b50c77d
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-csvFields
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-csvFields-_closed_0
@@ -112,6 +124,7 @@
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-headOrZero
          lean--Clj-elem-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-headOrZero-spec_0-_redArg
          lean--List-get?Internal-_redArg
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-headOrZero-_closed_0
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c9af0188657fd79eb
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-swapPair
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c068dcbdf2c435a1d
@@ -127,6 +140,8 @@
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-ce9c85a8e648a4935
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-tc
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0
+         lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_1
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-oddNat?
          lean--LeanCljCheck-Leanfran-TranslateMoreTest-oddNat?-tc
          lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c29d31531888d7fa7)
@@ -151,6 +166,12 @@
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-oddNat?
                     [x_1]
                     (leanfran.runtime/trampoline (lean--LeanCljCheck-Leanfran-TranslateMoreTest-oddNat?-tc x_1)))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_1
+  (delay (let [x_1 1] (leanfran.runtime/lean_nat_to_int x_1))))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0
+  (delay (let [x_1 0] (leanfran.runtime/lean_nat_to_int x_1))))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-tc
                     [x_1]
@@ -243,6 +264,9 @@
                     [x_1]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-swapPair x_1))
 
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-headOrZero-_closed_0
+  (delay (let [x_1 0] (leanfran.runtime/lean_nat_to_int x_1))))
+
 (clojure.core/defn- lean--List-get?Internal-_redArg
                     [x_1 x_2]
                     (loop [x_1 x_1
@@ -270,7 +294,7 @@
                     [x_1]
                     (let [x_2 (lean--Clj-elem-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-headOrZero-spec_0-_redArg x_1)]
                       (case (leanfran.runtime/tag x_2)
-                        0 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0)
+                        0 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-headOrZero-_closed_0)
                         1 (let [x_4 (leanfran.runtime/proj x_2 0)] x_4)
                         (leanfran.runtime/unreachable))))
 
@@ -460,10 +484,30 @@
                     [x_1]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-csvFields x_1))
 
+(clojure.core/defn- lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-total-spec_0-spec_0-_redArg
+                    [x_1 x_2 x_3]
+                    (loop [x_1 x_1
+                           x_2 x_2
+                           x_3 x_3]
+                      (case (leanfran.runtime/tag x_3)
+                        0 x_2
+                        1
+                          (let [x_4 (leanfran.runtime/proj x_3 0)
+                                x_5 (leanfran.runtime/proj x_3 1)
+                                x_6 (leanfran.runtime/apply x_1 x_2 x_4)]
+                            (recur x_1 x_6 x_5))
+                        (leanfran.runtime/unreachable))))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_1
+  (delay (let [x_1 0] (leanfran.runtime/lean_nat_to_int x_1))))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_0
+  (delay (let [x_1 (leanfran.runtime/closure lean--Int-add-_boxed 2 [])] x_1)))
+
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-total
                     [x_1]
                     (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_0)
-                          x_3 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0)]
+                          x_3 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_1)]
                       (lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-total-spec_0-spec_0-_redArg x_2
                                                                                                                                  x_3
                                                                                                                                  x_1)))
@@ -472,9 +516,42 @@
                     [x_1]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-total x_1))
 
+(clojure.core/defn- lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-spec_0-spec_0-_redArg
+                    [x_1 x_2 x_3]
+                    (loop [x_1 x_1
+                           x_2 x_2
+                           x_3 x_3]
+                      (let [r__ (case (leanfran.runtime/tag x_2)
+                                  0 (lean--List-reverse-_redArg x_3)
+                                  1
+                                    (let [x_5 (leanfran.runtime/proj x_2 0)
+                                          x_6 (leanfran.runtime/proj x_2 1)]
+                                      (letfn [(block_7 [x_8 x_9] (let [x_10 (leanfran.runtime/apply x_1 x_5)] (letfn [(block_11 [x_12] (leanfran.runtime/restart x_1 x_6 x_12))] (case (long x_9) 0 (do (leanfran.runtime/set-obj! x_8 1 x_3) (leanfran.runtime/set-obj! x_8 0 x_10) (block_11 x_8)) 1 (let [x_14 (leanfran.runtime/ctor 1 2 0 x_10 x_3)] (block_11 x_14)) (leanfran.runtime/unreachable)))))]
+                                        (let [x_15 1]
+                                          (case (long x_15)
+                                            0 (block_7 x_2 x_15)
+                                            1 (block_7 nil x_15)
+                                            (leanfran.runtime/unreachable)))))
+                                  (leanfran.runtime/unreachable))]
+                        (if (leanfran.runtime/restart? r__)
+                            (recur (leanfran.runtime/restart-arg r__ 0)
+                                   (leanfran.runtime/restart-arg r__ 1)
+                                   (leanfran.runtime/restart-arg r__ 2))
+                            r__))))
+
+(clojure.core/defn- lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-spec_0-_redArg
+                    [x_1 x_2]
+                    (let [x_3 0]
+                      (lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-spec_0-spec_0-_redArg x_1
+                                                                                                                                         x_2
+                                                                                                                                         x_3)))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_lam_0-_closed_0
+  (delay (let [x_1 1] (leanfran.runtime/lean_nat_to_int x_1))))
+
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_lam_0
                     [x_1]
-                    (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_1)
+                    (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_lam_0-_closed_0)
                           x_3 (leanfran.runtime/lean_int_add x_1 x_2)]
                       (leanfran.runtime/lean_int_add x_3 x_2)))
 
@@ -491,12 +568,56 @@
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll
                     [x_1]
                     (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-_closed_0)]
-                      (lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-addToAll-spec_0-_redArg x_2
-                                                                                                          x_1)))
+                      (lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll-spec_0-_redArg x_2
+                                                                                                             x_1)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c25492ac76ac63640
                     [x_1]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-incTwiceAll x_1))
+
+(clojure.core/defn- lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-spec_0-_redArg
+                    [x_1 x_2 x_3]
+                    (loop [x_1 x_1
+                           x_2 x_2
+                           x_3 x_3]
+                      (let [r__ (case (leanfran.runtime/tag x_2)
+                                  0 (lean--List-reverse-_redArg x_3)
+                                  1
+                                    (let [x_5 (leanfran.runtime/proj x_2 0)
+                                          x_6 (leanfran.runtime/proj x_2 1)]
+                                      (letfn [(block_7 [x_8 x_9] (let [x_10 (leanfran.runtime/apply x_1 x_5)] (letfn [(block_11 [x_12] (leanfran.runtime/restart x_1 x_6 x_12))] (case (long x_9) 0 (do (leanfran.runtime/set-obj! x_8 1 x_3) (leanfran.runtime/set-obj! x_8 0 x_10) (block_11 x_8)) 1 (let [x_14 (leanfran.runtime/ctor 1 2 0 x_10 x_3)] (block_11 x_14)) (leanfran.runtime/unreachable)))))]
+                                        (let [x_15 1]
+                                          (case (long x_15)
+                                            0 (block_7 x_2 x_15)
+                                            1 (block_7 nil x_15)
+                                            (leanfran.runtime/unreachable)))))
+                                  (leanfran.runtime/unreachable))]
+                        (if (leanfran.runtime/restart? r__)
+                            (recur (leanfran.runtime/restart-arg r__ 0)
+                                   (leanfran.runtime/restart-arg r__ 1)
+                                   (leanfran.runtime/restart-arg r__ 2))
+                            r__))))
+
+(clojure.core/defn- lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-_redArg
+                    [x_1 x_2]
+                    (let [x_3 0]
+                      (lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-spec_0-_redArg x_1
+                                                                                                                                    x_2
+                                                                                                                                    x_3)))
+
+(clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0
+                    [x_1]
+                    (let [x_2 (leanfran.runtime/proj x_1 0)] x_2))
+
+(clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0-_boxed
+                    [x_1]
+                    (lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0 x_1))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_closed_0
+  (delay (let [x_1 (leanfran.runtime/closure lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0-_boxed
+                                             1
+                                             [])]
+           x_1)))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners
                     [x_1]
@@ -535,7 +656,7 @@
 (def ^:private lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-c091a2a9dc190db55
   (delay (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-smallPrimes)))
 
-(clojure.core/defn- lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-spec_0-_redArg
+(clojure.core/defn- lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_2-spec_2-_redArg
                     [x_1 x_2 x_3]
                     (loop [x_1 x_1
                            x_2 x_2
@@ -558,12 +679,12 @@
                                    (leanfran.runtime/restart-arg r__ 2))
                             r__))))
 
-(clojure.core/defn- lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-_redArg
+(clojure.core/defn- lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_2-_redArg
                     [x_1 x_2]
                     (let [x_3 0]
-                      (lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-spec_0-_redArg x_1
-                                                                                                                                    x_2
-                                                                                                                                    x_3)))
+                      (lean--List-mapTR-loop-_at_-Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_2-spec_2-_redArg x_1
+                                                                                                                                          x_2
+                                                                                                                                          x_3)))
 
 (clojure.core/defn- lean--_private-Init-Data-List-Sort-Impl-0-List-MergeSort-Internal-mergeTR-go-_redArg
                     [x_1 x_2 x_3 x_4]
@@ -811,35 +932,35 @@
                     [x_1]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_1 x_1))
 
-(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_0
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_1
   (delay (let [x_1 (leanfran.runtime/closure lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_1-_boxed
                                              1
                                              [])]
            x_1)))
 
-(clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0
+(clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_0
                     [x_1]
                     (let [x_2 (leanfran.runtime/proj x_1 0)] x_2))
 
-(clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0-_boxed
+(clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_0-_boxed
                     [x_1]
-                    (lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0 x_1))
+                    (lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_0 x_1))
 
-(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_closed_0
-  (delay (let [x_1 (leanfran.runtime/closure lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_lam_0-_boxed
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_0
+  (delay (let [x_1 (leanfran.runtime/closure lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_lam_0-_boxed
                                              1
                                              [])]
            x_1)))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst
                     [x_1]
-                    (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-owners-_closed_0)
-                          x_3 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_0)
+                    (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_0)
+                          x_3 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-_closed_1)
                           x_4 (lean--Clj-sortBy-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_0 x_3
                                                                                                                  x_1)
                           x_5 (lean--List-reverse-_redArg x_4)]
-                      (lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-owners-spec_0-_redArg x_2
-                                                                                                        x_5)))
+                      (lean--Clj-map-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-richestFirst-spec_2-_redArg x_2
+                                                                                                              x_5)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-TranslateMoreTest-Leanfran-typed-ccdffc148bb37f3f1
                     [x_1]
@@ -858,16 +979,19 @@
                     [x_1 x_2 x_3]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-biggest x_1 x_2 x_3))
 
-(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_1
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero-_closed_1
   (delay (let [x_1 1] (leanfran.runtime/lean_nat_to_int x_1))))
+
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero-_closed_0
+  (delay (let [x_1 0] (leanfran.runtime/lean_nat_to_int x_1))))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero
                     [x_1]
                     (case (leanfran.runtime/tag x_1)
-                      0 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0)
+                      0 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero-_closed_0)
                       1
                         (let [x_3 (leanfran.runtime/proj x_1 0)
-                              x_4 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_1)]
+                              x_4 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-incOrZero-_closed_1)]
                           (leanfran.runtime/lean_int_add x_3 x_4))
                       (leanfran.runtime/unreachable)))
 
@@ -1075,7 +1199,7 @@
                     [x_1 x_2]
                     (lean--LeanCljCheck-Leanfran-TranslateMoreTest-addToAll x_1 x_2))
 
-(clojure.core/defn- lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-total-spec_0-spec_0-_redArg
+(clojure.core/defn- lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-spec_0-spec_0-_redArg
                     [x_1 x_2 x_3]
                     (loop [x_1 x_1
                            x_2 x_2
@@ -1092,22 +1216,22 @@
 (clojure.core/defn- lean--Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-spec_0-_redArg
                     [x_1 x_2 x_3]
                     (let [x_4 (leanfran.runtime/lean_array_to_list x_3)]
-                      (lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-total-spec_0-spec_0-_redArg x_1
-                                                                                                                                 x_2
-                                                                                                                                 x_4)))
+                      (lean--List-foldl-_at_-Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-spec_0-spec_0-_redArg x_1
+                                                                                                                                        x_2
+                                                                                                                                        x_4)))
 
-(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-_closed_1
   (delay (let [x_1 0] (leanfran.runtime/lean_nat_to_int x_1))))
 
 (clojure.core/defn- lean--Int-add-_boxed [x_1 x_2] (leanfran.runtime/lean_int_add x_1 x_2))
 
-(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_0
+(def ^:private lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-_closed_0
   (delay (let [x_1 (leanfran.runtime/closure lean--Int-add-_boxed 2 [])] x_1)))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply
                     [x_1]
-                    (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-total-_closed_0)
-                          x_3 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-evenNat?-_closed_0)]
+                    (let [x_2 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-_closed_0)
+                          x_3 (force lean--LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-_closed_1)]
                       (lean--Clj-reduce-_at_-LeanCljCheck-Leanfran-TranslateMoreTest-totalByApply-spec_0-_redArg x_2
                                                                                                                  x_3
                                                                                                                  x_1)))
