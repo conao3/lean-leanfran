@@ -209,12 +209,13 @@ def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Sca
   ofIO (Project.prepare backend ctx)
   let late := scan.late
   let early ← stage backend ctx state scan saved {} scan.early late
-  let result ← if late.isEmpty then pure early else do
+  let models := (← (IO.getEnv "LEANFRAN_SYNC_MODELS" : IO (Option String))) != some "0"
+  let result ← if late.isEmpty || !models then pure early else do
     let (now, state) ← if scan.functionsError.isSome || early.changed then rescan else pure (scan, state)
     let scan := {scan with
       functions := now.functions, functionsError := now.functionsError, proofInputs := now.proofInputs}
     syncLate backend ctx state scan saved rescan {early with translation?} late
-  IO.eprintln s!"leanfran: {scan.blocks.size} blocks checked and generated"
+  IO.eprintln s!"leanfran: {if models then scan.blocks.size else scan.early.size} blocks checked and generated"
   unless result.removed.isEmpty do IO.eprintln s!"leanfran: removed {", ".intercalate result.removed.toList}"
   return result
 

@@ -9,7 +9,8 @@
 //! `leanfran --lang rust sync` checks the `lean!` blocks of `src/**/*.rs` with Lean and writes
 //! their Rust modules to `.leanfran/rust/cache/`, with the key of the block as the file name.
 //! [`Builder::compile`] copies the modules to `OUT_DIR`. It stops when the cache has no module of
-//! a block, and runs neither Lean nor the compiler `leanfran`.
+//! a block, and runs neither Lean nor the compiler `leanfran`, unless `LEANFRAN_AUTO_SYNC=1` tells
+//! it to run `leanfran --lang rust sync` for such a block.
 
 pub mod model;
 pub mod syntax;
@@ -237,9 +238,6 @@ impl Builder {
             println!("cargo:rerun-if-changed={}", src.display());
         }
         let cache = self.cache_dir();
-        if cache.is_dir() {
-            println!("cargo:rerun-if-changed={}", cache.display());
-        }
         let ident = self.crate_ident();
         let keys = self.block_keys(&blocks)?;
         let mut outputs: Vec<Output> = Vec::new();
@@ -259,14 +257,55 @@ impl Builder {
                 file: o.out_file(),
             });
         }
+        if self.auto_sync() && outputs.iter().any(|o| !o.cached(&cache).is_file()) {
+            self.sync()?;
+        }
+        if cache.is_dir() {
+            println!("cargo:rerun-if-changed={}", cache.display());
+        }
         for o in &outputs {
             self.copy(&cache, o)?;
         }
         Ok(())
     }
 
+    /// `true` when `LEANFRAN_AUTO_SYNC=1` applies: not to a crate of a registry, which has no
+    /// project of leanfran.
+    fn auto_sync(&self) -> bool {
+        !extracting()
+            && std::env::var("LEANFRAN_AUTO_SYNC").as_deref() == Ok("1")
+            && !self.manifest_dir.join("Cargo.toml.orig").is_file()
+    }
+
+    /// Runs `sync` for the blocks that do not import the model of the crate: the translation of
+    /// the model compiles the crate, which would start this build script again.
+    fn sync(&self) -> Result<(), Error> {
+        let cli = std::env::var_os("LEANFRAN_CLI").filter(|c| !c.is_empty());
+        let out = std::process::Command::new(cli.unwrap_or_else(|| "leanfran".into()))
+            .args(["--lang", "rust", "sync", "--dir"])
+            .arg(&self.manifest_dir)
+            .env("LEANFRAN_AUTO_SYNC", "0")
+            .env("LEANFRAN_SYNC_MODELS", "0")
+            .output()
+            .map_err(|_| {
+                Error::environment(
+                    "LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)",
+                )
+            })?;
+        if out.status.success() {
+            return Ok(());
+        }
+        let text = String::from_utf8_lossy(&out.stderr).into_owned();
+        let message = format!(
+            "`leanfran --lang rust sync --dir {}` failed ({})",
+            self.manifest_dir.display(),
+            out.status
+        );
+        Err(Error::content(message).with_output(text))
+    }
+
     fn copy(&self, cache: &Path, o: &Output) -> Result<(), Error> {
-        let cached = cache.join(format!("{}.rs", o.key));
+        let cached = o.cached(cache);
         let to = self.out_dir.join(&o.file);
         if cached.is_file() {
             return write_if_changed(&to, &fs::read(&cached)?);
@@ -609,6 +648,12 @@ struct Output {
     module: String,
     key: String,
     file: PathBuf,
+}
+
+impl Output {
+    fn cached(&self, cache: &Path) -> PathBuf {
+        cache.join(format!("{}.rs", self.key))
+    }
 }
 
 /// `1` while `cargo leanfran translate` runs Charon, which compiles the crate before its blocks
