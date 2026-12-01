@@ -12,13 +12,13 @@ const SCHEMAS = {
   nonempty: ["z.string().min(1)", "v.pipe(v.string(), v.nonEmpty())", '"string > 0"'],
   ascii: [
     "z.string().min(2).max(3).regex(/^[a-z]+$/)",
-    "v.pipe(v.string(), v.minLength(2), v.maxLength(3), v.regex(/^[a-z]+$/))",
-    'type("2 <= string <= 3").and(/^[a-z]+$/)',
+    "v.pipe(v.string(), v.minLength(2), v.regex(/^[a-z]+$/))",
+    'type("string >= 2").and(/^[a-z]+$/)',
   ],
   email: [
     "z.email().min(3).max(6)",
-    "v.pipe(v.string(), v.email(), v.minLength(3), v.maxLength(6))",
-    'type("3 <= string.email <= 6")',
+    "v.pipe(v.string(), v.email(), v.minLength(3))",
+    'type("string.email >= 3")',
   ],
   optional: [
     "z.string().min(2).optional()",
@@ -34,6 +34,16 @@ const SCHEMAS = {
     "z.array(z.string().min(2)).min(1).max(2)",
     "v.pipe(v.array(v.pipe(v.string(), v.minLength(2))), v.minLength(1), v.maxLength(2))",
     '"1 <= (string >= 2)[] <= 2"',
+  ],
+  astral: [
+    "z.string().min(2).regex(/^.+$/)",
+    "v.pipe(v.string(), v.regex(/^.+$/), v.minLength(2))",
+    'type("string >= 2").and(/^.+$/)',
+  ],
+  itemsMax: [
+    "z.array(z.string().max(1))",
+    "v.array(v.pipe(v.string(), v.maxLength(1)))",
+    '"(string <= 1)[]"',
   ],
   integer: ["z.number().int()", "v.pipe(v.number(), v.integer())", '"number.integer"'],
   natural: [
@@ -180,12 +190,18 @@ const show = (v) =>
 async function compare(dir) {
   let failed = 0
   let count = 0
+  const answers = new Map()
   for (const library of Object.keys(HEADER)) {
     const m = await import(pathToFileURL(join(dir, `src/${library}.ts`)).href)
     for (const [name] of models(library))
       for (const x of VALUES) {
         const input = x === undefined ? {} : { x }
-        const accepted = m[`M${name}`]["~standard"].validate(input).issues === undefined
+        const accepted =
+          m.block.models[`M${name}`]["~standard"].validate(input).issues === undefined
+        if (typeof x === "string" || Array.isArray(x)) {
+          const key = `${name} ${show(x)}`
+          answers.set(key, { ...answers.get(key), [library]: accepted })
+        }
         let got
         try {
           got = { x: m.functions[`f${name}`](input).x }
@@ -203,6 +219,11 @@ async function compare(dir) {
         )
       }
   }
+  for (const [key, answer] of answers)
+    if (!/^(?:ascii|email) /u.test(key) && new Set(Object.values(answer)).size !== 1) {
+      failed++
+      console.log(`${key}: ${JSON.stringify(answer)}`)
+    }
   console.log(`${count} values`)
   if (failed > 0) process.exit(1)
 }

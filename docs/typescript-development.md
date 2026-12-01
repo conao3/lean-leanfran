@@ -23,7 +23,7 @@ Paths in this guide are relative to `langs/TypeScript/`. See the [backend README
   `src/scan.ts`, `src/project.ts`, `src/cli.ts`: the commands `scan` and `translate` that the
   compiler runs (`dist/cli.js`); `src/runtime/block.ts`: the registry the generated modules register in;
   `src/models.ts`: the Lean structures of the user's models (`lean(..., { models })`);
-  `src/judged.ts`: the unit in which the validator of a model counts the length of a string.
+  `src/judged.ts`: the Standard Schema of a model, which judges the length of a string by its characters.
 - `src/schema/`: `leanfran/schema`: `LeanSchema` (Standard Schema and Standard JSON
   Schema), the scalar schemas, `toJSON`, `fromJSON`, `stringify`, `parse` and the JSON
   Schema of a descriptor (`desc.ts`).

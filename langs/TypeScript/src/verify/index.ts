@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url"
 import type * as FastCheck from "fast-check"
 import { type BlockEntry, blockRegistry, leanNameOf, leanSpecOf } from "../runtime/block.ts"
 import { checkValue, standardValidate, type TypeDesc } from "../runtime/marshal.ts"
-import { callerFile, modelSchema, projectRoot, requireCurrent } from "../embed.ts"
+import { callerFile, leanModel, projectRoot, requireCurrent } from "../embed.ts"
 import { isRecord, moduleParts, scannedFnv } from "../project.ts"
 import { posixRelative } from "../scan.ts"
 import { arbitrary, type FC, stringArb } from "../schema/arbitrary.ts"
@@ -327,8 +327,9 @@ async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; 
       if ((typeof v !== "object" && typeof v !== "function") || v === null || !("~standard" in v))
         return undefined
       const key = `${i?.from ?? file}#${exportName}`
-      models.set(key, v)
-      const json = modelSchema(exportName, v)
+      const given = leanModel(exportName, v)
+      const { json } = given
+      models.set(key, given.model)
       const properties: unknown = isRecord(json) ? json["properties"] : undefined
       for (const [k, x] of Object.entries(isRecord(properties) ? properties : {}))
         edges.set(`${key}#${k}`, edgesOf(x))

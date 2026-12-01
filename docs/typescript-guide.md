@@ -93,10 +93,13 @@ and the verification of TypeScript functions (10 to 14).
   (`qty_ge : 1 ≤ qty`) the Lean proofs can assume, and `pattern`, `format`,
   `multipleOf` are listed in the structure's docstring as not assumed. A property of a `number`
   that is a constant `c` has the proof field `(x == c) = true`, the `===` of `number`. The length of
-  a string is what the validator counts: `sku.length`, the number of the code points, of zod, and
-  `Ts.strLength sku`, the number of the UTF-16 code units, of valibot and arktype
-  (`Ts.length_le_strLength` and `Ts.strLength_le` compare the two). `sync` and `lean(...)` find it by
-  validating strings. An integer that is not safe reaches Lean as it is, and a function that returns an
+  a string is the number of its characters (code points) as in JSON Schema, also with a validator that counts
+  UTF-16 code units (valibot, arktype): the generated functions, `checkModel` and the schema in `models`
+  of the value of `lean(...)` judge `minLength` and `maxLength` by the characters
+  (`block.models.LineItem["~standard"].validate(value)`). The `parse` of the library itself counts
+  UTF-16 code units, so validate the arguments of a verified function with the schema of the block.
+  With such a validator, `maxLength` next to `pattern` or `format`, or in a schema with a check or a
+  transformation, stops `sync` with 254: use a validator that counts characters (zod), or leave out `maxLength`. An integer that is not safe reaches Lean as it is, and a function that returns an
   integer that no `number` holds throws a `RangeError`. Other JSON
   Schema, a property that takes both `null` and `undefined`, and a validator that returns `null` or
   `undefined` for a place that the JSON Schema does not have it at stop `sync` with 254 and the model and property. A model must be an

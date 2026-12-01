@@ -326,19 +326,24 @@ done >"$out/schemas/lengths"
 diff - "$out/schemas/lengths" <<'EOF' || fail "unexpected conditions for the length of a string"
 2 ≤ x.length
 x.length ≤ 1
-2 ≤ Ts.strLength x
-Ts.strLength x ≤ 1
-2 ≤ Ts.strLength x
-Ts.strLength x ≤ 1
+2 ≤ x.length
+x.length ≤ 1
+2 ≤ x.length
+x.length ≤ 1
 EOF
 refused_model() {
-  printf 'import { lean } from "leanfran"\nimport * as z from "zod"\nexport const M = z.object({ x: %s })\nexport const block = lean("zod", `def same (m : M) : M := m`, { models: { M } })\n' "$1" >"$out/schemas/src/zod.ts"
+  printf 'import { lean } from "leanfran"\nimport * as z from "zod"\nimport { toStandardJsonSchema } from "@valibot/to-json-schema"\nimport * as v from "valibot"\nimport { type } from "arktype"\nexport const M = %s\nexport const block = lean("zod", `def same (m : M) : M := m`, { models: { M } })\n' "$1" >"$out/schemas/src/zod.ts"
   local printed
   printed="$(cd "$out/schemas" && "${lts[@]}" sync --dir . 2>&1 >/dev/null)" && fail "sync of a model of $1 exited with 0"
   grep -qF "$2" <<<"$printed" || fail "sync of a model of $1 printed: $printed"
 }
-refused_model 'z.number().int().nullish()' 'the model M.x: the property takes null and undefined'
-refused_model 'z.array(z.string().optional())' 'the model M takes undefined at x.0, which its JSON Schema does not have'
+refused_model 'z.object({ x: z.number().int().nullish() })' 'the model M.x: the property takes null and undefined'
+refused_model 'z.object({ x: z.array(z.string().optional()) })' 'the model M takes undefined at x.0, which its JSON Schema does not have'
+length_refused='the validator of the model M does not count the characters of x for maxLength, and leanfran cannot do it'
+refused_model 'toStandardJsonSchema(v.object({ x: v.pipe(v.string(), v.regex(/^.+$/), v.maxLength(3)) }))' "$length_refused next to pattern; use a validator that counts characters (zod), or leave out maxLength"
+refused_model 'type({ x: "string.email <= 6" })' "$length_refused next to pattern"
+refused_model 'type({ x: type("string <= 3").narrow((s) => s !== "a") })' "$length_refused for a schema with a check or a transformation"
+refused_model 'toStandardJsonSchema(v.object({ x: v.pipe(v.string(), v.transform((s) => s.trim()), v.string(), v.maxLength(3)) }))' "$length_refused for a schema with a check or a transformation"
 
 scene edges "$out/base"
 cat >"$out/edges/src/edges.ts" <<'EOF'

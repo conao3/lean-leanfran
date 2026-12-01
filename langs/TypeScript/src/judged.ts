@@ -1,5 +1,5 @@
-import { type Json, UTF16 } from "./key.ts"
-import { standardValidate } from "./runtime/marshal.ts"
+import { canonicalJson, type Json } from "./key.ts"
+import { read, standardValidate } from "./runtime/marshal.ts"
 
 type Schema = { readonly [k: string]: Json }
 
@@ -12,7 +12,7 @@ interface Place {
   readonly absent: readonly (null | undefined)[]
 }
 
-const MAX_LENGTH = 10_000
+const MAX_LENGTH = 1_000_000
 const MAX_DEPTH = 8
 
 /** Characters of two UTF-16 code units. */
@@ -146,46 +146,171 @@ function ask(model: unknown, whole: unknown, path: Path, value: unknown): Answer
   }
 }
 
-/** The keywords of `s` that the validator does not judge by the number of the characters. */
-function utf16Keywords(model: unknown, whole: unknown, { schema, path }: Place): string[] {
+function characters(s: string): number {
+  return Array.from(s).length
+}
+
+/** How leanfran judges the length of the strings of a place whose validator counts UTF-16 code units. */
+interface Length {
+  readonly min: number
+  readonly max: number | undefined
+}
+
+interface Judge {
+  readonly model: unknown
+  readonly json: Schema
+  readonly lengths: ReadonlyMap<Schema, Length>
+}
+
+/** Nothing but the keywords of the JSON Schema decides whether the validator accepts a string of a place
+    without `pattern` and `format`, and the place of the string in the result is its place in the value. */
+function isPlain(model: unknown): boolean {
+  const std: unknown = read(model, "~standard")
+  const converter: unknown = read(std, "jsonSchema")
+  const [input, output] = ["input", "output"].map((side) => {
+    const convert: unknown = read(converter, side)
+    const json: unknown =
+      typeof convert === "function"
+        ? Reflect.apply(convert, converter, [{ target: "draft-2020-12" }])
+        : undefined
+    return JSON.stringify(json, (k, v: unknown) =>
+      k === "required" || k === "default" ? undefined : v,
+    )
+  })
+  if (input !== output) return false
+  const vendor = read(std, "vendor")
+  if (vendor === "arktype")
+    return !/"(?:predicate|morphs|declaredIn|declaredOut)":/u.test(
+      JSON.stringify(read(model, "json")),
+    )
+  return vendor === "valibot"
+}
+
+/** A text has no issue, or fewer than one that is too long or too short. */
+function fewer(a: number | undefined, b: number | undefined): boolean {
+  return a !== undefined && (a === 0 || (b !== undefined && a < b))
+}
+
+function lengthOf(
+  model: unknown,
+  name: string,
+  whole: unknown,
+  { schema, path }: Place,
+): Length | undefined {
   const issues = (text: string): number | undefined => ask(model, whole, path, text)?.issues
   const { minLength: min, maxLength: max } = schema
-  const open = !("pattern" in schema) && !("format" in schema)
-  const out: string[] = []
+  let least = 0
   if (typeof min === "number" && min > 1) {
-    const short = WIDE.map((c) => issues(c + "a".repeat(Math.min(min, MAX_LENGTH) - 2)))
-    const enough = WIDE.map((c) => issues(c + "a".repeat(Math.min(min, MAX_LENGTH) - 1)))
-    const rejected = min <= MAX_LENGTH && short.every((n) => n !== undefined && n > 0)
-    const byLength = short.every((n, i) => n !== undefined && n > (enough[i] ?? n))
-    if (!(rejected && (open || byLength))) out.push("minLength")
+    const counts = WIDE.every((c) => {
+      const short = issues(c + "a".repeat(Math.min(min, MAX_LENGTH) - 2))
+      return (
+        short !== undefined &&
+        short > 0 &&
+        fewer(issues(c + "a".repeat(Math.min(min, MAX_LENGTH) - 1)), short)
+      )
+    })
+    if (!counts) least = min
   }
-  if (typeof max === "number" && max > 0 && max <= MAX_LENGTH && open) {
-    const fits = issues("a".repeat(max)) === 0
-    const wide = WIDE.map((c) => issues(c + "a".repeat(max - 1)))
-    if (fits && wide.every((n) => n !== undefined && n > 0)) out.push("maxLength")
-  }
-  return out
+  if (typeof max !== "number" || max === 0)
+    return least === 0 ? undefined : { min: least, max: undefined }
+  const limit = Math.min(max, MAX_LENGTH)
+  const counts = WIDE.some((c) =>
+    fewer(issues(c + "a".repeat(limit - 1)), issues(c + "a".repeat(limit))),
+  )
+  if (max <= MAX_LENGTH && counts) return least === 0 ? undefined : { min: least, max: undefined }
+  const other = ["pattern", "format"].find((k) => k in schema)
+  if (other !== undefined || !isPlain(model))
+    throw new TypeError(
+      `lean(): the validator of the model ${name} does not count the characters of ${path.join(".")} for maxLength, and leanfran cannot do it ${other === undefined ? "for a schema with a check or a transformation" : `next to ${other}`}; use a validator that counts characters (zod), or leave out maxLength`,
+    )
+  return { min: least, max }
 }
 
-function annotate(v: Json, units: ReadonlyMap<Json, readonly string[]>): Json {
-  if (Array.isArray(v)) return v.map((x: Json) => annotate(x, units))
-  if (!isSchema(v)) return v
-  const out: Record<string, Json> = {}
-  for (const [k, x] of Object.entries(v)) out[k] = annotate(x, units)
-  const keywords = units.get(v)
-  if (keywords !== undefined && keywords.length !== 0) out[UTF16] = keywords
-  return out
+/** Calls `found` with the strings of `value`, which the JSON Schema `schema` describes, whose length
+    leanfran judges. */
+function eachString(
+  judge: Judge,
+  schema: Schema,
+  value: unknown,
+  path: Path,
+  found: (text: string, length: Length, path: Path) => void,
+): void {
+  const s = target(judge.json, nonNull(schema).schema)
+  const length = judge.lengths.get(s)
+  if (typeof value === "string" && length !== undefined) found(value, length, path)
+  const { items, properties } = s
+  if (Array.isArray(value) && isSchema(items)) {
+    const values: unknown[] = value
+    for (const [i, x] of values.entries()) eachString(judge, items, x, [...path, i], found)
+  } else if (typeof value === "object" && value !== null && isSchema(properties))
+    for (const [k, x] of Object.entries(properties))
+      if (isSchema(x)) eachString(judge, x, Reflect.get(value, k), [...path, k], found)
 }
 
-/** The JSON Schema of a model, with the keywords for the length of a string that the validator judges by
-    the number of the UTF-16 code units. A value that the validator returns is a value of the types. */
-export function judged(json: Json, model: unknown, name: string): Json {
-  if (!isSchema(json)) return json
+/** A copy of `v` with `value` at `path`, which shares the rest. */
+function replaced(v: unknown, path: Path, value: unknown): unknown {
+  const [k, ...rest] = path
+  if (k === undefined) return value
+  if (Array.isArray(v)) return v.with(Number(k), replaced(v[Number(k)], rest, value))
+  if (typeof v !== "object" || v === null) return v
+  return { ...v, [k]: replaced(Reflect.get(v, k), rest, value) }
+}
+
+type Result =
+  | { readonly value: unknown }
+  | {
+      readonly issues: readonly {
+        readonly message: string
+        readonly path: readonly PropertyKey[]
+      }[]
+    }
+
+/** The answer of the validator about `value` where the length of a string is the number of its characters. */
+function validate(judge: Judge, value: unknown): Result {
+  let whole = value
+  const texts: [Path, string][] = []
+  eachString(judge, judge.json, value, [], (text, { max }, path) => {
+    const n = characters(text)
+    if (max === undefined || n > max || text.length <= max) return
+    texts.push([path, text])
+    whole = replaced(whole, path, "a".repeat(n))
+  })
+  const r = standardValidate(judge.model, whole)
+  if (r.issues !== null) return { issues: r.issues }
+  const out = texts.reduce<unknown>((v, [path, text]) => replaced(v, path, text), r.value)
+  const issues: { message: string; path: Path }[] = []
+  eachString(judge, judge.json, out, [], (text, { min }, path) => {
+    if (characters(text) < min)
+      issues.push({ message: `expected at least ${min} characters`, path })
+  })
+  return issues.length === 0 ? { value: out } : { issues }
+}
+
+interface Judged {
+  readonly json: string
+  readonly model: unknown
+}
+
+const known = new WeakMap<object, Judged>()
+
+/** The Standard Schema of a model in which the length of a string is the number of its characters, as in
+    Lean and in JSON Schema. It is `model` when the validator counts them. */
+export function judged(json: Json, model: unknown, name: string): unknown {
+  if (
+    !isSchema(json) ||
+    ((typeof model !== "object" || model === null) && typeof model !== "function")
+  )
+    return model
+  const text = canonicalJson(json)
+  const before = known.get(model)
+  if (before !== undefined && before.json === text) return before.model
   const whole = sample(json, json, MAX_DEPTH)
-  const units = new Map<Json, readonly string[]>()
+  const lengths = new Map<Schema, Length>()
   for (const place of places(json)) {
-    if (has(place.schema, "string") && !("enum" in place.schema) && !("const" in place.schema))
-      units.set(place.schema, utf16Keywords(model, whole, place))
+    if (has(place.schema, "string") && !("enum" in place.schema) && !("const" in place.schema)) {
+      const length = lengthOf(model, name, whole, place)
+      if (length !== undefined) lengths.set(place.schema, length)
+    }
     for (const value of [null, undefined]) {
       const answer = place.absent.includes(value)
         ? undefined
@@ -196,5 +321,19 @@ export function judged(json: Json, model: unknown, name: string): Json {
         )
     }
   }
-  return annotate(json, units)
+  const judge: Judge = { model, json, lengths }
+  const std: unknown = read(model, "~standard")
+  const out: unknown =
+    lengths.size === 0
+      ? model
+      : {
+          "~standard": {
+            version: 1,
+            vendor: read(std, "vendor"),
+            jsonSchema: read(std, "jsonSchema"),
+            validate: (value: unknown): Result => validate(judge, value),
+          },
+        }
+  known.set(model, { json: text, model: out })
+  return out
 }

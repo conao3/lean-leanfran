@@ -103,22 +103,6 @@ theorem utf16_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x10000) : u
       rfl
   exact this s.toList h
 
-theorem length_le_strLength (s : String) : (s.length : Int) ≤ strLength s := by
-  have (cs : List Char) :
-      (cs.length : Int) ≤ (cs.map fun c => if c.toNat ≥ 0x10000 then (2 : Int) else 1).sum := by
-    induction cs with
-    | nil => simp
-    | cons c cs ih => simp only [List.length_cons, List.map_cons, List.sum_cons]; split <;> omega
-  exact this s.toList
-
-theorem strLength_le (s : String) : strLength s ≤ 2 * (s.length : Int) := by
-  have (cs : List Char) :
-      (cs.map fun c => if c.toNat ≥ 0x10000 then (2 : Int) else 1).sum ≤ 2 * (cs.length : Int) := by
-    induction cs with
-    | nil => simp
-    | cons c cs ih => simp only [List.length_cons, List.map_cons, List.sum_cons]; split <;> omega
-  exact this s.toList
-
 def strInt (n : Int) : String := toString n
 
 def strBool (b : Bool) : String := if b then "true" else "false"

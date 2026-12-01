@@ -1,4 +1,4 @@
-import { canonicalJson, type Json, UTF16 } from "./key.ts"
+import { canonicalJson, type Json } from "./key.ts"
 import { ProjectError } from "./scan.ts"
 
 const LEAN_KEYWORDS: ReadonlySet<string> = new Set([
@@ -76,7 +76,6 @@ const ANNOTATIONS: ReadonlySet<string> = new Set([
   "readOnly",
   "writeOnly",
   "deprecated",
-  UTF16,
 ])
 
 const UNMAPPED: ReadonlySet<string> = new Set([
@@ -335,20 +334,15 @@ function proofsOf(cx: Context, path: string, s: Schema, t: FieldType): Proof[] {
     const [minK, maxK] = lenKeys
     const minV = minK === undefined ? undefined : s[minK]
     const maxV = maxK === undefined ? undefined : s[maxK]
-    const units = s[UTF16]
-    const length = (k: string | undefined, v: string): string =>
-      Array.isArray(units) && k !== undefined && units.includes(k)
-        ? `Ts.strLength ${v}`
-        : `${v}.length`
     if (typeof minV === "number" && minV > 0)
       out.push({
         suffix: t.kind === "string" ? "min_length" : "min_items",
-        prop: (v) => `${minV} ≤ ${length(minK, v)}`,
+        prop: (v) => `${minV} ≤ ${v}.length`,
       })
     if (typeof maxV === "number")
       out.push({
         suffix: t.kind === "string" ? "max_length" : "max_items",
-        prop: (v) => `${length(maxK, v)} ≤ ${maxV}`,
+        prop: (v) => `${v}.length ≤ ${maxV}`,
       })
     if (t.item !== undefined)
       for (const p of proofsOf(cx, `${path}[]`, t.item.schema, t.item.type))
@@ -478,7 +472,6 @@ export function modelsLean(
     )
     .join("\n")
   const lean =
-    (structSrc.includes("Ts.strLength ") ? "import LeanTsLib.Ts\n\n" : "") +
     (enums.size === 0 ? "" : `namespace ${enumsNs}\n\n${enumSrc}\nend ${enumsNs}\n\n`) +
     `namespace ${modelsNs}\n\n${structSrc}\nend ${modelsNs}\n`
   return { lean, names: [...schemas.keys()] }

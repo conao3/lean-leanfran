@@ -518,7 +518,7 @@ function segment(p: unknown): PropertyKey {
   return String(key)
 }
 
-function read(v: unknown, key: string): unknown {
+export function read(v: unknown, key: string): unknown {
   return (typeof v === "object" && v !== null) || typeof v === "function"
     ? Reflect.get(v, key)
     : undefined

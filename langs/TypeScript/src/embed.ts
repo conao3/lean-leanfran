@@ -54,7 +54,11 @@ function isRecord(v: unknown): v is Readonly<Record<string, unknown>> {
   return typeof v === "object" && v !== null && !Array.isArray(v)
 }
 
-export function modelSchema(name: string, model: unknown): Json {
+/** The JSON Schema of a model, and the Standard Schema that judges its values. */
+export function leanModel(
+  name: string,
+  model: unknown,
+): { readonly json: Json; readonly model: unknown } {
   const std: unknown =
     isRecord(model) || typeof model === "function" ? Reflect.get(model, "~standard") : undefined
   const converter: unknown = isRecord(std) ? std["jsonSchema"] : undefined
@@ -64,7 +68,16 @@ export function modelSchema(name: string, model: unknown): Json {
       `lean(): the model ${name} is not a Standard JSON Schema (no ~standard.jsonSchema.output)`,
     )
   const schema: unknown = Reflect.apply(output, converter, [{ target: "draft-2020-12" }])
-  return judged(toJson(schema, `the JSON Schema of the model ${name}`), model, name)
+  const json = toJson(schema, `the JSON Schema of the model ${name}`)
+  return { json, model: judged(json, model, name) }
+}
+
+export function modelSchema(name: string, model: unknown): Json {
+  return leanModel(name, model).json
+}
+
+function isLeanModel(x: unknown): x is LeanModel {
+  return (typeof x === "object" && x !== null) || typeof x === "function" ? "~standard" in x : false
 }
 
 function outputOptions(v: unknown): OutputOptions {
@@ -271,12 +284,17 @@ function notImported(proc: NodeJS.Process, caller: Caller, name: string): string
 
 export function lean(name: string, source: string, options?: LeanBlockOptions): LeanBlock {
   const registry = blockRegistry()
-  const models = options?.models ?? {}
   if (registry.recording !== null) {
     registry.recording.push({ name, source, options })
-    return { name, key: "", models }
+    return { name, key: "", models: options?.models ?? {} }
   }
   const inputs = blockInputs(name, source, options)
+  const models = Object.fromEntries(
+    Object.entries(options?.models ?? {}).map(([k, m]) => {
+      const { model } = leanModel(k, m)
+      return [k, isLeanModel(model) ? model : m]
+    }),
+  )
   const fnv = blockFnv(inputs)
   for (const [k, m] of Object.entries(models)) registry.models.set(`${fnv}:${k}`, m)
   const entries = registry.blocks.get(name) ?? []
