@@ -173,7 +173,7 @@ A definition is listed when its own value has a `sorry` or an axiom, or a proof 
 {"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}],"theorems":[{"block":"app:arith","name":"unfinished","status":"sorry"}]}
 ```
 
-A row of `blocks` has the status `stale`, `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`; a language whose command fails has none.
+A row of `blocks` has the status `stale` (with `"changed":true` when the content of the block differs, and without it when only a setting or a version does), `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`; a language whose command fails has none.
 
 ### The proofs
 
