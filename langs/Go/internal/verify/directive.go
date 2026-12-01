@@ -48,6 +48,16 @@ func (f *Function) Name() string {
 	return ModelModule(f.Package) + "." + f.Decl.Name.Name
 }
 
+// Refines is the spec of the refines of the function, empty without one.
+func (f *Function) Refines() string {
+	for _, check := range f.Checks {
+		if check.Label == "refines" {
+			return check.Name
+		}
+	}
+	return ""
+}
+
 func (f *Function) problem(pos token.Pos, format string, args ...any) error {
 	return fmt.Errorf("%s: %s", f.Files.PositionFor(pos, false), fmt.Sprintf(format, args...))
 }

@@ -1,5 +1,6 @@
 import Leanfran.Embed
 import LeanGo.EmitGo
+import LeanGo.Host
 
 open Lean System Leanfran.Embed
 
@@ -97,9 +98,14 @@ def Model.ofFunction (f : Function) : Except String Model := do
     requires := (d.getObjValAs? String "requires").toOption.getD "", checks
     valid := !(d.getObjVal? "error").toBool}
 
-def wrapper (module : String) (summary : Json) (name : String) : String :=
-  let rows := ((summary.getObjValAs? (Array Leanfran.Module.Function) "public").toOption).getD #[]
-  ((rows.find? fun f => f.lean == s!"{module}.{name}" || f.lean == name).map (·.name)).getD ""
+/-- The Go function of a spec for the tests, which do not run the functions that replace specs. -/
+def wrapper (module : String) (summary : Json) (exported : Bool) (name : String) : String :=
+  let row? (key : String) :=
+    let rows := ((summary.getObjValAs? (Array Leanfran.Module.Function) key).toOption).getD #[]
+    (rows.find? fun f => f.lean == s!"{module}.{name}" || f.lean == name).map (·.name)
+  match row? "specs" with
+  | some name => (if exported then "LeanfranSpec" else "lfSpec") ++ name
+  | none => (row? "public").getD ""
 
 def testSource (modules : Array (String × String)) (pkg : String) (models : Array Model) (summaries : Summaries)
     (generatorVersion : String) : String := Id.run do
@@ -108,7 +114,7 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
   let mut testerNeeded := false
   for m in models do
     let summary := ((summaries.find? (·.1 == m.spec)).map (·.2)).getD Json.null
-    let wrapper := wrapper (((modules.find? (·.1 == m.spec)).map (·.2)).getD "") summary
+    let wrapper := wrapper (((modules.find? (·.1 == m.spec)).map (·.2)).getD "") summary (m.path != m.spec)
     let names := (if m.requires.isEmpty then #[] else #[m.requires]) ++ m.checks.map (·.2)
     let missing := names.find? (wrapper · == "")
     let specPackage := (summary.getObjValAs? String "package").toOption.getD ""
@@ -154,6 +160,30 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
     source := source ++ s!"\t{alias} {goQuote path}\n"
   return source ++ s!")\n\nfunc TestLeanfranModels(t *testing.T) \{\n{cases}}\n"
 
+/-- The functions of a package that set the variables of the packages of other blocks: the import path of the block,
+    the variable and the function. -/
+def implSource (pkg path : String) (impls : Array (String × String × Host)) (generatorVersion : String) : String :=
+  let blocks := (impls.map (·.1)).toList.eraseDups.toArray.qsort (· < ·)
+  let types := (impls.flatMap (·.2.2.packages)).toList.eraseDups.toArray.filter (fun p => p != path && !blocks.contains p)
+  let aliases := blocks.mapIdx (fun i p => (p, s!"spec{i}")) ++
+    (types.qsort (· < ·)).mapIdx (fun i p => (p, s!"type{i}"))
+  let names : Aliases := {current := path, aliases}
+  let sets := impls.map fun (block, name, host) =>
+    s!"\t{names.type (block ++ "." ++ name)} = {host.literal names host.name}\n"
+  let body := String.join sets.toList
+  let imports := aliases.filter fun (_, alias) => (body.splitOn (alias ++ ".")).length > 1
+  let imports := (imports.map fun (p, alias) => s!"\t{alias} {goQuote p}\n").toList ++
+    if (body.splitOn "leanfran.MapSlice").length > 1 then [s!"\t{goQuote goModule}\n"] else []
+  s!"{LeanGo.generatedLine generatorVersion}\npackage {pkg}\n\nimport (\n{String.join imports})\n\nfunc init() \{\n{body}}\n"
+
+/-- The variables that the packages of the blocks have for functions of other packages. -/
+def implementations (summaries : Summaries) : Array (String × String × Host) :=
+  summaries.flatMap fun (block, summary) =>
+    let rows := ((summary.getObjValAs? (Array Json) "implementations").toOption).getD #[]
+    rows.filterMap fun row => do
+      let host ← (row.getObjValAs? String "extern").toOption >>= Host.parse?
+      return (block, ← (row.getObjValAs? String "name").toOption, host)
+
 def extraOutputs (generatorVersion : String) (_ : Context) (_ : Unit) (scan : Scan) (summaries : Summaries) :
     IO (Except Failure (Array ProjectFile)) := do
   let mut packages : Array (String × String × Array Model) := #[]
@@ -174,6 +204,14 @@ def extraOutputs (generatorVersion : String) (_ : Context) (_ : Unit) (scan : Sc
       | .error failure => return .error failure
     let path := if dir == "." then "leanfran_model_test.go" else s!"{dir}/leanfran_model_test.go"
     files := files.push {path, text}
+  let impls := implementations summaries
+  for (path, dir, models) in packages do
+    let own := impls.filter (·.2.2.path == path)
+    if own.isEmpty then continue
+    let text ← match ← gofmt (implSource models[0]!.package path own generatorVersion) with
+      | .ok text => pure text
+      | .error failure => return .error failure
+    files := files.push {path := if dir == "." then "leanfran_impl_gen.go" else s!"{dir}/leanfran_impl_gen.go", text}
   return .ok files
 
 def backend (version generatorVersion : String) : Backend := {

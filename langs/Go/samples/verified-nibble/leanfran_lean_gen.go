@@ -27,7 +27,7 @@ func l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_inRan
 	return x_3
 }
 
-func l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec(x_1 uint8) uint8 {
+func l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec___leanfran__spec(x_1 uint8) uint8 {
 	var x_2 uint8
 	_ = x_2
 	var x_3 uint8

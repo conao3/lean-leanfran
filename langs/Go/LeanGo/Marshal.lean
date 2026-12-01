@@ -131,6 +131,9 @@ structure MarshalCfg where
   typeModules : Array (Name × String) := #[]
   models : Array ModelSpec := #[]
   shared : SharedTypes := {}
+  module : Name := .anonymous
+  goPath : String := ""
+  hosts : Array String := #[]
 
 structure MarshalState where
   types : Array TypeDef := #[]

@@ -5,6 +5,7 @@ import (
 	"go/types"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -150,5 +151,68 @@ func TestVerificationRejectsInvalidImportedPackage(t *testing.T) {
 	}
 	if _, _, err := i.check(p.packages["example.com/test/caller"]); err == nil {
 		t.Fatal("a partially checked dependency must still report its error")
+	}
+}
+
+func TestReplacements(t *testing.T) {
+	p := scannerProject(t, map[string]string{
+		"a/a.go": "package a\n\nimport \"github.com/conao3/leanfran-go\"\n\nvar _ = leanfran.Lean(`def f (x : Int64) := x`)\n\n" +
+			"//leanfran:model refines=f\nfunc fHost(x int64) int64 { return x }\n\n" +
+			"//leanfran:model refines=f requires=ok ensures=e:small\nfunc G(x int64) int64 { return x }\n",
+		"a/a_linux.go": "package a\n\n//leanfran:model refines=f\nfunc L(x int64) int64 { return x }\n",
+		"a/tags.go":    "//go:build !plan9\n\npackage a\n\n//leanfran:model refines=f\nfunc T(x int64) int64 { return x }\n",
+		"h/h.go":       "package h\n\n//leanfran:model spec=example.com/test/a refines=f\nfunc F(x int64) int64 { return x }\n",
+		"i/i.go":       "package i\n\n//leanfran:model spec=example.com/test/b refines=g\nfunc F(x int64) int64 { return x }\n",
+		"j/j.go":       "package j\n\nimport _ \"example.com/test/i\"\n",
+		"b/b.go": "package b\n\nimport (\n\t_ \"example.com/test/j\"\n\t\"github.com/conao3/leanfran-go\"\n)\n\n" +
+			"var _ = leanfran.Lean(`def g (x : Int64) := f x`, leanfran.Uses(\"example.com/test/a\"))\n",
+		"b/internal/c/c.go": "package c\n\nimport \"github.com/conao3/leanfran-go\"\n\nvar _ = leanfran.Lean(`def k (x : Int64) := x`)\n",
+		"k/k.go":            "package k\n\n//leanfran:model spec=example.com/test/b/internal/c refines=k\nfunc F(x int64) int64 { return x }\n",
+		"b/k/k.go":          "package k\n\n//leanfran:model spec=example.com/test/b/internal/c refines=k\nfunc F(x int64) int64 { return x }\n",
+	})
+	if err := p.scan(); err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := p.order()
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := make(map[string]*batchJob)
+	for _, b := range blocks {
+		jobs[b.pkg.path] = &batchJob{}
+	}
+	if err := p.replacements(blocks, p.functions(), jobs); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]batchJob{
+		"example.com/test/a": {
+			Hosts: []string{"example.com/test/a#fHost", "example.com/test/h#F"}, Shared: true,
+			Specs: []string{"f", "ok", "small"}, ExportedSpecs: []string{"f"},
+		},
+		"example.com/test/b":            {Hosts: []string{"example.com/test/a#fHost", "example.com/test/h#F"}, ExportedSpecs: []string{"g"}},
+		"example.com/test/b/internal/c": {Hosts: []string{"example.com/test/b/k#F"}, ExportedSpecs: []string{"k"}},
+	}
+	for name, job := range jobs {
+		if got := *job; !reflect.DeepEqual(got, want[name]) {
+			t.Errorf("%s: %+v, want %+v", name, got, want[name])
+		}
+	}
+}
+
+func TestSameTypes(t *testing.T) {
+	for _, c := range []struct {
+		signature, host string
+		want            bool
+	}{
+		{"(uint64,[]int64)string", "(uint64,[]int64=int)string=example.com/a.Name", true},
+		{"(int64)int64", "(int64)int64,error", true},
+		{"()", "()", true},
+		{"(example.com/a.T@M.T)", "(example.com/a.T@M.U)", false},
+		{"(int64,int64)int64", "(int64)int64", false},
+		{"", "()", false},
+	} {
+		if got := sameTypes(c.signature, c.host); got != c.want {
+			t.Errorf("%s, %s: %v", c.signature, c.host, got)
+		}
 	}
 }
