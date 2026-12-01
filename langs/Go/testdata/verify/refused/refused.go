@@ -194,3 +194,84 @@ func ElementIncrement(n int64) []int64 {
 	xs[0]++
 	return xs
 }
+
+//leanfran:model ensures=result:unary
+func Copied(xs []int64) []int64 {
+	ys := []int64{0, 0}
+	copy(ys, xs)
+	return ys
+}
+
+//leanfran:model ensures=result:unary
+func Cleared(n int64) []int64 {
+	ys := []int64{n}
+	clear(ys)
+	return ys
+}
+
+//leanfran:model ensures=result:unary
+func Capacity(xs []int64) int { return cap(xs) }
+
+//leanfran:model ensures=result:unary
+func Sliced(xs []int64) []int64 { return xs[:1] }
+
+//leanfran:model ensures=result:unary
+func Keyed(n int64) []int64 { return []int64{2: n} }
+
+//leanfran:model ensures=result:unary
+func Variadic(xs ...int64) int { return len(xs) }
+
+//leanfran:model ensures=result:unary
+func Recursive(n int64) int64 { return Recursive(n - 1) }
+
+//leanfran:model ensures=result:unary
+func NamedError(n int64) (m int64, err error) { return n, err }
+
+//leanfran:model ensures=result:unary
+func WrappedError(n int64) (int64, error) { return n, os.ErrExist }
+
+//leanfran:model ensures=result:unary
+func TypeSwitch(x any) int64 {
+	switch x.(type) {
+	case int64:
+		return 1
+	}
+	return 0
+}
+
+//leanfran:model ensures=result:unary
+func MixedBreak(n int64) int64 {
+	for i := range n {
+		switch i {
+		case 2:
+			if n > 5 {
+				break
+			}
+			continue
+		}
+	}
+	return n
+}
+
+//leanfran:model ensures=result:unary
+func ShiftAssign(n uint8) uint8 {
+	n <<= 1
+	return n
+}
+
+//leanfran:model ensures=result:unary
+func DivideAssign(n int64) int64 {
+	n /= 2
+	return n
+}
+
+type Count int64
+
+//leanfran:model ensures=result:unary
+func NamedInt(n Count) Count { return n + 1 }
+
+//leanfran:model ensures=result:unary
+func FloatIncrement(x float64) float64 {
+	x++
+	return x
+}

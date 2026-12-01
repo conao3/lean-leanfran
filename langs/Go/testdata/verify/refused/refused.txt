@@ -4,15 +4,24 @@ AppendInput: slice writes require a uniquely owned local slice literal of scalar
 AppendOther: append must update its own slice
 Arrays: unsupported Go type [2]int64
 BoundSum: operand of float64 + outside float64(...)
+Capacity: unsupported call cap
+Cleared: unsupported call clear
+Copied: unsupported call copy
+DivideAssign: unsupported compound assignment /=
 ElementIncrement: unsupported assignment target
 EnumField: unsupported Go type fixture.test/refused.Order
 Errors: unmodeled field access ErrExist
 FinValue: construction of fixture.test/refused.Digit with the field N of another Lean type than uint64
+FloatIncrement: increment/decrement requires an integer
 FloatToInt: unsupported conversion from float64 to int64
 IntToFloat: unsupported conversion from int64 to float64
 Interfaces: unsupported conversion from int64 to any
+Keyed: keyed slice literal
 ListField: field of another Lean type than []int64
 Method: unsupported call tricky("").KindHigh
+MixedBreak: case combines a switch break with continue to an enclosing loop
+NamedError: named error result
+NamedInt: unsupported Go type fixture.test/refused.Count
 NegativeProduct: float64 * outside float64(...)
 NilCompare: unsupported Go equality of []int64
 Outside: fixture.test/ext.One may differ in another build
@@ -22,15 +31,21 @@ ProductAssign: float64 *= outside float64(...)
 ProductSum: operand of float64 + outside float64(...)
 Quotient: float64 / outside float64(...)
 RangeWrite: write to a slice used outside an unaliased local expression
+Recursive: recursive model call to fixture.test/refused.Recursive
 RoundedLate: operand of float64 - outside float64(...)
 Separator: os.PathSeparator may differ in another build
+ShiftAssign: unsupported compound assignment <<=
 SignedBits: bitwise operation on int64
 SignedNot: unsupported unary operation ^
 SignedShift: bitwise operation on int64
 Single: unsupported Go type float32
+Sliced: unsupported Go expression *ast.SliceExpr
 Sum: operand of float64 + outside float64(...)
 SumOfField: operand of float64 - outside float64(...)
 SumOfLocal: operand of float64 + outside float64(...)
 SwapElements: multi-assignment requires variable targets
 Target: runtime.GOARCH may differ in another build
 TargetOfProject: runtime.GOARCH may differ in another build
+TypeSwitch: unsupported Go type any
+Variadic: variadic function
+WrappedError: expected nil, errors.New or fmt.Errorf with a constant message
