@@ -344,7 +344,7 @@
                       "src/app/core.clj:15:1: error: unextracted app.core/rejected: could not elaborate the translated definition or its obligations\n"
                       "src/app/core.clj:14:1: error: unextracted app.core/throws: cannot translate the call: (throw (ex-info \"too big\" {}))\n"
                       "src/app/core.clj:18:1: error: unextracted app.core/two-arities: a function with verification marks has one arity\n"
-                      "lean/Proofs/Core.lean:18:8: error: LeanCljModel.App.Core.between.proof.high : ∀ (x : Int), x = x\n"]]
+                      "lean/Proofs/Core.lean:18:0: error: LeanCljModel.App.Core.between.proof.high : ∀ (x : Int), x = x\n"]]
           (t/is (str/includes? err line) err)))
       (t/is (= [1 judged] (rows "status")))
       (t/is (= [1 judged] (rows "status" "--require" "proved"))))
