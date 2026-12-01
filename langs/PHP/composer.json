@@ -13,6 +13,7 @@
             "Conao3\\Leanfran\\": "src/"
         },
         "files": [
+            "src/Embed/autoload.php",
             "src/Runtime/object.php",
             "src/Runtime/array.php",
             "src/Runtime/string.php",

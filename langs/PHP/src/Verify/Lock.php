@@ -13,12 +13,16 @@ use RuntimeException;
 /** Hashes the inputs that `leanfran --lang php status` compares with leanfran.lock. */
 final class Lock
 {
-    /** Hashes a model's declaration and the block that holds its specs. */
-    public static function digest(Project $project, Discover $discovery, string $key): string
+    /** Hashes a model's declaration, the value types that it names and the block that holds its specs. */
+    public static function digest(Project $project, Discover $discovery, ValueTypes $types, string $key): string
     {
         $model = $discovery->models[$key];
         $block = $model->block;
-        return hash('sha256', implode("\n", [$model->digest(), $block === null ? '' : $project->digest($block)]));
+        return hash('sha256', implode("\n", [
+            $model->digest(),
+            $types->digest($model),
+            $block === null ? '' : $project->digest($block),
+        ]));
     }
 
     /** Hashes the translator sources and the project functions that shadow the modeled built-ins. */

@@ -13,7 +13,6 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
-use PhpParser\PrettyPrinter\Standard;
 use RuntimeException;
 
 /** Finds PHP functions marked with Model without invoking their source. */
@@ -54,12 +53,14 @@ final readonly class Discover
                 );
             }
             $nodes = $scanned[$file] = self::parse($file, $source);
-            foreach (self::declarations($project, $file, '', $nodes) as $model) {
-                $key = strtolower($model->name);
-                if (isset($models[$key])) {
-                    throw new RuntimeException($model->where() . ": duplicate model $model->name");
+            foreach (self::namespaces($nodes) as [$namespace, $stmts]) {
+                foreach (self::declarations($project, $file, $namespace, $stmts) as $model) {
+                    $key = strtolower($model->name);
+                    if (isset($models[$key])) {
+                        throw new RuntimeException($model->where() . ": duplicate model $model->name");
+                    }
+                    $models[$key] = $model;
                 }
-                $models[$key] = $model;
             }
         }
         $functions = [];
@@ -79,7 +80,7 @@ final readonly class Discover
     }
 
     /** @return array<Node> */
-    private static function parse(string $file, string $source): array
+    public static function parse(string $file, string $source): array
     {
         try {
             $nodes = new ParserFactory()
@@ -92,21 +93,52 @@ final readonly class Discover
     }
 
     /**
+     * Splits a file into its namespaces.
+     *
+     * @param array<Node> $nodes
+     * @return list<array{string, array<Node>}>
+     */
+    public static function namespaces(array $nodes): array
+    {
+        $namespaces = [];
+        foreach ($nodes as $node) {
+            if ($node instanceof Node\Stmt\Namespace_) {
+                $namespaces[] = [$node->name?->toString() ?? '', $node->stmts];
+            }
+        }
+        return $namespaces === [] ? [['', $nodes]] : $namespaces;
+    }
+
+    /**
+     * Reads the aliases of class, function and constant imports.
+     *
+     * @param array<Node> $nodes
+     * @return array<string, string>
+     */
+    public static function imports(array $nodes): array
+    {
+        $imports = [];
+        foreach ($nodes as $node) {
+            if ($node instanceof Node\Stmt\Use_ || $node instanceof Node\Stmt\GroupUse) {
+                $prefix = $node instanceof Node\Stmt\GroupUse ? $node->prefix->toString() . '\\' : '';
+                foreach ($node->uses as $use) {
+                    $imports[$use->getAlias()->toString()] = $prefix . $use->name->toString();
+                }
+            }
+        }
+        return $imports;
+    }
+
+    /**
      * @param array<Node> $nodes
      * @return iterable<Declaration>
      */
     private static function declarations(Project $project, string $file, string $namespace, array $nodes): iterable
     {
-        $imports = array_values(array_filter(
-            $nodes,
-            static fn(Node $node): bool => $node instanceof Node\Stmt\Use_ || $node instanceof Node\Stmt\GroupUse,
-        ));
-        $context = new Standard()->prettyPrint($imports);
+        $imports = self::imports($nodes);
         foreach ($nodes as $node) {
-            if ($node instanceof Node\Stmt\Namespace_) {
-                yield from self::declarations($project, $file, $node->name?->toString() ?? '', $node->stmts);
-            } elseif ($node instanceof Node\Stmt\Function_) {
-                $model = Declaration::read($project, $file, $namespace, $context, null, $node);
+            if ($node instanceof Node\Stmt\Function_) {
+                $model = Declaration::read($project, $file, $namespace, $imports, null, $node);
                 if ($model !== null) {
                     yield $model;
                 }
@@ -116,7 +148,7 @@ final readonly class Discover
                         $project,
                         $file,
                         $namespace,
-                        $context,
+                        $imports,
                         $node->namespacedName->toString(),
                         $method,
                     );

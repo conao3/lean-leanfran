@@ -12,9 +12,9 @@ def lakefile : String :=
   "defaultTargets = [\"LeanPhpEmbed\", \"LeanPhpModels\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanPhpEmbed\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanPhpModels\"\n" ++
-  "\n[[lean_lib]]\nname = \"LeanPhpLib\"\nsrcDir = \"verification\"\nglobs = [\"LeanPhpLib.+\"]\n" ++
-  "\n[[lean_lib]]\nname = \"LeanPhpModel\"\nsrcDir = \"verification\"\nglobs = [\"LeanPhpModel\", \"LeanPhpModel.+\"]\n" ++
-  "\n[[lean_lib]]\nname = \"Proofs\"\nsrcDir = \"verification\"\nglobs = [\"Proofs.+\"]\n"
+  "\n[[lean_lib]]\nname = \"LeanPhpLib\"\nglobs = [\"LeanPhpLib.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"LeanPhpModel\"\nglobs = [\"LeanPhpModel\", \"LeanPhpModel.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
 
 def launch : Host.Launch := fun ctx => do
   let version := Leanfran.version
@@ -40,8 +40,8 @@ def backend (generatorVersion : String) : Backend := {
   projectFile? := some "composer.json"
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
-  lakefile, supportFiles := #[{path := "verification/LeanPhpLib/Php.lean", text := phpLibSource}]
-  ownedDirs := #["LeanPhpEmbed"], verificationDir := "verification"
+  lakefile, supportFiles := #[{path := "LeanPhpLib/Php.lean", text := phpLibSource}]
+  ownedDirs := #["LeanPhpEmbed"], verificationDir := "."
   columnUnit := .codePoint
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
   supportModules := fun _ _ => #[], extraOutputs := fun _ _ _ _ => pure (.ok #[])}
