@@ -176,6 +176,15 @@ src/calc.ts:28:8: error: unextracted src/calc.ts:cube: calls src/calc.ts:power, 
 src/calc.ts:33:8: error: unextracted src/calc.ts:label: Lean rejects the translation: Type mismatch
 ```
 
+A function is also `unextracted` when a Lean block, or another module of the project that its translation imports, changes how Lean reads the translation:
+
+- an instance on standard types, such as `instance : HMul UInt32 UInt32 UInt32`, that the translation uses;
+- a macro or an elaborator for syntax of Lean, such as ``macro_rules | `($a - $b) => …``;
+- a syntax or a notation that starts with a token of a syntax of Lean (`notation:65 a " + " b => …`), with an identifier or a term, or with a token such as `[[` that starts with a bracket. A notation of your own starts with a token of its own, such as `⊞`;
+- an instance that replaces a coercion of Lean, such as `Coe Nat Int` or `Coe Bool Prop`.
+
+Macros for tactics change proofs only, so they count for none of this.
+
 In a proof file with errors, the proofs without errors count, and a proof with an error, or one that uses such a declaration, is `failed`. When Lean cannot read the imports of a file, or the file starts with `module`, all its proofs are `failed`.
 
 When the source itself does not parse, compile or load, `check` judges no function: it prints `<file>:<line>:<column>: error: <message>`, exits with 254 and leaves `leanfran.lock` as it is.
