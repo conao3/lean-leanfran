@@ -10,7 +10,7 @@ Install the leanfran compiler:
 nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-`<version>` is the release of the crates. Use `leanfran --lang rust` to run the compiler directly. The crates require Rust 1.88, and `cargo-leanfran`, which checks verified functions, requires Rust 1.89. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Add these dependencies to your crate:
+`<version>` is the release of the crates. The compiler runs the Cargo command `cargo-leanfran` of the same release (`nix profile install 'github:conao3/lean-leanfran/v<version>#cargo-leanfran'`). The crates require Rust 1.88. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Add these dependencies to your crate:
 
 ```toml
 [dependencies]
@@ -48,7 +48,7 @@ fn main() {
 }
 ```
 
-`cargo build` checks the Lean source and generates Rust. Commit `lean/` and `.leanfran/rust/cache/` so subsequent builds can use the generated code. See the guide for publishing a crate with its cache.
+`leanfran --lang rust sync` checks the Lean source and generates Rust, which `cargo build` uses without Lean. Run it again after a change of a block. Commit `.leanfran/rust/cache/` and `leanfran.manifest.json`. See the guide for publishing a crate with its cache.
 
 ## Next steps
 

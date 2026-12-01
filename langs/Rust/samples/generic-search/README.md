@@ -10,7 +10,7 @@ Generic functions over `Ord`, verified once for every type and tested with `u32`
   search over a sorted slice whose loop `'halve` is `generic_search.search.contains.halve`.
 
 Each obligation is one theorem for every type `T` with `[LinearOrder T]` and an instance
-`ord : core.cmp.Ord T` with `[LeanRust.OrdModel ord]` (`lean/LeanRustGen/Lib/AeneasModel.lean`):
+`ord : core.cmp.Ord T` with `[LeanRust.OrdModel ord]` (`LeanRustGen.Lib.AeneasModel`):
 the `@[step]` lemmas of `OrdModel` turn `ord.partialOrdInst.lt t x` into `decide (t < x)` and
 `ord.eqInst.partialEqInst.eq t x` into `decide (t = x)`. The proofs in
 [`lean/Proofs/Search.lean`](lean/Proofs/Search.lean) are those of `sorted-search` with `<` of
@@ -23,6 +23,6 @@ tests only. The tests draw sorted slices from `strategy = crate::search::sorted_
 generic function called with the type of each instance.
 
 ```
-make test      # the tests, from the committed caches (no Lean)
-make verify    # cargo leanfran extract and check again (Charon, Aeneas, Mathlib)
+make test      # the tests, from the committed code (no Lean)
+make verify    # leanfran --lang rust check again (Charon, Aeneas, Mathlib)
 ```

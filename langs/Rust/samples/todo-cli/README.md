@@ -83,8 +83,8 @@ todo: no task 9
 Global options: `--data-file <path>` (default `todo.json` in the working directory) and
 `--output json|text`. Exit codes: 0 success, 252 invalid parameters, 254 no such task.
 
-Changing the Lean source makes the next build run Lean: `lake` and the `leanfran` CLI must be
-available (`make` sets `LEANFRAN_CLI` to the CLI of the repository). The build writes the new
-module to `.leanfran/rust/cache/` and the Lean file to `lean/LeanRustGen/`; commit both.
+After a change of the Lean source, `make sync` (`leanfran --lang rust sync` with the compiler of the
+repository) writes the new module to `.leanfran/rust/cache/`; commit it and
+`leanfran.manifest.json`.
 
 `make test` runs a session and compares its output with `expected.txt`.

@@ -33,17 +33,17 @@ which you commit and build without Lean.
 
 ## 3. Verify Rust functions in Lean
 
-`#[leanfran::model]` binds a Rust function to specs written in Lean. `cargo leanfran extract`
-translates the function to Lean with Charon and Aeneas and states its obligations,
-`cargo leanfran check` checks the proofs in `lean/Proofs/`, and `cargo test` tests the
-function against the specs. The extracted models, obligations and proof states are committed,
-so `make test` needs neither Lean nor Charon; `make verify` extracts and checks again.
+`#[leanfran::model]` binds a Rust function to specs written in Lean. `leanfran --lang rust check`
+translates the function to Lean with Charon and Aeneas, states its obligations and checks the
+proofs in `lean/Proofs/`, and `cargo test` tests the function against the specs. The generated
+code and the states of the proofs are committed, so `make test` needs neither Lean nor Charon;
+`make verify` translates and checks again.
 
 | Sample | What it shows |
 |---|---|
 | [`verified-rust`](verified-rust) | `refines` (a proved one replaces its spec by the Rust function), `ensures`, `requires`, a `Prop` spec, loop labels, proofs of loops |
 | [`sorted-search`](sorted-search) | `refines` under `requires` (binary search on a sorted slice) |
-| [`inventory`](inventory) | structs and enums in specs (`derive(leanfran::Model)`), a `BTreeMap` modelled in `lean/External.lean` |
+| [`inventory`](inventory) | structs and enums in specs (`derive(leanfran::Model)`), a `BTreeMap` modelled in `lean/Proofs/External.lean` |
 | [`generic-search`](generic-search) | generic functions (`instances`): `max_of` and a binary search proved once for every `Ord` type, specs instantiated with `rust_instances` |
 
 ## Where to start
