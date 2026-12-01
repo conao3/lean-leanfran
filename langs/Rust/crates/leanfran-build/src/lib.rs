@@ -354,6 +354,7 @@ impl Builder {
             model::scan_file(rel, file_module(rel), ast, &mut items);
             Ok(())
         })?;
+        items.finish();
         Ok(items)
     }
 

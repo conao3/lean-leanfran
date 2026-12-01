@@ -6,7 +6,7 @@
 
 use crate::gen::{Place, Pos};
 use crate::project::Crate;
-use leanfran_build::model::file_module;
+use leanfran_build::model::{file_module, macro_items_unit};
 use leanfran_build::Error;
 use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use std::collections::{BTreeMap, BTreeSet};
@@ -122,6 +122,8 @@ pub struct Conditions {
     names: BTreeSet<String>,
     /// The modules under a condition whose code is in other files.
     modules: Vec<Vec<String>>,
+    /// The modules in a file of another one.
+    inline: Vec<Vec<String>>,
 }
 
 fn conditional(reason: &str) -> String {
@@ -390,6 +392,7 @@ impl Conditions {
                 Item::Mod(m) => {
                     if let Some((_, items)) = &m.content {
                         let module = [module, &[m.ident.to_string()]].concat();
+                        self.inline.push(module.clone());
                         self.items(items, &module, file);
                     }
                 }
@@ -469,6 +472,18 @@ impl Conditions {
         }
         let mut calls = file.calls.iter().filter(|(at, _)| inside(at));
         calls.find_map(|(_, name)| self.macro_reason(name, &mut BTreeSet::new()))
+    }
+
+    /// The units of the items that the calls of macros in a file define.
+    pub fn macro_items(&self, path: &str) -> Vec<String> {
+        let Some((rel, _)) = self.file(path) else {
+            return Vec::new();
+        };
+        let module = file_module(rel);
+        let below = |m: &&Vec<String>| m.starts_with(&module);
+        let modules = self.inline.iter().filter(below).cloned();
+        let modules = std::iter::once(module.clone()).chain(modules);
+        modules.map(|m| macro_items_unit(&m)).collect()
     }
 
     /// Why leanfran does not see the code of the crate at `place`: it is not one of `src/**/*.rs`, and

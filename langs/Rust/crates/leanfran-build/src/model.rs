@@ -746,23 +746,30 @@ pub struct Unit {
 }
 
 /// The unit of the `use` declarations of `name` in a module: `*` for those of every name.
-pub fn use_unit(module: &[String], name: &str) -> String {
+fn use_unit(module: &[String], name: &str) -> String {
     unit_name(module, &[&format!("{{use {name}}}")])
 }
 
 /// The unit of an alias of a type.
-pub fn alias_unit(module: &[String], name: &str) -> String {
+fn alias_unit(module: &[String], name: &str) -> String {
     unit_name(module, &[&format!("{{type {name}}}")])
 }
 
 /// The unit of a macro of the crate.
-pub fn macro_unit(name: &str) -> String {
+fn macro_unit(name: &str) -> String {
     unit_name(&[], &[&format!("{{macro {name}}}")])
 }
 
 /// The unit of the items that the calls of macros in a module define.
 pub fn macro_items_unit(module: &[String]) -> String {
     unit_name(module, &["{macros}"])
+}
+
+/// `true` for the units of what names stand for.
+fn is_name(unit: &str) -> bool {
+    ["::{use ", "::{type ", "::{macro "]
+        .iter()
+        .any(|kind| unit.contains(kind))
 }
 
 /// The identifiers of `tokens`.
@@ -784,8 +791,9 @@ pub struct CrateItems {
     pub models: Vec<ModelFn>,
     /// `#[leanfran::opaque]` functions and methods.
     pub opaque: Vec<OpaqueFn>,
-    /// Hash of every function, method, constant and type, by unit name, and of what a name in them
-    /// stands for: the `use` declarations and the aliases of a module and the macros of the crate.
+    /// Hash of every function, method, constant and type, by unit name, and of the items that the
+    /// calls of macros in a module define. After [`CrateItems::finish`], a hash also has what the names
+    /// in the unit stand for.
     pub hashes: BTreeMap<String, String>,
     /// The module of each unit and the names in it.
     pub units: BTreeMap<String, Unit>,
@@ -1251,6 +1259,52 @@ pub fn file_module(rel: &str) -> Vec<String> {
 }
 
 impl CrateItems {
+    /// Adds what the names in a unit stand for to its hash: the `use` declarations and the aliases of
+    /// its module, the aliases of other modules and the macros of the crate.
+    pub fn finish(&mut self) {
+        let mut aliases: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for unit in self.hashes.keys() {
+            if let Some((_, name)) = unit.split_once("::{type ") {
+                let name = name.trim_end_matches('}').to_string();
+                aliases.entry(name).or_default().push(unit.clone());
+            }
+        }
+        let mut finished = BTreeMap::new();
+        for (name, hash) in self.hashes.iter().filter(|(u, _)| !is_name(u)) {
+            let mut found: BTreeSet<&str> = BTreeSet::new();
+            let mut rest = vec![name.as_str()];
+            while let Some(unit) = rest.pop() {
+                let Some(unit) = self.units.get(unit) else {
+                    continue;
+                };
+                let mut add = |unit: &str| {
+                    if let Some((unit, _)) = self.hashes.get_key_value(unit) {
+                        if found.insert(unit) {
+                            rest.push(unit);
+                        }
+                    }
+                };
+                add(&use_unit(&unit.module, "*"));
+                for n in &unit.names {
+                    add(&use_unit(&unit.module, n));
+                    add(&macro_unit(n));
+                    aliases.get(n).into_iter().flatten().for_each(|a| add(a));
+                }
+            }
+            let hash = if found.is_empty() {
+                hash.clone()
+            } else {
+                let mut text = hash.clone();
+                for unit in found {
+                    text.push_str(&format!(" {unit} {}", self.hashes[unit]));
+                }
+                item_hash(&text.to_token_stream(), |_| {})
+            };
+            finished.insert(name.clone(), hash);
+        }
+        self.hashes = finished;
+    }
+
     /// The absolute path (segments after `crate`) that `path` names in `module`, following
     /// the `use` declarations of the modules.
     pub fn resolve(&self, module: &[String], path: &Path) -> Vec<String> {

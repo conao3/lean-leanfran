@@ -979,7 +979,12 @@ impl Translator<'_> {
                 let ty = rest.split(" as ").next().unwrap_or("");
                 format!("{module}::{ty}")
             } else {
-                continue;
+                let outer = u.match_indices("::").map(|(i, _)| &u[..i]);
+                let outer = outer.filter(|o| items.hashes.contains_key(*o)).last();
+                match outer {
+                    Some(outer) => outer.to_string(),
+                    None => continue,
+                }
             };
             let Some(h) = items.hashes.get(&unit) else {
                 continue;
@@ -991,6 +996,17 @@ impl Translator<'_> {
                 models.push(self.c.id(&unit));
             }
             hashes.push(json!({ "rust": self.c.id(&unit), "hash": h }));
+        }
+        let expanded = gen::reachable(&out.decls, &decl.lean);
+        let expanded = expanded.iter().filter_map(|d| d.expansion.as_ref());
+        for (file, _, _) in expanded {
+            for unit in out.conditions.macro_items(file) {
+                if let Some(h) = items.hashes.get(&unit) {
+                    if seen.insert(unit.clone()) {
+                        hashes.push(json!({ "rust": self.c.id(&unit), "hash": h }));
+                    }
+                }
+            }
         }
         (hashes, models)
     }
