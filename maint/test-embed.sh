@@ -548,7 +548,7 @@ mv lean/Proofs/Dou-ble.lean lean/Proofs/Double.lean
 write_scan a2 '' '' ''
 rm gen/alpha.txt
 expect 1 --lang fake-byte status --output json
-[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"}],"functions":[{"id":"fake.double","status":"removed"}],"theorems":[{"block":"beta","status":"stale"}]}' ]] ||
+[[ $(cat "$work/out") == '{"blocks":[{"changed":true,"name":"alpha","status":"stale"}],"functions":[{"id":"fake.double","status":"removed"}],"theorems":[{"block":"beta","status":"stale"}]}' ]] ||
     fail "status --output json printed $(cat "$work/out")"
 write_scan a1 '' '' ''
 expect 1 --lang fake-byte status --output json
