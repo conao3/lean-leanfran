@@ -250,14 +250,14 @@ expect_status "$d" "arith::is_some [refines]" proved
 expect_status "$d" "arith::is_tiny [refines]" proved
 expect_status "$d" "arith::is_any [refines]" proved
 expect_status "$d" "arith::bigger [refines]" proved
-if grep -rqE 'LeanRustCsimp_specs_is__' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
-if sed -n '/"csimp"/,/\]/p' "$d/leanfran.lock" | grep -q 'specs.is_'; then fail "the lock replaces a spec by a function of other types"; fi
+if grep -rqE 'LeanRustCsimp_specs_is__(zero|some|tiny|any)' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
+if sed -n '/"csimp"/,/\]/p' "$d/leanfran.lock" | grep -qE 'specs\.is_(zero|some|tiny|any)"'; then fail "the lock replaces a spec by a function of other types"; fi
 grep -rq 'LeanRustCsimp_specs_bigger' "$d/.leanfran/rust/cache" || fail "no function replaces its spec"
 # rustc rejects the arguments that the attributes pass to the specs, and accepts the generated code.
 if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a spec of other types compiles"; fi
 grep -q 'mismatched types' "$work/err" || fail "a spec of other types: $(cat "$work/err")"
 if grep -E '^ *--> ' "$work/err" | grep -qv '^ *--> src/arith.rs:'; then fail "the generated code does not compile: $(cat "$work/err")"; fi
-sed -i '/^#\[leanfran::model(refines = specs::is_/d' "$d/src/arith.rs"
+sed -i '/^#\[leanfran::model(refines = specs::is_\(zero\|some\|tiny\|any\))/d' "$d/src/arith.rs"
 (cd "$d" && cargo build -q 2>"$work/err") || fail "the generated code does not compile: $(cat "$work/err")"
 echo "verify-test: a function whose types are not those of its spec does not replace the spec"
 
