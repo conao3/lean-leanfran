@@ -449,6 +449,33 @@ mod tests {
     }
 
     #[test]
+    fn strings_of_characters_of_one_and_of_two_utf16_units() {
+        let message = search(
+            "crate::units",
+            200,
+            1,
+            any::<String>(),
+            |s| format!("s={s:?}"),
+            |_| true,
+            Shrink::smaller,
+            |s| {
+                let (chars, units) = (s.chars().count(), s.encode_utf16().count());
+                if chars == units {
+                    return Ok(());
+                }
+                let failure = Failure::mismatch(&chars.to_string(), &units.to_string());
+                Err(("refines", failure))
+            },
+        )
+        .unwrap_err();
+        assert!(
+            message.starts_with("crate::units [refines]: mismatch (seed 1, run "),
+            "{message}"
+        );
+        assert!(message.ends_with("\n  expected: 1, got: 2"), "{message}");
+    }
+
+    #[test]
     fn the_seed_gives_the_inputs() {
         let inputs = |seed| {
             let seen = RefCell::new(Vec::new());
