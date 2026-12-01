@@ -3,6 +3,7 @@ set -euo pipefail
 
 backend="$(cd "$(dirname "$0")/../../langs/C" && pwd)"
 compiler="$backend/../../.lake/build/bin/leanfran"
+export LEANFRAN_CLI="$compiler"
 mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/samples.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT

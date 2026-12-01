@@ -4,6 +4,7 @@ set -euo pipefail
 leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c>}")
 lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c>}
 root=$(cd "$(dirname "$0")/.." && pwd)
+export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
 
 fail() {
