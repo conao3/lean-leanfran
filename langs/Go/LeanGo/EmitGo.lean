@@ -1,6 +1,7 @@
 import Lean
 import Leanfran.Header
 import Leanfran.Names
+import Leanfran.Csimp
 import LeanGo.RuntimeExterns
 
 open Lean Lean.IR
@@ -59,7 +60,54 @@ partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
 def externSymbol (env : Environment) (c : Name) : Option String :=
   getExternNameFor env `c c
 
-def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name) : Except String (Array Decl) := do
+/-- Whether `c` stands for a Go function, in a module of the csimp lemmas. -/
+def isHost (env : Environment) (c : Name) : Bool := (Leanfran.Csimp.target? env "go" c).isSome
+
+/-- The definition whose code the public function of `c` runs, unless a Go function replaces it. -/
+def leanTarget (env : Environment) (c : Name) : Name :=
+  let target := csimpTarget env c
+  if isHost env target then c else target
+
+/-- What the generated code calls instead of the specs that Go functions compute. -/
+structure Replacements where
+  /-- The specs of the definitions that stand for Go functions. -/
+  origins : Std.HashMap Name Name := {}
+  /-- The specs that the code of a package replaces, and their bridges. -/
+  subst : Std.HashMap Name Name := {}
+  /-- The declarations of the bridges, with the parameters of the specs. -/
+  bridges : Std.HashMap Name Decl := {}
+  /-- The bridges that call the Lean body without a function. -/
+  fallbacks : Std.HashMap Name Name := {}
+  /-- The definitions that have a copy, and the copies, which call no bridge. -/
+  specs : Std.HashSet Name := {}
+  copies : Std.HashMap Name Decl := {}
+
+def Replacements.ofEnv (env : Environment) : Replacements :=
+  {origins := (Leanfran.Csimp.replacements env "go").fold (fun m spec target => m.insert target spec) {}}
+
+/-- A definition that stands for a Go function, as a function that runs the Lean body. The code that Lean compiled
+    with the csimp lemmas, the deciders of the types, calls it: the parameters are those of the extern. -/
+def hostBody (env : Environment) (repl : Replacements) (d : Decl) : Option Decl := do
+  let spec ← findEnvDecl env (← repl.origins[d.name]?)
+  let result : VarId := {idx := d.params.foldl (fun n p => max n p.x.idx) 0 + 1}
+  let mut body : FnBody := .ret (.var result)
+  for (p, q) in d.params.zip spec.params do
+    if p.ty.isPossibleRef && !p.borrow && q.borrow then body := .dec p.x 1 true false body
+  body := .vdecl result d.resultType (.fap spec.name (d.params.map (.var ·.x))) body
+  for (p, q) in d.params.zip spec.params do
+    if p.ty.isPossibleRef && p.borrow && !q.borrow then body := .inc p.x 1 true false body
+  return .fdecl d.name d.params d.resultType body {}
+
+def Replacements.find (repl : Replacements) (env : Environment) (n : Name) : Option Decl := do
+  if let some d := repl.copies[n]? then return d
+  if let some d := repl.bridges[n]? then return d
+  let d ← findEnvDecl env n
+  if isHost env n then
+    if let some body := hostBody env repl d then return body
+  return Leanfran.Csimp.substDecl repl.subst d
+
+def collect (env : Environment) (repl : Replacements) (exports : Std.HashMap String Name) (roots : Array Name) :
+    Except String (Array Decl) := do
   let mut seen : Std.HashSet Name := {}
   let mut out : Array Decl := #[]
   let mut stack := roots.reverse
@@ -68,8 +116,10 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
     stack := stack.pop
     if seen.contains n then continue
     seen := seen.insert n
-    let some d := findEnvDecl env n | throw s!"no IR for {n} (is it noncomputable?)"
+    let some d := repl.find env n | throw s!"no IR for {n} (is it noncomputable?)"
     out := out.push d
+    if let some copy := repl.fallbacks[n]? then
+      unless seen.contains copy do stack := stack.push copy
     if let .extern f .. := d then
       if let some t := (externSymbol env f).bind (exports[·]?) then
         unless seen.contains t do stack := stack.push t
@@ -504,7 +554,8 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl)
   let mut pieces := #[]
   match d with
   | .extern .. =>
-    pieces := pieces.push (name, ← emitExtern env decls exports internalOnly d)
+    unless isHost env n do
+      pieces := pieces.push (name, ← emitExtern env decls exports internalOnly d)
   | .fdecl _ _ _ body _ =>
     if stored then
       pieces := pieces.push (globalName n, s!"var {globalName n} {goType ty}\n")
@@ -595,7 +646,8 @@ structure InitOrder where
   lines : String := ""
 
 partial def scheduleValue (env : Environment) (decls : Std.HashMap Name Decl)
-    (exports : Std.HashMap String Name) (initializers : Initializers) (name : Name) (st : InitOrder) :
+    (exports : Std.HashMap String Name) (fallbacks : Std.HashMap Name Name) (initializers : Initializers) (name : Name)
+    (st : InitOrder) :
     InitOrder := Id.run do
   if st.seen.contains name then return st
   let mut st := { st with seen := st.seen.insert name }
@@ -603,18 +655,18 @@ partial def scheduleValue (env : Environment) (decls : Std.HashMap Name Decl)
   match decls[name]? with
   | some (.fdecl _ ps ty body _) =>
     for c in bodyCallees body #[] do
-      st := scheduleValue env decls exports initializers c st
+      st := scheduleValue env decls exports fallbacks initializers c st
     if ps.isEmpty then
       let call := s!"{computeName name}()"
       st := { st with lines := st.lines ++ s!"\t{globalName name} = {storeValue ty call}\n" }
   | some (.extern ..) =>
-    if let some c := (externSymbol env name).bind (exports[·]?) then
-      st := scheduleValue env decls exports initializers c st
+    for c in (externSymbol env name).bind (exports[·]?) |>.or fallbacks[name]? do
+      st := scheduleValue env decls exports fallbacks initializers c st
   | none => pure ()
   return st
 
 def emitInitializers (env : Environment) (decls : Array Decl) (declMap : Std.HashMap Name Decl)
-    (exports : Std.HashMap String Name) (inits : Initializers) (name : String)
+    (exports : Std.HashMap String Name) (fallbacks : Std.HashMap Name Name) (inits : Initializers) (name : String)
     (internalOnly : Bool) : Except String String := do
   let mut st : InitOrder := {}
   for (n, action) in inits.entries do
@@ -622,14 +674,14 @@ def emitInitializers (env : Environment) (decls : Array Decl) (declMap : Std.Has
     let d := declMap[target]!
     unless (d.params.filter liveParam).isEmpty && !d.resultType.isScalar && !d.resultType.isVoid do
       throw s!"unsupported initializer signature for {target}"
-    st := scheduleValue env declMap exports inits target st
+    st := scheduleValue env declMap exports fallbacks inits target st
     let result := s!"rt.InitResult({methodName internalOnly target}())"
     let line := if action.isAnonymous then result else
       let ty := declMap[n]!.resultType
       s!"{globalName n} = {storeValue ty (unbox ty result)}"
     st := { st with lines := st.lines ++ s!"\t{line}\n" }
   for d in decls do
-    st := scheduleValue env declMap exports inits d.name st
+    st := scheduleValue env declMap exports fallbacks inits d.name st
   return if st.lines.isEmpty then "" else s!"func {name}() \{\n\trt.SetInitializing(true)\n\tdefer rt.SetInitializing(false)\n{st.lines}}\n"
 
 def emitMain (env : Environment) (d : Decl) (hasInitializers internalOnly : Bool) : Except String String := do
@@ -656,6 +708,7 @@ def checkExterns (env : Environment) (exports : Std.HashMap String Name) (decls 
   let mut missing : Array String := #[]
   for d in decls do
     if let .extern f .. := d then
+      if isHost env f then continue
       let some sym := externSymbol env f | throw s!"extern without a C symbol: {f}"
       unless exports.contains sym || runtimeExterns.contains sym || missing.contains sym do
         missing := missing.push sym
@@ -666,26 +719,29 @@ structure Output where
   source : String
   functions : Array (Name × String)
   externs : Array String
+  /-- The bridges that the code calls. -/
+  bridges : Array Name := #[]
 
 def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Array String :=
   let symbols := decls.filterMap fun
-    | .extern f .. => (externSymbol env f).filter (!exports.contains ·)
+    | .extern f .. => if isHost env f then none else (externSymbol env f).filter (!exports.contains ·)
     | .fdecl .. => none
   symbols.toList.eraseDups.toArray.qsort (· < ·)
 
 def generate (env : Environment) (mod : Name) (roots : Array Name) (pkg : String)
-    (main? : Option Name) (generatorVersion : String) (internalOnly : Bool) : Except String Output := do
-  let targets := roots.map (csimpTarget env)
+    (main? : Option Name) (generatorVersion : String) (internalOnly : Bool)
+    (repl : Replacements := .ofEnv env) : Except String Output := do
+  let targets := roots.map (leanTarget env)
   let exports := exportedFns env
   let baseRoots := roots ++ targets ++ main?.toArray
   let mut inits := initializers env mod {}
-  let mut decls ← collect env exports (baseRoots ++ inits.roots)
+  let mut decls ← collect env repl exports (baseRoots ++ inits.roots)
   repeat
     let reached := decls.foldl (fun s d => s.insert d.name) ({} : Std.HashSet Name)
     let next := initializers env mod reached
     if next.entries.size == inits.entries.size then break
     inits := next
-    decls ← collect env exports (baseRoots ++ inits.roots)
+    decls ← collect env repl exports (baseRoots ++ inits.roots)
   decls := decls.qsort (fun a b => Name.lt a.name b.name)
   checkExterns env exports decls
   let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
@@ -709,7 +765,7 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (pkg : String
   let definitions ← decls.mapM (emitDecl env declMap exports tailTargets cores papTargets inits.globals internalOnly)
   let mut items := definitions.flatten
   let initializerName := if main?.isSome then "initializeLean" else "init"
-  let init ← emitInitializers env decls declMap exports inits initializerName internalOnly
+  let init ← emitInitializers env decls declMap exports repl.fallbacks inits initializerName internalOnly
   unless init.isEmpty do items := items.push (initializerName, init)
   if let some m := main? then
     items := items.push ("main", ← emitMain env declMap[m]! (!init.isEmpty) internalOnly)
@@ -719,8 +775,9 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (pkg : String
   return {
     source := if body.isEmpty then header else header ++ "\n" ++ body
     functions := decls.filterMap fun
-      | .fdecl f .. => some (f, methodName internalOnly f)
+      | .fdecl f .. => if repl.copies.contains f then none else some (f, methodName internalOnly f)
       | .extern .. => none
-    externs := externsOf env exports decls}
+    externs := externsOf env exports decls
+    bridges := decls.filterMap fun d => if repl.bridges.contains d.name then some d.name else none}
 
 end LeanGo
