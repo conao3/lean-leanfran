@@ -2,6 +2,7 @@ import Leanfran.Check
 import LeanfranTest.Check.Proofs
 import LeanfranTest.Check.Replaced
 import LeanfranTest.Check.Theorems
+import LeanfranTest.Check.Values
 
 open Lean Meta Leanfran Leanfran.Check
 open Leanfran.Embed (Status LockObligation LockFunction LockInputs LockSection)
@@ -71,6 +72,30 @@ run_meta do
     expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[]]
   expect "a spec that the model runs" ((replaceable (← getEnv) #[ref "opaqued" ["free"]]).map (·.size)) #[0]
   expect "an absent spec" ((replaceable (← getEnv) #[ref "own" ["absent", "free"], ref "own" []]).map (·.size)) #[1, 0]
+
+run_meta do
+  let module := `LeanfranTest.Check.Values
+  let ok := #[``Except.ok, module ++ `Result.ok]
+  for (model, label, spec, replaced) in [
+      (`succ, `refines, `succ, true), (`two, `refines, `two, true), (`one, `refines, `one, true),
+      (`fails, `refines, `succ, true), (`result, `refines, `succ, true), (`failsLength, `refines, `length, true),
+      (`length, `refines, `length, true), (`length, `elaborated, `length, true), (`double, `refines, `double, true),
+      (`natural, `refines, `double, true), (`succ, `small, `small, true), (`ofSmall, `refines, `succ, true),
+      (`succ, `sized, `succ, true), (`fails, `unwrapped, `nested, true),
+      (`larger, `refines, `larger.inst_Int, true), (`larger, `generic, `larger.inst_Int, true),
+      (`succ, `refines, `double, false), (`succ, `refines, `absent, false), (`succ, `absent, `succ, false),
+      (`two, `swapped, `two, false), (`two, `diagonal, `two, false), (`two, `constant, `two, false),
+      (`double, `int, `succ, false), (`natural, `raised, `succ, false), (`option, `refines, `succ, false),
+      (`isSome, `refines, `isSome, false), (`fails, `wrapped, `wrap, false), (`succ, `wrap, `wrap, false),
+      (`succ, `unwrap, `unwrap, false), (`succ, `hidden, `hidden, false), (`succ, `scaled, `scaled, false),
+      (`succ, `implicit, `implicit, false), (`succ, `same, `same, false), (`succ, `checked, `checked, false),
+      (`succ, `other, `succ, false), (`succ, `ensures, `succ, false), (`larger, `generic, `larger, true),
+      (`larger, `generic, `largerInt, false)] do
+    let model := module ++ `Models ++ model
+    let found ← try sameValues ok (model ++ `obligation ++ label) model (module ++ `Specs ++ spec) catch _ => pure false
+    expect s!"{model} [{label}] of {spec}" found replaced
+  let model := module ++ `Models.result
+  expect "another wrapper" (← sameValues #[``Except.ok] (model ++ `obligation.refines) model (module ++ `Specs.succ)) false
 
 #guard (toJson ({model := `A, obligation := {label := "l", status := .proved}, specs := #[(`«b-c».d, `B)]} : Judgement)).compress ==
   "{\"label\":\"l\",\"model\":\"A\",\"specs\":[{\"module\":\"B\",\"spec\":\"«b-c».d\"}],\"status\":\"proved\"}"

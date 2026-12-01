@@ -4,6 +4,7 @@
 //! needs the code of the block where it calls it. In the copy, such a block is a module of the names
 //! that the declarations of the crate use, and a body that does not compile with it panics.
 
+use crate::gen;
 use crate::message;
 use crate::project::Crate;
 use leanfran_build::model::file_module;
@@ -437,7 +438,7 @@ impl<'a> Copy<'a> {
                     "charon cannot compile {} without the code of {blocks}, which imports the model of the crate: take the code at the errors out (a comment), run 'leanfran --lang rust sync', put it back and run sync again",
                     self.c.ident
                 ))
-                .with_output(rendered.replace(&root, "")));
+                .with_output(gen::located_errors(&rendered.replace(&root, ""), str::to_string)));
             }
         }
     }

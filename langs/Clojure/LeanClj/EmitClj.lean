@@ -696,18 +696,9 @@ def Desc.roundTrips : Desc → Bool
   | .ref _ => true
   | .map .. | .set _ | .io _ => false
 
-open Meta in
-/-- Whether a Clojure function that satisfies the obligation `statement`, `∀ xs, model xs = spec xs`, can replace
-    `spec`: the parameters of the two are the same, and their values come back from Clojure as they are. -/
-def replaces (statement spec : Name) : MetaM Bool := do
-  let some info := (← getEnv).find? statement | return false
-  let some value := info.value? | return false
+/-- Whether the arguments and the result of `spec` come back from Clojure as they are. -/
+def replaces (spec : Name) : MetaM Bool := do
   let some d := findEnvDecl (← getEnv) spec | return false
-  let same ← forallTelescope value fun xs body => do
-    let some (_, _, rhs) := body.consumeMData.eq? | return false
-    let rhs := rhs.consumeMData
-    return rhs.isAppOf spec && rhs.getAppArgs == xs
-  unless same do return false
   let (sig, st) ← (publicSig spec d.params).run {}
   return (sig.params.filterMap id).all (·.roundTrips) && sig.result.roundTrips && st.fields.all (·.roundTrips)
 

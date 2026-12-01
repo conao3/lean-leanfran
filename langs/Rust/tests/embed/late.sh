@@ -88,8 +88,8 @@ echo "late-test: an edit of the functions and types of the block and of their ca
 
 sed -i 's|counter::rest(c.clone(), 1)|counter::rest(c.clone())|; s|def rest (c : Counter) (n : UInt32)|def rest (n : UInt32) (c : Counter)|' "$d/src/report.rs" "$d/src/lib.rs"
 expect 254 "$ws" "$cli" --lang rust sync
-grep -Fq 'error[E0061]: this function takes 2 arguments but 1 argument was supplied' "$work/err" &&
-  grep -Eq -- '--> crates/late/src/report.rs:[0-9]+:[0-9]+' "$work/err" || fail "an error of the callers"
+grep -Eq '^crates/late/src/report.rs:[0-9]+:[0-9]+: error: this function takes 2 arguments but 1 argument was supplied \[E0061\]$' "$work/err" ||
+  fail "an error of the callers"
 sed -i 's|counter::rest(c.clone())|counter::rest(1, c.clone())|; s|spec::counter::rest(c.clone(), 10)|spec::counter::rest(10, c.clone())|' "$d/src/report.rs" "$d/src/lib.rs"
 expect 0 "$ws" "$cli" --lang rust sync
 expect 0 "$ws" cargo run -q -p late
@@ -101,7 +101,7 @@ printf '\npub fn all(c: &Counter) -> impl Iterator<Item = u32> {\n    (0..spec::
 sed -i 's|^        def bounded |        def upper (c : Counter) : UInt32 := c.max.val.toUInt32\n\n&|' "$d/src/lib.rs"
 expect 254 "$ws" "$cli" --lang rust sync
 grep -Fxq "leanfran: charon cannot compile late without the code of late::spec::counter, which imports the model of the crate: take the code at the errors out (a comment), run 'leanfran --lang rust sync', put it back and run sync again" "$work/err" &&
-  grep -Eq -- '--> crates/late/src/lib.rs:[0-9]+:[0-9]+' "$work/err" || fail "a body that the declaration needs"
+  grep -Eq '^crates/late/src/lib.rs:[0-9]+:[0-9]+: error: ' "$work/err" || fail "a body that the declaration needs"
 cp "$d/src/lib.rs" "$work/lib.rs"
 sed -i '/^pub fn all/,$d' "$d/src/lib.rs"
 expect 0 "$ws" "$cli" --lang rust sync

@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "spec", module: "src/dist.ts", fnv: "a062f9a928a4ca9e", url: import.meta.url })
+L.registerBlock({ name: "spec", module: "src/dist.ts", fnv: "dcf17fd60f4b2e49", url: import.meta.url })
 
 function l_LeanTsEmbed_dist_spec_nonneg__redArg__closed_0(): Obj {
   const x_1: Obj = 0n

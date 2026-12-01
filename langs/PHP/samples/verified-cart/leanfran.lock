@@ -6,14 +6,14 @@
       "inputs": {
         "compiler": "8/4.35.0",
         "library": "155084103d4bbb4d1b579681356ff58ead13c9c41d30d35d1193d02f9ca509f5",
-        "host": "3bfe0825bfba479e36e6909060e7ef54be368e1f751746d72de5aaec3188d126",
+        "host": "d3bc157f1070b31bafaffe0e8bbc0dd9c0d00ae2ce705eccf4d6f50ab33e832d",
         "proofs": "76cd4edd77a5fc426df6a6ec0d6f44a8c5ee4a5c52b8c839a84c5f25dd2078c8"
       },
       "blocks": [
         {
           "name": "App\\Cart",
           "source": "src/Cart.php",
-          "hash": "2c02a2a798ac8ba6df904d9821df4a0d27bb34ad3d96cc83043d07a7e8c8a156"
+          "hash": "2c4467bbd36362fd5ead4f793597f4c0cdf30fb47735f6880f0f6813d61454a6"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "App\\Cart\\total",
           "source": "src/Cart.php",
-          "hash": "2b7c71620df22d9347eba51082de7d5e5dd4f14bd36321c70a064fb2259bb48d",
+          "hash": "11cd81e4d49e87167397fa8c2c895a7b6e94586673237da108493f72c5f2607b",
           "model": "LeanPhpModel.App.Cart.total",
           "dependencies": [],
           "obligations": [

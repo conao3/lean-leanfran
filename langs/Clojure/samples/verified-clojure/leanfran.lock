@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "edc1b14c8138c484352904f1d8f0f2d67aa2088ea544fd8d377f6f5a07d61be8",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
         "host": "",
         "proofs": "4e8ddfb858d8fc788649827f83df4d29264ebe64d1ba43bdefd089b14e80ec9b"
       },
@@ -13,17 +13,17 @@
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "fccee2fd5f3cab43442bad378d6cf7c38e693da434733e4dd78316658c8caf54"
+          "hash": "8811e664992f5f243edd8887222316083ac2fe4cf23f156aba5f867faced9128"
         },
         {
           "name": "verified.sort/spec",
           "source": "src/verified/sort.clj",
-          "hash": "12d2cbf0633d36bcb4f9f9752d11a7294a4693218b1df0c88122195fb6d7c290"
+          "hash": "771b96fc52883458abf418cfe98bb647389a5ca5bab83ef901cad6896614903f"
         },
         {
           "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "371615bc7b3f6cdb036985464a62da204e8bbf38bbbd50e0b7d5d43ae2606456"
+          "hash": "3b3dd9a917236f7b8c81717fcb5e93cdbaac7fb757e300fd56c9cdf0137af307"
         }
       ],
       "theorems": [],
@@ -40,7 +40,7 @@
         {
           "id": "verified.sort/sort-ints",
           "source": "src/verified/sort.clj",
-          "hash": "0361caea2a787547d972ff0a140be99197118fc12a0a17f2c30db41368afda77",
+          "hash": "6851230fb446efe1e1f0ac8be510997099d0720cf67f25a7629f3a86006a910b",
           "model": "LeanCljModel.Verified.Sort.sortInts",
           "dependencies": ["verified.sort/insert-sorted"],
           "obligations": [
@@ -57,7 +57,7 @@
         {
           "id": "verified.sum/sum-to-fast",
           "source": "src/verified/sum.clj",
-          "hash": "43e73f94be311679d2fe1a233917844fd5ccb60e1f7720e11fba573f260ace4c",
+          "hash": "bb919ed81becf5f4564b4513ed837e209ed8cd0abeae76683f5b822f255fe6af",
           "model": "LeanCljModel.Verified.Sum.sumToFast",
           "dependencies": [],
           "obligations": [

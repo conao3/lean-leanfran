@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "edc1b14c8138c484352904f1d8f0f2d67aa2088ea544fd8d377f6f5a07d61be8",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
         "host": "",
         "proofs": "d379d9388c8991c14614040de8c9d1d367f2d12092fdc5d62903e22a30fe896c"
       },
@@ -13,7 +13,7 @@
         {
           "name": "search.core/spec",
           "source": "src/search/core.clj",
-          "hash": "a77c8a6b2a5d2135bb57ac0efcedd7be7c51acf61aaa5ac9b29fd02f51d4994a"
+          "hash": "fb8bf7ebe1d8f90b3e9612bb02fea702e664e651fcbd548538ff361abaa6123e"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "search.core/sorted-member?",
           "source": "src/search/core.clj",
-          "hash": "2879b14d6ce7cc826c92bea2d131a7c51a0f16069174d4a45c5a9973b86d3c42",
+          "hash": "b2729a411c9e1150b5ef463ed2cb54696681886bea87693e000c3a44d8bcac76",
           "model": "LeanCljModel.Search.Core.sortedMember?",
           "dependencies": [],
           "obligations": [

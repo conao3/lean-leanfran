@@ -13,7 +13,7 @@
         {
           "name": "sorted_search::spec::search",
           "source": "src/spec.rs",
-          "hash": "f6b40b81ce9cd2a7c202df72eab8b65b0d6cbdf664609b9af18f1ab54816a790"
+          "hash": "aab0dc37892a259f5dfb993448a9f954e0b16f8cb8e20d8c575938efb55ab902"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "sorted_search::search::contains",
           "source": "src/search.rs",
-          "hash": "sha256:5d413346c7a23ae358fd92208271de5c16b366fa4e04be616522ff05655090c8",
+          "hash": "sha256:3186ec9efe1e05bf0e485fbdb85c07808fca86f2ec49d7b6dbba3357374e8298",
           "model": "sorted_search.search.contains",
           "dependencies": ["sorted_search::search::lower_bound"],
           "obligations": [
@@ -47,11 +47,11 @@
             ],
             "specs": [
               {
-                "hash": "sha256:8fce249ca2d45fc9374b6f96f9d2e5aac3f87251bf51a618e6d909b3f0bd245b",
+                "hash": "sha256:5edc53629722e10ba47bc2bee0b1a2d9b653f013963fd9d074734c08a514ce5f",
                 "label": "refines",
                 "spec": "search.mem",
                 "spec_block": "sorted_search::spec::search",
-                "spec_hash": "sha256:dc55c053f02ae6144beb34a59717a5f02dc7d50a479a4eeb910a77070dc7d9de"
+                "spec_hash": "sha256:54e8e512ff5da19cd6bc590738d27e7b065e01c9ca784bdb46f439d664a769d5"
               }
             ]
           }
@@ -59,7 +59,7 @@
         {
           "id": "sorted_search::search::lower_bound",
           "source": "src/search.rs",
-          "hash": "sha256:2289e94cdb8d75f950c45525d01f60606ff12d0c6d73e5d4d56a7fffb6c6263b",
+          "hash": "sha256:30809afae4037aa8ac56273ebf4616f82094b691b3386a36eece87c22ece7d84",
           "model": "sorted_search.search.lower_bound",
           "dependencies": [],
           "obligations": [
@@ -81,11 +81,11 @@
             ],
             "specs": [
               {
-                "hash": "sha256:722e2b0e024e526adb4ad77db78087f7bb0e9bd720efb5756bf07da537abadb7",
+                "hash": "sha256:92816017387fa33b78c41c740e3e31b36b7f9bab679e887704e813a08fefbb4b",
                 "label": "refines",
                 "spec": "search.lower_bound",
                 "spec_block": "sorted_search::spec::search",
-                "spec_hash": "sha256:dc55c053f02ae6144beb34a59717a5f02dc7d50a479a4eeb910a77070dc7d9de"
+                "spec_hash": "sha256:54e8e512ff5da19cd6bc590738d27e7b065e01c9ca784bdb46f439d664a769d5"
               }
             ]
           }

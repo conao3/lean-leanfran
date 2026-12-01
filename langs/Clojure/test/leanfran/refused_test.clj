@@ -99,6 +99,8 @@ instance : Clj.Arith UInt8 where
 (alter-var-root #'swapped (constantly swapped2))
 (lt/defn some-first [(implicit α Type) xs (List α)] Bool (if-some [_x (first xs)] true false))
 (lt/defn equal [(implicit α Type) (inst (BEq α)) x α y α] Bool (= x y))
+(lt/defn below [n Nat] (List Nat) (range n))
+(lt/defn length [xs (List Nat)] Nat (count (rest xs)))
 (lt/defn constant [] Int 7)
 ")
 
@@ -214,6 +216,16 @@ instance : Clj.Arith UInt8 where
    ["rest-test" "& xs (List Int)" "Int" "(if xs 1 2)" "can be nil or false, as one that cannot"]
    ["rest-value" "& xs (List Int)" "(List Int)" "xs" "Type mismatch"]
    ["rest-argument" "& xs (List Int)" "Bool" "(some-first xs)" "Application type mismatch"]
+   ["count-range" "n Nat" "Nat" "(count (range n))" "counts a list that can be longer"]
+   ["count-concat" "xs (List Int) ys (List Int)" "Nat" "(count (filter pos? (concat xs ys)))" "counts a list that can be longer"]
+   ["count-mapcat" "xs (List Int)" "Nat" "(count (mapcat (fn [_x] xs) xs))" "counts a list that can be longer"]
+   ["count-result" "n Nat" "Nat" "(let [xs (below n)] (count xs))" "counts a list that can be longer"]
+   ["count-argument" "n Nat" "Nat" "(length (range n))" "counts a list that can be longer"]
+   ["count-elements" "ns (List Nat)" "(List Nat)" "(map count (map (fn [n] (range n)) ns))" "counts a list that can be longer"]
+   ["count-doubled" "xs (List Int) n Nat" "Nat" "(count (reduce (fn [acc _i] (concat acc acc)) xs (range n)))" "counts a list that can be longer"]
+   ["count-loop" "n Nat" "Nat" "(lt/loop ^{:termination-by (- 6 i)} [xs (List Nat) (range n) i Nat 0] (if (< i 5) (recur xs (inc i)) (count xs)))"
+    "counts a list that can be longer"]
+   ["count-local" "n Nat" "Nat" "(let [f (fn [xs] (length xs))] (f (range n)))" "counts a list that can be longer"]
    ["equal-keys" "a Int b Int" "Nat" "(count {a 1 b 2})" "a map literal with equal keys throws"]
    ["equal-elements" "a Int b Int" "Nat" "(count #{a b})" "a set literal with equal elements throws"]
    ["when-let-forms" "x (Option Int)" "(Option Int)" "(when-let [y x] y (inc y))" "with several body forms discards all but the last"]
@@ -287,6 +299,11 @@ instance : Clj.Arith UInt8 where
    ["call-choose" "a Int b Int" "Int" "(choose a b)" "[1 2]"]
    ["reduce-choose" "xs (List Int)" "Int" "(reduce choose 0 xs)" "[(1 2)]"]
    ["rest-arguments" "a Int & xs (List Int)" "Int" "(let [[b & more] xs] (+ a (or b 10) (count xs) (if more 100 200) (reduce + xs)))" "[1 ()]" "[1 (2)]" "[1 (2 3)]"]
+   ["count-filtered" "xs (List Int)" "Nat" "(count (filter pos? (rest xs)))" "[(1 2 -3)]"]
+   ["count-vector" "xs (List Int) ys (List Int)" "Nat" "(count (vec (concat xs ys)))" "[(1) (2 3)]"]
+   ["count-rows" "xss (List (List Int))" "(List Nat)" "(map count xss)" "[((1) ())]"]
+   ["count-bound" "xs (List Int)" "(List Nat)" "(map inc (range (count xs)))" "[(1 2)]"]
+   ["loop-over-range" "n Nat" "Nat" "(lt/loop [xs (List Nat) (range n) acc Nat 0] (if-let [x (first xs)] (recur (rest xs) (+ acc x)) acc))" "[5]"]
    ["uses-constant" "a Int" "Int" "(+ a (constant))" "[1]"]
    ["uses-best" "s Suit" "Bool" "(= s (suit-best))" "[:spades]"]
    ["uses-macro" "a Int" "Int" "(late-macro a)" "[1]"]

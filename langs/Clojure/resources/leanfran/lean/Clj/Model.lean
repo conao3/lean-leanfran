@@ -404,6 +404,153 @@ partial def checkConst (ctx : Context) (c : Name) (e : Expr) : MetaM Unit := do
 
 end
 
+/-! ## `count` of lists
+
+`count` of a seq is an `int`, which wraps at 2^31. A list in the memory is shorter, and
+so is each seq that is no longer than such a list. The other seqs are lazy: they come
+from `producers`. `checkCounts` follows them to the `count` of a list. -/
+
+def producers : List Name :=
+  [`Clj.range, `Clj.range2, `Clj.mapcat, `Clj.concat, `Clj.interleave, `Clj.interpose]
+
+/-- The functions whose results are in the memory. -/
+def realized : List Name :=
+  [`Clj.vec, `Clj.mapv, `Clj.filterv, `Clj.reverse, `Clj.sort, `Clj.sortBy, `Clj.distinct, `Clj.toSet, `Clj.frequencies, `Clj.groupBy]
+
+def isModel (c : Name) : Bool :=
+  [`LeanCljModel, `LeanCljCheck].contains c.getRoot
+
+/-- Whether `e` is `count`, applied or not, of a list. -/
+def countsList (e : Expr) : Bool :=
+  e.isAppOf `Clj.count && e.getAppNumArgs ≥ 1 &&
+    ![``Array, ``String, `Clj.Map, `Clj.Set].any fun c => (e.getArg! 0).consumeMData.getAppFn.isConstOf c
+
+/-- Whether `p` holds of a term in the model `c`, or in one that it calls. -/
+partial def anywhere (p : Expr → Bool) (c : Name) : MetaM Bool := do
+  let env ← getEnv
+  let mut todo := [c]
+  let mut seen : NameSet := {}
+  while let n :: rest := todo do
+    todo := rest
+    if seen.contains n then continue
+    seen := seen.insert n
+    let some value := (env.find? n).bind (·.value? (allowOpaque := true)) | continue
+    if (value.find? p).isSome then return true
+    todo := value.getUsedConstants.toList.filter isModel ++ todo
+  return false
+
+def produces (e : Expr) : Bool := e.isConst && producers.contains e.constName!
+
+structure Lists where
+  names : List Name
+  /-- The variables whose lists can be lazy. -/
+  lazyVars : FVarIdSet := {}
+  self : Option Name
+  body : Expr
+  /-- The local functions of the body. -/
+  locals : List (MVarId × Expr)
+
+/-- `e`, where the variable of a local function is the metavariable that Lean keeps for
+    it until it lifts the function. -/
+def withLocals (e : Expr) : MetaM Expr := do
+  let e := e.consumeMData
+  if e.getAppFn.isLambda then
+    if e.getAppArgs.any (·.getAppFn.isMVar) then return e.headBeta.consumeMData
+  return e
+
+def holdsList (e : Expr) : MetaM Bool := do
+  let t ← whnfR (← inferType e)
+  if t.isForall then return false
+  holds [``List, `Clj.Rest] t
+
+/-- Whether a list in the value of `e` can be lazy. -/
+partial def isLazy (ctx : Lists) (e : Expr) : MetaM Bool := do
+  let e ← withLocals e
+  match e with
+  | .lam n d b bi => withLocalDecl n bi d fun x => isLazy ctx (b.instantiate1 x)
+  | .letE n t v b _ => withLetDecl n t v fun x => isLazy ctx (b.instantiate1 x)
+  | _ =>
+    if ← isProof e <||> isTypeFormer e then return false
+    unless ← (do return (← whnfR (← inferType e)).isForall) <||> holdsList e do return false
+    let fn := e.getAppFn.consumeMData
+    let args := e.getAppArgs
+    if fn.isMVar then return (ctx.body :: ctx.locals.map (·.2)).any fun part => (part.find? produces).isSome
+    if let .fvar id := fn then
+      if args.isEmpty then
+        if ctx.lazyVars.contains id then return true
+        match ← id.getValue? with
+        | some v => return ← isLazy ctx v
+        | none => return false
+      let d ← id.getDecl
+      if d.isAuxDecl then return (ctx.body :: ctx.locals.map (·.2)).any fun part => (part.find? produces).isSome
+      if let some v := d.value? then
+        if ← isLazy ctx v then return true
+    if let .const c _ := fn then
+      if realized.contains c then return false
+      if producers.contains c then return true
+      if c == `Clj.into && args.size == 7 then return ← isLazy ctx args[5]!
+      if ctx.names.contains c then
+        unless isModel c do return false
+        if ← anywhere produces c then return true
+    if let .lam .. := fn then
+      if ← isLazy ctx fn then return true
+    args.anyM (isLazy ctx)
+
+/-- Stop where a list that can be lazy comes to the `count` of a list. -/
+partial def checkCounts (ctx : Lists) (e : Expr) : MetaM Unit := do
+  let e ← withLocals e
+  let no : MetaM Unit :=
+    fail m!"counts a list that can be longer than the collections that it comes from, whose count is not an int; count a vector"
+  match e with
+  | .lam n d b bi => withLocalDecl n bi d fun x => checkCounts ctx (b.instantiate1 x)
+  | .letE n t v b _ => checkCounts ctx v; withLetDecl n t v fun x => checkCounts ctx (b.instantiate1 x)
+  | .proj _ _ b => checkCounts ctx b
+  | .app .. =>
+    if ← isProof e <||> isTypeFormer e then return
+    let fn := e.getAppFn.consumeMData
+    let args := e.getAppArgs
+    let lazyArg ← args.anyM (isLazy ctx)
+    let counts (e : Expr) : MetaM Bool := do
+      if (e.find? countsList).isSome then return true
+      (e.getUsedConstants.filter fun c => ctx.names.contains c && isModel c).anyM (anywhere countsList)
+    if lazyArg then
+      if countsList e then no
+      match fn with
+      | .const c _ =>
+        if ctx.names.contains c && isModel c && (← anywhere countsList c) then no
+        for a in args do
+          let a := a.consumeMData
+          unless a.isLambda do
+            if (← whnfR (← inferType a)).isForall then
+              if let .fvar id := a then
+                match ← id.getValue? with
+                | some v => if ← counts v then no
+                | none => no
+              else if ← counts a then no
+      | .fvar id =>
+        let d ← id.getDecl
+        if d.isAuxDecl then
+          unless ctx.self.isSome && (← getLCtx).auxDeclToFullName.get? id == ctx.self do no
+          if ← (ctx.body :: ctx.locals.map (·.2)).anyM counts then no
+        else match d.value? with
+          | some v => if ← counts v then no
+          | none => no
+      | _ => pure ()
+    if let .mvar id := fn then
+      let part? := ctx.locals.lookup id
+      if lazyArg || !ctx.lazyVars.isEmpty then
+        if ← part?.toList.anyM counts then no
+        if part?.isNone then no
+    for a in fn :: args.toList do
+      let a := a.consumeMData
+      if a.isLambda && lazyArg then
+        lambdaTelescope a fun xs b => do
+          let vars ← xs.foldlM (init := ctx.lazyVars) fun vars x => do
+            return if ← holdsList x then vars.insert x.fvarId! else vars
+          checkCounts {ctx with lazyVars := vars} b
+      else unless ← isTypeFormer a do checkCounts ctx a
+  | _ => return
+
 /-- Elaborates without the coercions that Lean and `Clj` do not define: Lean unfolds a
     coercion, so that `check` would not see it. -/
 def withoutCoercions (x : TermElabM α) : TermElabM α := do
@@ -483,6 +630,9 @@ elab "clj_body" "[" names:ident,* "]" x:term : term <= expected => do
   checkType expected
   if (← whnf expected).isForall then fail m!"returns a function"
   check { names } e
-  return withoutAnnotations e
+  let e := withoutAnnotations e
+  let locals := (← get).letRecsToLift.map fun l => (l.mvarId, withoutAnnotations l.val)
+  checkCounts { names, self := ← getDeclName?, body := e, locals } e
+  return e
 
 end Clj.Model
