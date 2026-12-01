@@ -15,6 +15,8 @@ export interface FieldType {
   readonly lean: string
   readonly type: TsType
   readonly nat: boolean
+  /** The Lean function from the field, whose items are `Nat`, to the value of the type. */
+  readonly lift?: string | undefined
 }
 
 export interface VariantType {
@@ -1036,9 +1038,12 @@ export class Translator {
         if (f === undefined) return this.fail(fn, p.start, `${st.ts} has no field ${keyName}`)
         scope.set(p.value.name, { t: f.type, mutable: true, local: true })
         const read = `${tmp}.${ident(f.lean)}`
-        out.push(
-          `${pad}let mut ${ident(p.value.name)} : ${leanType(f.type)} := ${f.nat ? `(${read} : Int)` : read}`,
-        )
+        const value = f.nat
+          ? `(${read} : Int)`
+          : f.lift === undefined
+            ? read
+            : `(${f.lift} ${read})`
+        out.push(`${pad}let mut ${ident(p.value.name)} : ${leanType(f.type)} := ${value}`)
       }
       return out
     }
@@ -1378,6 +1383,7 @@ export class Translator {
     const fieldOf = (f: FieldType): string => {
       const x = entries.get(f.key)
       if (x === undefined) return this.fail(fn, e.start, `the field ${f.key} is missing`)
+      if (f.lift !== undefined) return this.fail(fn, x.start, `the field ${f.key} has a Nat inside`)
       const o = this.value(fn, x, scope, f.type, tail)
       const c = f.nat ? this.nat(fn, o) : o.c
       m ||= o.m === true || c.startsWith("(←")
@@ -1422,7 +1428,7 @@ export class Translator {
     const read = (c: string, f: FieldType): Out =>
       f.nat
         ? { c: `(${c} : Int)`, t: f.type, m, r: { lo: 0n, hi: rangeOf({ t: f.type }).hi } }
-        : { c, t: f.type, m }
+        : { c: f.lift === undefined ? c : `(${f.lift} ${c})`, t: f.type, m }
     if (e.computed) {
       if (o.t.k === "tuple") {
         const p = e.property

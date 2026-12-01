@@ -389,6 +389,30 @@ function loadDescs(pkg: Package, sources: readonly Source[]): Descs {
   return out
 }
 
+/** The Lean function from a value with `Nat` inside to the one with `Int`. */
+function descLift(d: TypeDesc): string | undefined {
+  const r = resolveDesc(d)
+  switch (r.kind) {
+    case "nat":
+      return "_root_.Int.ofNat"
+    case "list":
+      return liftOf("_root_.List.map", descLift(r.item))
+    case "option":
+      return liftOf("_root_.Option.map", descLift(r.item))
+    case "prod": {
+      const [a, b] = [descLift(r.fst), descLift(r.snd)]
+      if (a === undefined && b === undefined) return undefined
+      return `(_root_.Prod.map ${a ?? "_root_.id"} ${b ?? "_root_.id"})`
+    }
+    default:
+      return undefined
+  }
+}
+
+function liftOf(map: string, item: string | undefined): string | undefined {
+  return item === undefined ? undefined : `(${map} ${item})`
+}
+
 function descType(d: TypeDesc, names: ReadonlyMap<string, string>, seen: Set<string>): TsType {
   const r = resolveDesc(d)
   const fields = (
@@ -406,6 +430,7 @@ function descType(d: TypeDesc, names: ReadonlyMap<string, string>, seen: Set<str
           lean: f.omitNone ? `${f.key}?` : f.key,
           type: descType(f.desc, names, seen),
           nat: fr.kind === "nat",
+          lift: fr.kind === "nat" ? undefined : descLift(f.desc),
         },
       ]
     })
@@ -450,6 +475,7 @@ function descType(d: TypeDesc, names: ReadonlyMap<string, string>, seen: Set<str
             lean: f.key,
             type: descType(f.desc, names, inner),
             nat: resolveDesc(f.desc).kind === "nat",
+            lift: resolveDesc(f.desc).kind === "nat" ? undefined : descLift(f.desc),
           })),
         })),
       }
@@ -474,7 +500,13 @@ function nullableOf(
   return undefined
 }
 
-function jsonType(s: unknown, where: string): { t: TsType; nat: boolean } {
+interface JsonType {
+  readonly t: TsType
+  readonly nat: boolean
+  readonly lift: string | undefined
+}
+
+function jsonType(s: unknown, where: string): JsonType {
   if (!isRecord(s)) throw new TranslateError(`${where}: a property schema is not an object`)
   const min = s["minimum"]
   const ex = s["exclusiveMinimum"]
@@ -486,13 +518,20 @@ function jsonType(s: unknown, where: string): { t: TsType; nat: boolean } {
         : undefined
   switch (s["type"]) {
     case "integer":
-      return { t: NUM, nat: lo !== undefined && lo >= 0 }
+      return { t: NUM, nat: lo !== undefined && lo >= 0, lift: undefined }
     case "string":
-      return { t: STR, nat: false }
+      return { t: STR, nat: false, lift: undefined }
     case "boolean":
-      return { t: BOOL, nat: false }
-    case "array":
-      return { t: { k: "list", item: jsonType(s["items"], where).t }, nat: false }
+      return { t: BOOL, nat: false, lift: undefined }
+    case "array": {
+      const item = jsonType(s["items"], where)
+      const lift = item.nat ? "_root_.Int.ofNat" : item.lift
+      return {
+        t: { k: "list", item: item.t },
+        nat: false,
+        lift: liftOf("_root_.List.map", lift),
+      }
+    }
     default:
       throw new TranslateError(
         `${where}: the model property ${JSON.stringify(s)} is outside the subset leanfran translates`,
@@ -509,14 +548,27 @@ export function modelStruct(json: Json, lean: string, ts: string, where: string)
     if (!isRecord(raw))
       throw new TranslateError(`${where}: the property ${key} of ${ts} is not an object`)
     const inner = nullableOf(raw)
-    const { t, nat } = jsonType(inner ?? raw, where)
+    const { t, nat, lift } = jsonType(inner ?? raw, where)
+    const option = liftOf("_root_.Option.map", nat ? "_root_.Int.ofNat" : lift)
     if (!required.has(key) && inner !== undefined)
       throw new TranslateError(`${where}: the property ${key} of ${ts} takes null and undefined`)
     if (!required.has(key))
-      return { key, lean: `${key}?`, type: { k: "opt", item: t, absent: "undefined" }, nat: false }
+      return {
+        key,
+        lean: `${key}?`,
+        type: { k: "opt", item: t, absent: "undefined" },
+        nat: false,
+        lift: option,
+      }
     if (inner !== undefined)
-      return { key, lean: key, type: { k: "opt", item: t, absent: "null" }, nat: false }
-    return { key, lean: key, type: t, nat }
+      return {
+        key,
+        lean: key,
+        type: { k: "opt", item: t, absent: "null" },
+        nat: false,
+        lift: option,
+      }
+    return { key, lean: key, type: t, nat, lift }
   })
   return { k: "struct", lean, ts, fields }
 }
