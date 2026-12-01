@@ -274,7 +274,7 @@ printf 'leanfran::lean! {\n    pub mod base;\n    r#"\n    def one : Nat := 1\n 
 hashes >"$work/hashes"
 sed -i 's|def one : Nat := 1|def one : Nat := 2|' "$d/src/spec.rs"
 hashes >"$work/hashes.edited"
-diff "$work/hashes" "$work/hashes.edited" | sed -n 's|^> .*"id":"\(.*\)"|\1|p' | sort >"$work/changed"
+{ diff "$work/hashes" "$work/hashes.edited" || true; } | sed -n 's|^> .*"id":"\(.*\)"|\1|p' | sort >"$work/changed"
 printf "$verify::%s\n" arith::bigger arith::double arith::halve arith::succ >"$work/some"
 [[ -z $(comm -13 "$work/changed" "$work/some") ]] || fail "an edit of a used block does not change $(comm -13 "$work/changed" "$work/some")"
 if grep -q '::generic::' "$work/changed"; then fail "an edit of a used block changes a function of another spec"; fi

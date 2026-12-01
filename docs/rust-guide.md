@@ -538,7 +538,7 @@ check` and `git diff --exit-code -- lean/LeanRustGen leanfran.lock`.
 `cargo test` runs each test with 200 inputs of the seed 1 that satisfy `requires`.
 `LEANFRAN_RUNS` (1 to 2147483647) sets the number of inputs and `LEANFRAN_SEED` (0 to
 9223372036854775807) the seed. A test fails when it rejects more than 100 inputs per run. A
-failure prints the smallest input proptest found and the number (from 0, of the inputs that
+failure prints the smallest input found and the number (from 0, of the inputs that
 satisfy `requires`) of the first input that failed:
 
 ```
