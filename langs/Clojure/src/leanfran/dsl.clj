@@ -206,7 +206,7 @@
     (char? x) (literal \' x)
     (boolean? x) (str x)
     (ratio? x) (throw (ex-info "leanfran.dsl: ratios have no Lean literal" {:value x}))
-    (number? x) (if (neg? x) (str "(" x ")") (str x))
+    (number? x) (if (str/starts-with? (str x) "-") (str "(" x ")") (str x))
     :else (throw (ex-info (str "leanfran.dsl: cannot render " (pr-str x)) {:value x}))))
 
 

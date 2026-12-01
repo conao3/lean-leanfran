@@ -256,6 +256,7 @@ instance : Clj.Arith UInt8 where
    ["case-int" "a Int" "Int" "(case a -1 1 99999999999999999999 2 3)" "[-1]" "[99999999999999999999]" "[0]"]
    ["tiny" "_a Int" "Float" "4.9E-324" "[1]"]
    ["negative-zero" "_a Int" "Float" "-0.0" "[1]"]
+   ["negated-zero" "a Float" "Float" "(- (max-key identity -0.0 a))" "[-0.0]" "[1.0]"]
    ["sum-doubles" "xs (List Float)" "Float" "(reduce + 0.0 xs)" "[(-0.0)]" "[()]"]
    ["option-bool" "x (Option Bool)" "Int" "(if x 1 2)" "[nil]" "[false]" "[true]"]
    ["or-first" "xs (List Bool)" "Bool" "(or (first xs) true)" "[(false)]" "[()]" "[(true)]"]
