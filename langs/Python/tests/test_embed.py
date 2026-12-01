@@ -97,7 +97,65 @@ def test_stale_block(project, tmp_path):
     )
     r = run([sys.executable, "-c", "import pricing.api"], d)
     assert r.returncode != 0
-    assert "LeanBlockStale" in r.stderr
+    assert r.stderr.endswith(
+        "leanfran.embed.LeanBlockStale: leanfran: the Lean block pricing.api:geometry is out of date;"
+        " run 'leanfran --lang python sync'\n"
+    ), r.stderr
+
+
+def test_missing_generated_module(project, tmp_path):
+    d = tmp_path / "m"
+    shutil.copytree(project, d)
+    (d / "pricing/_lean/pricing__api__geometry.py").unlink()
+    r = run([sys.executable, "-B", "-c", "import pricing.api"], d)
+    message = "leanfran: the Lean block pricing.api:geometry is out of date; run 'leanfran --lang python sync'"
+    assert message in r.stderr, r.stderr
+    code = "import os; os.environ['LEANFRAN_AUTO_SYNC']='1'\nimport pricing.api\nprint('ok')"
+    assert check(d, code).endswith("ok\n")
+
+
+def test_names_of_recorded_blocks(tmp_path):
+    (tmp_path / "names").mkdir()
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "names"\nversion = "0"\n')
+    module = tmp_path / "names/__init__.py"
+    module.write_text("""import functools
+import typing
+from fastapi import FastAPI
+from pydantic import BaseModel, TypeAdapter
+from leanfran import Ok, lean
+
+b = lean("b", "structure T where\\n  n : Nat")
+
+class M(BaseModel):
+    a: b.T
+    c: list[b.T] | None = None
+    d: typing.Annotated[b.T | int, "x"] = 0
+
+class Sub(b.T):
+    pass
+
+@functools.singledispatch
+def f(x): ...
+
+@f.register(b.T)
+def _(x): ...
+
+app = FastAPI()
+
+@app.post("/")
+def post(x: b.T, m: M) -> b.T: ...
+
+TypeAdapter(Ok[b.T] | dict[str, b.T])
+Sub()
+assert b.T is b.T
+assert M(a=object()).model_dump()["d"] == 0
+""")
+    code = "from leanfran import scan\nprint([b['name'] for b in scan.scan('.', {})['blocks']])"
+    r = run([sys.executable, "-c", code], tmp_path)
+    assert r.stdout == "['names:b']\n", r.stderr
+    module.write_text(module.read_text() + "b.T(n=1)\n")
+    r = run([sys.executable, "-c", code], tmp_path)
+    assert "T of a lean(...) block cannot be called while leanfran reads the package" in r.stderr
 
 
 def test_lean_error_points_at_python(tmp_path):

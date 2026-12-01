@@ -1,4 +1,4 @@
-from calc.spec import spec
+from calc.spec import lists, spec
 from leanfran import Nat
 from leanfran.verify import model
 
@@ -12,7 +12,7 @@ def clamp(x: int, lo: int, hi: int) -> int:
     return x
 
 
-@model(refines=spec.firstOr)
+@model(refines=lists.firstOr)
 def first_or(xs: list[int], d: int) -> int:
     if len(xs) == 0:
         return d
@@ -27,7 +27,7 @@ def sum_to(n: Nat) -> Nat:
     return total
 
 
-@model(ensures={"nonneg": spec.nonneg})
+@model(ensures={"nonneg": lists.nonneg})
 def sum_abs(xs: list[int]) -> int:
     total = 0
     for x in xs:

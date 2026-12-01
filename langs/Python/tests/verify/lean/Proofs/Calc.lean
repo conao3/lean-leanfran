@@ -1,6 +1,6 @@
 import LeanPythonModel.calc.calc
 
-open LeanPythonEmbed.calc.spec.spec
+open LeanPythonEmbed.calc.spec.spec LeanPythonEmbed.calc.spec.lists
 
 namespace LeanPythonModel.«calc».«calc»
 
@@ -39,7 +39,7 @@ theorem foldl_abs_nonneg (xs : List Int) (init : Int) (h : 0 ≤ init) :
 /-- The `for` loop is a `List.foldl` (`simp` rewrites it with `forIn_pure_yield_eq_foldl`). -/
 theorem sum_abs.proof.nonneg : sum_abs.obligation.nonneg := by
   intro xs
-  simp [LeanPythonEmbed.calc.spec.spec.nonneg, sum_abs]
+  simp [LeanPythonEmbed.calc.spec.lists.nonneg, sum_abs]
   exact foldl_abs_nonneg xs 0 (Int.le_refl 0)
 
 end LeanPythonModel.«calc».«calc»
