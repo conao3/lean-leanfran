@@ -66,7 +66,7 @@ private def decimals (low high : Nat) : String :=
   let patterns := lengths.map fun n =>
     let least := if n ≤ 1 then 0 else 10 ^ (n - 1)
     sameLength (toString (max low least)).toList (toString (min high (10 ^ n - 1))).toList
-  if patterns.isEmpty then "(?!)" else s!"^{alternatives patterns}$"
+  if patterns.isEmpty then "x^" else s!"^{alternatives patterns}$"
 
 private def decimalString (bounds : Array (String × Int)) : Json :=
   let (low, high) := bounds.foldl (init := ((0 : Int), (2 ^ 64 - 1 : Int))) fun (low, high) (key, value) =>

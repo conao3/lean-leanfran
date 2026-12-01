@@ -136,7 +136,7 @@ def Env.lean (env : Env) : Ty → String
   | .bool => "Bool"
   | .double => "Float"
   | .unit => "Unit"
-  | .status => "C.Status"
+  | .status => "_root_.C.Status"
   | .record key => (env.records[key]?.map (·.lean)).getD "Unit"
   | .enum key => (env.enums[key]?.map (·.lean)).getD "Unit"
   | .variant key => (env.variants[key]?.map (·.lean)).getD "Unit"
@@ -365,8 +365,8 @@ private def fresh (base : String) : M String := do
 
 /-- The names that the translation writes and that a variable with the same name would hide. -/
 private def writtenNames : List String :=
-  ["C", "Id", "Array", "Bool", "Decidable", "Float", "Int", "Int8", "Int16", "Int32", "Int64", "MonadExcept", "Option",
-    "Pure", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Unit"]
+  ["Array", "Bool", "Float", "Int8", "Int16", "Int32", "Int64", "Option", "UInt8", "UInt16", "UInt32", "UInt64", "USize",
+    "Unit"]
 
 private def localName (name : String) : M String := do
   let s ← get
@@ -419,19 +419,19 @@ private def castCode (node : Node) (code : Code) (to : Ty) : M Code := do
     if let some value := code.literal then
       if lower ≤ value ∧ value < upper then
         return {code with text := s!"({value} : {target})", ty := to}
-    return {code with text := s!"(C.cast {code.text} : {target})", ty := to, prop := none, literal := none}
+    return {code with text := s!"(_root_.C.Cast.cast {code.text} : {target})", ty := to, prop := none, literal := none}
   | .bool, .int .. =>
-    return {code with text := s!"(C.cast {code.text} : {target})", ty := to, bool := some code.text, literal := none}
+    return {code with text := s!"(_root_.C.Cast.cast {code.text} : {target})", ty := to, bool := some code.text, literal := none}
   | .int .., .bool | .double, .bool =>
-    let literal := code.literal.map fun value => if value == 0 then "Bool.false" else "Bool.true"
-    let text := (code.bool <|> literal).getD s!"(C.cast {code.text} : Bool)"
+    let literal := code.literal.map fun value => if value == 0 then "_root_.Bool.false" else "_root_.Bool.true"
+    let text := (code.bool <|> literal).getD s!"(_root_.C.Cast.cast {code.text} : Bool)"
     return {code with text, ty := .bool, bool := some text, literal := none}
   | .int .., .double | .bool, .double =>
-    return {code with text := s!"(C.cast {code.text} : Float)", ty := to, bool := none, prop := none, literal := none}
+    return {code with text := s!"(_root_.C.Cast.cast {code.text} : Float)", ty := to, bool := none, prop := none, literal := none}
   | .double, .int .. =>
-    return {text := ← lift s!"(C.floatToInt {code.text} : C.M {target})", ty := to, lifts := true}
+    return {text := ← lift s!"(_root_.C.floatToInt {code.text} : _root_.C.M {target})", ty := to, lifts := true}
   | .enum _, .int .. =>
-    return {code with text := s!"(C.IntType.ofInt (Int.ofNat {code.text}.ctorIdx) : {target})", ty := to, literal := none}
+    return {code with text := s!"(_root_.C.IntType.ofInt (_root_.Int.ofNat {code.text}.ctorIdx) : {target})", ty := to, literal := none}
   | .enum _, .bool =>
     let text := s!"({code.text}.ctorIdx != 0)"
     return {code with text, ty := .bool, bool := some text, literal := none}
@@ -452,14 +452,14 @@ private def condition (node : Node) (code : Code) : M String := do
 
 private def boundaryIn (code : String) (boundary : String) (ty : Ty) : M String := do
   if boundary == (← leanOf ty) then return code
-  return s!"(C.cast {code} : {← leanOf ty})"
+  return s!"(_root_.C.Cast.cast {code} : {← leanOf ty})"
 
 private def boundaryOut (code : String) (boundary : String) (ty : Ty) : M String := do
   if boundary == (← leanOf ty) then return code
-  return s!"(C.cast {code} : {boundary})"
+  return s!"(_root_.C.Cast.cast {code} : {boundary})"
 
 private def truth (bool : String) (prop : Option String := none) : Code :=
-  {text := s!"(C.cast {bool} : Int32)", ty := intTy "Int32", bool := some bool, prop}
+  {text := s!"(_root_.C.Cast.cast {bool} : Int32)", ty := intTy "Int32", bool := some bool, prop}
 
 
 
@@ -517,19 +517,19 @@ private def arith (node : Node) (op : String) (ty : Ty) (a b : Code) : M Code :=
   let lifted := a.lifts || b.lifts
   let pure' (text : String) : Code := {text, ty, lifts := lifted}
   match ty, op with
-  | .int _ true _, "+" => return {pure' (← lift s!"C.addS {a.text} {b.text}") with lifts := true}
-  | .int _ true _, "-" => return {pure' (← lift s!"C.subS {a.text} {b.text}") with lifts := true}
-  | .int _ true _, "*" => return {pure' (← lift s!"C.mulS {a.text} {b.text}") with lifts := true}
+  | .int _ true _, "+" => return {pure' (← lift s!"_root_.C.addS {a.text} {b.text}") with lifts := true}
+  | .int _ true _, "-" => return {pure' (← lift s!"_root_.C.subS {a.text} {b.text}") with lifts := true}
+  | .int _ true _, "*" => return {pure' (← lift s!"_root_.C.mulS {a.text} {b.text}") with lifts := true}
   | .int _ false _, "+" | .double, "+" => return pure' s!"({a.text} + {b.text})"
   | .int _ false _, "-" | .double, "-" => return pure' s!"({a.text} - {b.text})"
   | .int _ false _, "*" | .double, "*" => return pure' s!"({a.text} * {b.text})"
-  | .int .., "/" => return {pure' (← lift s!"C.div {a.text} {b.text}") with lifts := true}
-  | .int .., "%" => return {pure' (← lift s!"C.mod {a.text} {b.text}") with lifts := true}
+  | .int .., "/" => return {pure' (← lift s!"_root_.C.div {a.text} {b.text}") with lifts := true}
+  | .int .., "%" => return {pure' (← lift s!"_root_.C.mod {a.text} {b.text}") with lifts := true}
   | .double, "/" => return pure' s!"({a.text} / {b.text})"
   | .int .., "<<" =>
-    return {pure' (← lift s!"C.shl {a.text} (C.IntType.toInt {b.text})") with lifts := true}
+    return {pure' (← lift s!"_root_.C.shl {a.text} (_root_.C.IntType.toInt {b.text})") with lifts := true}
   | .int .., ">>" =>
-    return {pure' (← lift s!"C.shr {a.text} (C.IntType.toInt {b.text})") with lifts := true}
+    return {pure' (← lift s!"_root_.C.shr {a.text} (_root_.C.IntType.toInt {b.text})") with lifts := true}
   | .int .., "&" => return pure' s!"({a.text} &&& {b.text})"
   | .int .., "|" => return pure' s!"({a.text} ||| {b.text})"
   | .int .., "^" => return pure' s!"({a.text} ^^^ {b.text})"
@@ -563,7 +563,7 @@ private partial def expr (node : Node) : M Code := do
     return {text := s!"({value} : Float)", ty}
   | "DeclRefExpr" =>
     let some (id, kind, name) := referenced node | fail node "malformed reference"
-    if let some status := statusName node then return {text := s!"C.Status.{status}", ty := .status}
+    if let some status := statusName node then return {text := s!"_root_.C.Status.{status}", ty := .status}
     if kind == "EnumConstantDecl" then
       let some value := (← read).enumerators[id]? | fail node s!"enumerator '{name}' without a value"
       let ty ← nodeTy node
@@ -583,7 +583,7 @@ private partial def expr (node : Node) : M Code := do
     let b ← expr (← child node 2)
     let ty ← nodeTy node
     if a.lifts || b.lifts then
-      let text ← lift s!"(if {c} then (do Pure.pure {a.text}) else (do Pure.pure {b.text}) : C.M {← leanOf ty})"
+      let text ← lift s!"(if {c} then (do _root_.Pure.pure {a.text}) else (do _root_.Pure.pure {b.text}) : _root_.C.M {← leanOf ty})"
       return {text, ty, lifts := true}
     return {text := s!"(if {c} then {a.text} else {b.text})", ty, lifts := cond.lifts}
   | "ArraySubscriptExpr" =>
@@ -593,7 +593,10 @@ private partial def expr (node : Node) : M Code := do
     let some {lean, array := some (elem, boundary), ..} := (← get).locals[id]?
       | fail node s!"subscript of '{name}', which is not an LF_ARRAY parameter"
     let index ← expr (← child node 1)
-    let read ← lift s!"C.index {lean} (C.IntType.toInt {index.text})"
+    let index ← match index.ty with
+      | .int .. => pure index
+      | _ => castCode node index (intTy "Int32")
+    let read ← lift s!"_root_.C.index {lean} (_root_.C.IntType.toInt {index.text})"
     return {text := ← boundaryIn read boundary elem, ty := elem, lifts := true}
   | "MemberExpr" =>
     if (node.get? "isArrow") == some (.bool true) then fail node "member access through a pointer"
@@ -603,7 +606,7 @@ private partial def expr (node : Node) : M Code := do
     | .variant key =>
       if member == "tag" then
         let ty ← nodeTy node
-        return {text := s!"(C.IntType.ofInt (Int.ofNat {base.text}.ctorIdx) : {← leanOf ty})", ty, lifts := base.lifts}
+        return {text := s!"(_root_.C.IntType.ofInt (_root_.Int.ofNat {base.text}.ctorIdx) : {← leanOf ty})", ty, lifts := base.lifts}
       if member == "as" then return {base with ty := .members key}
       fail node s!"unknown member '{member}' of a tagged union"
     | .members key => return {base with ty := .payload key member}
@@ -616,8 +619,8 @@ private partial def expr (node : Node) : M Code := do
       let args := if field.lean.startsWith "#" then
           String.join (List.replicate (field.lean.drop 1).toString.toNat! "_ ") ++ var
         else s!"({leanIdent field.lean} := {var})"
-      let other := if variant.ctors > 1 then " | _ => MonadExcept.throw C.Exc.inactiveMember" else ""
-      let read' ← lift s!"(match {base.text} with | {variant.lean}.{leanIdent info.ctor} {args} .. => Pure.pure {var}{other} : C.M {field.boundary})"
+      let other := if variant.ctors > 1 then " | _ => _root_.MonadExcept.throw _root_.C.Exc.inactiveMember" else ""
+      let read' ← lift s!"(match {base.text} with | {variant.lean}.{leanIdent info.ctor} {args} .. => _root_.Pure.pure {var}{other} : _root_.C.M {field.boundary})"
       return {text := ← boundaryIn read' field.boundary ty, ty, lifts := true}
     | _ => pure ()
     let .record key := base.ty | fail node "member access on a non-struct value"
@@ -651,8 +654,8 @@ private partial def binary (node : Node) : M Code := do
     let aBool ← boolOf node a
     let bBool ← boolOf node b
     if b.lifts then
-      let fn := if op == "&&" then "C.andThen" else "C.orElse"
-      let text ← lift s!"{fn} {aBool} (fun () => do Pure.pure {bBool})"
+      let fn := if op == "&&" then "_root_.C.andThen" else "_root_.C.orElse"
+      let text ← lift s!"{fn} {aBool} (fun () => do _root_.Pure.pure {bBool})"
       return {truth text with lifts := true}
     let bool := if op == "&&" then s!"({aBool} && {bBool})" else s!"({aBool} || {bBool})"
     let prop := match a.prop, b.prop with
@@ -667,7 +670,7 @@ private partial def binary (node : Node) : M Code := do
       let b ← expr sb
       unless a.ty == .status && b.ty == .status do fail node "lf_status compared with an integer"
       let prop := if op == "==" then s!"({a.text} = {b.text})" else s!"({a.text} ≠ {b.text})"
-      return {truth s!"(Decidable.decide {prop})" (some prop) with lifts := a.lifts || b.lifts}
+      return {truth s!"(_root_.Decidable.decide {prop})" (some prop) with lifts := a.lifts || b.lifts}
   let a ← expr (← child node 0)
   let b ← expr (← child node 1)
   if ["<", "<=", ">", ">=", "==", "!="].contains op then
@@ -675,12 +678,12 @@ private partial def binary (node : Node) : M Code := do
     let rel := [("<", "<"), ("<=", "≤"), (">", ">"), (">=", "≥")].lookup op
     if let some rel := rel then
       let prop := s!"({a.text} {rel} {b.text})"
-      return {truth s!"(Decidable.decide {prop})" (some prop) with lifts}
+      return {truth s!"(_root_.Decidable.decide {prop})" (some prop) with lifts}
     if a.ty == .double then
       let bool := if op == "==" then s!"({a.text} == {b.text})" else s!"({a.text} != {b.text})"
       return {truth bool with lifts}
     let prop := if op == "==" then s!"({a.text} = {b.text})" else s!"({a.text} ≠ {b.text})"
-    return {truth s!"(Decidable.decide {prop})" (some prop) with lifts}
+    return {truth s!"(_root_.Decidable.decide {prop})" (some prop) with lifts}
   arith node op (← nodeTy node) a b
 
 private partial def unary (node : Node) : M Code := do
@@ -697,7 +700,7 @@ private partial def unary (node : Node) : M Code := do
           return {text := s!"(-{value} : {← leanOf ty})", ty, literal := some (-(Int.ofNat value))}
     let a ← expr operand
     match ty with
-    | .int _ true _ => return {text := ← lift s!"C.negS {a.text}", ty, lifts := true}
+    | .int _ true _ => return {text := ← lift s!"_root_.C.negS {a.text}", ty, lifts := true}
     | .int .. | .double => return {a with text := s!"(-{a.text})", bool := none, prop := none, literal := none}
     | _ => fail node "unsupported operand of '-'"
   | "+" => expr operand
@@ -732,7 +735,7 @@ private partial def lengthArg (node : Node) (array : Local) (param : Param) : M 
         | _, _ => false
       if var.length == some array.lean && narrows && !(← get).assigned.contains id then return array.lean
   let n ← castCode node (← expr node) param.ty
-  lift s!"C.arrayPrefix {array.lean} (C.IntType.toInt {n.text})"
+  lift s!"_root_.C.arrayPrefix {array.lean} (_root_.C.IntType.toInt {n.text})"
 
 private partial def outArg (node : Node) (ty : Ty) : M Local := do
   let arg := stripCasts node
@@ -805,10 +808,10 @@ private partial def call (node : Node) : M Code := do
     let callerOut := (← get).out.any (·.lean == var.lean)
     let stored ← if callerOut then
         match (← get).result with
-        | .status _ b => pure s!"Option.some {← boundaryOut value b ty}"
+        | .status _ b => pure s!"_root_.Option.some {← boundaryOut value b ty}"
         | _ => fail node s!"malformed call to '{name}'"
       else pure value
-    emit s!"if let Option.some {v} := {r}.2 then {var.lean} := {stored}"
+    emit s!"if let _root_.Option.some {v} := {r}.2 then {var.lean} := {stored}"
     return {text := s!"{r}.1", ty := .status}
 
 end
@@ -840,7 +843,7 @@ private def assignOut (node : Node) (value : Node) : M Bool := do
   unless (← get).locals[id]?.any (·.lean == out.lean) do fail lhs "pointer dereference"
   let v ← castCode value (← expr value) out.ty
   let .status _ boundary := (← get).result | fail lhs "pointer dereference"
-  emit s!"{out.lean} := Option.some {← boundaryOut v.text boundary out.ty}"
+  emit s!"{out.lean} := _root_.Option.some {← boundaryOut v.text boundary out.ty}"
   return true
 
 private def update (node : Node) (var : Local) (opTy : Ty) (op : String) (rhs : Code) : M Unit := do
@@ -891,14 +894,14 @@ mutual
 private partial def block (nodes : Array Node) : M Unit := do
   let before := (← get).lines.size
   for node in nodes do stmt node
-  if (← get).lines.size == before || (← get).lastLet then emit "Pure.pure ()"
+  if (← get).lines.size == before || (← get).lastLet then emit "_root_.Pure.pure ()"
 
 private partial def body (node : Node) : M Unit := indented do
   if node.kind == "CompoundStmt" then block node.children else block #[node]
 
 private partial def loop (header : M Unit) (node : Node) : M Unit := do
   modify fun s => {s with fallible := true, contexts := .loop :: s.contexts}
-  emit "for _ in C.Loop.forever do"
+  emit "for _ in _root_.C.Loop.forever do"
   indented do
     header
     block (if node.kind == "CompoundStmt" then node.children else #[node])
@@ -955,10 +958,10 @@ private partial def stmt (node : Node) : M Unit := do
   | "DoStmt" =>
     let cond ← child node 1
     let first ← fresh "first"
-    emit s!"let mut {first} := Bool.true"
+    emit s!"let mut {first} := _root_.Bool.true"
     loop (do
       emit s!"if {first} then"
-      indented (emit s!"{first} := Bool.false")
+      indented (emit s!"{first} := _root_.Bool.false")
       emit "else"
       indented (emit s!"unless {← condition cond (← topExpr cond)} do break")) (← child node 0)
   | "ForStmt" =>
@@ -969,13 +972,13 @@ private partial def stmt (node : Node) : M Unit := do
     let inc := parts[3]!
     let first ← if inc.kind != "" then
         let first ← fresh "first"
-        emit s!"let mut {first} := Bool.true"
+        emit s!"let mut {first} := _root_.Bool.true"
         pure (some first)
       else pure none
     loop (do
       if let some first := first then
         emit s!"if {first} then"
-        indented (emit s!"{first} := Bool.false")
+        indented (emit s!"{first} := _root_.Bool.false")
         emit "else"
         indented (stmt inc)
       if parts[2]!.kind != "" then
@@ -1183,16 +1186,16 @@ private def translateFunction (node : Node) : M Function := do
     | .length array =>
       modify fun s => {s with locals := s.locals.insert p.id {lean := p.lean, ty := p.ty, length := some array}}
       let keyword := if (← get).assigned.contains p.id then "let mut" else "let"
-      emit s!"{keyword} {p.lean} : {← leanOf p.ty} := C.IntType.ofInt (Int.ofNat {array}.size)"
+      emit s!"{keyword} {p.lean} : {← leanOf p.ty} := _root_.C.IntType.ofInt (_root_.Int.ofNat {array}.size)"
     | .out =>
       let var : Local := {lean := p.lean, ty := p.ty}
       modify fun s => {s with locals := s.locals.insert p.id var, out := some var}
-      emit s!"let mut {p.lean} : Option {p.boundary} := Option.none"
+      emit s!"let mut {p.lean} : Option {p.boundary} := _root_.Option.none"
     | .value =>
       modify fun s => {s with locals := s.locals.insert p.id {lean := p.lean, ty := p.ty}}
       if p.boundary != (← leanOf p.ty) then
         let keyword := if (← get).assigned.contains p.id then "let mut" else "let"
-        emit s!"{keyword} {p.lean} : {← leanOf p.ty} := C.cast {p.lean}"
+        emit s!"{keyword} {p.lean} : {← leanOf p.ty} := _root_.C.Cast.cast {p.lean}"
       else if (← get).assigned.contains p.id then
         emit s!"let mut {p.lean} := {p.lean}"
   let returnsValue := match result with | .value .unit _ => false | _ => true
@@ -1201,8 +1204,8 @@ private def translateFunction (node : Node) : M Function := do
   unless alwaysReturns bodyNode do
     if returnsValue then
       modify fun s => {s with fallible := true}
-      emit "MonadExcept.throw C.Exc.missingReturn"
-    else emit "Pure.pure ()"
+      emit "_root_.MonadExcept.throw _root_.C.Exc.missingReturn"
+    else emit "_root_.Pure.pure ()"
   let st ← get
   let binders := params.filterMap fun p =>
     match p.kind with
@@ -1211,11 +1214,11 @@ private def translateFunction (node : Node) : M Function := do
     | _ => none
   let resultType ← match result with
     | .value ty boundary => pure (if ty == .unit then "Unit" else boundary)
-    | .status _ boundary => pure s!"C.Status × Option {boundary}"
+    | .status _ boundary => pure s!"_root_.C.Status × Option {boundary}"
   let lean := leanIdent name
   let header := s!"def {lean}{String.join (binders.toList.map (" " ++ ·))} : "
-  let source := if st.fallible then s!"{header}C.M ({resultType}) := do\n"
-    else s!"{header}{resultType} := Id.run do\n"
+  let source := if st.fallible then s!"{header}_root_.C.M ({resultType}) := do\n"
+    else s!"{header}{resultType} := _root_.Id.run do\n"
   let resultValue := match result with
     | .value ty boundary => Result.value ty boundary
     | .status ty boundary => Result.status ty boundary
@@ -1266,9 +1269,12 @@ private def targetAttributes : List String :=
 
 /-- Functions of arithmetic types that GCC replaces by its own, in addition to those that clang marks with `BuiltinAttr`. -/
 private def gccBuiltins : List String :=
-  ["acospi", "asinpi", "atan2pi", "atanpi", "cospi", "drem", "exp10", "ffs", "ffsimax", "ffsl", "ffsll", "finite", "gamma",
-    "isascii", "isinf", "isnan", "j0", "j1", "jn", "pow10", "roundeven", "scalb", "signbit", "significand", "sinpi",
-    "tanpi", "toascii", "uabs", "ulabs", "ullabs", "umaxabs", "y0", "y1", "yn"]
+  ["acospi", "asinpi", "atan2pi", "atanpi", "cospi", "drem", "exp10", "feclearexcept", "feraiseexcept", "fesetround",
+    "fetestexcept", "ffs", "ffsimax", "ffsl", "ffsll", "finite", "gamma", "imaxabs", "isascii", "isinf", "isnan",
+    "iswalnum", "iswalpha", "iswblank", "iswcntrl", "iswdigit", "iswgraph", "iswlower", "iswprint", "iswpunct",
+    "iswspace", "iswupper", "iswxdigit", "j0", "j1", "jn", "pow10", "putchar", "putchar_unlocked", "roundeven",
+    "scalb", "signbit", "significand", "sinpi", "tanpi", "toascii", "towlower", "towupper", "uabs", "ulabs", "ullabs",
+    "umaxabs", "y0", "y1", "yn"]
 
 /-- Why a call of the function `node` with the declarations `decls` may run other code than its body, or another code
     than the one that clang's AST describes. -/

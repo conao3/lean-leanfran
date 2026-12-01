@@ -100,6 +100,7 @@ private structure Scan where
   text : String := ""
   escaped : Bool := false
   staticArrays : Bool := false
+  optimize : Bool := false
   float : Option String := none
   layout : Option String := none
   wide : Std.HashSet Nat := {}
@@ -122,7 +123,7 @@ private def Scan.token (s : Scan) (token : String) : Scan :=
 
 private def Scan.literal (s : Scan) : Scan :=
   match s.within with
-  | some ("optimize", _) => {s with float := s.float <|> some "optimize"}
+  | some ("optimize", _) => {s with float := s.float <|> some "optimize", optimize := true}
   | some (name, _) => if (s.text.splitOn "fpmath").length > 1 then {s with float := s.float <|> some name} else s
   | none => s
 
@@ -179,16 +180,17 @@ def Flags.of (command : CompileCommand) (macros : Std.HashMap String String) (so
   let mut pragma := none
   for line in source.splitOn "\n" do
     match (if scan.quote.isNone then pragmaOf line else none) with
-    | some text => if pragma.isNone && floatPragma text then pragma := some text
+    | some text =>
+      if text.startsWith "GCC optimize" then scan := {scan with optimize := true}
+      if pragma.isNone && floatPragma text then pragma := some text
     | none => scan := (line.foldl Scan.char scan).char '\n'
-  let optimize := scan.float == some "optimize" || pragma.any (·.startsWith "GCC optimize")
   let float := floatProblem command.flags macros
     <|> pragma.map (s!"'#pragma {·}' changes double results")
     <|> scan.float.map (s!"the attribute '{·}' can change double results")
   return {
     target := targetProblem command macros <|> scan.layout.map (s!"the attribute '{·}' changes a type for GCC")
     float, layout := layoutProblem command.flags
-    overlap := relaxedAliasing command.flags || optimize
+    overlap := relaxedAliasing command.flags || scan.optimize
     gnuInline := macros.contains "__GNUC_GNU_INLINE__"
     builtins := !command.flags.any fun flag => flag == "-fno-builtin" || flag == "-ffreestanding"
     staticArrays := scan.staticArrays, wideLiterals := scan.wide}

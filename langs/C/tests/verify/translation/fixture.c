@@ -466,6 +466,7 @@ int64_t largest_area(const shapes_geo_shape *ss LF_ARRAY(n), size_t n,
 #pragma GCC diagnostic ignored "-Wpedantic"
 #pragma GCC diagnostic ignored "-Wsign-compare"
 #pragma GCC diagnostic ignored "-Woverflow"
+#pragma GCC diagnostic ignored "-Wbool-operation"
 
 enum { TEN = 10u, ELEVEN, LETTER = 'a', TOP = 0x7fffffffu, MINUS = -3L };
 
@@ -611,6 +612,105 @@ uint8_t mixed_update(uint8_t a, double x) {
     a <<= 1;
     a -= 0.5;
     return a;
+}
+
+int32_t two_variables(int32_t n) {
+    int32_t s = 0;
+    for (int32_t i = 0, j = n & 15; i < j; i++)
+        s += j - i;
+    return s;
+}
+
+int32_t parentheses(int32_t n) {
+    (n)++;
+    (n) += 2;
+    --(n);
+    return (n);
+}
+
+int64_t shift_mix(int32_t a, int64_t b) { return a << b; }
+
+int32_t shift_bytes(uint8_t a, uint8_t b) { return (a << b) - (b >> a); }
+
+int32_t flag_signs(bool a, bool b) { return -a * 4 + ~b; }
+
+bool flag_updates(int32_t a, bool b) {
+    bool c = a;
+    c += 1;
+    c |= a & 256;
+    c -= b;
+    c ^= a < 7;
+    return c + b;
+}
+
+double real_updates(double d, int64_t i) {
+    d += i;
+    d -= 1u;
+    d *= i > 0;
+    d++;
+    return d;
+}
+
+int32_t cast_chain(double d) { return (uint8_t)(int32_t)d; }
+
+int32_t empty_switch(int32_t a) {
+    switch (a) {}
+    return a;
+}
+
+int32_t only_default(int32_t a) {
+    switch (a) {
+    default:
+        a = 3;
+    }
+    return a;
+}
+
+int32_t endless(int32_t a) {
+    while (1) {
+        if (a > 10 || a < -10)
+            return a;
+        a++;
+    }
+}
+
+int32_t nested_continue(int32_t n) {
+    int32_t s = 0;
+    for (int32_t i = 0; i < (n & 7); i++) {
+        do {
+            s++;
+            if (s % 2)
+                continue;
+            s++;
+        } while (s < i);
+    }
+    return s;
+}
+
+void update_copy(int32_t a) {
+    if (a > 0)
+        a--;
+    if (a > 5)
+        return;
+}
+
+void update_copy_again(int32_t a) { return update_copy(a); }
+
+int32_t call_void(int32_t a) {
+    update_copy_again(a);
+    cast_chain(a);
+    return a;
+}
+
+int32_t narrow_choice(bool c, uint8_t a, int8_t b) { return c ? a : b; }
+
+int32_t same_type(int32_t a) {
+    __typeof__(a) b = a;
+    return b;
+}
+
+int32_t flag_index(const int32_t *xs LF_ARRAY(n), size_t n, bool b) {
+    return xs[b] + (int32_t)n;
 }
 
 int32_t words(uint16_t a, uint16_t b) { return a * b; }

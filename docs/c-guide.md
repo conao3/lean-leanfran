@@ -492,4 +492,4 @@ The test also covers functions that the translator does not accept, such as recu
 
 - A Lean type that the runtime stores in a dedicated object, such as `Task` and `Thunk`, is not a public type ([Public types](#public-types)).
 - The translator covers the C subset [above](#c-subset-and-proof-scope) on an LP64 target, and the random test covers the signatures [above](#random-tests).
-- A block cannot contain `*/`, and two blocks cannot define the same name. `LF_MODEL` cannot use a block named `C` or `Id`.
+- A block cannot contain `*/`, and two blocks cannot define the same name.

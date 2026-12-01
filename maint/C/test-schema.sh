@@ -23,7 +23,7 @@ for schema in '"small":{"maximum":255,"minimum":0,' '"wrapped":{"maximum":44,"mi
     '"exact":{"exclusiveMaximum":9223372036854775808,"maximum":9007199254740993,"minimum":-9223372036854775808,' \
     '"below":{"exclusiveMaximum":9007199254740995,"minimum":0,' '"twice":{"minimum":5,' '"signed":{"minimum":0,' \
     '"count":{"pattern":"^([8-9]|[1-9][0-9]|[1-9][0-9]{2}|1([0-1][0-9]{2}|2([0-4][0-9]|50)))$","type":"string"}' \
-    '"never":{"pattern":"(?!)","type":"string"}'; do
+    '"never":{"pattern":"x^","type":"string"}'; do
     grep -Fq "$schema" "$scratch/limits/limits.schema.json" || { cat "$scratch/limits/limits.schema.json"; exit 1; }
 done
 

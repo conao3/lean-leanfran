@@ -247,8 +247,6 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
         | none =>
           let #[block] := localBlocks | throw "LF_MODEL needs spec=<block> unless the file has exactly one Lean block"
           pure block.name
-      if ["C", "Id"].contains block then
-        throw s!"the Lean block '{block}' has the name of a namespace that the translation uses"
       return (block, requires, checks)
     let model ← match parsed with
       | .error message =>
@@ -382,8 +380,8 @@ private def obligations (m : ModelFunction) (fn : Verify.Function) : String := I
     let predicate := qualified check.predicate
     let prop :=
       if check.label == "refines" then
-        if fn.fallible then s!"{call} = Except.ok ({predicate}{args})" else s!"{call} = {predicate}{args}"
-      else if fn.fallible then s!"∃ r, {call} = Except.ok r ∧ {predicate}{args} r = true"
+        if fn.fallible then s!"{call} = _root_.Except.ok ({predicate}{args})" else s!"{call} = {predicate}{args}"
+      else if fn.fallible then s!"∃ r, {call} = _root_.Except.ok r ∧ {predicate}{args} r = true"
       else s!"{predicate}{args} ({call}) = true"
     out := out ++ s!"abbrev {fn.lean}.obligation.{leanIdent check.label} : Prop :=\n  {quantified}{requires}{prop}\n"
   return out

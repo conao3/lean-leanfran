@@ -99,6 +99,22 @@ static const spec specs[] = {
     {"mixed_update", "yd"},
     {"words", "ww"},
     {"mixed_sign", "iul"},
+    {"two_variables", "i"},
+    {"parentheses", "i"},
+    {"shift_mix", "il"},
+    {"shift_bytes", "yy"},
+    {"flag_signs", "bb"},
+    {"flag_updates", "ib"},
+    {"real_updates", "dl"},
+    {"cast_chain", "d"},
+    {"empty_switch", "i"},
+    {"only_default", "i"},
+    {"endless", "i"},
+    {"nested_continue", "i"},
+    {"call_void", "i"},
+    {"narrow_choice", "byc"},
+    {"same_type", "i"},
+    {"flag_index", "Bb"},
 };
 
 static uint64_t state = 1;
@@ -714,6 +730,50 @@ static void evaluate(char *line) {
         int32_t a = read_int();
         uint32_t b = read_uint();
         printf("%d", (int)mixed_sign(a, b, read_int()));
+    } else if (NAME("two_variables")) {
+        printf("%" PRId32, two_variables(read_int()));
+    } else if (NAME("parentheses")) {
+        printf("%" PRId32, parentheses(read_int()));
+    } else if (NAME("shift_mix")) {
+        int32_t a = read_int();
+        printf("%" PRId64, shift_mix(a, read_int()));
+    } else if (NAME("shift_bytes")) {
+        uint8_t a = read_uint();
+        printf("%" PRId32, shift_bytes(a, read_uint()));
+    } else if (NAME("flag_signs")) {
+        bool a = read_int();
+        printf("%" PRId32, flag_signs(a, read_int()));
+    } else if (NAME("flag_updates")) {
+        int32_t a = read_int();
+        printf("%d", (int)flag_updates(a, read_int()));
+    } else if (NAME("real_updates")) {
+        double d = from_bits(read_uint());
+        print_double(real_updates(d, read_int()));
+    } else if (NAME("cast_chain")) {
+        printf("%" PRId32, cast_chain(from_bits(read_uint())));
+    } else if (NAME("empty_switch")) {
+        printf("%" PRId32, empty_switch(read_int()));
+    } else if (NAME("only_default")) {
+        printf("%" PRId32, only_default(read_int()));
+    } else if (NAME("endless")) {
+        printf("%" PRId32, endless(read_int()));
+    } else if (NAME("nested_continue")) {
+        printf("%" PRId32, nested_continue(read_int()));
+    } else if (NAME("call_void")) {
+        printf("%" PRId32, call_void(read_int()));
+    } else if (NAME("narrow_choice")) {
+        bool c = read_int();
+        uint8_t a = read_uint();
+        printf("%" PRId32, narrow_choice(c, a, read_int()));
+    } else if (NAME("same_type")) {
+        printf("%" PRId32, same_type(read_int()));
+    } else if (NAME("flag_index")) {
+        size_t n = read_uint();
+        int32_t *xs = malloc(n * sizeof(*xs));
+        for (size_t i = 0; i < n; i++)
+            xs[i] = read_int();
+        printf("%" PRId32, flag_index(xs, n, read_int()));
+        free(xs);
     } else if (NAME("lits")) {
         print_double(lits());
     } else {

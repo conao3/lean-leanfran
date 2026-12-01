@@ -75,7 +75,7 @@ fi
 awk '{ n[$1 " " $NF]++ } n[$1 " " $NF] <= 20' "$scratch/undefined.txt" | sed 's/ = .*//' \
     >"$scratch/undefined-inputs.txt"
 grep '= !indexOutOfRange$' "$scratch/lean.txt" | sed 's/ = .*//' |
-    awk '($1 == "at" && $NF >= -16 && $NF < $3 + 16) || $1 == "sum_prefix"' \
+    awk '($1 == "at" && $NF >= -16 && $NF < $3 + 16) || $1 == "sum_prefix" || $1 == "flag_index"' \
     >"$scratch/out-of-range.txt"
 grep -q '^at ' "$scratch/out-of-range.txt"
 grep -q '^sum_prefix ' "$scratch/out-of-range.txt"
@@ -145,6 +145,21 @@ while read -r fn line reason; do
         exit 1
     fi
 done <unsupported.txt
+cat >"$scratch/names.c" <<'C'
+#include <stdbool.h>
+bool decide(bool x) { return !x; }
+bool below(int a, int b) { return decide(a < b); }
+int addS(int a, int b) { return a - b; }
+int sum(int a, int b) { return addS(a, b) + a; }
+C
+for block in C Decidable Id; do
+    "$compiler" --lang c translate --block "$block" --out "$scratch/Names.lean" "$scratch/names.c" >"$scratch/names.out"
+    test "$(wc -l <"$scratch/names.out")" -eq 4
+    printf '#eval (LeanCModel.%s.below 1 2, (LeanCModel.%s.sum 5 3 : C.M Int32))\n' "$block" "$block" >>"$scratch/Names.lean"
+    (cd "$project" && lake env lean "$scratch/Names.lean") >"$scratch/names.txt"
+    grep -Fxq '(false, Except.ok 7)' "$scratch/names.txt"
+done
+
 cat >"$scratch/flags.c" <<'C'
 #include "leanfran.h"
 enum plain { PLAIN_A, PLAIN_B };
@@ -227,6 +242,9 @@ pragma_refuse "doubles: '#pragma GCC optimize(\"fast-math\")' changes double res
 $wide_problem" '#pragma GCC optimize("fast-math")'
 pragma_refuse "doubles: the attribute 'optimize' can change double results
 $wide_problem" '__attribute__((optimize("fast-math"))) void unused(void);'
+pragma_refuse "doubles: '#pragma STDC FP_CONTRACT ON' changes double results
+$wide_problem" '#pragma STDC FP_CONTRACT ON
+#pragma GCC optimize("O3")'
 pragma_refuse "doubles: the attribute 'optimize' can change double results
 $wide_problem" '[[gnu::__optimize__(2, "fast-math")]] void unused(void);'
 pragma_refuse "doubles: the attribute 'target' can change double results" \
