@@ -325,10 +325,9 @@ def global_names(fn):
     for name in sorted(set(fn.__code__.co_names)):
         if name in fn.__globals__:
             v = fn.__globals__[name]
-            spec = getattr(v, "__lean_model__", None)
-            if spec is not None and spec.fn is v:
-                found[name] = spec.qualname
-            elif isinstance(v, type):
+            if isinstance(v, types.FunctionType) and hasattr(v, "__lean_model__"):
+                found[name] = v.__lean_model__.qualname if v.__lean_model__.fn is v else "function"
+            elif isinstance(v, type) and issubclass(v, BaseException):
                 found[name] = f"{v.__module__}.{v.__qualname__}"
             elif BUILTINS.get(name) is not v:
                 found[name] = type(v).__name__
