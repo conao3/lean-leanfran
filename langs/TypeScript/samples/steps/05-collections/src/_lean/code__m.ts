@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "m", module: "src/code.ts", fnv: "37f61e25feef323e", url: import.meta.url })
+L.registerBlock({ name: "m", module: "src/code.ts", fnv: "4346c4fb0834b46b", url: import.meta.url })
 
 function l_List_forIn_x39__loop__at__LeanTsEmbed_code_m_histogram_spec_0__redArg__tc(x_1: Obj, x_2: Obj, x_3: Obj): Obj | L.Bounce {
   for (;;) {

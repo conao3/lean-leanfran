@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "words", module: "src/text.ts", fnv: "702af307045ff45c", url: import.meta.url })
+L.registerBlock({ name: "words", module: "src/text.ts", fnv: "7efbbaada56d6f67", url: import.meta.url })
 
 function l_LeanTsEmbed_text_words_wordCount__closed_0(): Obj {
   const x_1: Obj = " "
