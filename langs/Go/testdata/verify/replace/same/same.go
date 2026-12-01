@@ -53,6 +53,13 @@ def limitTwice : UInt64 := limit + limit
 @[noinline] def motto : String := "go"
 def mottoTwice : String := motto ++ motto
 
+instance : Coe Int64 Int := ⟨Int64.toInt⟩
+instance : Coe Int64 (Option Int64) := ⟨some⟩
+@[noinline] def wide (x : Int) : Bool := x == 2 ^ 70
+def wideTwice (x : Int) : Bool := wide (x + x)
+@[noinline] def optional (x : Option Int64) : Int64 := x.getD 5
+def optionalNone : Int64 := optional none
+
 @[noinline] def same (x : α) : α := x
 def sameBoth (x : UInt64) (s : String) : String := same s ++ toString (same x)
 @[noinline] def scaled (x : UInt64) (k : UInt64 := 1) : UInt64 := x * k
@@ -144,4 +151,14 @@ func SameHost(x uint64) uint64 {
 //leanfran:model refines=scaled
 func ScaledHost(x uint64) uint64 {
 	return x * 1
+}
+
+//leanfran:model refines=wide
+func WideHost(x int64) bool {
+	return false
+}
+
+//leanfran:model refines=optional
+func OptionalHost(x int64) int64 {
+	return x
 }

@@ -125,7 +125,8 @@ type Input struct {
 	} `json:"config"`
 	Blocks map[string]struct {
 		Summary struct {
-			Types []verify.NamedType `json:"types"`
+			Types      []verify.NamedType `json:"types"`
+			Signatures map[string]string  `json:"signatures"`
 		} `json:"summary"`
 	} `json:"blocks"`
 }
@@ -494,10 +495,11 @@ func Translate(input Input, versions Versions) (*Translation, error) {
 		})
 		pkg := verify.ModelModule(model.Package)
 		packages[pkg] = append(packages[pkg], d.Module())
-		if host := hostID(model); d.Host != "" && slices.Contains(jobs[model.Spec].Hosts, host) {
-			f.Csimp = []Csimp{{
-				Label: "refines", Spec: moduleName(model.Spec) + "." + model.Refines(), Extern: "go:" + host + d.Host,
-			}}
+		host := hostID(model)
+		spec := moduleName(model.Spec) + "." + model.Refines()
+		if signature := input.Blocks[model.Spec].Summary.Signatures[spec]; d.Host != "" && sameTypes(signature, d.Host) &&
+			slices.Contains(jobs[model.Spec].Hosts, host) {
+			f.Csimp = []Csimp{{Label: "refines", Spec: spec, Extern: "go:" + host + d.Host}}
 		}
 		result.Functions = append(result.Functions, f)
 	}

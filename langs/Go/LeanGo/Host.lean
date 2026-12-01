@@ -6,8 +6,8 @@ open Lean
 
 namespace LeanGo
 
-/-- A Go type of a function: `go` is the type that the generated code has for the Lean type, and `host` the one that
-    the function has instead of it. -/
+/-- A Go type of a function: `go` is the type that the generated code has for the Lean type, with `@<Lean name>` for
+    a type with a name, and `host` the one that the function has instead of it. -/
 inductive HostType where
   | slice (item : HostType)
   | leaf (go : String) (host : Option String)
@@ -30,6 +30,16 @@ partial def HostType.parse (text : String) : HostType :=
     | [go, host] => .leaf go (some host)
     | _ => .leaf text none
 
+partial def HostType.text : HostType → String
+  | .slice item => "[]" ++ item.text
+  | .leaf go _ => go
+
+/-- The types that the generated code has for the Lean types of a function. -/
+def signatureText (params results : Array String) : String :=
+  s!"({",".intercalate params.toList}){",".intercalate results.toList}"
+
+def Host.signature (h : Host) : String := signatureText (h.params.map (·.text)) (h.results.map (·.text))
+
 /-- `go:<import path>#<name>(<type>,…)<type>,…`, with `error` after the results of a function that returns one. -/
 def Host.parse? (text : String) : Option Host := do
   let text ← (text.dropPrefix? "go:").map (·.toString)
@@ -49,7 +59,7 @@ def HostType.converts : HostType → Bool
 
 /-- The package of a type `<import path>.<Name>`. -/
 def typePath? (type : String) : Option (String × String) :=
-  match (type.splitOn ".").reverse with
+  match (((type.splitOn "@").headD "").splitOn ".").reverse with
   | name :: path@(_ :: _) => some (".".intercalate path.reverse, name)
   | _ => none
 

@@ -39,6 +39,7 @@ a ab
 a b
 true false 7 14 go gogo
 a1 6 4
+true true 5 5
 5
 true'
 
@@ -61,13 +62,14 @@ go vet ./cmd/... ./same ./spec ./host ./user ./types
 for name in alone both same types; do
     program "$name" 'after a check' <<< "${!name}"
 done
-go test -count=1 -skip '/(SameHost|ScaledHost)$' ./same ./spec ./host ./user ./types
+go test -count=1 -skip '/(SameHost|ScaledHost|WideHost|OptionalHost)$' ./same ./spec ./host ./user ./types
 test -f host/leanfran_impl_gen.go
 test ! -e loop/impl/leanfran_impl_gen.go
 if grep -q LeanGoCsimp loop/*_gen.go; then fail 'the package of a block imports the one of a function that replaces a spec'; fi
-if grep -Eq '_(same|scaled)\(.*\{$' <(grep LeanGoCsimp same/leanfran_funcs_gen.go); then
-    fail 'a function with other parameters than the spec replaces it'
-fi
+for spec in same scaled wide optional; do
+    if grep -q "\"spec\": \".*\.$spec\"" leanfran.lock; then fail "a function of other types than $spec replaces it"; fi
+done
+grep -q '"spec": ".*\.pick"' leanfran.lock
 "$cli" --lang go status
 snapshot proved
 
@@ -120,6 +122,7 @@ a! a!b
 a b
 true true 8 16 no nono
 a1 6 4
+true true 5 5
 5
 true
 OUT

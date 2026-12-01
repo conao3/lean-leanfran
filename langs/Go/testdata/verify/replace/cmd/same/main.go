@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 
 	"fixture.test/replace/same"
@@ -52,6 +53,8 @@ func main() {
 	fmt.Println(must(same.Rename("a")), must(same.RenameTwice("b")))
 	fmt.Println(same.IsSmall(5), same.IsSmall(50), same.Limit(), same.LimitTwice(), same.Motto(), same.MottoTwice())
 	fmt.Println(must(same.SameBoth(1, "a")), same.Scaled(2, 3), same.ScaledTwice(2))
+	wide := new(big.Int).Lsh(big.NewInt(1), 70)
+	fmt.Println(must(same.Wide(wide)), must(same.WideTwice(new(big.Int).Rsh(wide, 1))), same.Optional(nil), same.OptionalNone())
 	fmt.Println(must(same.SmallValue(same.Small{N: 5})))
 	_, err := same.SmallValue(same.Small{N: 50})
 	var invalid *leanfran.ValidationError

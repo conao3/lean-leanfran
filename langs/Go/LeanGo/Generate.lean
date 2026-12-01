@@ -106,33 +106,37 @@ def PublicSig.valueInputs (sig : PublicSig) : List Desc :=
     | .value _ d => d.valueDependencies
     | .world => [])
 
-/-- The Go type `<import path>.<Name>` of a type with a name. -/
-def Desc.namedType? (st : MarshalState) (goPath : String) (d : Desc) : Option String := do
-  let (path, name, t) ← match d with
-    | .named n => do pure (goPath, n, ← st.types.find? (·.ident == n))
-    | .foreign path n => do pure (path, n, ← st.foreignTypes[(path, n)]?)
-    | _ => none
-  match t with
-  | {model := some m, ..} => some s!"{m.path}.{m.name}"
-  | {anonymous := true, ..} => none
-  | _ => some s!"{path}.{name}"
+/-- The Go type of a Lean type as the externs of functions name it, if a function of `//leanfran:model` can have it. -/
+def Desc.hostText (st : MarshalState) (goPath : String) (d : Desc) : Option String := do
+  let named (path name : String) (t : TypeDef) : Option String := do
+    if t.anonymous then none
+    let lean ← st.byType.toArray.findSome? fun (type, other) => if other == d then type.constName? else none
+    return match t.model with
+      | some m => s!"{m.path}.{m.name}@{lean}"
+      | none => s!"{path}.{name}@{lean}"
+  match d with
+  | .array item => return "[]" ++ (← item.hostText st goPath)
+  | .uint b => return s!"uint{b}"
+  | .sint b => return s!"int{b}"
+  | .bool => return "bool"
+  | .string => return "string"
+  | .float => return "float64"
+  | .named n => named goPath n (← st.types.find? (·.ident == n))
+  | .foreign path n => named path n (← st.foreignTypes[(path, n)]?)
+  | _ => none
 
-def Desc.matches (st : MarshalState) (goPath : String) : Desc → HostType → Bool
-  | .array d, .slice t => d.matches st goPath t
-  | d, .leaf go _ => match d with
-    | .uint b => go == s!"uint{b}"
-    | .sint b => go == s!"int{b}"
-    | .bool => go == "bool"
-    | .string => go == "string"
-    | .float => go == "float64"
-    | _ => d.namedType? st goPath == some go
-  | _, _ => false
+/-- The results of a Go function that returns a value of the type. -/
+def Desc.results : Desc → Array Desc
+  | .unit => #[]
+  | .prod a b => #[a] ++ b.results
+  | d => #[d]
 
-def Desc.results : Desc → Nat → Option (Array Desc)
-  | .unit, 0 => some #[]
-  | d, 1 => some #[d]
-  | .prod a b, n + 2 => (#[a] ++ ·) <$> b.results (n + 1)
-  | _, _ => none
+def PublicSig.values (sig : PublicSig) : Array Desc :=
+  sig.params.filterMap fun | .value _ d => some d | .world => none
+
+def PublicSig.hostText (st : MarshalState) (goPath : String) (sig : PublicSig) : Option String := do
+  if sig.io then none
+  return signatureText (← sig.values.mapM (·.hostText st goPath)) (← sig.result.results.mapM (·.hostText st goPath))
 
 /-- The names of the functions and the variables that the packages of the blocks have for other packages. -/
 def implNames (env : Environment) (origins : Std.HashMap Name Name) : Std.HashMap Name String := Id.run do
@@ -166,14 +170,9 @@ def bridge? (impls : Std.HashMap Name String) (target spec : Name) : MarshalM (O
       | some (_, path) => pure (.block path)
       | none => return none
   let sig ← publicSig spec d.params
-  let params := sig.params.filterMap fun | .value _ d => some d | .world => none
-  let some results := sig.result.results host.results.size | return none
-  let st ← get
-  let same (ds : Array Desc) (ts : Array HostType) :=
-    ds.size == ts.size && (ds.zip ts).all fun (d, t) => d.matches st cfg.goPath t
-  unless !sig.io && same params host.params && same results host.results do return none
+  unless sig.hostText (← get) cfg.goPath == some host.signature do return none
   return some {
-    spec, extern, host, params, result := sig.result, results, form, impl
+    spec, extern, host, params := sig.values, result := sig.result, results := sig.result.results, form, impl
     decl := .extern f d.params d.resultType data }
 
 /-- The bridges of the specs that the code of `names` runs, and the code that calls them. -/

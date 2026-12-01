@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <typescript|go>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|go>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <typescript|go>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|go>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -68,19 +68,175 @@ def labels (name : String) : String := label name ++ label name'
 #   rows <block>: the name of a block in the rows of status
 #   names: the functions of the block spec, in the order of status
 #   others: the rows of the other obligations of the functions
-#   namespace: the Lean namespace of the block spec
-#   expected <0|1000>: the lines of the program, with the functions a constant off their specs
+#   base_range, moved_range: the line of the range, with the functions off their specs, empty without one
 names='firstOr norm succ sumTo'
-namespace=''
-others() { :; }
-expected() {
-    printf 'sumTo %d %d %d\nfirstOr %d %d\nnorm %d %d\nsucc %d %d\n' \
-        $((55 + $1)) $((110 + 2 * $1)) $((165 + 3 * $1)) $((7 + $1)) $((6 + 2 * $1)) $((3 + $1)) $((6 + 2 * $1)) $((42 + $1)) $((42 + 2 * $1))
-    if declare -F range >/dev/null; then range; fi
-    printf 'label <a> <a><a>\n'
-}
+base_range='range 1152921504606846978 9007199254740992 1'
+others() { printf '%s [returns_nat]\n' "$(function_rows sums sumTo)"; }
 case $lang in
+    python)
+        printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
+        mkdir -p src/app
+        touch src/app/__init__.py
+        export PATH="$root/langs/Python/.venv/bin:$PATH" PYTHONPATH="$work/src" PYTHONDONTWRITEBYTECODE=1
+        moved_range='range 1152921504606847978 9007199254741992 1001'
+        structure='structure Point where
+  x : Int
+  y : Int
+
+'
+        block() {
+            printf 'from leanfran import Nat, lean\nfrom leanfran.verify import model\n%s\n%s = lean(\n    "%s",\n    r"""\n%s\n""",\n%s)\n' \
+                "$2" "$1" "$1" "$3" "${4:-}"
+        }
+        functions() {
+            local d='' sum=0 extra=''
+            [[ $1 != offset ]] || d=' + 1000' sum=1000
+            [[ $1 != late ]] || extra='    if n > 100:
+        return total + 1
+'
+            block spec 'from pydantic import BaseModel
+
+
+class Point(BaseModel):
+    x: int
+    y: int
+
+' "${sums/"$structure"/}" '    models=[Point],
+' >src/app/sums.py
+            cat >>src/app/sums.py <<PY
+
+
+@model(refines=spec.sumTo)
+def sum_to(n: Nat) -> Nat:
+    total = $sum
+    for i in range(n + 1):
+        total += i
+${extra}    return total
+
+
+@model(refines=spec.firstOr)
+def first_or(xs: list[int], d: int) -> int:
+    if len(xs) == 0:
+        return d$d
+    return xs[0]$d
+
+
+@model(refines=spec.norm)
+def norm(p: Point) -> int:
+    return p.x + p.y$d
+
+
+@model(refines=spec.succ)
+def succ(x: int) -> int:
+    return x + 1$d
+PY
+            block use '' "$uses" '    uses=["app.sums:spec"],
+' >src/app/use.py
+            block other '' "$other" >src/app/other.py
+            cat >>src/app/other.py <<'PY'
+
+
+@model(refines=other.label)
+def label(name: str) -> str:
+    return "<" + name + ">"
+PY
+        }
+        calling() {
+            cat >>src/app/sums.py <<'PY'
+
+
+@model(refines=spec.calls)
+def calls(n: Nat) -> Nat:
+    return spec.twice(n) + 1
+PY
+        }
+        proofs() {
+            cat >lean/Proofs/Sums.lean <<'LEAN'
+import LeanPythonModel.app.sums
+import LeanPythonModel.app.other
+
+namespace LeanPythonModel.app.sums
+
+theorem two_mul_loop (n : Nat) :
+    2 * (List.map (fun k : Nat => (k : Int)) (List.range (n + 1))).foldl (fun b x => b + x) 0 = (n : Int) * (n + 1) := by
+  induction n with
+  | zero => decide
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, List.foldl_append]
+    simp only [List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil]
+    rw [Int.mul_add, ih]
+    push_cast
+    grind
+
+theorem sum_to.proof.refines : sum_to.obligation.refines := by
+  intro n
+  simp only [sum_to, Py.range]
+  simp
+  have h : (2 * LeanPythonEmbed.app.sums.spec.sumTo n : Int) = (n : Int) * (n + 1) := by
+    exact_mod_cast LeanPythonEmbed.app.sums.spec.two_mul_sumTo n
+  have := two_mul_loop n
+  omega
+
+theorem sum_to.proof.returns_nat : sum_to.obligation.returns_nat := by
+  intro n
+  rw [sum_to.proof.refines n]
+  omega
+
+theorem first_or.proof.refines : first_or.obligation.refines := by
+  intro xs d
+  cases xs with
+  | nil => rfl
+  | cons h t =>
+    simp [first_or, Py.getItem, Py.len, LeanPythonEmbed.app.sums.spec.firstOr]
+    rfl
+
+theorem norm.proof.refines : norm.obligation.refines := fun _ => rfl
+
+theorem succ.proof.refines : succ.obligation.refines := fun _ => rfl
+
+end LeanPythonModel.app.sums
+
+theorem LeanPythonModel.app.other.label.proof.refines : LeanPythonModel.app.other.label.obligation.refines := by
+  intro name
+  simp [LeanPythonModel.app.other.label, LeanPythonEmbed.app.other.other.label]
+LEAN
+        }
+        program() {
+            cat >program.py <<'PY'
+from app.other import other
+from app.sums import Point, spec
+from app.use import use
+
+print("sumTo", spec.sumTo(10), spec.twice(10), use.thrice(10))
+print("firstOr", spec.firstOr([7, 8], 3), spec.firstTwice([], 3))
+print("norm", spec.norm(Point(x=1, y=2)), spec.normTwice(Point(x=1, y=2)))
+print("succ", spec.succ(41), spec.succTwice(40))
+print("range", spec.succ(2**60 + 1), spec.succ(2**53 - 1), spec.firstOr([1], 2**60 + 1))
+print("label", other.label("a"), other.labels("a"))
+PY
+            python3 program.py
+        }
+        models() {
+            cat >models.py <<'PY'
+from app import other, sums
+from leanfran.verify import PropertyFailure, check_model
+
+for fn in (sums.sum_to, sums.first_or, sums.norm, sums.succ, other.label):
+    try:
+        check_model(fn)
+    except PropertyFailure as e:
+        print(str(e).split("(seed")[0])
+PY
+            python3 models.py
+        }
+        rows() { printf 'app.%s:%s' "${1/spec/sums}" "$1"; }
+        function_rows() {
+            local name=${2/sumTo/sum_to}
+            printf 'app.%s:%s' "$1" "${name/firstOr/first_or}"
+        }
+        ;;
     typescript)
+        moved_range='range 1152921504606846978 9007199254740992 1'
         printf '{"name": "app", "type": "module", "dependencies": {"leanfran": "*"}}\n' >package.json
         mkdir -p src node_modules
         ln -s "$root/langs/TypeScript" node_modules/leanfran
@@ -221,9 +377,6 @@ TS
         }
         rows() { printf 'src/%s.ts:%s' "${1/spec/sums}" "$1"; }
         function_rows() { printf 'src/%s.ts:%s' "$1" "$2"; }
-        others() { printf '%s [returns_nat]\n' "$(function_rows sums sumTo)"; }
-        namespace=LeanTsEmbed.sums.spec
-        range() { echo 'range 1152921504606846978 9007199254740992 1'; }
         ;;
     go)
         printf 'module example.com/app\n\ngo 1.26\n\nrequire github.com/conao3/leanfran-go v0.15.0\n\nreplace github.com/conao3/leanfran-go => %s\n\ntool github.com/conao3/leanfran-go/cmd/leanfran-go\n' \
@@ -400,6 +553,8 @@ GO
             if grep -Eq 'cannot|build failed' models.txt; then return 1; fi
             sed -nE 's/^ *leanfran_model_test.go:[0-9]+: (.* mismatch) \(seed.*/\1/p' models.txt | sort
         }
+        base_range='' moved_range=''
+        others() { :; }
         names='FirstOrHost NormHost SuccHost SumToHost'
         rows() { printf 'example.com/app/%s' "${1/spec/sums}"; }
         function_rows() { printf 'example.com/app/%s.%s' "$1" "$(sed 's/^label$/LabelHost/; s/^calls$/CallsHost/' <<<"$2")"; }
@@ -426,8 +581,18 @@ stale() {
     [[ $(grep -v ': proved$' out || true) == "$(sed '/^$/d' <<<"$2")" ]] || fail "expected the rows '$2' of status, $3"
 }
 
-base=$(expected 0)
-moved=$(expected 1000)
+base="sumTo 55 110 165
+firstOr 7 6
+norm 3 6
+succ 42 42
+${base_range:+$base_range
+}label <a> <a><a>"
+moved="sumTo 1055 2110 3165
+firstOr 1007 2006
+norm 1003 2006
+succ 1042 2042
+${moved_range:+$moved_range
+}label <a> <a><a>"
 sum=$(for f in $names; do case $f in sumTo | SumToHost) echo "$f" ;; esac; done)
 
 functions base
@@ -487,7 +652,7 @@ code=0
 "$leanfran" --lang "$lang" check >out 2>err || code=$?
 [[ $code == 1 ]] || fail "check of a function that calls generated code: status $code"
 grep -Fxq "$(function_rows sums calls) [refines]: unextracted" out || fail 'the row of a function that calls generated code'
-if grep -Fq "\"spec\": \"$namespace.calls\"" leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
+if grep -q '"spec": "[^"]*\.calls"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
 functions offset
 run "$moved" 'with a function that calls generated code'
 echo "test-csimp.sh: $lang passed"

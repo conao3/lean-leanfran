@@ -47,6 +47,8 @@ inductive Desc where
   | fin (n : Nat)
   /-- A generated type (by its Python name). -/
   | named (py : String)
+  /-- The user's pydantic model `qualname` of `module`, found when a value crosses. -/
+  | model (module qualname : String)
   deriving Inhabited, BEq
 
 partial def Desc.pyType : Desc → String
@@ -65,6 +67,7 @@ partial def Desc.pyType : Desc → String
   | .except e a => s!"Ok[{a.pyType}] | Err[{e.pyType}]"
   | .fin n => s!"Annotated[int, Ge(0), Lt({n})]"
   | .named py => py
+  | .model _ qualname => qualname
 
 partial def Desc.pyDesc : Desc → String
   | .nat => "_m.NAT"
@@ -84,6 +87,7 @@ partial def Desc.pyDesc : Desc → String
   | .except e a => s!"_m.ExceptD(globals(), {e.pyDesc}, {a.pyDesc}, {quoteString e.pyType}, {quoteString a.pyType})"
   | .fin n => s!"_m.FinD({n})"
   | .named py => s!"_m.NamedD(globals(), {quoteString py})"
+  | .model module qualname => s!"_m.ModelD({quoteString module}, {quoteString qualname})"
 
 /-- Where a constructor field lives in the object. -/
 inductive FieldLoc where
@@ -149,6 +153,18 @@ structure TypeDef where
   external : Option Bool := none
   deriving Inhabited
 
+def Variant.mapDeciders (f : Name → Name) (v : Variant) : Variant :=
+  { v with invariants := v.invariants.map fun inv => { inv with decider := f inv.decider } }
+
+def TypeDef.mapDeciders (f : Name → Name) (td : TypeDef) : TypeDef :=
+  { td with kind := match td.kind with
+    | .struct v => .struct (v.mapDeciders f)
+    | .trivial v => .trivial (v.mapDeciders f)
+    | .subtype field inv => .subtype field { inv with decider := f inv.decider }
+    | .enum ctors => .enum ctors
+    | .sum vs => .sum (vs.map (·.mapDeciders f))
+    | .modelUnion vs => .modelUnion (vs.map (·.mapDeciders f)) }
+
 structure MarshalState where
   types : Array TypeDef := #[]
   index : Std.HashSet String := {}
@@ -168,6 +184,8 @@ structure MarshalCfg where
   typeModules : Array (Name × String × Bool) := #[]
   pythonPath : Option String := none
   shared : SharedTypes := {}
+  /-- For the bridge of a `py:` extern, which defines no types. -/
+  bridge : Bool := false
 
 abbrev MarshalM := StateRefT MarshalState (ReaderT MarshalCfg MetaM)
 
@@ -272,6 +290,10 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
     return .fin v
   | _, _ =>
     if unsupportedTypes.contains c then throwError "unsupported type `{c}`"
+    if (← read).bridge then
+      match c.components.map componentString with
+      | "LeanPythonModels" :: rest@(_ :: _ :: _) => return .model (".".intercalate rest.dropLast) rest.getLast!
+      | _ => throwError "a `py:` extern with a value of type `{t}`"
     namedDesc c t args
 
 partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : MarshalM Desc := do
@@ -422,6 +444,50 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
     return { params, result, est }
 
 /-! ## Python code -/
+
+/-- Hoists descriptor expressions into module-level names. -/
+structure DescTable where
+  tag : String := "_D"
+  names : Std.HashMap String String := {}
+  defs : Array String := #[]
+
+def DescTable.get (t : DescTable) (code : String) : String × DescTable :=
+  match t.names[code]? with
+  | some n => (n, t)
+  | none =>
+    let n := s!"{t.tag}{t.defs.size}"
+    (n, { t with names := t.names.insert code n, defs := t.defs.push s!"{n} = {code}" })
+
+/-- The bridge of the `py:` extern `d`: it calls the Python function on converted values, or the copy of
+    the replaced spec when there is no such function. -/
+def bridge (p : Plan) (d : Decl) (tbl : DescTable) : MarshalM (String × DescTable) := do
+  let sym := (externSymbol (← getEnv) d.name).getD ""
+  let some (module, qualname) := parsePyExtern sym | throwError "{d.name}: malformed Python extern {sym}"
+  let spec? := p.replaced? d.name
+  let sig ← publicSig (spec?.getD d.name) d.params
+  if sig.est then throwError "{d.name}: a Python extern cannot be an IO action"
+  let mut tbl := tbl
+  let mut args := #[]
+  let mut owned := #[]
+  for (kind, param) in sig.params.zip d.params do
+    let .value _ desc := kind | continue
+    let (dn, t) := tbl.get desc.pyDesc
+    tbl := t
+    let x := if param.ty.isVoid then "0" else varName param.x
+    args := args.push s!"_m.to_py({dn}, {x})"
+    unless param.ty.isVoid || param.borrow || !isObjType param.ty do owned := owned.push s!"    lean_dec({x})\n"
+  let (rn, t) := tbl.get sig.result.pyDesc
+  let params := paramList d.params
+  let persistent (call : String) := if d.params.isEmpty then s!"lean_mark_persistent({call})" else call
+  let fallback := match spec? with
+    | some spec => s!"return {fnName (p.spec spec)}({params})"
+    | none => s!"raise AttributeError({quoteString s!"no function {qualname} in the module {module}"})"
+  let converted := args.mapIdx fun i a => s!"    __a{i} = {a}\n"
+  let call := s!"__f({joinArgs (args.mapIdx fun i _ => s!"__a{i}")})"
+  return (s!"def {fnName d.name}({params}):\n" ++
+    s!"    __f = lean_py_extern({quoteString module}, {quoteString qualname})\n" ++
+    s!"    if __f is None:\n        {fallback}\n" ++ String.join (converted ++ owned).toList ++
+    s!"    return {persistent s!"_m.to_lean({rn}, {call}, {quoteString qualname})"}\n", t)
 
 def fieldDescs (fs : Array Field) : String :=
   ", ".intercalate (fs.toList.map fun f =>

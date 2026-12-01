@@ -75,6 +75,15 @@ theorem MottoHost.proof.refines : MottoHost.obligation.refines := rfl
 
 theorem SameHost.proof.refines : SameHost.obligation.refines := fun _ => rfl
 
+theorem WideHost.proof.refines : WideHost.obligation.refines := by
+  intro x
+  have h1 := x.toInt_lt
+  have h2 := x.le_toInt
+  simp [WideHost, wide]
+  omega
+
+theorem OptionalHost.proof.refines : OptionalHost.obligation.refines := fun _ => rfl
+
 theorem ScaledHost.proof.refines : ScaledHost.obligation.refines := fun _ => rfl
 
 end LeanGoModel.B666978747572652e746573742f7265706c6163652f73616d65

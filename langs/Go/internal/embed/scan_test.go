@@ -198,3 +198,21 @@ func TestReplacements(t *testing.T) {
 		}
 	}
 }
+
+func TestSameTypes(t *testing.T) {
+	for _, c := range []struct {
+		signature, host string
+		want            bool
+	}{
+		{"(uint64,[]int64)string", "(uint64,[]int64=int)string=example.com/a.Name", true},
+		{"(int64)int64", "(int64)int64,error", true},
+		{"()", "()", true},
+		{"(example.com/a.T@M.T)", "(example.com/a.T@M.U)", false},
+		{"(int64,int64)int64", "(int64)int64", false},
+		{"", "()", false},
+	} {
+		if got := sameTypes(c.signature, c.host); got != c.want {
+			t.Errorf("%s, %s: %v", c.signature, c.host, got)
+		}
+	}
+}

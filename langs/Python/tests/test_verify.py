@@ -36,6 +36,39 @@ def project(tmp_path_factory):
     return d
 
 
+@pytest.fixture(scope="module")
+def swap(tmp_path_factory):
+    """A project whose specifications are replaced, with functions that are wrong since the check."""
+    d = tmp_path_factory.mktemp("replace") / "swap"
+    shutil.copytree(ROOT / "tests/replace", d, ignore=shutil.ignore_patterns("_lean", "__pycache__", ".leanfran"))
+    r = run(["check", "--require", "proved"], d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    for module in ("impl", "same"):
+        path = d / f"swap/{module}.py"
+        path.write_text(path.read_text().replace("    return x + 1\n", "    return x + 1001\n"))
+    edits = {
+        "    return 10\n": "    return 1010\n",
+        "    return p\n": "    return Point(x=p.x + 1000, y=p.y, tags=p.tags)\n",
+        "(not p[1], f)": "(not p[1], f + 1000)",
+        "    return s\n": "    return Small.model_construct(n=s.n + 10)\n",
+        "    return len(xs)\n": "    return len(xs) + 1000\n",
+        "def failing(x: int) -> int:\n": "def failing(x: int) -> int:\n    raise AttributeError(x)\n",
+    }
+    impl = d / "swap/impl.py"
+    text = impl.read_text()
+    for old, new in edits.items():
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    impl.write_text(text)
+    return d
+
+
+def program(project, code):
+    r = execute([sys.executable, "-c", code], project)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
 def statuses(stdout):
     rows = {}
     for line in stdout.splitlines():
@@ -49,8 +82,10 @@ EXPECTED = {
     ("calc.calc:clamp", "refines"): "proved",
     ("calc.calc:clamp", "in_range"): "proved",
     ("calc.calc:first_or", "refines"): "proved",
-    ("calc.calc:sum_to", "refines"): "sorry",
-    ("calc.calc:sum_to", "returns_nat"): "missing",
+    ("calc.calc:sum_to", "refines"): "proved",
+    ("calc.calc:sum_to", "returns_nat"): "proved",
+    ("calc.calc:half", "refines"): "sorry",
+    ("calc.calc:half", "returns_nat"): "missing",
     ("calc.calc:sum_abs", "nonneg"): "proved",
 }
 
@@ -62,6 +97,115 @@ def test_check(project):
     assert got == EXPECTED
     r = run(["check", "--require", "proved"], project)
     assert r.returncode == 1
+
+
+def test_proved_functions_replace_their_specs(project, tmp_path):
+    d = tmp_path / "p"
+    shutil.copytree(project, d, ignore=shutil.ignore_patterns(".leanfran"))
+    calc = d / "calc/calc.py"
+    calc.write_text(
+        calc.read_text()
+        .replace("    return xs[0]\n", "    return xs[0] + 1000\n")
+        .replace("    total = 0\n    for i", "    total = 1000\n    for i")
+        .replace("    return n // 2\n", "    return n // 2 + 1000\n")
+        .replace("        return lo\n", "        return lo + 1000\n")
+    )
+    code = (
+        "from calc import spec\n"
+        "s = spec.spec\n"
+        "print(spec.lists.firstOr([1], 2), s.sumTo(4), s.twice(4), s.twice.lean(4).get(), s.twice.local(4).get())\n"
+        "print(spec.lists.firstOr.spec([1], 2), s.sumTo.spec(4), s.twice.spec(4))\n"
+        "print(spec.arith.half(4), s.clampSpec(0, 1, 2), spec.arith.half.spec is spec.arith.half)\n"
+        "from calc import calc\n"
+        "from leanfran.verify import PropertyFailure, check_model\n"
+        "for fn in (calc.first_or, calc.sum_to):\n"
+        "    try:\n"
+        "        check_model(fn)\n"
+        "    except PropertyFailure as e:\n"
+        "        print(str(e).split(' (')[0])\n"
+    )
+    assert program(d, code) == (
+        "1001 1010 2020 2020 2020\n1 10 20\n2 1 True\n"
+        "calc.calc:first_or [refines]: mismatch\ncalc.calc:sum_to [refines]: mismatch\n"
+    )
+
+
+ONCE = "print(spec.succ(1), spec.succTwice(1))"
+REPLACED = "1002 2003\n"
+LEAN = "2 3\n"
+
+
+@pytest.mark.parametrize(
+    ("code", "printed"),
+    [
+        ("from swap.same import local\nprint(local.inc(1), local.incTwice(1))", REPLACED),
+        (f"import swap.impl\nfrom swap.spec import spec\n{ONCE}", REPLACED),
+        (f"from swap.spec import spec\n{ONCE}\nimport swap.impl\n{ONCE}", REPLACED * 2),
+        (f"import sys\nfrom swap.spec import spec\n{ONCE}\nprint('swap.impl' in sys.modules)", REPLACED + "True\n"),
+        ("import sys\nsys.modules['swap.impl'] = None\nfrom swap.spec import spec\n" + ONCE, LEAN),
+    ],
+    ids=["same-module", "function-first", "block-first", "function-not-imported", "missing"],
+)
+def test_replaced_specs_in_any_import_order(swap, code, printed):
+    assert program(swap, code) == printed
+
+
+def test_replaced_specs_while_the_module_of_the_function_initializes(swap, tmp_path):
+    d = tmp_path / "p"
+    shutil.copytree(swap, d, ignore=shutil.ignore_patterns(".leanfran"))
+    impl = d / "swap/impl.py"
+    impl.write_text(impl.read_text().replace("\n\n@model", f"\n{ONCE}\n\n\n@model", 1))
+    assert program(d, f"from swap.impl import spec\n{ONCE}") == LEAN + REPLACED
+
+
+def test_replaced_specs_of_a_module_that_fails_to_import(swap, tmp_path):
+    d = tmp_path / "p"
+    shutil.copytree(swap, d, ignore=shutil.ignore_patterns(".leanfran"))
+    impl = d / "swap/impl.py"
+    impl.write_text(impl.read_text() + "\n1 / 0\n")
+    assert program(d, "from swap.spec import spec\n" + ONCE) == LEAN
+
+
+def test_replaced_specs_convert_the_values(swap):
+    code = """
+from swap.shapes import Point, Small
+from swap.spec import spec
+from swap.use import use
+p = Point(x=1, y=None, tags=[("a", True), ("b", False)])
+moved = Point(x=2001, y=None, tags=p.tags)
+assert spec.keepTwice(p) == spec.keep.local(spec.keep.local(p)).get() == spec.keep.lean(spec.keep.lean(p)).get() == moved
+assert spec.keepTwice.spec(p) == p
+assert spec.succAll([1, 2]) == [1002, 1003]
+assert (spec.ten(), spec.tenTwice(), spec.tenTwice.spec()) == (1010, 2020, 20)
+assert spec.pair((1, True), 2.5) == (False, 1002.5)
+assert (spec.same(None), spec.same(3)) == (None, 3)
+assert spec.smallTwice(Small(n=5)) == Small(n=25)
+assert (spec.length([1, 2]), spec.lengthAfter([5])) == (1002, 2003)
+assert (use.keepSum(4), use.keepSum.spec(4)) == (2009, 9)
+assert spec.bounded(spec.Bounded(x=9)) == 9
+try:
+    spec.smallTwice(Small(n=95))
+except ValueError as e:
+    assert "n_le" in str(e), e
+else:
+    raise AssertionError
+for call in (lambda: spec.failing(5), lambda: spec.failing.local(5)):
+    try:
+        call()
+    except AttributeError as e:
+        assert e.args == (5,)
+    else:
+        raise AssertionError
+assert spec.succ.spec(1) == 1 and spec.succ.__lean_spec__(1) == 2
+"""
+    program(swap, code)
+
+
+def test_functions_that_replace_no_spec(swap):
+    lock = json.loads((swap / "leanfran.lock").read_text())
+    replacing = {c["extern"] for f in lock["languages"]["python"]["functions"] for c in f.get("csimp", [])}
+    functions = ("failing", "keep", "length", "pair", "same", "small", "succ", "ten")
+    assert replacing == {"py:swap.same#inc", *(f"py:swap.impl#{f}" for f in functions)}
 
 
 def test_status_marks_changed_functions(project, tmp_path):
@@ -87,7 +231,7 @@ LISTS = {"calc.calc:first_or", "calc.calc:sum_abs"}
     [
         ("xs.headD d", "xs.getD 0 d", {"lists"}, LISTS),
         ("max lo (min hi x)", "min hi (max lo x)", {"spec"}, CLAMP | {"calc.calc:sum_to"}),
-        ("n / 2", "n >>> 1", {"arith"}, CLAMP | {"calc.calc:sum_to"}),
+        ("n / 2", "n >>> 1", {"arith"}, CLAMP | {"calc.calc:sum_to", "calc.calc:half"}),
         (":= 42", ":= 43", {"unmarked"}, set()),
     ],
 )
@@ -161,13 +305,13 @@ def test_wrong_proof_and_wrong_statement(project, tmp_path):
     )
     proofs.write_text(text)
     (d / "lean/Proofs/Broken.lean").write_text(
-        "import LeanPythonModel.calc.calc\n\ntheorem LeanPythonModel.«calc».«calc».sum_to.proof.returns_nat :\n"
-        "    LeanPythonModel.«calc».«calc».sum_to.obligation.returns_nat := by\n  intro n\n  rfl\n"
+        "import LeanPythonModel.calc.calc\n\ntheorem LeanPythonModel.«calc».«calc».half.proof.returns_nat :\n"
+        "    LeanPythonModel.«calc».«calc».half.obligation.returns_nat := by\n  intro n\n  rfl\n"
     )
     r = run(["check"], d)
     got = statuses(r.stdout)
     assert got[("calc.calc:first_or", "refines")] == "mismatch"
-    assert got[("calc.calc:sum_to", "returns_nat")] == "failed"
+    assert got[("calc.calc:half", "returns_nat")] == "failed"
     assert got[("calc.calc:clamp", "refines")] == "proved"
     s = run(["status"], d)
     assert s.returncode == 1
@@ -235,7 +379,7 @@ def python(project, code, **env):
 
 
 def test_property_checks(project):
-    r = python(project, "check_module(calc)\ncheck_model(calc.sum_to, max_examples=50, seed=3)\n")
+    r = python(project, "check_module(calc)\ncheck_model(calc.half, max_examples=50, seed=3)\n")
     assert (r.returncode, r.stdout) == (0, ""), r.stderr
 
 

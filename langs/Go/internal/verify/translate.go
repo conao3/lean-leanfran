@@ -295,7 +295,8 @@ func (t *translation) leanType(node ast.Node, typ types.Type) string {
 }
 
 // host is the signature that the emitter of the Go code reads: a type is the Go type that the generated code has
-// for the Lean type, followed by `=<type>` where the function has another one.
+// for the Lean type, with `@<Lean name>` for a type with a name, and `=<type>` follows where the function has
+// another one.
 func (t *translation) host(sig *types.Signature, results int) string {
 	var params, rets []string
 	for i := range sig.Params().Len() {
@@ -333,8 +334,8 @@ func (t *translation) hostType(typ types.Type) string {
 			return ""
 		}
 		name := pkg.Path() + "." + obj.Name()
-		if _, ok := t.namedType(typ); ok {
-			return name
+		if named, ok := t.namedType(typ); ok {
+			return name + "@" + named.Lean
 		}
 		return "string=" + name
 	}
