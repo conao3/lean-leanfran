@@ -259,16 +259,16 @@ done
 for file in leanfran.h leanfran_model_test.h leanfran_model_test.c; do
     first_line "/* $marker. DO NOT EDIT. */" "$native/generated/$file"
 done
-for file in leanfran.mk leanfran-check.sh leanfran.pc leanfran-config.cmake; do
+for file in leanfran.mk leanfran-check.sh leanfran.pc leanfran-spec.pc leanfran-config.cmake; do
     first_line "# $marker. DO NOT EDIT." "$native/generated/$file"
 done
 cp -R "$native/generated" "$scratch/nested-generated"
-rm "$nested/leanfran.manifest.json" "$native/generated/libleanfran.a"
+rm "$nested/leanfran.manifest.json" "$native/generated/"libleanfran*.a
 for file in "$native/generated"/*; do printf '\n' >>"$file"; done
 nested_run 0 "$native" sync
-diff -r --exclude=libleanfran.a "$scratch/nested-generated" "$native/generated"
+diff -r --exclude="libleanfran*.a" "$scratch/nested-generated" "$native/generated"
 for file in clamp.h leanfran.pc; do
-    rm "$nested/leanfran.manifest.json" "$native/generated/libleanfran.a"
+    rm "$nested/leanfran.manifest.json" "$native/generated/"libleanfran*.a
     printf 'handwritten\n' >"$native/generated/$file"
     nested_run 254 "$native" sync
     grep -F "refusing to overwrite native/clamp/generated/$file, which leanfran did not generate" "$scratch/diagnostics"

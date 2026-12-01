@@ -64,30 +64,47 @@ def linkFlags (leanPrefix : FilePath) (flags : String) (withLean withStd : Bool)
 def LinkFlags.sharedFlags (flags : LinkFlags) : Array String :=
   #[s!"-L{flags.leanLibDir}", s!"-Wl,-rpath,{flags.leanLibDir}", "-lleanshared", "-pthread"]
 
-def writeLinkFiles (generatorVersion : String) (out : FilePath) (cPrefix lib version : String) (dependencies : Array String)
-    (installDir : FilePath := out) : IO Unit := do
-  let libs := #[(installDir / lib).toString] ++ dependencies
-  let cflags := #[s!"-I{installDir}"]
-  let generated := generatedConfig generatorVersion
-  let pc := generated ++ s!"Name: {cPrefix}\nDescription: Lean C bindings for {cPrefix}\nVersion: {version}\n" ++
+private def makeFlags (args : Array String) : String :=
+  (shellFlags args).replace "$" "$$" |>.replace "#" "\\#"
+
+private def pkgConfig (name version : String) (cflags libs : Array String) : String :=
+  s!"Name: {name}\nDescription: Lean C bindings for {name}\nVersion: {version}\n" ++
     s!"Cflags: {pkgFlags cflags}\nLibs: {pkgFlags libs}\n"
-  IO.FS.writeFile (out / s!"{cPrefix}.pc") pc
-  let makeFlags := fun args => (shellFlags args).replace "$" "$$" |>.replace "#" "\\#"
-  let makePrefix := cPrefix.toUpper
-  IO.FS.writeFile (out / s!"{cPrefix}.mk") <|
-    generated ++ s!"{makePrefix}_CFLAGS := {makeFlags cflags}\n{makePrefix}_LDLIBS := {makeFlags libs}\n"
+
+private def cmakeTarget (target lib : String) (dependencies : Array String) (installDir : FilePath) : String :=
   let kind := if lib.endsWith ".a" then "STATIC" else "SHARED"
-  let target := s!"{cPrefix}::{cPrefix}"
   let isSearchFlag := fun (arg : String) => arg.startsWith "-L" || arg.startsWith "-Wl,-rpath,"
-  let options := dependencies.filter isSearchFlag
-  let libraries := dependencies.filter (!isSearchFlag ·)
   let cmakeArgs := fun (args : Array String) => " ".intercalate (args.toList.map cmakeQuote)
-  let cmake := generated ++ s!"if(NOT TARGET {target})\n  add_library({target} {kind} IMPORTED)\n" ++
+  s!"if(NOT TARGET {target})\n  add_library({target} {kind} IMPORTED)\n" ++
     s!"  set_target_properties({target} PROPERTIES\n" ++
     s!"    IMPORTED_LOCATION {cmakeQuote (installDir / lib).toString}\n" ++
     s!"    INTERFACE_INCLUDE_DIRECTORIES {cmakeQuote installDir.toString})\n" ++
-    s!"  target_link_options({target} INTERFACE {cmakeArgs options})\n" ++
-    s!"  target_link_libraries({target} INTERFACE {cmakeArgs libraries})\nendif()\n"
-  IO.FS.writeFile (out / s!"{cPrefix}-config.cmake") cmake
+    s!"  target_link_options({target} INTERFACE {cmakeArgs (dependencies.filter isSearchFlag)})\n" ++
+    s!"  target_link_libraries({target} INTERFACE {cmakeArgs (dependencies.filter (!isSearchFlag ·))})\nendif()\n"
+
+def writeLinkFiles (generatorVersion : String) (out : FilePath) (cPrefix lib version : String) (dependencies : Array String)
+    (installDir : FilePath := out) : IO Unit := do
+  let generated := generatedConfig generatorVersion
+  let libs := #[(installDir / lib).toString] ++ dependencies
+  let cflags := #[s!"-I{installDir}"]
+  IO.FS.writeFile (out / s!"{cPrefix}.pc") (generated ++ pkgConfig cPrefix version cflags libs)
+  let makePrefix := cPrefix.toUpper
+  IO.FS.writeFile (out / s!"{cPrefix}.mk") <|
+    generated ++ s!"{makePrefix}_CFLAGS := {makeFlags cflags}\n{makePrefix}_LDLIBS := {makeFlags libs}\n"
+  IO.FS.writeFile (out / s!"{cPrefix}-config.cmake") <|
+    generated ++ cmakeTarget s!"{cPrefix}::{cPrefix}" lib dependencies installDir
+
+def specLibrary := "libleanfran_spec.a"
+
+/-- Adds to the link files the library whose Lean code calls no C function. -/
+def writeSpecLinkFiles (generatorVersion : String) (out : FilePath) (version : String) (dependencies : Array String)
+    (installDir : FilePath) : IO Unit := do
+  let libs := #[(installDir / specLibrary).toString] ++ dependencies
+  IO.FS.writeFile (out / "leanfran-spec.pc") <|
+    generatedConfig generatorVersion ++ pkgConfig "leanfran-spec" version #[s!"-I{installDir}"] libs
+  let append := fun (file text : String) => do
+    IO.FS.writeFile (out / file) ((← IO.FS.readFile (out / file)) ++ text)
+  append "leanfran.mk" s!"LEANFRAN_SPEC_LDLIBS := {makeFlags libs}\n"
+  append "leanfran-config.cmake" (cmakeTarget "leanfran::spec" specLibrary dependencies installDir)
 
 end LeanC

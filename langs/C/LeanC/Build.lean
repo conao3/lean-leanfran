@@ -211,9 +211,22 @@ unsafe def generate (generatorVersion : String) (ws : Workspace) (target : Targe
   let env ← Lean.importModules #[{module := mod.name}] {} (loadExts := true)
   generateFiles generatorVersion env ws.lakeEnv.lean target out roots (projectInit := projectInit) (externalTypes := externalTypes)
 
-def moduleObjects (ws : Workspace) (mod : Lake.Module) (quiet : Bool := false) : ExceptT String IO (Array FilePath) := do
+def moduleObjects (ws : Workspace) (mod : Lake.Module) (quiet : Bool := false) :
+    ExceptT String IO (Array (Lake.Module × FilePath)) := do
   let imports ← runLake ws mod.transImports.fetch mod.name.toString quiet
-  runLake ws (Lake.Job.collectArray <$> (imports.push mod).mapM (·.oExport.fetch)) mod.name.toString quiet
+  let modules := imports.push mod
+  return modules.zip (← runLake ws (Lake.Job.collectArray <$> modules.mapM (·.oExport.fetch)) mod.name.toString quiet)
+
+/-- The C file of Lean that the object of a module is compiled from. -/
+def moduleSource (ws : Workspace) (mod : Lake.Module) : ExceptT String IO FilePath :=
+  runLake ws mod.c.fetch mod.name.toString (quiet := true)
+
+/-- Compiles `source` as Lake compiles the C file of `mod`. -/
+def compileModule (ws : Workspace) (mod : Lake.Module) (source object : FilePath) : ExceptT String IO FilePath := do
+  let lean := ws.lakeEnv.lean
+  let args := #["-I", lean.includeDir.toString] ++ lean.ccFlags ++ mod.weakLeancArgs ++ mod.leancArgs ++ #["-DLEAN_EXPORTING"]
+  let some () ← (Lake.compileO object source args lean.cc).toBaseIO | throw s!"could not compile {source}"
+  return object
 
 def moduleLinkFlags (ws : Workspace) (mod : Lake.Module) : IO LinkFlags := do
   let lean := ws.lakeEnv.lean
@@ -248,7 +261,7 @@ def build (generatorVersion : String) (dir out : FilePath) (shared : Bool := fal
     throw s!"{path}: invalid prefix or module"
   let ws ← loadWorkspace dir
   let mod ← findModule ws target
-  let objects ← moduleObjects ws mod
+  let objects := (← moduleObjects ws mod).map (·.2)
   let lean := ws.lakeEnv.lean
   let flags ← moduleLinkFlags ws mod
   let tmp ← IO.FS.createTempDir

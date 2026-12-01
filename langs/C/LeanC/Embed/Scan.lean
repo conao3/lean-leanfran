@@ -13,7 +13,7 @@ structure Config where
 private def failAt (file : FilePath) (line : Nat) (message : String) : IO α :=
   throw <| IO.userError s!"{file}:{line}:1: error: {message}"
 
-private def relativeParts (path : String) : List String :=
+def relativeParts (path : String) : List String :=
   (path.splitOn "/").filter (· != ".")
 
 def Config.ofJson (root : FilePath) (config : Json) : Config :=
@@ -67,7 +67,7 @@ private partial def matchFiles (dir out : FilePath) (pattern : List String) : IO
       files := files.push entry.path
   return files
 
-private def filesFor (root out : FilePath) (patterns : Array String) : IO (Array FilePath) := do
+def filesFor (root out : FilePath) (patterns : Array String) : IO (Array FilePath) := do
   let mut files : Std.HashSet FilePath := {}
   for pattern in patterns do
     for path in ← matchFiles root out (relativeParts pattern) do
