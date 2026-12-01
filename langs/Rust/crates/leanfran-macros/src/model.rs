@@ -347,7 +347,7 @@ struct Input {
     pat: TokenStream,
     show: TokenStream,
     /// How a failing input gets smaller after the steps of the strategy: only for the inputs of
-    /// `any`, as a strategy of the user may give fewer values than the types have.
+    /// the types, as a strategy of the user may give fewer values than the types have.
     smaller: TokenStream,
 }
 
@@ -362,11 +362,19 @@ fn input(attr: &ModelAttr, a: &Adapter, turbofish: TokenStream) -> Input {
             quote! { #p #turbofish () }
         }
         None if owned.is_empty() => quote! { ::leanfran::check::proptest::strategy::Just(()) },
-        None if owned.len() == 1 => {
-            let t = &owned[0];
-            quote! { ::leanfran::check::proptest::prelude::any::<#t>() }
+        None => {
+            let each = quote! { #((&Inputs::<#owned>::new()).strategy()),* };
+            let all = if owned.len() == 1 {
+                each
+            } else {
+                quote! { (#each) }
+            };
+            quote! {{
+                #[allow(unused_imports)]
+                use ::leanfran::check::{Inputs, InputsAny as _, InputsKnown as _};
+                #all
+            }}
         }
-        None => quote! { (#(::leanfran::check::proptest::prelude::any::<#owned>()),*) },
     };
     let pat = if names.len() == 1 {
         quote! { #(#names)* }
