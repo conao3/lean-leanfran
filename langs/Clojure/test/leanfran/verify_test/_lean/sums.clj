@@ -2,13 +2,12 @@
 ;; leanfran: block 27f40539f27837b4dd3cbfd55df93f5c9982fd9049ce5e4da224043d059e2334
 (leanfran.runtime/check-symbols! ["lean_nat_add" "lean_nat_dec_eq" "lean_nat_sub"])
 
-(clojure.core/when-not (clojure.core/find-ns (quote leanfran.verify-test))
-                       (clojure.core/require (quote leanfran.verify-test)))
-
 (declare lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice
-         lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo)
+         lean--LeanCljModel-Leanfran-VerifyTest-sumToFast
+         lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice-_leanfran_spec
+         lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo-_leanfran_spec)
 
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo
+(clojure.core/defn- lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo-_leanfran_spec
                     [x_1]
                     (let [x_2 0
                           x_3 (leanfran.runtime/lean_nat_dec_eq x_1 x_2)]
@@ -17,24 +16,49 @@
                         0
                           (let [x_4 1
                                 x_5 (leanfran.runtime/lean_nat_sub x_1 x_4)
-                                x_6 (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo x_5)
+                                x_6 (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo-_leanfran_spec x_5)
                                 x_7 (leanfran.runtime/lean_nat_add x_5 x_4)]
                             (leanfran.runtime/lean_nat_add x_6 x_7))
                         (leanfran.runtime/unreachable))))
 
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice
+(clojure.core/defn- lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice-_leanfran_spec
                     [x_1]
-                    (let [x_2 (leanfran.runtime/from-clj :nat
-                                                         (leanfran.verify-test/sum-to-fast (leanfran.runtime/to-clj :nat
-                                                                                                                    x_1)))]
+                    (let [x_2 (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo-_leanfran_spec x_1)]
                       (leanfran.runtime/lean_nat_add x_2 x_2)))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.VerifyTest.Sums.sumTwice" :lean/module "LeanCljEmbed.Leanfran.VerifyTest.Sums"} sum-twice
+(clojure.core/defn- lean--LeanCljModel-Leanfran-VerifyTest-sumToFast
+                    [x_1]
+                    (let [f__ (leanfran.runtime/clj-var (quote leanfran.verify-test)
+                                                        (quote sum-to-fast))]
+                      (if f__
+                          (leanfran.runtime/from-clj :nat (f__ (leanfran.runtime/to-clj :nat x_1)))
+                          (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo-_leanfran_spec x_1))))
+
+(clojure.core/defn- lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice
+                    [x_1]
+                    (let [x_2 (lean--LeanCljModel-Leanfran-VerifyTest-sumToFast x_1)]
+                      (leanfran.runtime/lean_nat_add x_2 x_2)))
+
+(clojure.core/defn- lean-spec--sum-twice
+                    [a0]
+                    (leanfran.runtime/to-clj :nat
+                                             (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice-_leanfran_spec (leanfran.runtime/from-clj :nat
+                                                                                                                                             a0))))
+
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.VerifyTest.Sums.sumTwice" :lean/spec lean-spec--sum-twice :lean/module "LeanCljEmbed.Leanfran.VerifyTest.Sums"} sum-twice
                    [a0]
                    (leanfran.runtime/to-clj :nat
                                             (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTwice (leanfran.runtime/from-clj :nat
                                                                                                                              a0))))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.VerifyTest.Sums.sumTo" :lean/module "LeanCljEmbed.Leanfran.VerifyTest.Sums"} sum-to
+(clojure.core/defn- lean-spec--sum-to
+                    [a0]
+                    (leanfran.runtime/to-clj :nat
+                                             (lean--LeanCljEmbed-Leanfran-VerifyTest-Sums-sumTo-_leanfran_spec (leanfran.runtime/from-clj :nat
+                                                                                                                                          a0))))
+
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.VerifyTest.Sums.sumTo" :lean/spec lean-spec--sum-to :lean/module "LeanCljEmbed.Leanfran.VerifyTest.Sums"} sum-to
                    [a0]
-                   (leanfran.verify-test/sum-to-fast a0))
+                   (leanfran.runtime/to-clj :nat
+                                            (lean--LeanCljModel-Leanfran-VerifyTest-sumToFast (leanfran.runtime/from-clj :nat
+                                                                                                                         a0))))

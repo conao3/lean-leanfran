@@ -2,10 +2,8 @@
 ;; leanfran: block ca6699f4e04c3b2b1ab41fa9df91d956b83c8750cd8a41c7a021129957f3fb6e
 (leanfran.runtime/check-symbols! ["lean_nat_add"])
 
-(clojure.core/when-not (clojure.core/find-ns (quote leanfran.verify-test))
-                       (clojure.core/require (quote leanfran.verify-test)))
-
 (declare lean--LeanCljEmbed-Leanfran-VerifyTest-Sorting-sortedLength
+         lean--LeanCljModel-Leanfran-VerifyTest-sortInts
          lean--List-lengthTR-_redArg
          lean--List-lengthTRAux-_redArg)
 
@@ -26,12 +24,16 @@
                     [x_1]
                     (let [x_2 0] (lean--List-lengthTRAux-_redArg x_1 x_2)))
 
+(clojure.core/defn- lean--LeanCljModel-Leanfran-VerifyTest-sortInts
+                    [x_1]
+                    (let [f__ (leanfran.runtime/clj-function (quote leanfran.verify-test)
+                                                             (quote sort-ints))]
+                      (leanfran.runtime/from-clj [:list :int]
+                                                 (f__ (leanfran.runtime/to-clj [:array :int] x_1)))))
+
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-VerifyTest-Sorting-sortedLength
                     [x_1]
-                    (let [x_2 (leanfran.runtime/from-clj [:list :int]
-                                                         (leanfran.verify-test/sort-ints (leanfran.runtime/to-clj [:array
-                                                                                                                   :int]
-                                                                                                                  x_1)))]
+                    (let [x_2 (lean--LeanCljModel-Leanfran-VerifyTest-sortInts x_1)]
                       (lean--List-lengthTR-_redArg x_2)))
 
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.VerifyTest.Sorting.sortedLength" :lean/module "LeanCljEmbed.Leanfran.VerifyTest.Sorting"} sorted-length

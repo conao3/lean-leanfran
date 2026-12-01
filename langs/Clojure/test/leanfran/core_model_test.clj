@@ -437,6 +437,10 @@
                 [s String] Nat
                 (Clj.count s))
 
+              (def empty-string
+                [s String] Bool
+                (Clj.empty? s))
+
               (def first-string
                 [s String] (Option Char)
                 (Clj.first s))
@@ -741,7 +745,8 @@
    ['str-array-options str-array-options str '[(Array (Option Bool))]]
    ['subs-from subs-from subs '[String Nat]]
    ['subs-range subs-range subs '[String Nat Nat]]
-   ['count-string count-string count '[String]]
+   ['count-string count-string count '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements ["a" "é" "あ" "\uFFFF" "😀"])))]]
+   ['empty-string empty-string empty? '[String] [(gen/elements ["" "a" "😀"])]]
    ['first-string first-string first '[String]]
    ['upper-case upper-case str/upper-case '[String]]
    ['lower-case lower-case str/lower-case '[String]]
@@ -799,6 +804,10 @@
     (try
       (= (apply clj args) expected)
       (catch Exception _ true))))
+
+
+(t/deftest count-of-a-string-is-that-of-its-utf-16-units
+  (t/is (= 2 (count-string "😀") (count "😀"))))
 
 
 (t/deftest models-agree-with-clojure-core
