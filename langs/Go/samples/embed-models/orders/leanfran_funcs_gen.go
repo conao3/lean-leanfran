@@ -7,6 +7,10 @@ import (
 	"github.com/conao3/leanfran-go/rt"
 )
 
+func init() {
+	leanfran.CheckBlock("example.com/embed-models/orders", "599f753068005ec28ecd5d0c5b39a36d5ee074113c60156aa48cdbd3e02c384a", "")
+}
+
 func MakeOrder(a0 Item) (Order, error) {
 	_lfCodecsOnce.Do(_lfBuildCodecs)
 	var _lfValidation leanfran.ValidationError

@@ -7,6 +7,10 @@ import (
 	"github.com/conao3/leanfran-go/rt"
 )
 
+func init() {
+	leanfran.CheckBlock("example.com/verified-nibble", "611c5fa89adabbdb912a92f7bd0f4a0f4d63ae9dfd2a30cfcfef7a6068377086", "")
+}
+
 func InRange(a0 uint8, a1 uint8) bool {
 	_lfCodecsOnce.Do(_lfBuildCodecs)
 	v0 := _lfCodec0.ToLean(a0)

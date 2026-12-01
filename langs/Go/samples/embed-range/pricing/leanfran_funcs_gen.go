@@ -8,6 +8,10 @@ import (
 	"math/big"
 )
 
+func init() {
+	leanfran.CheckBlock("example.com/embed-range/pricing", "21f451f73581037965f3b9663ea75910efe629d3ffca908ef02e588db860bda3", "")
+}
+
 func Width(a0 Range) (*big.Int, error) {
 	_lfCodecsOnce.Do(_lfBuildCodecs)
 	var _lfValidation leanfran.ValidationError
