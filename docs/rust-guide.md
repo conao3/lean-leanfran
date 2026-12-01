@@ -506,8 +506,8 @@ names it with its Aeneas type (`generic.Pair Std.U32`).
 
 The proof of `M.obligation.l` is `theorem M.proof.l : M.obligation.l` in `lean/Proofs/`.
 `cargo leanfran check` records one of `proved` (the standard axioms only), `sorry`, `axioms`
-(others, listed), `missing`, `mismatch` (another statement) or `failed` (the proof's file does
-not build, or the kernel rejects it). `cargo build` adds `stale` (the function, a function it
+(others, listed), `missing`, `mismatch` (another statement) or `failed` (the proof has an
+error, or the kernel rejects it). `cargo build` adds `stale` (the function, a function it
 calls, or the spec changed since `extract`, a Lean file of the crate's `lean/` changed since
 `check`, or `check` did not run since), `unextracted` and
 `removed` (a function that is only in the lockfile), warns about them, and fails on any state but
