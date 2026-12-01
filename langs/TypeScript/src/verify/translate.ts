@@ -94,7 +94,7 @@ export class Fn {
   readonly ret: TsType
   readonly retNat: boolean
   readonly src: Located
-  /** The model ends with an error for some arguments. */
+  /** The model ends with an error for some arguments, or a `while` loop may run forever. */
   fails = false
   /** The error is a value of JavaScript that the model does not have: `undefined`, NaN, a rounded integer. */
   stuck = false
@@ -760,6 +760,7 @@ export class Translator {
       case "ForStatement":
         return this.forRange(fn, s, scope, indent)
       case "WhileStatement": {
+        fn.fails = true
         const c = this.cond(fn, s.test, scope)
         return [
           `${pad}while ${c} do`,
