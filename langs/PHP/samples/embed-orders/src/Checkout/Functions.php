@@ -10,6 +10,7 @@ trait Functions
     /** Lean `LeanPhpEmbed.B4170705c436865636b6f7574.orderedItem : LeanPhpEmbed.B4170705c4f7264657273.Order → LeanPhpModels.App.LineItem`. */
     public static function orderedItem(\App\Orders\Order $order): \App\LineItem
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "a245c0ef36b8c4d723e5a465d613b50d");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("ref", get: static fn (): \Conao3\Leanfran\Schema\Desc => (\App\Orders\Order::DESC)()), $order, "order"]]);
         return \App\Checkout\Internal\LeanCheckout::result_orderedItem(\App\Checkout\Internal\LeanCheckout::l_LeanPhpEmbed_B4170705c436865636b6f7574_orderedItem($__leanArgs[0]));
     }
@@ -20,6 +21,7 @@ trait Functions
      */
     public static function total(\App\Orders\Order $order): int|\GMP
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "a245c0ef36b8c4d723e5a465d613b50d");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("ref", get: static fn (): \Conao3\Leanfran\Schema\Desc => (\App\Orders\Order::DESC)()), $order, "order"]]);
         return \App\Checkout\Internal\LeanCheckout::result_total(\App\Checkout\Internal\LeanCheckout::l_LeanPhpEmbed_B4170705c436865636b6f7574_total($__leanArgs[0]));
     }

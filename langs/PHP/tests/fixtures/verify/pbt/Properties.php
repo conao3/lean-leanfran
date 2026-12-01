@@ -74,6 +74,73 @@ final class Properties
         return $a + $b;
     }
 
+    #[Model(spec: Calc::class, refines: 'nextSpec', requires: 'even')]
+    public static function refinesWrong(int $x): int
+    {
+        return $x > 100 ? $x : $x + 1;
+    }
+
+    #[Model(spec: Calc::class, requires: 'even', ensures: ['at_least' => 'atLeast'])]
+    public static function ensuresWrong(int $x): int
+    {
+        return $x > 100 ? $x - 1 : $x;
+    }
+
+    #[Model(spec: Calc::class, refines: 'nextSpec', requires: 'even')]
+    public static function throwsAbove(int $x): int
+    {
+        return $x > 100 ? throw new \DomainException('too big') : $x + 1;
+    }
+
+    #[Model(spec: Calc::class, ensures: ['positive' => 'positive', 'at_least' => 'atLeast'])]
+    public static function twoEnsures(int $x): int
+    {
+        return $x > 100 ? -1 : max(1, $x);
+    }
+
+    #[Model(spec: Calc::class, refines: 'unfinished', requires: 'even')]
+    public static function specPanics(int $x): int
+    {
+        return $x + 1;
+    }
+
+    /** @param list<int> $xs */
+    #[Model(spec: Calc::class, refines: 'firstOf')]
+    public static function emptyList(array $xs): int
+    {
+        return $xs[0] ?? 0;
+    }
+
+    /**
+     * @param list<int> $list
+     * @param array{0: int, 1: string} $tuple
+     */
+    #[Model(spec: Calc::class, refines: 'Recording.sameBounds')]
+    public static function wrongRecord(
+        int $i,
+        bool $bool,
+        string $text,
+        float $float,
+        ?int $option,
+        array $list,
+        array $tuple,
+        Color $color,
+        Box $box,
+        Bounds $bounds,
+    ): Bounds {
+        $wrong =
+            $bool
+            && $text !== ''
+            && $float > 2.5
+            && $option !== null
+            && count($list) > 1
+            && $tuple[0] < -7
+            && $color === Color::Blue
+            && $box->value > 30
+            && $bounds->hi > 5;
+        return new Bounds($bounds->lo, $wrong ? $bounds->hi + 1 : $bounds->hi);
+    }
+
     #[Model(spec: Calc::class, ensures: ['in_range' => 'inRange'])]
     public static function badPostcondition(int $x, int $lo, int $hi): int
     {
