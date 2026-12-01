@@ -146,12 +146,19 @@ def structureOf (t : Expr) : MetaM InductiveVal := do
   let some info ← structure? t | fail m!"takes a value of the type {t} as a map with keyword keys"
   return info
 
-/-- `(:key x)`: a field of a structure. -/
-elab "clj_field" x:term:max key:ident : term => do
-  let e ← elabTerm x none
+/-- The type of `e`, which Lean elaborates later when it does not know the type yet. -/
+def typeOf (e : Expr) : TermElabM Expr := do
   synthesizeSyntheticMVars (postpone := .yes)
   let t ← whnfR (← instantiateMVars (← inferType e))
   tryPostponeIfMVar t
+  unless t.getAppFn.isMVar do return t
+  synthesizeSyntheticMVarsNoPostponing
+  whnfR (← instantiateMVars (← inferType e))
+
+/-- `(:key x)`: a field of a structure. -/
+elab "clj_field" x:term:max key:ident : term => do
+  let e ← elabTerm x none
+  let t ← typeOf e
   let info ← structureOf t
   unless (← fields info).contains key.getId do fail m!"takes {key.getId} of a value of the type {t}, which has no such field"
   mkProjection e key.getId
@@ -173,9 +180,7 @@ elab "clj_struct" "[" keys:ident,* "]" x:term:max : term <= expected => do
 /-- `assoc` and `update` with keyword keys: a structure with other values of fields. -/
 elab "clj_with" "[" keys:ident,* "]" x:term:max : term <= expected => do
   let e ← elabTerm x expected
-  synthesizeSyntheticMVars (postpone := .yes)
-  let t ← whnfR (← instantiateMVars (← inferType e))
-  tryPostponeIfMVar t
+  let t ← typeOf e
   let info ← structureOf t
   for k in keys.getElems do
     unless (← fields info).contains k.getId do fail m!"takes {k.getId} of a value of the type {t}, which has no such field"
@@ -212,9 +217,7 @@ elab "clj_keyword" key:ident : term <= expected => do
 /-- The value that `case` compares with keywords, or with literals of the type `T`. -/
 elab "clj_case" "[" keys:ident,* "]" x:term:max : term => do
   let e ← elabTerm x none
-  synthesizeSyntheticMVars (postpone := .yes)
-  let t ← whnfR (← instantiateMVars (← inferType e))
-  tryPostponeIfMVar t
+  let t ← typeOf e
   if let [key] := keys.getElems.toList then
     if key.getId == `Integer then
       unless t.isConstOf ``Nat || t.isConstOf ``Int do fail m!"compares a value of the type {t} with an integer"

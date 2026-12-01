@@ -357,7 +357,7 @@
       (t/is (= [1 judged] (rows "status" "--require" "proved"))))
     (t/testing "check compares with the specifications, and check-translation with the models"
       (t/is (= ["true" "true"
-                "app.core/throws [refines]: mismatch (seed 1, run 108)" "  input: x=101"
+                "app.core/throws [refines]: mismatch (seed 1, run 107)" "  input: x=101"
                 "  expected: 102, got: failed: clojure.lang.ExceptionInfo: too big {}"
                 "app/core.clj:14: leanfran.translate: in throws: cannot translate the call: (throw (ex-info \"too big\" {}))"
                 "leanfran: app.core/bad-label: invalid ensures label 'Bad'; expected lowercase letters, digits and underscores after a lowercase letter"
@@ -375,7 +375,7 @@
                       (str/replace "succ [refines]: proved" "succ [refines]: stale")
                       (->> (str "app.core/leanfran.typed: stale\n")))]
                (rows "status")))
-      (t/is (= ["app.core/succ [refines]: mismatch (seed 1, run 67)" "  input: x=102" "  expected: 103, got: 102"
+      (t/is (= ["app.core/succ [refines]: mismatch (seed 1, run 54)" "  input: x=102" "  expected: 103, got: 102"
                 (out-of-date "app.core/leanfran.typed")]
                (run "succ")))
       (edit! core "(if (> x 100) x (inc x)))" "(inc x))")

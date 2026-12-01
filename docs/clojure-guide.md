@@ -426,6 +426,8 @@ These give no model either:
 | an integer literal as a double, `(reduce + doubles)` | `0` is a `Long`; next to a double, as in `(+ x 1)` and `(< 0 x)`, it has a model |
 | `max`, `min`, `quot`, `rem`, `mod`, `even?` of doubles; `/` by anything but a double literal that is not zero | the sign of zero and the exceptions depend on whether a number is primitive |
 | `first`, `get`, destructuring and others that return an element or `nil`, where the elements can be `nil` | the two are one value |
+| rest arguments as a value: tested, returned, or passed to a function | they are `nil` when there are none; `first`, `map`, `reduce`, `count` and the like read them |
+| `case` on doubles | whether `0.0` is `-0.0` depends on the constants |
 | a field that is no field of the structure, a structure without all its fields, a keyword that is no constructor of an enumeration | Lean has other names there, and default values |
 | coercions, instances and literals that a block defines | Clojure does not know them |
 | an integer literal that `UInt8` or `(Fin n)` does not hold | Lean wraps it |
@@ -574,7 +576,7 @@ arguments that satisfy `:requires`) of the run that failed first, and the argume
 `x > 100`, with a `:requires` that accepts even numbers:
 
 ```
-demo.core/succ [refines]: mismatch (seed 1, run 67)
+demo.core/succ [refines]: mismatch (seed 1, run 54)
   input: x=102
   expected: 103, got: 102
 ```
