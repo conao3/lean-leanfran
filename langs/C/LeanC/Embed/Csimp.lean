@@ -95,7 +95,8 @@ def Replacement.prototype (r : Replacement) (name : String) : String :=
 
 def library := "LeanCCsimp"
 
-/-- The replacements of an environment that imports the modules `LeanCCsimp`. -/
+/-- The replacements of an environment that imports the modules `LeanCCsimp`. A spec of `@[extern]` or
+    `@[implemented_by]` has no code of its own and stays. -/
 def replacements (env : Environment) : IO (Array Replacement) := do
   let mut found := #[]
   for (mod, idx) in env.header.moduleNames.zipIdx do
@@ -107,8 +108,8 @@ def replacements (env : Environment) : IO (Array Replacement) := do
       let spec := e.fromDeclName
       let get : CoreM _ := Compiler.LCNF.getImpureSignature? spec
       let (signature?, _) ← get.toIO {fileName := "<C replacements>", fileMap := default} {env}
-      let some signature := signature?
-        | throw <| IO.userError s!"the Lean compiler has no code for '{spec}'"
+      let some signature := signature? | continue
+      if isExtern env spec then continue
       let symbol := match getExportNameFor? env spec with
         | some name => name.toString (escape := false)
         | none => getSymbolStem env spec

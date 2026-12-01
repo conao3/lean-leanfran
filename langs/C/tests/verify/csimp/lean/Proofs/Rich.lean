@@ -177,6 +177,12 @@ theorem status_of.proof.refines : status_of.obligation.refines := fun _ => rfl
 
 theorem hidden.proof.refines : hidden.obligation.refines := fun _ => rfl
 
+theorem plus_three.proof.refines : plus_three.obligation.refines := fun _ => rfl
+
+theorem plus_five.proof.refines : plus_five.obligation.refines := fun _ => rfl
+
+theorem ignores.proof.refines : ignores.obligation.refines := fun _ _ => rfl
+
 theorem ten.proof.refines : ten.obligation.refines := rfl
 
 theorem low_bits.proof.refines : low_bits.obligation.refines := by

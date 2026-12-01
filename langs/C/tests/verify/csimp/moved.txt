@@ -27,3 +27,4 @@ mid = 1006, mid3 = 1.01656e+06, wrapSame = 8, wrapValue = 8
 price = 1250, pricePlus = 2500
 scale = 3305, scaleTwice = 12065
 useHidden = 305, ten = 10, useLowBits = 7, useOptOr = 3
+plusThree = 4, plusFive = 1006, ignores = 1007

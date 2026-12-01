@@ -126,6 +126,10 @@ def statusOf (x : Int32) : C.Status × Option Int32 := (C.Status.ok, some x)
 @[noinline] def hiddenSpec (x : UInt32) : UInt32 := x * 3 + 5
 def useHidden (x : UInt32) : UInt32 := hiddenSpec x
 def ten : UInt32 := 10
+def threeMore (x : UInt32) : UInt32 := x + 1 + 2
+@[implemented_by threeMore] def plusThree (x : UInt32) : UInt32 := x + 3
+@[inline] def plusFive (x : UInt32) : UInt32 := x + 5
+def ignores (x _y : UInt32) : UInt32 := x * 3 + 1
 
 instance : Coe UInt32 Nat := ⟨UInt32.toNat⟩
 def lowBits (n : Nat) : UInt32 := n.toUInt32
@@ -262,6 +266,15 @@ uint32_t use_hidden(uint32_t x) { return hidden(x); }
 
 LF_MODEL("refines=ten")
 uint32_t ten(void) { return MOVE(10); }
+
+LF_MODEL("refines=plusThree")
+uint32_t plus_three(uint32_t x) { return MOVE(x + 3); }
+
+LF_MODEL("refines=plusFive")
+uint32_t plus_five(uint32_t x) { return MOVE(x + 5); }
+
+LF_MODEL("refines=ignores")
+uint32_t ignores(uint32_t x, uint32_t y) { return MOVE(x * 3 + 1); }
 
 LF_MODEL("refines=lowBits")
 uint32_t low_bits(uint32_t n) { return MOVE(n); }

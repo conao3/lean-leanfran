@@ -191,5 +191,10 @@ int main(void) {
     CALL(rich_use_low_bits(7, &u32, &error));
     CALL(rich_use_opt_or(0, &v32, &error));
     printf("useLowBits = %u, useOptOr = %u\n", u32, v32);
+    CALL(rich_plus_three(1, &u32, &error));
+    CALL(rich_plus_five(1, &v32, &error));
+    printf("plusThree = %u, plusFive = %u, ", u32, v32);
+    CALL(rich_ignores(2, 3, &u32, &error));
+    printf("ignores = %u\n", u32);
     return 0;
 }
