@@ -78,6 +78,78 @@ def test_status_marks_changed_functions(project, tmp_path):
     assert got[("calc.calc:first_or", "refines")] == "proved"
 
 
+CLAMP = {"calc.calc:clamp"}
+LISTS = {"calc.calc:first_or", "calc.calc:sum_abs"}
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "blocks", "functions"),
+    [
+        ("xs.headD d", "xs.getD 0 d", {"lists"}, LISTS),
+        ("max lo (min hi x)", "min hi (max lo x)", {"spec"}, CLAMP | {"calc.calc:sum_to"}),
+        ("n / 2", "n >>> 1", {"arith"}, CLAMP | {"calc.calc:sum_to"}),
+        (":= 42", ":= 43", {"unmarked"}, set()),
+    ],
+)
+def test_status_marks_the_functions_of_a_changed_block(project, tmp_path, old, new, blocks, functions):
+    d = tmp_path / "p"
+    shutil.copytree(project, d, ignore=shutil.ignore_patterns(".leanfran"))
+    spec = d / "calc/spec.py"
+    assert spec.read_text().count(old) == 1
+    spec.write_text(spec.read_text().replace(old, new))
+    r = run(["status", "--output", "json"], d)
+    assert r.returncode == 1, r.stderr
+    report = json.loads(r.stdout)
+    changed = {b["name"] for b in report["blocks"] if b["status"] == "stale"}
+    assert {f"calc.spec:{b}" for b in blocks} <= changed
+    for f in report["functions"]:
+        expected = "stale" if f["id"] in functions else EXPECTED[(f["id"], f["label"])]
+        assert f["status"] == expected, f
+
+
+def test_function_hash_covers_the_models_of_its_types(tmp_path):
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "shop"\nversion = "0"\n')
+    (tmp_path / "shop/__init__.py").write_text("")
+    fns = tmp_path / "shop/fns.py"
+    fns.write_text("""from pydantic import BaseModel
+from leanfran import lean
+from leanfran.verify import model
+
+class Item(BaseModel):
+    qty: int
+
+spec = lean("spec", "def same (n : Int) : Int := n")
+items = lean("items", "def qtySpec (i : Item) : Int := i.qty", models=[Item])
+
+@model(refines=items.qtySpec)
+def qty(i: Item) -> int:
+    return i.qty
+
+@model(refines=spec.same)
+def same(n: int) -> int:
+    return n
+
+@model(ensures=spec.same)
+def unrelated(i: Item) -> int:
+    return i.qty
+""")
+
+    def hashes():
+        code = (
+            "import json\nfrom leanfran import scan\n"
+            "print(json.dumps({f['id']: f['hash'] for f in scan.scan('.', {})['functions']}))"
+        )
+        r = execute([sys.executable, "-c", code], tmp_path)
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)
+
+    before = hashes()
+    fns.write_text(fns.read_text().replace("qty: int", "qty: str"))
+    after = hashes()
+    assert {f for f in before if before[f] != after[f]} == {"shop.fns:qty", "shop.fns:unrelated"}
+
+
 def test_wrong_proof_and_wrong_statement(project, tmp_path):
     d = tmp_path / "w"
     shutil.copytree(project, d)
@@ -108,7 +180,7 @@ def test_untranslatable_function(project, tmp_path):
     calc = d / "calc/calc.py"
     calc.write_text(
         calc.read_text()
-        + '\n\n@model(ensures={"nonneg": spec.nonneg})\ndef loose(xs: list[int]) -> int:\n    return sum(x for x in xs)\n'
+        + '\n\n@model(ensures={"nonneg": lists.nonneg})\ndef loose(xs: list[int]) -> int:\n    return sum(x for x in xs)\n'
     )
     line = calc.read_text().splitlines().index("    return sum(x for x in xs)") + 1
     r = run(["check"], d)
@@ -127,21 +199,21 @@ BAD = """
 import sys
 from leanfran.verify import PropertyFailure, check_model, check_module, model
 from calc import calc
-from calc.spec import spec
+from calc.spec import lists, spec
 
 @model(refines=spec.clampSpec, requires=spec.ordered)
 def bad_clamp(x: int, lo: int, hi: int) -> int:
     return max(lo, x)
 
-@model(ensures={"nonneg": spec.nonneg})
+@model(ensures={"nonneg": lists.nonneg})
 def total(xs: list[int]) -> int:
     return sum(xs)
 
-@model(refines=spec.firstOr)
+@model(refines=lists.firstOr)
 def first(xs: list[int], d: int) -> int:
     return xs[0]
 
-@model(ensures={"nonneg": spec.nonneg})
+@model(ensures={"nonneg": lists.nonneg})
 def last(xs: list[int]) -> int:
     return abs(xs[-1])
 
@@ -200,7 +272,7 @@ def test_property_settings(project):
     count = """
 runs = 0
 
-@model(ensures={"nonneg": spec.nonneg})
+@model(ensures={"nonneg": lists.nonneg})
 def counted(xs: list[int]) -> int:
     global runs
     runs += 1
@@ -234,6 +306,43 @@ print(runs)
     assert "leanfran: seed must be a decimal number between 0 and 9223372036854775807 (got -1)" in r.stderr
     r = python(project, "print(failure(total))\n", LEANFRAN_SEED="9223372036854775807", LEANFRAN_RUNS="007")
     assert "(seed 9223372036854775807, run " in r.stdout, r.stderr
+
+
+def test_property_runs_repeat_the_inputs_of_a_small_type(project):
+    code = """
+runs = 0
+
+@model(refines=lambda b: b)
+def same(b: bool) -> bool:
+    global runs
+    runs += 1
+    return b
+
+@model(refines=lambda b: b, requires=lambda b: b)
+def only_true(b: bool) -> bool:
+    global runs
+    runs += 1
+    return b
+
+@model(refines=lambda: 1)
+def constant() -> int:
+    global runs
+    runs += 1
+    return 1
+
+@model(refines=lambda x: x, requires=lambda x: x % 40 == 7)
+def rare(x: int) -> int:
+    global runs
+    runs += 1
+    return x
+
+for f, n in ((same, None), (same, 1), (same, 30), (only_true, None), (constant, None), (rare, 20)):
+    runs = 0
+    check_model(f, n)
+    print(runs)
+"""
+    r = python(project, code)
+    assert (r.returncode, r.stdout) == (0, "200\n1\n30\n200\n200\n20\n"), r.stderr
 
 
 def test_property_runs_count_the_accepted_inputs(project):
