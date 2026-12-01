@@ -7,6 +7,7 @@ function into Lean and reports whether the obligations are proved; ``check_model
 specifications as a property test with Hypothesis. The decorator returns the function unchanged.
 """
 
+import ast
 import copy
 import enum
 import inspect
@@ -16,6 +17,7 @@ import os
 import re
 import struct
 import sys
+import textwrap
 import types
 import typing
 
@@ -97,17 +99,35 @@ def _bounds(metadata, step):
     return lo, hi
 
 
-def _integers(metadata):
+def _integers(metadata, wide):
+    """A number without both bounds is small, as a loop may run over it, unless ``wide``."""
     from hypothesis import strategies as st
 
     lo, hi = _bounds([_whole(m) for m in metadata], lambda v, d: v + d)
-    if lo is None or hi is None:
-        # A loop over a number is too long for a number without a bound to be large.
-        lo = min(-1000, hi - 1000 if hi is not None else 0) if lo is None else lo
-        hi = max(1000, lo + 1000) if hi is None else hi
-        return st.integers(min_value=lo, max_value=hi)
-    edges = [v for v in (lo, lo + 1, *INTEGERS, hi - 1, hi) if lo <= v <= hi]
-    return st.integers(min_value=lo, max_value=hi) | st.sampled_from(edges)
+    least = min(-1000, 0 if hi is None else hi - 1000) if lo is None else lo
+    most = max(1000, least + 1000) if hi is None else hi
+    values = st.integers(min_value=least, max_value=most)
+    if (lo is None or hi is None) and not wide:
+        return values
+    edges = [*(v for v in (lo, hi) if v is not None), *INTEGERS]
+    edges = [v for v in edges if (lo is None or lo <= v) and (hi is None or v <= hi)]
+    return values | st.sampled_from(edges)
+
+
+def _computes_floats(fn):
+    """Whether a function may convert its numbers to ``float``."""
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    except (OSError, SyntaxError):
+        return False
+    return any(
+        isinstance(n, ast.Div)
+        or isinstance(n, ast.Constant)
+        and isinstance(n.value, float)
+        or isinstance(n, ast.Name)
+        and n.id in ("float", "math")
+        for n in ast.walk(tree)
+    )
 
 
 def _whole(m):
@@ -166,8 +186,9 @@ def _another(x):
     return struct.unpack("d", struct.pack("d", x))[0] if isinstance(x, float) else copy.deepcopy(x)
 
 
-def strategy(annotation, metadata=()):
-    """A Hypothesis strategy of the values of a parameter or field type."""
+def strategy(annotation, metadata=(), wide=False):
+    """A Hypothesis strategy of the values of a parameter or field type; ``wide`` says that an ``int``
+    without both bounds can be large."""
     import annotated_types as at
     import hypothesis
     from hypothesis import strategies as st
@@ -181,7 +202,7 @@ def strategy(annotation, metadata=()):
     lo = max([m.min_length for m in metadata if isinstance(m, at.MinLen)], default=0)
     hi = min([m.max_length for m in metadata if isinstance(m, at.MaxLen)], default=None)
     if annotation is int:
-        return _integers(metadata)
+        return _integers(metadata, wide)
     if annotation is bool:
         return st.booleans()
     if annotation is str:
@@ -191,13 +212,13 @@ def strategy(annotation, metadata=()):
     origin = typing.get_origin(annotation)
     args = typing.get_args(annotation)
     if origin is list:
-        return _lists(strategy(args[0]), lo, hi)
+        return _lists(strategy(args[0], (), wide), lo, hi)
     if origin is tuple:
-        return st.tuples(*(strategy(a) for a in args))
+        return st.tuples(*(strategy(a, (), wide) for a in args))
     if origin is typing.Literal:
         return st.sampled_from(args)
     if origin in (typing.Union, types.UnionType):
-        return st.one_of(*(st.none() if a is type(None) else strategy(a, metadata) for a in args))
+        return st.one_of(*(st.none() if a is type(None) else strategy(a, metadata, wide) for a in args))
     if annotation is type(None):
         return st.none()
     if isinstance(annotation, type) and issubclass(annotation, enum.Enum):
@@ -206,7 +227,7 @@ def strategy(annotation, metadata=()):
 
         @st.composite
         def build(draw):
-            values = {n: draw(strategy(f.annotation, f.metadata)) for n, f in annotation.model_fields.items()}
+            values = {n: draw(strategy(f.annotation, f.metadata, wide)) for n, f in annotation.model_fields.items()}
             try:
                 return annotation(**values)
             except ValidationError:
@@ -316,7 +337,8 @@ def check_model(fn, max_examples=None, seed=None):
     spec = fn.__lean_model__
     hints = typing.get_type_hints(fn, include_extras=True)
     params = list(inspect.signature(fn).parameters)
-    arguments = st.tuples(*(strategy(hints[p]) for p in params))
+    wide = _computes_floats(fn)
+    arguments = st.tuples(*(strategy(hints[p], (), wide) for p in params))
     # Hypothesis ends when it has drawn every input; the unused integer lets it draw an input again.
     strategies = st.tuples(arguments, st.integers()).map(lambda drawn: drawn[0])
     accepted = 0
