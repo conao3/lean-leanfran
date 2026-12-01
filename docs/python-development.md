@@ -10,7 +10,7 @@ Paths in this guide are relative to `langs/Python/`.
 - `LeanPython/EmitPy.lean`: the emitter. Collects IR decls from roots and emits Python functions
   (join points as a `while True` state machine, reference counting as in C).
 - `LeanPython/Marshal.lean`: Lean types → descriptors, pydantic models, decision procedures of
-  proof fields. `LeanPython/Generate.lean`: public functions. `LeanPython/Cli.lean`: the commands of `leanfran --lang python`.
+  proof fields, and the bridges of `py:` externs. `LeanPython/Generate.lean`: public functions. `LeanPython/Cli.lean`: the commands of `leanfran --lang python`.
 - `src/leanfran/runtime.py`, `io_externs.py`: runtime. `lean_*` functions are named after the C
   symbols of Lean externs; `LeanPython/RuntimeExterns.lean` lists them (`make gen-externs`), and the
   CLI refuses to emit code calling a symbol not in the list.
@@ -28,6 +28,13 @@ Paths in this guide are relative to `langs/Python/`.
 - `LeanPythonTest/`: Lean test programs. `Vectors.lean` and `Io.lean` hold the diff-test cases;
   `*Main.lean` are the native oracles. `Public.lean`, `Json.lean`: the public API and JSON tests.
 - `tests/`: pytest. `test-out/` holds generated code (ignored by git).
+
+The emitter replaces the calls of a spec whose `@[csimp]` lemma names a `py:` extern (`plan` of `EmitPy.lean`). A bridge
+has the name of the extern and the parameters of the spec, with the ownership that the callers were compiled for; it
+converts with the descriptors `to_py` and `to_lean`, and calls the copy `<spec>._leanfran_spec` when `lean_py_extern` returns
+None. `ModelD` finds the user's model at the call, so a generated module imports no module of the user for a bridge. The
+deciders of proof fields and the attribute `spec` of a public function use the copies. `translation.replaces` says
+which functions replace a spec.
 
 ## Conventions
 

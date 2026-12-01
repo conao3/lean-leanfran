@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <typescript|clojure>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <typescript|clojure>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -69,14 +69,179 @@ def labels (name : String) : String := label name ++ label name'
 #   function_rows <file> <function>: the name of the function of a spec in the rows of status
 #   model_rows: the blocks of the models of functions in the rows of status
 #   labels <function>: the labels of the function of a spec
-#   range: a line that the program prints for values outside the types of the functions
+#   moved_range: the line of the range with the functions off their specs
 #   called, called_code: the state of a function that calls generated code, and the code of check
 labels() { echo refines; }
 model_rows() { :; }
-range=''
 called=unextracted
 called_code=1
 case $lang in
+    python)
+        printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
+        mkdir -p src/app
+        touch src/app/__init__.py
+        export PATH="$root/langs/Python/.venv/bin:$PATH" PYTHONPATH="$work/src" PYTHONDONTWRITEBYTECODE=1
+        moved_range='range 1152921504606847978 9007199254741992 1001'
+        structure='structure Point where
+  x : Int
+  y : Int
+
+'
+        block() {
+            printf 'from leanfran import Nat, lean\nfrom leanfran.verify import model\n%s\n%s = lean(\n    "%s",\n    r"""\n%s\n""",\n%s)\n' \
+                "$2" "$1" "$1" "$3" "${4:-}"
+        }
+        functions() {
+            local d='' sum=0 extra=''
+            [[ $1 != offset ]] || d=' + 1000' sum=1000
+            [[ $1 != late ]] || extra='    if n > 100:
+        return total + 1
+'
+            block spec 'from pydantic import BaseModel
+
+
+class Point(BaseModel):
+    x: int
+    y: int
+
+' "${sums/"$structure"/}" '    models=[Point],
+' >src/app/sums.py
+            cat >>src/app/sums.py <<PY
+
+
+@model(refines=spec.sumTo)
+def sum_to(n: Nat) -> Nat:
+    total = $sum
+    for i in range(n + 1):
+        total += i
+${extra}    return total
+
+
+@model(refines=spec.firstOr)
+def first_or(xs: list[int], d: int) -> int:
+    if len(xs) == 0:
+        return d$d
+    return xs[0]$d
+
+
+@model(refines=spec.norm)
+def norm(p: Point) -> int:
+    return p.x + p.y$d
+
+
+@model(refines=spec.succ)
+def succ(x: int) -> int:
+    return x + 1$d
+PY
+            block use '' "$uses" '    uses=["app.sums:spec"],
+' >src/app/use.py
+            block other '' "$other" >src/app/other.py
+            cat >>src/app/other.py <<'PY'
+
+
+@model(refines=other.label)
+def label(name: str) -> str:
+    return "<" + name + ">"
+PY
+        }
+        calling() {
+            cat >>src/app/sums.py <<'PY'
+
+
+@model(refines=spec.calls)
+def calls(n: Nat) -> Nat:
+    return spec.twice(n) + 1
+PY
+        }
+        proofs() {
+            cat >lean/Proofs/Sums.lean <<'LEAN'
+import LeanPythonModel.app.sums
+import LeanPythonModel.app.other
+
+namespace LeanPythonModel.app.sums
+
+theorem two_mul_loop (n : Nat) :
+    2 * (List.map (fun k : Nat => (k : Int)) (List.range (n + 1))).foldl (fun b x => b + x) 0 = (n : Int) * (n + 1) := by
+  induction n with
+  | zero => decide
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, List.foldl_append]
+    simp only [List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil]
+    rw [Int.mul_add, ih]
+    push_cast
+    grind
+
+theorem sum_to.proof.refines : sum_to.obligation.refines := by
+  intro n
+  simp only [sum_to, Py.range]
+  simp
+  have h : (2 * LeanPythonEmbed.app.sums.spec.sumTo n : Int) = (n : Int) * (n + 1) := by
+    exact_mod_cast LeanPythonEmbed.app.sums.spec.two_mul_sumTo n
+  have := two_mul_loop n
+  omega
+
+theorem sum_to.proof.returns_nat : sum_to.obligation.returns_nat := by
+  intro n
+  rw [sum_to.proof.refines n]
+  omega
+
+theorem first_or.proof.refines : first_or.obligation.refines := by
+  intro xs d
+  cases xs with
+  | nil => rfl
+  | cons h t =>
+    simp [first_or, Py.getItem, Py.len, LeanPythonEmbed.app.sums.spec.firstOr]
+    rfl
+
+theorem norm.proof.refines : norm.obligation.refines := fun _ => rfl
+
+theorem succ.proof.refines : succ.obligation.refines := fun _ => rfl
+
+end LeanPythonModel.app.sums
+
+theorem LeanPythonModel.app.other.label.proof.refines : LeanPythonModel.app.other.label.obligation.refines := by
+  intro name
+  simp [LeanPythonModel.app.other.label, LeanPythonEmbed.app.other.other.label]
+LEAN
+        }
+        program() {
+            cat >program.py <<'PY'
+from app.other import other
+from app.sums import Point, spec
+from app.use import use
+
+print("sumTo", spec.sumTo(10), spec.twice(10), use.thrice(10))
+print("firstOr", spec.firstOr([7, 8], 3), spec.firstTwice([], 3))
+print("norm", spec.norm(Point(x=1, y=2)), spec.normTwice(Point(x=1, y=2)))
+print("succ", spec.succ(41), spec.succTwice(40))
+print("range", spec.succ(2**60 + 1), spec.succ(2**53 - 1), spec.firstOr([1], 2**60 + 1))
+print("label", other.label("a"), other.labels("a"))
+PY
+            python3 program.py
+        }
+        models() {
+            cat >models.py <<'PY'
+from app import other, sums
+from leanfran.verify import PropertyFailure, check_model
+
+for fn in (sums.sum_to, sums.first_or, sums.norm, sums.succ, other.label):
+    try:
+        check_model(fn)
+    except PropertyFailure as e:
+        print(str(e).split("(seed")[0])
+PY
+            python3 models.py
+        }
+        rows() { printf 'app.%s:%s' "${1/spec/sums}" "$1"; }
+        function_rows() {
+            local name=${2/sumTo/sum_to}
+            printf 'app.%s:%s' "$1" "${name/firstOr/first_or}"
+        }
+        labels() {
+            echo refines
+            [[ $1 != sumTo ]] || echo returns_nat
+        }
+        ;;
     typescript)
         printf '{"name": "app", "type": "module", "dependencies": {"leanfran": "*"}}\n' >package.json
         mkdir -p src node_modules
@@ -222,7 +387,7 @@ TS
             echo refines
             [[ $1 != sumTo ]] || echo returns_nat
         }
-        range='range 1152921504606846978 9007199254740992 1'
+        moved_range='range 1152921504606846978 9007199254740992 1'
         ;;
     clojure)
         cat >deps.edn <<EDN
@@ -288,6 +453,7 @@ CLJ
   (str "<" name ">"))
 CLJ
         }
+        moved_range='range 1152921504606847978 9007199254741992 1001'
         called=proved
         called_code=0
         calling() {
@@ -355,6 +521,8 @@ LEAN
 (println "firstOr" (spec/first-or '(7 8) 3) (spec/first-twice () 3))
 (println "norm" (spec/norm {:x 1 :y 2}) (spec/norm-twice {:x 1 :y 2}))
 (println "succ" (spec/succ 41) (spec/succ-twice 40))
+(println "range" (spec/succ (inc (bit-shift-left 1 60))) (spec/succ (dec (bit-shift-left 1 53)))
+         (spec/first-or '(1) (inc (bit-shift-left 1 60))))
 (println "label" (other/label "a") (other/labels "a"))
 CLJ
             clojure -M program.clj
@@ -416,17 +584,18 @@ block_rows() {
     { rows spec; echo; rows use; echo; model_rows; } | LC_ALL=C sort | sed 's/$/: stale/'
 }
 
-range=${range:+$range$'\n'}
 base="sumTo 55 110 165
 firstOr 7 6
 norm 3 6
 succ 42 42
-${range}label <a> <a><a>"
+range 1152921504606846978 9007199254740992 1
+label <a> <a><a>"
 moved="sumTo 1055 2110 3165
 firstOr 1007 2006
 norm 1003 2006
 succ 1042 2042
-${range}label <a> <a><a>"
+$moved_range
+label <a> <a><a>"
 
 functions base
 proofs

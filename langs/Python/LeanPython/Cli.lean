@@ -60,7 +60,7 @@ def emit (internalOnly : Bool) (groups : IO.Ref (Std.HashMap String SharedTypes)
     let missing := out.externs.filter (!runtimeExterns.contains ·)
     unless missing.isEmpty do
       return failed s!"externs not in the runtime: {", ".intercalate missing.toList}"
-    let files ← job.write (header job.module ++ moduleHeader out.externs ++ "\n" ++ out.items ++ out.publicItems)
+    let files ← job.write (header job.module ++ moduleHeader out.externs out.bridged ++ "\n" ++ out.items ++ out.publicItems)
     if let some group := job.typeGroup? then groups.modify (·.insert group out.shared)
     return {
       module := job.module.toString, files
