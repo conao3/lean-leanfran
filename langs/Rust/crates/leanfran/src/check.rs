@@ -5,9 +5,8 @@
 
 pub use proptest;
 
-use proptest::strategy::Strategy;
-use proptest::test_runner::{Config, RngSeed, TestCaseError, TestError, TestRunner};
-use std::cell::{Cell, RefCell};
+use proptest::strategy::{Strategy, ValueTree};
+use proptest::test_runner::{Config, RngSeed, TestRunner};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// A value in the message of a failed test: `(&Shown(&v)).show()` is the `Debug` form of
@@ -31,6 +30,157 @@ pub trait ShowOther {
 impl<T> ShowOther for &Shown<'_, T> {
     fn show(&self) -> String {
         "_".to_string()
+    }
+}
+
+/// A value whose smaller values are known.
+pub trait Shrink: Clone {
+    /// The smallest value found for which `keeps` is true; `self` keeps.
+    fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self;
+}
+
+macro_rules! shrink_integer {
+    ($($t:ty),*) => {$(
+        impl Shrink for $t {
+            fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+                if self == 0 || keeps(0) {
+                    return 0;
+                }
+                let size = |x: $t| if x > 0 { x as u128 } else { (x as i128).unsigned_abs() };
+                let toward = |x: $t, step: u128| if x > 0 { x - step as $t } else { x + step as $t };
+                let mut current = self;
+                let mut step = size(current) / 2;
+                while step > 0 {
+                    let smaller = [step, step + 1]
+                        .into_iter()
+                        .filter(|step| *step <= size(current))
+                        .map(|step| toward(current, step))
+                        .find(|x| keeps(*x));
+                    step = match smaller {
+                        Some(x) => {
+                            current = x;
+                            (2 * step).min(size(current) / 2)
+                        }
+                        None => step / 2,
+                    };
+                }
+                let next = (2..=16).filter(|step| *step < size(current));
+                let next = next.map(|step| toward(current, step)).find(|x| keeps(*x));
+                next.map_or(current, |x| x.smaller(keeps))
+            }
+        }
+    )*};
+}
+
+shrink_integer!(u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize);
+
+impl Shrink for bool {
+    fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+        self && !keeps(false)
+    }
+}
+
+impl Shrink for char {
+    fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+        if keeps('a') {
+            'a'
+        } else {
+            self
+        }
+    }
+}
+
+impl<T: Shrink> Shrink for Vec<T> {
+    fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+        let mut current = self;
+        let mut size = current.len();
+        while size > 0 {
+            let mut i = 0;
+            while i < current.len() {
+                let mut candidate = current.clone();
+                candidate.drain(i..current.len().min(i + size));
+                if keeps(candidate.clone()) {
+                    current = candidate;
+                } else {
+                    i += size;
+                }
+            }
+            size /= 2;
+        }
+        for i in 0..current.len() {
+            let with = |x: T| {
+                let mut candidate = current.clone();
+                candidate[i] = x;
+                candidate
+            };
+            current = with(current[i].clone().smaller(&mut |x| keeps(with(x))));
+        }
+        current
+    }
+}
+
+impl Shrink for String {
+    fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+        let chars: Vec<char> = self.chars().collect();
+        let smallest = chars.smaller(&mut |c| keeps(c.iter().collect()));
+        smallest.iter().collect()
+    }
+}
+
+impl<T: Shrink> Shrink for Option<T> {
+    fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+        let value = self?;
+        if keeps(None) {
+            return None;
+        }
+        Some(value.smaller(&mut |x| keeps(Some(x))))
+    }
+}
+
+macro_rules! shrink_tuple {
+    ($($t:ident $i:tt),*) => {
+        impl<$($t: Shrink),*> Shrink for ($($t,)*) {
+            fn smaller(self, keeps: &mut dyn FnMut(Self) -> bool) -> Self {
+                let mut current = self;
+                $(
+                    let with = |x| {
+                        let mut candidate = current.clone();
+                        candidate.$i = x;
+                        candidate
+                    };
+                    current = with(current.$i.clone().smaller(&mut |x| keeps(with(x))));
+                )*
+                current
+            }
+        }
+    };
+}
+
+shrink_tuple!(A 0, B 1);
+shrink_tuple!(A 0, B 1, C 2);
+shrink_tuple!(A 0, B 1, C 2, D 3);
+
+/// An argument in the search for a smaller input: `(&Shrinker(&v)).smaller(..)` is [`Shrink`] when
+/// its type implements it ([`ShrinkKnown`]), and `v` otherwise ([`ShrinkOther`]).
+pub struct Shrinker<'a, T>(pub &'a T);
+
+pub trait ShrinkKnown<T> {
+    fn smaller(&self, keeps: &mut dyn FnMut(T) -> bool) -> T;
+}
+
+impl<T: Shrink> ShrinkKnown<T> for Shrinker<'_, T> {
+    fn smaller(&self, keeps: &mut dyn FnMut(T) -> bool) -> T {
+        self.0.clone().smaller(keeps)
+    }
+}
+
+pub trait ShrinkOther<T> {
+    fn smaller(&self, keeps: &mut dyn FnMut(T) -> bool) -> T;
+}
+
+impl<T: Clone> ShrinkOther<T> for &Shrinker<'_, T> {
+    fn smaller(&self, _: &mut dyn FnMut(T) -> bool) -> T {
+        self.0.clone()
     }
 }
 
@@ -84,6 +234,11 @@ fn attempt<T>(f: impl FnOnce() -> T) -> Result<T, String> {
 /// The value of the function, or `failed: panic: <message>`.
 pub fn call<T>(f: impl FnOnce() -> T) -> Result<T, String> {
     attempt(f).map_err(|error| format!("failed: {error}"))
+}
+
+/// The value of the spec of `label`, or its failure.
+pub fn spec<T>(label: &'static str, f: impl FnOnce() -> T) -> Result<T, (&'static str, Failure)> {
+    attempt(f).map_err(|error| (label, Failure::spec(&error)))
 }
 
 /// The Lean name of a spec as its block writes it: without the namespace of the block, which is
@@ -143,117 +298,129 @@ fn settings(runs: Option<String>, seed: Option<String>) -> Result<(u32, u64), St
 }
 
 /// Runs `test` with the inputs of `strategy` that `requires` accepts, and panics with the
-/// smallest input it fails for.
+/// smallest input that fails for the same label and the same reason as the first. `smaller` looks for
+/// one after the steps of `strategy`, which do not go on below an input that `requires` rejects.
 pub fn run<S: Strategy>(
     id: &str,
-    label: &str,
     strategy: S,
     show: impl Fn(&S::Value) -> String,
     requires: impl Fn(&S::Value) -> bool,
-    test: impl Fn(S::Value) -> Result<(), Failure>,
+    smaller: impl Fn(S::Value, &mut dyn FnMut(S::Value) -> bool) -> S::Value,
+    test: impl Fn(S::Value) -> Result<(), (&'static str, Failure)>,
 ) {
     let var = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
     let checked = settings(var("LEANFRAN_RUNS"), var("LEANFRAN_SEED"))
-        .and_then(|(runs, seed)| search(id, label, runs, seed, strategy, show, requires, test));
+        .and_then(|(runs, seed)| search(id, runs, seed, strategy, show, requires, smaller, test));
     if let Err(message) = checked {
         panic!("{message}");
     }
 }
 
+/// The calls of the function while its input gets smaller.
+const MAX_SHRINK_CALLS: u32 = 1000;
+
 #[allow(clippy::too_many_arguments)]
 fn search<S: Strategy>(
     id: &str,
-    label: &str,
     runs: u32,
     seed: u64,
     strategy: S,
     show: impl Fn(&S::Value) -> String,
     requires: impl Fn(&S::Value) -> bool,
-    test: impl Fn(S::Value) -> Result<(), Failure>,
+    smaller: impl Fn(S::Value, &mut dyn FnMut(S::Value) -> bool) -> S::Value,
+    test: impl Fn(S::Value) -> Result<(), (&'static str, Failure)>,
 ) -> Result<(), String> {
+    let check = |input: S::Value| {
+        if !spec("requires", || requires(&input))? {
+            return Ok(false);
+        }
+        test(input).map(|()| true)
+    };
     let mut runner = TestRunner::new(Config {
-        cases: runs,
-        max_global_rejects: runs.saturating_mul(100),
-        max_shrink_iters: 4096,
         rng_seed: RngSeed::Fixed(seed),
         failure_persistence: None,
         ..Config::default()
     });
-    let test = |input| match attempt(|| test(input)) {
-        Ok(result) => result.map_err(|failure| (label, failure)),
-        Err(error) => Err((label, Failure::spec(&error))),
-    };
-    let accepts = |input: &S::Value| {
-        attempt(|| requires(input)).map_err(|error| ("requires", Failure::spec(&error)))
-    };
-    let check = |input: S::Value| match accepts(&input) {
-        Ok(true) => test(input).map(|()| true),
-        Ok(false) => Ok(false),
-        Err(failure) => Err(failure),
-    };
-    let passed = Cell::new(0u64);
-    let last: RefCell<Option<(&str, Failure)>> = RefCell::new(None);
-    let found = runner.run(&strategy, |input| match check(input) {
-        Ok(true) => {
-            if last.borrow().is_none() {
-                passed.set(passed.get() + 1);
+    let (mut passed, mut rejected) = (0, 0);
+    while passed < runs {
+        let tree = strategy.new_tree(&mut runner).ok();
+        let Some(mut tree) = tree.filter(|_| rejected <= u64::from(runs) * 100) else {
+            return Err(format!(
+                "{id}: only {passed} of {runs} inputs satisfied requires (seed {seed})"
+            ));
+        };
+        let (label, failure) = match check(tree.current()) {
+            Ok(true) => {
+                passed += 1;
+                continue;
             }
-            Ok(())
+            Ok(false) => {
+                rejected += 1;
+                continue;
+            }
+            Err(failure) => failure,
+        };
+        let mut calls = 0;
+        let mut fails = |input: S::Value| {
+            if calls == MAX_SHRINK_CALLS {
+                return false;
+            }
+            let found = check(input);
+            calls += u32::from(found != Ok(false));
+            matches!(found, Err((l, f)) if l == label && f.what == failure.what)
+        };
+        let mut smallest = tree.current();
+        let mut step = tree.simplify();
+        for _ in 0..10 * MAX_SHRINK_CALLS {
+            if !step {
+                break;
+            }
+            step = if fails(tree.current()) {
+                smallest = tree.current();
+                tree.simplify()
+            } else {
+                tree.complicate()
+            };
         }
-        Ok(false) => Err(TestCaseError::reject("requires")),
-        Err(failure) => {
-            let what = failure.1.what.clone();
-            *last.borrow_mut() = Some(failure);
-            Err(TestCaseError::fail(what))
-        }
-    });
-    match found {
-        Ok(()) => Ok(()),
-        Err(TestError::Abort(_)) => Err(format!(
-            "{id}: only {} of {runs} inputs satisfied requires (seed {seed})",
-            passed.get()
-        )),
-        Err(TestError::Fail(why, input)) => {
-            let shown = show(&input);
-            let failure = check(input).err().or(last.into_inner());
-            let (label, Failure { what, detail }) =
-                failure.unwrap_or_else(|| (label, Failure::spec(why.message())));
-            Err(format!(
-                "{id} [{label}]: {what} (seed {seed}, run {})\n  input: {shown}\n  {detail}",
-                passed.get()
-            ))
-        }
+        let smallest = smaller(smallest, &mut fails);
+        let shown = show(&smallest);
+        let (label, Failure { what, detail }) = check(smallest).err().unwrap_or((label, failure));
+        return Err(format!(
+            "{id} [{label}]: {what} (seed {seed}, run {passed})\n  input: {shown}\n  {detail}"
+        ));
     }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::any;
+    use std::cell::{Cell, RefCell};
 
     fn check(
         runs: u32,
         seed: u64,
-        test: impl Fn(u32) -> Result<(), Failure>,
+        test: impl Fn(u32) -> Result<(), (&'static str, Failure)>,
     ) -> Result<(), String> {
         search(
             "crate::f",
-            "refines",
             runs,
             seed,
             any::<u32>(),
             |x| format!("x={x:?}"),
             |_| true,
+            Shrink::smaller,
             test,
         )
     }
 
-    fn below(limit: u32) -> impl Fn(u32) -> Result<(), Failure> {
+    fn below(limit: u32) -> impl Fn(u32) -> Result<(), (&'static str, Failure)> {
         move |x| {
             if x < limit {
                 Ok(())
             } else {
-                Err(Failure::mismatch("0", &x.to_string()))
+                Err(("refines", Failure::mismatch("0", &x.to_string())))
             }
         }
     }
@@ -299,15 +466,18 @@ mod tests {
 
     #[test]
     fn panics_and_predicates() {
-        let message = check(1, 1, |_| panic!("boom")).unwrap_err();
+        let message = check(1, 1, |_| spec("refines", || panic!("boom"))).unwrap_err();
         assert_eq!(
             message,
             "crate::f [refines]: the spec failed (seed 1, run 0)\n  input: x=0\n  error: panic: boom"
         );
-        let message = check(1, 1, |x| Err(Failure::broken("pos", &x.to_string()))).unwrap_err();
+        let message = check(1, 1, |x| {
+            Err(("pos", Failure::broken("pos", &x.to_string())))
+        })
+        .unwrap_err();
         assert_eq!(
             message,
-            "crate::f [refines]: pos does not hold (seed 1, run 0)\n  input: x=0\n  result: 0"
+            "crate::f [pos]: pos does not hold (seed 1, run 0)\n  input: x=0\n  result: 0"
         );
         assert_eq!(call(|| 1), Ok(1));
         assert_eq!(
@@ -317,12 +487,12 @@ mod tests {
         assert_eq!(
             search(
                 "crate::f",
-                "refines",
                 1,
                 1,
                 any::<u32>(),
                 |x| format!("x={x}"),
                 |_| panic!("boom"),
+                |x, _| x,
                 |_| Ok(())
             ),
             Err("crate::f [requires]: the spec failed (seed 1, run 0)\n  input: x=0\n  error: panic: boom".to_string())
@@ -330,12 +500,12 @@ mod tests {
         assert_eq!(
             search(
                 "crate::f",
-                "refines",
                 1,
                 1,
                 any::<u32>(),
                 |_| String::new(),
                 |_| false,
+                |x, _| x,
                 |_| Ok(())
             ),
             Err("crate::f: only 0 of 1 inputs satisfied requires (seed 1)".to_string())
@@ -350,12 +520,12 @@ mod tests {
             calls.set(0);
             search(
                 "crate::f",
-                "refines",
                 runs,
                 1,
                 any::<u32>(),
                 |x| format!("x={x}"),
                 |x| x % 2 == 0,
+                |x, _| x,
                 |x| {
                     assert!(x % 2 == 0);
                     calls.set(calls.get() + 1);
@@ -363,7 +533,7 @@ mod tests {
                         if first.get() == 0 {
                             first.set(calls.get());
                         }
-                        return Err(Failure::mismatch("0", "1"));
+                        return Err(("refines", Failure::mismatch("0", "1")));
                     }
                     Ok(())
                 },
@@ -378,6 +548,66 @@ mod tests {
             "{message}"
         );
         assert_eq!(run(200, true).unwrap_err(), message);
+    }
+
+    #[test]
+    fn shrinking_keeps_the_label_and_the_reason() {
+        let test = |x| match x {
+            0..=99 => Ok(()),
+            100..=999 => Err(("refines", Failure::mismatch("0", "1"))),
+            1000..=9999 => Err(("pos", Failure::broken("small", "1"))),
+            _ => Err(("pos", Failure::broken("pos", &x.to_string()))),
+        };
+        let message = check(200, 1, test).unwrap_err();
+        assert!(
+            message.starts_with("crate::f [pos]: pos does not hold (seed 1, run 0)\n"),
+            "{message}"
+        );
+        assert!(
+            message.ends_with("\n  input: x=10000\n  result: 10000"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn shrinking_passes_the_inputs_that_requires_rejects() {
+        for seed in 1..50 {
+            let message = search(
+                "crate::f",
+                200,
+                seed,
+                any::<u32>(),
+                |x| format!("x={x}"),
+                |x| x % 2 == 0,
+                Shrink::smaller,
+                below(101),
+            )
+            .unwrap_err();
+            assert!(message.contains("\n  input: x=102\n"), "{message}");
+        }
+    }
+
+    #[test]
+    fn smaller_values() {
+        fn smallest<T: Shrink>(value: T, keeps: impl Fn(&T) -> bool) -> T {
+            value.smaller(&mut |x| keeps(&x))
+        }
+        assert_eq!(smallest(i64::MIN, |x| *x % 2 == 0 && *x < -100), -102);
+        assert_eq!(smallest(u128::MAX, |x| *x > 100), 101);
+        assert_eq!(smallest(-5i8, |_| true), 0);
+        assert!(!smallest(true, |_| true));
+        assert_eq!(smallest("héllo".to_string(), |s| s.contains('l')), "l");
+        assert_eq!(
+            smallest(vec![9u8, 7, 200, 3], |v| v.iter().any(|x| *x > 100)),
+            [101]
+        );
+        assert_eq!(smallest(Some(7u32), |x| x.is_some()), Some(0));
+        assert_eq!(smallest((40u32, 60u32), |(x, y)| x + y >= 50), (0, 50));
+        assert_eq!(Shrinker(&5u32).smaller(&mut |_| true), 0);
+        assert_eq!(
+            (&Shrinker(&crate::Nat::from(5u32))).smaller(&mut |_| true),
+            crate::Nat::from(5u32)
+        );
     }
 
     #[test]

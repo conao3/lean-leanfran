@@ -234,3 +234,121 @@ fi
 run_tests 101 LEANFRAN_RUNS=0
 grep -Fq 'leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got "0")' "$work/out" || fail "LEANFRAN_RUNS=0"
 echo "project-test: the tests of a wrong function fail with the same input for a seed"
+
+# The specs are written in Rust, in the form of generated code.
+d="$work/tests"
+mkdir -p "$d/src"
+cat >"$d/Cargo.toml" <<TOML
+[package]
+name = "my-tests"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+leanfran = { path = "$root/crates/leanfran" }
+
+[workspace]
+TOML
+cp "$root/Cargo.lock" "$d/"
+cat >"$d/src/lib.rs" <<'RS'
+#![allow(unused_comparisons, arithmetic_overflow)]
+
+#[rustfmt::skip]
+mod s {
+    #[leanfran::exported("s.even")]
+    pub fn even(x: u32) -> bool { x % 2 == 0 }
+    #[leanfran::exported("s.same")]
+    pub fn same(x: u32) -> u32 { x }
+    #[leanfran::exported("s.pos")]
+    pub fn pos(_x: u32, r: u32) -> bool { 0 < r }
+    #[leanfran::exported("s.small")]
+    pub fn small(_x: u32, r: u32) -> bool { r < 10 }
+    #[leanfran::exported("s.not")]
+    pub fn not(x: bool) -> bool { !x }
+    #[leanfran::exported("s.kept")]
+    pub fn kept(xs: Vec<u32>, n: u32, r: Vec<u32>) -> bool { r.len() >= xs.len().min(n as usize) }
+    #[leanfran::exported("s.fails")]
+    pub fn fails(x: u32, _r: u32) -> bool { if x > 100 { panic!("spec") } else { true } }
+    pub mod __leanfran_spec { pub use super::*; }
+}
+
+#[leanfran::model(requires = s::even, refines = s::same)]
+pub fn over(x: u32) -> u32 {
+    if x > 100 { x + 1 } else { x }
+}
+
+#[leanfran::model(requires = s::even, refines = s::same)]
+pub fn panics(x: u32) -> u32 {
+    if x > 100 { panic!("boom") } else { x }
+}
+
+#[leanfran::model(ensures(small = s::small, pos = s::pos))]
+pub fn ensures_panics(x: u32) -> u32 {
+    if x > 100 { panic!("boom") } else { 1 }
+}
+
+#[leanfran::model(requires = s::even, ensures(small = s::small, pos = s::pos))]
+pub fn small_first(x: u32) -> u32 {
+    if x > 100 { x } else if x > 50 { 0 } else { 1 }
+}
+
+#[leanfran::model(requires = s::even, ensures(pos = s::pos, small = s::small))]
+pub fn pos_first(x: u32) -> u32 {
+    if x > 100 { x } else if x > 50 { 0 } else { 1 }
+}
+
+#[leanfran::model(requires = s::even, refines = s::same, ensures(small = s::small))]
+pub fn refines_first(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(refines = s::not)]
+pub fn not(x: bool) -> bool {
+    x
+}
+
+#[leanfran::model(ensures(kept = s::kept))]
+pub fn take(xs: &[u32], n: u32) -> Vec<u32> {
+    xs.iter().copied().take(n as usize).filter(|x| *x < 1000).collect()
+}
+
+#[leanfran::model(requires = s::even, ensures(fails = s::fails))]
+pub fn spec_fails(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(refines = s::same, strategy = crate::large)]
+pub fn large_only(x: u32) -> u32 {
+    x / 2
+}
+
+#[cfg(test)]
+fn large() -> impl leanfran::check::proptest::strategy::Strategy<Value = u32> {
+    1000u32..2000
+}
+RS
+expect 101 "$d" cargo test -q
+cp "$work/out" "$work/first"
+# The failure of a function: failure <function> <line>...
+failure() {
+  local name=$1
+  shift
+  grep -A2 -E "^my_tests::$name( \[|:)" "$work/out" | sed 's/, run [0-9]*)/)/' >"$work/failure"
+  printf '%s\n' "$@" | diff - "$work/failure" || fail "the failure of $name"
+}
+mismatch="mismatch (seed 1)"
+failure over "my_tests::over [refines]: $mismatch" '  input: x=102' '  expected: 102, got: 103'
+failure panics "my_tests::panics [refines]: $mismatch" '  input: x=102' '  expected: 102, got: failed: panic: boom'
+failure ensures_panics 'my_tests::ensures_panics [small]: small does not hold (seed 1)' '  input: x=101' '  result: failed: panic: boom'
+failure small_first 'my_tests::small_first [small]: small does not hold (seed 1)' '  input: x=102' '  result: 102'
+failure pos_first 'my_tests::pos_first [small]: small does not hold (seed 1)' '  input: x=102' '  result: 102'
+failure refines_first 'my_tests::refines_first [small]: small does not hold (seed 1)' '  input: x=10' '  result: 10'
+failure not "my_tests::not [refines]: $mismatch" '  input: x=false' '  expected: true, got: false'
+failure take 'my_tests::take [kept]: kept does not hold (seed 1)' '  input: xs=[1000], n=1' '  result: []'
+failure spec_fails 'my_tests::spec_fails [fails]: the spec failed (seed 1)' '  input: x=102' '  error: panic: spec'
+failure large_only "my_tests::large_only [refines]: $mismatch" '  input: x=1000' '  expected: 1000, got: 500'
+expect 101 "$d" cargo test -q
+diff <(grep '^my_tests::' "$work/first" | sort) <(grep '^my_tests::' "$work/out" | sort) || fail "two runs with one seed"
+expect 0 "$d" cargo test -q -- --list
+[[ $(grep -c ': test$' "$work/out") == 10 ]] || fail "a function has one test"
+echo "project-test: a function has one test, with refines before the ensures in their order and the smallest input"
