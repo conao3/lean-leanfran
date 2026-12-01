@@ -275,8 +275,15 @@ def lean_apply(f, args):
         f = r
 
 
-def lean_py_extern(module, attr):
-    return getattr(importlib.import_module(module), attr)
+def lean_py_extern(module, qualname):
+    """The function of the module, or None when the module fails to import or does not define the function yet."""
+    try:
+        found = importlib.import_module(module)
+    except Exception:  # noqa: BLE001
+        return None
+    for name in qualname.split("."):
+        found = getattr(found, name, None)
+    return found
 
 
 # ---------------------------------------------------------------------------

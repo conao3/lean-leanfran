@@ -1,6 +1,6 @@
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test
+VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test
 
 .PHONY: all
 all: build
@@ -38,6 +38,7 @@ test: build
 check-verify: build
 	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check-samples
 check-samples: build

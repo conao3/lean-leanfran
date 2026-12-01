@@ -1399,7 +1399,10 @@
       :int (norm (bigint v))
       :bool (if v 1 0)
       :string v
-      :char (if (char? v) (long (int v)) (long v))
+      :char (cond
+              (char? v) (long (int v))
+              (string? v) (long (.codePointAt ^String v 0))
+              :else (long v))
       :u64 (low64 (bigint v))
       :float (double v)
       :unit 0
@@ -1417,6 +1420,71 @@
                :struct (map->struct t v)
                :enum (long (.indexOf ^java.util.List (:ctors t) v))
                :sum (map->sum t v))))))
+
+
+;; Calls of Clojure functions
+
+(def ^:private failed-loads
+  "The namespaces that could not be loaded."
+  (atom #{}))
+
+
+(defn- load-namespace!
+  "Load the namespace `ns` of the var `sym`, unless that failed before or a
+  namespace is being loaded, which may be one that `ns` needs."
+  [ns sym]
+  (when-not (or (seq @#'clojure.core/*pending-paths*) (contains? (loaded-libs) ns) (contains? @failed-loads ns))
+    (let [undefined? (nil? (find-ns ns))
+          failed (fn []
+                   (swap! failed-loads conj ns)
+                   (when undefined? (remove-ns ns))
+                   (dosync (commute @#'clojure.core/*loaded-libs* disj ns)))]
+      (try
+        (requiring-resolve sym)
+        (catch Exception _ (failed))
+        (catch LinkageError _ (failed))))))
+
+
+(defn clj-var
+  "The var `name` of the namespace `ns`, which the first call outside the load of
+  a namespace loads. Nil when the namespace is not loaded, or when the var has no
+  value yet."
+  [ns name]
+  (let [find (fn []
+               (when-let [^clojure.lang.Var v (some-> ^clojure.lang.Namespace (find-ns ns) (.findInternedVar name))]
+                 (when (.isBound v) v)))]
+    (or (find)
+        (do (load-namespace! ns (symbol (str ns) (str name)))
+            (find)))))
+
+
+(defn clj-function
+  "The var `name` of the namespace `ns`, as `clj-var`."
+  [ns name]
+  (or (clj-var ns name)
+      (throw (ex-info (str "leanfran: cannot find the Clojure function " ns "/" name) {:function (symbol (str ns) (str name))}))))
+
+
+(defn clj-chars?
+  "Whether every `Char` of the Lean value `v` is a Clojure character."
+  [d v]
+  (if (keyword? d)
+    (or (not= :char d) (< (long v) 0x10000))
+    (let [fields (fn [fields]
+                   (every? (fn [[_ [where i] d]] (clj-chars? d (if (= where :obj) (proj v i) (sproj v i)))) fields))]
+      (case (first d)
+        (:list :set) (every? #(clj-chars? (second d) %) (lean-list->seq v))
+        :array (every? #(clj-chars? (second d) %) v)
+        :option (or (not (instance? Ctor v)) (clj-chars? (second d) (proj v 0)))
+        :prod (and (clj-chars? (nth d 1) (proj v 0)) (clj-chars? (nth d 2) (proj v 1)))
+        :field1 (clj-chars? (nth d 2) v)
+        :map (every? #(clj-chars? [:prod (nth d 1) (nth d 2)] %) (lean-list->seq v))
+        :ref (let [t (get @types (second d))]
+               (case (:kind t)
+                 :struct (fields (:fields t))
+                 :enum true
+                 :sum (let [tag (if (instance? Ctor v) (tag v) v)]
+                        (fields (:fields (first (filter #(= tag (:tag %)) (:ctors t))))))))))))
 
 
 (defn lean_panic_fn_borrowed

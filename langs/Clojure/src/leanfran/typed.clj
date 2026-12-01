@@ -191,7 +191,7 @@
           checks (check-namespace ns)]
       (mapv (fn [i inst]
               (if-let [f (ns-resolve checks (check-name sig i inst source))]
-                @f
+                (core/lean-function f)
                 (throw (if (ns-resolve checks (rejected-name v))
                          (ex-info (str "leanfran: " (subs (str v) 2) ": Lean rejects the model; 'leanfran --lang clojure check' prints why")
                                   {:function v})

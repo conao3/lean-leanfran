@@ -7,9 +7,11 @@ proofs in ``lean/Proofs/`` prove ``<function>.proof.<label>``.
 """
 
 import ast
+import inspect
 import pathlib
+import typing
 
-from leanfran import models, scan, translate, verify
+from leanfran import marshal, models, runtime, scan, translate, verify
 
 
 def model_module(module):
@@ -67,6 +69,76 @@ def obligations(spec, tfn):
     if tfn.ret_nat:
         out["returns_nat"] = wrap(f"∀ r, {call} = Except.ok r → 0 ≤ r" if tfn.fails else f"0 ≤ {call}")
     return out, {i for i in imports if i}
+
+
+def parts(annotation):
+    """The annotation without its constraints, and the alternatives of a union other than None."""
+    base, _ = models._strip_annotated(annotation)
+    args = models._union_args(base)
+    return base, None if args is None else [a for a in args if a is not type(None)]
+
+
+NUMBERS = (marshal._Nat, marshal._Int, marshal.FinD)
+
+
+def carries(desc, annotation, ints):
+    """Whether every Lean value of the descriptor is a value of the annotation, and converts back to itself."""
+    base, rest = parts(annotation)
+    if isinstance(desc, marshal.OptionD):
+        if (
+            rest is None
+            or len(rest) == len(typing.get_args(base))
+            or isinstance(desc.d, marshal.OptionD | marshal._Unit)
+        ):
+            return False
+        return carries(desc.d, typing.Union[tuple(rest)], ints)  # noqa: UP007
+    if isinstance(desc, marshal.NamedD):
+        return carries_named(desc.info(), base, rest)
+    if typing.get_origin(base) is list:
+        return type(desc) is marshal.ListD and carries(desc.d, typing.get_args(base)[0], ints)
+    if typing.get_origin(base) is tuple:
+        args = typing.get_args(base)
+        if not isinstance(desc, marshal.ProdD) or len(args) != 2:
+            return False
+        return carries(desc.a, args[0], ints) and carries(desc.b, args[1], ints)
+    if base is int:
+        return isinstance(desc, ints)
+    scalars = {bool: marshal._Bool, str: marshal._String, float: marshal._Float, type(None): marshal._Unit}
+    return base in scalars and type(desc) is scalars[base]
+
+
+def carries_named(info, base, rest):
+    if isinstance(info, marshal.ModelUnion):
+        classes = [d.info().cls for _, d in info.alternatives]
+        nested = any(a is not b and issubclass(a, b) for a in classes for b in classes)
+        return rest is not None and set(classes) == set(rest) and not nested
+    if isinstance(info, marshal.EnumInfo):
+        return typing.get_origin(base) is typing.Literal if info.plain else info.cls is base
+    if not isinstance(info, marshal.StructInfo) or info.cls is not base:
+        return False
+    fields = base.model_fields
+    return all(f.name in fields and carries(f.desc, fields[f.name].annotation, NUMBERS) for f in info.ctor.fields)
+
+
+def replaces(spec, tfn):
+    """Whether generated code can call the function for its ``refines`` on every argument of the specification."""
+    fn = spec.fn
+    if spec.refines is None or spec.requires is not None or hasattr(fn, "__wrapped__"):
+        return False
+    if runtime.lean_py_extern(fn.__module__, fn.__qualname__) is not fn:
+        return False
+    if any(
+        p.kind not in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in inspect.signature(fn).parameters.values()
+    ):
+        return False
+    lean = getattr(spec.refines, "lean", None)
+    params = getattr(lean, "params", None)
+    if not isinstance(params, dict) or len(params) != len(tfn.params):
+        return False
+    exact = [(marshal._Nat,) if translate.is_nat(ann) else (marshal._Int,) for _, ann in tfn.params]
+    return carries(lean.result.desc, tfn.hints["return"], NUMBERS) and all(
+        carries(t.desc, ann, ints) for t, (_, ann), ints in zip(params.values(), tfn.params, exact, strict=True)
+    )
 
 
 def located(root, spec, error):
@@ -163,6 +235,9 @@ def translate_project(root, request):
             }
             if s.qualname in errors:
                 entry["error"] = errors[s.qualname]
+            elif replaces(s, tfns[s.qualname]):
+                extern = f"py:{module}#{s.fn.__qualname__}"
+                entry["csimp"] = [{"label": "refines", "spec": s.refines.__lean_name__, "extern": extern}]
             functions.append(entry)
 
     aggregates = []

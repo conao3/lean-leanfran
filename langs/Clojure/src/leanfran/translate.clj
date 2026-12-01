@@ -839,7 +839,9 @@
         (obligation label (list '= (apply-to (spec-of s) (conj xs call)) 'true))))))
 
 
-(defn- extern-name
+(defn extern-name
+  "The extern of the Clojure function with the signature `sig`, which applies it
+  to its last argument when `variadic?`."
   [{:keys [ns name]} variadic?]
   (str (if variadic? "clj&:" "clj:") ns "/" name))
 

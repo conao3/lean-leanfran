@@ -142,7 +142,7 @@ according to the Lean signature:
 | `Nat`, `Int`, `UInt8`..`UInt64`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`)                                  |
 | `Unit`                                            | `nil`                                                             |
 | `Bool`                                            | `true` / `false`                                                  |
-| `Char`                                            | `Character`                                                       |
+| `Char`                                            | `Character`, or a string for a character above U+FFFF             |
 | `String`                                          | string                                                            |
 | `List α` / `Array α`                              | list / vector                                                     |
 | `Option α`                                        | the value or `nil`                                                |
@@ -257,7 +257,8 @@ and `type_group`. Without `--roots`, the public definitions of the module that
 have a supported signature are generated, and the others are listed in the
 summary as skipped. `--search-path` adds directories of `.olean` files (in a
 lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
-`@[csimp]` lemmas apply to the roots.
+`@[csimp]` lemmas apply to the roots; a lemma whose other side is an
+`@[extern "clj:<ns>/<name>"]` definition applies to every call.
 `leanfran --lang clojure module generate --help` prints the options.
 
 ```
@@ -403,9 +404,28 @@ structures stop the translation with the reason.
 #### Running Clojure from Lean
 
 The model of a monomorphic function is `@[extern]` to the Clojure var, so
-compiled Lean code that calls it runs the Clojure function. A `@[csimp]`
-theorem `(= (the (-> Nat Nat) spec) impl)` makes compiled calls of `spec`, and
-the Clojure function `spec` itself, run the Clojure `impl`.
+compiled Lean code that calls it runs the Clojure function. The generated code
+finds the var when it calls it, and loads its namespace when it is not loaded.
+
+A proved `refines` without `:requires` replaces the specification: the Clojure function of the specification, and every
+Lean function of the blocks that calls it, call the Clojure function. With `{:refines sum-to}` proved for the closed
+form `sum-to-fast`, `(sum-to 1000000)` runs the closed form. The Lean bodies stay in the generated code, in the private
+functions `lean-spec--<name>`, which `leanfran.typed/check` calls. A call with a `Char` above U+FFFF, which is no Clojure
+character, runs them too. An exception of the Clojure function reaches the caller.
+
+- The first call loads the namespace of the function. While another namespace is being loaded, a call does not load it,
+  and runs the Lean body when the function is not there yet. So does a call whose function cannot be loaded.
+- `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer prints
+  `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler changed.
+  Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use the
+  specification, and `leanfran.typed/check` compares the function with the Lean body.
+- A function replaces nothing when its obligation states only a part of the specification, which takes other types, type
+  parameters, or parameters with default values, when a parameter or the result holds a `Clj.Map`, a `Clj.Set` or a type
+  [without a Clojure value](#types), and when it runs a function of a block whose specification another function, or the
+  function itself, refines. Of several functions with one specification, the first by id replaces it.
+- The lemmas are in `LeanCljCsimp/` of the workspace (`@[extern "clj:demo.core/sum-to-fast"]` and an `rfl` `@[csimp]`
+  theorem for each specification). A `@[csimp]` theorem `(= (the (-> Nat Nat) spec) impl)` of a block replaces the calls
+  of `spec` in that block and in the blocks that use it by those of the Clojure function `impl`.
 
 ### Obligations and proof status
 
@@ -452,7 +472,9 @@ not `proved`. It writes the results to `leanfran.lock` at the project root; comm
 `status` prints `stale` for a function when one of these changes: its form, the functions, the macros and the other
 definitions that it reaches, the blocks of its specifications and of the types and the functions that it names with the
 blocks that they use, the blocks that name it in `(clojure f ...)`, the files of `lean/Proofs/`, and the settings.
-It also prints `stale` for the blocks with `(clojure f ...)` that the function is a part of, and for `<namespace>/leanfran.typed`.
+It also prints `stale` for the blocks with `(clojure f ...)` that the function is a part of, for `<namespace>/leanfran.typed`
+of the namespaces of the function and of those that call it, and for the blocks that use a specification that the
+function [replaces](#running-clojure-from-lean).
 
 The theorems about models in a `deflean` block are theorems of the block: `sync` stops when a proof fails, and `check`
 and `status` print `<namespace>/<block> [<theorem>]: <state>` for those that are not proved.
@@ -475,13 +497,16 @@ A theorem holds for the Clojure function where the function returns a value:
 calls that throw (`Long` overflow, division by zero, an index out of range)
 are outside what the models describe. The models take integers in the `Long`
 range to be `Long`s, and `clojure.string` case conversion and whitespace to be
-those of ASCII.
+those of ASCII. `count` of a string is the number of its UTF-16 code units, as in Clojure
+(`Clj.count_string_of_lt` states that it is the number of characters when none is above U+FFFF). The other
+functions on strings take a character above U+FFFF as one element, where Clojure has two.
 
 ### Random tests
 
 `(lt/check #'f opts)` generates arguments from the signature with test.check, skips those that do not satisfy
 `:requires`, and compares the results with `:refines` and then with `:ensures`, in the order that they are written in. It
-runs the code of the specifications that `sync` generated. The options:
+runs the Lean code of the specifications that `sync` generated, also of those that a Clojure function
+[replaces](#running-clojure-from-lean). The options:
 `:num-tests`, the number of arguments that satisfy `:requires` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
 (`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:max-size`, and
 `:big-ints?` (integers beyond `Long`). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs it. The

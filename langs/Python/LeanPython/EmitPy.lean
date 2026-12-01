@@ -1,3 +1,4 @@
+import Leanfran.Csimp
 import Leanfran.Names
 import Lean
 import LeanPython.RuntimeExterns
@@ -109,10 +110,14 @@ def argStr : Arg → String
 def externSymbol (env : Environment) (c : Name) : Option String :=
   getExternNameFor env `c c
 
-/-- An extern implemented by a Python function (`@[extern "py:module.attr"]`). -/
+/-- An extern implemented by a Python function (`@[extern "py:<module>#<qualname>"]`). -/
 def isPyExtern (sym : String) : Bool := sym.startsWith "py:"
 
-def pyExternName (c : Name) : String := fnName c ++ "__py"
+/-- The module and the qualified name of the function of a `py:` extern. -/
+def parsePyExtern (sym : String) : Option (String × String) :=
+  match (sym.drop 3).toString.splitOn "#" with
+  | [module, qualname] => some (module, qualname)
+  | _ => none
 
 def isConst (d : Decl) : Bool :=
   match d with
@@ -132,8 +137,8 @@ def callStr (c : Name) (ys : Array Arg) : EmitM String := do
   | some d@(.extern _ ps _ _) =>
     let some sym := externSymbol ctx.env c | throw s!"extern without a C symbol: {d.name}"
     if isPyExtern sym then
-      let args := (ps.zip ys).filter (fun (p, _) => !(p.ty.isErased || p.ty.isVoid)) |>.map (argStr ·.2)
-      return s!"{pyExternName c}({joinArgs args})"
+      let args := (ps.zip ys).filter (fun (p, _) => !p.ty.isVoid) |>.map (argStr ·.2)
+      return s!"{fnName c}({joinArgs args})"
     if let some t := ctx.exports[sym]? then
       if let some td := ctx.decls[t]? then
         if td.params.size == ps.size then
@@ -306,17 +311,11 @@ def runEmit (ctx : Ctx) (indent : Nat) (k : EmitM Unit) : Except String String :
   let ((), s) ← (k.run ctx).run { indent }
   return s.out
 
-def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.HashMap String Name) (d : Decl) : Except String String := do
+/-- The definition of `d`: of an extern, its bridge in `bridges`. -/
+def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.HashMap String Name)
+    (bridges : Std.HashMap Name String) (d : Decl) : Except String String := do
   match d with
-  | .extern f ps _ _ =>
-    let some sym := externSymbol env f | return ""
-    unless isPyExtern sym do return ""
-    let parts := ((sym.drop 3).toString).splitOn "."
-    let attr := parts.getLast!
-    let mod := ".".intercalate parts.dropLast
-    let n := (ps.filter fun p => !(p.ty.isErased || p.ty.isVoid)).size
-    let args := joinArgs ((Array.range n).map (s!"a{·}"))
-    return s!"def {pyExternName f}({args}):\n    return lean_py_extern({quoteString mod}, {quoteString attr})({args})\n"
+  | .extern f .. => return bridges.getD f ""
   | .fdecl f ps _ body _ =>
   let jps := joinPoints body {}
   let mut inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
@@ -354,6 +353,8 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
 
 /-! ## Collection -/
 
+open Leanfran
+
 partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
   match b with
   | .vdecl _ _ e k =>
@@ -366,7 +367,8 @@ partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
   | .ret _ | .jmp .. | .unreachable => acc
   | b => bodyCallees b.body acc
 
-def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name) : Except String (Array Decl) := do
+def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name)
+    (subst : Std.HashMap Name Name := {}) : Except String (Array Decl) := do
   let mut seen : Std.HashSet Name := {}
   let mut out : Array Decl := #[]
   let mut stack := roots.reverse
@@ -375,7 +377,7 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
     stack := stack.pop
     if seen.contains n then continue
     seen := seen.insert n
-    let some d := findEnvDecl env n | throw s!"no IR for {n} (is it noncomputable?)"
+    let some d := (findEnvDecl env n).map (Csimp.substDecl subst) | throw s!"no IR for {n} (is it noncomputable?)"
     out := out.push d
     if let .extern f .. := d then
       if let some t := (externSymbol env f).bind (exports[·]?) then
@@ -385,7 +387,6 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
         unless seen.contains c do stack := stack.push c
   return out
 
-open Leanfran (csimpTarget)
 
 /-- C names of the externs the collected functions call. -/
 def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Except String (Array String) := do
@@ -397,30 +398,75 @@ def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : A
       | none => throw s!"extern without a C symbol: {f}"
   return out
 
+/-- The functions to emit. -/
+structure Plan where
+  decls : Array Decl
+  exports : Std.HashMap String Name
+  /-- The replaced specs, with the externs that replace them. -/
+  subst : Std.HashMap Name Name
+  /-- The functions that have a copy under `Csimp.specName`. -/
+  specs : Std.HashSet Name
+
+/-- The spec that the extern `c` replaces. -/
+def Plan.replaced? (p : Plan) (c : Name) : Option Name := (p.subst.toList.find? (·.2 == c)).map (·.1)
+
+/-- The name of the function that computes `c` without a replacement. -/
+def Plan.spec (p : Plan) (c : Name) : Name := if p.specs.contains c then Csimp.specName c else c
+
+/-- The function that a call of `c` runs. -/
+def callTarget (env : Environment) (subst : Std.HashMap Name Name) (c : Name) : Name :=
+  subst.getD c (csimpTarget env c)
+
+/-- The function that a call of `c` runs when nothing is replaced. -/
+def specTarget (env : Environment) (subst : Std.HashMap Name Name) (c : Name) : Name :=
+  let target := csimpTarget env c
+  if (Csimp.target? env "py" target).isSome && subst.contains c then c else target
+
+/-- The functions reachable from `roots`, and from `specRoots` without a replacement. An extern that
+    replaces a spec takes its parameters, which the callers were compiled for. -/
+def plan (env : Environment) (roots specRoots : Array Name) : Except String Plan := do
+  let exports := exportedFns env
+  let subst := Csimp.replacements env "py"
+  if subst.isEmpty then
+    return { decls := ← collect env exports (roots ++ specRoots), exports, subst, specs := {} }
+  let specOf : Std.HashMap Name Name := subst.fold (fun m spec target => m.insert target spec) {}
+  let replaced ← collect env exports roots subst
+  let bridged := replaced.filterMap fun d => specOf[d.name]?
+  -- The compiler already replaced the calls of the definitions it compiled here (the deciders).
+  let original ← collect env exports (specRoots ++ bridged) specOf
+  let specs := Csimp.reaches original subst
+  let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
+  let replaced := replaced.map fun
+    | .extern f ps ty info =>
+      .extern f (((specOf[f]?).bind (findEnvDecl env ·)).map (·.params) |>.getD ps) ty info
+    | d => d
+  let kept := original.filter fun d => !known.contains d.name && !specs.contains d.name
+  return { decls := replaced ++ kept ++ Csimp.specDecls original specs, exports, subst, specs }
+
 structure Output where
   /-- The emitted definitions (a Python module body without the runtime import). -/
   items : String
   externs : Array String
   decls : Array Decl
+  /-- The definitions have bridges. -/
+  bridged : Bool := false
 
-def generateInternal (env : Environment) (roots : Array Name) : Except String Output := do
-  let targets := roots.map (csimpTarget env)
-  let exports := exportedFns env
-  let decls ← collect env exports (roots ++ targets)
-  let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
-  let externs ← externsOf env exports decls
+def emitPlan (env : Environment) (p : Plan) (bridges : Std.HashMap Name String) : Except String Output := do
+  let declMap := p.decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
+  let externs ← externsOf env p.exports p.decls
   let mut items := ""
-  for d in decls do
-    let s ← emitDecl env declMap exports d
+  for d in p.decls do
+    let s ← emitDecl env declMap p.exports bridges d
     unless s.isEmpty do items := items ++ s ++ "\n"
-  return { items, externs, decls }
+  return { items, externs, decls := p.decls }
 
 /-- The module header: the runtime names the definitions use. -/
-def moduleHeader (externs : Array String) : String :=
+def moduleHeader (externs : Array String) (bridged : Bool) : String :=
   let core := #["Ctor", "Closure", "lean_reset", "lean_reuse", "lean_apply", "lean_inc", "lean_inc_n",
     "lean_inc_ret", "lean_dec", "lean_obj_tag", "lean_is_shared", "lean_mark_persistent",
     "lean_internal_panic_unreachable", "lean_py_extern"]
   let names := core ++ (externs.filter (!core.contains ·)).qsort (· < ·)
-  "from leanfran.runtime import (  # noqa: F401\n" ++ String.join (names.toList.map (s!"    {·},\n")) ++ ")\n"
+  "from leanfran.runtime import (  # noqa: F401\n" ++ String.join (names.toList.map (s!"    {·},\n")) ++ ")\n" ++
+    if bridged then "from leanfran import marshal as _m\n" else ""
 
 end LeanPython

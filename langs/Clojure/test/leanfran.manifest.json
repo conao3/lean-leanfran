@@ -10,7 +10,7 @@
         {
           "name": "leanfran.core-model-test/core-model",
           "source": "leanfran/core_model_test.clj",
-          "hash": "30cf1181521455007e7f0f6e02b20098a8f331b3e6bc438b2dbfd6fbd36c1361",
+          "hash": "28436c10a00de1757badf5b225074c5110c33f0942101d4b04766f1cc1a04961",
           "files": ["leanfran/core_model_test/_lean/core_model.clj"]
         },
         {
@@ -148,7 +148,7 @@
         {
           "name": "leanfran.verify-test/leanfran.typed",
           "source": "leanfran/verify_test.clj",
-          "hash": "e4e379945f3cfaa1b4710433ebd3bb1d8b1660f41ef1344e44a9e0c82c2b21b6",
+          "hash": "1a22313e52d771e5371d46e86dda116c7a57cccfde7dc268c9e08dfc24352e03",
           "files": ["leanfran/verify_test/_lean/leanfran.typed.clj"]
         },
         {
@@ -160,7 +160,7 @@
         {
           "name": "leanfran.verify-test/sums",
           "source": "leanfran/verify_test.clj",
-          "hash": "6e78d3862969ae048f662fb38fe1ed03f1778269529075549fb681dc108d29c7",
+          "hash": "fef5ad1733daace827c892cdea13a6f3399367e2f6f204deabe6fc69da812059",
           "files": ["leanfran/verify_test/_lean/sums.clj"]
         }
       ],
