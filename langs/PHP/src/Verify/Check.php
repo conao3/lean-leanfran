@@ -139,8 +139,11 @@ final class Check
         return [[
             'label' => 'refines',
             'spec' => Translate::leanName("{$model->block->module}.$model->refines"),
-            'extern' => ($private ? 'php:private ' : 'php:')
-                . ($model->class === null ? $model->name : "$model->class::{$model->node->name}"),
+            'extern' => sprintf(
+                'php:%s%s',
+                $private ? 'private ' : '',
+                $model->class === null ? $model->name : "$model->class::{$model->node->name}",
+            ),
         ]];
     }
 

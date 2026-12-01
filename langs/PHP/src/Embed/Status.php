@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Embed;
 
-
 /** Checks generated output without invoking the Lean toolchain. */
 final class Status
 {
