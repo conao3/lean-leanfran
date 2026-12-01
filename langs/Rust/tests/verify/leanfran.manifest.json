@@ -17,42 +17,42 @@
         {
           "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
           "source": "src/effects.rs",
-          "hash": "6af2fad94a4ee621061db06e1f82f50c5fd7228c339ba68e078fd2a28c74ddbc",
+          "hash": "908fa7a25e6d2043eb8bc97618973d0268d2a2c68ab22309883b85832dd69998",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/6c24ff3a3f7efc7de437116bc17ca23ff6112028936caaea92f32b9533ca4add.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::check [opaque]",
           "source": "src/effects.rs",
-          "hash": "8db72efb9b4f9f11f868d02e5e7747ff77cf1aebaf2a28111f3a0d16f5124781",
+          "hash": "02a7cedd1504c015d6c59168d8e2baf99536e0c0fa7e7376b1bf87aa6189bf62",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/c9f0c0a3b0846c694ccd392b65e3722c665c549dd856f3b423784a587bb92f6a.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::clamp [opaque]",
           "source": "src/effects.rs",
-          "hash": "32eabcc256eea02790c1c4968e9154ddfb566556dd7fecfa2adc58f64fd06b4e",
+          "hash": "eb55c5938260671ae3f60fb3e1cee99dd0cc9529ee506d4b07a759ffaeff7836",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/b393f3cd7220773bada56af85f7b32fb014d34cc02b0211bd4184d4eabdb903f.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::trace [opaque]",
           "source": "src/effects.rs",
-          "hash": "a5dc76ebfa9f59aa05981842b34ed7f0ea637e04589f3b240cf984b19d24be05",
+          "hash": "13b88084ba3a107a4ec4623c2b77f672c4dabab1ac82a48133343ae560481cd2",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/003efe50065b74d092af58894b77850a7ae8de25daebb1d0d0cd686f3de151be.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::calls",
           "source": "src/spec.rs",
-          "hash": "d19a64aca6170034157f02b72d6ace1c5c586724bae45504a622aff3e84b0d92",
+          "hash": "5e6cb0824b35a0c6a01d02a5caaf397a34f8e0629d81f17cfb29048f719a0022",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/5afb503b7c6a37e0585fc42e55310340967bc6a7fa5301ca93377a0d887c3bf0.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::counters",
           "source": "src/spec.rs",
-          "hash": "ea283293f962cdce1137c2bb392a3a155806995c05f949651db01556175d3b3d",
+          "hash": "210189b611304d85a062a18297b303c4b0d4a6cd804feb417f743d2312162f1c",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/8f820f48d95c3d7ddee02f4443e046f05f76c37b128891c2c202a16cab7bbbb8.rs"]
         },
@@ -66,16 +66,16 @@
         {
           "name": "leanfran_verify_test::spec::pairs",
           "source": "src/spec.rs",
-          "hash": "675d6333236eafc478201c4e5028fd13deda86d1b3dd181a325df5216870f750",
+          "hash": "ec9955866eb149061df40665e65fd0ce02cf6bf86967917c4a3aede76de6d121",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/e61fd55b7d7f4fb42818bc7165e2f03c36eb6854f40cffc4fd2cc025b92f0a9b.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::specs",
           "source": "src/spec.rs",
-          "hash": "d314e87c359bb60683bc2671cdf1e6719985b134a701fb60904b4d34a8984211",
+          "hash": "1363ff7847c2d7ecd9e8b8378122cf7a032ad962351bafa6106382d6f4845fd6",
           "support": "15795b6afbe1856bca0474c098c6719433c55c90f76cdc97f523138b50f56d5b",
-          "files": [".leanfran/rust/cache/d314e87c359bb60683bc2671cdf1e6719985b134a701fb60904b4d34a8984211.rs"]
+          "files": [".leanfran/rust/cache/1363ff7847c2d7ecd9e8b8378122cf7a032ad962351bafa6106382d6f4845fd6.rs"]
         }
       ],
       "files": []

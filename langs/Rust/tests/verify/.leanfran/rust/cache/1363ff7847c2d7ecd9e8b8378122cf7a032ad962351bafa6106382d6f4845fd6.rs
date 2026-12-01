@@ -961,6 +961,221 @@ pub(crate) unsafe fn l_specs_limits(mut x_1: Obj) -> Obj {
     unused_unsafe,
     clippy::all
 )]
+pub(crate) unsafe fn l_specs_digit(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut x_3: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    x_3 = 3u8;
+    x_4 = l_Aeneas_Std_IScalar_val(x_3, x_2);
+    x_5 = l_Aeneas_Std_IScalar_val(x_3, x_1);
+    x_6 = l_specs_digit___closed__0();
+    x_7 = rt::lean_int_mod(x_5, x_6);
+    rt::lean_dec(x_5);
+    x_8 = rt::lean_int_dec_eq(x_4, x_7);
+    rt::lean_dec(x_7);
+    rt::lean_dec(x_4);
+    return x_8;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_IScalar_val(mut x_1: u8, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_3 = l_Aeneas_Std_IScalarTy_numBits(x_1);
+    x_4 = l_BitVec_toInt(x_3, x_2);
+    rt::lean_dec(x_3);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_IScalarTy_numBits(mut x_1: u8) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    match x_1 as u32 {
+        0 => {
+            x_2 = l_System_Platform_numBits();
+            return x_2;
+        }
+        1 => {
+            x_3 = rt::lean_unsigned_to_nat(8u32);
+            return x_3;
+        }
+        2 => {
+            x_4 = rt::lean_unsigned_to_nat(16u32);
+            return x_4;
+        }
+        3 => {
+            x_5 = rt::lean_unsigned_to_nat(32u32);
+            return x_5;
+        }
+        4 => {
+            x_6 = rt::lean_unsigned_to_nat(64u32);
+            return x_6;
+        }
+        5 => {
+            x_7 = rt::lean_unsigned_to_nat(128u32);
+            return x_7;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_System_Platform_numBits_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = l_System_Platform_numBits___closed__0();
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_System_Platform_numBits() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_System_Platform_numBits_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_System_Platform_numBits___closed__0_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    let mut x_2: Obj = rt::lean_box(0);
+    x_1 = rt::lean_box(0);
+    x_2 = rt::lean_system_platform_nbits(x_1);
+    return x_2;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_System_Platform_numBits___closed__0() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_System_Platform_numBits___closed__0_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_BitVec_toInt(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    x_3 = rt::lean_unsigned_to_nat(2u32);
+    x_4 = rt::lean_nat_mul(x_3, x_2);
+    x_5 = rt::lean_nat_pow(x_3, x_1);
+    x_6 = rt::lean_nat_dec_lt(x_4, x_5);
+    rt::lean_dec(x_4);
+    match x_6 as u32 {
+        0 => {
+            x_7 = rt::lean_nat_to_int(x_2);
+            x_8 = rt::lean_nat_to_int(x_5);
+            x_9 = rt::lean_int_sub(x_7, x_8);
+            rt::lean_dec(x_8);
+            rt::lean_dec(x_7);
+            return x_9;
+        }
+        1 => {
+            rt::lean_dec(x_5);
+            x_10 = rt::lean_nat_to_int(x_2);
+            return x_10;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_specs_digit___closed__0_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    let mut x_2: Obj = rt::lean_box(0);
+    x_1 = rt::lean_unsigned_to_nat(10u32);
+    x_2 = rt::lean_nat_to_int(x_1);
+    return x_2;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_specs_digit___closed__0() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_specs_digit___closed__0_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
 pub(crate) unsafe fn l_specs_unchanged(mut x_1: Obj, mut x_2: Obj) -> u8 {
     let mut x_3: u8 = 0;
     x_3 = rt::lean_nat_dec_eq(x_2, x_1);
@@ -2582,6 +2797,17 @@ pub fn limits(x: u32) -> (u32, (u32, u32)) {
         );
         rt::lean_dec(__r);
         __v
+    }
+}
+
+#[doc = "Lean: `specs.digit : Aeneas.Std.I32 → Aeneas.Std.I32 → Bool` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.digit")]
+pub fn digit(x: i32, r: i32) -> bool {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(x);
+        let __a1: Obj = rt::Model::to_model(r);
+        let __r: u8 = l_specs_digit(__a0, __a1);
+        (__r) != 0
     }
 }
 
