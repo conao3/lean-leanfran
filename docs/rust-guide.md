@@ -355,6 +355,7 @@ top-level keys, `[check]` and `[embed.rust]` of the file; `[[require]]` does not
 | `LAKE` | the `lake` executable (default: `lake` on `PATH`) |
 | `CHARON`, `AENEAS` | the executables of `cargo leanfran extract` (default: on `PATH`) |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | the number of inputs and the seed of the [random tests](#random-tests) |
+| `LEANFRAN_AUTO_SYNC=1` | `cargo build` runs `leanfran --lang rust sync` for a block that is out of date instead of stopping. It still stops at a block that imports the model of the crate, and in a crate of a registry |
 | `LEANFRAN_OFFLINE=1`      | use the cache only; list the blocks missing from it and stop                                                                       |
 | `LEANFRAN_EXTRACTING=1`   | set by `cargo leanfran extract` for Charon: use the cache only, skip the lockfile; `lean!` and `#[model]` expand to the bare items |
 
@@ -537,7 +538,7 @@ check` and `git diff --exit-code -- lean/LeanRustGen leanfran.lock`.
 `cargo test` runs each test with 200 inputs of the seed 1 that satisfy `requires`.
 `LEANFRAN_RUNS` (1 to 2147483647) sets the number of inputs and `LEANFRAN_SEED` (0 to
 9223372036854775807) the seed. A test fails when it rejects more than 100 inputs per run. A
-failure prints the smallest input proptest found and the number (from 0, of the inputs that
+failure prints the smallest input found and the number (from 0, of the inputs that
 satisfy `requires`) of the first input that failed:
 
 ```

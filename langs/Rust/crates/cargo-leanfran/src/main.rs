@@ -8,6 +8,7 @@
 //!
 //! `leanfran --lang rust sync`, `check` and `status` run them in the project.
 
+mod callers;
 mod cli;
 mod gen;
 mod lean;

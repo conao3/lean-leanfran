@@ -96,6 +96,7 @@ struct Adapter {
     pass: Vec<TokenStream>,
     names: Vec<Ident>,
     specs: Vec<TokenStream>,
+    /// The statement that calls the function.
     call: TokenStream,
     results: Vec<TokenStream>,
 }
@@ -151,8 +152,10 @@ fn adapter(sig: &Sig, callee: TokenStream, owner: &Owner) -> Adapter {
             .push(quote! { let #s = ::leanfran::spec::SpecArg::spec_arg(&#name); });
         a.names.push(name);
     }
-    a.call = quote! { #callee(#(#args),*) };
+    a.call = quote! { #callee(#(#args),*); };
     if sig.ret.is_some() {
+        let call = &a.call;
+        a.call = quote! { let __r = #call };
         a.results
             .insert(0, quote! { ::leanfran::spec::SpecArg::spec_arg(&__r) });
     }
@@ -174,31 +177,18 @@ fn spec_names(a: &Adapter) -> Vec<Ident> {
     a.names.iter().map(|n| format_ident!("__s_{}", n)).collect()
 }
 
-/// The adapter functions of `attr`, calling the specs at `spec_path` (their path, or the path
-/// of their copy). With `report`, `refines` and `ensures_<label>` return the failure with the
-/// values of the function and the spec when they disagree, for the message of the test.
-fn adapter_fns(
-    attr: &ModelAttr,
-    a: &Adapter,
-    has_ret: bool,
-    spec_path: &dyn Fn(&Path) -> TokenStream,
-    suffix: &str,
-    report: bool,
-) -> TokenStream {
-    let requires = format_ident!("requires{}", suffix);
-    let refines = format_ident!("refines{}", suffix);
+/// The adapter functions of `attr`, which call the specs: rustc checks the paths of the specs and
+/// their argument types.
+fn adapter_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
     let params = &a.params;
     let specs = &a.specs;
     let s = spec_names(a);
     let call = &a.call;
-    let call_stmt = if has_ret {
-        quote! { let __r = #call; }
-    } else {
-        quote! { #call; }
-    };
+    let results = &a.results;
     let mut out = TokenStream::new();
     if let Some(SpecRef::Path(p)) = &attr.requires {
-        let p = spec_path(p);
+        let requires = format_ident!("requires{}", suffix);
+        let p = deeper(p, 1);
         out.extend(quote! {
             pub fn #requires(#(#params),*) -> bool {
                 #(#specs)*
@@ -207,83 +197,146 @@ fn adapter_fns(
         });
     }
     if let Some(SpecRef::Path(p)) = &attr.refines {
-        let p = spec_path(p);
-        let value = nested_tuple(&a.results);
-        out.extend(if report {
-            quote! {
-                pub fn #refines(#(#params),*) -> ::core::result::Result<(), ::leanfran::check::Failure> {
-                    use ::leanfran::check::{Failure, ShowDebug as _, ShowOther as _, Shown};
-                    #(#specs)*
-                    let __value = ::leanfran::check::call(move || {
-                        #call_stmt
-                        #value
-                    });
-                    let __spec = #p(#(#s),*);
-                    let __expected = (&Shown(&__spec)).show();
-                    match __value {
-                        Ok(__value) => {
-                            if __spec == __value {
-                                Ok(())
-                            } else {
-                                Err(Failure::mismatch(&__expected, &(&Shown(&__value)).show()))
-                            }
-                        }
-                        Err(__panic) => Err(Failure::mismatch(&__expected, &__panic)),
-                    }
-                }
-            }
-        } else {
-            quote! {
-                pub fn #refines(#(#params),*) -> bool {
-                    #(#specs)*
-                    #call_stmt
-                    #p(#(#s),*) == #value
-                }
+        let refines = format_ident!("refines{}", suffix);
+        let p = deeper(p, 1);
+        let value = nested_tuple(results);
+        out.extend(quote! {
+            pub fn #refines(#(#params),*) -> bool {
+                #(#specs)*
+                #call
+                #p(#(#s),*) == #value
             }
         });
     }
     for (label, spec) in &attr.ensures {
         let SpecRef::Path(p) = spec else { continue };
-        let spec = name_path(p, 2);
-        let p = spec_path(p);
         let f = format_ident!("ensures_{}{}", label, suffix);
-        let results = &a.results;
-        let shown = nested_tuple(results);
-        let names: Vec<Ident> = (0..results.len())
-            .map(|i| format_ident!("__result{}", i))
-            .collect();
-        out.extend(if report {
-            quote! {
-                pub fn #f(#(#params),*) -> ::core::result::Result<(), ::leanfran::check::Failure> {
-                    use ::leanfran::check::{Failure, ShowDebug as _, ShowOther as _, Shown};
-                    #(#specs)*
-                    let __value = ::leanfran::check::call(move || {
-                        #call_stmt
-                        ((#(#results,)*), #shown)
-                    });
-                    match __value {
-                        Ok(((#(#names,)*), __shown)) => {
-                            let __shown = (&Shown(&__shown)).show();
-                            if #p(#(#s,)* #(#names),*) {
-                                Ok(())
-                            } else {
-                                Err(Failure::broken(::leanfran::check::spec_name(#spec), &__shown))
-                            }
-                        }
-                        Err(__panic) => Err(Failure::broken(::leanfran::check::spec_name(#spec), &__panic)),
-                    }
-                }
-            }
-        } else {
-            quote! {
-                pub fn #f(#(#params),*) -> bool {
-                    #(#specs)*
-                    #call_stmt
-                    #p(#(#s,)* #(#results),*)
-                }
+        let p = deeper(p, 1);
+        out.extend(quote! {
+            pub fn #f(#(#params),*) -> bool {
+                #(#specs)*
+                #call
+                #p(#(#s,)* #(#results),*)
             }
         });
     }
+    out
+}
+
+/// The label of `base` in the test of an instance (`_<type>`).
+fn label(attr: &ModelAttr, base: &str, suffix: &str) -> String {
+    match suffix.strip_prefix('_') {
+        Some(instance) if attr.per_instance() => format!("{base}.{instance}"),
+        _ => base.to_string(),
+    }
+}
+
+/// `true` when the function has a spec that its test runs.
+fn tested(attr: &ModelAttr) -> bool {
+    let specs = attr
+        .refines
+        .iter()
+        .chain(attr.ensures.iter().map(|(_, s)| s));
+    attr.check != Some(false) && specs.into_iter().any(|s| matches!(s, SpecRef::Path(_)))
+}
+
+/// The functions of the test, which call the copies of the specs: `requires` and `check`, which
+/// calls the function once and compares it with `refines`, then with each `ensures` in the order of
+/// the attribute, and returns the first failure with its label.
+fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
+    let params = &a.params;
+    let specs = &a.specs;
+    let s = spec_names(a);
+    let mut out = TokenStream::new();
+    if let Some(SpecRef::Path(p)) = &attr.requires {
+        let requires = format_ident!("requires{}", suffix);
+        let p = copy_path(p, 2);
+        out.extend(quote! {
+            pub fn #requires(#(#params),*) -> bool {
+                #(#specs)*
+                #p(#(#s),*)
+            }
+        });
+    }
+    if !tested(attr) {
+        return out;
+    }
+    let call = &a.call;
+    let results = &a.results;
+    let shown = nested_tuple(results);
+    let mut arguments = TokenStream::new();
+    let mut values = Vec::new();
+    let mut names = Vec::new();
+    let mut checks = TokenStream::new();
+    let mut panicked = None;
+    if let Some(SpecRef::Path(p)) = &attr.refines {
+        let p = copy_path(p, 2);
+        let label = label(attr, "refines", suffix);
+        arguments.extend(quote! { let __arguments = { #(#specs)* (#(#s,)*) }; });
+        values.push(shown.clone());
+        names.push(format_ident!("__value"));
+        let expected = quote! {
+            let (#(#s,)*) = __arguments;
+            let __spec = spec(#label, move || #p(#(#s),*))?;
+            let __expected = (&Shown(&__spec)).show();
+        };
+        checks.extend(quote! {
+            #expected
+            if __spec != __value {
+                let __got = (&Shown(&__value)).show();
+                return Err((#label, Failure::mismatch(&__expected, &__got)));
+            }
+        });
+        panicked = Some(quote! {
+            #expected
+            Err((#label, Failure::mismatch(&__expected, &__panic)))
+        });
+    }
+    for (i, (base, spec)) in attr.ensures.iter().enumerate() {
+        let SpecRef::Path(p) = spec else { continue };
+        let name = name_path(p, 2);
+        let p = copy_path(p, 2);
+        let label = label(attr, base, suffix);
+        let own = format_ident!("__arguments{}", i);
+        arguments.extend(quote! { let #own = { #(#specs)* (#(#s,)*) }; });
+        let result = format_ident!("__results{}", i);
+        let each: Vec<Ident> = (0..results.len())
+            .map(|j| format_ident!("__result{}", j))
+            .collect();
+        values.push(quote! { (#(#results,)*) });
+        names.push(result.clone());
+        checks.extend(quote! {
+            let (#(#s,)*) = #own;
+            let (#(#each,)*) = #result;
+            if !spec(#label, move || #p(#(#s,)* #(#each),*))? {
+                let __got = (&Shown(&__shown)).show();
+                return Err((#label, Failure::broken(spec_name(#name), &__got)));
+            }
+        });
+        panicked.get_or_insert_with(|| {
+            quote! { Err((#label, Failure::broken(spec_name(#name), &__panic))) }
+        });
+    }
+    values.push(shown);
+    names.push(format_ident!("__shown"));
+    let check = format_ident!("check{}", suffix);
+    out.extend(quote! {
+        pub fn #check(#(#params),*) -> ::core::result::Result<(), (&'static str, ::leanfran::check::Failure)> {
+            use ::leanfran::check::{call, spec, spec_name, Failure, ShowDebug as _, ShowOther as _, Shown};
+            #arguments
+            let __called = call(move || {
+                #call
+                (#(#values,)*)
+            });
+            match __called {
+                Ok((#(#names,)*)) => {
+                    #checks
+                    Ok(())
+                }
+                Err(__panic) => { #panicked }
+            }
+        }
+    });
     out
 }
 
@@ -293,6 +346,9 @@ struct Input {
     strategy: TokenStream,
     pat: TokenStream,
     show: TokenStream,
+    /// How a failing input gets smaller after the steps of the strategy: only for the inputs of
+    /// `any`, as a strategy of the user may give fewer values than the types have.
+    smaller: TokenStream,
 }
 
 /// The input of the tests of `a`; a strategy function is called with `turbofish` (the types of
@@ -325,45 +381,58 @@ fn input(attr: &ModelAttr, a: &Adapter, turbofish: TokenStream) -> Input {
         })
         .collect();
     let text = text.join(", ");
+    let smaller = if attr.strategy.is_some() || names.is_empty() {
+        quote! { |__args, _| __args }
+    } else {
+        let steps = names.iter().enumerate().map(|(i, name)| {
+            let i = syn::Index::from(i);
+            let place = if names.len() == 1 {
+                quote! { __args }
+            } else {
+                quote! { __args.#i }
+            };
+            quote! {
+                let __with = |#name| {
+                    let mut __args = ::core::clone::Clone::clone(&__args);
+                    #place = #name;
+                    __args
+                };
+                let __smaller = (&Shrinker(&#place)).smaller(&mut |__arg| __keeps(__with(__arg)));
+                #place = __smaller;
+            }
+        });
+        quote! {
+            |mut __args, __keeps| {
+                use ::leanfran::check::{ShrinkKnown as _, ShrinkOther as _, Shrinker};
+                #(#steps)*
+                __args
+            }
+        }
+    };
     Input {
         strategy,
+        smaller,
         show: quote! { |__args| { let #pat = __args; ::std::format!(#text, #(#names),*) } },
         pat,
     }
 }
 
-/// The tests of the adapter functions with `suffix` of the function `rest`.
-fn tests(
+/// The test of the adapter functions with `suffix` of the function `rest`.
+fn test(
     attr: &ModelAttr,
     a: &Adapter,
     suffix: &str,
     turbofish: TokenStream,
     rest: &str,
 ) -> TokenStream {
-    if attr.check == Some(false) {
+    if !tested(attr) {
         return TokenStream::new();
-    }
-    let mut checks = Vec::new();
-    if matches!(attr.refines, Some(SpecRef::Path(_))) {
-        checks.push((
-            "refines".to_string(),
-            format_ident!("check_refines{}", suffix),
-            format_ident!("refines{}", suffix),
-        ));
-    }
-    for (label, spec) in &attr.ensures {
-        if matches!(spec, SpecRef::Path(_)) {
-            checks.push((
-                label.clone(),
-                format_ident!("check_ensures_{}{}", label, suffix),
-                format_ident!("ensures_{}{}", label, suffix),
-            ));
-        }
     }
     let Input {
         strategy,
         pat,
         show,
+        smaller,
     } = input(attr, a, turbofish);
     let requires = format_ident!("requires{}", suffix);
     let pass = &a.pass;
@@ -378,30 +447,24 @@ fn tests(
         quote! { |_| true }
     };
     let crate_name = crate_name();
-    let fns = checks.iter().map(|(label, test, f)| {
-        let label = match suffix.strip_prefix('_') {
-            Some(instance) if attr.per_instance() => format!("{label}.{instance}"),
-            _ => label.clone(),
-        };
-        quote! {
-            #[cfg(test)]
-            #[test]
-            fn #test() {
-                ::leanfran::check::run(
-                    &::leanfran::check::id(#crate_name, ::core::module_path!(), #rest),
-                    #label,
-                    #strategy,
-                    #show,
-                    #accepts,
-                    |__args| {
-                        let #pat = __args;
-                        copy::#f(#(#pass),*)
-                    },
-                );
-            }
+    let check = format_ident!("check{}", suffix);
+    quote! {
+        #[cfg(test)]
+        #[test]
+        fn #check() {
+            ::leanfran::check::run(
+                &::leanfran::check::id(#crate_name, ::core::module_path!(), #rest),
+                #strategy,
+                #show,
+                #accepts,
+                #smaller,
+                |__args| {
+                    let #pat = __args;
+                    copy::#check(#(#pass),*)
+                },
+            );
         }
-    });
-    quote! { #(#fns)* }
+    }
 }
 
 /// Replaces the type parameters by the types of an instance.
@@ -521,24 +584,9 @@ fn expand_fn(
         };
         let a = adapter(&sig_i, callee(1), &owner_i);
         let a2 = adapter(&sig_i, callee(2), &owner_i);
-        let has_ret = sig_i.ret.is_some();
-        real.extend(adapter_fns(
-            attr,
-            &a,
-            has_ret,
-            &|p| deeper(p, 1),
-            suffix,
-            false,
-        ));
-        copies.extend(adapter_fns(
-            attr,
-            &a2,
-            has_ret,
-            &|p| copy_path(p, 2),
-            suffix,
-            true,
-        ));
-        tests_out.extend(tests(attr, &a, suffix, strategy_turbofish, rest));
+        real.extend(adapter_fns(attr, &a, suffix));
+        copies.extend(test_fns(attr, &a2, suffix));
+        tests_out.extend(test(attr, &a, suffix, strategy_turbofish, rest));
     }
     let module = format_ident!("__leanfran_{}", doc_rest.replace("::", "_"));
     Ok(quote! {
@@ -1012,16 +1060,12 @@ fn opaque_test(
     let specs = &a.specs;
     let s = spec_names(&a);
     let call = &a.call;
-    let call_stmt = if sig.ret.is_some() {
-        quote! { let __r = #call; }
-    } else {
-        quote! { #call; }
-    };
     let value = nested_tuple(&a.results);
     let Input {
         strategy,
         pat,
         show,
+        smaller,
     } = input(attr, &a, TokenStream::new());
     let pass = &a.pass;
     let rest = file.replace('.', "::");
@@ -1036,11 +1080,11 @@ fn opaque_test(
             mod model {
                 include!(concat!(env!("OUT_DIR"), #include));
             }
-            fn agrees(#(#params),*) -> ::core::result::Result<(), ::leanfran::check::Failure> {
+            fn agrees(#(#params),*) -> ::core::result::Result<(), (&'static str, ::leanfran::check::Failure)> {
                 use ::leanfran::check::{Failure, ShowDebug as _, ShowOther as _, Shown};
                 #(#specs)*
                 let __rust = ::leanfran::check::call(move || {
-                    #call_stmt
+                    #call
                     #value
                 });
                 let __lean = ::leanfran::check::call(move || model::__leanfran_model(#(#s),*));
@@ -1060,17 +1104,17 @@ fn opaque_test(
                 if __same {
                     Ok(())
                 } else {
-                    Err(Failure::mismatch(&__expected, &__got))
+                    Err(("opaque", Failure::mismatch(&__expected, &__got)))
                 }
             }
             #[test]
             fn check_model() {
                 ::leanfran::check::run(
                     &::leanfran::check::id(#crate_name, ::core::module_path!(), #rest),
-                    "opaque",
                     #strategy,
                     #show,
                     |_| true,
+                    #smaller,
                     |__args| {
                         let #pat = __args;
                         agrees(#(#pass),*)

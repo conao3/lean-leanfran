@@ -177,6 +177,70 @@ grep -q 'unknown module prefix .LeanRustGen.Model' "$work/err" ||
 [[ ! -e $d/.leanfran/rust/cache ]] || fail "sync generated a block whose import does not exist"
 echo "sync-test: a block that imports the model of a crate without functions"
 
+d=$(fixture auto sync/auto)
+crate_files "$d" auto
+printf '\n[workspace]\n' >>"$d/Cargo.toml"
+edited() {
+  sed -i "s|def value : UInt32 := [0-9]*|def value : UInt32 := $1|" "$d/src/main.rs"
+}
+# cargo with LEANFRAN_AUTO_SYNC=1 and this compiler. A sync that waits for itself does not end.
+auto() {
+  timeout 300 env LEANFRAN_AUTO_SYNC=1 LEANFRAN_CLI="$cli" cargo "$@"
+}
+stale="leanfran: the Lean block auto::spec::plain is out of date; run 'leanfran --lang rust sync'"
+expect 101 "$d" cached build -q
+grep -Fq "$stale" "$work/err" || fail "a block without code"
+expect 0 "$d" auto run -q
+[[ $(cat "$work/out") == 1 ]] || fail "the crate printed another number than 1"
+expect 0 "$d" "$cli" --lang rust status
+expect 0 "$d" cached run -q
+edited 2
+for value in '' 0 true; do
+  expect 101 "$d" env LEANFRAN_AUTO_SYNC="$value" LEANFRAN_CLI="$cli" cargo build -q
+  grep -Fq "$stale" "$work/err" || fail "LEANFRAN_AUTO_SYNC=$value"
+done
+expect 0 "$d" auto run -q
+[[ $(cat "$work/out") == 2 ]] || fail "the crate printed another number than 2"
+expect 0 "$d" auto build -q
+expect 0 "$d" env LEANFRAN_AUTO_SYNC=1 LEANFRAN_CLI=/nonexistent cargo build -v
+grep -q 'Fresh auto ' "$work/err" || fail "a build after LEANFRAN_AUTO_SYNC=1 is not fresh"
+edited 3
+expect 101 "$d" env LEANFRAN_AUTO_SYNC=1 LEANFRAN_CLI=/nonexistent cargo build -q
+grep -Fq 'leanfran: LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)' "$work/err" ||
+  fail "LEANFRAN_AUTO_SYNC=1 without the compiler"
+sed -i 's|UInt32 := 3|UInt32 := "a"|' "$d/src/main.rs"
+expect 101 "$d" auto build -q
+grep -Eq 'src/main.rs:[0-9]+:[0-9]+: error: \(lean block auto::spec::plain, ' "$work/err" &&
+  grep -Fq "leanfran: \`leanfran --lang rust sync --dir $d\` failed (exit status: 254)" "$work/err" ||
+  fail "LEANFRAN_AUTO_SYNC=1 with a block that Lean rejects"
+sed -i 's|UInt32 := "a"|UInt32 := 3|' "$d/src/main.rs"
+cp "$d/Cargo.toml" "$d/Cargo.toml.orig"
+expect 101 "$d" auto build -q
+grep -Fq "$stale" "$work/err" || fail "LEANFRAN_AUTO_SYNC=1 in a crate of a registry"
+rm "$d/Cargo.toml.orig"
+printf '[embed.rust]\npaths = ["."]\n' >"$d/leanfran.toml"
+mkdir "$d/sub"
+cp -r "$d/src" "$d/build.rs" "$d/sub/"
+sed 's|"auto"|"sub"|' "$d/Cargo.toml" >"$d/sub/Cargo.toml"
+expect 101 "$d/sub" auto build -q
+grep -Fq "leanfran: the Lean block sub::spec::plain is out of date; run 'leanfran --lang rust sync'" "$work/err" ||
+  fail "LEANFRAN_AUTO_SYNC=1 in a crate outside paths"
+rm -r "$d/sub"
+expect 0 "$d" auto run -q
+[[ $(cat "$work/out") == 3 ]] || fail "the crate printed another number than 3"
+echo "sync-test: LEANFRAN_AUTO_SYNC=1 runs sync for a block that is out of date"
+
+# A block that imports the model of the crate: sync would compile the crate.
+sed -i 's|pub mod plain|#[lean(imports = ["LeanRustGen.Model.auto.Types"])]\n        &|' "$d/src/main.rs"
+edited 4
+printf 'pub mod early {\n    leanfran::lean! {\n        pub mod other;\n        r#"\n        def value : UInt32 := 5\n        "#\n    }\n}\n' >>"$d/src/main.rs"
+expect 101 "$d" auto build -q
+grep -Fq "$stale" "$work/err" || fail "LEANFRAN_AUTO_SYNC=1 with a block that imports the model"
+grep -Fq 'leanfran: the Lean block auto::early::other' "$work/err" && fail "LEANFRAN_AUTO_SYNC=1 left a block that does not import the model"
+[[ ! -e $d/.leanfran/rust/translate && ! -e $d/target/leanfran ]] || fail "LEANFRAN_AUTO_SYNC=1 ran translate"
+grep -lq 'def value : UInt32 := 5' "$d"/.leanfran/rust/workspace/LeanRustGen/Embed/auto/*/other.lean || fail "the block that does not import the model"
+echo "sync-test: LEANFRAN_AUTO_SYNC=1 stops at a block that imports the model, and does not run translate"
+
 mkdir "$work/bin"
 printf '#!/bin/sh\necho "leanfran 0.0.1 (Lean 4.0.0)"\n' >"$work/bin/cargo-leanfran"
 chmod +x "$work/bin/cargo-leanfran"
