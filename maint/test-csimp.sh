@@ -105,7 +105,7 @@ abbrev Small := Int
 #   label_row: the line of the label
 #   synced_rows: the rows of the blocks after a sync with other functions
 #   called, called_code: the state of a function that calls generated code, and the code of check
-#   typed <base|offset>: the functions of the specs of $typed, and a constant off the specs
+#   typed <base|offset|negative>: the functions of the specs of $typed, and a constant off the specs
 #   typed_proofs: the proofs of these functions, of which Lean's coercions prove those of other types than the specs
 #   typed_program: prints a line for each of $typed
 base_range='range 1152921504606846978 9007199254740992 1'
@@ -289,6 +289,7 @@ PY
         typed() {
             local d='' equal='!='
             [[ $1 != offset ]] || d=' + 1000' equal='=='
+            [[ $1 != negative ]] || d=' - 1000'
             block types '' "$typed" >src/app/types.py
             cat >>src/app/types.py <<PY
 
@@ -520,6 +521,7 @@ TS
         typed() {
             local d=''
             [[ $1 != offset ]] || d=' + 1000n'
+            [[ $1 != negative ]] || d=' - 1000n'
             block types typesBlock 'import type { Nat } from "leanfran/schema"
 import { model } from "leanfran/verify"
 import * as types from "./_lean/types.ts"
@@ -543,7 +545,7 @@ export function optional(x: bigint): bigint | undefined {
 }
 
 export function counted(xs: readonly bigint[]): number {
-  return xs.length${d:+ + 1000}
+  return xs.length${d%n}
 }
 
 export function small(x: bigint): bigint {
@@ -750,6 +752,7 @@ CLJ
         typed() {
             local d='' present='some?'
             [[ $1 != offset ]] || d=' 1000' present='nil?'
+            [[ $1 != negative ]] || d=' -1000'
             {
                 printf '(ns app.types\n  (:require [leanfran.core :as lean] [leanfran.typed :as lt]))\n'
                 block types "$typed"
@@ -1083,11 +1086,108 @@ fn main() {
     println!("label {} {}", other::label(1), other::labels(1));
 }
 RS
-            cargo run -q
+            cargo run -q --bin app
         }
         models() {
             cargo test -q --lib --no-run
             { cargo test -q --lib 2>/dev/null || true; } | sed -n 's/^\(app::.*: mismatch\) (seed.*/\1/p'
+        }
+        # A natural number is no Rust value: tests/verify/test.sh has the function of an alias.
+        typed='open Aeneas Aeneas.Std app
+
+instance : Coe types.Meters Std.U32 := ⟨(·.value)⟩
+
+instance : Coe Std.U32 types.Meters := ⟨fun x => ⟨x⟩⟩
+
+@[noinline] def wrapped (x : Std.U32) : Std.U32 := x
+
+def wrapped_of (x : Std.U32) : Std.U32 := wrapped x
+
+@[noinline] def unwrapped (x : Std.U32) : Std.U32 := x
+
+def unwrapped_of (x : Std.U32) : Std.U32 := unwrapped x
+
+abbrev Small := Std.U32
+
+@[noinline] def small (x : Small) : Small := ⟨x.bv + BitVec.ofNat _ 1⟩'
+        typed_base='wrapped 5
+unwrapped 5
+small 6'
+        typed_moved='wrapped 5
+unwrapped 5
+small 1006'
+        typed() {
+            local d='' value=x
+            [[ $1 != offset ]] || d='.wrapping_add(1000)' value='x.wrapping_add(1000)'
+            grep -q 'pub mod types' src/lib.rs || echo 'pub mod types;' >>src/lib.rs
+            block typed 'imports = ["Aeneas", "LeanRustGen.Model.app.Types"]' "$typed" >src/types.rs
+            cat >>src/types.rs <<RS
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Meters {
+    pub value: u32,
+}
+
+impl leanfran::spec::SpecArg for Meters {
+    type Spec = u32;
+    fn spec_arg(&self) -> u32 {
+        self.value
+    }
+}
+
+#[cfg(test)]
+fn meters() -> impl leanfran::check::proptest::strategy::Strategy<Value = Meters> {
+    use leanfran::check::proptest::prelude::*;
+    any::<u32>().prop_map(|value| Meters { value })
+}
+
+pub type Id = u32;
+
+#[leanfran::model(refines = typed::wrapped)]
+pub fn wrapped(x: u32) -> Meters {
+    Meters { value: $value }
+}
+
+#[leanfran::model(refines = typed::unwrapped, strategy = crate::types::meters)]
+pub fn unwrapped(x: Meters) -> u32 {
+    x.value$d
+}
+
+#[leanfran::model(refines = typed::small)]
+pub fn small(x: Id) -> Id {
+    x.wrapping_add(1)$d
+}
+RS
+        }
+        typed_proofs() {
+            cat >lean/Proofs/Types.lean <<'LEAN'
+import LeanRustGen.Obligation.app.types
+open Aeneas Aeneas.Std Result
+
+namespace app.types
+
+theorem wrapped.proof.refines : wrapped.obligation.refines := by
+  intro x
+  simp [wrapped, typed.wrapped, pure]
+
+theorem unwrapped.proof.refines : unwrapped.obligation.refines := fun _ => rfl
+theorem small.proof.refines : small.obligation.refines := fun _ => rfl
+
+end app.types
+LEAN
+        }
+        typed_program() {
+            mkdir -p src/bin
+            cat >src/bin/typed.rs <<'RS'
+use app::types::typed;
+
+fn main() {
+    println!("wrapped {}", typed::wrapped_of(5));
+    println!("unwrapped {}", typed::unwrapped_of(5));
+    println!("small {}", typed::small(5));
+}
+RS
+            cargo run -q --bin typed
         }
         rows() { [[ $1 == use ]] && printf app::uses::thrices || printf app::sums::spec; }
         function_rows() { echo "app::$1::$2"; }
@@ -1298,6 +1398,7 @@ LEAN
         typed() {
             local d='' absent='!=='
             [[ $1 != offset ]] || d=' + 1000' absent='==='
+            [[ $1 != negative ]] || d=' - 1000'
             block Types "$typed" >src/Types.php
             {
                 header
@@ -1783,10 +1884,17 @@ typed_run() {
     typed_program >out 2>err || fail 'the program of the types failed'
     [[ $(cat out) == "$1" ]] || fail "expected '$1' of the program of the types, $2"
 }
+sed -n '/"csimp"/,/\]/p' leanfran.lock >replaced
 for spec in whole wrapped unwrapped optional nested; do
-    if grep -Eq "\"spec\": \"[^\"]*[.«]$spec»?\"" leanfran.lock; then fail "the lock replaces $spec by a function of other types"; fi
+    if grep -Eq "\"spec\": \"[^\"]*[.«]$spec»?\"" replaced; then fail "the lock replaces $spec by a function of other types"; fi
 done
+grep -Eq '"spec": "[^"]*[.«]small»?"' replaced || fail 'the lock does not replace small'
 typed_run "$typed_base" 'after a check'
 typed offset
 typed_run "$typed_moved" 'with other functions'
+if [[ $typed_base == *counted* ]]; then
+    typed negative
+    if typed_program >out 2>err; then fail 'a negative number is a natural number'; fi
+    [[ $(tail -n 1 out) != counted* ]] || fail 'a negative number is a natural number'
+fi
 echo "test-csimp.sh: $lang passed"
