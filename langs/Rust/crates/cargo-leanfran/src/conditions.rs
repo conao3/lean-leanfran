@@ -471,6 +471,14 @@ impl Conditions {
         calls.find_map(|(_, name)| self.macro_reason(name, &mut BTreeSet::new()))
     }
 
+    /// Why leanfran does not see the code of the crate at `place`: it is not one of `src/**/*.rs`, and
+    /// not the code of a block.
+    pub fn elsewhere(&self, (path, _, _): &Place) -> Option<String> {
+        let block = path.contains("/out/leanfran/");
+        (!block && !path.starts_with("/rustc/") && self.file(path).is_none())
+            .then(|| format!("the code of the function is in {path}, which is not in src"))
+    }
+
     /// Why leanfran does not see the code at `source` that the call of a macro at `call` expands to.
     pub fn expansion(&self, (source, _, _): &Place, (call, _, _): &Place) -> Option<String> {
         let other = !source.starts_with("/rustc/") && self.file(source).is_none();

@@ -62,7 +62,7 @@ fn takes(_: Loud) -> u8 {
     1
 }
 
-/// leanfran_verify_test::refused::takes: the model does not run the Drop of leanfran_verify_test::refused::Loud
+/// the model does not run the Drop of leanfran_verify_test::refused::Loud
 #[leanfran::model(ensures(x = "any"))]
 pub fn argument(l: Loud) -> u8 {
     takes(l)

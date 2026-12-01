@@ -437,6 +437,14 @@ impl Translator<'_> {
                 "the crate has several methods of the type, the trait and the name of the function",
             ));
         }
+        let elsewhere = decl.source.as_ref().filter(|(file, _, _)| {
+            *file != f.file && !file.ends_with(&format!("/{}", f.file))
+        });
+        if let (Some((file, _, _)), None) = (elsewhere, &decl.expansion) {
+            return Err(f.error(format!(
+                "Charon finds the function of the name in {file}: rename one"
+            )));
+        }
         let reached = gen::reachable(&out.decls, &decl.lean);
         if let Some(d) = reached.iter().find(|d| gen::untranslated(d)) {
             return Err(f.error(self.reason(f, Some(d), out)));
@@ -487,6 +495,10 @@ impl Translator<'_> {
                 places()
                     .find_map(|p| out.conditions.reason(p))
                     .or_else(|| expansion.and_then(|(s, c)| out.conditions.expansion(s, c)))
+                    .or_else(|| {
+                        let own = d.source.as_ref().filter(|_| self.unit(d).is_some());
+                        out.conditions.elsewhere(own?)
+                    })
                     .or_else(|| gen::unfaithful(d, &written))
                     .or_else(|| {
                         let name = gen::captured(&out.named, d)?;
