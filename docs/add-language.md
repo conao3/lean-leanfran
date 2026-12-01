@@ -41,7 +41,7 @@ errors to the host source, generates and installs the files, and writes
   `"needs_models": true`, and may list the ids of the functions that it needs as `"functions"`:
   the block is stale when one of them changes, or any function without the list. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
-  functions. `sync` builds, generates and installs the blocks without `needs_models` first,
+  functions. A block that the package adds to those of the sources may have `"theorems": false`: `check` judges no theorems of it. `sync` builds, generates and installs the blocks without `needs_models` first,
   then runs `translate` and does the same with the others and with the blocks that use them;
   `blocks` has only the blocks of the first stage, and the lakefile must build them without
   the modules of the second stage. A `sync` that the language starts while it compiles or loads the project, with
@@ -61,7 +61,8 @@ Generated code can call a function of the language that proves to compute a spec
 `"csimp": [{"label", "spec", "extern"}]` with a function that may replace its spec: the obligation that must be
 `proved`, the Lean name of the spec, and the string of `@[extern]`, `<scheme>:<target>`. The generated code must be
 able to call the function, its arguments and result must convert in both directions, and a function with `requires`
-has none. `check` records those whose model runs no replaced spec in the lock, with the module of the spec, and
+has none. `Policy.replaces` of the backend's `Lean<X>/Cli.lean` can judge these conditions in Lean instead (Clojure does:
+the statement of the obligation and the type of the spec are exact there). `check` records those whose model runs no replaced spec in the lock, with the module of the spec, and
 `Leanfran/Embed/Csimp.lean` writes the modules `Lean<X>Csimp.<module of the spec>` (an `@[extern]` definition and an
 `rfl` `@[csimp]` theorem for each spec) for the functions that `status` prints as `proved`. `Batch.run` passes them as
 `--import`; the lakefile builds the library by default, and `languages` of `Leanfran/Config.lean` lists it. The

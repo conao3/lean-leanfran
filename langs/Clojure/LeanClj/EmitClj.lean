@@ -1,5 +1,6 @@
 import Lean
 import LeanClj.Sx
+import Leanfran.Csimp
 import Leanfran.Names
 
 /-! # leanfran: a Lean IR -> Clojure backend
@@ -13,6 +14,7 @@ branches are never taken on values that Clojure code may alias. -/
 
 open Lean Lean.IR
 open Leanfran (csimpTarget)
+open Leanfran.Csimp (reaches specDecls specName substDecl)
 
 namespace LeanClj
 
@@ -106,10 +108,6 @@ structure Ctx where
   /-- Join points with a single `jmp`, expanded at that site. -/
   inlineSet : Std.HashSet Nat := {}
   inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
-  /-- Externs to Clojure vars (`@[extern "clj:<ns>/<name>"]`): the var, and the
-      marshalling descriptors of each IR parameter (`none` when erased) and of
-      the result. -/
-  cljExterns : Std.HashMap Name (String × Array (Option Sx) × Sx) := {}
 
 abbrev EmitM := ReaderT Ctx (Except String)
 
@@ -122,19 +120,20 @@ def isRelevant (p : Param) : Bool := !p.ty.isErased && !p.ty.isVoid
 def externSymbol (env : Environment) (c : Name) : Option String :=
   getExternNameFor env `c c
 
-/-- The Clojure function an extern symbol calls: `clj:<ns>/<name>` calls the
-    var, and `clj&:<ns>/<name>` applies it to its last argument, the rest
-    arguments. -/
-def cljVar (sym : String) : Option String :=
-  if sym.startsWith "clj:" then some (String.ofList (sym.toList.drop 4))
-  else if sym.startsWith "clj&:" then some ("clojure.core/apply " ++ String.ofList (sym.toList.drop 5))
-  else none
+/-- The var of an extern `clj:<ns>/<name>`, or of an extern `clj&:<ns>/<name>`, which is applied to its last
+    argument, the rest arguments. -/
+structure CljVar where
+  ns : String
+  name : String
+  variadic : Bool
 
-/-- A call of a Clojure var on Lean runtime values: arguments go through
-    `to-clj` and the result through `from-clj`. -/
-def cljCall (var : String) (params : Array (Option Sx)) (result : Sx) (args : List Sx) : Sx :=
-  let xs := (params.toList.zip args).filterMap fun (d, a) => d.map fun desc => rtCall "to-clj" [desc, a]
-  rtCall "from-clj" [result, .list (.atom var :: xs)]
+def cljVar (sym : String) : Option CljVar := do
+  let (variadic, var) ← if let some var := sym.dropPrefix? "clj:" then some (false, var.toString)
+    else (sym.dropPrefix? "clj&:").map fun var => (true, var.toString)
+  let ns :: name := var.splitOn "/" | none
+  return {ns, name := "/".intercalate name, variadic}
+
+def cljVarOf (env : Environment) (c : Name) : Option CljVar := (externSymbol env c).bind cljVar
 
 def relevantArgs (ps : Array Param) (ys : Array Arg) : List Sx := Id.run do
   let mut acc := #[]
@@ -153,8 +152,7 @@ def emitFap (c : Name) (ys : Array Arg) : EmitM Sx := do
   let ctx ← read
   match ctx.decls[c]? with
   | some d@(.extern _ ps _ _) =>
-    if let some (var, params, result) := ctx.cljExterns[c]? then
-      return cljCall var params result (ys.toList.map argSx)
+    if (cljVarOf ctx.env c).isSome then return call (.atom (internalName c)) (ys.toList.map argSx)
     match externSymbol ctx.env c with
     | some sym => return rtCall sym (relevantArgs ps ys)
     | none => throw s!"extern without a C symbol: {d.name}"
@@ -180,14 +178,12 @@ def emitPap (c : Name) (ys : Array Arg) : EmitM Sx := do
   let ctx ← read
   match ctx.decls[c]? with
   | some (.extern _ ps _ _) =>
+    if (cljVarOf ctx.env c).isSome then
+      return rtCall "closure" [.atom (internalName c), .atom (toString ps.size), .vec (ys.toList.map argSx)]
     let xs := (List.range ps.size).map fun i => Sx.atom s!"a_{i}"
-    let body ← if let some (var, params, result) := ctx.cljExterns[c]? then
-        pure (cljCall var params result xs)
-      else
-        let some sym := externSymbol ctx.env c | throw s!"extern without a C symbol: {c}"
-        let rel := (xs.zip ps.toList).filterMap fun (x, p) => if isRelevant p then some x else none
-        pure (rtCall sym rel)
-    return rtCall "closure" [call (.atom "fn") [.vec xs, body], .atom (toString ps.size), .vec (ys.toList.map argSx)]
+    let some sym := externSymbol ctx.env c | throw s!"extern without a C symbol: {c}"
+    let rel := (xs.zip ps.toList).filterMap fun (x, p) => if isRelevant p then some x else none
+    return rtCall "closure" [call (.atom "fn") [.vec xs, rtCall sym rel], .atom (toString ps.size), .vec (ys.toList.map argSx)]
   | some d =>
     let fn := Sx.atom (internalName c)
     return rtCall "closure" [fn, .atom (toString d.params.size), .vec (ys.toList.map argSx)]
@@ -378,8 +374,8 @@ end
 
 def paramVec (ps : Array Param) : Sx := .vec (ps.toList.map fun p => .atom (varName p.x))
 
-def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.HashSet Name)
-    (cljExterns : Std.HashMap Name (String × Array (Option Sx) × Sx)) (d : Decl) : Except String (List Sx) := do
+def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.HashSet Name) (d : Decl) :
+    Except String (List Sx) := do
   let .fdecl f ps _ body _ := d | return []
   if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
   let loopMode := (tailTargets body).contains f
@@ -388,7 +384,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.Ha
   let inlBodies := jps.fold (fun m i (v, n) => if n == 1 then m.insert i v else m) {}
   let restartMode := loopMode &&
     jps.toList.any fun (i, (v, _)) => !inlineSet.contains i && hasRecur f inlBodies v
-  let ctx : Ctx := { env, decls, tcSet, self := f, selfParams := ps, loopMode, restartMode, inlineSet, cljExterns }
+  let ctx : Ctx := { env, decls, tcSet, self := f, selfParams := ps, loopMode, restartMode, inlineSet }
   let b ← (emitBody body).run ctx
   let loopVec := Sx.vec (ps.toList.flatMap fun p => [.atom (varName p.x), .atom (varName p.x)])
   let b := if restartMode then
@@ -422,7 +418,8 @@ partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
   | .ret _ | .jmp .. | .unreachable => acc
   | b => bodyCallees b.body acc
 
-def collect (env : Environment) (roots : Array Name) : Except String (Array Decl) := do
+def collect (env : Environment) (roots : Array Name) (subst : Std.HashMap Name Name := {}) :
+    Except String (Array Decl) := do
   let mut seen : Std.HashSet Name := {}
   let mut out : Array Decl := #[]
   let mut stack := roots.reverse
@@ -431,7 +428,7 @@ def collect (env : Environment) (roots : Array Name) : Except String (Array Decl
     stack := stack.pop
     if seen.contains n then continue
     seen := seen.insert n
-    let some d := findEnvDecl env n | throw s!"no IR for {n} (is it noncomputable?)"
+    let some d := (findEnvDecl env n).map (substDecl subst) | throw s!"no IR for {n} (is it noncomputable?)"
     out := out.push d
     if let .fdecl _ _ _ b _ := d then
       for c in (bodyCallees b #[]).reverse do
@@ -465,6 +462,13 @@ inductive Desc where
   | io (d : Desc)
   deriving Inhabited
 
+/-- Whether a value may hold a `Char`. -/
+def Desc.chars : Desc → Bool
+  | .kw k => k == "char"
+  | .list d | .array d | .option d | .field1 _ d | .set d | .io d => d.chars
+  | .prod a b | .map a b => a.chars || b.chars
+  | .ref _ => true
+
 partial def Desc.toSx : Desc → Sx
   | .kw k => .atom s!":{k}"
   | .list d => .vec [.atom ":list", d.toSx]
@@ -481,6 +485,8 @@ structure MarshalState where
   /-- Registered named types (structures, enums) in registration order. -/
   types : Array (String × Sx) := #[]
   seen : Std.HashSet String := {}
+  /-- The fields of the structures and the constructors. -/
+  fields : Array Desc := #[]
 
 abbrev MarshalM := StateRefT MarshalState MetaM
 
@@ -550,6 +556,8 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
             else kebab (n.toString (escape := false))
           let name := Sx.atom s!":{fname}"
           let d := descs[i]!.toSx
+          unless layout.fieldInfo[i] matches .erased | .void do
+            modify fun s => { s with fields := s.fields.push descs[i]! }
           match layout.fieldInfo[i] with
           | .object j _ => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
           | .usize j => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
@@ -573,6 +581,8 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
     for h : i in [0:layout.fieldInfo.size] do
       let name := Sx.atom s!":{kebab (fieldNames[i]!.toString (escape := false))}"
       let d := fieldDescs[i]!.toSx
+      unless layout.fieldInfo[i] matches .erased | .void do
+        modify fun s => { s with fields := s.fields.push fieldDescs[i]! }
       match layout.fieldInfo[i] with
       | .object j _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
       | .usize j => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
@@ -621,22 +631,68 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
       return { params, result := if io? then .io d else d }
     return { params, result := ← descOf body }
 
-/-- The public function `name`, which runs `target`. A target that is an
-    extern to a Clojure var is called with the Clojure arguments as they are. -/
-def emitPublic (strip : Name) (name target : Name) (module : String) (ps : Array Param) (sig : PublicSig)
-    (cljExterns : Std.HashMap Name (String × Array (Option Sx) × Sx)) : Sx :=
-  let pub := Sx.atom ("^{:lean/name " ++ quoteString (toString name) ++ " :lean/module " ++ quoteString module ++ "} " ++ publicName strip name)
+/-- A function on Clojure values that runs the internal function of `target`. -/
+def emitPublic (head : Sx) (decls : Std.HashMap Name Decl) (target : Name) (sig : PublicSig) (kind : String := "defn") : Sx :=
   let argNames := (sig.params.toList.zipIdx).filterMap fun (d, i) => d.map fun _ => Sx.atom s!"a{i}"
-  match cljExterns[target]? with
-  | some (var, _, _) => .list [.atom "clojure.core/defn", pub, .vec argNames, .list (.atom var :: argNames)]
-  | none =>
-    let callArgs := (sig.params.toList.zipIdx).map fun (d, i) =>
-      match d with
-      | some desc => rtCall "from-clj" [desc.toSx, .atom s!"a{i}"]
-      | none => .atom "nil"
-    let inner := if ps.isEmpty then call (.atom "force") [.atom (internalName target)]
-      else .list (.atom (internalName target) :: callArgs)
-    .list [.atom "clojure.core/defn", pub, .vec argNames, rtCall "to-clj" [sig.result.toSx, inner]]
+  let callArgs := (sig.params.toList.zipIdx).map fun (d, i) =>
+    match d with
+    | some desc => rtCall "from-clj" [desc.toSx, .atom s!"a{i}"]
+    | none => .atom "nil"
+  let inner := if decls[target]?.any isConst then call (.atom "force") [.atom (internalName target)]
+    else .list (.atom (internalName target) :: callArgs)
+  .list [.atom s!"clojure.core/{kind}", head, .vec argNames, rtCall "to-clj" [sig.result.toSx, inner]]
+
+def specVar (strip name : Name) : String := "lean-spec--" ++ publicName strip name
+
+/-- The internal function of the extern `f` to the Clojure function `var`: it calls `var` on Clojure values, and
+    `body?`, the Lean function that `var` replaces, when there is no such function or an argument is a `Char`
+    that is no Clojure character. -/
+def emitBridge (decls : Std.HashMap Name Decl) (f : Name) (ps : Array Param) (var : CljVar) (sig : PublicSig)
+    (body? : Option Name) : Except String Sx := do
+  if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
+  let quoted (s : String) := Sx.list [.atom "quote", .atom s]
+  let fn := Sx.atom "f__"
+  let params := sig.params.toList.zip (ps.toList.map fun p => Sx.atom (varName p.x))
+  let args := params.filterMap fun (d, x) => d.map fun d => rtCall "to-clj" [d.toSx, x]
+  let host := rtCall "from-clj" [sig.result.toSx,
+    .list (if var.variadic then .atom "clojure.core/apply" :: fn :: args else fn :: args)]
+  let find (runtime : String) := rtCall runtime [quoted var.ns, quoted var.name]
+  let body ← match body? with
+    | none => pure host
+    | some body =>
+      let some d := decls[body]? | throw s!"function was not collected: {body}"
+      let lean := if isConst d then call (.atom "force") [.atom (internalName body)]
+        else call (.atom (internalName body)) (ps.toList.map fun p => .atom (varName p.x))
+      let checks := params.filterMap fun (d, x) =>
+        d.bind fun d => if d.chars then some (rtCall "clj-chars?" [d.toSx, x]) else none
+      let cond := if checks.isEmpty then fn else .list (.atom "clojure.core/and" :: fn :: checks)
+      pure (.list [.atom "if", cond, host, lean])
+  return .list [.atom "clojure.core/defn-", .atom (internalName f), paramVec ps,
+    withBindings #[(fn, find (if body?.isSome then "clj-var" else "clj-function"))] body]
+
+/-- Whether every value comes back from Clojure as it is: a hash map and a hash set do not keep the order of the
+    Lean value, and other types have no Clojure values. The fields of a `ref` are those of `MarshalState`. -/
+def Desc.roundTrips : Desc → Bool
+  | .kw k => k != "raw"
+  | .list d | .array d | .option d | .field1 _ d => d.roundTrips
+  | .prod a b => a.roundTrips && b.roundTrips
+  | .ref _ => true
+  | .map .. | .set _ | .io _ => false
+
+open Meta in
+/-- Whether a Clojure function that satisfies the obligation `statement`, `∀ xs, model xs = spec xs`, can replace
+    `spec`: the parameters of the two are the same, and their values come back from Clojure as they are. -/
+def replaces (statement spec : Name) : MetaM Bool := do
+  let some info := (← getEnv).find? statement | return false
+  let some value := info.value? | return false
+  let some d := findEnvDecl (← getEnv) spec | return false
+  let same ← forallTelescope value fun xs body => do
+    let some (_, _, rhs) := body.consumeMData.eq? | return false
+    let rhs := rhs.consumeMData
+    return rhs.isAppOf spec && rhs.getAppArgs == xs
+  unless same do return false
+  let (sig, st) ← (publicSig spec d.params).run {}
+  return (sig.params.filterMap id).all (·.roundTrips) && sig.result.roundTrips && st.fields.all (·.roundTrips)
 
 /-! ## Rendering -/
 
@@ -649,60 +705,90 @@ structure Output where
   functions : Array Name
   externs : Array String
 
+/-- The specifications that Clojure functions replace, with the externs to the functions. -/
+def replacements (env : Environment) : Std.HashMap Name Name := Id.run do
+  let mut found := {}
+  for scheme in ["clj", "clj&"] do
+    for (spec, target) in Leanfran.Csimp.replacements env scheme do
+      let arity (c : Name) := (findEnvDecl env c).map (·.params.size)
+      if (cljVarOf env target).isSome && (arity spec).isSome && arity spec == arity target then
+        found := found.insert spec target
+  return found
+
 def generate (roots : Array Name) (strip : Name) : MetaM Output := do
   let env ← getEnv
-  let targets := roots.map (csimpTarget env)
-  let decls ← match collect env (roots ++ targets) with
+  let subst := replacements env
+  -- The Lean functions of the externs, which the compiler has put into the code that it compiled after a `@[csimp]` lemma.
+  let bodies : Std.HashMap Name Name := subst.fold (init := {}) fun m spec target =>
+    m.alter target fun
+      | some other => some (if Name.lt other spec then other else spec)
+      | none => some spec
+  let leanTargets := roots.map fun r =>
+    let t := csimpTarget env r
+    if (cljVarOf env t).isSome then r else t
+  let targets := (roots.zip leanTargets).map fun (r, t) => subst.getD r (subst.getD t t)
+  let collected (roots : Array Name) (subst : Std.HashMap Name Name) : MetaM (Array Decl) :=
+    match collect env roots subst with
     | .ok ds => pure ds
     | .error e => throwError e
+  let replaced ← collected targets subst
+  let bridged := replaced.filterMap fun d => (bodies[d.name]?).map fun body => (d.name, body)
+  let original ← if bridged.isEmpty then pure #[] else collected (leanTargets ++ bridged.map (·.2)) bodies
+  let specs := reaches original subst
+  let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
+  let decls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
+    specDecls original specs
   let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
   let tcSet := tailCycleMembers decls
   let mut externs : Array String := #[]
-  let mut cljNss : Array String := #[]
   for d in decls do
     if let .extern f .. := d then
       match externSymbol env f with
-      | some s =>
-        match cljVar s with
-        | some v =>
-          let ns := ((v.splitOn " ").getLast!.splitOn "/").head!
-          unless cljNss.contains ns do cljNss := cljNss.push ns
-        | none => unless externs.contains s do externs := externs.push s
+      | some s => unless (cljVar s).isSome || externs.contains s do externs := externs.push s
       | none => throwError "extern without a C symbol: {f}"
-  let ((cljExterns, pubForms), st) ← (do
-      let mut cljExterns : Std.HashMap Name (String × Array (Option Sx) × Sx) := {}
+  let (bridges, pubForms, types) ← (do
+      let mut bridges : Std.HashMap Name Sx := {}
       for d in decls do
         if let .extern f ps .. := d then
-          if let some v := (externSymbol env f).bind cljVar then
-            let sig ← publicSig f ps
-            cljExterns := cljExterns.insert f (v, sig.params.map (·.map Desc.toSx), sig.result.toSx)
+          if let some var := cljVarOf env f then
+            let body? := (bridged.find? (·.1 == f)).map fun (_, body) =>
+              if specs.contains body then specName body else body
+            match emitBridge declMap f ps var (← publicSig f ps) body? with
+            | .ok sx => bridges := bridges.insert f sx
+            | .error e => throwError e
       let mut acc := #[]
-      for (r, t) in roots.zip targets do
-        let some d := declMap[r]? | throwError "unknown root {r}"
+      for ((r, lean), t) in (roots.zip leanTargets).zip targets do
+        let some d := findEnvDecl env r | throwError "unknown root {r}"
         let sig ← publicSig r d.params
-        acc := acc.push (emitPublic strip r t (moduleOf env r) d.params sig cljExterns)
-      return (cljExterns, acc) : MarshalM _).run {}
+        let hasSpec := subst.contains r || specs.contains lean
+        if hasSpec then
+          let body := if specs.contains lean then specName lean else lean
+          acc := acc.push (emitPublic (.atom (specVar strip r)) declMap body sig "defn-")
+        let spec := if hasSpec then s!" :lean/spec {specVar strip r}" else ""
+        acc := acc.push (emitPublic (.atom ("^{:lean/name " ++ quoteString (toString r) ++ spec ++ " :lean/module " ++
+          quoteString (moduleOf env r) ++ "} " ++ publicName strip r)) declMap t sig)
+      return (bridges, acc, (← get).types) : MarshalM _).run' {}
   let mut body : Array Sx := #[]
   let mut names : Array Sx := #[]
   for d in decls do
-    if let .fdecl f ps .. := d then
+    match d with
+    | .fdecl f ps .. =>
       names := names.push (.atom (internalName f))
       if tcSet.contains f && !ps.isEmpty then names := names.push (.atom (coreName f))
+    | .extern f .. => if bridges.contains f then names := names.push (.atom (internalName f))
   for d in decls.reverse do
-    match emitDecl env declMap tcSet cljExterns d with
+    if let some bridge := bridges[d.name]? then body := body.push bridge
+    match emitDecl env declMap tcSet d with
     | .ok fs => body := body ++ fs.toArray
     | .error e => throwError e
-  let quoted (ns : String) := Sx.list [.atom "quote", .atom ns]
   let header : Array Sx := #[
     rtCall "check-symbols!" [.vec (externs.toList.map fun s => .atom (quoteString s))]] ++
-    cljNss.map (fun ns => .list [.atom "clojure.core/when-not", .list [.atom "clojure.core/find-ns", quoted ns],
-      .list [.atom "clojure.core/require", quoted ns]]) ++
-    st.types.map (fun (k, sx) => rtCall "register-type!" [.atom (quoteString k), sx]) ++
+    types.map (fun (k, sx) => rtCall "register-type!" [.atom (quoteString k), sx]) ++
     (if names.isEmpty then #[] else #[.list (.atom "declare" :: names.toList)])
   return {
     forms := header ++ body ++ pubForms
     publics := roots.map fun r => (r, publicName strip r)
-    functions := decls.filterMap fun
+    functions := replaced.filterMap fun
       | .fdecl (f := f) .. => some f
       | .extern .. => none
     externs }

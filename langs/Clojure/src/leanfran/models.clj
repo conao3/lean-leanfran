@@ -173,6 +173,20 @@
             [(id-of v)])))
 
 
+(defn- csimp
+  "The specification of the function `v` that generated code replaces by `v` when
+  the proof holds."
+  [v]
+  (let [{:keys [marks arities] :as sig} (sig-of v)
+        {:keys [refines requires]} marks
+        {:keys [rest]} (types/binder-parts (:binders (first arities)))]
+    (if (and refines (nil? requires))
+      [{"label" "refines"
+        "spec" (:name (translate/spec sig refines))
+        "extern" (translate/extern-name sig rest)}]
+      [])))
+
+
 (defn- check-component-module
   "The module of the models of `component` that `leanfran.typed/check` runs."
   [component]
@@ -332,5 +346,6 @@
                           (contains? ids id) (assoc "model" (str (translate/lean-namespace "LeanCljModel" (:ns (sig-of v)))
                                                                  "." (dsl/ident (:name (sig-of v))))
                                                     "dependencies" (vec (sort (filter by-id (map id-of (calls v))))))
+                          (get-in of-obligations [id :module]) (assoc "csimp" (csimp v))
                           (and error (seq labels)) (assoc "error" error))))
      "blocked" (vec (sort (blocked late expanded stopped fail)))}))

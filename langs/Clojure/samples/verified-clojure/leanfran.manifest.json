@@ -11,12 +11,14 @@
           "name": "verified.sort/leanfran.typed",
           "source": "src/verified/sort.clj",
           "hash": "e04eb10307de6f3026355d55ca4ff6c596b5459fe549e4eef07a4424429698b0",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
           "files": ["src/verified/sort/_lean/leanfran.typed.clj"]
         },
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
           "hash": "1b38b8ec7d71fd1af431769aee94b3b1ab0d162dc11f929303758badcc75e46d",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
           "files": ["src/verified/sort/_lean/proofs.clj"]
         },
         {
@@ -28,13 +30,15 @@
         {
           "name": "verified.sum/leanfran.typed",
           "source": "src/verified/sum.clj",
-          "hash": "605ec76a52773a56e38a6b471f2e044670ce542edb5bda5a08d6fc277ec9a16b",
+          "hash": "4d60621b8e019b38018fd5b961858f4ba1450670d41103f834599d405720d532",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
           "files": ["src/verified/sum/_lean/leanfran.typed.clj"]
         },
         {
           "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "d7043ca3a7272397f11ae9f2186a3c62c5913bc38821bb39e827f241c7a09268",
+          "hash": "3293a0464f0a5b9fb7cd1defab511b7a4b2e539b11c0d9a5275869488b6d065f",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
           "files": ["src/verified/sum/_lean/spec.clj"]
         }
       ],

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|go>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|go>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|go>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|go>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -66,12 +66,16 @@ def labels (name : String) : String := label name ++ label name'
 #   program: prints a line for each call of a generated function
 #   models: prints the functions that the random tests find different from their specs
 #   rows <block>: the name of a block in the rows of status
-#   names: the functions of the block spec, in the order of status
-#   others: the rows of the other obligations of the functions
+#   function_rows <file> <function>: the name of the function of a spec in the rows of status
+#   model_rows: the blocks of the models of functions in the rows of status
+#   labels <function>: the labels of the function of a spec
 #   base_range, moved_range: the line of the range, with the functions off their specs, empty without one
-names='firstOr norm succ sumTo'
+#   called, called_code: the state of a function that calls generated code, and the code of check
 base_range='range 1152921504606846978 9007199254740992 1'
-others() { printf '%s [returns_nat]\n' "$(function_rows sums sumTo)"; }
+labels() { echo refines; }
+model_rows() { :; }
+called=unextracted
+called_code=1
 case $lang in
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
@@ -234,9 +238,12 @@ PY
             local name=${2/sumTo/sum_to}
             printf 'app.%s:%s' "$1" "${name/firstOr/first_or}"
         }
+        labels() {
+            echo refines
+            [[ $1 != sumTo ]] || echo returns_nat
+        }
         ;;
     typescript)
-        moved_range='range 1152921504606846978 9007199254740992 1'
         printf '{"name": "app", "type": "module", "dependencies": {"leanfran": "*"}}\n' >package.json
         mkdir -p src node_modules
         ln -s "$root/langs/TypeScript" node_modules/leanfran
@@ -377,6 +384,172 @@ TS
         }
         rows() { printf 'src/%s.ts:%s' "${1/spec/sums}" "$1"; }
         function_rows() { printf 'src/%s.ts:%s' "$1" "$2"; }
+        labels() {
+            echo refines
+            [[ $1 != sumTo ]] || echo returns_nat
+        }
+        moved_range='range 1152921504606846978 9007199254740992 1'
+        ;;
+    clojure)
+        cat >deps.edn <<EDN
+{:paths ["src"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.7"}
+        io.github.conao3/leanfran {:local/root "$root/langs/Clojure"}}}
+EDN
+        mkdir -p src/app
+        block() {
+            printf '\n(lean/deflean %s%s\n  "%s")\n' "$1" "${3:-}" "${2//\"/\\\"}"
+        }
+        functions() {
+            local d='' sum=0 total='total'
+            [[ $1 != offset ]] || d=' 1000' sum=1000
+            [[ $1 != late ]] || total='(if (> n 100) (inc total) total)'
+            {
+                printf '(ns app.sums\n  (:require [leanfran.core :as lean] [leanfran.typed :as lt]))\n'
+                block spec "$sums"
+                cat <<CLJ
+
+(lt/defn sum-all
+  {:refines sum-to}
+  [n Nat]
+  Nat
+  (let [total (reduce (fn [acc i] (+ acc i)) $sum (range (inc n)))]
+    $total))
+
+(lt/defn first-of
+  {:refines first-or}
+  [xs (List Int) d Int]
+  Int
+  (+ (or (first xs) d)${d:- 0}))
+
+(lt/defn norm-of
+  {:refines norm}
+  [p Point]
+  Int
+  (+ (:x p) (:y p)${d:- 0}))
+
+(lt/defn add-one
+  {:refines succ}
+  [x Int]
+  Int
+  (+ x 1${d:- 0}))
+CLJ
+            } >src/app/sums.clj
+            {
+                printf '(ns app.use\n  (:require [app.sums] [leanfran.core :as lean]))\n'
+                block use "$uses" ' {:uses [app.sums/spec]}'
+            } >src/app/use.clj
+            {
+                printf '(ns app.other\n  (:require [leanfran.core :as lean]))\n'
+                block other "$other"
+            } >src/app/other.clj
+            cat >src/app/impl.clj <<'CLJ'
+(ns app.impl
+  (:require [app.other :as other] [leanfran.typed :as lt]))
+
+(lt/defn label-of
+  {:refines other/label}
+  [name String]
+  String
+  (str "<" name ">"))
+CLJ
+        }
+        moved_range='range 1152921504606847978 9007199254741992 1001'
+        called=proved
+        called_code=0
+        calling() {
+            cat >>src/app/sums.clj <<'CLJ'
+
+(lt/defn calls-of
+  {:refines calls}
+  [n Nat]
+  Nat
+  (inc (twice n)))
+CLJ
+            cat >>lean/Proofs/Sums.lean <<'LEAN'
+
+theorem LeanCljModel.App.Sums.callsOf.proof.refines : LeanCljModel.App.Sums.callsOf.obligation.refines := fun _ => rfl
+LEAN
+        }
+        proofs() {
+            cat >lean/Proofs/Sums.lean <<'LEAN'
+import LeanCljModel.App.Sums
+import LeanCljModel.App.Impl
+
+open LeanCljEmbed.App.Sums (Spec.two_mul_sumTo)
+
+namespace LeanCljModel.App.Sums
+
+theorem two_mul_foldl (n : Nat) : 2 * (List.range (n + 1)).foldl (· + ·) 0 = n * (n + 1) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.foldl_append]
+    simp only [List.foldl_cons, List.foldl_nil, Nat.mul_add, ih, Nat.add_mul]
+    omega
+
+theorem sumAll.proof.refines : sumAll.obligation.refines := by
+  intro n
+  simp only [sumAll, clj_simp]
+  have := two_mul_foldl n
+  have := Spec.two_mul_sumTo n
+  omega
+
+theorem firstOf.proof.refines : firstOf.obligation.refines := by
+  intro xs d
+  cases xs <;> simp [firstOf, LeanCljEmbed.App.Sums.Spec.firstOr, clj_simp]
+
+theorem normOf.proof.refines : normOf.obligation.refines := by
+  intro p
+  simp [normOf, LeanCljEmbed.App.Sums.Spec.norm, clj_simp]
+
+theorem addOne.proof.refines : addOne.obligation.refines := by
+  intro x
+  simp [addOne, LeanCljEmbed.App.Sums.Spec.succ, clj_simp]
+
+end LeanCljModel.App.Sums
+
+theorem LeanCljModel.App.Impl.labelOf.proof.refines : LeanCljModel.App.Impl.labelOf.obligation.refines := by
+  intro name
+  simp [LeanCljModel.App.Impl.labelOf, LeanCljEmbed.App.Other.Other.label, clj_simp]
+LEAN
+        }
+        program() {
+            cat >program.clj <<'CLJ'
+(require '[app.sums :as spec] '[app.use :as use] '[app.other :as other])
+
+(println "sumTo" (spec/sum-to 10) (spec/twice 10) (use/thrice 10))
+(println "firstOr" (spec/first-or '(7 8) 3) (spec/first-twice () 3))
+(println "norm" (spec/norm {:x 1 :y 2}) (spec/norm-twice {:x 1 :y 2}))
+(println "succ" (spec/succ 41) (spec/succ-twice 40))
+(println "range" (spec/succ (inc (bit-shift-left 1 60))) (spec/succ (dec (bit-shift-left 1 53)))
+         (spec/first-or '(1) (inc (bit-shift-left 1 60))))
+(println "label" (other/label "a") (other/labels "a"))
+CLJ
+            clojure -M program.clj
+        }
+        models() {
+            cat >models.clj <<'CLJ'
+(require '[app.sums :as sums] '[app.impl :as impl] '[clojure.string :as str] '[leanfran.typed :as lt])
+
+(doseq [f [#'sums/sum-all #'sums/first-of #'sums/norm-of #'sums/add-one #'impl/label-of]]
+  (when-let [message (:message (lt/check f))]
+    (println (str/replace (first (str/split-lines message)) #" \(seed.*" ""))))
+CLJ
+            clojure -M models.clj
+        }
+        rows() { printf 'app.%s/%s' "${1/spec/sums}" "$1"; }
+        model_rows() { printf 'app.%s/leanfran.typed\n' impl sums; }
+        function_rows() {
+            case $2 in
+                sumTo) echo app.sums/sum-all ;;
+                firstOr) echo app.sums/first-of ;;
+                norm) echo app.sums/norm-of ;;
+                succ) echo app.sums/add-one ;;
+                calls) echo app.sums/calls-of ;;
+                label) echo app.impl/label-of ;;
+            esac
+        }
         ;;
     go)
         printf 'module example.com/app\n\ngo 1.26\n\nrequire github.com/conao3/leanfran-go v0.15.0\n\nreplace github.com/conao3/leanfran-go => %s\n\ntool github.com/conao3/leanfran-go/cmd/leanfran-go\n' \
@@ -551,13 +724,13 @@ GO
         models() {
             go test -count=1 ./... >models.txt || true
             if grep -Eq 'cannot|build failed' models.txt; then return 1; fi
-            sed -nE 's/^ *leanfran_model_test.go:[0-9]+: (.* mismatch) \(seed.*/\1/p' models.txt | sort
+            sed -nE 's/^ *leanfran_model_test.go:[0-9]+: (.* mismatch) \(seed.*/\1/p' models.txt
         }
         base_range='' moved_range=''
-        others() { :; }
-        names='FirstOrHost NormHost SuccHost SumToHost'
         rows() { printf 'example.com/app/%s' "${1/spec/sums}"; }
-        function_rows() { printf 'example.com/app/%s.%s' "$1" "$(sed 's/^label$/LabelHost/; s/^calls$/CallsHost/' <<<"$2")"; }
+        function_rows() {
+            printf 'example.com/app/%s.%sHost' "$1" "$(tr '[:lower:]' '[:upper:]' <<<"${2:0:1}")${2:1}"
+        }
         ;;
     *)
         echo "$usage" >&2
@@ -572,13 +745,25 @@ run() {
 
 mismatches() {
     models >out 2>err || fail 'the random tests failed'
-    [[ $(sed 's/ *$//' out | LC_ALL=C sort) == "$(LC_ALL=C sort <<<"$1")" ]] || fail "expected '$1' of the random tests, $2"
+    [[ $(sed 's/ *$//' out) == "$1" ]] || fail "expected '$1' of the random tests, $2"
 }
 
 # The rows of status that are not `proved`.
 stale() {
     expect "$1" status
-    [[ $(grep -v ': proved$' out || true) == "$(sed '/^$/d' <<<"$2")" ]] || fail "expected the rows '$2' of status, $3"
+    [[ $(grep -v ': proved$' out || true) == "$2" ]] || fail "expected the rows '$2' of status, $3"
+}
+
+# The rows of the functions of the specs and their labels.
+function_labels() {
+    local f label
+    for f in "$@"; do
+        for label in $(labels "$f"); do echo "$(function_rows sums "$f") [$label]: stale"; done
+    done | LC_ALL=C sort
+}
+
+block_rows() {
+    { rows spec; echo; rows use; echo; model_rows; } | LC_ALL=C sort | sed 's/$/: stale/'
 }
 
 base="sumTo 55 110 165
@@ -593,7 +778,6 @@ norm 1003 2006
 succ 1042 2042
 ${moved_range:+$moved_range
 }label <a> <a><a>"
-sum=$(for f in $names; do case $f in sumTo | SumToHost) echo "$f" ;; esac; done)
 
 functions base
 proofs
@@ -609,11 +793,9 @@ expect 0 check --require proved
 
 functions offset
 run "$moved" 'with other functions'
-mismatches "$(for f in $names; do echo "$(function_rows sums "$f") [refines]: mismatch"; done)" 'with other functions'
-sums_rows="$(for f in $names; do echo "$(function_rows sums "$f") [refines]: stale"; done
-others | sed 's/$/: stale/')"
-stale 1 "$(rows spec): stale
-$(rows use): stale
+mismatches "$(for f in sumTo firstOr norm succ; do echo "$(function_rows sums $f) [refines]: mismatch"; done)" 'with other functions'
+sums_rows=$(function_labels sumTo firstOr norm succ)
+stale 1 "$(block_rows)
 $sums_rows" 'with other functions'
 expect 0 sync
 run "$base" 'after a sync with other functions'
@@ -626,15 +808,13 @@ functions offset
 run "$moved" 'with the functions of the lock'
 
 functions late
-mismatches "$(function_rows sums "$sum") [refines]: mismatch" 'with a function that is wrong above 100'
-stale 1 "$(rows spec): stale
-$(rows use): stale
-$(function_rows sums "$sum") [refines]: stale
-$(others | sed 's/$/: stale/')" 'with a function that is wrong above 100'
+mismatches "$(function_rows sums sumTo) [refines]: mismatch" 'with a function that is wrong above 100'
+stale 1 "$(block_rows)
+$(function_labels sumTo)" 'with a function that is wrong above 100'
 
 functions base
 expect 0 check --require proved
-sed -i.bak '/[Ll]abel[A-Za-z]*\.proof\.refines/,$ s/^  simp.*/  sorry/' lean/Proofs/Sums.lean
+sed -i.bak '/[Ll]abel[A-Za-z]*.proof.refines/,$ s/^  simp.*/  sorry/' lean/Proofs/Sums.lean
 rm lean/Proofs/Sums.lean.bak
 expect 0 sync
 functions offset
@@ -650,9 +830,9 @@ proofs
 calling
 code=0
 "$leanfran" --lang "$lang" check >out 2>err || code=$?
-[[ $code == 1 ]] || fail "check of a function that calls generated code: status $code"
-grep -Fxq "$(function_rows sums calls) [refines]: unextracted" out || fail 'the row of a function that calls generated code'
-if grep -q '"spec": "[^"]*\.calls"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
+[[ $code == "$called_code" ]] || fail "check of a function that calls generated code: status $code"
+grep -Fxq "$(function_rows sums calls) [refines]: $called" out || fail 'the row of a function that calls generated code'
+if grep -Eq '"spec": "[^"]*\.calls"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
 functions offset
 run "$moved" 'with a function that calls generated code'
 echo "test-csimp.sh: $lang passed"

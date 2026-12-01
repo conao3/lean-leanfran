@@ -4,7 +4,7 @@
                                   "lean_mk_empty_array_with_capacity" "lean_nat_dec_eq"
                                   "lean_array_to_list" "lean_nat_sub" "lean_array_push"
                                   "lean_int_sub" "lean_nat_add" "lean_nat_dec_le" "lean_string_data"
-                                  "lean_nat_dec_lt"])
+                                  "lean_uint32_to_nat" "lean_nat_dec_lt"])
 
 (leanfran.runtime/register-type! "LeanCljEmbed.Leanfran.PropertyTest.Specs.Account"
                                  {:kind :struct
@@ -50,8 +50,12 @@
          lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ce7fa89e477b15666
          lean--LeanCljCheck-Leanfran-PropertyTest-spoiled
          lean--Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-spoiled-spec_0
-         lean--List-lengthTR-_redArg
-         lean--List-lengthTRAux-_redArg
+         lean--List-mapTR-loop-_at_-Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-spoiled-spec_0-spec_0
+         lean--List-reverse-_redArg
+         lean--List-reverseAux-_redArg
+         lean--Clj-units
+         lean--List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2
+         lean--List-foldr-_at_-List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2-spec_2
          lean--LeanCljCheck-Leanfran-PropertyTest-spoiled-_closed_0
          lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-cfe675879438a8fa6
          lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ca05e88c14ea71da3
@@ -60,7 +64,26 @@
          lean--LeanCljCheck-Leanfran-PropertyTest-zeroThrows-_closed_1
          lean--LeanCljCheck-Leanfran-PropertyTest-zeroThrows-_closed_2
          lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-c6654ba4d28d30c99
-         lean--LeanCljCheck-Leanfran-PropertyTest-restArgs)
+         lean--LeanCljCheck-Leanfran-PropertyTest-restArgs
+         lean--List-lengthTR-_redArg
+         lean--List-lengthTRAux-_redArg)
+
+(clojure.core/defn- lean--List-lengthTRAux-_redArg
+                    [x_1 x_2]
+                    (loop [x_1 x_1
+                           x_2 x_2]
+                      (case (leanfran.runtime/tag x_1)
+                        0 x_2
+                        1
+                          (let [x_3 (leanfran.runtime/proj x_1 1)
+                                x_4 1
+                                x_5 (leanfran.runtime/lean_nat_add x_2 x_4)]
+                            (recur x_3 x_5))
+                        (leanfran.runtime/unreachable))))
+
+(clojure.core/defn- lean--List-lengthTR-_redArg
+                    [x_1]
+                    (let [x_2 0] (lean--List-lengthTRAux-_redArg x_1 x_2)))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-PropertyTest-restArgs
                     [x_1 x_2]
@@ -105,27 +128,87 @@
 (def ^:private lean--LeanCljCheck-Leanfran-PropertyTest-spoiled-_closed_0
   (delay (let [x_1 ""] x_1)))
 
-(clojure.core/defn- lean--List-lengthTRAux-_redArg
+(clojure.core/defn- lean--List-foldr-_at_-List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2-spec_2
+                    [x_1 x_2]
+                    (case (leanfran.runtime/tag x_2)
+                      0 x_1
+                      1
+                        (let [x_3 (leanfran.runtime/proj x_2 0)
+                              x_4 (leanfran.runtime/proj x_2 1)
+                              x_5 (lean--List-foldr-_at_-List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2-spec_2 x_1
+                                                                                                                            x_4)]
+                          (leanfran.runtime/lean_nat_add x_3 x_5))
+                      (leanfran.runtime/unreachable)))
+
+(clojure.core/defn- lean--List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2
+                    [x_1]
+                    (let [x_2 0]
+                      (lean--List-foldr-_at_-List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2-spec_2 x_2
+                                                                                                                x_1)))
+
+(clojure.core/defn- lean--Clj-units
+                    [x_1]
+                    (let [x_2 (leanfran.runtime/lean_uint32_to_nat x_1)
+                          x_3 65536
+                          x_4 (leanfran.runtime/lean_nat_dec_lt x_2 x_3)]
+                      (case (long x_4)
+                        0 (let [x_5 2] x_5)
+                        1 (let [x_6 1] x_6)
+                        (leanfran.runtime/unreachable))))
+
+(clojure.core/defn- lean--List-reverseAux-_redArg
                     [x_1 x_2]
                     (loop [x_1 x_1
                            x_2 x_2]
-                      (case (leanfran.runtime/tag x_1)
-                        0 x_2
-                        1
-                          (let [x_3 (leanfran.runtime/proj x_1 1)
-                                x_4 1
-                                x_5 (leanfran.runtime/lean_nat_add x_2 x_4)]
-                            (recur x_3 x_5))
-                        (leanfran.runtime/unreachable))))
+                      (let [r__ (case (leanfran.runtime/tag x_1)
+                                  0 x_2
+                                  1
+                                    (let [x_3 (leanfran.runtime/proj x_1 0)
+                                          x_4 (leanfran.runtime/proj x_1 1)]
+                                      (letfn [(block_5 [x_6 x_7] (letfn [(block_8 [x_9] (leanfran.runtime/restart x_4 x_9))] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_2) (block_8 x_6)) 1 (let [x_11 (leanfran.runtime/ctor 1 2 0 x_3 x_2)] (block_8 x_11)) (leanfran.runtime/unreachable))))]
+                                        (let [x_12 1]
+                                          (case (long x_12)
+                                            0 (block_5 x_1 x_12)
+                                            1 (block_5 nil x_12)
+                                            (leanfran.runtime/unreachable)))))
+                                  (leanfran.runtime/unreachable))]
+                        (if (leanfran.runtime/restart? r__)
+                            (recur (leanfran.runtime/restart-arg r__ 0)
+                                   (leanfran.runtime/restart-arg r__ 1))
+                            r__))))
 
-(clojure.core/defn- lean--List-lengthTR-_redArg
+(clojure.core/defn- lean--List-reverse-_redArg
                     [x_1]
-                    (let [x_2 0] (lean--List-lengthTRAux-_redArg x_1 x_2)))
+                    (let [x_2 0] (lean--List-reverseAux-_redArg x_1 x_2)))
+
+(clojure.core/defn- lean--List-mapTR-loop-_at_-Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-spoiled-spec_0-spec_0
+                    [x_1 x_2]
+                    (loop [x_1 x_1
+                           x_2 x_2]
+                      (let [r__ (case (leanfran.runtime/tag x_1)
+                                  0 (lean--List-reverse-_redArg x_2)
+                                  1
+                                    (let [x_4 (leanfran.runtime/proj x_1 0)
+                                          x_5 (leanfran.runtime/proj x_1 1)]
+                                      (letfn [(block_6 [x_7 x_8] (let [x_9 x_4 x_10 (lean--Clj-units x_9)] (letfn [(block_11 [x_12] (leanfran.runtime/restart x_5 x_12))] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_2) (leanfran.runtime/set-obj! x_7 0 x_10) (block_11 x_7)) 1 (let [x_14 (leanfran.runtime/ctor 1 2 0 x_10 x_2)] (block_11 x_14)) (leanfran.runtime/unreachable)))))]
+                                        (let [x_15 1]
+                                          (case (long x_15)
+                                            0 (block_6 x_1 x_15)
+                                            1 (block_6 nil x_15)
+                                            (leanfran.runtime/unreachable)))))
+                                  (leanfran.runtime/unreachable))]
+                        (if (leanfran.runtime/restart? r__)
+                            (recur (leanfran.runtime/restart-arg r__ 0)
+                                   (leanfran.runtime/restart-arg r__ 1))
+                            r__))))
 
 (clojure.core/defn- lean--Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-spoiled-spec_0
                     [x_1]
-                    (let [x_2 (leanfran.runtime/lean_string_data x_1)]
-                      (lean--List-lengthTR-_redArg x_2)))
+                    (let [x_2 (leanfran.runtime/lean_string_data x_1)
+                          x_3 0
+                          x_4 (lean--List-mapTR-loop-_at_-Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-spoiled-spec_0-spec_0 x_2
+                                                                                                                                  x_3)]
+                      (lean--List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2 x_4)))
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-PropertyTest-spoiled
                     [x_1]
