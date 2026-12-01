@@ -136,6 +136,26 @@ def lowBits (n : Nat) : UInt32 := n.toUInt32
 def useLowBits (n : UInt32) : UInt32 := lowBits (n.toNat + 2 ^ 32)
 def optOr (o : Option UInt32) : UInt32 := o.getD 3
 def useOptOr (n : UInt32) : UInt32 := if n == 0 then optOr none else n
+instance : Coe Wrap UInt8 := ⟨(·.value)⟩
+@[noinline] def wrapOf (x : UInt8) : Wrap := ⟨x⟩
+def useWrapOf (x : UInt8) : UInt8 := (wrapOf x).value
+abbrev Small := UInt32
+abbrev Spot := Point
+@[noinline] def small (x : Small) : Small := x + 3
+@[noinline] def spotX (p : Spot) : Int32 := p.x
+@[noinline] def sizeUp (n : USize) : USize := n
+def Hidden := UInt32
+def Hidden.ofUInt32 (x : UInt32) : Hidden := x
+@[noinline] def hiddenUp (x : Hidden) : UInt32 := id (α := UInt32) x + 3
+def useHiddenUp (x : UInt32) : UInt32 := hiddenUp (.ofUInt32 x)
+namespace Own
+structure Point where
+  px : Int32
+  py : Int32
+end Own
+instance : Coe Point Own.Point := ⟨fun p => ⟨p.x, p.y⟩⟩
+@[noinline] def ownX (p : Own.Point) : Int32 := p.px
+def useOwnX (p : Point) : Int32 := ownX ⟨p.x, p.y⟩
 */
 #include "rich.h"
 
@@ -281,3 +301,25 @@ uint32_t low_bits(uint32_t n) { return MOVE(n); }
 
 LF_MODEL("refines=optOr")
 uint32_t opt_or(uint32_t n) { return MOVE(n); }
+
+LF_MODEL("refines=wrapOf")
+uint8_t wrap_of(uint8_t x) { return MOVE(x); }
+
+typedef uint32_t small_t;
+
+LF_MODEL("refines=small")
+uint32_t small(small_t x) { return MOVE(x + 3); }
+
+typedef rich_point spot;
+
+LF_MODEL("refines=spotX")
+int32_t spot_x(spot p) { return MOVE(p.x); }
+
+LF_MODEL("refines=sizeUp")
+size_t size_up(size_t n) { return MOVE(n); }
+
+LF_MODEL("refines=hiddenUp")
+uint32_t hidden_up(uint32_t x) { return MOVE(x + 3); }
+
+LF_MODEL("refines=ownX")
+int32_t own_x(rich_point p) { return MOVE(p.x); }

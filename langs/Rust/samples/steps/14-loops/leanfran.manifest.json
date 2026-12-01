@@ -17,9 +17,9 @@
         {
           "name": "step_14_loops::spec::sums",
           "source": "src/lib.rs",
-          "hash": "5c198acf71f66eb35912dc6c1439be3867614f2052cb4585151f3d0ca63b3e3c",
+          "hash": "4b97a5c40c102fa6d611b7536c1815fc986328c42dbcb59dc562ea9b61bd3338",
           "support": "3f5ffcbc952ca03852e4c483cb26abdaca7013abb76d0cc8062786122e9264fb",
-          "files": [".leanfran/rust/cache/5c198acf71f66eb35912dc6c1439be3867614f2052cb4585151f3d0ca63b3e3c.rs"]
+          "files": [".leanfran/rust/cache/4b97a5c40c102fa6d611b7536c1815fc986328c42dbcb59dc562ea9b61bd3338.rs"]
         }
       ],
       "files": []

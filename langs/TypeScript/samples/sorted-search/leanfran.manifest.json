@@ -10,7 +10,7 @@
         {
           "name": "src/search.ts:spec",
           "source": "src/search.ts",
-          "hash": "1269c8f8a80517e99e46170d2d4b2b984a824eff927b443d8b027c0d40c8e7a1",
+          "hash": "7d323a01434b7a6fadcdc1e907eb48b8f7b968500c7fb614b66867231954e735",
           "files": ["src/_lean/search.ts", "src/_lean/search__spec.ts"]
         }
       ],

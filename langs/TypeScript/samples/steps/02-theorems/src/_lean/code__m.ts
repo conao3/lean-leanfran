@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "m", module: "src/code.ts", fnv: "d21cb269ea8576f5", url: import.meta.url })
+L.registerBlock({ name: "m", module: "src/code.ts", fnv: "024efd73b479b15c", url: import.meta.url })
 
 function l_LeanTsEmbed_code_m_sumTo(x_1: Obj): Obj {
   const x_2: Obj = 0n

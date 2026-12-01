@@ -10,13 +10,13 @@
         {
           "name": "inventory.core/leanfran.typed",
           "source": "src/inventory/core.clj",
-          "hash": "79954c112c1d794628ee3810daf3e55afaa9c041dc40316fc5ac39bb3e823d13",
+          "hash": "873a9b109bd87b6ff42252b02de83f0998501628848961fd87931f737100c081",
           "files": ["src/inventory/core/_lean/leanfran.typed.clj"]
         },
         {
           "name": "inventory.core/proofs",
           "source": "src/inventory/core.clj",
-          "hash": "4fbf8331503ebee41043e729c76c837cc3e05d040d235cc24db4dd893fad579a",
+          "hash": "d5f5c0b7d1902efc1d5d11216f3eb8c1415bdf5ca0c5b1135c3b712542fc4c5e",
           "files": ["src/inventory/core/_lean/proofs.clj"]
         }
       ],

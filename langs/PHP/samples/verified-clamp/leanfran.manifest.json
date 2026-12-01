@@ -10,7 +10,7 @@
         {
           "name": "App\\Calc",
           "source": "src/Calc.php",
-          "hash": "4aee262528a787b0784104f65d23973faa83d119d11fe1bf396868b509bbcac9",
+          "hash": "3ce2d3bc568505dedba3d3a8cd25b5c2085548627ea227d48c47fa8d00fbb3b8",
           "files": ["src/Calc/Functions.php", "src/Calc/Internal/LeanCalc.php"]
         }
       ],

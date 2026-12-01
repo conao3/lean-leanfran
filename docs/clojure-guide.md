@@ -419,8 +419,10 @@ character, runs them too. An exception of the Clojure function reaches the calle
   `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler changed.
   Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use the
   specification, and `leanfran.typed/check` compares the function with the Lean body.
-- A function replaces nothing when its obligation states only a part of the specification, which takes other types, type
-  parameters, or parameters with default values, when a parameter or the result holds a `Clj.Map`, a `Clj.Set` or a type
+- A function replaces its specification when its types are those of the specification, up to `abbrev`; a result `Int` of
+  a `Nat` specification is the same number. Lean coerces the arguments and the result of other types: a function of `Nat`
+  can prove a specification of `Int` and does not replace it. It replaces nothing when the specification has type
+  parameters or parameters with default values, when a parameter or the result holds a `Clj.Map`, a `Clj.Set` or a type
   [without a Clojure value](#types), and when it runs a function of a block whose specification another function, or the
   function itself, refines. Of several functions with one specification, the first by id replaces it.
 - The lemmas are in `LeanCljCsimp/` of the workspace (`@[extern "clj:demo.core/sum-to-fast"]` and an `rfl` `@[csimp]`
