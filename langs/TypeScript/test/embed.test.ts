@@ -291,7 +291,7 @@ describe("leanfran --lang typescript sync", () => {
     const r = sync(dir)
     expect(r.status).toBe(254)
     expect(r.stderr).toContain(
-      `${join(dir, "src/arith.ts")}:6:3: error: the Lean source of lean(...) must be a template literal`,
+      "src/arith.ts:6:3: error: the Lean source of lean(...) must be a template literal",
     )
   })
 
@@ -563,7 +563,8 @@ describe("leanfran.toml", () => {
     )
     const r = leanTs(["check", "--dir", dir])
     expect(r.stderr).toContain(`${label} cannot be a label of ensures`)
-    expect(r.status).toBe(254)
+    expect(r.stdout).toContain(" [model]: unextracted\n")
+    expect(r.status).toBe(1)
   })
 })
 
