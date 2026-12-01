@@ -4,6 +4,7 @@ import Leanfran.Embed.Host
 import Leanfran.Embed.Batch
 import Leanfran.Embed.Project
 import Leanfran.Embed.Workspace
+import Leanfran.Embed.Models
 import Leanfran.Embed.Diagnostics
 import Leanfran.Embed.Manifest
 import Leanfran.Embed.Lock

@@ -148,7 +148,7 @@ def writeModels (backend : Backend) (ctx : Context) (translation : Translation) 
     if ← (ctx.workspace / path).pathExists then IO.FS.removeFile (ctx.workspace / path)
     removeArtifacts ctx (modelPath backend path)
   for m in modules do
-    discard <| writeChanged (ctx.workspace / m.path) m.text
+    discard <| writeChanged (ctx.workspace / m.path) m.source
   discard <| writeChanged (modelsRecord ctx) (toJson current).compress
 
 private def noCache : String := "MATHLIB_NO_CACHE_ON_UPDATE"

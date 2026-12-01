@@ -44,6 +44,7 @@ check-verify: build
 	../../maint/C/test-csimp.sh
 	../../maint/C/test-types.sh
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c
+	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran c
 	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran c
 
 check-random: build

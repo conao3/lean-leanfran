@@ -101,10 +101,18 @@ fn generated_module(file: &Path) -> Option<String> {
     Some(rest.trim_end_matches(". DO NOT EDIT.").to_string())
 }
 
+/// A part of a Lean module, and the ids of the functions that need it.
+struct Part {
+    text: String,
+    functions: Vec<String>,
+}
+
 /// A Lean module of the output.
 struct Module {
     name: String,
     text: String,
+    parts: Vec<Part>,
+    tail: String,
     /// The ids of the functions that the module is for.
     functions: Vec<String>,
 }
@@ -114,15 +122,24 @@ impl Module {
         Module {
             name,
             text,
+            parts: Vec::new(),
+            tail: String::new(),
             functions,
         }
     }
 
     fn json(&self) -> Value {
+        let parts: Vec<Value> = self
+            .parts
+            .iter()
+            .map(|p| json!({ "text": p.text, "functions": p.functions }))
+            .collect();
         json!({
             "module": self.name,
             "path": leanfran_build::syntax::normalize_path(&gen::module_path(&self.name)),
             "text": self.text,
+            "parts": parts,
+            "tail": self.tail,
             "functions": self.functions,
         })
     }
@@ -138,6 +155,37 @@ struct Aeneas {
     errors: Vec<AeneasError>,
     /// The blocks without code whose callers Charon did not compile.
     without: BTreeSet<String>,
+}
+
+impl Aeneas {
+    /// The output for a crate without functions.
+    fn empty() -> Self {
+        Aeneas {
+            files: BTreeMap::new(),
+            decls: Vec::new(),
+            externals: Vec::new(),
+            errors: Vec::new(),
+            without: BTreeSet::new(),
+        }
+    }
+
+    /// The error that stopped Aeneas in the middle of the declaration `d`.
+    fn stopped(&self, d: &AeneasDecl) -> Option<&AeneasError> {
+        let (file, start, end) = d.source.as_ref()?;
+        self.errors.iter().find(|e| {
+            matches!(&e.source, Some((f, at)) if f == file && start <= at && at <= end)
+                && !gen::untranslated(d)
+        })
+    }
+}
+
+/// What a run of Charon and Aeneas found.
+enum Run {
+    Translated(Aeneas),
+    /// The functions, by their `rust`, that stop it, and why.
+    Stopped(BTreeMap<String, String>),
+    /// It stopped, and no function is known to be the reason.
+    Failed(Error),
 }
 
 /// Translates a crate.
@@ -230,8 +278,13 @@ impl Translator<'_> {
         names(if early.is_empty() { &missing } else { &early })
     }
 
-    /// Runs Charon; the blocks without code whose callers it did not compile.
-    fn charon(&self, llbc: &Path) -> Result<BTreeSet<String>, Error> {
+    /// Runs Charon for `models`; the blocks without code whose callers it did not compile, or the
+    /// functions that it does not find.
+    fn charon(
+        &self,
+        llbc: &Path,
+        models: &[&ModelFn],
+    ) -> Result<Result<BTreeSet<String>, BTreeMap<String, String>>, Error> {
         let items = &self.c.items;
         let charon = tool("CHARON", "charon");
         let mut version = Command::new(&charon);
@@ -245,7 +298,7 @@ impl Translator<'_> {
         let mut cmd = Command::new(charon);
         cmd.args(["cargo", "--preset=aeneas"])
             .arg(format!("--dest-file={}", llbc.display()));
-        for f in &items.models {
+        for f in models {
             cmd.arg("--start-from").arg(self.start_from(f));
         }
         for o in &items.opaque {
@@ -264,15 +317,27 @@ impl Translator<'_> {
         message(format!(
             "charon cargo --preset=aeneas ({}: {} functions, {} opaque)",
             self.c.ident,
-            items.models.len(),
+            models.len(),
             items.opaque.len()
         ));
         let (out, text) = output(&mut cmd, "charon")?;
         if out.status.success() {
-            return Ok(BTreeSet::new());
+            return Ok(Ok(BTreeSet::new()));
+        }
+        let unknown: BTreeMap<String, String> = models
+            .iter()
+            .filter(|f| text.contains(&format!("item path `{}`", self.start_from(f))))
+            .map(|f| {
+                let reason = "Charon does not find the function in the compiled crate";
+                (f.rust.clone(), reason.to_string())
+            })
+            .collect();
+        if !unknown.is_empty() {
+            return Ok(Err(unknown));
         }
         let missing = self.missing();
         if missing.is_empty() {
+            let text = gen::located_errors(&text, |file| self.shown(file));
             return Err(Error::content("charon cargo failed").with_output(text));
         }
         cmd.arg("--message-format=json");
@@ -282,17 +347,33 @@ impl Translator<'_> {
             let lines = String::from_utf8_lossy(&out.stdout).into_owned();
             Ok((!out.status.success()).then_some(lines))
         })?;
-        Ok(self.next())
+        Ok(Ok(self.next()))
     }
 
-    fn aeneas(&self) -> Result<Aeneas, Error> {
+    /// The path, relative to the root, of a file of a diagnostic of rustc.
+    fn shown(&self, file: &str) -> String {
+        if self.root.join(file).is_file() || !self.c.dir.join(file).is_file() {
+            file.to_string()
+        } else {
+            format!("{}{file}", self.c.prefix)
+        }
+    }
+
+    /// Runs Charon and Aeneas for `models` and the opaque functions.
+    fn run(&self, models: &[&ModelFn]) -> Result<Run, Error> {
         let ident = &self.c.ident;
         if self.dir.exists() {
             fs::remove_dir_all(&self.dir)?;
         }
         fs::create_dir_all(&self.dir)?;
+        if models.is_empty() && self.c.items.opaque.is_empty() {
+            return Ok(Run::Translated(Aeneas::empty()));
+        }
         let llbc = self.dir.join(format!("{ident}.llbc"));
-        let without = self.charon(&llbc)?;
+        let without = match self.charon(&llbc, models)? {
+            Ok(without) => without,
+            Err(unknown) => return Ok(Run::Stopped(unknown)),
+        };
         message(format!("aeneas -backend lean ({ident})"));
         let sub = format!("LeanRustGen/Model/{ident}");
         let mut cmd = Command::new(tool("AENEAS", "aeneas"));
@@ -314,18 +395,95 @@ impl Translator<'_> {
             }
         }
         if files.is_empty() || (!out.status.success() && errors.is_empty()) {
-            return Err(Error::content("aeneas failed").with_output(text));
+            return Ok(Run::Failed(
+                Error::content("aeneas failed").with_output(text),
+            ));
         }
         let parse = |name: &str| gen::parse_aeneas(files.get(name).map_or("", String::as_str));
         let mut decls = parse("Funs");
         decls.extend(parse("Types"));
-        Ok(Aeneas {
+        let out = Aeneas {
             decls,
             externals: parse("FunsExternal_Template"),
             errors,
             files,
             without,
+        };
+        if !out.decls.iter().any(|d| out.stopped(d).is_some()) {
+            let unreported =
+                !out.errors.is_empty() && models.iter().all(|f| self.decl(f, &out).is_ok());
+            return Ok(if unreported {
+                Run::Failed(Error::content("aeneas reported errors").with_output(text))
+            } else {
+                Run::Translated(out)
+            });
+        }
+        let stopped: BTreeMap<String, String> = models
+            .iter()
+            .filter_map(|f| {
+                let root = out.decls.iter().find(|d| self.is(d, f))?;
+                let reached = gen::reachable(&out.decls, &root.lean).into_iter();
+                let own = std::iter::once(root);
+                let (d, e) = own
+                    .chain(reached)
+                    .find_map(|d| out.stopped(d).map(|e| (d, e)))?;
+                Some((f.rust.clone(), self.cannot(f, Some(d), Some(e))))
+            })
+            .collect();
+        Ok(if stopped.is_empty() {
+            Run::Failed(Error::content("aeneas reported errors").with_output(text))
+        } else {
+            Run::Stopped(stopped)
         })
+    }
+
+    /// The functions of `models` that stop Charon or Aeneas also without the others.
+    fn failing(&self, models: &[&ModelFn]) -> Result<BTreeMap<String, String>, Error> {
+        let found = match self.run(models)? {
+            Run::Translated(_) => BTreeMap::new(),
+            Run::Stopped(found) => found,
+            Run::Failed(e) if models.len() == 1 => {
+                let text = e.to_string();
+                let reason = text.lines().find(|l| !l.trim().is_empty());
+                let reason = reason.unwrap_or("Aeneas stopped").trim().to_string();
+                BTreeMap::from([(models[0].rust.clone(), reason)])
+            }
+            Run::Failed(_) => {
+                let (a, b) = models.split_at(models.len() / 2);
+                let mut found = self.failing(a)?;
+                found.extend(self.failing(b)?);
+                found
+            }
+        };
+        Ok(found)
+    }
+
+    /// The output of Aeneas for the functions that it can translate together, and why the others
+    /// are not among them.
+    fn aeneas(&self) -> Result<(Aeneas, BTreeMap<String, String>), Error> {
+        let mut failed = BTreeMap::new();
+        loop {
+            let models = self.c.items.models.iter();
+            let models: Vec<&ModelFn> = models.filter(|f| !failed.contains_key(&f.rust)).collect();
+            match self.run(&models)? {
+                Run::Translated(out) => return Ok((out, failed)),
+                Run::Stopped(found) => failed.extend(found),
+                Run::Failed(e) => {
+                    if models.is_empty() || !matches!(self.run(&[])?, Run::Translated(_)) {
+                        return Err(e);
+                    }
+                    let found = self.failing(&models)?;
+                    if found.is_empty() {
+                        return Err(e);
+                    }
+                    failed.extend(found);
+                }
+            }
+        }
+    }
+
+    fn is(&self, d: &AeneasDecl, f: &ModelFn) -> bool {
+        d.loop_index.is_none() && self.unit(d).as_deref() == Some(f.rust.as_str())
     }
 
     fn unit(&self, d: &AeneasDecl) -> Option<String> {
@@ -334,14 +492,13 @@ impl Translator<'_> {
 
     /// The definition of `f`, when Aeneas translated it and what it calls.
     fn decl<'d>(&self, f: &ModelFn, out: &'d Aeneas) -> Result<&'d AeneasDecl, SourceError> {
-        let is = |d: &&AeneasDecl| self.unit(d).as_deref() == Some(f.rust.as_str());
         if !f.sig.generics.is_empty() && f.attr.instances.is_empty() {
             return Err(f.error(
                 "the function is generic: give the types of its tests with `instances = [..]`",
             ));
         }
-        let Some(decl) = out.decls.iter().find(|d| d.loop_index.is_none() && is(d)) else {
-            if out.externals.iter().any(|d| is(&d)) {
+        let Some(decl) = out.decls.iter().find(|d| self.is(d, f)) else {
+            if out.externals.iter().any(|d| self.is(d, f)) {
                 return Err(f.error("the function is modelled and opaque"));
             }
             return Err(f.error(self.reason(f, None, out)));
@@ -364,11 +521,22 @@ impl Translator<'_> {
             (Some((file, at)), None) => file.ends_with(&f.file) && at.0 >= f.line,
             _ => false,
         };
+        self.cannot(f, d, out.errors.iter().find(of))
+    }
+
+    /// The reason for the error `e` of the declaration `d` that `f` depends on.
+    fn cannot(&self, f: &ModelFn, d: Option<&AeneasDecl>, e: Option<&AeneasError>) -> String {
         let mut text = match d.and_then(|d| self.unit(d)) {
-            Some(unit) if unit != f.rust => format!("Aeneas cannot translate {}", self.c.id(&unit)),
+            Some(unit) if unit != f.rust => {
+                let id = self.c.id(&unit);
+                if self.c.items.models.iter().any(|m| m.rust == unit) {
+                    return format!("calls {id}, which is unextracted");
+                }
+                format!("Aeneas cannot translate {id}")
+            }
             _ => "Aeneas cannot translate the function".to_string(),
         };
-        if let Some(e) = out.errors.iter().find(of) {
+        if let Some(e) = e {
             let _ = write!(text, ": {}", e.message);
         }
         text
@@ -376,15 +544,16 @@ impl Translator<'_> {
 
     /// The modules of the model: the output of Aeneas, with the definitions of the project for what
     /// it does not translate.
-    fn model(&self, out: &Aeneas, ids: &[String]) -> Vec<Module> {
+    fn model(&self, out: &Aeneas) -> Vec<Module> {
         let ident = &self.c.ident;
+        let ids: Vec<String> = self
+            .c
+            .items
+            .models
+            .iter()
+            .map(|f| self.c.id(&f.rust))
+            .collect();
         let mut modules = Vec::new();
-        for (name, text) in &out.files {
-            if !name.ends_with("_Template") {
-                let module = format!("LeanRustGen.Model.{ident}.{name}");
-                modules.push(Module::new(module, text.clone(), ids.to_vec()));
-            }
-        }
         for (template, name, user) in gen::EXTERNALS {
             let module = format!("LeanRustGen.Model.{ident}.{name}");
             let text = match out.files.get(template) {
@@ -409,9 +578,52 @@ impl Translator<'_> {
             modules.push(Module::new(
                 module,
                 format!("{}{text}", gen::lean_header()),
-                ids.to_vec(),
+                ids.clone(),
             ));
         }
+        let needs: Vec<(String, BTreeSet<&str>)> = self
+            .c
+            .items
+            .models
+            .iter()
+            .filter_map(|f| {
+                let decl = out.decls.iter().find(|d| self.is(d, f))?;
+                let reached = gen::reachable(&out.decls, &decl.lean);
+                let names = reached.iter().map(|d| d.lean.as_str());
+                Some((self.c.id(&f.rust), names.collect()))
+            })
+            .collect();
+        for name in ["Types", "Funs"] {
+            let Some(text) = out.files.get(name) else {
+                continue;
+            };
+            let (header, parts, tail) = gen::parts(text);
+            let mut module = Module::new(
+                format!("LeanRustGen.Model.{ident}.{name}"),
+                header,
+                ids.clone(),
+            );
+            module.parts = parts
+                .into_iter()
+                .map(|text| {
+                    let decls = gen::parse_aeneas(&text);
+                    let functions = needs
+                        .iter()
+                        .filter(|(_, names)| decls.iter().any(|d| names.contains(d.lean.as_str())))
+                        .map(|(id, _)| id.clone())
+                        .collect();
+                    Part { text, functions }
+                })
+                .collect();
+            module.tail = tail;
+            modules.push(module);
+        }
+        let order = ["TypesExternal", "Types", "FunsExternal", "Funs"];
+        modules.sort_by_key(|m| {
+            order
+                .iter()
+                .position(|n| m.name.ends_with(&format!(".{n}")))
+        });
         modules
     }
 
@@ -841,30 +1053,30 @@ impl Translator<'_> {
     fn translation(&self) -> Result<Translation, Error> {
         let c = self.c;
         let ident = &c.ident;
-        let out = self.aeneas()?;
-        let ids: Vec<String> = c.items.models.iter().map(|f| c.id(&f.rust)).collect();
-        let mut modules = self.model(&out, &ids);
+        let (out, failed) = self.aeneas()?;
+        let mut modules = self.model(&out);
         let funs = gen::model_module(ident);
         let open = "open Aeneas Aeneas.Std Result\n";
         let funs_text = out.files.get("Funs").cloned().unwrap_or_default();
         let mut functions = Vec::new();
-        let mut aliases: BTreeMap<&[String], String> = BTreeMap::new();
-        let mut externs: BTreeMap<&[String], String> = BTreeMap::new();
-        let mut stated: BTreeMap<&[String], (BTreeSet<String>, String)> = BTreeMap::new();
-        let mut of_module: BTreeMap<&[String], Vec<String>> = BTreeMap::new();
+        let mut aliases: BTreeMap<&[String], Vec<Part>> = BTreeMap::new();
+        let mut externs: BTreeMap<&[String], Vec<Part>> = BTreeMap::new();
+        let mut stated: BTreeMap<&[String], (BTreeSet<String>, Vec<Part>)> = BTreeMap::new();
         let mut blocked = BTreeSet::new();
         let mut laws = false;
-        let mut reported = false;
         for f in &c.items.models {
             let id = c.id(&f.rust);
-            let result = self.decl(f, &out).and_then(|decl| {
+            let found = match failed.get(&f.rust) {
+                Some(reason) => Err(f.error(reason)),
+                None => self.decl(f, &out),
+            };
+            let result = found.and_then(|decl| {
                 let loops = gen::loop_aliases(f, &out.decls, &decl.lean)?;
                 Ok((decl, loops, self.obligations(f, decl, &funs_text)?))
             });
             let (decl, loops, obligations) = match result {
                 Ok(found) => found,
                 Err(e) => {
-                    reported = true;
                     functions.push(json!({ "id": id, "model": "", "error": c.error(&e) }));
                     continue;
                 }
@@ -882,47 +1094,59 @@ impl Translator<'_> {
                     "specs": obligations.specs.into_iter().map(|(_, s)| s).collect::<Vec<_>>(),
                 },
             }));
-            of_module.entry(&f.module).or_default().push(id);
-            for (labels, target) in loops {
-                let labels: Vec<String> = labels.iter().map(|l| gen::lean_ident(l)).collect();
-                let _ = writeln!(
-                    aliases.entry(&f.module).or_default(),
-                    "@[reducible] def {lean}.{} := @{ident}.{target}",
-                    labels.join(".")
-                );
+            let add = |parts: &mut Vec<Part>, text: String| {
+                let functions = vec![id.clone()];
+                parts.push(Part { text, functions });
+            };
+            if !loops.is_empty() {
+                let mut text = String::new();
+                for (labels, target) in loops {
+                    let labels: Vec<String> = labels.iter().map(|l| gen::lean_ident(l)).collect();
+                    let _ = writeln!(
+                        text,
+                        "@[reducible] def {lean}.{} := @{ident}.{target}",
+                        labels.join(".")
+                    );
+                }
+                add(aliases.entry(&f.module).or_default(), text);
             }
-            let text = externs.entry(&f.module).or_default();
+            let parts = externs.entry(&f.module).or_default();
             if f.sig.generics.is_empty() {
-                let _ = writeln!(
-                    text,
-                    "@[extern \"{}\"]\ndef {lean}.rs : type_of% @{lean} := @{lean}\n",
-                    self.rust_extern(f, &[])
+                let name = self.rust_extern(f, &[]);
+                add(
+                    parts,
+                    format!(
+                        "@[extern \"{name}\"]\ndef {lean}.rs : type_of% @{lean} := @{lean}\n\n"
+                    ),
                 );
             }
             let entry = stated.entry(&f.module).or_default();
             entry.0.extend(obligations.imports);
-            entry.1.push_str(&obligations.text);
+            add(&mut entry.1, obligations.text);
             laws |= obligations.laws;
             blocked.extend(obligations.pending);
-        }
-        if !out.errors.is_empty() && !reported {
-            let errors: Vec<&str> = out.errors.iter().map(|e| e.message.as_str()).collect();
-            return Err(Error::content("aeneas reported errors").with_output(errors.join("\n")));
         }
         if blocked.is_empty() {
             blocked = out.without;
         }
         let header = format!("{}import {funs}\n", gen::lean_header());
-        let mut of = |prefix: &str, module: &[String], text: String| {
-            let name = gen::module_of(prefix, ident, module);
-            let functions = of_module.get(module).cloned().unwrap_or_default();
-            modules.push(Module::new(name, text, functions));
-        };
-        for (module, text) in &aliases {
-            of("Alias", module, format!("{header}{open}\n{text}"));
+        let mut names = Vec::new();
+        for module in stated.keys() {
+            names.push(gen::module_of("Obligation", ident, module));
         }
-        for (module, text) in &externs {
-            of("Extern", module, format!("{header}{open}\n{text}"));
+        let mut of = |prefix: &str, module: &[String], head: String, parts: Vec<Part>| {
+            let name = gen::module_of(prefix, ident, module);
+            let functions = parts.iter().flat_map(|p| p.functions.clone()).collect();
+            let mut module = Module::new(name, head, functions);
+            module.parts = parts;
+            modules.push(module);
+        };
+        let aliased: BTreeSet<&[String]> = aliases.keys().copied().collect();
+        for (module, parts) in aliases {
+            of("Alias", module, format!("{header}{open}\n"), parts);
+        }
+        for (module, parts) in externs {
+            of("Extern", module, format!("{header}{open}\n"), parts);
         }
         let blocks: Vec<_> = c
             .blocks
@@ -933,16 +1157,15 @@ impl Translator<'_> {
                     .any(|i| i.starts_with("LeanRustGen.Obligation") || i.starts_with("Proofs"))
             })
             .collect();
-        let mut names = Vec::new();
-        for (module, (imports, text)) in &stated {
+        for (module, (imports, parts)) in stated {
             let mut head = header.clone();
-            if aliases.contains_key(module) {
+            if aliased.contains(module) {
                 let _ = writeln!(head, "import {}", gen::module_of("Alias", ident, module));
             }
             if laws {
                 let _ = writeln!(head, "import {}", gen::AENEAS_MODEL_MODULE);
             }
-            let mut all: BTreeSet<String> = imports.clone();
+            let mut all: BTreeSet<String> = imports;
             all.extend(blocks.iter().map(|b| b.lean_module(ident)));
             for i in &all {
                 let _ = writeln!(head, "import {i}");
@@ -955,8 +1178,7 @@ impl Translator<'_> {
                 let spaces: Vec<&str> = blocks.iter().map(|b| b.name.as_str()).collect();
                 let _ = writeln!(head, "open {}", spaces.join(" "));
             }
-            of("Obligation", module, format!("{head}\n{text}"));
-            names.push(gen::module_of("Obligation", ident, module));
+            of("Obligation", module, format!("{head}\n"), parts);
         }
         Ok(Translation {
             modules,

@@ -52,6 +52,8 @@ structure Variant where
 structure Problem where
   location : Location
   reason : String
+  /-- The function without a translation that the function calls. -/
+  callee? : Option String := none
   deriving Inhabited
 
 inductive ParamKind where
@@ -720,8 +722,9 @@ private partial def call (node : Node) : M Code := do
   let callee := stripCasts (← child node 0)
   let some (_, "FunctionDecl", name) := referenced callee | fail node "indirect call"
   let some fn := (← read).functions[name]?
-    | fail node (if (← read).defined.contains name then s!"call to unextracted function '{name}'"
-        else s!"call to '{name}', which has no definition in this file")
+    | if (← read).defined.contains name then
+        throw {location := node.location, reason := s!"calls {name}, which is unextracted", callee? := some name}
+      fail node s!"call to '{name}', which has no definition in this file"
   let outCall := (← get).outCall
   modify fun s => {s with outCall := false}
   if let .status .. := fn.result then

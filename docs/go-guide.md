@@ -402,11 +402,11 @@ leanfran --lang go status
 | `axioms` | The declaration depends on an axiom outside the allowed set. This includes tactics that add a native-computation axiom. |
 | `missing` | The expected proof declaration is absent. |
 | `mismatch` | The declaration's type differs from the obligation. |
-| `failed` | A proof file declaring the expected proof fails to build. |
-| `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location. |
+| `failed` | The proof or a declaration it uses has an error, or the kernel rejects one of them. |
+| `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location and one of the [reasons](generate-guide.md#functions-that-a-tool-rejects). |
 | `stale` | `status` needs a fresh lock after a change to the function, a Go declaration that it names (also through other declarations), the block of its specs or a block that it uses, a proof, `go.mod`, `go.sum`, the configuration, or the model library. |
 
-`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof build fails. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
+`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
 
 #### Functions that replace their specs
 

@@ -1,4 +1,5 @@
 import Leanfran.Embed.Workspace
+import Leanfran.Embed.Models
 import Leanfran.Embed.Install
 import Leanfran.Embed.Project
 import Leanfran.Embed.Batch
@@ -151,7 +152,7 @@ def translate (backend : Backend) (ctx : Context) (state : backend.State) (scan 
 private def modelFiles (scan : Scan) (translation : Translation) : Array WorkspaceFile :=
   translation.modules.filterMap fun m => do
     let f ← m.functions.findSome? fun id => scan.functions.find? (·.id == id)
-    return {path := m.path, text := m.text, origin := f.origin}
+    return {path := m.path, text := m.source, origin := f.origin}
 
 /-- The blocks of `blocked` and the late blocks that they use, unless all of `blocked` were generated before. -/
 private def unblocked (late : Array Block) (blocked generated : Array String) : Array Block := Id.run do
@@ -187,7 +188,12 @@ private def syncLate (backend : Backend) (ctx : Context) (state : backend.State)
       for f in translation.functions do
         if let some error := f.error then IO.eprintln (← Diagnostics.unextracted ctx.root f.id error)
       throw failure
-    done ← ExceptT.tryCatch (stage backend ctx state scan saved done blocks later (modelFiles scan translation)) report
+    let synced := done
+    let generate := stage backend ctx state scan saved synced blocks later (modelFiles scan translation)
+    done ← ExceptT.tryCatch generate fun failure => do
+      let divided := translation.modules.any (!·.parts.isEmpty)
+      let models ← if divided then Models.build backend ctx translation translation.modules else pure {}
+      if models.rejected.isEmpty then report failure else ExceptT.tryCatch generate report
     unless blocked do
       rounds := rounds + 1
       unless done.placed do return {done with translation? := some (scan, translation)}

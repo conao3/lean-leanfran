@@ -306,6 +306,60 @@ JSON
 JSON
 }
 
+# A part of a model module that Lean rejects, or that stops Lean, leaves the functions of the others.
+mkdir -p "$work/parts/fake" "$work/parts/lean/Proofs"
+cd "$work/parts"
+names=(boom caller fine good kept slow unused whole)
+functions='' entries='' comma='' at=0
+for f in "${names[@]}"; do
+    at=$((at + 1))
+    functions+="$comma{\"id\": \"$f\", \"labels\": [\"refines\"], \"hash\": \"h\", \"origin\": {\"file\": \"src/f.fake\", \"line\": $at, \"column\": 1}}"
+    dependencies=''
+    [[ $f != caller ]] || dependencies='"slow"'
+    entries+="$comma{\"id\": \"$f\", \"model\": \"FakeModel.$f\", \"dependencies\": [$dependencies]}"
+    comma=', '
+done
+write_scan a1 '' '' "$functions"
+cat >fake/translate.json <<JSON
+{"format": 1,
+ "modules": [
+  {"module": "FakeModel.Parts", "path": "FakeModel/Parts.lean", "text": "import FakeBlocks.Alpha\n\nnamespace FakeModel\n\n",
+   "parts": [{"text": "def good : Nat := alpha\n\n", "functions": ["good"]},
+    {"text": "def unused : Nat := missing\n\n", "functions": []},
+    {"text": "set_option maxHeartbeats 1 in\ndef slow : Nat := (List.range 100).foldl (· + ·) 0\n\n", "functions": ["caller", "slow"]},
+    {"text": "def caller : Nat := slow + good\n\n", "functions": ["caller"]}],
+   "tail": "end FakeModel\n", "functions": ["caller", "good", "slow"]},
+  {"module": "FakeModel.Stop", "path": "FakeModel/Stop.lean", "text": "import FakeModel.Parts\n\nnamespace FakeModel\n\n",
+   "parts": [{"text": "partial def boom (n : Nat) : Nat := boom (n + 1) + 1\n#eval boom 0\n\n", "functions": ["boom"]},
+    {"text": "def fine : Nat := good\n\n", "functions": ["fine"]},
+    {"text": "def callers : Nat := caller\n\n", "functions": ["caller"]},
+    {"text": "def unused : Nat := good\n\n", "functions": ["unused"]}],
+   "tail": "end FakeModel\n", "functions": ["boom", "caller", "fine", "unused"]},
+  {"module": "FakeModel.Whole", "path": "FakeModel/Whole.lean", "text": "namespace FakeModel\n\n",
+   "parts": [{"text": "def kept : Nat := 1\n\n", "functions": ["kept", "whole"]},
+    {"text": "partial def whole (n : Nat) : Nat := whole (n + kept) + 1\n#eval whole 0\n\n", "functions": ["whole"]}],
+   "tail": "end FakeModel\n", "functions": ["kept", "whole"]}],
+ "aggregates": [{"module": "FakeModel.All", "path": "FakeModel/All.lean", "text": "import FakeModel.Parts\nimport FakeModel.Stop\nimport FakeModel.Whole\n"}],
+ "functions": [$entries]}
+JSON
+printf 'import FakeModel.All\n\ntheorem fine_refines : FakeModel.fine = FakeModel.good := rfl\n' >lean/Proofs/Fine.lean
+expect 1 --lang fake-byte check
+[[ $(cat "$work/out") == "boom [refines]: unextracted
+caller [refines]: unextracted
+fine [refines]: proved
+good [refines]: proved
+kept [refines]: proved
+slow [refines]: unextracted
+unused [refines]: proved
+whole [refines]: unextracted" ]] || { cat "$work/out" "$work/err" >&2; fail 'the rows of parts that Lean rejects'; }
+line err 'src/f.fake:2:1: error: unextracted caller: calls slow, which is unextracted'
+grep -Eq '^src/f.fake:6:1: error: unextracted slow: Lean rejects the translation: \(deterministic\) timeout ' "$work/err" ||
+    { cat "$work/err" >&2; fail 'the reason of a timeout'; }
+grep -Eq '^src/f.fake:1:1: error: unextracted boom: Lean cannot check the translation: .' "$work/err" ||
+    { cat "$work/err" >&2; fail 'the reason of a translation that stops Lean'; }
+lacks err 'Proofs/Fine.lean:'
+cd "$project"
+
 mkdir -p "$work/two/fake" "$work/two/lean/Proofs"
 cd "$work/two"
 printf 'import FakeModel.A\n\ntheorem a_refines : True := trivial\n' >lean/Proofs/A.lean
@@ -1229,4 +1283,4 @@ for command in sync check; do
 done
 rm lean-toolchain
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, replacements of proved functions, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, parts of a model module that Lean rejects, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, replacements of proved functions, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
