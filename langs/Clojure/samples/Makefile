@@ -12,7 +12,8 @@ status:
 	for s in $(EMBEDDED); do $(LEANFRAN) status --dir $$s || exit 1; done
 
 .PHONY: verify
-verify: sync
+verify:
+	for s in $(EMBEDDED); do $(LEANFRAN) check --dir $$s || exit 1; done
 	$(MAKE) -C roman-numerals verify
 
 .PHONY: test

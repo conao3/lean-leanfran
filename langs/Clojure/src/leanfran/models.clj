@@ -196,6 +196,22 @@
       (assoc default "message" message))))
 
 
+(defn- blocked
+  "The blocks of `stopped` that Lean can check now: those that use no block of
+  `late` whose namespace did not get to it."
+  [late expanded stopped fail]
+  (let [by-module (into {} (map (juxt :module identity)) late)
+        uses (fn [m] (filter by-module (:imports (:options (by-module m)))))
+        unmet (fn [{:keys [module]}]
+                (first (remove #(or (expanded %) (stopped %)) (map (comp :name by-module) (closure uses [module])))))
+        blocks (filter #(stopped (:name %)) late)
+        ready (remove unmet blocks)]
+    (when (and (seq blocks) (empty? ready))
+      (let [{:keys [file line column name] :as b} (first blocks)]
+        (fail file line column (str "lean block " name " uses " (unmet b) ", whose namespace needs the code of " name))))
+    (map :name ready)))
+
+
 (defn translation
   "What `translate` returns for the loaded namespaces: the modules of the models
   of the functions with the ids `functions` and of those that `blocks` name,
@@ -209,7 +225,8 @@
                        v (some-> (find-ns (symbol (namespace s))) (ns-resolve (symbol (name s))))]
                    (when (and (var? v) (sig-of v)) v)))
         raise (fn [{:strs [file line column message]}] (fail file line column message))
-        blocks (vec (for [{:keys [ns name body] :as b} blocks
+        late blocks
+        blocks (vec (for [{:keys [ns name body] :as b} late
                           :when (or (contains? stopped name) (contains? expanded name))]
                       (assoc b :vars (vec (for [s (translate/named body)]
                                             (or (when (symbol? s) (ns-resolve (the-ns ns) s))
@@ -256,4 +273,4 @@
                                                                  "." (dsl/ident (:name (sig-of v))))
                                                     "dependencies" (vec (sort (filter by-id (map id-of (calls v))))))
                           (and error (seq labels)) (assoc "error" error))))
-     "blocked" (vec (sort stopped))}))
+     "blocked" (vec (sort (blocked late expanded stopped fail)))}))

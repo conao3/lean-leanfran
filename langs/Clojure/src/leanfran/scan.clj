@@ -484,7 +484,7 @@
   "The Clojure files of `paths` below `root`, read: `{:file :dir :text :forms}`.
   A file that cannot be read and does not name leanfran has no forms."
   [root paths]
-  (vec (for [dir (project-dirs root paths)
+  (vec (for [dir (sort (project-dirs root paths))
              f (files-below (io/file root dir))
              :when (not (generated-file? f))]
          (let [text (str/replace (slurp f) #"\r\n?" "\n")

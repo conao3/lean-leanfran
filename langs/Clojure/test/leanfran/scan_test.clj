@@ -85,17 +85,19 @@
                (def g [(implicit α Type) xs (List α)] Nat (.length xs))
                (export g {:at {α String}})
                "def h : Nat := 1"]
-        opts (lean/options ns '{:imports ["Std.Data.HashMap"] :uses [types] :opens ["Std"]} body)]
+        source (:source (lean/render ns 'my-block body))
+        opts (lean/options ns 'my-block '{:imports ["Std.Data.HashMap"] :uses [types] :opens ["Std"]} body)]
     (t/is (= {"name" "a.b-c/my-block"
               "module" "LeanCljEmbed.A.BC.MyBlock"
               "path" "LeanCljEmbed/A/BC/MyBlock.lean"
               "prelude" (str "import Std.Data.HashMap\nimport LeanCljEmbed.A.BC.Types\nnamespace LeanCljEmbed.A.BC.MyBlock\n\n"
                              "open Std\nopen LeanCljEmbed.A.BC.Types\n\n")
-              "text" (lean/source ns 'my-block body true)
+              "needs_models" false
+              "text" source
               "postlude" "\n\nend LeanCljEmbed.A.BC.MyBlock\n"
               "origin" {"file" "src/a/b_c.clj" "line" 3 "column" 1}
               "uses" ["a.b-c/types"]
-              "hash" (lean/block-hash 'a.b-c 'my-block opts (lean/source ns 'my-block body true))
+              "hash" (lean/block-hash 'a.b-c 'my-block opts source)
               "job" {"path" "a.b-c"}
               "output" {"file" "src/a/b_c/_lean/my_block.clj"}}
              (dissoc block "map")))
@@ -103,13 +105,60 @@
     (t/is (= "a/b_c/_lean/my_block.clj" (lean/generated-path 'a.b-c 'my-block)))))
 
 
-(t/deftest blocks-with-translated-functions-are-left-out
-  (t/is (= ["a/own"]
-           (names (str "(ns a (:require [leanfran.core :as lean]))\n"
-                       "(lean/deflean own (def k [] Nat 1))\n"
-                       "(lean/deflean late (clojure f))\n"
-                       "(lean/deflean user {:uses [late own]} (def j [] Nat k))\n"
-                       "(lean/deflean user2 {:imports [\"LeanCljEmbed.A.User\"]} (def i [] Nat j))\n")))))
+(def ^:private functions-source
+  (str "(ns a.b (:require [leanfran.core :as lean] [leanfran.typed :as lt] [a.macros :as m] [a.c :refer [d]]))\n"
+       "(lt/defn ^{:at [{α String}]} f \"f.\" [n Nat] Nat (m/twice (g n)))\n"
+       "(lt/defn g ([n Nat] Nat (d n)) ([n Nat k Nat] Nat (map #(+ % n) [k])))\n"
+       "(lt/defn unused [n Nat] Nat n)\n"
+       "(lean/deflean own (def k [] Nat 1))\n"
+       "(lean/deflean late {:uses [own]} (clojure f) (def j [] Nat (f k)) (clojure g))\n"))
+
+
+(def ^:private functions-sources
+  {"src/a/b.clj" functions-source
+   "src/a/c.clj" "(ns a.c (:require [leanfran.typed :as lt]))\n(lt/defn d [n Nat] Nat n)\n"
+   "src/a/macros.clj" "(ns a.macros)\n(defn- plus [x] `(+ ~x ~x))\n(defmacro twice [x] (plus x))\n(def other 1)\n"})
+
+
+(t/deftest blocks-with-functions-import-their-models
+  (let [{:strs [blocks functions proof_inputs]} (scanned functions-sources)
+        [_ late check check-c] blocks]
+    (t/is (= ["a.b/own" "a.b/late" "a.b/leanfran.typed" "a.c/leanfran.typed"] (map #(get % "name") blocks)))
+    (t/is (= [false true true true] (map #(get % "needs_models") blocks)))
+    (t/is (= {"prelude" (str "import Clj\nimport LeanCljModel.A.B.b_late\nimport LeanCljEmbed.A.B.Own\nnamespace LeanCljEmbed.A.B.Late\n\n"
+                             "open Clj (Map Set)\nopen LeanCljModel.A.B\nopen LeanCljEmbed.A.B.Own\n\n")
+              "text" "-- (clojure f)\n\ndef j : Nat := (f k)\n\n-- (clojure g)"
+              "uses" ["a.b/own"]}
+             (select-keys late ["prelude" "text" "uses"])))
+    (t/is (= {"module" "LeanCljEmbed.A.B.Leanfran.typed"
+              "prelude" "import Clj\nimport LeanCljModel.A.B.check_models\nnamespace LeanCljEmbed.A.B.Leanfran.typed\n\n"
+              "text" "clj_checks LeanCljChecks.A.B"
+              "origin" {"file" "src/a/b.clj" "line" 2 "column" 1}
+              "output" {"file" "src/a/b/_lean/leanfran.typed.clj"}}
+             (select-keys check ["module" "prelude" "text" "origin" "output"])))
+    (t/is (= {"file" "src/a/c/_lean/leanfran.typed.clj"} (get check-c "output")))
+    (t/is (= ["a.b/f" "a.b/g" "a.c/d"] (map #(get % "id") functions)))
+    (t/is (= {"file" "src/a/b.clj" "line" 3 "column" 1} (get (second functions) "origin")))
+    (t/is (re-matches #"[0-9a-f]{64}" proof_inputs))
+    (t/is (= "" (get (scanned {"src/a/c.clj" (functions-sources "src/a/c.clj")}) "proof_inputs")))))
+
+
+(t/deftest the-hash-of-a-function-is-that-of-what-its-model-needs
+  (let [hashes (fn [path a b]
+                 (into {} (map (juxt #(get % "id") #(get % "hash")))
+                       (get (scanned (update functions-sources path str/replace a b)) "functions")))
+        before (hashes "src/a/b.clj" "" "")
+        changed (fn [& edit]
+                  (let [after (apply hashes edit)]
+                    (sort (filter #(not= (before %) (after %)) (keys before)))))]
+    (t/is (= before (hashes "src/a/b.clj" "" "")))
+    (t/is (= [] (changed "src/a/b.clj" "\"f.\"" "\"Another text.\" ; a comment\n ")))
+    (t/is (= ["a.b/f"] (changed "src/a/b.clj" "(g n)" "(g n 1)")))
+    (t/is (= ["a.b/g"] (changed "src/a/b.clj" "#(+ % n)" "#(+ n %)")))
+    (t/is (= ["a.c/d"] (changed "src/a/c.clj" "Nat n" "Nat (inc n)")))
+    (t/is (= ["a.b/f"] (changed "src/a/macros.clj" "~x ~x" "~x 1")))
+    (t/is (= [] (changed "src/a/macros.clj" "other 1" "other 2")))
+    (t/is (= [] (changed "src/a/b.clj" "unused [n Nat] Nat n" "unused [n Nat] Nat (inc n)")))))
 
 
 (defn- located

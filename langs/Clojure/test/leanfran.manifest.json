@@ -1,0 +1,159 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
+      "support": "",
+      "blocks": [
+        {
+          "name": "leanfran.core-model-test/core-model",
+          "source": "leanfran/core_model_test.clj",
+          "hash": "30cf1181521455007e7f0f6e02b20098a8f331b3e6bc438b2dbfd6fbd36c1361",
+          "files": ["leanfran/core_model_test/_lean/core_model.clj"]
+        },
+        {
+          "name": "leanfran.core-test/arith",
+          "source": "leanfran/core_test.clj",
+          "hash": "4baeb6feb2f825c45cb2543e0ba8a15690cf7fbbd3f494b3d3f23df80aca12bc",
+          "files": ["leanfran/core_test/_lean/arith.clj"]
+        },
+        {
+          "name": "leanfran.core-test/collections",
+          "source": "leanfran/core_test.clj",
+          "hash": "92c167cbc4f3241b12c93f86ef46b266ef867537153a2db3cb51a791bfc0f762",
+          "files": ["leanfran/core_test/_lean/collections.clj"]
+        },
+        {
+          "name": "leanfran.core-test/shared-types",
+          "source": "leanfran/core_test.clj",
+          "hash": "2881dc50c23688e41d5e78c04bf88c62c1f148895ab39215689f9bb8276817c9",
+          "files": ["leanfran/core_test/_lean/shared_types.clj"]
+        },
+        {
+          "name": "leanfran.core-test/uses-shared",
+          "source": "leanfran/core_test.clj",
+          "hash": "41a23cb993d449bcb1a7e7d8b68830a7819c2275f72bbae8673a551fd50a5992",
+          "files": ["leanfran/core_test/_lean/uses_shared.clj"]
+        },
+        {
+          "name": "leanfran.io-test/actions",
+          "source": "leanfran/io_test.clj",
+          "hash": "9dff7f12da810513ca672390c41384e9e6989c65c9cd52f108bbe61106052298",
+          "files": ["leanfran/io_test/_lean/actions.clj"]
+        },
+        {
+          "name": "leanfran.poly-test/generic",
+          "source": "leanfran/poly_test.clj",
+          "hash": "473b20d0c0e61c1e96509ec359e86847fc6922187195cdb6b683460f8015c2c5",
+          "files": ["leanfran/poly_test/_lean/generic.clj"]
+        },
+        {
+          "name": "leanfran.poly-test/leanfran.typed",
+          "source": "leanfran/poly_test.clj",
+          "hash": "4396e1c3de9adcf18363e773bc0c6d5e79e638ad18116851890546194f7992e5",
+          "files": ["leanfran/poly_test/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "leanfran.poly-test/proofs",
+          "source": "leanfran/poly_test.clj",
+          "hash": "9b8c3413ab3b611a1b5edd87e990e25e8c263e4ef877c4319233b99d5882d054",
+          "files": ["leanfran/poly_test/_lean/proofs.clj"]
+        },
+        {
+          "name": "leanfran.translate-more-test/checks",
+          "source": "leanfran/translate_more_test.clj",
+          "hash": "a12e7ed5a964501c0c3e40de13f94e03c06ecb8880c38e092ed46bdc6134a29d",
+          "files": ["leanfran/translate_more_test/_lean/checks.clj"]
+        },
+        {
+          "name": "leanfran.translate-more-test/leanfran.typed",
+          "source": "leanfran/translate_more_test.clj",
+          "hash": "1cc3f9bd347bc88d4360b6e1f9d68cdfa06fa3f46960c7fcc4d268a43890c727",
+          "files": ["leanfran/translate_more_test/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "leanfran.translate-more-test/more-checks",
+          "source": "leanfran/translate_more_test.clj",
+          "hash": "fa0baa680c98338f2a2f0b181840cca69a4adfaf7191f3b089dcf0398f1aeb98",
+          "files": ["leanfran/translate_more_test/_lean/more_checks.clj"]
+        },
+        {
+          "name": "leanfran.translate-more-test/types",
+          "source": "leanfran/translate_more_test.clj",
+          "hash": "b94a60fc0efc79608b9b7fb5e1efbfd3c75a293e765772c25965dee68ab9978f",
+          "files": ["leanfran/translate_more_test/_lean/types.clj"]
+        },
+        {
+          "name": "leanfran.typed-test/coin-models",
+          "source": "leanfran/typed_test.clj",
+          "hash": "afb76ec5f8ff5f30266e14f64fca666e4a5c276ce32d04657b8bb5431f7fb790",
+          "files": ["leanfran/typed_test/_lean/coin_models.clj"]
+        },
+        {
+          "name": "leanfran.typed-test/leanfran.typed",
+          "source": "leanfran/typed_test.clj",
+          "hash": "e1c9e7d87fcad81093a8232a6848053de58f1c459ee89d6a14f42e51862d426d",
+          "files": ["leanfran/typed_test/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "leanfran.typed-test/models",
+          "source": "leanfran/typed_test.clj",
+          "hash": "2ffc85273d52b4387bc7a81cfc52a5c13b695dfa066d7606b815561c30d7e335",
+          "files": ["leanfran/typed_test/_lean/models.clj"]
+        },
+        {
+          "name": "leanfran.typed-test/throwing-models",
+          "source": "leanfran/typed_test.clj",
+          "hash": "b312b3da9e13b2622771a9a4ba954891b62b784ae94a720312c705a2f91e67a2",
+          "files": ["leanfran/typed_test/_lean/throwing_models.clj"]
+        },
+        {
+          "name": "leanfran.typed-test/wallet",
+          "source": "leanfran/typed_test.clj",
+          "hash": "8d25bc8742524e1798381d8e1bbceb1edec5259f892d6dbdf9a1a389aab09baa",
+          "files": ["leanfran/typed_test/_lean/wallet.clj"]
+        },
+        {
+          "name": "leanfran.values-test/leanfran.typed",
+          "source": "leanfran/values_test.clj",
+          "hash": "7f9b6246b39439d22f4e6b7ab2535ff5267a675ee4e706ed82e53af5704ac388",
+          "files": ["leanfran/values_test/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "leanfran.values-test/models",
+          "source": "leanfran/values_test.clj",
+          "hash": "ae4b772dbdb26f14d8d57d14084bfcf85fd63035aa8e80a09c08030f9f79718e",
+          "files": ["leanfran/values_test/_lean/models.clj"]
+        },
+        {
+          "name": "leanfran.values-test/shapes",
+          "source": "leanfran/values_test.clj",
+          "hash": "9a1455730e412caf514754cc8988e936219e0b3bea60d1f2713164ca3eec234c",
+          "files": ["leanfran/values_test/_lean/shapes.clj"]
+        },
+        {
+          "name": "leanfran.verify-test/leanfran.typed",
+          "source": "leanfran/verify_test.clj",
+          "hash": "69833329e8acd4c03ef9060aa0f3960320053456b31235fbda9aa9ad8ea331fc",
+          "files": ["leanfran/verify_test/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "leanfran.verify-test/sorting",
+          "source": "leanfran/verify_test.clj",
+          "hash": "5979acf39164b36e43d3035c282e4da4bdbb37b3374125e3f1459560fff22e78",
+          "files": ["leanfran/verify_test/_lean/sorting.clj"]
+        },
+        {
+          "name": "leanfran.verify-test/sums",
+          "source": "leanfran/verify_test.clj",
+          "hash": "11a2a099349b7df77e2294b35d4579ecae773d147412c2b710b8743cb3cf0a7d",
+          "files": ["leanfran/verify_test/_lean/sums.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

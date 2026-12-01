@@ -155,14 +155,14 @@ private def modelFiles (scan : Scan) (translation : Translation) : Array Workspa
     let f ← m.functions.findSome? fun id => scan.functions.find? (·.id == id)
     return {path := m.path, text := m.text, origin := f.origin}
 
-/-- The blocks of `translation.blocked` that can be generated now: none of them uses a late block that is neither
-among them nor in `generated`. -/
-private def unblocked (late : Array Block) (translation : Translation) (generated : Array String) : Array Block := Id.run do
-  let mut found := late.filter fun b => translation.blocked.contains b.name && !generated.contains b.name
-  for _ in found do
-    found := found.filter fun b => b.uses.all fun u =>
-      generated.contains u || found.any (·.name == u) || !late.any (·.name == u)
-  return found
+/-- The blocks of `blocked` and the late blocks that they use, unless all of `blocked` were generated before. -/
+private def unblocked (late : Array Block) (blocked generated : Array String) : Array Block := Id.run do
+  if blocked.all generated.contains then return #[]
+  let mut names : Std.HashSet String := .ofList blocked.toList
+  for _ in late do
+    for block in late do
+      if names.contains block.name then names := names.insertMany block.uses
+  return late.filter (names.contains ·.name)
 
 private def syncLate (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
     (rescan : ExceptT Failure IO (Scan × backend.State)) (early : Result) (late : Array Block) :
@@ -180,9 +180,9 @@ private def syncLate (backend : Backend) (ctx : Context) (state : backend.State)
     done := {done with translation? := none}
     Workspace.writeModels backend ctx translation (translation.modules ++ translation.aggregates)
     let blocked := !translation.blocked.isEmpty
-    let blocks := if blocked then unblocked late translation generated else late
+    let blocks := if blocked then unblocked late translation.blocked generated else late
     if blocks.isEmpty then
-      throw (.content s!"cannot generate the Lean blocks {", ".intercalate translation.blocked.toList}, which the translation of the functions needs")
+      throw (.content s!"the code of the Lean blocks {", ".intercalate translation.blocked.toList} is not the one that the functions need")
     generated := generated ++ blocks.map (·.name)
     let later := if blocked then late.filter (!generated.contains ·.name) else #[]
     let report := fun (failure : Failure) => do

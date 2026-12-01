@@ -48,7 +48,7 @@
 
 (defn- render
   [& syms]
-  (:text (tr/render-command (the-ns 'leanfran.translate-test) (cons 'clojure syms) true)))
+  (tr/source (tr/components (map #(ns-resolve 'leanfran.translate-test %) syms) true)))
 
 
 (t/deftest translates-clojure-to-models
