@@ -220,6 +220,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
   let output := Verify.translate ast file command.directory target float
   let translated : Std.HashMap String Verify.Function :=
     output.functions.foldl (init := {}) fun m fn => m.insert fn.name fn
+  let sizes := Verify.sizeTypes ast
   let records := ast.walk.filter fun n =>
     (n.kind == "RecordDecl" || n.kind == "EnumDecl") &&
       (!(annotations n "lean").isEmpty || !(annotations n "struct").isEmpty)
@@ -285,11 +286,14 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let asts := asts ++ enumJson
     let specBlocks := if model.block.isEmpty then #[] else blockClosure blocks model.block
     let recordJson := (usedRecords records closureDefs).map (normalize ·.json)
+    let usedTypes : Std.HashSet String := .ofArray ((closureDefs ++ usedRecords records closureDefs).flatMap typeNames)
+    let usedSizes := (sizes.filter usedTypes.contains).qsort (· < ·)
     let modelSource := if specBlocks.any (modelBlocks.contains ·.name) then modelSource else ""
-    let hash ← sha256 (Json.compress (Lean.toJson #[
+    let hash ← sha256 (Json.compress (Lean.toJson (#[
       Json.str (Json.compress (Lean.toJson (attrs.map Lean.toJson))), Json.arr asts, Json.arr recordJson,
       Lean.toJson (specBlocks.map fun b => (b.name, b.uses, b.source)), Json.str modelSource,
-      Lean.toJson target, Lean.toJson (float.filter fun _ => closureDefs.any Verify.usesDouble)]))
+      Lean.toJson target, Lean.toJson (float.filter fun _ => closureDefs.any Verify.usesDouble)] ++
+      if usedSizes.isEmpty then #[] else #[Lean.toJson usedSizes])))
     result := result.push {model with hash}
   for node in ast.children do
     unless node.kind == "FunctionDecl" && !node.children.any (·.kind == "CompoundStmt") &&

@@ -7,6 +7,7 @@ c_sources := $(wildcard support/*.c support/*.h tests/*.c tests/link/*.c tests/t
 	tests/verify/states/src/*.c tests/verify/random/src/*.c tests/verify/trust/src/*.c \
 	tests/verify/records/*.c tests/verify/records/src/*.c tests/verify/records/src/*.h tests/verify/files/src/*.c \
 	tests/verify/csimp/*.c tests/verify/csimp/src/*.c tests/verify/csimp/src/*.h \
+	tests/verify/types/*.c tests/verify/types/src/*.c \
 	samples/pricing/*.c samples/verified-clamp/src/*.c ../../tests/generate/c/*.c ../../tests/generate/c/src/*.c)
 clang_format := clang-format --style='{BasedOnStyle: LLVM, IndentWidth: 4}'
 VERIFY_TARGET ?= check-verify
@@ -41,6 +42,7 @@ check-fuzz: build
 check-verify: build
 	../../maint/C/test-verify.sh
 	../../maint/C/test-csimp.sh
+	../../maint/C/test-types.sh
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c
 	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran c
 

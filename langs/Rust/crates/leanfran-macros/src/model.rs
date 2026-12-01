@@ -2,8 +2,8 @@
 
 use leanfran_build::extracting;
 use leanfran_build::model::{
-    instance_name, model_attr, parse_model_args, signature, Mode, ModelAttr, Sig, SpecRef,
-    TypeParam,
+    instance_name, model_attr, parse_exported_args, parse_model_args, signature, Exported, Mode,
+    ModelAttr, Sig, SpecRef, TypeParam,
 };
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
@@ -60,21 +60,108 @@ fn name_path(p: &Path, depth: usize) -> TokenStream {
     copy_path(&p, depth)
 }
 
-/// A generated function with its Lean name (the first argument of the attribute) and module.
+fn call_ident(f: &Ident) -> Ident {
+    format_ident!("__leanfran_call_{}", f.unraw())
+}
+
+/// The path of the call that `exported` adds to the copy of the spec at `p`.
+fn call_path(p: &Path, depth: usize) -> TokenStream {
+    let mut p = p.clone();
+    if let Some(last) = p.segments.last_mut() {
+        *last = syn::PathSegment::from(call_ident(&last.ident));
+    }
+    copy_path(&p, depth)
+}
+
+/// A generated function with its Lean name (the first argument of the attribute) and module, and
+/// its call: a type whose product with the tuple of the arguments is the result. The trait is one
+/// of `core`, as the path of the facade is not known here.
 pub fn exported(attr: TokenStream, item: TokenStream) -> TokenStream {
     let Ok(f) = syn::parse2::<syn::ItemFn>(item.clone()) else {
         return item;
     };
-    let Some(lean) = attr.into_iter().next().filter(|_| !extracting()) else {
+    let Some(lean) = attr.clone().into_iter().next().filter(|_| !extracting()) else {
         return item;
     };
     let name = name_ident(&f.sig.ident);
+    let call = exported_call(&f, parse_exported_args(attr));
     quote! {
         #item
         #[doc(hidden)]
         #[allow(dead_code, non_upper_case_globals)]
         pub const #name: (&str, &str) = (#lean, ::core::module_path!());
+        #call
     }
+}
+
+fn exported_call(f: &syn::ItemFn, args: Option<Exported>) -> TokenStream {
+    let name = &f.sig.ident;
+    let call = call_ident(name);
+    let mut types = Vec::new();
+    for input in &f.sig.inputs {
+        let syn::FnArg::Typed(p) = input else {
+            return TokenStream::new();
+        };
+        types.push(match &*p.ty {
+            Type::ImplTrait(_) => syn::parse_quote! { ::std::string::String },
+            t => t.clone(),
+        });
+    }
+    let vars: Vec<Ident> = (0..types.len()).map(|i| format_ident!("x{}", i)).collect();
+    let generics = &f.sig.generics;
+    let ret = match &f.sig.output {
+        syn::ReturnType::Default => quote! { () },
+        syn::ReturnType::Type(_, t) => quote! { #t },
+    };
+    let params = generics.type_params().map(|g| g.ident.to_string());
+    let params: Vec<String> = params.collect();
+    if params
+        .iter()
+        .any(|g| !types.iter().any(|t| mentions_alone(t, g)))
+    {
+        return TokenStream::new();
+    }
+    let instances: Vec<String> = match args {
+        Some(e) if e.type_params.len() == 1 => e.instances.into_iter().map(|(t, _)| t).collect(),
+        _ => params.clone(),
+    };
+    let instances = instances.join(" or ");
+    let shown = types.iter().map(|t| match t {
+        Type::Path(p) if params.iter().any(|g| p.path.is_ident(g)) => instances.clone(),
+        t => quote! { #t }.to_string(),
+    });
+    quote! {
+        #[doc(hidden)]
+        #[allow(dead_code, non_camel_case_types)]
+        pub struct #call;
+        #[allow(dead_code)]
+        impl #call {
+            pub const PARAMS: &'static [&'static str] = &[#(#shown),*];
+        }
+        impl #generics ::core::ops::Mul<(#(#types,)*)> for #call {
+            type Output = #ret;
+            #[inline]
+            fn mul(self, (#(#vars,)*): (#(#types,)*)) -> #ret {
+                #name(#(#vars),*)
+            }
+        }
+    }
+}
+
+/// `true` when `t` names the type parameter `g`, other than as the start of a longer path.
+fn mentions_alone(t: &Type, g: &str) -> bool {
+    struct Find<'a>(&'a str, bool);
+    impl<'ast> syn::visit::Visit<'ast> for Find<'_> {
+        fn visit_type_path(&mut self, p: &'ast syn::TypePath) {
+            self.1 |= p.qself.is_none() && p.path.is_ident(self.0);
+            if p.qself.is_none() {
+                syn::visit::visit_type_path(self, p);
+            }
+        }
+    }
+    let mut find = Find(g, false);
+    syn::visit::Visit::visit_type(&mut find, t);
+    find.1
 }
 
 fn owned_type(t: &Type) -> TokenStream {
@@ -177,50 +264,44 @@ fn spec_names(a: &Adapter) -> Vec<Ident> {
     a.names.iter().map(|n| format_ident!("__s_{}", n)).collect()
 }
 
-/// The adapter functions of `attr`, which call the specs: rustc checks the paths of the specs and
-/// their argument types.
-fn adapter_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
-    let params = &a.params;
-    let specs = &a.specs;
-    let s = spec_names(a);
-    let call = &a.call;
-    let results = &a.results;
-    let mut out = TokenStream::new();
-    if let Some(SpecRef::Path(p)) = &attr.requires {
-        let requires = format_ident!("requires{}", suffix);
-        let p = deeper(p, 1);
-        out.extend(quote! {
-            pub fn #requires(#(#params),*) -> bool {
-                #(#specs)*
-                #p(#(#s),*)
+/// The statements that name the function and its specs: rustc checks the paths, and the tests the
+/// types, which only Lean compares.
+fn uses(attr: &ModelAttr, callee: TokenStream) -> TokenStream {
+    let specs = attr.requires.iter().chain(&attr.refines);
+    let specs = specs.chain(attr.ensures.iter().map(|(_, s)| s));
+    let names = specs.filter_map(|s| match s {
+        SpecRef::Path(p) => {
+            let mut p = p.clone();
+            if let Some(last) = p.segments.last_mut() {
+                *last = syn::PathSegment::from(name_ident(&last.ident));
             }
-        });
+            Some(deeper(&p, 1))
+        }
+        _ => None,
+    });
+    quote! {
+        let _ = #callee;
+        #(let _ = #names;)*
     }
-    if let Some(SpecRef::Path(p)) = &attr.refines {
-        let refines = format_ident!("refines{}", suffix);
-        let p = deeper(p, 1);
-        let value = nested_tuple(results);
-        out.extend(quote! {
-            pub fn #refines(#(#params),*) -> bool {
-                #(#specs)*
-                #call
-                #p(#(#s),*) == #value
-            }
-        });
+}
+
+/// The call of the copy of the spec at `p`: its result, or what is wrong with the types.
+fn spec_call(p: &Path, args: &[TokenStream]) -> TokenStream {
+    let call = call_path(p, 2);
+    quote! {
+        (&::leanfran::check::Call::new(#call, (#(#args,)*))).call(#call::PARAMS)
     }
-    for (label, spec) in &attr.ensures {
-        let SpecRef::Path(p) = spec else { continue };
-        let f = format_ident!("ensures_{}{}", label, suffix);
-        let p = deeper(p, 1);
-        out.extend(quote! {
-            pub fn #f(#(#params),*) -> bool {
-                #(#specs)*
-                #call
-                #p(#(#s,)* #(#results),*)
-            }
-        });
+}
+
+/// `spec_call` of a predicate.
+fn predicate_call(p: &Path, args: &[TokenStream]) -> TokenStream {
+    let call = spec_call(p, args);
+    quote! {
+        match #call {
+            Ok(__result) => (&::leanfran::check::Truth(__result)).holds(),
+            Err(__error) => Err(__error),
+        }
     }
-    out
 }
 
 /// The label of `base` in the test of an instance (`_<type>`).
@@ -246,15 +327,16 @@ fn tested(attr: &ModelAttr) -> bool {
 fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
     let params = &a.params;
     let specs = &a.specs;
-    let s = spec_names(a);
+    let s: Vec<TokenStream> = spec_names(a).iter().map(|s| quote! { #s }).collect();
     let mut out = TokenStream::new();
     if let Some(SpecRef::Path(p)) = &attr.requires {
         let requires = format_ident!("requires{}", suffix);
-        let p = copy_path(p, 2);
+        let holds = predicate_call(p, &s);
         out.extend(quote! {
-            pub fn #requires(#(#params),*) -> bool {
+            pub fn #requires(#(#params),*) -> ::core::result::Result<bool, ::std::string::String> {
+                use ::leanfran::check::{CallMatching as _, CallOther as _, HoldsBool as _, HoldsOther as _};
                 #(#specs)*
-                #p(#(#s),*)
+                #holds
             }
         });
     }
@@ -270,21 +352,21 @@ fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
     let mut checks = TokenStream::new();
     let mut panicked = None;
     if let Some(SpecRef::Path(p)) = &attr.refines {
-        let p = copy_path(p, 2);
+        let call = spec_call(p, &s);
         let label = label(attr, "refines", suffix);
         arguments.extend(quote! { let __arguments = { #(#specs)* (#(#s,)*) }; });
         values.push(shown.clone());
         names.push(format_ident!("__value"));
         let expected = quote! {
             let (#(#s,)*) = __arguments;
-            let __spec = spec(#label, move || #p(#(#s),*))?;
+            let __spec = spec(#label, move || #call)?;
             let __expected = (&Shown(&__spec)).show();
         };
         checks.extend(quote! {
             #expected
-            if __spec != __value {
-                let __got = (&Shown(&__value)).show();
-                return Err((#label, Failure::mismatch(&__expected, &__got)));
+            let __got = (&Shown(&__value)).show();
+            if let Some(__failure) = (&Results(&__spec, &__value)).compare(__expected, __got) {
+                return Err((#label, __failure));
             }
         });
         panicked = Some(quote! {
@@ -295,7 +377,6 @@ fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
     for (i, (base, spec)) in attr.ensures.iter().enumerate() {
         let SpecRef::Path(p) = spec else { continue };
         let name = name_path(p, 2);
-        let p = copy_path(p, 2);
         let label = label(attr, base, suffix);
         let own = format_ident!("__arguments{}", i);
         arguments.extend(quote! { let #own = { #(#specs)* (#(#s,)*) }; });
@@ -305,10 +386,16 @@ fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
             .collect();
         values.push(quote! { (#(#results,)*) });
         names.push(result.clone());
+        let with_results: Vec<TokenStream> = s
+            .iter()
+            .cloned()
+            .chain(each.iter().map(|e| quote! { #e }))
+            .collect();
+        let holds = predicate_call(p, &with_results);
         checks.extend(quote! {
             let (#(#s,)*) = #own;
             let (#(#each,)*) = #result;
-            if !spec(#label, move || #p(#(#s,)* #(#each),*))? {
+            if !spec(#label, move || #holds)? {
                 let __got = (&Shown(&__shown)).show();
                 return Err((#label, Failure::broken(spec_name(#name), &__got)));
             }
@@ -322,7 +409,10 @@ fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
     let check = format_ident!("check{}", suffix);
     out.extend(quote! {
         pub fn #check(#(#params),*) -> ::core::result::Result<(), (&'static str, ::leanfran::check::Failure)> {
-            use ::leanfran::check::{call, spec, spec_name, Failure, ShowDebug as _, ShowOther as _, Shown};
+            use ::leanfran::check::{
+                call, spec, spec_name, CallMatching as _, CallOther as _, CompareEq as _, CompareOther as _, Failure,
+                HoldsBool as _, HoldsOther as _, Results, ShowDebug as _, ShowOther as _, Shown,
+            };
             #arguments
             let __called = call(move || {
                 #call
@@ -444,7 +534,7 @@ fn test(
             }
         }
     } else {
-        quote! { |_| true }
+        quote! { |_| Ok(true) }
     };
     let crate_name = crate_name();
     let check = format_ident!("check{}", suffix);
@@ -584,7 +674,7 @@ fn expand_fn(
         };
         let a = adapter(&sig_i, callee(1), &owner_i);
         let a2 = adapter(&sig_i, callee(2), &owner_i);
-        real.extend(adapter_fns(attr, &a, suffix));
+        real.extend(uses(attr, callee(1)));
         copies.extend(test_fns(attr, &a2, suffix));
         tests_out.extend(test(attr, &a, suffix, strategy_turbofish, rest));
     }
@@ -594,7 +684,9 @@ fn expand_fn(
         #[allow(dead_code, non_snake_case, unused_mut, unused_imports, unused_variables, clippy::all)]
         mod #module {
             use super::*;
-            #real
+            fn uses() {
+                #real
+            }
             #[cfg(test)]
             mod copy {
                 use super::super::*;
@@ -1113,7 +1205,7 @@ fn opaque_test(
                     &::leanfran::check::id(#crate_name, ::core::module_path!(), #rest),
                     #strategy,
                     #show,
-                    |_| true,
+                    |_| Ok(true),
                     #smaller,
                     |__args| {
                         let #pat = __args;

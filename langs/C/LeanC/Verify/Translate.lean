@@ -95,6 +95,7 @@ structure Env where
   enumerators : Std.HashMap String Int := {}
   variants : Std.HashMap String Variant := {}
   names : Std.HashMap String String := {}
+  typedefs : Std.HashMap String (Array String) := {}
   functions : Std.HashMap String Function := {}
   defined : Std.HashSet String := {}
   deriving Inhabited
@@ -120,10 +121,19 @@ private def sugarTypes : List (String × Ty) :=
     ("long", intTy "Int64"), ("unsigned long", intTy "UInt64"), ("long long", intTy "Int64"),
     ("unsigned long long", intTy "UInt64")]
 
+private partial def Env.expand (env : Env) (qual : String) : List String :=
+  let name := strip qual
+  if (sugarTypes.lookup name).isSome then [qual]
+  else qual :: ((env.typedefs[name]?.getD #[]).toList.flatMap env.expand)
+
+private def Env.isStatus (env : Env) (qual : String) : Bool :=
+  (env.expand qual).any (strip · == "lf_status")
+
 def Env.resolve (env : Env) (qual : String) (desugared : String := "") : Option Ty := do
-  if qual.contains "volatile" || desugared.contains "volatile" then none
-  let names := [strip qual] ++ (if desugared.isEmpty then [] else [strip desugared])
-  names.findSome? fun name =>
+  let types := if desugared.isEmpty then env.expand qual else [qual, desugared]
+  if types.any (·.contains "volatile") then none
+  types.findSome? fun type =>
+    let name := strip type
     sugarTypes.lookup name <|> (env.names[name]? >>= fun id =>
       if env.records.contains id then some (Ty.record id)
       else if env.variants.contains id then some (Ty.variant id)
@@ -157,8 +167,11 @@ def Env.mayOverlap (env : Env) (a b : Ty) : Bool :=
     | some xs, some ys => xs.any ys.contains
     | _, _ => true
 
+private def Env.cType (env : Env) (qual : String) : String :=
+  strip ((env.expand qual).find? (fun type => (env.typedefs[strip type]?.getD #[]).isEmpty) |>.getD qual)
+
 private def boundaryOf (env : Env) (qual : String) (ty : Ty) : String :=
-  if strip qual == "size_t" then "USize" else env.lean ty
+  if (env.expand qual).any (strip · == "size_t") then "USize" else env.lean ty
 
 private def annotation (attr : Node) : Option (Array String) := do
   guard (attr.kind == "AnnotateAttr")
@@ -202,8 +215,20 @@ private def readEnum (node : Node) : Option Enum := do
     guard (ctors.size == constants.size && values == (Array.range values.size).map Int.ofNat)
   return {lean, ctors, count := constants.size, underlying}
 
-def readRecords (nodes : Array Node) : Env := Id.run do
-  let mut env : Env := {}
+def typedefs (root : Node) : Std.HashMap String (Array String) :=
+  root.children.foldl (init := {}) fun defs node =>
+    let name := node.string "name"
+    if node.kind != "TypedefDecl" then defs
+    else defs.insert name
+      (#[node.typeName, node.typeName "desugaredQualType"].filter fun ty => !ty.isEmpty && strip ty != name)
+
+def sizeTypes (root : Node) : Array String :=
+  let env : Env := {typedefs := typedefs root}
+  (env.typedefs.toArray.map (·.1)).filter fun name => name != "size_t" && (env.expand name).any (strip · == "size_t")
+
+def readRecords (root : Node) : Env := Id.run do
+  let nodes := root.walk
+  let mut env : Env := {typedefs := typedefs root}
   for node in nodes do
     if node.kind != "EnumDecl" then continue
     let some info := readEnum node | continue
@@ -359,7 +384,7 @@ private def child (node : Node) (i : Nat) : M Node := do
   return c
 
 private def resolve (node : Node) (qual : String) (desugared : String := "") : M Ty := do
-  if strip qual == "lf_status" then return .status
+  if (← read).isStatus qual then return .status
   let some ty := (← read).resolve qual desugared | fail node s!"unsupported type '{qual}'"
   if ty == .unit then fail node "unsupported type 'void'"
   return ty
@@ -1028,19 +1053,20 @@ private def signature (node : Node) : M Signature := do
   if (node.get? "variadic") == some (.bool true) then fail node "variadic function"
   if node.typeName.contains "(*" then fail node "function pointer type"
   let params := node.children.filter (·.kind == "ParmVarDecl")
+  let env ← read
   let (resultQual, resultDesugared) := functionType node
-  let isStatus := strip resultQual == "lf_status"
+  let isStatus := env.isStatus resultQual
   let mut result : Result := .value .unit "Unit"
   unless isStatus do
-    let some ty := (← read).resolve resultQual resultDesugared
+    let some ty := env.resolve resultQual resultDesugared
       | fail node s!"unsupported result type '{resultQual}'"
-    let env ← read
     result := .value ty (if ty == .unit then "Unit" else boundaryOf env resultQual ty)
   let mut out : Array Param := #[]
   for (param, index) in params.zipIdx do
     let pname := param.string "name"
     if pname.isEmpty then fail param "unnamed parameter"
-    let qual := param.typeName
+    let expanded := env.expand param.typeName
+    let qual := (expanded.find? (pointee? · |>.isSome)).getD param.typeName
     let lean ← localName pname
     let id := param.string "id"
     if let some (pointee, _) := pointee? qual then
@@ -1050,19 +1076,19 @@ private def signature (node : Node) : M Signature := do
         let some elem := (← read).resolve pointee | fail param s!"unsupported element type '{pointee}'"
         if elem == .unit then fail param s!"unsupported element type '{pointee}'"
         let boundary := boundaryOf (← read) pointee elem
-        out := out.push {name := pname, id, lean, ty := elem, boundary, kind := .array elem boundary length, cType := strip pointee}
+        out := out.push {name := pname, id, lean, ty := elem, boundary, kind := .array elem boundary length, cType := env.cType pointee}
       else if isStatus && index + 1 == params.size && !pointee.startsWith "const " then
         let some ty := (← read).resolve pointee | fail param s!"unsupported out type '{pointee}'"
         if ty == .unit then fail param s!"unsupported out type '{pointee}'"
         let boundary := boundaryOf (← read) pointee ty
         result := .status ty boundary
-        out := out.push {name := pname, id, lean, ty, boundary, kind := .out, cType := strip pointee}
+        out := out.push {name := pname, id, lean, ty, boundary, kind := .out, cType := env.cType pointee}
       else fail param s!"pointer parameter '{pname}'"
     else
       let ty ← resolve param qual (param.typeName "desugaredQualType")
       let boundary := boundaryOf (← read) qual ty
-      out := out.push {name := pname, id, lean, ty, boundary, kind := .value, cType := strip qual}
-  let restricted := params.filter (fun p => (pointee? p.typeName).any (·.2)) |>.map (·.string "name")
+      out := out.push {name := pname, id, lean, ty, boundary, kind := .value, cType := env.cType qual}
+  let restricted := params.filter (fun p => (env.expand p.typeName).any fun type => (pointee? type).any (·.2)) |>.map (·.string "name")
   match out.find? fun p => match p.kind with | .out => true | _ => false with
   | none => if isStatus then fail node "lf_status result without an out parameter"
   | some o =>
@@ -1078,7 +1104,7 @@ private def signature (node : Node) : M Signature := do
       let .value := params[i]!.kind | fail node s!"LF_ARRAY({length}) names a non-integer parameter"
       let .int .. := params[i]!.ty | fail node s!"LF_ARRAY({length}) names a non-integer parameter"
       params := params.set! i {params[i]! with kind := .length p.lean}
-  return {params, result, resultType := strip resultQual}
+  return {params, result, resultType := env.cType resultQual}
 
 private def translateFunction (node : Node) : M Function := do
   let name := node.string "name"
@@ -1187,8 +1213,7 @@ def usesDouble (node : Node) : Bool :=
 
 def translate (root : Node) (file : FilePath) (directory : FilePath) (target : Option String := none)
     (float : Option String := none) : Output := Id.run do
-  let nodes := root.walk
-  let mut env := readRecords nodes
+  let mut env := readRecords root
   let defs := root.children.filter fun n =>
     n.kind == "FunctionDecl" && n.children.any (·.kind == "CompoundStmt") &&
       absolute directory n.location.file == file

@@ -49,3 +49,5 @@ character_constant 265:53 unsupported expression CharacterLiteral
 character_parameter 267:34 unsupported type 'char'
 characters 269:32 pointer parameter 's'
 is_empty 271:22 unsupported type 'lf_str'
+pointer_result 275:9 unsupported result type 'numbers'
+volatile_result 279:10 unsupported result type 'unstable'

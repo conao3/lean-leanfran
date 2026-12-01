@@ -2,8 +2,9 @@
 # leanfran --lang rust check on copies of this crate: it reproduces the committed code, lock and
 # manifest from nothing, a proof that does not build is failed, what Aeneas cannot translate is
 # unextracted, a change of a function, of a function it calls or of a spec makes its obligations
-# stale, a wrong spec path or argument type is a rustc error, the test of a refines catches a wrong
-# implementation, and the test of an opaque function catches a wrong model.
+# stale, a wrong spec path is a rustc error, only the tests of functions of other types than their
+# specs fail, the test of a refines catches a wrong implementation, and the test of an opaque
+# function catches a wrong model.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src="$root/tests/verify"
@@ -167,21 +168,88 @@ run 1 "$d" status
 line out 'leanfran_verify_test::arith::double [refines]: sorry'
 echo "verify-test: require = \"proved\" is for check and status"
 
-# A build that fails: rejects <name> <message>
-rejects() {
-  if (cd "$d" && cargo build 2>"$work/err"); then fail "$1 compiles"; fi
-  grep -q "$2" "$work/err" || fail "$1: $(cat "$work/err")"
-}
 d=$(copy wrong-path)
 sed -i 's|refines = specs::double|refines = specs::doubled|' "$d/src/arith.rs"
-rejects "a spec path that does not exist" "cannot find function \`doubled\` in module \`specs\`"
+if (cd "$d" && cargo build 2>"$work/err"); then fail "a spec path that does not exist compiles"; fi
+grep -q '^error\[E0425\]: cannot find value `__leanfran_name_doubled` in module `specs`$' "$work/err" || fail "a spec path that does not exist: $(cat "$work/err")"
+grep -q 'refines = specs::doubled' "$work/err" || fail "the place of a spec path that does not exist: $(cat "$work/err")"
+echo "verify-test: rustc rejects a spec path that does not exist"
+
+# A crate with functions of other types than their specs: it builds, and only their tests fail.
+# differs <failures> <lines of the output of cargo test>
+differs() {
+  local failures=$1 l
+  shift
+  (cd "$d" && cargo build -q 2>"$work/err") || fail "a spec of other types stops the build: $(cat "$work/err")"
+  if (cd "$d" && cargo test -q --lib >"$work/out" 2>"$work/err"); then fail "the test of a spec of other types passes"; fi
+  for l in "$@"; do line out "$l"; done
+  matches out "; $failures failed; "
+}
 d=$(copy wrong-type)
 sed -i 's|ensures(halved = specs::halved)|ensures(halved = specs::all_zero)|' "$d/src/arith.rs"
-rejects "a spec of other argument types" "expected \`Vec<u32>\`, found \`u32\`"
+differs 1 'leanfran_verify_test::arith::halve [halved]: the spec failed (seed 1, run 0)' '  input: x=0' \
+  '  error: argument 1 has type u32, the spec expects Vec<u32>'
 d=$(copy wrong-instance)
 sed -i "s|#\[leanfran::model(instances = \[u32, i64\], ensures|#[leanfran::model(instances = [u32, u8], ensures|" "$d/src/generic.rs"
-rejects "a type the spec is not instantiated for" "the trait bound \`u8: spec::generic_specs::__leanfran_inst::MaxGe\` is not satisfied"
-echo "verify-test: rustc rejects a wrong spec path and a spec of other argument types"
+differs 1 'leanfran_verify_test::generic::max_of [ge]: the spec failed (seed 1, run 0)' '  input: a=0, b=0' \
+  '  error: argument 1 has type u8, the spec expects u32 or i64'
+d=$(copy wrong-types)
+sed -i 's|^    def double |    def text (s : String) : Bool := s.isEmpty\n\n    def words (x : Std.U32) : String := toString x.val\n\n    def number (x : Std.U32) : Nat := x.val\n\n    def total (x _y : Std.U32) : Std.U32 := x\n\n    def holds (x : Std.U32) (r : String) : Bool := toString x.val == r\n\n    def truth (x _r : Std.U32) : Std.U32 := x\n\n&|' "$d/src/spec.rs"
+cat >>"$d/src/arith.rs" <<'RS'
+
+#[leanfran::model(refines = specs::text)]
+pub fn text(x: u32) -> bool {
+    x == 0
+}
+
+#[leanfran::model(refines = specs::words)]
+pub fn words(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(refines = specs::number)]
+pub fn number(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(refines = specs::total)]
+pub fn total(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(ensures(holds = specs::holds))]
+pub fn held(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(requires = specs::text, refines = specs::unchanged)]
+pub fn asked(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(ensures(truth = specs::truth))]
+pub fn truth(x: u32) -> u32 {
+    x
+}
+RS
+run 0 "$d" sync
+test_of() { echo "leanfran_verify_test::arith::$1: $2 (seed 1, run 0)"; }
+differs 7 \
+  "$(test_of 'text [refines]' 'the spec failed')" '  error: argument 1 has type u32, the spec expects String' \
+  "$(test_of 'words [refines]' mismatch)" '  expected: "0", got: 0' \
+  "$(test_of 'number [refines]' mismatch)" '  expected: 0 (Nat), got: 0 (u32)' \
+  "$(test_of 'total [refines]' 'the spec failed')" '  error: the spec takes 2 arguments, not 1' \
+  "$(test_of 'held [holds]' 'the spec failed')" '  error: argument 2 has type u32, the spec expects String' \
+  "$(test_of 'asked [requires]' 'the spec failed')" \
+  "$(test_of 'truth [truth]' 'the spec failed')" '  error: the predicate returns u32, not bool'
+run 1 "$d" check
+for f in text words number total asked; do
+  expect_status "$d" "arith::$f [refines]" unextracted
+done
+expect_status "$d" "arith::held [holds]" unextracted
+expect_status "$d" "arith::truth [truth]" unextracted
+expect_status "$d" "counter::Counter::reset [refines]" proved
+echo "verify-test: only the tests of functions of other types than their specs fail"
 
 # The coercions of Lean prove functions whose types are not those of the spec: no spec is replaced.
 d=$(copy coerced)
@@ -253,12 +321,11 @@ expect_status "$d" "arith::bigger [refines]" proved
 if grep -rqE 'LeanRustCsimp_specs_is__(zero|some|tiny|any)' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
 if sed -n '/"csimp"/,/\]/p' "$d/leanfran.lock" | grep -qE 'specs\.is_(zero|some|tiny|any)"'; then fail "the lock replaces a spec by a function of other types"; fi
 grep -rq 'LeanRustCsimp_specs_bigger' "$d/.leanfran/rust/cache" || fail "no function replaces its spec"
-# rustc rejects the arguments that the attributes pass to the specs, and accepts the generated code.
-if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a spec of other types compiles"; fi
-grep -q 'mismatched types' "$work/err" || fail "a spec of other types: $(cat "$work/err")"
-if grep -A1 '^error\[' "$work/err" | grep -E '^ *--> ' | grep -qv '^ *--> src/arith.rs:'; then fail "the generated code does not compile: $(cat "$work/err")"; fi
-sed -i '/^#\[leanfran::model(refines = specs::is_\(zero\|some\|tiny\|any\))/d' "$d/src/arith.rs"
-(cd "$d" && cargo build -q 2>"$work/err") || fail "the generated code does not compile: $(cat "$work/err")"
+differs 4 \
+  "$(test_of 'is_zero [refines]' 'the spec failed')" "$(test_of 'is_tiny [refines]' 'the spec failed')" \
+  '  error: argument 1 has type u32, the spec expects Nat' \
+  "$(test_of 'is_some [refines]' 'the spec failed')" "$(test_of 'is_any [refines]' 'the spec failed')" \
+  '  error: argument 1 has type Option<u32>, the spec expects Option<Option<u32>>'
 echo "verify-test: a function whose types are not those of its spec does not replace the spec"
 
 # The tests of a wrong function or model: wrong <name> <test> <function> <label>

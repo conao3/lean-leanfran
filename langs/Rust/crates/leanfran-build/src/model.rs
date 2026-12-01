@@ -776,7 +776,14 @@ pub struct Exported {
 
 /// The arguments of an `exported` attribute.
 pub fn parse_exported(a: &Attribute) -> Option<Exported> {
-    a.parse_args_with(|input: syn::parse::ParseStream| {
+    match &a.meta {
+        syn::Meta::List(l) => parse_exported_args(l.tokens.clone()),
+        _ => None,
+    }
+}
+
+pub fn parse_exported_args(args: proc_macro2::TokenStream) -> Option<Exported> {
+    let parse = |input: syn::parse::ParseStream| {
         let lean: LitStr = input.parse()?;
         let mut e = Exported {
             lean: lean.value(),
@@ -793,7 +800,9 @@ pub fn parse_exported(a: &Attribute) -> Option<Exported> {
             syn::bracketed!(content in input);
             if key == "type_params" {
                 let names =
-                    syn::punctuated::Punctuated::<LitStr, syn::Token![,]>::parse_terminated(&content)?;
+                    syn::punctuated::Punctuated::<LitStr, syn::Token![,]>::parse_terminated(
+                        &content,
+                    )?;
                 e.type_params = names.iter().map(LitStr::value).collect();
             } else if key == "instances" {
                 let pairs = syn::punctuated::Punctuated::<syn::ExprTuple, syn::Token![,]>::parse_terminated(
@@ -820,8 +829,8 @@ pub fn parse_exported(a: &Attribute) -> Option<Exported> {
             }
         }
         Ok(e)
-    })
-    .ok()
+    };
+    syn::parse::Parser::parse2(parse, args).ok()
 }
 
 /// A Rust type of an instance in the form both sides write: without spaces and the paths of
