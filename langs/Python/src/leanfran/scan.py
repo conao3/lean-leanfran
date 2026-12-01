@@ -325,10 +325,37 @@ def function_labels(spec, hints):
     return labels
 
 
-def source_hash(fn, registry):
-    src = textwrap.dedent(inspect.getsource(fn))
-    text = json.dumps({"blocks": registry, "source": ast.dump(ast.parse(src))}, sort_keys=True)
-    return hashlib.sha256(text.encode()).hexdigest()
+def spec_blocks(root, spec, by_name):
+    """The blocks of the specifications of a ``@model`` function and the blocks they use."""
+    by_module = {".".join(b.lean_module): b for b in by_name.values()}
+    todo = []
+    for mark in (spec.refines, spec.requires, *spec.ensures.values()):
+        module = getattr(mark, "__lean_module__", None) or ""
+        block = by_name.get(getattr(mark, "__lean_block__", None)) or by_module.get(
+            module.replace("«", "").replace("»", "")
+        )
+        if block is not None:
+            todo.append(block)
+    found = {}
+    while todo:
+        b = todo.pop()
+        if b.qualname not in found:
+            found[b.qualname] = b
+            todo.extend(resolve_use(root, b, use, by_name) for use in b.uses)
+    return found
+
+
+def function_hash(root, spec, by_name, registry):
+    """The hash of what one function depends on: its source, the models of its types and its blocks."""
+    classes = set()
+    for ann in hints_of(spec.fn).values():
+        collect_models(ann, classes)
+    data = {
+        "blocks": {q: registry[q] for q in spec_blocks(root, spec, by_name)},
+        "models": models.modules_source(list(classes)) if classes else {},
+        "source": ast.dump(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
+    }
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 def hints_of(fn):
@@ -484,7 +511,7 @@ def scan(root, config):
             {
                 "id": s.qualname,
                 "labels": function_labels(s, hints_of(fn)),
-                "hash": source_hash(fn, registry),
+                "hash": function_hash(root, s, by_name, registry),
                 "origin": {
                     "file": relative(root, fn.__code__.co_filename),
                     "line": fn.__code__.co_firstlineno,

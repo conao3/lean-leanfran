@@ -82,7 +82,13 @@ src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` faile
 
 At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
 of its models and the generator version) with `blocks.json`. If the block changed since the last
-sync, it raises `LeanBlockStale`. With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang python sync` instead.
+sync or its generated module is missing, it raises `LeanBlockStale`:
+
+```
+leanfran: the Lean block myapp.arith:arith is out of date; run 'leanfran --lang python sync'
+```
+
+With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang python sync` instead.
 
 ### Your pydantic models in Lean
 
@@ -271,8 +277,9 @@ files. `sync` and `check` take `.leanfran/lock` for the whole run and `status` s
 and checks that the generated files exist, then compares the functions with the lock. It prints
 `<block>: stale`, `<block>: missing <path>` and `<block>: removed` for blocks
 (`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
-`_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
-blocks or proofs changed and `<id>: removed` for a locked function that the project no longer has. It prints no
+`_lean/blocks.json`, and the function rows of `check`, with `stale` for a function when its source, the
+pydantic models of its types, the blocks of its specifications (with the blocks they use), a `@model` function
+that it calls or a proof changed, and `<id>: removed` for a locked function that the project no longer has. It prints no
 row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
 `unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
 `sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
@@ -483,8 +490,8 @@ in its proof file (`import LeanPythonModel.<module>`).
 
   An `ensures` specification shows `<name in the block> does not hold` in place of `mismatch` and `result: <value>`
   in place of the last line. A function that raises shows `failed: <exception>` as its value, and a specification
-  that raises shows `the spec failed` and `error: <exception>`. `check_model` fails when fewer than one in 100
-  arguments satisfy `requires`.
+  that raises shows `the spec failed` and `error: <exception>`. Arguments can repeat, so a function of one `bool` also runs 200 times.
+  `check_model` fails when it discards more than 100 arguments per run because they do not satisfy `requires`.
 
 ## Limits
 
