@@ -33,16 +33,15 @@
               "line": 12
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "calendar.leap",
+              "module": "LeanRustGen.Embed.step_13_refines.hb1a35a68f14e6962.calendar",
+              "extern": "rs:crate::is_leap(_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::is_leap(_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.step_13_refines.hb1a35a68f14e6962.calendar",
-                "spec": "calendar.leap",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {

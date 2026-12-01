@@ -962,7 +962,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 }
 
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
-pub(crate) unsafe fn l_leanfran__verify__test_generic_Pair_swap_impl_u32(mut x_1: Obj) -> Obj {
+pub(crate) unsafe fn l_LeanRustCsimp_pairs_swapped(mut x_1: Obj) -> Obj {
     let p: crate::generic::Pair<u32> = <crate::generic::Pair<u32> as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
     let __v = {

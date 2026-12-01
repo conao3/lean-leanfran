@@ -73,16 +73,15 @@
               "line": 6
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "specs.bigger",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
+              "extern": "rs:crate::arith::bigger(_,_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::arith::bigger(_,_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
-                "spec": "specs.bigger",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {
@@ -116,16 +115,15 @@
               "line": 11
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "specs.double",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
+              "extern": "rs:crate::arith::double(_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::arith::double(_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
-                "spec": "specs.double",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {
@@ -157,7 +155,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": [],
             "items": [
               {
@@ -196,7 +193,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": [],
             "items": [
               {
@@ -227,16 +223,15 @@
               "status": "missing"
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "specs.arr_sum",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
+              "extern": "rs:crate::arrays::sum3(_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::arrays::sum3(_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
-                "spec": "specs.arr_sum",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {
@@ -270,16 +265,15 @@
               "line": 6
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "counters.reset",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters",
+              "extern": "rs:crate::counter::Counter::reset(&mut)->()"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::counter::Counter::reset(&mut)->()",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters",
-                "spec": "counters.reset",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {
@@ -310,7 +304,6 @@
           "dependencies": [],
           "obligations": [],
           "data": {
-            "csimp": [],
             "instances": [],
             "items": [
               {
@@ -337,7 +330,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": [],
             "items": [
               {
@@ -371,16 +363,15 @@
               "line": 25
             }
           ],
+          "csimp": [
+            {
+              "label": "refines.u32",
+              "spec": "pairs.swapped",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.pairs",
+              "extern": "rs:crate::generic::Pair::<u32>::swap(&)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::generic::Pair::<u32>::swap(&)",
-                "label": "refines.u32",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.pairs",
-                "spec": "pairs.swapped",
-                "suffix": ".u32"
-              }
-            ],
             "instances": ["u32"],
             "items": [
               {
@@ -425,23 +416,21 @@
               "line": 14
             }
           ],
+          "csimp": [
+            {
+              "label": "refines.i64",
+              "spec": "generic_specs.larger.inst_I64",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.generic_specs",
+              "extern": "rs:crate::generic::larger::<i64>(_,_)"
+            },
+            {
+              "label": "refines.u32",
+              "spec": "generic_specs.larger.inst_U32",
+              "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.generic_specs",
+              "extern": "rs:crate::generic::larger::<u32>(_,_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::generic::larger::<u32>(_,_)",
-                "label": "refines.u32",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.generic_specs",
-                "spec": "generic_specs.larger.inst_U32",
-                "suffix": ".u32"
-              },
-              {
-                "extern": "rs:crate::generic::larger::<i64>(_,_)",
-                "label": "refines.i64",
-                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.generic_specs",
-                "spec": "generic_specs.larger.inst_I64",
-                "suffix": ".i64"
-              }
-            ],
             "instances": ["u32", "i64"],
             "items": [
               {
@@ -483,7 +472,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": ["u32", "i64"],
             "items": [
               {
@@ -515,7 +503,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": [],
             "items": [
               {

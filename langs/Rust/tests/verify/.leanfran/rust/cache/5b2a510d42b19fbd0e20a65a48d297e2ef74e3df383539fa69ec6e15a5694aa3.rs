@@ -1258,7 +1258,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 }
 
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
-pub(crate) unsafe fn l_leanfran__verify__test_generic_larger_impl_u32(
+pub(crate) unsafe fn l_LeanRustCsimp_generic__specs_larger_inst__U32(
     mut x_1: Obj,
     mut x_2: Obj,
 ) -> Obj {
