@@ -33,7 +33,7 @@ def blocks (backend : Backend) (root : FilePath) (scan : Scan) : IO (Except Fail
     | .error failure => return .error failure
   let library ← filesHash backend.supportFiles
   let mut result := #[]
-  for block in scan.blocks.qsort (·.name < ·.name) do
+  for block in (scan.blocks.filter (·.theorems)).qsort (·.name < ·.name) do
     let used := (scan.closure block).map fun b => (b.name, recorded.getD b.name "")
     let ownProofs := if late.any (·.name == block.name) then proofs else #[]
     let hash ← sha256 (Json.compress (toJson
@@ -74,9 +74,10 @@ private def localName (block : Block) (name : String) : String :=
   | .error _ => name
 
 def judge (backend : Backend) (ctx : Context) (scan : Scan) : ExceptT Failure IO (Array LockTheorem) := do
-  if scan.blocks.isEmpty then return #[]
+  let modules := (scan.blocks.filter (·.theorems)).map (·.module)
+  if modules.isEmpty then return #[]
   let args := #["env", ctx.app.toString, "--lang", ctx.lang, "theorems", "check", "--output", "json", "--modules"] ++
-    scan.blocks.map (·.module)
+    modules
   let output ← IO.Process.output {cmd := ctx.lake, cwd := some ctx.workspace, args}
   unless output.exitCode == 0 || output.exitCode == Cli.Exit.unmet do
     throw (.environment s!"leanfran --lang {ctx.lang} theorems check exited with {output.exitCode}" output.stderr)

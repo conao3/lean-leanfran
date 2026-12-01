@@ -44,7 +44,7 @@ def defaultRoots (env : Environment) (mod strip : Name) : Array Name := Id.run d
     else if let some (.defnInfo _) := env.find? n.getPrefix then continue
     let some (.defnInfo _) := env.find? n | continue
     if (IR.findEnvDecl env n).isNone then continue
-    if ((LeanClj.externSymbol env n).bind LeanClj.cljVar).isSome then continue
+    if (LeanClj.cljVarOf env n).isSome then continue
     out := out.push n
   return out
 
@@ -105,7 +105,7 @@ def moduleGenerate : Language Data := {
 def namespacePath (ns : String) : System.FilePath :=
   System.mkFilePath ((ns.replace "-" "_").splitOn ".") |>.addExtension "clj"
 
-def policy : Check.Policy := {library := #[`Clj], models := #[`LeanCljModel]}
+def policy : Check.Policy := {library := #[`Clj], models := #[`LeanCljModel], replaces := LeanClj.replaces}
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

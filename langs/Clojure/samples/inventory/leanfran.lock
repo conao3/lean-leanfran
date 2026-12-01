@@ -5,20 +5,15 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "27f0ce664d42f9abc36fd3ca59f76214005cd3d56b44f90f645a9549f7f01a0b",
+        "library": "9c2e3353cb75681343096da24eee0d97fb0e9e28861617cdf40bd2fc3df513da",
         "host": "",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "blocks": [
         {
-          "name": "inventory.core/leanfran.typed",
-          "source": "src/inventory/core.clj",
-          "hash": "938c6f11450f9c59a6c57443b426f6da7d7e95a3170f4561f23f9848fee0afec"
-        },
-        {
           "name": "inventory.core/proofs",
           "source": "src/inventory/core.clj",
-          "hash": "7fa8e7021e27131b1ba71f78eb886ba528c5ab6e7a2fb28075be0a6295225452"
+          "hash": "5f02a3b3586943fe3e7f56512842699edd2882f57b9f544e978479e62c552d51"
         }
       ],
       "theorems": [],
