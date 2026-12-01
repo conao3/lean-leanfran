@@ -28,9 +28,11 @@ structure Policy where
   models : Array Name
   replay : Bool := true
   instances : Bool := true
-  /-- Whether generated code may replace the constant by the function that an obligation with the statement
-      is about, besides what `replaceable` asks of it. -/
-  replaces : (statement spec : Name) → MetaM Bool := fun _ _ => pure true
+  /-- The constructors that an obligation applies to the value of a spec, for a model that may fail. -/
+  ok : Array Name := #[``Except.ok]
+  /-- Whether generated code may replace the constant by the function of the language, besides what
+      `replaceable` and `sameValues` ask of it. -/
+  replaces : (spec : Name) → MetaM Bool := fun _ => pure true
   deriving Inhabited
 
 structure ObligationRef where
@@ -205,13 +207,63 @@ def replaceable (env : Environment) (refs : Array ObligationRef) : Array (Array 
     if r.specs.isEmpty || !env.contains r.model || runsSpec env modules specs r.model then #[]
     else r.specs.filterMap fun spec => (moduleOf env spec).map (spec, ·)
 
+private def sameType (a b : Expr) : MetaM Bool := withReducible (isDefEq a b)
+
+/-- The parameter types of `fn` at `args`. -/
+private def domains (fn : Expr) (args : Array Expr) : MetaM (Array Expr) := do
+  let mut type ← inferType fn
+  let mut found := #[]
+  for arg in args do
+    let .forallE _ domain body _ ← whnf type | throwError "not a function"
+    found := found.push domain
+    type := body.instantiate1 arg
+  return found
+
+/-- The number that the cast of a natural number to an integer casts. -/
+private def natOfInt? (e : Expr) : Option Expr :=
+  match e.getAppFnArgs with
+  | (``Nat.cast, #[.const ``Int [], _, n]) | (``Int.ofNat, #[n]) => some n
+  | _ => none
+
+/-- Whether the obligation `statement`, `∀ xs, model xs = spec xs`, is about every argument of `spec`, with
+    the types of `spec` up to reducible definitions. The elaborator also states it with a coercion of an
+    argument or of the result, with the default value of a parameter, and at an instance of a polymorphic
+    spec, and the proof then says nothing about the other values of `spec`. The `Int` that a model returns may be the
+    cast of the `Nat` of `spec`, which are the same number. `spec` may be an instance of the spec of `statement`. -/
+def sameValues (ok : Array Name) (statement model spec : Name) : MetaM Bool := do
+  let some info := (← getEnv).find? statement | return false
+  let some value := info.value? | return false
+  let levels ← info.levelParams.mapM fun _ => mkFreshLevelMVar
+  let spec ← mkConstWithFreshMVarLevels spec
+  forallTelescope (← inferType spec) fun ys result => do
+    let (_, _, body) ← forallMetaTelescope (value.instantiateLevelParams info.levelParams levels)
+    let some (_, lhs, rhs) := body.consumeMData.eq? | return false
+    let rhs := rhs.consumeMData
+    let wrapped := rhs.getAppFn.constName?.any ok.contains
+    let rhs := if wrapped then rhs.appArg!.consumeMData else rhs
+    let applied := mkAppN spec ys
+    let cast := natOfInt? rhs
+    unless ← withReducible (isDefEq ((cast.getD rhs).consumeMData) applied) do return false
+    let lhs ← instantiateMVars lhs.consumeMData
+    unless lhs.getAppFn.isConstOf model do return false
+    let args := lhs.getAppArgs
+    unless args.filter ys.contains == ys do return false
+    for (arg, type) in args.zip (← domains lhs.getAppFn args) do
+      if ys.contains arg then
+        unless ← sameType type (← inferType arg) do return false
+    let returned ← inferType lhs
+    let returned ← if wrapped then (·.appArg!) <$> whnfR returned else pure returned
+    if cast.isSome then return (← sameType returned (mkConst ``Int)) && (← sameType result (mkConst ``Nat))
+    sameType returned result
+
 def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : Array ObligationRef) :
     IO (Array Judgement) := do
   let judge ← Judge.new policy sysroot env
   let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
   let judged : MetaM (Array Judgement) := do
     (refs.zip (replaceable env refs)).mapM fun (r, specs) => do
-      let specs ← specs.filterM fun (spec, _) => try policy.replaces r.statement spec catch _ => pure false
+      let specs ← specs.filterM fun (spec, _) =>
+        try sameValues policy.ok r.statement r.model spec <&&> policy.replaces spec catch _ => pure false
       return {← checkObligation judge r with specs}
   return (← judged.run'.toIO ctx {env}).1
 

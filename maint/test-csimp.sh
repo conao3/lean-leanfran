@@ -61,6 +61,37 @@ other='def label (name : String) : String := "<" ++ name ++ ">"
 def labels (name : String) : String := label name ++ label name'
 
 
+# The specs of functions of other types: an argument that Lean coerces, a result that it coerces, and the types of
+# the functions, where an `abbrev` and the `Int` of a `Nat` are the same type.
+typed='def whole (x : Int) : Int := if x < 0 then -7 else x
+
+structure Wrapped where
+  value : Int
+
+instance : Coe Wrapped Int := ⟨(·.value)⟩
+
+instance : Coe Int Wrapped := ⟨fun x => ⟨x⟩⟩
+
+@[noinline] def wrapped (x : Int) : Wrapped := ⟨x⟩
+
+def wrappedOf (x : Int) : Int := (wrapped x).value
+
+@[noinline] def unwrapped (w : Wrapped) : Int := w.value
+
+def unwrappedOf (x : Int) : Int := unwrapped ⟨x⟩
+
+@[noinline] def optional (x : Int) : Int := x
+
+@[noinline] def nested (x : Option (Option Int)) : Bool := x.isSome
+
+def nestedOf (b : Bool) : Bool := nested (some (if b then some 1 else none))
+
+@[noinline] def counted (xs : List Int) : Nat := xs.length
+
+abbrev Small := Int
+
+@[noinline] def small (x : Small) : Small := x + 1'
+
 # Per language:
 #   functions <base|offset|late>: the functions, a constant off their specs, or off their specs above 100
 #   proofs: the proofs of the functions
@@ -74,6 +105,9 @@ def labels (name : String) : String := label name ++ label name'
 #   label_row: the line of the label
 #   synced_rows: the rows of the blocks after a sync with other functions
 #   called, called_code: the state of a function that calls generated code, and the code of check
+#   typed <base|offset>: the functions of the specs of $typed, and a constant off the specs
+#   typed_proofs: the proofs of these functions, of which Lean's coercions prove those of other types than the specs
+#   typed_program: prints a line for each of $typed
 base_range='range 1152921504606846978 9007199254740992 1'
 labels() { echo refines; }
 model_rows() { :; }
@@ -81,6 +115,20 @@ called=unextracted
 called_code=1
 label_row='label <a> <a><a>'
 synced_rows=''
+typed_base='whole 5
+wrapped 5
+unwrapped 5
+optional 5
+nested true
+counted 2
+small 6'
+typed_moved='whole 5
+wrapped 5
+unwrapped 5
+optional 5
+nested true
+counted 1002
+small 1006'
 case $lang in
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
@@ -238,6 +286,85 @@ for fn in (sums.sum_to, sums.first_or, sums.norm, sums.succ, other.label):
 PY
             python3 models.py
         }
+        typed() {
+            local d='' equal='!='
+            [[ $1 != offset ]] || d=' + 1000' equal='=='
+            block types '' "$typed" >src/app/types.py
+            cat >>src/app/types.py <<PY
+
+
+@model(refines=types.whole)
+def whole(x: Nat) -> int:
+    return x$d
+
+
+@model(refines=types.wrapped)
+def wrapped(x: int) -> int:
+    return x$d
+
+
+@model(refines=types.unwrapped)
+def unwrapped(x: int) -> int:
+    return x$d
+
+
+@model(refines=types.optional)
+def optional(x: int) -> int | None:
+    return x$d
+
+
+@model(refines=types.nested)
+def nested(x: int | None) -> bool:
+    return x ${equal} None
+
+
+@model(refines=types.counted)
+def counted(xs: list[int]) -> int:
+    return len(xs)$d
+
+
+@model(refines=types.small)
+def small(x: int) -> int:
+    return x + 1$d
+PY
+        }
+        typed_proofs() {
+            cat >lean/Proofs/Types.lean <<'LEAN'
+import LeanPythonModel.app.types
+
+namespace LeanPythonModel.app.types
+
+theorem whole.proof.refines : whole.obligation.refines := by
+  intro x
+  simp only [whole, LeanPythonEmbed.app.types.types.whole]
+  split <;> first | omega | rfl
+
+theorem wrapped.proof.refines : wrapped.obligation.refines := fun _ => rfl
+theorem unwrapped.proof.refines : unwrapped.obligation.refines := fun _ => rfl
+theorem optional.proof.refines : optional.obligation.refines := fun _ => rfl
+theorem nested.proof.refines : nested.obligation.refines := by
+  intro x
+  cases x <;> rfl
+theorem counted.proof.refines : counted.obligation.refines := fun _ => rfl
+theorem small.proof.refines : small.obligation.refines := fun _ => rfl
+
+end LeanPythonModel.app.types
+LEAN
+        }
+        typed_program() {
+            cat >typed.py <<'PY'
+from app.types import types
+
+print("whole", types.whole(5))
+print("wrapped", types.wrappedOf(5))
+print("unwrapped", types.unwrappedOf(5))
+print("optional", types.optional(5))
+print("nested", str(types.nestedOf(False)).lower())
+print("counted", types.counted([7, 8]))
+print("small", types.small(5))
+PY
+            python3 typed.py
+        }
         rows() { printf 'app.%s:%s' "${1/spec/sums}" "$1"; }
         function_rows() {
             local name=${2/sumTo/sum_to}
@@ -386,6 +513,83 @@ for (const fn of [sums.sumTo, sums.firstOr, sums.norm, sums.succ, label])
   })
 TS
             node models.ts
+        }
+        # A nested option has no TypeScript type.
+        typed_base=${typed_base/$'nested true\n'/}
+        typed_moved=${typed_moved/$'nested true\n'/}
+        typed() {
+            local d=''
+            [[ $1 != offset ]] || d=' + 1000n'
+            block types typesBlock 'import type { Nat } from "leanfran/schema"
+import { model } from "leanfran/verify"
+import * as types from "./_lean/types.ts"
+' "$typed" >src/types.ts
+            cat >>src/types.ts <<TS
+
+export function whole(x: Nat): bigint {
+  return x$d
+}
+
+export function wrapped(x: bigint): bigint {
+  return x$d
+}
+
+export function unwrapped(x: bigint): bigint {
+  return x$d
+}
+
+export function optional(x: bigint): bigint | undefined {
+  return x$d
+}
+
+export function counted(xs: readonly bigint[]): number {
+  return xs.length${d:+ + 1000}
+}
+
+export function small(x: bigint): bigint {
+  return x + 1n$d
+}
+
+model(whole, { refines: types.whole })
+model(wrapped, { refines: types.wrapped })
+model(unwrapped, { refines: types.unwrapped })
+model(optional, { refines: types.optional })
+model(counted, { refines: types.counted })
+model(small, { refines: types.small })
+TS
+        }
+        typed_proofs() {
+            cat >lean/Proofs/Types.lean <<'LEAN'
+import LeanTsModel.types
+
+namespace LeanTsModel.types
+
+theorem whole.proof.refines : whole.obligation.refines := by
+  intro x
+  simp only [whole, LeanTsEmbed.types.types.whole]
+  split <;> first | omega | rfl
+
+theorem wrapped.proof.refines : wrapped.obligation.refines := fun _ => rfl
+theorem unwrapped.proof.refines : unwrapped.obligation.refines := fun _ => rfl
+theorem optional.proof.refines : optional.obligation.refines := fun _ => rfl
+theorem counted.proof.refines : counted.obligation.refines := fun _ => rfl
+theorem small.proof.refines : small.obligation.refines := fun _ => rfl
+
+end LeanTsModel.types
+LEAN
+        }
+        typed_program() {
+            cat >typed.ts <<'TS'
+import * as types from "./src/_lean/types.ts"
+
+console.log("whole", types.whole(5n))
+console.log("wrapped", types.wrappedOf(5n))
+console.log("unwrapped", types.unwrappedOf(5n))
+console.log("optional", types.optional(5n))
+console.log("counted", types.counted([7n, 8n]))
+console.log("small", types.small(5n))
+TS
+            node typed.ts | sed 's/\([0-9]\)n/\1/g'
         }
         rows() { printf 'src/%s.ts:%s' "${1/spec/sums}" "$1"; }
         function_rows() { printf 'src/%s.ts:%s' "$1" "$2"; }
@@ -542,6 +746,112 @@ CLJ
     (println (str/replace (first (str/split-lines message)) #" \(seed.*" ""))))
 CLJ
             clojure -M models.clj
+        }
+        typed() {
+            local d='' present='some?'
+            [[ $1 != offset ]] || d=' 1000' present='nil?'
+            {
+                printf '(ns app.types\n  (:require [leanfran.core :as lean] [leanfran.typed :as lt]))\n'
+                block types "$typed"
+                cat <<CLJ
+
+(lt/defn whole-of
+  {:refines whole}
+  [x Nat]
+  Int
+  (+ x${d:- 0}))
+
+(lt/defn wrapped-of-int
+  {:refines wrapped}
+  [x Int]
+  Int
+  (+ x${d:- 0}))
+
+(lt/defn unwrapped-of-int
+  {:refines unwrapped}
+  [x Int]
+  Int
+  (+ x${d:- 0}))
+
+(lt/defn optional-of
+  {:refines optional}
+  [x Int]
+  (Option Int)
+  (if true (+ x${d:- 0}) nil))
+
+(lt/defn nested-of-option
+  {:refines nested}
+  [x (Option Int)]
+  Bool
+  ($present x))
+
+(lt/defn counted-of
+  {:refines counted}
+  [xs (List Int)]
+  Int
+  (+ (count xs)${d:- 0}))
+
+(lt/defn small-of
+  {:refines small}
+  [x Int]
+  Int
+  (+ x 1${d:- 0}))
+CLJ
+            } >src/app/types.clj
+        }
+        typed_proofs() {
+            cat >lean/Proofs/Types.lean <<'LEAN'
+import LeanCljModel.App.Types
+
+open LeanCljEmbed.App.Types
+
+namespace LeanCljModel.App.Types
+
+theorem wholeOf.proof.refines : wholeOf.obligation.refines := by
+  intro x
+  simp only [wholeOf, Types.whole, clj_simp]
+  split <;> omega
+
+theorem wrappedOfInt.proof.refines : wrappedOfInt.obligation.refines := by
+  intro x
+  simp [wrappedOfInt, Types.wrapped, clj_simp]
+
+theorem unwrappedOfInt.proof.refines : unwrappedOfInt.obligation.refines := by
+  intro x
+  simp [unwrappedOfInt, Types.unwrapped, clj_simp]
+
+theorem optionalOf.proof.refines : optionalOf.obligation.refines := by
+  intro x
+  simp [optionalOf, Types.optional, clj_simp]
+
+theorem nestedOfOption.proof.refines : nestedOfOption.obligation.refines := by
+  intro x
+  cases x <;> simp [nestedOfOption, Types.nested, clj_simp]
+
+theorem countedOf.proof.refines : countedOf.obligation.refines := by
+  intro xs
+  simp [countedOf, Types.counted, clj_simp]
+
+theorem smallOf.proof.refines : smallOf.obligation.refines := by
+  intro x
+  simp [smallOf, Types.small, clj_simp]
+
+end LeanCljModel.App.Types
+LEAN
+        }
+        typed_program() {
+            cat >typed.clj <<'CLJ'
+(require '[app.types :as types])
+
+(println "whole" (types/whole 5))
+(println "wrapped" (types/wrapped-of 5))
+(println "unwrapped" (types/unwrapped-of 5))
+(println "optional" (types/optional 5))
+(println "nested" (types/nested-of false))
+(println "counted" (types/counted '(7 8)))
+(println "small" (types/small 5))
+CLJ
+            clojure -M typed.clj
         }
         rows() { printf 'app.%s/%s' "${1/spec/sums}" "$1"; }
         model_rows() { printf 'app.%s/leanfran.typed\n' impl sums; }
@@ -981,6 +1291,87 @@ LEAN
                     }
                 }'
         }
+        # A PHP function takes no natural numbers.
+        typed=${typed/'if x < 0 then -7 else x'/'if x < 0 then 0 else x'}
+        typed_base=${typed_base/whole 5/whole 0}
+        typed_moved=${typed_moved/whole 5/whole 0}
+        typed() {
+            local d='' absent='!=='
+            [[ $1 != offset ]] || d=' + 1000' absent='==='
+            block Types "$typed" >src/Types.php
+            {
+                header
+                cat <<PHP
+final class Typed
+{
+    #[Model(refines: 'wrapped', spec: Types::class)]
+    public static function wrapped(int \$x): int
+    {
+        return \$x$d;
+    }
+
+    #[Model(refines: 'unwrapped', spec: Types::class)]
+    public static function unwrapped(int \$x): int
+    {
+        return \$x$d;
+    }
+
+    #[Model(refines: 'optional', spec: Types::class)]
+    public static function optional(int \$x): ?int
+    {
+        return \$x$d;
+    }
+
+    #[Model(refines: 'nested', spec: Types::class)]
+    public static function nested(?int \$x): bool
+    {
+        return \$x $absent null;
+    }
+
+    /** @param list<int> \$xs */
+    #[Model(refines: 'counted', spec: Types::class)]
+    public static function counted(array \$xs): int
+    {
+        return count(\$xs)$d;
+    }
+
+    #[Model(refines: 'small', spec: Types::class)]
+    public static function small(int \$x): int
+    {
+        return max(\$x, 0)$d;
+    }
+}
+PHP
+            } >src/Typed.php
+        }
+        typed=${typed/'(x : Small) : Small := x + 1'/'(x : Small) : Small := max x 0'}
+        typed_base=${typed_base/small 6/small 5}
+        typed_moved=${typed_moved/small 1006/small 1005}
+        typed_proofs() {
+            cat >lean/Proofs/Types.lean <<'LEAN'
+import LeanPhpModel.App.Typed
+
+namespace LeanPhpModel.App.Typed
+
+theorem wrapped.proof.refines : wrapped.obligation.refines := fun _ => rfl
+theorem unwrapped.proof.refines : unwrapped.obligation.refines := fun _ => rfl
+theorem optional.proof.refines : optional.obligation.refines := fun _ => rfl
+theorem nested.proof.refines : nested.obligation.refines := by
+  intro x
+  cases x <;> rfl
+theorem counted.proof.refines : counted.obligation.refines := fun _ => rfl
+theorem small.proof.refines : small.obligation.refines := fun _ => rfl
+
+end LeanPhpModel.App.Typed
+LEAN
+        }
+        typed_program() {
+            php -r 'require "vendor/autoload.php";
+                use App\Types;
+                echo "whole ", Types::whole(-5), "\nwrapped ", Types::wrappedOf(5), "\nunwrapped ", Types::unwrappedOf(5),
+                    "\noptional ", Types::optional(5), "\nnested ", var_export(Types::nestedOf(false), true),
+                    "\ncounted ", Types::counted([7, 8]), "\nsmall ", Types::small(5), "\n";'
+        }
         rows() { case $1 in spec) printf 'App\\Sums' ;; use) printf 'App\\Uses' ;; *) printf 'App\\Other' ;; esac; }
         function_rows() { printf 'App\\Calc\\%s' "$2"; }
         ;;
@@ -1160,6 +1551,120 @@ GO
             sed -nE 's/^ *leanfran_model_test.go:[0-9]+: (.* mismatch) \(seed.*/\1/p' models.txt
         }
         base_range='' moved_range=''
+        mkdir types
+        typed='instance : Coe Int64 Int := ⟨Int64.toInt⟩
+
+def whole (x : Int) : Int64 := if x < 2 ^ 63 then Int64.ofInt x else 5
+
+def wholeOf (x : Int64) : Int64 := whole (2 ^ 63 + x.toInt)
+
+structure Wrapped where
+  value : Int64
+
+instance : Coe Wrapped Int64 := ⟨(·.value)⟩
+
+instance : Coe Int64 Wrapped := ⟨fun x => ⟨x⟩⟩
+
+@[noinline] def wrapped (x : Int64) : Wrapped := ⟨x⟩
+
+def wrappedOf (x : Int64) : Int64 := (wrapped x).value
+
+@[noinline] def unwrapped (w : Wrapped) : Int64 := w.value
+
+def unwrappedOf (x : Int64) : Int64 := unwrapped ⟨x⟩
+
+@[noinline] def nested (x : Option (Option Int64)) : Bool := x.isSome
+
+def nestedOf (b : Bool) : Bool := nested (if b then some (some 1) else none)
+
+abbrev Small := Int64
+
+@[noinline] def small (x : Small) : Small := x + 1'
+        typed_base='whole 5
+wrapped 5
+unwrapped 5
+nested false
+small 6'
+        typed_moved='whole 5
+wrapped 5
+unwrapped 5
+nested false
+small 1006'
+        typed() {
+            local d='' bool=true
+            [[ $1 != offset ]] || d=' + 1000' bool=false
+            block types "$typed" >types/types.go
+            cat >>types/types.go <<GO
+
+type Count = int64
+
+//leanfran:model refines=whole
+func WholeHost(x int64) int64 {
+	return x$d
+}
+
+//leanfran:model refines=wrapped
+func WrappedHost(x int64) int64 {
+	return x$d
+}
+
+//leanfran:model refines=unwrapped
+func UnwrappedHost(x int64) int64 {
+	return x$d
+}
+
+//leanfran:model refines=nested
+func NestedHost(x int64) bool {
+	return $bool
+}
+
+//leanfran:model refines=small
+func SmallHost(x Count) Count {
+	return x + 1$d
+}
+GO
+        }
+        typed_proofs() {
+            cat >lean/Proofs/Types.lean <<LEAN
+import LeanGoModel.$(path types)
+
+namespace LeanGoModel.$(path types)
+
+theorem WholeHost.proof.refines : WholeHost.obligation.refines := by
+  intro x
+  have h := x.toInt_lt
+  simp only [WholeHost, LeanGoEmbed.$(path types).whole, h]
+  simp
+
+theorem WrappedHost.proof.refines : WrappedHost.obligation.refines := fun _ => rfl
+theorem UnwrappedHost.proof.refines : UnwrappedHost.obligation.refines := fun _ => rfl
+theorem NestedHost.proof.refines : NestedHost.obligation.refines := fun _ => rfl
+theorem SmallHost.proof.refines : SmallHost.obligation.refines := fun _ => rfl
+
+end LeanGoModel.$(path types)
+LEAN
+        }
+        typed_program() {
+            mkdir -p cmd/typed
+            cat >cmd/typed/main.go <<'GO'
+package main
+
+import (
+	"fmt"
+
+	"example.com/app/types"
+)
+
+func main() {
+	fmt.Println("whole", types.WholeOf(5))
+	fmt.Println("wrapped", types.WrappedOf(5))
+	fmt.Println("unwrapped", types.UnwrappedOf(5))
+	fmt.Println("nested", types.NestedOf(false))
+	fmt.Println("small", types.Small(5))
+}
+GO
+            go run ./cmd/typed
+        }
         rows() { printf 'example.com/app/%s' "${1/spec/sums}"; }
         function_rows() {
             printf 'example.com/app/%s.%sHost' "$1" "$(tr '[:lower:]' '[:upper:]' <<<"${2:0:1}")${2:1}"
@@ -1268,4 +1773,20 @@ grep -Fxq "$(function_rows sums calls) [refines]: $called" out || fail 'the row 
 if [[ $called != missing ]] && grep -Eq '"spec": "[^"]*[.«]calls»?"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
 functions offset
 run "$moved" 'with a function that calls generated code'
+
+functions base
+proofs
+typed base
+typed_proofs
+expect 0 check --require proved
+typed_run() {
+    typed_program >out 2>err || fail 'the program of the types failed'
+    [[ $(cat out) == "$1" ]] || fail "expected '$1' of the program of the types, $2"
+}
+for spec in whole wrapped unwrapped optional nested; do
+    if grep -Eq "\"spec\": \"[^\"]*[.«]$spec»?\"" leanfran.lock; then fail "the lock replaces $spec by a function of other types"; fi
+done
+typed_run "$typed_base" 'after a check'
+typed offset
+typed_run "$typed_moved" 'with other functions'
 echo "test-csimp.sh: $lang passed"
