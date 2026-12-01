@@ -94,6 +94,9 @@ instance : Clj.Arith UInt8 where
 (lt/defn ^{:inline (fn [a] `(- ~a))} inlined [a Int] Int a)
 (lt/defn replaced [a Int] Int a)
 (alter-var-root #'replaced (constantly (fn [_] 0)))
+(lt/defn swapped2 [_a Int] Int 0)
+(lt/defn swapped [a Int] Int a)
+(alter-var-root #'swapped (constantly swapped2))
 (lt/defn some-first [(implicit α Type) xs (List α)] Bool (if-some [_x (first xs)] true false))
 (lt/defn equal [(implicit α Type) (inst (BEq α)) x α y α] Bool (= x y))
 (lt/defn constant [] Int 7)
@@ -227,6 +230,7 @@ instance : Clj.Arith UInt8 where
    ["dynamic" "a Int" "Int" "(*shift* a)" "a dynamic var can be bound to another function"]
    ["inline" "a Int" "Int" "(inlined a)" ":inline replaces the calls of the function"]
    ["other-function" "a Int" "Int" "(replaced a)" "its var holds another function"]
+   ["other-typed-function" "a Int" "Int" "(swapped a)" "its var holds another function"]
    ["local-dependent" "a Int" "Int" "(local-macro a)" "the macro depends on the locals of the compiler"]
    ["special-form" "a Int" "Int" "(let [throw (fn [_x] 5)] (throw a))" "cannot translate the call"]
    ["later-var" "a Int b Int" "Int" "(later/before a b)" "max was clojure.core/max when the function was defined, and is app.later/max now"]])

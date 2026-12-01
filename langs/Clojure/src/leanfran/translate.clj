@@ -1004,7 +1004,7 @@
                   (:inline m) ":inline replaces the calls of the function"
                   (not (plain-name? name)) "its name is no name in Lean"
                   (and (= "LeanCljModel" root)
-                       (not (str/starts-with? (.getName (class (deref v))) (str (munge ns) "$" (munge name)))))
+                       (not= (.getName (class (deref v))) (str (munge ns) "$" (munge name))))
                   "its var holds another function")]
     (when problem (fail (str v ": " problem) form))
     sig))
