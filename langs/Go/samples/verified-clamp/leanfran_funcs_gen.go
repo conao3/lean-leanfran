@@ -7,6 +7,10 @@ import (
 	"github.com/conao3/leanfran-go/rt"
 )
 
+func init() {
+	leanfran.CheckBlock("example.com/verified-clamp", "0fc22ec7c37ec277dd1fef17a0ed89977dcf66135c09d253295990075cc813ef", "")
+}
+
 func ClampSpec(a0 int64, a1 int64, a2 int64) int64 {
 	_lfCodecsOnce.Do(_lfBuildCodecs)
 	v0 := _lfCodec0.ToLean(a0)

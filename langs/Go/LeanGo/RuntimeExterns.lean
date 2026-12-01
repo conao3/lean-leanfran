@@ -697,6 +697,7 @@ def runtimeExterns : Array String := #[
   "natUint64",
   "pow",
   "powf",
+  "raisingPanics",
   "recoverInternalPanic",
   "releaseTail",
   "reset",
