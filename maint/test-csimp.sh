@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -59,6 +59,7 @@ uses='def thrice (n : Nat) : Nat := sumTo n * 3'
 other='def label (name : String) : String := "<" ++ name ++ ">"
 
 def labels (name : String) : String := label name ++ label name'
+
 
 # Per language:
 #   functions <base|offset|late>: the functions, a constant off their specs, or off their specs above 100
@@ -781,6 +782,208 @@ RS
         rows() { [[ $1 == use ]] && printf app::uses::thrices || printf app::sums::spec; }
         function_rows() { echo "app::$1::$2"; }
         ;;
+    php)
+        # A PHP function computes 64-bit integers, so the specs of functions without requires have limits.
+        sums='def sumTo (n : Int) : Int :=
+  if n ≤ 0 then 0 else if n > 1000 then 500500 else sumTo (n - 1) + n
+termination_by n.toNat
+
+theorem two_mul_sumTo (k : Nat) (h : k ≤ 1000) : 2 * sumTo k = k * (k + 1) := by
+  induction k with
+  | zero => simp [sumTo]
+  | succ k ih =>
+    rw [sumTo]
+    simp only [show ¬((k + 1 : Nat) : Int) ≤ 0 by omega, show ¬((k + 1 : Nat) : Int) > 1000 by omega, ite_false,
+      show ((k + 1 : Nat) : Int) - 1 = k by omega, Int.mul_add, ih (by omega)]
+    simp only [Int.natCast_add, Int.mul_add, Int.add_mul]
+    omega
+
+def twice (n : Int) : Int := sumTo n + sumTo n
+
+def calls (n : Int) : Int := twice n + 1
+
+@[noinline] def firstOr (xs : List Int) (d : Int) : Int := xs.headD d
+
+def firstTwice (xs : List Int) (d : Int) : Int := firstOr xs d + firstOr xs d
+
+structure Point where
+  x : Int
+  y : Int
+
+@[noinline] def norm (p : Point) : Int := min (max p.x 0) 1000 + min (max p.y 0) 1000
+
+def normTwice (p : Point) : Int := norm p + norm p
+
+@[noinline] def succ (x : Int) : Int := if x < 0 then x else if x > 100000 then x else x + 1
+
+def succTwice (x : Int) : Int := succ (succ x)'
+        uses='def thrice (n : Int) : Int := sumTo n * 3'
+        base_range='range 1180591620717411303424 1001000 1180591620717411303424'
+        moved_range=$base_range
+        printf '{"name": "app/app", "require": {"conao3/leanfran": "1.0.0"}, "require-dev": {"nikic/php-parser": "^5.9"}, "autoload": {"psr-4": {"App\\\\": "src/"}}, "repositories": [{"type": "path", "url": "%s/langs/PHP", "options": {"versions": {"conao3/leanfran": "1.0.0"}}}]}\n' "$root" >composer.json
+        composer install --no-interaction --no-progress --quiet
+        mkdir src
+        header() {
+            printf '<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nuse Conao3\\Leanfran\\Lean;\nuse Conao3\\Leanfran\\Model;\n\n'
+        }
+        block() {
+            header
+            printf "#[Lean(<<<'LEAN'\n%s\nLEAN%s)]\nfinal class %s\n{\n    use %s\\Functions;\n}\n" "$2" "${3:-}" "$1" "$1"
+        }
+        functions() {
+            local d='' late=''
+            [[ $1 != offset ]] || d=' + 1000'
+            [[ $1 != late ]] || late=' + ($n > 100 ? 1 : 0)'
+            block Sums "$sums" >src/Sums.php
+            block Uses "$uses" ', uses: [Sums::class]' >src/Uses.php
+            block Other "$other" >src/Other.php
+            {
+                header
+                cat <<PHP
+final class Calc
+{
+    #[Model(refines: 'sumTo', spec: Sums::class)]
+    public static function sumTo(int \$n): int
+    {
+        if (\$n <= 0) {
+            return 0$d;
+        }
+        if (\$n > 1000) {
+            return 500500$d$late;
+        }
+        return intdiv(\$n * (\$n + 1), 2)$d$late;
+    }
+
+    /** @param list<int> \$xs */
+    #[Model(refines: 'firstOr', spec: Sums::class)]
+    public static function firstOr(array \$xs, int \$d): int
+    {
+        if (count(\$xs) === 0) {
+            return \$d$d;
+        }
+        return \$xs[0]$d;
+    }
+
+    #[Model(refines: 'norm', spec: Sums::class)]
+    public static function norm(Sums\Point \$p): int
+    {
+        return min(max(\$p->x, 0), 1000) + min(max(\$p->y, 0), 1000)$d;
+    }
+
+    #[Model(refines: 'succ', spec: Sums::class)]
+    public static function succ(int \$x): int
+    {
+        if (\$x < 0) {
+            return \$x$d;
+        }
+        if (\$x > 100000) {
+            return \$x$d;
+        }
+        return \$x + 1$d;
+    }
+
+    #[Model(refines: 'label', spec: Other::class)]
+    public static function label(string \$name): string
+    {
+        return '<' . \$name . '>';
+    }
+}
+PHP
+            } >src/Calc.php
+        }
+        calling() {
+            sed -i.bak '$ d' src/Calc.php
+            rm src/Calc.php.bak
+            cat >>src/Calc.php <<'PHP'
+
+    #[Model(refines: 'calls', spec: Sums::class)]
+    public static function calls(int $n): int
+    {
+        return Sums::twice($n) + 1;
+    }
+}
+PHP
+        }
+        proofs() {
+            cat >lean/Proofs/Sums.lean <<'LEAN'
+import LeanPhpModel.App.Calc
+
+namespace LeanPhpModel.App.Calc
+
+open LeanPhpEmbed.App.Sums
+
+theorem sumTo.proof.refines : sumTo.obligation.refines := by
+  intro n
+  by_cases h0 : n ≤ 0
+  · rw [LeanPhpEmbed.App.Sums.sumTo]
+    simp [sumTo, h0, pure, Except.pure]
+  · by_cases h1 : n > 1000
+    · rw [LeanPhpEmbed.App.Sums.sumTo]
+      simp [sumTo, h0, h1, pure, Except.pure]
+    · have h := LeanPhpEmbed.B4170705c53756d73.two_mul_sumTo n.toNat (by omega)
+      rw [Int.toNat_of_nonneg (by omega)] at h
+      have hb : n * (n + 1) ≤ 1000 * 1001 := Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
+      have hp : 0 ≤ n * (n + 1) := Int.mul_nonneg (by omega) (by omega)
+      have r1 : (-9223372036854775808 ≤ n + 1 ∧ n + 1 ≤ 9223372036854775807) := by omega
+      have r2 : (-9223372036854775808 ≤ n * (n + 1) ∧ n * (n + 1) ≤ 9223372036854775807) := by omega
+      have r3 : (n * (n + 1)).tdiv 2 = LeanPhpEmbed.App.Sums.sumTo n := by
+        rw [Int.tdiv_eq_ediv_of_nonneg hp]
+        omega
+      have r4 : ¬1000 < n := by omega
+      simp [sumTo, h0, r4, Php.add, Php.mul, Php.intdiv, Php.checked, bind, Except.bind, r1, r2, r3]
+
+theorem firstOr.proof.refines : firstOr.obligation.refines := by
+  intro xs d
+  cases xs <;> rfl
+
+theorem norm.proof.refines : norm.obligation.refines := by
+  intro p
+  have r : (-9223372036854775808 ≤ min (max p.x 0) 1000 + min (max p.y 0) 1000 ∧
+      min (max p.x 0) 1000 + min (max p.y 0) 1000 ≤ 9223372036854775807) := by omega
+  simp [norm, LeanPhpEmbed.App.Sums.norm, Php.add, Php.checked, r]
+
+theorem succ.proof.refines : succ.obligation.refines := by
+  intro x
+  by_cases h0 : x < 0
+  · simp [succ, LeanPhpEmbed.App.Sums.succ, h0, pure, Except.pure]
+  · by_cases h1 : x > 100000
+    · simp [succ, LeanPhpEmbed.App.Sums.succ, h0, h1, pure, Except.pure]
+    · have r : (-9223372036854775808 ≤ x + 1 ∧ x + 1 ≤ 9223372036854775807) := by omega
+      have h2 : ¬100000 < x := by omega
+      simp [succ, LeanPhpEmbed.App.Sums.succ, h0, h2, Php.add, Php.checked, r]
+
+theorem label.proof.refines : label.obligation.refines := by
+  intro name
+  simp [label, LeanPhpEmbed.App.Other.label, Php.concat]
+
+end LeanPhpModel.App.Calc
+LEAN
+        }
+        program() {
+            php -r 'namespace App;
+                require "vendor/autoload.php";
+                $show = fn (string $name, mixed ...$values) => print(implode(" ", [$name, ...array_map(
+                    fn (mixed $x) => $x instanceof \GMP ? gmp_strval($x) : (string) $x, $values)]) . "\n");
+                $show("sumTo", Sums::sumTo(10), Sums::twice(10), Uses::thrice(10));
+                $show("firstOr", Sums::firstOr([7, 8], 3), Sums::firstTwice([], 3));
+                $show("norm", Sums::norm(new Sums\Point(1, 2)), Sums::normTwice(new Sums\Point(1, 2)));
+                $show("succ", Sums::succ(41), Sums::succTwice(40));
+                $show("range", Sums::succ(gmp_pow(2, 70)), Sums::twice(gmp_pow(2, 70)), Sums::firstOr([gmp_pow(2, 70)], 3));
+                $show("label", Other::label("a"), Other::labels("a"));'
+        }
+        models() {
+            php -r 'require "vendor/autoload.php";
+                foreach (["sumTo", "firstOr", "norm", "succ", "label"] as $name) {
+                    try {
+                        Conao3\Leanfran\Verify::checkModel([App\Calc::class, $name]);
+                    } catch (Conao3\Leanfran\Verify\PropertyFailure $e) {
+                        echo strtok($e->getMessage(), "("), "\n";
+                    }
+                }'
+        }
+        rows() { case $1 in spec) printf 'App\\Sums' ;; use) printf 'App\\Uses' ;; *) printf 'App\\Other' ;; esac; }
+        function_rows() { printf 'App\\Calc\\%s' "$2"; }
+        ;;
     go)
         printf 'module example.com/app\n\ngo 1.26\n\nrequire github.com/conao3/leanfran-go v0.15.0\n\nreplace github.com/conao3/leanfran-go => %s\n\ntool github.com/conao3/leanfran-go/cmd/leanfran-go\n' \
             "$root/langs/Go" >go.mod
@@ -1062,7 +1265,7 @@ code=0
 "$leanfran" --lang "$lang" check >out 2>err || code=$?
 [[ $code == "$called_code" ]] || fail "check of a function that calls generated code: status $code"
 grep -Fxq "$(function_rows sums calls) [refines]: $called" out || fail 'the row of a function that calls generated code'
-if [[ $called != missing ]] && grep -Eq '"spec": "[^"]*\.calls"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
+if [[ $called != missing ]] && grep -Eq '"spec": "[^"]*[.«]calls»?"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
 functions offset
 run "$moved" 'with a function that calls generated code'
 echo "test-csimp.sh: $lang passed"
