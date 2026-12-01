@@ -695,7 +695,7 @@ private partial def call (node : Node) : M Code := do
   let callee := stripCasts (← child node 0)
   let some (_, "FunctionDecl", name) := referenced callee | fail node "indirect call"
   let some fn := (← read).functions[name]?
-    | fail node (if (← read).defined.contains name then s!"call to unextracted function '{name}'"
+    | fail node (if (← read).defined.contains name then s!"calls {name}, which is unextracted"
         else s!"call to '{name}', which has no definition in this file")
   let outCall := (← get).outCall
   modify fun s => {s with outCall := false}

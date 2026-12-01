@@ -419,8 +419,11 @@ async function translate({ root, config, blocks: given }: Input): Promise<unknow
 function report(e: unknown): void {
   const text = e instanceof Error ? e.message : String(e)
   const located = /^((?:(?!: ).)+?:\d+:\d+): ([\s\S]*)$/u.exec(text)
-  if (e instanceof ProjectError && located !== null)
-    log(`${located[1] ?? ""}: error: ${located[2] ?? ""}`)
+  if (e instanceof ProjectError && located !== null) {
+    const place = located[1] ?? ""
+    const file = place.startsWith("/") ? posixRelative(process.cwd(), place) : place
+    log(`${file}: error: ${located[2] ?? ""}`)
+  }
   else message(text)
 }
 

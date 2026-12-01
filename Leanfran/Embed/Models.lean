@@ -1,0 +1,123 @@
+import Leanfran.Embed.Workspace
+
+open Lean System
+
+namespace Leanfran.Embed.Models
+
+def imports (text : String) : Array String :=
+  (text.splitOn "\n").toArray.filterMap fun line =>
+    let line := (line.dropPrefix "public ").toString
+    if line.startsWith "import " then some (line.drop "import ".length).trimAscii.toString else none
+
+def lake (ctx : Context) (args : Array String) : IO (UInt32 × String) := do
+  let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
+  let result ← IO.Process.output {cmd := ctx.lake, cwd := some ctx.workspace, args := flags ++ args}
+  return (result.exitCode, result.stdout ++ result.stderr)
+
+def lakeOutput (output : String) : String :=
+  "\n".intercalate ((output.splitOn "\n").map fun line => ((Diagnostics.parse line).map (·.render)).getD line)
+
+/-- The output of Lake with the files of the proofs under `lean/`. -/
+def proofOutput (backend : Backend) (ctx : Context) (output : String) : String :=
+  let relative := backend.verificationDir.toString
+  let output := output.replace s!"{ctx.workspace / backend.verificationDir}/Proofs/" "lean/Proofs/"
+  let output := if relative == "." then output else output.replace s!"{relative}/Proofs/" "lean/Proofs/"
+  lakeOutput ((output.replace "Proofs/" "lean/Proofs/").replace "lean/lean/Proofs/" "lean/Proofs/")
+
+structure Built where
+  /-- The modules that Lean accepts, some without the parts of the functions in `rejected`. -/
+  modules : Std.HashSet String := {}
+  /-- The functions whose definitions or obligations Lean rejects, with the first error. -/
+  rejected : Std.HashMap String String := {}
+  deriving Inhabited
+
+private def without (m : ModelModule) (rejected : Std.HashMap String String) : ModelModule :=
+  {m with parts := m.parts.filter fun p => p.functions.isEmpty || !p.functions.all rejected.contains}
+
+private def withoutPart (m : ModelModule) (part : ModelPart) : ModelModule :=
+  {m with parts := m.parts.filter (·.text != part.text)}
+
+private def lineCount (text : String) : Nat := text.foldl (fun n c => if c == '\n' then n + 1 else n) 0
+
+/-- The part of the module at the 1-based line. -/
+private def partAt (m : ModelModule) (line : Nat) : Option ModelPart := Id.run do
+  let mut start := lineCount m.text + 1
+  for p in m.parts do
+    let stop := start + lineCount p.text
+    if start ≤ line && line < stop then return some p
+    start := stop
+  return none
+
+private def firstLine (text : String) : String :=
+  (((text.splitOn "\n").map (·.trimAscii.toString)).find? (!·.isEmpty)).getD ""
+
+private def errors (backend : Backend) (m : ModelModule) (output : String) : Array Diagnostics.Message :=
+  let path := Workspace.modelPath backend m.path
+  (output.splitOn "\n").toArray.filterMap fun line => do
+    let message ← Diagnostics.parse line
+    guard (message.severity == "error" && (message.path == path || message.path.endsWith s!"/{path}"))
+    return message
+
+private def reason (backend : Backend) (m : ModelModule) (output : String) : String :=
+  match (errors backend m output)[0]? with
+  | some message => s!"Lean rejects the translation: {message.text}"
+  | none =>
+    let line := (output.splitOn "\n").find? fun l => (l.splitOn "Stack overflow").length > 1
+    s!"Lean cannot check the translation: {firstLine (line.getD "it stopped without an error")}"
+
+/-- Builds the modules of `translation`. A module that Lean rejects is built again without the parts that it
+    rejects, and without those of the functions that Lean rejects in another module. -/
+def build (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
+    IO Built := do
+  Workspace.writeModels backend ctx translation modules
+  if modules.isEmpty then return {}
+  let (code, _) ← lake ctx (#["build"] ++ modules.map (s!"+{·.module}"))
+  if code == 0 then return {modules := .ofList (modules.toList.map (·.module))}
+  let mut built : Built := {}
+  let mut failed : Std.HashMap String String := {}
+  let check := fun (m : ModelModule) => do
+    discard <| writeChanged (ctx.workspace / m.path) m.source
+    lake ctx #["build", s!"+{m.module}"]
+  for m in modules do
+    let mut m := m
+    let mut pending := true
+    let mut problem? := (imports m.text).findSome? (failed[·]?)
+    while pending && problem?.isNone do
+      m := without m built.rejected
+      let (code, output) ← check m
+      if code == 0 then
+        built := {built with modules := built.modules.insert m.module}
+        pending := false
+      else
+        IO.eprint (proofOutput backend ctx output)
+        let tried := m
+        let mut progress := false
+        for message in errors backend m output do
+          let some part := partAt tried message.row | continue
+          if part.functions.isEmpty then
+            m := withoutPart m part
+            progress := true
+          for id in part.functions do
+            unless built.rejected.contains id do
+              built := {built with rejected := built.rejected.insert id s!"Lean rejects the translation: {message.text}"}
+              progress := true
+        unless progress do
+          let mut others := false
+          for id in m.parts.flatMap (·.functions) |>.toList.eraseDups do
+            if built.rejected.contains id then continue
+            let own := {m with parts := m.parts.filter fun p => p.functions.isEmpty || p.functions.contains id}
+            if own.parts.size == m.parts.size then continue
+            let (code, output) ← check own
+            if code == 0 then others := true
+            else
+              built := {built with rejected := built.rejected.insert id (reason backend own output)}
+              progress := true
+          unless others do progress := false
+        unless progress do problem? := some (reason backend m output)
+    if let some problem := problem? then
+      failed := failed.insert m.module problem
+      for id in m.functions do
+        unless built.rejected.contains id do built := {built with rejected := built.rejected.insert id problem}
+  return built
+
+end Leanfran.Embed.Models

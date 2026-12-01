@@ -1,13 +1,11 @@
 import Leanfran.Embed.Sync
+import Leanfran.Embed.Models
 
 open Lean System
 
 namespace Leanfran.Embed.Verify
 
-private def imports (text : String) : Array String :=
-  (text.splitOn "\n").toArray.filterMap fun line =>
-    let line := (line.dropPrefix "public ").toString
-    if line.startsWith "import " then some (line.drop "import ".length).trimAscii.toString else none
+open Models (imports lake lakeOutput proofOutput)
 
 private def removeTree (path : FilePath) : IO Unit := do
   if ← path.isDir then IO.FS.removeDirAll path
@@ -25,19 +23,6 @@ private def removeModules (ctx : Context) (dir : FilePath) (top : String) (kept 
     unless path.extension == some "lean" && !isKept path do continue
     IO.FS.removeFile path
     if let some relative := relativeTo dir path then Workspace.removeArtifacts ctx relative
-
-private def lakeIn (ctx : Context) (dir : FilePath) (args : Array String) : IO (UInt32 × String) := do
-  let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
-  let result ← IO.Process.output {cmd := ctx.lake, cwd := some dir, args := flags ++ args}
-  return (result.exitCode, result.stdout ++ result.stderr)
-
-private def lakeOutput (output : String) : String :=
-  "\n".intercalate ((output.splitOn "\n").map fun line => ((Diagnostics.parse line).map (·.render)).getD line)
-
-private def proofOutput (dir : FilePath) (relative : String) (output : String) : String :=
-  let output := output.replace s!"{dir}/Proofs/" "lean/Proofs/"
-  let output := if relative == "." then output else output.replace s!"{relative}/Proofs/" "lean/Proofs/"
-  lakeOutput ((output.replace "Proofs/" "lean/Proofs/").replace "lean/lean/Proofs/" "lean/Proofs/")
 
 private def mergeFunctions (saved : Option LockSection) (scan : Scan) (current : Option LockSection) : Option LockSection :=
   let kept := ((saved.map (·.functions)).getD #[]).filter (!inScope scan.scope ·.source)
@@ -83,7 +68,6 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let translation ← Sync.translate backend ctx state scan synced
   let proofs ← Sync.ofIO (proofSources ctx.root)
   let dir := ctx.workspace / backend.verificationDir
-  let vd := backend.verificationDir.toString
   let kept : Std.HashSet String := .ofList <| scan.blocks.toList.map (·.path) ++
     (scan.workspace ++ backend.supportFiles).toList.map (·.path) ++
     (if synced.translation?.isSome then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
@@ -93,23 +77,8 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     removeModules ctx dir top kept
   for (mod, _, text) in proofs do
     discard <| writeChanged (dir / FilePath.mk ("/".intercalate (mod.splitOn ".") ++ ".lean")) text
-  Workspace.writeModels backend ctx translation translation.modules
-  let mut built : Std.HashSet String := {}
-  let mut failed : Std.HashSet String := {}
-  if !translation.modules.isEmpty then
-    let (code, _) ← lakeIn ctx ctx.workspace (#["build"] ++ translation.modules.map (s!"+{·.module}"))
-    if code == 0 then
-      built := .ofList (translation.modules.toList.map (·.module))
-    else
-      for m in translation.modules do
-        if (imports m.text).any failed.contains then
-          failed := failed.insert m.module
-          continue
-        let (code, output) ← lakeIn ctx ctx.workspace #["build", s!"+{m.module}"]
-        if code == 0 then built := built.insert m.module
-        else
-          IO.eprint (proofOutput dir vd output)
-          failed := failed.insert m.module
+  let models ← Models.build backend ctx translation translation.modules
+  let mut built := models.modules
   let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
   let translated : Std.HashMap String TranslatedFunction :=
     .ofList (translation.functions.toList.map fun f => (f.id, f))
@@ -119,28 +88,27 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     | none => errors := errors.insert f.id {f.origin with message := "not translated"}
     | some t =>
       if let some error := t.error then errors := errors.insert f.id error
-  for m in translation.modules do
-    unless failed.contains m.module do continue
-    for id in m.functions do
-      unless errors.contains id do
-        if let some f := functions[id]? then
-          errors := errors.insert id {f.origin with message := "could not elaborate the translated definition or its obligations"}
   let mut grew := true
   while grew do
     grew := false
     for t in translation.functions do
       if errors.contains t.id then continue
-      if t.dependencies.any errors.contains then
-        if let some f := functions[t.id]? then
-          errors := errors.insert t.id {f.origin with message := "could not elaborate the translated definition or its obligations"}
-          grew := true
+      let some f := functions[t.id]? | continue
+      let called := t.dependencies.find? fun d => d != t.id && (errors.contains d || models.rejected.contains d) &&
+        !(translated[d]?.any (·.dependencies.contains t.id))
+      let message? := match called with
+        | some d => some s!"calls {d}, which is unextracted"
+        | none => models.rejected[t.id]?
+      if let some message := message? then
+        errors := errors.insert t.id {f.origin with message}
+        grew := true
   let mut verified := #[]
   for a in translation.aggregates do
     let lines := (a.text.splitOn "\n").filter fun line =>
       !line.startsWith "import " || built.contains (line.drop "import ".length).trimAscii.toString
     unless lines.any (·.startsWith "import ") do continue
     discard <| writeChanged (ctx.workspace / a.path) ("\n".intercalate lines)
-    let (code, output) ← lakeIn ctx ctx.workspace #["build", s!"+{a.module}"]
+    let (code, output) ← lake ctx #["build", s!"+{a.module}"]
     if code != 0 then
       IO.eprint (lakeOutput output)
       throw (.content s!"could not build {a.module}")
@@ -186,9 +154,9 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue
-    let (code, output) ← lakeIn ctx ctx.workspace #["build", s!"+{mod}"]
+    let (code, output) ← lake ctx #["build", s!"+{mod}"]
     if code != 0 then
-      IO.eprint (proofOutput dir vd output)
+      IO.eprint (proofOutput backend ctx output)
       failedSources := failedSources.push text
     else verified := verified.push mod
   let mut results : Std.HashMap (String × String) LockObligation := {}

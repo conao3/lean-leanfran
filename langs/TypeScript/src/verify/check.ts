@@ -2,10 +2,12 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import {
   type ArrowFunctionExpression,
   type Expression,
   type Function as FunctionNode,
+  type ObjectPropertyKind,
   parseSync,
   type Program,
   Visitor,
@@ -65,6 +67,9 @@ export interface ModelCall {
   readonly ensures: readonly (readonly [string, SpecRef])[]
   readonly hash: string
   readonly at: number
+  readonly labels: readonly string[]
+  /** What is wrong with the call. */
+  readonly problem: string | undefined
 }
 
 export interface Source extends Located {
@@ -192,37 +197,59 @@ export function readSource(root: string, file: string): Source {
         )
       let refines: SpecRef | undefined
       let requires: SpecRef | undefined
+      let problem: string | undefined
       const ensures: [string, SpecRef][] = []
-      for (const p of options.properties) {
+      const labels = new Set<string>()
+      const checked = (action: () => void): void => {
+        try {
+          action()
+        } catch (e) {
+          if (!(e instanceof ProjectError)) throw e
+          problem ??= e.message
+        }
+      }
+      const label = (q: ObjectPropertyKind): void => {
+        if (q.type !== "Property" || q.computed || q.key.type !== "Identifier")
+          throw new ProjectError(`${where(q.start)}: the labels of ensures must be names`, 254)
+        if (
+          !/^[a-z][a-z0-9_]*$/u.test(q.key.name) ||
+          q.key.name === "refines" ||
+          q.key.name === "returns_nat"
+        )
+          throw new ProjectError(
+            `${where(q.start)}: ${q.key.name} cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)`,
+            254,
+          )
+        labels.add(q.key.name)
+        ensures.push([q.key.name, specRef(q.value, q.key.name)])
+      }
+      const option = (p: ObjectPropertyKind): void => {
         if (p.type !== "Property" || p.computed || p.key.type !== "Identifier")
           throw new ProjectError(
             `${where(p.start)}: the options of model must be plain properties`,
             254,
           )
-        if (p.key.name === "refines") refines = specRef(p.value, "refines")
-        else if (p.key.name === "requires") requires = specRef(p.value, "requires")
+        if (p.key.name === "refines") {
+          labels.add("refines")
+          refines = specRef(p.value, "refines")
+        } else if (p.key.name === "requires") requires = specRef(p.value, "requires")
         else if (p.key.name === "ensures") {
           if (p.value.type !== "ObjectExpression")
             throw new ProjectError(
               `${where(p.value.start)}: ensures must be an object literal of labelled specifications`,
               254,
             )
-          for (const q of p.value.properties) {
-            if (q.type !== "Property" || q.computed || q.key.type !== "Identifier")
-              throw new ProjectError(`${where(q.start)}: the labels of ensures must be names`, 254)
-            if (
-              !/^[a-z][a-z0-9_]*$/u.test(q.key.name) ||
-              q.key.name === "refines" ||
-              q.key.name === "returns_nat"
-            )
-              throw new ProjectError(
-                `${where(q.start)}: ${q.key.name} cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)`,
-                254,
-              )
-            ensures.push([q.key.name, specRef(q.value, q.key.name)])
-          }
+          for (const q of p.value.properties) checked(() => label(q))
         } else
           throw new ProjectError(`${where(p.start)}: unknown option ${p.key.name} of model`, 254)
+      }
+      for (const p of options.properties) checked(() => option(p))
+      const same = models.findIndex((m) => m.fn === target.name)
+      const first = models[same]
+      if (first !== undefined) {
+        const twice = `${where(c.start)}: ${target.name} has two model(...) calls`
+        models[same] = { ...first, problem: first.problem ?? twice }
+        return
       }
       models.push({
         file,
@@ -232,10 +259,12 @@ export function readSource(root: string, file: string): Source {
         refines,
         requires,
         ensures,
+        labels: [...labels],
         hash: createHash("sha256")
           .update(astHash({ fn: fnNode, options }))
           .digest("hex"),
         at: c.start,
+        problem,
       })
     },
   }).visit(parsed.program)
@@ -266,11 +295,13 @@ function specBlock(pkg: Package, src: Source, ref: SpecRef): Block {
   return b
 }
 
-function specHash(pkg: Package, src: Source, m: ModelCall): string {
+function specHash(pkg: Package, m: ModelCall): string {
   const refs = [m.refines, m.requires, ...m.ensures.map(([, r]) => r)].filter(
     (r) => r !== undefined,
   )
-  const keys = [...new Set(refs.map((r) => specBlock(pkg, src, r).key))].toSorted()
+  const keys = [
+    ...new Set(refs.flatMap((r) => blockOf(pkg, r.outFile)?.key ?? [])),
+  ].toSorted()
   return createHash("sha256")
     .update(JSON.stringify({ fn: m.hash, blocks: keys }))
     .digest("hex")
@@ -320,6 +351,17 @@ for (const f of files) {
 process.stdout.write(JSON.stringify(out))
 `
 
+/** The error of a module of the project that stops when Node loads it. */
+function loadError(root: string, stderr: string): ProjectError {
+  const message = /^\w*(?:Error|Exception)\b.*$/mu.exec(stderr)?.[0]
+  for (const m of stderr.matchAll(/(file:\/\/[^\s)]+?):(\d+):(\d+)/gu)) {
+    const file = posixRelative(root, fileURLToPath(m[1] ?? ""))
+    if (message !== undefined && !file.startsWith("..") && !file.includes("node_modules/"))
+      return new ProjectError(`${file}:${m[2]}:${m[3]}: ${message}`, 254)
+  }
+  return new ProjectError(`could not load the modules of the project: ${stderr}`, 254)
+}
+
 function loadDescs(pkg: Package, sources: readonly Source[]): Descs {
   const users = sources.filter((s) => s.models.length !== 0)
   const files = new Set<string>()
@@ -339,8 +381,7 @@ function loadDescs(pkg: Package, sources: readonly Source[]): Descs {
     ],
     { encoding: "utf8", maxBuffer: 1 << 28 },
   )
-  if (r.status !== 0)
-    throw new ProjectError(`reading the types of the generated modules: ${r.stderr}`, 254)
+  if (r.status !== 0) throw loadError(pkg.root, r.stderr)
   const parsed: unknown = JSON.parse(r.stdout)
   if (!isRecord(parsed))
     throw new ProjectError("reading the types of the generated modules returned no object", 255)
@@ -618,6 +659,8 @@ export interface ModelModuleOut {
   readonly module: string
   readonly path: string
   readonly text: string
+  readonly parts?: readonly { readonly text: string; readonly functions: readonly string[] }[]
+  readonly tail?: string
   readonly functions: readonly string[]
 }
 
@@ -656,11 +699,11 @@ export function errorOf(
   fallback: ScannedFunction["origin"],
   fn?: string,
 ): SourceError {
-  const text = e instanceof Error ? e.message : String(e)
+  const text = e instanceof ProjectError ? e.message : String(e)
   const m = /^(.+?):(\d+):(\d+): ([\s\S]*)$/u.exec(text)
   const strip = (msg: string): string =>
     fn !== undefined && msg.startsWith(`${fn}: `) ? msg.slice(fn.length + 2) : msg
-  if (m === null) return { ...fallback, message: strip(text) }
+  if (!(e instanceof ProjectError) || m === null) return { ...fallback, message: strip(text) }
   const file = m[1] ?? ""
   return {
     file: file.startsWith("/") ? posixRelative(root, file) : file,
@@ -674,36 +717,28 @@ function labelsOf(pkg: Package, src: Source, m: ModelCall): string[] {
   let retNat = false
   try {
     retNat = new Fn(m.fn, m.fnNode, src, typeResolver(pkg, src, undefined, undefined)).retNat
-  } catch (e) {
-    if (!(e instanceof ProjectError)) throw e
+  } catch {
+    retNat = false
   }
-  return [
-    ...(m.refines === undefined ? [] : ["refines"]),
-    ...m.ensures.map(([l]) => l),
-    ...(retNat ? ["returns_nat"] : []),
-  ]
+  const labels = [...m.labels, ...(retNat ? ["returns_nat"] : [])]
+  return labels.length === 0 && m.problem !== undefined ? ["model"] : labels
 }
 
 export function scanFunctions(
   pkg: Package,
 ): { readonly functions: readonly ScannedFunction[] } | { readonly error: SourceError } {
   try {
-    const out: ScannedFunction[] = []
-    for (const src of readSources(pkg)) {
-      const seen = new Set<string>()
-      for (const m of src.models) {
-        if (seen.has(m.fn))
-          throw new ProjectError(`${src.where(m.at)}: ${m.fn} has two model(...) calls`, 254)
-        seen.add(m.fn)
-        out.push({
+    const out = readSources(pkg).flatMap((src) =>
+      src.models.map(
+        (m): ScannedFunction => ({
           id: qualified(m),
           labels: labelsOf(pkg, src, m),
-          hash: specHash(pkg, src, m),
+          hash: specHash(pkg, m),
           origin: originOf(pkg.root, src, m.fnNode.start),
           data: {},
-        })
-      }
-    }
+        }),
+      ),
+    )
     return { functions: out }
   } catch (e) {
     if (!(e instanceof ProjectError)) throw e
@@ -729,6 +764,141 @@ function calls(node: unknown, names: ReadonlySet<string>, out: Set<string>): voi
   for (const v of Object.values(node)) if (typeof v === "object" && v !== null) calls(v, names, out)
 }
 
+/** What `graph` reaches from `start`, with `start`, the targets of an edge before its source. */
+function reached(graph: ReadonlyMap<string, readonly string[]>, start: readonly string[]): string[] {
+  const out = new Set<string>()
+  const seen = new Set<string>()
+  const visit = (n: string): void => {
+    if (seen.has(n)) return
+    seen.add(n)
+    for (const m of graph.get(n) ?? []) visit(m)
+    out.add(n)
+  }
+  start.forEach(visit)
+  return [...out]
+}
+
+interface Part {
+  readonly text: string
+  readonly imports: ReadonlySet<string>
+  readonly csimp: readonly Csimp[]
+}
+
+function translateSource(
+  pkg: Package,
+  src: Source,
+  types: TypeResolver,
+  summaries: ReadonlyMap<string, Summary>,
+): { readonly module: ModelModuleOut | undefined; readonly functions: TranslatedFunction[] } {
+  const parts = modelModule(src.module)
+  const ns = leanName(parts)
+  const failures = new Map<string, SourceError>()
+  const attempt = <T>(m: ModelCall, action: () => T): T | undefined => {
+    try {
+      return action()
+    } catch (e) {
+      failures.set(m.fn, errorOf(pkg.root, e, originOf(pkg.root, src, m.fnNode.start), m.fn))
+      return undefined
+    }
+  }
+  const all = new Set(src.models.map((m) => m.fn))
+  const dependencies = new Map<string, readonly string[]>()
+  const callers = new Map<string, string[]>()
+  const unusable = (f: string): boolean => reached(dependencies, [f]).some((d) => failures.has(d))
+  let fns: { readonly m: ModelCall; readonly fn: Fn }[] = []
+  for (const m of src.models) {
+    const fn = attempt(m, () => {
+      if (m.problem !== undefined) throw new ProjectError(m.problem, 254)
+      const called = new Set<string>()
+      calls(m.fnNode.body, all, called)
+      called.delete(m.fn)
+      dependencies.set(m.fn, [...called].toSorted())
+      for (const f of called) callers.set(f, [...(callers.get(f) ?? []), m.fn])
+      return new Fn(m.fn, m.fnNode, src, types)
+    })
+    if (fn !== undefined) fns.push({ m, fn })
+  }
+  let defs = new Map<string, string>()
+  for (;;) {
+    fns = fns.filter((x) => !unusable(x.m.fn))
+    const tr = new Translator(
+      fns.map((x) => x.fn),
+      types,
+    )
+    const failed = failures.size
+    for (let round = 0; round <= fns.length + 1; round++) {
+      const before = fns.map((x) => x.fn.fails).join()
+      defs = new Map()
+      for (const x of fns) {
+        const def = attempt(x.m, () => tr.definition(x.fn))
+        if (def !== undefined) defs.set(x.m.fn, def)
+      }
+      if (failures.size !== failed || fns.map((x) => x.fn.fails).join() === before) break
+    }
+    if (failures.size === failed) break
+  }
+  const made = new Map<string, Part>()
+  for (const { m, fn } of fns) {
+    const part = attempt(m, (): Part => {
+      const modes = fn.params.map((p) => modeOf(p.type))
+      const result = modeOf(fn.ret) === "_" ? "" : "->n"
+      const target = `ts:${m.module}#${m.fn}(${modes.map((x) => (x === "mixed" ? "_" : x)).join(",")})${result}`
+      const csimp: Csimp[] = []
+      const { props, imports } = obligations(m, fn, pkg, src, summaries)
+      if (m.refines !== undefined && m.requires === undefined && !modes.includes("mixed")) {
+        const { lean } = specName(pkg, src, m.refines, summaries)
+        csimp.push({ label: "refines", spec: lean, extern: target })
+      }
+      const text = [
+        `/-- \`${m.module}\` ${m.fn}, translated from TypeScript. -/\n@[extern ${JSON.stringify(target)}]\n${defs.get(m.fn) ?? ""}`,
+        ...[...props].map(
+          ([label, prop]) => `abbrev ${ident(m.fn)}.obligation.${label} : Prop :=\n  ${prop}`,
+        ),
+      ].join("\n\n")
+      return { text, imports, csimp }
+    })
+    if (part !== undefined) made.set(m.fn, part)
+  }
+  const id = (f: string): string => `${src.module}:${f}`
+  const functions = src.models.map((m): TranslatedFunction => {
+    const error = failures.get(m.fn)
+    const base = {
+      id: id(m.fn),
+      model: error === undefined ? `${parts.join(".")}.${m.fn}` : "",
+      dependencies: error === undefined ? (dependencies.get(m.fn) ?? []).map(id) : [],
+    }
+    return error === undefined ? { ...base, csimp: made.get(m.fn)?.csimp ?? [] } : { ...base, error }
+  })
+  const defined = reached(
+    dependencies,
+    fns.map((x) => x.m.fn),
+  ).flatMap((f): [string, Part][] => {
+    const part = made.get(f)
+    return part === undefined || unusable(f) ? [] : [[f, part]]
+  })
+  if (defined.length === 0) return { module: undefined, functions }
+  const imports = new Set(["LeanTsLib", ...defined.flatMap(([, part]) => [...part.imports])])
+  for (const i of src.imports.values()) {
+    const b = blockOf(pkg, i.from)
+    if (b !== undefined) imports.add(leanName(b.leanModule))
+  }
+  const module: ModelModuleOut = {
+    module: parts.join("."),
+    path: `${parts.join("/")}.lean`,
+    text: `${[...imports]
+      .toSorted()
+      .map((i) => `import ${i}\n`)
+      .join("")}\nnamespace ${ns}\n\n`,
+    parts: defined.map(([f, part]) => ({
+      text: `${part.text}\n\n`,
+      functions: reached(callers, [f]).map(id).toSorted(),
+    })),
+    tail: `end ${ns}\n`,
+    functions: defined.map(([f]) => id(f)),
+  }
+  return { module, functions }
+}
+
 export function translatePackage(
   pkg: Package,
   summaries: ReadonlyMap<string, Summary>,
@@ -738,103 +908,14 @@ export function translatePackage(
   const modules: ModelModuleOut[] = []
   const functions: TranslatedFunction[] = []
   for (const src of sources) {
-    const types = typeResolver(pkg, src, summaries, descs)
-    const parts = modelModule(src.module)
-    const ns = leanName(parts)
-    const failures = new Map<string, SourceError>()
-    const fail = (m: ModelCall, e: unknown): void => {
-      if (!(e instanceof ProjectError)) throw e
-      failures.set(m.fn, errorOf(pkg.root, e, originOf(pkg.root, src, m.fnNode.start), m.fn))
-    }
-    let fns: { readonly m: ModelCall; readonly fn: Fn }[] = []
-    for (const m of src.models) {
-      try {
-        fns.push({ m, fn: new Fn(m.fn, m.fnNode, src, types) })
-      } catch (e) {
-        fail(m, e)
-      }
-    }
-    let defs = new Map<string, string>()
-    for (;;) {
-      const tr = new Translator(
-        fns.map((x) => x.fn),
-        types,
-      )
-      const bad: [ModelCall, unknown][] = []
-      for (let round = 0; round <= fns.length + 1; round++) {
-        const before = fns.map((x) => x.fn.fails).join()
-        defs = new Map()
-        bad.length = 0
-        for (const x of fns) {
-          try {
-            defs.set(x.m.fn, tr.definition(x.fn))
-          } catch (e) {
-            bad.push([x.m, e])
-          }
-        }
-        if (bad.length !== 0 || fns.map((x) => x.fn.fails).join() === before) break
-      }
-      if (bad.length === 0) break
-      for (const [m, e] of bad) fail(m, e)
-      fns = fns.filter((x) => !failures.has(x.m.fn))
-    }
-    const imports = new Set(["LeanTsLib"])
-    for (const i of src.imports.values()) {
-      const b = blockOf(pkg, i.from)
-      if (b !== undefined) imports.add(leanName(b.leanModule))
-    }
-    const names = new Set(fns.map((x) => x.m.fn))
-    const body: string[] = []
-    const ids: string[] = []
-    for (const { m, fn } of fns) {
-      let o: ReturnType<typeof obligations>
-      const modes = fn.params.map((p) => modeOf(p.type))
-      const result = modeOf(fn.ret) === "_" ? "" : "->n"
-      const target = `ts:${m.module}#${m.fn}(${modes.map((x) => (x === "mixed" ? "_" : x)).join(",")})${result}`
-      const csimp: Csimp[] = []
-      try {
-        o = obligations(m, fn, pkg, src, summaries)
-        if (m.refines !== undefined && m.requires === undefined && !modes.includes("mixed")) {
-          const { lean } = specName(pkg, src, m.refines, summaries)
-          csimp.push({ label: "refines", spec: lean, extern: target })
-        }
-      } catch (e) {
-        fail(m, e)
-        continue
-      }
-      body.push(
-        `/-- \`${m.module}\` ${m.fn}, translated from TypeScript. -/\n@[extern ${JSON.stringify(target)}]\n${defs.get(m.fn) ?? ""}`,
-      )
-      for (const i of o.imports) imports.add(i)
-      for (const [label, prop] of o.props)
-        body.push(`abbrev ${ident(m.fn)}.obligation.${label} : Prop :=\n  ${prop}`)
-      const called = new Set<string>()
-      calls(m.fnNode.body, names, called)
-      called.delete(m.fn)
-      functions.push({
-        id: qualified(m),
-        model: `${parts.join(".")}.${m.fn}`,
-        dependencies: [...called].toSorted().map((f) => `${m.module}:${f}`),
-        csimp,
-      })
-      ids.push(qualified(m))
-    }
-    for (const m of src.models) {
-      const error = failures.get(m.fn)
-      if (error !== undefined)
-        functions.push({ id: qualified(m), model: "", dependencies: [], error })
-    }
-    if (ids.length === 0) continue
-    modules.push({
-      module: parts.join("."),
-      path: `${parts.join("/")}.lean`,
-      text:
-        [...imports]
-          .toSorted()
-          .map((i) => `import ${i}\n`)
-          .join("") + `\nnamespace ${ns}\n\n${body.join("\n\n")}\n\nend ${ns}\n`,
-      functions: ids,
-    })
+    const translated = translateSource(
+      pkg,
+      src,
+      typeResolver(pkg, src, summaries, descs),
+      summaries,
+    )
+    if (translated.module !== undefined) modules.push(translated.module)
+    functions.push(...translated.functions)
   }
   const aggregates =
     modules.length === 0

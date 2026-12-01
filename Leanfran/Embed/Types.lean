@@ -314,21 +314,44 @@ instance : ToJson TranslateInput where
   toJson i := Json.mkObj [("format", toJson (1 : Nat)), ("workspace", toJson i.workspace.toString),
     ("scan", toJson i.scan), ("blocks", Json.mkObj (i.blocks.toList.map fun (name, b) => (name, toJson b)))]
 
+/-- A part of a model module. Lean checks the module without the part when it rejects the part or each of
+    `functions`, the functions that need it. -/
+structure ModelPart where
+  text : String
+  functions : Array String
+  deriving Inhabited
+
+instance : ToJson ModelPart where
+  toJson p := Json.mkObj [("text", toJson p.text), ("functions", toJson p.functions)]
+
+instance : FromJson ModelPart where
+  fromJson? j := return {text := ← j.getObjValAs? String "text", functions := ← j.getObjValAs? (Array String) "functions"}
+
 structure ModelModule where
   module : String
   path : String
+  /-- The text before `parts`, the whole text of a module without them. -/
   text : String
+  parts : Array ModelPart := #[]
+  /-- The text after `parts`. -/
+  tail : String := ""
   functions : Array String := #[]
   deriving Inhabited
 
+def ModelModule.source (m : ModelModule) : String :=
+  m.text ++ String.join (m.parts.toList.map (·.text)) ++ m.tail
+
 instance : ToJson ModelModule where
-  toJson m := Json.mkObj [("module", toJson m.module), ("path", toJson m.path), ("text", toJson m.text),
-    ("functions", toJson m.functions)]
+  toJson m := Json.mkObj <| [("module", toJson m.module), ("path", toJson m.path), ("text", toJson m.text),
+    ("functions", toJson m.functions)] ++
+    (if m.parts.isEmpty then [] else [("parts", toJson m.parts)]) ++
+    (if m.tail.isEmpty then [] else [("tail", toJson m.tail)])
 
 instance : FromJson ModelModule where
   fromJson? j := return {
     module := ← j.getObjValAs? String "module", path := ← j.getObjValAs? String "path"
-    text := ← j.getObjValAs? String "text", functions := ← fieldD j "functions" #[]}
+    text := ← j.getObjValAs? String "text", parts := ← fieldD j "parts" #[], tail := ← fieldD j "tail" ""
+    functions := ← fieldD j "functions" #[]}
 
 inductive Doc where
   | json (value : Json)

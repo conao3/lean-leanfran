@@ -49,7 +49,6 @@ func (p *project) typeModels(models []*verify.Function) error {
 			}
 		}
 	}
-	checkErrors := make(map[string]error)
 	intBytes := hostIntBytes()
 	for _, m := range models {
 		if m.Err != nil {
@@ -65,11 +64,8 @@ func (p *project) typeModels(models []*verify.Function) error {
 		}
 		pkg := p.packages[m.Package]
 		i.initBinary(pkg.fset)
-		if _, ok := checkErrors[m.Package]; !ok {
-			_, _, checkErrors[m.Package] = i.check(pkg)
-		}
-		if err := checkErrors[m.Package]; err != nil {
-			m.Err = fmt.Errorf("%s: type checking %s: %w", m.Files.Position(m.Decl.Pos()), pkg.path, err)
+		if _, _, err := i.check(pkg); err != nil {
+			return err
 		}
 		m.Info = i.info[m.Package]
 		m.Named = named

@@ -151,7 +151,7 @@ def translate (backend : Backend) (ctx : Context) (state : backend.State) (scan 
 private def modelFiles (scan : Scan) (translation : Translation) : Array WorkspaceFile :=
   translation.modules.filterMap fun m => do
     let f ← m.functions.findSome? fun id => scan.functions.find? (·.id == id)
-    return {path := m.path, text := m.text, origin := f.origin}
+    return {path := m.path, text := m.source, origin := f.origin}
 
 /-- The blocks of `blocked` and the late blocks that they use, unless all of `blocked` were generated before. -/
 private def unblocked (late : Array Block) (blocked generated : Array String) : Array Block := Id.run do
