@@ -102,6 +102,11 @@
     (t/is (m/validate (types/malli-schema t) x) (pr-str t x))
     (t/is (types/valid? t x) (pr-str t x)))
   (t/is (not (m/validate (types/malli-schema 'Nat) -1)))
+  (t/is (not (m/validate (types/malli-schema 'String) "a\ud83d")))
+  (t/is (m/validate (types/malli-schema 'String) "a\n\ud83d\ude00"))
+  (t/is (not (m/validate (types/malli-schema 'Char) (char 0xD83D))))
+  (t/is (not (m/validate (types/malli-schema '(List Int)) [1])))
+  (t/is (every? #(m/validate (types/malli-schema 'Float) %) [##NaN ##Inf -0.0]))
   (t/is (not (m/validate (types/malli-schema 'LeanCljEmbed.Test.Types.Account) {:owner "a" :balance 1 :extra 2})))
   (t/is (= [:=> [:cat 'integer? 'integer? 'integer?] 'integer?] (types/fn-schema #'clamp))))
 

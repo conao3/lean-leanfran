@@ -454,7 +454,7 @@
       Nat [:and 'integer? [:>= 0]]
       Int 'integer?
       Bool :boolean
-      String [:and :string [:fn dsl/unicode?]]
+      String [:and :string [:re #"\A\P{Cs}*\z"]]
       Char [:and 'char? [:fn dsl/unicode?]]
       Float :double
       Unit :nil
