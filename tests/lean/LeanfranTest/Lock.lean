@@ -74,18 +74,21 @@ def located (text : String) : Bool := (Diagnostics.failure 254 text).message.isE
 #guard !located "src/a.c: clang exited with 1\nsrc/a.c:3:1: error: no"
 
 def rust : LockFunction := {
-  id := "crate::bits::max_u32", source := "src/bits.rs", hash := "f", model := "LeanRustGen.max_u32"
+  id := "app::bits::max_u32", source := "src/bits.rs", hash := "f", model := "LeanRustGen.max_u32"
   obligations := #[{label := "refines", status := .proved, axioms := #["propext"], file := "lean/Proofs/Bits.lean", line := 14}]
   data := toJson ({
-    instances := #["u32"], items := #[{rust := "crate::bits::max_u32", hash := "i"}], proofs := "p"
-    specs := #[{label := "refines", spec := "Bits.max", block := "crate::spec::bits", blockHash := "sha256:b", hash := "s"}]}
+    instances := #["u32"], items := #[{rust := "app::bits::max_u32", hash := "i"}]
+    specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]
+    csimp := #[{label := "refines", suffix := "", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}]}
     : Rust.Data)}
 
-#guard rust.data.compress == "{\"instances\":[\"u32\"],\"items\":[{\"hash\":\"i\",\"rust\":\"crate::bits::max_u32\"}]," ++
-  "\"proofs\":\"p\",\"specs\":[{\"hash\":\"s\",\"label\":\"refines\",\"spec\":\"Bits.max\",\"spec_block\":\"crate::spec::bits\",\"spec_hash\":\"sha256:b\"}]}"
+#guard rust.data.compress == "{\"csimp\":[{\"extern\":\"rs:crate::bits::max_u32(_)\",\"label\":\"refines\",\"module\":\"Bits\"," ++
+  "\"spec\":\"Bits.max\",\"suffix\":\"\"}],\"instances\":[\"u32\"],\"items\":[{\"hash\":\"i\",\"rust\":\"app::bits::max_u32\"}]," ++
+  "\"specs\":[{\"hash\":\"s\",\"label\":\"refines\",\"spec\":\"Bits.max\",\"spec_block\":\"app::spec::bits\",\"spec_hash\":\"sha256:b\"}]}"
 #guard (fromJson? (α := Rust.Data) rust.data).toOption == some {
-  instances := #["u32"], items := #[{rust := "crate::bits::max_u32", hash := "i"}], proofs := "p"
-  specs := #[{label := "refines", spec := "Bits.max", block := "crate::spec::bits", blockHash := "sha256:b", hash := "s"}]}
+  instances := #["u32"], items := #[{rust := "app::bits::max_u32", hash := "i"}]
+  specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]
+  csimp := #[{label := "refines", suffix := "", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}]}
 
 def rustSection : LockSection := {inputs := {compiler := "6/4.35.0", host := "aeneas charon"}, functions := #[rust]}
 

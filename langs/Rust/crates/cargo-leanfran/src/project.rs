@@ -99,18 +99,28 @@ impl Request {
     }
 
     pub fn crates(&self) -> Result<Vec<Crate>, Error> {
-        let mut crates: Vec<Crate> = Vec::new();
+        let mut found: Vec<(Builder, PathBuf, String)> = Vec::new();
         for path in self.scope() {
-            let c = Crate::find(self.root(), &path)?;
-            if let Some(o) = crates.iter().find(|o| o.ident == c.ident) {
+            let dir = self.root().join(&path);
+            let prefix = if path == "." {
+                String::new()
+            } else {
+                format!("{path}/")
+            };
+            let name = package_name(&dir.join("Cargo.toml"), &format!("{prefix}Cargo.toml"))?;
+            let builder = Builder::with_dirs(&dir, "", name).with_prefix(prefix.clone());
+            let ident = builder.crate_ident();
+            if let Some((_, _, other)) = found.iter().find(|(b, _, _)| b.crate_ident() == ident) {
                 return Err(Error::content(format!(
-                    "{}Cargo.toml and {}Cargo.toml both name the crate {}",
-                    o.prefix, c.prefix, c.ident
+                    "{other}Cargo.toml and {prefix}Cargo.toml both name the crate {ident}"
                 )));
             }
-            crates.push(c);
+            found.push((builder, dir, prefix));
         }
-        Ok(crates)
+        found
+            .into_iter()
+            .map(|(builder, dir, prefix)| Crate::read(builder, dir, prefix))
+            .collect()
     }
 }
 
@@ -148,15 +158,7 @@ pub enum SpecPath {
 }
 
 impl Crate {
-    fn find(root: &Path, path: &str) -> Result<Crate, Error> {
-        let dir = root.join(path);
-        let prefix = if path == "." {
-            String::new()
-        } else {
-            format!("{path}/")
-        };
-        let name = package_name(&dir.join("Cargo.toml"), &format!("{prefix}Cargo.toml"))?;
-        let builder = Builder::with_dirs(&dir, "", name).with_prefix(prefix.clone());
+    fn read(builder: Builder, dir: PathBuf, prefix: String) -> Result<Crate, Error> {
         let (blocks, _) = builder.scan()?;
         Ok(Crate {
             ident: builder.crate_ident(),

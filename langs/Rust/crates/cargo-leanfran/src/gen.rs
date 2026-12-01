@@ -267,7 +267,11 @@ fn identifiers(text: &str) -> BTreeSet<String> {
 pub fn reachable<'a>(decls: &'a [AeneasDecl], root: &str) -> Vec<&'a AeneasDecl> {
     let by_name: BTreeMap<&str, &AeneasDecl> = decls.iter().map(|d| (d.lean.as_str(), d)).collect();
     let mut seen: BTreeSet<&str> = BTreeSet::new();
-    let mut stack: Vec<&str> = by_name.get_key_value(root).map(|(k, _)| *k).into_iter().collect();
+    let mut stack: Vec<&str> = by_name
+        .get_key_value(root)
+        .map(|(k, _)| *k)
+        .into_iter()
+        .collect();
     let mut out = Vec::new();
     while let Some(n) = stack.pop() {
         if !seen.insert(n) {
@@ -537,9 +541,7 @@ pub fn loop_aliases(
             .iter()
             .find(|l| RESERVED_LABELS.contains(&l.as_str()))
         {
-            return Err(f.error(format!(
-                "the loop label '{r} is reserved; rename it"
-            )));
+            return Err(f.error(format!("the loop label '{r} is reserved; rename it")));
         }
     }
     Ok(out)
@@ -1037,9 +1039,9 @@ mod tests {
         assert_eq!(p.insts, vec!["corecmpOrdInst", "coremarkerCopyInst"]);
         let eq = "def f {T : Type _} (i : core.cmp.PartialEq T T) (j : core.cmp.PartialOrd T T) (x : T) : Result Bool := ok true";
         let p = generic_parts(&decl_binders(eq), &["x".to_string()]).unwrap();
-        assert!(p
-            .binders
-            .starts_with("∀ {T : Type} [Preorder T] [DecidableRel (α := T) (· ≤ ·)] [DecidableEq T] "));
+        assert!(p.binders.starts_with(
+            "∀ {T : Type} [Preorder T] [DecidableRel (α := T) (· ≤ ·)] [DecidableEq T] "
+        ));
         let hash = "def f {T : Type _} (i : core.hash.Hash T) (x : T) : Result Bool := ok true";
         assert!(generic_parts(&decl_binders(hash), &["x".to_string()])
             .unwrap_err()
@@ -1084,7 +1086,10 @@ mod tests {
         );
         let funs = "/-- [probe::f]: -/\ndef f (x : Std.U32) : Result Std.U32 := do\n  sorry\n\n/-- [probe::g]: -/\ndef g (x : Std.U32) : Result Std.U32 := do\n  f x\n\nend probe\n";
         let decls = parse_aeneas(funs);
-        let reached: Vec<&str> = reachable(&decls, "g").iter().map(|d| d.lean.as_str()).collect();
+        let reached: Vec<&str> = reachable(&decls, "g")
+            .iter()
+            .map(|d| d.lean.as_str())
+            .collect();
         assert_eq!(reached, ["g", "f"]);
         assert!(untranslated(&decls[0]) && !untranslated(&decls[1]));
     }

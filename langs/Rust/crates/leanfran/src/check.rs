@@ -424,6 +424,9 @@ mod tests {
     #[test]
     fn ids() {
         assert_eq!(id("my-app", "my_app::__leanfran_f", "f"), "my_app::f");
-        assert_eq!(id("app", "bin::a::b::__leanfran_T_f", "T::f"), "app::a::b::T::f");
+        assert_eq!(
+            id("app", "bin::a::b::__leanfran_T_f", "T::f"),
+            "app::a::b::T::f"
+        );
     }
 }

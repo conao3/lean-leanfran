@@ -286,13 +286,22 @@ impl Builder {
 
     /// The name of the model of a `#[leanfran::opaque]` function among the blocks.
     pub fn opaque_name(&self, o: &model::OpaqueFn) -> String {
-        format!("{} [opaque]", o.unit.replacen("crate", &self.crate_ident(), 1))
+        format!(
+            "{} [opaque]",
+            o.unit.replacen("crate", &self.crate_ident(), 1)
+        )
     }
 
     /// The cache key of the model of a `#[leanfran::opaque]` function.
     pub fn opaque_key(&self, o: &model::OpaqueFn) -> String {
         let mut h = Sha256::new();
-        for part in [&self.crate_name, &o.file, &o.unit, "opaque", GENERATOR_VERSION] {
+        for part in [
+            &self.crate_name,
+            &o.file,
+            &o.unit,
+            "opaque",
+            GENERATOR_VERSION,
+        ] {
             h.update(part.as_bytes());
             h.update([0]);
         }

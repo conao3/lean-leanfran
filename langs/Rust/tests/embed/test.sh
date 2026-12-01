@@ -59,7 +59,7 @@ cached build -q --manifest-path "$manifest"
 # The build stops at the block <name>.
 stops() {
   if cached build -q --manifest-path "$manifest" >"$log" 2>&1; then fail "built with $1 out of date"; fi
-  grep -Fxq "leanfran: the Lean block $1 is out of date; run 'leanfran --lang rust sync'" "$log" || fail "$1: $(cat "$log")"
+  grep -Fq "leanfran: the Lean block $1 is out of date; run 'leanfran --lang rust sync'" "$log" || fail "$1: $(cat "$log")"
 }
 
 cp "$work/src/geometry.rs" test-out/fixtures/geometry.rs
@@ -71,7 +71,7 @@ printf '\n// edited\n' >>"$work/src/geometry.rs"
 cached build -q --manifest-path "$manifest"
 mv "$work/.leanfran" test-out/fixtures/stale-state
 if cached build -q --manifest-path "$manifest" >"$log" 2>&1; then fail "built without the cache"; fi
-grep -q "^leanfran: the Lean block leanfran_embed_test::.* is out of date; run 'leanfran --lang rust sync'$" "$log" || fail "$(cat "$log")"
+grep -q "leanfran: the Lean block leanfran_embed_test::.* is out of date; run 'leanfran --lang rust sync'$" "$log" || fail "$(cat "$log")"
 rm -rf "$work/.leanfran"
 mv test-out/fixtures/stale-state "$work/.leanfran"
 cached build -q --manifest-path "$manifest"

@@ -165,10 +165,18 @@ mod tests {
 
     #[test]
     fn modules_of_models() {
-        for module in ["LeanRustGen.Model.a.Types", "LeanRustGen.Extern.a.b", "Proofs.Bits"] {
+        for module in [
+            "LeanRustGen.Model.a.Types",
+            "LeanRustGen.Extern.a.b",
+            "Proofs.Bits",
+        ] {
             assert!(of_model(module), "{module}");
         }
-        for module in ["Aeneas", "LeanRustGen.Embed.a.h0.b", "LeanRustGen.Lib.Instances"] {
+        for module in [
+            "Aeneas",
+            "LeanRustGen.Embed.a.h0.b",
+            "LeanRustGen.Lib.Instances",
+        ] {
             assert!(!of_model(module), "{module}");
         }
     }

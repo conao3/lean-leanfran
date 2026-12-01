@@ -135,7 +135,7 @@ struct Aeneas {
     errors: Vec<AeneasError>,
 }
 
-/// The translation of a crate.
+/// Translates a crate.
 struct Translator<'a> {
     c: &'a Crate,
     /// The directory of the files of Charon and Aeneas.
@@ -163,7 +163,7 @@ impl Translator<'_> {
     /// The Charon patterns of an opaque function (`--start-from` and `--opaque`).
     fn opaque(&self, o: &OpaqueFn) -> Result<(String, String), Error> {
         let c = self.c;
-        let path = |segs: &[String]| charon_path(&c.ident, &[segs, &[o.name.clone()]].concat());
+        let path = |segs: &[String]| format!("{}::{}", charon_path(&c.ident, segs), o.name);
         let Some(t) = &o.self_path else {
             return Ok((path(&o.module), path(&o.module)));
         };
@@ -667,6 +667,14 @@ fn modelled_by_library(f: &ModelFn, types: &[String]) -> bool {
     })
 }
 
+/// The translation of a crate.
+struct Translation {
+    modules: Vec<Module>,
+    /// The names of the modules of the obligations.
+    obligations: Vec<String>,
+    functions: Vec<Value>,
+}
+
 /// The obligations of a function.
 struct Obligations {
     text: String,
@@ -697,7 +705,10 @@ impl Translator<'_> {
             specs: Vec::new(),
             csimp: self.csimp(f, &r)?,
         };
-        let specs = r.requires.iter().chain(r.obligations.iter().map(|(_, r)| r));
+        let specs = r
+            .requires
+            .iter()
+            .chain(r.obligations.iter().map(|(_, r)| r));
         out.imports.extend(specs.filter_map(|r| r.import.clone()));
         for (base, spec) in &r.obligations {
             for case in cases(f, &binders, r.requires.as_ref(), spec, &crate_instance)? {
@@ -734,7 +745,12 @@ impl Translator<'_> {
 
     /// The units of the crate that the model of `f` depends on with their hashes, and the modelled
     /// functions among them.
-    fn dependencies(&self, f: &ModelFn, decl: &AeneasDecl, out: &Aeneas) -> (Vec<Value>, Vec<String>) {
+    fn dependencies(
+        &self,
+        f: &ModelFn,
+        decl: &AeneasDecl,
+        out: &Aeneas,
+    ) -> (Vec<Value>, Vec<String>) {
         let items = &self.c.items;
         let mut units = gen::reachable_units(&out.decls, &decl.lean, &self.c.ident);
         units.insert(f.rust.clone());
@@ -764,8 +780,7 @@ impl Translator<'_> {
         (hashes, models)
     }
 
-    /// The modules of the crate, those of the obligations, and the functions.
-    fn crate_modules(&self) -> Result<(Vec<Module>, Vec<String>, Vec<Value>), Error> {
+    fn translation(&self) -> Result<Translation, Error> {
         let c = self.c;
         let ident = &c.ident;
         let out = self.aeneas()?;
@@ -880,7 +895,11 @@ impl Translator<'_> {
             of("Obligation", module, format!("{head}\n{text}"));
             names.push(gen::module_of("Obligation", ident, module));
         }
-        Ok((modules, names, functions))
+        Ok(Translation {
+            modules,
+            obligations: names,
+            functions,
+        })
     }
 }
 
@@ -898,10 +917,10 @@ pub fn translate(request: &Request) -> Result<Value, Error> {
                 .join(&c.ident),
             root: request.root(),
         };
-        let (found, obligations, translated) = translator.crate_modules()?;
-        modules.extend(found.iter().map(Module::json));
-        functions.extend(translated);
-        for module in obligations {
+        let translation = translator.translation()?;
+        modules.extend(translation.modules.iter().map(Module::json));
+        functions.extend(translation.functions);
+        for module in translation.obligations {
             let _ = writeln!(aggregate, "import {module}");
         }
     }

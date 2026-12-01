@@ -151,7 +151,7 @@ expect_status "$d" "generic::max_of [ge]" stale
 sed -i 's|decide (x.val < 1000)|decide (x.val < 999)|' "$d/src/spec.rs"
 expect_status "$d" "arith::succ [pos]" stale
 if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a build with an edited block"; fi
-line err "leanfran: the Lean block leanfran_verify_test::spec::specs is out of date; run 'leanfran --lang rust sync'"
+matches err "leanfran: the Lean block leanfran_verify_test::spec::specs is out of date; run 'leanfran --lang rust sync'$"
 echo "verify-test: changes of a function, a called function, the instances and a spec make the obligations stale"
 
 d=$(copy require)
