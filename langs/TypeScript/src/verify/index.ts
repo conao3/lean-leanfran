@@ -1,13 +1,14 @@
 import { dirname } from "node:path"
 import { pathToFileURL } from "node:url"
 import type * as FastCheck from "fast-check"
-import { blockRegistry, leanNameOf } from "../runtime/block.ts"
-import { standardValidate, type TypeDesc } from "../runtime/marshal.ts"
-import { modelSchema, projectRoot } from "../embed.ts"
-import { moduleParts } from "../project.ts"
+import { type BlockEntry, blockRegistry, leanNameOf, leanSpecOf } from "../runtime/block.ts"
+import { checkValue, standardValidate, type TypeDesc } from "../runtime/marshal.ts"
+import { callerFile, modelSchema, projectRoot, requireCurrent } from "../embed.ts"
+import { moduleParts, scannedFnv } from "../project.ts"
 import { posixRelative } from "../scan.ts"
 import { arbitrary, type FC } from "../schema/arbitrary.ts"
 import { modelStruct, readSource } from "./check.ts"
+import { shrink } from "./shrink.ts"
 import { astHash, BIG, Fn, type TsType, type TypeResolver } from "./translate.ts"
 
 export type Spec = (...args: never[]) => unknown
@@ -44,18 +45,6 @@ export function modelRegistry(): Map<Spec, ModelEntry> {
   return created.models
 }
 
-function callerFile(): string | undefined {
-  const holder: { stack?: string } = {}
-  Error.captureStackTrace(holder, model)
-  for (const line of (holder.stack ?? "").split("\n").slice(1)) {
-    const m = /\(?((?:file:\/\/)?\/[^():]+\.[cm]?[tj]sx?)(?:\?[^:]*)?:\d+:\d+\)?\s*$/u.exec(line)
-    const f = m?.[1]
-    if (f !== undefined)
-      return f.startsWith("file://") ? decodeURIComponent(new URL(f).pathname) : f
-  }
-  return undefined
-}
-
 function checkSpec(fnName: string, label: string, s: unknown): void {
   if (typeof s !== "function" || leanNameOf(s) === undefined)
     throw new TypeError(
@@ -64,7 +53,7 @@ function checkSpec(fnName: string, label: string, s: unknown): void {
 }
 
 export function model<F extends Spec>(fn: F, options: ModelOptions): F {
-  modelRegistry().set(fn, { fn, name: fn.name, options, file: callerFile() })
+  modelRegistry().set(fn, { fn, name: fn.name, options, file: callerFile(model) })
   return fn
 }
 
@@ -168,15 +157,31 @@ function seed32(seed: bigint): number {
   return Number(BigInt.asIntN(32, seed ^ (seed >> 32n)))
 }
 
-/** The Lean name of a spec as its block writes it: without the namespace of the block. */
-function specName(spec: Spec): string {
+/** The block that defines a spec, and the Lean name of the spec in it. */
+function specBlock(spec: Spec): { readonly entry: BlockEntry | undefined; readonly name: string } {
   const name = leanNameOf(spec) ?? spec.name
-  const prefixes = [...blockRegistry().blocks.values()]
+  const found = [...blockRegistry().blocks.values()]
     .flat()
-    .map((b) => `${["LeanTsEmbed", ...moduleParts(b.module), b.name].join(".")}.`)
-    .filter((prefix) => name.startsWith(prefix))
-    .toSorted((x, y) => y.length - x.length)
-  return name.slice(prefixes[0]?.length ?? 0)
+    .map((entry) => ({
+      entry,
+      prefix: `${["LeanTsEmbed", ...moduleParts(entry.module), entry.name].join(".")}.`,
+    }))
+    .filter(({ prefix }) => name.startsWith(prefix))
+    .toSorted((x, y) => y.prefix.length - x.prefix.length)[0]
+  return { entry: found?.entry, name: name.slice(found?.prefix.length ?? 0) }
+}
+
+/** The blocks of the specs are those of the generated modules: a block whose `lean(...)` did not run
+    is read from its source file, and one with models is imported. */
+async function checkBlocks(specs: readonly Spec[]): Promise<void> {
+  for (const entry of new Set(specs.map((s) => specBlock(s).entry))) {
+    if (entry === undefined) continue
+    await requireCurrent(entry, async (file) => {
+      const fnv = scannedFnv(file, entry.name)
+      if (fnv === "models") await import(pathToFileURL(file).href)
+      return fnv
+    })
+  }
 }
 
 function errorText(e: unknown): string {
@@ -308,6 +313,50 @@ function arbOf(
   }
 }
 
+const MAX_SHRINK_CALLS = 1000
+
+function fits(t: TsType, nat: boolean, tables: Tables, options: CheckOptions, v: unknown): boolean {
+  switch (t.k) {
+    case "num":
+    case "big": {
+      if (t.k === "num" ? !Number.isSafeInteger(v) : typeof v !== "bigint") return false
+      const i = typeof v === "bigint" ? v : BigInt(Number(v))
+      const { min, max } = options.range ?? {}
+      return !(nat && i < 0n) && (min === undefined || min <= i) && (max === undefined || i <= max)
+    }
+    case "bool":
+      return typeof v === "boolean"
+    case "str":
+      return typeof v === "string"
+    case "list":
+      return Array.isArray(v) && v.every((x) => fits(t.item, false, tables, options, x))
+    case "tuple":
+      return (
+        Array.isArray(v) &&
+        v.length === t.items.length &&
+        t.items.every((item, i) => fits(item, false, tables, options, v[i]))
+      )
+    case "opt":
+      return (
+        v === (t.absent === "null" ? null : undefined) || fits(t.item, false, tables, options, v)
+      )
+    default: {
+      const schema = tables.models.get(t.lean)
+      if (schema !== undefined && t.k === "struct")
+        return (
+          typeof v === "object" &&
+          v !== null &&
+          t.fields.every((f) => fits(f.type, f.nat, tables, options, Reflect.get(v, f.key))) &&
+          standardValidate(schema, v).issues === null
+        )
+      const d = tables.descs.get(t.lean)
+      if (d === undefined) return false
+      const r = checkValue(d, v)
+      return "value" in r && show(r.value) === show(v)
+    }
+  }
+}
+
 export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<void> {
   const entry = modelRegistry().get(fn)
   if (entry === undefined) throw new TypeError(`leanfran: ${fn.name} has no model(...) call`)
@@ -322,9 +371,13 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   if (refines !== undefined) checkSpec(name, "refines", refines)
   if (requires !== undefined) checkSpec(name, "requires", requires)
   for (const [label, s] of ensures) checkSpec(name, label, s)
+  await checkBlocks([
+    ...[refines, requires].filter((x) => x !== undefined),
+    ...ensures.map(([, x]) => x),
+  ])
   const callSpec = (label: string, spec: Spec, args: unknown[]): unknown => {
     try {
-      return Reflect.apply(spec, undefined, args)
+      return Reflect.apply(leanSpecOf(spec), undefined, args)
     } catch (e) {
       throw new Counterexample({
         label,
@@ -336,7 +389,7 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   const broken = (label: string, spec: Spec, result: string): Counterexample =>
     new Counterexample({
       label,
-      what: `${specName(spec)} does not hold`,
+      what: `${specBlock(spec).name} does not hold`,
       detail: `result: ${result}`,
     })
   const mismatch = (want: string, got: string): Counterexample =>
@@ -345,50 +398,72 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
       what: "mismatch",
       detail: `expected: ${want}, got: ${got}`,
     })
-  const property = fc.property(fc.tuple(...arbs), (args: unknown[]) => {
-    if (requires !== undefined) fc.pre(callSpec("requires", requires, args) === true)
-    let result: unknown
+  let calls = 0
+  const run = (args: readonly unknown[]): Counterexample | "discarded" | undefined => {
     try {
-      result = Reflect.apply(fn, undefined, args)
+      if (requires !== undefined && callSpec("requires", requires, [...args]) !== true)
+        return "discarded"
+      calls++
+      let result: unknown
+      try {
+        result = Reflect.apply(fn, undefined, args)
+      } catch (e) {
+        const failed = `failed: ${errorText(e)}`
+        if (refines !== undefined)
+          return mismatch(show(callSpec("refines", refines, [...args])), failed)
+        const first = ensures[0]
+        if (first !== undefined) return broken(first[0], first[1], failed)
+        return new Counterexample({ what: "the function failed", detail: `error: ${errorText(e)}` })
+      }
+      if (unsafeNumber(result)) return "discarded"
+      if (refines !== undefined) {
+        const want = callSpec("refines", refines, [...args])
+        if (show(normal(result)) !== show(normal(want))) return mismatch(show(want), show(result))
+      }
+      for (const [label, e] of ensures)
+        if (callSpec(label, e, [...args, result]) !== true) return broken(label, e, show(result))
+      return undefined
     } catch (e) {
-      const failed = `failed: ${errorText(e)}`
-      if (refines !== undefined) throw mismatch(show(callSpec("refines", refines, args)), failed)
-      const first = ensures[0]
-      if (first === undefined)
-        throw new Counterexample({ what: "the function failed", detail: `error: ${errorText(e)}` })
-      throw broken(first[0], first[1], failed)
+      if (e instanceof Counterexample) return e
+      throw e
     }
-    fc.pre(!unsafeNumber(result))
-    if (refines !== undefined) {
-      const want = callSpec("refines", refines, args)
-      if (show(normal(result)) !== show(normal(want))) throw mismatch(show(want), show(result))
-    }
-    for (const [label, e] of ensures)
-      if (callSpec(label, e, [...args, result]) !== true) throw broken(label, e, show(result))
-    return true
+  }
+  let first: Counterexample | undefined
+  const property = fc.property(fc.tuple(...arbs), (args: unknown[]) => {
+    const r = run(args)
+    fc.pre(r !== "discarded")
+    if (r !== undefined) first = r
+    return r === undefined
   })
   const details = fc.check(property, {
     numRuns: Number(numRuns),
     seed: seed32(seed),
     maxSkipsPerRun: 100,
+    endOnFailure: true,
   })
   if (!details.failed) return
   const id = modelId(entry, file)
-  const failure: unknown = details.errorInstance
   if (details.counterexample === null)
     throw new PropertyFailure(
       `${id}: only ${details.numRuns} of ${numRuns} inputs satisfied requires (seed ${seed})`,
     )
-  const { label, what, detail } =
-    failure instanceof Counterexample
-      ? failure.mismatch
-      : { label: undefined, what: "the test failed", detail: `error: ${errorText(failure)}` }
-  const input = details.counterexample[0]
+  if (first === undefined) throw details.errorInstance
+  let { mismatch: failure } = first
+  calls = 0
+  const input = shrink(details.counterexample[0], (args) => {
+    if (calls >= MAX_SHRINK_CALLS) return false
+    if (!sig.params.every((p, i) => fits(p.type, p.nat, tables, options, args[i]))) return false
+    const r = run(args)
+    if (!(r instanceof Counterexample)) return false
+    if (r.mismatch.label !== failure.label || r.mismatch.what !== failure.what) return false
+    failure = r.mismatch
+    return true
+  })
     .map((v, i) => `${sig.params[i]?.name ?? i}=${show(v)}`)
     .join(", ")
+  const { label, what, detail } = failure
   throw new PropertyFailure(
     `${label === undefined ? id : `${id} [${label}]`}: ${what} (seed ${seed}, run ${details.numRuns - 1})\n  input: ${input}\n  ${detail}`,
-    failure instanceof Counterexample ? undefined : failure,
   )
 }
 

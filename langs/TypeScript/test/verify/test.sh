@@ -186,4 +186,78 @@ want='wrong.ts:badClamp [refines]: mismatch (seed N, run R)
 [[ "$(sed 's/run [0-9]*)/run R)/' <<<"$got")" == "$want" ]] || fail "checkModel of a wrong implementation printed: $got"
 [[ "$(cd "$out/wrong-impl" && LEANFRAN_SEED=1 node wrong.ts)" == "$got" ]] || fail "the default seed is not 1"
 
+scene wrong-proved "$out/base"
+sed -i 's/^  return x + 1$/  return x > 100 ? x + 2 : x + 1/' "$out/wrong-proved/src/calc.ts"
+cat >"$out/wrong-proved/wrong.ts" <<'EOF'
+import { checkModel, model } from "leanfran/verify"
+import { addOne } from "./src/calc.ts"
+import * as spec from "./src/_lean/calc.ts"
+
+const addTwo = (x: number): number => x + 2
+
+model(addTwo, { refines: spec.succTwice })
+
+console.log(String(spec.succ(101)), String(spec.succTwice(101)))
+for (const fn of [addOne, addTwo])
+  console.log(
+    await checkModel(fn).then(
+      () => `${fn.name} passed`,
+      (e: unknown) => String(e).replace(/run \d+/u, "run R"),
+    ),
+  )
+EOF
+got="$(cd "$out/wrong-proved" && node wrong.ts)"
+want='103 105
+PropertyFailure: src/calc.ts:addOne [refines]: mismatch (seed 1, run R)
+  input: x=101
+  expected: 102n, got: 103
+addTwo passed'
+[[ "$got" == "$want" ]] || fail "checkModel of a function changed after its proof printed: $got"
+
+scene copies "$out/base"
+sed -i '0,/^def succTwice/s//def ten : Int := succ 9\n\ndef applied (b : Bool) (x : Int) : Int := (if b then succ else double) x\n\nstructure Pos where\n  x : Int\n  h : 0 ≤ succ x\n\ndef posX (p : Pos) : Int := p.x\n\ndef succTwice/' "$out/copies/src/calc.ts"
+cat >"$out/copies/src/use.ts" <<'EOF'
+import { lean, type LeanBlock } from "leanfran"
+import * as use from "./_lean/use.ts"
+
+export { use }
+
+export const useBlock: LeanBlock = lean(
+  "use",
+  String.raw`
+def viaUse (x : Int) : Int := succ x + 1
+`,
+  { uses: ["./calc.ts:spec"] },
+)
+EOF
+(cd "$out/copies" && "${lts[@]}" check --dir . >/dev/null 2>&1) || fail "check of copies failed"
+sed -i 's/^  return x + 1$/  return x + 50/' "$out/copies/src/calc.ts"
+cat >"$out/copies/copies.ts" <<'EOF'
+import { leanSpecOf } from "leanfran/runtime"
+import { use } from "./src/use.ts"
+import * as spec from "./src/_lean/calc.ts"
+
+const { ten, applied, posX } = spec
+const value = (f: (...args: never[]) => unknown, args: readonly unknown[]): string => {
+  try {
+    return String(Reflect.apply(f, undefined, args))
+  } catch (e) {
+    return e instanceof Error ? e.name : "failed"
+  }
+}
+for (const [f, args] of [
+  [ten, []],
+  [applied, [true, 5n]],
+  [posX, [{ x: -2n }]],
+  [use.viaUse, [1n]],
+] as const)
+  console.log(f.name, value(f, args), value(leanSpecOf(f), args))
+EOF
+got="$(cd "$out/copies" && node copies.ts)"
+want='ten 59 10
+applied 55 6
+posX LeanValidationError LeanValidationError
+viaUse 52 3'
+[[ "$got" == "$want" ]] || fail "the functions that call a replaced specification printed: $got"
+
 printf 'test/verify: ok\n'

@@ -1283,6 +1283,216 @@ function l_LeanTsEmbed_more_more_firstPositive(x_1: Obj): Obj {
   return L.lean_trampoline(l_LeanTsEmbed_more_more_firstPositive__tc(x_1))
 }
 
+function l_LeanTsEmbed_more_more_area__closed_0(): Obj {
+  const x_1: Obj = 3n
+  const x_2: Obj = L.lean_int_of_nat(x_1)
+  return x_2
+}
+
+function l_LeanTsEmbed_more_more_describe__closed_0(): Obj {
+  const x_1: Obj = l_LeanTsEmbed_more_more_code__closed_0()
+  const x_2: Obj = L.lean_int_neg(x_1)
+  return x_2
+}
+
+function l_LeanTsEmbed_more_more_label__closed_0(): Obj {
+  const x_1: Obj = "n="
+  return x_1
+}
+
+function l_LeanTsEmbed_more_more_code__leanfran_spec(x_1: number): Obj {
+  switch (x_1) {
+    case 0: {
+      const x_2: Obj = l_LeanTsEmbed_more_more_code__closed_0()
+      L.lean_inc(x_2)
+      return x_2
+    }
+    case 1: {
+      const x_3: Obj = l_LeanTsEmbed_more_more_code__closed_1()
+      L.lean_inc(x_3)
+      return x_3
+    }
+    case 2: {
+      const x_4: Obj = l_LeanTsEmbed_more_more_area__closed_0()
+      L.lean_inc(x_4)
+      return x_4
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_LeanTsEmbed_more_more_area__leanfran_spec(x_1: Obj): Obj {
+  switch (L.lean_tag(x_1)) {
+    case 0: {
+      const x_2: Obj = L.lean_ctor_get(x_1, 0)
+      L.lean_inc(x_2)
+      L.lean_dec(x_1)
+      const x_3: Obj = l_LeanTsEmbed_more_more_area__closed_0()
+      const x_4: Obj = L.lean_int_of_nat(x_2)
+      const x_5: Obj = L.lean_int_mul(x_3, x_4)
+      const x_6: Obj = L.lean_int_mul(x_5, x_4)
+      L.lean_dec(x_4)
+      L.lean_dec(x_5)
+      return x_6
+    }
+    case 1: {
+      const x_7: Obj = L.lean_ctor_get(x_1, 0)
+      L.lean_inc(x_7)
+      const x_8: Obj = L.lean_ctor_get(x_1, 1)
+      L.lean_inc(x_8)
+      L.lean_dec(x_1)
+      const x_9: Obj = L.lean_int_of_nat(x_7)
+      const x_10: Obj = L.lean_int_of_nat(x_8)
+      const x_11: Obj = L.lean_int_mul(x_9, x_10)
+      L.lean_dec(x_10)
+      L.lean_dec(x_9)
+      return x_11
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_LeanTsEmbed_more_more_shift__leanfran_spec(x_1: Obj, x_2: Obj): Obj {
+  const x_3: Obj = L.lean_ctor_get(x_1, 0)
+  const x_4: Obj = L.lean_ctor_get(x_1, 1)
+  const x_12: number = L.lean_is_shared(x_1)
+  switch (x_12) {
+    case 0: {
+      const x_6: Obj = x_1
+      const x_7: number = x_12
+      const x_8: Obj = L.lean_int_add(x_3, x_2)
+      L.lean_dec(x_3)
+      switch (x_7) {
+        case 0: {
+          L.lean_ctor_set(x_6, 0, x_8)
+          const x_10: Obj = x_6
+          return x_10
+        }
+        case 1: {
+          const x_11: Obj = L.lean_ctor(0, 2, 0, 0, x_8, x_4)
+          const x_10: Obj = x_11
+          return x_10
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    case 1: {
+      L.lean_inc(x_4)
+      L.lean_inc(x_3)
+      L.lean_dec(x_1)
+      const x_6: Obj = undefined
+      const x_7: number = x_12
+      const x_8: Obj = L.lean_int_add(x_3, x_2)
+      L.lean_dec(x_3)
+      switch (x_7) {
+        case 0: {
+          L.lean_ctor_set(x_6, 0, x_8)
+          const x_10: Obj = x_6
+          return x_10
+        }
+        case 1: {
+          const x_11: Obj = L.lean_ctor(0, 2, 0, 0, x_8, x_4)
+          const x_10: Obj = x_11
+          return x_10
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_LeanTsEmbed_more_more_describe__leanfran_spec(x_1: Obj): Obj {
+  switch (L.lean_tag(x_1)) {
+    case 0: {
+      const x_2: Obj = l_LeanTsEmbed_more_more_describe__closed_0()
+      L.lean_inc(x_2)
+      return x_2
+    }
+    case 1: {
+      const x_3: Obj = L.lean_ctor_get(x_1, 0)
+      L.lean_inc(x_3)
+      return x_3
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_LeanTsEmbed_more_more_label__leanfran_spec(x_1: Obj): Obj {
+  const x_2: Obj = l_LeanTsEmbed_more_more_label__closed_0()
+  const x_3: Obj = l_Int_repr(x_1)
+  L.lean_inc(x_2)
+  const x_4: Obj = L.lean_string_append(x_2, x_3)
+  L.lean_dec(x_3)
+  return x_4
+}
+
+function l_LeanTsEmbed_more_more_swap__leanfran_spec(x_1: Obj): Obj {
+  const x_2: Obj = L.lean_ctor_get(x_1, 0)
+  const x_3: Obj = L.lean_ctor_get(x_1, 1)
+  const x_10: number = L.lean_is_shared(x_1)
+  switch (x_10) {
+    case 0: {
+      const x_5: Obj = x_1
+      const x_6: number = x_10
+      switch (x_6) {
+        case 0: {
+          L.lean_ctor_set(x_5, 1, x_2)
+          L.lean_ctor_set(x_5, 0, x_3)
+          const x_8: Obj = x_5
+          return x_8
+        }
+        case 1: {
+          const x_9: Obj = L.lean_ctor(0, 2, 0, 0, x_3, x_2)
+          const x_8: Obj = x_9
+          return x_8
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    case 1: {
+      L.lean_inc(x_3)
+      L.lean_inc(x_2)
+      L.lean_dec(x_1)
+      const x_5: Obj = undefined
+      const x_6: number = x_10
+      switch (x_6) {
+        case 0: {
+          L.lean_ctor_set(x_5, 1, x_2)
+          L.lean_ctor_set(x_5, 0, x_3)
+          const x_8: Obj = x_5
+          return x_8
+        }
+        case 1: {
+          const x_9: Obj = L.lean_ctor(0, 2, 0, 0, x_3, x_2)
+          const x_8: Obj = x_9
+          return x_8
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
 
 /** Lean `LeanTsEmbed.more.more.Color`. */
 export type Color = "red" | "green" | "blue"
@@ -1365,6 +1575,7 @@ export function code(c: Color): bigint {
   return L.toTs($d1, l_LeanTsCsimp_more_code(L.lean_unbox(L.toLean($d3, c, "c"))))
 }
 L.leanName(code, "LeanTsEmbed.more.more.code")
+L.leanSpec(code, (c: Color): bigint => L.toTs($d1, l_LeanTsEmbed_more_more_code__leanfran_spec(L.lean_unbox(L.toLean($d3, c, "c")))))
 
 /** Lean `LeanTsEmbed.more.more.same : Int → Int`. */
 export function same(x: bigint | number): bigint {
@@ -1389,18 +1600,21 @@ export function area(s: Shape): bigint {
   return L.toTs($d1, l_LeanTsCsimp_more_area(L.toLean($d5, s, "s")))
 }
 L.leanName(area, "LeanTsEmbed.more.more.area")
+L.leanSpec(area, (s: Shape): bigint => L.toTs($d1, l_LeanTsEmbed_more_more_area__leanfran_spec(L.toLean($d5, s, "s"))))
 
 /** Lean `LeanTsEmbed.more.more.shift : LeanTsEmbed.more.more.Point → Int → LeanTsEmbed.more.more.Point`. */
 export function shift(p: Point, d: bigint | number): Point {
   return L.toTs($d4, l_LeanTsCsimp_more_shift(L.toLean($d4, p, "p"), L.toLean($d1, d, "d")))
 }
 L.leanName(shift, "LeanTsEmbed.more.more.shift")
+L.leanSpec(shift, (p: Point, d: bigint | number): Point => L.toTs($d4, l_LeanTsEmbed_more_more_shift__leanfran_spec(L.toLean($d4, p, "p"), L.toLean($d1, d, "d"))))
 
 /** Lean `LeanTsEmbed.more.more.describe : Option Int → Int`. */
 export function describe(o: bigint | number | null): bigint {
   return L.toTs($d1, l_LeanTsCsimp_more_describe(L.toLean($d6, o, "o")))
 }
 L.leanName(describe, "LeanTsEmbed.more.more.describe")
+L.leanSpec(describe, (o: bigint | number | null): bigint => L.toTs($d1, l_LeanTsEmbed_more_more_describe__leanfran_spec(L.toLean($d6, o, "o"))))
 
 /** Lean `LeanTsEmbed.more.more.evens : List Int → List Int`. */
 export function evens(xs: readonly (bigint | number)[]): bigint[] {
@@ -1413,12 +1627,14 @@ export function label(n: bigint | number): string {
   return L.toTs($d7, l_LeanTsCsimp_more_label(L.toLean($d1, n, "n")))
 }
 L.leanName(label, "LeanTsEmbed.more.more.label")
+L.leanSpec(label, (n: bigint | number): string => L.toTs($d7, l_LeanTsEmbed_more_more_label__leanfran_spec(L.toLean($d1, n, "n"))))
 
 /** Lean `LeanTsEmbed.more.more.swap : Int × Int → Int × Int`. */
 export function swap(p: readonly [bigint | number, bigint | number]): readonly [bigint, bigint] {
   return L.toTs($d8, l_LeanTsCsimp_more_swap(L.toLean($d8, p, "p")))
 }
 L.leanName(swap, "LeanTsEmbed.more.more.swap")
+L.leanSpec(swap, (p: readonly [bigint | number, bigint | number]): readonly [bigint, bigint] => L.toTs($d8, l_LeanTsEmbed_more_more_swap__leanfran_spec(L.toLean($d8, p, "p"))))
 
 /** Lean `LeanTsEmbed.more.more.tag : String → Int → String`. */
 export function tag(s: string, n: bigint | number): string {

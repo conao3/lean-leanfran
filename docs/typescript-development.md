@@ -17,7 +17,7 @@ Paths in this guide are relative to `langs/TypeScript/`. See the [backend README
   policy of `obligations check`, on the modules of `Leanfran/`); `LeanTs/Embed.lean`: the TypeScript
   `Backend` that `sync`, `check` and `status` of `Leanfran/Embed/` run (the launch of `dist/cli.js`,
   the workspace's `lakefile.toml` and `LeanTsLib`, the `LeanTsCsimp` modules built from the lock).
-- `src/verify/`: `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) and the `model(...)` functions of `scan` and the `translate` command (`check.ts`); `src/lean/LeanTsLib/Ts.lean`: the meaning of the TypeScript operations; `src/schema/arbitrary.ts`: fast-check arbitraries of the descriptors.
+- `src/verify/`: `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) the `model(...)` functions of `scan` and the `translate` command (`check.ts`) and the shrinking of failing arguments (`shrink.ts`; fast-check takes an argument that `requires` discards for one that passes, and stops there); `src/lean/LeanTsLib/Ts.lean`: the meaning of the TypeScript operations; `src/schema/arbitrary.ts`: fast-check arbitraries of the descriptors.
 - `src/index.ts`, `src/embed.ts`: `lean(...)`, `LeanBlockStale` and the block keys;
   `src/scan.ts`, `src/project.ts`, `src/cli.ts`: the commands `scan` and `translate` that the
   compiler runs (`dist/cli.js`); `src/runtime/block.ts`: the registry the generated modules register in;
