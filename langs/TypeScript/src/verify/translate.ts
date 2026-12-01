@@ -371,7 +371,7 @@ export class Translator {
   }
 
   private text(fn: Fn, at: number, s: string): string {
-    if (!s.isWellFormed())
+    if (/[\uD800-\uDFFF]/u.test(s))
       return this.fail(fn, at, "a string with a lone surrogate is no Lean String")
     return stringLit(s)
   }
