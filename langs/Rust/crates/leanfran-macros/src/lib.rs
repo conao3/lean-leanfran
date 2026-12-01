@@ -1,8 +1,8 @@
 //! Procedural macros of leanfran.
 //!
-//! `lean!` expands to a module that includes the Rust code the build script generated from the
-//! Lean source: `include!(concat!(env!("OUT_DIR"), "/leanfran/<file hash>/<name>.rs"))`. It
-//! does not run Lean. The macro reads `OUT_DIR` and reports a missing build script or a
+//! `lean!` expands to a module that includes the Rust code that `leanfran --lang rust sync`
+//! generated from the Lean source and the build script copied:
+//! `include!(concat!(env!("OUT_DIR"), "/leanfran/<file hash>/<name>.rs"))`. It does not run Lean. The macro reads `OUT_DIR` and reports a missing build script or a
 //! missing generated file with `compile_error!`.
 
 mod model;
@@ -24,8 +24,7 @@ pub fn exported(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// The item is unchanged. The macro adds the functions that call the specs (`requires`,
 /// `refines`, `ensures_<label>`), so that rustc checks the paths of the specs and their argument
-/// types, a property-based test of each spec under `#[cfg(test)]` (unless `check = false`), and
-/// the documentation of the state of the proofs that the build script writes.
+/// types, and a property-based test of each spec under `#[cfg(test)]` (unless `check = false`).
 ///
 /// ```ignore
 /// #[leanfran::model(
@@ -43,9 +42,9 @@ pub fn model(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// A function whose body is not extracted: its Lean model is written by hand in
-/// `lean/External.lean`. The item is unchanged; under `#[cfg(test)]` the macro adds a
+/// `lean/Proofs/External.lean`. The item is unchanged; under `#[cfg(test)]` the macro adds a
 /// proptest of the function against that model (keys `check` and `strategy` as in `#[model]`),
-/// when the build script generated it.
+/// when `leanfran --lang rust sync` generated it.
 #[proc_macro_attribute]
 pub fn opaque(attr: TokenStream, item: TokenStream) -> TokenStream {
     let file = caller_rel_path()
@@ -69,7 +68,7 @@ pub fn derive_model(input: TokenStream) -> TokenStream {
     }
 }
 
-/// Lean source checked and compiled by the build script.
+/// Lean source that `leanfran --lang rust sync` checks and compiles.
 ///
 /// ```ignore
 /// leanfran::lean! {
@@ -141,13 +140,13 @@ fn expand(block: &LeanBlock) -> Result<TokenStream, String> {
         .join(&hash)
         .join(format!("{name}.rs"));
     if !generated.is_file() {
-        if model::extracting() {
+        if leanfran_build::extracting() {
             let vis = &block.vis;
             return Ok(quote! { #[allow(dead_code)] #vis mod #name {} }.into());
         }
         return Err(format!(
-            "lean!: {} was not generated for `mod {name}` in {rel}. The build script must call \
-             `leanfran_build::Builder::new().compile()`, which generates the lean! blocks of src/**/*.rs",
+            "lean!: {} does not exist for `mod {name}` in {rel}. The build script must call \
+             `leanfran_build::Builder::new().compile()`, which copies the lean! blocks of src/**/*.rs",
             generated.display()
         ));
     }

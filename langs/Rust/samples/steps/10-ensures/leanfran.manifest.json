@@ -1,0 +1,28 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [
+        {
+          "git": "https://github.com/AeneasVerif/aeneas",
+          "name": "aeneas",
+          "rev": "c5eb4a28cef65e0aa27743105308243e535a2a2b",
+          "subDir": "backends/lean"
+        }
+      ],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "step_10_ensures::spec::double",
+          "source": "src/lib.rs",
+          "hash": "ce8f1dfdf354a8f716d96cedcf7bdebe60796e38b30c4b673c16e0146ca899da",
+          "files": [".leanfran/rust/cache/ce8f1dfdf354a8f716d96cedcf7bdebe60796e38b30c4b673c16e0146ca899da.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

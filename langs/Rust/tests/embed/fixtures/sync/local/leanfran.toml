@@ -1,0 +1,5 @@
+[[require]]
+name = "support"
+path = "lean"
+
+[embed.rust]

@@ -5,15 +5,23 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "6457f86a54024389b093d957632a761ca075bf5b95754d83ae60445e94d2b8f3"
       },
+      "blocks": [
+        {
+          "name": "step_13_refines::spec::calendar",
+          "source": "src/lib.rs",
+          "hash": "4abadc9280fd0b37eef4f18e8f5a61da1890108d647048335b61c9714cccae73"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::is_leap",
+          "id": "step_13_refines::is_leap",
           "source": "src/lib.rs",
-          "hash": "sha256:0f46c6f8e80162bbea969cb354e55cd226ec186a7e89855c7b2771cdf852184e",
+          "hash": "sha256:4a34986d64ca4866215fdaf37f98b9d1d0dc9c9a5eb6e99347b7d358e7eb4e9d",
           "model": "step_13_refines.is_leap",
           "dependencies": [],
           "obligations": [
@@ -26,20 +34,28 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::is_leap(_)",
+                "label": "refines",
+                "module": "LeanRustGen.Embed.step_13_refines.hb1a35a68f14e6962.calendar",
+                "spec": "calendar.leap",
+                "suffix": ""
+              }
+            ],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:0f46c6f8e80162bbea969cb354e55cd226ec186a7e89855c7b2771cdf852184e",
-                "rust": "crate::is_leap"
+                "rust": "step_13_refines::is_leap"
               }
             ],
-            "proofs": "11a20040d9a460b0aa6a9d2f58be97d56ffe79d9f1ea5d8afa6eefc76905da35",
             "specs": [
               {
                 "hash": "sha256:2e4128562babb551b9c93e7b9343d94e6c3d1fa5526a23e10d694f03e6616b12",
                 "label": "refines",
                 "spec": "calendar.leap",
-                "spec_block": "crate::spec::calendar",
+                "spec_block": "step_13_refines::spec::calendar",
                 "spec_hash": "sha256:7acdda6237d28512b6e4d713ce8149da4c42d624719a75b16ef556b1e0ce67eb"
               }
             ]

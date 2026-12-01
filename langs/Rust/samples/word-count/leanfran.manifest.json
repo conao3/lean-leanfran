@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "word_count::count",
+          "source": "src/lib.rs",
+          "hash": "81673a8040537540418bab4c7b34acc550356c2371754af4eff13d842e1faf54",
+          "files": [".leanfran/rust/cache/81673a8040537540418bab4c7b34acc550356c2371754af4eff13d842e1faf54.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

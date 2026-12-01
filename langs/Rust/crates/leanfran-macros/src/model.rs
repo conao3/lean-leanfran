@@ -1,5 +1,6 @@
 //! `#[leanfran::model]` and `#[derive(leanfran::Model)]`.
 
+use leanfran_build::extracting;
 use leanfran_build::model::{
     instance_name, model_attr, parse_model_args, signature, Mode, ModelAttr, Sig, SpecRef,
     TypeParam,
@@ -15,29 +16,6 @@ struct Owner {
     trait_: Option<Path>,
     /// The generics of the impl block.
     generics: Option<syn::Generics>,
-}
-
-/// The rustdoc attribute of a model, and an item reporting a missing build script.
-fn doc_attr(rest: &str) -> (syn::Attribute, TokenStream) {
-    let file = format!("::{rest}.md");
-    let doc_dir =
-        std::env::var_os("OUT_DIR").map(|d| std::path::Path::new(&d).join("leanfran").join("doc"));
-    if doc_dir.is_some_and(|d| d.is_dir()) {
-        (
-            syn::parse_quote! {
-                #[doc = include_str!(concat!(env!("OUT_DIR"), "/leanfran/doc/", module_path!(), #file))]
-            },
-            TokenStream::new(),
-        )
-    } else {
-        let msg = "leanfran::model: the build script did not write the documentation of the \
-                   models. Add `build.rs` with `fn main() { leanfran_build::Builder::new().compile().unwrap(); }` \
-                   and `leanfran-build` to [build-dependencies]";
-        (
-            syn::parse_quote! { #[doc = ""] },
-            quote! { const _: () = ::core::compile_error!(#msg); },
-        )
-    }
 }
 
 /// `self::x` and `super::x` one module deeper (`depth` times).
@@ -399,6 +377,7 @@ fn tests(
     } else {
         quote! { |_| true }
     };
+    let crate_name = crate_name();
     let fns = checks.iter().map(|(label, test, f)| {
         let label = match suffix.strip_prefix('_') {
             Some(instance) if attr.per_instance() => format!("{label}.{instance}"),
@@ -409,7 +388,7 @@ fn tests(
             #[test]
             fn #test() {
                 ::leanfran::check::run(
-                    &::leanfran::check::id(::core::module_path!(), #rest),
+                    &::leanfran::check::id(#crate_name, ::core::module_path!(), #rest),
                     #label,
                     #strategy,
                     #show,
@@ -578,15 +557,16 @@ fn expand_fn(
     })
 }
 
+/// The name of the package in the ids of its functions.
+fn crate_name() -> String {
+    std::env::var("CARGO_PKG_NAME").unwrap_or_default()
+}
+
 fn type_ident(t: &Type) -> Option<String> {
     leanfran_build::model::type_name(t)
 }
 
-pub fn extracting() -> bool {
-    std::env::var("LEANFRAN_EXTRACTING").as_deref() == Ok("1")
-}
-
-/// The item alone, for the compilation by Charon (`cargo leanfran extract`): the specs may
+/// The item alone, for the compilation by Charon (`cargo leanfran translate`): the specs may
 /// not be generated yet.
 fn bare(item: Item) -> TokenStream {
     match item {
@@ -638,10 +618,8 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     "leanfran::model: put #[leanfran::model] on the impl block of a method",
                 ));
             }
-            let (doc, missing) = doc_attr(&rest);
-            f.attrs.push(doc);
             f.attrs.push(syn::parse_quote!(#[allow(unused_labels)]));
-            Ok(quote! { #f #module #missing })
+            Ok(quote! { #f #module })
         }
         Item::Impl(mut imp) => {
             if outer.refines.is_some() || outer.requires.is_some() || !outer.ensures.is_empty() {
@@ -684,10 +662,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     None => rest.clone(),
                 };
                 modules.extend(expand_fn(&attr, &m.sig, &owner, &rest, &id)?);
-                let (doc, missing) = doc_attr(&rest);
-                m.attrs.push(doc);
                 m.attrs.push(syn::parse_quote!(#[allow(unused_labels)]));
-                modules.extend(missing);
             }
             Ok(quote! { #imp #modules })
         }
@@ -1007,7 +982,7 @@ fn check_opaque_args(attr: &ModelAttr) -> syn::Result<()> {
 }
 
 /// Under `#[cfg(test)]`, the module `module` with a proptest comparing `callee` (a free function
-/// or a method of `owner`) with its Lean model, which the build script generated into
+/// or a method of `owner`) with its Lean model, which the build script copied to
 /// `leanfran/opaque/<hash>/<file>.rs` of `OUT_DIR`; nothing when there is no model to test.
 fn opaque_test(
     attr: &ModelAttr,
@@ -1050,6 +1025,7 @@ fn opaque_test(
     } = input(attr, &a, TokenStream::new());
     let pass = &a.pass;
     let rest = file.replace('.', "::");
+    let crate_name = crate_name();
     let include = format!("/leanfran/opaque/{hash}/{file}.rs");
     Ok(quote! {
         #[cfg(test)]
@@ -1090,7 +1066,7 @@ fn opaque_test(
             #[test]
             fn check_model() {
                 ::leanfran::check::run(
-                    &::leanfran::check::id(::core::module_path!(), #rest),
+                    &::leanfran::check::id(#crate_name, ::core::module_path!(), #rest),
                     "opaque",
                     #strategy,
                     #show,
@@ -1107,8 +1083,8 @@ fn opaque_test(
 
 /// `#[leanfran::opaque]` on a function, or on an inherent impl block for its methods: the item,
 /// and under `#[cfg(test)]` a proptest per function comparing it with its Lean model in
-/// `lean/External.lean` (generated by the build script into `OUT_DIR`): equal results, or a panic
-/// of the function where the model fails. A method's own `#[leanfran::opaque(..)]` in the impl
+/// `lean/Proofs/External.lean` (which the build script copies to `OUT_DIR`): equal results, or a
+/// panic of the function where the model fails. A method's own `#[leanfran::opaque(..)]` in the impl
 /// block gives its `check` and `strategy`.
 pub fn expand_opaque(
     attr: TokenStream,
