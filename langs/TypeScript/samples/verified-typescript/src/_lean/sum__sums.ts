@@ -4,6 +4,30 @@ import type { Obj } from "leanfran/runtime"
 import "./sum__sums.block.ts"
 import * as $s0 from "../../src/sum.ts"
 
+function l_LeanTsEmbed_sum_sums_sumTo__leanfran_spec(x_1: Obj): Obj {
+  const x_2: Obj = 0n
+  const x_3: number = L.lean_nat_dec_eq(x_1, x_2)
+  switch (x_3) {
+    case 1: {
+      return x_2
+    }
+    case 0: {
+      const x_4: Obj = 1n
+      const x_5: Obj = L.lean_nat_sub(x_1, x_4)
+      const x_6: Obj = l_LeanTsEmbed_sum_sums_sumTo__leanfran_spec(x_5)
+      const x_7: Obj = L.lean_nat_add(x_5, x_4)
+      L.lean_dec(x_5)
+      const x_8: Obj = L.lean_nat_add(x_6, x_7)
+      L.lean_dec(x_7)
+      L.lean_dec(x_6)
+      return x_8
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
 
 const $d0: L.TypeDesc<bigint> = L.natDesc
 
@@ -16,4 +40,5 @@ export function sumTo(arg0: bigint | number): bigint {
   return L.toTs($d0, l_LeanTsCsimp_sum_sumTo(L.toLean($d0, arg0, "arg0")))
 }
 L.leanName(sumTo, "LeanTsEmbed.sum.sums.sumTo")
+L.leanSpec(sumTo, (arg0: bigint | number): bigint => L.toTs($d0, l_LeanTsEmbed_sum_sums_sumTo__leanfran_spec(L.toLean($d0, arg0, "arg0"))))
 
