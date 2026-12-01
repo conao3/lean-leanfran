@@ -224,7 +224,7 @@ Settings left in an old place of TypeScript, PHP, Go, C or Rust exit with 254 an
 | Failure | Different in each language | `<id> [refines]: mismatch (seed <seed>, run <n>)` or `<id> [<label>]: <spec> does not hold (seed <seed>, run <n>)`, then `input:` and `expected: …, got: …` or `result:` |
 | Name of the specification | Different in each language | The name in the block, such as `atLeast` |
 | A function or a specification that throws or panics | Different in each language | `failed: <exception>` as the value of the function, or `the spec failed` and `error: <exception>` |
-| Few inputs satisfy `requires` | Different in each language | Fails with `<id>: only <n> of <m> inputs satisfied requires (seed <seed>)` after 100 discarded inputs per run. Hypothesis stops earlier in Python |
+| Few inputs satisfy `requires` | Different in each language | Fails with `<id>: only <n> of <m> inputs satisfied requires (seed <seed>)` after 100 discarded inputs per run |
 
 The random test of Clojure has no label. With PHP, `Verify::checkModel` takes `?int $runs = null, ?int $seed = null`.
 
