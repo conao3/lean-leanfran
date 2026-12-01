@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "step_02_theorems::sums",
+          "source": "src/lib.rs",
+          "hash": "7b6ac587d38f20bbaff8d4410b146f20b0b1a9a7c06aa4903031775a130bf035",
+          "files": [".leanfran/rust/cache/7b6ac587d38f20bbaff8d4410b146f20b0b1a9a7c06aa4903031775a130bf035.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

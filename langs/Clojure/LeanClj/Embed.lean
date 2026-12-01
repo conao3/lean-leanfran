@@ -13,7 +13,9 @@ def lakefile : String :=
   "name = \"leanfran-clojure-workspace\"\n" ++
   "defaultTargets = [\"LeanCljEmbed\"]\n" ++
   "\n[[lean_lib]]\nname = \"Clj\"\n" ++
-  "\n[[lean_lib]]\nname = \"LeanCljEmbed\"\nglobs = [\"LeanCljEmbed.+\"]\n"
+  "\n[[lean_lib]]\nname = \"LeanCljEmbed\"\nglobs = [\"LeanCljEmbed.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"LeanCljModel\"\nglobs = [\"LeanCljModel.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
 
 def library : String := "io.github.conao3/leanfran"
 

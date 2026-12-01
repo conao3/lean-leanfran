@@ -63,6 +63,11 @@
     r))
 
 
+(defn- out-of-date
+  [block]
+  (str "leanfran: the Lean block " block " is out of date; run 'leanfran --lang clojure sync'"))
+
+
 (defn- run-without-lean
   [dir]
   (sh/sh "clojure" "-M" "-m" "app.core"
@@ -96,7 +101,7 @@
       (t/is (= [1 "app.core/sums: stale\n"] ((juxt :exit :out) (leanfran dir "status"))))
       (let [{:keys [exit err]} (run-without-lean dir)]
         (t/is (not (zero? exit)))
-        (t/is (re-find #"Exec failed|Cannot run program" err)))
+        (t/is (str/includes? err (out-of-date "app.core/sums"))))
       (sync! dir)
       (t/is (= [1 "app.core/sums [theorems]: stale\n"] ((juxt :exit :out) (leanfran dir "status"))))
       (t/is (zero? (:exit (leanfran dir "check"))))
@@ -114,39 +119,149 @@
       (t/is (not (.exists (.getParentFile generated)))))))
 
 
-(defn- run-with-lean
-  [dir]
-  (let [{:keys [exit out err]} (sh/sh "clojure" "-M" "-m" "app.core" :dir (str dir))]
-    (t/is (zero? exit) err)
-    out))
+(defn- two
+  "A namespace where the function g calls the Lean of a block that names f, with
+  the body of f and the Lean of the blocks."
+  [f twice h]
+  (str "(ns app.core\n  (:require [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+       "(lt/defn f [n Nat] Nat " f ")\n\n"
+       "(deflean b1 (clojure f)\n  \"" twice "\")\n\n"
+       "(lt/defn g [xs (List Nat)] Nat (count xs))\n\n"
+       "(deflean b2 {:uses [b1]} (clojure g)\n  \"" h "\")\n\n"
+       "(defn -main [& args] (prn (f 4) (g [1 2 3]) (twice-g [1 2 3])\n"
+       "                          (when (seq args) [(:pass? (lt/check #'f)) (:pass? (lt/check #'g))])))\n"))
 
 
-(t/deftest deflean-generates-what-sync-did-not
-  (let [dir (project "embed-mixed")
-        late (str (str/replace (sum "+") "[leanfran.core :as lean]" "[leanfran.core :as lean] [leanfran.typed :as lt]")
-                  "(lt/defn twice [n Nat] Nat (* 2 n))\n\n"
-                  "(lean/deflean late {:uses [app.base-types/types sums]}\n"
-                  "  (clojure twice)\n"
-                  "  (def twice-sum [p Point] Nat (twice (sum p))))\n\n"
-                  "(defn -main [& _] (prn (sum {:x 3 :y 4}) (twice-sum {:x 3 :y 4})))\n")
-        fresh (fn [] (t/is (= [0 ""] ((juxt :exit :out) (leanfran dir "status")))))]
-    (sync! dir)
-    (t/testing "an edited block that uses a block of sync"
-      (write! dir "src/app/core.clj" (sum "*"))
-      (t/is (= "12 {:x 0, :y 0}\n" (run-with-lean dir))))
-    (t/testing "an edited block, and the block of sync that uses it"
-      (write! dir "src/app/base_types.clj" (str/replace base "{:x 0 :y 0}" "{:x 1 :y 0}"))
-      (t/is (= "12 {:x 1, :y 0}\n" (run-with-lean dir))))
-    (t/testing "a block with translated functions that uses blocks of sync, in one workspace"
-      (write! dir "src/app/core.clj" late)
-      (dotimes [_ 2]
+(def ^:private generic-count
+  "def count {α : Type} [BEq α] (x : α) (xs : List α) : Nat := f (xs.count x)")
+
+
+(def ^:private twice-g
+  "theorem gLength (xs : List Nat) : g xs = xs.length := by simp [g]\n   def twiceG (xs : List Nat) : Nat := 2 * g xs")
+
+
+(t/deftest functions-and-blocks-that-use-each-other
+  (let [dir (project "embed-two")
+        write-two! (fn [& args] (write! dir "src/app/core.clj" (apply two args)))
+        fresh (fn [] (t/is (= [0 ""] ((juxt :exit :out) (leanfran dir "status")))))
+        stale (fn [] (:out (leanfran dir "status")))
+        run (fn [& args]
+              (:out (apply sh/sh (concat ["clojure" "-M" "-m" "app.core"] args [:dir (str dir)]))))]
+    (io/delete-file (io/file dir "src/app/base_types.clj"))
+    (write-two! "(quot n 2)" generic-count twice-g)
+    (t/testing "a block that names a function that calls another such block"
+      (t/is (str/includes? (:err (sync! dir)) "leanfran: skipped LeanCljEmbed.App.Core.B1.count: "))
+      (fresh)
+      (t/is (= ["b1.clj" "b2.clj" "leanfran.typed.clj"] (sort (.list (io/file dir "src/app/core/_lean")))))
+      (t/is (= "2 3 6 [true true]\n" (run "check")))
+      (t/is (zero? (:exit (leanfran dir "check"))))
+      (fresh)
+      (let [lock (slurp (io/file dir "leanfran.lock"))]
+        (t/is (str/includes? lock "\"model\": \"LeanCljModel.App.Core.g\""))
         (sync! dir)
-        (fresh)
-        (t/is (= "7 14\n" (run-with-lean dir)))
-        (fresh))
+        (t/is (zero? (:exit (leanfran dir "check"))))
+        (t/is (= lock (slurp (io/file dir "leanfran.lock"))))))
+    (t/testing "without the state of leanfran, and without Lean"
       (run! io/delete-file (reverse (file-seq (io/file dir ".leanfran"))))
-      (t/is (= "7 14\n" (run-with-lean dir)))
-      (t/is (= ["sums.clj"] (vec (.list (io/file dir "src/app/core/_lean"))))))))
+      (t/is (= "2 3 6 nil\n" (:out (run-without-lean dir))))
+      (t/is (not (.exists (io/file dir ".leanfran")))))
+    (t/testing "an edited function: the blocks that use models are stale, and check does not run the model of the old one"
+      (write-two! "(quot n 4)" generic-count twice-g)
+      (t/is (= "app.core/b1: stale\napp.core/b2: stale\napp.core/leanfran.typed: stale\n" (stale)))
+      (t/is (= "1 3 6 nil\n" (run)))
+      (let [{:keys [exit err]} (sh/sh "clojure" "-M" "-m" "app.core" "check" :dir (str dir))]
+        (t/is (not (zero? exit)))
+        (t/is (str/includes? err (out-of-date "app.core/leanfran.typed"))))
+      (t/is (zero? (:exit (leanfran dir "check" "--require" "proved"))))
+      (fresh)
+      (t/is (= "1 3 6 [true true]\n" (run "check"))))
+    (t/testing "an edited function that breaks a theorem of a block"
+      (write! dir "src/app/core.clj" (str/replace (two "(quot n 4)" generic-count twice-g) "(count xs))" "(inc (count xs)))"))
+      (doseq [command ["check" "sync"]]
+        (let [{:keys [exit err]} (leanfran dir command)]
+          (t/is (= 254 exit))
+          (t/is (re-find #"(?m)^src/app/core\.clj:12:\d+: error: \(lean block app\.core/b2, Lean 3:\d+\) " err)))))
+    (t/testing "a name that a block makes public: the functions that use it are translated again"
+      (write-two! "(quot n 4)" "def count (xs : List Nat) : Nat := f xs.length" twice-g)
+      (let [{:keys [exit err]} (leanfran dir "check")]
+        (t/is (= 254 exit))
+        (t/is (re-find #"error: \(lean block app\.core/b2, Lean 3:\d+\) " err)))
+      (write-two! "(quot n 4)" "def count (xs : List Nat) : Nat := f xs.length"
+                  "theorem gCount (xs : List Nat) : g xs = LeanCljEmbed.App.Core.B1.count xs := rfl\n   def twiceG (xs : List Nat) : Nat := 2 * g xs")
+      (t/is (zero? (:exit (leanfran dir "check"))))
+      (fresh)
+      (t/is (= "1 0 0 [true true]\n" (run "check"))))))
+
+
+(t/deftest functions-call-those-of-other-namespaces
+  (let [dir (project "embed-namespaces")
+        main (fn [k]
+               (str "(ns app.core\n  (:require [app.more :as more :refer [half]] [app.macros :as m] [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                    "(lt/defn f [n Nat] Nat (m/twice (half n)))\n"
+                    "(lt/defn g [n Nat] Nat (f (more/third n)))\n\n"
+                    "(deflean b (clojure g half)\n  (theorem g-half [n Nat] (= (f n) (+ (half n) " k "))\n    (by (simp [f half Clj.add]))))\n\n"
+                    "(defn -main [& _]\n"
+                    "  (prn (g 12) (mapv (comp :pass? lt/check) [#'f #'g #'half #'more/third])))\n"))]
+    (io/delete-file (io/file dir "src/app/base_types.clj"))
+    (write! dir "src/app/macros.clj" "(ns app.macros)\n\n(defmacro twice [x] `(let [y# ~x] (+ y# y#)))\n")
+    (write! dir "src/app/more.clj"
+            (str "(ns app.more\n  (:require [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                 "(lt/defn half [n Nat] Nat (quot n 2))\n"
+                 "(lt/defn third [n Nat] Nat (quot n 3))\n\n"
+                 "(deflean halves (clojure half)\n  (def halves [xs (List Nat)] (List Nat) (.map xs half)))\n"))
+    (write! dir "src/app/core.clj" (main "(half n)"))
+    (let [{:keys [exit err]} (leanfran dir "check" "--require" "proved")]
+      (t/is (zero? exit) err))
+    (t/is (= [0 ""] ((juxt :exit :out) (leanfran dir "status" "--require" "proved"))))
+    (t/is (= "4 [true true true true]\n" (:out (run-without-lean dir))))
+    (t/testing "an edited macro"
+      (write! dir "src/app/macros.clj" "(ns app.macros)\n\n(defmacro twice [x] `(let [y# ~x] (+ y# 1)))\n")
+      (t/is (str/includes? (:out (leanfran dir "status")) "app.core/b: stale\n"))
+      (t/is (= 254 (:exit (leanfran dir "check")))))))
+
+
+(t/deftest sync-reports-the-functions-that-have-no-model
+  (let [dir (project "embed-no-model")
+        failure (fn [f]
+                  (write! dir "src/app/core.clj"
+                          (str "(ns app.core\n  (:require [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                               f "\n\n(deflean b (clojure f))\n"))
+                  (let [{:keys [exit err]} (leanfran dir "sync")]
+                    (t/is (= 254 exit))
+                    err))]
+    (t/is (str/includes? (failure "(lt/defn f [s String] Nat (.length s))")
+                         "src/app/core.clj:4:1: error: unextracted app.core/f: "))
+    (t/is (re-find #"(?m)^src/app/core\.clj:4:1: error: \(lean module LeanCljModel/App/Core/f_f\.lean, Lean \d+:\d+\) "
+                   (failure "(lt/defn f [xs (List Int)] (Array Int) (map inc xs))")))
+    (t/is (str/includes? (failure "(defn f [x] x)")
+                         "src/app/core.clj:6:1: error: unextracted app.core/f: #'app.core/f is not defined with leanfran.typed/defn"))
+    (t/is (str/includes? (failure "(def x 1)") "src/app/core.clj:6:1: error: lean block app.core/b: cannot resolve f"))
+    (t/is (str/includes? (failure "(defn x [] (nowhere 1))")
+                         "src/app/core.clj:4:12: error: java.lang.RuntimeException: Unable to resolve symbol: nowhere in this context"))))
+
+
+(t/deftest models-see-the-types-and-the-packages-of-the-blocks-that-name-them
+  (let [dir (project "embed-uses")]
+    (write! dir "leanfran.toml" "[embed.clojure]\n\n[[require]]\nname = \"shared\"\npath = \"shared\"\n")
+    (write! dir "shared/lakefile.toml" "name = \"shared\"\n\n[[lean_lib]]\nname = \"Shared\"\n")
+    (write! dir "shared/Shared.lean" "abbrev Shared.Count := Nat\n")
+    (write! dir "src/app/core.clj"
+            (str "(ns app.core\n  (:require [app.base-types :as types] [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                 "(deflean texts \"structure Text where\\n  size : Nat\")\n\n"
+                 "(lt/defn even? [n Nat] Bool (zero? (rem n 2)))\n"
+                 "(lt/defn ^{:termination-by n} left [n Nat] Nat (if (zero? n) 0 (if (even? n) 1 2)))\n"
+                 "(lt/defn f [p Point t Text n Shared.Count] Nat (+ (:x p) (:size t) (left n)))\n\n"
+                 "(deflean b {:uses [app.base-types/types texts] :imports [\"Shared\"]}\n"
+                 "  (clojure f)\n"
+                 "  (def total [p Point t Text n Shared.Count] Nat (f p t n))\n"
+                 "  (theorem total-eq [p Point t Text n Nat] (= (total p t n) (+ (+ (.x p) (.size t)) (left n)))\n"
+                 "    (by (simp [total f]))))\n\n"
+                 "(defn -main [& _] (prn (total (assoc (types/origin) :x 3) {:size 4} 7)))\n"))
+    (let [{:keys [exit err]} (leanfran dir "sync")]
+      (t/is (zero? exit) err))
+    (t/is (= "9\n" (:out (run-without-lean dir))))
+    (write! dir "shared/Shared.lean" "abbrev Shared.Count := Nat\n\ndef Shared.other := 1\n")
+    (t/is (str/includes? (:out (leanfran dir "status")) "app.core/b: stale\n"))))
 
 
 (t/deftest sync-reports-the-positions-of-lean
@@ -210,37 +325,25 @@
           (str ";; header\n;; leanfran: block " (lean/block-hash ns block opts src) "\n" forms "\n")))
 
 
-(defmacro ^:private without-compiler
-  [& body]
-  `(with-redefs [lean/expand (fn [~'_ block# & ~'_] [(list 'def (symbol (str block# "-value")) :expanded)])]
-     ~@body))
-
-
 (t/deftest deflean-reads-the-code-of-its-own-source
   (let [ns (create-ns 'leanfran.embed-test.generated-code)
         body '[(def f [n Nat] Nat n) "def g := 1"]
-        opts (lean/options ns {} body)
-        uses '{:uses [a-block]}
-        user-opts (lean/options ns uses [])
-        value (fn [block]
+        opts (lean/options ns 'a-block {} body)
+        source (:source (lean/render ns 'a-block body))
+        value (fn []
                 (binding [*ns* ns]
                   (refer-clojure)
-                  (let [form (case block
-                               a-block `(lean/deflean ~'a-block ~@body)
-                               user `(lean/deflean ~'user ~uses))]
-                    (without-compiler (eval form)))
-                  @(ns-resolve ns (symbol (str block "-value")))))]
+                  (try
+                    (eval `(lean/deflean ~'a-block ~@body))
+                    @(ns-resolve ns 'a-block-value)
+                    (catch clojure.lang.Compiler$CompilerException e (ex-message (ex-cause e))))))
+        stopped (out-of-date "leanfran.embed-test.generated-code/a-block")]
     (fresh-dir "leanfran/embed_test")
-    (t/is (= :expanded (value 'a-block)))
-    (generate! 'leanfran.embed-test.generated-code 'a-block opts (lean/source ns 'a-block body true) "(def a-block-value :read)")
-    (generate! 'leanfran.embed-test.generated-code 'user user-opts "" "(def user-value :read)")
-    (t/testing "the code of a block that uses a block without its code is not read"
-      (t/is (= :expanded (value 'user))))
-    (t/is (= :read (value 'a-block)))
-    (t/is (= :read (value 'user)))
-    (t/testing "the code of another source"
-      (generate! 'leanfran.embed-test.generated-code 'a-block opts "def other := 1" "(def a-block-value :read)")
-      (t/is (= :expanded (value 'a-block))))))
+    (t/is (= stopped (value)))
+    (generate! 'leanfran.embed-test.generated-code 'a-block opts source "(def a-block-value :read)")
+    (t/is (= :read (value)))
+    (generate! 'leanfran.embed-test.generated-code 'a-block opts "def other := 1" "(def a-block-value :read)")
+    (t/is (= stopped (value)))))
 
 
 (t/deftest the-library-and-the-compiler-are-of-the-same-release

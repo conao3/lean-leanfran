@@ -43,13 +43,10 @@ fn usages() {
     let usage = "usage: cargo leanfran <command> [options]";
     prints(&["--help"], usage);
     prints(&["-h"], usage);
+    prints(&["scan", "--help"], "usage: cargo leanfran scan [options]");
     prints(
-        &["check", "--help"],
-        "usage: cargo leanfran check [options]",
-    );
-    prints(
-        &["status", "--output", "json", "-h"],
-        "usage: cargo leanfran status [options]",
+        &["translate", "extra", "-h"],
+        "usage: cargo leanfran translate [options]",
     );
     prints(
         &["--version"],
@@ -64,64 +61,12 @@ fn usages() {
 #[test]
 fn argument_errors() {
     let program = "cargo leanfran";
-    rejects(&["help"], "unknown command 'help'", program);
-    rejects(&["frobnicate"], "unknown command 'frobnicate'", program);
+    for command in ["help", "frobnicate", "init", "extract", "check", "status"] {
+        rejects(&[command], &format!("unknown command '{command}'"), program);
+    }
     rejects(
-        &["--manifest-path", "Cargo.toml", "status"],
+        &["--manifest-path", "Cargo.toml", "scan"],
         "unknown command '--manifest-path'",
         program,
-    );
-    let status = "cargo leanfran status";
-    rejects(
-        &["status", "--no-cache"],
-        "unknown option '--no-cache' for status",
-        status,
-    );
-    rejects(
-        &["status", "extra"],
-        "unknown option 'extra' for status",
-        status,
-    );
-    rejects(
-        &["status", "--output"],
-        "missing value for '--output'",
-        status,
-    );
-    rejects(
-        &["status", "--manifest-path", "--output", "json"],
-        "missing value for '--manifest-path'",
-        status,
-    );
-    rejects(
-        &["status", "--output", "json", "--output", "json"],
-        "duplicate option '--output'",
-        status,
-    );
-    rejects(
-        &["status", "--output", "xml"],
-        "expected '--output json|text', got '--output xml'",
-        status,
-    );
-    rejects(
-        &["check", "--require", "sorry"],
-        "expected '--require proved', got '--require sorry'",
-        "cargo leanfran check",
-    );
-    rejects(
-        &["extract", "--require", "proved"],
-        "unknown option '--require' for extract",
-        "cargo leanfran extract",
-    );
-}
-
-#[test]
-fn missing_manifest() {
-    let r = run(&["status", "--manifest-path", "missing/Cargo.toml"]);
-    assert_eq!(r.code, 254);
-    assert_eq!(r.stdout, "");
-    assert!(
-        r.stderr.starts_with("leanfran: missing/Cargo.toml: "),
-        "{}",
-        r.stderr
     );
 }

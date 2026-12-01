@@ -16,7 +16,7 @@ Install the compiler:
 nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-`<version>` is the release of the library. The first expansion of a `deflean` block requires Lean 4.35.0 (`lean` and `lake`) and the compiler at `LEANFRAN_CLI` or on `PATH`. The library calls `leanfran --lang clojure`. Clojure 1.12 and JDK 21 or later are required. Generated namespaces and cached blocks run without Lean.
+`<version>` is the release of the library. `leanfran --lang clojure sync` requires Lean 4.35.0 (`lean` and `lake`) and runs `clojure`. Clojure 1.12 and JDK 21 or later are required. The generated code runs without Lean and without the compiler.
 
 ## First Lean block
 
@@ -35,7 +35,13 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 (double 21) ;=> 42
 ```
 
-`deflean` checks the block with Lean at macro expansion and caches the generated namespace in `.leanfran/clojure/cache/`. A failed proof stops compilation. You can also write blocks as Lean source strings.
+Generate the code of the block in `src/demo/core/_lean/`, and commit it:
+
+```sh
+leanfran --lang clojure sync
+```
+
+A failed proof stops `sync`, and `deflean` stops compilation while the code is missing or that of another block. You can also write blocks as Lean source strings.
 
 ## Next steps
 

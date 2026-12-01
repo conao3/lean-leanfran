@@ -10,9 +10,10 @@ leanfran is used in three ways, and the samples follow them.
 
 ## 1. Write functions in Lean and call them from Clojure
 
-`deflean` holds Lean inside a Clojure file. Lean checks the definitions and
-their proofs when the namespace is compiled, and the functions become Clojure
-functions of the namespace.
+`deflean` holds Lean inside a Clojure file. `leanfran --lang clojure sync` checks
+the definitions and their proofs and writes the code to `_lean/`, which is
+committed, and the functions become Clojure functions of the namespace.
+`make sync` regenerates the code of every sample.
 
 | Sample | What it shows |
 |---|---|

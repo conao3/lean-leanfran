@@ -90,6 +90,9 @@
   (reduce + (map (fn [i] (get stock i 0)) items)))
 
 
+(lean/deflean models (clojure word-counts add-tag inventory-total))
+
+
 (t/deftest translated-code-on-maps-and-sets
   (doseq [v [#'word-counts #'add-tag #'inventory-total]]
     (t/is (:pass? (lt/check v {:seed 7})) (str v))))

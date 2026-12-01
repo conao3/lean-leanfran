@@ -29,9 +29,6 @@ errors to the host source, generates and installs the files, and writes
   workspace `lakefile.toml` and the Lean support modules. `Lean<X>.Cli` adds
   `Leanfran.Embed.commands` of this value to its command table, and `languages` of
   `Leanfran/Config.lean` lists the keys of its `[embed.<language>]` table and its Lean libraries.
-  Add these libraries to `OTHER_LIBRARIES` of `langs/Rust/crates/leanfran-build/src/gen.rs` too,
-  which lets `cargo leanfran check` skip the proofs of the language: the Rust test
-  `crates/leanfran-build/tests/gen.rs` fails while the two lists differ.
   Generated files start with the line of `Leanfran.Header.text`: `sync` removes and overwrites the
   files of the manifest and those whose line names a module of these libraries.
 - The commands `scan` and `translate` of the language package. Both take no arguments and
@@ -39,7 +36,8 @@ errors to the host source, generates and installs the files, and writes
   receives the table `[embed.<language>]` of `leanfran.toml` as `config` (an empty object
   without one) and the `[[require]]` tables as `require`, reads the project's sources and
   prints the blocks, their source positions and hashes, and the functions to verify as one
-  JSON object. A block whose Lean imports the translation of a function has
+  JSON object. Its `data` is passed on to `translate` and to the `fresh` function of the `Backend`,
+  which decides whether the state of a function in the lock still holds. A block whose Lean imports the translation of a function has
   `"needs_models": true`. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
   functions. `sync` builds, generates and installs the blocks without `needs_models` first,
@@ -47,7 +45,7 @@ errors to the host source, generates and installs the files, and writes
   `blocks` has only the blocks of the first stage, and the lakefile must build them without
   the modules of the second stage. `check` then judges the theorems of every block with
   `theorems check`: the workspace must not turn warnings into errors, since a `sorry` of a block is a
-  warning of `sync`, and the runtime must define `lean_sorry`. Both run in the project root, write no files, compare
+  warning of `sync`, and the runtime must define `lean_sorry`. Both run in the project root, write no files outside `.leanfran/<language>/`, compare
   `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION` and `LEANFRAN_LEAN_VERSION` with the
   package's own constants, and exit with 0, with 252 for arguments or an input that they
   cannot read, with 254 for an error in the project

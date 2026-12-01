@@ -1,0 +1,14 @@
+name = "support"
+
+[[require]]
+name = "dependency"
+path = "dep"
+
+[[lean_lib]]
+name = "Support"
+srcDir = "local"
+
+[[lean_lib]]
+name = "NestedLibrary"
+srcDir = "local"
+roots = ["Nested"]

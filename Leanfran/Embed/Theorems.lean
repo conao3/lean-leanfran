@@ -79,6 +79,11 @@ instance : FromJson Judgement where
     detail := (j.getObjValAs? String "detail").toOption.getD ""
     axioms := (j.getObjValAs? (Array String) "axioms").toOption.getD #[]}
 
+private def localName (block : Block) (name : String) : String :=
+  match block.job.getObjValAs? String "namespace" with
+  | .ok ns => (name.dropPrefix s!"{ns}.").toString
+  | .error _ => name
+
 def judge (backend : Backend) (ctx : Context) (scan : Scan) : ExceptT Failure IO (Array LockTheorem) := do
   if scan.blocks.isEmpty then return #[]
   let args := #["env", ctx.app.toString, "--lang", ctx.lang, "theorems", "check", "--output", "json", "--modules"] ++
@@ -98,7 +103,7 @@ def judge (backend : Backend) (ctx : Context) (scan : Scan) : ExceptT Failure IO
         s!"{block.path}:{j.line}:{j.column}: error: {j.detail}")
     let position := Diagnostics.locate backend.columnUnit block j.line j.column
     result := result.push {
-      block := block.name, name := j.name, status := j.status, detail := j.detail, axioms := j.axioms
+      block := block.name, name := localName block j.name, status := j.status, detail := j.detail, axioms := j.axioms
       file := block.origin.file, line := position.line}
   return result
 

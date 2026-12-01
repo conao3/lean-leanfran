@@ -1,0 +1,39 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "",
+      "blocks": [
+        {
+          "name": "verified.sort/leanfran.typed",
+          "source": "src/verified/sort.clj",
+          "hash": "fae56d5f1ab2bafef9e9d228646c3c2e8d947ed5aa692fe549249b2c6d57c631",
+          "files": ["src/verified/sort/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "verified.sort/proofs",
+          "source": "src/verified/sort.clj",
+          "hash": "7c664025fa2fcd7c9547d61bf2b0377bb38f7632ee6d43c55c6778dd32305b17",
+          "files": ["src/verified/sort/_lean/proofs.clj"]
+        },
+        {
+          "name": "verified.sum/leanfran.typed",
+          "source": "src/verified/sum.clj",
+          "hash": "9e19042aac98797d263149531bd7bb6f1f3f9b38c7277b96233299be566816c4",
+          "files": ["src/verified/sum/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "verified.sum/sums",
+          "source": "src/verified/sum.clj",
+          "hash": "c18f575e55db48df4eaa03be55e44f83b387301f74f845a034b16b4a86c955a4",
+          "files": ["src/verified/sum/_lean/sums.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

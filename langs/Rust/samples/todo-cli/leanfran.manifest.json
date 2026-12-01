@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "todo_cli::model",
+          "source": "src/lib.rs",
+          "hash": "a2a0f4810cc8ffe784f973c3e742542f79d0c079044b3e1eaea3d59ad22c0e5a",
+          "files": [".leanfran/rust/cache/a2a0f4810cc8ffe784f973c3e742542f79d0c079044b3e1eaea3d59ad22c0e5a.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

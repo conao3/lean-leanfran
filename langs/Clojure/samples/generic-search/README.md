@@ -31,7 +31,8 @@ early, since `if-let` tests truthiness. The model of a polymorphic function take
 about one states `(inst (Clj.Truthy α))` among its binders.
 
 `generic.main` checks `member?` at `Int` and at `String` with
-`(lt/check #'member? {:at '{α String}})`, and each arity of `clamp`.
+`(lt/check #'member? {:at '{α String}})`, which the `:at` metadata of `member?`
+lists, and each arity of `clamp`.
 
 ## Run
 

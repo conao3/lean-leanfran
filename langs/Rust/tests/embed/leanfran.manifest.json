@@ -1,0 +1,45 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "leanfran_embed_test::arith",
+          "source": "src/lib.rs",
+          "hash": "1c7e914ec34e01b07a0923d386ecdb097db9b36b58f52e55397d6a57e46bb998",
+          "files": [".leanfran/rust/cache/1c7e914ec34e01b07a0923d386ecdb097db9b36b58f52e55397d6a57e46bb998.rs"]
+        },
+        {
+          "name": "leanfran_embed_test::counts",
+          "source": "src/lib.rs",
+          "hash": "a4805c58279e1234b6af8ef505187a5bf2077611dd421830fbf78dc9078870d3",
+          "files": [".leanfran/rust/cache/a4805c58279e1234b6af8ef505187a5bf2077611dd421830fbf78dc9078870d3.rs"]
+        },
+        {
+          "name": "leanfran_embed_test::generic",
+          "source": "src/lib.rs",
+          "hash": "7e05094fc45bc38dd1908bbfdcb88eeaff5a26424895a410b391329673064845",
+          "files": [".leanfran/rust/cache/7e05094fc45bc38dd1908bbfdcb88eeaff5a26424895a410b391329673064845.rs"]
+        },
+        {
+          "name": "leanfran_embed_test::geometry::shapes",
+          "source": "src/geometry.rs",
+          "hash": "da85961db667be903e957613e955df1e87b62ee25125f998c67c331b269f3a87",
+          "files": [".leanfran/rust/cache/da85961db667be903e957613e955df1e87b62ee25125f998c67c331b269f3a87.rs"]
+        },
+        {
+          "name": "leanfran_embed_test::scaled",
+          "source": "src/lib.rs",
+          "hash": "2022623fc95d0b50cc41572b6848d5831d6958565e1ffcd0c1834b491b32d59f",
+          "files": [".leanfran/rust/cache/2022623fc95d0b50cc41572b6848d5831d6958565e1ffcd0c1834b491b32d59f.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

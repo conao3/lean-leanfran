@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check a Lean block with unproved theorems in a new project: test-theorems.sh <leanfran> <python|typescript|clojure|php|go|c>
+# Check a Lean block with unproved theorems in a new project: test-theorems.sh <leanfran> <rust|python|typescript|clojure|php|go|c>
 set -euo pipefail
 
-usage='usage: maint/test-theorems.sh <path to leanfran> <python|typescript|clojure|php|go|c>'
+usage='usage: maint/test-theorems.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +30,17 @@ rows() {
 
 printf '[embed.%s]\n' "$lang" >leanfran.toml
 case $lang in
+    rust)
+        (cd "$root/langs/Rust" && cargo build -q -p cargo-leanfran)
+        export PATH="$root/langs/Rust/target/debug:$PATH"
+        printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nleanfran = { path = "%s/langs/Rust/crates/leanfran", default-features = false }\n\n[build-dependencies]\nleanfran-build = { path = "%s/langs/Rust/crates/leanfran-build" }\n' \
+            "$root" "$root" >Cargo.toml
+        printf 'fn main() {\n    leanfran_build::Builder::new().compile().unwrap();\n}\n' >build.rs
+        mkdir src
+        printf 'mod facts;\n\nfn main() {\n    println!("{}", facts::facts::twice(3));\n    let n = std::env::args().nth(1).unwrap().parse().unwrap();\n    facts::facts::unwritten(n);\n}\n' >src/main.rs
+        file=src/facts.rs block=app::facts::facts
+        before=$'leanfran::lean! {\n    pub mod facts;\n    r#"' after=$'\n"#\n}'
+        ;;
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
         mkdir -p src/app
@@ -135,6 +146,7 @@ tr -d ' \n' <leanfran.lock | grep -Fq "\"name\":\"unfinished\",\"status\":\"sorr
     fail 'the lock has no row of the theorem unfinished'
 call() {
     case $lang in
+        rust) CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/target" cargo run -q -- "$1" ;;
         python) PYTHONPATH=src "${run[@]}" python -c "from app.facts import facts; print(facts.twice(3)); facts.unwritten($1)" ;;
         typescript) node --input-type=module -e "import * as facts from './src/_lean/facts.ts'; console.log(facts.twice(3)); facts.unwritten($1)" ;;
         clojure) clojure -M -e "(require 'app.facts) (println (app.facts/twice 3)) (app.facts/unwritten $1)" ;;
