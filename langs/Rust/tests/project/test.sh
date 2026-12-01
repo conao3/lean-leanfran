@@ -308,6 +308,10 @@ mod s {
     pub fn pos(_x: u32, r: u32) -> bool { 0 < r }
     #[leanfran::exported("s.small")]
     pub fn small(_x: u32, r: u32) -> bool { r < 10 }
+    #[leanfran::exported("s.odd")]
+    pub fn odd(_x: u32, r: u32) -> bool { r % 2 == 1 }
+    #[leanfran::exported("s.upto")]
+    pub fn upto(_x: u32, r: u32) -> bool { r <= 100 }
     #[leanfran::exported("s.not")]
     pub fn not(x: bool) -> bool { !x }
     #[leanfran::exported("s.kept")]
@@ -345,6 +349,21 @@ pub fn pos_first(x: u32) -> u32 {
 #[leanfran::model(requires = s::even, refines = s::same, ensures(small = s::small))]
 pub fn refines_first(x: u32) -> u32 {
     x
+}
+
+#[leanfran::model(ensures(pos = s::pos, odd = s::odd))]
+pub fn all_fail(x: u32) -> u32 {
+    x * 0
+}
+
+#[leanfran::model(ensures(odd = s::odd, pos = s::pos))]
+pub fn all_fail_reversed(x: u32) -> u32 {
+    x * 0
+}
+
+#[leanfran::model(requires = s::even, refines = s::same, ensures(upto = s::upto))]
+pub fn refines_fails_first(x: u32) -> u32 {
+    if x > 100 { x + 1 } else { x }
 }
 
 #[leanfran::model(refines = s::not)]
@@ -388,6 +407,9 @@ failure ensures_panics 'my_tests::ensures_panics [small]: small does not hold (s
 failure small_first 'my_tests::small_first [small]: small does not hold (seed 1)' '  input: x=102' '  result: 102'
 failure pos_first 'my_tests::pos_first [small]: small does not hold (seed 1)' '  input: x=102' '  result: 102'
 failure refines_first 'my_tests::refines_first [small]: small does not hold (seed 1)' '  input: x=10' '  result: 10'
+failure all_fail 'my_tests::all_fail [pos]: pos does not hold (seed 1)' '  input: x=0' '  result: 0'
+failure all_fail_reversed 'my_tests::all_fail_reversed [odd]: odd does not hold (seed 1)' '  input: x=0' '  result: 0'
+failure refines_fails_first "my_tests::refines_fails_first [refines]: $mismatch" '  input: x=102' '  expected: 102, got: 103'
 failure not "my_tests::not [refines]: $mismatch" '  input: x=false' '  expected: true, got: false'
 failure take 'my_tests::take [kept]: kept does not hold (seed 1)' '  input: xs=[1000], n=1' '  result: []'
 failure spec_fails 'my_tests::spec_fails [fails]: the spec failed (seed 1)' '  input: x=102' '  error: panic: spec'
@@ -395,5 +417,5 @@ failure large_only "my_tests::large_only [refines]: $mismatch" '  input: x=1000'
 expect 101 "$d" cargo test -q
 diff <(grep '^my_tests::' "$work/first" | sort) <(grep '^my_tests::' "$work/out" | sort) || fail "two runs with one seed"
 expect 0 "$d" cargo test -q -- --list
-[[ $(grep -c ': test$' "$work/out") == 10 ]] || fail "a function has one test"
+[[ $(grep -c ': test$' "$work/out") == 13 ]] || fail "a function has one test"
 echo "project-test: a function has one test, with refines before the ensures in their order and the smallest input"
