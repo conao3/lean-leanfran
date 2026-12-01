@@ -27,7 +27,7 @@ def result (r : Go.M α) (f : α → List String) : IO Unit := match r with
   | .error .failed => line ["failed"]
   | .error (.error message) => line ["error:", message]
 
-def bits (x : Float) : String := if x.isNaN then "nan" else toString x.toBits
+def bits (x : Float) : String := match x.isNaN with | true => "nan" | false => toString x.toBits
 
 def kind : Kind → String
   | .first => "first"
@@ -126,6 +126,8 @@ def control : IO Unit := do
   pairs fun x y => do
     let (r1, r2, r3) := Assignments (Int64.ofInt x) (Int64.ofInt y)
     line [s!"{r1}", s!"{r2}", r3]
+    let (r1, r2, r3, r4, r5) := UntypedShifts (UInt8.ofInt x) (UInt16.ofInt y)
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}"]
     result (Named (Int64.ofInt x) (Int64.ofInt y)) fun (r1, r2) => [s!"{r1}", s!"{r2}"]
   let (r1, r2, r3, r4, r5, r6, r7, r8) := Constants
   line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", r5, s!"{r6}", s!"{r7}", s!"{r8}"]

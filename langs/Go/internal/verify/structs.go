@@ -85,10 +85,10 @@ func (t *translation) structLiteral(x *ast.CompositeLit, typ types.Type, shape *
 func (t *translation) equal(node ast.Node, a, b string, typ types.Type) string {
 	desc, named := t.namedType(typ)
 	if named && desc.Cases != nil {
-		return "(" + enumString(desc, a) + " == " + enumString(desc, b) + ")"
+		return operate("BEq.beq", root+"String", enumString(desc, a), enumString(desc, b))
 	}
 	if base := basic(typ); base != nil && basicTypes[base.Kind()] != "" {
-		return "(" + a + " == " + b + ")"
+		return operate("BEq.beq", t.leanType(node, typ), a, b)
 	}
 	shape, ok := typ.Underlying().(*types.Struct)
 	if !ok || !named {
@@ -102,10 +102,15 @@ func (t *translation) equal(node ast.Node, a, b string, typ types.Type) string {
 		lean, typ := desc.Types[field.Name()], field.Type()
 		parts[i] = t.equal(node, t.field(node, lean, x+key, typ), t.field(node, lean, y+key, typ), typ)
 	}
-	if len(parts) == 0 {
-		parts = []string{"_root_.Bool.true"}
+	conjunction := "_root_.Bool.true"
+	for i, part := range parts {
+		if i == 0 {
+			conjunction = part
+		} else {
+			conjunction = apply("_root_.Bool.and", conjunction, part)
+		}
 	}
-	return "(let " + x + " := " + a + "; let " + y + " := " + b + "; " + strings.Join(parts, " && ") + ")"
+	return "(let " + x + " := " + a + "; let " + y + " := " + b + "; " + conjunction + ")"
 }
 
 func enumString(desc NamedType, val string) string {

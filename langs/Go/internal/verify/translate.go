@@ -199,6 +199,7 @@ func (t *translation) translate() (err error) {
 // may have the name of the constant.
 const root = "_root_."
 
+// holds writes the proposition of a Bool, which a block could coerce to another one.
 const holds = " = _root_.Bool.true"
 
 func embedName(path string) string {

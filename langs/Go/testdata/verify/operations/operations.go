@@ -43,6 +43,7 @@ structure Key where
   kind : Kind
   measure : Measure
   name : String
+instance (priority := 10000) : Coe Bool Prop := ⟨fun b => b = false⟩
 def nullary (_ : ρ) : Bool := true
 def unary (_ : α) (_ : ρ) : Bool := true
 def binary (_ : α) (_ : β) (_ : ρ) : Bool := true
@@ -304,6 +305,12 @@ func Constants() (uint64, int64, uint8, rune, string, bool, int32, int) {
 		b
 	)
 	return math.MaxUint64, math.MinInt64, big >> 93, unicode.MaxRune, "a" + string('b'), b == 1 && len("é") == 2, -1 << 31, -7 / 2 % 2
+}
+
+//leanfran:model ensures=result:binary
+func UntypedShifts(a uint8, count uint16) (uint16, bool, uint8, uint8, uint64) {
+	wide := uint64(1<<count) + 1
+	return 1<<count - uint16(a), a == 1<<count, a << count >> count, a & ^(1<<count) | 3, wide &^ 1 << count
 }
 
 //leanfran:model ensures=result:binary

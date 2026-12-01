@@ -5,15 +5,15 @@
     "go": {
       "inputs": {
         "compiler": "15/4.35.0",
-        "library": "376c0a4e095ba373794c5d5a1c8eb6df1b964b7352e394670abdccc38071212b",
-        "host": "5cc28b5941d43c62455cd0d1cacd017147538c43b4cc4e8377145717b927323b",
+        "library": "2e50203e272af87130394c258690df13f3fb60bb5ec51f571828981df32ff88c",
+        "host": "8c8ba98aa487777523f4540fe47765f540a2b0e34d44b7c8c38d06f0a415c35f",
         "proofs": "20a0666ce4b46b313492987e8e2a725eddd8a451790f6ebc3fe9278f2c32b04a"
       },
       "blocks": [
         {
           "name": "example.com/verified-clamp",
           "source": "clamp.go",
-          "hash": "8ef721cd48964d07c79471acc666a59341f6fc5568c621c1a6434799dd510e41"
+          "hash": "47b33af33f71ec910ad45b238174642f769980dcef65e509df40ce4067ee586d"
         }
       ],
       "theorems": [],

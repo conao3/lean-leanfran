@@ -169,6 +169,7 @@ func control() {
 	})
 	pairs(func(x, y int64) {
 		show(Assignments(x, y))
+		show(UntypedShifts(uint8(x), uint16(y)))
 		panics(func() { show(Named(x, y)) })
 	})
 	show(Constants())

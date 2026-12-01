@@ -34,14 +34,15 @@ func (t *translation) statement(stmt ast.Stmt) {
 		t.assign(s)
 	case *ast.IncDecStmt:
 		name, obj := t.target(s.X)
-		op := "+"
+		op := token.ADD
 		if s.Tok == token.DEC {
-			op = "-"
+			op = token.SUB
 		}
-		if b := basic(obj.Type()); b == nil || b.Info()&types.IsInteger == 0 {
+		typ := obj.Type()
+		if b := basic(typ); b == nil || b.Info()&types.IsInteger == 0 {
 			t.reject(s, "increment/decrement requires an integer")
 		}
-		t.line("%s := %s %s 1", name, name, op)
+		t.line("%s := %s", name, t.binary(s, op, name, "(1 : "+t.leanType(s, typ)+")", typ, typ))
 	case *ast.DeclStmt:
 		decl, ok := s.Decl.(*ast.GenDecl)
 		if !ok || decl.Tok != token.VAR && decl.Tok != token.CONST {
@@ -73,7 +74,7 @@ func (t *translation) statement(stmt ast.Stmt) {
 		if s.Init != nil {
 			t.statement(s.Init)
 		}
-		t.line("if %s then", t.value(s.Cond, nil))
+		t.line("if %s then", t.value(s.Cond, nil)+holds)
 		t.depth++
 		t.block(s.Body.List)
 		t.depth--
@@ -99,7 +100,7 @@ func (t *translation) statement(stmt ast.Stmt) {
 		t.line("for _ in _root_.Go.Loop.forever do")
 		t.depth++
 		if s.Post != nil {
-			t.line("if %s then", first)
+			t.line("if %s then", first+holds)
 			t.depth++
 			t.line("%s := _root_.Bool.false", first)
 			t.depth--
@@ -109,7 +110,7 @@ func (t *translation) statement(stmt ast.Stmt) {
 			t.depth--
 		}
 		if s.Cond != nil {
-			t.line("unless %s do break", t.value(s.Cond, nil))
+			t.line("unless %s do break", t.value(s.Cond, nil)+holds)
 		}
 		t.block(s.Body.List)
 		t.depth--
@@ -208,7 +209,7 @@ func (t *translation) assign(s *ast.AssignStmt) {
 				typ := obj.Type().Underlying().(*types.Slice).Elem()
 				out := name
 				if call.Ellipsis.IsValid() {
-					out = "(" + name + " ++ " + t.value(call.Args[1], obj.Type()) + ")"
+					out = operate("HAppend.hAppend", t.leanType(call, obj.Type()), name, t.value(call.Args[1], obj.Type()))
 				} else {
 					for _, arg := range call.Args[1:] {
 						out = apply("_root_.Array.push", out, t.value(arg, typ))
@@ -453,7 +454,7 @@ func (t *translation) switchStmt(s *ast.SwitchStmt) {
 			if s.Tag != nil {
 				b = t.binary(condition, token.EQL, tag, b, typ, typ)
 			}
-			t.line("if %s then", b)
+			t.line("if %s then", b+holds)
 			t.depth++
 			t.caseBody(c)
 			t.depth--

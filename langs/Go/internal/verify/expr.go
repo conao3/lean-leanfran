@@ -56,14 +56,14 @@ func (t *translation) value(node ast.Expr, typ types.Type) string {
 		v := t.value(x.X, nil)
 		switch x.Op {
 		case token.NOT:
-			return "(!" + v + ")"
+			return apply("_root_.Bool.not", v)
 		case token.SUB:
-			return "(-" + v + ")"
+			return operate("Neg.neg", t.leanType(x, typ), v)
 		case token.ADD:
 			return v
 		case token.XOR:
 			if b := basic(typ); b != nil && b.Info()&types.IsUnsigned != 0 {
-				return "(~~~" + v + ")"
+				return operate("Complement.complement", t.leanType(x, typ), v)
 			}
 		}
 		t.reject(x, "unsupported unary operation %s", x.Op)
@@ -197,13 +197,30 @@ func (t *translation) integer(node ast.Node, val string, typ types.Type, nat boo
 	return res
 }
 
+// operate applies an operation of a type class to values of a type. The type is written out, so that an instance of a block
+// between other types cannot take the place of the operation.
+func operate(class, typ string, values ...string) string {
+	types := "(α := " + typ + ")"
+	if strings.HasPrefix(class, "H") {
+		types += " (β := " + typ + ") (γ := " + typ + ")"
+	}
+	return apply(root+class+" "+types, values...)
+}
+
+var operations = map[token.Token]string{
+	token.ADD: "HAdd.hAdd", token.SUB: "HSub.hSub", token.MUL: "HMul.hMul", token.QUO: "HDiv.hDiv",
+	token.AND: "HAnd.hAnd", token.OR: "HOr.hOr", token.XOR: "HXor.hXor", token.AND_NOT: "HAnd.hAnd",
+	token.LSS: "LT.lt", token.LEQ: "LE.le", token.GTR: "GT.gt", token.GEQ: "GE.ge",
+	token.LAND: "Bool.and", token.LOR: "Bool.or",
+}
+
 func (t *translation) binary(node ast.Node, op token.Token, a, b string, typ, rhs types.Type) string {
 	bt := basic(typ)
-	sym := op.String()
+	name := t.leanType(node, typ)
 	switch op {
 	case token.ADD:
 		if bt != nil && bt.Info()&types.IsString != 0 {
-			sym = "++"
+			return operate("HAppend.hAppend", name, a, b)
 		}
 	case token.SUB, token.MUL:
 	case token.QUO, token.REM:
@@ -224,16 +241,9 @@ func (t *translation) binary(node ast.Node, op token.Token, a, b string, typ, rh
 			t.reject(node, "bitwise operation on %v", typ)
 		}
 		switch op {
-		case token.AND:
-			sym = "&&&"
-		case token.OR:
-			sym = "|||"
-		case token.XOR:
-			sym = "^^^"
 		case token.AND_NOT:
-			sym, b = "&&&", "(~~~"+b+")"
+			b = operate("Complement.complement", name, b)
 		case token.SHL, token.SHR:
-			name := t.leanType(node, typ)
 			width := strings.TrimPrefix(name, root+"UInt")
 			shift := "Go.shl"
 			if op == token.SHR {
@@ -248,19 +258,20 @@ func (t *translation) binary(node ast.Node, op token.Token, a, b string, typ, rh
 	case token.EQL, token.NEQ:
 		equal := t.equal(node, a, b, typ)
 		if op == token.NEQ {
-			equal = "(!" + equal + ")"
+			equal = apply("_root_.Bool.not", equal)
 		}
 		return equal
 	case token.LSS, token.LEQ, token.GTR, token.GEQ:
 		if bt == nil {
 			t.reject(node, "ordering of unsupported type %v", typ)
 		}
-		return "(_root_.Decidable.decide (" + a + " " + sym + " " + b + "))"
+		return apply("_root_.Decidable.decide", operate(operations[op], name, a, b))
 	case token.LAND, token.LOR:
+		return apply(root+operations[op], a, b)
 	default:
 		t.reject(node, "unsupported binary operation %s", op)
 	}
-	return "(" + a + " " + sym + " " + b + ")"
+	return operate(operations[op], name, a, b)
 }
 
 func (t *translation) call(x *ast.CallExpr, passError bool) string {
