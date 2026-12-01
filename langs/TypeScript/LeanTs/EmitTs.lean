@@ -1287,7 +1287,9 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   let leanRoots := roots
   let roots := roots.map fun r => subst.getD r r
   let replaced := collectTransitive env (roots ++ main?.toArray ++ initRoots) subst
-  let original := if subst.isEmpty then #[] else collectTransitive env leanRoots
+  -- The compiler already replaced the calls of the definitions it compiled here (the deciders).
+  let original := if subst.isEmpty then #[]
+    else collectTransitive env leanRoots (subst.fold (fun m n target => m.insert target n) {})
   let specs := reachesSubst original subst
   let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
   let decls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
