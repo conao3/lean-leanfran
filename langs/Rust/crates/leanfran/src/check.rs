@@ -485,7 +485,7 @@ mod tests {
             "crate::f",
             200,
             1,
-            (&Inputs::<A>::new()).strategy(),
+            Inputs::<A>::new().strategy(),
             |a| format!("{a:?}"),
             |_| true,
             |a, _| a,

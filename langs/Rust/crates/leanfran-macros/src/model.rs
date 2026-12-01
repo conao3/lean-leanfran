@@ -923,7 +923,7 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
                 let to2 = to.clone();
                 let (size, bits) = match e.variants.len() {
                     ..=0x100 => (1u32, 8u32),
-                    ..=0x1_0000 => (2, 16),
+                    0x101..=0x1_0000 => (2, 16),
                     _ => (4, 32),
                 };
                 let int = format_ident!("u{}", bits);

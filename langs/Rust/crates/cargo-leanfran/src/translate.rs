@@ -437,9 +437,10 @@ impl Translator<'_> {
                 "the crate has several methods of the type, the trait and the name of the function",
             ));
         }
-        let elsewhere = decl.source.as_ref().filter(|(file, _, _)| {
-            *file != f.file && !file.ends_with(&format!("/{}", f.file))
-        });
+        let elsewhere = decl
+            .source
+            .as_ref()
+            .filter(|(file, _, _)| *file != f.file && !file.ends_with(&format!("/{}", f.file)));
         if let (Some((file, _, _)), None) = (elsewhere, &decl.expansion) {
             return Err(f.error(format!(
                 "Charon finds the function of the name in {file}: rename one"
