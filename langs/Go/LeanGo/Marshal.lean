@@ -196,6 +196,20 @@ def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
   if let some n ← (evalNat e).run then return some (Int.ofNat n)
   return none
 
+/-- The value of an integer literal of type `t`, which wraps around in the types of fixed width. -/
+def fixedLiteral (t : Lean.Expr) (c : Int) : MetaM (Option Int) := do
+  match (← whnfR t).getAppFnArgs with
+  | (``UInt8, _) => return some (c.emod (2 ^ 8))
+  | (``UInt16, _) => return some (c.emod (2 ^ 16))
+  | (``UInt32, _) => return some (c.emod (2 ^ 32))
+  | (``UInt64, _) | (``USize, _) => return some (c.emod (2 ^ 64))
+  | (``Int8, _) => return some (c.bmod (2 ^ 8))
+  | (``Int16, _) => return some (c.bmod (2 ^ 16))
+  | (``Int32, _) => return some (c.bmod (2 ^ 32))
+  | (``Int64, _) | (``ISize, _) => return some (c.bmod (2 ^ 64))
+  | (``Fin, #[n]) => return (← (evalNat n).run).map fun n => c.emod n
+  | _ => return some c
+
 def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := do
   let p := p.consumeMData
   let (op, a, b) ← match p.getAppFnArgs with
@@ -228,6 +242,7 @@ def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := 
       | "gt" => (s!"min{k}", c + 1)
       | _ => (s!"min{k}", c)
   unless isNumericView target do return none
+  let some c ← if target == v then fixedLiteral (← inferType v) c else pure (some c) | return none
   return some <| match op with
     | "lt" => ("exclusiveMaximum", c)
     | "le" => ("maximum", c)
