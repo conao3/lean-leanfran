@@ -5,15 +5,15 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "be0296737e4883acb1d60c67bbd28577c0d3f83eb339b1104571b0cff5ccc3c6"
       },
       "functions": [
         {
-          "id": "crate::apply",
+          "id": "step_15_structs_enums::apply",
           "source": "src/lib.rs",
-          "hash": "sha256:64c1b0ed721dbbf0d6feb8670431645ea8a778f5eb392650d53f6f578e7c92c5",
+          "hash": "sha256:942cba29a3249366bc4735c561092ee4130fb6a2a041f765226a2e18f13c3a10",
           "model": "step_15_structs_enums.apply",
           "dependencies": [],
           "obligations": [
@@ -26,28 +26,28 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:f9d25c1ab8550ed95f279e19e733828bd554d899947f316eb47d033a22d34682",
-                "rust": "crate::Action"
+                "rust": "step_15_structs_enums::Action"
               },
               {
                 "hash": "sha256:14f2e86efd23365fd6344e255d6a739323674ce41cb30a35f2adcf5c0ed7091b",
-                "rust": "crate::Counter"
+                "rust": "step_15_structs_enums::Counter"
               },
               {
                 "hash": "sha256:64c1b0ed721dbbf0d6feb8670431645ea8a778f5eb392650d53f6f578e7c92c5",
-                "rust": "crate::apply"
+                "rust": "step_15_structs_enums::apply"
               }
             ],
-            "proofs": "957a119460934479dcab1a2fc41247fcdfc634b0c5f9fb4c45dd1010a99c83f9",
             "specs": [
               {
                 "hash": "sha256:647632b029c6761923aa54a0ec9da0bd468e8c9cf3f73d7c5e6f48895915a6cf",
                 "label": "refines",
                 "spec": "counter.apply",
-                "spec_block": "crate::spec::counter",
+                "spec_block": "step_15_structs_enums::spec::counter",
                 "spec_hash": "sha256:76c6551464667704de9dc91ace2189ae2888e83532736f371701822f2307deae"
               }
             ]

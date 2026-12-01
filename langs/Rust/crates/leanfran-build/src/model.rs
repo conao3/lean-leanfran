@@ -2,10 +2,12 @@
 //! `cargo leanfran`: the attribute keys, the signature of a modelled function, its loops, and
 //! the items of a crate with the hashes of their tokens.
 
+use crate::syntax::file_hash;
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -597,6 +599,15 @@ pub fn type_name(t: &Type) -> Option<String> {
     }
 }
 
+/// An error at a position of a file, whose path is relative to the crate root.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceError {
+    pub file: String,
+    pub line: usize,
+    pub column: usize,
+    pub message: String,
+}
+
 /// A modelled function of the crate.
 #[derive(Debug, Clone)]
 pub struct ModelFn {
@@ -620,23 +631,14 @@ pub struct ModelFn {
 }
 
 impl ModelFn {
-    /// The diagnostic `<file>:<line>:<column>: error: <message>` at the name of the function.
-    pub fn error(&self, message: impl std::fmt::Display) -> String {
-        format!(
-            "{}:{}:{}: error: {message}",
-            self.file, self.line, self.column
-        )
-    }
-
-    /// The name of the rustdoc file: `<module path>::<Self>::<Trait>::<f>.md` with the module
-    /// path of `module_path!()`.
-    pub fn doc_file(&self, crate_ident: &str) -> String {
-        let mut parts = vec![crate_ident.to_string()];
-        parts.extend(self.module.iter().cloned());
-        parts.extend(self.self_ty.iter().cloned());
-        parts.extend(self.trait_name.iter().cloned());
-        parts.push(self.name.clone());
-        format!("{}.md", parts.join("::"))
+    /// An error at the name of the function.
+    pub fn error(&self, message: impl std::fmt::Display) -> SourceError {
+        SourceError {
+            file: self.file.clone(),
+            line: self.line,
+            column: self.column,
+            message: message.to_string(),
+        }
     }
 
     /// The Rust expression calling the function from a sibling module (`super::f`).
@@ -668,9 +670,30 @@ pub struct OpaqueFn {
     /// The type of the impl block of a method, as written there.
     pub self_path: Option<Vec<String>>,
     pub name: String,
+    pub line: usize,
+    pub column: usize,
 }
 
 impl OpaqueFn {
+    fn new(
+        unit: String,
+        file: &str,
+        module: &[String],
+        self_path: Option<Vec<String>>,
+        name: &syn::Ident,
+    ) -> Self {
+        let at = name.span().start();
+        OpaqueFn {
+            unit,
+            file: file.to_string(),
+            module: module.to_vec(),
+            self_path,
+            name: name.to_string(),
+            line: at.line,
+            column: at.column + 1,
+        }
+    }
+
     /// The file stem of its generated model below `leanfran/opaque/<file hash>/`: `<name>`,
     /// or `<Type>.<name>` for a method.
     pub fn file_stem(&self) -> String {
@@ -678,6 +701,28 @@ impl OpaqueFn {
             Some(t) => format!("{t}.{}", self.name),
             None => self.name.clone(),
         }
+    }
+
+    /// `false` for a function of an inline module, which has no test against its model.
+    pub fn tested(&self) -> bool {
+        self.module == file_module(&self.file)
+    }
+
+    /// `LeanRustGen.Embed.<crate>.o<file hash>.<file stem>`.
+    pub fn lean_module(&self, crate_ident: &str) -> String {
+        format!(
+            "LeanRustGen.Embed.{crate_ident}.o{}.{}",
+            file_hash(&self.file),
+            self.file_stem()
+        )
+    }
+
+    /// Path of the generated model below `OUT_DIR`.
+    pub fn out_file(&self) -> PathBuf {
+        std::path::Path::new("leanfran")
+            .join("opaque")
+            .join(file_hash(&self.file))
+            .join(format!("{}.rs", self.file_stem()))
     }
 }
 
@@ -696,7 +741,7 @@ pub struct CrateItems {
     pub exported: BTreeMap<String, (Exported, String)>,
     /// Inline and file modules, by module path.
     pub modules: Vec<Vec<String>>,
-    pub errors: Vec<String>,
+    pub errors: Vec<SourceError>,
 }
 
 fn unit_name(module: &[String], rest: &[&str]) -> String {
@@ -841,12 +886,12 @@ struct Scanner<'a> {
 impl Scanner<'_> {
     fn error(&mut self, span: proc_macro2::Span, msg: impl std::fmt::Display) {
         let at = span.start();
-        self.out.errors.push(format!(
-            "{}:{}:{}: error: {msg}",
-            self.file,
-            at.line,
-            at.column + 1
-        ));
+        self.out.errors.push(SourceError {
+            file: self.file.clone(),
+            line: at.line,
+            column: at.column + 1,
+            message: msg.to_string(),
+        });
     }
 
     fn model_fn(
@@ -924,13 +969,13 @@ impl Scanner<'_> {
             };
             self.out.hashes.insert(unit.clone(), method_hash(f));
             if opaque {
-                self.out.opaque.push(OpaqueFn {
-                    unit: unit.clone(),
-                    file: self.file.clone(),
-                    module: self.module.clone(),
-                    self_path: self_path.clone(),
-                    name: name.clone(),
-                });
+                self.out.opaque.push(OpaqueFn::new(
+                    unit.clone(),
+                    &self.file,
+                    &self.module,
+                    self_path.clone(),
+                    &f.sig.ident,
+                ));
             }
             if let Some(n) = exported_name(&f.attrs) {
                 self.out.exported.insert(unit, (n, self.file.clone()));
@@ -968,13 +1013,13 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
                 let unit = unit_name(&self.module, &[&name]);
                 self.out.hashes.insert(unit.clone(), fn_hash(f));
                 if f.attrs.iter().any(|a| is_attr(a, "opaque")) {
-                    self.out.opaque.push(OpaqueFn {
-                        unit: unit.clone(),
-                        file: self.file.clone(),
-                        module: self.module.clone(),
-                        self_path: None,
-                        name: name.clone(),
-                    });
+                    self.out.opaque.push(OpaqueFn::new(
+                        unit.clone(),
+                        &self.file,
+                        &self.module,
+                        None,
+                        &f.sig.ident,
+                    ));
                 }
                 if let Some(n) = exported_name(&f.attrs) {
                     self.out.exported.insert(unit, (n, self.file.clone()));

@@ -1,9 +1,9 @@
 [package]
 name = "cargo-leanfran"
-description = "cargo leanfran: extract Lean models of Rust functions with Charon and Aeneas, state their obligations and check their proofs"
+description = "cargo leanfran: the lean! blocks and the verified functions of a Cargo project, with their Lean models from Charon and Aeneas, for leanfran --lang rust"
 version.workspace = true
 edition.workspace = true
-rust-version = "1.89"
+rust-version.workspace = true
 license.workspace = true
 license-file.workspace = true
 repository.workspace = true

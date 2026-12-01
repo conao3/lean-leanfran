@@ -152,7 +152,7 @@ private def syncLate (backend : Backend) (ctx : Context) (state : backend.State)
       if let some error := f.error then IO.eprintln (← Diagnostics.unextracted ctx.root f.id error)
     throw failure
   let result ← ExceptT.tryCatch (stage backend ctx state scan saved done late #[]) report
-  return {result with translation? := some (scan, translation)}
+  return {result with translation? := if result.changed then none else some (scan, translation)}
 
 def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
     (rescan : ExceptT Failure IO (Scan × backend.State)) (translation? : Option (Scan × Translation) := none) :
@@ -166,7 +166,8 @@ def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Sca
     let (now, state) ← if scan.functionsError.isSome || early.changed then rescan else pure (scan, state)
     let scan := {scan with
       functions := now.functions, functionsError := now.functionsError, proofInputs := now.proofInputs}
-    syncLate backend ctx state scan saved {early with translation?} late
+    let late ← syncLate backend ctx state scan saved {early with translation?, changed := false} late
+    pure {late with changed := early.changed || late.changed}
   IO.eprintln s!"leanfran: {scan.blocks.size} blocks checked and generated"
   unless result.removed.isEmpty do IO.eprintln s!"leanfran: removed {", ".intercalate result.removed.toList}"
   return result

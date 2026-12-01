@@ -5,15 +5,15 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "5a2bee4aa86349d1eb372b23e24ff7101c3bb4243152ecfee7ce11c3d92e07c2"
       },
       "functions": [
         {
-          "id": "crate::arith::bigger",
+          "id": "leanfran_verify_test::arith::bigger",
           "source": "src/arith.rs",
-          "hash": "sha256:2428478d06a566dfd6fc4598724b5e88494206726d246fb1070e7f6dfe21bf93",
+          "hash": "sha256:ed65a17c524648e7aa7761bb7148b909f81b41e0824d0715a26a4aba562822fe",
           "model": "leanfran_verify_test.arith.bigger",
           "dependencies": [],
           "obligations": [
@@ -26,64 +26,80 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::arith::bigger(_,_)",
+                "label": "refines",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
+                "spec": "specs.bigger",
+                "suffix": ""
+              }
+            ],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:2428478d06a566dfd6fc4598724b5e88494206726d246fb1070e7f6dfe21bf93",
-                "rust": "crate::arith::bigger"
+                "rust": "leanfran_verify_test::arith::bigger"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:6b2fa2366424b53bd4fd8e71ae2956182579be0581d06575b0ce4dc036dd83bb",
                 "label": "refines",
                 "spec": "specs.bigger",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]
           }
         },
         {
-          "id": "crate::arith::double",
+          "id": "leanfran_verify_test::arith::double",
           "source": "src/arith.rs",
-          "hash": "sha256:2ba038b2a3da73fa50d8684bd8b5b27b8901c53fe8af3335210e7159972e3a97",
+          "hash": "sha256:cc0c381118b00686e708866c9092b6a79882fc81c3b7f115e1c8390ceeec46bd",
           "model": "leanfran_verify_test.arith.double",
           "dependencies": [],
           "obligations": [
             {
               "label": "refines",
               "status": "sorry",
-              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext", "sorryAx"],
               "file": "lean/Proofs/Arith.lean",
               "line": 11
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::arith::double(_)",
+                "label": "refines",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
+                "spec": "specs.double",
+                "suffix": ""
+              }
+            ],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:2ba038b2a3da73fa50d8684bd8b5b27b8901c53fe8af3335210e7159972e3a97",
-                "rust": "crate::arith::double"
+                "rust": "leanfran_verify_test::arith::double"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:c328b74e76391dcafd4e24d675f03907ca305da36d590a6262a68a280a3c06cc",
                 "label": "refines",
                 "spec": "specs.double",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]
           }
         },
         {
-          "id": "crate::arith::halve",
+          "id": "leanfran_verify_test::arith::halve",
           "source": "src/arith.rs",
-          "hash": "sha256:d6a2cc12bb3fab18d615ae8e15940fbd08bc3add33b7240f2bf66e645eaf563a",
+          "hash": "sha256:bc70da262519ea9245ed724174a9d785fdb1e5bf2035053cb348fa26704b616e",
           "model": "leanfran_verify_test.arith.halve",
           "dependencies": [],
           "obligations": [
@@ -93,33 +109,33 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:ace035e1ca5b002b805cc97a75edec06925fea6518a2a6af594a7a3a4557f445",
-                "rust": "crate::arith::half"
+                "rust": "leanfran_verify_test::arith::half"
               },
               {
                 "hash": "sha256:d6a2cc12bb3fab18d615ae8e15940fbd08bc3add33b7240f2bf66e645eaf563a",
-                "rust": "crate::arith::halve"
+                "rust": "leanfran_verify_test::arith::halve"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:10765500145b6aaf3d1728de54fbaa31e5a905e07fa008d1fde120530823be43",
                 "label": "halved",
                 "spec": "specs.halved",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]
           }
         },
         {
-          "id": "crate::arith::succ",
+          "id": "leanfran_verify_test::arith::succ",
           "source": "src/arith.rs",
-          "hash": "sha256:eb73c569a8d685bef2fc420b70f8893dcde1ba3641a953a98db55579f46c7021",
+          "hash": "sha256:516fb8f1c0f852f0615949826129300d89d4a60cc46c7f5718f9a2257221b86d",
           "model": "leanfran_verify_test.arith.succ",
           "dependencies": [],
           "obligations": [
@@ -132,29 +148,29 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:eb73c569a8d685bef2fc420b70f8893dcde1ba3641a953a98db55579f46c7021",
-                "rust": "crate::arith::succ"
+                "rust": "leanfran_verify_test::arith::succ"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:22607b98e9353ad286d1ecd3728928f9a36976e182dcd5c6f2ddebe7a9b1d7dd",
                 "label": "pos",
                 "spec": "specs.positive",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]
           }
         },
         {
-          "id": "crate::arrays::sum3",
+          "id": "leanfran_verify_test::arrays::sum3",
           "source": "src/arrays.rs",
-          "hash": "sha256:c1fe29658e0c225dee97645f1bb12db2c49d0b6d7c339ea85d01f3c6d143758a",
+          "hash": "sha256:c6e95b47e52269f95fda6298319f55dbce8c891aaf075b2f148bae0b6bad5377",
           "model": "leanfran_verify_test.arrays.sum3",
           "dependencies": [],
           "obligations": [
@@ -164,29 +180,37 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::arrays::sum3(_)",
+                "label": "refines",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs",
+                "spec": "specs.arr_sum",
+                "suffix": ""
+              }
+            ],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:c1fe29658e0c225dee97645f1bb12db2c49d0b6d7c339ea85d01f3c6d143758a",
-                "rust": "crate::arrays::sum3"
+                "rust": "leanfran_verify_test::arrays::sum3"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:92f1f6825cb04a116aec92434c3653a3e0d51f8e01c8027df46f1c1c005048ea",
                 "label": "refines",
                 "spec": "specs.arr_sum",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]
           }
         },
         {
-          "id": "crate::counter::Counter::reset",
+          "id": "leanfran_verify_test::counter::Counter::reset",
           "source": "src/counter.rs",
-          "hash": "sha256:ff9aa3c22bac5015128d73875d6da38a798b214729b0bb6484125fd8b42ce5bc",
+          "hash": "sha256:87196dc667791c3b088c402ae67ea0933d6f9af01f3a3bf450cc9951a5028ddf",
           "model": "leanfran_verify_test.counter.Counter.reset",
           "dependencies": [],
           "obligations": [
@@ -199,52 +223,60 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::counter::Counter::reset(&mut)->()",
+                "label": "refines",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters",
+                "spec": "counters.reset",
+                "suffix": ""
+              }
+            ],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:8a1f20ef332d49e1c78537eb85fc8485b805169cdbba23c7142c8a5946705c2e",
-                "rust": "crate::counter::Counter"
+                "rust": "leanfran_verify_test::counter::Counter"
               },
               {
                 "hash": "sha256:ff9aa3c22bac5015128d73875d6da38a798b214729b0bb6484125fd8b42ce5bc",
-                "rust": "crate::counter::Counter::reset"
+                "rust": "leanfran_verify_test::counter::Counter::reset"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:c7a0e4ec1647b850d8994a530cff402b2686caf19dc75f4e53fd82255516cee5",
                 "label": "refines",
                 "spec": "counters.reset",
-                "spec_block": "crate::spec::counters",
+                "spec_block": "leanfran_verify_test::spec::counters",
                 "spec_hash": "sha256:ed39f261cf9113123a97ad585bfaa61c2b53dd98b0e2e5c6e94d55a6122aed46"
               }
             ]
           }
         },
         {
-          "id": "crate::effects::capped",
+          "id": "leanfran_verify_test::effects::capped",
           "source": "src/effects.rs",
-          "hash": "sha256:e328a02e82bb89cf8705323cfdc8c76e2b8a26c663d41802153b6437ae39b4b3",
+          "hash": "sha256:a112bf383372064ad5aa0183eab7cac5e84786f84984e47c4a7e9afcb65b461d",
           "model": "leanfran_verify_test.effects.capped",
           "dependencies": [],
           "obligations": [],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:e328a02e82bb89cf8705323cfdc8c76e2b8a26c663d41802153b6437ae39b4b3",
-                "rust": "crate::effects::capped"
+                "rust": "leanfran_verify_test::effects::capped"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": []
           }
         },
         {
-          "id": "crate::effects::guarded",
+          "id": "leanfran_verify_test::effects::guarded",
           "source": "src/effects.rs",
-          "hash": "sha256:b91ba8afd4b665a783c620e1a92a1a0488f9fbf7881826759952016e4c81066d",
+          "hash": "sha256:434d3b98c8a3200566295e6f2ecc3e0cd1da549a5941ace3ed6f61e882a5d8cf",
           "model": "leanfran_verify_test.effects.guarded",
           "dependencies": [],
           "obligations": [
@@ -257,29 +289,29 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:b91ba8afd4b665a783c620e1a92a1a0488f9fbf7881826759952016e4c81066d",
-                "rust": "crate::effects::guarded"
+                "rust": "leanfran_verify_test::effects::guarded"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:a7555e7af324d7eb8abf7e14d98496d862f6cb65910a5c1bb61e6506c4e1de05",
                 "label": "same",
                 "spec": "specs.unchanged",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]
           }
         },
         {
-          "id": "crate::generic::Pair::swap",
+          "id": "leanfran_verify_test::generic::Pair::swap",
           "source": "src/generic.rs",
-          "hash": "sha256:abe9ae545ef07ca89866debf97dab605fea29f9bcd517f827925ebc6a1c8c72c",
+          "hash": "sha256:36767c3058641e1816d2dbc8713f52f97c67d3c92eff1b496de5e9999c05b319",
           "model": "leanfran_verify_test.generic.Pair.swap",
           "dependencies": [],
           "obligations": [
@@ -292,40 +324,48 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::generic::Pair::<u32>::swap(&)",
+                "label": "refines.u32",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.pairs",
+                "spec": "pairs.swapped",
+                "suffix": ".u32"
+              }
+            ],
             "instances": ["u32"],
             "items": [
               {
                 "hash": "sha256:666893348ec9143a10c1f050c3eec5b487d4c6aee0bb3c91e21e4af3f0bde1c9",
-                "rust": "crate::generic::Pair"
+                "rust": "leanfran_verify_test::generic::Pair"
               },
               {
                 "hash": "sha256:abe9ae545ef07ca89866debf97dab605fea29f9bcd517f827925ebc6a1c8c72c",
-                "rust": "crate::generic::Pair::swap"
+                "rust": "leanfran_verify_test::generic::Pair::swap"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:c9281fcc841217db6b962dac1da7312c975cbbbe116f3928a6d07c335811a8c2",
                 "label": "refines.u32",
                 "spec": "pairs.swapped",
-                "spec_block": "crate::spec::pairs",
+                "spec_block": "leanfran_verify_test::spec::pairs",
                 "spec_hash": "sha256:e61fd55b7d7f4fb42818bc7165e2f03c36eb6854f40cffc4fd2cc025b92f0a9b"
               }
             ]
           }
         },
         {
-          "id": "crate::generic::larger",
+          "id": "leanfran_verify_test::generic::larger",
           "source": "src/generic.rs",
-          "hash": "sha256:9dd907303fed024edf432ca55ad9c94a1006598926b4d61998450aee3bd1f381",
+          "hash": "sha256:7bcfdf591933c7da1614c85bff374f7a85f2f08540155c1294ebf0dda226ffa7",
           "model": "leanfran_verify_test.generic.larger",
           "dependencies": [],
           "obligations": [
             {
               "label": "refines.i64",
               "status": "sorry",
-              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext", "sorryAx"],
               "file": "lean/Proofs/Generic.lean",
               "line": 29
             },
@@ -338,36 +378,51 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::generic::larger::<u32>(_,_)",
+                "label": "refines.u32",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.generic_specs",
+                "spec": "generic_specs.larger.inst_U32",
+                "suffix": ".u32"
+              },
+              {
+                "extern": "rs:crate::generic::larger::<i64>(_,_)",
+                "label": "refines.i64",
+                "module": "LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.generic_specs",
+                "spec": "generic_specs.larger.inst_I64",
+                "suffix": ".i64"
+              }
+            ],
             "instances": ["u32", "i64"],
             "items": [
               {
                 "hash": "sha256:9dd907303fed024edf432ca55ad9c94a1006598926b4d61998450aee3bd1f381",
-                "rust": "crate::generic::larger"
+                "rust": "leanfran_verify_test::generic::larger"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
-                "hash": "sha256:531ae9d97a0f61e3bf1fc8c1e2436d53c2b6df3b121cb4c707c961264e3342a5",
+                "hash": "sha256:8e2736d88d243155178586cdbe922680142d1baaec55643b0fec40fd20485ff7",
                 "label": "refines.i64",
                 "spec": "generic_specs.larger.inst_I64",
-                "spec_block": "crate::spec::generic_specs",
-                "spec_hash": "sha256:b28e1b9eb51348036a748c76a6e8bfdf83b62ae9d54c6cbacc59376ccd7e0b31"
+                "spec_block": "leanfran_verify_test::spec::generic_specs",
+                "spec_hash": "sha256:5b2a510d42b19fbd0e20a65a48d297e2ef74e3df383539fa69ec6e15a5694aa3"
               },
               {
-                "hash": "sha256:2d175d441f703803a3dcbbc78875bf6137d218a7998e550467873429cc615b52",
+                "hash": "sha256:35bc5025b7e5af515e6838853590d776c9106e238f0888fb6d0d827023c60a47",
                 "label": "refines.u32",
                 "spec": "generic_specs.larger.inst_U32",
-                "spec_block": "crate::spec::generic_specs",
-                "spec_hash": "sha256:b28e1b9eb51348036a748c76a6e8bfdf83b62ae9d54c6cbacc59376ccd7e0b31"
+                "spec_block": "leanfran_verify_test::spec::generic_specs",
+                "spec_hash": "sha256:5b2a510d42b19fbd0e20a65a48d297e2ef74e3df383539fa69ec6e15a5694aa3"
               }
             ]
           }
         },
         {
-          "id": "crate::generic::max_of",
+          "id": "leanfran_verify_test::generic::max_of",
           "source": "src/generic.rs",
-          "hash": "sha256:1a033ae15d004145bd0a8fcab3fcd4005e0321d010251866742e913f48885517",
+          "hash": "sha256:7e4f6b7aed4e6646d32b1042f57c271a70a1ff967928c4fb482135ec3402568f",
           "model": "leanfran_verify_test.generic.max_of",
           "dependencies": [],
           "obligations": [
@@ -380,29 +435,29 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": ["u32", "i64"],
             "items": [
               {
                 "hash": "sha256:1a033ae15d004145bd0a8fcab3fcd4005e0321d010251866742e913f48885517",
-                "rust": "crate::generic::max_of"
+                "rust": "leanfran_verify_test::generic::max_of"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
-                "hash": "sha256:23bc9df6c403863301062d06085e7dbb838e120a1fabd57da5be271fb5aa5ee2",
+                "hash": "sha256:1c0d11a734c4ca93fae09de291ad51823094ddbd16aada5b10461ccfc2f6d527",
                 "label": "ge",
                 "spec": "generic_specs.max_ge",
-                "spec_block": "crate::spec::generic_specs",
-                "spec_hash": "sha256:b28e1b9eb51348036a748c76a6e8bfdf83b62ae9d54c6cbacc59376ccd7e0b31"
+                "spec_block": "leanfran_verify_test::spec::generic_specs",
+                "spec_hash": "sha256:5b2a510d42b19fbd0e20a65a48d297e2ef74e3df383539fa69ec6e15a5694aa3"
               }
             ]
           }
         },
         {
-          "id": "crate::vecs::zero_all",
+          "id": "leanfran_verify_test::vecs::zero_all",
           "source": "src/vecs.rs",
-          "hash": "sha256:6bb131f45b407439a72ff040061955f3823ee18ad19d192dc6f35528dd2c4a36",
+          "hash": "sha256:e47b07cc294110fd732ec215eef5ed074fa01a8dc7d37915fc32b26b6f986169",
           "model": "leanfran_verify_test.vecs.zero_all",
           "dependencies": [],
           "obligations": [
@@ -412,20 +467,20 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:6bb131f45b407439a72ff040061955f3823ee18ad19d192dc6f35528dd2c4a36",
-                "rust": "crate::vecs::zero_all"
+                "rust": "leanfran_verify_test::vecs::zero_all"
               }
             ],
-            "proofs": "a878b9e9c2086d5f61560b53f4f5b270e09009bd8a043d81df86656e461953ef",
             "specs": [
               {
                 "hash": "sha256:282c5f7bb320370040e4a6637c480acf7002fb34c0f52691518e957d1a4a4c1c",
                 "label": "zeroed",
                 "spec": "specs.all_zero",
-                "spec_block": "crate::spec::specs",
+                "spec_block": "leanfran_verify_test::spec::specs",
                 "spec_hash": "sha256:e3d4ef10439e668cf3509e8a15c1b1b8c735db241d4af96019e61a7a0ca67c6d"
               }
             ]

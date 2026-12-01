@@ -4,21 +4,6 @@ open Lean System Leanfran
 
 namespace Leanfran.Embed.All
 
-private def cargo (root : FilePath) (command : String) (proved json : Bool) : IO UInt32 := do
-  let args := #["leanfran", command] ++ if proved then #["--require", "proved"] else #[]
-  let probe ← (IO.Process.output {cmd := "cargo", args := #["leanfran", "--version"], cwd := some root}).toBaseIO
-  unless probe.toOption.any (·.exitCode == 0) do
-    return ← Cli.Exit.fail Cli.Exit.environment "could not run `cargo leanfran`; put cargo and cargo-leanfran on PATH"
-  let spawn : IO.Process.SpawnArgs := {
-    cmd := "cargo", args, cwd := some root, env := #[("LEANFRAN_CLI", some (← IO.appPath).toString)]}
-  let code ← if json then do
-      let out ← IO.Process.output spawn
-      IO.eprint (out.stdout ++ out.stderr)
-      pure out.exitCode
-    else (← IO.Process.spawn spawn).wait
-  if [Cli.Exit.ok, Cli.Exit.unmet, Cli.Exit.usage, Cli.Exit.content, Cli.Exit.environment].contains code then return code
-  Cli.Exit.fail Cli.Exit.environment s!"cargo leanfran {command} exited with {code}"
-
 private def captured (action : IO UInt32) : IO (UInt32 × String) := do
   let buffer ← IO.mkRef {}
   let code ← IO.withStdout (.ofBuffer buffer) action
@@ -46,10 +31,7 @@ def execute (languages : Array Config.Language) (run : String → List String �
   let mut code := Cli.Exit.ok
   let mut rows := #[]
   for embed in config.embed do
-    let status ← if embed.lang == "rust" then
-        if command == "sync" then pure Cli.Exit.ok
-        else cargo root command (parsed.flag "--require" || config.proved) json
-      else if json then
+    let status ← if json then
         let (status, printed) ← captured (run embed.lang (command :: args.toList))
         if let .ok value := Json.parse printed then rows := rows.push (embed.lang, value)
         pure status

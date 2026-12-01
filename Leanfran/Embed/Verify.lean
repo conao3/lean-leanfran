@@ -95,7 +95,7 @@ def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : L
     | fuel + 1 => Id.run do
       let some f := functions[id]? | return false
       let some l := byId[id]? | return false
-      return l.hash == f.hash && (l.obligations.map (·.label)).qsort (· < ·) == f.labels.qsort (· < ·) &&
+      return l.hash == f.hash && backend.fresh scan f l && (l.obligations.map (·.label)).qsort (· < ·) == f.labels.qsort (· < ·) &&
         l.dependencies.all (fresh fuel)
   let mut result : FunctionStatus := {}
   for f in scan.functions.qsort (·.id < ·.id) do
@@ -115,6 +115,7 @@ def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : L
 
 private def imports (text : String) : Array String :=
   (text.splitOn "\n").toArray.filterMap fun line =>
+    let line := (line.dropPrefix "public ").toString
     if line.startsWith "import " then some (line.drop "import ".length).trimAscii.toString else none
 
 private def removeTree (path : FilePath) : IO Unit := do
@@ -181,7 +182,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let vd := backend.verificationDir.toString
   let kept : Std.HashSet String := .ofList <| scan.blocks.toList.map (·.path) ++
     (scan.workspace ++ backend.supportFiles ++ synced.support).toList.map (·.path) ++
-    (if synced.translation?.isSome then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
+    (if !scan.late.isEmpty then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
   let tops := (translation.modules ++ translation.aggregates).filterMap fun m =>
     ((Workspace.modelPath backend m.path).splitOn "/").head?
   for top in tops.toList.eraseDups ++ ["Proofs"] do
@@ -203,7 +204,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
         let (code, output) ← lakeIn ctx ctx.workspace #["build", s!"+{m.module}"]
         if code == 0 then built := built.insert m.module
         else
-          IO.eprint (lakeOutput output)
+          IO.eprint (proofOutput dir vd output)
           failed := failed.insert m.module
   let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
   let translated : Std.HashMap String TranslatedFunction :=

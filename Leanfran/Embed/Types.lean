@@ -221,13 +221,15 @@ structure Scan where
   functions : Array Function := #[]
   functionsError : Option SourceError := none
   proofInputs : String := ""
+  data : Json := Json.mkObj []
   deriving Inhabited
 
 instance : ToJson Scan where
   toJson s := withOptional [("format", toJson (1 : Nat)), ("scope", toJson s.scope), ("require", toJson s.require),
     ("inputs", toJson s.inputs), ("blocks", toJson s.blocks), ("workspace", toJson s.workspace),
     ("files", toJson s.files), ("stray", toJson s.stray), ("functions", toJson s.functions),
-    ("proof_inputs", toJson s.proofInputs)] [("functions_error", s.functionsError.map toJson)]
+    ("proof_inputs", toJson s.proofInputs)] [("functions_error", s.functionsError.map toJson),
+    ("data", if s.data == Json.mkObj [] then none else some s.data)]
 
 instance : FromJson Scan where
   fromJson? j := do
@@ -239,7 +241,8 @@ instance : FromJson Scan where
       files := ← j.getObjValAs? (Array ProjectFile) "files", stray := ← j.getObjValAs? (Array String) "stray"
       functions := ← j.getObjValAs? (Array Function) "functions"
       functionsError := ← field? j "functions_error"
-      proofInputs := ← j.getObjValAs? String "proof_inputs"}
+      proofInputs := ← j.getObjValAs? String "proof_inputs"
+      data := ← fieldD j "data" (Json.mkObj [])}
 
 def Scan.late (scan : Scan) : Array Block := Id.run do
   let mut names : Std.HashSet String := .ofList ((scan.blocks.filter (·.needsModels)).toList.map (·.name))
@@ -504,11 +507,19 @@ instance : FromJson Spec where
     label := ← j.getObjValAs? String "label", spec := ← j.getObjValAs? String "spec"
     block := ← fieldD j "spec_block" "", blockHash := ← fieldD j "spec_hash" "", hash := ← fieldD j "hash" ""}
 
+structure Csimp where
+  label : String
+  suffix : String
+  spec : String
+  module : String
+  extern : String
+  deriving FromJson, ToJson, Inhabited, BEq, Repr
+
 structure Data where
   instances : Array String := #[]
   items : Array Item := #[]
-  proofs : String := ""
   specs : Array Spec := #[]
+  csimp : Array Csimp := #[]
   deriving FromJson, ToJson, Inhabited, BEq, Repr
 
 end Rust

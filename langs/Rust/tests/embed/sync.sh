@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# `leanfran --lang rust sync` with the real `cargo leanfran scan`: the cache is the one that the
-# build script writes, and `cargo build` uses it without Lean. Lean packages of leanfran.toml,
-# several crates in one project, the positions of errors, and the errors of the settings.
+# `leanfran --lang rust sync` with the real `cargo leanfran scan`: it reproduces the committed code,
+# and `cargo build` uses the code without Lean. Lean packages of leanfran.toml, several crates in one
+# project, the positions of errors, and the errors of the settings.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cli="$root/../../.lake/build/bin/leanfran"
@@ -58,7 +58,7 @@ crate_files() {
 
 # cargo, without leanfran and Lean.
 cached() {
-  LEANFRAN_OFFLINE=1 LEANFRAN_CLI=/nonexistent/leanfran LAKE=/nonexistent/lake cargo "$@"
+  LEANFRAN_CLI=/nonexistent/leanfran LAKE=/nonexistent/lake cargo "$@"
 }
 
 fixture() {
@@ -73,7 +73,8 @@ mkdir -p "$d"
 (cd "$root/tests/embed" && git ls-files -z src Cargo.toml build.rs .leanfran/.gitignore | xargs -0 cp --parents -t "$d")
 committed="$root/tests/embed/.leanfran/rust/cache"
 sync 0 "$d"
-diff -r "$committed" "$d/.leanfran/rust/cache" || fail "sync does not reproduce the cache of the build script"
+diff -r "$committed" "$d/.leanfran/rust/cache" || fail "sync does not reproduce the committed code"
+diff "$root/tests/embed/leanfran.manifest.json" "$d/leanfran.manifest.json" || fail "sync does not reproduce the committed manifest"
 grep -Fxq '    "rust": {' "$d/leanfran.manifest.json" || fail "leanfran.manifest.json has no section of Rust"
 [[ ! -e $d/leanfran.lock && ! -e $d/lean ]] || fail "sync wrote leanfran.lock or lean/"
 git init -q "$d"
@@ -81,7 +82,7 @@ for f in "$d"/.leanfran/rust/cache/*; do
   if git -C "$d" check-ignore -q "$f"; then fail "git ignores $f"; fi
 done
 git -C "$d" check-ignore -q "$d/.leanfran/rust/workspace/lakefile.toml" || fail "git does not ignore the workspace"
-echo "sync-test: sync writes the cache of the build script"
+echo "sync-test: sync reproduces the committed code"
 
 cp "$d/leanfran.manifest.json" "$work/manifest"
 first=$(find "$committed" -name '*.rs' | sort | head -n 1)
@@ -120,13 +121,6 @@ grep -Fq '"name": "a::geometry::shapes"' "$d/leanfran.manifest.json" || fail "th
 grep -Fq '"source": "crates/b/src/main.rs"' "$d/leanfran.manifest.json" || fail "the manifest has no file of b"
 expect 0 "$d" cached run -q -p b
 [[ $(cat "$work/out") == "6 4" ]] || fail "the crates printed other numbers"
-for c in a b; do
-  mv "$d/crates/$c/.leanfran/rust/cache" "$work/cache-$c"
-done
-expect 0 "$d" env LEANFRAN_CLI="$cli" cargo build -q
-for c in a b; do
-  diff -r "$work/cache-$c" "$d/crates/$c/.leanfran/rust/cache" || fail "the build script writes another cache for $c"
-done
 echo "sync-test: the crates of paths"
 
 sed -i 's|def corners : UInt32 := 4|def corners : UInt32 := "a"|' "$d/crates/b/src/main.rs"
@@ -151,19 +145,37 @@ grep -q '^src/lib.rs:7:22: error: (lean block bad_proof::bad, Lean [0-9:]*) omeg
   fail "the position of a wrong proof"
 echo "sync-test: the errors of crates and of Lean have the positions of the Rust files"
 
+d=$(fixture local sync/local)
+crate_files "$d" local
+printf '\n[workspace]\n' >>"$d/Cargo.toml"
+answer() {
+  expect 0 "$d" cached run -q
+  [[ $(cat "$work/out") == "$1" ]] || fail "the crate printed another number than $1"
+}
+sync 0 "$d"
+answer 11
+expect 0 "$d" "$cli" --lang rust status
+printf 'def nestedValue : UInt32 := 2\n' >"$d/lean/local/Nested/Values.lean"
+answer 11
+expect 1 "$d" "$cli" --lang rust status
+grep -Fxq 'local::policy: stale' "$work/out" || fail "an edit of a Lean package of the project does not make its blocks stale"
+sync 0 "$d"
+answer 12
+printf 'def dependencyValue : UInt32 := 1\n' >"$d/lean/dep/Dependency.lean"
+sync 0 "$d"
+answer 13
+expect 0 "$d" "$cli" --lang rust status
+echo "sync-test: blocks that import the modules of a Lean package in the crate, and what it imports"
+
 d=$(fixture model sync/require)/app
 crate_files "$d" model-app
 rm "$d/leanfran.toml"
 sed -i 's|"Extra"|"LeanRustGen.Model.model_app.Types"|' "$d/src/main.rs"
 sync 254 "$d"
-grep -q '^leanfran: leanfran --lang rust sync does not generate these lean! blocks, .*: model_app::twice; ' "$work/err" ||
-  fail "a block that imports the model of the crate"
-mkdir -p "$d/lean/LeanRustGen"
-touch "$d/lean/LeanRustGen/Csimp.lean"
-sed -i 's|"LeanRustGen.Model.model_app.Types"|"Init"|' "$d/src/main.rs"
-sync 254 "$d"
-[[ ! -e $d/.leanfran/rust/cache ]] || fail "sync generated a block without the replacements of the crate"
-echo "sync-test: sync leaves the blocks that use the model of the crate to the build script"
+grep -q 'unknown module prefix .LeanRustGen.Model' "$work/err" ||
+  grep -q 'LeanRustGen.Model.model_app.Types' "$work/err" || fail "a block that imports the model of a crate without functions"
+[[ ! -e $d/.leanfran/rust/cache ]] || fail "sync generated a block whose import does not exist"
+echo "sync-test: a block that imports the model of a crate without functions"
 
 mkdir "$work/bin"
 printf '#!/bin/sh\necho "leanfran 0.0.1 (Lean 4.0.0)"\n' >"$work/bin/cargo-leanfran"

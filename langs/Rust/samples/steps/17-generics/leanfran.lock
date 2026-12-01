@@ -5,15 +5,15 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "6ea64d437f693fd6b3c43fcc7bf91c66c1f4810aea0f502e90f1eeddfd088cbd"
       },
       "functions": [
         {
-          "id": "crate::clamp",
+          "id": "step_17_generics::clamp",
           "source": "src/lib.rs",
-          "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
+          "hash": "sha256:26525070d20d82da9ab33f1fca2dcf500ee803e5cf185c40ea2146d275b962e6",
           "model": "step_17_generics.clamp",
           "dependencies": [],
           "obligations": [
@@ -26,21 +26,21 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": ["u32", "i64"],
             "items": [
               {
                 "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
-                "rust": "crate::clamp"
+                "rust": "step_17_generics::clamp"
               }
             ],
-            "proofs": "fe00102c20c25994bf0b16b08a7124bbcd6662d6b559d256f9e79373f21de75b",
             "specs": [
               {
-                "hash": "sha256:784ff490132bd68dbbf7eafd302dfd9ff1cebb959a4b1f6e14441da24d70544d",
+                "hash": "sha256:412c10c4388e51dcdd68121bf14ef211bc34ad55ee0fa8e1f0e5849ca2c1c887",
                 "label": "within",
                 "spec": "range.within",
-                "spec_block": "crate::spec::range",
-                "spec_hash": "sha256:275e4f85a99d383ff4077fc901a0af35af088cf9645044695a2d61e6bbcee135"
+                "spec_block": "step_17_generics::spec::range",
+                "spec_hash": "sha256:64e3b3e774f537bf19c41f24462b5aa934eb9e493345517875247d3823148022"
               }
             ]
           }

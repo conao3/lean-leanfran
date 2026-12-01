@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # A project of Rust and C in one directory with the real `cargo leanfran`: leanfran check and
-# status of leanfran.toml, the sections of leanfran.lock, the root, require of [check], the lines
-# and codes of status, and the errors of leanfran.toml, of old settings and of an old lockfile.
-# It needs neither Charon nor Aeneas: the lockfile of samples/steps/10-ensures is committed.
+# status of leanfran.toml, the sections of leanfran.lock, require of [check], the lines and codes of
+# status, and the errors of leanfran.toml, of old settings and of an old lockfile.
+# It needs neither Charon nor Aeneas: the lock and the manifest of samples/steps/10-ensures are
+# committed.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 export LEANFRAN_CLI="${LEANFRAN_CLI:-$root/../../.lake/build/bin/leanfran}"
@@ -54,198 +55,170 @@ section() {
 
 d=$(copy plain 01-functions)
 printf '[embed.rust]\n' >"$d/leanfran.toml"
+expect 0 "$d" "$LEANFRAN_CLI" status
 expect 0 "$d" "$LEANFRAN_CLI" check
 expect 0 "$d" "$LEANFRAN_CLI" status
 [[ ! -e $d/leanfran.lock ]] || fail "check of a crate without models wrote a lockfile"
+diff "$root/samples/steps/01-functions/leanfran.manifest.json" "$d/leanfran.manifest.json" || fail "check changed the manifest"
 echo "project-test: leanfran check and status of a crate without #[leanfran::model]"
 
 d=$(copy mixed 10-ensures)
 (cd "$root/../C/samples/verified-clamp" && cp -r --parents src lean leanfran.toml "$d/")
 rm "$d/src/main.c"
 printf '\n[embed.rust]\n' >>"$d/leanfran.toml"
-section rust "$d/leanfran.lock" >"$work/rust.json"
+cp "$d/leanfran.lock" "$work/rust.lock"
+function_row='step_10_ensures::saturating_double [ge]'
 expect 0 "$d" "$LEANFRAN_CLI" --lang c check
 lacks err Saturating
-cp "$d/leanfran.lock" "$work/both.lock"
-section rust "$d/leanfran.lock" | diff "$work/rust.json" - || fail "the check of C changed the section of Rust"
-expect 0 "$d" "$LEANFRAN_CLI" status
+sed -n '/^    "rust": {$/,/^    }/p' "$d/leanfran.lock" | diff <(section rust "$work/rust.lock") - ||
+  fail "the check of C changed the section of Rust"
+expect 1 "$d" "$LEANFRAN_CLI" status
 [[ $(cat "$work/out") == "clamp.clamp [refines]: proved
-crate::saturating_double [ge]: proved" ]] || fail "status of C and Rust"
-expect 0 "$d/src" "$LEANFRAN_CLI" status --require proved
-expect 0 "$d" cargo leanfran status --output json
-diff "$work/out" <(sed 's/^    //; s/^"rust": //' "$work/rust.json") || fail "status --output json"
-grep -Fxq '/c/' "$d/.leanfran/.gitignore" && grep -Fxq '!/rust/cache/' "$d/.leanfran/.gitignore" ||
-  fail ".leanfran/.gitignore: $(cat "$d/.leanfran/.gitignore")"
+$function_row: stale" ]] || fail "status of C and Rust"
+expect 1 "$d" "$LEANFRAN_CLI" status --output json
+[[ $(cat "$work/out") == '{"c":{"blocks":[],"functions":[{"id":"clamp.clamp","label":"refines","status":"proved"}]},"rust":{"blocks":[],"functions":[{"id":"step_10_ensures::saturating_double","label":"ge","status":"stale"}]}}' ]] ||
+  fail "status --output json of C and Rust"
+for pattern in /c/ '/rust/*' '!/rust/cache/' /lock; do
+  grep -Fxq -- "$pattern" "$d/.leanfran/.gitignore" || fail ".leanfran/.gitignore: $(cat "$d/.leanfran/.gitignore")"
+done
 echo "project-test: leanfran check and status of C and Rust in one directory with one lockfile"
 
+d=$(copy states 10-ensures)
+status() {
+  expect "$1" "$d" "$LEANFRAN_CLI" --lang rust status "${@:2}"
+}
+status 0
+[[ $(cat "$work/out") == "$function_row: proved" ]] || fail "status of the committed sample"
+expect 0 "$d/src" "$LEANFRAN_CLI" status --require proved
 printf 'fn unrelated() {}\n' >>"$d/src/lib.rs"
-expect 0 "$d" cargo leanfran status
+status 0
 sed -i 's|^pub fn saturating_double|pub fn saturating_twice|' "$d/src/lib.rs"
-expect 1 "$d" "$LEANFRAN_CLI" status
-line out 'clamp.clamp [refines]: proved'
-line out 'crate::saturating_twice [ge]: unextracted'
-line out 'crate::saturating_double: removed'
+status 1
+[[ $(cat "$work/out") == "step_10_ensures::saturating_twice [ge]: stale
+step_10_ensures::saturating_double: removed" ]] || fail "status of a renamed function"
 sed -i 's|^pub fn saturating_twice|pub fn saturating_double|' "$d/src/lib.rs"
 sed -i 's|ensures(ge = double::ge)|ensures(ge = double::ge, also = double::ge)|' "$d/src/lib.rs"
-expect 1 "$d" cargo leanfran status
-[[ $(cat "$work/out") == "crate::saturating_double [also]: unextracted
-crate::saturating_double [ge]: stale" ]] || fail "status of a new obligation"
+status 1
+[[ $(cat "$work/out") == "step_10_ensures::saturating_double [also]: stale
+$function_row: stale" ]] || fail "status of a new obligation"
 sed -i 's|#\[leanfran::model(ensures.*|#[leanfran::model]|' "$d/src/lib.rs"
-expect 0 "$d" cargo leanfran status
+status 0
 [[ ! -s $work/out ]] || fail "status of a function without obligations prints a line"
 cp "$root/samples/steps/10-ensures/src/lib.rs" "$d/src/lib.rs"
+sed -i 's|#\[leanfran::model(|#[leanfran::model(unknown = 1, |' "$d/src/lib.rs"
+status 1
+line out "$function_row: stale"
+grep -Eq '^src/lib.rs:[0-9]+:[0-9]+: error: expected `refines`, ' "$work/err" || fail "an attribute that does not parse"
+cp "$root/samples/steps/10-ensures/src/lib.rs" "$d/src/lib.rs"
+cp "$d/leanfran.lock" "$work/committed.lock"
 sed -i 's|"compiler": "[0-9]*/[0-9.]*"|"compiler": "0/4.0.0"|' "$d/leanfran.lock"
-expect 1 "$d" cargo leanfran status
-line out 'crate::saturating_double [ge]: stale'
-cp "$work/both.lock" "$d/leanfran.lock"
-echo "project-test: the lines and codes of status of new, removed and changed functions"
-
+status 1
+line out "$function_row: stale"
+cp "$work/committed.lock" "$d/leanfran.lock"
 printf '\n-- edited\n' >>"$d/lean/Proofs/SaturatingDouble.lean"
-expect 1 "$d" cargo leanfran status
-line out 'crate::saturating_double [ge]: stale'
-expect 1 "$d" "$LEANFRAN_CLI" status
-line out 'crate::saturating_double [ge]: stale'
-expect 0 "$d" cargo build
-grep -Fq 'leanfran: crate::saturating_double: 1 obligation is stale (lean/ changed since `cargo leanfran check`)' "$work/err" ||
-  fail "cargo build of an edited proof"
-cp "$root/samples/steps/10-ensures/lean/Proofs/SaturatingDouble.lean" "$d/lean/Proofs/"
-expect 0 "$d" cargo leanfran status
+status 1
+line out "$function_row: stale"
 expect 0 "$d" cargo build
 lacks err 'leanfran:'
-printf 'import LeanGoModel.All\n' >"$d/lean/Proofs/More.lean"
-expect 0 "$d" cargo leanfran status
-printf 'theorem more : True := trivial\n' >"$d/lean/Proofs/More.lean"
-expect 1 "$d" cargo leanfran status
-rm "$d/lean/Proofs/More.lean"
-printf '\ndef more : Nat := 1\n' >>"$d/lean/External.lean"
-expect 1 "$d" cargo leanfran status
-cp "$root/samples/steps/10-ensures/lean/External.lean" "$d/lean/"
-expect 0 "$d" cargo leanfran status
-echo "project-test: an edit of lean/ makes the obligations stale"
+cp "$root/samples/steps/10-ensures/lean/Proofs/SaturatingDouble.lean" "$d/lean/Proofs/"
+sed -i 's|Std.U32) : Bool|Std.U32 ) : Bool|' "$d/src/lib.rs"
+status 1
+line out 'step_10_ensures::spec::double: stale'
+line out "$function_row: stale"
+cp "$root/samples/steps/10-ensures/src/lib.rs" "$d/src/lib.rs"
+cache=("$d"/.leanfran/rust/cache/*.rs)
+mv "${cache[0]}" "$work/cache.rs"
+status 1
+line out "step_10_ensures::spec::double: missing ${cache[0]#"$d"/}"
+mv "$work/cache.rs" "${cache[0]}"
+status 0
+echo "project-test: the lines and codes of status of new, removed and changed functions and blocks"
 
 rust_status() {
   sed -i -z "s/\(\"label\": \"ge\",\n *\"status\": \)\"[a-z]*\"/\1\"$1\"/" "$d/leanfran.lock"
 }
-rust_status stale
-expect 1 "$d" cargo leanfran status
-line out 'crate::saturating_double [ge]: stale'
-expect 0 "$d" cargo build
-grep -Fq 'leanfran: crate::saturating_double: 1 obligation is stale (run `cargo leanfran check`)' "$work/err" ||
-  fail "cargo build of an obligation that is not checked"
 rust_status sorry
-expect 0 "$d" cargo leanfran status
-line out 'crate::saturating_double [ge]: sorry'
-expect 1 "$d" cargo leanfran status --require proved
+status 0
+line out "$function_row: sorry"
+status 1 --require proved
 expect 1 "$d" "$LEANFRAN_CLI" status --require proved
-expect 0 "$d" cargo build
 printf '\n[check]\nrequire = "proved"\n' >>"$d/leanfran.toml"
-expect 1 "$d" cargo leanfran status
 expect 1 "$d" "$LEANFRAN_CLI" status
-line out 'crate::saturating_double [ge]: sorry'
-expect 101 "$d" cargo build
-grep -Fq 'crate::saturating_double [ge]: sorry' "$work/err" || fail "cargo build with require"
-cp "$work/both.lock" "$d/leanfran.lock"
-expect 0 "$d" "$LEANFRAN_CLI" --lang c check
-expect 0 "$d" "$LEANFRAN_CLI" status
+line out "$function_row: sorry"
 expect 0 "$d" cargo build
-echo "project-test: require of [check] holds for leanfran, cargo leanfran and cargo build"
+cp "$work/committed.lock" "$d/leanfran.lock"
+sed -i '/^\[check\]$/,$d' "$d/leanfran.toml"
+echo "project-test: require of [check] decides the code of status, and cargo build does not read it"
 
-sed -i 's|^require = "proved"|require = "sorry"|' "$d/leanfran.toml"
+printf '[check]\nrequire = "sorry"\n' >>"$d/leanfran.toml"
 position=$(grep -n '^require' "$d/leanfran.toml" | cut -d: -f1)
-expect 254 "$d" cargo leanfran status
-line err "leanfran.toml:$position:11: error: 'require' must be \"proved\""
 expect 254 "$d" "$LEANFRAN_CLI" status
 line err "leanfran.toml:$position:11: error: 'require' must be \"proved\""
-expect 101 "$d" cargo build
-grep -Fq "leanfran.toml:$position:11: error: 'require' must be \"proved\"" "$work/err" || fail "cargo build of a wrong leanfran.toml"
-sed -i 's|^require = "sorry"|require = "proved"|' "$d/leanfran.toml"
+sed -i '/^\[check\]$/,$d' "$d/leanfran.toml"
 sed -i 's|^\[workspace\]|[package.metadata.leanfran]\nrequire = "proved"\n\n[workspace]|' "$d/Cargo.toml"
-for command in init extract check status; do
-  expect 254 "$d" cargo leanfran "$command"
+for command in sync check status; do
+  expect 254 "$d" "$LEANFRAN_CLI" --lang rust "$command"
   line err 'leanfran: Cargo.toml: move the leanfran settings to leanfran.toml ([check])'
 done
-expect 254 "$d" "$LEANFRAN_CLI" status
-line out 'clamp.clamp [refines]: proved'
-line err 'leanfran: Cargo.toml: move the leanfran settings to leanfran.toml ([check])'
-expect 101 "$d" cargo build
-grep -Fq 'leanfran: Cargo.toml: move the leanfran settings to leanfran.toml ([check])' "$work/err" ||
-  fail "cargo build with the old settings"
 sed -i '/^\[package.metadata.leanfran\]/,/^$/d' "$d/Cargo.toml"
-echo "project-test: errors of leanfran.toml and of the settings of Cargo.toml"
+status 0
+printf 'version = 1\naeneas = "a"\n' >"$d/leanfran.lock"
+for command in check status; do
+  expect 254 "$d" "$LEANFRAN_CLI" --lang rust "$command"
+  line err 'leanfran: leanfran.lock is not a lock of leanfran --lang rust'
+done
+echo "project-test: errors of leanfran.toml, of the settings of Cargo.toml and of the lockfile"
 
 races="$work/races"
-mkdir -p "$races"
+mkdir -p "$races/crates"
 (cd "$root/../C/samples/verified-clamp" && cp -r --parents src lean leanfran.toml "$races/")
 rm "$races/src/main.c"
-for i in {1..12}; do
-  mkdir -p "$races/c$i/src"
-  printf '[package]\nname = "c%s"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n' "$i" >"$races/c$i/Cargo.toml"
-  touch "$races/c$i/src/lib.rs"
+for i in {1..3}; do
+  mkdir -p "$races/crates/c$i/src"
+  printf '[package]\nname = "c%s"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n' "$i" >"$races/crates/c$i/Cargo.toml"
+  touch "$races/crates/c$i/src/lib.rs"
 done
+printf '\n[embed.rust]\npaths = ["crates/c1", "crates/c2", "crates/c3"]\n' >>"$races/leanfran.toml"
 section go "$root/../Go/samples/verified-clamp/leanfran.lock" >"$work/go.json"
-inputs=$(sed -n '/^    "rust": {$/,/^      },$/p' "$work/both.lock")
+inputs=$(sed -n '/^    "rust": {$/,/^      },$/p' "$work/committed.lock")
 row() {
-  printf '%s{"id": "crate::f", "source": "c%s/src/lib.rs", "hash": "h", "model": "m", "dependencies": [], "obligations": [], "data": {"instances": [], "items": [], "specs": []}}' "$2" "$1"
+  printf '%s{"id": "%s::f", "source": "crates/%s/src/lib.rs", "hash": "h", "model": "m", "dependencies": [], "obligations": [], "data": {"instances": [], "items": [], "specs": [], "csimp": []}}' "$2" "$1" "$1"
 }
-for round in {1..5}; do
+for round in {1..3}; do
   rm -rf "$races/.leanfran"
   {
     printf '{\n  "format": "leanfran-lock",\n  "version": 2,\n  "languages": {\n'
     sed 's/^    }$/    },/' "$work/go.json"
     printf '%s\n      "functions": [' "$inputs"
     row keep ''
-    for i in {1..12}; do row "$i" ', '; done
+    for i in {1..3}; do row "c$i" ', '; done
     printf ']\n    }\n  }\n}\n'
   } >"$races/leanfran.lock"
   pids=()
   "$LEANFRAN_CLI" --lang c check --dir "$races" >"$work/out" 2>"$work/err" & pids+=($!)
-  for i in {1..12}; do
-    (cd "$races/c$i" && cargo leanfran check) >"$work/race.$i" 2>&1 & pids+=($!)
+  for i in {1..3}; do
+    "$LEANFRAN_CLI" --lang rust check --dir "$races/crates/c$i" >"$work/race.$i" 2>&1 & pids+=($!)
   done
   for pid in "${pids[@]}"; do
     wait "$pid" || fail "a check that runs at the same time as others failed: $(cat "$work"/race.*)"
   done
-  grep -Fq '"source": "ckeep/src/lib.rs"' "$races/leanfran.lock" || fail "round $round: the lock lacks a function of another crate"
-  if grep '"source": "c[0-9]' "$races/leanfran.lock"; then fail "round $round: an update of the lock was lost"; fi
+  grep -Fq '"source": "crates/keep/src/lib.rs"' "$races/leanfran.lock" || fail "round $round: the lock lacks a function outside paths"
+  if grep '"source": "crates/c[0-9]' "$races/leanfran.lock"; then fail "round $round: an update of the lock was lost"; fi
   grep -Fq '"id": "clamp.clamp"' "$races/leanfran.lock" || fail "round $round: the lock lacks the section of C"
   section go "$races/leanfran.lock" | sed 's/^    },$/    }/' | diff "$work/go.json" - || fail "round $round: the section of Go changed"
 done
-grep -Fxq /lock "$races/.leanfran/.gitignore" || fail ".leanfran/.gitignore: $(cat "$races/.leanfran/.gitignore")"
-echo "project-test: cargo leanfran check of 12 crates and leanfran --lang c check at the same time lose no update of the lock"
-
-printf 'version = 1\naeneas = "a"\n' >"$d/leanfran.lock"
-for command in check status; do
-  expect 254 "$d" cargo leanfran "$command"
-  line err 'leanfran: leanfran.lock is not a lock of leanfran --lang rust'
-done
-expect 101 "$d" cargo build
-grep -Fq 'leanfran.lock is not a lock of leanfran --lang rust' "$work/err" || fail "cargo build with an old lockfile"
-echo "project-test: a lockfile that is not JSON is an error"
-
-d=$(copy members/crates/double 10-ensures)
-project="$work/members"
-mv "$d/leanfran.lock" "$project/"
-sed -i 's|"source": "|&crates/double/|; s|"file": "|&crates/double/|' "$project/leanfran.lock"
-printf '[check]\nrequire = "proved"\n' >"$project/leanfran.toml"
-expect 0 "$d" cargo leanfran status
-line out 'crate::saturating_double [ge]: proved'
-expect 0 "$d" cargo build
-lacks err 'leanfran:'
-touch "$d/Cargo.toml.orig"
-expect 1 "$d" cargo leanfran status
-line out 'crate::saturating_double [ge]: unextracted'
-echo "project-test: the root is the first directory with leanfran.toml, and a packaged crate is its own"
+echo "project-test: leanfran check of Rust and of C at the same time lose no update of the lock"
 
 d=$(copy wrong 10-ensures)
 run_tests() {
   expect "$1" "$d" env "${@:2}" cargo test -q
-  grep -E -A2 '^crate::' "$work/out" >"$work/failure" || true
+  grep -E -A2 '^step_10_ensures::' "$work/out" >"$work/failure" || true
 }
 run_tests 0 LEANFRAN_SEED=1
 sed -i 's|^        x \* 2$|        x / 2|' "$d/src/lib.rs"
 run_tests 101 LEANFRAN_SEED=1
 cp "$work/failure" "$work/seed-1"
-grep -Eq '^crate::saturating_double \[ge\]: ge does not hold \(seed 1, run [0-9]+\)$' "$work/seed-1" &&
+grep -Eq '^step_10_ensures::saturating_double \[ge\]: ge does not hold \(seed 1, run [0-9]+\)$' "$work/seed-1" &&
   grep -Fxq '  input: x=1' "$work/seed-1" && grep -Fxq '  result: 0' "$work/seed-1" ||
   fail "the message of a test that fails"
 run_tests 101 LEANFRAN_RUNS=

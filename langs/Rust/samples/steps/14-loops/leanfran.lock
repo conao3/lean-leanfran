@@ -5,15 +5,15 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "61b993b72dbdd7a91227062690bd400c72369a4c5c8eae22a9efe59f4b2bc728"
       },
       "functions": [
         {
-          "id": "crate::sum_to",
+          "id": "step_14_loops::sum_to",
           "source": "src/lib.rs",
-          "hash": "sha256:0d49f4fc67ed31abcf4e64396fe35ce10a08b96fbb5a5ee470043be0487298ca",
+          "hash": "sha256:12c68e213a910da0172a1b85fc0157dc669c206733487ee0c768cbdbd2fad4f0",
           "model": "step_14_loops.sum_to",
           "dependencies": [],
           "obligations": [
@@ -26,20 +26,28 @@
             }
           ],
           "data": {
+            "csimp": [
+              {
+                "extern": "rs:crate::sum_to(_)",
+                "label": "refines",
+                "module": "LeanRustGen.Embed.step_14_loops.hb1a35a68f14e6962.sums",
+                "spec": "sums.sum_to",
+                "suffix": ""
+              }
+            ],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:0d49f4fc67ed31abcf4e64396fe35ce10a08b96fbb5a5ee470043be0487298ca",
-                "rust": "crate::sum_to"
+                "rust": "step_14_loops::sum_to"
               }
             ],
-            "proofs": "f60181ddb90218adc21169a1f94d53274dcdc782494b05e5d0fd822fa0bd8b7a",
             "specs": [
               {
                 "hash": "sha256:b6e9ec17b9bf6c18630d4aa29e30e3186011f8421355d09d85be5c7bcadf5181",
                 "label": "refines",
                 "spec": "sums.sum_to",
-                "spec_block": "crate::spec::sums",
+                "spec_block": "step_14_loops::spec::sums",
                 "spec_hash": "sha256:5c198acf71f66eb35912dc6c1439be3867614f2052cb4585151f3d0ca63b3e3c"
               }
             ]
