@@ -365,14 +365,17 @@ private def fresh (base : String) : M String := do
 
 /-- The names that the translation writes and that a variable with the same name would hide. -/
 private def writtenNames : List String :=
-  ["C", "Id", "Array", "Bool", "Float", "Int", "Int8", "Int16", "Int32", "Int64", "Option", "UInt8", "UInt16", "UInt32",
-    "UInt64", "USize", "Unit"]
+  ["C", "Id", "Array", "Bool", "Decidable", "Float", "Int", "Int8", "Int16", "Int32", "Int64", "MonadExcept", "Option",
+    "Pure", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Unit"]
 
 private def localName (name : String) : M String := do
   let s ← get
+  let env ← read
+  let types := env.enums.toArray.map (·.2.lean) ++ env.variants.toArray.map (·.2.lean) ++ env.records.toArray.map (·.2.lean)
+  let hidden := writtenNames ++ types.toList.map fun type => (type.splitOn "».«")[0]!.replace "«" "" |>.replace "»" ""
   let mut candidate := name
   let mut i := 0
-  while s.used.contains candidate || writtenNames.contains candidate do
+  while s.used.contains candidate || hidden.contains candidate do
     i := i + 1
     candidate := s!"{name}'{i}"
   modify fun s => {s with used := s.used.insert candidate}
