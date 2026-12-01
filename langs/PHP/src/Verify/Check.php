@@ -7,6 +7,7 @@ namespace Conao3\Leanfran\Verify;
 use Conao3\Leanfran\Embed\Project;
 use PhpParser\Node\Stmt;
 use stdClass;
+use Throwable;
 
 /** Translates the #[Model] functions to the Lean modules that `leanfran --lang php check` builds. */
 final class Check
@@ -95,7 +96,7 @@ final class Check
             throw new TranslateError($this->errors[$key]);
         }
         if (isset($this->active[$key])) {
-            throw new TranslateError($model->where() . ': recursive model calls are outside the subset');
+            throw new TranslateError('recursive model calls are outside the subset');
         }
         $this->active[$key] = true;
         try {
@@ -103,14 +104,27 @@ final class Check
                 $this->project->root,
                 $model,
                 $this->objects,
-                $this->translate(...),
+                $this->called(...),
                 $this->functions,
             )->definition();
-        } catch (TranslateError $error) {
-            $this->errors[$key] = $error->getMessage();
-            throw $error;
+        } catch (Throwable $error) {
+            $this->errors[$key] = $error instanceof TranslateError
+                ? $error->getMessage()
+                : $error::class . ": {$error->getMessage()}";
+            throw new TranslateError($this->errors[$key], previous: $error);
         } finally {
             unset($this->active[$key]);
+        }
+    }
+
+    private function called(string $key): ?Translated
+    {
+        try {
+            return $this->translate($key);
+        } catch (TranslateError $error) {
+            throw isset($this->active[$key])
+                ? $error
+                : new TranslateError("calls {$this->models[$key]->name}, which is unextracted", previous: $error);
         }
     }
 

@@ -459,15 +459,15 @@ prove a loop by induction on the list (`tests/verify/lean/Proofs/Calc.lean` prov
 
 The states:
 
-| state         | meaning                                   |
-| ------------- | ----------------------------------------- |
-| `proved`      | the theorem holds                         |
-| `sorry`       | the proof uses `sorry`                    |
-| `axioms`      | the proof uses non-standard axioms        |
-| `failed`      | the proof file does not build             |
-| `missing`     | no theorem for the obligation             |
-| `mismatch`    | the theorem states something else         |
-| `unextracted` | the obligation's statement is not defined |
+| state         | meaning                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `proved`      | the theorem holds                                                                                    |
+| `sorry`       | the proof uses `sorry`                                                                               |
+| `axioms`      | the proof uses non-standard axioms                                                                   |
+| `failed`      | the proof has an error, or the kernel rejects it                                                     |
+| `missing`     | no theorem for the obligation                                                                        |
+| `mismatch`    | the theorem states something else                                                                    |
+| `unextracted` | the function has no obligation to prove ([reasons](generate-guide.md#functions-that-a-tool-rejects)) |
 
 A function that cannot be translated also prints
 `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr, for example

@@ -456,15 +456,15 @@ demo.core/clamp [refines]: proved
 
 The states:
 
-| state         | meaning                                   |
-| ------------- | ----------------------------------------- |
-| `proved`      | the theorem holds                         |
-| `sorry`       | the proof uses `sorry`                    |
-| `axioms`      | the proof uses non-standard axioms        |
-| `failed`      | the proof file does not build             |
-| `missing`     | no theorem for the obligation             |
-| `mismatch`    | the theorem states something else         |
-| `unextracted` | the obligation's statement is not defined |
+| state         | meaning                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `proved`      | the theorem holds                                                                                    |
+| `sorry`       | the proof uses `sorry`                                                                               |
+| `axioms`      | the proof uses non-standard axioms                                                                   |
+| `failed`      | the proof has an error, or the kernel rejects it                                                     |
+| `missing`     | no theorem for the obligation                                                                        |
+| `mismatch`    | the theorem states something else                                                                    |
+| `unextracted` | the function has no obligation to prove ([reasons](generate-guide.md#functions-that-a-tool-rejects)) |
 
 A function that cannot be translated, and one with marks that state no obligations (which has the label `model` when it
 has no other), also prints `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr. It does not stop

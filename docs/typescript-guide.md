@@ -432,14 +432,15 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   that may throw) and `.obligation.returns_nat` for a function returning `Nat`, builds
   the proofs of `lean/Proofs/` at the project root one file at a time and prints each obligation as
   `proved`, `sorry`, `axioms` (an axiom outside `propext`, `Quot.sound`,
-  `Classical.choice`), `failed` (its proof file does not build), `missing` or
+  `Classical.choice`), `failed` (its proof has an error), `missing` or
   `mismatch` (the theorem's type is not the obligation). It writes the `typescript` section
   of `leanfran.lock` at the project root, which records the obligations with a hash of each function's AST
   without positions and of the keys of its specification blocks, and prints one line per
   obligation on standard output, `<module>:<function> [<label>]: <status>`
   (`src/calc.ts:clamp [refines]: proved`). A construct outside the subset makes that
   function `unextracted` and prints `<file>:<line>:<column>: error: unextracted <module>:<function>:
-  <message>` on standard error, and the other functions are still checked. `check` exits
+  <message>` on standard error, and the other functions are still checked
+  ([Functions that a tool rejects](generate-guide.md#functions-that-a-tool-rejects)). `check` exits
   with 1 when a function is `unextracted` or `failed`, and `--require proved` exits with 1
   unless every obligation is proved. Commit `leanfran.lock` with `_lean/` and
   `leanfran.manifest.json`; `status` and the replaced specifications read it.

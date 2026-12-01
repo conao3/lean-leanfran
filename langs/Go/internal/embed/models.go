@@ -65,7 +65,7 @@ func (i *modelImporter) check(pkg *goPackage) (*types.Package, *types.Info, erro
 		Uses:       make(map[*ast.Ident]types.Object),
 		Selections: make(map[*ast.SelectorExpr]*types.Selection),
 	}
-	conf := types.Config{Importer: i, Sizes: types.SizesFor("gc", "amd64"), Error: func(error) {}}
+	conf := types.Config{Importer: i, Sizes: types.SizesFor("gc", "amd64"), FakeImportC: true, Error: func(error) {}}
 	out, err := conf.Check(pkg.path, pkg.fset, pkg.files, info)
 	if out != nil {
 		i.cache[pkg.path] = out

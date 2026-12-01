@@ -146,6 +146,60 @@ pub fn parse_aeneas(text: &str) -> Vec<AeneasDecl> {
     out
 }
 
+/// The text of a file of Aeneas's output before its declarations, the texts of the declarations,
+/// with those of a `mutual` block together, and the text after them.
+pub fn parts(text: &str) -> (String, Vec<String>, String) {
+    let mut header = String::new();
+    let mut parts: Vec<String> = Vec::new();
+    let mut mutual = false;
+    let mut lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let last = lines.iter().rposition(|l| l.starts_with("end "));
+    let tail = lines.split_off(last.unwrap_or(lines.len())).concat();
+    let namespace = lines.iter().position(|l| l.starts_with("namespace "));
+    let first = namespace.map_or(0, |i| i + 1);
+    for (i, line) in lines.iter().enumerate() {
+        let starts = !mutual && (line.starts_with("/--") || line.trim_end() == "mutual");
+        if i >= first && starts {
+            parts.push(String::new());
+            mutual = line.trim_end() == "mutual";
+        } else if mutual && line.trim_end() == "end" {
+            mutual = false;
+        }
+        parts.last_mut().unwrap_or(&mut header).push_str(line);
+    }
+    (header, parts, tail)
+}
+
+/// The output of rustc with the position before each error (`<file>:<line>:<column>: error: ...`).
+pub fn located_errors(text: &str, shown: impl Fn(&str) -> String) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        let error = line
+            .strip_prefix("error")
+            .and_then(|rest| rest.split_once(": "))
+            .filter(|(code, _)| code.is_empty() || code.starts_with('['));
+        let place = lines.peek().and_then(|l| l.trim().strip_prefix("--> "));
+        let position = place.and_then(|p| {
+            let (file, at) = p.split_at(p.find(':')?);
+            Some(format!("{}{at}", shown(file)))
+        });
+        match (error, position) {
+            (Some((code, message)), Some(position)) => {
+                lines.next();
+                let code = if code.is_empty() {
+                    String::new()
+                } else {
+                    format!(" {code}")
+                };
+                out.push(format!("{position}: error: {message}{code}"));
+            }
+            _ => out.push(line.to_string()),
+        }
+    }
+    out.join("\n")
+}
+
 /// The unit name (see [`leanfran_build::model::ModelFn::rust`]) of a Rust path of Aeneas's docstrings:
 /// `probe::inv::{probe::inv::Item}::new` → `crate::inv::Item::new`,
 /// `probe::inv::{impl probe::inv::Weigh for probe::inv::Item}::weight` →
@@ -992,6 +1046,27 @@ mod tests {
       Result T
       := do
       let b1 ← corecmpOrdInst.partialOrdInst.ge a b";
+
+    #[test]
+    fn parts_of_the_output_of_aeneas() {
+        let text = "import A\nnamespace app\n\n/-- [app::a] -/\ndef a := 1\n\nmutual\n\n/-- [app::b] -/\ndef b := c\n\n/-- [app::c] -/\ndef c := b\n\nend\n\n/-- [app::d] -/\ndef d := 1\n\nend app\n";
+        let (header, parts, tail) = parts(text);
+        assert_eq!(header, "import A\nnamespace app\n\n");
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0], "/-- [app::a] -/\ndef a := 1\n\n");
+        assert!(parts[1].starts_with("mutual\n") && parts[1].ends_with("\nend\n\n"));
+        assert_eq!(tail, "end app\n");
+        assert_eq!(format!("{header}{}{tail}", parts.concat()), text);
+    }
+
+    #[test]
+    fn positions_of_the_errors_of_rustc() {
+        let text = "error[E0277]: cannot add `&str` to `u32`\n  --> src/calc.rs:24:7\n   |\nerror: aborting\n";
+        assert_eq!(
+            located_errors(text, |file| format!("app/{file}")),
+            "app/src/calc.rs:24:7: error: cannot add `&str` to `u32` [E0277]\n   |\nerror: aborting"
+        );
+    }
 
     #[test]
     fn binders_of_a_generic_definition() {

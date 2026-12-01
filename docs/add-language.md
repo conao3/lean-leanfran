@@ -43,7 +43,10 @@ errors to the host source, generates and installs the files, and writes
   `"needs_models": true`, and may list the ids of the functions that it needs as `"functions"`:
   the block is stale when one of them changes, or any function without the list. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
-  functions. A block that the package adds to those of the sources may have `"theorems": false`: `check` judges no theorems of it. `sync` builds, generates and installs the blocks without `needs_models` first,
+  functions: the modules with the ids of their `functions`, the aggregates that the proofs import, and an `error` for each function that it
+  cannot translate. Lean rejects a module for all its `functions`, so a module has one function, or `parts` (`text`, and the
+  ids of the `functions` that need the part, with those that call it) between its `text` and its `tail`: a part that Lean
+  rejects is left out with the parts of its functions. `translate` catches every error of one function, and leaves out those that call it. `maint/test-isolation.sh` checks this. A block that the package adds to those of the sources may have `"theorems": false`: `check` judges no theorems of it. `sync` builds, generates and installs the blocks without `needs_models` first,
   then runs `translate` and does the same with the others and with the blocks that use them;
   `blocks` has only the blocks of the first stage, and the lakefile must build them without
   the modules of the second stage. A `sync` that the language starts while it compiles or loads the project, with

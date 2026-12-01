@@ -10,6 +10,7 @@ check-verify: build
 	bash ../../maint/Go/test-verify-replace.sh
 	bash ../../maint/test-csimp.sh ../../.lake/build/bin/leanfran go
 	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran go
+	bash ../../maint/test-isolation.sh ../../.lake/build/bin/leanfran go
 	bash ../../maint/test-freshness.sh ../../.lake/build/bin/leanfran go
 
 check-samples: test-verify-samples
