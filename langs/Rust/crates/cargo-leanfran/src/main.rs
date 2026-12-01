@@ -10,8 +10,10 @@
 
 mod callers;
 mod cli;
+mod conditions;
 mod gen;
 mod lean;
+mod llbc;
 mod project;
 mod scan;
 mod translate;
