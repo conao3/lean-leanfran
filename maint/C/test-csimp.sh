@@ -90,7 +90,7 @@ leanfran 0 sync
 prints static -DMOVED program.txt 'before a check, the library calls a function'
 leanfran 0 check --require proved
 [[ $(generations) == 2 ]] || fail 'the first check did not generate the blocks again'
-specs='decay firstOr firstOr8 half ignores levelOf lengthOf mid negative pick pickShape plusFive plusThree pointSum price same scale sumTo weight wide wrapSame '
+specs='decay firstOr firstOr8 half ignores levelOf lengthOf mid negative pick pickShape plusFive plusThree pointSum price same scale sizeUp small spotX sumTo weight wide wrapSame '
 found=$(sed -n '/"csimp"/,/\]/p' leanfran.lock | tr -d ' \n' | grep -o '"spec":"[^"]*"' | cut -d'"' -f4 | LC_ALL=C sort | tr '\n' ' ')
 [[ $found == "$(tr ' ' '\n' <<<"${specs% }" | LC_ALL=C sort | tr '\n' ' ')" ]] || fail "the lock replaces $found"
 rows 0 '' 'after a check'
@@ -114,7 +114,7 @@ symbols leanfran/libleanfran.a >"$scratch/symbols"
 symbols leanfran/libleanfran_spec.a >"$scratch/spec_symbols"
 test -z "$(uniq -d "$scratch/symbols")"
 grep -Ev '^leanfran_(bridge|public)_' "$scratch/symbols" | diff "$scratch/spec_symbols" - || fail 'the symbols of the two libraries differ'
-test "$(grep -c '^leanfran_bridge_' "$scratch/symbols")" == 20
+test "$(grep -c '^leanfran_bridge_' "$scratch/symbols")" == 23
 
 build refs clang ''
 run 0 "$scratch/program"
@@ -154,7 +154,7 @@ run 0 cc -O2 -DMOVED -rdynamic -Ileanfran -Isrc "$scratch/load.c" src/*.c -L"$li
 run 0 "$scratch/program" "$shared"
 grep -Fxq 12100 "$scratch/out" || fail 'the library that a program loads does not call the functions'
 
-tested='other.scale rich.sum_to rich.half rich.first_or rich.first_or8 rich.length_of rich.level_of rich.weight rich.wide rich.pick_shape rich.decay rich.negative rich.mid rich.ten rich.plus_three rich.plus_five rich.ignores'
+tested='other.scale rich.sum_to rich.half rich.first_or rich.first_or8 rich.length_of rich.level_of rich.weight rich.wide rich.pick_shape rich.decay rich.negative rich.mid rich.ten rich.plus_three rich.plus_five rich.ignores rich.small rich.size_up'
 for cc in "${compilers[@]}"; do
     model_test 0 "$cc" ''
     for name in $tested; do

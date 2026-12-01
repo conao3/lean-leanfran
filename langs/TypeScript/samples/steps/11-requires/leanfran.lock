@@ -13,7 +13,7 @@
         {
           "name": "src/mid.ts:spec",
           "source": "src/mid.ts",
-          "hash": "a60660c7b1cbae4fd6b9ebf99b298042d5eaef1698afd7a1a47c3d0fdd8c024a"
+          "hash": "3fbe08f710b401ce9e79e74345106b7fd95d3b3bf9b5055d29343d7cd581413c"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/mid.ts:midpoint",
           "source": "src/mid.ts",
-          "hash": "03af48a9c0605a9ce1c7c47b36b702673bd92d13c7af9d6126b5667e82387ee7",
+          "hash": "0f5826890d4c5d169f1671d9df17f60b537a71ec3d243cb9417253bb13ca18d3",
           "model": "LeanTsModel.mid.midpoint",
           "dependencies": [],
           "obligations": [

@@ -24,8 +24,7 @@ use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 use syntax::{file_hash, normalize_path, LeanBlock};
 
-/// Version of the generated code: the `leanfran --lang rust --generator-version` this crate works with, and part of every
-/// cache key.
+/// Version of the generated code: the `leanfran --lang rust --generator-version` this crate works with.
 pub const GENERATOR_VERSION: &str = "7";
 
 /// The exit code of an error in the content of the crate.
@@ -334,13 +333,7 @@ impl Builder {
     /// The cache key of the model of a `#[leanfran::opaque]` function.
     pub fn opaque_key(&self, o: &model::OpaqueFn) -> String {
         let mut h = Sha256::new();
-        for part in [
-            &self.crate_name,
-            &o.file,
-            &o.unit,
-            "opaque",
-            GENERATOR_VERSION,
-        ] {
+        for part in [&self.crate_name, &o.file, &o.unit, "opaque"] {
             h.update(part.as_bytes());
             h.update([0]);
         }
@@ -427,7 +420,7 @@ impl Builder {
     }
 
     /// The cache key of every block: SHA-256 over the crate name, the file, the block name, the
-    /// imports, the source, the keys of the used blocks and [`GENERATOR_VERSION`].
+    /// imports, the source and the keys of the used blocks.
     pub fn block_keys(&self, blocks: &[Block]) -> Result<Vec<String>, Error> {
         cache_keys(&self.crate_name, blocks, &self.prefix)
     }
@@ -603,8 +596,6 @@ impl Keys<'_> {
             h.update(self.key(j, known, stack)?.as_bytes());
             h.update([1]);
         }
-        h.update([0, 0]);
-        h.update(GENERATOR_VERSION.as_bytes());
         stack.pop();
         let k = hex(h);
         known[i] = Some(k.clone());

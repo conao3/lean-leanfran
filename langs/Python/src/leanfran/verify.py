@@ -16,22 +16,29 @@ import typing
 REGISTRY = []
 
 
+def label_problem(label):
+    if label in ("refines", "returns_nat"):
+        return f"the ensures label {label!r} is reserved"
+    if not isinstance(label, str) or not re.fullmatch("[a-z][a-z0-9_]*", label):
+        return f"the ensures label {label!r} does not match [a-z][a-z0-9_]*"
+    return None
+
+
 class ModelSpec:
     def __init__(self, fn, refines, requires, ensures):
         self.fn = fn
         self.refines = refines
         self.requires = requires
-        if ensures is None:
-            self.ensures = {}
-        elif isinstance(ensures, dict):
-            self.ensures = dict(ensures)
-        else:
-            self.ensures = {"ensures": ensures}
-        for label in self.ensures:
-            if label in ("refines", "returns_nat"):
-                raise ValueError(f"the ensures label {label!r} is reserved")
-            if not isinstance(label, str) or not re.fullmatch("[a-z][a-z0-9_]*", label):
-                raise ValueError(f"the ensures label {label!r} does not match [a-z][a-z0-9_]*")
+        self.ensures = {}
+        # What is wrong with the arguments of the decorator.
+        self.problem = None
+        marks = ensures if isinstance(ensures, dict) else {"ensures": ensures} if ensures is not None else {}
+        for label, mark in marks.items():
+            problem = label_problem(label)
+            if problem is None:
+                self.ensures[label] = mark
+            elif self.problem is None:
+                self.problem = problem
 
     @property
     def qualname(self):
@@ -175,6 +182,8 @@ def check_model(fn, max_examples=None, seed=None):
     max_examples = _setting(max_examples, "max_examples", "LEANFRAN_RUNS", 200, 1, MAX_RUNS)
     seed = _setting(seed, "seed", "LEANFRAN_SEED", 1, 0, MAX_SEED)
     spec = fn.__lean_model__
+    if spec.problem is not None:
+        raise ValueError(f"{spec.qualname}: {spec.problem}")
     hints = typing.get_type_hints(fn, include_extras=True)
     params = list(inspect.signature(fn).parameters)
     arguments = st.tuples(*(strategy(hints[p]) for p in params))

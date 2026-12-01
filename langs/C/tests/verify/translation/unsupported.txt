@@ -5,7 +5,7 @@ static_local 21:20 'static' local variable 'n'
 io 25:27 call to 'puts', which has no definition in this file
 jump 28:5 goto
 fact 33:9 recursion
-uses_fact 35:39 call to unextracted function 'fact'
+uses_fact 35:39 calls fact, which is unextracted
 variadic 37:9 variadic function
 with_union 39:33 unsupported type 'union number'
 function_pointer 41:9 function pointer type
@@ -23,7 +23,7 @@ literal 94:26 unsupported expression InitListExpr
 single 98:7 unsupported result type 'float'
 character 100:6 unsupported result type 'char'
 mutable_array 102:32 LF_ARRAY parameter 'xs' must point to const
-pass_array 105:12 call to unextracted function 'mutable_array'
+pass_array 105:12 calls mutable_array, which is unextracted
 address 115:12 call to 'out_value', which returns lf_status, inside an expression
 odd 120:9 recursion
 even 122:9 recursion
@@ -56,14 +56,14 @@ range_label 298:5 case range
 not_label 307:10 case label that is not an integer constant
 weak_function 314:31 attribute 'Weak' of 'weak_function'
 inline_function 316:16 inline definition, which a call need not use
-calls_inline 318:42 call to unextracted function 'inline_function'
+calls_inline 318:42 calls inline_function, which is unextracted
 overloaded 320:39 attribute 'Overloadable' of 'overloaded'
 renamed 324:9 attribute 'AsmLabel' of 'renamed'
 no_return 326:35 function type 'int32_t (int32_t) __attribute__((noreturn))'
 clean 328:28 pointer parameter 'p'
 cleanup 331:30 attribute 'Cleanup' of 'b'
 abs 335:9 the compiler may replace 'abs' by its function of the same name
-calls_abs 337:39 call to unextracted function 'abs'
+calls_abs 337:39 calls abs, which is unextracted
 toascii 339:9 the compiler may replace 'toascii' by its function of the same name
 calls_no_prototype 343:48 call to 'no_prototype' without a prototype
 huge_constant 347:39 decimal constant 9223372036854775808, which no signed integer type holds

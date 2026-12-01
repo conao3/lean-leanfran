@@ -1,0 +1,118 @@
+# A new project with one Lean block, in the current directory, for the test scripts that source this file with $root and
+# $lang: `write <Lean>` writes the block $block into $file, and `call <n>` prints `twice 3` and runs `unwritten n`.
+
+# depend <package>: the project uses a copy of the package langs/<language>.
+depend() {
+    case $lang in
+        rust)
+            printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nleanfran = { path = "%s/crates/leanfran", default-features = false }\n\n[build-dependencies]\nleanfran-build = { path = "%s/crates/leanfran-build" }\n' \
+                "$1" "$1" >Cargo.toml
+            ;;
+        python) export PYTHONPATH="$1/src:src" ;;
+        typescript)
+            mkdir -p node_modules
+            rm -f node_modules/leanfran
+            ln -s "$1" node_modules/leanfran
+            ;;
+        clojure) printf '{:paths ["src"] :deps {io.github.conao3/leanfran {:local/root "%s"}}}\n' "$1" >deps.edn ;;
+        php)
+            mkdir -p vendor/conao3
+            rm -f vendor/conao3/leanfran vendor/autoload.php
+            ln -s "$1" vendor/conao3/leanfran
+            ln -s "$1/vendor/autoload.php" vendor/autoload.php
+            ;;
+        go)
+            printf 'module example.com/facts\n\ngo 1.26\n\nrequire github.com/conao3/leanfran-go v0.15.0\n\nreplace github.com/conao3/leanfran-go => %s\n\ntool github.com/conao3/leanfran-go/cmd/leanfran-go\n' \
+                "$1" >go.mod
+            ;;
+    esac
+}
+
+printf '[embed.%s]\n' "$lang" >leanfran.toml
+case $lang in
+    rust)
+        (cd "$root/langs/Rust" && cargo build -q -p cargo-leanfran)
+        export PATH="$root/langs/Rust/target/debug:$PATH"
+        depend "$root/langs/Rust"
+        printf 'fn main() {\n    leanfran_build::Builder::new().compile().unwrap();\n}\n' >build.rs
+        mkdir src
+        printf 'mod facts;\n\nfn main() {\n    println!("{}", facts::facts::twice(3));\n    let n = std::env::args().nth(1).unwrap().parse().unwrap();\n    facts::facts::unwritten(n);\n}\n' >src/main.rs
+        file=src/facts.rs block=app::facts::facts
+        before=$'leanfran::lean! {\n    pub mod facts;\n    r#"' after=$'\n"#\n}'
+        ;;
+    python)
+        printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
+        mkdir -p src/app
+        touch src/app/__init__.py
+        printf 'paths = ["src/app"]\n' >>leanfran.toml
+        file=src/app/facts.py block=app.facts:facts
+        before=$'from leanfran import lean\n\nfacts = lean(\n    "facts",\n    """' after=$'\n""",\n)'
+        depend "$root/langs/Python"
+        run=(uv run --no-sync --project "$root/langs/Python")
+        ;;
+    typescript)
+        printf '{"name": "app", "type": "module", "dependencies": {"leanfran": "*"}}\n' >package.json
+        mkdir src
+        depend "$root/langs/TypeScript"
+        file=src/facts.ts block=src/facts.ts:facts
+        before=$'import { lean, type LeanBlock } from "leanfran"\n\nexport const block: LeanBlock = lean(\n  "facts",\n  String.raw`' after=$'\n`,\n)'
+        ;;
+    clojure)
+        depend "$root/langs/Clojure"
+        mkdir -p src/app
+        file=src/app/facts.clj block=app.facts/facts
+        before=$'(ns app.facts\n  (:require [leanfran.core :as lean]))\n\n(lean/deflean facts\n  "' after=$'")'
+        ;;
+    php)
+        printf '{"name": "app/app", "autoload": {"psr-4": {"App\\\\": "src/"}}}\n' >composer.json
+        mkdir src
+        depend "$root/langs/PHP"
+        file=src/Facts.php block='App\Facts'
+        before=$'<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nuse Conao3\\Leanfran\\Lean;\n\n#[Lean(<<<\'LEAN\'' after=$'\nLEAN)]\nfinal class Facts\n{\n    use Facts\\Functions;\n}'
+        ;;
+    go)
+        depend "$root/langs/Go"
+        file=facts.go block=example.com/facts
+        before=$'package facts\n\nimport "github.com/conao3/leanfran-go"\n\nvar _ = leanfran.Lean(`' after=$'\n`)'
+        ;;
+    c)
+        mkdir src
+        printf 'sources = ["src/**/*.c"]\n' >>leanfran.toml
+        file=src/facts.c block=facts
+        before='/* leanfran:lean facts' after=$'\n*/'
+        ;;
+    *)
+        echo "$usage" >&2
+        exit 252
+        ;;
+esac
+
+write() {
+    { printf '%s\n' "$before"; printf '%s' "$1"; printf '%s\n' "$after"; } >"$file"
+}
+
+call() {
+    case $lang in
+        rust) CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/target" cargo run -q -- "$1" ;;
+        python) "${run[@]}" python -c "from app.facts import facts; print(facts.twice(3)); facts.unwritten($1)" ;;
+        typescript) node --input-type=module -e "import * as facts from './src/_lean/facts.ts'; import './src/facts.ts'; console.log(facts.twice(3)); facts.unwritten($1)" ;;
+        clojure) clojure -M -e "(require 'app.facts) (println (app.facts/twice 3)) (app.facts/unwritten $1)" ;;
+        php)
+            php -r "require 'vendor/autoload.php'; foreach (glob('src/Facts/{,Internal/}*.php', GLOB_BRACE) as \$f) require \$f;
+                require 'src/Facts.php'; echo App\\Facts::twice(3), PHP_EOL; App\\Facts::unwritten($1);"
+            ;;
+        go)
+            mkdir -p cmd
+            printf 'package main\n\nimport (\n\t"fmt"\n\n\t"example.com/facts"\n)\n\nfunc main() {\n\tfmt.Println(facts.Twice(3))\n\tfacts.Unwritten(%s)\n}\n' "$1" >cmd/main.go
+            go run ./cmd
+            ;;
+        c)
+            printf '#include "facts.h"\n#include <stdio.h>\n\nint main(void) {\n    uint32_t r;\n    lf_error e = {0};\n    if (leanfran_init(&e) != LF_OK || facts_twice(3, &r, &e) != LF_OK) return 2;\n    printf("%%u\\n", r);\n    fflush(stdout);\n    return facts_unwritten(%s, &r, &e) != LF_OK;\n}\n' "$1" >main.c
+            out=$(find . -name leanfran.pc -exec dirname {} \; | head -1)
+            printf 'include %s/leanfran.mk\nbuild:\n\t@true\n' "$out" >build.mk
+            make -s -f build.mk build || return
+            eval 'cc -std=c11 main.c -o main '"$(PKG_CONFIG_PATH=$out pkg-config --cflags --libs leanfran)"
+            ./main
+            ;;
+    esac
+}

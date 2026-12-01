@@ -13,7 +13,7 @@
         {
           "name": "src/sums.ts:spec",
           "source": "src/sums.ts",
-          "hash": "4e863b691754d68dad56f60e4ec6dbcc3a286c1f29864fe3f32b6d6d69ed1a18"
+          "hash": "856dcd708040925b795c4713ddb01d4763ad11fce7fa95d3dc05d2cfe7ca6b06"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/sums.ts:sumAbs",
           "source": "src/sums.ts",
-          "hash": "fec4eeada254a62d1e643f8b60a4a194338ff8f80784b4bfb292bc017f859b53",
+          "hash": "e2a8f1841b5971649a73f6c1ff6d13d68e74af9b5926b41eb5ad04d43f8f358d",
           "model": "LeanTsModel.sums.sumAbs",
           "dependencies": [],
           "obligations": [
@@ -38,7 +38,7 @@
         {
           "id": "src/sums.ts:sumOdd",
           "source": "src/sums.ts",
-          "hash": "043a8e70e360d8e96e3bc8cad101d8886c0c943e52f4eadcef1674eeea981fe2",
+          "hash": "d81eb761dfaf25965c5b4bc01b1661769cc7577ca73958462e00c34672e1aff5",
           "model": "LeanTsModel.sums.sumOdd",
           "dependencies": [],
           "obligations": [

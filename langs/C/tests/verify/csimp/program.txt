@@ -28,3 +28,4 @@ price = 250, pricePlus = 500
 scale = 305, scaleTwice = 5
 useHidden = 305, ten = 10, useLowBits = 7, useOptOr = 3
 plusThree = 4, plusFive = 6, ignores = 7
+small = 4, spotX = 2, sizeUp = 9, useWrapOf = 7, useHiddenUp = 4, useOwnX = 2

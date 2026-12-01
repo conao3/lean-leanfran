@@ -13,12 +13,12 @@
         {
           "name": "src/sort.ts:spec",
           "source": "src/sort.ts",
-          "hash": "3076a0a8938c07938e10332353ab420a20b95838710da6b77775f55f7a15b837"
+          "hash": "b81045c6f3ccaa3efaaca608c72f241e0877a3f1616029e10f252b1a6a4c2ddb"
         },
         {
           "name": "src/sum.ts:sums",
           "source": "src/sum.ts",
-          "hash": "3369745e3ae45c48869b729f65d7f73a0ba6f749c7afe867a4d5d74d6de767b1"
+          "hash": "204f7227c3ce74163cf35365244e66ab104b81df697bdf4ccf49b3180ea529ab"
         }
       ],
       "theorems": [],
@@ -26,7 +26,7 @@
         {
           "id": "src/sort.ts:insertSorted",
           "source": "src/sort.ts",
-          "hash": "cd2ba2425d92a7c19a182b278e4b2320df7339c3db6d23ec05e362701a6dc336",
+          "hash": "9fc39b28334bd52bbf5045080c1c796645c287fe48d9b7bfdde32f443537999c",
           "model": "LeanTsModel.sort.insertSorted",
           "dependencies": [],
           "obligations": [
@@ -50,7 +50,7 @@
         {
           "id": "src/sum.ts:sumTo",
           "source": "src/sum.ts",
-          "hash": "f74dca3e2000119f383424563fa2f836da1951855adea0a7599a4c2b76c359dc",
+          "hash": "17b5d1003ff45b3a4ff53fe419af4342140317f9dc440c4b08e72c1b51422c5a",
           "model": "LeanTsModel.sum.sumTo",
           "dependencies": [],
           "obligations": [

@@ -193,4 +193,25 @@ theorem low_bits.proof.refines : low_bits.obligation.refines := by
 
 theorem opt_or.proof.refines : opt_or.obligation.refines := fun _ => rfl
 
+theorem wrap_of.proof.refines : wrap_of.obligation.refines := fun _ => rfl
+
+theorem small.proof.refines : small.obligation.refines := fun _ => rfl
+
+theorem spot_x.proof.refines : spot_x.obligation.refines := fun _ => rfl
+
+theorem size_up.proof.refines : size_up.obligation.refines := by
+  intro n
+  have small : n.toNat < 2 ^ System.Platform.numBits := n.toNat_lt_two_pow_numBits
+  have : n.toNat < 2 ^ 64 := by
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] at small <;> omega
+  have same : max ((n.toNat : Int) % 18446744073709551616) 0 % 18446744073709551616 = n.toNat := by omega
+  apply USize.toNat_inj.mp
+  simp [size_up, sizeUp, C.cast, C.IntType.ofInt, C.IntType.toInt, USize.ofInt, UInt64.ofInt]
+  rw [same, Int.emod_eq_of_lt (by omega) (by exact_mod_cast small)]
+  simp [Nat.mod_eq_of_lt small]
+
+theorem hidden_up.proof.refines : hidden_up.obligation.refines := fun _ => rfl
+
+theorem own_x.proof.refines : own_x.obligation.refines := fun _ => rfl
+
 end LeanCModel.rich

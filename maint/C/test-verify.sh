@@ -69,7 +69,7 @@ expect_state clamp refines proved
 expect_state sorry_case refines sorry
 run 1 check
 expect_state proved refines failed
-expect_state clamp refines failed
+expect_state clamp refines proved
 grep -Eq '^lean/Proofs/States\.lean:[0-9]+:[0-9]+: error: ' "$scratch/err"
 cp "$scratch/states.c" "$source"
 
@@ -90,7 +90,7 @@ sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "requires=no
     "$scratch/states.c" >"$source"
 run 1 check
 expect_state clamp refines unextracted
-grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: could not elaborate the translated definition or its obligations' \
+grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: Lean rejects the translation: ' \
     "$scratch/err"
 expect_state missing_case refines missing
 sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "spec=missing"/' \
@@ -285,7 +285,7 @@ for model in 'shop.line_total' 'shop.point_sum' 'shop.size_weight' 'shop.parcel_
     expect_model "$model [refines]" stale
 done
 grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
-grep -Eq '/src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
+grep -Eq '^src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
 run 254 check
 grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
 cmp "$scratch/records.lock" "$app/leanfran.lock"
