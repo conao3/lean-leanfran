@@ -131,7 +131,7 @@
     (cond
       (= :failed state) (assoc (spec-failed "requires" accepted?) :args args)
       (not accepted?) :rejected
-      :else (let [[_ actual :as result] (attempt #(doto (call args) hash))]
+      :else (let [[_ actual :as result] (attempt #(let [x (call args) _ (hash x)] x))]
               (some-> (compared test args result) (assoc :args args :actual actual))))))
 
 

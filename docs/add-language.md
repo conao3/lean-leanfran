@@ -40,12 +40,15 @@ errors to the host source, generates and installs the files, and writes
   without one) and the `[[require]]` tables as `require`, reads the project's sources and
   prints the blocks, their source positions and hashes, and the functions to verify as one
   JSON object. A block whose Lean imports the translation of a function has
-  `"needs_models": true`. `translate` also receives that result as `scan`
+  `"needs_models": true`, and may list the ids of the functions that it needs as `"functions"`:
+  the block is stale when one of them changes, or any function without the list. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
   functions. `sync` builds, generates and installs the blocks without `needs_models` first,
   then runs `translate` and does the same with the others and with the blocks that use them;
   `blocks` has only the blocks of the first stage, and the lakefile must build them without
-  the modules of the second stage. `check` then judges the theorems of every block with
+  the modules of the second stage. A `sync` that the language starts while it compiles or loads the project, with
+  `LEANFRAN_AUTO_SYNC=1`, gets `LEANFRAN_SYNC_MODELS=0` when `translate` would start that again: it ends after the first
+  stage and leaves the others stale. `check` then judges the theorems of every block with
   `theorems check`: the workspace must not turn warnings into errors, since a `sorry` of a block is a
   warning of `sync`, and the runtime must define `lean_sorry`. Both run in the project root, write no files, compare
   `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION` and `LEANFRAN_LEAN_VERSION` with the

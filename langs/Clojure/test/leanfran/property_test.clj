@@ -184,7 +184,7 @@
              (failure #'only-requires)))
     (with-redefs [negated (fn [_] (assert false))]
       (t/is (= "expected: true, got: failed: java.lang.AssertionError: Assert failed: false" (last (failure #'negated)))))
-    (with-redefs [half-wrong (fn [_] (map inc 1))]
+    (with-redefs [half-wrong (fn [x] (map inc x))]
       (t/is (str/starts-with? (last (failure #'half-wrong)) "expected: 1, got: failed: java.lang.IllegalArgumentException: ")))))
 
 

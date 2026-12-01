@@ -10,7 +10,6 @@
   about."
   (:refer-clojure :exclude [defn loop letfn])
   (:require
-    [clojure.string :as str]
     [clojure.test]
     [clojure.test.check :as tc]
     [clojure.test.check.generators :as gen]

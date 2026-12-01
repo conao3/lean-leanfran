@@ -2,3 +2,4 @@ true
 false
 false
 check true
+check-translation true

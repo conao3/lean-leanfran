@@ -6,8 +6,19 @@
     [leanfran.typed :as lt]))
 
 
+(deflean spec
+  (def member
+    [x Int xs (List Int)] Bool
+    (.contains xs x))
+
+  (def ascending
+    [_x Int xs (List Int)] Bool
+    (decide (.Pairwise xs (fn [a b] (<= a b))))))
+
+
 (lt/defn sorted-member?
   "Whether `x` is in `xs`, assuming `xs` is sorted in ascending order."
+  {:refines member :requires ascending}
   [x Int xs (List Int)]
   Bool
   (if-let [y (first xs)]
@@ -16,17 +27,3 @@
       (< x y) false
       :else (sorted-member? x (rest xs)))
     false))
-
-
-(deflean proofs
-  (clojure sorted-member?)
-
-  (theorem sorted-member-eq [x Int xs (List Int) h (.Pairwise xs (fn [a b] (<= a b)))]
-           (= (sorted-member? x xs) (.contains xs x))
-           (by (induction xs)
-               (case nil [] (simp [sorted-member?]))
-               (case cons [y t ih]
-                     (rw [List.pairwise_cons] at h)
-                     (rw [sorted-member?])
-                     simp
-                     "by_cases hxy : x = y <;> by_cases hlt : x < y <;> simp_all <;> grind"))))

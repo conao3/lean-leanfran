@@ -196,7 +196,8 @@ In each project:
 | Rust | `[package.metadata.leanfran] require` of `Cargo.toml`, `LEANFRAN_REQUIRE` | `[check] require = "proved"`. `LEANFRAN_REQUIRE` has no effect |
 | Clojure | `deflean` generates the code when it expands, in `.leanfran/cache/` | `leanfran --lang clojure sync` generates the code in `_lean/` next to the namespace, and `deflean` reads it. Commit the code, and delete `cache/`, `out/` and the Lake files directly in `.leanfran/` |
 | Clojure | No settings of `deflean` | `paths` in `[embed.clojure]`, and `[[require]]` |
-| Clojure | `leanfran.typed/check` translates the function when it runs | It runs the model that `sync` generated, for the functions that a block names in `(clojure f ...)`. `:at` metadata of the function lists the types of `:at` |
+| Clojure | `leanfran.typed/check` compares a function with its model | `leanfran.typed/check-translation`, which runs the model that `sync` generated, for the functions with marks and those that a block names in `(clojure f ...)`. `:at` metadata of the function lists the types of `:at`. `leanfran.typed/check` compares a function with the specifications of its marks `:refines`, `:requires` and `:ensures` |
+| Clojure | The option `:throws` of `check` | Removed. A function that throws fails `check`, and passes `check-translation` |
 | `[[generate]]` | `out-dir` | `output-dir` |
 
 Settings left in an old place of TypeScript, PHP, Go, C or Rust exit with 254 and a message that names the new table.

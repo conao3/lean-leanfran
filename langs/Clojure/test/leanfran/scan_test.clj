@@ -123,6 +123,7 @@
 (t/deftest blocks-with-functions-import-their-models
   (let [{:strs [blocks functions proof_inputs]} (scanned functions-sources)
         [_ late check check-c] blocks]
+    (t/is (= [[] ["a.b/f" "a.b/g" "a.c/d"] ["a.b/f" "a.b/g"] ["a.c/d"]] (map #(get % "functions") blocks)))
     (t/is (= ["a.b/own" "a.b/late" "a.b/leanfran.typed" "a.c/leanfran.typed"] (map #(get % "name") blocks)))
     (t/is (= [false true true true] (map #(get % "needs_models") blocks)))
     (t/is (= {"prelude" (str "import Clj\nimport LeanCljModel.A.B.b_late\nimport LeanCljEmbed.A.B.Own\nnamespace LeanCljEmbed.A.B.Late\n\n"
@@ -139,8 +140,7 @@
     (t/is (= {"file" "src/a/c/_lean/leanfran.typed.clj"} (get check-c "output")))
     (t/is (= ["a.b/f" "a.b/g" "a.c/d"] (map #(get % "id") functions)))
     (t/is (= {"file" "src/a/b.clj" "line" 3 "column" 1} (get (second functions) "origin")))
-    (t/is (re-matches #"[0-9a-f]{64}" proof_inputs))
-    (t/is (= "" (get (scanned {"src/a/c.clj" (functions-sources "src/a/c.clj")}) "proof_inputs")))))
+    (t/is (= "" proof_inputs))))
 
 
 (t/deftest the-hash-of-a-function-is-that-of-what-its-model-needs
@@ -154,11 +154,45 @@
     (t/is (= before (hashes "src/a/b.clj" "" "")))
     (t/is (= [] (changed "src/a/b.clj" "\"f.\"" "\"Another text.\" ; a comment\n ")))
     (t/is (= ["a.b/f"] (changed "src/a/b.clj" "(g n)" "(g n 1)")))
-    (t/is (= ["a.b/g"] (changed "src/a/b.clj" "#(+ % n)" "#(+ n %)")))
-    (t/is (= ["a.c/d"] (changed "src/a/c.clj" "Nat n" "Nat (inc n)")))
+    (t/is (= ["a.b/f" "a.b/g"] (changed "src/a/b.clj" "#(+ % n)" "#(+ n %)")))
+    (t/is (= ["a.b/f" "a.b/g" "a.c/d"] (changed "src/a/c.clj" "Nat n" "Nat (inc n)")))
+    (t/is (= ["a.b/f" "a.b/g" "a.c/d"] (changed "src/a/b.clj" "Nat 1" "Nat 2")))
     (t/is (= ["a.b/f"] (changed "src/a/macros.clj" "~x ~x" "~x 1")))
     (t/is (= [] (changed "src/a/macros.clj" "other 1" "other 2")))
     (t/is (= [] (changed "src/a/b.clj" "unused [n Nat] Nat n" "unused [n Nat] Nat (inc n)")))))
+
+
+(def ^:private marked-sources
+  {"src/a/b.clj" (str "(ns a.b (:require [leanfran.core :as lean] [leanfran.typed :as lt] [a.c :as c]))\n"
+                      "(lt/defn f \"f.\" {:refines c/spec :requires pre :ensures {b c/post a post2}} [n Nat] Nat n)\n"
+                      "(lt/defn ^{:refines pre} g [n Nat] Nat (f n))\n"
+                      "(lt/defn bad {:ensures {Bad post2}} [n Nat] Nat n)\n"
+                      "(lt/defn takes {:refines c/spec2} [p Pair] Nat (:a p))\n"
+                      "(lean/deflean own (def pre [n Nat] Bool true))\n"
+                      "(lean/deflean unused (def other [] Nat 1))\n")
+   "src/a/c.clj" (str "(ns a.c (:require [leanfran.core :as lean]))\n"
+                      "(lean/deflean base (def k [] Nat 1) (structure Pair [a Nat]))\n"
+                      "(lean/deflean specs {:uses [base]} (def spec [n Nat] Nat (+ n k)))\n")
+   "src/a/b/_lean/own.clj" "(clojure.core/defn ^{:lean/name \"LeanCljEmbed.A.B.Own.pre\" :lean/module \"LeanCljEmbed.A.B.Own\"} pre\n [a0])"
+   "src/a/b/_lean/unused.clj" "(clojure.core/defn ^{:lean/name \"LeanCljEmbed.A.B.Unused.other\" :lean/module \"LeanCljEmbed.A.B.Unused\"} other\n [])"
+   "src/a/c/_lean/specs.clj" "(clojure.core/defn ^{:lean/name \"LeanCljEmbed.A.C.Specs.spec\" :lean/module \"LeanCljEmbed.A.C.Specs\"} spec\n [a0])"})
+
+
+(t/deftest functions-with-marks
+  (let [by-id (fn [sources] (into {} (map (juxt #(get % "id") identity)) (get (scanned sources) "functions")))
+        before (by-id marked-sources)
+        changed (fn [path a b]
+                  (let [after (by-id (update marked-sources path str/replace a b))]
+                    (sort (filter #(not= (get-in before [% "hash"]) (get-in after [% "hash"])) (keys before)))))]
+    (t/is (= {"a.b/f" ["refines" "b" "a"] "a.b/g" ["refines"] "a.b/bad" ["model"] "a.b/takes" ["refines"]}
+             (update-vals before #(get % "labels"))))
+    (t/is (= [] (changed "src/a/b.clj" "\"f.\"" "\"Another text.\"")))
+    (t/is (= ["a.b/f" "a.b/g"] (changed "src/a/b.clj" ":requires pre" ":requires post2")))
+    (t/is (= ["a.b/g"] (changed "src/a/b.clj" "^{:refines pre}" "^{:refines other}")))
+    (t/is (= ["a.b/f" "a.b/g"] (changed "src/a/b.clj" "Bool true" "Bool false")))
+    (t/is (= [] (changed "src/a/b.clj" "Nat 1" "Nat 2")))
+    (t/is (= ["a.b/f" "a.b/g"] (changed "src/a/c.clj" "(+ n k)" "(+ k n)")))
+    (t/is (= ["a.b/f" "a.b/g" "a.b/takes"] (changed "src/a/c.clj" "Nat 1" "Nat 2")))))
 
 
 (defn- located
