@@ -1,9 +1,11 @@
 import Lean
+import Leanfran.Csimp
 import Leanfran.Names
 import LeanPhp.RuntimeExterns
 
 open Lean Lean.IR
 open Leanfran (csimpTarget)
+open Leanfran.Csimp (calls reaches specDecls specName substDecl)
 
 namespace LeanPhp
 
@@ -45,22 +47,28 @@ partial def bodyVars (b : FnBody) (acc : Std.HashMap Nat IRType) : Std.HashMap N
   | .ret _ | .jmp .. | .unreachable => acc
   | b => bodyVars b.body acc
 
-partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
-  match b with
-  | .vdecl _ _ e k =>
-    let acc := match e with
-      | .fap c _ | .pap c _ => acc.push c
-      | _ => acc
-    bodyCallees k acc
-  | .jdecl _ _ v k => bodyCallees k (bodyCallees v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => bodyCallees a.body acc) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyCallees b.body acc
-
 def externSymbol (env : Environment) (c : Name) : Option String :=
   getExternNameFor env `c c
 
-def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name) : Except String (Array Decl) := do
+/-- A spec whose calls the generated code replaces by calls of a PHP function: the parameters and the
+    result are the descriptors of the function. -/
+structure Bridge where
+  spec : Name
+  target : Name
+  function : String
+  params : Array String
+  result : String
+
+/-- The function that compiled code runs for `name`: the target of a `@[csimp]` lemma `@name = @target`
+    in an imported module (the module of `name` first) that is not a PHP function, or `name` itself. -/
+def leanTarget (env : Environment) (name : Name) : Name :=
+  let target := csimpTarget env name
+  if (Leanfran.Csimp.target? env "php" target).isSome then name else target
+
+/-- The functions that `roots` reach after the replacements `subst`, whose targets have the parameters of their specs. -/
+def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name)
+    (subst : Std.HashMap Name Name := {}) : Except String (Array Decl) := do
+  let specs := subst.fold (fun m spec target => m.insert target spec) ({} : Std.HashMap Name Name)
   let mut seen : Std.HashSet Name := {}
   let mut out : Array Decl := #[]
   let mut stack := roots.reverse
@@ -70,18 +78,20 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
     if seen.contains n then continue
     seen := seen.insert n
     let some d := findEnvDecl env n | throw s!"no IR for {n} (is it noncomputable?)"
+    if let some spec := specs[n]? then
+      if let (.extern f _ _ data, some s) := (d, findEnvDecl env spec) then
+        out := out.push (.extern f s.params s.resultType data)
+        continue
+    let d := substDecl subst d
     out := out.push d
     if let .extern f .. := d then
       if let some t := (externSymbol env f).bind (exports[·]?) then
         unless seen.contains t do stack := stack.push t
     if let .fdecl _ _ _ b _ := d then
-      for c in (bodyCallees b #[]).reverse do
+      for c in (calls b).reverse do
         unless seen.contains c do stack := stack.push c
   return out
 
-/-- The function compiled code runs for `name`: the target of a `@[csimp]`
-    lemma `@name = @target` in an imported module (the module of `name` first), or `name`
-    itself. -/
 def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
 def varName (x : VarId) : String := s!"$x_{x.idx}"
@@ -366,13 +376,31 @@ def declarationHeader (method : String) (ps : Array Param) (ty : IRType) (isPubl
   let access := if isPublic then "public" else "private"
   s!"    {access} static function {method}({args}): {phpType ty}\n    \{\n"
 
-def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (methods : Std.HashMap Name String)
+def scalarCast (ty : IRType) (expr : String) : String :=
+  match phpType ty with
+  | "int" => s!"L\\requireRuntimeInt({expr})"
+  | "float" => s!"L\\requireRuntimeFloat({expr})"
+  | _ => expr
+
+def emitBridge (methods : Std.HashMap Name String) (bridge : Bridge) (ps : Array Param) (ty : IRType) : String :=
+  let args := (ps.zip bridge.params).map fun (p, desc) => s!"[{desc}, {varName p.x}]"
+  let owned := ps.filter fun p => !p.borrow && p.ty.isPossibleRef
+  declarationHeader methods[bridge.target]! ps ty ++
+    s!"        $result = \\Conao3\\Leanfran\\Embed\\Bridge::call({quoteBytes bridge.function}, [{joinArgs args}], {bridge.result});\n" ++
+    "        if ($result === null) {\n" ++
+    s!"            return {methodRef methods (specName bridge.spec)}({joinArgs (ps.map (varName ·.x))});\n" ++
+    "        }\n" ++
+    String.join (owned.toList.map fun p => s!"        L\\lean_dec({varName p.x});\n") ++
+    s!"        return {scalarCast ty "$result"};\n    }\n"
+
+def emitDecl (env : Environment) (bridges : Std.HashMap Name Bridge) (decls : Std.HashMap Name Decl) (methods : Std.HashMap Name String)
     (exports : Std.HashMap String Name) (directExterns : Std.HashMap Name String)
     (edges : Std.HashMap Name TailEdges) (tailTargets cores : Std.HashSet Name)
     (initGlobals : Std.HashSet Name) (d : Decl) : Except String String := do
   let header := declarationHeader methods[d.name]! d.params d.resultType
   match d with
   | .extern f ps ty _ =>
+    if let some bridge := bridges[f]? then return emitBridge methods bridge ps ty
     let some sym := externSymbol env f | throw s!"extern without a C symbol: {f}"
     let live := ps.filter liveParam
     let mut callee := "L\\" ++ sym
@@ -487,17 +515,31 @@ structure Output where
   functions : Array (Name × String)
   externs : Array String
   methods : Std.HashMap Name String
+  /-- The functions that have a copy under `specName`. -/
+  specs : Std.HashSet Name := {}
 
-def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Option Name) : Except String Output := do
-  let targets := roots.map (csimpTarget env)
+/-- Emits the functions that `roots` reach, with the calls of `bridges`, and those that `specOnly` reach without them. -/
+def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Option Name)
+    (bridges : Array Bridge := #[]) (specOnly : Array Name := #[]) : Except String Output := do
+  let all := roots ++ specOnly
   let inits := if main?.isSome then initializers env mod else {}
   let exports := exportedFns env
-  let decls ← collect env exports (roots ++ targets ++ main?.toArray ++ inits.roots)
+  let subst : Std.HashMap Name Name := bridges.foldl (fun m b => m.insert b.spec b.target) {}
+  let starts := roots ++ roots.map (leanTarget env) ++ main?.toArray ++ inits.roots
+  let original ← collect env exports (all ++ all.map (leanTarget env) ++ main?.toArray ++ inits.roots ++ bridges.map (·.spec))
+  let specs := reaches original subst
+  let replaced ← if subst.isEmpty then pure original
+    else collect env exports (starts.map fun n => subst.getD n n) subst
+  let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
+  let copies := specDecls original specs
+  let decls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++ copies
+  let bridgeOf : Std.HashMap Name Bridge := bridges.foldl (fun m b => m.insert b.target b) {}
   let mut missing : Array String := #[]
   let mut externs : Std.HashSet String := {}
   let mut directExterns : Std.HashMap Name String := {}
   for d in decls do
     if let .extern f .. := d then
+      if bridgeOf.contains f then continue
       let some sym := externSymbol env f | throw s!"extern without a C symbol: {f}"
       unless exports.contains sym do
         externs := externs.insert sym
@@ -521,12 +563,13 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Opti
   for (f, calls) in edges.toList do
     if calls.apply || calls.direct.toList.any (fun c => c != f && tailTargets.contains c) then
       cores := cores.insert f
-  let mut items ← decls.mapM (emitDecl env declMap methods exports directExterns edges tailTargets cores inits.globals)
+  let mut items ← decls.mapM (emitDecl env bridgeOf declMap methods exports directExterns edges tailTargets cores inits.globals)
   if let some m := main? then
     items := items.push (← emitMain env methods inits declMap[m]!)
+  let copied : Std.HashSet Name := copies.foldl (fun s d => s.insert d.name) {}
   let functions := decls.filterMap fun
-    | .fdecl (f := f) .. => some (f, methods[f]!)
+    | .fdecl (f := f) .. => if copied.contains f then none else some (f, methods[f]!)
     | .extern .. => none
-  return { items := "\n".intercalate items.toList, functions, externs := externs.toArray.qsort (· < ·), methods }
+  return { items := "\n".intercalate items.toList, functions, externs := externs.toArray.qsort (· < ·), methods, specs }
 
 end LeanPhp

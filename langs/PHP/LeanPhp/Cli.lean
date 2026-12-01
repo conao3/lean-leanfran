@@ -175,14 +175,17 @@ def emitPublic (job : Job Data) (dir : System.FilePath) (ns : String) (roots : A
   let typeModules := job.typeModules.map fun t => (t.ns, t.target)
   let cfg : MarshalCfg := { strip := job.namespace?.getD job.module, typeModules, models, shared }
   let types := if job.roots.isEmpty then moduleTypes env job.module else #[]
-  let (pub, env) ← inspectPublic env cfg types roots facade
+  let (pub, env) ← inspectPublic env cfg types roots ns facade
   if let some clash := pub.skipped.find? (·.reason.startsWith collisionLabel) then
     return failed clash.reason
-  let targets := pub.functions.map (·.target.name) ++ pub.state.deciders
-  let out ← match generate env job.module targets none with
+  let render : RenderCfg := { ns, internal, state := pub.state, env }
+  let bridges := pub.replaced.map (bridge render)
+  let out ← match generate env job.module (pub.functions.map (·.target.name)) none bridges pub.state.deciders with
     | .ok out => pure out
     | .error e => return failed e
-  let render : RenderCfg := { ns, internal, state := pub.state, methods := out.methods, env }
+  let render := { render with
+    methods := out.methods, specs := out.specs
+    bridges := bridges.foldl (fun m b => m.insert b.spec b.target) {} }
   let types ← match pub.state.types.mapM (emitType render) with
     | .ok types => pure types
     | .error e => return failed e
@@ -190,12 +193,16 @@ def emitPublic (job : Job Data) (dir : System.FilePath) (ns : String) (roots : A
   let descs := String.join (pub.state.types.toList.map (emitDescriptor render))
   let constructors := String.join (types.toList.map (·.2))
   let results := String.join (pub.functions.toList.map (emitResult render))
-  let methods := "\n".intercalate (pub.functions.toList.map (emitPublicFn render job.data.blockKey?))
+  let forwarders := (pub.replaced.filter fun r => r.host.isPrivate && r.host.function == s!"{ns}::{r.host.method}").map
+    (emitForwarder render)
+  let methods := "\n".intercalate ((pub.functions.map (emitPublicFn render job.data.blockKey?)) ++ forwarders).toList
+  let specs := String.join ((pub.functions.filter fun f => out.specs.contains f.target.name).toList.map fun f =>
+    "\n" ++ emitPublicFn render none f (spec := true))
   let facadeFile := (facade ++ ".php", publicHeader job.module ns ++
     s!"{kind.declaration} {facade}\n\{\n{methods}}\n")
   let internalPath := "Internal/" ++ cls.name ++ ".php"
   let paths := (typeFiles.map (·.1)).push facadeFile.1 |>.push internalPath
-  let internalFile := (internalPath, header job.module cls (filesLine paths) ++ out.items ++ descs ++ constructors ++ results ++ "}\n")
+  let internalFile := (internalPath, header job.module cls (filesLine paths) ++ out.items ++ descs ++ constructors ++ results ++ specs ++ "}\n")
   let files := typeFiles ++ #[facadeFile, internalFile]
   writePublic dir job.module files
   if let some group := job.typeGroup? then
