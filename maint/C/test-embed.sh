@@ -3,6 +3,7 @@ set -euo pipefail
 
 backend="$(cd "$(dirname "$0")/../../langs/C" && pwd)"
 compiler="$backend/../../.lake/build/bin/leanfran"
+export LEANFRAN_CLI="$compiler"
 mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/embed.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -258,7 +259,7 @@ done
 for file in leanfran.h leanfran_model_test.h leanfran_model_test.c; do
     first_line "/* $marker. DO NOT EDIT. */" "$native/generated/$file"
 done
-for file in leanfran.mk leanfran.pc leanfran-config.cmake; do
+for file in leanfran.mk leanfran-check.sh leanfran.pc leanfran-config.cmake; do
     first_line "# $marker. DO NOT EDIT." "$native/generated/$file"
 done
 cp -R "$native/generated" "$scratch/nested-generated"
