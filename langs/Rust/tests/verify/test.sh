@@ -256,7 +256,7 @@ grep -rq 'LeanRustCsimp_specs_bigger' "$d/.leanfran/rust/cache" || fail "no func
 # rustc rejects the arguments that the attributes pass to the specs, and accepts the generated code.
 if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a spec of other types compiles"; fi
 grep -q 'mismatched types' "$work/err" || fail "a spec of other types: $(cat "$work/err")"
-if grep -E '^ *--> ' "$work/err" | grep -qv '^ *--> src/arith.rs:'; then fail "the generated code does not compile: $(cat "$work/err")"; fi
+if grep -A1 '^error\[' "$work/err" | grep -E '^ *--> ' | grep -qv '^ *--> src/arith.rs:'; then fail "the generated code does not compile: $(cat "$work/err")"; fi
 sed -i '/^#\[leanfran::model(refines = specs::is_\(zero\|some\|tiny\|any\))/d' "$d/src/arith.rs"
 (cd "$d" && cargo build -q 2>"$work/err") || fail "the generated code does not compile: $(cat "$work/err")"
 echo "verify-test: a function whose types are not those of its spec does not replace the spec"
