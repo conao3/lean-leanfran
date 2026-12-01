@@ -40,6 +40,14 @@
               "line": 6
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanGoEmbed.B6578616d706c652e636f6d2f76657269666965642d6e6962626c65.nibbleSpec",
+              "module": "LeanGoEmbed.B6578616d706c652e636f6d2f76657269666965642d6e6962626c65",
+              "extern": "go:example.com/verified-nibble#Nibble(uint8)uint8"
+            }
+          ],
           "data": {}
         }
       ]

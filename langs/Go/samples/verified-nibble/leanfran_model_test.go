@@ -11,7 +11,7 @@ func TestLeanfranModels(t *testing.T) {
 	t.Run("Nibble", func(t *testing.T) {
 		leanfrantest.Check(t, leanfrantest.Model{Name: "example.com/verified-nibble.Nibble", Spec: "example.com/verified-nibble", Function: Nibble,
 			Params:  []string{"x"},
-			Refines: NibbleSpec,
+			Refines: lfSpecNibbleSpec,
 			Order:   []string{"in_range"},
 			Ensures: map[string]any{
 				"in_range": InRange,

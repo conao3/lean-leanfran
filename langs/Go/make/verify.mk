@@ -1,12 +1,14 @@
 .PHONY: check-verify test-verify-samples
 
-GO_SOURCES += lean/assets.go leanfrantest testdata/verify/states/states.go testdata/verify/translation testdata/verify/properties testdata/verify/model/model_test.go samples/verified-clamp/clamp.go samples/verified-nibble/nibble.go
+GO_SOURCES += lean/assets.go leanfrantest testdata/verify/states/states.go testdata/verify/translation testdata/verify/properties testdata/verify/replace testdata/verify/model/model_test.go samples/verified-clamp/clamp.go samples/verified-nibble/nibble.go
 CHECK_TARGETS += check-verify
 
 check-verify: build
 	go test ./leanfrantest
 	bash ../../maint/Go/test-verify.sh
 	bash ../../maint/Go/test-verify-random.sh
+	bash ../../maint/Go/test-verify-replace.sh
+	bash ../../maint/test-csimp.sh ../../.lake/build/bin/leanfran go
 	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran go
 
 check-samples: test-verify-samples
