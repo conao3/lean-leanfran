@@ -34,11 +34,6 @@
   "4.35.0")
 
 
-(defn- env
-  ^String [name]
-  (System/getenv name))
-
-
 (defn module-name
   "Lean module of the block `block` in the Clojure namespace `ns-name`."
   [ns-name block]

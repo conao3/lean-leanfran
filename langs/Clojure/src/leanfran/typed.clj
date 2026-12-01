@@ -176,11 +176,16 @@
 (declare check*)
 
 
+(clojure.core/defn- env
+  ^String [name]
+  (System/getenv name))
+
+
 (clojure.core/defn- setting
   "The number `value`, or else that of the environment variable `variable`,
   or `default`; from `least` to `most`."
   [value option variable default least most]
-  (let [text (#'core/env variable)
+  (let [text (env variable)
         [name shown n] (cond
                          (some? value) [option (pr-str value) (when (int? value) value)]
                          (or (nil? text) (= "" text)) [nil nil default]

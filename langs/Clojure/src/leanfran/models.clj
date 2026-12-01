@@ -11,8 +11,8 @@
     [leanfran.core :as core]
     [leanfran.dsl :as dsl]
     [leanfran.translate :as translate]
-    [leanfran.types :as types]
-    [leanfran.typed :as typed]))
+    [leanfran.typed :as typed]
+    [leanfran.types :as types]))
 
 
 (set! *warn-on-reflection* true)

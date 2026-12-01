@@ -90,7 +90,7 @@
   (with-redefs [clamp (fn [_ _ x] x)]
     (t/is (not (:pass? (lt/check #'clamp {:seed 1})))))
   (t/is (thrown-with-msg? clojure.lang.ExceptionInfo
-          #"^leanfran: the Lean block leanfran\.typed-test/leanfran\.typed is out of date; run 'leanfran --lang clojure sync'$"
+                          #"^leanfran: the Lean block leanfran\.typed-test/leanfran\.typed is out of date; run 'leanfran --lang clojure sync'$"
           (lt/check #'without-a-model))))
 
 
@@ -162,7 +162,7 @@
 
 (defn- with-env
   [vars f]
-  (with-redefs [lean/env (fn [name] (get vars name (System/getenv name)))] (f)))
+  (with-redefs [lt/env (fn [name] (get vars name (System/getenv name)))] (f)))
 
 
 (t/deftest check-takes-the-runs-and-the-seed-from-the-environment

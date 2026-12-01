@@ -16,625 +16,622 @@
 (def ^:private small-nat (gen/choose 0 40))
 
 
-#_{:clj-kondo/ignore [:unresolved-symbol :unresolved-var :invalid-arity]}
-
-
 (lean/deflean core-model {:imports ["Clj"]}
-  (def add-int
-    [a Int b Int] Int
-    (Clj.add a b))
-
-  (def add-nat
-    [a Nat b Nat] Nat
-    (Clj.add a b))
-
-  (def sub-int
-    [a Int b Int] Int
-    (Clj.sub a b))
-
-  (def neg-int
-    [a Int] Int
-    (Clj.neg a))
-
-  (def mul-int
-    [a Int b Int] Int
-    (Clj.mul a b))
-
-  (def inc-nat
-    [a Nat] Nat
-    (Clj.inc a))
-
-  (def dec-int
-    [a Int] Int
-    (Clj.dec a))
-
-  (def quot-int
-    [a Int b Int] Int
-    (Clj.quot a b))
-
-  (def rem-int
-    [a Int b Int] Int
-    (Clj.rem a b))
-
-  (def mod-int
-    [a Int b Int] Int
-    (Clj.mod a b))
-
-  (def quot-nat
-    [a Nat b Nat] Nat
-    (Clj.quot a b))
-
-  (def mod-nat
-    [a Nat b Nat] Nat
-    (Clj.mod a b))
-
-  (def lt-int
-    [a Int b Int] Bool
-    (Clj.lt a b))
-
-  (def le-int
-    [a Int b Int] Bool
-    (Clj.le a b))
-
-  (def gt-nat
-    [a Nat b Nat] Bool
-    (Clj.gt a b))
-
-  (def ge-nat
-    [a Nat b Nat] Bool
-    (Clj.ge a b))
-
-  (def max-int
-    [a Int b Int] Int
-    (Clj.max a b))
-
-  (def min-nat
-    [a Nat b Nat] Nat
-    (Clj.min a b))
-
-  (def zero-int
-    [a Int] Bool
-    (Clj.zero? a))
-
-  (def pos-int
-    [a Int] Bool
-    (Clj.pos? a))
-
-  (def negative-int
-    [a Int] Bool
-    (Clj.neg? a))
-
-  (def pos-nat
-    [a Nat] Bool
-    (Clj.pos? a))
-
-  (def even-int
-    [a Int] Bool
-    (Clj.even? a))
-
-  (def odd-int
-    [a Int] Bool
-    (Clj.odd? a))
-
-  (def eq-list
-    [a (List Int) b (List Int)] Bool
-    (Clj.eq a b))
-
-  (def eq-string
-    [a String b String] Bool
-    (Clj.eq a b))
-
-  (def not-eq-int
-    [a Int b Int] Bool
-    (Clj.notEq a b))
-
-  (def not-option
-    [a (Option Int)] Bool
-    (Clj.not a))
-
-  (def not-bool
-    [a Bool] Bool
-    (Clj.not a))
-
-  (def not-int
-    [a Int] Bool
-    (Clj.not a))
-
-  (def nil-option
-    [a (Option Int)] Bool
-    (Clj.nil? a))
-
-  (def some-option
-    [a (Option Int)] Bool
-    (Clj.some? a))
-
-  (def nil-int
-    [a Int] Bool
-    (Clj.nil? a))
-
-  (def first-list
-    [xs (List Int)] (Option Int)
-    (Clj.first xs))
-
-  (def first-array
-    [xs (Array Int)] (Option Int)
-    (Clj.first xs))
-
-  (def rest-array
-    [xs (Array Int)] (List Int)
-    (Clj.rest xs))
-
-  (def next-list
-    [xs (List Int)] (Option (List Int))
-    (Clj.next xs))
-
-  (def seq-array
-    [xs (Array Int)] (Option (List Int))
-    (Clj.seq xs))
-
-  (def count-array
-    [xs (Array Int)] Nat
-    (Clj.count xs))
-
-  (def count-list
-    [xs (List Bool)] Nat
-    (Clj.count xs))
-
-  (def empty-list
-    [xs (List Int)] Bool
-    (Clj.empty? xs))
-
-  (def map-inc
-    [xs (Array Int)] (List Int)
-    (Clj.map (fn [x] (Clj.inc x)) xs))
-
-  (def filter-even
-    [xs (List Int)] (List Int)
-    (Clj.filter (fn [x] (Clj.even? x)) xs))
-
-  (def filter-option
-    [xs (List (Option Int))] (List (Option Int))
-    (Clj.filter (fn [x] x) xs))
-
-  (def remove-even
-    [xs (Array Int)] (List Int)
-    (Clj.remove (fn [x] (Clj.even? x)) xs))
-
-  (def reduce-add
-    [xs (Array Int)] Int
-    (Clj.reduce (fn [acc x] (Clj.add acc x)) 0 xs))
-
-  (def take-list
-    [n Nat xs (List Int)] (List Int)
-    (Clj.take n xs))
-
-  (def drop-array
-    [n Nat xs (Array Int)] (List Int)
-    (Clj.drop n xs))
-
-  (def reverse-array
-    [xs (Array Int)] (List Int)
-    (Clj.reverse xs))
-
-  (def vec-list
-    [xs (List Int)] (Array Int)
-    (Clj.vec xs))
-
-  (def cons-array
-    [x Int xs (Array Int)] (List Int)
-    (Clj.cons x xs))
-
-  (def concat-list-array
-    [xs (List Int) ys (Array Int)] (List Int)
-    (Clj.concat xs ys))
-
-  (def nth-list
-    [xs (List Int) i Nat] Int
-    (Clj.nth xs i))
-
-  (def nth3-array
-    [xs (Array Int) i Nat d Int] Int
-    (Clj.nth3 xs i d))
-
-  (def range-nat
-    [n Nat] (List Nat)
-    (Clj.range n))
-
-  (def range2-nat
-    [a Nat b Nat] (List Nat)
-    (Clj.range2 a b))
-
-  (def conj-list
-    [xs (List Int) x Int] (List Int)
-    (Clj.conj xs x))
-
-  (def conj-array
-    [xs (Array Int) x Int] (Array Int)
-    (Clj.conj xs x))
-
-  (def into-vector
-    [to (Array Int) xs (List Int)] (Array Int)
-    (Clj.into to xs))
-
-  (def into-list
-    [to (List Int) xs (Array Int)] (List Int)
-    (Clj.into to xs))
-
-  (def get-array
-    [xs (Array Int) i Nat] (Option Int)
-    (Clj.get xs i))
-
-  (def contains-array
-    [xs (Array Int) i Nat] Bool
-    (Clj.contains? xs i))
-
-  (def str-int
-    [a Int] String
-    (Clj.str a))
-
-  (def str-bool
-    [a Bool] String
-    (Clj.str a))
-
-  (def str-char
-    [a Char] String
-    (Clj.str a))
-
-  (def str-option
-    [a (Option String)] String
-    (Clj.str a))
-
-  (def some-even
-    [xs (List Int)] (Option Bool)
-    (Clj.someBy (fn [x] (Clj.even? x)) xs))
-
-  (def every-pos
-    [xs (Array Int)] Bool
-    (Clj.every? (fn [x] (Clj.pos? x)) xs))
-
-  (def not-every-pos
-    [xs (List Int)] Bool
-    (Clj.notEvery? (fn [x] (Clj.pos? x)) xs))
-
-  (def not-any-zero
-    [xs (List Int)] Bool
-    (Clj.notAny? (fn [x] (Clj.zero? x)) xs))
-
-  (def mapcat-twice
-    [xs (List Int)] (List Int)
-    (Clj.mapcat (fn [x] [x x]) xs))
-
-  (def keep-pos
-    [xs (List Int)] (List Int)
-    (Clj.keep (fn [x] (if (Clj.pos? x) (some x) none)) xs))
-
-  (def keep-even
-    [xs (List Int)] (List Bool)
-    (Clj.keep (fn [x] (Clj.even? x)) xs))
-
-  (def map-indexed-add
-    [xs (List Int)] (List Int)
-    (Clj.mapIndexed (fn [i x] (Clj.add (the Int i) x)) xs))
-
-  (def keep-indexed-odd
-    [xs (List Int)] (List Int)
-    (Clj.keepIndexed (fn [i x] (if (Clj.odd? (the Int i)) (some x) none)) xs))
-
-  (def last-array
-    [xs (Array Int)] (Option Int)
-    (Clj.last xs))
-
-  (def butlast-list
-    [xs (List Int)] (Option (List Int))
-    (Clj.butlast xs))
-
-  (def take-while-pos
-    [xs (List Int)] (List Int)
-    (Clj.takeWhile (fn [x] (Clj.pos? x)) xs))
-
-  (def drop-while-pos
-    [xs (Array Int)] (List Int)
-    (Clj.dropWhile (fn [x] (Clj.pos? x)) xs))
-
-  (def split-at-list
-    [n Nat xs (List Int)] (Prod (List Int) (List Int))
-    (Clj.splitAt n xs))
-
-  (def interpose-list
-    [x Int xs (List Int)] (List Int)
-    (Clj.interpose x xs))
-
-  (def interleave-list
-    [xs (List Int) ys (Array Int)] (List Int)
-    (Clj.interleave xs ys))
-
-  (def distinct-list
-    [xs (List Int)] (List Int)
-    (Clj.distinct xs))
-
-  (def mapv-inc
-    [xs (List Int)] (Array Int)
-    (Clj.mapv Clj.inc xs))
-
-  (def filterv-even
-    [xs (Array Int)] (Array Int)
-    (Clj.filterv (fn [x] (Clj.even? x)) xs))
-
-  (def partition-list
-    [n Nat xs (List Int)] (List (List Int))
-    (Clj.partition n xs))
-
-  (def partition-all-list
-    [n Nat xs (Array Int)] (List (List Int))
-    (Clj.partitionAll n xs))
-
-  (def sort-ints
-    [xs (List Int)] (List Int)
-    (Clj.sort xs))
-
-  (def sort-strings
-    [xs (Array String)] (List String)
-    (Clj.sort xs))
-
-  (def sort-by-neg
-    [xs (List Int)] (List Int)
-    (Clj.sortBy (fn [x] (Clj.neg x)) xs))
-
-  (def sort-by-parity
-    [xs (List Int)] (List Int)
-    (Clj.sortBy (fn [x] (Clj.even? x)) xs))
-
-  (def max-key-square
-    [a Int b Int] Int
-    (Clj.maxKey (fn [x] (Clj.mul x x)) a b))
-
-  (def min-key-square
-    [a Int b Int] Int
-    (Clj.minKey (fn [x] (Clj.mul x x)) a b))
-
-  (def not-empty-list
-    [xs (List Int)] (Option (List Int))
-    (Clj.notEmpty xs))
-
-  (def empty-array
-    [xs (Array Int)] (Array Int)
-    (Clj.empty xs))
-
-  (def subvec-array
-    [xs (Array Int) a Nat b Nat] (Array Int)
-    (Clj.subvec xs a b))
-
-  (def reduce1-max
-    [xs (List Int)] Int
-    (Clj.reduce1 Clj.max xs))
-
-  (def nthrest-list
-    [xs (List Int) n Nat] (List Int)
-    (Clj.nthrest xs n))
-
-  (def nthnext-array
-    [xs (Array Int) n Nat] (Option (List Int))
-    (Clj.nthnext xs n))
-
-  (def str-array
-    [xs (Array Int)] String
-    (Clj.str xs))
-
-  (def str-array-strings
-    [xs (Array String)] String
-    (Clj.str xs))
-
-  (def str-array-options
-    [xs (Array (Option Bool))] String
-    (Clj.str xs))
-
-  (def subs-from
-    [s String a Nat] String
-    (Clj.subsFrom s a))
-
-  (def subs-range
-    [s String a Nat b Nat] String
-    (Clj.subs s a b))
-
-  (def count-string
-    [s String] Nat
-    (Clj.count s))
-
-  (def first-string
-    [s String] (Option Char)
-    (Clj.first s))
-
-  (def upper-case
-    [s String] String
-    (Clj.Str'.upperCase s))
-
-  (def lower-case
-    [s String] String
-    (Clj.Str'.lowerCase s))
-
-  (def trim-string
-    [s String] String
-    (Clj.Str'.trim s))
-
-  (def triml-string
-    [s String] String
-    (Clj.Str'.triml s))
-
-  (def trimr-string
-    [s String] String
-    (Clj.Str'.trimr s))
-
-  (def blank-string
-    [s (Option String)] Bool
-    (Clj.Str'.blank? s))
-
-  (def starts-with
-    [s String p String] Bool
-    (Clj.Str'.startsWith? s p))
-
-  (def ends-with
-    [s String p String] Bool
-    (Clj.Str'.endsWith? s p))
-
-  (def includes
-    [s String p String] Bool
-    (Clj.Str'.includes? s p))
-
-  (def join-sep
-    [sep String xs (List Int)] String
-    (Clj.Str'.join sep xs))
-
-  (def join-all
-    [xs (Array String)] String
-    (Clj.Str'.join1 xs))
-
-  (def split-comma
-    [s String] (Array String)
-    (Clj.Str'.split s ","))
-
-  (def replace-string
-    [s String m String r String] String
-    (Clj.Str'.replace s m r))
-
-  (def add-float
-    [a Float b Float] Float
-    (Clj.add a b))
-
-  (def mul-float
-    [a Float b Float] Float
-    (Clj.mul a b))
-
-  (def sub-float
-    [a Float b Float] Float
-    (Clj.sub a b))
-
-  (def div-float
-    [a Float b Float] Float
-    (Clj.div a b))
-
-  (def quot-float
-    [a Float b Float] Float
-    (Clj.quot a b))
-
-  (def rem-float
-    [a Float b Float] Float
-    (Clj.rem a b))
-
-  (def mod-float
-    [a Float b Float] Float
-    (Clj.mod a b))
-
-  (def lt-float
-    [a Float b Float] Bool
-    (Clj.lt a b))
-
-  (def max-float
-    [a Float b Float] Float
-    (Clj.max a b))
-
-  (def inc-float
-    [a Float] Float
-    (Clj.inc a))
-
-  (def assoc-map
-    [m (Clj.Map String Nat) k String v Nat] (Clj.Map String Nat)
-    (Clj.assoc m k v))
-
-  (def assoc-vec
-    [v (Array Int) i Nat x Int] (Array Int)
-    (Clj.assoc v i x))
-
-  (def dissoc-map
-    [m (Clj.Map Int String) k Int] (Clj.Map Int String)
-    (Clj.dissoc m k))
-
-  (def get-map
-    [m (Clj.Map String Int) k String] (Option Int)
-    (Clj.get m k))
-
-  (def contains-map
-    [m (Clj.Map Int Int) k Int] Bool
-    (Clj.contains? m k))
-
-  (def count-map
-    [m (Clj.Map Int Bool)] Nat
-    (Clj.count m))
-
-  (def empty-map
-    [m (Clj.Map Int Bool)] Bool
-    (Clj.empty? m))
-
-  (def update-map
-    [m (Clj.Map String Nat) k String] (Clj.Map String Nat)
-    (Clj.update m k (fn [x] (+ (Option.getD x 0) 1))))
-
-  (def update-vec
-    [v (Array Int) i Nat] (Array Int)
-    (Clj.update v i Clj.inc))
-
-  (def merge-maps
-    [a (Clj.Map Int Int) b (Clj.Map Int Int)] (Clj.Map Int Int)
-    (Clj.merge a b))
-
-  (def select-keys-map
-    [m (Clj.Map Int Int) ks (List Int)] (Clj.Map Int Int)
-    (Clj.selectKeys m ks))
-
-  (def eq-maps
-    [a (Clj.Map Int Int) b (Clj.Map Int Int)] Bool
-    (Clj.eq a b))
-
-  (def conj-map
-    [m (Clj.Map Int Int) e (Prod Int Int)] (Clj.Map Int Int)
-    (Clj.conj m e))
-
-  (def into-map
-    [m (Clj.Map Int Int) es (List (Prod Int Int))] (Clj.Map Int Int)
-    (Clj.into m es))
-
-  (def frequencies-list
-    [xs (List Int)] (Clj.Map Int Nat)
-    (Clj.frequencies xs))
-
-  (def group-by-parity
-    [xs (List Int)] (Clj.Map Bool (Array Int))
-    (Clj.groupBy (fn [x] (Clj.even? x)) xs))
-
-  (def to-set
-    [xs (List Int)] (Clj.Set Int)
-    (Clj.toSet xs))
-
-  (def conj-set
-    [s (Clj.Set Int) x Int] (Clj.Set Int)
-    (Clj.conj s x))
-
-  (def disj-set
-    [s (Clj.Set Int) x Int] (Clj.Set Int)
-    (Clj.disj s x))
-
-  (def contains-set
-    [s (Clj.Set Int) x Int] Bool
-    (Clj.contains? s x))
-
-  (def get-set
-    [s (Clj.Set Int) x Int] (Option Int)
-    (Clj.get s x))
-
-  (def eq-sets
-    [a (Clj.Set Int) b (Clj.Set Int)] Bool
-    (Clj.eq a b))
-
-  (def union-sets
-    [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
-    (Clj.union a b))
-
-  (def intersection-sets
-    [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
-    (Clj.intersection a b))
-
-  (def difference-sets
-    [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
-    (Clj.difference a b)))
+              (def add-int
+                [a Int b Int] Int
+                (Clj.add a b))
+
+              (def add-nat
+                [a Nat b Nat] Nat
+                (Clj.add a b))
+
+              (def sub-int
+                [a Int b Int] Int
+                (Clj.sub a b))
+
+              (def neg-int
+                [a Int] Int
+                (Clj.neg a))
+
+              (def mul-int
+                [a Int b Int] Int
+                (Clj.mul a b))
+
+              (def inc-nat
+                [a Nat] Nat
+                (Clj.inc a))
+
+              (def dec-int
+                [a Int] Int
+                (Clj.dec a))
+
+              (def quot-int
+                [a Int b Int] Int
+                (Clj.quot a b))
+
+              (def rem-int
+                [a Int b Int] Int
+                (Clj.rem a b))
+
+              (def mod-int
+                [a Int b Int] Int
+                (Clj.mod a b))
+
+              (def quot-nat
+                [a Nat b Nat] Nat
+                (Clj.quot a b))
+
+              (def mod-nat
+                [a Nat b Nat] Nat
+                (Clj.mod a b))
+
+              (def lt-int
+                [a Int b Int] Bool
+                (Clj.lt a b))
+
+              (def le-int
+                [a Int b Int] Bool
+                (Clj.le a b))
+
+              (def gt-nat
+                [a Nat b Nat] Bool
+                (Clj.gt a b))
+
+              (def ge-nat
+                [a Nat b Nat] Bool
+                (Clj.ge a b))
+
+              (def max-int
+                [a Int b Int] Int
+                (Clj.max a b))
+
+              (def min-nat
+                [a Nat b Nat] Nat
+                (Clj.min a b))
+
+              (def zero-int
+                [a Int] Bool
+                (Clj.zero? a))
+
+              (def pos-int
+                [a Int] Bool
+                (Clj.pos? a))
+
+              (def negative-int
+                [a Int] Bool
+                (Clj.neg? a))
+
+              (def pos-nat
+                [a Nat] Bool
+                (Clj.pos? a))
+
+              (def even-int
+                [a Int] Bool
+                (Clj.even? a))
+
+              (def odd-int
+                [a Int] Bool
+                (Clj.odd? a))
+
+              (def eq-list
+                [a (List Int) b (List Int)] Bool
+                (Clj.eq a b))
+
+              (def eq-string
+                [a String b String] Bool
+                (Clj.eq a b))
+
+              (def not-eq-int
+                [a Int b Int] Bool
+                (Clj.notEq a b))
+
+              (def not-option
+                [a (Option Int)] Bool
+                (Clj.not a))
+
+              (def not-bool
+                [a Bool] Bool
+                (Clj.not a))
+
+              (def not-int
+                [a Int] Bool
+                (Clj.not a))
+
+              (def nil-option
+                [a (Option Int)] Bool
+                (Clj.nil? a))
+
+              (def some-option
+                [a (Option Int)] Bool
+                (Clj.some? a))
+
+              (def nil-int
+                [a Int] Bool
+                (Clj.nil? a))
+
+              (def first-list
+                [xs (List Int)] (Option Int)
+                (Clj.first xs))
+
+              (def first-array
+                [xs (Array Int)] (Option Int)
+                (Clj.first xs))
+
+              (def rest-array
+                [xs (Array Int)] (List Int)
+                (Clj.rest xs))
+
+              (def next-list
+                [xs (List Int)] (Option (List Int))
+                (Clj.next xs))
+
+              (def seq-array
+                [xs (Array Int)] (Option (List Int))
+                (Clj.seq xs))
+
+              (def count-array
+                [xs (Array Int)] Nat
+                (Clj.count xs))
+
+              (def count-list
+                [xs (List Bool)] Nat
+                (Clj.count xs))
+
+              (def empty-list
+                [xs (List Int)] Bool
+                (Clj.empty? xs))
+
+              (def map-inc
+                [xs (Array Int)] (List Int)
+                (Clj.map (fn [x] (Clj.inc x)) xs))
+
+              (def filter-even
+                [xs (List Int)] (List Int)
+                (Clj.filter (fn [x] (Clj.even? x)) xs))
+
+              (def filter-option
+                [xs (List (Option Int))] (List (Option Int))
+                (Clj.filter (fn [x] x) xs))
+
+              (def remove-even
+                [xs (Array Int)] (List Int)
+                (Clj.remove (fn [x] (Clj.even? x)) xs))
+
+              (def reduce-add
+                [xs (Array Int)] Int
+                (Clj.reduce (fn [acc x] (Clj.add acc x)) 0 xs))
+
+              (def take-list
+                [n Nat xs (List Int)] (List Int)
+                (Clj.take n xs))
+
+              (def drop-array
+                [n Nat xs (Array Int)] (List Int)
+                (Clj.drop n xs))
+
+              (def reverse-array
+                [xs (Array Int)] (List Int)
+                (Clj.reverse xs))
+
+              (def vec-list
+                [xs (List Int)] (Array Int)
+                (Clj.vec xs))
+
+              (def cons-array
+                [x Int xs (Array Int)] (List Int)
+                (Clj.cons x xs))
+
+              (def concat-list-array
+                [xs (List Int) ys (Array Int)] (List Int)
+                (Clj.concat xs ys))
+
+              (def nth-list
+                [xs (List Int) i Nat] Int
+                (Clj.nth xs i))
+
+              (def nth3-array
+                [xs (Array Int) i Nat d Int] Int
+                (Clj.nth3 xs i d))
+
+              (def range-nat
+                [n Nat] (List Nat)
+                (Clj.range n))
+
+              (def range2-nat
+                [a Nat b Nat] (List Nat)
+                (Clj.range2 a b))
+
+              (def conj-list
+                [xs (List Int) x Int] (List Int)
+                (Clj.conj xs x))
+
+              (def conj-array
+                [xs (Array Int) x Int] (Array Int)
+                (Clj.conj xs x))
+
+              (def into-vector
+                [to (Array Int) xs (List Int)] (Array Int)
+                (Clj.into to xs))
+
+              (def into-list
+                [to (List Int) xs (Array Int)] (List Int)
+                (Clj.into to xs))
+
+              (def get-array
+                [xs (Array Int) i Nat] (Option Int)
+                (Clj.get xs i))
+
+              (def contains-array
+                [xs (Array Int) i Nat] Bool
+                (Clj.contains? xs i))
+
+              (def str-int
+                [a Int] String
+                (Clj.str a))
+
+              (def str-bool
+                [a Bool] String
+                (Clj.str a))
+
+              (def str-char
+                [a Char] String
+                (Clj.str a))
+
+              (def str-option
+                [a (Option String)] String
+                (Clj.str a))
+
+              (def some-even
+                [xs (List Int)] (Option Bool)
+                (Clj.someBy (fn [x] (Clj.even? x)) xs))
+
+              (def every-pos
+                [xs (Array Int)] Bool
+                (Clj.every? (fn [x] (Clj.pos? x)) xs))
+
+              (def not-every-pos
+                [xs (List Int)] Bool
+                (Clj.notEvery? (fn [x] (Clj.pos? x)) xs))
+
+              (def not-any-zero
+                [xs (List Int)] Bool
+                (Clj.notAny? (fn [x] (Clj.zero? x)) xs))
+
+              (def mapcat-twice
+                [xs (List Int)] (List Int)
+                (Clj.mapcat (fn [x] [x x]) xs))
+
+              (def keep-pos
+                [xs (List Int)] (List Int)
+                (Clj.keep (fn [x] (if (Clj.pos? x) (some x) none)) xs))
+
+              (def keep-even
+                [xs (List Int)] (List Bool)
+                (Clj.keep (fn [x] (Clj.even? x)) xs))
+
+              (def map-indexed-add
+                [xs (List Int)] (List Int)
+                (Clj.mapIndexed (fn [i x] (Clj.add (the Int i) x)) xs))
+
+              (def keep-indexed-odd
+                [xs (List Int)] (List Int)
+                (Clj.keepIndexed (fn [i x] (if (Clj.odd? (the Int i)) (some x) none)) xs))
+
+              (def last-array
+                [xs (Array Int)] (Option Int)
+                (Clj.last xs))
+
+              (def butlast-list
+                [xs (List Int)] (Option (List Int))
+                (Clj.butlast xs))
+
+              (def take-while-pos
+                [xs (List Int)] (List Int)
+                (Clj.takeWhile (fn [x] (Clj.pos? x)) xs))
+
+              (def drop-while-pos
+                [xs (Array Int)] (List Int)
+                (Clj.dropWhile (fn [x] (Clj.pos? x)) xs))
+
+              (def split-at-list
+                [n Nat xs (List Int)] (Prod (List Int) (List Int))
+                (Clj.splitAt n xs))
+
+              (def interpose-list
+                [x Int xs (List Int)] (List Int)
+                (Clj.interpose x xs))
+
+              (def interleave-list
+                [xs (List Int) ys (Array Int)] (List Int)
+                (Clj.interleave xs ys))
+
+              (def distinct-list
+                [xs (List Int)] (List Int)
+                (Clj.distinct xs))
+
+              (def mapv-inc
+                [xs (List Int)] (Array Int)
+                (Clj.mapv Clj.inc xs))
+
+              (def filterv-even
+                [xs (Array Int)] (Array Int)
+                (Clj.filterv (fn [x] (Clj.even? x)) xs))
+
+              (def partition-list
+                [n Nat xs (List Int)] (List (List Int))
+                (Clj.partition n xs))
+
+              (def partition-all-list
+                [n Nat xs (Array Int)] (List (List Int))
+                (Clj.partitionAll n xs))
+
+              (def sort-ints
+                [xs (List Int)] (List Int)
+                (Clj.sort xs))
+
+              (def sort-strings
+                [xs (Array String)] (List String)
+                (Clj.sort xs))
+
+              (def sort-by-neg
+                [xs (List Int)] (List Int)
+                (Clj.sortBy (fn [x] (Clj.neg x)) xs))
+
+              (def sort-by-parity
+                [xs (List Int)] (List Int)
+                (Clj.sortBy (fn [x] (Clj.even? x)) xs))
+
+              (def max-key-square
+                [a Int b Int] Int
+                (Clj.maxKey (fn [x] (Clj.mul x x)) a b))
+
+              (def min-key-square
+                [a Int b Int] Int
+                (Clj.minKey (fn [x] (Clj.mul x x)) a b))
+
+              (def not-empty-list
+                [xs (List Int)] (Option (List Int))
+                (Clj.notEmpty xs))
+
+              (def empty-array
+                [xs (Array Int)] (Array Int)
+                (Clj.empty xs))
+
+              (def subvec-array
+                [xs (Array Int) a Nat b Nat] (Array Int)
+                (Clj.subvec xs a b))
+
+              (def reduce1-max
+                [xs (List Int)] Int
+                (Clj.reduce1 Clj.max xs))
+
+              (def nthrest-list
+                [xs (List Int) n Nat] (List Int)
+                (Clj.nthrest xs n))
+
+              (def nthnext-array
+                [xs (Array Int) n Nat] (Option (List Int))
+                (Clj.nthnext xs n))
+
+              (def str-array
+                [xs (Array Int)] String
+                (Clj.str xs))
+
+              (def str-array-strings
+                [xs (Array String)] String
+                (Clj.str xs))
+
+              (def str-array-options
+                [xs (Array (Option Bool))] String
+                (Clj.str xs))
+
+              (def subs-from
+                [s String a Nat] String
+                (Clj.subsFrom s a))
+
+              (def subs-range
+                [s String a Nat b Nat] String
+                (Clj.subs s a b))
+
+              (def count-string
+                [s String] Nat
+                (Clj.count s))
+
+              (def first-string
+                [s String] (Option Char)
+                (Clj.first s))
+
+              (def upper-case
+                [s String] String
+                (Clj.Str'.upperCase s))
+
+              (def lower-case
+                [s String] String
+                (Clj.Str'.lowerCase s))
+
+              (def trim-string
+                [s String] String
+                (Clj.Str'.trim s))
+
+              (def triml-string
+                [s String] String
+                (Clj.Str'.triml s))
+
+              (def trimr-string
+                [s String] String
+                (Clj.Str'.trimr s))
+
+              (def blank-string
+                [s (Option String)] Bool
+                (Clj.Str'.blank? s))
+
+              (def starts-with
+                [s String p String] Bool
+                (Clj.Str'.startsWith? s p))
+
+              (def ends-with
+                [s String p String] Bool
+                (Clj.Str'.endsWith? s p))
+
+              (def includes
+                [s String p String] Bool
+                (Clj.Str'.includes? s p))
+
+              (def join-sep
+                [sep String xs (List Int)] String
+                (Clj.Str'.join sep xs))
+
+              (def join-all
+                [xs (Array String)] String
+                (Clj.Str'.join1 xs))
+
+              (def split-comma
+                [s String] (Array String)
+                (Clj.Str'.split s ","))
+
+              (def replace-string
+                [s String m String r String] String
+                (Clj.Str'.replace s m r))
+
+              (def add-float
+                [a Float b Float] Float
+                (Clj.add a b))
+
+              (def mul-float
+                [a Float b Float] Float
+                (Clj.mul a b))
+
+              (def sub-float
+                [a Float b Float] Float
+                (Clj.sub a b))
+
+              (def div-float
+                [a Float b Float] Float
+                (Clj.div a b))
+
+              (def quot-float
+                [a Float b Float] Float
+                (Clj.quot a b))
+
+              (def rem-float
+                [a Float b Float] Float
+                (Clj.rem a b))
+
+              (def mod-float
+                [a Float b Float] Float
+                (Clj.mod a b))
+
+              (def lt-float
+                [a Float b Float] Bool
+                (Clj.lt a b))
+
+              (def max-float
+                [a Float b Float] Float
+                (Clj.max a b))
+
+              (def inc-float
+                [a Float] Float
+                (Clj.inc a))
+
+              (def assoc-map
+                [m (Clj.Map String Nat) k String v Nat] (Clj.Map String Nat)
+                (Clj.assoc m k v))
+
+              (def assoc-vec
+                [v (Array Int) i Nat x Int] (Array Int)
+                (Clj.assoc v i x))
+
+              (def dissoc-map
+                [m (Clj.Map Int String) k Int] (Clj.Map Int String)
+                (Clj.dissoc m k))
+
+              (def get-map
+                [m (Clj.Map String Int) k String] (Option Int)
+                (Clj.get m k))
+
+              (def contains-map
+                [m (Clj.Map Int Int) k Int] Bool
+                (Clj.contains? m k))
+
+              (def count-map
+                [m (Clj.Map Int Bool)] Nat
+                (Clj.count m))
+
+              (def empty-map
+                [m (Clj.Map Int Bool)] Bool
+                (Clj.empty? m))
+
+              (def update-map
+                [m (Clj.Map String Nat) k String] (Clj.Map String Nat)
+                (Clj.update m k (fn [x] (+ (Option.getD x 0) 1))))
+
+              (def update-vec
+                [v (Array Int) i Nat] (Array Int)
+                (Clj.update v i Clj.inc))
+
+              (def merge-maps
+                [a (Clj.Map Int Int) b (Clj.Map Int Int)] (Clj.Map Int Int)
+                (Clj.merge a b))
+
+              (def select-keys-map
+                [m (Clj.Map Int Int) ks (List Int)] (Clj.Map Int Int)
+                (Clj.selectKeys m ks))
+
+              (def eq-maps
+                [a (Clj.Map Int Int) b (Clj.Map Int Int)] Bool
+                (Clj.eq a b))
+
+              (def conj-map
+                [m (Clj.Map Int Int) e (Prod Int Int)] (Clj.Map Int Int)
+                (Clj.conj m e))
+
+              (def into-map
+                [m (Clj.Map Int Int) es (List (Prod Int Int))] (Clj.Map Int Int)
+                (Clj.into m es))
+
+              (def frequencies-list
+                [xs (List Int)] (Clj.Map Int Nat)
+                (Clj.frequencies xs))
+
+              (def group-by-parity
+                [xs (List Int)] (Clj.Map Bool (Array Int))
+                (Clj.groupBy (fn [x] (Clj.even? x)) xs))
+
+              (def to-set
+                [xs (List Int)] (Clj.Set Int)
+                (Clj.toSet xs))
+
+              (def conj-set
+                [s (Clj.Set Int) x Int] (Clj.Set Int)
+                (Clj.conj s x))
+
+              (def disj-set
+                [s (Clj.Set Int) x Int] (Clj.Set Int)
+                (Clj.disj s x))
+
+              (def contains-set
+                [s (Clj.Set Int) x Int] Bool
+                (Clj.contains? s x))
+
+              (def get-set
+                [s (Clj.Set Int) x Int] (Option Int)
+                (Clj.get s x))
+
+              (def eq-sets
+                [a (Clj.Set Int) b (Clj.Set Int)] Bool
+                (Clj.eq a b))
+
+              (def union-sets
+                [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
+                (Clj.union a b))
+
+              (def intersection-sets
+                [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
+                (Clj.intersection a b))
+
+              (def difference-sets
+                [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
+                (Clj.difference a b)))
 
 
 (def models

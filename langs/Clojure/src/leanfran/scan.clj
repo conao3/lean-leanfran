@@ -308,7 +308,7 @@
 
 (defn- scanned
   "The block as `scan` returns it."
-  [by-module {:keys [dir ns block name module options body file line column text starts positions] :as b}]
+  [by-module {:keys [ns block name module options body file line column text starts positions] :as b}]
   (let [rendered (try
                    (core/render (create-ns ns) block body)
                    (catch RuntimeException e (fail file line column (ex-message e))))
@@ -385,8 +385,8 @@
       {:name (symbol (str (:ns env)) (name nm))
        :ns (:ns env)
        :typed? typed?
-       :form (canonical (list* nm more))
-       :references (references env more)
+       :form (delay (canonical (list* nm more)))
+       :references (delay (references env more))
        :origin {"file" file "line" line "column" column}})))
 
 
@@ -399,7 +399,7 @@
       (let [d (get definitions n)]
         (if (or (nil? d) (contains? found n))
           (recur (pop todo) found)
-          (recur (into (pop todo) (when (through? d) (:references d))) (assoc found n d))))
+          (recur (into (pop todo) (when (through? d) @(:references d))) (assoc found n d))))
       found)))
 
 
@@ -412,9 +412,9 @@
              :when typed?]
          {"id" (str n)
           "labels" []
-          "hash" (core/sha256 (pr-str (cons form (for [[m d] (sort-by key (reached definitions (complement :typed?) (disj references n)))
-                                                       :when (not (:typed? d))]
-                                                   [m (:form d)]))))
+          "hash" (core/sha256 (pr-str (cons @form (for [[m d] (sort-by key (reached definitions (complement :typed?) (disj @references n)))
+                                                        :when (not (:typed? d))]
+                                                    [m @(:form d)]))))
           "origin" origin})))
 
 

@@ -1,0 +1,43 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "19a8a4a2c974826147e477e9828a3210986795bb648a0acefeb8ae94cb02ff7d",
+        "host": "7b6bf7a84db08dfe8f539ca189e659533bce5e2e1bbb0550c7870eb1994d7234",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "functions": [
+        {
+          "id": "verified.sort/insert-sorted",
+          "source": "src/verified/sort.clj",
+          "hash": "a76c79c5df956e991096c0c89241e80f06b16c2cb0688910741b8ff48440b612",
+          "model": "LeanCljModel.Verified.Sort.insertSorted",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "verified.sort/sort-ints",
+          "source": "src/verified/sort.clj",
+          "hash": "e5300b0b471acca9a3c14cb8a698ac0b0fd788ea8a21608332bc8ad203ae03c5",
+          "model": "LeanCljModel.Verified.Sort.sortInts",
+          "dependencies": ["verified.sort/insert-sorted"],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "verified.sum/sum-to-fast",
+          "source": "src/verified/sum.clj",
+          "hash": "785c686f12834190e6bb08aec549d8a80484c7e901cc84661dee5df1099e220f",
+          "model": "LeanCljModel.Verified.Sum.sumToFast",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

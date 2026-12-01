@@ -1,0 +1,43 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "19a8a4a2c974826147e477e9828a3210986795bb648a0acefeb8ae94cb02ff7d",
+        "host": "d356811b2f162e158fa676b8a637ca10c9d450f1267aeaacd207a655f0036c51",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "functions": [
+        {
+          "id": "inventory.core/fill-order",
+          "source": "src/inventory/core.clj",
+          "hash": "8c0fe9d7fefccb4b45c8db9dc84f6bc51248e14ecbb26f5d3df540ba98eb1f4f",
+          "model": "LeanCljModel.Inventory.Core.fillOrder",
+          "dependencies": ["inventory.core/take-out"],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "inventory.core/restock",
+          "source": "src/inventory/core.clj",
+          "hash": "e62d7bfee7a72a40cab94792eabacec415f292004a474a2bb67c9b78d1d01c01",
+          "model": "LeanCljModel.Inventory.Core.restock",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "inventory.core/take-out",
+          "source": "src/inventory/core.clj",
+          "hash": "54d637777a4e3a3a9f551668e1f7e68a63c7ca66e429d927e04113918f501bd8",
+          "model": "LeanCljModel.Inventory.Core.takeOut",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

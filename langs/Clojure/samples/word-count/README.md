@@ -47,8 +47,8 @@ vectors:
 
 ## Usage
 
-Inside `nix develop` of the repository root (the first run needs Lean to
-expand `deflean`; `make` builds the shared `leanfran` compiler and sets `LEANFRAN_CLI`):
+The code of the block is in `src/words/count/_lean/`, so this needs neither Lean nor the compiler. Inside `nix develop`
+of the repository root:
 
 ```
 $ make run ARGS='--limit 4'
