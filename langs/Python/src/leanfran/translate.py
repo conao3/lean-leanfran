@@ -176,7 +176,8 @@ def to_int(annotation, metadata, cls, name):
     if typing.get_origin(base) is tuple:
         names = [f"x{i}" for i in range(len(parts))]
         items = [x if f is None else f"({f}) {x}" for x, f in zip(names, parts, strict=True)]
-        return f"fun ({', '.join(names)}) => ({', '.join(items)})"
+        lean = models.lean_type(base, models.Context(cls), name)
+        return f"fun (({', '.join(names)}) : {lean}) => ({', '.join(items)})"
     f = next(f for f in parts if f is not None)
     return f"{'List' if typing.get_origin(base) is list else 'Option'}.map ({f})"
 
