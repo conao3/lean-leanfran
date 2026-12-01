@@ -602,9 +602,40 @@ pub fn unfaithful(d: &AeneasDecl, written: &Handwritten) -> Option<String> {
     if written.eq && names.contains("core.slice.Slice.contains") {
         return Some("contains has no model with a PartialEq that is not derived: Rust compares the element with the argument".to_string());
     }
+    if names.contains("alloc.vec.Vec.with_capacity") && !capacities_exist(&d.body) {
+        return Some("with_capacity panics above isize::MAX bytes, and its model does not: use Vec::new, or a sum of constants and lengths".to_string());
+    }
     let range = "core.slice.index.SliceIndexRangeFromUsizeSlice";
     (names.contains(range) && !range_from_read(&d.body, range)).then(|| {
         "a range without an end has no model as the index of a generic function".to_string()
+    })
+}
+
+/// `true` when every argument of `with_capacity` is a sum of constants and lengths of a slice or a
+/// `Vec`.
+fn capacities_exist(body: &str) -> bool {
+    fn exists(body: &str, a: &str, depth: usize) -> bool {
+        let lengths = ["Slice.len", "alloc.vec.Vec.len"];
+        if a.ends_with("#usize")
+            || lengths
+                .iter()
+                .any(|f| body.contains(&format!("let {a} := {f} ")))
+        {
+            return true;
+        }
+        let sum = body.split(&format!("let {a} ← ")).nth(1);
+        let sum = sum.and_then(|s| s.lines().next());
+        let parts = sum.and_then(|s| s.split_once(" + "));
+        depth < 8
+            && parts.is_some_and(|(x, y)| {
+                exists(body, x.trim(), depth + 1) && exists(body, y.trim(), depth + 1)
+            })
+    }
+    let mut calls = body.match_indices("alloc.vec.Vec.with_capacity");
+    calls.all(|(i, name)| {
+        let line = body[i + name.len()..].lines().next().unwrap_or("");
+        let argument = line.trim_end_matches(')').split_whitespace().next_back();
+        argument.is_some_and(|a| exists(body, a, 0))
     })
 }
 
