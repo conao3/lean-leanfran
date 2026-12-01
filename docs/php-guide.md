@@ -52,7 +52,7 @@ Put `#[Conao3\Leanfran\Lean(...)]` on a PHP class. Its fully qualified name iden
 
 The last three arguments are optional literal arrays. Class names can be written as fully qualified strings or `ClassName::class` literals. See [embed-range](../langs/PHP/samples/embed-range) for a complete block and [embed-orders](../langs/PHP/samples/embed-orders) for two blocks that share an `Order` type.
 
-A Lean error in a block has the form `<file>:<line>:<column>: error: (lean block <class>, Lean <line>:<column>) <message>`. It gives the block's fully qualified PHP class name and the Lean line and column within its source string. When a block fails to build, the previous generated PHP remains available. Proofs of `#[Model]` functions run after sync has installed the generated files.
+A Lean error in a block has the form `<file>:<line>:<column>: error: (lean block <class>, Lean <line>:<column>) <message>`. It gives the block's fully qualified PHP class name and the Lean line and column within its source string. When a block fails to build, the previous generated PHP stays in place. Proofs of `#[Model]` functions run after sync has installed the generated files.
 
 ### Importing PHP models
 
@@ -167,6 +167,14 @@ A generated PHP file starts with `<?php` and the line
 
 The module name holds the class name in hexadecimal.
 
+The first call of a generated trait method in a process compares the `#[Lean]` arguments of the class, and of the classes in `uses`, with the key that `sync` wrote in the trait. If they differ, or if the generated trait is missing, the call throws `Conao3\Leanfran\LeanBlockStale`. PHP reports a missing trait as a fatal error with the same message.
+
+```text
+leanfran: the Lean block App\Pricing is out of date; run 'leanfran --lang php sync'
+```
+
+The comparison covers the block and the names in `models`. `leanfran --lang php status` and `Verify::checkModel` also compare the definitions of the models. With `LEANFRAN_AUTO_SYNC=1` the call runs `leanfran --lang php sync` in the project, with the compiler of `LEANFRAN_CLI` or `leanfran` on PATH, and continues with the PHP that was generated before. The new PHP takes effect when the program starts again. A missing trait is generated and loaded at once.
+
 Commit the generated PHP, `leanfran.manifest.json` and `leanfran.lock`. In CI, install Composer dependencies and run `leanfran --lang php status` to verify that the checkout is up to date. Run `check` in jobs that also verify Lean proofs and regenerate the PHP. The CLI keeps its Lake workspace in `.leanfran/php/` and takes the lock file `.leanfran/lock`; `.leanfran/.gitignore` lists both. `sync` keeps files in an output directory that leanfran did not generate, and refuses with exit 254 to overwrite such a file.
 
 ### Runtime-facing class
@@ -268,6 +276,8 @@ paths = ["src"]
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
+| `LEANFRAN_AUTO_SYNC=1` | A Lean block that is out of date runs `leanfran --lang php sync --dir <root>` instead of throwing `LeanBlockStale`. |
+| `LEANFRAN_CLI` | The compiler that `LEANFRAN_AUTO_SYNC=1` runs (default: `leanfran` on PATH). |
 | `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
 
 ## Verifying PHP functions
@@ -354,25 +364,27 @@ end LeanPhpModel.App.Calc
 | `mismatch` | The theorem's type differs from the obligation. |
 | `unextracted` | The translator or Lean could not produce the obligation, or the translated definition uses an instance on standard types from another module. |
 
-`check` and `status` print `<id> [<label>]: <state>` lines, where `<id>` is the namespaced function or method name such as `App\Calc\clamp`. An unextracted function also prints `<file>:<line>:<column>: error: unextracted <id>: <reason>` to standard error. `check` exits 1 if any obligation is `unextracted` or `failed`, and with `--require proved` if any obligation has a state other than `proved`. `status` runs without Lean, parses the model source using the same PHP parser, and compares the lock with the current model bodies, the Lean blocks, the translator sources and the proof files. It reports a function as `stale` when its saved result is missing or one of these inputs or a function it calls has changed, and a locked function without `#[Model]` as `<id>: removed`. Stale outputs, stale proof results and saved `unextracted` or `failed` states produce exit 1. The other fresh saved states give a successful `status`, unless `--require proved` is given.
+`check` and `status` print `<id> [<label>]: <state>` lines, where `<id>` is the namespaced function or method name such as `App\Calc\clamp`. An unextracted function also prints `<file>:<line>:<column>: error: unextracted <id>: <reason>` to standard error. `check` exits 1 if any obligation is `unextracted` or `failed`, and with `--require proved` if any obligation has a state other than `proved`. `status` runs without Lean, parses the model source using the same PHP parser, and compares the lock with the current model bodies, the Lean blocks, the translator sources and the proof files. It reports a function as `stale` when its saved result is missing, or when its source, the block of its specs, a class or enum that it names, a function it calls, or one of the other inputs has changed, and a locked function without `#[Model]` as `<id>: removed`. Stale outputs, stale proof results and saved `unextracted` or `failed` states produce exit 1. The other fresh saved states give a successful `status`, unless `--require proved` is given.
 
 ### Random tests
 
 `Conao3\Leanfran\Verify::checkModel(callable $f, ?int $runs = null, ?int $seed = null): void` runs one model, with `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) accepted inputs and the seed `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) for the arguments it lacks. `Verify::checkClass(string $class): void` runs the annotated methods declared by that class with the defaults. Pass `[Calc::class, 'clamp']` to test just that method. Call either entry point from PHPUnit or a standalone PHP script. The [clamp sample](../langs/PHP/samples/verified-clamp/main.php) calls `checkClass` before printing its result.
 
-The tester runs the selected block's generated PHP wrappers. Run `sync` or `check` first and keep the generated files, `leanfran.manifest.json`, and the PHP parser available. It does not read `leanfran.toml`: it finds the blocks through the `source` entries of the manifest, and checks the compiler version, the hash, and the generated files of the block it uses. Only `leanfran --lang php status` reports a change of `[[require]]` or `paths`. Preserve the generated methods’ PHPDoc when using OPcache. The tests themselves run without Lean. Boundary cases include 0, ±1, the integer limits, empty lists and strings, and single ASCII and non-ASCII characters. The tester then uses a local seeded `Mt19937` engine. Random strings have up to eight Unicode scalars, lists have up to eight elements, and nested list and nullable values are depth-limited. Float inputs are finite.
+The tester runs the selected block's generated PHP wrappers. Run `sync` or `check` first and keep the generated files, `leanfran.manifest.json`, and the PHP parser available. It does not read `leanfran.toml`: it finds the blocks through the `source` entries of the manifest, and checks the compiler version, the hash, and the generated files of the block it uses. A block that is out of date throws `LeanBlockStale` before the first input, or runs `sync` with `LEANFRAN_AUTO_SYNC=1`. Only `leanfran --lang php status` reports a change of `[[require]]` or `paths`. Preserve the generated methods’ PHPDoc when using OPcache. The tests themselves run without Lean. Boundary cases include 0, ±1, the integer limits, empty lists and strings, and single ASCII and non-ASCII characters. The tester then uses a local seeded `Mt19937` engine. Random strings have up to eight Unicode scalars, lists have up to eight elements, and nested list and nullable values are depth-limited. Float inputs are finite.
 
 Inputs that fail a generated value check or whose `requires` predicate returns false are discarded. Repeated cases count as accepted inputs. The test fails with `only <n> of <runs> inputs satisfied requires` when it discards more than 100 candidates per requested run. It compares results with `refines` and evaluates each `ensures` on the PHP result. `refines` compares arrays and public object fields structurally, with exact integer comparison for `GMP` results. Scalars of different PHP types compare unequal.
 
-A counterexample throws `Conao3\Leanfran\Verify\PropertyFailure`, whose message gives the function, the label, the seed, and the number of the run (from 0, of the accepted inputs). The test below ran with the seed 23.
+A counterexample throws `Conao3\Leanfran\Verify\PropertyFailure`, whose message gives the function, the label, the seed, and the number of the run (from 0, of the accepted inputs). The test below has a function that is wrong for `x > 100`, and its `requires` accepts even numbers.
 
 ```text
-App\Properties\offByOne [refines]: mismatch (seed 23, run 0)
-  input: x=0, lo=0, hi=0
-  expected: 0, got: -1
+App\Properties\refinesWrong [refines]: mismatch (seed 1, run 2)
+  input: x=102
+  expected: 103, got: 102
 ```
 
-For a failed postcondition, the first line says `<name in the block> does not hold`, and the last line is `result: <value>`. A function that throws shows `failed: <exception>` as its value. A specification that throws shows `the spec failed` and `error: <exception>`. The properties of the exception hold these values, such as `input`, `actual`, `expected`, `run`, and `specFailed`.
+The input is the smallest that the tester finds for the same label: integers and floats closer to 0, shorter lists and strings, `null`, `false`, the first enum case, and objects with such fields. The run is that of the first failure. Shrinking ends after 1,000 calls of the function.
+
+For a failed postcondition, the first line says `<name in the block> does not hold`, and the last line is `result: <value>`. A function that throws shows `failed: <exception>` as its value. A specification that throws shows `the spec failed` and `error: <exception>`. A Lean panic in a specification shows `error: panic: <message>`. The properties of the exception hold these values, such as `input`, `actual`, `expected`, `run`, and `specFailed`.
 
 If the PHP function throws on an accepted input, the test fails and preserves the throwable, including a `TypeError` from returning an overflowed float through an `int` signature. With only postconditions, this uses the first label and expects a successful return. A float returned to an integer specification also fails the result comparison. Reuse the seed and run count to reproduce the sequence.
 

@@ -220,7 +220,7 @@ final class Check
     {
         return [
             'module' => Translate::leanName($name),
-            'path' => 'verification/' . str_replace('.', '/', $name) . '.lean',
+            'path' => str_replace('.', '/', $name) . '.lean',
             'text' => $text,
         ];
     }

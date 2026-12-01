@@ -18,6 +18,7 @@ structure Data where
   main? : Option Name := none
   facade? : Option String := none
   facadeKind : FacadeKind := .cls
+  blockKey? : Option String := none
   models : Array String := #[]
 
 def defaultRoots (env : Environment) (mod : Name) (includePrivate := false) : Array Name := Id.run do
@@ -189,7 +190,7 @@ def emitPublic (job : Job Data) (dir : System.FilePath) (ns : String) (roots : A
   let descs := String.join (pub.state.types.toList.map (emitDescriptor render))
   let constructors := String.join (types.toList.map (·.2))
   let results := String.join (pub.functions.toList.map (emitResult render))
-  let methods := "\n".intercalate (pub.functions.toList.map (emitPublicFn render))
+  let methods := "\n".intercalate (pub.functions.toList.map (emitPublicFn render job.data.blockKey?))
   let facadeFile := (facade ++ ".php", publicHeader job.module ns ++
     s!"{kind.declaration} {facade}\n\{\n{methods}}\n")
   let internalPath := "Internal/" ++ cls.name ++ ".php"
@@ -233,7 +234,7 @@ def checkOutput (label : String → String) (dir : Bool) (present : String → B
       if present name then throw s!"{label "output_dir"} cannot be used with {label name}"
     unless present "path" do throw s!"{label "output_dir"} requires {label "path"}"
   else
-    for name in ["path", "facade", "facade_kind", "models", "type_modules", "type_group"] do
+    for name in ["path", "facade", "facade_kind", "block_key", "models", "type_modules", "type_group"] do
       if present name then throw s!"{label name} requires {label "output_dir"}"
 
 def optionOf (name : String) : String :=
@@ -260,6 +261,7 @@ def keyData (fields : Fields) : Except String Data := do
     | .error _ => throw "'facade_kind' must be \"class\" or \"trait\""
   return {
     class? := ← fields.string? "class", main?, facade? := ← fields.string? "facade", facadeKind
+    blockKey? := ← fields.string? "block_key"
     models := ← fields.strings "models" }
 
 def moduleGenerate : Language Data := {
@@ -281,8 +283,9 @@ def moduleGenerate : Language Data := {
   details := "--output-dir writes public PSR-4 classes. Without it one runtime-facing class is generated.\n" ++
     "The keys of a --batch job are module, output_file or output_dir, roots, namespace, class and main (with\n" ++
     "output_file), and path (the PHP namespace), facade, facade_kind, type_modules ({\"namespace\", \"target\"}),\n" ++
-    "models (PHP classes), and type_group (jobs that share types) (with output_dir)."
-  keys := #["class", "main", "facade", "facade_kind", "models"]
+    "block_key (the content of the #[Lean] block that the first call compares), models (PHP classes),\n" ++
+    "and type_group (jobs that share types) (with output_dir)."
+  keys := #["class", "main", "facade", "facade_kind", "block_key", "models"]
   read := fun _ fields => keyData fields
   parse := optionData
   check := checkJob

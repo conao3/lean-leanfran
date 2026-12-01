@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Verify;
 
+use Conao3\Leanfran\LeanPanic;
 use Throwable;
 
 /** A sampled counterexample with the values needed to reproduce it. */
@@ -31,9 +32,11 @@ final class PropertyFailure extends \RuntimeException
         foreach ($input as $name => $value) {
             $args[] = "$name=" . self::display($value);
         }
-        $error = $cause === null
-            ? ''
-            : $cause::class . ($cause->getMessage() === '' ? '' : ': ' . $cause->getMessage());
+        $error = match (true) {
+            $cause === null => '',
+            $cause instanceof LeanPanic => 'panic: ' . $cause->getMessage(),
+            default => $cause::class . ($cause->getMessage() === '' ? '' : ': ' . $cause->getMessage()),
+        };
         $got = $cause === null ? self::display($actual) : "failed: $error";
         [$problem, $detail] = match (true) {
             $specFailed => ['the spec failed', "error: $error"],

@@ -40,10 +40,10 @@ expect_failure() {
 
 cp src/Calc.php ../Calc.php
 sed -i 's/ordered (x lo hi : Int) : Bool :=/ordered (x lo hi : Int) : Bool :=  /; s/def ordered/def  ordered/' src/Calc.php
-expect_failure 'Run leanfran sync before testing models. App\Calc: stale' php main.php
+expect_failure "leanfran: the Lean block App\Calc is out of date; run 'leanfran --lang php sync'" php main.php
 cp ../Calc.php src/Calc.php
 mv "$split/leanfran.manifest.json" "$split/saved.json"
-expect_failure 'Run leanfran sync before testing models. App\Calc: stale' php main.php
+expect_failure "leanfran: the Lean block App\Calc is out of date; run 'leanfran --lang php sync'" php main.php
 mv src/Calc.php ../Calc.php
 expect_failure 'php/src/Calc/Functions.php: removed' "$compiler" --lang php status
 mv ../Calc.php src/Calc.php

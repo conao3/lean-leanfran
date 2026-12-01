@@ -403,7 +403,10 @@ def emitResult (c : RenderCfg) (f : PublicFn) : String :=
   s!"\n{doc}    public static function {resultMethod f}(mixed $value): {result}\n    \{\n" ++
   s!"        return {marshalClass}::{convert}({f.sig.result.code c}, $value);\n    }\n"
 
-def emitPublicFn (c : RenderCfg) (f : PublicFn) : String := Id.run do
+def blockCheck (blockKey? : Option String) : String :=
+  (blockKey?.map fun key => s!"        {runtime "Embed\\Freshness"}::check(__NAMESPACE__, {quoteBytes key});\n").getD ""
+
+def emitPublicFn (c : RenderCfg) (blockKey? : Option String) (f : PublicFn) : String := Id.run do
   let mut docs := #[s!"Lean `{docText f.lean.toString} : {docText f.sig.type}`."]
   let mut params := #[]
   let mut inputs := #[]
@@ -427,6 +430,6 @@ def emitPublicFn (c : RenderCfg) (f : PublicFn) : String := Id.run do
   let prologue := if inputs.isEmpty then "" else
     s!"        $__leanArgs = {marshalClass}::arguments({phpArray inputs});\n"
   return docLines docs ++
-    s!"    public static function {f.method}({joinArgs params}): {result}\n    \{\n{prologue}        return {c.internal}::{resultMethod f}({call});\n    }\n"
+    s!"    public static function {f.method}({joinArgs params}): {result}\n    \{\n{blockCheck blockKey?}{prologue}        return {c.internal}::{resultMethod f}({call});\n    }\n"
 
 end LeanPhp

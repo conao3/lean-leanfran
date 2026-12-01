@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Runtime;
 
+use Conao3\Leanfran\LeanPanic;
+
 /**
  * @template T of object
  * @param class-string<T> $type
@@ -79,6 +81,7 @@ function lean_mk_io_user_error(LString $message): Ctor
  */
 function lean_panic_fn(mixed $default, LString $message): mixed
 {
+    LeanPanic::report($message->s);
     writeStderr($message->s);
     lean_dec($message);
     return $default;
@@ -98,6 +101,7 @@ function writeStderr(string $message): void
 
 function lean_internal_panic(string $message): never
 {
+    LeanPanic::report($message);
     writeStderr('INTERNAL PANIC: ' . $message);
     exit(1);
 }

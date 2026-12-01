@@ -10,6 +10,7 @@ trait Functions
     /** Lean `LeanPhpEmbed.B4170705c43616c63.ordered : Int → Int → Int → Bool`. */
     public static function ordered(int|\GMP $x, int|\GMP $lo, int|\GMP $hi): bool
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "1bf89eb9253238b911b3da6c36670cfb");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("int"), $x, "x"], [new \Conao3\Leanfran\Schema\Desc("int"), $lo, "lo"], [new \Conao3\Leanfran\Schema\Desc("int"), $hi, "hi"]]);
         return \App\Calc\Internal\LeanCalc::result_ordered(\App\Calc\Internal\LeanCalc::l_LeanPhpEmbed_B4170705c43616c63_ordered($__leanArgs[0], $__leanArgs[1], $__leanArgs[2]));
     }
@@ -17,6 +18,7 @@ trait Functions
     /** Lean `LeanPhpEmbed.B4170705c43616c63.clampSpec : Int → Int → Int → Int`. */
     public static function clampSpec(int|\GMP $x, int|\GMP $lo, int|\GMP $hi): int|\GMP
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "1bf89eb9253238b911b3da6c36670cfb");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("int"), $x, "x"], [new \Conao3\Leanfran\Schema\Desc("int"), $lo, "lo"], [new \Conao3\Leanfran\Schema\Desc("int"), $hi, "hi"]]);
         return \App\Calc\Internal\LeanCalc::result_clampSpec(\App\Calc\Internal\LeanCalc::l_LeanPhpEmbed_B4170705c43616c63_clampSpec($__leanArgs[0], $__leanArgs[1], $__leanArgs[2]));
     }
@@ -24,6 +26,7 @@ trait Functions
     /** Lean `LeanPhpEmbed.B4170705c43616c63.inRange : Int → Int → Int → Int → Bool`. */
     public static function inRange(int|\GMP $x, int|\GMP $lo, int|\GMP $hi, int|\GMP $r): bool
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "1bf89eb9253238b911b3da6c36670cfb");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("int"), $x, "x"], [new \Conao3\Leanfran\Schema\Desc("int"), $lo, "lo"], [new \Conao3\Leanfran\Schema\Desc("int"), $hi, "hi"], [new \Conao3\Leanfran\Schema\Desc("int"), $r, "r"]]);
         return \App\Calc\Internal\LeanCalc::result_inRange(\App\Calc\Internal\LeanCalc::l_LeanPhpEmbed_B4170705c43616c63_inRange($__leanArgs[0], $__leanArgs[1], $__leanArgs[2], $__leanArgs[3]));
     }
