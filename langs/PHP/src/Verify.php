@@ -56,6 +56,11 @@ final class Verify
         if (!Status::fresh($project, $block)) {
             Stale::stop($block->name, "$project->root/$block->file");
         }
+        if (Stale::replaced($project->root)) {
+            throw new LeanBlockStale(
+                "leanfran: the generated PHP of the Lean block $block->name takes effect when the program starts again",
+            );
+        }
         $objects = new Objects($project);
         [$types] = new Signature($project->root, $declaration, $objects)->read();
         $property = self::property($call, $project, $block, $declaration, $seed);

@@ -19,18 +19,29 @@ final class Stale
         if ($file === null || getenv('LEANFRAN_AUTO_SYNC') !== '1') {
             throw new LeanBlockStale("leanfran: the Lean block $name is out of date; run 'leanfran --lang php sync'");
         }
-        $root = Files::root($file) ?? throw new LeanBlockStale(
+        $root = Files::root((string) realpath($file)) ?? throw new LeanBlockStale(
             'leanfran: no leanfran.toml or composer.json in ' . dirname($file) . ' or a directory above it',
         );
         if (isset(self::$synced[$root])) {
             return;
         }
         self::$synced[$root] = true;
-        self::sync($root);
+        try {
+            self::sync($root);
+        } catch (LeanBlockStale $failure) {
+            unset(self::$synced[$root]);
+            throw $failure;
+        }
         file_put_contents(
             'php://stderr',
             "leanfran: regenerated the Lean block $name of $root; the generated PHP takes effect when the program starts again\n",
         );
+    }
+
+    /** Tests whether the program runs the PHP that `sync` replaced. */
+    public static function replaced(string $root): bool
+    {
+        return isset(self::$synced[$root]);
     }
 
     /** Handles a Lean block without its generated trait. */
