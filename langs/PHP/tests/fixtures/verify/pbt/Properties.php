@@ -56,14 +56,14 @@ final class Properties
             $i,
             $bool,
             $text,
-            $float,
+            var_export($float, true),
             $option,
             $list,
             $tuple,
             $color,
             $box->value,
-            $bounds->lo,
-            $bounds->hi,
+            (string) $bounds->lo,
+            (string) $bounds->hi,
         ];
         return new Bounds($bounds->lo, $bounds->hi);
     }
@@ -108,6 +108,55 @@ final class Properties
     public static function bytes(string $s): int
     {
         return strlen($s);
+    }
+
+    #[Model(spec: Calc::class, refines: 'floatId')]
+    public static function notANumber(float $x): float
+    {
+        return is_nan($x) ? 0.0 : $x;
+    }
+
+    #[Model(spec: Calc::class, refines: 'floatId')]
+    public static function infinite(float $x): float
+    {
+        return is_infinite($x) ? 0.0 : $x;
+    }
+
+    #[Model(spec: Calc::class, refines: 'floatId')]
+    public static function negativeZero(float $x): float
+    {
+        return $x + 0.0;
+    }
+
+    #[Model(spec: Calc::class, refines: 'floatId')]
+    public static function identity(float $x): float
+    {
+        return $x;
+    }
+
+    #[Model(spec: Calc::class, refines: 'wholeSpec')]
+    public static function throughFloat(int $n): int
+    {
+        return abs($n) < (2 ** 60) ? (int) (float) $n : $n;
+    }
+
+    #[Model(spec: Calc::class, refines: 'lowSpec')]
+    public static function low(Bounds $bounds): int
+    {
+        return $bounds->lo;
+    }
+
+    #[Model(spec: Calc::class, refines: 'sameValue')]
+    public static function sameBoxes(Box $a, Box $b): bool
+    {
+        return $a === $b;
+    }
+
+    /** @param list<int> $xs */
+    #[Model(spec: Calc::class, refines: 'pairsSpec')]
+    public static function distinct(array $xs): int
+    {
+        return count(array_unique($xs));
     }
 
     /** @param list<int> $xs */

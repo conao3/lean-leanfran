@@ -14,6 +14,7 @@ final class PropertiesTest extends TestCase
 {
     public function testClassAndFunctionMatchTheirSpecs(): void
     {
+        Verify::checkModel(Properties::identity(...));
         Verify::checkClass(Calc::class);
         require_once __DIR__ . '/../src/Functions.php';
         Verify::checkModel(App\increment(...));
@@ -155,21 +156,24 @@ final class PropertiesTest extends TestCase
 
     public function testSameSeedProducesTheSameValidInputs(): void
     {
-        Verify::checkModel(Properties::record(...), runs: 120, seed: 29);
+        Verify::checkModel(Properties::record(...), runs: 200, seed: 29);
         $first = Properties::$observed;
         Properties::$observed = [];
-        Verify::checkModel(Properties::record(...), runs: 120, seed: 29);
+        Verify::checkModel(Properties::record(...), runs: 200, seed: 29);
         self::assertSame($first, Properties::$observed);
         Properties::$observed = [];
-        Verify::checkModel(Properties::record(...), runs: 120, seed: 31);
+        Verify::checkModel(Properties::record(...), runs: 200, seed: 31);
         self::assertNotSame($first, Properties::$observed);
 
-        self::assertCount(120, $first);
+        self::assertCount(200, $first);
         self::assertContains(PHP_INT_MIN, array_column($first, 0));
         self::assertContains(PHP_INT_MAX, array_column($first, 0));
         self::assertContains('', array_column($first, 2));
         self::assertContains('é', array_column($first, 2));
-        self::assertContains(PHP_FLOAT_MAX, array_column($first, 3));
+        foreach (['1.7976931348623157E+308', 'NAN', 'INF', '-INF', '-0.0', '5.0E-324'] as $float) {
+            self::assertContains($float, array_column($first, 3));
+        }
+        self::assertContains([-1, -1], array_column($first, 5));
         self::assertContains(null, array_column($first, 4));
         self::assertContains([], array_column($first, 5));
         self::assertContains([1], array_column($first, 5));
@@ -178,8 +182,9 @@ final class PropertiesTest extends TestCase
         self::assertContains(Color::Blue, array_column($first, 7));
         foreach ($first as [, , $text, , , , , , , $lo, $hi]) {
             self::assertSame(1, preg_match('//u', $text));
-            self::assertLessThanOrEqual($hi, $lo);
+            self::assertLessThanOrEqual(0, gmp_cmp($lo, $hi));
         }
+        self::assertContains('18446744073709551616', [...array_column($first, 9), ...array_column($first, 10)]);
     }
 
     public function testImpossiblePreconditionReportsTheAcceptedCount(): void
@@ -240,6 +245,43 @@ final class PropertiesTest extends TestCase
                     '[refines]: mismatch (seed 1, run 2)',
                     'input: x=102',
                     'expected: 103, got: failed: DomainException: too big',
+                ],
+            ],
+            ['notANumber', ['[refines]: mismatch (seed 1, run 7)', 'input: x=NAN', 'expected: NAN, got: 0.0']],
+            ['infinite', ['[refines]: mismatch (seed 1, run 8)', 'input: x=INF', 'expected: INF, got: 0.0']],
+            ['negativeZero', ['[refines]: mismatch (seed 1, run 6)', 'input: x=-0.0', 'expected: -0.0, got: 0.0']],
+            [
+                'throughFloat',
+                [
+                    '[refines]: mismatch (seed 1, run 7)',
+                    'input: n=9007199254740993',
+                    'expected: 9007199254740993, got: 9007199254740992',
+                ],
+            ],
+            [
+                'low',
+                [
+                    '[refines]: mismatch (seed 1, run 42)',
+                    "input: bounds=\\App\\Calc\\Bounds::__set_state(array(\n   'lo' => -9223372036854775809,\n   'hi' => 0,\n))",
+                    'expected: -9223372036854775809, got: failed: TypeError: App\Properties::low():'
+                        . ' Return value must be of type int, GMP returned',
+                ],
+            ],
+            [
+                'sameBoxes',
+                [
+                    '[refines]: mismatch (seed 1, run 0)',
+                    "input: a=\\App\\Box::__set_state(array(\n   'value' => 0,\n)),"
+                        . " b=\\App\\Box::__set_state(array(\n   'value' => 0,\n))",
+                    'expected: true, got: false',
+                ],
+            ],
+            [
+                'distinct',
+                [
+                    '[refines]: mismatch (seed 1, run 2)',
+                    "input: xs=array (\n  0 => -1,\n  1 => -1,\n)",
+                    'expected: 2, got: 1',
                 ],
             ],
             ['twoEnsures', ['[positive]: positive does not hold (seed 1, run 3)', 'input: x=101', 'result: -1']],
