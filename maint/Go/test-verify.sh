@@ -41,7 +41,7 @@ done
     if PATH="$out/tools" "$cli" --lang go status > "$out/stale.txt"; then
         exit 1
     fi
-    grep -Fx "fixture.test/states.Proved [refines]: stale" "$out/stale.txt"
+    test "$(grep ': stale$' "$out/stale.txt")" = "fixture.test/states.Proved [refines]: stale"
 )
 (
     cd "$out/translation"

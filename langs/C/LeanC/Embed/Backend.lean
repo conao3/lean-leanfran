@@ -64,7 +64,7 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
       unless ← ClangAst.found do
         return .error (.environment "" s!"{← Leanfran.Embed.display root path.toString}: error: LF_MODEL requires clang on PATH")
     let models ← readModels root config blocks sources
-    let functions ← (discoverModels root config blocks verified models.source config.out).toBaseIO
+    let functions ← (discoverModels root config blocks verified models.source models.blocks config.out).toBaseIO
     let functions ← match functions with
       | .ok models => pure (.ok models)
       | .error error => Except.error <$> located root (toString error)
@@ -73,7 +73,8 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
     for block in blocks do
       let deps := block.uses.map Block.moduleName
       let deps := if models.blocks.contains block.name then deps.push "LeanfranModels" else deps
-      let hash ← Leanfran.Embed.sha256 (Json.compress (toJson (block.uses, block.source)))
+      let content := if models.blocks.contains block.name then #[block.source, models.source] else #[block.source]
+      let hash ← Leanfran.Embed.sha256 (Json.compress (toJson (block.uses, content)))
       let entry : Leanfran.Embed.Block := {
         name := block.name, module := Block.moduleName block.name, path := s!"LeanfranBlocks/{block.name}.lean"
         prelude := imports deps, text := block.source, postlude := "", map := lineMap block
@@ -113,6 +114,7 @@ private unsafe def generateProject (generatorVersion : String) (ctx : Leanfran.E
       (writeModelTest generatorVersion ctx.root scratch output config.out config state.blocks state.models state.verified exports types).toBaseIO
     if let .error error := written then
       throw (Leanfran.Embed.Diagnostics.failure 254 (← located ctx.root (toString error)))
+    writeCheck generatorVersion ctx.root output config.out
     state.built.set (some {stage := output, files := ← Leanfran.Embed.Batch.filesUnder output})
     return state.blocks.map fun block => {block := block.name, stage := output, files := #[s!"{block.name}.h"]}
   try action.run

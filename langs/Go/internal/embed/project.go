@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	content "github.com/conao3/leanfran-go/internal/block"
 	"github.com/conao3/leanfran-go/internal/verify"
 )
 
@@ -52,6 +53,7 @@ type block struct {
 	models        []*model
 	deps          []*block
 	hash          string
+	content       content.Content
 }
 
 func (b *block) errorf(format string, args ...any) error {

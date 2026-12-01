@@ -80,13 +80,15 @@ structure BlockRow where
   name : String
   status : String
   file? : Option String := none
+  changed : Bool := false
 
 def BlockRow.text (row : BlockRow) : String :=
   s!"{row.name}: {row.status}" ++ (row.file?.map (s!" {·}")).getD ""
 
 instance : ToJson BlockRow where
   toJson row := Json.mkObj <| [("name", toJson row.name), ("status", toJson row.status)] ++
-    (row.file?.map fun file => ("file", toJson file)).toList
+    (row.file?.map fun file => ("file", toJson file)).toList ++
+    if row.changed then [("changed", toJson true)] else []
 
 def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports : Array (String × String))
     (manifest : Manifest) (scan : Scan) : IO (Array BlockRow) := do
@@ -99,12 +101,13 @@ def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports 
     let entry := s.bind fun s => s.blocks.find? (·.name == block.name)
     match entry with
     | some entry =>
-      if !sectionFresh || !supports.contains (entry.name, entry.support) || entry.hash != (← recordedHash scan late block) then
-        rows := rows.push {name := block.name, status := "stale"}
+      let changed := entry.hash != (← recordedHash scan late block)
+      if !sectionFresh || changed || !supports.contains (entry.name, entry.support) then
+        rows := rows.push {name := block.name, status := "stale", changed}
       else
         let missing ← entry.files.filterM fun (file : String) => return !(← (root / file).pathExists)
         if let some file := missing[0]? then rows := rows.push {name := block.name, status := "missing", file? := some file}
-    | none => rows := rows.push {name := block.name, status := "stale"}
+    | none => rows := rows.push {name := block.name, status := "stale", changed := true}
   if let some s := s then
     for file in s.files do
       unless !inScope scan.scope file || (← (root / file).pathExists) do

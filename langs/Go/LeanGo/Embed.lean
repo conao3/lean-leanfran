@@ -18,8 +18,8 @@ def lakefile : String :=
   "\n[[lean_lib]]\nname = \"LeanGoModels\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanGoCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanGoLib\"\n" ++
-  "\n[[lean_lib]]\nname = \"LeanGoModel\"\nsrcDir = \"verification\"\n" ++
-  "\n[[lean_lib]]\nname = \"Proofs\"\nsrcDir = \"verification\"\n"
+  "\n[[lean_lib]]\nname = \"LeanGoModel\"\n" ++
+  "\n[[lean_lib]]\nname = \"Proofs\"\n"
 
 def paths (ctx : Context) : Array String :=
   ((ctx.settings.config.getObjValAs? (Array String) "paths").toOption).getD #["."]
@@ -128,7 +128,7 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
             imports := imports.push (m.spec, alias)
             pure alias
         pre := alias ++ "."
-      cases := cases ++ s!"\t\tleanfrantest.Check(t, leanfrantest.Model\{Name: {goQuote m.id}, Function: {m.function},\n"
+      cases := cases ++ s!"\t\tleanfrantest.Check(t, leanfrantest.Model\{Name: {goQuote m.id}, Spec: {goQuote m.spec}, Function: {m.function},\n"
       unless m.params.isEmpty do
         cases := cases ++ s!"\t\t\tParams: []string\{{", ".intercalate (m.params.map goQuote).toList}},\n"
       unless m.requires.isEmpty do
@@ -137,6 +137,7 @@ def testSource (modules : Array (String × String)) (pkg : String) (models : Arr
         if label == "refines" then cases := cases ++ s!"\t\t\tRefines: {pre}{wrapper name},\n"
       let ensures := m.checks.filter (·.1 != "refines")
       unless ensures.isEmpty do
+        cases := cases ++ s!"\t\t\tOrder: []string\{{", ".intercalate (ensures.map (goQuote ·.1)).toList}},\n"
         cases := cases ++ "\t\t\tEnsures: map[string]any{\n"
         for (label, name) in ensures do
           cases := cases ++ s!"\t\t\t\t{goQuote label}: {pre}{wrapper name},\n"
@@ -182,7 +183,7 @@ def backend (version generatorVersion : String) : Backend := {
   translate := Host.translate (launch version) version generatorVersion
   lakefile, supportFiles := #[{path := "LeanGoLib/Go.lean", text := goLibSource}]
   csimp := "LeanGoCsimp"
-  ownedDirs := #["LeanGoEmbed"], verificationDir := "verification"
+  ownedDirs := #["LeanGoEmbed"], verificationDir := "."
   columnUnit := .byte
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
   extraOutputs := extraOutputs generatorVersion}
