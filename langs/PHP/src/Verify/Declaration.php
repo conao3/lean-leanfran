@@ -14,12 +14,15 @@ use PhpParser\PrettyPrinter\Standard;
 /** A statically discovered model and the obligations it requests. */
 final readonly class Declaration
 {
-    /** @param array<string, string> $ensures */
+    /**
+     * @param array<string, string> $imports
+     * @param array<string, string> $ensures
+     */
     public function __construct(
         public string $name,
         public string $file,
         public string $namespace,
-        private string $context,
+        public array $imports,
         public ?string $class,
         public Stmt\Function_|Stmt\ClassMethod $node,
         public ?Block $block,
@@ -29,12 +32,16 @@ final readonly class Declaration
         public ?string $error,
     ) {}
 
-    /** Reads literal arguments from a resolved Model attribute. */
+    /**
+     * Reads literal arguments from a resolved Model attribute.
+     *
+     * @param array<string, string> $imports
+     */
     public static function read(
         Project $project,
         string $file,
         string $namespace,
-        string $context,
+        array $imports,
         ?string $class,
         Stmt\Function_|Stmt\ClassMethod $node,
     ): ?self {
@@ -116,7 +123,7 @@ final readonly class Declaration
             $name,
             $file,
             $namespace,
-            $context,
+            $imports,
             $class,
             $node,
             $block,
@@ -146,10 +153,19 @@ final readonly class Declaration
         return $labels === [] && $this->error !== null ? ['model'] : $labels;
     }
 
-    /** Hashes the normalized AST, including resolved names and the signature PHPDoc. */
+    /** Hashes the normalized AST, including resolved names, the signature PHPDoc and the imports that it names. */
     public function digest(): string
     {
-        return hash('sha256', $this->context . "\n" . new Standard()->prettyPrint([$this->node]));
+        $doc = $this->node->getDocComment()?->getText() ?? '';
+        $imports = array_filter(
+            $this->imports,
+            static fn(string $alias): bool => (
+                preg_match('~(?<![\w\x80-\xff])' . $alias . '(?![\w\x80-\xff])~i', $doc) === 1
+            ),
+            ARRAY_FILTER_USE_KEY,
+        );
+        ksort($imports, SORT_STRING);
+        return hash('sha256', serialize($imports) . "\n" . new Standard()->prettyPrint([$this->node]));
     }
 
     /** Tests names used for Lean declarations and paths. */

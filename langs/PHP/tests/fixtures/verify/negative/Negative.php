@@ -15,6 +15,13 @@ final class Negative
     }
 
     #[Model(spec: Calc::class, refines: 'idSpec')]
+    public static function plain(int $x): int
+    {
+        $plain = new Plain($x);
+        return $plain->value;
+    }
+
+    #[Model(spec: Calc::class, refines: 'idSpec')]
     public static function mismatch(int $x): int
     {
         return $x;

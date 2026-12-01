@@ -5,15 +5,15 @@
     "php": {
       "inputs": {
         "compiler": "8/4.35.0",
-        "library": "58fd39a147692115a785968d9a7585874f39221bac84ed919006fbac32b7359b",
-        "host": "cf7912265c8cb791168249b8863defd2265a481a097e0244d1aab2da6a436bf1",
+        "library": "155084103d4bbb4d1b579681356ff58ead13c9c41d30d35d1193d02f9ca509f5",
+        "host": "3bfe0825bfba479e36e6909060e7ef54be368e1f751746d72de5aaec3188d126",
         "proofs": "76cd4edd77a5fc426df6a6ec0d6f44a8c5ee4a5c52b8c839a84c5f25dd2078c8"
       },
       "blocks": [
         {
           "name": "App\\Cart",
           "source": "src/Cart.php",
-          "hash": "34c62b1acc15f730ab46ea98c2239d451e61d45a789064815da4e73c1bc70ce1"
+          "hash": "2c02a2a798ac8ba6df904d9821df4a0d27bb34ad3d96cc83043d07a7e8c8a156"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "App\\Cart\\total",
           "source": "src/Cart.php",
-          "hash": "8a7b0465934fc51879058db723db447ee15ee04e8d39faeb368c0534ea2e5a40",
+          "hash": "2b7c71620df22d9347eba51082de7d5e5dd4f14bd36321c70a064fb2259bb48d",
           "model": "LeanPhpModel.App.Cart.total",
           "dependencies": [],
           "obligations": [
