@@ -15,6 +15,8 @@
   - other constructors: `Ctor`
   - closures: `Closure`"
   (:refer-clojure :exclude [apply trampoline])
+  (:require
+    [clojure.string :as str])
   (:import
     (clojure.lang
       BigInt)
@@ -937,10 +939,19 @@
   (vec (repeat n v)))
 
 
+(def ^:dynamic *raise-panics*
+  "Whether a Lean panic throws an exception with `::panic` data instead of
+  printing its message and returning the default value, as in a specification
+  that `leanfran.typed/check` runs."
+  false)
+
+
 (defn lean_panic_fn
   [dflt msg]
-  (binding [*out* *err*]
-    (println msg))
+  (if *raise-panics*
+    (throw (ex-info (str/replace msg #"^PANIC at .*?:\d+:\d+: " "") {::panic true}))
+    (binding [*out* *err*]
+      (println msg)))
   dflt)
 
 

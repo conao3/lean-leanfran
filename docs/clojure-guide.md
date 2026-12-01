@@ -201,10 +201,14 @@ of another block, compilation stops with
 leanfran: the Lean block demo.core/my-block is out of date; run 'leanfran --lang clojure sync'
 ```
 
+With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang clojure sync` in the directory of the source file instead, for
+the blocks that need no Clojure functions. A block with `(clojure f ...)`, and one that uses such a block, still stops:
+its models come from namespaces that load, and this one is loading.
+
 Comments and blank lines are not a part of the hash. `.leanfran/`, the workspace of Lean, is not committed.
 
-`_lean/leanfran.typed.clj` holds the models of the functions of a namespace that [`leanfran.typed/check`](#random-tests)
-runs; `deflean` does not read it.
+`_lean/leanfran.typed.clj` holds the models of the functions of a namespace that
+[`leanfran.typed/check-translation`](#random-tests) runs; `deflean` does not read it.
 
 The files of `sync` and the namespaces of `module generate` start with
 
@@ -301,17 +305,37 @@ workspace; a block imports their modules with `:imports`, and so do the models o
 
 | Variable | Effect |
 | --- | --- |
+| `LEANFRAN_AUTO_SYNC=1` | A stale `deflean` without `(clojure f ...)` runs `leanfran --lang clojure sync` instead of stopping the compilation. |
+| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on `PATH`). |
 | `LAKE` | The executable `lake` (default: `lake` on `PATH`). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 
 ## Verifying Clojure functions
 
 `leanfran.typed/defn` defines an ordinary Clojure function with a Lean
-signature. `(clojure f ...)` in a `deflean` block translates the function into
-a Lean definition, its model, to state and prove theorems about:
+signature, and binds it to specifications written in a `deflean` block.
+`leanfran --lang clojure check` translates the function to Lean, its model, and
+checks your proofs, and `leanfran.typed/check` runs the same specifications as
+a random test:
 
 ```clojure
-(require '[leanfran.typed :as lt])
+(require '[leanfran.core :refer [deflean]]
+         '[leanfran.typed :as lt])
+
+(deflean spec
+  (def clamp-spec [x Int lo Int hi Int] Int (max lo (min hi x)))
+  (def ordered [_x Int lo Int hi Int] Bool (<= lo hi))
+  (def in-range [_x Int lo Int hi Int r Int] Bool (&& (<= lo r) (<= r hi))))
+
+(lt/defn clamp
+  {:refines clamp-spec, :requires ordered, :ensures {in_range in-range}}
+  [x Int lo Int hi Int] Int
+  (max lo (min hi x)))
+```
+
+`(clojure f ...)` in a `deflean` block gives the block the models of functions, to state and prove theorems about:
+
+```clojure
 
 (lt/defn insert-sorted [x Int xs (List Int)] (List Int)
   (if-let [y (first xs)]
@@ -328,6 +352,14 @@ a Lean definition, its model, to state and prove theorems about:
 
 ### Marking a function
 
+- `:refines s`: `f x = s x`; `:requires p`: `p x = true →` before each obligation; `:ensures {label q}`: `q x (f x) = true`.
+  The attribute map after the documentation, or the metadata of the name, holds them.
+- A specification is the name of a Clojure function that a `deflean` block defines (`clamp-spec`, or `spec/clamp-spec`
+  with an alias of its namespace). The block may be before or after the function, and may name the function in
+  `(clojure f ...)`. `:requires` and `:ensures` take functions that return `Bool`.
+- The labels of `:ensures` match `[a-z][a-z0-9_]*`; `refines` is reserved. A map of more than eight entries has no
+  order in Clojure; a vector `[label q label q ...]` has.
+- A function with marks has one arity and no type parameters.
 - `[x T y U] R`, as in `deflean`. Parameters may be destructuring forms
   (`[[a b] (Prod Int String) {:keys [owner]} Account]`), and `& xs (List T)`
   takes the rest arguments.
@@ -343,7 +375,7 @@ a Lean definition, its model, to state and prove theorems about:
   give Lean the termination argument; Lean finds it itself for recursion on
   `(rest xs)` under `(if-let [y (first xs)] ...)`.
 - `:at` metadata on the name lists the types, besides `Int`, at which
-  [`check`](#random-tests) runs a polymorphic function: `^{:at [{α String}]}`.
+  [`check-translation`](#random-tests) runs a polymorphic function: `^{:at [{α String}]}`.
 
 The model of `f` of the namespace `demo.core` is the Lean definition `LeanCljModel.Demo.Core.f`, in a module of its
 own, which the block imports. In the block, it has the name `f`. The model sees the types of the blocks and packages
@@ -377,10 +409,53 @@ the Clojure function `spec` itself, run the Clojure `impl`.
 
 ### Obligations and proof status
 
-The obligations of a Clojure function are the theorems that you state about its model in the `deflean` block. `sync`
-checks them: a failed proof stops it, and a proof with `sorry` gives a warning. When a function changes, `status` prints
-`stale` for the blocks with `(clojure f ...)`. `leanfran.lock` lists the functions that the blocks name and the ones that
-they call.
+`leanfran --lang clojure check` runs `sync`, writes the model of each function with marks and one obligation per label
+to `.leanfran/clojure/workspace/LeanCljModel/`, and judges the theorems `<function>.proof.<label>` of
+`lean/Proofs/*.lean` at the project root. The function `sort-ints` has the Lean name `sortInts`. A proof of the
+namespace `demo.core`:
+
+```lean
+import LeanCljModel.Demo.Core
+open LeanCljEmbed.Demo.Core.Spec
+namespace LeanCljModel.Demo.Core
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi _
+  simp only [clamp, clampSpec, clj_simp]
+```
+
+The proof sees the specifications through `LeanCljEmbed.<Ns>.<Block>`, and a block that only holds lemmas with an
+`import LeanCljEmbed.<Ns>.<Block>`. It prints a row `<namespace>/<function> [<label>]: <state>` per obligation:
+
+```
+demo.core/clamp [in_range]: missing
+demo.core/clamp [refines]: proved
+```
+
+The states:
+
+| state         | meaning                                   |
+| ------------- | ----------------------------------------- |
+| `proved`      | the theorem holds                         |
+| `sorry`       | the proof uses `sorry`                    |
+| `axioms`      | the proof uses non-standard axioms        |
+| `failed`      | the proof file does not build             |
+| `missing`     | no theorem for the obligation             |
+| `mismatch`    | the theorem states something else         |
+| `unextracted` | the obligation's statement is not defined |
+
+A function that cannot be translated, and one with marks that state no obligations (which has the label `model` when it
+has no other), also prints `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr. It does not stop
+`sync`. `check` exits 1 when an obligation is `unextracted` or `failed`, and with `--require proved` when an obligation is
+not `proved`. It writes the results to `leanfran.lock` at the project root; commit the lock with the manifest.
+
+`status` prints `stale` for a function when one of these changes: its form, the functions, the macros and the other
+definitions that it reaches, the blocks of its specifications and of the types and the functions that it names with the
+blocks that they use, the blocks that name it in `(clojure f ...)`, the files of `lean/Proofs/`, and the settings.
+It also prints `stale` for the blocks with `(clojure f ...)` that the function is a part of, and for `<namespace>/leanfran.typed`.
+
+The theorems about models in a `deflean` block are theorems of the block: `sync` stops when a proof fails, and `check`
+and `status` print `<namespace>/<block> [<theorem>]: <state>` for those that are not proved.
 
 #### The models of clojure.core
 
@@ -404,30 +479,37 @@ those of ASCII.
 
 ### Random tests
 
-`(lt/check #'f opts)` compares each arity of `f` with its model on inputs
-generated from the signature, with test.check, and returns the result with a
-`:counterexample` (the arguments and both values) when they differ. It runs the
-model that `sync` generated, for a function that a block names in `(clojure f ...)`
-or that such a function calls, and stops when that is the model of another
-version of the function. Options:
-`:num-tests` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
-(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:at` (the
-types of a polymorphic function's type variables, which the `:at` metadata of the function lists), `:max-size`, `:big-ints?`
-(integers beyond `Long`), and `:throws :fail` (count a call that throws as a
-failure). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs
-it.
-
-The `:message` of a failure, which `defcheck` reports, gives the seed and the number (from 0) of the input that
-failed first, and the arguments that test.check shrank:
+`(lt/check #'f opts)` generates arguments from the signature with test.check, skips those that do not satisfy
+`:requires`, and compares the results with `:refines` and then with `:ensures`, in the order that they are written in. It
+runs the code of the specifications that `sync` generated. The options:
+`:num-tests`, the number of arguments that satisfy `:requires` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
+(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:max-size`, and
+`:big-ints?` (integers beyond `Long`). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs it. The
+result has `:pass?`, and a failure has a `:message`, which `defcheck` reports, with the seed, the number (from 0, of the
+arguments that satisfy `:requires`) of the run that failed first, and the arguments that were shrunk. A function that is wrong for
+`x > 100`, with a `:requires` that accepts even numbers:
 
 ```
-demo.core/bad: mismatch (seed 1, run 0)
-  input: x=0
-  expected: 2, got: 0
+demo.core/succ [refines]: mismatch (seed 1, run 67)
+  input: x=102
+  expected: 103, got: 102
 ```
 
-With `:throws :fail`, a function that throws shows `failed: <exception>` as its value. A model that throws shows
-`the spec failed` and `error: <exception>`.
+The input is the simplest one found with the same label: integers nearer to 0, shorter collections and strings, `false`,
+earlier constructors, and structures with such fields. The generators of `:gens` shrink with test.check. Shrinking ends
+after 1,000 calls of the function.
+
+An `:ensures` specification shows `<name in the block> does not hold` in place of `mismatch` and `result: <value>` in
+place of the last line. A function that throws shows `failed: <exception>` as its value, and a specification that throws
+shows `the spec failed` and `error: <exception>`; a Lean panic in a specification shows `error: panic: <message>`. A result that is not a value of the
+return type fails. `check` fails when it discards more than 100 arguments per run because they do not satisfy `:requires`.
+Functions that cannot be translated are tested like the others.
+
+`(lt/check-translation #'f opts)` compares each arity of `f` with its model instead, and also takes `:at`, the types of
+the type variables of a polymorphic function, which the `:at` metadata of the function lists. It finds mistakes of the translation, and works on
+functions without specifications: those with marks, those that a block names in `(clojure f ...)`, and those that they
+call. A call that throws is outside what the model describes and passes. It runs the model that `sync` generated, and stops when that
+is the model of another version of the function.
 
 ## Limits
 

@@ -53,31 +53,43 @@
         {
           "name": "leanfran.poly-test/leanfran.typed",
           "source": "leanfran/poly_test.clj",
-          "hash": "4396e1c3de9adcf18363e773bc0c6d5e79e638ad18116851890546194f7992e5",
+          "hash": "e2bff49d720fc01ea4abb9fc4c15825fc606f24fcdaea167c3ad384d468bcbbc",
           "files": ["leanfran/poly_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.poly-test/proofs",
           "source": "leanfran/poly_test.clj",
-          "hash": "9b8c3413ab3b611a1b5edd87e990e25e8c263e4ef877c4319233b99d5882d054",
+          "hash": "5db76ce6d2fcc839619767830d2ae5a9b513659f011148b64e2ea8aa953eabe9",
           "files": ["leanfran/poly_test/_lean/proofs.clj"]
+        },
+        {
+          "name": "leanfran.property-test/leanfran.typed",
+          "source": "leanfran/property_test.clj",
+          "hash": "2ece1236da8293c586c2fa08d26e87bb8e61e74b1fafd15e90ccd8e8ab9ae8de",
+          "files": ["leanfran/property_test/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "leanfran.property-test/specs",
+          "source": "leanfran/property_test.clj",
+          "hash": "c4b0ca31965a5e28ca4f3aa7fdef5f5062e89d9aa978bdf4293d68452178f79c",
+          "files": ["leanfran/property_test/_lean/specs.clj"]
         },
         {
           "name": "leanfran.translate-more-test/checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "a12e7ed5a964501c0c3e40de13f94e03c06ecb8880c38e092ed46bdc6134a29d",
+          "hash": "3ddeaa7a43a4cf7222ae7193e65221989d2273aae48c850c84112679ad7abf41",
           "files": ["leanfran/translate_more_test/_lean/checks.clj"]
         },
         {
           "name": "leanfran.translate-more-test/leanfran.typed",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "1cc3f9bd347bc88d4360b6e1f9d68cdfa06fa3f46960c7fcc4d268a43890c727",
+          "hash": "c96aded8d1bc656d40e523737ccd7b067f8fa75d28a2a89db39700e9f949dae3",
           "files": ["leanfran/translate_more_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.translate-more-test/more-checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "fa0baa680c98338f2a2f0b181840cca69a4adfaf7191f3b089dcf0398f1aeb98",
+          "hash": "4e2d5edaaf2db08e55b07dd747175e52c4563cab6a307e78378c091a6e5ef983",
           "files": ["leanfran/translate_more_test/_lean/more_checks.clj"]
         },
         {
@@ -89,43 +101,43 @@
         {
           "name": "leanfran.typed-test/coin-models",
           "source": "leanfran/typed_test.clj",
-          "hash": "afb76ec5f8ff5f30266e14f64fca666e4a5c276ce32d04657b8bb5431f7fb790",
+          "hash": "b2772b594312000731876852700944feb3cde57db00b40c2345663560b10d996",
           "files": ["leanfran/typed_test/_lean/coin_models.clj"]
         },
         {
           "name": "leanfran.typed-test/leanfran.typed",
           "source": "leanfran/typed_test.clj",
-          "hash": "e1c9e7d87fcad81093a8232a6848053de58f1c459ee89d6a14f42e51862d426d",
+          "hash": "5c0d026c50e8e90ef4aca9c2f6eb42b86716a39d21367b9bd060ab42a2dbd317",
           "files": ["leanfran/typed_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.typed-test/models",
           "source": "leanfran/typed_test.clj",
-          "hash": "2ffc85273d52b4387bc7a81cfc52a5c13b695dfa066d7606b815561c30d7e335",
+          "hash": "e2debc1ab0d67d43e7f49cb9f2d5aad4ccc821759e16e79ecf12de0b8d750b09",
           "files": ["leanfran/typed_test/_lean/models.clj"]
         },
         {
           "name": "leanfran.typed-test/throwing-models",
           "source": "leanfran/typed_test.clj",
-          "hash": "b312b3da9e13b2622771a9a4ba954891b62b784ae94a720312c705a2f91e67a2",
+          "hash": "9745d7bb8b854a30ca56cc54620e2ec22766f93862e60034734f8f90f28a368c",
           "files": ["leanfran/typed_test/_lean/throwing_models.clj"]
         },
         {
           "name": "leanfran.typed-test/wallet",
           "source": "leanfran/typed_test.clj",
-          "hash": "8d25bc8742524e1798381d8e1bbceb1edec5259f892d6dbdf9a1a389aab09baa",
+          "hash": "fab2734a5478fe78b79d94d5125f7ffa29ea4eda085fd7c2b96c869180b18ca2",
           "files": ["leanfran/typed_test/_lean/wallet.clj"]
         },
         {
           "name": "leanfran.values-test/leanfran.typed",
           "source": "leanfran/values_test.clj",
-          "hash": "7f9b6246b39439d22f4e6b7ab2535ff5267a675ee4e706ed82e53af5704ac388",
+          "hash": "69d0dd1398d1b968b3d2ed493f80ddbb1670936bf776ba9cf5fd39a97cb88a74",
           "files": ["leanfran/values_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.values-test/models",
           "source": "leanfran/values_test.clj",
-          "hash": "ae4b772dbdb26f14d8d57d14084bfcf85fd63035aa8e80a09c08030f9f79718e",
+          "hash": "b8e8face67f38387f99819382439bee6a758d3342a0d2e308e2366990f0f9d05",
           "files": ["leanfran/values_test/_lean/models.clj"]
         },
         {
@@ -137,19 +149,19 @@
         {
           "name": "leanfran.verify-test/leanfran.typed",
           "source": "leanfran/verify_test.clj",
-          "hash": "69833329e8acd4c03ef9060aa0f3960320053456b31235fbda9aa9ad8ea331fc",
+          "hash": "e4e379945f3cfaa1b4710433ebd3bb1d8b1660f41ef1344e44a9e0c82c2b21b6",
           "files": ["leanfran/verify_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.verify-test/sorting",
           "source": "leanfran/verify_test.clj",
-          "hash": "5979acf39164b36e43d3035c282e4da4bdbb37b3374125e3f1459560fff22e78",
+          "hash": "747b10a3db15fcdfe0e79363e40162d9982ce5676b42d94091d42e96441b8795",
           "files": ["leanfran/verify_test/_lean/sorting.clj"]
         },
         {
           "name": "leanfran.verify-test/sums",
           "source": "leanfran/verify_test.clj",
-          "hash": "11a2a099349b7df77e2294b35d4579ecae773d147412c2b710b8743cb3cf0a7d",
+          "hash": "6e78d3862969ae048f662fb38fe1ed03f1778269529075549fb681dc108d29c7",
           "files": ["leanfran/verify_test/_lean/sums.clj"]
         }
       ],

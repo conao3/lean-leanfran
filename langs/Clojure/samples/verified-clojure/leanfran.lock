@@ -5,30 +5,35 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "19a8a4a2c974826147e477e9828a3210986795bb648a0acefeb8ae94cb02ff7d",
-        "host": "7b6bf7a84db08dfe8f539ca189e659533bce5e2e1bbb0550c7870eb1994d7234",
-        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        "library": "27f0ce664d42f9abc36fd3ca59f76214005cd3d56b44f90f645a9549f7f01a0b",
+        "host": "",
+        "proofs": "4e8ddfb858d8fc788649827f83df4d29264ebe64d1ba43bdefd089b14e80ec9b"
       },
       "blocks": [
         {
           "name": "verified.sort/leanfran.typed",
           "source": "src/verified/sort.clj",
-          "hash": "fa9fef7affca5079526a74ded681a5cebaacad1608820e401a6e9a0ecdd2009d"
+          "hash": "84c382cf993921d46bc74bc9b4611b569b59fe64c5ae456401b6397a3a64e471"
         },
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "9cc421810ddb253e96868f7bac09e4f3693ea1dc6c1f58264dd3cf7ffd96bf3d"
+          "hash": "25bbafa0a51fd010ce033eae8264ecca5be082612cdbf923318590094fa3a752"
+        },
+        {
+          "name": "verified.sort/spec",
+          "source": "src/verified/sort.clj",
+          "hash": "a91a69256e835b97ea413cf95efed8c93396cd75cb9634620651b0a04d962cfc"
         },
         {
           "name": "verified.sum/leanfran.typed",
           "source": "src/verified/sum.clj",
-          "hash": "cc48acdfd8ae9445d2ea440e0f5d690deb8003b2b61dc848357f0d89249bb360"
+          "hash": "9a48607f792730c11b21fd4a223ea97f887ea81c6ba3012ebb47c36a70485ada"
         },
         {
-          "name": "verified.sum/sums",
+          "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "fc8fdaf273fbca3d9a42276f23d8aac3b181a65e2fa1b69869ece4d1d91e2094"
+          "hash": "6f72c26464aea91287f2005d2a0f0c213cfbfbb7c6fade8fe8809f1274e6e8b6"
         }
       ],
       "theorems": [],
@@ -36,7 +41,7 @@
         {
           "id": "verified.sort/insert-sorted",
           "source": "src/verified/sort.clj",
-          "hash": "a76c79c5df956e991096c0c89241e80f06b16c2cb0688910741b8ff48440b612",
+          "hash": "226fa5f4688528940951265c4b0747aed39427a78820d573a6610f978b33e540",
           "model": "LeanCljModel.Verified.Sort.insertSorted",
           "dependencies": [],
           "obligations": [],
@@ -45,19 +50,35 @@
         {
           "id": "verified.sort/sort-ints",
           "source": "src/verified/sort.clj",
-          "hash": "e5300b0b471acca9a3c14cb8a698ac0b0fd788ea8a21608332bc8ad203ae03c5",
+          "hash": "0361caea2a787547d972ff0a140be99197118fc12a0a17f2c30db41368afda77",
           "model": "LeanCljModel.Verified.Sort.sortInts",
           "dependencies": ["verified.sort/insert-sorted"],
-          "obligations": [],
+          "obligations": [
+            {
+              "label": "ascending",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Sort.lean",
+              "line": 8
+            }
+          ],
           "data": {}
         },
         {
           "id": "verified.sum/sum-to-fast",
           "source": "src/verified/sum.clj",
-          "hash": "785c686f12834190e6bb08aec549d8a80484c7e901cc84661dee5df1099e220f",
+          "hash": "b7053564c5e8509da90a36272701acf9b5cbb371821a8b80b6757b746c4705ae",
           "model": "LeanCljModel.Verified.Sum.sumToFast",
           "dependencies": [],
-          "obligations": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Quot.sound", "propext"],
+              "file": "lean/Proofs/Sum.lean",
+              "line": 12
+            }
+          ],
           "data": {}
         }
       ]

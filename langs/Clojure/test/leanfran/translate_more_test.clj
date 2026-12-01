@@ -124,11 +124,11 @@
 (t/deftest translated-functions-agree-with-their-models
   (doseq [v [#'inc-or-zero #'first-or #'both #'sum-below-plus-one #'twice-fee #'swap-pair
              #'head-or-zero #'biggest #'owners #'display-name #'balance-of]]
-    (t/is (:pass? (lt/check v {:seed 3})) (str v))))
+    (t/is (:pass? (lt/check-translation v {:seed 3})) (str v))))
 
 
 (t/deftest mutual-recursion-is-translated
-  (t/is (:pass? (lt/check #'even-nat? {:seed 3 :num-tests 30}))))
+  (t/is (:pass? (lt/check-translation #'even-nat? {:seed 3 :num-tests 30}))))
 
 
 (t/deftest quoted-data
@@ -182,4 +182,4 @@
 
 (t/deftest phase-three-translations-agree
   (doseq [v [#'total #'total-by-apply #'inc-twice-all #'add-to-all #'richest-first #'shout #'csv-fields]]
-    (t/is (:pass? (lt/check v {:seed 5})) (str v))))
+    (t/is (:pass? (lt/check-translation v {:seed 5})) (str v))))

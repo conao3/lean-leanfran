@@ -5,20 +5,20 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "19a8a4a2c974826147e477e9828a3210986795bb648a0acefeb8ae94cb02ff7d",
-        "host": "3962f14d355ad5fb39dae335e34778e372e5a68af0b2ef4079c0ba2c4f709851",
+        "library": "27f0ce664d42f9abc36fd3ca59f76214005cd3d56b44f90f645a9549f7f01a0b",
+        "host": "",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "blocks": [
         {
           "name": "generic.core/leanfran.typed",
           "source": "src/generic/core.clj",
-          "hash": "c8498c2c94ecb2a750d9b414a11adc9137096e20d4a2386f1bd41cfb3a0a4157"
+          "hash": "1bb9c1cef4e3526c85427fa626b55f461b90aabade005bdfb73cdba8f2bcf085"
         },
         {
           "name": "generic.core/proofs",
           "source": "src/generic/core.clj",
-          "hash": "5b5a4c14ae5cfaa2e31604c87e5ae8a7ab426dc3e8122493987ea60188d7ff49"
+          "hash": "8a220dfdacde8490c1d3f9812d681c7db91584b27b48d53c93f33abc39ac7e59"
         }
       ],
       "theorems": [],
@@ -26,7 +26,7 @@
         {
           "id": "generic.core/clamp",
           "source": "src/generic/core.clj",
-          "hash": "7e83fa0e5d8e8f5ee79994fca94a0f684e7bd6cadc6363caab4d494b0d35e1e1",
+          "hash": "dc225a27a3889c08280216d39904bddd4954ab43ff70bdc2528b7e2f2ea28aea",
           "model": "LeanCljModel.Generic.Core.clamp",
           "dependencies": [],
           "obligations": [],
@@ -35,7 +35,7 @@
         {
           "id": "generic.core/member?",
           "source": "src/generic/core.clj",
-          "hash": "6fb06625d32271fea1301cc0565c8a48cec19985813727b97ce585b50b5a416a",
+          "hash": "76daa8d69c91552a83eacd918d5dce410fa942fd0dd2af3e402d9f7a0043418e",
           "model": "LeanCljModel.Generic.Core.member?",
           "dependencies": [],
           "obligations": [],
@@ -44,7 +44,7 @@
         {
           "id": "generic.core/total",
           "source": "src/generic/core.clj",
-          "hash": "0e40ed9b932e33fe9af273f9e815a384a513840ba2e7f4d69a7e559ea2567240",
+          "hash": "702306240fc7a2e3f3201fb799d8cdb5cebf521726c5cec905051410901892d4",
           "model": "LeanCljModel.Generic.Core.total",
           "dependencies": [],
           "obligations": [],

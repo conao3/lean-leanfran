@@ -13,4 +13,4 @@
     (prn (into (sorted-map) (inv/fill-order stock [["apple" 1] ["pear" 2]])))
     (prn (inv/fill-order stock [["apple" 1] ["kiwi" 1]])))
   (doseq [v [#'inv/restock #'inv/take-out #'inv/fill-order]]
-    (println (str (symbol v)) (:pass? (lt/check v {:seed 1})))))
+    (println (str (symbol v)) (:pass? (lt/check-translation v {:seed 1})))))

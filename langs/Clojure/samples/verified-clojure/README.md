@@ -2,8 +2,27 @@
 
 Clojure functions proved correct in Lean. The functions are written with
 `leanfran.typed/defn`, which keeps a Lean signature on an ordinary Clojure
-function; `(clojure f)` in a `deflean` block turns the function into a Lean
-model to state and prove theorems about.
+function. Its verification marks name the Lean functions that specify it, and
+`leanfran --lang clojure check` judges the proofs in `lean/Proofs/`:
+
+```
+verified.sort/sort-ints [ascending]: proved
+verified.sum/sum-to-fast [refines]: proved
+```
+
+## A closed form that refines a specification
+
+[`src/verified/sum.clj`](src/verified/sum.clj) defines `sum-to` in Lean as the
+recursive sum `0 + 1 + ... + n`, and `sum-to-fast` in Clojure as
+`n (n + 1) / 2`:
+
+```clojure
+(lt/defn sum-to-fast {:refines sum-to} [n Nat] Nat
+  (quot (* n (inc n)) 2))
+```
+
+[`lean/Proofs/Sum.lean`](lean/Proofs/Sum.lean) proves
+`sumToFast.proof.refines`: the two are equal on every `n`.
 
 ## Insertion sort
 
@@ -17,11 +36,12 @@ model to state and prove theorems about.
       (cons y (insert-sorted x (rest xs))))
     (list x)))
 
-(lt/defn sort-ints [xs (Array Int)] (List Int)
+(lt/defn sort-ints {:ensures {ascending ascending}} [xs (Array Int)] (List Int)
   (reduce (fn [acc x] (insert-sorted x acc)) () xs))
 ```
 
-and proves, about the Lean models of these functions:
+`(clojure sort-ints)` in the `deflean` block `proofs` gives the block the Lean
+models of these functions, and the block proves about them:
 
 | Theorem | Statement |
 |---|---|
@@ -30,14 +50,8 @@ and proves, about the Lean models of these functions:
 | `insert-sorted-sorted` | `insert-sorted` keeps a sorted list sorted |
 | `sort-ints-sorted` | `sort-ints` returns a sorted list |
 
-## A specification run as its closed form
-
-[`src/verified/sum.clj`](src/verified/sum.clj) defines `sum-to` in Lean as the
-recursive sum `0 + 1 + ... + n`, and `sum-to-fast` in Clojure as
-`n (n + 1) / 2`. The `@[csimp]` theorem `sum-to-eq` proves them equal, so
-compiled Lean code, and the Clojure function `sum-to` that `deflean` defines,
-run `sum-to-fast`: `(sum-to 1000000)` returns at once, without a million
-nested calls.
+[`lean/Proofs/Sort.lean`](lean/Proofs/Sort.lean) proves
+`sortInts.proof.ascending` with `sort-ints-sorted`.
 
 ## Run
 
@@ -46,5 +60,6 @@ make test    # run verified.main and compare with expected.txt
 make run
 ```
 
-`verified.main` also runs `leanfran.typed/check` on each function, which
-compares the Clojure function with its Lean model on generated inputs.
+`verified.main` also runs `leanfran.typed/check`, which compares each function
+with its specifications on generated inputs, and
+`leanfran.typed/check-translation`, which compares it with its Lean model.
