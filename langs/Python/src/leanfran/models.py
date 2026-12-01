@@ -24,8 +24,10 @@ LEAN_KEYWORDS = {
     "section", "then", "theorem", "def", "structure", "inductive", "where", "with", "from", "import",
     "instance", "class", "variable", "universe", "deriving", "show", "calc", "for", "return", "try",
     "catch", "finally", "unless", "break", "continue", "macro", "syntax", "local", "private", "protected",
-    "partial", "unsafe", "noncomputable", "abbrev", "example", "axiom", "opaque", "extends", "notation",
-    "Type", "Sort", "Prop",
+    "partial", "unsafe", "noncomputable", "abbrev", "axiom", "opaque", "extends", "notation",
+    "Type", "Sort", "Prop", "attribute", "bif", "coinductive", "elab", "example", "exists", "export",
+    "forall", "generalizing", "hiding", "idbg", "include", "infix", "infixl", "infixr", "initialize", "letI", "haveI", "matches", "meta", "mutual", "nofun", "nomatch", "nonrec", "omit", "postfix", "prefix", "public",
+    "recall", "renaming", "repeat", "reprove", "scoped", "seal", "simproc", "sorry", "suffices", "unseal", "using",
 }  # fmt: skip
 
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*$")
@@ -74,6 +76,14 @@ def _flatten(metadata):
         else:
             out.append(m)
     return out
+
+
+def _whole(c):
+    """A bound of an ``int`` as an integer; pydantic accepts an equal number of another type."""
+    for cls, name in ((at.Gt, "gt"), (at.Ge, "ge"), (at.Lt, "lt"), (at.Le, "le")):
+        if isinstance(c, cls):
+            return cls(int(getattr(c, name)))
+    return c
 
 
 def _is_model(t):
@@ -196,7 +206,7 @@ def lean_type(t, ctx, field):
 def lean_field_type(t, constraints, ctx, name):
     """The Lean type of a field and its proof fields as ``(suffix, proposition)``."""
     t, inner = _strip_annotated(t)
-    constraints = _flatten(constraints) + _flatten(inner)
+    constraints = [_whole(c) if t is int else c for c in _flatten(constraints) + _flatten(inner)]
     proofs = []
     unmapped = []
     if t is int:

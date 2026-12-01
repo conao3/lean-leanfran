@@ -70,7 +70,7 @@ class _Nat(Desc):
             _fail("expected an int (Lean `Nat`)", v)
         if v < 0:
             _fail("expected a non-negative int (Lean `Nat`)", v)
-        return v
+        return int.__pos__(v)
 
     def to_py(self, x):
         return x
@@ -80,7 +80,7 @@ class _Int(Desc):
     def to_lean(self, v):
         if not _is_int(v):
             _fail("expected an int (Lean `Int`)", v)
-        return v
+        return int.__pos__(v)
 
     def to_py(self, x):
         return x
@@ -97,7 +97,7 @@ class UIntD(Desc):
     def to_lean(self, v):
         if not _is_int(v) or not 0 <= v < self.limit:
             _fail(f"expected an int in [0, 2^{self.bits}) (Lean `UInt{self.bits}`)", v)
-        return v
+        return int.__pos__(v)
 
     def to_py(self, x):
         return x
@@ -131,7 +131,7 @@ class FinD(Desc):
     def to_lean(self, v):
         if not _is_int(v) or not 0 <= v < self.n:
             _fail(f"expected an int in [0, {self.n}) (Lean `Fin {self.n}`)", v)
-        return v
+        return int.__pos__(v)
 
     def to_py(self, x):
         return x
@@ -151,7 +151,7 @@ class _Char(Desc):
     def to_lean(self, v):
         if not isinstance(v, str) or len(v) != 1:
             _fail("expected a str of one character (Lean `Char`)", v)
-        c = ord(v)
+        c = ord(str.__str__(v))
         if 0xD800 <= c <= 0xDFFF:
             _fail("a surrogate is not a Lean `Char`", v)
         return c
@@ -165,7 +165,7 @@ class _String(Desc):
         if not isinstance(v, str):
             _fail("expected a str", v)
         try:
-            return v.encode("utf-8")
+            return str.encode(v, "utf-8")
         except UnicodeEncodeError:
             _fail("a str with a surrogate is not a Lean `String`", v)
 
@@ -177,7 +177,10 @@ class _Float(Desc):
     def to_lean(self, v):
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             _fail("expected a float", v)
-        return float(v)
+        try:
+            return float.__pos__(v) if isinstance(v, float) else float(int.__pos__(v))
+        except OverflowError:
+            _fail("expected a float (the int is too large)", v)
 
     def to_py(self, x):
         return x
@@ -755,9 +758,10 @@ class ModelUnion:
         self.__lean__ = self
 
     def to_lean(self, v):
-        for cidx, d in self.alternatives:
-            if isinstance(v, d.info().cls):
-                return Ctor(cidx, [d.to_lean(v)])
+        for matches in (lambda cls: type(v) is cls, lambda cls: isinstance(v, cls)):
+            for cidx, d in self.alternatives:
+                if matches(d.info().cls):
+                    return Ctor(cidx, [d.to_lean(v)])
         _fail("expected one of " + ", ".join(d.info().cls.__name__ for _, d in self.alternatives), v)
 
     def to_py(self, x):
