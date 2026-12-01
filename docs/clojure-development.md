@@ -10,18 +10,23 @@ Paths in this guide are relative to `langs/Clojure/`.
 - `LeanClj/EmitClj.lean`: the emitter. Collects IR decls from roots, emits
   Clojure forms, and derives the marshalling descriptors of public functions.
 - `LeanClj/Sx.lean`: S-expression tree and layout.
-- `LeanClj/Cli.lean`: the commands of `leanfran --lang clojure`. `settings` reads `leanfran.toml` with
-  `Leanfran.Embed.Project.loadSettings`, which the languages of `Leanfran.Embed` use too, and `theorems check` is
-  `Leanfran.Check.theoremsCommand`.
+- `LeanClj/Cli.lean`: the commands of `leanfran --lang clojure`. `LeanClj/Embed.lean`: the `Backend` of
+  `Leanfran.Embed` for `sync`, `check` and `status`.
 - `src/leanfran/runtime.clj`: runtime. `lean_*` functions are named after the C
   symbols of Lean externs; generated code checks at load time that every
   symbol it uses exists (`check-symbols!`).
-- `src/leanfran/core.clj`: `deflean`. `settings` runs `leanfran --lang clojure settings` when the cache has no entry for
-  the content of `leanfran.toml`.
+- `src/leanfran/core.clj`: `deflean`, which reads the code that `sync` generated.
+- `src/leanfran/cli.clj`: `scan` and `translate`, which the compiler runs. `scan.clj` reads the blocks and the functions
+  of the files without loading namespaces. `load.clj` loads the namespaces for `translate`, and `models.clj` makes the
+  Lean modules of the models: `f_<function>` for each set of mutually recursive functions, `b_<block>`, which the block
+  imports, `check_models` for `leanfran.typed/check`, and `LeanCljModel.<Ns>`, which imports the functions of a
+  namespace.
+- `src/leanfran/typed.clj`, `types.clj`, `translate.clj`: typed functions, their types and their translation.
 - `src/leanfran/dsl.clj`: S-expressions → Lean source for `deflean`.
 - `LeanCljTest/`: Lean test programs. `Vectors.lean` holds the diff-test
   cases; `OracleMain.lean` is the native oracle.
-- `test/`: Clojure tests. `test-out/` holds generated code (ignored by git).
+- `test/`: Clojure tests, a project of its own whose generated code is committed. `make sync` regenerates it.
+  `test-out/` holds the projects of the tests (ignored by git).
 
 ## Conventions
 

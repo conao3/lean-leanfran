@@ -76,17 +76,22 @@
   (max lo (min hi x)))
 
 
-(lt/defn wrong-kind
-  [xs (List Int)]
-  (Array Int)
-  (map inc xs))
+(lean/deflean models (clojure clamp))
+
+
+(lt/defn without-a-model
+  [x Int]
+  Int
+  x)
 
 
 (t/deftest check-compares-the-function-with-its-model
   (t/is (:pass? (lt/check #'clamp {:seed 1})))
   (with-redefs [clamp (fn [_ _ x] x)]
     (t/is (not (:pass? (lt/check #'clamp {:seed 1})))))
-  (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"Lean rejected" (lt/check #'wrong-kind))))
+  (t/is (thrown-with-msg? clojure.lang.ExceptionInfo
+                          #"^leanfran: the Lean block leanfran\.typed-test/leanfran\.typed is out of date; run 'leanfran --lang clojure sync'$"
+          (lt/check #'without-a-model))))
 
 
 (t/deftest malli-schemas-accept-the-generated-values
@@ -124,6 +129,9 @@
   (update w :coins inc))
 
 
+(lean/deflean coin-models (clojure add-coin))
+
+
 (t/deftest check-sees-structures-of-other-blocks
   (t/is (:pass? (lt/check #'add-coin {:seed 1}))))
 
@@ -154,7 +162,7 @@
 
 (defn- with-env
   [vars f]
-  (with-redefs [lean/env (fn [name] (get vars name (System/getenv name)))] (f)))
+  (with-redefs [lt/env (fn [name] (get vars name (System/getenv name)))] (f)))
 
 
 (t/deftest check-takes-the-runs-and-the-seed-from-the-environment
@@ -199,6 +207,9 @@
   [n Int]
   Int
   (quot 10 n))
+
+
+(lean/deflean throwing-models (clojure throws-on-zero))
 
 
 (t/deftest throws-fail-counts-exceptions

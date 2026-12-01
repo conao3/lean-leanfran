@@ -261,21 +261,16 @@
 
 ;; Blocks
 
-(defn- fail
+(defn fail
+  "Throw the error `message` of the project at a position."
   [file line column message]
   (throw (ex-info (str file ":" line ":" column ": error: " message) {::position true})))
 
 
 (defn- read-blocks
-  "The `deflean` forms of the Clojure source `text` of the file `file`."
-  [file text]
-  (let [text (str/replace text #"\r\n?" "\n")
-        starts (line-starts text)
-        forms (try
-                (read-source text)
-                (catch RuntimeException e
-                  (let [{:clojure.error/keys [line column]} (ex-data e)]
-                    (fail file (or line 1) (or column 1) (ex-message (or (ex-cause e) e))))))]
+  "The `deflean` forms of a file."
+  [{:keys [file text forms]}]
+  (let [starts (line-starts text)]
     (for [[env form] forms
           :when (and (seq? form) (= 'leanfran.core/deflean (resolve-head env (first form))))]
       (let [{:keys [line column]} (meta form)
@@ -286,7 +281,7 @@
                         (let [ps (drop (- (count form) (count body)) (form-positions env text starts line column))]
                           (when (= (count ps) (count body)) (vec ps)))
                         (catch RuntimeException _ nil))]
-        {:file file :line line :column column :ns (:ns env) :block block :opts opts :body body
+        {:file file :line line :column column :env env :ns (:ns env) :block block :opts opts :body body
          :name (str (:ns env) "/" block)
          :module (core/module-name (:ns env) block)
          :text text :starts starts
@@ -300,17 +295,22 @@
 
 
 (defn- with-options
-  [{:keys [ns opts body file line column] :as b}]
+  [{:keys [ns block opts body file line column] :as b}]
   (try
-    (assoc b :options (core/options (create-ns ns) opts body))
+    (assoc b :options (core/options (create-ns ns) block opts body))
     (catch RuntimeException e (fail file line column (ex-message e)))))
 
 
+(defn- output-file
+  [{:keys [dir ns block]}]
+  (str (when-not (= "." dir) (str dir "/")) (core/generated-path ns block)))
+
+
 (defn- scanned
-  "The block `b` of the directory `dir` of the classpath as `scan` returns it."
-  [dir by-module {:keys [ns block name module options body file line column text starts positions]}]
+  "The block as `scan` returns it."
+  [by-module {:keys [ns block name module options body file line column text starts positions] :as b}]
   (let [rendered (try
-                   (core/render (create-ns ns) block body true)
+                   (core/render (create-ns ns) block body)
                    (catch RuntimeException e (fail file line column (ex-message e))))
         source (:source rendered)
         parts (:parts rendered)
@@ -320,6 +320,7 @@
       (fail file line column (str "lean block " name " uses the unknown block " used)))
     {"name" name
      "module" module
+     "needs_models" (boolean (needs-models? b))
      "path" (str (str/replace module "." "/") ".lean")
      "prelude" prelude
      "text" source
@@ -329,7 +330,115 @@
      "uses" (vec (distinct (keep #(:name (by-module %)) (:imports options))))
      "hash" (core/block-hash ns block options source)
      "job" {"path" (str ns)}
-     "output" {"file" (str (when-not (= "." dir) (str dir "/")) (core/generated-path ns block))}}))
+     "output" {"file" (output-file b)}}))
+
+
+;; Functions
+
+(def ^:private model-metadata
+  [:termination-by :decreasing-by :ret :at])
+
+
+(defn- canonical
+  "The form `x` without positions, with the names that the reader invents
+  numbered in the order of their occurrence."
+  [x]
+  (let [names (atom {})
+        number (fn [s] (get (swap! names (fn [m] (if (contains? m s) m (assoc m s (symbol (str "g" (count m) "#")))))) s))
+        go (fn go
+             [x]
+             (let [m (not-empty (select-keys (meta x) model-metadata))
+                   y (cond
+                       (symbol? x) (if (re-find #"__\d+(__auto__|#)$" (name x)) (number x) x)
+                       (map? x) (list :map (sort-by pr-str (map (fn [[k v]] [(go k) (go v)]) x)))
+                       (set? x) (list :set (sort-by pr-str (map go x)))
+                       (vector? x) (mapv go x)
+                       (coll? x) (apply list (map go x))
+                       (instance? java.util.regex.Pattern x) (list :regex (str x))
+                       :else x)]
+               (if m (list :meta (go m) y) y)))]
+    (go x)))
+
+
+(defn- references
+  "The qualified names that the symbols of `form` may stand for in `env`."
+  [env form]
+  (into #{}
+        (comp (filter symbol?)
+              (mapcat (fn [s]
+                        (if-let [q (namespace s)]
+                          [(symbol (str (get (:aliases env) (symbol q) q)) (name s))]
+                          (cons (or (get (:refers env) s) (symbol (str (:ns env)) (name s)))
+                                (for [{:keys [lib]} (:all env)] (symbol (str lib) (name s))))))))
+        (tree-seq coll? seq form)))
+
+
+(defn- definition
+  "The definition that the top-level form `form` makes in `env`."
+  [file env form]
+  (when (and (seq? form) (symbol? (first form)) (symbol? (second form)) (not (#{'ns 'in-ns 'declare} (first form)))
+             (not= 'leanfran.core/deflean (resolve-head env (first form))))
+    (let [{:keys [line column]} (meta form)
+          typed? (= 'leanfran.typed/defn (resolve-head env (first form)))
+          [_ nm & more] form
+          more (if (and typed? (string? (first more))) (rest more) more)]
+      {:name (symbol (str (:ns env)) (name nm))
+       :ns (:ns env)
+       :typed? typed?
+       :form (delay (canonical (list* nm more)))
+       :references (delay (references env more))
+       :origin {"file" file "line" line "column" column}})))
+
+
+(defn- reached
+  "The definitions of `definitions` that `names` reach, through those for which
+  `through?` holds, by name."
+  [definitions through? names]
+  (loop [todo (vec names) found {}]
+    (if-let [n (peek todo)]
+      (let [d (get definitions n)]
+        (if (or (nil? d) (contains? found n))
+          (recur (pop todo) found)
+          (recur (into (pop todo) (when (through? d) @(:references d))) (assoc found n d))))
+      found)))
+
+
+(defn- functions
+  "The `leanfran.typed/defn` functions that the names `named` reach in
+  `definitions`. The hash of one is that of its form and of the macros and other
+  definitions that it reaches without passing through another function."
+  [definitions named]
+  (vec (for [[n {:keys [typed? form references origin]}] (sort-by key (reached definitions (constantly true) named))
+             :when typed?]
+         {"id" (str n)
+          "labels" []
+          "hash" (core/sha256 (pr-str (cons @form (for [[m d] (sort-by key (reached definitions (complement :typed?) (disj @references n)))
+                                                        :when (not (:typed? d))]
+                                                    [m @(:form d)]))))
+          "origin" origin})))
+
+
+(defn- check-block
+  "The block of the models that `leanfran.typed/check` runs for the functions of
+  a namespace."
+  [[ns dir origin]]
+  (let [block core/check-block
+        module (core/module-name ns block)
+        [options source] (core/check-source ns)
+        [prelude postlude] (core/surroundings module options)]
+    {"name" (str ns "/" block)
+     "module" module
+     "needs_models" true
+     "path" (str (str/replace module "." "/") ".lean")
+     "prelude" prelude
+     "text" source
+     "postlude" postlude
+     "map" [[0 (get origin "line") (get origin "column")]]
+     "origin" origin
+     "uses" []
+     "hash" (core/block-hash ns block options source)
+     "job" {"path" (str ns)}
+     "output" {"file" (output-file {:dir dir :ns ns :block block})}}))
 
 
 ;; Projects
@@ -371,48 +480,99 @@
     dirs))
 
 
-(defn- dependents
-  "The names of the blocks `pred` holds for and of the blocks that import them."
-  [by-module pred]
-  (loop [found (set (map :module (filter pred (vals by-module))))]
-    (let [next (into found (map :module (filter #(some found (:imports (:options %))) (vals by-module))))]
-      (if (= found next) found (recur next)))))
+(defn- sources
+  "The Clojure files of `paths` below `root`, read: `{:file :dir :text :forms}`.
+  A file that cannot be read and does not name leanfran has no forms."
+  [root paths]
+  (vec (for [dir (sort (project-dirs root paths))
+             f (files-below (io/file root dir))
+             :when (not (generated-file? f))]
+         (let [text (str/replace (slurp f) #"\r\n?" "\n")
+               file (relative root f)]
+           {:dir dir :file file :text text
+            :forms (try
+                     (read-source text)
+                     (catch RuntimeException e
+                       (when (str/includes? text "leanfran")
+                         (let [{:clojure.error/keys [line column]} (ex-data e)]
+                           (fail file (or line 1) (or column 1) (ex-message (or (ex-cause e) e)))))))}))))
+
+
+(defn project
+  "The project at `root` with the table `config` of `[embed.clojure]`: `:root`,
+  `:files`, `:blocks`, the `deflean` blocks with their options, by module, and
+  `:definitions`, the top-level definitions by name."
+  [root config]
+  (let [root (.getCanonicalFile (io/file root))
+        files (sources root (get config "paths" ["src"]))
+        blocks (vec (for [{:keys [dir] :as f} files b (read-blocks f)]
+                      (assoc (with-options b) :dir dir)))
+        definitions (into {} (for [{:keys [dir file forms]} files
+                                   [env form] forms
+                                   :let [d (definition file env form)]
+                                   :when d]
+                               [(:name d) (assoc d :dir dir)]))]
+    {:root root
+     :files files
+     :definitions definitions
+     :blocks (reduce (fn [acc {:keys [name module file line column] :as b}]
+                       (when-let [other (get acc module)]
+                         (fail file line column
+                               (if (= name (:name other))
+                                 (str "lean block " name " is defined twice")
+                                 (str "lean blocks " (:name other) " and " name " have the same Lean module " module))))
+                       (assoc acc module b))
+                     (array-map) blocks)}))
+
+
+(defn late-blocks
+  "The blocks of `project` that name Clojure functions."
+  [{:keys [blocks]}]
+  (vec (filter needs-models? (vals blocks))))
+
+
+(defn project-functions
+  "The functions of `project` that the blocks name, and those that they call."
+  [{:keys [definitions] :as project}]
+  (functions definitions (for [{:keys [env body]} (late-blocks project)
+                               s (translate/named body)
+                               n (references env [s])]
+                           n)))
+
+
+(defn check-namespaces
+  "The namespaces of `functions`, each with the directory of the classpath that
+  holds it and the position of a function: `[ns dir origin]`."
+  [{:keys [definitions]} functions]
+  (for [[[dir ns] fs] (sort-by (comp str first) (group-by (fn [{:strs [id]}]
+                                                            (let [d (definitions (symbol id))] [(:dir d) (:ns d)]))
+                                                          functions))]
+    [ns dir (get (first fs) "origin")]))
 
 
 (defn scan
   "What `leanfran --lang clojure` reads of the project at `root` with the table
-  `config` of `[embed.clojure]`: the blocks without `(clojure f ...)` and
-  without the use of a block with it."
+  `config` of `[embed.clojure]`."
   [root config]
-  (let [root (.getCanonicalFile (io/file root))
-        dirs (project-dirs root (get config "paths" ["src"]))
-        files (into (sorted-map) (for [d dirs] [d (files-below (io/file root d))]))
-        blocks (vec (for [[dir fs] files
-                          f fs
-                          :when (not (generated-file? f))
-                          :let [text (slurp f)]
-                          :when (str/includes? text "leanfran")
-                          b (read-blocks (relative root f) text)]
-                      (assoc (with-options b) :dir dir)))
-        by-module (reduce (fn [acc {:keys [name module file line column] :as b}]
-                            (when-let [other (get acc module)]
-                              (fail file line column
-                                    (if (= name (:name other))
-                                      (str "lean block " name " is defined twice")
-                                      (str "lean blocks " (:name other) " and " name " have the same Lean module " module))))
-                            (assoc acc module b))
-                          {} blocks)
-        late (dependents by-module needs-models?)]
+  (let [{:keys [root blocks] :as project} (project root config)
+        functions (project-functions project)
+        checks (mapv check-block (check-namespaces project functions))
+        own (mapv #(scanned blocks %) (vals blocks))]
     {"format" 1
      "scope" ["."]
      "require" []
      "inputs" ""
-     "blocks" (vec (for [b blocks :when (not (contains? late (:module b)))]
-                     (scanned (:dir b) by-module b)))
+     "blocks" (into own checks)
      "workspace" []
      "files" []
-     "stray" (vec (for [f (mapcat val files)
+     "stray" (vec (for [dir (project-dirs root (get config "paths" ["src"]))
+                        f (files-below (io/file root dir))
                         :when (and (generated-file? f) (not (Files/isSymbolicLink (.toPath (io/file f)))))]
                     (relative root f)))
-     "functions" []
-     "proof_inputs" ""}))
+     "functions" functions
+     "proof_inputs" (if (seq functions)
+                      (core/sha256 (pr-str (for [file (sort (map #(get-in % ["output" "file"]) own))
+                                                 :let [f (io/file root file)]
+                                                 :when (.isFile f)]
+                                             [file (slurp f)])))
+                      "")}))
