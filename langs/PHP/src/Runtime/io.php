@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Runtime;
 
-use Conao3\Leanfran\LeanPanic;
-
 /**
  * @template T of object
  * @param class-string<T> $type
@@ -72,6 +70,32 @@ function lean_io_result_take_value(Ctor $result): mixed
 function lean_mk_io_user_error(LString $message): Ctor
 {
     return new Ctor(18, [$message]);
+}
+
+/** A Lean panic in a specification that a property check runs. */
+final class LeanPanic extends \RuntimeException
+{
+    private static bool $raises = false;
+
+    /** Calls a specification whose Lean panics raise this exception instead of returning the default value. */
+    public static function raising(\Closure $spec, mixed ...$args): mixed
+    {
+        $outer = self::$raises;
+        self::$raises = true;
+        try {
+            return $spec(...$args);
+        } finally {
+            self::$raises = $outer;
+        }
+    }
+
+    /** Raises the panic when a property check runs the specification. */
+    public static function report(string $message): void
+    {
+        if (self::$raises) {
+            throw new self((string) preg_replace('/\APANIC at .*?:\d+:\d+: /s', '', $message));
+        }
+    }
 }
 
 /**

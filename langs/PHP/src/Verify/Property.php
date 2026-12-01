@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Conao3\Leanfran\Verify;
 
 use Closure;
-use Conao3\Leanfran\LeanPanic;
+use Conao3\Leanfran\Runtime\LeanPanic;
 use PhpParser\Node\Expr\Variable;
 use RuntimeException;
 use Throwable;

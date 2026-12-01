@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Verify;
 
-use Conao3\Leanfran\LeanPanic;
+use Conao3\Leanfran\Runtime\LeanPanic;
 use Throwable;
 
 /** A sampled counterexample with the values needed to reproduce it. */
