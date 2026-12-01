@@ -176,7 +176,9 @@ def check_model(fn, max_examples=None, seed=None):
     spec = fn.__lean_model__
     hints = typing.get_type_hints(fn, include_extras=True)
     params = list(inspect.signature(fn).parameters)
-    strategies = st.tuples(*(strategy(hints[p]) for p in params))
+    arguments = st.tuples(*(strategy(hints[p]) for p in params))
+    # Hypothesis ends when it has drawn every input; the unused integer lets it draw an input again.
+    strategies = st.tuples(arguments, st.integers()).map(lambda drawn: drawn[0])
     accepted = 0
     rejected = 0
     failed_run = None
@@ -227,19 +229,24 @@ def check_model(fn, max_examples=None, seed=None):
             f"{where}: {what} (seed {seed}, run {failed_run})\n  input: {shown}\n  {detail}"
         ) from None
 
-    run = hypothesis.settings(
-        max_examples=max_examples,
-        deadline=None,
-        database=None,
-        report_multiple_bugs=False,
-        suppress_health_check=[hypothesis.HealthCheck.filter_too_much, hypothesis.HealthCheck.too_slow],
-    )(hypothesis.seed(seed)(hypothesis.given(strategies)(property_)))
-    try:
-        run()
-    except hypothesis.errors.Unsatisfiable:
-        if rejected == 0:
-            raise
-    if accepted < max_examples and rejected > 100 * accepted:
+    # Hypothesis also ends when it discards too many inputs; the next round draws the inputs that remain.
+    rounds = 0
+    while accepted < max_examples and rejected <= 100 * max_examples:
+        before = accepted, rejected
+        run = hypothesis.settings(
+            max_examples=max_examples - accepted,
+            deadline=None,
+            database=None,
+            report_multiple_bugs=False,
+            suppress_health_check=[hypothesis.HealthCheck.filter_too_much, hypothesis.HealthCheck.too_slow],
+        )(hypothesis.seed(seed + rounds * (MAX_SEED + 1))(hypothesis.given(strategies)(property_)))
+        try:
+            run()
+        except hypothesis.errors.Unsatisfiable:
+            if (accepted, rejected) == before:
+                raise
+        rounds += 1
+    if accepted < max_examples:
         raise PropertyFailure(
             f"{spec.qualname}: only {accepted} of {max_examples} inputs satisfied requires (seed {seed})"
         )
