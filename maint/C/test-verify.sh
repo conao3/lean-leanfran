@@ -196,8 +196,8 @@ done
 grep -Fxq 'include/header.h:13:10: error: unextracted header.lost: LF_MODEL function has no definition in the configured sources' \
     "$scratch/err"
 model="$app/.leanfran/c/workspace/LeanCModel/header/File_src_simpl_dc/Fn_add.lean"
-grep -Fq '= true → «add» «a» «b» = Except.ok (_root_.«addSpec» «a» «b»)' "$model"
-grep -Fq '= true → ∃ r, «add» «a» «b» = Except.ok r ∧ _root_.«addOk» «a» «b» r = true' "$model"
+grep -Fq '= true → «add» «a» «b» = _root_.Except.ok (_root_.«addSpec» «a» «b»)' "$model"
+grep -Fq '= true → ∃ r, «add» «a» «b» = _root_.Except.ok r ∧ _root_.«addOk» «a» «b» r = true' "$model"
 
 app="$scratch/records"
 cp -R "$backend/tests/verify/records" "$app"
@@ -220,7 +220,7 @@ done
 for model in keep_point point_one keep_parcel parcel_one; do
     expect_model "shop.$model [refines]" proved
 done
-grep -Fq '∀ («xs» : Array Int32) («d» : Int32), «xs».size < 2 ^ 64 → «first_or» «xs» «d» = Except.ok' \
+grep -Fq '∀ («xs» : Array Int32) («d» : Int32), «xs».size < 2 ^ 64 → «first_or» «xs» «d» = _root_.Except.ok' \
     "$app/.leanfran/c/workspace/LeanCModel/grade/File_src_sgrade_dc/Fn_first_or.lean"
 run 0 status
 
