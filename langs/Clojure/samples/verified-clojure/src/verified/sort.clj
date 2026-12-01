@@ -6,6 +6,12 @@
     [leanfran.typed :as lt]))
 
 
+(deflean spec
+  (def ascending
+    [_xs (Array Int) r (List Int)] Bool
+    (decide (.Pairwise r (fn [a b] (<= a b))))))
+
+
 (lt/defn insert-sorted
   "Insert `x` into the sorted list `xs`."
   [x Int xs (List Int)]
@@ -19,6 +25,7 @@
 
 (lt/defn sort-ints
   "The integers of `xs` in ascending order."
+  {:ensures {ascending ascending}}
   [xs (Array Int)]
   (List Int)
   (reduce (fn [acc x] (insert-sorted x acc)) () xs))

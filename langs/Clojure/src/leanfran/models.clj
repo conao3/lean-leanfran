@@ -5,11 +5,14 @@
   Each set of mutually recursive functions is one module, so that a block of
   Lean imports the functions that it names without those that use the block.
   A block imports them through a module of its own, which makes their names
-  names of the block."
+  names of the block. The obligations of a function are in a module of its own,
+  which imports the blocks of the specifications: such a block may name the
+  function."
   (:require
     [clojure.string :as str]
     [leanfran.core :as core]
     [leanfran.dsl :as dsl]
+    [leanfran.marks :as marks]
     [leanfran.translate :as translate]
     [leanfran.typed :as typed]
     [leanfran.types :as types]))
@@ -107,9 +110,11 @@
 
 
 (defn- opened
-  "The text that opens the namespaces of a component."
+  "The text that opens the namespaces of a component. A parameter that the
+  function does not use is not a mistake of the Lean source."
   [{:keys [imports opens]}]
-  (str "open " core/clj-opens "\n"
+  (str "set_option linter.unusedVariables false\n"
+       "open " core/clj-opens "\n"
        (str/join (for [o opens
                        :when (or (not (str/starts-with? o "LeanCljEmbed.")) (contains? imports o))]
                    (str "open " o "\n")))))
@@ -155,28 +160,52 @@
             (map id-of vars))))
 
 
+(defn- obligations-module
+  "The module of the obligations of the function `v` of `components`."
+  [components v]
+  (let [{:keys [ns name marks] :as sig} (sig-of v)
+        [m c] (first (filter #(some #{v} (:vars (val %))) components))
+        specs (map #(:module (translate/spec sig %)) (marks/specs marks))]
+    (module (str (translate/lean-namespace "LeanCljModel" ns) ".o_" (munge (str name)))
+            (str (imported (into (sorted-set m) (concat (:imports c) specs)))
+                 (in-namespace (translate/lean-namespace "LeanCljModel" ns)
+                               (opened c) "\n" (dsl/render (translate/obligations sig)) "\n"))
+            [(id-of v)])))
+
+
 (defn- check-component-module
   "The module of the models of `component` that `leanfran.typed/check` runs."
   [component]
   (str/replace (component-module component) #"\.f_([^.]*)$" ".c_$1"))
 
 
+(defn- optional
+  "The Lean text that elaborates the source `text`, or `otherwise` when Lean
+  rejects `text`."
+  [text otherwise]
+  (str "clj_optional\n\n" text "\n\nclj_else\n\n" otherwise "\n\nclj_end"))
+
+
 (defn- check-modules
-  "The modules of the models that `leanfran.typed/check` runs, given
+  "The modules of the models that `leanfran.typed/check-translation` runs, given
   `components`: one for each component, and one for each of the Clojure
-  `namespaces` with the functions that a check calls."
-  [components namespaces]
+  `namespaces` with the functions that a check calls. Lean may reject the models
+  of the functions that are not in `required`: `check` reports them."
+  [components required namespaces]
   (let [vars (sort-by str (mapcat :vars (vals components)))
         by-var (into {} (for [[m c] components v (:vars c)] [v m]))
         surroundings (fn [c] (get components (by-var (first (:vars c)))))
         checks (fn [{:keys [imports]}]
                  (into (sorted-set) (map #(if-let [c (get components %)] (check-component-module c) %)) imports))]
     (concat
-      (for [c (translate/components vars false)]
+      (for [{:keys [vars] :as c} (translate/components vars false)
+            :let [{:keys [ns] :as around} (surroundings c)
+                  text (translate/source [c])]]
         (module (check-component-module c)
-                (str (imported (checks (surroundings c)))
-                     (component-text "LeanCljCheck" (merge (surroundings c) (select-keys c [:ns :commands]))))
-                (map id-of (:vars c))))
+                (str (imported (checks around))
+                     (in-namespace (translate/lean-namespace "LeanCljCheck" ns)
+                                   (opened around) "\n" (if (every? required vars) text (optional text "")) "\n"))
+                (map id-of vars)))
       (for [ns namespaces
             :let [own (filter #(= ns (:ns (sig-of %))) vars)]]
         (module (core/check-module ns)
@@ -184,10 +213,12 @@
                                        (for [v own :let [c (components (by-var v))]]
                                          (conj (checks c) (check-component-module c)))))
                      (in-namespace (core/checks-namespace ns))
-                     (str/join "\n" (for [v own]
+                     (str/join "\n" (for [v own :let [text (dsl/render (typed/check-commands v))]]
                                       (in-namespace (core/checks-namespace ns)
                                                     (opened (components (by-var v)))
-                                                    "\n" (dsl/render (typed/check-commands v)) "\n"))))
+                                                    "\n"
+                                                    (if (required v) text (optional text (dsl/render (typed/rejected-commands v))))
+                                                    "\n"))))
                 (map id-of own))))))
 
 
@@ -252,13 +283,22 @@
                          (catch clojure.lang.ExceptionInfo e
                            (let [{:strs [message] :as at} (failure by-id {"file" file "line" line "column" column} e)]
                              (raise (assoc at "message" (str "unextracted " (subs (str v) 2) ": " message)))))))
-        of-labels (into {} (for [{:strs [id labels]} functions
-                                 :let [v (loaded id)]
-                                 :when (and v (seq labels))]
-                             [id (try {:components (translate/components [v] true)}
-                                      (catch clojure.lang.ExceptionInfo e {:error e}))]))
-        components (into {} (map (juxt :vars identity)) (concat (mapcat :components (vals of-labels)) (apply concat of-blocks)))
+        of-marks (into {} (for [{:strs [id]} functions
+                                :let [v (loaded id)]
+                                :when (and v (:marks (sig-of v)))]
+                            [id (try {:components (translate/components [v] true)}
+                                     (catch clojure.lang.ExceptionInfo e {:error e}))]))
+        components (into {} (map (juxt :vars identity)) (concat (mapcat :components (vals of-marks)) (apply concat of-blocks)))
         components (with-surroundings (map components (sort-by str (keys components))) blocks)
+        required (into #{} (comp cat (mapcat :vars)) of-blocks)
+        of-obligations (when (empty? stopped)
+                         (into {} (for [{:strs [id labels]} functions
+                                        :let [v (loaded id)]
+                                        :when (and v (seq labels) (:components (of-marks id)))]
+                                    [id (if-let [problem (translate/marks-problem (sig-of v))]
+                                          {:problem problem}
+                                          (try {:module (obligations-module components v)}
+                                               (catch clojure.lang.ExceptionInfo e {:problem (ex-message e)})))])))
         ids (into #{} (mapcat #(map id-of (:vars %))) (vals components))
         calls (into {} (mapcat :calls) (vals components))
         ordered (loop [todo (sort (keys components)) done [] seen #{}]
@@ -271,17 +311,23 @@
      "modules" (vec (concat
                       (for [m ordered :let [c (components m)]]
                         (module m (str (imported (:imports c)) (component-text "LeanCljModel" c)) (map id-of (:vars c))))
-                      (for [b blocks]
+                      (for [b blocks :when (some translate/clojure-command? (:body b))]
                         (try (block-module components b)
                              (catch clojure.lang.ExceptionInfo e (fail (:file b) (:line b) (:column b) (ex-message e)))))
-                      (when (empty? stopped) (check-modules components check-namespaces))))
-     "aggregates" (vec (for [[ns cs] (sort-by key (group-by #(:ns (components %)) ordered))]
-                         (module (translate/lean-namespace "LeanCljModel" ns) (str/join (map #(str "import " % "\n") (sort cs))) [])))
+                      (sort-by #(get % "module") (keep :module (vals of-obligations)))
+                      (when (empty? stopped) (check-modules components required check-namespaces))))
+     "aggregates" (vec (for [[ns cs] (sort-by key (group-by #(:ns (components %)) ordered))
+                             :let [own (for [[id {:keys [module]}] of-obligations
+                                             :when (and module (= ns (:ns (sig-of (loaded id)))))]
+                                         (get module "module"))]]
+                         (module (translate/lean-namespace "LeanCljModel" ns)
+                                 (str/join (map #(str "import " % "\n") (sort (concat cs own)))) [])))
      "functions" (vec (for [{:strs [id labels origin]} functions
                             :let [v (loaded id)
                                   error (cond
                                           (nil? v) (assoc origin "message" "not defined with leanfran.typed/defn when its namespace is loaded")
-                                          (:error (of-labels id)) (failure by-id origin (:error (of-labels id))))]]
+                                          (:error (of-marks id)) (failure by-id origin (:error (of-marks id)))
+                                          (get-in of-obligations [id :problem]) (assoc origin "message" (get-in of-obligations [id :problem])))]]
                         (cond-> {"id" id "model" "" "dependencies" []}
                           (contains? ids id) (assoc "model" (str (translate/lean-namespace "LeanCljModel" (:ns (sig-of v)))
                                                                  "." (dsl/ident (:name (sig-of v))))

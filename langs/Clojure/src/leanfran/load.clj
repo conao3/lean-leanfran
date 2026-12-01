@@ -63,7 +63,9 @@
         loader (DynamicClassLoader. (.getContextClassLoader (Thread/currentThread)))
         late (set (map :name blocks))
         state {:late late :expanded (atom #{}) :stopped (atom #{})}
-        namespaces (distinct (concat (map :ns blocks) (map #(:ns (definitions (symbol (get % "id")))) functions)))]
+        namespaces (distinct (concat (map :ns blocks)
+                                     (map #(:ns (definitions (symbol (get % "id")))) functions)
+                                     (scan/spec-namespaces project functions)))]
     (doseq [dir (distinct (map :dir files))]
       (.addURL loader (.toURL (.toURI (io/file (:root project) dir)))))
     (.setContextClassLoader (Thread/currentThread) loader)

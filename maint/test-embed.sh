@@ -643,6 +643,27 @@ expect 1 --lang fake-byte status
 expect 0 --lang fake-byte check
 expect 0 --lang fake-byte status
 
+late_scan "$tail, $late, $early" "${double/h1/h2}"
+rm -f "$work/translate.log"
+LEANFRAN_SYNC_MODELS=0 expect 0 --lang fake-byte sync
+translated ''
+line err 'leanfran: 1 blocks checked and generated'
+grep -Fxq e1 gen/early.txt || fail 'sync without the models did not place the first stage'
+grep -Fxq l1 gen/late.txt || fail 'sync without the models removed the second stage'
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == $'late: stale\ntail: stale\nearly [theorems]: stale\nfake.double [refines]: proved' ]] ||
+    fail "status after a sync without the models: $(cat "$work/out")"
+late_scan "${tail/%\}/, \"functions\": [\"fake.double\"]\}}, ${late/%\}/, \"functions\": []\}}, $early" "${double/h1/h2}"
+expect 0 --lang fake-byte check
+expect 0 --lang fake-byte status
+late_scan "${tail/%\}/, \"functions\": [\"fake.double\"]\}}, ${late/%\}/, \"functions\": []\}}, $early" "${double/h1/h3}"
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == $'tail: stale\nfake.double [refines]: stale' ]] ||
+    fail "status of blocks that need some functions: $(cat "$work/out")"
+late_scan "$tail, $late, $early" "${double/h1/h2}"
+expect 0 --lang fake-byte check
+rm -f "$work/translate.log"
+
 printf '{"format": 1, "modules": [], "aggregates": [], "functions": []}\n' >fake/translate.json
 late_scan "$tail, $late, $early" ''
 expect 254 --lang fake-byte sync

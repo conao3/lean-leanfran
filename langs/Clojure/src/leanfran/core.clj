@@ -14,10 +14,18 @@
     [leanfran.types :as types])
   (:import
     (java.io
+      File
+      IOException
       PushbackReader
       StringReader)
+    (java.lang
+      ProcessBuilder$Redirect)
+    (java.net
+      URL)
     (java.security
-      MessageDigest)))
+      MessageDigest)
+    (java.util
+      List)))
 
 
 (set! *warn-on-reflection* true)
@@ -151,6 +159,78 @@
            {:block (symbol (str ns-name) (str block))}))
 
 
+(defn- source-dir
+  "The directory of the file that is being compiled, or nil for one in a JAR."
+  []
+  (let [file (str *file*)
+        ^URL url (io/resource file)]
+    (cond
+      url (when (= "file" (.getProtocol url)) (.getParent (io/file url)))
+      (.isAbsolute (io/file file)) (.getParent (io/file file))
+      :else (System/getProperty "user.dir"))))
+
+
+(defn- env
+  ^String [name]
+  (System/getenv name))
+
+
+(defn- run-sync!
+  "Run `leanfran --lang clojure sync` in the project of the directory `dir`, for
+  the blocks that need no models of functions: the models come from namespaces
+  that load, and this one is loading."
+  [block dir]
+  (let [stop (fn [text] (throw (ex-info (str "leanfran: " text) {:block block})))
+        compiler (or (not-empty (env "LEANFRAN_CLI")) "leanfran")
+        ^List command [compiler "--lang" "clojure" "sync" "--dir" dir]
+        builder (doto (ProcessBuilder. command)
+                  (.redirectInput (ProcessBuilder$Redirect/from (File. "/dev/null")))
+                  (.redirectErrorStream true))]
+    (doto (.environment builder)
+      (.put "LEANFRAN_AUTO_SYNC" "0")
+      (.put "LEANFRAN_SYNC_MODELS" "0"))
+    (let [^Process child (try
+                           (.start builder)
+                           (catch IOException _
+                             (stop "LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)")))]
+      (with-open [out (io/reader (.getInputStream child))]
+        (binding [*out* *err*]
+          (doseq [line (line-seq out)] (println line))))
+      (let [code (.waitFor child)]
+        (when-not (zero? code)
+          (stop (str "`leanfran --lang clojure sync --dir " dir "` failed (exit " code ")")))))))
+
+
+(defn- current-code
+  "The code of a block, which `LEANFRAN_AUTO_SYNC=1` generates when it is missing
+  or that of another source, unless the block names Clojure functions."
+  [ns-name block opts src needs-models?]
+  (or (generated ns-name block opts src)
+      (when (and (= "1" (env "LEANFRAN_AUTO_SYNC")) (not needs-models?))
+        (when-let [dir (source-dir)]
+          (run-sync! (symbol (str ns-name) (str block)) dir)
+          (generated ns-name block opts src)))))
+
+
+(def ^:private used-namespaces
+  "The namespaces of the blocks that a block uses, by the module of the block,
+  of the blocks whose `deflean` was expanded."
+  (atom {}))
+
+
+(defn load-used!
+  "Load the namespaces of the blocks that the block of `module` uses, whose
+  `deflean` stops when its code is out of date."
+  [module]
+  (loop [todo [module] seen #{}]
+    (when-let [m (peek todo)]
+      (if (contains? seen m)
+        (recur (pop todo) seen)
+        (let [used (get @used-namespaces m)]
+          (doseq [{:keys [ns]} used :when (not (find-ns ns))] (require ns))
+          (recur (into (pop todo) (map :module) used) (conj seen m)))))))
+
+
 (def ^:dynamic *translating*
   "While `leanfran.cli` loads namespaces to translate their functions: the names
   of the blocks that may have no code yet, `:late`, and an atom of the blocks
@@ -217,6 +297,16 @@
      :parts parts}))
 
 
+(defn uses
+  "The blocks of the option `:uses` of a block in the namespace `ns`: `:ns`,
+  `:block` and `:module`."
+  [ns opts]
+  (for [b (:uses opts)
+        :let [used (or (some-> (namespace b) symbol) (ns-name ns))
+              block (symbol (name b))]]
+    {:ns used :block block :module (module-name used block)}))
+
+
 (defn options
   "deflean options of the block `block` in the namespace `ns`: `:uses` of other
   blocks (`ns/block`, or `block` of the same namespace) becomes imports and
@@ -227,9 +317,7 @@
     (throw (ex-info (str "leanfran: unknown deflean option " (str/join ", " (map pr-str unknown))
                          "; the options are :imports, :uses and :opens")
                     {:options unknown})))
-  (let [used (map (fn [b]
-                    (module-name (or (some-> (namespace b) symbol) (ns-name ns)) (symbol (name b))))
-                  (:uses opts))]
+  (let [used (map :module (uses ns opts))]
     (cond-> (-> opts
                 (dissoc :uses)
                 (update :imports #(vec (distinct (concat % used))))
@@ -265,12 +353,16 @@
 
   The macro expands to the code that `leanfran --lang clojure sync` generated
   for the block, and stops compilation when that code is missing or that of
-  another source. It runs neither Lean nor the compiler."
+  another source. It runs neither Lean nor the compiler, except that
+  `LEANFRAN_AUTO_SYNC=1` runs `sync` for such code of a block without
+  `(clojure f ...)`."
   [block & args]
   (let [[opts body] (block-args args)
+        used (uses *ns* opts)
         {:keys [source]} (render *ns* block body)
         opts (options *ns* block opts body)
-        text (generated (ns-name *ns*) block opts source)]
+        text (current-code (ns-name *ns*) block opts source (some translate/clojure-command? body))]
+    (swap! used-namespaces assoc (module-name (ns-name *ns*) block) used)
     (note-expansion! (str (ns-name *ns*) "/" block) text)
     (when-not text (throw (out-of-date (ns-name *ns*) block)))
     `(do ~@(read-forms text))))
