@@ -21,7 +21,7 @@
         {
           "id": "generic_search::search::contains",
           "source": "src/search.rs",
-          "hash": "sha256:3e7577d5805070b4e548e7bfbe7db4bdd1b4a622e42e9f957d961f4c0432a582",
+          "hash": "sha256:eddaaf35e42fb88a8d16b6207baae715f0afc012ba2646c3d6bcc50084f29500",
           "model": "generic_search.search.contains",
           "dependencies": [],
           "obligations": [
@@ -37,7 +37,7 @@
             "instances": ["u32", "i64", "String"],
             "items": [
               {
-                "hash": "sha256:9dccdae5b2c28f4a4017a6be0bb776de8f84316e7189edcbd70eb7eb949d66a9",
+                "hash": "sha256:c6b7fc61b1fe7985f93a2ac97e4127508125261b03ece05d08eece10c241eeac",
                 "rust": "generic_search::search::contains"
               }
             ],
@@ -55,7 +55,7 @@
         {
           "id": "generic_search::search::max_of",
           "source": "src/search.rs",
-          "hash": "sha256:f24a96eac01d7986f70871f9cdc153a1e834805557e4a8be5af5be26e894e72a",
+          "hash": "sha256:34fa1ceb54abaebb3815fe264c05892997b3cbb9d56bf0b24dd18a8d154e773a",
           "model": "generic_search.search.max_of",
           "dependencies": [],
           "obligations": [
@@ -71,7 +71,7 @@
             "instances": ["u32", "i64"],
             "items": [
               {
-                "hash": "sha256:2c1fe35c5698bb0b225fa943c0b4afdb622d6adcd66bbc669e9cbb4c5f67b823",
+                "hash": "sha256:d2aea920f140b7072b9621651cee148ea9d8d40f8e8f598fff3b1ed996039590",
                 "rust": "generic_search::search::max_of"
               }
             ],

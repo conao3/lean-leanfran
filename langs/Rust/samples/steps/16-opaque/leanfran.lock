@@ -13,7 +13,7 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "00f271128a38654127688ff2a6a8f15bfd336ce72b5420873ff74a3727b8e487"
+          "hash": "45746ab3291818b597d92a5491f40d4875fde9b80412feda9d892e7d6b456471"
         },
         {
           "name": "step_16_opaque::spec::bar",
@@ -26,7 +26,7 @@
         {
           "id": "step_16_opaque::bar_width",
           "source": "src/lib.rs",
-          "hash": "sha256:168649ff607bb9a4813b52f28aed2b0550e90ff19b2fab099fef00909ec7886c",
+          "hash": "sha256:14d726737704109192056e64432d24edd655703a00f2cb3ae7c430e172170051",
           "model": "step_16_opaque.bar_width",
           "dependencies": [],
           "obligations": [
@@ -42,7 +42,7 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:9db20cb6caebebfd3dcd6f5ff05588d7428b233f73f1597a6a4ce4269d57b99a",
+                "hash": "sha256:83b3d5215c19ffa116dd865d7dc7f50483cabb733d7bb3c5bdecb401eb7af4f9",
                 "rust": "step_16_opaque::bar_width"
               }
             ],

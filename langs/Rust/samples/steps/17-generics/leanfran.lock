@@ -21,7 +21,7 @@
         {
           "id": "step_17_generics::clamp",
           "source": "src/lib.rs",
-          "hash": "sha256:26525070d20d82da9ab33f1fca2dcf500ee803e5cf185c40ea2146d275b962e6",
+          "hash": "sha256:3d3630da461d5b1e33efb278c841b9bd04f3b74644fdbc5ed568d2a21222c5e3",
           "model": "step_17_generics.clamp",
           "dependencies": [],
           "obligations": [
@@ -37,7 +37,7 @@
             "instances": ["u32", "i64"],
             "items": [
               {
-                "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
+                "hash": "sha256:7a63ec715b66c9b1be87aef0d4a8d228f15bccffd20fe2c6879c09df9614f4fb",
                 "rust": "step_17_generics::clamp"
               }
             ],

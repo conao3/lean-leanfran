@@ -21,7 +21,7 @@
         {
           "id": "step_10_ensures::saturating_double",
           "source": "src/lib.rs",
-          "hash": "sha256:e750fa622666ae5351c6770308216f92e3c92a69e85eefe6345e84d899f5f510",
+          "hash": "sha256:e59e0fdfe803cc3cb2f1efc6ac5719bd7a6ee342b79b633d542b81802e38e1ce",
           "model": "step_10_ensures.saturating_double",
           "dependencies": [],
           "obligations": [
@@ -37,7 +37,7 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855",
+                "hash": "sha256:43a0994a74174872e72473ad84043e2b77bf7f3902ee62c983354c13eaca5c6b",
                 "rust": "step_10_ensures::saturating_double"
               }
             ],
