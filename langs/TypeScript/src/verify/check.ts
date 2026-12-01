@@ -24,15 +24,20 @@ import {
 import { resolve as resolveDesc, type TypeDesc } from "../runtime/marshal.ts"
 import { posixRelative, ProjectError } from "../scan.ts"
 import {
+  assignedNames,
   astHash,
   BIG,
   BOOL,
+  BUILTINS,
+  declaredNames,
   type FieldType,
   Fn,
+  hasNum,
   ident,
   leanType,
   NUM,
   type Located,
+  safeProp,
   STR,
   Translator,
   TranslateError,
@@ -72,6 +77,8 @@ export interface Source extends Located {
   readonly program: Program
   readonly imports: ReadonlyMap<string, Import>
   readonly fns: ReadonlyMap<string, FunctionNode | ArrowFunctionExpression>
+  /** The functions that the module exports under their own names. */
+  readonly exported: ReadonlySet<string>
   readonly models: readonly ModelCall[]
 }
 
@@ -108,6 +115,7 @@ export function readSource(root: string, file: string): Source {
     throw new ProjectError(`${where(err.labels[0]?.start ?? 0)}: cannot parse: ${err.message}`, 254)
   const imports = new Map<string, Import>()
   const fns = new Map<string, FunctionNode | ArrowFunctionExpression>()
+  const exported = new Set<string>()
   const modelNames = new Set<string>()
   const verifyNamespaces = new Set<string>()
   for (const s of parsed.program.body) {
@@ -129,6 +137,17 @@ export function readSource(root: string, file: string): Source {
       continue
     }
     const d = s.type === "ExportNamedDeclaration" ? s.declaration : s
+    if (s.type === "ExportNamedDeclaration") {
+      for (const name of d === null ? [] : declaredNames(d)) exported.add(name)
+      for (const x of s.specifiers)
+        if (
+          s.source === null &&
+          x.local.type === "Identifier" &&
+          x.exported.type === "Identifier" &&
+          x.local.name === x.exported.name
+        )
+          exported.add(x.local.name)
+    }
     if (d === null) continue
     if (d.type === "FunctionDeclaration" && d.id !== null) fns.set(d.id.name, d)
     if (d.type === "VariableDeclaration" && d.kind === "const")
@@ -136,6 +155,11 @@ export function readSource(root: string, file: string): Source {
         if (x.id.type === "Identifier" && x.init?.type === "ArrowFunctionExpression")
           fns.set(x.id.name, x.init)
   }
+  const declared = declaredNames(parsed.program)
+  const assigned = assignedNames(parsed.program)
+  const redefined = [...BUILTINS, ...fns.keys()].filter(
+    (n) => assigned.has(n) || (!fns.has(n) && declared.has(n)),
+  )
   const module = posixRelative(root, file)
   const models: ModelCall[] = []
   const specRef = (e: Expression, label: string): SpecRef => {
@@ -233,13 +257,26 @@ export function readSource(root: string, file: string): Source {
         requires,
         ensures,
         hash: createHash("sha256")
-          .update(astHash({ fn: fnNode, options }))
+          .update(
+            astHash({ fn: fnNode, options, ...(redefined.length === 0 ? {} : { redefined }) }),
+          )
           .digest("hex"),
         at: c.start,
       })
     },
   }).visit(parsed.program)
-  return { file, where, module, program: parsed.program, imports, fns, models }
+  return {
+    file,
+    where,
+    declared,
+    assigned,
+    module,
+    program: parsed.program,
+    imports,
+    fns,
+    exported,
+    models,
+  }
 }
 
 export function readSources(pkg: Package): Source[] {
@@ -468,6 +505,8 @@ export function modelStruct(json: Json, lean: string, ts: string, where: string)
       throw new TranslateError(`${where}: the property ${key} of ${ts} is not an object`)
     const inner = nullableOf(raw)
     const { t, nat } = jsonType(inner ?? raw, where)
+    if (!required.has(key) && inner !== undefined)
+      throw new TranslateError(`${where}: the property ${key} of ${ts} takes null and undefined`)
     if (!required.has(key))
       return { key, lean: `${key}?`, type: { k: "opt", item: t, absent: "undefined" }, nat: false }
     if (inner !== undefined)
@@ -558,12 +597,29 @@ function obligations(
   const imports = new Set<string>()
   const spec = (r: SpecRef): string => {
     const n = specName(pkg, src, r, summaries)
+    const { option } = specBlock(pkg, src, r).settings
+    for (const t of [...fn.params.map((p) => p.type), fn.ret])
+      if (absents(t).some((x) => x !== option))
+        throw new TranslateError(
+          `${src.where(fn.node.start)}: ${fn.name}: the Option of ${r.exportName} is ${option}, not ${option === "null" ? "undefined" : "null"}`,
+        )
     imports.add(n.module)
     return `_root_.${n.lean}`
   }
-  const pre = m.requires === undefined ? "" : `${spec(m.requires)}${a} = true → `
+  const safe = fn.checked ? fn.params.filter((p) => hasNum(p.type)) : []
+  const pre = [
+    ...safe.map((p) => `${safeProp(p.type, ident(p.name))} → `),
+    ...(m.requires === undefined ? [] : [`${spec(m.requires)}${a} = true → `]),
+  ].join("")
   const wrap = (body: string): string =>
     binders.length === 0 ? `${pre}${body}` : `∀ ${binders.join(" ")}, ${pre}${body}`
+  const result = (prop: (r: string) => string): string => {
+    const of = (r: string): string => (fn.loose ? `${safeProp(fn.ret, r)} → ${prop(r)}` : prop(r))
+    if (!fn.fails) return of(call)
+    return fn.stuck
+      ? `_root_.Ts.Holds ${call} fun «.r» => ${of("«.r»")}`
+      : `∀ r, ${call} = Except.ok r → ${of("r")}`
+  }
   const ret = leanType(fn.ret)
   const props = new Map<string, string>()
   if (m.refines !== undefined) {
@@ -575,14 +631,17 @@ function obligations(
   }
   for (const [label, r] of m.ensures) {
     const e = spec(r)
-    props.set(
-      label,
-      wrap(fn.fails ? `∀ r, ${call} = Except.ok r → ${e}${a} r = true` : `${e}${a} ${call} = true`),
-    )
+    props.set(label, wrap(result((x) => `${e}${a} ${x} = true`)))
   }
-  if (fn.retNat)
-    props.set("returns_nat", wrap(fn.fails ? `∀ r, ${call} = Except.ok r → 0 ≤ r` : `0 ≤ ${call}`))
+  if (fn.retNat) props.set("returns_nat", wrap(result((x) => `0 ≤ ${x}`)))
   return { props, imports }
+}
+
+/** The values of `none` in a type. A structure has its own. */
+function absents(t: TsType): string[] {
+  if (t.k === "opt") return [t.absent, ...absents(t.item)]
+  if (t.k === "list") return absents(t.item)
+  return t.k === "tuple" ? t.items.flatMap(absents) : []
 }
 
 function modeOf(t: TsType): "n" | "_" | "mixed" {
@@ -762,7 +821,7 @@ export function translatePackage(
       )
       const bad: [ModelCall, unknown][] = []
       for (let round = 0; round <= fns.length + 1; round++) {
-        const before = fns.map((x) => x.fn.fails).join()
+        const before = fns.map((x) => x.fn.state).join()
         defs = new Map()
         bad.length = 0
         for (const x of fns) {
@@ -772,7 +831,7 @@ export function translatePackage(
             bad.push([x.m, e])
           }
         }
-        if (bad.length !== 0 || fns.map((x) => x.fn.fails).join() === before) break
+        if (bad.length !== 0 || fns.map((x) => x.fn.state).join() === before) break
       }
       if (bad.length === 0) break
       for (const [m, e] of bad) fail(m, e)
@@ -794,7 +853,12 @@ export function translatePackage(
       const csimp: Csimp[] = []
       try {
         o = obligations(m, fn, pkg, src, summaries)
-        if (m.refines !== undefined && m.requires === undefined && !modes.includes("mixed")) {
+        if (
+          m.refines !== undefined &&
+          m.requires === undefined &&
+          !modes.includes("mixed") &&
+          src.exported.has(m.fn)
+        ) {
           const { lean } = specName(pkg, src, m.refines, summaries)
           csimp.push({ label: "refines", spec: lean, extern: target })
         }

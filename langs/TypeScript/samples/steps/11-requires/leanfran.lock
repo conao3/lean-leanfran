@@ -5,15 +5,15 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "22e67b37f40b4fa3881062401262186e4f930647c3b58de0ba19bbdcca219251",
+        "library": "0dc7b2d9162e5f64e376677fcb7e02eaeb3d98ab261331a8fcc4ff5042d57d67",
         "host": "",
-        "proofs": "d3a47994b6976c0ce822a8a6c1539ce45bbeabd2387717269f9c1a939cb85151"
+        "proofs": "2040c43b48976e6202ef24babe07c3608cc6a7c782e9ff51c65497fe06698e28"
       },
       "blocks": [
         {
           "name": "src/mid.ts:spec",
           "source": "src/mid.ts",
-          "hash": "a60660c7b1cbae4fd6b9ebf99b298042d5eaef1698afd7a1a47c3d0fdd8c024a"
+          "hash": "ca48c3e0d65eccf2cc4d86eeb993b5f29650823f13658142229440d17331e198"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/mid.ts:midpoint",
           "source": "src/mid.ts",
-          "hash": "03af48a9c0605a9ce1c7c47b36b702673bd92d13c7af9d6126b5667e82387ee7",
+          "hash": "94a98237862bd772bf4975f9216df514273e0b908eb58e0a313b6d6f7236f072",
           "model": "LeanTsModel.mid.midpoint",
           "dependencies": [],
           "obligations": [

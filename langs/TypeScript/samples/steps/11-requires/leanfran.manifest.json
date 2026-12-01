@@ -10,7 +10,7 @@
         {
           "name": "src/mid.ts:spec",
           "source": "src/mid.ts",
-          "hash": "5fc5285e6b7320132311b58cc9f0e8e6d2498a1be93b2d49cdbee2a43202f04f",
+          "hash": "be15e695921c392107004715affac12533bf1f52c4da1199e5021b98f35b9ebd",
           "files": ["src/_lean/mid.ts", "src/_lean/mid__spec.ts"]
         }
       ],

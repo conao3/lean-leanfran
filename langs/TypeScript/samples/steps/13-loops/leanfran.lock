@@ -5,15 +5,15 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "22e67b37f40b4fa3881062401262186e4f930647c3b58de0ba19bbdcca219251",
+        "library": "0dc7b2d9162e5f64e376677fcb7e02eaeb3d98ab261331a8fcc4ff5042d57d67",
         "host": "",
-        "proofs": "11c5e7d644fef9374cb172c5de981b3917745a54cdc46752ea64e1c1d2ac049d"
+        "proofs": "87d2f8372db60aeddf34045024ae73d3195055ccf5c847cd234d78e4fd522148"
       },
       "blocks": [
         {
           "name": "src/sums.ts:spec",
           "source": "src/sums.ts",
-          "hash": "4e863b691754d68dad56f60e4ec6dbcc3a286c1f29864fe3f32b6d6d69ed1a18"
+          "hash": "bfe258015a9bca347c190b9b7fa0805fa7d903c1388ad87c987c16642074d73c"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/sums.ts:sumAbs",
           "source": "src/sums.ts",
-          "hash": "fec4eeada254a62d1e643f8b60a4a194338ff8f80784b4bfb292bc017f859b53",
+          "hash": "0e6cfb780724205a23b567cb6730fe4a7d350f3669b740f6c9bb8d6cf7379353",
           "model": "LeanTsModel.sums.sumAbs",
           "dependencies": [],
           "obligations": [
@@ -30,7 +30,7 @@
               "status": "proved",
               "axioms": ["Quot.sound", "propext"],
               "file": "lean/Proofs/Sums.lean",
-              "line": 36
+              "line": 35
             }
           ],
           "data": {}
