@@ -502,7 +502,7 @@ theorem utf16_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x10000) : u
     | nil => simp
     | cons c cs ih =>
       intro h
-      simp only [List.flatMap_cons, List.map_cons, if_pos (h c (by simp))]
+      simp only [List.flatMap_cons, List.map_cons, ite_eq_left (h c (by simp))]
       rw [ih fun c hc => h c (by simp [hc])]
       rfl
   exact this s.toList h

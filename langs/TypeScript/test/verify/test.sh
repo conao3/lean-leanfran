@@ -199,6 +199,104 @@ want='wrong.ts:badClamp [refines]: mismatch (seed N, run R)
 [[ "$(sed 's/run [0-9]*)/run R)/' <<<"$got")" == "$want" ]] || fail "checkModel of a wrong implementation printed: $got"
 [[ "$(cd "$out/wrong-impl" && LEANFRAN_SEED=1 node wrong.ts)" == "$got" ]] || fail "the default seed is not 1"
 
+scene strings "$out/base"
+cat >"$out/strings/src/strings.ts" <<'EOF'
+import { lean, type LeanBlock } from "leanfran"
+import { model } from "leanfran/verify"
+import * as strings from "./_lean/strings.ts"
+
+export const stringsBlock: LeanBlock = lean(
+  "strings",
+  String.raw`
+def characters (s : String) : Int := s.length
+
+def units (s : String) : Int := (s.toList.map fun c => if c.toNat ≥ 0x10000 then (2 : Int) else 1).sum
+
+def before (s t : String) : Bool := s < t
+
+def isHalf (s : String) : Bool := s == "\uFFFD"
+`,
+)
+
+export function characters(s: string): number {
+  return s.length
+}
+
+export function units(s: string): number {
+  return s.length
+}
+
+export function before(s: string, t: string): boolean {
+  return s < t
+}
+
+export function isHalf(s: string): boolean {
+  return s === "\ud83d"
+}
+
+export function halfCase(s: string): boolean {
+  switch (s) {
+    case "\ud83d":
+      return true
+    default:
+      return false
+  }
+}
+
+export function halves(s: string): boolean {
+  return s === `\ud83d${s}`
+}
+
+model(characters, { refines: strings.characters })
+model(units, { refines: strings.units })
+model(before, { refines: strings.before })
+model(isHalf, { refines: strings.isHalf })
+model(halfCase, { refines: strings.isHalf })
+model(halves, { refines: strings.isHalf })
+EOF
+cat >"$out/strings/lean/Proofs/Strings.lean" <<'EOF'
+import LeanTsModel.strings
+
+namespace LeanTsModel.strings
+
+theorem units.proof.refines : units.obligation.refines := by
+  intro s
+  simp [units, Ts.strLength, LeanTsEmbed.strings.strings.units, Id.run]
+  rfl
+
+end LeanTsModel.strings
+EOF
+set +e
+rows="$(cd "$out/strings" && "${lts[@]}" check --dir . 2>"$out/strings.stderr" | grep '^src/strings.ts:')"
+set -e
+want='src/strings.ts:before [refines]: missing
+src/strings.ts:characters [refines]: missing
+src/strings.ts:halfCase [refines]: unextracted
+src/strings.ts:halves [refines]: unextracted
+src/strings.ts:isHalf [refines]: unextracted
+src/strings.ts:units [refines]: proved'
+diff <(printf '%s\n' "$want") <(printf '%s\n' "$rows") || fail "unexpected states of strings.ts: $(cat "$out/strings.stderr")"
+for name in halfCase halves isHalf; do
+  grep -q "src/strings.ts:[0-9]*:[0-9]*: error: unextracted src/strings.ts:$name: a string with a lone surrogate is no Lean String" "$out/strings.stderr" || fail "no reason for $name: $(cat "$out/strings.stderr")"
+done
+cat >"$out/strings/wrong.ts" <<'EOF'
+import { checkModel, PropertyFailure } from "leanfran/verify"
+import { before, characters, units } from "./src/strings.ts"
+
+await checkModel(units)
+for (const f of [characters, before])
+  try {
+    await checkModel(f)
+    console.log("no counterexample")
+  } catch (e) {
+    if (!(e instanceof PropertyFailure)) throw e
+    console.log(e.message.split("\n")[0]?.replace(/run \d+/u, "run R"))
+  }
+EOF
+got="$(cd "$out/strings" && node wrong.ts)"
+[[ "$got" == 'src/strings.ts:characters [refines]: mismatch (seed 1, run R)
+src/strings.ts:before [refines]: mismatch (seed 1, run R)' ]] || fail "checkModel of functions of UTF-16 code units printed: $got"
+
 scene wrong-proved "$out/base"
 sed -i 's/^  return x + 1$/  return x > 100 ? x + 2 : x + 1/' "$out/wrong-proved/src/calc.ts"
 cat >"$out/wrong-proved/wrong.ts" <<'EOF'

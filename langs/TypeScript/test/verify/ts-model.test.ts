@@ -5,8 +5,12 @@ import * as M from "../../test-out/ts-model.ts"
 const safe = fc.maxSafeInteger()
 const nonzero = safe.filter((n) => n !== 0)
 const small = fc.integer({ min: -50, max: 50 })
-const text = fc.string({ unit: "grapheme", maxLength: 8 })
-const parts = fc.string({ unit: fc.constantFrom("a", "b", "😀", "é"), maxLength: 6 })
+const unit = fc.oneof(
+  fc.constantFrom("a", "b", "\u0000", "\r", "é", "\u0301", "ß", "İ", "\uff61", "\uffff", "𐐀", "😀"),
+  fc.string({ unit: "binary", minLength: 1, maxLength: 1 }),
+)
+const text = fc.string({ unit, maxLength: 8 })
+const parts = fc.string({ unit: fc.constantFrom("a", "b", "😀", "é", "\u0301"), maxLength: 6 })
 
 function ok(v: bigint): { ok: true; value: bigint } {
   return { ok: true, value: v }
@@ -97,6 +101,34 @@ describe("LeanTsLib.Ts agrees with JavaScript", () => {
         expect(M.startsWith(s, t)).toBe(s.startsWith(t))
         expect(M.endsWith(s, t)).toBe(s.endsWith(t))
         expect(M.includes(s, t)).toBe(s.includes(t))
+      }),
+    )
+  })
+
+  test("string order is by UTF-16 code units", () => {
+    fc.assert(
+      fc.property(text, text, text, (p, a, b) => {
+        for (const [s, t] of [
+          [a, b],
+          [p + a, p + b],
+        ] as const) {
+          expect(M.strLt(s, t)).toBe(s < t)
+          expect(M.strLe(s, t)).toBe(s <= t)
+          expect(M.strGt(s, t)).toBe(s > t)
+          expect(M.strGe(s, t)).toBe(s >= t)
+        }
+      }),
+    )
+    expect(M.strLt("😀", "\uff61")).toBe(true)
+    expect(M.strLe("\uff61", "\uff61")).toBe(true)
+  })
+
+  test("===, + and xs.includes of strings", () => {
+    fc.assert(
+      fc.property(parts, parts, fc.array(parts, { maxLength: 4 }), (s, t, xs) => {
+        expect(M.strEq(s, t)).toBe(s === t)
+        expect(M.append(s, t)).toBe(s + t)
+        expect(M.listIncludes(xs, s)).toBe(xs.includes(s))
       }),
     )
   })
