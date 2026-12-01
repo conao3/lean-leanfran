@@ -40,7 +40,7 @@ relating an implementation to its specification each have a sample:
 | How the implementation relates to the specification | Sample |
 |---|---|
 | The specification runs as it is | use 1: a `deflean` definition is the program |
-| A faster implementation equals the specification on every input: `:refines` | [`verified-clojure`](verified-clojure) (`sum-to-fast`) |
+| A faster implementation equals the specification on every input, and the code of the specification calls it: `:refines` | [`verified-clojure`](verified-clojure) (`sum-to-fast`) |
 | A faster implementation equals the specification under an assumption: `:refines` and `:requires` | [`sorted-search`](sorted-search) |
 | The implementation satisfies a property of its result: `:ensures` | [`verified-clojure`](verified-clojure) (insertion sort is sorted) |
 | Theorems about the model of the implementation | [`inventory`](inventory) (how operations change a map) |

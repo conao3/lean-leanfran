@@ -22,7 +22,9 @@ recursive sum `0 + 1 + ... + n`, and `sum-to-fast` in Clojure as
 ```
 
 [`lean/Proofs/Sum.lean`](lean/Proofs/Sum.lean) proves
-`sumToFast.proof.refines`: the two are equal on every `n`.
+`sumToFast.proof.refines`: the two are equal on every `n`. The generated code of
+`sum-to`, and of the Lean function `average` that calls it, then calls
+`sum-to-fast`: `(sum-to 1000000)` does not recurse a million times.
 
 ## Insertion sort
 

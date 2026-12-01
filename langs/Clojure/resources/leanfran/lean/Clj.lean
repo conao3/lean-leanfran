@@ -676,6 +676,31 @@ instance : Seqable String Char := ⟨String.toList⟩
 
 @[simp, clj_simp] theorem toList_string (s : String) : toList s = s.toList := rfl
 
+/-- The number of the UTF-16 code units of a character. -/
+def units (c : Char) : Nat := if c.toNat < 0x10000 then 1 else 2
+
+/-- `count` of a string: the number of its UTF-16 code units. -/
+instance : Size String := ⟨fun s => (s.toList.map units).sum⟩
+
+@[simp, clj_simp] theorem count_string (s : String) : count s = (s.toList.map units).sum := rfl
+theorem units_of_lt {c : Char} (h : c.toNat < 0x10000) : units c = 1 := by simp [units, h]
+theorem count_string_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x10000) : count s = s.toList.length := by
+  have (cs : List Char) : (∀ c ∈ cs, c.toNat < 0x10000) → (cs.map units).sum = cs.length := by
+    induction cs with
+    | nil => simp
+    | cons c cs ih =>
+      intro h
+      simp [units_of_lt (h c (by simp)), ih fun c hc => h c (by simp [hc])]
+      omega
+  simpa using this s.toList h
+@[simp, clj_simp] theorem empty?_string (s : String) : «empty?» s = s.toList.isEmpty := by
+  cases h : s.toList with
+  | nil => simp [«empty?», Size.size, h]
+  | cons c cs =>
+    simp only [«empty?», Size.size, h, List.map_cons, List.sum_cons, List.isEmpty_cons, beq_eq_false_iff_ne]
+    unfold units
+    split <;> omega
+
 /-- `subs` by character index. Clojure indexes UTF-16 code units, which agree
     with characters in the Basic Multilingual Plane. -/
 def subs (s : String) (start stop : Nat) : String := String.ofList ((s.toList.drop start).take (stop - start))
