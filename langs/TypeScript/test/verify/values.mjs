@@ -187,6 +187,7 @@ const FUNCTIONS = [
   ["nat", "n: Nat", "Nat", "return n * 2n"],
   ["callNat", "a: bigint", "bigint", "return nat(a)"],
   ["noneOf", "none: number | null, max: number", "number | null", "return max > 0 ? null : none"],
+  ["undefinedOption", "a: number | undefined", "number", "return a ?? 0"],
   [
     "undefinedName",
     "undefined: number | null, a: number",
@@ -319,13 +320,6 @@ const REFUSED = [
     "boolean",
     "return a[0] === undefined",
     "an element that may be absent is not read by its index",
-  ],
-  [
-    "undefinedOption",
-    "a: number | undefined",
-    "number",
-    "return a ?? 0",
-    "the Option of undefinedOption is null, not undefined",
   ],
   [
     "aliasParameter",
@@ -515,6 +509,7 @@ const VALUES = {
     [3, [4]],
   ],
   "number | null": [null, 0, -0, 1, 5, MAX],
+  "number | undefined": [undefined, 0, 7],
   "Color | null": [null, ...COLORS],
 }
 
@@ -587,8 +582,8 @@ ${all.map(([name]) => `model(${spec(name)}, { refines: values.${spec(name) === "
 }
 
 function leanValue(type, v) {
-  if (v === null) return "none"
-  const some = / \| null$/u.exec(type)
+  if (v === null || v === undefined) return "none"
+  const some = / \| (?:null|undefined)$/u.exec(type)
   if (some !== null) return `(some ${leanValue(type.slice(0, some.index), v)})`
   if (typeof v === "number" || typeof v === "bigint") return `(${BigInt(v)})`
   if (typeof v === "boolean") return String(v)

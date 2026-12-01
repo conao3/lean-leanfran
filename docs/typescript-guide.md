@@ -412,7 +412,8 @@ model(clamp, {
   references, so `check` prints `unextracted`; of numbers, bigints, booleans, strings, enums
   (`deriving DecidableEq`) and these or `null` they compare values. The type of a value is that of its
   place: `null` and `undefined`, `number` and `bigint` do not stand for each other, the tuples of the
-  parameters and the result have two elements, and `T | undefined` needs the `option` setting `"undefined"`.
+  parameters and the result have two elements, and a function
+  with `T | undefined` replaces its specification and has random tests only under the `option` setting `"undefined"`.
 - Numbers: a `number` is an `Int` of the model. Where the result of `+`, `-`, `*`, `++`, `--` or `Number`
   can be no safe integer, the model stops with `Ts.Exc.unsafeInteger` (`Ts.safe`), and the obligations
   assume that the numbers in the arguments are safe integers (`Ts.Safe x`). The operation of a

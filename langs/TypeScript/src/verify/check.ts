@@ -693,12 +693,6 @@ function obligations(
   const imports = new Set<string>()
   const spec = (r: SpecRef): string => {
     const n = specName(pkg, src, r, summaries)
-    const { option } = specBlock(pkg, src, r).settings
-    for (const t of [...fn.params.map((p) => p.type), fn.ret])
-      if (absents(t).some((x) => x !== option))
-        throw new TranslateError(
-          `${src.where(fn.node.start)}: ${fn.name}: the Option of ${r.exportName} is ${option}, not ${option === "null" ? "undefined" : "null"}`,
-        )
     imports.add(n.module)
     return `_root_.${n.lean}`
   }
@@ -731,6 +725,13 @@ function obligations(
   }
   if (fn.retNat) props.set("returns_nat", wrap(result((x) => `0 ≤ ${x}`)))
   return { props, imports }
+}
+
+/** `none` of the function is the value of `none` in the block. */
+function sameAbsent(fn: Fn, block: Block): boolean {
+  return [...fn.params.map((p) => p.type), fn.ret]
+    .flatMap(absents)
+    .every((x) => x === block.settings["option"])
 }
 
 /** The values of `none` in a type. A structure has its own. */
@@ -964,7 +965,8 @@ function translateSource(
         m.refines !== undefined &&
         m.requires === undefined &&
         !modes.includes("mixed") &&
-        src.exported.has(m.fn)
+        src.exported.has(m.fn) &&
+        sameAbsent(fn, specBlock(pkg, src, m.refines))
       ) {
         const { lean } = specName(pkg, src, m.refines, summaries)
         csimp.push({ label: "refines", spec: lean, extern: target })
