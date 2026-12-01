@@ -1275,7 +1275,7 @@ structure Rendered where
 
 /-- Render the functions reachable from `roots` (and, for a program, from `main`
     and its module's init decls) as a module body. The roots are exported when `exportRoots`. The roots
-    of `specOnly` are called through their copies under `specName`, if they have one. Fails
+    of `specOnly` are called through their copies under `specName`, if they have one; exported roots have no copies. Fails
     with every unresolved name: an extern with no C symbol and no arm, or a call
     to a function with neither IR nor a runtime function. -/
 def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) (exportRoots : Bool := true)
@@ -1288,7 +1288,7 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   let roots := roots.map fun r => subst.getD r r
   let replaced := collectTransitive env (roots ++ main?.toArray ++ initRoots) subst
   -- The compiler already replaced the calls of the definitions it compiled here (the deciders).
-  let original := if subst.isEmpty then #[]
+  let original := if subst.isEmpty || exportRoots then #[]
     else collectTransitive env leanRoots (subst.fold (fun m n target => m.insert target n) {})
   let specs := reachesSubst original subst
   let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
