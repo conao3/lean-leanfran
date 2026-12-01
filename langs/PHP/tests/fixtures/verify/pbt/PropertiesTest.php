@@ -262,6 +262,21 @@ final class PropertiesTest extends TestCase
         ];
     }
 
+    public function testStringsHaveCharactersAboveTheBasicPlane(): void
+    {
+        try {
+            Verify::checkModel(Properties::bytes(...));
+            self::fail('Expected a counterexample');
+        } catch (PropertyFailure $error) {
+            self::assertSame([4, 3], [$error->actual, $error->expected]);
+            self::assertMatchesRegularExpression('/\A[\x{10000}-\x{10FFFF}]\z/u', $error->input[0]);
+            self::assertMatchesRegularExpression(
+                '/\AApp\\\\Properties\\\\bytes \[refines\]: mismatch \(seed 1, run \d+\)\n/',
+                $error->getMessage(),
+            );
+        }
+    }
+
     public function testEachPartOfAnInputShrinks(): void
     {
         try {

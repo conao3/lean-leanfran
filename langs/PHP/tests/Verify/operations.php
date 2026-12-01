@@ -162,8 +162,10 @@ foreach ($floatValues as $a) {
         floats($a, $b);
     }
 }
-foreach (['', 'é', '🌱', "A\0猫", "e\u{301}"] as $a) {
-    foreach (['', 'é', '🌱', "A\0猫", "e\u{301}"] as $b) {
+$texts = ['', 'a', 'A', "\0", "A\0猫", "\r\n", "\x7f", 'é', "e\u{301}", "\u{301}", 'ß', 'ẞ', 'İ', "i\u{307}", 'ﬁ'];
+$texts = [...$texts, "\u{2028}", "\u{ff61}", "\u{ffff}", '𐐀', '🌱', 'a🌱', '🌱a', "\u{10ffff}"];
+foreach ($texts as $a) {
+    foreach ($texts as $b) {
         strings($a, $b);
     }
 }

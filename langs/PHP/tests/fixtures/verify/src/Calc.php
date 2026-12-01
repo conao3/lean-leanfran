@@ -28,6 +28,8 @@ use Conao3\Leanfran\Model;
     def positive (_x r : Int) : Bool := r > 0
     def unfinished (x : Int) : Int := if x > 100 then panic! "too big" else x + 1
     def firstOf (xs : List Int) : Int := xs[0]!
+    def basicBytes (s : String) : Int :=
+      (s.toList.map fun c => if c.toNat < 0x80 then (1 : Int) else if c.toNat < 0x800 then 2 else 3).sum
     def impossible (_ : Int) : Bool := false
     def Recording.sameBounds (_ : Int) (_ : Bool) (_ : String) (_ : Float) (_ : Option Int)
         (_ : List Int) (_ : Int × String) (_ : LeanPhpModels.App.Color)
