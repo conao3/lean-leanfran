@@ -96,8 +96,10 @@ func TestGoOperations(t *testing.T) {
 		check(int64(rng.Uint64()), int64(rng.Uint64()))
 	}
 
-	corpus := []string{"", "\x00", "a", "ab", "\r\n", "\x7f", "\u0085", "é", "e\u0301", "\u0301", "aé\x00", "ß", "ẞ", "İ", "i\u0307",
-		"猫", "\u2028", "\uff61", "\ufffd", "\uffff", "𐐀", "🙂", "a🙂", "🙂a", "\U0010ffff"}
+	corpus := []string{
+		"", "\x00", "a", "ab", "\r\n", "\x7f", "\u0085", "é", "e\u0301", "\u0301", "aé\x00", "ß", "ẞ", "İ", "i\u0307",
+		"猫", "\u2028", "\uff61", "\ufffd", "\uffff", "𐐀", "🙂", "a🙂", "🙂a", "\U0010ffff",
+	}
 	for _, a := range corpus {
 		for _, b := range corpus {
 			got, err := models.Text(a, b)
