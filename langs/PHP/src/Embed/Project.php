@@ -164,6 +164,13 @@ final class Project
         return $this->hashes[strtolower($block->name)];
     }
 
+    /** Returns the key that the generated trait of a block compares with the block of the loaded class. */
+    public function key(Block $block): string
+    {
+        $uses = array_map($this->key(...), array_column($this->dependencies($block), null, 'name'));
+        return Freshness::key($block->source->text, $block->imports, $uses, $block->models);
+    }
+
     /**
      * Resolves and deduplicates the direct block dependencies.
      *

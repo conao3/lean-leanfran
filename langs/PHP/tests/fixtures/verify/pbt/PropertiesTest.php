@@ -144,7 +144,11 @@ final class PropertiesTest extends TestCase
             self::fail('Expected the late failure');
         } catch (PropertyFailure $error) {
             self::assertGreaterThan(20, count(Properties::$observed));
-            self::assertSame(count(Properties::$observed) - 1, $error->run);
+            $late = array_find_key(
+                Properties::$observed,
+                static fn(array $input, int $run): bool => $run >= 20 && $input[0] > $input[2],
+            );
+            self::assertSame($late, $error->run);
         }
         Properties::$observed = [];
     }
@@ -191,15 +195,93 @@ final class PropertiesTest extends TestCase
             self::fail('Expected PHP integer overflow to fail');
         } catch (PropertyFailure $error) {
             self::assertSame('refines', $error->label);
-            self::assertSame([PHP_INT_MAX, PHP_INT_MAX], $error->input);
+            self::assertSame([1, PHP_INT_MAX], $error->input);
             self::assertInstanceOf(TypeError::class, $error->actual);
             self::assertSame($error->actual, $error->getPrevious());
             self::assertInstanceOf(GMP::class, $error->expected);
-            self::assertSame('18446744073709551614', gmp_strval($error->expected));
+            self::assertSame('9223372036854775808', gmp_strval($error->expected));
             self::assertStringContainsString(
-                'expected: 18446744073709551614, got: failed: TypeError: ',
+                'expected: 9223372036854775808, got: failed: TypeError: ',
                 $error->getMessage(),
             );
+        }
+    }
+
+    /** @param list<string> $lines */
+    #[DataProvider('counterexamples')]
+    public function testCounterexamplesShrink(string $method, array $lines): void
+    {
+        foreach ([1, 2] as $_) {
+            try {
+                Verify::checkModel([Properties::class, $method], seed: 1);
+                self::fail('Expected a counterexample');
+            } catch (PropertyFailure $error) {
+                self::assertSame("App\\Properties\\$method " . implode("\n  ", $lines), $error->getMessage());
+            }
+        }
+    }
+
+    /** @return list<array{string, list<string>}> */
+    public static function counterexamples(): array
+    {
+        return [
+            ['refinesWrong', ['[refines]: mismatch (seed 1, run 2)', 'input: x=102', 'expected: 103, got: 102']],
+            [
+                'ensuresWrong',
+                [
+                    '[at_least]: atLeast does not hold (seed 1, run 2)',
+                    'input: x=102',
+                    'result: 101',
+                ],
+            ],
+            [
+                'throwsAbove',
+                [
+                    '[refines]: mismatch (seed 1, run 2)',
+                    'input: x=102',
+                    'expected: 103, got: failed: DomainException: too big',
+                ],
+            ],
+            ['twoEnsures', ['[positive]: positive does not hold (seed 1, run 3)', 'input: x=101', 'result: -1']],
+            [
+                'specPanics',
+                [
+                    '[refines]: the spec failed (seed 1, run 2)',
+                    'input: x=102',
+                    'error: panic: too big',
+                ],
+            ],
+            [
+                'emptyList',
+                [
+                    '[refines]: the spec failed (seed 1, run 0)',
+                    'input: xs=array (' . "\n)",
+                    'error: panic: invalid index',
+                ],
+            ],
+        ];
+    }
+
+    public function testEachPartOfAnInputShrinks(): void
+    {
+        try {
+            Verify::checkModel(Properties::wrongRecord(...), runs: 1_000_000);
+            self::fail('Expected a counterexample');
+        } catch (PropertyFailure $error) {
+            [$i, $bool, $text, $float, $option, $list, $tuple, $color, $box, $bounds] = $error->input;
+            self::assertSame([0, true, 'a', 3.0, 0, [0, 0], [-8, ''], Color::Blue, 31, 0, 6], [
+                $i,
+                $bool,
+                $text,
+                $float,
+                $option,
+                $list,
+                $tuple,
+                $color,
+                $box->value,
+                $bounds->lo,
+                $bounds->hi,
+            ]);
         }
     }
 
