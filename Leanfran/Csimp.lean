@@ -11,10 +11,16 @@ namespace Leanfran.Csimp
 def target? (env : Environment) (scheme : String) (c : Name) : Option String :=
   (getExternNameFor env `c c).filter (·.startsWith s!"{scheme}:")
 
-/-- The definitions of `@[csimp]` lemmas whose other side is an extern `scheme:…`. -/
-def replacements (env : Environment) (scheme : String) : Std.HashMap Name Name :=
-  (Compiler.CSimp.ext.getState env).map.toList.foldl (init := {}) fun acc (c, e) =>
-    if (target? env scheme e.toDeclName).isSome then acc.insert c e.toDeclName else acc
+/-- The definitions of the `@[csimp]` lemmas of the imported modules whose other side is an extern
+    `scheme:…`. The state of the environment extensions is not needed. -/
+def replacements (env : Environment) (scheme : String) : Std.HashMap Name Name := Id.run do
+  let mut found := {}
+  for idx in [0:env.header.moduleNames.size] do
+    for e in Compiler.CSimp.ext.ext.getModuleEntries env idx do
+      match e with
+      | .global e | .scoped _ e =>
+        if (target? env scheme e.toDeclName).isSome then found := found.insert e.fromDeclName e.toDeclName
+  return found
 
 def substExpr (s : Std.HashMap Name Name) : IR.Expr → IR.Expr
   | .fap c ys => .fap (s.getD c c) ys

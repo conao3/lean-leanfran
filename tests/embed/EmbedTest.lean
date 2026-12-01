@@ -71,7 +71,7 @@ def moduleGenerate (lang : String) : Leanfran.Module.Language Data := {
     return {files := ((← fields.object? "files").map (·.entries)).getD #[], fail? := ← fields.string? "fail"
             calls? := ← fields.string? "calls"}
   parse := fun _ => throw "--batch is required"
-  loadExts := fun jobs => jobs.any (·.data.calls?.isSome)
+  loadExts := fun _ => false
   emit := fun _ => return fun job => do
     if let some message := job.data.fail? then return .failure job.module 254 message
     let dir : FilePath := match job.output? with
@@ -96,7 +96,7 @@ def moduleGenerate (lang : String) : Leanfran.Module.Language Data := {
 def obligationsCheck (file : String) (modules : List String) : IO UInt32 := do
   let refs ← IO.ofExcept (Json.parse (← IO.FS.readFile file) >>= (·.getArr?))
   if refs.any fun ref => (ref.getObjVal? "specs").isOk then
-    let .ok env ← Leanfran.Module.importAll #[] (modules.map (·.toName)).toArray | return 254
+    let .ok env ← Leanfran.Module.importAll #[] (modules.map (·.toName)).toArray (loadExts := false) | return 254
     let policy : Leanfran.Check.Policy := {library := #[], models := #[`FakeModel], replay := false}
     let refs ← IO.ofExcept (refs.mapM fromJson?)
     IO.println (toJson (← Leanfran.Check.judgeAll policy (← findSysroot) env refs)).compress
@@ -134,8 +134,7 @@ def runLanguage (lang : String) (args : List String) : IO UInt32 := do
   | command :: tail => run (backend lang unit) command tail
   | [] => return 252
 
-unsafe def main (args : List String) : IO UInt32 := do
-  enableInitializersExecution
+def main (args : List String) : IO UInt32 :=
   match args with
   | "--lang" :: lang :: rest => runLanguage lang rest
   | _ => Leanfran.Cli.dispatch {
