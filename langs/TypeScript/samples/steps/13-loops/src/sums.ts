@@ -20,9 +20,9 @@ export function sumOdd(n: Nat): Nat {
 
 model(sumOdd, { refines: spec.square })
 
-export function sumAbs(xs: readonly number[]): number {
-  let total = 0
-  for (const x of xs) total += Math.abs(x)
+export function sumAbs(xs: readonly bigint[]): bigint {
+  let total = 0n
+  for (const x of xs) total += x < 0n ? -x : x
   return total
 }
 

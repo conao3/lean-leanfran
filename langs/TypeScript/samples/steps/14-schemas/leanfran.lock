@@ -5,15 +5,15 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "22e67b37f40b4fa3881062401262186e4f930647c3b58de0ba19bbdcca219251",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
-        "proofs": "ad037c42f32db28b5022710b863b0a5622cc036929a1b71524700781b196b887"
+        "proofs": "83396cd47a312edff527741346cb112467e3b1d1a9e2928bdb2197cab2ff6614"
       },
       "blocks": [
         {
           "name": "src/account.ts:spec",
           "source": "src/account.ts",
-          "hash": "2c884ba1bfd11271096e0f59b23fedef073c66d381e258e9d3c09840449d1239"
+          "hash": "f8d3943a9bfd31bc67aa58150493981fc633b53396610ffa4f74afd2d2b0390c"
         }
       ],
       "theorems": [],

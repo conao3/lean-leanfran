@@ -36,7 +36,7 @@ const $d2: L.TypeDesc<bigint> = L.intDesc
 const $d3: L.TypeDesc<boolean> = L.boolDesc
 
 function l_LeanTsCsimp_LeanTsEmbed_sums_spec_square(a0: Obj): Obj {
-  return L.toLean($d0, $s0.sumOdd(L.toTs($d0, a0)), "sumOdd")
+  return L.toLean($d0, $s0.sumOdd(L.toArgument($d0, a0)), "sumOdd")
 }
 
 /** Lean `LeanTsEmbed.sums.spec.square : Nat → Nat`. */

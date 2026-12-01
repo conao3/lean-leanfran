@@ -1529,21 +1529,21 @@ const $d7: L.TypeDesc<string> = L.stringDesc
 const $d8: L.TypeDesc<readonly [bigint, bigint]> = L.prodDesc(L.intDesc, L.intDesc)
 
 function l_LeanTsCsimp_LeanTsEmbed_more_more_code(a0: number): Obj {
-  const r = $s0.code(L.toTs($d3, a0))
+  const r = $s0.code(L.toArgument($d3, a0))
   if (!L.tsSafe($d1, r)) return l_LeanTsEmbed_more_more_code__leanfran_spec(a0)
   return L.toLean($d1, r, "code")
 }
 
 function l_LeanTsCsimp_LeanTsEmbed_more_more_area(a0: Obj): Obj {
-  return L.toLean($d1, $s0.area(L.toTs($d5, a0)), "area")
+  return L.toLean($d1, $s0.area(L.toArgument($d5, a0)), "area")
 }
 
 function l_LeanTsCsimp_LeanTsEmbed_more_more_shift(a0: Obj, a1: Obj): Obj {
-  return L.toLean($d4, $s0.shift(L.toTs($d4, a0), L.toTs($d1, a1)), "shift")
+  return L.toLean($d4, $s0.shift(L.toArgument($d4, a0), L.toArgument($d1, a1)), "shift")
 }
 
 function l_LeanTsCsimp_LeanTsEmbed_more_more_describe(a0: Obj): Obj {
-  const v0 = L.tsNumbers(L.toTs($d6, a0))
+  const v0 = L.tsNumbers(L.toArgument($d6, a0))
   if (!L.tsSafe($d6, v0)) return l_LeanTsEmbed_more_more_describe__leanfran_spec(a0)
   const r = $s0.describe(v0)
   if (!L.tsSafe($d1, r)) return l_LeanTsEmbed_more_more_describe__leanfran_spec(a0)
@@ -1551,13 +1551,13 @@ function l_LeanTsCsimp_LeanTsEmbed_more_more_describe(a0: Obj): Obj {
 }
 
 function l_LeanTsCsimp_LeanTsEmbed_more_more_label(a0: Obj): Obj {
-  const v0 = L.tsNumbers(L.toTs($d1, a0))
+  const v0 = L.tsNumbers(L.toArgument($d1, a0))
   if (!L.tsSafe($d1, v0)) return l_LeanTsEmbed_more_more_label__leanfran_spec(a0)
   return L.toLean($d7, $s0.label(v0), "label")
 }
 
 function l_LeanTsCsimp_LeanTsEmbed_more_more_swap(a0: Obj): Obj {
-  const v0 = L.tsNumbers(L.toTs($d8, a0))
+  const v0 = L.tsNumbers(L.toArgument($d8, a0))
   if (!L.tsSafe($d8, v0)) return l_LeanTsEmbed_more_more_swap__leanfran_spec(a0)
   const r = $s0.swap(v0)
   if (!L.tsSafe($d8, r)) return l_LeanTsEmbed_more_more_swap__leanfran_spec(a0)

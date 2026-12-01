@@ -91,8 +91,18 @@ and the verification of TypeScript functions (10 to 14).
   object equal to another model that model; `minimum`, `maximum`, the exclusive
   bounds, `minLength`, `maxLength`, `minItems` and `maxItems` become proof fields
   (`qty_ge : 1 ≤ qty`) the Lean proofs can assume, and `pattern`, `format`,
-  `multipleOf` are listed in the structure's docstring as not assumed. Other JSON
-  Schema stops `sync` with 254 and the model and property. A model must be an
+  `multipleOf` are listed in the structure's docstring as not assumed. A property of a `number`
+  that is a constant `c` has the proof field `(x == c) = true`, the `===` of `number`. The length of
+  a string is the number of its characters (code points) as in JSON Schema, also with a validator that counts
+  UTF-16 code units (valibot, arktype): the generated functions, `checkModel` and the schema in `models`
+  of the value of `lean(...)` judge `minLength` and `maxLength` by the characters
+  (`block.models.LineItem["~standard"].validate(value)`). The `parse` of the library itself counts
+  UTF-16 code units, so validate the arguments of a verified function with the schema of the block.
+  With such a validator, `maxLength` next to `pattern` or `format`, or in a schema with a check or a
+  transformation, stops `sync` with 254: use a validator that counts characters (zod), or leave out `maxLength`. An integer that is not safe reaches Lean as it is, and a function that returns an
+  integer that no `number` holds throws a `RangeError`. Other JSON
+  Schema, a property that takes both `null` and `undefined`, and a validator that returns `null` or
+  `undefined` for a place that the JSON Schema does not have it at stop `sync` with 254 and the model and property. A model must be an
   exported variable, a named import or a property of a namespace import: the
   functions take and return `StandardSchemaV1.InferOutput<typeof LineItem>` (a
   type-only import), run the model's `~standard.validate` on the arguments and return
@@ -386,17 +396,33 @@ model(clamp, {
 - The subset: parameters and results annotated with `number`, `bigint`, `boolean`,
   `string`, `T[]`, `readonly T[]`, `[A, B]`, `T | null`, `T | undefined`, `Nat` and `Int`
   of `leanfran/schema`, the structures, inductive types and enums generated from a block
-  and `z.infer<typeof X>` (any type taking `typeof X`) of a model `X` of a block;
+  and `z.infer<typeof X>` (`infer`, `output` and `InferOutput` of any schema library, and `typeof X.infer`) of a model `X` of a block;
   `const`/`let` and reassignment, compound assignment, `++`, `if`, `switch` on a string,
   an enum or the tag of an inductive value, early `return`, `for ... of`,
   `for (let i = a; i < b; i++)`, `while`, `break`, `continue`, `throw new Error(...)`
-  (and the built-in errors), `push` to a local array, destructuring of tuples and
+  (and the built-in errors), `push` to an array that the function created and nothing else refers
+  to, destructuring of tuples and
   structures; `+ - * %`, `Math.floor(a / b)`, `Math.trunc(a / b)`, bigint `/`,
   comparisons, `===`, `!==`, `&&`, `||`, `!`, `??`, `?:`, `xs[i]`, `xs[i]!`, `.length`,
   tuple indices, properties, object and array literals, `map`, `filter`, `reduce`,
   `some`, `every`, `includes`, `startsWith`, `endsWith`, template literals,
   `Math.max`/`min`/`abs`, `BigInt`, `Number`, `String` and calls of the module's model
   functions. A `x === null` test on a parameter narrows it as in TypeScript.
+- Values: `===`, `!==` and `includes` of arrays, tuples, structures and inductive values compare
+  references, so `check` prints `unextracted`; of numbers, bigints, booleans, strings, enums
+  (`deriving DecidableEq`) and these or `null` they compare values. The type of a value is that of its
+  place: `null` and `undefined`, `number` and `bigint` do not stand for each other, the tuples of the
+  parameters and the result have two elements, and a function
+  with `T | undefined` replaces its specification and has random tests only under the `option` setting `"undefined"`.
+- Numbers: a `number` is an `Int` of the model. Where the result of `+`, `-`, `*`, `++`, `--` or `Number`
+  can be no safe integer, the model stops with `Ts.Exc.unsafeInteger` (`Ts.safe`), and the obligations
+  assume that the numbers in the arguments are safe integers (`Ts.Safe x`). The operation of a
+  returned value has the mathematical result, and an `ensures` assumes that it is a safe integer. A `bigint` has no such
+  condition, so use it for sums of any length.
+- Errors: the model stops where JavaScript goes on with a value that the model does not have, `xs[i]!` and `x!` without
+  a value (`Ts.Exc.undefinedValue`), `%` and `/` of numbers by 0 (`Ts.Exc.zeroDivision`), an unsafe integer, and
+  a negative `bigint` for a `Nat` (`Ts.Exc.negativeNat`). `refines` and `ensures` hold only if no
+  argument leads there. `throw` and `/` and `%` of bigints by 0 throw in JavaScript (`Ts.Exc.error`).
 - Strings: `.length` is the number of the UTF-16 code units (`Ts.strLength`), and `<`, `<=`, `>` and `>=`
   compare them (`Ts.strLt`; `Ts.utf16_of_lt` states that they are the characters when none is above
   U+FFFF), where Lean's `s.length` and `s < t` are about characters. A literal with a lone surrogate is
@@ -406,7 +432,8 @@ model(clamp, {
   under `if` is proved by induction on the list (the `forIn` equations of `List.cons`).
   `for (let i = a; i < b; i++)` iterates `Ts.range a b`, and `Ts.range_succ` splits off the
   last index for an induction on the bound (`sumTo` in `samples/verified-typescript`). A
-  `while` loop is Lean's partial `Loop` and cannot be unfolded in a proof.
+  `while` loop is Lean's partial `Loop` and cannot be unfolded in a proof; the model of a function with one is in
+  `Ts.M`, so a `refines` needs a proof that the loop ends.
 
 ### Obligations and proof status
 
@@ -429,7 +456,7 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   (`src/lean/LeanTsLib/Ts.lean`), states `<function>.obligation.refines`
   (`∀ x, requires x = true → f x = s x`, `= Except.ok (s x)` for a function that may
   throw), `.obligation.<label>` for each `ensures` (partial correctness for a function
-  that may throw) and `.obligation.returns_nat` for a function returning `Nat`, builds
+  that may throw, `Ts.Holds` for one whose model may stop with another error) and `.obligation.returns_nat` for a function returning `Nat`, builds
   the proofs of `lean/Proofs/` at the project root one file at a time and prints each obligation as
   `proved`, `sorry`, `axioms` (an axiom outside `propext`, `Quot.sound`,
   `Classical.choice`), `failed` (its proof has an error), `missing` or
@@ -466,21 +493,21 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   - A function replaces its specification when its Lean types are those of the specification, up to `abbrev`; a
     result `Int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types:
     a function of `Nat` can prove a specification of `Int` and does not replace it. A function that runs generated
-    code whose specification is replaced, or that has both `number` and `bigint` in a parameter, replaces nothing. Of several functions with one specification, the first by id replaces it.
+    code whose specification is replaced, that has both `number` and `bigint` in a parameter, or that its module does
+    not export under its own name, replaces nothing. Of several functions with one specification, the first by id replaces it.
   - The lemmas are in `LeanTsCsimp/` of the workspace (`@[extern "ts:src/calc.ts#addOne(n)->n"]` and an `rfl`
     `@[csimp]` theorem for each specification).
-- The proofs hold for the translation of the function and assume that `number`
-  arguments and intermediate values are safe integers (`bigint` needs no assumption),
-  that the arguments have their annotated types (`tsc --strict`, `validate` at the
-  boundary), and that the translation and `LeanTsLib.Ts` keep the meaning of
-  TypeScript, which `checkModel` and `test/verify/ts-model.test.ts` test.
+- The proofs hold for the translation of the function and assume that the arguments have their
+  annotated types (`tsc --strict`, `validate` at the boundary) and that nothing replaces the
+  built-in objects. `checkModel`, `test/verify/values.mjs` and `test/verify/ts-model.test.ts` compare the
+  translation and `LeanTsLib.Ts` with TypeScript.
 
 ### Random tests
 
 - `checkModel(fn, { numRuns?, seed?, range? })` runs the specifications as a fast-check
   random test (fast-check is an optional peer dependency): it reads the parameter
   types from the source of the `model(...)` call, discards arguments that fail
-  `requires` and results that are not safe integers, and throws `PropertyFailure` with
+  `requires` and results that are integers but not safe ones, and throws `PropertyFailure` with
   the smallest failing arguments it found: integers near 0, short arrays and strings, each field of an object. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
   the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module.
   `arbitrary(schema, fc)` of `leanfran/schema` generates the values of a descriptor.

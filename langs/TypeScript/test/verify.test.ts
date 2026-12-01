@@ -217,7 +217,7 @@ describe("checkModel", () => {
     expect(calls).toBe(5)
     vi.stubEnv("LEANFRAN_RUNS", "")
     calls = 0
-    await checkModel(counted)
+    await checkModel(counted, { range: { min: -1000n, max: 1000n } })
     expect(calls).toBe(200)
   })
 

@@ -736,7 +736,7 @@ const $d2: L.TypeDesc<bigint> = L.natDesc
 const $d3: L.TypeDesc<bigint[]> = L.listDesc(L.natDesc)
 
 function l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(a0: Obj): number {
-  const v0 = L.tsNumbers(L.toTs($d0, a0))
+  const v0 = L.tsNumbers(L.toArgument($d0, a0))
   if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(a0)
   return L.lean_unbox(L.toLean($d1, $s0.isLeap(v0), "isLeap"))
 }
