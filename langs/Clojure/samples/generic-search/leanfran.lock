@@ -9,6 +9,19 @@
         "host": "3962f14d355ad5fb39dae335e34778e372e5a68af0b2ef4079c0ba2c4f709851",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
+      "blocks": [
+        {
+          "name": "generic.core/leanfran.typed",
+          "source": "src/generic/core.clj",
+          "hash": "c8498c2c94ecb2a750d9b414a11adc9137096e20d4a2386f1bd41cfb3a0a4157"
+        },
+        {
+          "name": "generic.core/proofs",
+          "source": "src/generic/core.clj",
+          "hash": "5b5a4c14ae5cfaa2e31604c87e5ae8a7ab426dc3e8122493987ea60188d7ff49"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "generic.core/clamp",

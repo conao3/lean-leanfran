@@ -9,6 +9,19 @@
         "host": "53193a0e83d8924f0c54012bf08c1248474b7e96440a09b86b070707c2b35945",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
+      "blocks": [
+        {
+          "name": "search.core/leanfran.typed",
+          "source": "src/search/core.clj",
+          "hash": "9935f68afef43800fc6fcb1b77698ca2563a85ec799947f4f19c0dc7cfa9dfb3"
+        },
+        {
+          "name": "search.core/proofs",
+          "source": "src/search/core.clj",
+          "hash": "8567bc38e15dc375ff14a91dc441a05d1db17acfde94c82df725c18ae566f935"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "search.core/sorted-member?",

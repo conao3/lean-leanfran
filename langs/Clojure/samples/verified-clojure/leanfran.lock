@@ -9,6 +9,29 @@
         "host": "7b6bf7a84db08dfe8f539ca189e659533bce5e2e1bbb0550c7870eb1994d7234",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
+      "blocks": [
+        {
+          "name": "verified.sort/leanfran.typed",
+          "source": "src/verified/sort.clj",
+          "hash": "fa9fef7affca5079526a74ded681a5cebaacad1608820e401a6e9a0ecdd2009d"
+        },
+        {
+          "name": "verified.sort/proofs",
+          "source": "src/verified/sort.clj",
+          "hash": "9cc421810ddb253e96868f7bac09e4f3693ea1dc6c1f58264dd3cf7ffd96bf3d"
+        },
+        {
+          "name": "verified.sum/leanfran.typed",
+          "source": "src/verified/sum.clj",
+          "hash": "cc48acdfd8ae9445d2ea440e0f5d690deb8003b2b61dc848357f0d89249bb360"
+        },
+        {
+          "name": "verified.sum/sums",
+          "source": "src/verified/sum.clj",
+          "hash": "fc8fdaf273fbca3d9a42276f23d8aac3b181a65e2fa1b69869ece4d1d91e2094"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "verified.sort/insert-sorted",
