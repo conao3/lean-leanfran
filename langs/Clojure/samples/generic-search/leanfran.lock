@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "9c2e3353cb75681343096da24eee0d97fb0e9e28861617cdf40bd2fc3df513da",
+        "library": "a4b404114613263e5adadcb124ea98a41343303887165aa0cb58f54be8a9705a",
         "host": "",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
@@ -13,7 +13,7 @@
         {
           "name": "generic.core/proofs",
           "source": "src/generic/core.clj",
-          "hash": "6522153098e38af1aee845e9eed9319d4348f050bdd956d20ff9f642edc2e651"
+          "hash": "47b53136558d57b63ac822bd8baf34fbab3a50c86375a3257fed7e13e4f79325"
         }
       ],
       "theorems": [],
