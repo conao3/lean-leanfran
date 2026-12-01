@@ -81,9 +81,10 @@ def generate (ctx : Context) (blocks : Array Block) : IO (Except Failure (Array 
         if let .error failure ← rustfmt (g.stage / file) then return .error failure
     return .ok generated
 
-/-- `true` when no item of the crates that the model of the function depends on changed. -/
+/-- `true` when no item of the crates that the model of the function depends on changed. The lock has
+    no items of a function without a model. -/
 def fresh (scan : Scan) (l : LockFunction) : Bool := Id.run do
-  let .ok items := l.data.getObjValAs? (Array Rust.Item) "items" | return false
+  let .ok items := l.data.getObjValAs? (Array Rust.Item) "items" | return true
   let .ok current := scan.data.getObjVal? "items" | return false
   return items.all fun item => (current.getObjValAs? String item.rust).toOption == some item.hash
 

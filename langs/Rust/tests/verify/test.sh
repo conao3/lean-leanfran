@@ -132,6 +132,7 @@ RS
 run 1 "$d" check
 matches err '^src/arith.rs:[0-9]+:8: error: unextracted leanfran_verify_test::arith::pointer: Aeneas cannot translate leanfran_verify_test::arith::through: Unsupported operation: '
 line out 'leanfran_verify_test::arith::pointer [small]: unextracted'
+expect_status "$d" "arith::pointer [small]" unextracted
 expect_status "$d" "arith::bigger [refines]" proved
 sed -i 's|specs::small))\]$|specs::smaller))]|' "$d/src/arith.rs"
 run 1 "$d" check

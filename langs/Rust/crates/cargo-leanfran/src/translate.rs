@@ -67,14 +67,15 @@ struct Resolved {
     instances: Vec<(String, String)>,
 }
 
-/// A spec of a block that `sync` generates after this translation.
-struct Pending;
+/// The name of a block without code, which `sync` generates after this translation.
+struct Pending(String);
 
-/// A modelled function with its resolved `requires` and specs. A `refines` or an `ensures` whose
-/// block is pending is left out.
+/// A modelled function with its resolved `requires` and specs, without those of pending blocks.
 struct ResolvedFn {
     requires: Option<Resolved>,
     obligations: Vec<(String, Resolved)>,
+    /// The pending blocks.
+    pending: BTreeSet<String>,
 }
 
 fn exported_fns(file: &Path) -> Option<Vec<(String, Exported)>> {
@@ -410,7 +411,7 @@ impl Translator<'_> {
             SpecPath::Block(i, name) => {
                 let file = c.builder.cache_dir().join(format!("{}.rs", c.keys[i]));
                 let Some(fns) = exported_fns(&file) else {
-                    return Ok(Err(Pending));
+                    return Ok(Err(Pending(c.builder.name(&c.blocks[i].path))));
                 };
                 match fns.iter().find(|(n, _)| *n == name) {
                     Some((_, e)) => Ok(Ok(resolved(
@@ -433,26 +434,29 @@ impl Translator<'_> {
     }
 
     fn resolve_fn(&self, f: &ModelFn) -> Result<ResolvedFn, SourceError> {
-        let requires = match &f.attr.requires {
-            None => Ok(None),
-            Some(spec) => self.resolve_spec(f, spec)?.map(Some),
+        let mut out = ResolvedFn {
+            requires: None,
+            obligations: Vec::new(),
+            pending: BTreeSet::new(),
         };
-        let mut obligations = Vec::new();
-        for (label, spec) in f.attr.obligations() {
-            if let Ok(r) = self.resolve_spec(f, spec)? {
-                obligations.push((label, r));
+        if let Some(spec) = &f.attr.requires {
+            match self.resolve_spec(f, spec)? {
+                Ok(r) => out.requires = Some(r),
+                Err(Pending(block)) => {
+                    out.pending.insert(block);
+                    return Ok(out);
+                }
             }
         }
-        Ok(match requires {
-            Ok(requires) => ResolvedFn {
-                requires,
-                obligations,
-            },
-            Err(Pending) => ResolvedFn {
-                requires: None,
-                obligations: Vec::new(),
-            },
-        })
+        for (label, spec) in f.attr.obligations() {
+            match self.resolve_spec(f, spec)? {
+                Ok(r) => out.obligations.push((label, r)),
+                Err(Pending(block)) => {
+                    out.pending.insert(block);
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// The `@[csimp]` replacements of the `refines` of `f`, by the label whose proof allows them.
@@ -673,6 +677,8 @@ struct Translation {
     /// The names of the modules of the obligations.
     obligations: Vec<String>,
     functions: Vec<Value>,
+    /// The blocks whose code the obligations need.
+    blocked: BTreeSet<String>,
 }
 
 /// The obligations of a function.
@@ -682,6 +688,7 @@ struct Obligations {
     laws: bool,
     specs: Vec<(String, Value)>,
     csimp: Vec<Value>,
+    pending: BTreeSet<String>,
 }
 
 impl Translator<'_> {
@@ -704,6 +711,7 @@ impl Translator<'_> {
             laws: false,
             specs: Vec::new(),
             csimp: self.csimp(f, &r)?,
+            pending: r.pending.clone(),
         };
         let specs = r
             .requires
@@ -794,6 +802,7 @@ impl Translator<'_> {
         let mut externs: BTreeMap<&[String], String> = BTreeMap::new();
         let mut stated: BTreeMap<&[String], (BTreeSet<String>, String)> = BTreeMap::new();
         let mut of_module: BTreeMap<&[String], Vec<String>> = BTreeMap::new();
+        let mut blocked = BTreeSet::new();
         let mut laws = false;
         let mut reported = false;
         for f in &c.items.models {
@@ -844,6 +853,7 @@ impl Translator<'_> {
             entry.0.extend(obligations.imports);
             entry.1.push_str(&obligations.text);
             laws |= obligations.laws;
+            blocked.extend(obligations.pending);
         }
         if !out.errors.is_empty() && !reported {
             let errors: Vec<&str> = out.errors.iter().map(|e| e.message.as_str()).collect();
@@ -899,6 +909,7 @@ impl Translator<'_> {
             modules,
             obligations: names,
             functions,
+            blocked,
         })
     }
 }
@@ -907,6 +918,7 @@ pub fn translate(request: &Request) -> Result<Value, Error> {
     let crates = request.crates()?;
     let mut modules = Vec::new();
     let mut functions = Vec::new();
+    let mut blocked = BTreeSet::new();
     let mut aggregate = gen::lean_header();
     for c in crates.iter().filter(|c| c.modelled()) {
         let translator = Translator {
@@ -920,6 +932,7 @@ pub fn translate(request: &Request) -> Result<Value, Error> {
         let translation = translator.translation()?;
         modules.extend(translation.modules.iter().map(Module::json));
         functions.extend(translation.functions);
+        blocked.extend(translation.blocked);
         for module in translation.obligations {
             let _ = writeln!(aggregate, "import {module}");
         }
@@ -930,5 +943,6 @@ pub fn translate(request: &Request) -> Result<Value, Error> {
         "modules": modules,
         "aggregates": [aggregate.json()],
         "functions": functions,
+        "blocked": blocked,
     }))
 }
