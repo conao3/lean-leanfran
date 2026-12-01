@@ -491,6 +491,22 @@ structure MarshalState where
 abbrev MarshalM := StateRefT MarshalState MetaM
 
 open Meta in
+/-- Whether the keywords of the constructors and of the fields of `ind` differ from each other, and from `:tag` for a
+    type of several constructors. -/
+def distinctKeys (ind : InductiveVal) : MetaM Bool := do
+  let env ← getEnv
+  let distinct (keys : List String) := keys.eraseDups.length == keys.length
+  let mut ok := distinct (ind.ctors.map fun c => kebab c.getString!)
+  for c in ind.ctors do
+    let some (.ctorInfo ctor) := env.find? c | return false
+    let names ← forallTelescopeReducing ctor.type fun xs _ => do
+      return (← (xs.toList.drop ind.numParams).mapM fun x => x.fvarId!.getUserName).filter (!·.hasMacroScopes)
+    let keys := (if isStructure env ind.name then (getStructureFields env ind.name).toList else names).map
+      fun n => kebab (n.toString (escape := false))
+    ok := ok && distinct keys && (isStructure env ind.name || !keys.contains "tag")
+  return ok
+
+open Meta in
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   let t ← whnfR (← instantiateMVars t)
   let t := t.consumeMData
@@ -526,6 +542,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
     if ind.isRec || ind.numIndices != 0 then return .kw "raw"
     let key := toString (← ppExpr t)
     if (← get).seen.contains key then return .ref key
+    unless ← distinctKeys ind do return .kw "raw"
     modify fun s => { s with seen := s.seen.insert key }
     -- enumerations: every constructor is nullary
     let mut allNullary := true
