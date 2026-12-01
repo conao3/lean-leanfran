@@ -6,7 +6,6 @@ specifications are the functions of the generated modules. Every function become
 proofs in ``lean/Proofs/`` prove ``<function>.proof.<label>``.
 """
 
-import ast
 import inspect
 import pathlib
 import typing
@@ -65,9 +64,11 @@ def obligations(spec, tfn):
     for label, e in spec.ensures.items():
         en, m = lean_name_of(e, label, fn)
         imports.add(m)
-        out[label] = wrap(f"∀ r, {call} = Except.ok r → {en} {a} r = true" if tfn.fails else f"{en} {a} {call} = true")
+        out[label] = wrap(
+            f"∀ r', {call} = Except.ok r' → {en} {a} r' = true" if tfn.fails else f"{en} {a} {call} = true"
+        )
     if tfn.ret_nat:
-        out["returns_nat"] = wrap(f"∀ r, {call} = Except.ok r → 0 ≤ r" if tfn.fails else f"0 ≤ {call}")
+        out["returns_nat"] = wrap(f"∀ r', {call} = Except.ok r' → 0 ≤ r'" if tfn.fails else f"0 ≤ {call}")
     return out, {i for i in imports if i}
 
 
@@ -148,17 +149,6 @@ def located(root, spec, error):
     return {"file": scan.relative(root, file), "line": line, "column": error.column, "message": error.message}
 
 
-def calls(tfn, by_name):
-    return sorted(
-        {
-            by_name[n.func.id]
-            for stmt in tfn.node.body
-            for n in ast.walk(stmt)
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in by_name
-        }
-    )
-
-
 def translate_project(root, request):
     root = pathlib.Path(root).resolve()
     packages = scan.package_dirs(root, request["config"])
@@ -181,8 +171,8 @@ def translate_project(root, request):
             except translate.TranslateError as e:
                 errors[s.qualname] = located(root, s, e)
         tr = translate.Translator(list(tfns.values()))
-        ids = {s.fn.__name__: s.qualname for s in ss}
-        dependencies = {q: [d for d in calls(t, ids) if d != q] for q, t in tfns.items()}
+        ids = {t.fn: q for q, t in tfns.items()}
+        dependencies = {q: sorted({ids[d.fn] for d in tr.callees(t)} - {q}) for q, t in tfns.items()}
         texts = {}
         imports = {"LeanPythonLib.Py"}
         model_classes = set()

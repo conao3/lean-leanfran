@@ -346,13 +346,15 @@ def spec_blocks(root, spec, by_name):
 
 
 def function_hash(root, spec, by_name, registry):
-    """The hash of what one function depends on: its source, the models of its types and its blocks."""
+    """The hash of what one function depends on: its source, its global names, the models of its types and its blocks."""
     classes = set()
     for ann in hints_of(spec.fn).values():
         collect_models(ann, classes)
     data = {
         "blocks": {q: registry[q] for q in spec_blocks(root, spec, by_name)},
         "models": models.modules_source(list(classes)) if classes else {},
+        "names": translate.global_names(spec.fn),
+        "hidden": sorted(f"{c.__qualname__}.{n}" for c in classes for n in translate.hidden_fields(c)),
         "source": ast.dump(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
