@@ -11,7 +11,9 @@ def ordered (_x lo hi : Int) : Bool := lo ≤ hi
 
 def inRange (_x lo hi : Int) (r : Int) : Bool := lo ≤ r && r ≤ hi
 
-def sumTo (n : Nat) : Nat := half (n * (n + 1))
+@[noinline] def sumTo (n : Nat) : Nat := half (n * (n + 1))
+
+def twice (n : Nat) : Nat := sumTo n + sumTo n
 """,
     uses=["arith"],
 )

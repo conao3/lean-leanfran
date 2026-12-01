@@ -319,7 +319,9 @@ batch is the highest one of its jobs.
 
 `module generate` writes one Python module with the IR of the roots and of everything they call
 (Init and Std included), and public functions and types for the roots. It reports the definitions it
-cannot expose (polymorphic functions, functions over functions) as skipped. These commands use the
+cannot expose (polymorphic functions, functions over functions) as skipped. The `@[csimp]` lemmas of the modules, and of
+those that `--import` adds, apply to the roots; a lemma whose other side is an `@[extern "py:<module>#<qualname>"]`
+definition applies to every call. These commands use the
 exit codes 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors.
 
 ### Exit codes
@@ -444,9 +446,11 @@ It prints a row `<id> [<label>]: <state>` per obligation (`tests/verify`):
 calc.calc:clamp [in_range]: proved
 calc.calc:clamp [refines]: proved
 calc.calc:first_or [refines]: proved
+calc.calc:half [refines]: sorry
+calc.calc:half [returns_nat]: missing
 calc.calc:sum_abs [nonneg]: proved
-calc.calc:sum_to [refines]: sorry
-calc.calc:sum_to [returns_nat]: missing
+calc.calc:sum_to [refines]: proved
+calc.calc:sum_to [returns_nat]: proved
 ```
 
 Under `simp`, a `for` loop over a list becomes `List.foldl` (`forIn_pure_yield_eq_foldl`), so you
@@ -473,6 +477,26 @@ commit the lock with the manifest.
 
 The hash of a function covers its source and the blocks of the project. Import the model module of the function
 in its proof file (`import LeanPythonModel.<module>`).
+
+A proved `refines` without `requires` replaces the specification: the generated public function of the
+specification, and every Lean function of the blocks that calls it, call the Python function. The Lean bodies stay
+in the generated module: the attribute `spec` of a public function (`spec.sumTo.spec(4)`) runs them, and
+`check_model` calls it.
+
+- The generated code looks the function up in its module at each call and imports the module when it is not
+  imported. It calls the Lean body while the module fails to import or has not defined the function yet. An exception
+  of the function reaches the caller.
+- `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer
+  prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler
+  changed. Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use
+  the specification, and `check_model` compares the function with the Lean body.
+- A function replaces its specification when the types of its parameters are those of the specification: a function
+  of `Nat` does not replace a specification of `Int`, which also takes negative numbers. It replaces nothing when a
+  value would not convert back to itself (`Option (Option α)`, `Option Unit`, a tuple of three or more), when it has a
+  keyword-only parameter or another decorator around it, when it is defined in a function, or when it runs generated code whose
+  specification is replaced. Of several functions with one specification, the first by id replaces it.
+- The lemmas are in `LeanPythonCsimp/` of the workspace (`@[extern "py:calc.calc#sum_to"]` and an `rfl` `@[csimp]`
+  theorem for each specification).
 
 ### Random tests
 
