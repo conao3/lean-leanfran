@@ -193,6 +193,10 @@ private def leanPath (name : String) : String :=
 private def leanName (node : Node) : Option String :=
   (annotations node "lean")[0]? >>= (·[0]?)
 
+/-- The initializer of a declaration, whose children are also its attributes and its comment. -/
+private def initializer? (decl : Node) : Option Node :=
+  decl.children.find? fun c => !c.kind.endsWith "Attr" && c.kind != "FullComment"
+
 private partial def constantValue (node : Node) : Option Int :=
   match node.kind with
   | "ConstantExpr" => (node.string "value").toInt?
@@ -203,7 +207,7 @@ private def enumeratorValues (constants : Array Node) : Option (Array Int) := do
   let mut values := #[]
   let mut next : Int := 0
   for c in constants do
-    let value ← match c.children.find? (!·.kind.endsWith "Attr") with
+    let value ← match initializer? c with
       | some init => constantValue init
       | none => some next
     values := values.push value
@@ -920,7 +924,7 @@ private partial def stmt (node : Node) : M Unit := do
       unless (decl.string "storageClass").isEmpty do
         fail decl s!"'{decl.string "storageClass"}' local variable '{name}'"
       if let some attr := unknownAttribute decl localAttributes then fail attr (attributeProblem attr name)
-      let some init := decl.children.find? (!·.kind.endsWith "Attr")
+      let some init := initializer? decl
         | fail decl s!"local variable '{name}' without an initializer"
       let id := decl.string "id"
       if let some self := init.walk.find? fun n => (referenced n).any (·.1 == id) then

@@ -468,7 +468,15 @@ int64_t largest_area(const shapes_geo_shape *ss LF_ARRAY(n), size_t n,
 #pragma GCC diagnostic ignored "-Woverflow"
 #pragma GCC diagnostic ignored "-Wbool-operation"
 
-enum { TEN = 10u, ELEVEN, LETTER = 'a', TOP = 0x7fffffffu, MINUS = -3L };
+enum {
+    /** The first value. */
+    TEN = 10u,
+    /** The next value. */
+    ELEVEN,
+    LETTER = 'a',
+    TOP = 0x7fffffffu,
+    MINUS = -3L
+};
 
 enum wide_enum { WIDE_TOP = 0xffffffffu, WIDE_ONE = 1 };
 
