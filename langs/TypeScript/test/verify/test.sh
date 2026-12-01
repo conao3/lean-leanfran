@@ -297,6 +297,152 @@ got="$(cd "$out/strings" && node wrong.ts)"
 [[ "$got" == 'src/strings.ts:characters [refines]: mismatch (seed 1, run R)
 src/strings.ts:before [refines]: mismatch (seed 1, run R)' ]] || fail "checkModel of functions of UTF-16 code units printed: $got"
 
+rm -rf "${out:?}/values"
+mkdir -p "$out/values/node_modules"
+ln -sfn ../../../.. "$out/values/node_modules/leanfran"
+echo '{ "name": "values", "private": true, "type": "module" }' >"$out/values/package.json"
+node "$root/test/verify/values.mjs" generate "$out/values"
+(cd "$out/values" && "${lts[@]}" check --dir . >check.stdout 2>check.stderr) && fail "check of functions outside the subset exited with 0"
+diff <(node "$root/test/verify/values.mjs" refused "$out/values" | sort) \
+  <(sed -n 's|^.*error: unextracted src/values.ts:||p' "$out/values/check.stderr" | sort) || fail "unexpected functions without a model in values.ts: $(tail -20 "$out/values/check.stderr")"
+node "$root/test/verify/values.mjs" lean "$out/values"
+(cd "$out/values/.leanfran/typescript/workspace" && lake env lean Values.lean >"$out/values/lean.out" 2>&1) || fail "the models of values.ts did not run: $(grep error "$out/values/lean.out" | head)"
+node "$root/test/verify/values.mjs" compare "$out/values" "$out/values/lean.out" || fail "the models of values.ts differ from JavaScript"
+
+scene edges "$out/base"
+cat >"$out/edges/src/edges.ts" <<'EOF'
+import { lean, type LeanBlock } from "leanfran"
+import type { Nat } from "leanfran/schema"
+import { model } from "leanfran/verify"
+import * as edges from "./_lean/edges.ts"
+
+export const edgesBlock: LeanBlock = lean(
+  "edges",
+  String.raw`
+def lastDigit (x : Int) : Int := (x * x).tmod 10
+
+def zero (_x _y : Int) : Int := 0
+
+def same (x : Int) : Int := x
+
+def size (xs : List Int) : Int := xs.length
+
+def quotient (a b : Int) : Int := if b = 0 then 0 else a.fdiv b
+
+def wide (n : Nat) : Int := n
+
+def small (x : Int) : Bool := -1000 ≤ x && x ≤ 1000
+`,
+)
+
+export function lastDigit(x: number): number {
+  return (x * x) % 10
+}
+
+export function smallDigit(x: number): number {
+  return (x * x) % 10
+}
+
+export function equal(x: number, y: number): number {
+  return x === y ? 1 : 0
+}
+
+export function most(x: number): number {
+  return x === 9007199254740991 ? 0 : x
+}
+
+export function distinct(xs: number[]): number {
+  return new Set(xs).size
+}
+
+export function quotient(a: number, b: number): number {
+  return Math.floor(a / b)
+}
+
+export function reversed(xs: number[]): number {
+  return xs.splice(0).length
+}
+
+export function wide(n: Nat): bigint {
+  return BigInt.asIntN(64, n)
+}
+
+export function rounded(n: bigint): bigint {
+  return BigInt(Number(n))
+}
+
+model(lastDigit, { refines: edges.lastDigit })
+model(smallDigit, { refines: edges.lastDigit, requires: edges.small })
+model(equal, { refines: edges.zero })
+model(most, { refines: edges.same })
+model(distinct, { refines: edges.size })
+model(quotient, { refines: edges.quotient })
+model(reversed, { refines: edges.size })
+model(wide, { refines: edges.wide })
+model(rounded, { refines: edges.same })
+EOF
+cat >"$out/edges/lean/Proofs/Edges.lean" <<'EOF'
+import LeanTsModel.edges
+
+namespace LeanTsModel.edges
+
+theorem smallDigit.proof.refines : smallDigit.obligation.refines := by
+  intro x _ h
+  simp only [LeanTsEmbed.edges.edges.small, Bool.and_eq_true, decide_eq_true_eq] at h
+  have hx : Ts.Safe (x * x) := by
+    rw [Ts.safe_iff]
+    have h1 : 0 ≤ (1000 - x) * (1000 + x) := Int.mul_nonneg (by omega) (by omega)
+    have h2 : (1000 - x) * (1000 + x) = 1000000 - x * x := by
+      rw [Int.sub_mul, Int.mul_add, Int.mul_add, Int.mul_comm x 1000]; omega
+    have h3 : 0 ≤ x * x := by
+      rcases Int.le_total 0 x with hx | hx
+      · exact Int.mul_nonneg hx hx
+      · have := Int.mul_nonneg (Int.neg_nonneg.mpr hx) (Int.neg_nonneg.mpr hx)
+        rwa [Int.neg_mul_neg] at this
+    omega
+  simp [smallDigit, Ts.safe_ok hx, Ts.rem, LeanTsEmbed.edges.edges.lastDigit]
+  rfl
+
+end LeanTsModel.edges
+EOF
+set +e
+rows="$(cd "$out/edges" && "${lts[@]}" check --dir . 2>"$out/edges.stderr" | grep '^src/edges.ts:')"
+set -e
+want='src/edges.ts:distinct [refines]: unextracted
+src/edges.ts:equal [refines]: missing
+src/edges.ts:lastDigit [refines]: missing
+src/edges.ts:most [refines]: missing
+src/edges.ts:quotient [refines]: missing
+src/edges.ts:reversed [refines]: unextracted
+src/edges.ts:rounded [refines]: missing
+src/edges.ts:smallDigit [refines]: proved
+src/edges.ts:wide [refines]: unextracted'
+diff <(printf '%s\n' "$want") <(printf '%s\n' "$rows") || fail "unexpected states of edges.ts: $(cat "$out/edges.stderr")"
+cat >"$out/edges/wrong.ts" <<'EOF'
+import { checkModel, PropertyFailure } from "leanfran/verify"
+import * as edges from "./src/edges.ts"
+
+const { distinct, equal, lastDigit, most, quotient, reversed, rounded, smallDigit, wide } = edges
+for (const f of [lastDigit, smallDigit, equal, most, distinct, quotient, reversed, wide, rounded])
+  try {
+    await checkModel(f)
+    console.log(`${f.name}: no counterexample`)
+  } catch (e) {
+    if (!(e instanceof PropertyFailure)) throw e
+    console.log(e.message.split("\n")[0]?.replace(/run \d+/u, "run R"))
+  }
+EOF
+got="$(cd "$out/edges" && node wrong.ts)"
+[[ "$got" == 'src/edges.ts:lastDigit [refines]: mismatch (seed 1, run R)
+smallDigit: no counterexample
+src/edges.ts:equal [refines]: mismatch (seed 1, run R)
+src/edges.ts:most [refines]: mismatch (seed 1, run R)
+src/edges.ts:distinct [refines]: mismatch (seed 1, run R)
+src/edges.ts:quotient [refines]: mismatch (seed 1, run R)
+reversed: no counterexample
+src/edges.ts:wide [refines]: mismatch (seed 1, run R)
+src/edges.ts:rounded [refines]: mismatch (seed 1, run R)' ]] || fail "checkModel of functions that differ at a boundary printed: $got"
+
 scene wrong-proved "$out/base"
 sed -i 's/^  return x + 1$/  return x > 100 ? x + 2 : x + 1/' "$out/wrong-proved/src/calc.ts"
 cat >"$out/wrong-proved/wrong.ts" <<'EOF'

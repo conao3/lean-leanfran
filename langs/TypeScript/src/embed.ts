@@ -1,5 +1,6 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "@standard-schema/spec"
 import { canonicalJson, fnv1a64, type Json, toJson } from "./key.ts"
+import { judged } from "./judged.ts"
 import { type BlockEntry, blockRegistry } from "./runtime/block.ts"
 
 export const GENERATOR_VERSION: string = "11"
@@ -54,7 +55,8 @@ function isRecord(v: unknown): v is Readonly<Record<string, unknown>> {
 }
 
 export function modelSchema(name: string, model: unknown): Json {
-  const std: unknown = isRecord(model) ? model["~standard"] : undefined
+  const std: unknown =
+    isRecord(model) || typeof model === "function" ? Reflect.get(model, "~standard") : undefined
   const converter: unknown = isRecord(std) ? std["jsonSchema"] : undefined
   const output: unknown = isRecord(converter) ? converter["output"] : undefined
   if (typeof output !== "function")
@@ -62,7 +64,7 @@ export function modelSchema(name: string, model: unknown): Json {
       `lean(): the model ${name} is not a Standard JSON Schema (no ~standard.jsonSchema.output)`,
     )
   const schema: unknown = Reflect.apply(output, converter, [{ target: "draft-2020-12" }])
-  return toJson(schema, `the JSON Schema of the model ${name}`)
+  return judged(toJson(schema, `the JSON Schema of the model ${name}`), model, name)
 }
 
 function outputOptions(v: unknown): OutputOptions {

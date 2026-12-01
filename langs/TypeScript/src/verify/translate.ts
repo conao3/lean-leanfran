@@ -1666,9 +1666,7 @@ export class Translator {
       if (!isValue(item))
         return this.fail(fn, c.start, "includes compares the references of two objects")
       return {
-        c: isEnum(item)
-          ? `(_root_.Decidable.decide (${a.c} ∈ ${o.c}))`
-          : `(${o.c}.contains ${a.c})`,
+        c: isEnum(item) ? `(_root_.Ts.mem ${o.c} ${a.c})` : `(${o.c}.contains ${a.c})`,
         t: BOOL,
         m: o.m === true || a.m === true,
       }

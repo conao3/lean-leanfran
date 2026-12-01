@@ -275,7 +275,7 @@ def emitBridge (s : Settings) (alias : String) (exported : Bool) (b : Bridge) (t
     let (dn, t) := tbl.get s values[i]!
     tbl := t
     ps := ps.push s!"a{i}: {tsType p.ty}"
-    let v := s!"L.toTs({dn}, a{i})"
+    let v := s!"L.toArgument({dn}, a{i})"
     if b.target.modes[i]? == some "n" then
       args := args.push s!"v{i}"
       values' := values' ++ s!"  const v{i} = L.tsNumbers({v})\n"

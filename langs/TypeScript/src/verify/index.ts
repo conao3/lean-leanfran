@@ -324,7 +324,8 @@ async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; 
       const m = i === undefined ? own : modules.get(i.from)
       const v: unknown =
         typeof m === "object" && m !== null ? Reflect.get(m, exportName) : undefined
-      if (typeof v !== "object" || v === null || !("~standard" in v)) return undefined
+      if ((typeof v !== "object" && typeof v !== "function") || v === null || !("~standard" in v))
+        return undefined
       const key = `${i?.from ?? file}#${exportName}`
       models.set(key, v)
       const json = modelSchema(exportName, v)

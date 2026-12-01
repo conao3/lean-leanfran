@@ -40,7 +40,8 @@ function withBounds(s: Js, bounds: SchemaBounds): Js {
 
 function modelJsonSchema(key: string, name: string, target: JsonSchemaTarget): Js {
   const s: unknown = blockRegistry().models.get(key)
-  const std: unknown = isRecord(s) ? s["~standard"] : undefined
+  const std: unknown =
+    isRecord(s) || typeof s === "function" ? Reflect.get(s, "~standard") : undefined
   const converter: unknown = isRecord(std) ? std["jsonSchema"] : undefined
   const input: unknown = isRecord(converter) ? converter["input"] : undefined
   if (typeof input !== "function")

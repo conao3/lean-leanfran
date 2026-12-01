@@ -6,6 +6,10 @@ export type Json =
   | readonly Json[]
   | { readonly [k: string]: Json }
 
+/** The keyword with the names of the keywords for the length of a string that the validator of a model
+    judges by the number of the UTF-16 code units. */
+export const UTF16: string = "x-utf16"
+
 function isJsonObject(v: unknown): v is { readonly [k: string]: unknown } {
   return typeof v === "object" && v !== null && !Array.isArray(v)
 }

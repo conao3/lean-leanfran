@@ -62,6 +62,9 @@ def abs (a : Int) : Int := if a < 0 then -a else a
 
 def length (xs : List α) : Int := xs.length
 
+/-- `includes` of the values of an enum. -/
+def mem [DecidableEq α] (xs : List α) (a : α) : Bool := xs.any fun x => decide (x = a)
+
 def strLength (s : String) : Int :=
   (s.toList.map fun c => if c.toNat ≥ 0x10000 then (2 : Int) else 1).sum
 
@@ -132,6 +135,13 @@ theorem holds_iff (m : M α) (p : α → Prop) :
   cases m with
   | ok a => simp [Holds]
   | error e => cases e <;> simp [Holds]
+
+@[simp] theorem mem_eq [DecidableEq α] (xs : List α) (a : α) : mem xs a = decide (a ∈ xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [mem] at ih
+    simp [mem, ih, eq_comm (a := a)]
 
 theorem safe_iff (n : Int) : Safe n ↔ -9007199254740991 ≤ n ∧ n ≤ 9007199254740991 := Iff.rfl
 

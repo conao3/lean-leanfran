@@ -478,7 +478,12 @@ function jsonType(s: unknown, where: string): { t: TsType; nat: boolean } {
   if (!isRecord(s)) throw new TranslateError(`${where}: a property schema is not an object`)
   const min = s["minimum"]
   const ex = s["exclusiveMinimum"]
-  const lo = typeof min === "number" ? min : typeof ex === "number" ? Math.floor(ex) + 1 : undefined
+  const lo =
+    typeof min === "number"
+      ? Math.ceil(min)
+      : typeof ex === "number"
+        ? Math.floor(ex) + 1
+        : undefined
   switch (s["type"]) {
     case "integer":
       return { t: NUM, nat: lo !== undefined && lo >= 0 }

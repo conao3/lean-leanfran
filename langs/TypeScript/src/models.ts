@@ -1,4 +1,4 @@
-import { canonicalJson, type Json } from "./key.ts"
+import { canonicalJson, type Json, UTF16 } from "./key.ts"
 import { ProjectError } from "./scan.ts"
 
 const LEAN_KEYWORDS: ReadonlySet<string> = new Set([
@@ -76,6 +76,7 @@ const ANNOTATIONS: ReadonlySet<string> = new Set([
   "readOnly",
   "writeOnly",
   "deprecated",
+  UTF16,
 ])
 
 const UNMAPPED: ReadonlySet<string> = new Set([
@@ -104,7 +105,7 @@ function isSchema(v: Json | undefined): v is Schema {
 interface FieldType {
   readonly lean: string
   readonly nat: boolean
-  readonly kind: "integer" | "number" | "string" | "array" | "other"
+  readonly kind: "integer" | "number" | "string" | "boolean" | "array" | "other"
   readonly item?: { readonly schema: Schema; readonly type: FieldType }
 }
 
@@ -136,9 +137,12 @@ function fail(cx: Context, path: string, msg: string): never {
 }
 
 function numberLit(v: number, nat: boolean, kind: FieldType["kind"]): string {
-  if (kind === "number") return `(${Number.isInteger(v) ? `${v}.0` : String(v)} : Float)`
-  if (nat) return String(v)
-  return `(${v} : Int)`
+  if (kind === "number") {
+    const text = String(v).replace("e+", "e")
+    return `(${/[.e]/u.test(text) ? text : `${text}.0`} : Float)`
+  }
+  if (nat) return String(BigInt(v))
+  return `(${BigInt(v)} : Int)`
 }
 
 function checkKeys(cx: Context, path: string, s: Schema, allowed: readonly string[]): void {
@@ -238,7 +242,7 @@ function fieldType(cx: Context, path: string, s: Schema, hint: string): FieldTyp
     checkKeys(cx, path, s, ["const", "type"])
     return { lean: enumType(cx, path, `${cx.model}_${hint}`, [c]), nat: false, kind: "other" }
   }
-  switch (s["type"]) {
+  switch (s["type"] ?? (typeof c === "object" ? undefined : typeof c)) {
     case "integer": {
       const lo = lowerBound(s)
       const nat = lo !== undefined && lo >= 0
@@ -250,7 +254,7 @@ function fieldType(cx: Context, path: string, s: Schema, hint: string): FieldTyp
       return { lean: "String", nat: false, kind: "string" }
     case "boolean":
       checkKeys(cx, path, s, ["type", "const"])
-      return { lean: "Bool", nat: false, kind: "other" }
+      return { lean: "Bool", nat: false, kind: "boolean" }
     case "array": {
       const items = s["items"]
       if (!isSchema(items)) return fail(cx, path, "an array needs an items schema")
@@ -279,7 +283,7 @@ function paren(t: string): string {
 function lowerBound(s: Schema): number | undefined {
   const min = s["minimum"]
   const ex = s["exclusiveMinimum"]
-  if (typeof min === "number") return min
+  if (typeof min === "number") return Math.ceil(min)
   if (typeof ex === "number") return Math.floor(ex) + 1
   return undefined
 }
@@ -292,6 +296,9 @@ interface Proof {
 function proofsOf(cx: Context, path: string, s: Schema, t: FieldType): Proof[] {
   const out: Proof[] = []
   const lit = (v: number): string => numberLit(v, t.nat, t.kind)
+  const c = s["const"]
+  if (t.kind === "boolean" && typeof c === "boolean")
+    out.push({ suffix: "eq", prop: (v) => `${v} = ${c}` })
   if (t.kind === "integer" || t.kind === "number") {
     checkKeys(cx, path, s, [
       "type",
@@ -309,28 +316,39 @@ function proofsOf(cx: Context, path: string, s: Schema, t: FieldType): Proof[] {
     const max = num("maximum")
     const exMin = num("exclusiveMinimum")
     const exMax = num("exclusiveMaximum")
-    if (min !== undefined && !(t.nat && min === 0))
-      out.push({ suffix: "ge", prop: (v) => `${lit(min)} ≤ ${v}` })
-    if (exMin !== undefined) out.push({ suffix: "gt", prop: (v) => `${lit(exMin)} < ${v}` })
-    if (max !== undefined) out.push({ suffix: "le", prop: (v) => `${v} ≤ ${lit(max)}` })
-    if (exMax !== undefined) out.push({ suffix: "lt", prop: (v) => `${v} < ${lit(exMax)}` })
-    const c = s["const"]
-    if (typeof c === "number") out.push({ suffix: "eq", prop: (v) => `${v} = ${lit(c)}` })
+    const down = (v: number): number => (t.kind === "integer" ? Math.floor(v) : v)
+    const up = (v: number): number => (t.kind === "integer" ? Math.ceil(v) : v)
+    if (min !== undefined && !(t.nat && up(min) === 0))
+      out.push({ suffix: "ge", prop: (v) => `${lit(up(min))} ≤ ${v}` })
+    if (exMin !== undefined && !(t.nat && down(exMin) < 0))
+      out.push({ suffix: "gt", prop: (v) => `${lit(down(exMin))} < ${v}` })
+    if (max !== undefined) out.push({ suffix: "le", prop: (v) => `${v} ≤ ${lit(down(max))}` })
+    if (exMax !== undefined) out.push({ suffix: "lt", prop: (v) => `${v} < ${lit(up(exMax))}` })
+    if (typeof c === "number")
+      out.push({
+        suffix: "eq",
+        prop: (v) => (t.kind === "number" ? `(${v} == ${lit(c)}) = true` : `${v} = ${lit(c)}`),
+      })
   } else if (t.kind === "string" || t.kind === "array") {
     const lenKeys = t.kind === "string" ? ["minLength", "maxLength"] : ["minItems", "maxItems"]
     checkKeys(cx, path, s, ["type", "items", ...lenKeys])
     const [minK, maxK] = lenKeys
     const minV = minK === undefined ? undefined : s[minK]
     const maxV = maxK === undefined ? undefined : s[maxK]
+    const units = s[UTF16]
+    const length = (k: string | undefined, v: string): string =>
+      Array.isArray(units) && k !== undefined && units.includes(k)
+        ? `Ts.strLength ${v}`
+        : `${v}.length`
     if (typeof minV === "number" && minV > 0)
       out.push({
         suffix: t.kind === "string" ? "min_length" : "min_items",
-        prop: (v) => `${minV} ≤ ${v}.length`,
+        prop: (v) => `${minV} ≤ ${length(minK, v)}`,
       })
     if (typeof maxV === "number")
       out.push({
         suffix: t.kind === "string" ? "max_length" : "max_items",
-        prop: (v) => `${v}.length ≤ ${maxV}`,
+        prop: (v) => `${length(maxK, v)} ≤ ${maxV}`,
       })
     if (t.item !== undefined)
       for (const p of proofsOf(cx, `${path}[]`, t.item.schema, t.item.type))
@@ -370,6 +388,8 @@ function structSource(cx: Context, s: Schema, doc: string): StructSource {
   for (const [key, raw] of Object.entries(properties)) {
     if (!isSchema(raw)) fail(cx, key, "the property schema is not an object")
     const inner = nullable(raw)
+    if (inner !== undefined && !required.has(key))
+      fail(cx, key, "the property takes null and undefined, which Lean has as one none")
     const option = inner !== undefined || !required.has(key)
     const target = inner ?? raw
     const t = fieldType(cx, key, target, key)
@@ -458,6 +478,7 @@ export function modelsLean(
     )
     .join("\n")
   const lean =
+    (structSrc.includes("Ts.strLength ") ? "import LeanTsLib.Ts\n\n" : "") +
     (enums.size === 0 ? "" : `namespace ${enumsNs}\n\n${enumSrc}\nend ${enumsNs}\n\n`) +
     `namespace ${modelsNs}\n\n${structSrc}\nend ${modelsNs}\n`
   return { lean, names: [...schemas.keys()] }
