@@ -101,6 +101,7 @@ ROWS
 restore
 trace
 "$compiler" --lang php sync
+test "$(php main.php | grep -F -- '<-')" = 'Spec::same [7] = 7 <- same' || fail 'sync keeps the replacements of edited functions'
 restore
 "$compiler" --lang php sync
 trace

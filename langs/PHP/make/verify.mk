@@ -8,4 +8,6 @@ verify-fixture: vendor/autoload.php build
 check-verify: test-verify-pbt
 	$(show-php-version)
 	time bash ../../maint/PHP/test-verify.sh
+	bash ../../maint/PHP/test-replaced.sh
 	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran php
+	bash ../../maint/test-csimp.sh ../../.lake/build/bin/leanfran php
