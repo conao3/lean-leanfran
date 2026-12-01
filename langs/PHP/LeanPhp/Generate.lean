@@ -124,7 +124,7 @@ def withoutReplacements (env : Environment) : Environment :=
     { s with map := { s.map with map₁ := subst.fold (fun m spec target =>
         if (m[spec]?).any (·.toDeclName == target) then m.erase spec else m) s.map.map₁ } }
 
-def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) (ns facade : String) :
+def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) (facade : String) :
     IO (Collected × Environment) := do
   let ctx : Core.Context := { fileName := "<leanfran --lang php>", fileMap := default, maxHeartbeats := 0 }
   let state : MarshalState := { foreignTypes := (cfg.shared.getD {}).defs }
