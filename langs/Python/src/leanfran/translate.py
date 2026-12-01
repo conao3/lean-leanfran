@@ -242,7 +242,7 @@ class Fn:
             raise TranslateError("a decorator below @model wraps the function", fn)
         if fn.__code__.co_freevars:
             raise TranslateError(f"the function uses {fn.__code__.co_freevars[0]} of an outer function", fn)
-        for part in fn.__qualname__.split("."):
+        for part in (*fn.__module__.split("."), *fn.__qualname__.split(".")):
             if part in RESERVED:
                 raise TranslateError(f"the name {part} is used by the translation", fn)
         try:
@@ -816,27 +816,30 @@ class Translator:
         if call is not None and call.keywords:
             raise TranslateError("keyword arguments are not supported", f, s)
         for a in args:
-            self.message(a, env, fn)
+            self.message(a, env, fn, (BOOL, STR, FLOAT, INT) if cls is ValueError else (BOOL, STR, FLOAT))
         constant_ = all(isinstance(a, ast.Constant) for a in args) and len(args) <= 1
         if cls is ValueError and constant_:
             return f"(.valueError {string(str(args[0].value) if args else '', f, args[0] if args else s)})"
         plain = {IndexError: ".indexError", ZeroDivisionError: ".zeroDivisionError", AssertionError: ".assertionError"}
         return plain.get(cls) or f"(.other {string(cls.__name__, f, s)})"
 
-    def message(self, e, env, fn):
-        """Accepts the arguments of exceptions whose evaluation does not fail."""
+    def message(self, e, env, fn, shown):
+        """Accepts the arguments of exceptions whose evaluation does not fail with another exception. An
+        ``int`` of too many digits has no ``str`` (``ValueError``)."""
         if isinstance(e, ast.Constant):
             return
         if isinstance(e, ast.JoinedStr):
             for v in e.values:
-                self.message(v, env, fn)
+                self.message(v, env, fn, shown)
         elif isinstance(e, ast.FormattedValue) and e.format_spec is None:
-            self.message(e.value, env, fn)
-        elif isinstance(e, (ast.Name, ast.Attribute)) and not self.expr(e, env, fn).fails:
+            self.message(e.value, env, fn, shown)
+        elif isinstance(e, (ast.Name, ast.Attribute)) and self.expr(e, env, fn).type in shown:
             return
         else:
             raise TranslateError(
-                "raise with an argument that is not a constant, a variable or an f-string of them", fn.fn, e
+                "raise with an argument that is not a constant, a str, bool or float variable or an f-string of them",
+                fn.fn,
+                e,
             )
 
     def assign(self, s, env, fn, pad, mutable):
@@ -1041,7 +1044,6 @@ class Aliases:
         return self.translator.fns.get(target) if isinstance(target, types.FunctionType) else None
 
 
-# The names that the translation of a function or its obligations may refer to.
 RESERVED = {
     "Bool", "Except", "Float", "Id", "Int", "LeanPythonEmbed", "LeanPythonModel", "LeanPythonModels", "List", "Max",
     "Min", "Nat", "Option", "Py", "String", "Unit", "decide", "false", "none", "pure", "some", "true",
@@ -1049,7 +1051,8 @@ RESERVED = {
 
 
 def lean_ident(name):
-    """The Lean name of a variable. Python has no name with a prime."""
+    """The Lean name of a variable. ``RESERVED`` has the names that the translation of a function or its
+    obligations may refer to; Python has no name with a prime."""
     return f"{name}'" if name in RESERVED or name == "_" else models.ident(name)
 
 

@@ -26,6 +26,10 @@ def finite (x : Float) : Bool := x == x
 
 def same (x : Int64) : Int64 := x
 
+def halved (n : Nat) : Nat := n / 2
+
+def rounded (x : Int) : Int := x
+
 def isTop (_x : UInt64) : Bool := false
 
 def above (x : Int) : Int := if x > 0 then 1 else 0

@@ -532,7 +532,8 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
   included), skip those failing `requires`, and compare with `refines` and `ensures`. A `float` can be a NaN, an infinity or `-0.0`, and a
   list can have an element twice. An `int` with a lower and an upper bound (`Int64`) takes the bounds and the numbers around
-  powers of two such as 2⁵³; without both bounds it is between -1000 and 1000. A result is the value of `refines` when its type
+  powers of two such as 2⁵³; without both bounds it is between -1000 and 1000, and one of those numbers too when the function divides with `/` or uses
+  `float`, `math` or a `float` literal. A result is the value of `refines` when its type
   is the same too: `True` is not `1`, `0.0` is not `-0.0`, and a NaN is a NaN. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
   arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
   A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of

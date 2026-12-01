@@ -666,6 +666,7 @@ COMPARE = """
 import copy, importlib, itertools, math, typing
 from leanfran import Err, Nat, Ok
 from ops import kept, shadow
+from ops.shapes import Item
 
 nan, other_nan = math.nan, -float("nan")
 POOLS = {
@@ -679,6 +680,18 @@ POOLS = {
     tuple[int, int, int]: [(1, 2, 3)],
     int | None: [None, 0, 1, 2],
     float | None: [None, 0.0, -0.0, nan, 1.0],
+    str: ["", "a", "ab", "😀", "\uff61", "é"],
+    list[bool]: [[], [False], [True], [True, False], [False, True]],
+    list[str]: [[], [""], ["a"], ["😀"], ["\uff61", "a"], ["\uff61"]],
+    list[float]: [[], [0.5], [nan, 1.0], [-0.0, math.inf]],
+    list[int | None]: [[], [None], [1], [0, None], [None, 1]],
+    list[tuple[int, bool]]: [[], [(1, True)], [(0, False), (2**63 - 1, True)]],
+    Item: [
+        Item(x=x, n=n, m=m, xs=xs, pair=(x, n), least=least, ratio=ratio)
+        for x, n, m, xs, least, ratio in (
+            (3, 0, 0, [], None, 0.0), (-3, 2, 5, [1, 4], 2, nan), (5, 5, 2, [7], 0, -1.5), (0, 1, 9, [9, 1, 2], 2**64, 2.0)
+        )
+    ],
 }
 
 def pairs(v):
@@ -690,6 +703,8 @@ def pairs(v):
     return [pairs(x) for x in v] if isinstance(v, list) else v
 
 def shown(v):
+    if isinstance(v, Item):
+        return [shown(x) for x in vars(v).values()]
     return "nan" if v != v else [shown(x) for x in v] if isinstance(v, list | tuple) else repr(v)
 
 def python(f, args):
@@ -741,7 +756,8 @@ def test_operations(operations):
     (d / "model/__init__.py").write_text("")
     for module in ("kept", "shadow"):
         name = f"LeanPythonModel.ops.{module}"
-        args = ["--module-name", name, "--namespace", name, "--search-path", str(lib)]
+        args = ["--module-name", name, "--namespace", name, "--search-path", str(lib), "--import", "LeanPythonModels"]
+        args += ["--model-module", "LeanPythonModels.ops.shapes=ops.shapes"]
         r = run(["module", "generate", *args, "--output-file", str(d / f"model/{module}.py")], d)
         assert r.returncode == 0, r.stdout + r.stderr
     assert int(program(d, COMPARE)) > 3000
@@ -755,6 +771,8 @@ def test_operations(operations):
         ("infinity", "x=inf\n  expected: True, got: False"),
         ("zeros", r"x=.*, y=.*\n  expected: .*, got: .*"),
         ("through_float", r"x=-?\d{16,19}\n  expected: -?\d+, got: -?\d+"),
+        ("halved", r"n=\d{16,20}\n  expected: \d+, got: \d+"),
+        ("rounded", r"x=-?\d{16,20}\n  expected: -?\d+, got: -?\d+"),
         ("top", "x=18446744073709551615\n  expected: False, got: True"),
         ("truth", "x=0\n  expected: 0, got: False"),
         ("identical", r"xs=\[nan\]\n  expected: False, got: True"),

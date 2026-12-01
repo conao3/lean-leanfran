@@ -465,8 +465,14 @@ def no_end(x: int) -> int:
 
 @model()
 def raise_call(x: int) -> int:
-    """raise with an argument that is not a constant, a variable or an f-string of them"""
+    """raise with an argument that is not a constant, a str, bool or float variable or an f-string of them"""
     raise ValueError(1 // x)
+
+
+@model()
+def raise_number(x: int) -> int:
+    """raise with an argument that is not a constant, a str, bool or float variable or an f-string of them"""
+    raise KeyError(f"{x}")
 
 
 @model()

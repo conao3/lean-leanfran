@@ -31,6 +31,16 @@ def through_float(x: Int64) -> Int64:
     return int(float(x)) if abs(x) < 2**63 - 2000 else x
 
 
+@model(refines=wrong.halved)
+def halved(n: Nat) -> Nat:
+    return int(n / 2)
+
+
+@model(refines=wrong.rounded)
+def rounded(x: int) -> int:
+    return round(x * 1.0)
+
+
 @model(refines=wrong.isTop)
 def top(x: UInt64) -> bool:
     return x == 2**64 - 1

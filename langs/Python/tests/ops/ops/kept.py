@@ -2,6 +2,7 @@
 
 from leanfran import Nat
 from leanfran.verify import model
+from ops.shapes import Item
 
 
 @model()
@@ -177,11 +178,13 @@ def while_fails(xs: list[int]) -> int:
 
 
 @model()
-def exceptions(x: int) -> int:
+def exceptions(x: int, s: str) -> int:
     if x == 0:
         raise ValueError("zero")
     if x == 1:
-        raise ValueError(f"{x} is {x!r}")
+        raise ValueError(f"{x} is {s!r}")
+    if x == 2:
+        raise ArithmeticError(s)
     if x == -1:
         raise KeyError("minus one")
     if x < 0:
@@ -245,3 +248,81 @@ def callee(n: Nat, x: int) -> int:
 @model()
 def caller(xs: list[int], n: Nat) -> int:
     return callee(n, 3) + callee(len(xs) + 2 * n, -3) + callee(abs(-5), 0)
+
+
+@model()
+def compare_bools(x: list[bool], y: list[bool]) -> list[bool]:
+    return [x == y, x < y, x <= y, x > y, x >= y, True in x]
+
+
+@model()
+def compare_texts(x: list[str], y: list[str]) -> list[bool]:
+    return [x == y, x < y, x <= y, x > y, x >= y, "😀" in x]
+
+
+@model()
+def compare_none_items(x: list[int | None], y: list[int | None]) -> list[bool]:
+    return [x == y, x != y, None in x, 1 not in y]
+
+
+@model()
+def member_pair(x: int, b: bool, xs: list[tuple[int, bool]]) -> list[bool]:
+    return [(x, b) in xs, xs == [(x, b)]]
+
+
+@model()
+def augmented(x: int, y: int) -> int:
+    z = x
+    z += 3
+    z -= y
+    z *= 5
+    z %= y
+    z //= y
+    return z
+
+
+@model()
+def augmented_text(s: str, n: Nat) -> str:
+    out = ""
+    for _ in range(n):
+        out += s
+    s += out
+    return s
+
+
+@model()
+def augmented_float(xs: list[float], x: float) -> float:
+    for y in xs:
+        x += y
+        x *= 2.0
+        x -= 1.0
+    return x
+
+
+@model()
+def fields(i: Item, j: Item) -> list[bool]:
+    return [
+        i.n - i.m < j.n - j.m,
+        i.x - i.n == j.m,
+        min(i.n - i.m, i.n) == i.m - i.n,
+        [i.n - i.m] < [j.n],
+        i.pair[1] - j.pair[1] < i.pair[1] - i.pair[1],
+        i.least == 2,
+        i.least == j.least,
+        i.ratio < j.ratio,
+        i.xs == j.xs,
+        (i.n - i.m) // 2 < 0,
+    ]
+
+
+@model()
+def field_items(i: Item) -> int:
+    total = 0
+    for x in i.xs:
+        total = x - 5
+    return total + (i.xs[0] - i.xs[1]) * 100 + sum([x - 9 for x in i.xs]) + sum(i.xs)
+
+
+@model()
+def field_values(i: Item) -> tuple[int | None, tuple[int, int]]:
+    return (i.least, i.pair)
