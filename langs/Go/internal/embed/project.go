@@ -34,6 +34,7 @@ type project struct {
 	blocks       map[string]*block
 	packages     map[string]*goPackage
 	dirs         []string
+	names        *scopes
 }
 
 type goPackage struct {

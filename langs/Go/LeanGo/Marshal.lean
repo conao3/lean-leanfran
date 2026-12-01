@@ -66,6 +66,8 @@ structure FieldInfo where
   omitNone : Bool := false
   flat : Bool := false
   bounds : Array (String × Int) := #[]
+  /-- The Lean type that `//leanfran:model` functions read, empty for a type that they cannot read. -/
+  lean : String := ""
   deriving Inhabited
 
 structure InvInfo where
@@ -268,6 +270,33 @@ def ppProp (strip : Name) (e : Lean.Expr) : MetaM String := do
     withOptions (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr e)
   return toString f
 
+def modelTypes : List Name :=
+  [``Bool, ``String, ``Float, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``Int8, ``Int16, ``Int32, ``Int64,
+   ``Char, ``USize, ``ISize]
+
+/-- A type of `modelTypes`, a type with constructors, or an array of one, with the definitions unfolded that `unfold`
+    unfolds. -/
+partial def modelTypeBy (unfold : Lean.Expr → MetaM Lean.Expr) (t : Lean.Expr) : MetaM String := do
+  let t := (← unfold (← instantiateMVars t)).consumeMData
+  match t.getAppFnArgs with
+  | (``Array, #[a]) =>
+    let item ← modelTypeBy unfold a
+    return if item.isEmpty then "" else s!"Array {item}"
+  | (``Fin, #[_]) => return "Fin"
+  | (c, #[]) =>
+    if modelTypes.contains c then return c.toString
+    let some (.inductInfo _) := (← getEnv).find? c | return ""
+    return c.toString
+  | _ => return ""
+
+/-- The type of a field as the model of a Go function writes it, after `=` for a definition that unfolds to it and has
+    its own instances. -/
+def modelType (t : Lean.Expr) : MetaM String := do
+  let direct ← modelTypeBy whnfR t
+  if !direct.isEmpty then return direct
+  let unfolded ← modelTypeBy whnf t
+  return if unfolded.isEmpty then "" else "=" ++ unfolded
+
 def unsupportedTypes : List Name :=
   [``FloatArray, ``Thunk, ``Task, ``IO.Ref, ``Decidable, ``String.Pos.Raw, ``Substring,
    ``String.Slice]
@@ -427,7 +456,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let property := if model.isSome then raw else property
         let flat := isStruct && (isSubobjectField? env c names[i]!).isSome
         let (slot, pos) := slotOf (layout.fieldInfo[i]?.getD .erased)
-        fields := fields.push { key, property, slot, pos, desc := d, omitNone := optKey, flat }
+        fields := fields.push { key, property, slot, pos, desc := d, omitNone := optKey, flat, lean := ← modelType ty }
         valueFvars := valueFvars.push f
         origIdx := origIdx.push i
       let info := layout.ctorInfo

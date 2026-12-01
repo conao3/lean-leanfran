@@ -24,14 +24,17 @@ func (t *translation) value(node ast.Expr, typ types.Type) string {
 		name := t.leanType(node, typ)
 		switch tv.Value.Kind() {
 		case constant.Bool:
-			return tv.Value.String()
+			return "_root_.Bool." + tv.Value.String()
 		case constant.String:
 			return t.text(node, constant.StringVal(tv.Value))
-		case constant.Int:
-			return "(" + tv.Value.ExactString() + " : " + name + ")"
-		case constant.Float:
-			f, _ := constant.Float64Val(tv.Value)
-			return fmt.Sprintf("(Float.ofBits %d)", math.Float64bits(f))
+		case constant.Int, constant.Float:
+			if b := basic(typ); b.Info()&types.IsFloat != 0 {
+				f, _ := constant.Float64Val(tv.Value)
+				return fmt.Sprintf("(_root_.Float.ofBits %d)", math.Float64bits(f))
+			}
+			if n := constant.ToInt(tv.Value); n.Kind() == constant.Int {
+				return "(" + n.ExactString() + " : " + name + ")"
+			}
 		}
 		t.reject(node, "unsupported Go constant %v", tv.Value)
 	}
@@ -87,7 +90,7 @@ func (t *translation) value(node ast.Expr, typ types.Type) string {
 					fn = "Go.shr"
 				}
 				name := t.leanType(x, leftType)
-				return apply(fn, strings.TrimPrefix(name, "UInt"), name+".ofNat", a, c.ExactString())
+				return apply(root+fn, strings.TrimPrefix(name, root+"UInt"), name+".ofNat", a, c.ExactString())
 			}
 		}
 		effects := t.effects
@@ -105,7 +108,7 @@ func (t *translation) value(node ast.Expr, typ types.Type) string {
 		if sel != nil && sel.Kind() == types.FieldVal && len(sel.Index()) == 1 && !sel.Indirect() {
 			if desc, ok := t.namedType(sel.Recv()); ok {
 				if field := desc.Fields[x.Sel.Name]; field != "" {
-					return "(" + t.value(x.X, nil) + ")." + leanName(field)
+					return t.field(x, desc.Types[x.Sel.Name], "("+t.value(x.X, nil)+")."+leanName(field), sel.Type())
 				}
 			}
 		}
@@ -185,11 +188,11 @@ func (t *translation) integer(node ast.Node, val string, typ types.Type, nat boo
 		if nat {
 			return res
 		}
-		return apply("Int.ofNat", res)
+		return apply("_root_.Int.ofNat", res)
 	}
 	res := apply(name+".toInt", val)
 	if nat {
-		return apply("Int.toNat", res)
+		return apply("_root_.Int.toNat", res)
 	}
 	return res
 }
@@ -231,12 +234,12 @@ func (t *translation) binary(node ast.Node, op token.Token, a, b string, typ, rh
 			sym, b = "&&&", "(~~~"+b+")"
 		case token.SHL, token.SHR:
 			name := t.leanType(node, typ)
-			width := strings.TrimPrefix(name, "UInt")
+			width := strings.TrimPrefix(name, root+"UInt")
 			shift := "Go.shl"
 			if op == token.SHR {
 				shift = "Go.shr"
 			}
-			fn := apply(shift, width, name+".ofNat")
+			fn := apply(root+shift, width, name+".ofNat")
 			if rb := basic(rhs); rb != nil && rb.Info()&types.IsUnsigned != 0 {
 				return apply(fn, a, t.integer(node, b, rhs, true))
 			}
@@ -252,7 +255,7 @@ func (t *translation) binary(node ast.Node, op token.Token, a, b string, typ, rh
 		if bt == nil {
 			t.reject(node, "ordering of unsupported type %v", typ)
 		}
-		return "(decide (" + a + " " + sym + " " + b + "))"
+		return "(_root_.Decidable.decide (" + a + " " + sym + " " + b + "))"
 	case token.LAND, token.LOR:
 	default:
 		t.reject(node, "unsupported binary operation %s", op)
@@ -273,7 +276,8 @@ func (t *translation) call(x *ast.CallExpr, passError bool) string {
 		typ, source := info.TypeOf(x), info.TypeOf(x.Args[0])
 		to, from := basic(typ), basic(source)
 		v := t.value(x.Args[0], nil)
-		if to != nil && from != nil && to.Info()&types.IsString != 0 && from.Info()&types.IsString != 0 {
+		if to != nil && from != nil && to.Info()&types.IsString != 0 && from.Info()&types.IsString != 0 ||
+			isFloat(typ) && isFloat(source) {
 			return v
 		}
 		if to == nil || from == nil || to.Info()&types.IsInteger == 0 || from.Info()&types.IsInteger == 0 {
@@ -291,15 +295,15 @@ func (t *translation) call(x *ast.CallExpr, passError bool) string {
 			} else if _, ok := ty.Underlying().(*types.Slice); !ok {
 				t.reject(x, "unsupported len argument %v", ty)
 			}
-			return apply(name, t.value(x.Args[0], nil))
+			return apply(root+name, t.value(x.Args[0], nil))
 		case "min", "max":
-			name := builtin.Name()
+			suffix := strings.ToUpper(builtin.Name()[:1]) + builtin.Name()[1:]
+			name := root + suffix + "." + builtin.Name()
 			if b := basic(info.TypeOf(x)); b != nil {
-				suffix := strings.ToUpper(name[:1]) + name[1:]
 				if b.Info()&types.IsFloat != 0 {
-					name = "Go.float" + suffix
+					name = root + "Go.float" + suffix
 				} else if b.Info()&types.IsString != 0 {
-					name = apply("Go.string"+suffix, "id")
+					name = apply(root+"Go.string"+suffix, "_root_.id")
 				}
 			}
 			val := t.value(x.Args[0], info.TypeOf(x))
@@ -309,10 +313,10 @@ func (t *translation) call(x *ast.CallExpr, passError bool) string {
 			return val
 		}
 	}
-	if f, ok := obj.(*types.Func); ok && f.Pkg() != nil {
+	if f, ok := obj.(*types.Func); ok && f.Pkg() != nil && f.Signature().Recv() == nil {
 		if desc, ok := t.namedType(info.TypeOf(x)); ok && f.Pkg().Path() == desc.Path && len(x.Args) == 0 {
 			if ctor := desc.Constructors[f.Name()]; ctor != "" {
-				return leanName(desc.Lean) + "." + leanName(ctor)
+				return root + leanName(desc.Lean) + "." + leanName(ctor)
 			}
 		}
 		callee := t.resolve(f, x.Pos())
@@ -333,7 +337,7 @@ func (t *translation) call(x *ast.CallExpr, passError bool) string {
 		if callee.Fallible {
 			return t.action(leanName(callee.Model.Name()), args...)
 		}
-		return apply(leanName(callee.Model.Name()), args...)
+		return apply(root+leanName(callee.Model.Name()), args...)
 	}
 	t.reject(x, "unsupported call %s", types.ExprString(x.Fun))
 	return ""

@@ -14,7 +14,7 @@ for tool in go sha256sum shasum; do
     fi
 done
 
-for fixture in states translation; do
+for fixture in states translation refused operations; do
     cp -R "testdata/verify/$fixture" "$out/$fixture"
     go mod edit -modfile "$out/$fixture/go.mod" -replace "github.com/conao3/leanfran-go=$root"
 done
@@ -77,4 +77,56 @@ LAKE
     )
     cp "$root/testdata/verify/model/model_test.go" .
     go test -count=1 -run '^TestGoOperations$' .
+)
+
+(
+    cd "$out/refused"
+    if "$cli" --lang go check > "$out/refused.txt" 2> "$out/refused.err"; then
+        exit 1
+    fi
+    sed -n 's/.*error: unextracted fixture\.test\/refused\.//p' "$out/refused.err" | LC_ALL=C sort | diff -u refused.txt -
+    diff -u <(echo 'fixture.test/refused.Standard [result]: missing') <(grep -v ': unextracted$' "$out/refused.txt")
+)
+
+(
+    cd "$out/operations"
+    integers=
+    for pair in int:Int64 int8:Int8 int16:Int16 int32:Int32 int64:Int64 uint:UInt64 uint8:UInt8 uint16:UInt16 uint32:UInt32 uint64:UInt64; do
+        type=${pair%:*} lean=${pair#*:} kinds=integer
+        case $type in u*) kinds='integer unsigned' ;; esac
+        for kind in $kinds; do
+            sed "s/INT/$type/g" $kind.go.txt > "${kind}_$type.go"
+            sed "s/INT/$type/g; s/LEAN/$lean/g" $kind.lean.txt >> Oracle.lean.txt
+            integers="$integers ${kind}_$type"
+        done
+    done
+    {
+        printf 'package main\n\nfunc integers() {\n'
+        printf '\t%s()\n' $integers
+        printf '}\n'
+    } > integers.go
+    "$cli" --lang go check > "$out/operations.txt" 2> "$out/operations.err" || { tail -n 40 "$out/operations.err"; exit 1; }
+    if grep -v ': missing$' "$out/operations.txt"; then
+        exit 1
+    fi
+    go run . > "$out/go.txt"
+    model=LeanGoModel.B666978747572652e746573742f6f7065726174696f6e73
+    workspace=.leanfran/go/workspace
+    {
+        cat Oracle.lean.txt main.lean.txt
+        printf "  $model.%s\n" $integers
+    } > "$workspace/VerifyOracle.lean"
+    cat >> "$workspace/lakefile.toml" <<'LAKE'
+
+[[lean_exe]]
+name = "verify-oracle"
+root = "VerifyOracle"
+LAKE
+    (cd "$workspace" && lake build verify-oracle > "$out/oracle.log" 2>&1) || { grep -A8 VerifyOracle "$out/oracle.log"; exit 1; }
+    "$workspace/.lake/build/bin/verify-oracle" > "$out/lean.txt"
+    diff -u "$out/go.txt" "$out/lean.txt"
+    if [ "$(go env GOARCH)" = amd64 ] && grep -qsw fma /proc/cpuinfo; then
+        GOAMD64=v3 go run . | diff -u - "$out/lean.txt"
+    fi
+    printf 'operations match Lean C for %s lines\n' "$(wc -l < "$out/go.txt")"
 )

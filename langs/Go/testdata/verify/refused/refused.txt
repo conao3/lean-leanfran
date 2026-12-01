@@ -1,0 +1,36 @@
+Accumulate: operand of float64 += outside float64(...)
+AppendAlias: write to a slice used outside an unaliased local expression
+AppendInput: slice writes require a uniquely owned local slice literal of scalar elements
+AppendOther: append must update its own slice
+Arrays: unsupported Go type [2]int64
+BoundSum: operand of float64 + outside float64(...)
+ElementIncrement: unsupported assignment target
+EnumField: unsupported Go type fixture.test/refused.Order
+Errors: unmodeled field access ErrExist
+FinValue: construction of fixture.test/refused.Digit with the field N of another Lean type than uint64
+FloatToInt: unsupported conversion from float64 to int64
+IntToFloat: unsupported conversion from int64 to float64
+Interfaces: unsupported conversion from int64 to any
+ListField: field of another Lean type than []int64
+Method: unsupported call tricky("").KindHigh
+NegativeProduct: float64 * outside float64(...)
+NilCompare: unsupported Go equality of []int64
+Outside: fixture.test/ext.One may differ in another build
+OutsideType: fixture.test/ext.Number may differ in another build
+Product: float64 * outside float64(...)
+ProductAssign: float64 *= outside float64(...)
+ProductSum: operand of float64 + outside float64(...)
+Quotient: float64 / outside float64(...)
+RangeWrite: write to a slice used outside an unaliased local expression
+RoundedLate: operand of float64 - outside float64(...)
+Separator: os.PathSeparator may differ in another build
+SignedBits: bitwise operation on int64
+SignedNot: unsupported unary operation ^
+SignedShift: bitwise operation on int64
+Single: unsupported Go type float32
+Sum: operand of float64 + outside float64(...)
+SumOfField: operand of float64 - outside float64(...)
+SumOfLocal: operand of float64 + outside float64(...)
+SwapElements: multi-assignment requires variable targets
+Target: runtime.GOARCH may differ in another build
+TargetOfProject: runtime.GOARCH may differ in another build

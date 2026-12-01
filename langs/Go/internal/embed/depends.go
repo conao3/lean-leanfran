@@ -84,6 +84,8 @@ type dependencies struct {
 	Decls    map[string]string
 	Packages map[string]bool
 	Blocks   map[string]string
+	// nodes are Decls with the paths of their packages.
+	nodes map[ast.Node]string
 }
 
 func (s *scopes) block(d *dependencies, name string) {
@@ -112,6 +114,7 @@ func (s *scopes) visit(d *dependencies, pkg string, node ast.Node) error {
 			return
 		}
 		d.Decls[key] = text
+		d.nodes[decl] = owner.Path()
 		failed = s.visit(d, owner.Path(), decl)
 	}
 	ast.Inspect(node, func(n ast.Node) bool {
@@ -172,14 +175,22 @@ func declaration(files *token.FileSet, node ast.Node) (string, error) {
 	return buf.String(), err
 }
 
-func (s *scopes) functionHash(m *verify.Function) (string, error) {
-	d := &dependencies{Decls: make(map[string]string), Packages: make(map[string]bool), Blocks: make(map[string]string)}
+func (s *scopes) dependencies(m *verify.Function) (*dependencies, error) {
+	d := &dependencies{
+		Decls: make(map[string]string), Packages: make(map[string]bool), Blocks: make(map[string]string),
+		nodes: make(map[ast.Node]string),
+	}
 	var err error
 	if d.Source, err = declaration(m.Files, m.Decl); err != nil {
-		return "", err
+		return nil, err
 	}
 	s.block(d, m.Spec)
-	if err := s.visit(d, m.Package, m.Decl); err != nil {
+	return d, s.visit(d, m.Package, m.Decl)
+}
+
+func (s *scopes) functionHash(m *verify.Function) (string, error) {
+	d, err := s.dependencies(m)
+	if err != nil {
 		return "", err
 	}
 	data, err := json.Marshal(d)

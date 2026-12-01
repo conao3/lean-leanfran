@@ -14,7 +14,7 @@ func (t *translation) block(stmts []ast.Stmt) {
 		t.statement(s)
 	}
 	if t.body.Len() == before {
-		t.line("pure ()")
+		t.line("_root_.Pure.pure ()")
 	}
 }
 
@@ -94,14 +94,14 @@ func (t *translation) statement(stmt ast.Stmt) {
 		t.def.Fallible = true
 		first := t.next()
 		if s.Post != nil {
-			t.line("let mut %s := true", first)
+			t.line("let mut %s := _root_.Bool.true", first)
 		}
-		t.line("for _ in Go.Loop.forever do")
+		t.line("for _ in _root_.Go.Loop.forever do")
 		t.depth++
 		if s.Post != nil {
 			t.line("if %s then", first)
 			t.depth++
-			t.line("%s := false", first)
+			t.line("%s := _root_.Bool.false", first)
 			t.depth--
 			t.line("else")
 			t.depth++
@@ -131,7 +131,7 @@ func (t *translation) statement(stmt ast.Stmt) {
 		if id, ok := call.Fun.(*ast.Ident); ok && info.Uses[id] == types.Universe.Lookup("panic") {
 			arg := t.next()
 			t.line("let %s := %s", arg, t.value(call.Args[0], nil))
-			t.line("return %s", t.action("throw", "Go.Exc.panic"))
+			t.line("return %s", t.action("MonadExcept.throw", root+"Go.Exc.failed"))
 		} else {
 			t.line("let _ := %s", t.call(call, false))
 		}
@@ -142,19 +142,19 @@ func (t *translation) statement(stmt ast.Stmt) {
 
 func (t *translation) zero(node ast.Node, typ types.Type) string {
 	if desc, ok := t.namedType(typ); ok && desc.ZeroCase != "" {
-		return leanName(desc.Lean) + "." + leanName(desc.ZeroCase)
+		return root + leanName(desc.Lean) + "." + leanName(desc.ZeroCase)
 	}
 	if _, ok := typ.Underlying().(*types.Struct); ok {
 		return t.structure(node, typ, nil)
 	}
 	name := t.leanType(node, typ)
 	switch name {
-	case "Bool":
-		return "false"
-	case "String":
+	case root + "Bool":
+		return "_root_.Bool.false"
+	case root + "String":
 		return `""`
-	case "Float":
-		return "(Float.ofBits 0)"
+	case root + "Float":
+		return "(_root_.Float.ofBits 0)"
 	default:
 		if _, ok := typ.Underlying().(*types.Slice); ok {
 			return "#[]"
@@ -211,7 +211,7 @@ func (t *translation) assign(s *ast.AssignStmt) {
 					out = "(" + name + " ++ " + t.value(call.Args[1], obj.Type()) + ")"
 				} else {
 					for _, arg := range call.Args[1:] {
-						out = apply("Array.push", out, t.value(arg, typ))
+						out = apply("_root_.Array.push", out, t.value(arg, typ))
 					}
 				}
 				t.line("%s := %s", name, out)
@@ -350,7 +350,7 @@ func (t *translation) returnStmt(s *ast.ReturnStmt) {
 			}
 			msg := t.errorMessage(value)
 			t.line("let _ := %s", values[0])
-			t.line("return %s", t.action("throw", apply("Go.Exc.error", msg)))
+			t.line("return %s", t.action("MonadExcept.throw", apply(root+"Go.Exc.error", msg)))
 			return
 		}
 		values = append(values, t.value(value, t.result.At(i).Type()))
@@ -390,11 +390,11 @@ func (t *translation) rangeStmt(s *ast.RangeStmt) {
 	var carrier string
 	var indexType types.Type
 	if b := basic(typ); b != nil && b.Info()&types.IsInteger != 0 {
-		carrier = "List.range " + t.integer(s.X, val, typ, true)
+		carrier = "_root_.List.range " + t.integer(s.X, val, typ, true)
 		item = index
 		indexType = typ
 	} else if _, slice := typ.Underlying().(*types.Slice); slice {
-		carrier = "(Array.toList " + val + ").zipIdx"
+		carrier = "(_root_.Array.toList " + val + ").zipIdx"
 		item = tuple([]string{item, index})
 		indexType = types.Typ[types.Int]
 	} else {
@@ -465,7 +465,7 @@ func (t *translation) switchStmt(s *ast.SwitchStmt) {
 	if defaultCase != nil {
 		t.caseBody(defaultCase)
 	} else if branches > 0 {
-		t.line("pure ()")
+		t.line("_root_.Pure.pure ()")
 	}
 	t.depth -= branches
 }

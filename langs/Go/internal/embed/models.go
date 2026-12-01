@@ -37,6 +37,7 @@ type modelImporter struct {
 	binary types.Importer
 	strict bool
 	errors map[string]error
+	std    map[string]bool
 }
 
 func (i *modelImporter) Import(path string) (*types.Package, error) {

@@ -1,0 +1,135 @@
+import LeanGoModel.B666978747572652e746573742f6f7065726174696f6e73
+
+open LeanGoEmbed.B666978747572652e746573742f6f7065726174696f6e73
+namespace LeanGoModel.B666978747572652e746573742f6f7065726174696f6e73
+
+def edges : List Int := [
+  -2^63, -2^63 + 1, -2^31 - 1, -2^31, -2^15 - 1, -2^15, -129, -128, -127, -9, -2, -1, 0, 1, 2, 3, 7, 8,
+  9, 15, 16, 31, 32, 63, 64, 97, 100, 127, 128, 255, 256, 2^15 - 1, 2^15, 2^16 - 1, 2^16, 2^31 - 1, 2^31,
+  2^32 - 1, 2^32, 2^53 - 1, 2^53, 2^53 + 1, 2^63 - 2, 2^63 - 1]
+
+def numbers : List Float := [
+  0, Float.ofBits 0x8000000000000000, 1, -1, 0.1, 3, 10, -2.5, Float.ofBits 1, Float.ofBits 0x8000000000000001, Float.ofBits 0x10000000000000,
+  Float.ofBits 0x7fefffffffffffff, Float.ofBits 0xffefffffffffffff, 9007199254740992, 9007199254740994, 1e16,
+  Float.ofBits 0x7ff0000000000000, Float.ofBits 0xfff0000000000000, Float.ofBits 0x7ff8000000000000,
+  Float.ofBits 0xfff8000000000001]
+
+def singles (f : Int → IO Unit) : IO Unit := for x in edges do f x
+
+def pairs (f : Int → Int → IO Unit) : IO Unit := for x in edges do for y in edges do f x y
+
+def line (items : List String) : IO Unit := IO.println (" ".intercalate items)
+
+def slice [ToString α] (xs : Array α) : String := "[" ++ " ".intercalate (xs.toList.map toString) ++ "]"
+
+def result (r : Go.M α) (f : α → List String) : IO Unit := match r with
+  | .ok a => line (f a)
+  | .error .failed => line ["failed"]
+  | .error (.error message) => line ["error:", message]
+
+def bits (x : Float) : String := if x.isNaN then "nan" else toString x.toBits
+
+def kind : Kind → String
+  | .first => "first"
+  | .second => "second"
+  | .third => "third"
+
+def measure (m : Measure) : String := bits m.x ++ "/" ++ toString m.n
+
+def item (i : Item) : String := kind i.kind ++ "/" ++ measure i.measure ++ "/" ++ i.name ++ "/" ++ slice i.xs
+
+def floats : IO Unit := do
+  line ["[" ++ " ".intercalate (FloatConstants.toList.map bits) ++ "]"]
+  for a in numbers do
+    let (r1, r2, r3, r4, r5) := FloatConstant a
+    line [bits r1, bits r2, bits r3, bits r4, s!"{r5}"]
+    line [s!"{FloatSwitch a}"]
+    for b in numbers do
+      let (r1, r2, r3, r4, r5) := FloatArith a b
+      line [bits r1, bits r2, bits r3, bits r4, bits r5]
+      let (r1, r2, r3, r4, r5) := FloatArith (a * b) (-(a * b))
+      line [bits r1, bits r2, bits r3, bits r4, bits r5]
+      let (r1, r2) := FloatSum #[a * b, -a]
+      line [bits r1, bits r2]
+      let (r1, r2, r3, r4, r5, r6, r7) := FloatCompare a b
+      line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}", s!"{r6}", s!"{r7}"]
+      let (r1, r2, r3, r4) := FloatBounds a b
+      line [bits r1, bits r2, bits r3, bits r4]
+      let (r1, r2) := FloatSum #[a, b, 0.1, a]
+      line [bits r1, bits r2]
+  let (r1, r2) := FloatSum #[]
+  line [bits r1, bits r2]
+
+def structs : IO Unit := do
+  let kinds : List Kind := [.first, .second, .third, .first]
+  for a in kinds do
+    let (r1, r2, r3, r4) := Kinds a
+    line [s!"{r1}", s!"{r2}", kind r3, s!"{r4}"]
+  for a in numbers do
+    for b in numbers do
+      for n in [1, 2] do
+        let (r1, r2, r3) := AliasEqual ⟨a, (1 : Int64)⟩ ⟨b, (Int64.ofNat n)⟩
+        line [s!"{r1}", s!"{r2}", bits r3]
+      let p : Measure := ⟨a, 1⟩
+      let q : Measure := ⟨b, 1⟩
+      let (r1, r2) := MeasureEqual p q
+      line [s!"{r1}", s!"{r2}"]
+      let (r1, r2) := MeasureEqual p ⟨b, 2⟩
+      line [s!"{r1}", s!"{r2}"]
+      for k in kinds do
+        let (r1, r2, r3) := KeyEqual ⟨.first, p, "n"⟩ ⟨k, q, "n"⟩
+        line [s!"{r1}", s!"{r2}", s!"{r3}"]
+        let (r1, r2, r3) := KeyEqual ⟨.first, p, ""⟩ ⟨k, q, "n"⟩
+        line [s!"{r1}", s!"{r2}", s!"{r3}"]
+  let mut scalars : Array Scalars := #[]
+  for f in ([0, 1, 9] : List (Fin 10)) do
+    for c in ['\x00', 'a', Char.ofNat 0x10ffff] do
+      for u in ([0, 0 - 1] : List USize) do
+        scalars := scalars.push ⟨f, c, u, ISize.ofInt (-2^63)⟩
+        scalars := scalars.push ⟨f, c, u, -1⟩
+  for a in scalars do
+    for b in scalars do
+      let (r1, r2, r3, r4, r5) := ScalarsEqual a b
+      line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}"]
+      let (r1, r2, r3, r4, r5, r6) := ScalarsArith a b
+      line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}", s!"{r6}"]
+  pairs fun x y => do
+    let (a, b) := (Int64.ofInt x, Int64.ofInt y)
+    let (r1, r2, r3) := Aliases ⟨a, (#[b] : Array Int64)⟩ ⟨b, (#[a, b] : Array Int64)⟩
+    line [s!"{r1}", s!"{r2}", s!"{Int64.toInt r3.cents}/{slice (α := Int64) r3.all}"]
+  let (r1, r2, r3, r4, r5) := Zeros 1
+  line [item r1, measure r2, slice r3, s!"{r4}", r5]
+  let (r1, r2, r3) := Fields ⟨.third, ⟨0, 4⟩, "ab", #[1, 2]⟩
+  line [s!"{r1}", r2, s!"{r3}"]
+
+def slices : IO Unit := do
+  line [slice NilSlice]
+  for x in edges do
+    for xs in [#[], #[Int64.ofInt x, 4]] do
+      result (Appends xs (Int64.ofInt x)) fun (r1, r2) => [slice r1, s!"{r2}"]
+  for xss in [#[], #[#[], #[]], #[#[1, 3, 2, 10, 4], #[5]]] do
+    result (Nested xss) fun (r1, r2) => [s!"{r1}", slice r2]
+  for i in ([-1, 0, 1, 2, 3] : List Int64) do
+    for xs in [#[true, false], #[]] do
+      result (ShortCircuit xs i) fun (r1, r2, r3) => [s!"{r1}", s!"{r2}", s!"{r3}"]
+    for xs in ([#[], #[0], #[1, 0], #[0, 5, 0], #[1, 1, 5], #[-3, 0, 7]] : List (Array Int64)) do
+      result (Conditions xs i) fun r => [s!"{r}"]
+      for d in ([0, 2] : List Int64) do
+        result (Order xs d) fun r => [s!"{r}"]
+
+def control : IO Unit := do
+  for n in List.range 256 do
+    result (Loops (Int8.ofInt (Int.ofNat n - 128))) fun (r1, r2, r3) => [s!"{r1}", s!"{r2}", s!"{r3}"]
+  singles fun x => do
+    result (Failure (Int64.ofInt x)) fun r => [s!"{r}"]
+    result (Forwarded (Int64.ofInt x)) fun r => [s!"{r}"]
+  pairs fun x y => do
+    let (r1, r2, r3) := Assignments (Int64.ofInt x) (Int64.ofInt y)
+    line [s!"{r1}", s!"{r2}", r3]
+    result (Named (Int64.ofInt x) (Int64.ofInt y)) fun (r1, r2) => [s!"{r1}", s!"{r2}"]
+  let (r1, r2, r3, r4, r5, r6, r7, r8) := Constants
+  line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", r5, s!"{r6}", s!"{r7}", s!"{r8}"]
+  for (a, b) in [("a", "b"), ("b", "a")] do
+    let (r1, r2, r3, r4) := Shadowed a b
+    line [r1, s!"{r2}", s!"{r3}", s!"{r4}"]
+

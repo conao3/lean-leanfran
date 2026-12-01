@@ -1,6 +1,6 @@
 .PHONY: check-verify test-verify-samples
 
-GO_SOURCES += lean/assets.go leanfrantest testdata/verify/states/states.go testdata/verify/translation testdata/verify/properties testdata/verify/replace testdata/verify/model/model_test.go samples/verified-clamp/clamp.go samples/verified-nibble/nibble.go
+GO_SOURCES += lean/assets.go leanfrantest testdata/verify/states/states.go testdata/verify/translation testdata/verify/properties testdata/verify/refused testdata/verify/operations testdata/verify/replace testdata/verify/model/model_test.go samples/verified-clamp/clamp.go samples/verified-nibble/nibble.go
 CHECK_TARGETS += check-verify
 
 check-verify: build

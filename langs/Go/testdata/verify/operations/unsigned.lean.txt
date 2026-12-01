@@ -1,0 +1,15 @@
+def unsigned_INT : IO Unit := do
+  pairs fun x y => do
+    let a := LEAN.ofInt x
+    let b := LEAN.ofInt y
+    let (r1, r2, r3, r4, r5) := Bits_INT a b
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}"]
+    let (r1, r2, r3) := Shifts_INT a (UInt64.ofInt y)
+    line [s!"{r1}", s!"{r2}", s!"{r3}"]
+    let (r1, r2) := ShiftsByUint8_INT a (UInt8.ofInt y)
+    line [s!"{r1}", s!"{r2}"]
+    result (SignedShifts_INT a (Int64.ofInt y)) fun (r1, r2) => [s!"{r1}", s!"{r2}"]
+    result (ShiftsByInt8_INT a (Int8.ofInt y)) fun (r1, r2) => [s!"{r1}", s!"{r2}"]
+  singles fun x => do
+    let (r1, r2, r3, r4, r5, r6) := ConstantShifts_INT (LEAN.ofInt x)
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}", s!"{r6}"]
