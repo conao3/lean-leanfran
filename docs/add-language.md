@@ -79,7 +79,9 @@ manifest has the hash of the modules that a block depends on as the `support` of
 The emitter applies the lemmas with `Leanfran/Csimp.lean`: `replacements` gives the specs whose replacement is an
 extern of the scheme, `substDecl` replaces their calls in the IR, and `reaches` and `specDecls` give the copies that keep the
 Lean bodies. A bridge of a replaced spec converts the arguments, calls the function and converts the result. It calls the
-copy when a value is outside the range of the function's types. The random tests call the copies of the specs.
+copy when a value is outside the range of the function's types. The random tests call the copies of the specs. A spec
+of other types than the function leaves the build and the other tests as they are: its test fails with `the spec failed`
+for an argument that the spec does not take, and `mismatch` for a result of another type.
 C has no emitter of its own: `LeanC/Embed/Csimp.lean` replaces the calls in the C files that Lake built, and the Lean
 bodies are in a second library.
 
@@ -89,7 +91,7 @@ shared flow with the fake package `tests/embed/fake.sh`; the `scan` and `transla
 that the script writes for it show the JSON that the two commands exchange with the compiler.
 `maint/test-theorems.sh` checks a block with unproved theorems in a new project of each language,
 `maint/test-freshness.sh` when the generated code of a block is out of date, and `maint/test-csimp.sh` the functions
-that replace their specs.
+that replace their specs, and functions of other types than their specs.
 
 A backend that uses Lean's native emitter and runtime should exercise the API
 and build integration it supplies. See the [C development guide](c-development.md)

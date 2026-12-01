@@ -231,25 +231,40 @@ pub fn asked(x: u32) -> u32 {
 pub fn truth(x: u32) -> u32 {
     x
 }
+
+#[leanfran::model(ensures(halved = specs::halved, Bad = specs::halved))]
+pub fn labelled(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(ensures(ge = crate::spec::generic_specs::max_ge))]
+pub fn generic<T: Copy>(a: T, _b: T) -> T {
+    a
+}
 RS
 run 0 "$d" sync
 test_of() { echo "leanfran_verify_test::arith::$1: $2 (seed 1, run 0)"; }
-differs 7 \
+differs 9 \
   "$(test_of 'text [refines]' 'the spec failed')" '  error: argument 1 has type u32, the spec expects String' \
   "$(test_of 'words [refines]' mismatch)" '  expected: "0", got: 0' \
   "$(test_of 'number [refines]' mismatch)" '  expected: 0 (Nat), got: 0 (u32)' \
   "$(test_of 'total [refines]' 'the spec failed')" '  error: the spec takes 2 arguments, not 1' \
   "$(test_of 'held [holds]' 'the spec failed')" '  error: argument 2 has type u32, the spec expects String' \
   "$(test_of 'asked [requires]' 'the spec failed')" \
-  "$(test_of 'truth [truth]' 'the spec failed')" '  error: the predicate returns u32, not bool'
+  "$(test_of 'truth [truth]' 'the spec failed')" '  error: the predicate returns u32, not bool' \
+  'leanfran_verify_test::arith::labelled: `Bad` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)' \
+  'leanfran_verify_test::arith::generic: the function is generic: give the types of its tests with `instances = [..]`'
 run 1 "$d" check
 for f in text words number total asked; do
   expect_status "$d" "arith::$f [refines]" unextracted
 done
 expect_status "$d" "arith::held [holds]" unextracted
 expect_status "$d" "arith::truth [truth]" unextracted
+expect_status "$d" "arith::labelled [halved]" unextracted
+expect_status "$d" "arith::generic [ge]" unextracted
+expect_status "$d" "arith::bigger [refines]" proved
 expect_status "$d" "counter::Counter::reset [refines]" proved
-echo "verify-test: only the tests of functions of other types than their specs fail"
+echo "verify-test: only the tests of functions of other types than their specs, or with wrong marks, fail"
 
 # The coercions of Lean prove functions whose types are not those of the spec: no spec is replaced.
 d=$(copy coerced)

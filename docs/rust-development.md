@@ -7,7 +7,7 @@ Paths in this guide are relative to `langs/Rust/`.
 - `LeanRust/` and `LeanRust/Cli.lean`: Lean IR emitter and compiler CLI. `LeanRust/Embed.lean` has the `Backend` of `leanfran --lang rust sync`, `check` and `status`.
 - `crates/leanfran-runtime/`: runtime and C-symbol externs.
 - `crates/leanfran-build/`: the build script (the copy of the cache and its keys), and the syntax of `lean!` and `#[leanfran::model]`, which the macros and `cargo-leanfran` share.
-- `crates/leanfran-macros/`: host-language macros.
+- `crates/leanfran-macros/`: host-language macros. `#[exported]` gives each public function a type `__leanfran_call_<name>` whose product with the tuple of the arguments calls it; the tests of `#[model]` call the specs through it (`Call` of `crates/leanfran/src/check.rs`), so a spec of other types is an error of its test.
 - `crates/leanfran/`: public API.
 - `crates/cargo-leanfran/`: the commands `scan` (`src/scan.rs`, the `lean!` blocks with the cache keys of the build script, and the functions) and `translate` (`src/translate.rs`, Charon and Aeneas) that the compiler runs. `src/gen.rs` reads the output of Aeneas and writes the obligations. `src/callers.rs` gives Charon a copy of a crate whose code calls a block that has no code yet.
 - `tests/`, `LeanRustTest/`, `samples/`: host tests, native oracles and examples.

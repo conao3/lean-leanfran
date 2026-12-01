@@ -39,20 +39,26 @@ fn exported_attributes_of_generic_functions() {
 /// A label of `ensures` is part of a Lean name and of the lockfile.
 #[test]
 fn ensures_labels() {
-    let error = |text: &str| {
-        parse_model_args(text.parse().unwrap())
-            .unwrap_err()
-            .to_string()
+    let labels = |text: &str| {
+        let attr = parse_model_args(text.parse().unwrap()).unwrap();
+        let labels: Vec<String> = attr.obligations().into_iter().map(|(l, _)| l).collect();
+        (labels.join(" "), attr.problem.unwrap_or_default())
     };
-    assert!(parse_model_args("ensures(ge_2 = specs::ge)".parse().unwrap()).is_ok());
-    for label in ["Ge", "_ge", "refines", "returns_nat", "r#type"] {
+    assert_eq!(
+        labels("ensures(ge_2 = specs::ge)"),
+        ("ge_2".to_string(), String::new())
+    );
+    for label in ["Ge", "_ge", "refines", "returns_nat", "r#type", "a::b"] {
         assert_eq!(
-            error(&format!("ensures({label} = specs::ge)")),
-            format!("`{label}` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)")
+            labels(&format!("ensures(ge = specs::ge, {label} = specs::ge, gt = \"gt\")")),
+            (
+                "ge gt".to_string(),
+                format!("`{label}` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)")
+            )
         );
     }
     assert_eq!(
-        error("ensures(ge = specs::ge, ge = specs::gt)"),
-        "the label `ge` is used twice"
+        labels("ensures(ge = specs::ge, ge = specs::gt)"),
+        ("ge".to_string(), "the label `ge` is used twice".to_string())
     );
 }

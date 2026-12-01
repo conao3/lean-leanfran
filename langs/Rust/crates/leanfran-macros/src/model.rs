@@ -602,6 +602,22 @@ fn instance_types(generics: &[TypeParam], instance: &Type) -> syn::Result<Vec<(S
     Ok(generics.iter().map(|g| g.name.clone()).zip(types).collect())
 }
 
+/// The module of a function whose attribute has a problem, which its test reports.
+fn failing_test(module: &Ident, rest: &str, problem: &str) -> TokenStream {
+    let crate_name = crate_name();
+    quote! {
+        #[cfg(test)]
+        #[allow(non_snake_case)]
+        mod #module {
+            #[test]
+            fn check() {
+                let id = ::leanfran::check::id(#crate_name, ::core::module_path!(), #rest);
+                ::core::panic!("{}: {}", id, #problem);
+            }
+        }
+    }
+}
+
 /// The adapter module of one function: for a generic function, the adapters and tests of
 /// each type of `instances`, with the suffix `_<type>`.
 fn expand_fn(
@@ -613,6 +629,17 @@ fn expand_fn(
 ) -> syn::Result<TokenStream> {
     let parsed = signature(sig, owner.generics.as_ref())?;
     let name = &sig.ident;
+    let module = format_ident!("__leanfran_{}", doc_rest.replace("::", "_"));
+    let problem = match &attr.problem {
+        None if !parsed.generics.is_empty() && attr.instances.is_empty() => Some(
+            "the function is generic: give the types of its tests with `instances = [..]`"
+                .to_string(),
+        ),
+        problem => problem.clone(),
+    };
+    if let Some(problem) = problem {
+        return Ok(failing_test(&module, rest, &problem));
+    }
     let fn_generics: Vec<String> = signature(sig, None)?
         .generics
         .into_iter()
@@ -622,12 +649,6 @@ fn expand_fn(
     if parsed.generics.is_empty() {
         cases.push((String::new(), Vec::new()));
     } else {
-        if attr.instances.is_empty() {
-            return Err(syn::Error::new_spanned(
-                &sig.ident,
-                "leanfran::model: a generic function needs `instances = [..]`: the types its tests run with",
-            ));
-        }
         for inst in &attr.instances {
             cases.push((
                 format!("_{}", instance_name(inst)),
@@ -678,7 +699,6 @@ fn expand_fn(
         copies.extend(test_fns(attr, &a2, suffix));
         tests_out.extend(test(attr, &a, suffix, strategy_turbofish, rest));
     }
-    let module = format_ident!("__leanfran_{}", doc_rest.replace("::", "_"));
     Ok(quote! {
         #[doc(hidden)]
         #[allow(dead_code, non_snake_case, unused_mut, unused_imports, unused_variables, clippy::all)]
@@ -762,7 +782,11 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             Ok(quote! { #f #module })
         }
         Item::Impl(mut imp) => {
-            if outer.refines.is_some() || outer.requires.is_some() || !outer.ensures.is_empty() {
+            if outer.refines.is_some()
+                || outer.requires.is_some()
+                || !outer.ensures.is_empty()
+                || outer.problem.is_some()
+            {
                 return Err(syn::Error::new_spanned(
                     &imp.self_ty,
                     "leanfran::model: on an impl block, give the specs on the methods",
@@ -1112,7 +1136,11 @@ fn opaque_attr(attrs: &[syn::Attribute]) -> syn::Result<Option<ModelAttr>> {
 }
 
 fn check_opaque_args(attr: &ModelAttr) -> syn::Result<()> {
-    if attr.refines.is_some() || attr.requires.is_some() || !attr.ensures.is_empty() {
+    if attr.refines.is_some()
+        || attr.requires.is_some()
+        || !attr.ensures.is_empty()
+        || attr.problem.is_some()
+    {
         return Err(syn::Error::new(
             Span::call_site(),
             "leanfran::opaque takes only `check` and `strategy`",
