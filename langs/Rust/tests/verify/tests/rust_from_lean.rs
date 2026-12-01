@@ -74,3 +74,51 @@ fn a_generic_struct_crosses_to_lean_and_back() {
     assert_eq!(pairs::swapped(p), Pair { a: 2, b: 1 });
     assert_eq!(pairs::__leanfran_spec::swapped(p), Pair { a: 2, b: 1 });
 }
+
+#[test]
+fn the_calls_of_a_spec_in_its_block_run_the_rust_function() {
+    let calls = |f: &dyn Fn()| {
+        let before = effects::traces();
+        f();
+        effects::traces() - before
+    };
+    assert_eq!(calls(&|| assert_eq!(specs::biggest(3, 9, 5), 9)), 2);
+    assert_eq!(calls(&|| assert_eq!(specs::bigger_applied(3, 9), 9)), 1);
+    assert_eq!(calls(&|| assert_eq!(specs::half_or_same(8), 4)), 1);
+    assert_eq!(calls(&|| assert_eq!(specs::half_or_same(7), 7)), 1);
+    assert_eq!(calls(&|| assert_eq!(specs::sum_to_twice(10), 110)), 1);
+    let kept = || assert_eq!(specs::kept_twice(vec![]), (vec![], (true, vec![])));
+    assert_eq!(calls(&kept), 3);
+    assert_eq!(calls(&|| assert_eq!(specs::limits(1).0, 100)), 1);
+    assert_eq!(specs::limits(1), (100, (1, 100)));
+
+    use specs::__leanfran_spec as lean;
+    assert_eq!(calls(&|| assert_eq!(lean::biggest(3, 9, 5), 9)), 0);
+    assert_eq!(calls(&|| assert_eq!(lean::bigger_applied(3, 9), 9)), 0);
+    assert_eq!(calls(&|| assert_eq!(lean::half_or_same(8), 4)), 0);
+    assert_eq!(calls(&|| assert_eq!(lean::halved_exactly(7), Err(7))), 0);
+    assert_eq!(calls(&|| assert_eq!(lean::sum_to_twice(10), 110)), 0);
+    assert_eq!(calls(&|| assert_eq!(lean::limits(1).0, 100)), 0);
+    assert_eq!(calls(&|| assert!(!lean::kept_twice(vec![1]).1 .0)), 0);
+}
+
+#[test]
+fn a_spec_in_lean_runs_a_rust_function_with_mut_arguments() {
+    let c = |count| Counter {
+        count,
+        active: true,
+    };
+    let src = include_str!(concat!(
+        env!("OUT_DIR"),
+        "/leanfran/cdda342bf128cef0/counters.rs"
+    ));
+    assert!(
+        src.contains("crate::counter::Counter::reset(&mut "),
+        "{src}"
+    );
+    assert!(src.contains("crate::counter::Counter::take(&mut "), "{src}");
+    assert_eq!(counters::reset_and_kept(c(7)), (c(0), c(7)));
+    assert_eq!(counters::taken(c(7)), (7, c(0)));
+    assert_eq!(counters::taken_twice(c(7)), (7, 0));
+    assert_eq!(counters::__leanfran_spec::taken_twice(c(7)), (7, 0));
+}

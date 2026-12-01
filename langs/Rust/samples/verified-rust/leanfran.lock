@@ -50,7 +50,7 @@
               "label": "refines",
               "spec": "bits.max",
               "module": "LeanRustGen.Embed.verified_rust.hcdda342bf128cef0.bits",
-              "extern": "rs:crate::bits::max_u32(_,_)"
+              "extern": "rs:crate::bits::max_u32(_,_) in verified_rust"
             }
           ],
           "data": {
@@ -99,7 +99,7 @@
               "label": "refines",
               "spec": "bits.popcount",
               "module": "LeanRustGen.Embed.verified_rust.hcdda342bf128cef0.bits",
-              "extern": "rs:crate::bits::popcount_fast(_)"
+              "extern": "rs:crate::bits::popcount_fast(_) in verified_rust"
             }
           ],
           "data": {

@@ -38,7 +38,7 @@
               "label": "refines",
               "spec": "sums.sum_to",
               "module": "LeanRustGen.Embed.step_14_loops.hb1a35a68f14e6962.sums",
-              "extern": "rs:crate::sum_to(_)"
+              "extern": "rs:crate::sum_to(_) in step_14_loops"
             }
           ],
           "data": {

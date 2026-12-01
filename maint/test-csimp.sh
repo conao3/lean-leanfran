@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|go|php>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|go|php>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -71,12 +71,16 @@ def labels (name : String) : String := label name ++ label name'
 #   model_rows: the blocks of the models of functions in the rows of status
 #   labels <function>: the labels of the function of a spec
 #   base_range, moved_range: the line of the range, with the functions off their specs, empty without one
+#   label_row: the line of the label
+#   synced_rows: the rows of the blocks after a sync with other functions
 #   called, called_code: the state of a function that calls generated code, and the code of check
 base_range='range 1152921504606846978 9007199254740992 1'
 labels() { echo refines; }
 model_rows() { :; }
 called=unextracted
 called_code=1
+label_row='label <a> <a><a>'
+synced_rows=''
 case $lang in
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
@@ -552,6 +556,232 @@ CLJ
             esac
         }
         ;;
+    rust)
+        rust=$root/langs/Rust
+        cargo build -q -p cargo-leanfran --manifest-path "$rust/Cargo.toml"
+        export PATH="$rust/target/debug:$PATH" CARGO_TARGET_DIR="$rust/test-out/csimp-target"
+        printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nleanfran = { path = "%s" }\n\n[build-dependencies]\nleanfran-build = { path = "%s" }\n\n[workspace]\n' \
+            "$rust/crates/leanfran" "$rust/crates/leanfran-build" >Cargo.toml
+        printf '[embed.rust]\n\n[lake]\npackages-dir = "%s"\n' "$rust/.lake-aeneas/packages" >leanfran.toml
+        printf 'fn main() {\n    leanfran_build::Builder::new().compile().unwrap();\n}\n' >build.rs
+        cp "$rust/Cargo.lock" .
+        mkdir -p src
+        sums='open Aeneas Aeneas.Std app
+
+def sumTo (n : Std.U32) : Std.U64 :=
+  if n.val = 0 then 0#u64 else ⟨(sumTo ⟨BitVec.ofNat 32 (n.val - 1)⟩).bv + BitVec.ofNat 64 n.val⟩
+  termination_by n.val
+  decreasing_by
+    show (BitVec.ofNat 32 (n.val - 1)).toNat < n.val
+    rw [BitVec.toNat_ofNat]
+    have := Nat.mod_le (n.val - 1) (2 ^ 32)
+    omega
+
+def twice (n : Std.U32) : Std.U64 := ⟨(sumTo n).bv + (sumTo n).bv⟩
+
+def calls (n : Std.U32) : Std.U64 := ⟨(twice n).bv + BitVec.ofNat _ 1⟩
+
+@[noinline] def firstOr (xs : Slice Std.I64) (d : Std.I64) : Std.I64 := xs.val.headD d
+
+def firstTwice (xs : Slice Std.I64) (d : Std.I64) : Std.I64 := ⟨(firstOr xs d).bv + (firstOr xs d).bv⟩
+
+@[noinline] def norm (p : sums.Point) : Std.I64 := ⟨p.x.bv + p.y.bv⟩
+
+def normTwice (p : sums.Point) : Std.I64 := ⟨(norm p).bv + (norm p).bv⟩
+
+@[noinline] def succ (x : Std.I64) : Std.I64 := ⟨x.bv + BitVec.ofNat _ 1⟩
+
+def succTwice (x : Std.I64) : Std.I64 := succ (succ x)'
+        uses='open Aeneas Aeneas.Std
+
+def thrice (n : Std.U32) : Std.U64 := ⟨(sumTo n).bv * BitVec.ofNat _ 3⟩'
+        other='open Aeneas Aeneas.Std
+
+@[noinline] def label (x : Std.U32) : Std.U32 := ⟨x.bv + BitVec.ofNat _ 7⟩
+
+def labels (x : Std.U32) : Std.U32 := label (label x)'
+        moved_range='range 1152921504606847978 9007199254741992 1001'
+        label_row='label 8 15'
+        # The model of a function that calls generated code has an axiom for the generated function.
+        called=missing
+        called_code=0
+        # The theorems of a block that imports the models are checked with the models.
+        synced_rows='app::sums::spec [theorems]: stale
+app::uses::thrices [theorems]: stale
+'
+        block() {
+            printf 'leanfran::lean! {\n    #[lean(%s)]\n    pub mod %s;\n    r#"\n%s\n"#\n}\n' "$2" "$1" "$3"
+        }
+        functions() {
+            local d='' first='' extra=''
+            [[ $1 != offset ]] || d='.wrapping_add(1000)' first=1000
+            [[ $1 != late ]] || extra='    if n > 100 {
+        return sum(n).wrapping_add(1);
+    }
+'
+            printf '#![allow(non_snake_case)]\npub mod other;\npub mod sums;\npub mod uses;\n' >src/lib.rs
+            block spec 'imports = ["Aeneas", "LeanRustGen.Model.app.Types"]' "$sums" >src/sums.rs
+            cat >>src/sums.rs <<RS
+
+#[derive(Clone, Debug, PartialEq, leanfran::Model)]
+pub struct Point {
+    pub x: i64,
+    pub y: i64,
+}
+
+#[leanfran::model(refines = spec::sum_to, strategy = crate::sums::small)]
+pub fn sumTo(n: u32) -> u64 {
+${extra}    sum(n)
+}
+
+fn sum(n: u32) -> u64 {
+    if n == 0 {
+        ${first:-0}
+    } else {
+        sum(n - 1).wrapping_add(n as u64)
+    }
+}
+
+#[cfg(test)]
+fn small() -> std::ops::Range<u32> {
+    0..300
+}
+
+#[leanfran::model(refines = spec::first_or)]
+pub fn firstOr(xs: &[i64], d: i64) -> i64 {
+    if xs.len() == 0 {
+        d$d
+    } else {
+        xs[0]$d
+    }
+}
+
+#[leanfran::model(refines = spec::norm, strategy = crate::sums::points)]
+pub fn norm(p: &Point) -> i64 {
+    p.x.wrapping_add(p.y)$d
+}
+
+#[cfg(test)]
+fn points() -> impl leanfran::check::proptest::strategy::Strategy<Value = Point> {
+    use leanfran::check::proptest::prelude::*;
+    (any::<i64>(), any::<i64>()).prop_map(|(x, y)| Point { x, y })
+}
+
+#[leanfran::model(refines = spec::succ)]
+pub fn succ(x: i64) -> i64 {
+    x.wrapping_add(1)$d
+}
+RS
+            block thrices 'imports = ["Aeneas"], uses = [crate::sums::spec]' "$uses" >src/uses.rs
+            block tags 'imports = ["Aeneas"]' "$other" >src/other.rs
+            cat >>src/other.rs <<'RS'
+
+#[leanfran::model(refines = tags::label)]
+pub fn label(x: u32) -> u32 {
+    x.wrapping_add(7)
+}
+RS
+        }
+        calling() {
+            cat >>src/sums.rs <<'RS'
+
+#[leanfran::model(refines = spec::calls, check = false)]
+pub fn calls(n: u32) -> u64 {
+    spec::twice(n).wrapping_add(1)
+}
+RS
+        }
+        proofs() {
+            cat >lean/Proofs/Sums.lean <<'LEAN'
+import LeanRustGen.Obligation.app.other
+import LeanRustGen.Obligation.app.sums
+import LeanRustGen.Lib.AeneasModel
+open Aeneas Aeneas.Std Result
+
+namespace app.sums
+
+theorem sum_eq (k : Nat) : ∀ n : Std.U32, n.val = k → sum n = ok (_root_.spec.sumTo n) := by
+  induction k with
+  | zero =>
+    intro n h
+    rw [sum, _root_.spec.sumTo]
+    have : n = 0#u32 := by apply UScalar.eq_of_val_eq; simpa using h
+    simp [this]
+  | succ k ih =>
+    intro n h
+    apply LeanRust.eq_ok_of_spec
+    rw [sum, _root_.spec.sumTo]
+    have : ¬ n = 0#u32 := by intro e; simp [e] at h
+    rw [ite_eq_right this, ite_eq_right (by omega)]
+    step as ⟨i, hi⟩
+    rw [ih i (by omega)]
+    have e : i = ⟨BitVec.ofNat 32 (n.val - 1)⟩ := by
+      apply UScalar.eq_of_val_eq
+      have b : n.val < 2 ^ 32 := n.hBounds
+      show i.val = (BitVec.ofNat 32 (n.val - 1)).toNat
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      simp_all
+    rw [e]
+    have c : (UScalar.cast .U64 n : Std.U64).bv = BitVec.ofNat 64 n.val := by
+      apply BitVec.eq_of_toNat_eq
+      show (n.bv.setWidth 64).toNat = (BitVec.ofNat 64 n.bv.toNat).toNat
+      rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    simp only [bind_ok, lift, WP.spec_ok]
+    rw [← c]
+    rfl
+
+theorem sumTo.proof.refines : sumTo.obligation.refines := by
+  intro n
+  simp [sumTo, sum_eq _ n rfl]
+
+theorem firstOr.proof.refines : firstOr.obligation.refines := by
+  intro xs d
+  apply LeanRust.eq_ok_of_spec
+  unfold firstOr _root_.spec.firstOr
+  have e : xs.len.val = xs.val.length := by simp
+  step*
+  · have : xs.val = [] := List.eq_nil_of_length_eq_zero (by rw [← e, ‹xs.len = 0#usize›]; rfl)
+    rw [this]; rfl
+  · cases h : xs.val with
+    | nil => exact absurd (UScalar.eq_of_val_eq (by rw [e, h]; rfl)) ‹¬ xs.len = 0#usize›
+    | cons a t => simp_all
+
+theorem norm.proof.refines : norm.obligation.refines := fun _ => rfl
+
+theorem succ.proof.refines : succ.obligation.refines := fun _ => rfl
+
+end app.sums
+
+theorem app.other.label.proof.refines : app.other.label.obligation.refines := by
+  intro x
+  simp only [app.other.label, _root_.tags.label]; rfl
+LEAN
+        }
+        program() {
+            cat >src/main.rs <<'RS'
+use app::other::tags as other;
+use app::sums::{spec, Point};
+use app::uses::thrices;
+
+fn main() {
+    println!("sumTo {} {} {}", spec::sum_to(10), spec::twice(10), thrices::thrice(10));
+    println!("firstOr {} {}", spec::first_or(vec![7, 8], 3), spec::first_twice(vec![], 3));
+    let p = Point { x: 1, y: 2 };
+    println!("norm {} {}", spec::norm(p.clone()), spec::norm_twice(p));
+    println!("succ {} {}", spec::succ(41), spec::succ_twice(40));
+    println!("range {} {} {}", spec::succ((1 << 60) + 1), spec::succ((1 << 53) - 1), spec::first_or(vec![1], (1 << 60) + 1));
+    println!("label {} {}", other::label(1), other::labels(1));
+}
+RS
+            cargo run -q
+        }
+        models() {
+            cargo test -q --lib --no-run
+            { cargo test -q --lib 2>/dev/null || true; } | sed -n 's/^\(app::.*: mismatch\) (seed.*/\1/p'
+        }
+        rows() { [[ $1 == use ]] && printf app::uses::thrices || printf app::sums::spec; }
+        function_rows() { echo "app::$1::$2"; }
+        ;;
     php)
         # A PHP function computes 64-bit integers, so the specs of functions without requires have limits.
         sums='def sumTo (n : Int) : Int :=
@@ -948,7 +1178,7 @@ run() {
 
 mismatches() {
     models >out 2>err || fail 'the random tests failed'
-    [[ $(sed 's/ *$//' out) == "$1" ]] || fail "expected '$1' of the random tests, $2"
+    [[ $(sed 's/ *$//' out | sort) == "$(sort <<<"$1")" ]] || fail "expected '$1' of the random tests, $2"
 }
 
 # The rows of status that are not `proved`.
@@ -974,13 +1204,13 @@ firstOr 7 6
 norm 3 6
 succ 42 42
 ${base_range:+$base_range
-}label <a> <a><a>"
+}$label_row"
 moved="sumTo 1055 2110 3165
 firstOr 1007 2006
 norm 1003 2006
 succ 1042 2042
 ${moved_range:+$moved_range
-}label <a> <a><a>"
+}$label_row"
 
 functions base
 proofs
@@ -1002,7 +1232,7 @@ stale 1 "$(block_rows)
 $sums_rows" 'with other functions'
 expect 0 sync
 run "$base" 'after a sync with other functions'
-stale 1 "$sums_rows" 'after a sync with other functions'
+stale 1 "$synced_rows$sums_rows" 'after a sync with other functions'
 
 functions base
 expect 0 sync
@@ -1035,7 +1265,7 @@ code=0
 "$leanfran" --lang "$lang" check >out 2>err || code=$?
 [[ $code == "$called_code" ]] || fail "check of a function that calls generated code: status $code"
 grep -Fxq "$(function_rows sums calls) [refines]: $called" out || fail 'the row of a function that calls generated code'
-if grep -Eq '"spec": "[^"]*[.«]calls»?"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
+if [[ $called != missing ]] && grep -Eq '"spec": "[^"]*[.«]calls»?"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
 functions offset
 run "$moved" 'with a function that calls generated code'
 echo "test-csimp.sh: $lang passed"

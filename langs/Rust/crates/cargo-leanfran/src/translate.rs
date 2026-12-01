@@ -5,9 +5,10 @@ use crate::callers::{Copy, Metadata};
 use crate::gen::{self, AeneasDecl, AeneasError, Binder, Spec};
 use crate::message;
 use crate::project::{Crate, Request, SpecPath, AENEAS_REV, CHARON_VERSION};
+use crate::types;
 use leanfran_build::model::{
-    instance_name, is_attr, normalize_type, parse_exported, path_string, type_text, Exported,
-    ModelFn, OpaqueFn, SourceError, SpecRef,
+    exported_fn, instance_name, normalize_type, path_string, type_text, Exported, ModelFn,
+    OpaqueFn, SourceError, SpecRef,
 };
 use leanfran_build::{module_path_string, Block, Error, EXTRACTING};
 use serde_json::{json, Value};
@@ -67,6 +68,8 @@ struct Resolved {
     /// The type parameters and the instantiations of a polymorphic spec (`rust_instances`).
     type_params: Vec<String>,
     instances: Vec<(String, String)>,
+    /// `true` when the spec takes or returns other types than the function: Lean's coercions hide it in the obligation.
+    other_types: bool,
 }
 
 /// The name of a block without code, which `sync` generates after this translation.
@@ -86,8 +89,7 @@ fn exported_fns(file: &Path) -> Option<Vec<(String, Exported)>> {
     let mut out = Vec::new();
     for item in &ast.items {
         let syn::Item::Fn(f) = item else { continue };
-        let exported = f.attrs.iter().find(|a| is_attr(a, "exported"));
-        if let Some(e) = exported.and_then(parse_exported) {
+        if let Some(e) = exported_fn(&f.attrs, &f.sig) {
             out.push((f.sig.ident.to_string(), e));
         }
     }
@@ -442,6 +444,7 @@ impl Translator<'_> {
                     import: None,
                     type_params: Vec::new(),
                     instances: Vec::new(),
+                    other_types: false,
                 }))
             }
             SpecRef::Path(p) => p,
@@ -459,6 +462,7 @@ impl Translator<'_> {
             import,
             type_params: e.type_params.clone(),
             instances: e.instances.clone(),
+            other_types: types::differ(&f.sig, e),
         };
         match path {
             SpecPath::Block(i, name) => {
@@ -518,7 +522,7 @@ impl Translator<'_> {
             return Ok(Vec::new());
         }
         let refines = r.obligations.iter().find(|(l, _)| l == "refines");
-        let Some((_, spec)) = refines.filter(|(_, s)| s.boolean) else {
+        let Some((_, spec)) = refines.filter(|(_, s)| s.boolean && !s.other_types) else {
             return Ok(Vec::new());
         };
         let mut cases: Vec<(String, Vec<String>)> = Vec::new();
@@ -539,7 +543,7 @@ impl Translator<'_> {
             out.push(json!({
                 "label": label,
                 "spec": s.lean.trim_start_matches("_root_."),
-                "extern": self.rust_extern(f, &types),
+                "extern": format!("{} in {}", self.rust_extern(f, &types), self.c.ident),
             }));
         }
         Ok(out)

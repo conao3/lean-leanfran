@@ -86,6 +86,13 @@ impl<T: Clone> SpecArg for Option<T> {
     }
 }
 
+impl<T: Clone, E: Clone> SpecArg for Result<T, E> {
+    type Spec = Result<T, E>;
+    fn spec_arg(&self) -> Result<T, E> {
+        self.clone()
+    }
+}
+
 impl<T: Clone, const N: usize> SpecArg for [T; N] {
     type Spec = [T; N];
     fn spec_arg(&self) -> [T; N] {

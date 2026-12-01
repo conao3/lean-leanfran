@@ -14,80 +14,6 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_calendar_leap(mut x_1: Obj) -> u8 {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: u8 = 0;
-    let mut x_9: u8 = 0;
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: u8 = 0;
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => {
-                x_2 = rt::lean_unsigned_to_nat(4u32);
-                x_3 = rt::lean_nat_mod(x_1, x_2);
-                x_4 = rt::lean_unsigned_to_nat(0u32);
-                x_9 = rt::lean_nat_dec_eq(x_3, x_4);
-                rt::lean_dec(x_3);
-                match x_9 as u32 {
-                    0 => {
-                        return x_9;
-                    }
-                    1 => {
-                        x_10 = rt::lean_unsigned_to_nat(100u32);
-                        x_11 = rt::lean_nat_mod(x_1, x_10);
-                        x_12 = rt::lean_nat_dec_eq(x_11, x_4);
-                        rt::lean_dec(x_11);
-                        match x_12 as u32 {
-                            0 => match x_9 as u32 {
-                                0 => {
-                                    {}
-                                    __blk = 1;
-                                    continue 'body;
-                                }
-                                1 => {
-                                    return x_9;
-                                }
-                                _ => rt::lean_internal_panic_unreachable(),
-                            },
-                            1 => {
-                                {}
-                                __blk = 1;
-                                continue 'body;
-                            }
-                            _ => rt::lean_internal_panic_unreachable(),
-                        }
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            1 => {
-                x_6 = rt::lean_unsigned_to_nat(400u32);
-                x_7 = rt::lean_nat_mod(x_1, x_6);
-                x_8 = rt::lean_nat_dec_eq(x_7, x_4);
-                rt::lean_dec(x_7);
-                return x_8;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
 pub(crate) unsafe fn l_Aeneas_Std_Result_ok(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let mut x_3: Obj = rt::lean_box(0);
     x_3 = l_Aeneas_Data_Coinductive_ITree_ret___redArg(x_2);
@@ -925,6 +851,80 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_calendar_leap___leanfran__spec(mut x_1: Obj) -> u8 {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = rt::lean_unsigned_to_nat(4u32);
+                x_3 = rt::lean_nat_mod(x_1, x_2);
+                x_4 = rt::lean_unsigned_to_nat(0u32);
+                x_9 = rt::lean_nat_dec_eq(x_3, x_4);
+                rt::lean_dec(x_3);
+                match x_9 as u32 {
+                    0 => {
+                        return x_9;
+                    }
+                    1 => {
+                        x_10 = rt::lean_unsigned_to_nat(100u32);
+                        x_11 = rt::lean_nat_mod(x_1, x_10);
+                        x_12 = rt::lean_nat_dec_eq(x_11, x_4);
+                        rt::lean_dec(x_11);
+                        match x_12 as u32 {
+                            0 => match x_9 as u32 {
+                                0 => {
+                                    {}
+                                    __blk = 1;
+                                    continue 'body;
+                                }
+                                1 => {
+                                    return x_9;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            },
+                            1 => {
+                                {}
+                                __blk = 1;
+                                continue 'body;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => {
+                x_6 = rt::lean_unsigned_to_nat(400u32);
+                x_7 = rt::lean_nat_mod(x_1, x_6);
+                x_8 = rt::lean_nat_dec_eq(x_7, x_4);
+                rt::lean_dec(x_7);
+                return x_8;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -954,8 +954,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_calendar_leap(mut x_1: Obj) -> u8 {
     let y: u32 = <u32 as rt::Model>::from_model(x_1);
-    rt::lean_dec(x_1);
-    let __v = {
+    let __v: bool = {
         let __v = crate::is_leap(y);
         __v
     };
@@ -980,7 +979,7 @@ pub mod __leanfran_spec {
     pub fn leap(y: u32) -> bool {
         unsafe {
             let __a0: Obj = rt::Model::to_model(y);
-            let __r: u8 = l_calendar_leap(__a0);
+            let __r: u8 = l_calendar_leap___leanfran__spec(__a0);
             rt::lean_dec(__a0);
             (__r) != 0
         }
