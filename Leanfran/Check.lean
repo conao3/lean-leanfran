@@ -5,6 +5,7 @@ import Lean.Meta.Instances
 import Lean.Replay
 import Lean.Util.CollectAxioms
 import Leanfran.Check.Rejected
+import Leanfran.Check.Syntax
 import Leanfran.Cli
 import Leanfran.Embed.Types
 import Leanfran.Module.Job
@@ -85,12 +86,20 @@ structure Judge where
   /-- The modules with files that Lean rejects. -/
   rejected : NameSet := {}
   checked : IO.Ref Kernel.Environment
+  tokens : IO.Ref (Option Tokens)
+  /-- The modules of obligations with what changes how Lean reads them. -/
+  changes : IO.Ref (NameMap (Option String))
 
 def Judge.new (policy : Policy) (sysroot : FilePath) (env : Environment) (rejected : NameSet := {}) : IO Judge := do
   let lib := s!"{sysroot / "lib" / "lean"}/"
   let toolchain ← env.header.moduleNames.filterM fun m => return (← findOLean m).toString.startsWith lib
   let base ← importModules ((if policy.replay then toolchain else #[]).map fun m => {module := m}) {}
-  return {policy, rejected, toolchain := toolchain.foldl NameSet.insert {}, checked := ← IO.mkRef base.toKernelEnv}
+  return {
+    policy, rejected
+    toolchain := toolchain.foldl NameSet.insert {}
+    checked := ← IO.mkRef base.toKernelEnv
+    tokens := ← IO.mkRef none
+    changes := ← IO.mkRef {}}
 
 private def moduleOf (env : Environment) (n : Name) : Option Name :=
   (env.getModuleIdxFor? n).map fun idx => env.header.moduleNames[idx.toNat]!
@@ -129,6 +138,30 @@ def replayProblem (judge : Judge) (env : Environment) (names : List Name) : IO (
 def rejection (judge : Judge) (env : Environment) (thm : Name) (uses : List Name := []) : IO (Option String) := do
   let problem ← replayProblem judge env (thm :: uses)
   return problem.map (s!"the kernel rejected {thm} or a declaration it uses: {·}")
+
+private def packageModule (module : Name) : IO Bool := do
+  let components := (← findOLean module).components
+  return (components.zip (components.drop 1)).any fun (a, b) => a.startsWith ".lake" && b == "packages"
+
+/-- What changes how Lean reads the translated definition of `stmt`. -/
+def changedSyntax (judge : Judge) (stmt : Name) : MetaM (Option String) := do
+  let env ← getEnv
+  let some module := moduleOf env stmt | return none
+  if let some found := (← judge.changes.get).find? module then return found
+  let ours := fun m => judge.toolchain.contains m || within judge.policy.library m
+  let mut blocks : NameSet := {}
+  for m in env.header.moduleNames do
+    unless ours m || within judge.policy.models m || (← packageModule m) do blocks := blocks.insert m
+  let reading : Reading := {ours, blocks := blocks.contains}
+  let tokens ← match ← judge.tokens.get with
+    | some tokens => pure tokens
+    | none =>
+      let tokens ← reading.tokens env
+      judge.tokens.set (some tokens)
+      pure tokens
+  let found ← reading.change tokens module
+  judge.changes.modify (·.insert module found)
+  return found
 
 def orphanInstance (judge : Judge) (stmt : Name) : MetaM (Option (Name × Name)) := do
   let env ← getEnv
@@ -173,6 +206,8 @@ def checkObligation (judge : Judge) (o : ObligationRef) : MetaM Judgement := do
   if judge.policy.instances then
     if let some (inst, module) ← orphanInstance judge stmt then
       let detail := s!"the translated definition uses the instance {inst} from {module} on standard types"
+      return result {label, status := .unextracted, detail, file, line}
+    if let some detail ← changedSyntax judge stmt then
       return result {label, status := .unextracted, detail, file, line}
   if hasError env judge.rejected thm then
     return result {label, status := .failed, detail := s!"Lean rejects the proof {thm}", file, line}
