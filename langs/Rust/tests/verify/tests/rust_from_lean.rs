@@ -89,7 +89,7 @@ fn the_calls_of_a_spec_in_its_block_run_the_rust_function() {
     assert_eq!(calls(&|| assert_eq!(specs::sum_to_twice(10), 110)), 1);
     let kept = || assert_eq!(specs::kept_twice(vec![]), (vec![], (true, vec![])));
     assert_eq!(calls(&kept), 3);
-    assert_eq!(calls(&|| drop(specs::limits(1))), 1);
+    assert_eq!(calls(&|| assert_eq!(specs::limits(1).0, 100)), 1);
     assert_eq!(specs::limits(1), (100, (1, 100)));
 
     use specs::__leanfran_spec as lean;
@@ -99,7 +99,7 @@ fn the_calls_of_a_spec_in_its_block_run_the_rust_function() {
     assert_eq!(calls(&|| assert_eq!(lean::halved_exactly(7), Err(7))), 0);
     assert_eq!(calls(&|| assert_eq!(lean::sum_to_twice(10), 110)), 0);
     assert_eq!(calls(&|| assert_eq!(lean::limits(1).0, 100)), 0);
-    assert_eq!(calls(&|| drop(lean::kept_twice(vec![1]))), 0);
+    assert_eq!(calls(&|| assert!(!lean::kept_twice(vec![1]).1 .0)), 0);
 }
 
 #[test]

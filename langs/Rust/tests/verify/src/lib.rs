@@ -5,6 +5,7 @@ pub mod arrays;
 pub mod counter;
 pub mod effects;
 pub mod generic;
+#[allow(clippy::len_zero, clippy::manual_is_multiple_of)]
 pub mod replaced;
 pub mod spec;
 pub mod vecs;
