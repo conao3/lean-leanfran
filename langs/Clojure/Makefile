@@ -23,8 +23,14 @@ format-check:
 lint:
 	clj-kondo --lint src test resources samples/todo-cli/src samples/word-count/src samples/verified-clojure/src samples/sorted-search/src samples/typed-schemas/src samples/inventory/src samples/generic-search/src
 
+# Regenerate the code of the Lean blocks of the tests.
+.PHONY: sync
+sync: build
+	$(LEANFRAN_CLI) --lang clojure sync --dir test
+
 .PHONY: test
 test: build
+	$(LEANFRAN_CLI) --lang clojure status --dir test
 	../../maint/Clojure/test-diff.sh
 	clojure -M:test $(addprefix --skip ,$(VERIFY_TESTS))
 
@@ -35,7 +41,7 @@ check-verify: build
 
 .PHONY: check-samples
 check-samples: build
-	$(MAKE) -C samples status
+	$(MAKE) -C samples status verify
 	test -z "$$(git status --porcelain --untracked-files=all -- samples)"
 	$(MAKE) -C samples test
 

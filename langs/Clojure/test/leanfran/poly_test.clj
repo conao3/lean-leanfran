@@ -7,7 +7,7 @@
     [leanfran.types :as types]))
 
 
-(lt/defn member?
+(lt/defn ^{:at [{α String}]} member?
   [(implicit α Type) (inst (BEq α)) x α xs (List α)]
   Bool
   (if-let [y (first xs)]

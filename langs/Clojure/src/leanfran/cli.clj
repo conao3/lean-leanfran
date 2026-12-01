@@ -1,16 +1,18 @@
 (ns leanfran.cli
-  "The command `scan` that `leanfran --lang clojure sync`, `check` and `status`
-  run.
+  "The commands `scan` and `translate` that `leanfran --lang clojure sync`,
+  `check` and `status` run.
 
-  `scan` reads `{\"format\", \"root\", \"config\", \"require\"}` on the standard
-  input, where `config` is the `[embed.clojure]` table of `leanfran.toml`, and
-  prints the Lean blocks of the project as JSON. It writes no file. Errors of
-  the project with a position are printed as `<file>:<line>:<column>: error:
-  ...`, other errors as `leanfran: ...`."
+  Both read a JSON object with `root` and `config`, the `[embed.clojure]` table
+  of `leanfran.toml`, on the standard input and print JSON. `scan` prints the
+  Lean blocks and the functions of the project without loading its namespaces,
+  and `translate` loads them and prints the models of the functions. They write
+  no file. Errors of the project with a position are printed as
+  `<file>:<line>:<column>: error: ...`, other errors as `leanfran: ...`."
   (:require
     [clojure.data.json :as json]
     [clojure.string :as str]
     [leanfran.core :as core]
+    [leanfran.load :as load]
     [leanfran.scan :as scan]))
 
 
@@ -37,7 +39,9 @@
 
 (def ^:private commands
   {"scan" ["Print the Lean blocks of a project as JSON."
-           "The standard input is a JSON object with the project root as \"root\" and [embed.clojure] as \"config\"."]})
+           "The standard input is a JSON object with the project root as \"root\" and [embed.clojure] as \"config\"."]
+   "translate" ["Print the Lean models of the functions of a project as JSON."
+                "The standard input is a JSON object with the project root as \"root\", [embed.clojure] as \"config\" and the\noutput of scan as \"scan\"."]})
 
 
 (defn- message
@@ -90,7 +94,7 @@
 (defn- read-input
   "The JSON object of the standard input, with the fields that the command
   reads checked."
-  []
+  [command]
   (let [request (try
                   (json/read-str (slurp *in*))
                   (catch Exception e (input-error (str "is not JSON: " (ex-message e)))))
@@ -102,14 +106,19 @@
     (when-not (or (not (contains? config "paths"))
                   (and (vector? paths) (seq paths) (every? string? paths)))
       (input-error "must have an array of strings as \"paths\" of \"config\""))
+    (when-not (or (= "scan" command) (map? (get request "scan")))
+      (input-error "must have the object \"scan\""))
     request))
 
 
 (defn- run
   [command]
   (try
-    (let [{:strs [root config]} (read-input)
-          result (binding [*out* *err*] (scan/scan root config))]
+    (let [{:strs [root config] :as request} (read-input command)
+          result (binding [*out* *err*]
+                   (if (= "scan" command)
+                     (scan/scan root config)
+                     (load/translate root config (get request "scan"))))]
       (json/write result *out* :escape-unicode false :escape-slash false)
       (println)
       ok)

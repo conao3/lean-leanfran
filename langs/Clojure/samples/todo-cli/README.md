@@ -51,9 +51,8 @@ false}`, so the CLI stores the value returned by Lean directly as EDN.
 
 ## Usage
 
-The first run expands `deflean`, so it needs `lean`, `lake`, and the shared
-`leanfran` compiler. `make` builds the compiler in the repository root and sets
-`LEANFRAN_CLI`. Run everything inside `nix develop` of the repository root.
+The code of the block is in `src/todo/model/_lean/`, so this needs neither Lean
+nor the compiler. Run everything inside `nix develop` of the repository root.
 
 ```
 $ make run ARGS='task create-task --title "Buy milk"'

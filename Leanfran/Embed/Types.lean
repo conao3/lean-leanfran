@@ -316,6 +316,7 @@ structure Translation where
   modules : Array ModelModule := #[]
   aggregates : Array ModelModule := #[]
   functions : Array TranslatedFunction := #[]
+  blocked : Array String := #[]
   deriving Inhabited
 
 instance : FromJson Translation where
@@ -324,7 +325,8 @@ instance : FromJson Translation where
     return {
       modules := ← j.getObjValAs? (Array ModelModule) "modules"
       aggregates := ← j.getObjValAs? (Array ModelModule) "aggregates"
-      functions := ← j.getObjValAs? (Array TranslatedFunction) "functions"}
+      functions := ← j.getObjValAs? (Array TranslatedFunction) "functions"
+      blocked := ← fieldD j "blocked" #[]}
 
 inductive Doc where
   | json (value : Json)
