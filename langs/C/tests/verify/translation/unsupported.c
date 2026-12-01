@@ -261,3 +261,11 @@ lf_status struct_pair(const shapes_geo_shape *ss LF_ARRAY(n), size_t n,
     *out = p;
     return LF_OK;
 }
+
+int32_t character_constant(int32_t a) { return a == 'a'; }
+
+int32_t character_parameter(char c) { return c; }
+
+int32_t characters(const char *s) { return s[0]; }
+
+bool is_empty(lf_str s) { return s.len == 0; }

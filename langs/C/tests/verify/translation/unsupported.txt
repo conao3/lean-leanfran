@@ -45,3 +45,7 @@ union_array 201:11 out parameter 'out' of type 'shapes_geo_color *' may point in
 self_init 248:23 'p0' read in its own initializer
 enum_pair 253:11 out parameter 'out' of type 'shapes_geo_color *' may point into LF_ARRAY parameter 'hs' of element type 'shapes_geo_shade'; declare one of them restrict
 struct_pair 259:11 out parameter 'out' of type 'shapes_geo_point *' may point into LF_ARRAY parameter 'ss' of element type 'shapes_geo_shape'; declare one of them restrict
+character_constant 265:53 unsupported expression CharacterLiteral
+character_parameter 267:34 unsupported type 'char'
+characters 269:32 pointer parameter 's'
+is_empty 271:22 unsupported type 'lf_str'
