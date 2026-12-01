@@ -316,11 +316,62 @@ describe("stale blocks", () => {
       edit(join(dir, "src/arith.ts"), "xs.foldl (· + ·) 0", "xs.foldl (· + ·) 1")
       const r = nodeEval(dir, 'await import("./src/arith.ts")')
       expect(r.status).not.toBe(0)
-      expect(r.stderr).toContain('LeanBlockStale: the Lean block "arith" is stale')
+      expect(r.stderr).toContain(
+        "LeanBlockStale: leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'\n",
+      )
       const s = leanTs(["status", "--dir", dir], ROOT, { PATH: NODE_ONLY })
       expect(s.stdout).toBe("src/arith.ts:arith: stale\n")
       expect(s.status).toBe(1)
       expect(leanTs(["status", "--dir", app], ROOT, { PATH: NODE_ONLY }).status).toBe(0)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "lean() names the generated module that its module does not import",
+    () => {
+      const dir = copyProject(app, "not-imported")
+      writeFileSync(
+        join(dir, "src/arith.ts"),
+        readFileSync(join(dir, "src/arith.ts"), "utf8").replaceAll(
+          /^(?:im|ex)port .*_lean.*$/gmu,
+          "",
+        ),
+      )
+      const r = nodeEval(dir, 'await import("./src/arith.ts")')
+      expect(r.status).not.toBe(0)
+      expect(r.stderr).toContain(
+        'LeanBlockStale: leanfran: the Lean block src/arith.ts:arith has a generated module that is not imported; import "./_lean/arith.ts"\n',
+      )
+      rmSync(join(dir, "src/_lean/arith.ts"))
+      rmSync(join(dir, "src/_lean/arith__arith.ts"))
+      expect(nodeEval(dir, 'await import("./src/arith.ts")').stderr).toContain(
+        "LeanBlockStale: leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'\n",
+      )
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "checkModel reads the block of a spec whose lean() did not run",
+    () => {
+      const dir = copyProject(app, "stale-spec")
+      writeFileSync(
+        join(dir, "src/check.ts"),
+        'import { checkModel, model } from "leanfran/verify"\nimport * as spec from "./_lean/arith.ts"\nfunction sum(xs: readonly bigint[]): bigint {\n  return xs.reduce((a, b) => a + b, 0n)\n}\nmodel(sum, { refines: spec.sum })\nawait checkModel(sum, { range: { min: 0n, max: 9n } }).then(\n  () => console.log("passed"),\n  (e: unknown) => console.log(String(e)),\n)\n',
+      )
+      const check = (env: NodeJS.ProcessEnv = {}): string =>
+        run(process.execPath, ["src/check.ts"], dir, env).stdout
+      expect(check()).toBe("passed\n")
+      edit(join(dir, "src/arith.ts"), "xs.foldl (· + ·) 0", "xs.foldl (· + ·) 100")
+      expect(check()).toBe(
+        "LeanBlockStale: leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'\n",
+      )
+      expect(check({ LEANFRAN_AUTO_SYNC: "1", LEANFRAN_CLI })).toBe(
+        "LeanBlockStale: leanfran: the generated module of the Lean block src/arith.ts:arith takes effect when the program starts again\n",
+      )
+      expect(check()).toContain("src/check.ts:sum [refines]: mismatch (seed 1, run 0)")
+      expect(check()).toContain("\n  input: xs=[]\n  expected: 100n, got: 0n\n")
     },
     TIMEOUT,
   )
@@ -336,7 +387,7 @@ describe("stale blocks", () => {
         PATH: [dirname(LEANFRAN_CLI), process.env["PATH"]].join(delimiter),
         LEANFRAN_AUTO_SYNC: "1",
       })
-      expect(first.stderr).toContain('leanfran: regenerated the Lean block "arith"')
+      expect(first.stderr).toContain("leanfran: regenerated the Lean block src/arith.ts:arith of ")
       expect(first.stdout).toBe("1\n")
       expect(first.status).toBe(0)
       const second = nodeEval(dir, code)
@@ -364,7 +415,9 @@ describe("stale blocks", () => {
       edit(join(dir, "src/schemas.ts"), "schema(1)", "schema(2)")
       expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/priced.ts:priced: stale")
       const stale = nodeEval(dir, 'await import("./src/priced.ts")')
-      expect(stale.stderr).toContain('LeanBlockStale: the Lean block "priced" is stale')
+      expect(stale.stderr).toContain(
+        "LeanBlockStale: leanfran: the Lean block src/priced.ts:priced is out of date; run 'leanfran --lang typescript sync'\n",
+      )
       edit(join(dir, "src/schemas.ts"), "schema(2)", "schema(1)")
       edit(join(dir, "src/priced.ts"), 'tagKey: "kind"', 'tagKey: "type"')
       expect(leanTs(["status", "--dir", dir]).stdout).toContain("src/priced.ts:priced: stale")

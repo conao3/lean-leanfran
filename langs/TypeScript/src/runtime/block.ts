@@ -15,6 +15,7 @@ export interface BlockRegistry {
   readonly brand: "leanfran.blocks"
   readonly blocks: Map<string, BlockEntry[]>
   readonly models: Map<string, unknown>
+  readonly current: Set<string>
   recording: RecordedBlock[] | null
 }
 
@@ -31,6 +32,7 @@ export function blockRegistry(): BlockRegistry {
     brand: "leanfran.blocks",
     blocks: new Map(),
     models: new Map(),
+    current: new Set(),
     recording: null,
   }
   Reflect.set(globalThis, KEY, created)
@@ -52,6 +54,25 @@ export function leanName<F extends object>(fn: F, name: string): F {
 export function leanNameOf(fn: unknown): string | undefined {
   const n: unknown = typeof fn === "function" ? Reflect.get(fn, "__leanName") : undefined
   return typeof n === "string" ? n : undefined
+}
+
+const SPEC: unique symbol = Symbol.for("leanfran.spec")
+
+/** `spec` is the function of the Lean body of `fn`, whose generated code calls a proved TypeScript function. */
+export function leanSpec<F extends object>(fn: F, spec: F): F {
+  Object.defineProperty(fn, SPEC, { value: spec })
+  return fn
+}
+
+type AnyFunction = (...args: never[]) => unknown
+
+function isFunction(x: unknown): x is AnyFunction {
+  return typeof x === "function"
+}
+
+export function leanSpecOf(fn: AnyFunction): AnyFunction {
+  const spec: unknown = Reflect.get(fn, SPEC)
+  return isFunction(spec) ? spec : fn
 }
 
 export type Numbers<T> = T extends bigint

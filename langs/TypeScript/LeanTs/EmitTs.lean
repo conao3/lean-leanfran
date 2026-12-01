@@ -170,6 +170,9 @@ def substDecl (s : Std.HashMap Name Name) : Decl → Decl
   | .fdecl f xs ty b info => if s.isEmpty then .fdecl f xs ty b info else .fdecl f xs ty (substBody s b) info
   | d => d
 
+/-- Name of the copy of `c` that keeps the Lean bodies of the functions that `csimpToTs` replaces. -/
+def specName (c : Name) : Name := c.str "_leanfran_spec"
+
 /-- Escape a Lean string literal into a JS double-quoted string,
     mirroring `EmitC.quoteString` (\n \r \t \\ \" and control chars). -/
 def quoteString (s : String) : String := Id.run do
@@ -1147,6 +1150,33 @@ partial def collectTransitive (env : Environment) (roots : Array Name) (subst : 
     | none   => pure ()
   return decls
 
+/-- The declarations of `decls` that reach a key of `subst`, the keys included. -/
+def reachesSubst (decls : Array Decl) (subst : Std.HashMap Name Name) : Std.HashSet Name := Id.run do
+  let mut callers : Std.HashMap Name (Array Name) := {}
+  for d in decls do
+    if let .fdecl (f := f) (body := b) .. := d then
+      for c in collectBodyDeps b #[] do callers := callers.alter c fun old => some ((old.getD #[]).push f)
+  let mut reached : Std.HashSet Name := {}
+  let mut stack := decls.filterMap fun d => if subst.contains d.name then some d.name else none
+  repeat
+    match stack.back? with
+    | none => break
+    | some n =>
+      stack := stack.pop
+      if reached.contains n then continue
+      reached := reached.insert n
+      stack := stack ++ callers.getD n #[]
+  return reached
+
+/-- The copies, under `specName`, of the declarations that reach a key of `subst`: they call each
+    other and no replacement. -/
+def specDecls (decls : Array Decl) (reached : Std.HashSet Name) : Array Decl :=
+  let rename := reached.fold (fun m n => m.insert n (specName n)) {}
+  decls.filterMap fun
+    | .fdecl f xs ty b info =>
+      if reached.contains f then some (.fdecl (specName f) xs ty (substBody rename b) info) else none
+    | .extern .. => none
+
 /-! ## Program entry (analogue of EmitC `emitMainFnIfNeeded` / `emitMainFn`)
 
 A runnable program defines `main`. We mirror EmitC's decisions: branch on IR
@@ -1240,19 +1270,30 @@ structure Rendered where
   externs : Array String
   tsExterns : Array Decl := #[]
   subst : Std.HashMap Name Name := {}
+  /-- The functions that have a copy under `specName`. -/
+  specs : Std.HashSet Name := {}
 
 /-- Render the functions reachable from `roots` (and, for a program, from `main`
-    and its module's init decls) as a module body. The roots are exported when `exportRoots`. Fails
+    and its module's init decls) as a module body. The roots are exported when `exportRoots`. The roots
+    of `specOnly` are called through their copies under `specName`, if they have one; exported roots have no copies. Fails
     with every unresolved name: an extern with no C symbol and no arm, or a call
     to a function with neither IR nor a runtime function. -/
-def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) (exportRoots : Bool := true) :
-    Except String Rendered := Id.run do
+def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) (exportRoots : Bool := true)
+    (specOnly : Array Name := #[]) : Except String Rendered := Id.run do
   let (initRoots, initGlobals, initNames) := match main? with
     | some m => collectInitDecls env m
     | none => (#[], {}, #[])
   let subst := csimpToTs env
+  let leanRoots := roots
   let roots := roots.map fun r => subst.getD r r
-  let decls := collectTransitive env (roots ++ main?.toArray ++ initRoots) subst
+  let replaced := collectTransitive env (roots ++ main?.toArray ++ initRoots) subst
+  -- The compiler already replaced the calls of the definitions it compiled here (the deciders).
+  let original := if subst.isEmpty || exportRoots then #[]
+    else collectTransitive env leanRoots (subst.fold (fun m n target => m.insert target n) {})
+  let specs := reachesSubst original subst
+  let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
+  let decls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
+    specDecls original specs
   let mut tsExterns : Array Decl := #[]
   let mut errors : Array String := #[]
   for r in roots ++ main?.toArray do
@@ -1301,11 +1342,13 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   if !errors.isEmpty then
     return .error ("unresolved names:\n" ++ "\n".intercalate (errors.toList.map ("  " ++ ·)))
   -- Keep the pieces reachable from the roots, the program entry and init chain.
-  let rootRefs : Std.HashSet String := roots.foldl (fun s r => s.insert (funRef r)) {}
+  let called := leanRoots.filter fun r => !(specOnly.contains r && specs.contains r)
+  let rootRefs : Std.HashSet String := called.foldl (fun s r => s.insert (funRef (subst.getD r r))) {}
   let exported : Std.HashSet String := if exportRoots then rootRefs else {}
+  let specRoots := leanRoots.filter specs.contains |>.map (funRef ∘ specName)
   let byName : Std.HashMap String Piece := pieces.foldl (fun m p => m.insert p.name p) {}
   let mut live : Std.HashSet String := {}
-  let mut stack : Array String := rootRefs.toArray ++ entry.foldl (fun a p => a ++ p.refs.toArray) #[]
+  let mut stack : Array String := rootRefs.toArray ++ specRoots ++ entry.foldl (fun a p => a ++ p.refs.toArray) #[]
   repeat
     match stack.back? with
     | none => break
@@ -1321,9 +1364,9 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   for p in entry do
     body := body ++ p.src
   let externs := (required.fold (fun s x => s.insert x) st.syms).toArray.qsort (· < ·)
-  let functions := decls.filterMap fun d =>
+  let functions := replaced.filterMap fun d =>
     if d matches .extern .. || initGlobals.contains d.name then none
     else #[funRef d.name, tcRef d.name].find? live.contains |>.map (d.name, ·)
-  return .ok { body, functions, externs, tsExterns, subst }
+  return .ok { body, functions, externs, tsExterns, subst, specs }
 
 end LeanTs

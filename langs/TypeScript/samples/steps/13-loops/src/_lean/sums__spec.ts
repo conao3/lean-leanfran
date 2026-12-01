@@ -24,6 +24,11 @@ function l_LeanTsEmbed_sums_spec_nonneg(x_1: Obj, x_2: Obj): number {
   return L.lean_unbox(L.lean_trampoline(l_LeanTsEmbed_sums_spec_nonneg__tc(x_1, x_2)))
 }
 
+function l_LeanTsEmbed_sums_spec_square__leanfran_spec(x_1: Obj): Obj {
+  const x_2: Obj = L.lean_nat_mul(x_1, x_1)
+  return x_2
+}
+
 
 const $d0: L.TypeDesc<bigint> = L.natDesc
 const $d1: L.TypeDesc<bigint[]> = L.listDesc(L.intDesc)
@@ -39,6 +44,7 @@ export function square(n: bigint | number): bigint {
   return L.toTs($d0, l_LeanTsCsimp_sums_sumOdd(L.toLean($d0, n, "n")))
 }
 L.leanName(square, "LeanTsEmbed.sums.spec.square")
+L.leanSpec(square, (n: bigint | number): bigint => L.toTs($d0, l_LeanTsEmbed_sums_spec_square__leanfran_spec(L.toLean($d0, n, "n"))))
 
 /** Lean `LeanTsEmbed.sums.spec.nonneg : List Int → Int → Bool`. */
 export function nonneg(xs: readonly (bigint | number)[], r: bigint | number): boolean {
