@@ -132,6 +132,12 @@ final class Check
         ) {
             return [];
         }
+        $trait = "{$model->block->name}\\Functions";
+        $method = trait_exists($trait) ? Wrappers::of($model->block, $trait)[$model->refines] ?? null : null;
+        $types = array_values(array_map($this->wrapped(...), $definition->parameters));
+        if ($method === null || !Wrappers::matches($method, $types, $this->wrapped($definition->result))) {
+            return [];
+        }
         $private = $model->node instanceof Stmt\ClassMethod && !$model->node->isPublic();
         if ($private && $model->class !== $model->block->name) {
             return [];
@@ -169,6 +175,18 @@ final class Check
             [...$type->args, ...$this->objects->fields($type)],
             fn(Type $inner): bool => $this->convertible($inner, $seen),
         );
+    }
+
+    /** Renders a type as the PHPDoc of the generated PHP, where an integer is `int|\GMP`. */
+    private function wrapped(Type $type): string
+    {
+        return match ($type->kind) {
+            'int' => 'int|\GMP',
+            'option' => $this->wrapped($type->at(0)) . '|null',
+            'list' => 'list<' . $this->wrapped($type->at(0)) . '>',
+            'pair' => 'array{0: ' . $this->wrapped($type->at(0)) . ', 1: ' . $this->wrapped($type->at(1)) . '}',
+            default => $this->signature($type),
+        };
     }
 
     private function signature(Type $type): string

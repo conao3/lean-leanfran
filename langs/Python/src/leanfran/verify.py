@@ -156,8 +156,9 @@ class _Raised(Exception):
 
 
 def _call(label, f, *args):
+    """Calls the function or the specification; a generated specification runs its Lean body."""
     try:
-        return f(*args)
+        return getattr(f, "__lean_spec__", f)(*args)
     except Exception as e:
         raise _Raised(label, e) from e
 

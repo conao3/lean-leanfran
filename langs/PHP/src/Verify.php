@@ -19,6 +19,7 @@ use Conao3\Leanfran\Verify\Property;
 use Conao3\Leanfran\Verify\PropertyFailure;
 use Conao3\Leanfran\Verify\Signature;
 use Conao3\Leanfran\Verify\Type;
+use Conao3\Leanfran\Verify\Wrappers;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
@@ -245,20 +246,13 @@ final class Verify
         if ($facade->getFileName() !== "$project->root/$block->output/Functions.php") {
             throw new RuntimeException("$trait: expected the generated trait from $block->output/Functions.php");
         }
-        $prefix = "Lean `$block->module.";
         $internal = "$block->name\\Internal\\Lean" . basename($block->output);
         $oracles = [];
-        foreach ($facade->getMethods() as $method) {
-            $doc = $method->getDocComment();
-            if (
-                $doc !== false
-                && preg_match('~^\h*(?:/\*\*|\*) ' . preg_quote($prefix, '~') . '(.+?) : ~m', $doc, $match) === 1
-            ) {
-                $spec = "spec_{$method->name}";
-                $oracles[$match[1]] = method_exists($internal, $spec)
-                    ? new ReflectionMethod($internal, $spec)->getClosure()
-                    : $method->getClosure();
-            }
+        foreach (Wrappers::of($block, $trait) as $name => $method) {
+            $spec = "spec_{$method->name}";
+            $oracles[$name] = method_exists($internal, $spec)
+                ? new ReflectionMethod($internal, $spec)->getClosure()
+                : $method->getClosure();
         }
         return $oracles;
     }

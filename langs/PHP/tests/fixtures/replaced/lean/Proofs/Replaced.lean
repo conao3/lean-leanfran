@@ -93,6 +93,12 @@ theorem Impl.other.proof.refines : Impl.other.obligation.refines := by
 
 theorem Impl.of_int.proof.refines : Impl.of_int.obligation.refines := fun _ => rfl
 
+theorem Impl.some_positive.proof.refines : Impl.some_positive.obligation.refines := fun _ => rfl
+
+theorem Impl.of_option.proof.refines : Impl.of_option.obligation.refines := by
+  intro n
+  cases n <;> rfl
+
 theorem Impl.boxed.proof.refines : Impl.boxed.obligation.refines := fun _ => rfl
 
 theorem Lost.lost.proof.refines : Lost.lost.obligation.refines := by

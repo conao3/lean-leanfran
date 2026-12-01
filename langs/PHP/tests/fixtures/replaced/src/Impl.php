@@ -20,6 +20,18 @@ final class Impl
         return $n;
     }
 
+    #[Model(refines: 'nested', spec: Spec::class)]
+    public static function of_option(?int $n): ?int
+    {
+        return $n;
+    }
+
+    #[Model(refines: 'positiveOr', spec: Spec::class)]
+    public static function some_positive(int $n): ?int
+    {
+        return max($n, 1);
+    }
+
     #[Model(refines: 'boxed', spec: Spec::class)]
     public static function boxed(Box $box): int
     {

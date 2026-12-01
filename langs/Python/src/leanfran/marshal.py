@@ -7,6 +7,7 @@ the Lean type (ranges, invariants) while they are converted; values coming back 
 """
 
 import enum
+import importlib
 import json
 from typing import Annotated, Any, ClassVar
 
@@ -296,6 +297,30 @@ class NamedD(Desc):
             infos = [m for m in meta if isinstance(m, SubtypeInfo)]
             self._info = infos[0] if infos else t.__lean__
         return self._info
+
+    def key(self):
+        return (NamedD, id(self.info()))
+
+    def to_lean(self, v):
+        return self.info().to_lean(v)
+
+    def to_py(self, x):
+        return self.info().to_py(x)
+
+
+class ModelD(Desc):
+    """A user's pydantic model, found when a value crosses: a replaced specification may be called while
+    the module of the model is imported."""
+
+    def __init__(self, module, qualname):
+        self.module = module
+        self.qualname = qualname
+
+    def info(self):
+        cls = importlib.import_module(self.module)
+        for name in self.qualname.split("."):
+            cls = getattr(cls, name)
+        return cls.__lean__
 
     def key(self):
         return (NamedD, id(self.info()))
@@ -976,7 +1001,7 @@ def register_inductive(base, pairs):
 # Module assembly
 
 
-def attach(g, path, fn, lean_name=None, lean=None, params=None, result=None, local=None):
+def attach(g, path, fn, lean_name=None, lean=None, params=None, result=None, local=None, spec=None):
     fn.__name__ = path[-1]
     fn.__qualname__ = ".".join(path)
     fn.__lean_name__ = lean_name
@@ -993,6 +1018,10 @@ def attach(g, path, fn, lean_name=None, lean=None, params=None, result=None, loc
         local.params = params
         local.result = result
         fn.local = local
+    if spec is not None:
+        spec.__name__ = path[-1]
+        spec.__qualname__ = ".".join([*path, "spec"])
+    fn.spec = fn.__lean_spec__ = spec or fn
     if len(path) == 1:
         g[path[0]] = fn
         return

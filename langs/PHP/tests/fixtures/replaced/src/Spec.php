@@ -15,6 +15,8 @@ use Conao3\Leanfran\Model;
     @[noinline] def named (n : Int) : Int := if n = 9 then 9 else n
     @[noinline] def lost (n : Int) : Int := if n = 5 then 5 else n
     @[noinline] def ofOption (n : Option Int) : Int := n.getD 3
+    @[noinline] def nested (n : Option (Option Int)) : Option Int := n.getD none
+    @[noinline] def positiveOr (n : Int) : Int := max n 1
     @[noinline] def boxed (b : LeanPhpModels.App.Box) : Int := b.value
     @[noinline] def firsts (xs : List Int) : List Int := xs.take 1
     @[noinline] def positive (n : Int) : Bool := decide (n > 0)
@@ -30,6 +32,8 @@ use Conao3\Leanfran\Model;
     def namedTwice (n : Int) : Int := named (named n)
     def lostTwice (n : Int) : Int := lost (lost n)
     def ofOptionTwice (n : Option Int) : Int := ofOption n + ofOption none
+    def nestedTwice (n : Int) : Option Int × Option Int := (nested (some (some n)), nested none)
+    def positiveOrTwice (n : Int) : Int := positiveOr (positiveOr n)
     def boxedTwice (n : Int) : Int := boxed ⟨n⟩ + boxed ⟨n⟩
     def smallValue (s : Small) : Int := s.value
     def allPositive (ns : List Int) : Bool := ns.all positive

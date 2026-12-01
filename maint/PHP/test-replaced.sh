@@ -28,7 +28,16 @@ diff -u <(values expected.txt) before.txt
 diff -u before.txt <(php main.php)
 "$compiler" --lang php status | (! grep -v ': proved$')
 phpstan analyse --configuration="$config" --level=max --no-progress --memory-limit=512M --autoload-file=vendor/autoload.php \
-    src/Calc.php src/Calc/*.php src/Spec.php src/Spec/*.php src/Impl.php src/Lost.php src/functions.php
+    src/Calc.php src/Calc/*.php src/Spec.php src/Spec/*.php src/Lost.php src/functions.php
+
+
+# A proved function has no replacement if Lean coerces its values to other types, or a constructor can reject them.
+php -r '$lock = json_decode(file_get_contents("leanfran.lock"));
+    foreach ($lock->languages->php->functions as $name => $function) {
+        if (($function->csimp ?? []) === []) {
+            echo $function->id ?? $name, "\n";
+        }
+    }' | diff -u <(printf 'App\\Impl\\%s\n' boxed of_int of_option some_positive) -
 
 trace() {
     for name in Calc Spec Impl Lost functions; do
@@ -92,6 +101,7 @@ App\Spec: stale
 App\Calc\double_sum [refines]: stale
 App\Calc\sum_to [refines]: stale
 App\Impl\of_int [refines]: stale
+App\Impl\of_option [refines]: stale
 App\Impl\other [refines]: stale
 App\Lost\lost [refines]: stale
 App\Spec\cap_private [refines]: stale

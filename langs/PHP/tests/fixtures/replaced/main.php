@@ -72,6 +72,8 @@ show('Spec::namedTwice', 9);
 show('Spec::lostTwice', 5);
 show('Spec::ofOptionTwice', 1);
 show('Spec::ofOptionTwice', null);
+show('Spec::nestedTwice', 1);
+show('Spec::positiveOrTwice', 0);
 show('Spec::boxedTwice', 7);
 show('Spec::boxedTwice', 101);
 show('Spec::firsts', [3, 4]);
