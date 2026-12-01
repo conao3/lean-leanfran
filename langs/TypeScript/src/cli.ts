@@ -423,8 +423,7 @@ function report(e: unknown): void {
     const place = located[1] ?? ""
     const file = place.startsWith("/") ? posixRelative(process.cwd(), place) : place
     log(`${file}: error: ${located[2] ?? ""}`)
-  }
-  else message(text)
+  } else message(text)
 }
 
 const COMPILER_COMMANDS = ["sync", "check", "status", "generate"]

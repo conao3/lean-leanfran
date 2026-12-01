@@ -1048,6 +1048,27 @@ mod tests {
       let b1 ← corecmpOrdInst.partialOrdInst.ge a b";
 
     #[test]
+    fn parts_of_the_output_of_aeneas() {
+        let text = "import A\nnamespace app\n\n/-- [app::a] -/\ndef a := 1\n\nmutual\n\n/-- [app::b] -/\ndef b := c\n\n/-- [app::c] -/\ndef c := b\n\nend\n\n/-- [app::d] -/\ndef d := 1\n\nend app\n";
+        let (header, parts, tail) = parts(text);
+        assert_eq!(header, "import A\nnamespace app\n\n");
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0], "/-- [app::a] -/\ndef a := 1\n\n");
+        assert!(parts[1].starts_with("mutual\n") && parts[1].ends_with("\nend\n\n"));
+        assert_eq!(tail, "end app\n");
+        assert_eq!(format!("{header}{}{tail}", parts.concat()), text);
+    }
+
+    #[test]
+    fn positions_of_the_errors_of_rustc() {
+        let text = "error[E0277]: cannot add `&str` to `u32`\n  --> src/calc.rs:24:7\n   |\nerror: aborting\n";
+        assert_eq!(
+            located_errors(text, |file| format!("app/{file}")),
+            "app/src/calc.rs:24:7: error: cannot add `&str` to `u32` [E0277]\n   |\nerror: aborting"
+        );
+    }
+
+    #[test]
     fn binders_of_a_generic_definition() {
         let b = decl_binders(MAX_OF);
         assert_eq!(

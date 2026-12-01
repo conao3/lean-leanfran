@@ -90,7 +90,7 @@ sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "requires=no
     "$scratch/states.c" >"$source"
 run 1 check
 expect_state clamp refines unextracted
-grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: could not elaborate the translated definition or its obligations' \
+grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: Lean rejects the translation: ' \
     "$scratch/err"
 expect_state missing_case refines missing
 sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "spec=missing"/' \

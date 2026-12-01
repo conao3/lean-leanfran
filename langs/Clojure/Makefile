@@ -38,6 +38,7 @@ test: build
 check-verify: build
 	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran clojure
 	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran clojure
 	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran clojure
 

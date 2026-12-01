@@ -299,9 +299,7 @@ function specHash(pkg: Package, m: ModelCall): string {
   const refs = [m.refines, m.requires, ...m.ensures.map(([, r]) => r)].filter(
     (r) => r !== undefined,
   )
-  const keys = [
-    ...new Set(refs.flatMap((r) => blockOf(pkg, r.outFile)?.key ?? [])),
-  ].toSorted()
+  const keys = [...new Set(refs.flatMap((r) => blockOf(pkg, r.outFile)?.key ?? []))].toSorted()
   return createHash("sha256")
     .update(JSON.stringify({ fn: m.hash, blocks: keys }))
     .digest("hex")
@@ -729,15 +727,13 @@ export function scanFunctions(
 ): { readonly functions: readonly ScannedFunction[] } | { readonly error: SourceError } {
   try {
     const out = readSources(pkg).flatMap((src) =>
-      src.models.map(
-        (m): ScannedFunction => ({
-          id: qualified(m),
-          labels: labelsOf(pkg, src, m),
-          hash: specHash(pkg, m),
-          origin: originOf(pkg.root, src, m.fnNode.start),
-          data: {},
-        }),
-      ),
+      src.models.map((m): ScannedFunction => ({
+        id: qualified(m),
+        labels: labelsOf(pkg, src, m),
+        hash: specHash(pkg, m),
+        origin: originOf(pkg.root, src, m.fnNode.start),
+        data: {},
+      })),
     )
     return { functions: out }
   } catch (e) {
@@ -765,7 +761,10 @@ function calls(node: unknown, names: ReadonlySet<string>, out: Set<string>): voi
 }
 
 /** What `graph` reaches from `start`, with `start`, the targets of an edge before its source. */
-function reached(graph: ReadonlyMap<string, readonly string[]>, start: readonly string[]): string[] {
+function reached(
+  graph: ReadonlyMap<string, readonly string[]>,
+  start: readonly string[],
+): string[] {
   const out = new Set<string>()
   const seen = new Set<string>()
   const visit = (n: string): void => {
@@ -867,7 +866,9 @@ function translateSource(
       model: error === undefined ? `${parts.join(".")}.${m.fn}` : "",
       dependencies: error === undefined ? (dependencies.get(m.fn) ?? []).map(id) : [],
     }
-    return error === undefined ? { ...base, csimp: made.get(m.fn)?.csimp ?? [] } : { ...base, error }
+    return error === undefined
+      ? { ...base, csimp: made.get(m.fn)?.csimp ?? [] }
+      : { ...base, error }
   })
   const defined = reached(
     dependencies,

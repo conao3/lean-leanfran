@@ -161,7 +161,7 @@ def translate_module(root, module, ss):
     def attempt(s, action):
         try:
             return action()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             errors[s.qualname] = located(root, s, e)
             return None
 
