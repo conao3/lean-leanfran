@@ -361,6 +361,14 @@ impl Builder {
         &self,
         mut visit: impl FnMut(&str, &syn::File) -> Result<(), Error>,
     ) -> Result<Vec<PathBuf>, Error> {
+        self.visit_source_files(|rel, _, ast| visit(rel, ast))
+    }
+
+    /// Visits `src/**/*.rs`: the path from the crate, the text and the syntax of each file.
+    pub fn visit_source_files(
+        &self,
+        mut visit: impl FnMut(&str, &str, &syn::File) -> Result<(), Error>,
+    ) -> Result<Vec<PathBuf>, Error> {
         let mut files = Vec::new();
         collect_rs(&self.manifest_dir.join("src"), &mut files)?;
         files.sort();
@@ -376,7 +384,7 @@ impl Builder {
                     at.column + 1
                 ))
             })?;
-            visit(&rel, &ast)?;
+            visit(&rel, &text, &ast)?;
         }
         Ok(files)
     }
