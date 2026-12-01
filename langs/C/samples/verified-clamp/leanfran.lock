@@ -13,7 +13,7 @@
         {
           "name": "clamp",
           "source": "src/clamp.c",
-          "hash": "88fa5bc8f3f204646c183694240a9ba1d582c56c7c58c6695e497f8f5dc22d81"
+          "hash": "58ff63d5c41b28244985951561f89d930377c7119ed31d4d8bd779b914902937"
         }
       ],
       "theorems": [],

@@ -251,6 +251,28 @@ expect_model 'div.safe_div [refines]' proved
 cp "$scratch/compile_commands.json" "$db"
 run 0 check --require proved
 
+only_stale() {
+    local prefix=$1
+    run 1 status
+    if ! grep -Eq "^$prefix\..*: stale$" "$scratch/out" ||
+        grep -E "^$prefix\.[a-z_]+ \[" "$scratch/out" | grep -v ': stale$' ||
+        grep -E '\[refines\]: stale$' "$scratch/out" | grep -Ev "^$prefix\."; then
+        echo "expected exactly the functions of $prefix to be stale" >&2
+        exit 1
+    fi
+}
+cp "$app/src/models.h" "$scratch/models.h"
+sed 's/le=1000"/le=999"/' "$scratch/models.h" >"$app/src/models.h"
+only_stale shop
+sed 's/^def sumSpec.*/& -- edited/' "$scratch/models.h" >"$app/src/models.h"
+only_stale shop
+cp "$scratch/models.h" "$app/src/models.h"
+cp "$app/src/grade.c" "$scratch/grade.c"
+sed 's/^def levelOf.*/& -- edited/' "$scratch/grade.c" >"$app/src/grade.c"
+only_stale grade
+cp "$scratch/grade.c" "$app/src/grade.c"
+run 0 status
+
 cp "$app/src/shop.c" "$scratch/shop.c"
 cp "$app/leanfran.lock" "$scratch/records.lock"
 cp "$app/leanfran/shop.h" "$scratch/shop.h"

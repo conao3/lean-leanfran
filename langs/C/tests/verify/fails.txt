@@ -1,0 +1,42 @@
+fails.refines_wrong [refines]: mismatch (seed 1, run 4)
+  input: x=102
+  expected: 103, got: 102
+fails.ensures_wrong [small]: below does not hold (seed 1, run 4)
+  input: x=1000
+  result: 1001
+fails.both_wrong [refines]: mismatch (seed 1, run 7)
+  input: x=101
+  expected: 102, got: 101
+fails.overflow [refines]: mismatch (seed 1, run 5)
+  input: x=1073741824
+  expected: -2147483648, got: failed: fails.c: runtime error: signed integer overflow: 1073741824 * 2 cannot be represented in type 'int'
+fails.divide [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: 0, got: failed: fails.c: runtime error: division by zero
+fails.aborts [refines]: mismatch (seed 1, run 7)
+  input: x=101
+  expected: 202, got: failed: SIGABRT
+fails.complains [small]: below does not hold (seed 1, run 7)
+  input: x=101
+  result: failed: SIGABRT: too big
+fails.exits [refines]: mismatch (seed 1, run 7)
+  input: x=101
+  expected: 101, got: failed: exit status 0
+fails.first_byte [refines]: mismatch (seed 1, run 7)
+  input: xs=[]
+  expected: 0, got: failed: AddressSanitizer: use-after-poison
+fails.next_int [refines]: mismatch (seed 1, run 0)
+  input: xs=[0, 0, 0]
+  expected: 0, got: failed: AddressSanitizer: heap-buffer-overflow
+fails.total [refines]: mismatch (seed 1, run 0)
+  input: xs=[51]
+  expected: 51, got: 50
+fails.half [refines]: mismatch (seed 1, run 5)
+  input: x=21
+  expected: 10.5, got: 0
+fails.capped [refines]: the spec failed (seed 1, run 7)
+  input: x=101
+  error: panic: too big
+fails.unfinished [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: panic: executed 'sorry'
