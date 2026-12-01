@@ -56,6 +56,24 @@ private def judgementLine (backend : Backend) (ctx : Context) (scan : Scan) (fun
   Diagnostics.remapLine ctx.root ctx.workspace backend.columnUnit scan.blocks scan.workspace
     s!"{o.file}:{o.line}:{column}: error: {o.detail}"
 
+private def proofPath (mod : String) : FilePath := "/".intercalate (mod.splitOn ".") ++ ".lean"
+
+/-- `modules` with each module after those that it imports. -/
+private def inOrder (imports : Std.HashMap String (Array String)) (modules : Array String) : Array String := Id.run do
+  let mut ordered : Array String := #[]
+  for _ in modules do
+    for mod in modules do
+      let ready := (imports[mod]?.getD #[]).all fun i => i == mod || !modules.contains i || ordered.contains i
+      if ready && !ordered.contains mod then ordered := ordered.push mod
+  return ordered
+
+/-- Whether the Lean text has the name, not as a part of a longer name. -/
+private def mentions (text name : String) : Bool :=
+  let isPart := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?'
+  let parts := ((text.replace "«" "").replace "»" "").splitOn name
+  (parts.zip (parts.drop 1)).any fun (before, after) =>
+    !before.toList.getLast?.any isPart && !after.toList.head?.any isPart
+
 structure Outcome where
   code : UInt32
   section? : Option LockSection
@@ -76,7 +94,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   for top in tops.toList.eraseDups ++ ["Proofs"] do
     removeModules ctx dir top kept
   for (mod, _, text) in proofs do
-    discard <| writeChanged (dir / FilePath.mk ("/".intercalate (mod.splitOn ".") ++ ".lean")) text
+    discard <| writeChanged (dir / proofPath mod) text
   let models ← Models.build backend ctx translation translation.modules
   let mut built := models.modules
   let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
@@ -149,6 +167,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     else ofOthers.any (fun (_, _, _, s) => s.contains mod) || (mixed && scan.require.isEmpty && seen.toList.any fun m =>
       !proofImports.contains m && !(m.splitOn ".").head?.any toolchainRoots.contains)
   let mut failedSources := #[]
+  let mut rejected : Array String := #[]
   for ((mod, _, text), (_, targets, foreign, seen)) in proofs.zip reach do
     if ofOthersOnly mod seen || (partialScope && foreign) then continue
     if !targets.isEmpty && !targets.any built.contains then
@@ -158,7 +177,9 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     if code != 0 then
       IO.eprint (proofOutput backend ctx output)
       failedSources := failedSources.push text
+      rejected := rejected.push mod
     else verified := verified.push mod
+  rejected := inOrder proofImports rejected
   let mut results : Std.HashMap (String × String) LockObligation := {}
   let mut replaced : Std.HashMap (String × String) (Array Csimp) := {}
   let refs := scan.functions.filter (!errors.contains ·.id) |>.flatMap fun f =>
@@ -172,9 +193,12 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       let specs := (csimp id label).map (·.spec)
       Json.mkObj <| [("model", toJson model), ("label", toJson label)] ++
         (if specs.isEmpty then [] else [("specs", toJson specs)]))))
+    let files := rejected.map fun mod => s!"{mod}={dir / proofPath mod}"
     let args := #["env", ctx.app.toString, "--lang", ctx.lang, "obligations", "check", "--modules"] ++ verified ++
-      #["--obligations", request.toString]
+      #["--obligations", request.toString] ++ (if files.isEmpty then #[] else #["--rejected"] ++ files)
+    for mod in rejected do Workspace.removeArtifacts ctx (proofPath mod)
     let output ← IO.Process.output {cmd := ctx.lake, cwd := some ctx.workspace, args}
+    for mod in rejected do Workspace.removeArtifacts ctx (proofPath mod)
     unless output.exitCode == 0 do
       throw (.environment s!"leanfran --lang {ctx.lang} obligations check exited with {output.exitCode}" output.stderr)
     let checked ← match Json.parse output.stdout >>= (·.getArr?) with
@@ -195,8 +219,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       let o := if o.file.startsWith "Proofs/" then {o with file := "lean/" ++ o.file} else o
       let fn := (model.splitOn ".").getLast!
       let proof := s!"{fn}.proof.{o.label}"
-      let isFailed := o.status == .missing &&
-        failedSources.any fun s => ((s.replace "«" "").replace "»" "").contains proof
+      let isFailed := o.status == .missing && failedSources.any (mentions · proof)
       results := results.insert (id, o.label) (if isFailed then {o with status := .failed} else o)
   let mut entries := #[]
   let mut code : UInt32 := 0
