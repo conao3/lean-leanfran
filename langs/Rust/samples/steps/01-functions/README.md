@@ -19,9 +19,9 @@ leanfran::lean! {
 | `isEven (n : UInt64) : Bool` | `basics::is_even(n: u64) -> bool` |
 | `greet (name : String) : String` | `basics::greet(name: impl AsRef<str>) -> String` |
 
-Names become snake_case. The build script ([`build.rs`](build.rs)) runs Lean when
-`.leanfran/rust/cache/` has no module for the block, and writes the module there; commit the cache
-(and `lean/LeanRustGen/`), and the crate builds without Lean.
+Names become snake_case. `leanfran --lang rust sync` checks the block with Lean and
+writes its module to `.leanfran/rust/cache/`, and the build script ([`build.rs`](build.rs)) copies
+it; commit `.leanfran/rust/cache/` and `leanfran.manifest.json`, and the crate builds without Lean.
 
 ```
 make test

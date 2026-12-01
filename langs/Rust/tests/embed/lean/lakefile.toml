@@ -1,6 +1,0 @@
-name = "leanfran_embed_test"
-defaultTargets = ["LeanRustGen"]
-
-[[lean_lib]]
-name = "LeanRustGen"
-globs = ["LeanRustGen.+"]

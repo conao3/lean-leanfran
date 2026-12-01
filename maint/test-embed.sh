@@ -444,31 +444,20 @@ line err "leanfran: no leanfran.toml or fake in $(cd "$work/none" && pwd -P) or 
 expect 254 --lang fake-byte status --dir fake/scan.json
 line err 'leanfran: not a directory: fake/scan.json'
 
-mkdir -p "$work/all/inner/fake" "$work/all/bin"
+mkdir -p "$work/all/inner/fake"
 cp -R fake lean "$work/all/"
 cd "$work/all"
-cat >bin/cargo <<'SH'
-#!/bin/sh
-[ "$*" = "leanfran --version" ] && exit 0
-echo "cargo $* in $(pwd -P) with ${LEANFRAN_CLI##*/}" >&2
-exit "${FAKE_CARGO_STATUS:-0}"
-SH
-chmod +x bin/cargo
-export PATH="$PWD/bin:$PATH"
 write_scan a1 '' '' "$double"
-printf '[embed.fake-utf16]\n\n[embed.rust]\n\n[embed.fake-byte]\n' >leanfran.toml
+printf '[embed.fake-utf16]\n\n[embed.fake-byte]\n' >leanfran.toml
 (cd inner && expect 1 status)
 contains out 'alpha: stale'
-line err "cargo leanfran status in $(pwd -P) with leanfran-embed-test"
 (cd inner/fake && expect 0 sync)
-lacks err 'cargo'
 for lang in fake-utf16 fake-byte; do
     test -d ".leanfran/$lang/workspace" || fail "sync without --lang left out $lang"
     grep -Fq "\"$lang\": {" leanfran.manifest.json || fail "the manifest has no section for $lang"
 done
 test ! -e inner/.leanfran || fail 'sync without --lang ran in the directory of --dir'
 expect 0 check --verbose --require proved
-line err "cargo leanfran check --require proved in $(pwd -P) with leanfran-embed-test"
 [[ $(grep -c '^fake.double \[refines\]: proved$' "$work/out") == 2 ]] || fail 'check without --lang did not check both languages'
 rust_section() { sed -n '/^    "rust": {$/,/^    }/p' "$1"; }
 rust_section "$root/langs/Rust/samples/steps/17-generics/leanfran.lock" >"$work/rust.json"
@@ -524,23 +513,15 @@ expect 0 status --dir inner
 [[ $(grep -c '^fake.double \[refines\]: proved$' "$work/out") == 2 ]] || fail 'status without --lang did not read both languages'
 printf '\n[check]\nrequire = "proved"\n' >>leanfran.toml
 expect 0 check
-line err "cargo leanfran check --require proved in $(pwd -P) with leanfran-embed-test"
-for pair in '1 1' '252 252' '254 254' '255 255' '101 255'; do
-    FAKE_CARGO_STATUS=${pair% *} expect "${pair#* }" status
-    [[ $(grep -c '^fake.double \[refines\]: proved$' "$work/out") == 2 ]] || fail 'a failing language stopped the next one'
-done
-line err 'leanfran: cargo leanfran status exited with 101'
 printf '254\n' >fake/scan.exit
 printf 'src/alpha.fake:2:3: error: broken block\n' >fake/scan.err
-FAKE_CARGO_STATUS=1 expect 254 status
+expect 254 status
 [[ $(grep -c '^src/alpha.fake:2:3: error: broken block$' "$work/err") == 2 ]] || fail 'the second language did not run'
-line err "cargo leanfran status --require proved in $(pwd -P) with leanfran-embed-test"
 rm fake/scan.exit fake/scan.err
 cp "$work/leanfran.lock" leanfran.lock
-FAKE_CARGO_STATUS=0 expect 0 status --output json
+expect 0 status --output json
 row='{"blocks":[],"functions":[{"id":"fake.double","label":"refines","status":"proved"}],"theorems":[]}'
 [[ $(cat "$work/out") == "{\"fake-byte\":$row,\"fake-utf16\":$row}" ]] || fail "status --output json printed $(cat "$work/out")"
-line err "cargo leanfran status --require proved in $(pwd -P) with leanfran-embed-test"
 mv lean/Proofs/Double.lean lean/Proofs/Dou-ble.lean
 expect 254 status --output json
 [[ $(cat "$work/out") == '{}' ]] || fail "status --output json of failing languages printed $(cat "$work/out")"
@@ -553,7 +534,6 @@ expect 1 --lang fake-byte status --output json
 write_scan a1 '' '' ''
 expect 1 --lang fake-byte status --output json
 contains out '{"file":"gen/alpha.txt","name":"alpha","status":"missing"}'
-rm bin/cargo
 
 mkdir -p "$work/json/fake"
 (cd "$work/json" && touch leanfran.toml && cp "$work/all/fake/translate.json" fake/ && write_scan a1 '' '' "$double")
@@ -956,12 +936,6 @@ cached get
 expect 0 --lang fake-byte sync
 cached get
 
-mkdir "$work/rust"
-cd "$work/rust"
-printf '[embed.rust]\n' >leanfran.toml
-PATH="$work/rust" expect 255 status
-line err 'leanfran: could not run `cargo leanfran`; put cargo and cargo-leanfran on PATH'
-expect 0 sync
 cd "$work/two"
 
 tool=sha256sum

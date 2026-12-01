@@ -5,15 +5,28 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "892c2b1355956df757fb47904ccaab15f37e8036ea7febe9f819ed5217340105"
       },
+      "blocks": [
+        {
+          "name": "step_16_opaque::percent [opaque]",
+          "source": "src/lib.rs",
+          "hash": "e1f1ab0855de50c6affa2da831021ef30a745dfc7a72f944f31ee35da94090e7"
+        },
+        {
+          "name": "step_16_opaque::spec::bar",
+          "source": "src/lib.rs",
+          "hash": "f2c4eb478fd34ff46a024ec92e5c7ab8cea58029b9c0aff253cad2f04ff462ef"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::bar_width",
+          "id": "step_16_opaque::bar_width",
           "source": "src/lib.rs",
-          "hash": "sha256:9db20cb6caebebfd3dcd6f5ff05588d7428b233f73f1597a6a4ce4269d57b99a",
+          "hash": "sha256:168649ff607bb9a4813b52f28aed2b0550e90ff19b2fab099fef00909ec7886c",
           "model": "step_16_opaque.bar_width",
           "dependencies": [],
           "obligations": [
@@ -26,20 +39,20 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:9db20cb6caebebfd3dcd6f5ff05588d7428b233f73f1597a6a4ce4269d57b99a",
-                "rust": "crate::bar_width"
+                "rust": "step_16_opaque::bar_width"
               }
             ],
-            "proofs": "f5393cc7335c645b303c90baaed9cc06e7f58d3407bba91cd544125efbf98926",
             "specs": [
               {
                 "hash": "sha256:df78eeaece948743f0f970bf74cc565cc24b9ce9547362e3a6475baeda5ab8b3",
                 "label": "fits",
                 "spec": "bar.fits",
-                "spec_block": "crate::spec::bar",
+                "spec_block": "step_16_opaque::spec::bar",
                 "spec_hash": "sha256:5c4d78641cbbbaa71e3619f17f0122bbaec1ad6fab0385d15b58b4fbc3a522ed"
               }
             ]

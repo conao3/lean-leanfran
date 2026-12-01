@@ -32,8 +32,8 @@ below `Usize.max`: `xs.len() + 1` overflows on a slice of that length in the mod
 proptest, proved or not; `insert_sorted` draws sorted inputs from `strategy`.
 
 ```
-make test      # the tests, from the committed caches (no Lean)
-make verify    # cargo leanfran extract and check again (Charon, Aeneas, Mathlib)
+make test      # the tests, from the committed code (no Lean)
+make verify    # leanfran --lang rust check again (Charon, Aeneas, Mathlib)
 ```
 
-`cargo leanfran status` prints the states; `cargo doc` shows them on each function.
+`leanfran --lang rust status` prints the states.

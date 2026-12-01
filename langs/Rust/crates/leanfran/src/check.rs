@@ -99,13 +99,14 @@ pub fn spec_name((lean, module): (&'static str, &str)) -> &'static str {
         .unwrap_or(lean)
 }
 
-/// The identifier of the function `rest` in `cargo leanfran status`: `module` is the
-/// `module_path!()` of the module of its test.
-pub fn id(module: &str, rest: &str) -> String {
+/// The identifier of the function `rest` of the package `package` in `leanfran --lang rust status`:
+/// `module` is the `module_path!()` of the module of its test.
+pub fn id(package: &str, module: &str, rest: &str) -> String {
+    let package = package.replace('-', "_");
     let mut segments: Vec<&str> = module.split("::").collect();
     segments.pop();
     if let Some(first) = segments.first_mut() {
-        *first = "crate";
+        *first = &package;
     }
     segments.push(rest);
     segments.join("::")
@@ -422,7 +423,10 @@ mod tests {
 
     #[test]
     fn ids() {
-        assert_eq!(id("app::__leanfran_f", "f"), "crate::f");
-        assert_eq!(id("app::a::b::__leanfran_T_f", "T::f"), "crate::a::b::T::f");
+        assert_eq!(id("my-app", "my_app::__leanfran_f", "f"), "my_app::f");
+        assert_eq!(
+            id("app", "bin::a::b::__leanfran_T_f", "T::f"),
+            "app::a::b::T::f"
+        );
     }
 }

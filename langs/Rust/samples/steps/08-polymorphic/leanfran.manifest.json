@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "step_08_polymorphic::sorting",
+          "source": "src/lib.rs",
+          "hash": "78593b339f9ea7af693654e519a97e8233707d5e629e64346b4e9db56918b38b",
+          "files": [".leanfran/rust/cache/78593b339f9ea7af693654e519a97e8233707d5e629e64346b4e9db56918b38b.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

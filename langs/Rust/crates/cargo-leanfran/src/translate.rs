@@ -1,0 +1,948 @@
+//! `cargo leanfran translate`: the Lean modules of the models of the functions and of their
+//! obligations, from Charon and Aeneas.
+
+use crate::gen::{self, AeneasDecl, AeneasError, Binder, Spec};
+use crate::message;
+use crate::project::{Crate, Request, SpecPath, AENEAS_REV, CHARON_VERSION};
+use leanfran_build::model::{
+    instance_name, is_attr, normalize_type, parse_exported, path_string, type_text, Exported,
+    ModelFn, OpaqueFn, SourceError, SpecRef,
+};
+use leanfran_build::{module_path_string, Error, EXTRACTING};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn tool(var: &str, default: &str) -> PathBuf {
+    std::env::var_os(var)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(default))
+}
+
+fn output(cmd: &mut Command, what: &str) -> Result<(Output, String), Error> {
+    let out = cmd.output().map_err(|e| {
+        Error::environment(format!(
+            "could not run {what}: {e}; leanfran translates Rust functions with the Charon and the Aeneas of {AENEAS_REV}"
+        ))
+    })?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Ok((out, text))
+}
+
+fn hash(text: &str) -> String {
+    let d = Sha256::digest(text.as_bytes());
+    let hex: String = d.iter().map(|b| format!("{b:02x}")).collect();
+    format!("sha256:{hex}")
+}
+
+fn charon_path(crate_ident: &str, segs: &[String]) -> String {
+    let mut s = crate_ident.to_string();
+    for p in segs {
+        s.push_str("::");
+        s.push_str(p);
+    }
+    s
+}
+
+/// A spec resolved to Lean.
+#[derive(Debug, Clone)]
+struct Resolved {
+    lean: String,
+    boolean: bool,
+    /// The name and the hash of the block or the function that defines the spec.
+    source: String,
+    hash: String,
+    /// The Lean module defining the spec.
+    import: Option<String>,
+    /// The type parameters and the instantiations of a polymorphic spec (`rust_instances`).
+    type_params: Vec<String>,
+    instances: Vec<(String, String)>,
+}
+
+/// The name of a block without code, which `sync` generates after this translation.
+struct Pending(String);
+
+/// A modelled function with its resolved `requires` and specs, without those of pending blocks.
+struct ResolvedFn {
+    requires: Option<Resolved>,
+    obligations: Vec<(String, Resolved)>,
+    /// The pending blocks.
+    pending: BTreeSet<String>,
+}
+
+fn exported_fns(file: &Path) -> Option<Vec<(String, Exported)>> {
+    let text = fs::read_to_string(file).ok()?;
+    let ast = syn::parse_file(&text).ok()?;
+    let mut out = Vec::new();
+    for item in &ast.items {
+        let syn::Item::Fn(f) = item else { continue };
+        let exported = f.attrs.iter().find(|a| is_attr(a, "exported"));
+        if let Some(e) = exported.and_then(parse_exported) {
+            out.push((f.sig.ident.to_string(), e));
+        }
+    }
+    Some(out)
+}
+
+/// The Lean module in the first line of a generated file.
+fn generated_module(file: &Path) -> Option<String> {
+    let text = fs::read_to_string(file).ok()?;
+    let rest = text.lines().next()?.split(" from ").nth(1)?;
+    Some(rest.trim_end_matches(". DO NOT EDIT.").to_string())
+}
+
+/// A Lean module of the output.
+struct Module {
+    name: String,
+    text: String,
+    /// The ids of the functions that the module is for.
+    functions: Vec<String>,
+}
+
+impl Module {
+    fn new(name: String, text: String, functions: Vec<String>) -> Self {
+        Module {
+            name,
+            text,
+            functions,
+        }
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "module": self.name,
+            "path": leanfran_build::syntax::normalize_path(&gen::module_path(&self.name)),
+            "text": self.text,
+            "functions": self.functions,
+        })
+    }
+}
+
+/// The output of Aeneas for a crate.
+struct Aeneas {
+    files: BTreeMap<String, String>,
+    /// The declarations of `Funs.lean` and `Types.lean`.
+    decls: Vec<AeneasDecl>,
+    /// The functions without a body.
+    externals: Vec<AeneasDecl>,
+    errors: Vec<AeneasError>,
+}
+
+/// Translates a crate.
+struct Translator<'a> {
+    c: &'a Crate,
+    /// The directory of the files of Charon and Aeneas.
+    dir: PathBuf,
+    root: &'a Path,
+}
+
+impl Translator<'_> {
+    /// The absolute module path of a type or trait path written in `module`.
+    fn resolve(&self, module: &[String], segs: &[String]) -> Vec<String> {
+        self.c.items.resolve_segments(module, segs, 0)
+    }
+
+    /// The Charon pattern of a modelled function (`--start-from`).
+    fn start_from(&self, f: &ModelFn) -> String {
+        let ident = &self.c.ident;
+        let path = |segs: &[String]| charon_path(ident, &self.resolve(&f.module, segs));
+        match (&f.self_path, &f.trait_path) {
+            (Some(t), Some(tr)) => format!("{{impl {} for {}}}::{}", path(tr), path(t), f.name),
+            (Some(t), None) => format!("{}::{}", path(t), f.name),
+            _ => format!("{}::{}", charon_path(ident, &f.module), f.name),
+        }
+    }
+
+    /// The Charon patterns of an opaque function (`--start-from` and `--opaque`).
+    fn opaque(&self, o: &OpaqueFn) -> Result<(String, String), Error> {
+        let c = self.c;
+        let path = |segs: &[String]| format!("{}::{}", charon_path(&c.ident, segs), o.name);
+        let Some(t) = &o.self_path else {
+            return Ok((path(&o.module), path(&o.module)));
+        };
+        let module_prefix = format!("{}::", module_path_string(&o.module));
+        let clashes: Vec<&str> = c
+            .items
+            .hashes
+            .keys()
+            .filter(|u| *u != &o.unit)
+            .filter(|u| {
+                u.strip_prefix(&module_prefix).is_some_and(|rest| {
+                    rest.split_once("::")
+                        .is_some_and(|(owner, name)| !owner.is_empty() && name == o.name)
+                })
+            })
+            .map(String::as_str)
+            .collect();
+        if !clashes.is_empty() {
+            return Err(Error::diagnostics(format!(
+                "{}{}:{}:{}: error: #[leanfran::opaque] method {}: Charon matches the method of an impl block by its module and name only, and {} has the same: rename one",
+                c.prefix,
+                o.file,
+                o.line,
+                o.column,
+                c.id(&o.unit),
+                clashes.iter().map(|u| c.id(u)).collect::<Vec<_>>().join(", ")
+            )));
+        }
+        let glob = [o.module.as_slice(), &["_".to_string()]].concat();
+        Ok((path(&self.resolve(&o.module, t)), path(&glob)))
+    }
+
+    fn charon(&self, llbc: &Path) -> Result<(), Error> {
+        let items = &self.c.items;
+        let charon = tool("CHARON", "charon");
+        let mut version = Command::new(&charon);
+        let (_, version) = output(version.arg("version"), "charon version")?;
+        let version = version.split_whitespace().next().unwrap_or("");
+        if version != CHARON_VERSION {
+            return Err(Error::environment(format!(
+                "charon is {version}; this leanfran needs the Charon {CHARON_VERSION} of Aeneas {AENEAS_REV}"
+            )));
+        }
+        let mut cmd = Command::new(charon);
+        cmd.args(["cargo", "--preset=aeneas"])
+            .arg(format!("--dest-file={}", llbc.display()));
+        for f in &items.models {
+            cmd.arg("--start-from").arg(self.start_from(f));
+        }
+        for o in &items.opaque {
+            let (start, opaque) = self.opaque(o)?;
+            cmd.arg("--start-from").arg(start);
+            cmd.arg("--opaque").arg(opaque);
+        }
+        cmd.env(EXTRACTING, "1").current_dir(&self.c.dir);
+        message(format!(
+            "charon cargo --preset=aeneas ({}: {} functions, {} opaque)",
+            self.c.ident,
+            items.models.len(),
+            items.opaque.len()
+        ));
+        let (out, text) = output(&mut cmd, "charon")?;
+        if out.status.success() {
+            return Ok(());
+        }
+        Err(Error::content("charon cargo failed").with_output(text))
+    }
+
+    fn aeneas(&self) -> Result<Aeneas, Error> {
+        let ident = &self.c.ident;
+        if self.dir.exists() {
+            fs::remove_dir_all(&self.dir)?;
+        }
+        fs::create_dir_all(&self.dir)?;
+        let llbc = self.dir.join(format!("{ident}.llbc"));
+        self.charon(&llbc)?;
+        message(format!("aeneas -backend lean ({ident})"));
+        let sub = format!("LeanRustGen/Model/{ident}");
+        let mut cmd = Command::new(tool("AENEAS", "aeneas"));
+        cmd.args(["-backend", "lean"])
+            .arg(&llbc)
+            .arg("-dest")
+            .arg(&self.dir)
+            .args(["-subdir", &sub, "-split-files", "-namespace", ident])
+            .arg("-loops-to-rec");
+        let (out, text) = output(&mut cmd, "aeneas")?;
+        let errors = gen::aeneas_errors(&text);
+        let mut files = BTreeMap::new();
+        if let Ok(entries) = fs::read_dir(self.dir.join(&sub)) {
+            for e in entries {
+                let path = e?.path();
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    files.insert(stem.to_string(), fs::read_to_string(&path)?);
+                }
+            }
+        }
+        if files.is_empty() || (!out.status.success() && errors.is_empty()) {
+            return Err(Error::content("aeneas failed").with_output(text));
+        }
+        let parse = |name: &str| gen::parse_aeneas(files.get(name).map_or("", String::as_str));
+        let mut decls = parse("Funs");
+        decls.extend(parse("Types"));
+        Ok(Aeneas {
+            decls,
+            externals: parse("FunsExternal_Template"),
+            errors,
+            files,
+        })
+    }
+
+    fn unit(&self, d: &AeneasDecl) -> Option<String> {
+        gen::aeneas_unit(d.rust.as_deref()?, &self.c.ident)
+    }
+
+    /// The definition of `f`, when Aeneas translated it and what it calls.
+    fn decl<'d>(&self, f: &ModelFn, out: &'d Aeneas) -> Result<&'d AeneasDecl, SourceError> {
+        let is = |d: &&AeneasDecl| self.unit(d).as_deref() == Some(f.rust.as_str());
+        if !f.sig.generics.is_empty() && f.attr.instances.is_empty() {
+            return Err(f.error(
+                "the function is generic: give the types of its tests with `instances = [..]`",
+            ));
+        }
+        let Some(decl) = out.decls.iter().find(|d| d.loop_index.is_none() && is(d)) else {
+            if out.externals.iter().any(|d| is(&d)) {
+                return Err(f.error("the function is modelled and opaque"));
+            }
+            return Err(f.error(self.reason(f, None, out)));
+        };
+        let untranslated = gen::reachable(&out.decls, &decl.lean)
+            .into_iter()
+            .find(|d| gen::untranslated(d));
+        match untranslated {
+            Some(d) => Err(f.error(self.reason(f, Some(d), out))),
+            None => Ok(decl),
+        }
+    }
+
+    /// Why Aeneas did not translate `f`, or the declaration `d` that it depends on.
+    fn reason(&self, f: &ModelFn, d: Option<&AeneasDecl>, out: &Aeneas) -> String {
+        let of = |e: &&AeneasError| match (&e.source, d.and_then(|d| d.source.as_ref())) {
+            (Some((file, at)), Some((decl, start, end))) => {
+                file == decl && start <= at && at <= end
+            }
+            (Some((file, at)), None) => file.ends_with(&f.file) && at.0 >= f.line,
+            _ => false,
+        };
+        let mut text = match d.and_then(|d| self.unit(d)) {
+            Some(unit) if unit != f.rust => format!("Aeneas cannot translate {}", self.c.id(&unit)),
+            _ => "Aeneas cannot translate the function".to_string(),
+        };
+        if let Some(e) = out.errors.iter().find(of) {
+            let _ = write!(text, ": {}", e.message);
+        }
+        text
+    }
+
+    /// The modules of the model: the output of Aeneas, with the definitions of the project for what
+    /// it does not translate.
+    fn model(&self, out: &Aeneas, ids: &[String]) -> Vec<Module> {
+        let ident = &self.c.ident;
+        let mut modules = Vec::new();
+        for (name, text) in &out.files {
+            if !name.ends_with("_Template") {
+                let module = format!("LeanRustGen.Model.{ident}.{name}");
+                modules.push(Module::new(module, text.clone(), ids.to_vec()));
+            }
+        }
+        for (template, name, user) in gen::EXTERNALS {
+            let module = format!("LeanRustGen.Model.{ident}.{name}");
+            let text = match out.files.get(template) {
+                None if name == "FunsExternal" => "module\npublic import Aeneas\n".to_string(),
+                None => continue,
+                Some(text) => {
+                    let file = Path::new("lean").join(gen::module_path(user));
+                    if self.root.join(&file).is_file() {
+                        format!("module\npublic import {user}\n")
+                    } else {
+                        let from = self.dir.join("LeanRustGen/Model").join(ident);
+                        let from = from.join(format!("{template}.lean"));
+                        message(format!(
+                            "{} does not exist, so the model of {ident} has axioms for what Aeneas does not translate: copy {} and replace its axioms by definitions",
+                            file.display(),
+                            from.strip_prefix(self.root).unwrap_or(&from).display()
+                        ));
+                        text.clone()
+                    }
+                }
+            };
+            modules.push(Module::new(
+                module,
+                format!("{}{text}", gen::lean_header()),
+                ids.to_vec(),
+            ));
+        }
+        modules
+    }
+
+    /// The Rust path of the type and the trait of a method, from the generated code.
+    fn rust_extern(&self, f: &ModelFn, types: &[String]) -> String {
+        let p = |segs: &Option<Vec<String>>| {
+            segs.as_ref()
+                .map(|s| module_path_string(&self.resolve(&f.module, s)))
+        };
+        let (s, t) = (p(&f.self_path), p(&f.trait_path));
+        gen::rust_extern(f, s.as_deref(), t.as_deref(), types)
+    }
+
+    /// The spec in Lean, or an error at the function.
+    fn resolve_spec(
+        &self,
+        f: &ModelFn,
+        spec: &SpecRef,
+    ) -> Result<Result<Resolved, Pending>, SourceError> {
+        let c = self.c;
+        let p = match spec {
+            SpecRef::Lean(s) => {
+                return Ok(Ok(Resolved {
+                    lean: s.clone(),
+                    boolean: false,
+                    source: String::new(),
+                    hash: String::new(),
+                    import: None,
+                    type_params: Vec::new(),
+                    instances: Vec::new(),
+                }))
+            }
+            SpecRef::Path(p) => p,
+        };
+        let shown = path_string(p);
+        let Some(path) = c.spec_path(f, p) else {
+            return Err(f.error(format!("`{shown}` is not a function")));
+        };
+        let (source, hash) = c.spec_source(f, spec).unwrap_or_default();
+        let resolved = |e: &Exported, import: Option<String>| Resolved {
+            lean: e.lean.clone(),
+            boolean: true,
+            source,
+            hash,
+            import,
+            type_params: e.type_params.clone(),
+            instances: e.instances.clone(),
+        };
+        match path {
+            SpecPath::Block(i, name) => {
+                let file = c.builder.cache_dir().join(format!("{}.rs", c.keys[i]));
+                let Some(fns) = exported_fns(&file) else {
+                    return Ok(Err(Pending(c.builder.name(&c.blocks[i].path))));
+                };
+                match fns.iter().find(|(n, _)| *n == name) {
+                    Some((_, e)) => Ok(Ok(resolved(
+                        e,
+                        Some(c.blocks[i].lean_module(&c.ident)),
+                    ))),
+                    None => Err(f.error(format!(
+                        "`{shown}` is not a public function of the lean! block {}",
+                        c.builder.name(&c.blocks[i].path)
+                    ))),
+                }
+            }
+            SpecPath::Unit(unit) => match c.items.exported.get(&unit) {
+                Some((e, file)) => Ok(Ok(resolved(e, generated_module(&c.dir.join(file))))),
+                None => Err(f.error(format!(
+                    "`{shown}` ({unit}) is not a public function generated from Lean (by a lean! block or `leanfran generate`)"
+                ))),
+            },
+        }
+    }
+
+    fn resolve_fn(&self, f: &ModelFn) -> Result<ResolvedFn, SourceError> {
+        let mut out = ResolvedFn {
+            requires: None,
+            obligations: Vec::new(),
+            pending: BTreeSet::new(),
+        };
+        if let Some(spec) = &f.attr.requires {
+            match self.resolve_spec(f, spec)? {
+                Ok(r) => out.requires = Some(r),
+                Err(Pending(block)) => {
+                    out.pending.insert(block);
+                    return Ok(out);
+                }
+            }
+        }
+        for (label, spec) in f.attr.obligations() {
+            match self.resolve_spec(f, spec)? {
+                Ok(r) => out.obligations.push((label, r)),
+                Err(Pending(block)) => {
+                    out.pending.insert(block);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The `@[csimp]` replacements of the `refines` of `f`, by the label whose proof allows them.
+    fn csimp(&self, f: &ModelFn, r: &ResolvedFn) -> Result<Vec<Value>, SourceError> {
+        if r.requires.is_some() {
+            return Ok(Vec::new());
+        }
+        let refines = r.obligations.iter().find(|(l, _)| l == "refines");
+        let Some((_, spec)) = refines.filter(|(_, s)| s.boolean) else {
+            return Ok(Vec::new());
+        };
+        let mut cases: Vec<(String, String, Vec<String>)> = Vec::new();
+        if f.sig.generics.is_empty() {
+            cases.push((String::new(), "refines".into(), Vec::new()));
+        }
+        for inst in &f.attr.instances {
+            let types = instance_types(f, inst);
+            let suffix = format!(".{}", instance_name(inst));
+            if f.attr.per_instance() {
+                cases.push((suffix.clone(), format!("refines{suffix}"), types));
+            } else if modelled_by_library(f, &types) {
+                cases.push((suffix, "refines".into(), types));
+            }
+        }
+        let mut out = Vec::new();
+        for (suffix, label, types) in cases {
+            let s = instance_spec(spec, &types, f)?;
+            out.push(json!({
+                "label": label,
+                "suffix": suffix,
+                "spec": s.lean.trim_start_matches("_root_."),
+                "module": spec.import,
+                "extern": self.rust_extern(f, &types),
+            }));
+        }
+        Ok(out)
+    }
+}
+
+/// The spec in an obligation: a generated function by its name from the root, which the
+/// namespaces the obligation module opens cannot capture.
+fn to_spec(r: &Resolved) -> Spec {
+    Spec {
+        lean: if r.boolean {
+            format!("_root_.{}", r.lean)
+        } else {
+            r.lean.clone()
+        },
+        boolean: r.boolean,
+        named: Vec::new(),
+    }
+}
+
+/// One obligation of a label: for a generic function, the one for every type (`generic`) or
+/// the one of a type of `instances` (`per_instance`, with the suffix `.<type>`).
+struct Case {
+    suffix: String,
+    parts: gen::GenericParts,
+    spec: Spec,
+    requires: Option<Spec>,
+}
+
+/// The spec `r` for the Rust types `types` of a polymorphic spec: its instantiation.
+fn instance_spec(r: &Resolved, types: &[String], f: &ModelFn) -> Result<Spec, SourceError> {
+    let mut s = to_spec(r);
+    if r.instances.is_empty() || !r.boolean {
+        return Ok(s);
+    }
+    let key = if types.len() == 1 {
+        types[0].clone()
+    } else {
+        format!("({})", types.join(","))
+    };
+    let key = normalize_type(&key);
+    match r.instances.iter().find(|(t, _)| normalize_type(t) == key) {
+        Some((_, lean)) => {
+            s.lean = format!("_root_.{lean}");
+            Ok(s)
+        }
+        None => Err(f.error(format!(
+            "the spec {} is not instantiated for `{key}`: add it to its `rust_instances`",
+            r.lean
+        ))),
+    }
+}
+
+/// The polymorphic spec `r` applied to the type parameters `params` of the model.
+fn generic_spec(r: &Resolved, params: &[String]) -> Spec {
+    let mut s = to_spec(r);
+    if r.boolean && !r.type_params.is_empty() && r.type_params.len() == params.len() {
+        s.named = r
+            .type_params
+            .iter()
+            .zip(params)
+            .map(|(a, t)| format!("({a} := {t})"))
+            .collect();
+    }
+    s
+}
+
+/// The obligations of `f` for the spec `r`.
+fn cases(
+    f: &ModelFn,
+    binders: &[Binder],
+    requires: Option<&Resolved>,
+    r: &Resolved,
+    instances_of_crate: &dyn Fn(&str, &str) -> Option<String>,
+) -> Result<Vec<Case>, SourceError> {
+    if f.sig.generics.is_empty() {
+        return Ok(vec![Case {
+            suffix: String::new(),
+            parts: gen::GenericParts::default(),
+            spec: to_spec(r),
+            requires: requires.map(to_spec),
+        }]);
+    }
+    let params: Vec<String> = binders
+        .iter()
+        .filter(|b| b.implicit && b.ty.starts_with("Type"))
+        .map(|b| b.name.clone())
+        .collect();
+    if params.len() != f.sig.generics.len() {
+        return Err(f.error(format!(
+            "the model has {} type parameters, the Rust function {}",
+            params.len(),
+            f.sig.generics.len()
+        )));
+    }
+    if !f.attr.per_instance() {
+        let parts = gen::generic_parts(binders, &gen::lean_params(f)).map_err(|e| f.error(e))?;
+        return Ok(vec![Case {
+            suffix: String::new(),
+            parts,
+            spec: generic_spec(r, &params),
+            requires: requires.map(|q| generic_spec(q, &params)),
+        }]);
+    }
+    let mut out = Vec::new();
+    for inst in &f.attr.instances {
+        let types = instance_types(f, inst);
+        if types.len() != params.len() {
+            return Err(f.error(format!(
+                "an instance of the function needs {} types",
+                params.len()
+            )));
+        }
+        let mut insts = Vec::new();
+        let values = gen::lean_params(f);
+        for b in binders
+            .iter()
+            .filter(|b| !b.implicit && !values.contains(&b.name))
+        {
+            let mut words = b.ty.split_whitespace();
+            let (Some(head), Some(first)) = (words.next(), words.next()) else {
+                continue;
+            };
+            let Some(i) = params.iter().position(|p| p == first) else {
+                continue;
+            };
+            let rust = &types[i];
+            let name = gen::library_instance(head, rust)
+                .or_else(|| instances_of_crate(head, rust))
+                .ok_or_else(|| {
+                    f.error(format!(
+                        "no instance of `{head}` for `{rust}` in Aeneas's library or the crate's model"
+                    ))
+                })?;
+            insts.push(name);
+        }
+        out.push(Case {
+            suffix: format!(".{}", instance_name(inst)),
+            parts: gen::GenericParts {
+                binders: String::new(),
+                insts,
+            },
+            spec: instance_spec(r, &types, f)?,
+            requires: requires.map(|q| instance_spec(q, &types, f)).transpose()?,
+        });
+    }
+    Ok(out)
+}
+
+/// The Rust types of the type parameters of `f` in the instance `inst`.
+fn instance_types(f: &ModelFn, inst: &syn::Type) -> Vec<String> {
+    match inst {
+        syn::Type::Tuple(t) if f.sig.generics.len() != 1 => t.elems.iter().map(type_text).collect(),
+        t => vec![type_text(t)],
+    }
+}
+
+/// The trait structures of Aeneas for the Rust traits of the law classes.
+fn trait_struct(rust: &str) -> Option<&'static str> {
+    Some(match rust {
+        "PartialEq" => "core.cmp.PartialEq",
+        "Eq" => "core.cmp.Eq",
+        "PartialOrd" => "core.cmp.PartialOrd",
+        "Ord" => "core.cmp.Ord",
+        "Clone" => "core.clone.Clone",
+        "Copy" => "core.marker.Copy",
+        "Default" => "core.default.Default",
+        _ => return None,
+    })
+}
+
+/// `true` when every bound of `f` holds for `types` by an instance of Aeneas's library that
+/// leanfran's `AeneasModel` proves to be a model: a generic proof applies to these types.
+fn modelled_by_library(f: &ModelFn, types: &[String]) -> bool {
+    f.sig.generics.iter().zip(types).all(|(p, t)| {
+        p.bounds
+            .iter()
+            .all(|b| trait_struct(b).is_some_and(|s| gen::library_instance(s, t).is_some()))
+    })
+}
+
+/// The translation of a crate.
+struct Translation {
+    modules: Vec<Module>,
+    /// The names of the modules of the obligations.
+    obligations: Vec<String>,
+    functions: Vec<Value>,
+    /// The blocks whose code the obligations need.
+    blocked: BTreeSet<String>,
+}
+
+/// The obligations of a function.
+struct Obligations {
+    text: String,
+    imports: BTreeSet<String>,
+    laws: bool,
+    specs: Vec<(String, Value)>,
+    csimp: Vec<Value>,
+    pending: BTreeSet<String>,
+}
+
+impl Translator<'_> {
+    fn obligations(
+        &self,
+        f: &ModelFn,
+        decl: &AeneasDecl,
+        funs: &str,
+    ) -> Result<Obligations, SourceError> {
+        let ident = &self.c.ident;
+        let lean = format!("{ident}.{}", decl.lean);
+        let r = self.resolve_fn(f)?;
+        let crate_instance = |head: &str, rust: &str| {
+            gen::crate_instance(funs, head, rust).map(|n| format!("{ident}.{n}"))
+        };
+        let binders = gen::decl_binders(&decl.body);
+        let mut out = Obligations {
+            text: String::new(),
+            imports: BTreeSet::new(),
+            laws: false,
+            specs: Vec::new(),
+            csimp: self.csimp(f, &r)?,
+            pending: r.pending.clone(),
+        };
+        let specs = r
+            .requires
+            .iter()
+            .chain(r.obligations.iter().map(|(_, r)| r));
+        out.imports.extend(specs.filter_map(|r| r.import.clone()));
+        for (base, spec) in &r.obligations {
+            for case in cases(f, &binders, r.requires.as_ref(), spec, &crate_instance)? {
+                out.laws |= !case.parts.binders.is_empty();
+                let label = format!("{base}{}", case.suffix);
+                let stmt = gen::obligation_statement(
+                    f,
+                    &lean,
+                    &label,
+                    &case.spec,
+                    case.requires.as_ref(),
+                    &case.parts,
+                );
+                let lean_label: Vec<String> = label.split('.').map(gen::lean_ident).collect();
+                let _ = writeln!(
+                    out.text,
+                    "/-- `{label}` of `{}`. -/\ndef {lean}.obligation.{} : Prop :=\n  {stmt}\n",
+                    f.rust,
+                    lean_label.join(".")
+                );
+                let recorded = json!({
+                    "label": label,
+                    "spec": case.spec.lean.trim_start_matches("_root_."),
+                    "spec_block": spec.source,
+                    "spec_hash": spec.hash,
+                    "hash": hash(&format!("{stmt}\n{}", spec.hash)),
+                });
+                out.specs.push((label, recorded));
+            }
+        }
+        out.specs.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(out)
+    }
+
+    /// The units of the crate that the model of `f` depends on with their hashes, and the modelled
+    /// functions among them.
+    fn dependencies(
+        &self,
+        f: &ModelFn,
+        decl: &AeneasDecl,
+        out: &Aeneas,
+    ) -> (Vec<Value>, Vec<String>) {
+        let items = &self.c.items;
+        let mut units = gen::reachable_units(&out.decls, &decl.lean, &self.c.ident);
+        units.insert(f.rust.clone());
+        let mut seen = BTreeSet::new();
+        let mut hashes = Vec::new();
+        let mut models = Vec::new();
+        for u in units {
+            let unit = if items.hashes.contains_key(&u) {
+                u
+            } else if let Some((module, rest)) = u.split_once("::<") {
+                let ty = rest.split(" as ").next().unwrap_or("");
+                format!("{module}::{ty}")
+            } else {
+                continue;
+            };
+            let Some(h) = items.hashes.get(&unit) else {
+                continue;
+            };
+            if !seen.insert(unit.clone()) {
+                continue;
+            }
+            if unit != f.rust && items.models.iter().any(|m| m.rust == unit) {
+                models.push(self.c.id(&unit));
+            }
+            hashes.push(json!({ "rust": self.c.id(&unit), "hash": h }));
+        }
+        (hashes, models)
+    }
+
+    fn translation(&self) -> Result<Translation, Error> {
+        let c = self.c;
+        let ident = &c.ident;
+        let out = self.aeneas()?;
+        let ids: Vec<String> = c.items.models.iter().map(|f| c.id(&f.rust)).collect();
+        let mut modules = self.model(&out, &ids);
+        let funs = gen::model_module(ident);
+        let open = "open Aeneas Aeneas.Std Result\n";
+        let funs_text = out.files.get("Funs").cloned().unwrap_or_default();
+        let mut functions = Vec::new();
+        let mut aliases: BTreeMap<&[String], String> = BTreeMap::new();
+        let mut externs: BTreeMap<&[String], String> = BTreeMap::new();
+        let mut stated: BTreeMap<&[String], (BTreeSet<String>, String)> = BTreeMap::new();
+        let mut of_module: BTreeMap<&[String], Vec<String>> = BTreeMap::new();
+        let mut blocked = BTreeSet::new();
+        let mut laws = false;
+        let mut reported = false;
+        for f in &c.items.models {
+            let id = c.id(&f.rust);
+            let result = self.decl(f, &out).and_then(|decl| {
+                let loops = gen::loop_aliases(f, &out.decls, &decl.lean)?;
+                Ok((decl, loops, self.obligations(f, decl, &funs_text)?))
+            });
+            let (decl, loops, obligations) = match result {
+                Ok(found) => found,
+                Err(e) => {
+                    reported = true;
+                    functions.push(json!({ "id": id, "model": "", "error": c.error(&e) }));
+                    continue;
+                }
+            };
+            let lean = format!("{ident}.{}", decl.lean);
+            let (items, dependencies) = self.dependencies(f, decl, &out);
+            functions.push(json!({
+                "id": id,
+                "model": lean,
+                "dependencies": dependencies,
+                "data": {
+                    "instances": f.attr.instances.iter().map(type_text).collect::<Vec<_>>(),
+                    "items": items,
+                    "specs": obligations.specs.into_iter().map(|(_, s)| s).collect::<Vec<_>>(),
+                    "csimp": obligations.csimp,
+                },
+            }));
+            of_module.entry(&f.module).or_default().push(id);
+            for (labels, target) in loops {
+                let labels: Vec<String> = labels.iter().map(|l| gen::lean_ident(l)).collect();
+                let _ = writeln!(
+                    aliases.entry(&f.module).or_default(),
+                    "@[reducible] def {lean}.{} := @{ident}.{target}",
+                    labels.join(".")
+                );
+            }
+            let text = externs.entry(&f.module).or_default();
+            if f.sig.generics.is_empty() {
+                let _ = writeln!(
+                    text,
+                    "@[extern \"{}\"]\ndef {lean}.rs : type_of% @{lean} := @{lean}\n",
+                    self.rust_extern(f, &[])
+                );
+            }
+            let entry = stated.entry(&f.module).or_default();
+            entry.0.extend(obligations.imports);
+            entry.1.push_str(&obligations.text);
+            laws |= obligations.laws;
+            blocked.extend(obligations.pending);
+        }
+        if !out.errors.is_empty() && !reported {
+            let errors: Vec<&str> = out.errors.iter().map(|e| e.message.as_str()).collect();
+            return Err(Error::content("aeneas reported errors").with_output(errors.join("\n")));
+        }
+        let header = format!("{}import {funs}\n", gen::lean_header());
+        let mut of = |prefix: &str, module: &[String], text: String| {
+            let name = gen::module_of(prefix, ident, module);
+            let functions = of_module.get(module).cloned().unwrap_or_default();
+            modules.push(Module::new(name, text, functions));
+        };
+        for (module, text) in &aliases {
+            of("Alias", module, format!("{header}{open}\n{text}"));
+        }
+        for (module, text) in &externs {
+            of("Extern", module, format!("{header}{open}\n{text}"));
+        }
+        let blocks: Vec<_> = c
+            .blocks
+            .iter()
+            .filter(|b| {
+                !b.imports
+                    .iter()
+                    .any(|i| i.starts_with("LeanRustGen.Obligation") || i.starts_with("Proofs"))
+            })
+            .collect();
+        let mut names = Vec::new();
+        for (module, (imports, text)) in &stated {
+            let mut head = header.clone();
+            if aliases.contains_key(module) {
+                let _ = writeln!(head, "import {}", gen::module_of("Alias", ident, module));
+            }
+            if laws {
+                let _ = writeln!(head, "import {}", gen::AENEAS_MODEL_MODULE);
+            }
+            let mut all: BTreeSet<String> = imports.clone();
+            all.extend(blocks.iter().map(|b| b.lean_module(ident)));
+            for i in &all {
+                let _ = writeln!(head, "import {i}");
+            }
+            head.push_str(open);
+            let mut ns = vec![ident.clone()];
+            ns.extend(module.iter().map(|m| gen::lean_ident(m)));
+            let _ = writeln!(head, "open {}", ns.join("."));
+            if !blocks.is_empty() {
+                let spaces: Vec<&str> = blocks.iter().map(|b| b.name.as_str()).collect();
+                let _ = writeln!(head, "open {}", spaces.join(" "));
+            }
+            of("Obligation", module, format!("{head}\n{text}"));
+            names.push(gen::module_of("Obligation", ident, module));
+        }
+        Ok(Translation {
+            modules,
+            obligations: names,
+            functions,
+            blocked,
+        })
+    }
+}
+
+pub fn translate(request: &Request) -> Result<Value, Error> {
+    let crates = request.crates()?;
+    let mut modules = Vec::new();
+    let mut functions = Vec::new();
+    let mut blocked = BTreeSet::new();
+    let mut aggregate = gen::lean_header();
+    for c in crates.iter().filter(|c| c.modelled()) {
+        let translator = Translator {
+            c,
+            dir: request
+                .root()
+                .join(".leanfran/rust/translate")
+                .join(&c.ident),
+            root: request.root(),
+        };
+        let translation = translator.translation()?;
+        modules.extend(translation.modules.iter().map(Module::json));
+        functions.extend(translation.functions);
+        blocked.extend(translation.blocked);
+        for module in translation.obligations {
+            let _ = writeln!(aggregate, "import {module}");
+        }
+    }
+    let aggregate = Module::new("LeanRustGen.All".to_string(), aggregate, Vec::new());
+    Ok(json!({
+        "format": 1,
+        "modules": modules,
+        "aggregates": [aggregate.json()],
+        "functions": functions,
+        "blocked": blocked,
+    }))
+}

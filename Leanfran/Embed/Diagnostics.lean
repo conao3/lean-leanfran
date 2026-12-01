@@ -100,6 +100,8 @@ def remapLine (root workspace : FilePath) (unit : ColumnUnit) (blocks : Array Bl
     let pos := locate unit block message.row message.column
     return s!"{← display root block.origin.file}:{pos.line}:{pos.column}: {message.severity}: " ++
       s!"(lean block {block.name}, Lean {pos.row}:{message.column}) {message.text}"
+  if path.startsWith "Proofs/" then
+    return {message with path := ← display root s!"lean/{path}"}.render
   if let some file := files.find? (·.path == path) then
     if let some origin := file.origin then
       return s!"{← display root origin.file}:{origin.line}:{origin.column}: {message.severity}: " ++

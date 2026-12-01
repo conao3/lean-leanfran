@@ -5,17 +5,25 @@
     "rust": {
       "inputs": {
         "compiler": "7/4.35.0",
-        "library": "",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "19e59b081b6a014ffc476d9eef213c0eda289a3dcb07340ce60c61e48960f237"
       },
+      "blocks": [
+        {
+          "name": "sorted_search::spec::search",
+          "source": "src/spec.rs",
+          "hash": "f6b40b81ce9cd2a7c202df72eab8b65b0d6cbdf664609b9af18f1ab54816a790"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::search::contains",
+          "id": "sorted_search::search::contains",
           "source": "src/search.rs",
-          "hash": "sha256:0da5273c5f43469c4436f52ee785a62de4b6711a98f24f419c1846fbc4582c04",
+          "hash": "sha256:5d413346c7a23ae358fd92208271de5c16b366fa4e04be616522ff05655090c8",
           "model": "sorted_search.search.contains",
-          "dependencies": ["crate::search::lower_bound"],
+          "dependencies": ["sorted_search::search::lower_bound"],
           "obligations": [
             {
               "label": "refines",
@@ -26,33 +34,33 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:0da5273c5f43469c4436f52ee785a62de4b6711a98f24f419c1846fbc4582c04",
-                "rust": "crate::search::contains"
+                "rust": "sorted_search::search::contains"
               },
               {
                 "hash": "sha256:89a6c86d5c22aa089b0ba468ffdb24bc6f7a7025d84bad04e04beec3aa37008a",
-                "rust": "crate::search::lower_bound"
+                "rust": "sorted_search::search::lower_bound"
               }
             ],
-            "proofs": "ac9b4bc970dbc14ea9958c66ee24a9490b8d7ed8b94091c9a0c488acdbf5cbc2",
             "specs": [
               {
                 "hash": "sha256:8fce249ca2d45fc9374b6f96f9d2e5aac3f87251bf51a618e6d909b3f0bd245b",
                 "label": "refines",
                 "spec": "search.mem",
-                "spec_block": "crate::spec::search",
+                "spec_block": "sorted_search::spec::search",
                 "spec_hash": "sha256:dc55c053f02ae6144beb34a59717a5f02dc7d50a479a4eeb910a77070dc7d9de"
               }
             ]
           }
         },
         {
-          "id": "crate::search::lower_bound",
+          "id": "sorted_search::search::lower_bound",
           "source": "src/search.rs",
-          "hash": "sha256:89a6c86d5c22aa089b0ba468ffdb24bc6f7a7025d84bad04e04beec3aa37008a",
+          "hash": "sha256:2289e94cdb8d75f950c45525d01f60606ff12d0c6d73e5d4d56a7fffb6c6263b",
           "model": "sorted_search.search.lower_bound",
           "dependencies": [],
           "obligations": [
@@ -65,20 +73,20 @@
             }
           ],
           "data": {
+            "csimp": [],
             "instances": [],
             "items": [
               {
                 "hash": "sha256:89a6c86d5c22aa089b0ba468ffdb24bc6f7a7025d84bad04e04beec3aa37008a",
-                "rust": "crate::search::lower_bound"
+                "rust": "sorted_search::search::lower_bound"
               }
             ],
-            "proofs": "ac9b4bc970dbc14ea9958c66ee24a9490b8d7ed8b94091c9a0c488acdbf5cbc2",
             "specs": [
               {
                 "hash": "sha256:722e2b0e024e526adb4ad77db78087f7bb0e9bd720efb5756bf07da537abadb7",
                 "label": "refines",
                 "spec": "search.lower_bound",
-                "spec_block": "crate::spec::search",
+                "spec_block": "sorted_search::spec::search",
                 "spec_hash": "sha256:dc55c053f02ae6144beb34a59717a5f02dc7d50a479a4eeb910a77070dc7d9de"
               }
             ]
