@@ -187,7 +187,7 @@ wrong() {
 }
 d=$(copy wrong-impl)
 sed -i 's|        b$|        a|' "$d/src/arith.rs"
-wrong "a wrong implementation" check_refines arith::bigger refines
+wrong "a wrong implementation" arith::__leanfran_bigger::check arith::bigger refines
 matches out '^  input: a=[0-9]+, b=[0-9]+$'
 matches out '^  expected: [0-9]+, got: [0-9]+$'
 echo "verify-test: the test of a refines catches a wrong implementation"

@@ -1,6 +1,7 @@
 //! `cargo leanfran translate`: the Lean modules of the models of the functions and of their
 //! obligations, from Charon and Aeneas.
 
+use crate::callers::{Copy, Metadata};
 use crate::gen::{self, AeneasDecl, AeneasError, Binder, Spec};
 use crate::message;
 use crate::project::{Crate, Request, SpecPath, AENEAS_REV, CHARON_VERSION};
@@ -8,9 +9,10 @@ use leanfran_build::model::{
     instance_name, is_attr, normalize_type, parse_exported, path_string, type_text, Exported,
     ModelFn, OpaqueFn, SourceError, SpecRef,
 };
-use leanfran_build::{module_path_string, Error, EXTRACTING};
+use leanfran_build::{module_path_string, Block, Error, EXTRACTING};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs;
@@ -134,6 +136,8 @@ struct Aeneas {
     /// The functions without a body.
     externals: Vec<AeneasDecl>,
     errors: Vec<AeneasError>,
+    /// The blocks without code whose callers Charon did not compile.
+    without: BTreeSet<String>,
 }
 
 /// Translates a crate.
@@ -197,7 +201,37 @@ impl Translator<'_> {
         Ok((path(&self.resolve(&o.module, t)), path(&glob)))
     }
 
-    fn charon(&self, llbc: &Path) -> Result<(), Error> {
+    /// The blocks that `sync` generates after this translation.
+    fn missing(&self) -> Vec<&Block> {
+        let cache = self.c.builder.cache_dir();
+        let blocks = self.c.blocks.iter().zip(&self.c.keys);
+        blocks
+            .filter(|(_, key)| !cache.join(format!("{key}.rs")).is_file())
+            .map(|(b, _)| b)
+            .collect()
+    }
+
+    /// Those of [`Self::missing`] that `sync` can generate next: the obligations and the proofs need
+    /// the functions, whose callees may be missing.
+    fn next(&self) -> BTreeSet<String> {
+        let missing = self.missing();
+        let late = |b: &&&Block| {
+            b.imports
+                .iter()
+                .any(|i| i.starts_with("LeanRustGen.Obligation") || i.starts_with("Proofs"))
+        };
+        let names = |blocks: &[&Block]| -> BTreeSet<String> {
+            blocks
+                .iter()
+                .map(|b| self.c.builder.name(&b.path))
+                .collect()
+        };
+        let early: Vec<&Block> = missing.iter().filter(|b| !late(b)).copied().collect();
+        names(if early.is_empty() { &missing } else { &early })
+    }
+
+    /// Runs Charon; the blocks without code whose callers it did not compile.
+    fn charon(&self, llbc: &Path) -> Result<BTreeSet<String>, Error> {
         let items = &self.c.items;
         let charon = tool("CHARON", "charon");
         let mut version = Command::new(&charon);
@@ -219,7 +253,14 @@ impl Translator<'_> {
             cmd.arg("--start-from").arg(start);
             cmd.arg("--opaque").arg(opaque);
         }
-        cmd.env(EXTRACTING, "1").current_dir(&self.c.dir);
+        let metadata = Metadata::read(&self.c.dir)?;
+        cmd.env(EXTRACTING, "1")
+            .env("CARGO_TARGET_DIR", &metadata.target)
+            .current_dir(&self.c.dir)
+            .arg("--");
+        if metadata.library {
+            cmd.arg("--lib");
+        }
         message(format!(
             "charon cargo --preset=aeneas ({}: {} functions, {} opaque)",
             self.c.ident,
@@ -228,9 +269,20 @@ impl Translator<'_> {
         ));
         let (out, text) = output(&mut cmd, "charon")?;
         if out.status.success() {
-            return Ok(());
+            return Ok(BTreeSet::new());
         }
-        Err(Error::content("charon cargo failed").with_output(text))
+        let missing = self.missing();
+        if missing.is_empty() {
+            return Err(Error::content("charon cargo failed").with_output(text));
+        }
+        cmd.arg("--message-format=json");
+        let cmd = RefCell::new(cmd);
+        Copy::new(self.c, missing, &metadata, self.dir.join("crate"))?.compile(|dir| {
+            let (out, _) = output(cmd.borrow_mut().current_dir(dir), "charon")?;
+            let lines = String::from_utf8_lossy(&out.stdout).into_owned();
+            Ok((!out.status.success()).then_some(lines))
+        })?;
+        Ok(self.next())
     }
 
     fn aeneas(&self) -> Result<Aeneas, Error> {
@@ -240,7 +292,7 @@ impl Translator<'_> {
         }
         fs::create_dir_all(&self.dir)?;
         let llbc = self.dir.join(format!("{ident}.llbc"));
-        self.charon(&llbc)?;
+        let without = self.charon(&llbc)?;
         message(format!("aeneas -backend lean ({ident})"));
         let sub = format!("LeanRustGen/Model/{ident}");
         let mut cmd = Command::new(tool("AENEAS", "aeneas"));
@@ -272,6 +324,7 @@ impl Translator<'_> {
             externals: parse("FunsExternal_Template"),
             errors,
             files,
+            without,
         })
     }
 
@@ -855,6 +908,9 @@ impl Translator<'_> {
         if !out.errors.is_empty() && !reported {
             let errors: Vec<&str> = out.errors.iter().map(|e| e.message.as_str()).collect();
             return Err(Error::content("aeneas reported errors").with_output(errors.join("\n")));
+        }
+        if blocked.is_empty() {
+            blocked = out.without;
         }
         let header = format!("{}import {funs}\n", gen::lean_header());
         let mut of = |prefix: &str, module: &[String], text: String| {

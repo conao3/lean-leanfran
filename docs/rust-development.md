@@ -9,7 +9,7 @@ Paths in this guide are relative to `langs/Rust/`.
 - `crates/leanfran-build/`: the build script (the copy of the cache and its keys), and the syntax of `lean!` and `#[leanfran::model]`, which the macros and `cargo-leanfran` share.
 - `crates/leanfran-macros/`: host-language macros.
 - `crates/leanfran/`: public API.
-- `crates/cargo-leanfran/`: the commands `scan` (`src/scan.rs`, the `lean!` blocks with the cache keys of the build script, and the functions) and `translate` (`src/translate.rs`, Charon and Aeneas) that the compiler runs. `src/gen.rs` reads the output of Aeneas and writes the obligations.
+- `crates/cargo-leanfran/`: the commands `scan` (`src/scan.rs`, the `lean!` blocks with the cache keys of the build script, and the functions) and `translate` (`src/translate.rs`, Charon and Aeneas) that the compiler runs. `src/gen.rs` reads the output of Aeneas and writes the obligations. `src/callers.rs` gives Charon a copy of a crate whose code calls a block that has no code yet.
 - `tests/`, `LeanRustTest/`, `samples/`: host tests, native oracles and examples.
 
 ## Conventions
@@ -18,7 +18,10 @@ Paths in this guide are relative to `langs/Rust/`.
 - `make gen-externs` regenerates the extern table.
 - The cache key of a block has only what the build script reads: the name of the crate, the file, the name, the imports and the source of the block, the keys of the blocks in `uses`, and `GENERATOR_VERSION`. Other changes rewrite the file of the same key in `sync`.
 - The model of a function of `#[leanfran::opaque]` is a block `<crate>::<function> [opaque]` in the output of `scan`, whose Lean file only imports the model.
-- `translate` sets `LEANFRAN_EXTRACTING=1` for Charon: the build script does not stop at a block without code, and the macros expand to the bare items.
+- `translate` sets `LEANFRAN_EXTRACTING=1` for Charon: the build script does not stop at a block without code, and the macros expand to the bare items. Charon compiles the whole crate: when that fails and a block has no code, `translate` runs Charon on a copy of the crate in `.leanfran/rust/translate/<crate>/crate/` (links to the other files of the workspace). There the block is a module of the names that declarations use, and the bodies with errors of rustc panic. `translate` then names the block in `blocked`, and runs again with its code.
+- Charon builds in the subdirectory `leanfran` of the target directory. A `cargo build` with `LEANFRAN_AUTO_SYNC=1` holds the lock of the target directory and may wait for a `sync` that runs Charon.
+- With `LEANFRAN_AUTO_SYNC=1` the build script runs `sync` with `LEANFRAN_AUTO_SYNC=0` and `LEANFRAN_SYNC_MODELS=0`, which ends before `translate`.
+- A function of `#[leanfran::model]` has one test, `__leanfran_<function>::check` (one of each type of `instances`). `leanfran::check` takes an input that fails through the steps of proptest, then through `Shrink`, which tries other steps below an input that `requires` rejects.
 
 ## Testing
 
@@ -43,7 +46,8 @@ make check-verify
 
 translates the functions and checks the proofs again: `tests/verify/test.sh` (`check` reproduces the
 committed files; stale states, `require = "proved"`, wrong specs and a wrong implementation on
-copies in `test-out/verify/`) and `make verify` of the samples. It needs Mathlib: `packages-dir` of
+copies in `test-out/verify/`), `tests/embed/late.sh` (a crate that calls a block that imports its model)
+and `make verify` of the samples. It needs Mathlib: `packages-dir` of
 the `leanfran.toml` files shares `.lake-aeneas/packages/` (7.9 GB, git-ignored), which the first
 `sync` fills.
 
