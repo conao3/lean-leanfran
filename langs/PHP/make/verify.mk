@@ -10,4 +10,6 @@ check-verify: test-verify-pbt
 	time bash ../../maint/PHP/test-verify.sh
 	bash ../../maint/PHP/test-replaced.sh
 	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran php
+	bash ../../maint/test-isolation.sh ../../.lake/build/bin/leanfran php
+	bash ../../maint/test-freshness.sh ../../.lake/build/bin/leanfran php
 	bash ../../maint/test-csimp.sh ../../.lake/build/bin/leanfran php

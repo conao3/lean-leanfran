@@ -29,19 +29,16 @@ structure PublicFn where
   method : String
   sig : PublicSig
 
-/-- The `php:` extern of a function that replaces a spec: `<function>(<parameter types>)-><result type>`,
-    after `private ` for a method that only the class of its block can call. -/
+/-- The `php:` extern of a function that replaces a spec: its name, after `private ` for a method that only the
+    class of its block can call. -/
 structure HostExtern where
   isPrivate : Bool
   function : String
-  signature : String
 
 def HostExtern.parse (extern : String) : Option HostExtern := do
   let text := (← extern.dropPrefix? "php:").toString
   let private? := (text.dropPrefix? "private ").map (·.toString)
-  let function :: rest := (private?.getD text).splitOn "(" | none
-  if rest.isEmpty then none
-  return { isPrivate := private?.isSome, function, signature := "(" ++ "(".intercalate rest }
+  return { isPrivate := private?.isSome, function := private?.getD text }
 
 /-- A spec and the PHP function that replaces it. -/
 structure Replaced where
@@ -56,37 +53,8 @@ structure Collected where
   skipped : Array Skipped
   replaced : Array Replaced
 
-/-- The type of a PHP function's parameter or result that has the values of `d`, in the notation of a
-    `php:` extern. A type of another notation matches no extern. -/
-partial def Desc.hostType (ns : String) (st : MarshalState) : Desc → String
-  | .int => "int"
-  | .bool => "bool"
-  | .float => "float"
-  | .string => "string"
-  | .option d => "?" ++ d.hostType ns st
-  | .list d => s!"list<{d.hostType ns st}>"
-  | .prod a b => s!"array\{{a.hostType ns st}, {b.hostType ns st}}"
-  | .named ident => classOf (st.types.find? (·.ident == ident)) s!"{ns}\\{ident}"
-  | .foreign ns ident => classOf st.foreignTypes[(ns, ident)]? s!"{ns}\\{ident}"
-  | _ => "!"
-where
-  classOf (type? : Option TypeDef) (generated : String) : String :=
-    match type? with
-    | some { model := some cls, .. } => "\\" ++ cls
-    | some { anonymous := false, .. } => "\\" ++ generated
-    | _ => "!"
-
-/-- The signature of a function whose arguments and result are those of the Lean definition. Lean
-    coerces a `Nat` result to the `Int` of the function. -/
-def PublicSig.hostSignature (ns : String) (st : MarshalState) (sig : PublicSig) : String :=
-  let params := sig.params.map fun
-    | .value _ d => d.hostType ns st
-    | .world => "!"
-  let result := if sig.result == .nat then Desc.int else sig.result
-  s!"({joinArgs params})->{result.hostType ns st}"
-
 /-- The replaced specs that `roots` reach. The others need no types of their signatures. -/
-def collectReplaced (ns : String) (roots : Array Name) : MarshalM (Array Replaced) := do
+def collectReplaced (roots : Array Name) : MarshalM (Array Replaced) := do
   let env ← getEnv
   let subst := Leanfran.Csimp.replacements env "php"
   if subst.isEmpty then return #[]
@@ -99,7 +67,6 @@ def collectReplaced (ns : String) (roots : Array Name) : MarshalM (Array Replace
     let savedEnv ← getEnv
     try
       let sig ← publicSig spec.name spec.params
-      unless sig.hostSignature ns (← get) == host.signature do throwError "other types than the function"
       if (← get).types.size != saved.types.size then throwError "a type that the block does not have"
       found := found.push { spec, target, host, sig }
     catch _ =>
@@ -107,7 +74,7 @@ def collectReplaced (ns : String) (roots : Array Name) : MarshalM (Array Replace
       set saved
   return found
 
-def collectPublic (types roots : Array Name) (ns facade : String) : MarshalM Collected := do
+def collectPublic (types roots : Array Name) (facade : String) : MarshalM Collected := do
   let env ← getEnv
   let cfg ← read
   discard <| freshIdent facade
@@ -142,7 +109,7 @@ def collectPublic (types roots : Array Name) (ns facade : String) : MarshalM Col
       setEnv savedEnv
       set saved
       skipped := skipped.push { name := r, reason := ← e.toMessageData.toString }
-  let replaced ← collectReplaced ns (functions.map (·.lean) ++ (← get).deciders)
+  let replaced ← collectReplaced (functions.map (·.lean) ++ (← get).deciders)
   functions ← functions.mapM fun f => do
     let some r := replaced.find? (·.spec.name == f.lean) | return f
     return { f with target := r.spec, sig := r.sig }
@@ -157,11 +124,11 @@ def withoutReplacements (env : Environment) : Environment :=
     { s with map := { s.map with map₁ := subst.fold (fun m spec target =>
         if (m[spec]?).any (·.toDeclName == target) then m.erase spec else m) s.map.map₁ } }
 
-def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) (ns facade : String) :
+def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) (facade : String) :
     IO (Collected × Environment) := do
   let ctx : Core.Context := { fileName := "<leanfran --lang php>", fileMap := default, maxHeartbeats := 0 }
   let state : MarshalState := { foreignTypes := (cfg.shared.getD {}).defs }
-  let ((r, _), st) ← ((((collectPublic types roots ns facade).run state).run cfg).run').toIO ctx { env := withoutReplacements env }
+  let ((r, _), st) ← ((((collectPublic types roots facade).run state).run cfg).run').toIO ctx { env := withoutReplacements env }
   return (r, st.env)
 
 private def qualifyDesc (ns : String) : Desc → Desc

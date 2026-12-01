@@ -40,9 +40,9 @@ nullArms	null needs a nullable type
 destructor	unsupported destructor
 checkedConstructor	expected a structural constructor
 privateMethod	a method of another class must be public
-localConstant	the namespace App\Shadow defines PHP_INT_MAX
-localFunction	app\shadow\min hides the global function min
-loadedFunction	app\shadow\count hides the global function count
+localConstant	calls App\Shadow\value, which is unextracted
+localFunction	calls App\Shadow\smallest, which is unextracted
+loadedFunction	calls App\Shadow\length, which is unextracted
 flattened	unsupported property toWords
 rootName	expected a local variable
 spread	expected positional, by-value arguments

@@ -10,7 +10,7 @@
         {
           "name": "todo.model:todos",
           "source": "todo/model.py",
-          "hash": "445272f7679ed5834bd305ed63990674908c910aaeb9c248f172193018d0153a",
+          "hash": "8b4f030f8f5d9d2ff294addfbed9c17c2978c6d0a889319f6931d10cb4f375ca",
           "files": ["todo/_lean/todo__model__todos.py"]
         }
       ],

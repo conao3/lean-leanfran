@@ -6,14 +6,14 @@
       "inputs": {
         "compiler": "8/4.35.0",
         "library": "aea068d77e27130cf2b72277fd79897d55ce1e7345f7177b347e24a249bc35cf",
-        "host": "ed57d9a627abfbd0a3bd75b490b479c95cbea7d2b51cc4947feacee6e1d7c64a",
+        "host": "ff0d4910e39c58039a6fe0ac99555461b42bf5444b7314f96d1c0e707e833d7d",
         "proofs": "904eda141776293e6ceac5b06bcd4584151011037f2f1f8bfa953c82c36093b5"
       },
       "blocks": [
         {
           "name": "App\\Calc",
           "source": "src/Calc.php",
-          "hash": "f1f8473d5f2748b8e70e895ce62226c40f346986e769c8eeb63cc08e937169fc"
+          "hash": "69582475b7ff80dfa83518d8f36f4267ee8080fd90cbcb8c5b0e45f38c03183d"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "App\\Calc\\clamp",
           "source": "src/Calc.php",
-          "hash": "c2f1ec2b491be0774ec5a3ae416a791cc02a09e373ad5dba85d25484613d2040",
+          "hash": "a1a62af3f76a4cac7d77ad552a82984c04d09a17cb252e5542b27e1f2d48dcae",
           "model": "LeanPhpModel.App.Calc.clamp",
           "dependencies": [],
           "obligations": [

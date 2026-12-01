@@ -175,7 +175,7 @@ def emitPublic (job : Job Data) (dir : System.FilePath) (ns : String) (roots : A
   let typeModules := job.typeModules.map fun t => (t.ns, t.target)
   let cfg : MarshalCfg := { strip := job.namespace?.getD job.module, typeModules, models, shared }
   let types := if job.roots.isEmpty then moduleTypes env job.module else #[]
-  let (pub, env) ← inspectPublic env cfg types roots ns facade
+  let (pub, env) ← inspectPublic env cfg types roots facade
   if let some clash := pub.skipped.find? (·.reason.startsWith collisionLabel) then
     return failed clash.reason
   let render : RenderCfg := { ns, internal, state := pub.state, env }

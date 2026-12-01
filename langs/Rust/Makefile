@@ -24,6 +24,7 @@ test: leanfran
 	tests/embed/sync.sh
 	tests/project/test.sh
 	../../maint/test-theorems.sh "$(LEANFRAN_CLI)" rust
+	../../maint/test-freshness.sh "$(LEANFRAN_CLI)" rust
 
 test-generate: leanfran
 	../../maint/test-generate.sh "$(LEANFRAN_CLI)" rust
@@ -56,4 +57,5 @@ check-verify: leanfran
 	tests/verify/test.sh
 	tests/embed/late.sh
 	../../maint/test-csimp.sh "$(LEANFRAN_CLI)" rust
+	../../maint/test-isolation.sh "$(LEANFRAN_CLI)" rust
 	$(MAKE) -C samples verify

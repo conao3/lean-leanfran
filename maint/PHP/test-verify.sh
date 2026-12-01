@@ -115,6 +115,9 @@ while IFS=$'\t' read -r method reason; do
     grep -Eq '^src/Negative\.php:[1-9][0-9]*:[1-9][0-9]*: ' <<< "$row"
     grep -Fq "$reason" <<< "$row"
 done < negative/unextracted.tsv
+grep -F ': error: unextracted App\Shadow\value: the namespace App\Shadow defines PHP_INT_MAX' states.out
+grep -F ': error: unextracted App\Shadow\smallest: app\shadow\min hides the global function min' states.out
+grep -F ': error: unextracted App\Shadow\length: app\shadow\count hides the global function count' states.out
 code=0
 PATH="$php_only" "$compiler" --lang php status > status-failed.out || code=$?
 test "$code" = 1

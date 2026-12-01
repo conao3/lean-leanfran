@@ -1395,7 +1395,9 @@
   [d v]
   (if (keyword? d)
     (case d
-      :nat (norm (bigint v))
+      :nat (let [n (norm (bigint v))]
+             (when (neg? n) (throw (IllegalArgumentException. (str "leanfran: " n " is not a natural number"))))
+             n)
       :int (norm (bigint v))
       :bool (if v 1 0)
       :string v
