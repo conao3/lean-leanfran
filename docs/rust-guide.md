@@ -414,7 +414,7 @@ Specs are public functions generated from Lean (`lean!` or `leanfran generate`) 
 their Rust path, so rustc checks the name and the argument types; a string names a Lean
 definition (a `Prop` is fine) for an obligation without a test. Specs are written in the types
 of Aeneas's model: `Std.U8`…`Std.I128`, `Std.Usize` (Rust `u8`…`i128`, `usize`), `Slice α` and
-`alloc.vec.Vec α` (`Vec<T>`), `Std.Array α n` (`[T; N]`), `Str` (`String`), `Result α` (the value; a panic unless `ok`),
+`alloc.vec.Vec α` (`Vec<T>`), `Std.Array α n` (`[T; N]`), `Str` (`String`), `core.result.Result α β` (`Result<T, E>`), `Result α` (the value; a panic unless `ok`),
 and the crate's structs and enums, which derive `leanfran::Model` (and `Clone`).
 
 | Key                                     | Obligation `M.obligation.<label>` (M: the model)                                                                                                                       |
@@ -515,10 +515,14 @@ calls, or the spec changed since `extract`, a Lean file of the crate's `lean/` c
 build fails until `cargo leanfran check` runs again.
 
 When a `refines` without `requires` is proved, `check` writes a module of `LeanRustCsimp` in
-`.leanfran/rust/workspace/`: a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_)"]`
-function, so the generated `bits::max` calls the Rust `max_u32`. The next `sync` drops it when `status` no longer
-prints `proved` for the `refines`, and a function that runs generated code whose spec is replaced replaces nothing. The tests keep comparing with the Lean
-spec (`bits::__leanfran_spec::max`). Every model also has `M.rs`, an extern calling the Rust
+`.leanfran/rust/workspace/`: a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_) in <crate>"]`
+function. The generated `bits::max` then calls the Rust `max_u32`, and so does every function of the
+`lean!` blocks of the crate that calls the spec, also from another block. Lean keeps its own code where it inlines a small spec into a caller
+(`@[noinline]` on the spec prevents it) or calls a variant of it. A panic of the Rust function
+reaches the caller. The next `sync` drops the replacement when `status` no longer
+prints `proved` for the `refines`, and a function that runs generated code whose spec is replaced, or whose Rust types are not those of the spec, replaces nothing. The tests keep comparing with the Lean
+spec: the public functions that run a replaced spec have a copy in `__leanfran_spec` that runs the Lean definitions only
+(`bits::__leanfran_spec::max`). Every model also has `M.rs`, an extern calling the Rust
 function from Lean (a panic is `fail panic`).
 
 | Path                                                        | Content                                                                                      |

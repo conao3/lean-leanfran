@@ -55,4 +55,5 @@ check: format-check lint wasm test test-generate check-samples check-cli
 check-verify: leanfran
 	tests/verify/test.sh
 	tests/embed/late.sh
+	../../maint/test-csimp.sh "$(LEANFRAN_CLI)" rust
 	$(MAKE) -C samples verify

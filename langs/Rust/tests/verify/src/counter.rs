@@ -14,6 +14,13 @@ impl Counter {
     pub fn reset(&mut self) {
         self.count = 0;
     }
+
+    #[leanfran::model(refines = counters::taken, strategy = crate::counter::counters)]
+    pub fn take(&mut self) -> u32 {
+        let count = self.count;
+        self.count = 0;
+        count
+    }
 }
 
 #[cfg(test)]

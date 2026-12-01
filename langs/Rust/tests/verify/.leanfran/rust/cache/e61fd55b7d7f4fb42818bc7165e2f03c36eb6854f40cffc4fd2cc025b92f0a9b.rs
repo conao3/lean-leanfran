@@ -14,90 +14,6 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_pairs_swapped(mut x_1: Obj) -> Obj {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => {
-                x_2 = rt::lean_ctor_get(x_1, 0);
-                x_3 = rt::lean_ctor_get(x_1, 1);
-                x_10 = (!rt::lean_is_exclusive(x_1)) as u8;
-                match x_10 as u32 {
-                    0 => {
-                        {
-                            let t_0 = x_1;
-                            let t_1 = x_10;
-                            x_5 = t_0;
-                            x_6 = t_1;
-                        }
-                        __blk = 1;
-                        continue 'body;
-                    }
-                    1 => {
-                        rt::lean_inc(x_3);
-                        rt::lean_inc(x_2);
-                        rt::lean_dec(x_1);
-                        {
-                            let t_0 = rt::lean_box(0);
-                            let t_1 = x_10;
-                            x_5 = t_0;
-                            x_6 = t_1;
-                        }
-                        __blk = 1;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            1 => match x_6 as u32 {
-                0 => {
-                    rt::lean_ctor_set(x_5, 1, x_2);
-                    rt::lean_ctor_set(x_5, 0, x_3);
-                    {
-                        let t_0 = x_5;
-                        x_8 = t_0;
-                    }
-                    __blk = 2;
-                    continue 'body;
-                }
-                1 => {
-                    x_9 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_9, 0, x_3);
-                    rt::lean_ctor_set(x_9, 1, x_2);
-                    {
-                        let t_0 = x_9;
-                        x_8 = t_0;
-                    }
-                    __blk = 2;
-                    continue 'body;
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            2 => {
-                return x_8;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
 pub(crate) unsafe fn l_Aeneas_Std_Result_ok(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let mut x_3: Obj = rt::lean_box(0);
     x_3 = l_Aeneas_Data_Coinductive_ITree_ret___redArg(x_2);
@@ -935,6 +851,90 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_pairs_swapped___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = rt::lean_ctor_get(x_1, 0);
+                x_3 = rt::lean_ctor_get(x_1, 1);
+                x_10 = (!rt::lean_is_exclusive(x_1)) as u8;
+                match x_10 as u32 {
+                    0 => {
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_10;
+                            x_5 = t_0;
+                            x_6 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        rt::lean_inc(x_3);
+                        rt::lean_inc(x_2);
+                        rt::lean_dec(x_1);
+                        {
+                            let t_0 = rt::lean_box(0);
+                            let t_1 = x_10;
+                            x_5 = t_0;
+                            x_6 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => match x_6 as u32 {
+                0 => {
+                    rt::lean_ctor_set(x_5, 1, x_2);
+                    rt::lean_ctor_set(x_5, 0, x_3);
+                    {
+                        let t_0 = x_5;
+                        x_8 = t_0;
+                    }
+                    __blk = 2;
+                    continue 'body;
+                }
+                1 => {
+                    x_9 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_9, 0, x_3);
+                    rt::lean_ctor_set(x_9, 1, x_2);
+                    {
+                        let t_0 = x_9;
+                        x_8 = t_0;
+                    }
+                    __blk = 2;
+                    continue 'body;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            2 => {
+                return x_8;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -965,7 +965,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_pairs_swapped(mut x_1: Obj) -> Obj {
     let p: crate::generic::Pair<u32> = <crate::generic::Pair<u32> as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
-    let __v = {
+    let __v: crate::generic::Pair<u32> = {
         let __v = crate::generic::Pair::<u32>::swap(&p);
         __v
     };
@@ -990,7 +990,7 @@ pub mod __leanfran_spec {
     pub fn swapped(p: crate::generic::Pair<u32>) -> crate::generic::Pair<u32> {
         unsafe {
             let __a0: Obj = rt::Model::to_model(p);
-            let __r: Obj = l_pairs_swapped(__a0);
+            let __r: Obj = l_pairs_swapped___leanfran__spec(__a0);
             let __v = <crate::generic::Pair<u32> as rt::Model>::from_model(__r);
             rt::lean_dec(__r);
             __v

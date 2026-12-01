@@ -226,6 +226,27 @@ impl<T: Model> Model for Option<T> {
     }
 }
 
+/// Aeneas's `core.result.Result` (`Ok` is constructor 0, `Err` is 1).
+impl<T: Model, E: Model> Model for Result<T, E> {
+    unsafe fn to_model(self) -> Obj {
+        let (tag, x) = match self {
+            Ok(x) => (0, x.to_model()),
+            Err(e) => (1, e.to_model()),
+        };
+        let c = lean_alloc_ctor(tag, 1, 0);
+        lean_ctor_set(c, 0, x);
+        c
+    }
+    unsafe fn from_model(o: Obj) -> Self {
+        let x = lean_ctor_get(o, 0);
+        if lean_obj_tag(o) == 0 {
+            Ok(T::from_model(x))
+        } else {
+            Err(E::from_model(x))
+        }
+    }
+}
+
 impl<T: Model> Model for Box<T> {
     unsafe fn to_model(self) -> Obj {
         (*self).to_model()

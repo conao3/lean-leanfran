@@ -14,41 +14,73 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_counters_reset(mut x_1: Obj) -> Obj {
-    let mut x_2: u8 = 0;
+pub(crate) unsafe fn l_counters_reset__and__kept(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    rt::lean_inc_ref(x_1);
+    x_2 = l_LeanRustCsimp_counters_reset(x_1);
+    x_3 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_3, 0, x_2);
+    rt::lean_ctor_set(x_3, 1, x_1);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_counters_taken__twice(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
+    let mut x_9: u8 = 0;
     let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
-                x_2 = rt::lean_ctor_get_uint8(x_1, 1 * core::mem::size_of::<usize>() as u32 + 0);
-                x_10 = (!rt::lean_is_exclusive(x_1)) as u8;
-                match x_10 as u32 {
+                x_2 = l_LeanRustCsimp_counters_taken(x_1);
+                x_3 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_3);
+                x_4 = rt::lean_ctor_get(x_2, 1);
+                rt::lean_inc(x_4);
+                rt::lean_dec_ref(x_2);
+                x_5 = l_LeanRustCsimp_counters_taken(x_4);
+                x_6 = rt::lean_ctor_get(x_5, 0);
+                x_13 = (!rt::lean_is_exclusive(x_5)) as u8;
+                match x_13 as u32 {
                     0 => {
-                        x_11 = rt::lean_ctor_get(x_1, 0);
-                        rt::lean_dec(x_11);
+                        x_14 = rt::lean_ctor_get(x_5, 1);
+                        rt::lean_dec(x_14);
                         {
-                            let t_0 = x_1;
-                            let t_1 = x_10;
-                            x_4 = t_0;
-                            x_5 = t_1;
+                            let t_0 = x_5;
+                            let t_1 = x_13;
+                            x_8 = t_0;
+                            x_9 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
                     }
                     1 => {
-                        rt::lean_dec(x_1);
+                        rt::lean_inc(x_6);
+                        rt::lean_dec(x_5);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_10;
-                            x_4 = t_0;
-                            x_5 = t_1;
+                            let t_1 = x_13;
+                            x_8 = t_0;
+                            x_9 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -56,39 +88,32 @@ pub(crate) unsafe fn l_counters_reset(mut x_1: Obj) -> Obj {
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => {
-                x_6 = rt::lean_unsigned_to_nat(0u32);
-                match x_5 as u32 {
-                    0 => {
-                        rt::lean_ctor_set(x_4, 0, x_6);
-                        {
-                            let t_0 = x_4;
-                            x_8 = t_0;
-                        }
-                        __blk = 2;
-                        continue 'body;
+            1 => match x_9 as u32 {
+                0 => {
+                    rt::lean_ctor_set(x_8, 1, x_6);
+                    rt::lean_ctor_set(x_8, 0, x_3);
+                    {
+                        let t_0 = x_8;
+                        x_11 = t_0;
                     }
-                    1 => {
-                        x_9 =
-                            rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 1);
-                        rt::lean_ctor_set(x_9, 0, x_6);
-                        rt::lean_ctor_set_uint8(
-                            x_9,
-                            1 * core::mem::size_of::<usize>() as u32 + 0,
-                            x_2,
-                        );
-                        {
-                            let t_0 = x_9;
-                            x_8 = t_0;
-                        }
-                        __blk = 2;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
+                    __blk = 2;
+                    continue 'body;
                 }
-            }
+                1 => {
+                    x_12 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_12, 0, x_3);
+                    rt::lean_ctor_set(x_12, 1, x_6);
+                    {
+                        let t_0 = x_12;
+                        x_11 = t_0;
+                    }
+                    __blk = 2;
+                    continue 'body;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
             2 => {
-                return x_8;
+                return x_11;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -942,6 +967,308 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_counters_taken___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = rt::lean_ctor_get(x_1, 0);
+                x_3 = rt::lean_ctor_get_uint8(x_1, 1 * core::mem::size_of::<usize>() as u32 + 0);
+                x_12 = (!rt::lean_is_exclusive(x_1)) as u8;
+                match x_12 as u32 {
+                    0 => {
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_12;
+                            x_5 = t_0;
+                            x_6 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        rt::lean_inc(x_2);
+                        rt::lean_dec(x_1);
+                        {
+                            let t_0 = rt::lean_box(0);
+                            let t_1 = x_12;
+                            x_5 = t_0;
+                            x_6 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => {
+                x_7 = rt::lean_unsigned_to_nat(0u32);
+                match x_6 as u32 {
+                    0 => {
+                        rt::lean_ctor_set(x_5, 0, x_7);
+                        {
+                            let t_0 = x_5;
+                            x_9 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_11 =
+                            rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                        rt::lean_ctor_set(x_11, 0, x_7);
+                        rt::lean_ctor_set_uint8(
+                            x_11,
+                            1 * core::mem::size_of::<usize>() as u32 + 0,
+                            x_3,
+                        );
+                        {
+                            let t_0 = x_11;
+                            x_9 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                x_10 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_10, 0, x_2);
+                rt::lean_ctor_set(x_10, 1, x_9);
+                return x_10;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_counters_reset__and__kept___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    rt::lean_inc_ref(x_1);
+    x_2 = l_counters_reset___leanfran__spec(x_1);
+    x_3 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_3, 0, x_2);
+    rt::lean_ctor_set(x_3, 1, x_1);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_counters_reset___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = rt::lean_ctor_get_uint8(x_1, 1 * core::mem::size_of::<usize>() as u32 + 0);
+                x_10 = (!rt::lean_is_exclusive(x_1)) as u8;
+                match x_10 as u32 {
+                    0 => {
+                        x_11 = rt::lean_ctor_get(x_1, 0);
+                        rt::lean_dec(x_11);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_10;
+                            x_4 = t_0;
+                            x_5 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        rt::lean_dec(x_1);
+                        {
+                            let t_0 = rt::lean_box(0);
+                            let t_1 = x_10;
+                            x_4 = t_0;
+                            x_5 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => {
+                x_6 = rt::lean_unsigned_to_nat(0u32);
+                match x_5 as u32 {
+                    0 => {
+                        rt::lean_ctor_set(x_4, 0, x_6);
+                        {
+                            let t_0 = x_4;
+                            x_8 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_9 =
+                            rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                        rt::lean_ctor_set(x_9, 0, x_6);
+                        rt::lean_ctor_set_uint8(
+                            x_9,
+                            1 * core::mem::size_of::<usize>() as u32 + 0,
+                            x_2,
+                        );
+                        {
+                            let t_0 = x_9;
+                            x_8 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                return x_8;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_counters_taken__twice___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = l_counters_taken___leanfran__spec(x_1);
+                x_3 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_3);
+                x_4 = rt::lean_ctor_get(x_2, 1);
+                rt::lean_inc(x_4);
+                rt::lean_dec_ref(x_2);
+                x_5 = l_counters_taken___leanfran__spec(x_4);
+                x_6 = rt::lean_ctor_get(x_5, 0);
+                x_13 = (!rt::lean_is_exclusive(x_5)) as u8;
+                match x_13 as u32 {
+                    0 => {
+                        x_14 = rt::lean_ctor_get(x_5, 1);
+                        rt::lean_dec(x_14);
+                        {
+                            let t_0 = x_5;
+                            let t_1 = x_13;
+                            x_8 = t_0;
+                            x_9 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        rt::lean_inc(x_6);
+                        rt::lean_dec(x_5);
+                        {
+                            let t_0 = rt::lean_box(0);
+                            let t_1 = x_13;
+                            x_8 = t_0;
+                            x_9 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => match x_9 as u32 {
+                0 => {
+                    rt::lean_ctor_set(x_8, 1, x_6);
+                    rt::lean_ctor_set(x_8, 0, x_3);
+                    {
+                        let t_0 = x_8;
+                        x_11 = t_0;
+                    }
+                    __blk = 2;
+                    continue 'body;
+                }
+                1 => {
+                    x_12 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_12, 0, x_3);
+                    rt::lean_ctor_set(x_12, 1, x_6);
+                    {
+                        let t_0 = x_12;
+                        x_11 = t_0;
+                    }
+                    __blk = 2;
+                    continue 'body;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            2 => {
+                return x_11;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -972,11 +1299,70 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_counters_reset(mut x_1: Obj) -> Obj {
     let mut c: crate::counter::Counter = <crate::counter::Counter as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
-    let __v = {
+    let __v: crate::counter::Counter = {
         crate::counter::Counter::reset(&mut c);
         c
     };
     rt::Model::to_model(__v)
+}
+
+#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
+pub(crate) unsafe fn l_LeanRustCsimp_counters_taken(mut x_1: Obj) -> Obj {
+    let mut c: crate::counter::Counter = <crate::counter::Counter as rt::Model>::from_model(x_1);
+    rt::lean_dec(x_1);
+    let __v: (u32, crate::counter::Counter) = {
+        let __v = crate::counter::Counter::take(&mut c);
+        (__v, c)
+    };
+    rt::prod_to_lean(
+        __v,
+        |v0| rt::Model::to_model(v0),
+        |v0| rt::Model::to_model(v0),
+    )
+}
+
+#[doc = "Lean: `counters.taken : leanfran_verify_test.counter.Counter → Aeneas.Std.U32 × leanfran_verify_test.counter.Counter` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
+#[::leanfran::exported("counters.taken")]
+pub fn taken(c: crate::counter::Counter) -> (u32, crate::counter::Counter) {
+    let mut c = c;
+    {
+        let __v = crate::counter::Counter::take(&mut c);
+        (__v, c)
+    }
+}
+
+#[doc = "Lean: `counters.reset_and_kept : leanfran_verify_test.counter.Counter → leanfran_verify_test.counter.Counter × leanfran_verify_test.counter.Counter` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
+#[::leanfran::exported("counters.reset_and_kept")]
+pub fn reset_and_kept(
+    c: crate::counter::Counter,
+) -> (crate::counter::Counter, crate::counter::Counter) {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(c);
+        let __r: Obj = l_counters_reset__and__kept(__a0);
+        let __v = rt::prod_from_lean(
+            __r,
+            |v0| <crate::counter::Counter as rt::Model>::from_model(v0),
+            |v0| <crate::counter::Counter as rt::Model>::from_model(v0),
+        );
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `counters.taken_twice : leanfran_verify_test.counter.Counter → Aeneas.Std.U32 × Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
+#[::leanfran::exported("counters.taken_twice")]
+pub fn taken_twice(c: crate::counter::Counter) -> (u32, u32) {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(c);
+        let __r: Obj = l_counters_taken__twice(__a0);
+        let __v = rt::prod_from_lean(
+            __r,
+            |v0| <u32 as rt::Model>::from_model(v0),
+            |v0| <u32 as rt::Model>::from_model(v0),
+        );
+        rt::lean_dec(__r);
+        __v
+    }
 }
 
 #[doc = "Lean: `counters.reset : leanfran_verify_test.counter.Counter → leanfran_verify_test.counter.Counter` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
@@ -993,12 +1379,59 @@ pub fn reset(c: crate::counter::Counter) -> crate::counter::Counter {
 #[allow(unused_imports)]
 pub mod __leanfran_spec {
     pub use super::*;
+    #[doc = "Lean: `counters.taken : leanfran_verify_test.counter.Counter → Aeneas.Std.U32 × leanfran_verify_test.counter.Counter` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
+    #[::leanfran::exported("counters.taken")]
+    pub fn taken(c: crate::counter::Counter) -> (u32, crate::counter::Counter) {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(c);
+            let __r: Obj = l_counters_taken___leanfran__spec(__a0);
+            let __v = rt::prod_from_lean(
+                __r,
+                |v0| <u32 as rt::Model>::from_model(v0),
+                |v0| <crate::counter::Counter as rt::Model>::from_model(v0),
+            );
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `counters.reset_and_kept : leanfran_verify_test.counter.Counter → leanfran_verify_test.counter.Counter × leanfran_verify_test.counter.Counter` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
+    #[::leanfran::exported("counters.reset_and_kept")]
+    pub fn reset_and_kept(
+        c: crate::counter::Counter,
+    ) -> (crate::counter::Counter, crate::counter::Counter) {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(c);
+            let __r: Obj = l_counters_reset__and__kept___leanfran__spec(__a0);
+            let __v = rt::prod_from_lean(
+                __r,
+                |v0| <crate::counter::Counter as rt::Model>::from_model(v0),
+                |v0| <crate::counter::Counter as rt::Model>::from_model(v0),
+            );
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `counters.taken_twice : leanfran_verify_test.counter.Counter → Aeneas.Std.U32 × Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
+    #[::leanfran::exported("counters.taken_twice")]
+    pub fn taken_twice(c: crate::counter::Counter) -> (u32, u32) {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(c);
+            let __r: Obj = l_counters_taken__twice___leanfran__spec(__a0);
+            let __v = rt::prod_from_lean(
+                __r,
+                |v0| <u32 as rt::Model>::from_model(v0),
+                |v0| <u32 as rt::Model>::from_model(v0),
+            );
+            rt::lean_dec(__r);
+            __v
+        }
+    }
     #[doc = "Lean: `counters.reset : leanfran_verify_test.counter.Counter → leanfran_verify_test.counter.Counter` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.counters`)."]
     #[::leanfran::exported("counters.reset")]
     pub fn reset(c: crate::counter::Counter) -> crate::counter::Counter {
         unsafe {
             let __a0: Obj = rt::Model::to_model(c);
-            let __r: Obj = l_counters_reset(__a0);
+            let __r: Obj = l_counters_reset___leanfran__spec(__a0);
             let __v = <crate::counter::Counter as rt::Model>::from_model(__r);
             rt::lean_dec(__r);
             __v
