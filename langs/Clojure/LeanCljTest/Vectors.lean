@@ -101,7 +101,8 @@ def floats : List String :=
    toString (3.7 : Float).toUInt64, toString (Float.exp 1.0), toString (0.0 / 0.0 : Float),
    toString (-1.0 / 0.0 : Float), toString (1e300 * 1e10 : Float), toString (-0.0 : Float), toString (123456789.125 : Float),
    toString (-2.5 : Float).toUInt64, toString (1e30 : Float).toUInt64] ++
-  [2.5, -2.5, 0.49999999999999994, -0.2, 4503599627370497.0, 1e300, 0.0 / 0.0, -1.0 / 0.0].map fun x => toString (Float.round x)
+  [2.5, -2.5, 0.49999999999999994, -0.2, 4503599627370497.0, 1e300, 0.0 / 0.0, -1.0 / 0.0].map (fun x => toString (Float.round x)) ++
+  [0.0000005, 0.0000015, -1e-10, 1e22, 123456789012345678.0, 0.1, 5e-324].map toString
 
 def chars : List String :=
   [toString 'a'.toNat, toString (Char.ofNat 955), toString 'Z'.toLower, toString '9'.isDigit,

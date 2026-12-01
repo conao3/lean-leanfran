@@ -558,7 +558,8 @@
     (cond
       (Double/isNaN a) "NaN"
       (Double/isInfinite a) (if (pos? a) "inf" "-inf")
-      :else (String/format java.util.Locale/ROOT "%f" (object-array [a])))))
+      :else (str (when (neg? (Math/copySign 1.0 a)) "-")
+                 (.toPlainString (.setScale (BigDecimal. (Math/abs a)) 6 java.math.RoundingMode/HALF_EVEN))))))
 
 
 (defn lean_float_of_scientific
