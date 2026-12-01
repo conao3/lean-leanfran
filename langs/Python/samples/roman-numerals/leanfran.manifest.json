@@ -6,7 +6,6 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "a27c312b9144ff6a58b80999039eed8eec724ee963255511a6f4693b8fc90f53",
-      "support": "",
       "blocks": [
         {
           "name": "roman.numerals:roman",

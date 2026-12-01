@@ -4,115 +4,6 @@ open Lean System
 
 namespace Leanfran.Embed.Verify
 
-def lockName := "leanfran.lock"
-
-structure Lock where
-  languages : Array (String × Json) := #[]
-  deriving Inhabited
-
-def Lock.section? (lock : Lock) (lang : String) : Option LockSection :=
-  (lock.languages.find? (·.1 == lang)).bind fun (_, j) => (fromJson? j).toOption
-
-def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
-  let .ok text ← (IO.FS.readFile (root / lockName)).toBaseIO | return .ok {}
-  let .ok json := Json.parse text
-    | return .error (.content s!"{lockName} is not a lock of leanfran --lang {lang}")
-  unless (json.getObjValAs? String "format").toOption == some "leanfran-lock" do return .ok {}
-  let .ok languages := json.getObjVal? "languages" | return .ok {}
-  return .ok {languages := objFields languages}
-
-def sectionDoc (j : Json) : Doc :=
-  match fromJson? (α := LockSection) j with
-  | .ok s => if s.doc.toJson == j then s.doc else .ofJson j
-  | .error _ => .ofJson j
-
-def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSection) : IO Unit := do
-  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, sectionDoc v)
-  let mine := match s with
-    | some s => #[(lang, s.doc)]
-    | none => #[]
-  let languages := (others ++ mine).qsort (·.1 < ·.1)
-  let temp := root / s!".{lockName}-{← IO.Process.getPID}"
-  IO.FS.writeFile temp (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
-    ("version", .json (toJson (2 : Nat))), ("languages", .obj languages.toList)]) ++ "\n")
-  IO.FS.rename temp (root / lockName)
-
-def proofSources (root : FilePath) : IO (Except Failure (Array (String × String × String))) := do
-  let dir := root / "lean" / "Proofs"
-  unless ← dir.isDir do return .ok #[]
-  let mut result := #[]
-  for path in (← dir.walkDir).qsort (·.toString < ·.toString) do
-    unless path.extension == some "lean" && !(← path.isDir) do continue
-    let some rel := relativeTo dir path | continue
-    let parts := (rel.dropEnd ".lean".length).toString.splitOn "/"
-    unless parts.all fun p => !p.isEmpty && p.toList.all fun c => c.isAlphanum || c == '_' do
-      return .error (.content s!"lean/Proofs/{rel}: invalid proof module name")
-    result := result.push ("Proofs." ++ ".".intercalate parts, s!"lean/Proofs/{rel}", ← IO.FS.readFile path)
-  return .ok result
-
-def inputs (backend : Backend) (scan : Scan) (proofs : Array (String × String × String)) : IO LockInputs := do
-  return {
-    compiler := backend.compiler, library := ← Sync.filesHash backend.supportFiles, host := scan.proofInputs
-    proofs := ← sha256 (Json.compress (toJson (proofs.map fun (_, path, text) => (path, text))))}
-
-structure Row where
-  id : String
-  label? : Option String := none
-  status : Status
-
-def Row.text (row : Row) : String :=
-  row.id ++ (row.label?.map (s!" [{·}]")).getD "" ++ s!": {row.status}"
-
-instance : ToJson Row where
-  toJson row := Json.mkObj <| [("id", toJson row.id), ("status", toJson row.status)] ++
-    (row.label?.map fun label => ("label", toJson label)).toList
-
-structure FunctionStatus where
-  rows : Array Row := #[]
-  stale : Bool := false
-  unmet : Bool := false
-  proved : Bool := true
-
-def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : Lock) :
-    IO (Except Failure FunctionStatus) := do
-  let s := lock.section? backend.lang
-  let saved := ((s.map (·.functions)).getD #[]).filter (inScope scan.scope ·.source)
-  if let some error := scan.functionsError then
-    (← Diagnostics.sourceFailure root error).report
-    let rows := saved.flatMap fun f => f.obligations.map fun o => {id := f.id, label? := o.label, status := .stale}
-    return .ok {rows, stale := true, proved := false}
-  if scan.functions.isEmpty && saved.isEmpty then return .ok {}
-  let proofs ← match ← proofSources root with
-    | .ok proofs => pure proofs
-    | .error failure => return .error failure
-  let current ← inputs backend scan proofs
-  let byId : Std.HashMap String LockFunction := .ofList (saved.toList.map fun f => (f.id, f))
-  let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
-  let sameInputs := s.any (·.inputs == current)
-  let rec fresh (fuel : Nat) (id : String) : Bool :=
-    match fuel with
-    | 0 => false
-    | fuel + 1 => Id.run do
-      let some f := functions[id]? | return false
-      let some l := byId[id]? | return false
-      return l.hash == f.hash && backend.fresh scan f l && (l.obligations.map (·.label)).qsort (· < ·) == f.labels.qsort (· < ·) &&
-        l.dependencies.all (fresh fuel)
-  let mut result : FunctionStatus := {}
-  for f in scan.functions.qsort (·.id < ·.id) do
-    let ok := sameInputs && fresh (scan.functions.size + 1) f.id
-    for label in f.labels.qsort (· < ·) do
-      let status := if ok then
-          ((byId[f.id]?.bind fun l => l.obligations.find? (·.label == label)).map (·.status)).getD .stale
-        else .stale
-      if status == .stale then result := {result with stale := true}
-      if status.unmet then result := {result with unmet := true}
-      if status != .proved then result := {result with proved := false}
-      result := {result with rows := result.rows.push {id := f.id, label? := label, status}}
-  for f in saved.qsort (·.id < ·.id) do
-    unless functions.contains f.id do
-      result := {result with rows := result.rows.push {id := f.id, status := .removed}, stale := true}
-  return .ok result
-
 private def imports (text : String) : Array String :=
   (text.splitOn "\n").toArray.filterMap fun line =>
     let line := (line.dropPrefix "public ").toString
@@ -194,7 +85,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let dir := ctx.workspace / backend.verificationDir
   let vd := backend.verificationDir.toString
   let kept : Std.HashSet String := .ofList <| scan.blocks.toList.map (·.path) ++
-    (scan.workspace ++ backend.supportFiles ++ synced.support).toList.map (·.path) ++
+    (scan.workspace ++ backend.supportFiles).toList.map (·.path) ++
     (if synced.translation?.isSome then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
   let tops := (translation.modules ++ translation.aggregates).filterMap fun m =>
     ((Workspace.modelPath backend m.path).splitOn "/").head?
@@ -260,8 +151,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
   let otherLanguages : Std.HashSet String := .ofList
     (backend.languages.filter (·.name != backend.lang) |>.flatMap (·.modules)).toList
-  let ownRoots : Std.HashSet String := .ofList (modelRoots.toList ++
-    ((backend.languages.filter (·.name == backend.lang)).flatMap (·.modules)).toList ++
+  let ownRoots : Std.HashSet String := .ofList (modelRoots.toList ++ backend.modules.toList ++
     scan.blocks.toList.filterMap (·.module.splitOn "." |>.head?))
   let toolchainRoots := ["Init", "Std", "Lean", "Lake"]
   let lock ← Sync.ofIO (readLock ctx.root ctx.lang)
@@ -302,13 +192,18 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       failedSources := failedSources.push text
     else verified := verified.push mod
   let mut results : Std.HashMap (String × String) LockObligation := {}
+  let mut replaced : Std.HashMap (String × String) (Array Csimp) := {}
   let refs := scan.functions.filter (!errors.contains ·.id) |>.flatMap fun f =>
     let model := (translated[f.id]?.map (·.model)).getD ""
     f.labels.map fun label => (f.id, model, label)
+  let csimp := fun (id label : String) =>
+    ((translated[id]?.map (·.csimp)).getD #[]).filter (·.label == label)
   if !refs.isEmpty then
     let request := ctx.workspace / "obligations.json"
-    IO.FS.writeFile request (Json.compress (Json.arr (refs.map fun (_, model, label) =>
-      Json.mkObj [("model", toJson model), ("label", toJson label)])))
+    IO.FS.writeFile request (Json.compress (Json.arr (refs.map fun (id, model, label) =>
+      let specs := (csimp id label).map (·.spec)
+      Json.mkObj <| [("model", toJson model), ("label", toJson label)] ++
+        (if specs.isEmpty then [] else [("specs", toJson specs)]))))
     let args := #["env", ctx.app.toString, "--lang", ctx.lang, "obligations", "check", "--modules"] ++ verified ++
       #["--obligations", request.toString]
     let output ← IO.Process.output {cmd := ctx.lake, cwd := some ctx.workspace, args}
@@ -321,6 +216,11 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     for ((id, model, _), j) in refs.zip checked do
       let o : LockObligation ← Sync.ofExcept ((fromJson? j).mapError fun message =>
         .environment s!"invalid obligations check response: {message}")
+      let specs := (j.getObjValAs? (Array Json) "specs").toOption.getD #[]
+      replaced := replaced.insert (id, o.label) <| (csimp id o.label).filterMap fun c => specs.findSome? fun s =>
+        match s.getObjValAs? String "spec", s.getObjValAs? String "module" with
+        | .ok spec, .ok module => if spec.toName == c.spec.toName then some {c with module} else none
+        | _, _ => none
       if (o.status.unmet || o.status == .mismatch) && !o.detail.isEmpty then
         let column := (j.getObjValAs? Nat "column").toOption.getD 0
         IO.eprintln (← judgementLine backend ctx scan functions[id]? o column)
@@ -349,6 +249,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     entries := entries.push ({
       id := f.id, source := f.origin.file, hash := f.hash, model := (t.map (·.model)).getD ""
       dependencies := (t.map (·.dependencies)).getD #[], obligations
+      csimp := f.labels.qsort (· < ·) |>.flatMap fun label => replaced.getD (f.id, label) #[]
       data := (t.map (·.data)).getD (Json.mkObj [])} : LockFunction)
   for row in rows do IO.println row.text
   if code != 0 then Cli.Exit.message "obligations did not pass check"

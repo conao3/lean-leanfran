@@ -13,7 +13,6 @@
         }
       ],
       "inputs": "",
-      "support": "8f1dd61714dbc6d3346e4c7ddd5408a5fc047c82ab37b6b92f2e2035e9bed83b",
       "blocks": [
         {
           "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",

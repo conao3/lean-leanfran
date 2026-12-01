@@ -13,7 +13,7 @@ def lakefile : String :=
   "name = \"leanfran-rust-workspace\"\n" ++
   "defaultTargets = [\"LeanRustEmbed\", \"LeanRustCsimp\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanRustEmbed\"\nroots = [\"LeanRustGen.Embed\"]\nglobs = [\"LeanRustGen.Embed.+\"]\n" ++
-  "\n[[lean_lib]]\nname = \"LeanRustCsimp\"\nroots = [\"LeanRustGen.Csimp\"]\n" ++
+  "\n[[lean_lib]]\nname = \"LeanRustCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanRustLib\"\nroots = [\"LeanRustGen.Lib\"]\nglobs = [\"LeanRustGen.Lib.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanRustModel\"\n" ++
   "roots = [\"LeanRustGen.Model\", \"LeanRustGen.Alias\", \"LeanRustGen.Extern\", \"LeanRustGen.Obligation\", \"LeanRustGen.All\"]\n" ++
@@ -72,7 +72,7 @@ def nameModel (g : Generated) : IO Unit := do
       IO.FS.writeFile (g.stage / file) (text ++ s!"\n#[doc(hidden)]\npub use self::{name} as __leanfran_model;\n")
 
 def generate (ctx : Context) (blocks : Array Block) : IO (Except Failure (Array Generated)) := do
-  match ← Batch.run #["--import", "LeanRustGen.Csimp"] ctx blocks (!isOpaque ·.name) with
+  match ← Batch.run #[] ctx blocks (!isOpaque ·.name) with
   | .error failure => return .error failure
   | .ok generated =>
     for g in generated do
@@ -88,31 +88,6 @@ def fresh (scan : Scan) (l : LockFunction) : Bool := Id.run do
   let .ok current := scan.data.getObjVal? "items" | return false
   return items.all fun item => (current.getObjValAs? String item.rust).toOption == some item.hash
 
-/-- The module `LeanRustGen.Csimp`: a spec that a proved `refines` replaces by the Rust function. -/
-def supportModules (header : String) (lock : LockSection) (scan : Scan) : Array WorkspaceFile := Id.run do
-  let saved : Std.HashMap String LockFunction := .ofList (lock.functions.toList.map fun f => (f.id, f))
-  let mut modules := #[]
-  let mut replaced := #[]
-  let mut text := ""
-  for f in scan.functions do
-    let some l := saved[f.id]? | continue
-    unless l.hash == f.hash && fresh scan l do continue
-    let cases := (l.data.getObjValAs? (Array Rust.Csimp) "csimp").toOption.getD #[]
-    for c in cases do
-      unless l.obligations.any (fun o => o.label == c.label && o.status == .proved) do continue
-      if replaced.contains c.spec then continue
-      let present := !c.module.startsWith "LeanRustGen.Embed." || scan.blocks.any (·.module == c.module)
-      unless present do continue
-      replaced := replaced.push c.spec
-      unless modules.contains c.module do modules := modules.push c.module
-      text := text ++
-        s!"\n/-- `{c.spec}` runs the Rust function `{f.id}`: `{l.model}.proof.{c.label}` proves that it computes the spec. -/\n" ++
-        s!"@[extern {(Json.str c.extern).compress}]\n" ++
-        s!"def {l.model}.impl{c.suffix} : type_of% @_root_.{c.spec} := @_root_.{c.spec}\n\n" ++
-        s!"@[csimp] theorem {l.model}.csimp{c.suffix} : @_root_.{c.spec} = @{l.model}.impl{c.suffix} := rfl\n"
-  let imports := String.join ((modules.qsort (· < ·)).toList.map (s!"import {·}\n"))
-  return #[{path := "LeanRustGen/Csimp.lean", text := header ++ imports ++ text}]
-
 def backend (generatorVersion : String) : Backend := {
   lang := "rust", generatorVersion, State := Unit
   projectFile? := some "Cargo.toml", ready
@@ -122,11 +97,11 @@ def backend (generatorVersion : String) : Backend := {
   lakefile
   supportFiles := #[{path := "LeanRustGen/Lib/Instances.lean", text := instancesSource},
     {path := "LeanRustGen/Lib/AeneasModel.lean", text := aeneasModelSource}]
+  csimp := "LeanRustCsimp"
   ownedDirs := #["LeanRustGen/Embed"], verificationDir := "."
   ignored := #["/rust/*", "!/rust/cache/"]
   columnUnit := .codePoint
   generate := fun ctx _ _ blocks => generate ctx blocks
-  supportModules := supportModules s!"-- {({lang := "rust", generator := generatorVersion, module? := none} : Leanfran.Header).text}\n"
   extraOutputs := fun _ _ _ _ => pure (.ok #[])}
 
 end LeanRust.Embed

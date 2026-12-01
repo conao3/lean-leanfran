@@ -102,3 +102,4 @@ supportInterpreter = true
 name = "leanfran-embed-test"
 srcDir = "tests/embed"
 root = "EmbedTest"
+supportInterpreter = true

@@ -27,6 +27,7 @@ structure Context where
   lake : String
   verbose : Bool
   settings : Settings := {}
+  csimp : String := ""
   deriving Inhabited
 
 structure Failure where
@@ -178,6 +179,9 @@ instance : FromJson WorkspaceFile where
   fromJson? j := return {
     path := ← j.getObjValAs? String "path", text := ← j.getObjValAs? String "text", origin := ← field? j "origin"}
 
+def filesHash (files : Array WorkspaceFile) : IO String :=
+  sha256 (Json.compress (toJson (files.map fun f => (f.path, f.text))))
+
 structure ProjectFile where
   path : String
   text : String := ""
@@ -256,6 +260,18 @@ def Scan.late (scan : Scan) : Array Block := Id.run do
         grew := true
   return scan.blocks.filter fun block => names.contains block.name
 
+/-- `block` and the blocks that its `uses` reach. -/
+def Scan.closure (scan : Scan) (block : Block) : Array Block := Id.run do
+  let mut pending := #[block.name]
+  let mut found : Array Block := #[]
+  while let some name := pending.back? do
+    pending := pending.pop
+    if found.any (·.name == name) then continue
+    let some b := scan.blocks.find? (·.name == name) | continue
+    found := found.push b
+    pending := pending ++ b.uses
+  return found.qsort (·.name < ·.name)
+
 def Scan.early (scan : Scan) : Array Block :=
   let late := scan.late
   scan.blocks.filter fun block => !late.any (·.name == block.name)
@@ -301,36 +317,6 @@ instance : FromJson ModelModule where
     module := ← j.getObjValAs? String "module", path := ← j.getObjValAs? String "path"
     text := ← j.getObjValAs? String "text", functions := ← fieldD j "functions" #[]}
 
-structure TranslatedFunction where
-  id : String
-  model : String
-  dependencies : Array String := #[]
-  error : Option SourceError := none
-  data : Json := Json.mkObj []
-  deriving Inhabited
-
-instance : FromJson TranslatedFunction where
-  fromJson? j := return {
-    id := ← j.getObjValAs? String "id", model := ← j.getObjValAs? String "model"
-    dependencies := ← fieldD j "dependencies" #[], error := ← field? j "error"
-    data := ← fieldD j "data" (Json.mkObj [])}
-
-structure Translation where
-  modules : Array ModelModule := #[]
-  aggregates : Array ModelModule := #[]
-  functions : Array TranslatedFunction := #[]
-  blocked : Array String := #[]
-  deriving Inhabited
-
-instance : FromJson Translation where
-  fromJson? j := do
-    unless (← j.getObjValAs? Nat "format") == 1 do throw "expected format 1"
-    return {
-      modules := ← j.getObjValAs? (Array ModelModule) "modules"
-      aggregates := ← j.getObjValAs? (Array ModelModule) "aggregates"
-      functions := ← j.getObjValAs? (Array TranslatedFunction) "functions"
-      blocked := ← fieldD j "blocked" #[]}
-
 inductive Doc where
   | json (value : Json)
   | arr (items : Array Doc)
@@ -370,6 +356,55 @@ partial def Doc.render (doc : Doc) (indent : String := "") : String :=
     if fields.isEmpty then "{}"
     else "{\n" ++ ",\n".intercalate (fields.map fun (k, v) => s!"{inner}{quote k}: {v.render inner}") ++
       "\n" ++ indent ++ "}"
+
+/-- The constant `spec` that generated code replaces by the function of the language that `extern`
+    names, when the obligation `label` is proved. `module` defines `spec`. -/
+structure Csimp where
+  label : String
+  spec : String
+  extern : String
+  module : String := ""
+  deriving Inhabited, BEq, Repr
+
+instance : FromJson Csimp where
+  fromJson? j := return {
+    label := ← j.getObjValAs? String "label", spec := ← j.getObjValAs? String "spec"
+    extern := ← j.getObjValAs? String "extern", module := ← fieldD j "module" ""}
+
+def Csimp.doc (c : Csimp) : Doc :=
+  .obj [("label", .json (toJson c.label)), ("spec", .json (toJson c.spec)), ("module", .json (toJson c.module)),
+    ("extern", .json (toJson c.extern))]
+
+structure TranslatedFunction where
+  id : String
+  model : String
+  dependencies : Array String := #[]
+  csimp : Array Csimp := #[]
+  error : Option SourceError := none
+  data : Json := Json.mkObj []
+  deriving Inhabited
+
+instance : FromJson TranslatedFunction where
+  fromJson? j := return {
+    id := ← j.getObjValAs? String "id", model := ← j.getObjValAs? String "model"
+    dependencies := ← fieldD j "dependencies" #[], csimp := ← fieldD j "csimp" #[], error := ← field? j "error"
+    data := ← fieldD j "data" (Json.mkObj [])}
+
+structure Translation where
+  modules : Array ModelModule := #[]
+  aggregates : Array ModelModule := #[]
+  functions : Array TranslatedFunction := #[]
+  blocked : Array String := #[]
+  deriving Inhabited
+
+instance : FromJson Translation where
+  fromJson? j := do
+    unless (← j.getObjValAs? Nat "format") == 1 do throw "expected format 1"
+    return {
+      modules := ← j.getObjValAs? (Array ModelModule) "modules"
+      aggregates := ← j.getObjValAs? (Array ModelModule) "aggregates"
+      functions := ← j.getObjValAs? (Array TranslatedFunction) "functions"
+      blocked := ← fieldD j "blocked" #[]}
 
 inductive Status where
   | proved
@@ -440,13 +475,15 @@ structure LockFunction where
   model : String
   dependencies : Array String := #[]
   obligations : Array LockObligation := #[]
+  csimp : Array Csimp := #[]
   data : Json := Json.mkObj []
   deriving Inhabited
 
 def LockFunction.doc (f : LockFunction) : Doc :=
-  .obj [("id", .json (toJson f.id)), ("source", .json (toJson f.source)), ("hash", .json (toJson f.hash)),
+  .obj <| [("id", .json (toJson f.id)), ("source", .json (toJson f.source)), ("hash", .json (toJson f.hash)),
     ("model", .json (toJson f.model)), ("dependencies", .json (toJson f.dependencies)),
-    ("obligations", .arr (f.obligations.map (·.doc))), ("data", .json f.data)]
+    ("obligations", .arr (f.obligations.map (·.doc)))] ++
+    (if f.csimp.isEmpty then [] else [("csimp", .arr (f.csimp.map (·.doc)))]) ++ [("data", .json f.data)]
 
 instance : ToJson LockFunction := ⟨fun f => f.doc.toJson⟩
 
@@ -456,6 +493,7 @@ instance : FromJson LockFunction where
     hash := ← j.getObjValAs? String "hash", model := ← j.getObjValAs? String "model"
     dependencies := ← fieldD j "dependencies" #[]
     obligations := ← j.getObjValAs? (Array LockObligation) "obligations"
+    csimp := ← fieldD j "csimp" #[]
     data := ← fieldD j "data" (Json.mkObj [])}
 
 structure LockInputs where
@@ -551,19 +589,10 @@ instance : FromJson Spec where
     label := ← j.getObjValAs? String "label", spec := ← j.getObjValAs? String "spec"
     block := ← fieldD j "spec_block" "", blockHash := ← fieldD j "spec_hash" "", hash := ← fieldD j "hash" ""}
 
-structure Csimp where
-  label : String
-  suffix : String
-  spec : String
-  module : String
-  extern : String
-  deriving FromJson, ToJson, Inhabited, BEq, Repr
-
 structure Data where
   instances : Array String := #[]
   items : Array Item := #[]
   specs : Array Spec := #[]
-  csimp : Array Csimp := #[]
   deriving FromJson, ToJson, Inhabited, BEq, Repr
 
 end Rust

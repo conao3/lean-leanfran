@@ -1,5 +1,6 @@
 import Leanfran.Check
 import LeanfranTest.Check.Proofs
+import LeanfranTest.Check.Replaced
 import LeanfranTest.Check.Theorems
 
 open Lean Meta Leanfran Leanfran.Check
@@ -55,6 +56,26 @@ run_meta do
   expect "without instances" (← status {policy with instances := false} "times" "refines") #[.proved]
   expect "without the library" (← status {policy with library := #[]} "minus" "refines") #[.unextracted]
   expect "without the models" (← status {policy with models := #[]} "times" "refines") #[.proved]
+
+run_meta do
+  let spec := fun (name : String) => Name.str `LeanfranTest.Check.Specs name
+  let ref := fun (model : String) (specs : List String) =>
+    ({model := .str `LeanfranTest.Check.Replaced model, label := "refines", specs := (specs.map spec).toArray} : ObligationRef)
+  let found := fun (model : String) => do
+    return (replaceable (← getEnv) #[ref "own" ["sumTo"], ref model ["free"]]).map (·.map fun (s, m) =>
+      (s.replacePrefix `LeanfranTest.Check.Specs .anonymous, m))
+  let free := (`free, `LeanfranTest.Check.Specs)
+  for model in ["own", "proof", "recursive"] do
+    expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[free]]
+  for model in ["calls", "through", "loops", "implemented", "opaqued", "proves", "absent"] do
+    expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[]]
+  expect "a spec that the model runs" ((replaceable (← getEnv) #[ref "opaqued" ["free"]]).map (·.size)) #[0]
+  expect "an absent spec" ((replaceable (← getEnv) #[ref "own" ["absent", "free"], ref "own" []]).map (·.size)) #[1, 0]
+
+#guard (toJson ({model := `A, obligation := {label := "l", status := .proved}, specs := #[(`«b-c».d, `B)]} : Judgement)).compress ==
+  "{\"label\":\"l\",\"model\":\"A\",\"specs\":[{\"module\":\"B\",\"spec\":\"«b-c».d\"}],\"status\":\"proved\"}"
+#guard (fromJson? (α := ObligationRef) (Json.mkObj [("model", "A"), ("label", "l"), ("specs", toJson #["«b-c».d"])])).toOption.map
+  (·.specs) == some #[`«b-c».d]
 
 #guard (toJson ({model := `A.«b-c», obligation := {label := "l", status := .missing}} : Judgement)).compress ==
   "{\"label\":\"l\",\"model\":\"A.«b-c»\",\"status\":\"missing\"}"

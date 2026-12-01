@@ -6,7 +6,6 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "step03.code:m",

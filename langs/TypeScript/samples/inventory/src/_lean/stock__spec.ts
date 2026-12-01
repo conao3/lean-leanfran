@@ -5,8 +5,8 @@ import "./stock__spec.block.ts"
 import * as $s0 from "../../src/stock.ts"
 
 function l_LeanTsEmbed_stock_spec_shrinks__redArg__tc(x_1: Obj, x_2: Obj): number | L.Bounce {
-  const x_3: Obj = l_LeanTsCsimp_stock_total(x_2)
-  const x_4: Obj = l_LeanTsCsimp_stock_total(x_1)
+  const x_3: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_2)
+  const x_4: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_1)
   const x_5: number = L.lean_int_dec_le(x_3, x_4)
   L.lean_dec(x_4)
   L.lean_dec(x_3)
@@ -88,8 +88,8 @@ function l_LeanTsEmbed_stock_spec_grows__redArg__tc(x_1: Obj, x_2: Obj, x_3: Obj
       return x_6
     }
     case 1: {
-      const x_7: Obj = l_LeanTsCsimp_stock_total(x_1)
-      const x_8: Obj = l_LeanTsCsimp_stock_total(x_3)
+      const x_7: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_1)
+      const x_8: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_3)
       const x_9: number = L.lean_int_dec_le(x_7, x_8)
       L.lean_dec(x_8)
       L.lean_dec(x_7)
@@ -536,7 +536,7 @@ const $d2: L.TypeDesc<boolean> = L.boolDesc
 const $d3: L.TypeDesc<string> = L.stringDesc
 const $d4: L.TypeDesc<bigint> = L.intDesc
 
-function l_LeanTsCsimp_stock_total(a0: Obj): Obj {
+function l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(a0: Obj): Obj {
   return L.toLean($d4, $s0.total(L.toTs($d0, a0)), "total")
 }
 
@@ -562,7 +562,7 @@ L.leanSpec(grows, (stock: readonly Item[], name: string, n: bigint | number, r: 
 
 /** Lean `LeanTsEmbed.stock.spec.total : List LeanTsEmbed.stock.spec.Item → Int`. */
 export function total(stock: readonly Item[]): bigint {
-  return L.toTs($d4, l_LeanTsCsimp_stock_total(L.toLean($d0, stock, "stock")))
+  return L.toTs($d4, l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(L.toLean($d0, stock, "stock")))
 }
 L.leanName(total, "LeanTsEmbed.stock.spec.total")
 L.leanSpec(total, (stock: readonly Item[]): bigint => L.toTs($d4, l_LeanTsEmbed_stock_spec_total__leanfran_spec(L.toLean($d0, stock, "stock"))))

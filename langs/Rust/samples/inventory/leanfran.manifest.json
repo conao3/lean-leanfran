@@ -13,7 +13,6 @@
         }
       ],
       "inputs": "",
-      "support": "aa1c156899f1b8e32abea986929722a6ae6e425cc07a89477b4a70ee3fbf6348",
       "blocks": [
         {
           "name": "inventory::spec::items",

@@ -18,21 +18,23 @@ structure Backend where
   fresh : Scan → Function → LockFunction → Bool := fun _ _ _ => true
   lakefile : String
   supportFiles : Array WorkspaceFile
+  csimp : String
   ownedDirs : Array FilePath
   ignored : Array String := #[s!"/{lang}/"]
   verificationDir : FilePath
   columnUnit : ColumnUnit
   recognizes : (path text : String) → Bool := fun _ _ => false
   generate : Context → State → Scan → Array Block → IO (Except Failure (Array Generated))
-  supportModules : LockSection → Scan → Array WorkspaceFile
   extraOutputs : Context → State → Scan → Summaries → IO (Except Failure (Array ProjectFile))
+
+def Backend.modules (backend : Backend) : Array String :=
+  (backend.languages.filter (·.name == backend.lang)).flatMap (·.modules)
 
 def Backend.generated (backend : Backend) (header : Header) : Bool :=
   header.lang == backend.lang && match header.module? with
     | none => true
     | some module =>
-      (backend.languages.filter (·.name == backend.lang)).any fun l =>
-        (module.splitOn ".").head?.any l.modules.contains
+      (module.splitOn ".").head?.any backend.modules.contains
 
 def Backend.compiler (backend : Backend) : String :=
   s!"{backend.generatorVersion}/{Lean.versionString}"

@@ -13,7 +13,6 @@
         }
       ],
       "inputs": "",
-      "support": "ee73f0a1922710cd8054b30903b3a5c522e2770092c0e771e5233d77307ff406",
       "blocks": [
         {
           "name": "verified_rust::spec::bits",

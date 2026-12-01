@@ -10,14 +10,26 @@ structure BlockEntry where
   name : String
   source : String
   hash : String
+  support : String := ""
   files : Array String
-  deriving FromJson, ToJson, Inhabited, BEq
+  deriving Inhabited, BEq
+
+def BlockEntry.doc (b : BlockEntry) : Doc :=
+  .obj <| [("name", .json (toJson b.name)), ("source", .json (toJson b.source)), ("hash", .json (toJson b.hash))] ++
+    (if b.support.isEmpty then [] else [("support", .json (toJson b.support))]) ++ [("files", .json (toJson b.files))]
+
+instance : ToJson BlockEntry := ⟨fun b => b.doc.toJson⟩
+
+instance : FromJson BlockEntry where
+  fromJson? j := return {
+    name := ← j.getObjValAs? String "name", source := ← j.getObjValAs? String "source"
+    hash := ← j.getObjValAs? String "hash", support := ((j.getObjValAs? String "support").toOption).getD ""
+    files := ← j.getObjValAs? (Array String) "files"}
 
 structure Section where
   compiler : String := ""
   require : Array Json := #[]
   inputs : String := ""
-  support : String := ""
   blocks : Array BlockEntry := #[]
   files : Array String := #[]
   deriving FromJson, ToJson, Inhabited, BEq
@@ -45,9 +57,7 @@ def read (root : FilePath) : IO Manifest := do
 
 def sectionDoc (s : Section) : Doc :=
   .obj [("compiler", .json (toJson s.compiler)), ("require", .json (toJson s.require)),
-    ("inputs", .json (toJson s.inputs)), ("support", .json (toJson s.support)),
-    ("blocks", .arr (s.blocks.map fun b => .obj [("name", .json (toJson b.name)),
-      ("source", .json (toJson b.source)), ("hash", .json (toJson b.hash)), ("files", .json (toJson b.files))])),
+    ("inputs", .json (toJson s.inputs)), ("blocks", .arr (s.blocks.map (·.doc))),
     ("files", .json (toJson s.files))]
 
 def render (manifest : Manifest) (lang : String) (s : Option Section) : String :=
@@ -78,18 +88,18 @@ instance : ToJson BlockRow where
   toJson row := Json.mkObj <| [("name", toJson row.name), ("status", toJson row.status)] ++
     (row.file?.map fun file => ("file", toJson file)).toList
 
-def blockStatus (root : FilePath) (lang : String) (compiler support : String) (manifest : Manifest) (scan : Scan) :
-    IO (Array BlockRow) := do
+def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports : Array (String × String))
+    (manifest : Manifest) (scan : Scan) : IO (Array BlockRow) := do
   let s := manifest.section? lang
   let late := scan.late
   let sectionFresh := s.any fun s => s.compiler == compiler && s.require == scan.require &&
-    s.inputs == scan.inputs && s.support == support
+    s.inputs == scan.inputs
   let mut rows : Array BlockRow := #[]
   for block in scan.blocks do
     let entry := s.bind fun s => s.blocks.find? (·.name == block.name)
     match entry with
     | some entry =>
-      if !sectionFresh || entry.hash != (← recordedHash scan late block) then
+      if !sectionFresh || !supports.contains (entry.name, entry.support) || entry.hash != (← recordedHash scan late block) then
         rows := rows.push {name := block.name, status := "stale"}
       else
         let missing ← entry.files.filterM fun (file : String) => return !(← (root / file).pathExists)

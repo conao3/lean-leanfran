@@ -7,8 +7,9 @@ namespace LeanC.Embed
 
 private def lakefile : String :=
   "name = \"leanfran_project\"\n" ++
-  "defaultTargets = [\"LeanfranBlocks\"]\n" ++
+  "defaultTargets = [\"LeanfranBlocks\", \"LeanCCsimp\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranBlocks\"\nglobs = [\"LeanfranBlocks.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"LeanCCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranExport\"\nglobs = [\"LeanfranExport.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranModels\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanfranProject\"\n" ++
@@ -135,8 +136,9 @@ unsafe def backend (generatorVersion : String) : Leanfran.Embed.Backend := {
   lang := "c", generatorVersion
   State, projectFile? := none, scan := scanProject, translate := translateProject, lakefile
   supportFiles := #[{path := "LeanfranC/Json.lean", text := jsonSupportSource}, {path := "LeanCLib/C.lean", text := cLibSource}]
+  csimp := "LeanCCsimp"
   ownedDirs := #["LeanfranBlocks"], verificationDir := "."
   columnUnit := .codePoint
-  generate := generateProject generatorVersion, supportModules := fun _ _ => #[], extraOutputs}
+  generate := generateProject generatorVersion, extraOutputs}
 
 end LeanC.Embed

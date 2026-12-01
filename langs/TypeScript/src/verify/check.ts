@@ -621,12 +621,18 @@ export interface ModelModuleOut {
   readonly functions: readonly string[]
 }
 
+export interface Csimp {
+  readonly label: string
+  readonly spec: string
+  readonly extern: string
+}
+
 export interface TranslatedFunction {
   readonly id: string
   readonly model: string
   readonly dependencies: readonly string[]
+  readonly csimp?: readonly Csimp[]
   readonly error?: SourceError
-  readonly data: Json
 }
 
 export interface Translation {
@@ -782,29 +788,20 @@ export function translatePackage(
     const ids: string[] = []
     for (const { m, fn } of fns) {
       let o: ReturnType<typeof obligations>
-      let csimp: Json = {}
       const modes = fn.params.map((p) => modeOf(p.type))
+      const result = modeOf(fn.ret) === "_" ? "" : "->n"
+      const target = `ts:${m.module}#${m.fn}(${modes.map((x) => (x === "mixed" ? "_" : x)).join(",")})${result}`
+      const csimp: Csimp[] = []
       try {
         o = obligations(m, fn, pkg, src, summaries)
         if (m.refines !== undefined && m.requires === undefined && !modes.includes("mixed")) {
-          const n = specName(pkg, src, m.refines, summaries)
-          const csimpParts = ["LeanTsCsimp", ...moduleParts(src.module)]
-          csimp = {
-            csimp: {
-              spec: n.lean,
-              module: n.module,
-              modes,
-              path: `${csimpParts.join("/")}.lean`,
-              namespace: leanName(csimpParts),
-              name: ident(m.fn),
-            },
-          }
+          const { lean } = specName(pkg, src, m.refines, summaries)
+          csimp.push({ label: "refines", spec: lean, extern: target })
         }
       } catch (e) {
         fail(m, e)
         continue
       }
-      const target = `ts:${m.module}#${m.fn}(${modes.map((x) => (x === "mixed" ? "_" : x)).join(",")})`
       body.push(
         `/-- \`${m.module}\` ${m.fn}, translated from TypeScript. -/\n@[extern ${JSON.stringify(target)}]\n${defs.get(m.fn) ?? ""}`,
       )
@@ -818,14 +815,14 @@ export function translatePackage(
         id: qualified(m),
         model: `${parts.join(".")}.${m.fn}`,
         dependencies: [...called].toSorted().map((f) => `${m.module}:${f}`),
-        data: csimp,
+        csimp,
       })
       ids.push(qualified(m))
     }
     for (const m of src.models) {
       const error = failures.get(m.fn)
       if (error !== undefined)
-        functions.push({ id: qualified(m), model: "", dependencies: [], error, data: {} })
+        functions.push({ id: qualified(m), model: "", dependencies: [], error })
     }
     if (ids.length === 0) continue
     modules.push({

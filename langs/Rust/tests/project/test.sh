@@ -182,7 +182,7 @@ printf '\n[embed.rust]\npaths = ["crates/c1", "crates/c2", "crates/c3"]\n' >>"$r
 section go "$root/../Go/samples/verified-clamp/leanfran.lock" >"$work/go.json"
 inputs=$(sed -n '/^    "rust": {$/,/^      },$/p' "$work/committed.lock")
 row() {
-  printf '%s{"id": "%s::f", "source": "crates/%s/src/lib.rs", "hash": "h", "model": "m", "dependencies": [], "obligations": [], "data": {"instances": [], "items": [], "specs": [], "csimp": []}}' "$2" "$1" "$1"
+  printf '%s{"id": "%s::f", "source": "crates/%s/src/lib.rs", "hash": "h", "model": "m", "dependencies": [], "obligations": [], "data": {"instances": [], "items": [], "specs": []}}' "$2" "$1" "$1"
 }
 for round in {1..3}; do
   rm -rf "$races/.leanfran"

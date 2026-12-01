@@ -58,8 +58,8 @@ function l_LeanTsEmbed_calc_spec_sumTo(x_1: Obj): Obj {
 }
 
 function l_LeanTsEmbed_calc_spec_succTwice(x_1: Obj): Obj {
-  const x_2: Obj = l_LeanTsCsimp_calc_addOne(x_1)
-  const x_3: Obj = l_LeanTsCsimp_calc_addOne(x_2)
+  const x_2: Obj = l_LeanTsCsimp_LeanTsEmbed_calc_spec_succ(x_1)
+  const x_3: Obj = l_LeanTsCsimp_LeanTsEmbed_calc_spec_succ(x_2)
   L.lean_dec(x_2)
   return x_3
 }
@@ -173,12 +173,21 @@ const $d1: L.TypeDesc<bigint> = L.natDesc
 const $d2: L.TypeDesc<bigint[]> = L.listDesc(L.intDesc)
 const $d3: L.TypeDesc<boolean> = L.boolDesc
 
-function l_LeanTsCsimp_calc_addOne(a0: Obj): Obj {
-  return L.toLean($d0, $s0.addOne(L.tsNumbers(L.toTs($d0, a0))), "addOne")
+function l_LeanTsCsimp_LeanTsEmbed_calc_spec_succ(a0: Obj): Obj {
+  const v0 = L.tsNumbers(L.toTs($d0, a0))
+  if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_calc_spec_succ__leanfran_spec(a0)
+  const r = $s0.addOne(v0)
+  if (!L.tsSafe($d0, r)) return l_LeanTsEmbed_calc_spec_succ__leanfran_spec(a0)
+  return L.toLean($d0, r, "addOne")
 }
 
-function l_LeanTsCsimp_calc_firstOr(a0: Obj, a1: Obj): Obj {
-  return L.toLean($d0, $s0.firstOr(L.tsNumbers(L.toTs($d2, a0)), L.tsNumbers(L.toTs($d0, a1))), "firstOr")
+function l_LeanTsCsimp_LeanTsEmbed_calc_spec_firstOr(a0: Obj, a1: Obj): Obj {
+  const v0 = L.tsNumbers(L.toTs($d2, a0))
+  const v1 = L.tsNumbers(L.toTs($d0, a1))
+  if (!L.tsSafe($d2, v0) || !L.tsSafe($d0, v1)) return l_LeanTsEmbed_calc_spec_firstOr__leanfran_spec(a0, a1)
+  const r = $s0.firstOr(v0, v1)
+  if (!L.tsSafe($d0, r)) return l_LeanTsEmbed_calc_spec_firstOr__leanfran_spec(a0, a1)
+  return L.toLean($d0, r, "firstOr")
 }
 
 /** Lean `LeanTsEmbed.calc.spec.clampSpec : Int → Int → Int → Int`. */
@@ -214,7 +223,7 @@ L.leanName(inRange, "LeanTsEmbed.calc.spec.inRange")
 
 /** Lean `LeanTsEmbed.calc.spec.succ : Int → Int`. */
 export function succ(x: bigint | number): bigint {
-  return L.toTs($d0, l_LeanTsCsimp_calc_addOne(L.toLean($d0, x, "x")))
+  return L.toTs($d0, l_LeanTsCsimp_LeanTsEmbed_calc_spec_succ(L.toLean($d0, x, "x")))
 }
 L.leanName(succ, "LeanTsEmbed.calc.spec.succ")
 L.leanSpec(succ, (x: bigint | number): bigint => L.toTs($d0, l_LeanTsEmbed_calc_spec_succ__leanfran_spec(L.toLean($d0, x, "x"))))
@@ -233,7 +242,7 @@ L.leanName(ordered, "LeanTsEmbed.calc.spec.ordered")
 
 /** Lean `LeanTsEmbed.calc.spec.firstOr : List Int → Int → Int`. */
 export function firstOr(xs: readonly (bigint | number)[], d: bigint | number): bigint {
-  return L.toTs($d0, l_LeanTsCsimp_calc_firstOr(L.toLean($d2, xs, "xs"), L.toLean($d0, d, "d")))
+  return L.toTs($d0, l_LeanTsCsimp_LeanTsEmbed_calc_spec_firstOr(L.toLean($d2, xs, "xs"), L.toLean($d0, d, "d")))
 }
 L.leanName(firstOr, "LeanTsEmbed.calc.spec.firstOr")
 L.leanSpec(firstOr, (xs: readonly (bigint | number)[], d: bigint | number): bigint => L.toTs($d0, l_LeanTsEmbed_calc_spec_firstOr__leanfran_spec(L.toLean($d2, xs, "xs"), L.toLean($d0, d, "d"))))

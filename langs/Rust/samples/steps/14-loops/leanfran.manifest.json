@@ -13,7 +13,6 @@
         }
       ],
       "inputs": "",
-      "support": "a147bfcaaf48284e4653969ad88ed41739cd7f6175e8302d30a2495b2a647ebf",
       "blocks": [
         {
           "name": "step_14_loops::spec::sums",

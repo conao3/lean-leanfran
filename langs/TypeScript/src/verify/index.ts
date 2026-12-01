@@ -171,14 +171,36 @@ function specBlock(spec: Spec): { readonly entry: BlockEntry | undefined; readon
   return { entry: found?.entry, name: name.slice(found?.prefix.length ?? 0) }
 }
 
+const MAX_LOAD_MS = 10_000
+
+/** The module of `file`. A module that waits for this call in a top-level `await`, and a module that such
+    a module imports in a cycle (a generated module that calls a proved function), never load. */
+async function load(name: string, file: string): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new TypeError(
+          `leanfran: the check of ${name} waits for ${file}, which is still loading after ${MAX_LOAD_MS / 1000} seconds; do not await the check at the top level of that file or of a file that it imports`,
+        ),
+      )
+    }, MAX_LOAD_MS)
+  })
+  try {
+    return await Promise.race([import(pathToFileURL(file).href), late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** The blocks of the specs are those of the generated modules: a block whose `lean(...)` did not run
     is read from its source file, and one with models is imported. */
-async function checkBlocks(specs: readonly Spec[]): Promise<void> {
+async function checkBlocks(name: string, specs: readonly Spec[]): Promise<void> {
   for (const entry of new Set(specs.map((s) => specBlock(s).entry))) {
     if (entry === undefined) continue
     await requireCurrent(entry, async (file) => {
       const fnv = scannedFnv(file, entry.name)
-      if (fnv === "models") await import(pathToFileURL(file).href)
+      if (fnv === "models") await load(name, file)
       return fnv
     })
   }
@@ -217,14 +239,11 @@ async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; 
   const modules = new Map<string, unknown>()
   for (const i of src.imports.values())
     if (i.from.startsWith("/") && !modules.has(i.from))
-      modules.set(
-        i.from,
-        await import(pathToFileURL(i.from.endsWith(".ts") ? i.from : `${i.from}.ts`).href),
-      )
+      modules.set(i.from, await load(entry.name, i.from.endsWith(".ts") ? i.from : `${i.from}.ts`))
   const descs = new Map<string, TypeDesc>()
   const models = new Map<string, unknown>()
   const own: unknown = astHash(node.params).includes("TSTypeQuery")
-    ? await import(pathToFileURL(file).href)
+    ? await load(entry.name, file)
     : undefined
   const types: TypeResolver = {
     reference(name, qualifier, at) {
@@ -371,7 +390,7 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   if (refines !== undefined) checkSpec(name, "refines", refines)
   if (requires !== undefined) checkSpec(name, "requires", requires)
   for (const [label, s] of ensures) checkSpec(name, label, s)
-  await checkBlocks([
+  await checkBlocks(name, [
     ...[refines, requires].filter((x) => x !== undefined),
     ...ensures.map(([, x]) => x),
   ])

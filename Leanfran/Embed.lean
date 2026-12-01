@@ -6,6 +6,8 @@ import Leanfran.Embed.Project
 import Leanfran.Embed.Workspace
 import Leanfran.Embed.Diagnostics
 import Leanfran.Embed.Manifest
+import Leanfran.Embed.Lock
+import Leanfran.Embed.Csimp
 import Leanfran.Embed.Install
 import Leanfran.Embed.Sync
 import Leanfran.Embed.Verify

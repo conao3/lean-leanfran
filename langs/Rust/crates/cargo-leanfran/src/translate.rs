@@ -468,27 +468,24 @@ impl Translator<'_> {
         let Some((_, spec)) = refines.filter(|(_, s)| s.boolean) else {
             return Ok(Vec::new());
         };
-        let mut cases: Vec<(String, String, Vec<String>)> = Vec::new();
+        let mut cases: Vec<(String, Vec<String>)> = Vec::new();
         if f.sig.generics.is_empty() {
-            cases.push((String::new(), "refines".into(), Vec::new()));
+            cases.push(("refines".into(), Vec::new()));
         }
         for inst in &f.attr.instances {
             let types = instance_types(f, inst);
-            let suffix = format!(".{}", instance_name(inst));
             if f.attr.per_instance() {
-                cases.push((suffix.clone(), format!("refines{suffix}"), types));
+                cases.push((format!("refines.{}", instance_name(inst)), types));
             } else if modelled_by_library(f, &types) {
-                cases.push((suffix, "refines".into(), types));
+                cases.push(("refines".into(), types));
             }
         }
         let mut out = Vec::new();
-        for (suffix, label, types) in cases {
+        for (label, types) in cases {
             let s = instance_spec(spec, &types, f)?;
             out.push(json!({
                 "label": label,
-                "suffix": suffix,
                 "spec": s.lean.trim_start_matches("_root_."),
-                "module": spec.import,
                 "extern": self.rust_extern(f, &types),
             }));
         }
@@ -825,11 +822,11 @@ impl Translator<'_> {
                 "id": id,
                 "model": lean,
                 "dependencies": dependencies,
+                "csimp": obligations.csimp,
                 "data": {
                     "instances": f.attr.instances.iter().map(type_text).collect::<Vec<_>>(),
                     "items": items,
                     "specs": obligations.specs.into_iter().map(|(_, s)| s).collect::<Vec<_>>(),
-                    "csimp": obligations.csimp,
                 },
             }));
             of_module.entry(&f.module).or_default().push(id);

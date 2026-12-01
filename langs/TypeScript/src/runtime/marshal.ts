@@ -1023,6 +1023,36 @@ export function toTs(d: TypeDesc, x: Obj): unknown {
   return decode(d, x)
 }
 
+/** `false` when an integer of `v`, which `tsNumbers` converted or a function returned, is not a safe integer. */
+export function tsSafe(d: TypeDesc, v: unknown): boolean {
+  switch (d.kind) {
+    case "nat":
+    case "int":
+      return typeof v === "number" ? Math.abs(v) <= Number.MAX_SAFE_INTEGER : typeof v !== "string"
+    case "list":
+    case "array":
+      return !Array.isArray(v) || v.every((x) => tsSafe(d.item, x))
+    case "option":
+      return v === null || v === undefined || tsSafe(d.item, v)
+    case "prod":
+      return !Array.isArray(v) || (tsSafe(d.fst, v[0]) && tsSafe(d.snd, v[1]))
+    case "struct":
+      return d.variant.fields.every((f) => {
+        if (f.flat) return tsSafe(f.desc, v)
+        const x: unknown = typeof v === "object" && v !== null ? Reflect.get(v, f.key) : undefined
+        return x === undefined || tsSafe(f.desc, x)
+      })
+    case "subtype":
+      return tsSafe(d.base, v)
+    case "model":
+      return tsSafe(d.struct, v)
+    case "ref":
+      return tsSafe(d.get(), v)
+    default:
+      return true
+  }
+}
+
 export function ioResult<T>(d: TypeDesc<T>, r: Obj): T
 export function ioResult(d: TypeDesc, r: Obj): unknown {
   if (!lean_io_result_is_ok(r)) throw new LeanIOError(lean_io_result_get_error(r))

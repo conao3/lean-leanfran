@@ -6,7 +6,6 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "5e029e0699f001251700ff6b61c56241cb897d17b3d78fbf3bfc124c05e3d5ea",
-      "support": "",
       "blocks": [
         {
           "name": "wordcount.count:wc",

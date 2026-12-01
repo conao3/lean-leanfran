@@ -17,11 +17,23 @@ private def scanProject (backend : Backend) (ctx : Context) : ExceptT Failure IO
     proofInputs := ← s.proofInputs packages scan.proofInputs
     theoremInputs := ← s.proofInputs packages scan.inputs}, state)
 
+private def currentSupports (backend : Backend) (ctx : Context) (scan : Scan) (saved : LockSection) :
+    IO (Array (String × String)) := do
+  let modules := Csimp.modules backend scan (← Csimp.applied backend ctx.root scan saved)
+  Csimp.supports scan modules (scan.blocks.qsort (·.name < ·.name))
+
+/-- Generates the blocks again when the replacements of the proved functions are not those of `synced`. -/
+private def resync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
+    (synced : Sync.Result) (translation? : Option (Scan × Translation) := none) : ExceptT Failure IO Unit := do
+  let supports ← currentSupports backend ctx scan saved
+  unless supports == synced.supports.qsort (·.1 < ·.1) do
+    discard <| Sync.sync backend ctx state scan saved (scanProject backend ctx) translation?
+
 def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
   let (scan, _) ← scanProject backend ctx
-  let support ← Sync.supportHash (backend.supportModules ((lock.section? backend.lang).getD {}) scan)
-  let blockRows ← Manifest.blockStatus ctx.root backend.lang backend.compiler support (← Manifest.read ctx.root) scan
+  let supports ← currentSupports backend ctx scan ((lock.section? backend.lang).getD {})
+  let blockRows ← Manifest.blockStatus ctx.root backend.lang backend.compiler supports (← Manifest.read ctx.root) scan
   unless json do
     for row in blockRows do IO.println row.text
   let stale := (blockRows.filter (·.status == "stale")).map (·.name)
@@ -40,10 +52,13 @@ def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : Ex
 def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
   let (scan, state) ← scanProject backend ctx
-  let synced ← Sync.sync backend ctx state scan ((lock.section? backend.lang).getD {}) (scanProject backend ctx)
-  unless check do return 0
-  let (scan, state) ← if scan.functionsError.isSome || synced.changed then scanProject backend ctx
-    else pure (scan, state)
+  let saved := (lock.section? backend.lang).getD {}
+  let synced ← Sync.sync backend ctx state scan saved (scanProject backend ctx)
+  let moved := scan.functionsError.isSome || (synced.changed && (check || saved.functions.any (!·.csimp.isEmpty)))
+  let (scan, state) ← if moved then scanProject backend ctx else pure (scan, state)
+  unless check do
+    resync backend ctx state scan saved synced
+    return 0
   if let some e := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root e)
   if scan.blocks.isEmpty && scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
   let blocks ← ofIO (Theorems.blocks backend ctx.root scan)
@@ -54,9 +69,7 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
   let inputs ← Verify.inputs backend scan (← ofIO (Verify.proofSources ctx.root))
   let section? := Verify.merge (lock.section? backend.lang) scan outcome.section? inputs blocks theorems
   Verify.writeLock ctx.root lock backend.lang section?
-  let next := backend.supportModules (section?.getD {}) scan
-  if (← Sync.supportHash next) != (← Sync.supportHash synced.support) then
-    discard <| Sync.sync backend ctx state scan (section?.getD {}) (scanProject backend ctx) outcome.translation?
+  resync backend ctx state scan (section?.getD {}) synced outcome.translation?
   unless Theorems.unmet require rows do return outcome.code
   Cli.Exit.message "theorems of the Lean blocks did not pass check"
   return max outcome.code Cli.Exit.unmet
@@ -77,7 +90,7 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
   let state := root / ".leanfran" / backend.lang
   let ctx : Context := {
     lang := backend.lang, root, dir, state, workspace := state / "workspace", app := ← IO.appPath
-    lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings}
+    lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings, csimp := backend.csimp}
   if let .error failure ← backend.ready ctx then return ← fail failure
   let action : ExceptT Failure IO UInt32 := match command with
     | "status" => statusCommand backend ctx require (parsed.get? "--output" == some "json")

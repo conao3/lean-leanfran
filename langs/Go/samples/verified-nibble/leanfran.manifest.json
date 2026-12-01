@@ -6,7 +6,6 @@
       "compiler": "15/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "example.com/verified-nibble",

@@ -1,3 +1,5 @@
+import Lean.Compiler.ImplementedByAttr
+import Lean.Compiler.Old
 import Lean.Elab.Term
 import Lean.Meta.Instances
 import Lean.Replay
@@ -31,6 +33,8 @@ structure Policy where
 structure ObligationRef where
   model : Name
   label : String
+  /-- The constants that generated code replaces when the obligation is proved. -/
+  specs : Array Name := #[]
 
 namespace ObligationRef
 
@@ -43,16 +47,30 @@ def proof (o : ObligationRef) : Name := o.model ++ `proof ++ o.labelName
 end ObligationRef
 
 instance : FromJson ObligationRef where
-  fromJson? j := return {model := (← j.getObjValAs? String "model").toName, label := ← j.getObjValAs? String "label"}
+  fromJson? j := do
+    let specs ← match j.getObjVal? "specs" with
+      | .ok specs => fromJson? (α := Array String) specs
+      | .error _ => pure #[]
+    return {
+      model := (← j.getObjValAs? String "model").toName, label := ← j.getObjValAs? String "label"
+      specs := specs.map (·.toName)}
 
 structure Judgement where
   model : Name
   obligation : LockObligation
   column : Nat := 0
+  /-- The constants of `ObligationRef.specs` that generated code may replace, with their modules. -/
+  specs : Array (Name × Name) := #[]
+
+/-- `"specs"` of a judgement. -/
+def specsJson (specs : Array (Name × Name)) : Json :=
+  toJson <| specs.map fun (spec, module) =>
+    Json.mkObj [("spec", toJson spec.toString), ("module", toJson module.toString)]
 
 instance : ToJson Judgement where
   toJson j :=
     let json := (toJson j.obligation).setObjVal! "model" (toJson j.model.toString)
+    let json := if j.specs.isEmpty then json else json.setObjVal! "specs" (specsJson j.specs)
     if j.obligation.line == 0 then json else json.setObjVal! "column" (toJson j.column)
 
 structure Judge where
@@ -151,11 +169,45 @@ def checkObligation (judge : Judge) (o : ObligationRef) : MetaM Judgement := do
   let axioms ← collectAxioms thm
   return result {label, status := axiomStatus axioms, axioms := (axioms.map toString).qsort (· < ·), file, line}
 
+/-- The constants that the code of `c` may run. The proofs in it do not run. -/
+private def runs (env : Environment) (c : Name) : List Name :=
+  let used := match env.find? c with
+    | none | some (.thmInfo _) => []
+    | some info => info.type.getUsedConstants.toList ++
+        ((info.value? (allowOpaque := true)).map (·.getUsedConstants.toList)).getD []
+  let implementations := (Compiler.getImplementedBy? env c).toList ++ [Compiler.mkUnsafeRecName c]
+  used ++ implementations.filter env.contains
+
+/-- `true` when the code of `model` may run a constant of `specs`. Only a constant of a module of
+    `modules`, which import the specs, can name one of them. -/
+private def runsSpec (env : Environment) (modules specs : NameSet) (model : Name) : Bool := Id.run do
+  let mut todo := [model]
+  let mut seen : NameSet := {}
+  while let c :: rest := todo do
+    todo := rest
+    if specs.contains c then return true
+    if seen.contains c then continue
+    seen := seen.insert c
+    if (moduleOf env c).any modules.contains then todo := runs env c ++ todo
+  return false
+
+/-- For each of `refs`, the constants of its `specs` that generated code may replace by the function that
+    its model translates, with their modules: the code that a replaced spec runs must not run a replaced spec. -/
+def replaceable (env : Environment) (refs : Array ObligationRef) : Array (Array (Name × Name)) := Id.run do
+  let specs : NameSet := refs.foldl (fun s r => r.specs.foldl NameSet.insert s) {}
+  let mut modules : NameSet := specs.foldl (fun s spec => ((moduleOf env spec).map s.insert).getD s) {}
+  for (module, data) in env.header.moduleNames.zip env.header.moduleData do
+    if data.imports.any fun i => modules.contains i.module then modules := modules.insert module
+  return refs.map fun r =>
+    if r.specs.isEmpty || !env.contains r.model || runsSpec env modules specs r.model then #[]
+    else r.specs.filterMap fun spec => (moduleOf env spec).map (spec, ·)
+
 def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : Array ObligationRef) :
     IO (Array Judgement) := do
   let judge ← Judge.new policy sysroot env
   let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
-  return (← ((refs.mapM (checkObligation judge)).run').toIO ctx {env}).1
+  let judged := (← ((refs.mapM (checkObligation judge)).run').toIO ctx {env}).1
+  return judged.zipWith (fun j specs => {j with specs}) (replaceable env refs)
 
 def readRefs (file : String) : IO (Except (UInt32 × String) (Array ObligationRef)) := do
   match ← (IO.FS.readFile file).toBaseIO with
@@ -167,7 +219,7 @@ def options : Array Cli.Opt := #[
   {name := "--modules", arity := .many, metavar := "<Name>", required := true
    description := "Modules with the obligations and their proofs."},
   {name := "--obligations", metavar := "<file>", required := true
-   description := "JSON array of {\"model\": <Lean name>, \"label\": <label>}."},
+   description := "JSON array of {\"model\": <Lean name>, \"label\": <label>, \"specs\"?: [<Lean name>]}."},
   {name := "--search-path", arity := .many, metavar := "<dir>", description := "More .olean search directories."}]
 
 def check (policy : Policy) (obligations : String) (modules : Array Name) (searchPath : Array FilePath)
@@ -194,7 +246,8 @@ def command (lang : String) (policy : Policy) : Cli.Command := {
   name := "obligations check"
   summary := "Check the proofs of the obligations."
   options
-  details := "Prints a JSON array of {\"model\", \"label\", \"status\", \"detail\"?, \"axioms\"?, \"file\"?, \"line\"?, \"column\"?}."
+  details := "Prints a JSON array of {\"model\", \"label\", \"status\", \"detail\"?, \"axioms\"?, \"file\"?, \"line\"?, \"column\"?, \"specs\"?}.\n" ++
+    "\"specs\" has the {\"spec\", \"module\"} of the specs that the generated code may replace when the obligation is proved."
   run := run lang policy }
 
 structure Declaration where

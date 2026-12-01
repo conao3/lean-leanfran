@@ -2,16 +2,11 @@ import Leanfran.Embed.Workspace
 import Leanfran.Embed.Install
 import Leanfran.Embed.Project
 import Leanfran.Embed.Batch
+import Leanfran.Embed.Csimp
 
 open Lean System
 
 namespace Leanfran.Embed.Sync
-
-def filesHash (files : Array WorkspaceFile) : IO String :=
-  sha256 (Json.compress (toJson (files.map fun f => (f.path, f.text))))
-
-def supportHash (files : Array WorkspaceFile) : IO String :=
-  if files.isEmpty then pure "" else filesHash files
 
 private def join (base : String) (file : String) : String :=
   if base == "." || base.isEmpty then file else s!"{base}/{file}"
@@ -28,7 +23,7 @@ structure Result where
   blockFiles : Array (String × Array String) := #[]
   languageFiles : Array String := #[]
   removed : Array String := #[]
-  support : Array WorkspaceFile := #[]
+  supports : Array (String × String) := #[]
   translation? : Option (Scan × Translation) := none
   deriving Inhabited
 
@@ -48,8 +43,8 @@ def checkOutputs (ctx : Context) (scan : Scan) : IO (Except Failure Unit) := do
 private def sorted (files : Array String) : Array String :=
   files.toList.eraseDups.toArray.qsort (· < ·)
 
-private def install (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (support : String)
-    (done : Result) (blocks later : Array Block) : ExceptT Failure IO Result := do
+private def install (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan)
+    (supports : Array (String × String)) (done : Result) (blocks later : Array Block) : ExceptT Failure IO Result := do
   let isLater := fun (name : String) => later.any (·.name == name)
   let generated ← ofIO (backend.generate ctx state scan blocks)
   let all := done.generated ++ generated
@@ -98,11 +93,12 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
   let entries ← (scan.blocks.filter (!isLater ·.name)).mapM fun block => (do
     return {
       name := block.name, source := block.origin.file, hash := ← Manifest.recordedHash scan late block
+      support := ((supports.find? (·.1 == block.name)).map (·.2)).getD ""
       files := sorted (blockFiles.getD block.name #[])} : IO Manifest.BlockEntry)
   let kept := (previous.map (·.blocks)).getD #[] |>.filter fun entry =>
     !inScope scan.scope entry.source && !scan.blocks.any (·.name == entry.name)
   let head : Manifest.Section := {
-    compiler := backend.compiler, require := scan.require, inputs := scan.inputs, support}
+    compiler := backend.compiler, require := scan.require, inputs := scan.inputs}
   let same := changedPlacements.isEmpty && removals.isEmpty && previous.any fun p =>
     {p with blocks := #[], files := #[]} == head && entries.all p.blocks.contains
   let retained := (previous.map (·.blocks)).getD #[] |>.filter (isLater ·.name) |>.map fun entry =>
@@ -120,19 +116,21 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
   return {
     generated := all, changed := done.changed || !changedPlacements.isEmpty || !removals.isEmpty || manifestChanged
     placed := !changedPlacements.isEmpty || !removals.isEmpty
-    blockFiles := blockFiles.toArray, languageFiles, removed := sorted (done.removed ++ removals)}
+    blockFiles := blockFiles.toArray, languageFiles, supports, removed := sorted (done.removed ++ removals)}
 
 private def stage (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
     (done : Result) (blocks later : Array Block) (models : Array WorkspaceFile := #[]) : ExceptT Failure IO Result := do
   let isRedone := fun (name : String) => blocks.any (·.name == name)
   let done := {done with
     generated := done.generated.filter (!isRedone ·.block), blockFiles := done.blockFiles.filter (!isRedone ·.1)}
-  let support := backend.supportModules saved scan
+  let applied ← Csimp.applied backend ctx.root scan saved
+  let supports := done.supports.filter (!isRedone ·.1) ++
+    (← Csimp.supports scan (Csimp.modules backend scan applied) blocks)
   let present := {scan with blocks := scan.blocks.filter fun block => !later.any (·.name == block.name)}
-  Workspace.write backend ctx present (backend.supportModules saved present) later
+  Workspace.write backend ctx present (Csimp.files backend (Csimp.modules backend present applied)) later
   ofIO (Workspace.build backend ctx {scan with workspace := scan.workspace ++ models})
   removeStages ctx
-  try return {← install backend ctx state scan (← supportHash support) done blocks later with support}
+  try install backend ctx state scan supports done blocks later
   finally removeStages ctx
 
 private def sameInputs (a b : Scan) : Bool :=

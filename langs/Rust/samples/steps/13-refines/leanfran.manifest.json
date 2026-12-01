@@ -13,7 +13,6 @@
         }
       ],
       "inputs": "",
-      "support": "585e12991abbb1a4c896cea24f6c777541b101add99fd7cd43102090ad4c3cba",
       "blocks": [
         {
           "name": "step_13_refines::spec::calendar",

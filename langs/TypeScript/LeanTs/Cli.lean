@@ -65,12 +65,13 @@ def header (runtimePath : String) (mod : Name) (imports body : String) : String 
 def registration (b : BlockInfo) : String :=
   s!"L.registerBlock(\{ name: {quoteString b.name}, module: {quoteString b.module}, fnv: {quoteString b.fnv}, url: import.meta.url })\n\n"
 
-def bridges (decls : Array IR.Decl) : MarshalM (Array Bridge) := decls.mapM fun d => do
+def bridges (r : Rendered) : MarshalM (Array Bridge) := r.tsExterns.mapM fun d => do
   let sym := (tsExternTarget (← getEnv) d.name).getD ""
   let some target := parseTsTarget sym | throwError "{d.name}: malformed TypeScript extern {sym}"
   let sig ← publicSig d.name d.params
   if sig.io then throwError "{d.name}: a TypeScript extern cannot be an IO action"
-  return { decl := d, sig, target }
+  let spec? := (r.subst.toList.find? (·.2 == d.name)).map (·.1) |>.filter r.specs.contains
+  return { decl := d, sig, target, spec? := spec?.map Csimp.specName }
 
 def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : CoreM (CoreM Summary) := do
   let env ← getEnv
@@ -96,8 +97,9 @@ def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (j
   let r ← ofExcept (renderModule env internalRoots job.data.main? (exportRoots := o.internalOnly) (specOnly := deciders))
   let missing := r.externs.filter (!runtimeExterns.contains ·)
   unless missing.isEmpty do throwError "externs not in the runtime: {", ".intercalate missing.toList}"
-  let (bs, state) ← (((bridges r.tsExterns).run col.state).run cfg).run'
-  let pub ← ofExcept (renderPublic env settings col.publics state bs (job.path?.getD "./") r.subst r.specs)
+  let (bs, state) ← (((bridges r).run col.state).run cfg).run'
+  let pub ← ofExcept (renderPublic env settings col.publics state bs (job.path?.getD "./") r.subst r.specs
+    (if o.internalOnly then roots.map fun root => r.subst.getD root root else #[]))
   let body := if pub.body.isEmpty then r.body else r.body ++ "\n" ++ pub.body
   let reg := job.data.block?.map registration |>.getD ""
   let companion? := if bs.isEmpty || job.data.block?.isNone then none else file?.map (·.withExtension "block.ts")

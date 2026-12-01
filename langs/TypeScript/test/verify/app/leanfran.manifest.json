@@ -6,24 +6,26 @@
       "compiler": "11/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "dbb60da76fe8a2f45d3e5eb7820233710cd21cf08b0d0a0c3686f63265bf3708",
       "blocks": [
         {
           "name": "src/calc.ts:spec",
           "source": "src/calc.ts",
           "hash": "81ea352922cb3df4a93b50147d73db3484f221f5c9e3160985ff3a282d8b2eb8",
+          "support": "988a8b8ca6abc40340a83f2ab831b66c43ce6b84734614b4a80e6ce75cdd4f42",
           "files": ["src/_lean/calc.ts", "src/_lean/calc__spec.block.ts", "src/_lean/calc__spec.ts"]
         },
         {
           "name": "src/more.ts:more",
           "source": "src/more.ts",
           "hash": "002fc7a07e37faede9ff69daca604bd9de2ce0dee416907b9bcaa64e526c62a1",
+          "support": "c5aee182229028d3c982bbe628ecd5048f71b6add44771ae236506f937ecb8b9",
           "files": ["src/_lean/more.ts", "src/_lean/more__more.block.ts", "src/_lean/more__more.ts"]
         },
         {
           "name": "src/orders.ts:orders",
           "source": "src/orders.ts",
           "hash": "69dc0c7683225487c2e5e3ae7a96e7254b631487af709be9093c04475482bcf7",
+          "support": "ec618f0753917003dafb2dcfedb24705b3260acb2fbaa68c598b37e7cafec860",
           "files": ["src/_lean/orders.ts", "src/_lean/orders__orders.block.ts", "src/_lean/orders__orders.ts"]
         }
       ],

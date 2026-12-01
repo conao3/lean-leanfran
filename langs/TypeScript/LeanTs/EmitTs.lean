@@ -1,5 +1,4 @@
-import Lean.Compiler.IR
-import Lean.Compiler.CSimpAttr
+import Leanfran.Csimp
 
 /-! # leanfran: a Lean IR -> TypeScript backend, mirroring EmitC.
 
@@ -10,6 +9,8 @@ reuse/isShared) call the runtime's reference counts, so an exclusive array or
 constructor is updated in place as in EmitC; `del` emits nothing. -/
 
 open Lean Lean.IR
+
+open Leanfran
 
 namespace LeanTs
 
@@ -146,32 +147,35 @@ or an extern with no usable C entry (adhoc/inline/opaque). -/
 def externSymbol (env : Environment) (c : Name) : Option String :=
   getExternNameFor env `c c
 
-def tsExternTarget (env : Environment) (c : Name) : Option String :=
-  match externSymbol env c with
-  | some s => if s.startsWith "ts:" then some s else none
-  | none => none
+def tsExternTarget (env : Environment) (c : Name) : Option String := Leanfran.Csimp.target? env "ts" c
 
-def csimpToTs (env : Environment) : Std.HashMap Name Name :=
-  (Compiler.CSimp.ext.getState env).map.toList.foldl (init := {}) fun acc (k, e) =>
-    if (tsExternTarget env e.toDeclName).isSome then acc.insert k e.toDeclName else acc
+/-- The target `ts:<path>#<export>(<mode>,…)` of an extern, with `->n` for a result with `number`s: the
+    mode `n` of a parameter with `number`s, `_` of another one. -/
+structure TsTarget where
+  path : String
+  exportName : String
+  modes : Array String := #[]
+  numbers : Bool := false
 
-def substExpr (s : Std.HashMap Name Name) : IR.Expr → IR.Expr
-  | .fap c ys => .fap (s.getD c c) ys
-  | .pap c ys => .pap (s.getD c c) ys
-  | e => e
+def parseTsTarget (s : String) : Option TsTarget :=
+  match s.splitOn "ts:" with
+  | ["", rest] =>
+    match rest.splitOn "#" with
+    | [path, call] =>
+      let (call, numbers) := match call.dropSuffix? "->n" with
+        | some call => (call.toString, true)
+        | none => (call, false)
+      match call.splitOn "(" with
+      | [exportName] => some { path, exportName, numbers }
+      | [exportName, modes] =>
+        let ms := ((modes.replace ")" "").splitOn ",").filter (!·.isEmpty)
+        some { path, exportName, modes := ms.toArray, numbers }
+      | _ => none
+    | _ => none
+  | _ => none
 
-partial def substBody (s : Std.HashMap Name Name) : FnBody → FnBody
-  | .vdecl x ty e b => .vdecl x ty (substExpr s e) (substBody s b)
-  | .jdecl j xs v b => .jdecl j xs (substBody s v) (substBody s b)
-  | .case tid x xty alts => .case tid x xty (alts.map (·.modifyBody (substBody s)))
-  | other => if other.isTerminal then other else other.setBody (substBody s other.body)
-
-def substDecl (s : Std.HashMap Name Name) : Decl → Decl
-  | .fdecl f xs ty b info => if s.isEmpty then .fdecl f xs ty b info else .fdecl f xs ty (substBody s b) info
-  | d => d
-
-/-- Name of the copy of `c` that keeps the Lean bodies of the functions that `csimpToTs` replaces. -/
-def specName (c : Name) : Name := c.str "_leanfran_spec"
+/-- `true` when the bridge checks that integers are safe integers. -/
+def TsTarget.checked (t : TsTarget) : Bool := t.numbers || t.modes.contains "n"
 
 /-- Escape a Lean string literal into a JS double-quoted string,
     mirroring `EmitC.quoteString` (\n \r \t \\ \" and control chars). -/
@@ -1099,25 +1103,6 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
 
 /-! ## Transitive declaration collection (strategy A) -/
 
-def collectExprDeps (e : IR.Expr) (acc : Array Name) : Array Name :=
-  match e with
-  | .fap c _ | .pap c _ => acc.push c
-  | _ => acc
-
-partial def collectBodyDeps (b : IR.FnBody) (acc : Array Name) : Array Name := Id.run do
-  let mut acc := acc
-  let mut b := b
-  repeat
-    match b with
-    | .vdecl _ _ e b2 => acc := collectExprDeps e acc; b := b2
-    | .jdecl _ _ v b2 => acc := collectBodyDeps v acc; b := b2
-    | .case _ _ _ alts =>
-        for alt in alts do acc := collectBodyDeps alt.body acc
-        return acc
-    | .jmp _ _ | .ret _ | .unreachable => return acc
-    | other => b := other.body
-  return acc
-
 /-- Worklist DFS over `findEnvDecl`, returning all reachable decls in
     callee-before-caller order. `none` from `findEnvDecl` (builtins like
     Nat.rec) is the boundary; externs are included (their names map to the
@@ -1132,50 +1117,23 @@ partial def collectTransitive (env : Environment) (roots : Array Name) (subst : 
     | some n =>
       stack := stack.pop
       if visited.contains n then continue
-      match (findEnvDecl env n).map (substDecl subst) with
+      match (findEnvDecl env n).map (Csimp.substDecl subst) with
       | none => visited := visited.insert n
       | some d =>
         visited := visited.insert n
         order := order.push n
         match d with
         | .fdecl (body := b) .. =>
-            for dep in collectBodyDeps b #[] do
+            for dep in Csimp.calls b do
               unless visited.contains dep do stack := stack.push dep
         | .extern .. => pure ()
   -- order is roots-first (caller-before-callee); reverse for callee-first.
   let mut decls : Array Decl := #[]
   for n in order.reverse do
-    match (findEnvDecl env n).map (substDecl subst) with
+    match (findEnvDecl env n).map (Csimp.substDecl subst) with
     | some d => decls := decls.push d
     | none   => pure ()
   return decls
-
-/-- The declarations of `decls` that reach a key of `subst`, the keys included. -/
-def reachesSubst (decls : Array Decl) (subst : Std.HashMap Name Name) : Std.HashSet Name := Id.run do
-  let mut callers : Std.HashMap Name (Array Name) := {}
-  for d in decls do
-    if let .fdecl (f := f) (body := b) .. := d then
-      for c in collectBodyDeps b #[] do callers := callers.alter c fun old => some ((old.getD #[]).push f)
-  let mut reached : Std.HashSet Name := {}
-  let mut stack := decls.filterMap fun d => if subst.contains d.name then some d.name else none
-  repeat
-    match stack.back? with
-    | none => break
-    | some n =>
-      stack := stack.pop
-      if reached.contains n then continue
-      reached := reached.insert n
-      stack := stack ++ callers.getD n #[]
-  return reached
-
-/-- The copies, under `specName`, of the declarations that reach a key of `subst`: they call each
-    other and no replacement. -/
-def specDecls (decls : Array Decl) (reached : Std.HashSet Name) : Array Decl :=
-  let rename := reached.fold (fun m n => m.insert n (specName n)) {}
-  decls.filterMap fun
-    | .fdecl f xs ty b info =>
-      if reached.contains f then some (.fdecl (specName f) xs ty (substBody rename b) info) else none
-    | .extern .. => none
 
 /-! ## Program entry (analogue of EmitC `emitMainFnIfNeeded` / `emitMainFn`)
 
@@ -1270,12 +1228,12 @@ structure Rendered where
   externs : Array String
   tsExterns : Array Decl := #[]
   subst : Std.HashMap Name Name := {}
-  /-- The functions that have a copy under `specName`. -/
+  /-- The functions that have a copy under `Csimp.specName`. -/
   specs : Std.HashSet Name := {}
 
 /-- Render the functions reachable from `roots` (and, for a program, from `main`
     and its module's init decls) as a module body. The roots are exported when `exportRoots`. The roots
-    of `specOnly` are called through their copies under `specName`, if they have one; exported roots have no copies. Fails
+    of `specOnly` are called through their copies under `Csimp.specName`, if they have one. Fails
     with every unresolved name: an extern with no C symbol and no arm, or a call
     to a function with neither IR nor a runtime function. -/
 def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) (exportRoots : Bool := true)
@@ -1283,17 +1241,17 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   let (initRoots, initGlobals, initNames) := match main? with
     | some m => collectInitDecls env m
     | none => (#[], {}, #[])
-  let subst := csimpToTs env
+  let subst := Csimp.replacements env "ts"
   let leanRoots := roots
   let roots := roots.map fun r => subst.getD r r
   let replaced := collectTransitive env (roots ++ main?.toArray ++ initRoots) subst
   -- The compiler already replaced the calls of the definitions it compiled here (the deciders).
-  let original := if subst.isEmpty || exportRoots then #[]
-    else collectTransitive env leanRoots (subst.fold (fun m n target => m.insert target n) {})
-  let specs := reachesSubst original subst
+  let original := if subst.isEmpty then #[]
+    else collectTransitive env (leanRoots ++ main?.toArray ++ initRoots) (subst.fold (fun m n target => m.insert target n) {})
+  let specs := Csimp.reaches original subst
   let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
   let decls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
-    specDecls original specs
+    Csimp.specDecls original specs
   let mut tsExterns : Array Decl := #[]
   let mut errors : Array String := #[]
   for r in roots ++ main?.toArray do
@@ -1345,7 +1303,10 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   let called := leanRoots.filter fun r => !(specOnly.contains r && specs.contains r)
   let rootRefs : Std.HashSet String := called.foldl (fun s r => s.insert (funRef (subst.getD r r))) {}
   let exported : Std.HashSet String := if exportRoots then rootRefs else {}
-  let specRoots := leanRoots.filter specs.contains |>.map (funRef ∘ specName)
+  let bridged := tsExterns.filterMap fun d => do
+    let target ← tsExternTarget env d.name >>= parseTsTarget
+    if target.checked then (subst.toList.find? (·.2 == d.name)).map (·.1) else none
+  let specRoots := (if exportRoots then bridged else leanRoots ++ bridged).filter specs.contains |>.map (funRef ∘ Csimp.specName)
   let byName : Std.HashMap String Piece := pieces.foldl (fun m p => m.insert p.name p) {}
   let mut live : Std.HashSet String := {}
   let mut stack : Array String := rootRefs.toArray ++ specRoots ++ entry.foldl (fun a p => a ++ p.refs.toArray) #[]

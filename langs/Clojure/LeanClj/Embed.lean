@@ -11,9 +11,10 @@ def attrSource : String := include_str "../resources/leanfran/lean/Clj/Attr.lean
 
 def lakefile : String :=
   "name = \"leanfran-clojure-workspace\"\n" ++
-  "defaultTargets = [\"LeanCljEmbed\"]\n" ++
+  "defaultTargets = [\"LeanCljEmbed\", \"LeanCljCsimp\"]\n" ++
   "\n[[lean_lib]]\nname = \"Clj\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanCljEmbed\"\nglobs = [\"LeanCljEmbed.+\"]\n" ++
+  "\n[[lean_lib]]\nname = \"LeanCljCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanCljModel\"\nglobs = [\"LeanCljModel.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
 
@@ -80,9 +81,10 @@ def backend (generatorVersion : String) : Backend := {
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
   lakefile, supportFiles := #[{path := "Clj.lean", text := cljSource}, {path := "Clj/Attr.lean", text := attrSource}]
+  csimp := "LeanCljCsimp"
   ownedDirs := #["LeanCljEmbed"], verificationDir := "."
   columnUnit := .utf16
   generate
-  supportModules := fun _ _ => #[], extraOutputs := fun _ _ _ _ => pure (.ok #[])}
+  extraOutputs := fun _ _ _ _ => pure (.ok #[])}
 
 end LeanClj.Embed
