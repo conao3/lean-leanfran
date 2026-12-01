@@ -114,7 +114,8 @@ def program : Leanfran.Cli.Program := {
   commands := Embed.commands (LeanClj.Embed.backend generatorVersion) ++ #[Leanfran.Module.command moduleGenerate,
     Check.command moduleGenerate.lang policy, Check.theoremsCommand moduleGenerate.lang policy] }
 
-def main (args : List String) : IO UInt32 := do
+unsafe def main (args : List String) : IO UInt32 := do
+  enableInitializersExecution
   match args with
   | ["--version"] => IO.println Leanfran.versionLine; return 0
   | ["--generator-version"] => IO.println generatorVersion; return 0

@@ -1,2 +1,2 @@
-{:output {:exclude-files ["/_lean/"]}
+{:exclude-files "/_lean/"
  :config-paths ["../resources/clj-kondo.exports/io.github.conao3/leanfran"]}

@@ -129,7 +129,7 @@
        "(lt/defn g [xs (List Nat)] Nat (count xs))\n\n"
        "(deflean b2 {:uses [b1]} (clojure g)\n  \"" h "\")\n\n"
        "(defn -main [& args] (prn (f 4) (g [1 2 3]) (twice-g [1 2 3])\n"
-       "                          (when (seq args) [(:pass? (lt/check #'f)) (:pass? (lt/check #'g))])))\n"))
+       "                          (when (seq args) [(:pass? (lt/check-translation #'f)) (:pass? (lt/check-translation #'g))])))\n"))
 
 
 (def ^:private generic-count
@@ -201,7 +201,7 @@
                     "(lt/defn g [n Nat] Nat (f (more/third n)))\n\n"
                     "(deflean b (clojure g half)\n  (theorem g-half [n Nat] (= (f n) (+ (half n) " k "))\n    (by (simp [f half Clj.add]))))\n\n"
                     "(defn -main [& _]\n"
-                    "  (prn (g 12) (mapv (comp :pass? lt/check) [#'f #'g #'half #'more/third])))\n"))]
+                    "  (prn (g 12) (mapv (comp :pass? lt/check-translation) [#'f #'g #'half #'more/third])))\n"))]
     (io/delete-file (io/file dir "src/app/base_types.clj"))
     (write! dir "src/app/macros.clj" "(ns app.macros)\n\n(defmacro twice [x] `(let [y# ~x] (+ y# y#)))\n")
     (write! dir "src/app/more.clj"
@@ -278,6 +278,148 @@
     (t/is (= "src/app/core.clj:4:1: error: lean block app.core/sums uses the unknown block LeanCljEmbed.App.Other.Types\n"
              (failure (str/replace (sum "+") ":uses [app.base-types/types]" ":uses [app.other/types]"))))
     (t/is (not (.exists (io/file dir "src/app/core/_lean"))))))
+
+
+(def ^:private marked-source
+  (str "(ns app.core\n  (:require [app.spec :as spec] [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+       "(lt/defn sum-to-fast {:refines sum-to} [n Nat] Nat (quot (* n (inc n)) 2))\n\n"
+       "(deflean sums\n  (clojure sum-to-fast)\n"
+       "  (def sum-to [n Nat] Nat (match n 0 0 (+ k 1) (+ (sum-to k) (+ k 1))))\n"
+       "  (theorem two-sum-to [n Nat] (= (* 2 (sum-to n)) (* n (+ n 1)))\n"
+       "    (by (on-all (induction n) (simp only [sum-to Nat.mul_add Nat.add_mul] at *) omega))))\n\n"
+       "(lt/defn succ {:refines spec/succ :requires spec/even} [x Int] Int (inc x))\n"
+       "(lt/defn between {:ensures {low spec/low high spec/high}} [x Int] Int (succ x))\n"
+       "(lt/defn throws {:refines spec/succ} [x Int] Int (if (> x 100) (throw (ex-info \"too big\" {})) (inc x)))\n"
+       "(lt/defn rejected {:refines spec/succ} [x Int] Int (map inc x))\n"
+       "(lt/defn bad-label {:ensures {Bad spec/low}} [x Int] Int x)\n"
+       "(lt/defn no-spec {:refines spec/nothing} [x Int] Int x)\n"
+       "(lt/defn two-arities {:refines spec/succ} ([x Int] Int x) ([x Int y Int] Int (+ x y)))\n\n"
+       "(defn -main [& args]\n"
+       "  (doseq [v (map #(resolve (symbol \"app.core\" %)) args) f [lt/check lt/check-translation]]\n"
+       "    (println (try (let [r (f v {:num-tests 200 :seed 1})] (or (:message r) (:pass? r))) (catch Exception e (ex-message e))))))\n"))
+
+
+(def ^:private spec-source
+  (str "(ns app.spec (:require [app.base-types] [leanfran.core :refer [deflean]]))\n\n"
+       "(deflean spec\n  \"def succ (x : Int) : Int := x + 1\n   def even (x : Int) : Bool := x % 2 == 0\")\n\n"
+       "(deflean bounds {:uses [app.base-types/types]}\n"
+       "  \"def low (x r : Int) : Bool := x < r\n   def high (x r : Int) : Bool := r < x + 2 + origin.x\")\n"))
+
+
+(def ^:private proofs-source
+  (str "import LeanCljModel.App.Core\nopen LeanCljEmbed.App.Core.Sums\n\nnamespace LeanCljModel.App.Core\n\n"
+       "theorem sumToFast.proof.refines : sumToFast.obligation.refines := by\n  intro n\n"
+       "  simp only [sumToFast, Clj.quot_nat, Clj.mul_nat, Clj.inc_nat]\n  have := twoSumTo n\n  omega\n\n"
+       "theorem succ.proof.refines : succ.obligation.refines := by\n  intro x _\n  rfl\n\n"
+       "theorem between.proof.low : between.obligation.low := fun x => decide_eq_true (Int.lt_succ x)\n\n"
+       "theorem between.proof.high : ∀ x : Int, x = x := fun _ => rfl\n"))
+
+
+(t/deftest functions-with-verification-marks
+  (let [dir (project "embed-marks")
+        rows (fn [& args] ((juxt :exit :out) (apply leanfran dir args)))
+        run (fn [& args] (str/split-lines (:out (apply sh/sh (concat ["clojure" "-M" "-m" "app.core"] args [:dir (str dir)])))))
+        edit! (fn [path & args] (write! dir path (apply str/replace (slurp (io/file dir path)) args)))
+        core "src/app/core.clj"
+        judged (str "app.core/bad-label [model]: unextracted\n"
+                    "app.core/between [high]: mismatch\n"
+                    "app.core/between [low]: proved\n"
+                    "app.core/no-spec [refines]: unextracted\n"
+                    "app.core/rejected [refines]: unextracted\n"
+                    "app.core/succ [refines]: proved\n"
+                    "app.core/sum-to-fast [refines]: proved\n"
+                    "app.core/throws [refines]: unextracted\n"
+                    "app.core/two-arities [refines]: unextracted\n")]
+    (write! dir "src/app/spec.clj" spec-source)
+    (write! dir core marked-source)
+    (write! dir "lean/Proofs/Core.lean" proofs-source)
+    (t/testing "the functions that have no model do not stop sync"
+      (sync! dir)
+      (t/is (= ["leanfran.typed.clj" "sums.clj"] (sort (.list (io/file dir "src/app/core/_lean"))))))
+    (t/testing "check judges the obligations"
+      (let [{:keys [exit out err]} (leanfran dir "check")]
+        (t/is (= [1 judged] [exit out]) err)
+        (doseq [line ["src/app/core.clj:16:1: error: unextracted app.core/bad-label: invalid ensures label 'Bad'; expected lowercase letters, digits and underscores after a lowercase letter\n"
+                      "src/app/core.clj:17:1: error: unextracted app.core/no-spec: spec/nothing is not a function of a deflean block\n"
+                      "src/app/core.clj:15:1: error: unextracted app.core/rejected: could not elaborate the translated definition or its obligations\n"
+                      "src/app/core.clj:14:1: error: unextracted app.core/throws: cannot translate the call: (throw (ex-info \"too big\" {}))\n"
+                      "src/app/core.clj:18:1: error: unextracted app.core/two-arities: a function with verification marks has one arity\n"
+                      "lean/Proofs/Core.lean:18:0: error: LeanCljModel.App.Core.between.proof.high : ∀ (x : Int), x = x\n"]]
+          (t/is (str/includes? err line) err)))
+      (t/is (= [1 judged] (rows "status")))
+      (t/is (= [1 judged] (rows "status" "--require" "proved"))))
+    (t/testing "check compares with the specifications, and check-translation with the models"
+      (t/is (= ["true" "true"
+                "app.core/throws [refines]: mismatch (seed 1, run 108)" "  input: x=101"
+                "  expected: 102, got: failed: clojure.lang.ExceptionInfo: too big {}"
+                "app/core.clj:14: leanfran.translate: in throws: cannot translate the call: (throw (ex-info \"too big\" {}))"
+                "leanfran: app.core/bad-label: invalid ensures label 'Bad'; expected lowercase letters, digits and underscores after a lowercase letter"
+                "true"]
+               (run "sum-to-fast" "throws" "bad-label")))
+      (let [[line _ _ translation] (run "rejected")]
+        (t/is (= "app.core/rejected [refines]: mismatch (seed 1, run 0)" line))
+        (t/is (= "leanfran: app.core/rejected: Lean rejects the model; 'leanfran --lang clojure check' prints why" translation))))
+    (t/testing "a proved function that is edited is stale, with those that call it, and check finds the mistake"
+      (edit! core "[x Int] Int (inc x))" "[x Int] Int (if (> x 100) x (inc x)))")
+      (t/is (= [1 (-> judged
+                      (str/replace #"between \[(\w+)\]: \w+" "between [$1]: stale")
+                      (str/replace "succ [refines]: proved" "succ [refines]: stale")
+                      (->> (str "app.core/leanfran.typed: stale\n")))]
+               (rows "status")))
+      (t/is (= ["app.core/succ [refines]: mismatch (seed 1, run 67)" "  input: x=102" "  expected: 103, got: 102"
+                (out-of-date "app.core/leanfran.typed")]
+               (run "succ")))
+      (edit! core "(if (> x 100) x (inc x)))" "(inc x))")
+      (t/is (= [1 judged] (rows "status"))))
+    (t/testing "an edited block makes the functions stale that it specifies, also through :uses"
+      (let [stale (fn [path & args]
+                    (let [text (slurp (io/file dir path))]
+                      (apply edit! path args)
+                      (let [out (second (rows "status"))]
+                        (write! dir path text)
+                        (mapv second (re-seq #"(?m)^app\.core/(\S+) \[(?!theorems)\w+\]: stale$" out)))))]
+        (t/is (= ["between" "between" "succ"] (sort (filter #{"between" "succ" "sum-to-fast"} (stale "src/app/spec.clj" "x + 1" "1 + x")))))
+        (t/is (= ["bad-label" "between" "between"] (stale "src/app/spec.clj" "x < r" "r > x")))
+        (t/is (= ["bad-label" "between" "between"] (stale "src/app/base_types.clj" ":x 0" ":x (+ 0 0)")))
+        (t/is (= ["sum-to-fast"] (stale core "(+ (sum-to k) (+ k 1))" "(+ (+ k 1) (sum-to k))")))
+        (t/is (= [] (stale core "(deflean sums" "(deflean other (def k [] Nat 1))\n\n(deflean sums")))
+        (t/is (= 9 (count (stale "lean/Proofs/Core.lean" "rfl" "by rfl"))))))
+    (t/testing "a theorem of a block that names functions"
+      (edit! core "(clojure sum-to-fast)\n" "(clojure sum-to-fast)\n  \"theorem unfinished : sumToFast 2 = 3 := sorry\n   axiom cheat : 1 = 2\n   theorem assumed : sumToFast 1 = 2 := absurd cheat (by decide)\"\n")
+      (t/is (str/includes? (:err (sync! dir)) "src/app/core.clj:8:12: warning: (lean block app.core/sums, Lean 3:8) declaration uses `sorry`"))
+      (doseq [command ["check" "status"]]
+        (t/is (= [1 (str "app.core/sums [assumed]: axioms\napp.core/sums [unfinished]: sorry\n" judged)] (rows command)))))))
+
+
+(t/deftest auto-sync-generates-the-blocks-that-need-no-functions
+  (let [dir (project "embed-auto")
+        load (fn [env]
+               (let [{:keys [out err]} (sh/sh "clojure" "-M" "-m" "app.core" :dir (str dir)
+                                              :env (merge (into {} (System/getenv)) {"LEANFRAN_AUTO_SYNC" "1"} env))]
+                 (str out (last (re-seq #"(?m)^leanfran: (?:the|LEAN|`).*$" err)))))]
+    (t/is (= "7 {:x 0, :y 0}\n" (load {})))
+    (t/is (= 0 (:exit (leanfran dir "status"))))
+    (write! dir "src/app/core.clj" (sum "*"))
+    (t/is (= (out-of-date "app.core/sums") (load {"LEANFRAN_AUTO_SYNC" "0"})))
+    (t/is (= "leanfran: LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)" (load {"LEANFRAN_CLI" "/nonexistent/leanfran"})))
+    (t/is (= (str "leanfran: `leanfran --lang clojure sync --dir " dir "/src/app` failed (exit 1)") (load {"LEANFRAN_CLI" "false"})))
+    (t/is (= "12 {:x 0, :y 0}\n" (load {})))
+    (t/testing "a block that names functions stops"
+      (write! dir "src/app/core.clj"
+              (str "(ns app.core\n  (:require [app.base-types :as types] [leanfran.core :refer [deflean]] [leanfran.typed :as lt]))\n\n"
+                   "(lt/defn f [n Nat] Nat (inc n))\n\n(deflean early (def g [] Nat 2))\n\n(deflean late (clojure f) (def h [] Nat (f 1)))\n\n"
+                   "(deflean over {:uses [late]} (def k [] Nat (+ h 1)))\n\n"
+                   "(defn -main [& _] (prn (g) (h) (k) (types/origin)))\n"))
+      (t/is (= (out-of-date "app.core/late") (load {})))
+      (t/is (.exists (io/file dir "src/app/core/_lean/early.clj")))
+      (sync! dir)
+      (t/is (= "2 2 3 {:x 0, :y 0}\n" (load {"LEANFRAN_CLI" "/nonexistent/leanfran"}))))
+    (t/testing "a block that uses such a block stops"
+      (write! dir "src/app/core.clj" (str/replace (slurp (io/file dir "src/app/core.clj")) "(+ h 1)" "(+ h 2)"))
+      (t/is (= (out-of-date "app.core/over") (load {})))
+      (sync! dir)
+      (t/is (= "2 2 4 {:x 0, :y 0}\n" (load {})))
+      (t/is (zero? (:exit (leanfran dir "check")))))))
 
 
 (t/deftest sync-leaves-other-files-as-they-are

@@ -5,20 +5,20 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "19a8a4a2c974826147e477e9828a3210986795bb648a0acefeb8ae94cb02ff7d",
-        "host": "53193a0e83d8924f0c54012bf08c1248474b7e96440a09b86b070707c2b35945",
-        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        "library": "27f0ce664d42f9abc36fd3ca59f76214005cd3d56b44f90f645a9549f7f01a0b",
+        "host": "",
+        "proofs": "d379d9388c8991c14614040de8c9d1d367f2d12092fdc5d62903e22a30fe896c"
       },
       "blocks": [
         {
           "name": "search.core/leanfran.typed",
           "source": "src/search/core.clj",
-          "hash": "9935f68afef43800fc6fcb1b77698ca2563a85ec799947f4f19c0dc7cfa9dfb3"
+          "hash": "0f7455bfccd81adf46d82c4ddbe7256dc7a910746a63cc61488152fb3cc80e48"
         },
         {
-          "name": "search.core/proofs",
+          "name": "search.core/spec",
           "source": "src/search/core.clj",
-          "hash": "8567bc38e15dc375ff14a91dc441a05d1db17acfde94c82df725c18ae566f935"
+          "hash": "0a5f67b328af7e7e3eb5de21df491c141bfb4f316e31c5388d116930cc268f8e"
         }
       ],
       "theorems": [],
@@ -26,10 +26,18 @@
         {
           "id": "search.core/sorted-member?",
           "source": "src/search/core.clj",
-          "hash": "f85c199ea1d611561e15bb397ed0bd8be0d71eee5a999e8739b9b02ba41f6b28",
+          "hash": "2879b14d6ce7cc826c92bea2d131a7c51a0f16069174d4a45c5a9973b86d3c42",
           "model": "LeanCljModel.Search.Core.sortedMember?",
           "dependencies": [],
-          "obligations": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Search.lean",
+              "line": 17
+            }
+          ],
           "data": {}
         }
       ]
