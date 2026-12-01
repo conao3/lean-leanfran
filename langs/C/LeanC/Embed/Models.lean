@@ -63,6 +63,7 @@ private structure ModelRecord where
   external : ExternalType
   node : Node
   records : Std.HashMap String Node
+  types : Std.HashMap String String
   deriving Inhabited
 
 private def validIdentifier (name : String) : Bool :=
@@ -84,8 +85,10 @@ private def checkedHeader (out file : FilePath) (loc : Location) : IO String := 
 
 private def readRecords (command : CompileCommand) (extra : Array String) (file out : FilePath)
     (blocks : Array Block) : IO (Array ModelRecord) := do
-  let nodes := (← dump command extra).walk
+  let root ← dump command extra
+  let nodes := root.walk
   let records := recordIndex nodes
+  let types := typedefs root.fileScope
   let mut result := #[]
   for node in nodes do
     if node.kind != "RecordDecl" || absolute command.directory node.location.file != file then continue
@@ -106,7 +109,7 @@ private def readRecords (command : CompileCommand) (extra : Array String) (file 
     unless validIdentifier name do
       locationError node.location "LF_STRUCT requires a struct tag or a typedef name"
     let cType := if validIdentifier tag then s!"struct {tag}" else name
-    result := result.push {block, name, node, records, external := {header := ← checkedHeader out file node.location, cType}}
+    result := result.push {block, name, node, records, types, external := {header := ← checkedHeader out file node.location, cType}}
   return result
 
 private def primitiveType (ty : String) : Option String :=
@@ -121,10 +124,10 @@ private structure FieldType where
   dependency : Option String := none
   array : Option (Name × ExternalType × String) := none
 
-private def typeOf (models : Array ModelRecord) (records : Std.HashMap String Node) (ty : String) :
+private def typeOf (models : Array ModelRecord) (model : ModelRecord) (ty : String) :
     Option FieldType := do
-  if let some lean := primitiveType ty then return {lean}
-  let decl ← records[ty]?
+  if let some lean := (standardType model.types ty).bind primitiveType then return {lean}
+  let decl ← model.records[ty]?
   let tag := decl.string "name"
   let model ← models.find? fun model =>
     model.name == tag || (tag.isEmpty && model.external.cType == ty)
@@ -133,8 +136,8 @@ private def typeOf (models : Array ModelRecord) (records : Std.HashMap String No
 private def sourceType (models : Array ModelRecord) (model : ModelRecord) (field : Node) :
     IO FieldType := do
   let ty := field.typeName
-  if let some type := typeOf models model.records ty <|>
-    typeOf models model.records (field.typeName "desugaredQualType") then
+  if let some type := typeOf models model ty <|>
+    typeOf models model (field.typeName "desugaredQualType") then
     return type
   let unsupported := s!"unsupported LF_STRUCT field type '{ty}'"
   let some record := model.records[ty]? <|> model.records[field.typeName "desugaredQualType"]?
@@ -148,7 +151,7 @@ private def sourceType (models : Array ModelRecord) (model : ModelRecord) (field
   unless arrayFields.size == 2 && len.typeName == "size_t" && itemPtr.endsWith "*" &&
       record.string "tagUsed" == "struct" do locationError field.location unsupported
   let item := (itemPtr.dropEnd 1).trimAscii.toString
-  let some type := typeOf models model.records item | locationError field.location unsupported
+  let some type := typeOf models model item | locationError field.location unsupported
   let alias := if validIdentifier ty then ty else record.string "name"
   unless validIdentifier alias do locationError field.location unsupported
   let alias := s!"{model.name}_{alias}"

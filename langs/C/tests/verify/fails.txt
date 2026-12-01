@@ -22,7 +22,7 @@ fails.complains [small]: below does not hold (seed 1, run 7)
 fails.exits [refines]: mismatch (seed 1, run 7)
   input: x=101
   expected: 101, got: failed: exit status 0
-fails.first_byte [refines]: mismatch (seed 1, run 7)
+fails.first_byte [refines]: mismatch (seed 1, run 5)
   input: xs=[]
   expected: 0, got: failed: AddressSanitizer: use-after-poison
 fails.next_int [refines]: mismatch (seed 1, run 0)

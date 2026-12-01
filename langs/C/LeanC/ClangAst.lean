@@ -68,10 +68,42 @@ def parse (file : FilePath) (input : String) : Except String Node := do
   unless root.kind == "TranslationUnitDecl" do throw "expected a clang translation unit"
   return root
 
+/-- The declarations of the file scope, without those of the functions. -/
+partial def Node.fileScope (node : Node) : Array Node :=
+  if node.kind == "FunctionDecl" then #[node]
+  else #[node] ++ node.children.flatMap Node.fileScope
+
+/-- The canonical type of each typedef of the file scope. -/
+def typedefs (nodes : Array Node) : Std.HashMap String String :=
+  nodes.foldl (init := {}) fun types node =>
+    if node.kind != "TypedefDecl" then types
+    else
+      let desugared := node.typeName "desugaredQualType"
+      types.insert (node.string "name") (if desugared.isEmpty then node.typeName else desugared)
+
+/-- The standard name of an arithmetic type that the file does not define as another type. -/
+def standardType (types : Std.HashMap String String) (name : String) : Option String :=
+  match types[name]? with
+  | none => some name
+  | some canonical =>
+    let expected := match name with
+      | "bool" => ["_Bool", "bool"]
+      | "int8_t" => ["signed char"]
+      | "uint8_t" => ["unsigned char"]
+      | "int16_t" => ["short"]
+      | "uint16_t" => ["unsigned short"]
+      | "int32_t" => ["int"]
+      | "uint32_t" => ["unsigned int"]
+      | "int64_t" => ["long", "long long"]
+      | "uint64_t" | "size_t" => ["unsigned long", "unsigned long long"]
+      | _ => [canonical]
+    if expected.contains canonical then some name else none
+
 structure CompileCommand where
   directory : FilePath
   file : FilePath
   flags : Array String
+  compiler : String := ""
   deriving Inhabited, BEq
 
 def absolute (dir path : FilePath) : FilePath :=
@@ -125,6 +157,10 @@ private def compileFlags (directory file : FilePath) (argv : Array String) : Arr
       flags := flags.push arg
   return flags
 
+private def compilerName (argv : Array String) : String :=
+  let names := argv.toList.map fun arg => ((FilePath.mk arg).fileName).getD ""
+  (names.dropWhile (["ccache", "sccache", "distcc"].contains ·)).headD ""
+
 def readDatabase (root : FilePath) : IO (Array CompileCommand) := do
   let path := root / "compile_commands.json"
   unless ← path.pathExists do return #[]
@@ -137,7 +173,7 @@ def readDatabase (root : FilePath) : IO (Array CompileCommand) := do
         | .ok args => fromJson? args
         | .error _ => splitCommand (← entry.getObjValAs? String "command")
       if argv.isEmpty then throw s!"empty compile command for {file}"
-      return {directory, file, flags := compileFlags directory file argv}
+      return {directory, file, flags := compileFlags directory file argv, compiler := compilerName argv}
   let commands ← IO.ofExcept (result.mapError fun message => s!"{path}: {message}")
   commands.mapM fun command => do
     let real := fun (path : FilePath) => do
@@ -155,6 +191,17 @@ def dump (command : CompileCommand) (extra : Array String := #[]) : IO Node := d
   unless output.exitCode == 0 do
     throw <| IO.userError s!"{command.file}: clang exited with {output.exitCode}\n{output.stderr}"
   IO.ofExcept ((parse command.file output.stdout).mapError fun message => s!"{command.file}: {message}")
+
+/-- The preprocessed text of the file, with `\uFFFD` for each byte outside ASCII. -/
+def preprocessed (command : CompileCommand) (extra : Array String := #[]) : IO String := do
+  let child ← IO.Process.spawn {
+    cmd := "clang", cwd := some command.directory, stdin := .null, stdout := .piped, stderr := .null
+    args := extra ++ command.flags ++ #["-E", "-P", command.file.toString] }
+  let bytes ← child.stdout.readBinToEnd
+  let exitCode ← child.wait
+  unless exitCode == 0 do throw <| IO.userError s!"{command.file}: clang -E exited with {exitCode}"
+  return bytes.foldl (init := "") fun text byte =>
+    text.push (if byte < 128 then Char.ofNat byte.toNat else '\uFFFD')
 
 def predefined (command : CompileCommand) (extra : Array String := #[]) :
     IO (Std.HashMap String String) := do

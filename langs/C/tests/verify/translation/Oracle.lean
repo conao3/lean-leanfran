@@ -1,6 +1,6 @@
 import LeanCModel.Fixture
 
-open LeanCModel.«fixture»
+open LeanCModel.«fixture» hiding «decide» «pure» «some»
 
 abbrev P := StateM (List String)
 
@@ -11,6 +11,7 @@ def word : P String := do
 
 def int : P Int := return (← word).toInt!
 def nat : P Nat := return (← word).toNat!
+def u8 : P UInt8 := return UInt8.ofNat (← nat)
 def i8 : P Int8 := return Int8.ofInt (← int)
 def i32 : P Int32 := return Int32.ofInt (← int)
 def i64 : P Int64 := return Int64.ofInt (← int)
@@ -163,6 +164,42 @@ def evaluate (name : String) : P String := do
   | "largest" => return result (outcome showShape) («largest» (← array shape))
   | "largest_area" => return result toString («largest_area» (← array shape) (← shape))
   | "sign_end" => return result toString («sign_end» (← i32))
+  | "enumerator" => return toString («enumerator» (← i32))
+  | "plain_enum" => return toString («plain_enum» (← u32))
+  | "plain_wide" => return toString («plain_wide» (← u32))
+  | "unsigned_labels" => return toString («unsigned_labels» (← u64))
+  | "signed_labels" => return toString («signed_labels» (← i64))
+  | "narrow_labels" => return toString («narrow_labels» (← i8))
+  | "decide" => return flag (LeanCModel.«fixture».«decide» (← flagArg))
+  | "named" => return result toString («named» (← i32) (← i32) (← flagArg))
+  | "named_out" => return result (outcome toString) («named_out» (← i32))
+  | "named_out_or" => return result toString («named_out_or» (← i32))
+  | "wide_length" => return result toString («wide_length» (← array i32))
+  | "smaller" => return bits («smaller» (← double) (← double))
+  | "double_bits" => return result toString («double_bits» (← double) (← double))
+  | "d2small" => return result toString («d2small» (← double))
+  | "d2u" => return result toString («d2u» (← double))
+  | "round_trip" => return result toString («round_trip» (← i64))
+  | "quotient" => return bits («quotient» (← double) (← double))
+  | "mixed_update" => return result toString («mixed_update» (← u8) (← double))
+  | "words" => return result toString («words» (← u16) (← u16))
+  | "mixed_sign" => return flag («mixed_sign» (← i32) (← u32) (← i64))
+  | "two_variables" => return result toString («two_variables» (← i32))
+  | "parentheses" => return result toString («parentheses» (← i32))
+  | "shift_mix" => return result toString («shift_mix» (← i32) (← i64))
+  | "shift_bytes" => return result toString («shift_bytes» (← u8) (← u8))
+  | "flag_signs" => return result toString («flag_signs» (← flagArg) (← flagArg))
+  | "flag_updates" => return result flag («flag_updates» (← i32) (← flagArg))
+  | "real_updates" => return bits («real_updates» (← double) (← i64))
+  | "cast_chain" => return result toString («cast_chain» (← double))
+  | "empty_switch" => return toString («empty_switch» (← i32))
+  | "only_default" => return toString («only_default» (← i32))
+  | "endless" => return result toString («endless» (← i32))
+  | "nested_continue" => return result toString («nested_continue» (← i32))
+  | "call_void" => return result toString («call_void» (← i32))
+  | "narrow_choice" => return toString («narrow_choice» (← flagArg) (← u8) (← i8))
+  | "same_type" => return toString («same_type» (← i32))
+  | "flag_index" => return result toString («flag_index» (← array i32) (← flagArg))
   | _ => return s!"unknown function {name}"
 
 partial def main : IO Unit := do

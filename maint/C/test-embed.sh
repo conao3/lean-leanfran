@@ -173,6 +173,9 @@ grep -E "^src/models\.h:17:9: error: LF_STRUCT refers to unknown Lean block 'mis
 perl -pe 's/^    bool express;/    char *note;\n    bool express;/' "$scratch/models.h" >"$models"
 expect_status 254 sync
 grep -E "^src/models\.h:19:11: error: unsupported LF_STRUCT field type 'char \*'" "$scratch/diagnostics"
+perl -pe 's/^#include "leanfran.h"/#include "leanfran.h"\n#undef bool\ntypedef int bool;/' "$scratch/models.h" >"$models"
+expect_status 254 sync
+grep -E "^src/models\.h:[0-9]+:[0-9]+: error: unsupported LF_STRUCT field type 'bool'" "$scratch/diagnostics"
 diff -r "$scratch/models-previous" "$out"
 
 mkdir -p "$app/src/config"
