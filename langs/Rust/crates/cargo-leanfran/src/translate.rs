@@ -196,7 +196,7 @@ impl Aeneas {
 
 /// What a run of Charon and Aeneas found.
 enum Run {
-    Translated(Aeneas),
+    Translated(Box<Aeneas>),
     /// The functions, by their `rust`, that stop it, and why.
     Stopped(BTreeMap<String, String>),
     /// It stopped, and no function is known to be the reason.
@@ -445,7 +445,7 @@ impl Translator<'_> {
         }
         fs::create_dir_all(&self.dir)?;
         if models.is_empty() && self.c.items.opaque.is_empty() {
-            return Ok(Run::Translated(Aeneas::empty()));
+            return Ok(Run::Translated(Box::new(Aeneas::empty())));
         }
         let path = self.dir.join(format!("{ident}.llbc"));
         let metadata = Metadata::read(&self.c.dir)?;
@@ -505,7 +505,7 @@ impl Translator<'_> {
             return Ok(if unreported {
                 Run::Failed(Error::content("aeneas reported errors").with_output(text))
             } else {
-                Run::Translated(out)
+                Run::Translated(Box::new(out))
             });
         }
         let stopped: BTreeMap<String, String> = models
@@ -560,7 +560,7 @@ impl Translator<'_> {
                     if out.without.is_empty() && !out.decls.is_empty() {
                         out.widths = self.widths(&models, &out)?;
                     }
-                    return Ok((out, failed));
+                    return Ok((*out, failed));
                 }
                 Run::Stopped(found) => failed.extend(found),
                 Run::Failed(e) => {
