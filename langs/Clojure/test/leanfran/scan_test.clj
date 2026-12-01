@@ -99,7 +99,8 @@
               "uses" ["a.b-c/types"]
               "hash" (lean/block-hash 'a.b-c 'my-block opts source)
               "job" {"path" "a.b-c"}
-              "output" {"file" "src/a/b_c/_lean/my_block.clj"}}
+              "output" {"file" "src/a/b_c/_lean/my_block.clj"}
+              "functions" []}
              (dissoc block "map")))
     (t/is (= "a.b-c/types" (get types "name")))
     (t/is (= "a/b_c/_lean/my_block.clj" (lean/generated-path 'a.b-c 'my-block)))))
