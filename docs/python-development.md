@@ -46,6 +46,10 @@ which functions replace a spec.
 - New runtime behaviour gets a case in `LeanPythonTest/Vectors.lean` or `Io.lean`; the diff test
   must match the C backend byte for byte. New public types get a test in `tests/test_public.py`, and
   a JSON case in `LeanPythonTest/Json.lean` when they derive `ToJson`.
+- `translate.py` translates an operation only for types whose Lean operation returns Python's value; it refuses the others.
+  An operation that the translation accepts gets a function in `tests/ops/ops/kept.py` (`test_operations` runs the Lean definition
+  as Python and compares it with the function on boundary values), one that it refuses gets a function in `refused.py` whose
+  docstring is the message, and a boundary value of the random tests gets a function in `wrong.py`.
 - Raise `generatorVersion` in `LeanPython/Cli.lean` and `GENERATOR_VERSION` in `src/leanfran/embed.py`
   together when the generated code changes.
 
