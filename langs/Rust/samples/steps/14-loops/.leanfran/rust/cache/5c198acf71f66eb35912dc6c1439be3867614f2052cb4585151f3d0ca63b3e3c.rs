@@ -14,56 +14,6 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_sums_sum__to(mut x_1: Obj) -> Obj {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: Obj = rt::lean_box(0);
-    x_2 = rt::lean_unsigned_to_nat(64u32);
-    x_3 = rt::lean_unsigned_to_nat(1u32);
-    x_4 = rt::lean_nat_add(x_1, x_3);
-    x_5 = rt::lean_nat_mul(x_1, x_4);
-    rt::lean_dec(x_4);
-    x_6 = rt::lean_nat_shiftr(x_5, x_3);
-    rt::lean_dec(x_5);
-    x_7 = l_BitVec_ofNat(x_2, x_6);
-    rt::lean_dec(x_6);
-    return x_7;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_BitVec_ofNat(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    x_3 = rt::lean_unsigned_to_nat(2u32);
-    x_4 = rt::lean_nat_pow(x_3, x_1);
-    x_5 = rt::lean_nat_mod(x_2, x_4);
-    rt::lean_dec(x_4);
-    return x_5;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
 pub(crate) unsafe fn l_Aeneas_Std_Result_ok(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let mut x_3: Obj = rt::lean_box(0);
     x_3 = l_Aeneas_Data_Coinductive_ITree_ret___redArg(x_2);
@@ -901,6 +851,56 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_BitVec_ofNat(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    x_3 = rt::lean_unsigned_to_nat(2u32);
+    x_4 = rt::lean_nat_pow(x_3, x_1);
+    x_5 = rt::lean_nat_mod(x_2, x_4);
+    rt::lean_dec(x_4);
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_sums_sum__to___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(64u32);
+    x_3 = rt::lean_unsigned_to_nat(1u32);
+    x_4 = rt::lean_nat_add(x_1, x_3);
+    x_5 = rt::lean_nat_mul(x_1, x_4);
+    rt::lean_dec(x_4);
+    x_6 = rt::lean_nat_shiftr(x_5, x_3);
+    rt::lean_dec(x_5);
+    x_7 = l_BitVec_ofNat(x_2, x_6);
+    rt::lean_dec(x_6);
+    return x_7;
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -930,7 +930,6 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_sums_sum__to(mut x_1: Obj) -> Obj {
     let n: u32 = <u32 as rt::Model>::from_model(x_1);
-    rt::lean_dec(x_1);
     let __v = {
         let __v = crate::sum_to(n);
         __v
@@ -956,7 +955,7 @@ pub mod __leanfran_spec {
     pub fn sum_to(n: u32) -> u64 {
         unsafe {
             let __a0: Obj = rt::Model::to_model(n);
-            let __r: Obj = l_sums_sum__to(__a0);
+            let __r: Obj = l_sums_sum__to___leanfran__spec(__a0);
             rt::lean_dec(__a0);
             let __v = <u64 as rt::Model>::from_model(__r);
             rt::lean_dec(__r);

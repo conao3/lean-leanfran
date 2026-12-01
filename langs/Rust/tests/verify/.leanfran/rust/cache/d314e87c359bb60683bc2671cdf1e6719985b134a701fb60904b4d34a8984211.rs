@@ -14,20 +14,71 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_specs_bigger(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: u8 = 0;
-    x_3 = rt::lean_nat_dec_le(x_1, x_2);
-    match x_3 as u32 {
-        0 => {
-            rt::lean_inc(x_1);
-            return x_1;
-        }
-        1 => {
-            rt::lean_inc(x_2);
-            return x_2;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
+pub(crate) unsafe fn l_specs_bigger__applied(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_3 = l_specs_bigger__applied___closed__0();
+    x_4 = l_specs_applied(x_3, x_1, x_2);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_specs_bigger__applied___closed__0_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_alloc_closure(l_specs_bigger___boxed as *const (), 2, 0);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_specs_bigger__applied___closed__0() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
     }
+    let v = l_specs_bigger__applied___closed__0_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_bigger___boxed(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    x_3 = l_LeanRustCsimp_specs_bigger(x_1, x_2);
+    rt::lean_dec(x_2);
+    rt::lean_dec(x_1);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_applied(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
+    let mut x_4: Obj = rt::lean_box(0);
+    x_4 = rt::lean_apply_2(x_1, x_2, x_3);
+    return x_4;
 }
 
 #[allow(
@@ -62,6 +113,67 @@ pub(crate) unsafe fn l_specs_small(mut x_1: Obj) -> u8 {
     x_2 = rt::lean_unsigned_to_nat(1000u32);
     x_3 = rt::lean_nat_dec_lt(x_1, x_2);
     return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_sum__to__twice(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(64u32);
+    x_3 = l_LeanRustCsimp_specs_sum__to(x_1);
+    x_4 = l_BitVec_add(x_2, x_3, x_3);
+    rt::lean_dec(x_3);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_BitVec_add(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    x_4 = rt::lean_nat_add(x_2, x_3);
+    x_5 = l_BitVec_ofNat(x_1, x_4);
+    rt::lean_dec(x_4);
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_BitVec_ofNat(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    x_3 = rt::lean_unsigned_to_nat(2u32);
+    x_4 = rt::lean_nat_pow(x_3, x_1);
+    x_5 = rt::lean_nat_mod(x_2, x_4);
+    rt::lean_dec(x_4);
+    return x_5;
 }
 
 #[allow(
@@ -289,6 +401,45 @@ pub(crate) unsafe fn l_List_lengthTRAux___redArg(mut x_1: Obj, mut x_2: Obj) -> 
     unused_unsafe,
     clippy::all
 )]
+pub(crate) unsafe fn l_specs_half__or__same(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    x_2 = l_LeanRustCsimp_specs_halved__exactly(x_1);
+    x_3 = rt::lean_ctor_get(x_2, 0);
+    rt::lean_inc(x_3);
+    rt::lean_dec_ref(x_2);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_biggest(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    x_4 = l_LeanRustCsimp_specs_bigger(x_1, x_2);
+    x_5 = l_LeanRustCsimp_specs_bigger(x_4, x_3);
+    rt::lean_dec(x_4);
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
 pub(crate) unsafe fn l_specs_positive(mut x_1: Obj, mut x_2: Obj) -> u8 {
     let mut x_3: u8 = 0;
     x_3 = l_specs_positive___redArg(x_2);
@@ -346,68 +497,22 @@ pub(crate) unsafe fn l_specs_double(mut x_1: Obj) -> Obj {
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_BitVec_ofNat(mut x_1: Obj, mut x_2: Obj) -> Obj {
+pub(crate) unsafe fn l_specs_arr__sum(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
-    x_3 = rt::lean_unsigned_to_nat(2u32);
-    x_4 = rt::lean_nat_pow(x_3, x_1);
-    x_5 = rt::lean_nat_mod(x_2, x_4);
-    rt::lean_dec(x_4);
-    return x_5;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_specs_all__zero(mut x_1: Obj, mut x_2: Obj) -> u8 {
-    let mut x_3: u8 = 0;
-    x_3 = l_specs_all__zero___redArg(x_2);
-    return x_3;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_specs_all__zero___redArg(mut x_1: Obj) -> u8 {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: u8 = 0;
-    x_2 = l_Aeneas_Std_Slice_val___redArg(x_1);
-    x_3 = l_List_all___at___00specs_all__zero_spec__0(x_2);
-    rt::lean_dec(x_2);
-    return x_3;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_Slice_val___redArg(mut x_1: Obj) -> Obj {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    x_2 = rt::lean_ctor_get(x_1, 1);
-    x_3 = l_Aeneas_Data_ListN_ListN_toList___redArg(x_2);
-    return x_3;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(64u32);
+    x_3 = l_Aeneas_Data_ListN_ListN_toList___redArg(x_1);
+    x_4 = rt::lean_box(0);
+    x_5 = l_List_mapTR_loop___at___00specs_arr__sum_spec__0(x_3, x_4);
+    x_6 = l_List_sum___at___00BitVec_toByteArray_spec__1(x_5);
+    rt::lean_dec(x_5);
+    x_7 = l_BitVec_ofNat(x_2, x_6);
+    rt::lean_dec(x_6);
+    return x_7;
 }
 
 #[allow(
@@ -443,86 +548,6 @@ pub(crate) unsafe fn l_Aeneas_Data_ListN_ListN_toList___redArg(mut x_1: Obj) -> 
         }
         _ => rt::lean_internal_panic_unreachable(),
     }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_List_all___at___00specs_all__zero_spec__0(mut x_1: Obj) -> u8 {
-    let mut x_2: u8 = 0;
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
-    let mut x_7: u8 = 0;
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => match rt::lean_obj_tag(x_1) {
-                0 => {
-                    x_2 = 1u8;
-                    return x_2;
-                }
-                1 => {
-                    x_3 = rt::lean_ctor_get(x_1, 0);
-                    x_4 = rt::lean_ctor_get(x_1, 1);
-                    x_5 = rt::lean_unsigned_to_nat(0u32);
-                    x_6 = rt::lean_nat_dec_eq(x_3, x_5);
-                    match x_6 as u32 {
-                        0 => {
-                            return x_6;
-                        }
-                        1 => {
-                            {
-                                let t_0 = x_4;
-                                x_1 = t_0;
-                            }
-                            __blk = 0;
-                            continue 'body;
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_specs_arr__sum(mut x_1: Obj) -> Obj {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: Obj = rt::lean_box(0);
-    x_2 = rt::lean_unsigned_to_nat(64u32);
-    x_3 = l_Aeneas_Data_ListN_ListN_toList___redArg(x_1);
-    x_4 = rt::lean_box(0);
-    x_5 = l_List_mapTR_loop___at___00specs_arr__sum_spec__0(x_3, x_4);
-    x_6 = l_List_sum___at___00BitVec_toByteArray_spec__1(x_5);
-    rt::lean_dec(x_5);
-    x_7 = l_BitVec_ofNat(x_2, x_6);
-    rt::lean_dec(x_6);
-    return x_7;
 }
 
 #[allow(
@@ -807,10 +832,199 @@ pub(crate) unsafe fn l_List_foldr___at___00List_sum___at___00BitVec_toByteArray_
     unused_unsafe,
     clippy::all
 )]
+pub(crate) unsafe fn l_specs_all__zero(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut x_3: u8 = 0;
+    x_3 = l_specs_all__zero___redArg(x_2);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_all__zero___redArg(mut x_1: Obj) -> u8 {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: u8 = 0;
+    x_2 = l_Aeneas_Std_Slice_val___redArg(x_1);
+    x_3 = l_List_all___at___00specs_all__zero_spec__0(x_2);
+    rt::lean_dec(x_2);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_Slice_val___redArg(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    x_2 = rt::lean_ctor_get(x_1, 1);
+    x_3 = l_Aeneas_Data_ListN_ListN_toList___redArg(x_2);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_all___at___00specs_all__zero_spec__0(mut x_1: Obj) -> u8 {
+    let mut x_2: u8 = 0;
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_1) {
+                0 => {
+                    x_2 = 1u8;
+                    return x_2;
+                }
+                1 => {
+                    x_3 = rt::lean_ctor_get(x_1, 0);
+                    x_4 = rt::lean_ctor_get(x_1, 1);
+                    x_5 = rt::lean_unsigned_to_nat(0u32);
+                    x_6 = rt::lean_nat_dec_eq(x_3, x_5);
+                    match x_6 as u32 {
+                        0 => {
+                            return x_6;
+                        }
+                        1 => {
+                            {
+                                let t_0 = x_4;
+                                x_1 = t_0;
+                            }
+                            __blk = 0;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_limits(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_2 = l_LeanRustCsimp_specs_limit();
+    x_3 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_3, 0, x_1);
+    rt::lean_ctor_set(x_3, 1, x_2);
+    x_4 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_4, 0, x_2);
+    rt::lean_ctor_set(x_4, 1, x_3);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
 pub(crate) unsafe fn l_specs_unchanged(mut x_1: Obj, mut x_2: Obj) -> u8 {
     let mut x_3: u8 = 0;
     x_3 = rt::lean_nat_dec_eq(x_2, x_1);
     return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_kept__twice(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_4: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = l_LeanRustCsimp_specs_kept(x_1);
+                x_8 = l_LeanRustCsimp_specs_is__empty(x_1);
+                match x_8 as u32 {
+                    0 => {
+                        {
+                            let t_0 = x_8;
+                            x_4 = t_0;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_9 = l_LeanRustCsimp_specs_is__empty(x_2);
+                        {
+                            let t_0 = x_9;
+                            x_4 = t_0;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => {
+                x_5 = rt::lean_box(x_4 as usize);
+                x_6 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_6, 0, x_5);
+                rt::lean_ctor_set(x_6, 1, x_1);
+                x_7 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_7, 0, x_2);
+                rt::lean_ctor_set(x_7, 1, x_6);
+                return x_7;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
 }
 
 #[allow(
@@ -1660,6 +1874,419 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_isEmpty___redArg(mut x_1: Obj) -> u8 {
+    let mut x_2: u8 = 0;
+    let mut x_3: u8 = 0;
+    match rt::lean_obj_tag(x_1) {
+        0 => {
+            x_2 = 1u8;
+            return x_2;
+        }
+        1 => {
+            x_3 = 0u8;
+            return x_3;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_bigger___leanfran__spec(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: u8 = 0;
+    x_3 = rt::lean_nat_dec_le(x_1, x_2);
+    match x_3 as u32 {
+        0 => {
+            rt::lean_inc(x_1);
+            return x_1;
+        }
+        1 => {
+            rt::lean_inc(x_2);
+            return x_2;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_bigger__applied___leanfran__spec(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_3 = l_specs_bigger__applied___closed__0___leanfran__spec();
+    x_4 = l_specs_applied(x_3, x_1, x_2);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_specs_bigger__applied___closed__0___leanfran__spec_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_alloc_closure(l_specs_bigger___boxed___leanfran__spec as *const (), 2, 0);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_specs_bigger__applied___closed__0___leanfran__spec() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_specs_bigger__applied___closed__0___leanfran__spec_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_bigger___boxed___leanfran__spec(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    x_3 = l_specs_bigger___leanfran__spec(x_1, x_2);
+    rt::lean_dec(x_2);
+    rt::lean_dec(x_1);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_sum__to__twice___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(64u32);
+    x_3 = l_specs_sum__to___leanfran__spec(x_1);
+    x_4 = l_BitVec_add(x_2, x_3, x_3);
+    rt::lean_dec(x_3);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_sum__to___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(0u32);
+    x_3 = rt::lean_nat_dec_eq(x_1, x_2);
+    match x_3 as u32 {
+        0 => {
+            x_4 = rt::lean_unsigned_to_nat(64u32);
+            x_5 = rt::lean_unsigned_to_nat(32u32);
+            x_6 = rt::lean_unsigned_to_nat(1u32);
+            x_7 = rt::lean_nat_sub(x_1, x_6);
+            x_8 = l_BitVec_ofNat(x_5, x_7);
+            rt::lean_dec(x_7);
+            x_9 = l_specs_sum__to___leanfran__spec(x_8);
+            rt::lean_dec(x_8);
+            x_10 = l_BitVec_ofNat(x_4, x_1);
+            x_11 = l_BitVec_add(x_4, x_9, x_10);
+            rt::lean_dec(x_10);
+            rt::lean_dec(x_9);
+            return x_11;
+        }
+        1 => {
+            return x_2;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_half__or__same___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    x_2 = l_specs_halved__exactly___leanfran__spec(x_1);
+    x_3 = rt::lean_ctor_get(x_2, 0);
+    rt::lean_inc(x_3);
+    rt::lean_dec_ref(x_2);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_halved__exactly___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(2u32);
+    x_3 = rt::lean_nat_mod(x_1, x_2);
+    x_4 = rt::lean_unsigned_to_nat(0u32);
+    x_5 = rt::lean_nat_dec_eq(x_3, x_4);
+    rt::lean_dec(x_3);
+    match x_5 as u32 {
+        0 => {
+            x_6 = rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+            rt::lean_ctor_set(x_6, 0, x_1);
+            return x_6;
+        }
+        1 => {
+            x_7 = rt::lean_unsigned_to_nat(32u32);
+            x_8 = rt::lean_unsigned_to_nat(1u32);
+            x_9 = rt::lean_nat_shiftr(x_1, x_8);
+            rt::lean_dec(x_1);
+            x_10 = l_BitVec_ofNat(x_7, x_9);
+            rt::lean_dec(x_9);
+            x_11 = rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+            rt::lean_ctor_set(x_11, 0, x_10);
+            return x_11;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_is__empty___leanfran__spec(mut x_1: Obj) -> u8 {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: u8 = 0;
+    x_2 = l_Aeneas_Std_Slice_val___redArg(x_1);
+    x_3 = l_List_isEmpty___redArg(x_2);
+    rt::lean_dec(x_2);
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_specs_limit___leanfran__spec_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_unsigned_to_nat(100u32);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_specs_limit___leanfran__spec() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_specs_limit___leanfran__spec_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_biggest___leanfran__spec(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> Obj {
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    x_4 = l_specs_bigger___leanfran__spec(x_1, x_2);
+    x_5 = l_specs_bigger___leanfran__spec(x_4, x_3);
+    rt::lean_dec(x_4);
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_limits___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    x_2 = l_specs_limit___leanfran__spec();
+    x_3 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_3, 0, x_1);
+    rt::lean_ctor_set(x_3, 1, x_2);
+    x_4 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_4, 0, x_2);
+    rt::lean_ctor_set(x_4, 1, x_3);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_kept__twice___leanfran__spec(mut x_1: Obj) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_4: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = l_specs_kept___leanfran__spec(x_1);
+                x_8 = l_specs_is__empty___leanfran__spec(x_1);
+                match x_8 as u32 {
+                    0 => {
+                        {
+                            let t_0 = x_8;
+                            x_4 = t_0;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_9 = l_specs_is__empty___leanfran__spec(x_2);
+                        {
+                            let t_0 = x_9;
+                            x_4 = t_0;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => {
+                x_5 = rt::lean_box(x_4 as usize);
+                x_6 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_6, 0, x_5);
+                rt::lean_ctor_set(x_6, 1, x_1);
+                x_7 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_7, 0, x_2);
+                rt::lean_ctor_set(x_7, 1, x_6);
+                return x_7;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_specs_kept___leanfran__spec(mut x_1: Obj) -> Obj {
+    rt::lean_inc_ref(x_1);
+    return x_1;
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -1689,9 +2316,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_specs_bigger(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let a: u32 = <u32 as rt::Model>::from_model(x_1);
-    rt::lean_dec(x_1);
     let b: u32 = <u32 as rt::Model>::from_model(x_2);
-    rt::lean_dec(x_2);
     let __v = {
         let __v = crate::arith::bigger(a, b);
         __v
@@ -1699,11 +2324,84 @@ pub(crate) unsafe fn l_LeanRustCsimp_specs_bigger(mut x_1: Obj, mut x_2: Obj) ->
     rt::Model::to_model(__v)
 }
 
+#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
+pub(crate) unsafe fn l_LeanRustCsimp_specs_sum__to(mut x_1: Obj) -> Obj {
+    let n: u32 = <u32 as rt::Model>::from_model(x_1);
+    let __v = {
+        let __v = crate::replaced::sum_to(n);
+        __v
+    };
+    rt::Model::to_model(__v)
+}
+
+#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
+pub(crate) unsafe fn l_LeanRustCsimp_specs_halved__exactly(mut x_1: Obj) -> Obj {
+    let x: u32 = <u32 as rt::Model>::from_model(x_1);
+    rt::lean_dec(x_1);
+    let __v = {
+        let __v = crate::replaced::halved_exactly(x);
+        __v
+    };
+    rt::Model::to_model(__v)
+}
+
+#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
+unsafe fn l_LeanRustCsimp_specs_limit_init() -> Obj {
+    let __v = {
+        let __v = crate::replaced::limit();
+        __v
+    };
+    rt::Model::to_model(__v)
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_LeanRustCsimp_specs_limit() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_LeanRustCsimp_specs_limit_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
+pub(crate) unsafe fn l_LeanRustCsimp_specs_kept(mut x_1: Obj) -> Obj {
+    let v: Vec<u64> = rt::slice_from_model(x_1, |v0| <u64 as rt::Model>::from_model(v0));
+    let __v = {
+        let __v = crate::replaced::kept(v);
+        __v
+    };
+    rt::slice_to_model(__v, |v0| rt::Model::to_model(v0))
+}
+
+#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
+pub(crate) unsafe fn l_LeanRustCsimp_specs_is__empty(mut x_1: Obj) -> u8 {
+    let v: Vec<u64> = rt::slice_from_model(x_1, |v0| <u64 as rt::Model>::from_model(v0));
+    let __v = {
+        let __v = crate::replaced::is_empty(&v);
+        __v
+    };
+    (__v) as u8
+}
+
 #[doc = "Lean: `specs.bigger : Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
 #[::leanfran::exported("specs.bigger")]
 pub fn bigger(a: u32, b: u32) -> u32 {
     {
         let __v = crate::arith::bigger(a, b);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.bigger_applied : Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.bigger_applied")]
+pub fn bigger_applied(a: u32, b: u32) -> u32 {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(a);
+        let __a1: Obj = rt::Model::to_model(b);
+        let __r: Obj = l_specs_bigger__applied(__a0, __a1);
+        let __v = <u32 as rt::Model>::from_model(__r);
+        rt::lean_dec(__r);
         __v
     }
 }
@@ -1732,6 +2430,19 @@ pub fn small(x: u32) -> bool {
     }
 }
 
+#[doc = "Lean: `specs.sum_to_twice : Aeneas.Std.U32 → Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.sum_to_twice")]
+pub fn sum_to_twice(n: u32) -> u64 {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(n);
+        let __r: Obj = l_specs_sum__to__twice(__a0);
+        rt::lean_dec(__a0);
+        let __v = <u64 as rt::Model>::from_model(__r);
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
 #[doc = "Lean: `specs.arr_fill : Aeneas.Std.U32 → Aeneas.Std.Array Aeneas.Std.U32 3#usize` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
 #[::leanfran::exported("specs.arr_fill")]
 pub fn arr_fill(x: u32) -> [u32; 3] {
@@ -1740,6 +2451,62 @@ pub fn arr_fill(x: u32) -> [u32; 3] {
         let __r: Obj = l_specs_arr__fill(__a0);
         let __v = rt::array_n_from_model(__r, |v0| <u32 as rt::Model>::from_model(v0));
         rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.half_or_same : Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.half_or_same")]
+pub fn half_or_same(x: u32) -> u32 {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(x);
+        let __r: Obj = l_specs_half__or__same(__a0);
+        let __v = <u32 as rt::Model>::from_model(__r);
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.is_empty : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 → Bool` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.is_empty")]
+pub fn is_empty(v: Vec<u64>) -> bool {
+    {
+        let __v = crate::replaced::is_empty(&v);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.limit : Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.limit")]
+pub fn limit() -> u32 {
+    {
+        let __v = crate::replaced::limit();
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.biggest : Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.biggest")]
+pub fn biggest(a: u32, b: u32, c: u32) -> u32 {
+    unsafe {
+        let __a0: Obj = rt::Model::to_model(a);
+        let __a1: Obj = rt::Model::to_model(b);
+        let __a2: Obj = rt::Model::to_model(c);
+        let __r: Obj = l_specs_biggest(__a0, __a1, __a2);
+        rt::lean_dec(__a0);
+        rt::lean_dec(__a1);
+        rt::lean_dec(__a2);
+        let __v = <u32 as rt::Model>::from_model(__r);
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.sum_to : Aeneas.Std.U32 → Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.sum_to")]
+pub fn sum_to(n: u32) -> u64 {
+    {
+        let __v = crate::replaced::sum_to(n);
         __v
     }
 }
@@ -1770,6 +2537,19 @@ pub fn double(x: u32) -> u32 {
     }
 }
 
+#[doc = "Lean: `specs.arr_sum : Aeneas.Std.Array Aeneas.Std.U32 3#usize → Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.arr_sum")]
+pub fn arr_sum(a: [u32; 3]) -> u64 {
+    unsafe {
+        let __a0: Obj = rt::list_n_to_model(Vec::from(a), |v0| rt::Model::to_model(v0));
+        let __r: Obj = l_specs_arr__sum(__a0);
+        rt::lean_dec(__a0);
+        let __v = <u64 as rt::Model>::from_model(__r);
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
 #[doc = "Lean: `specs.all_zero : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U32 → Aeneas.Std.alloc.vec.Vec Aeneas.Std.U32 → Bool` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
 #[::leanfran::exported("specs.all_zero")]
 pub fn all_zero(_v: Vec<u32>, r: Vec<u32>) -> bool {
@@ -1783,15 +2563,33 @@ pub fn all_zero(_v: Vec<u32>, r: Vec<u32>) -> bool {
     }
 }
 
-#[doc = "Lean: `specs.arr_sum : Aeneas.Std.Array Aeneas.Std.U32 3#usize → Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
-#[::leanfran::exported("specs.arr_sum")]
-pub fn arr_sum(a: [u32; 3]) -> u64 {
+#[doc = "Lean: `specs.limits : Aeneas.Std.U32 → Aeneas.Std.U32 × Aeneas.Std.U32 × Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.limits")]
+pub fn limits(x: u32) -> (u32, (u32, u32)) {
     unsafe {
-        let __a0: Obj = rt::list_n_to_model(Vec::from(a), |v0| rt::Model::to_model(v0));
-        let __r: Obj = l_specs_arr__sum(__a0);
-        rt::lean_dec(__a0);
-        let __v = <u64 as rt::Model>::from_model(__r);
+        let __a0: Obj = rt::Model::to_model(x);
+        let __r: Obj = l_specs_limits(__a0);
+        let __v = rt::prod_from_lean(
+            __r,
+            |v0| <u32 as rt::Model>::from_model(v0),
+            |v0| {
+                rt::prod_from_lean(
+                    v0,
+                    |v1| <u32 as rt::Model>::from_model(v1),
+                    |v1| <u32 as rt::Model>::from_model(v1),
+                )
+            },
+        );
         rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.halved_exactly : Aeneas.Std.U32 → Aeneas.Std.core.result.Result Aeneas.Std.U32 Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.halved_exactly")]
+pub fn halved_exactly(x: u32) -> ::core::result::Result<u32, u32> {
+    {
+        let __v = crate::replaced::halved_exactly(x);
         __v
     }
 }
@@ -1809,6 +2607,37 @@ pub fn unchanged(x: u32, r: u32) -> bool {
     }
 }
 
+#[doc = "Lean: `specs.kept_twice : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 →\n  Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 × Bool × Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.kept_twice")]
+pub fn kept_twice(v: Vec<u64>) -> (Vec<u64>, (bool, Vec<u64>)) {
+    unsafe {
+        let __a0: Obj = rt::slice_to_model(v, |v0| rt::Model::to_model(v0));
+        let __r: Obj = l_specs_kept__twice(__a0);
+        let __v = rt::prod_from_lean(
+            __r,
+            |v0| rt::slice_from_model(v0, |v1| <u64 as rt::Model>::from_model(v1)),
+            |v0| {
+                rt::prod_from_lean(
+                    v0,
+                    |v1| <bool as rt::FromLean>::from_lean(v1),
+                    |v1| rt::slice_from_model(v1, |v2| <u64 as rt::Model>::from_model(v2)),
+                )
+            },
+        );
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `specs.kept : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 → Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+#[::leanfran::exported("specs.kept")]
+pub fn kept(v: Vec<u64>) -> Vec<u64> {
+    {
+        let __v = crate::replaced::kept(v);
+        __v
+    }
+}
+
 #[doc(hidden)]
 #[allow(unused_imports)]
 pub mod __leanfran_spec {
@@ -1819,10 +2648,156 @@ pub mod __leanfran_spec {
         unsafe {
             let __a0: Obj = rt::Model::to_model(a);
             let __a1: Obj = rt::Model::to_model(b);
-            let __r: Obj = l_specs_bigger(__a0, __a1);
+            let __r: Obj = l_specs_bigger___leanfran__spec(__a0, __a1);
             rt::lean_dec(__a0);
             rt::lean_dec(__a1);
             let __v = <u32 as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.bigger_applied : Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.bigger_applied")]
+    pub fn bigger_applied(a: u32, b: u32) -> u32 {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(a);
+            let __a1: Obj = rt::Model::to_model(b);
+            let __r: Obj = l_specs_bigger__applied___leanfran__spec(__a0, __a1);
+            let __v = <u32 as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.sum_to_twice : Aeneas.Std.U32 → Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.sum_to_twice")]
+    pub fn sum_to_twice(n: u32) -> u64 {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(n);
+            let __r: Obj = l_specs_sum__to__twice___leanfran__spec(__a0);
+            rt::lean_dec(__a0);
+            let __v = <u64 as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.half_or_same : Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.half_or_same")]
+    pub fn half_or_same(x: u32) -> u32 {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(x);
+            let __r: Obj = l_specs_half__or__same___leanfran__spec(__a0);
+            let __v = <u32 as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.is_empty : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 → Bool` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.is_empty")]
+    pub fn is_empty(v: Vec<u64>) -> bool {
+        unsafe {
+            let __a0: Obj = rt::slice_to_model(v, |v0| rt::Model::to_model(v0));
+            let __r: u8 = l_specs_is__empty___leanfran__spec(__a0);
+            rt::lean_dec(__a0);
+            (__r) != 0
+        }
+    }
+    #[doc = "Lean: `specs.limit : Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.limit")]
+    pub fn limit() -> u32 {
+        unsafe {
+            let __r: Obj = l_specs_limit___leanfran__spec();
+            <u32 as rt::Model>::from_model(__r)
+        }
+    }
+    #[doc = "Lean: `specs.biggest : Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32 → Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.biggest")]
+    pub fn biggest(a: u32, b: u32, c: u32) -> u32 {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(a);
+            let __a1: Obj = rt::Model::to_model(b);
+            let __a2: Obj = rt::Model::to_model(c);
+            let __r: Obj = l_specs_biggest___leanfran__spec(__a0, __a1, __a2);
+            rt::lean_dec(__a0);
+            rt::lean_dec(__a1);
+            rt::lean_dec(__a2);
+            let __v = <u32 as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.sum_to : Aeneas.Std.U32 → Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.sum_to")]
+    pub fn sum_to(n: u32) -> u64 {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(n);
+            let __r: Obj = l_specs_sum__to___leanfran__spec(__a0);
+            rt::lean_dec(__a0);
+            let __v = <u64 as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.limits : Aeneas.Std.U32 → Aeneas.Std.U32 × Aeneas.Std.U32 × Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.limits")]
+    pub fn limits(x: u32) -> (u32, (u32, u32)) {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(x);
+            let __r: Obj = l_specs_limits___leanfran__spec(__a0);
+            let __v = rt::prod_from_lean(
+                __r,
+                |v0| <u32 as rt::Model>::from_model(v0),
+                |v0| {
+                    rt::prod_from_lean(
+                        v0,
+                        |v1| <u32 as rt::Model>::from_model(v1),
+                        |v1| <u32 as rt::Model>::from_model(v1),
+                    )
+                },
+            );
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.halved_exactly : Aeneas.Std.U32 → Aeneas.Std.core.result.Result Aeneas.Std.U32 Aeneas.Std.U32` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.halved_exactly")]
+    pub fn halved_exactly(x: u32) -> ::core::result::Result<u32, u32> {
+        unsafe {
+            let __a0: Obj = rt::Model::to_model(x);
+            let __r: Obj = l_specs_halved__exactly___leanfran__spec(__a0);
+            let __v = <::core::result::Result<u32, u32> as rt::Model>::from_model(__r);
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.kept_twice : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 →\n  Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 × Bool × Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.kept_twice")]
+    pub fn kept_twice(v: Vec<u64>) -> (Vec<u64>, (bool, Vec<u64>)) {
+        unsafe {
+            let __a0: Obj = rt::slice_to_model(v, |v0| rt::Model::to_model(v0));
+            let __r: Obj = l_specs_kept__twice___leanfran__spec(__a0);
+            let __v = rt::prod_from_lean(
+                __r,
+                |v0| rt::slice_from_model(v0, |v1| <u64 as rt::Model>::from_model(v1)),
+                |v0| {
+                    rt::prod_from_lean(
+                        v0,
+                        |v1| <bool as rt::FromLean>::from_lean(v1),
+                        |v1| rt::slice_from_model(v1, |v2| <u64 as rt::Model>::from_model(v2)),
+                    )
+                },
+            );
+            rt::lean_dec(__r);
+            __v
+        }
+    }
+    #[doc = "Lean: `specs.kept : Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64 → Aeneas.Std.alloc.vec.Vec Aeneas.Std.U64` (module `LeanRustGen.Embed.leanfran_verify_test.hcdda342bf128cef0.specs`)."]
+    #[::leanfran::exported("specs.kept")]
+    pub fn kept(v: Vec<u64>) -> Vec<u64> {
+        unsafe {
+            let __a0: Obj = rt::slice_to_model(v, |v0| rt::Model::to_model(v0));
+            let __r: Obj = l_specs_kept___leanfran__spec(__a0);
+            rt::lean_dec(__a0);
+            let __v = rt::slice_from_model(__r, |v0| <u64 as rt::Model>::from_model(v0));
             rt::lean_dec(__r);
             __v
         }

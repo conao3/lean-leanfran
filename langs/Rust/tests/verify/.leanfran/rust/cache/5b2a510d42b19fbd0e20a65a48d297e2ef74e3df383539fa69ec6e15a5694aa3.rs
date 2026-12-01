@@ -14,51 +14,6 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_generic__specs_larger_inst__U32(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: Obj = rt::lean_box(0);
-    x_3 = l_generic__specs_larger___at___00generic__specs_larger_inst__U32_spec__0(x_1, x_2);
-    return x_3;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_generic__specs_larger___at___00generic__specs_larger_inst__U32_spec__0(
-    mut x_1: Obj,
-    mut x_2: Obj,
-) -> Obj {
-    let mut x_3: u8 = 0;
-    x_3 = rt::lean_nat_dec_le(x_1, x_2);
-    match x_3 as u32 {
-        0 => {
-            rt::lean_inc(x_1);
-            return x_1;
-        }
-        1 => {
-            rt::lean_inc(x_2);
-            return x_2;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
 pub(crate) unsafe fn l_generic__specs_max__ge_inst__U32(
     mut x_1: Obj,
     mut x_2: Obj,
@@ -1231,6 +1186,54 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_generic__specs_larger___at___00generic__specs_larger_inst__U32_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+) -> Obj {
+    let mut x_3: u8 = 0;
+    x_3 = rt::lean_nat_dec_le(x_1, x_2);
+    match x_3 as u32 {
+        0 => {
+            rt::lean_inc(x_1);
+            return x_1;
+        }
+        1 => {
+            rt::lean_inc(x_2);
+            return x_2;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_generic__specs_larger_inst__U32___leanfran__spec(
+    mut x_1: Obj,
+    mut x_2: Obj,
+) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    x_3 = l_generic__specs_larger___at___00generic__specs_larger_inst__U32_spec__0(x_1, x_2);
+    return x_3;
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -1263,9 +1266,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_generic__specs_larger_inst__U32(
     mut x_2: Obj,
 ) -> Obj {
     let a: u32 = <u32 as rt::Model>::from_model(x_1);
-    rt::lean_dec(x_1);
     let b: u32 = <u32 as rt::Model>::from_model(x_2);
-    rt::lean_dec(x_2);
     let __v = {
         let __v = crate::generic::larger::<u32>(a, b);
         __v
@@ -1381,7 +1382,7 @@ pub mod __leanfran_spec {
         unsafe {
             let __a0: Obj = rt::Model::to_model(a);
             let __a1: Obj = rt::Model::to_model(b);
-            let __r: Obj = l_generic__specs_larger_inst__U32(__a0, __a1);
+            let __r: Obj = l_generic__specs_larger_inst__U32___leanfran__spec(__a0, __a1);
             rt::lean_dec(__a0);
             rt::lean_dec(__a1);
             let __v = <u32 as rt::Model>::from_model(__r);

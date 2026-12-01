@@ -539,7 +539,7 @@ impl Translator<'_> {
             out.push(json!({
                 "label": label,
                 "spec": s.lean.trim_start_matches("_root_."),
-                "extern": self.rust_extern(f, &types),
+                "extern": format!("{} in {}", self.rust_extern(f, &types), self.c.ident),
             }));
         }
         Ok(out)

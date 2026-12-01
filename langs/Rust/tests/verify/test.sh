@@ -71,6 +71,10 @@ expect_status "$d" "arith::halve [halved]" missing
 expect_status "$d" "arith::succ [pos]" mismatch
 expect_status "$d" "effects::guarded [same]" axioms
 expect_status "$d" "counter::Counter::reset [refines]" proved
+expect_status "$d" "counter::Counter::take [refines]" proved
+for f in halved_exactly is_empty kept limit sum_to; do
+  expect_status "$d" "replaced::$f [refines]" proved
+done
 run 1 "$d" status --require proved
 rm -rf "$d/.leanfran" "$d/leanfran.lock" "$d/leanfran.manifest.json"
 run 0 "$d" check
@@ -190,6 +194,12 @@ sed -i 's|        b$|        a|' "$d/src/arith.rs"
 wrong "a wrong implementation" arith::__leanfran_bigger::check arith::bigger refines
 matches out '^  input: a=[0-9]+, b=[0-9]+$'
 matches out '^  expected: [0-9]+, got: [0-9]+$'
+d=$(copy wrong-recursive)
+sed -i 's|^        0$|        1|' "$d/src/replaced.rs"
+wrong "a function that is off its recursive spec by one" replaced::__leanfran_sum_to::check replaced::sum_to refines
+d=$(copy wrong-late)
+sed -i 's|^    sum(n)$|    sum(n) + u64::from(n > 100)|' "$d/src/replaced.rs"
+wrong "a function that is wrong above 100" replaced::__leanfran_sum_to::check replaced::sum_to refines
 echo "verify-test: the test of a refines catches a wrong implementation"
 
 d=$(copy wrong-model)
@@ -332,3 +342,23 @@ if grep -rq LeanRustCsimp "$d/13-refines/.leanfran/rust/cache"; then fail "sync 
 run 0 "$d" check --require proved
 diff -r "$root/samples/steps/13-refines/.leanfran/rust/cache" "$d/13-refines/.leanfran/rust/cache" || fail "check after an edit of a proof"
 echo "verify-test: two crates in one root, with one workspace and one lockfile"
+# A block of another crate that calls the spec keeps the Lean definition: the function is not in its crate.
+module=$(grep -o 'LeanRustGen\.Embed\.step_13_refines\.h[0-9a-f]*\.calendar' "$d/leanfran.lock" | head -n 1)
+[[ -n $module ]] || fail "the module of calendar"
+sed -i 's|    def leap|    @[noinline] def leap|' "$d/13-refines/src/"*.rs
+printf 'pub mod leaps;\n' >>"$d/10-ensures/src/lib.rs"
+cat >"$d/10-ensures/src/leaps.rs" <<RS
+leanfran::lean! {
+    #[lean(imports = ["$module"])]
+    pub mod years;
+    r#"
+    def leap (y : Aeneas.Std.U32) : Bool := calendar.leap y
+    "#
+}
+RS
+run 0 "$d" check --require proved
+code=$(grep -l 'mod __leanfran_spec' "$d/10-ensures/.leanfran/rust/cache/"*.rs | xargs grep -l 'pub fn leap')
+grep -q 'l_calendar_leap(' $code || fail "the block of the other crate does not call the spec"
+if grep -q LeanRustCsimp $code; then fail "the block of the other crate calls the function of this one"; fi
+(cd "$d" && cargo build -q --workspace 2>"$work/err") || fail "cargo build: $(cat "$work/err")"
+echo "verify-test: the function of a crate replaces the spec in the blocks of the crate"

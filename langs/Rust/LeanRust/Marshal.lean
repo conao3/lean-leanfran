@@ -167,7 +167,7 @@ partial def Desc.named? : Desc → Array String
 /-- A Rust type converted by the runtime's `Model` as a whole: the argument of a generic type
     of the crate's model. -/
 partial def Desc.isModel : Desc → Bool
-  | .model _ | .prim "bool" | .prim "char" | .prim "()" => true
+  | .model _ | .prim "bool" | .prim "char" | .prim "String" | .prim "()" => true
   | .slice d | .arrayN d _ | .option d | .boxed d => d.isModel
   | .prod a b => a.isModel && b.isModel
   | _ => false
@@ -299,6 +299,10 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
     let some v ← (evalNat len).run | throwError "`Std.Array` with a length that is not a literal: `{n}`"
     return .arrayN (← descOf a) v
   | `Aeneas.Std.Result, #[a] => return .result (← descOf a)
+  | `Aeneas.Std.core.result.Result, #[a, e] =>
+    let ds ← #[a, e].mapM descOf
+    unless ds.all Desc.isModel do throwError "`core.result.Result` of types that are not Rust types of the model `{t}`"
+    return .model s!"::core::result::Result<{", ".intercalate (ds.toList.map (·.rustType))}>"
   | _, _ =>
     if unsupportedTypes.contains c then throwError "unsupported type `{c}`"
     if c.getRoot == `Aeneas then throwError "unsupported type of Aeneas's model `{t}`"
@@ -568,6 +572,9 @@ inductive ParamKind where
   | value (rust : String) (d : Desc)
   | inst (code : InstCode)
 
+partial def InstCode.rename (f : Name → Name) : InstCode → InstCode
+  | .call fn args => .call (f fn) (args.map (·.map (·.rename f)))
+
 structure PublicSig where
   /-- Per IR parameter. -/
   params : Array ParamKind
@@ -799,6 +806,8 @@ structure RustCallee where
   path : String
   modes : Array String
   unitRet : Bool
+  /-- The crate, `in <crate>`: `crate` in `path` is its root. -/
+  crate? : Option String := none
   deriving Inhabited
 
 def parseRustExtern (sym : String) : Except String RustCallee := do
@@ -811,9 +820,13 @@ def parseRustExtern (sym : String) : Except String RustCallee := do
     |>.filter (!·.isEmpty) |>.toArray
   for m in modes do
     unless m == "_" || m == "&" || m == "&mut" do throw s!"invalid mode `{m}` in the Rust extern `{sym}`"
-  let after := String.ofList (after.filter (!·.isWhitespace))
-  unless after.isEmpty || after == "->()" do throw s!"invalid Rust extern `{sym}`"
-  return { path := String.ofList pathCs, modes, unitRet := after == "->()" }
+  let (ret, crate?) ← match (String.ofList after).splitOn " in " with
+    | [ret] => pure (ret, none)
+    | [ret, crate] => pure (ret, some crate.trimAscii.toString)
+    | _ => throw s!"invalid Rust extern `{sym}`"
+  let ret := ret.trimAscii.toString
+  unless ret.isEmpty || ret == "->()" do throw s!"invalid Rust extern `{sym}`"
+  return { path := String.ofList pathCs, modes, unitRet := ret == "->()", crate? }
 
 /-- A Rust value from the Rust values `xs`: `()`, `x` or nested pairs `(a, (b, c))`. -/
 def rustTuple : List String → String
@@ -857,10 +870,31 @@ def emitRustExtern (types : Std.HashMap String TypeDef) (name : Name) (ps : Arra
       s!"match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(move || {call})) \{\n        Ok(__v) => __lr_result_ok({toObj inner "__v"}),\n        Err(_) => __lr_result_fail_panic(),\n    }"
     | d => s!"let __v = {call};\n    {toIR types d ty "__v"}"
   let stmtStr := String.join (stmts.toList.map (s!"    " ++ · ++ "\n"))
-  return s!"#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]\npub(crate) unsafe fn {fnName name}({paramList ps}) -> {rsType ty} \{\n{stmtStr}    {body}\n}\n"
+  let allow := "#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]\n"
+  if ps.isEmpty then
+    return s!"{allow}unsafe fn {fnName name}_init() -> {rsType ty} \{\n    {body}\n}\n{constantFn name ty}"
+  return s!"{allow}pub(crate) unsafe fn {fnName name}({paramList ps}) -> {rsType ty} \{\n{stmtStr}    {body}\n}\n"
 
-/-- A public function whose `@[csimp]` replacement is a Rust function: it calls the Rust
-    function with its Rust arguments. -/
+/-- The specs whose calls the module of the crate `modelNs` replaces, with the externs that replace
+    them: those of the functions of the crate whose arguments and result cross to Rust and back. -/
+def rustReplacements (modelNs : Option Name) : MarshalM (Std.HashMap Name Name) := do
+  let env ← getEnv
+  let mut found := {}
+  for (spec, target) in Leanfran.Csimp.replacements env "rs" do
+    let some d := findEnvDecl env spec | continue
+    let some sym := externSymbol env target | continue
+    let c ← ofExcept (parseRustExtern sym)
+    if c.crate?.any fun crate => modelNs.all (·.toString (escape := false) != crate) then continue
+    let saved ← get
+    let sig? ← try pure (some (← publicSig target d.params)) catch _ => pure none
+    set saved
+    let some sig := sig? | continue
+    let values := sig.params.filter (· matches .value ..)
+    if sig.est || sig.params.any (fun p => !(p matches .value .. | .erased)) || values.size != c.modes.size then continue
+    found := found.insert spec target
+  return found
+
+/-- A public function that a Rust function replaces: it calls the Rust function with its Rust arguments. -/
 def emitPublicRust (facade : String) (f : PublicFn) (c : RustCallee) : Except String String := do
   let vals := f.sig.params.filterMap fun | .value nm d => some (nm, d) | _ => none
   if vals.size != c.modes.size then
@@ -1055,25 +1089,26 @@ private def shareTypes (path : String) (st : MarshalState) (shared : SharedTypes
 
 /-- Generates the module for `roots`: the internal functions they need, the generated types
     and a public function per root that can be marshalled (the others are `skipped`). A root
-    replaced by a `@[csimp]` lemma also has its own definition as a public function of the
-    module `__leanfran_spec`, which re-exports the other public functions. `modelNs` is the
+    that a `@[csimp]` lemma replaces, or that reaches a definition that a Rust function replaces, also
+    has its Lean definition, without the replacements, as a public function of the module
+    `__leanfran_spec`, which re-exports the other public functions. `modelNs` is the
     namespace of the crate's Aeneas model, whose types are the crate's Rust types. -/
 def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × String)) (facade : String) (internalOnly : Bool)
     (modelNs : Option Name := none) (declaredTypes : Array Name := #[])
     (rustPath : Option String := none) (shared : SharedTypes := {}) :
     MetaM (Except String GenResult) := do
   let env ← getEnv
-  if internalOnly then
-    return (generateInternal env roots).map fun o =>
-      { items := o.items, externs := o.externs, decls := o.decls, publics := #[], skipped := #[] }
   let cfg : MarshalConfig := { strip, typePaths, modelNs, rustPath, shared }
+  if internalOnly then
+    return (generateInternal env {} roots).map fun o =>
+      { items := o.items, externs := o.externs, decls := o.decls, publics := #[], skipped := #[] }
+  let subst ← (rustReplacements modelNs).run cfg |>.run' {}
   let mut instsOf : Std.HashMap Name (Array (Name × Array (Name × Lean.Expr))) := {}
   for (f, i, args) in rustInstanceEntries env do
     instsOf := instsOf.insert f ((instsOf.getD f #[]).push (i, args))
   let roots := roots ++ (roots.flatMap fun r => (instsOf.getD r #[]).map (·.1)).filter (!roots.contains ·)
-  let ((fns, copies, gens, skipped), st) ← (do
+  let ((fns, gens, skipped), st) ← (do
       let mut fns : Array (Except Skipped PublicFn) := #[]
-      let mut copies : Array PublicFn := #[]
       let mut gens : Array (Except Skipped (Name × (Array Name × Array Desc × Desc × Bool) × Array (Name × Array Desc))) := #[]
       let mut skipped : Array Skipped := #[]
       for name in declaredTypes do
@@ -1097,8 +1132,8 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
             set saved
             gens := gens.push (.error { name := r, reason := ← e.toMessageData.toString })
           continue
-        let t := csimpTarget env r
-        let some d := findEnvDecl env t
+        let t := replacement env subst r
+        let some d := findEnvDecl env (if subst.contains r then r else t)
           | fns := fns.push (.error { name := r, reason := "no IR (is it noncomputable?)" }); continue
         let saved ← get
         try
@@ -1107,13 +1142,10 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
           let doc := s!"Lean: `{r} : {← ppExpr ci.type}` (module `{moduleOf env r}`)."
           let f : PublicFn := { lean := r, rust := rustFnName strip r, target := t, sig, doc }
           fns := fns.push (.ok f)
-          if t != r then
-            if let some rd := findEnvDecl env r then
-              copies := copies.push { f with target := r, sig := ← publicSig r rd.params }
         catch e =>
           set saved
           fns := fns.push (.error { name := r, reason := ← e.toMessageData.toString })
-      return (fns, copies, gens, skipped) : MarshalM _).run cfg |>.run {}
+      return (fns, gens, skipped) : MarshalM _).run cfg |>.run {}
   let types0 := st.types.foldl (fun m td => m.insert td.rust td) shared.defs
   let mut publics : Array PublicFn := #[]
   let mut skipped := skipped
@@ -1127,7 +1159,6 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
       match argProof with
       | some l => skipped := skipped.push { name := f.lean, reason := s!"argument type `{l}` has proof fields" }
       | none => publics := publics.push f
-  let copies := copies.filter fun c => publics.any (·.lean == c.lean)
   let mut generics : Array GenericFn := #[]
   for g in gens do
     match g with
@@ -1168,7 +1199,7 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
   let aeneas := if env.contains resultOk then #[resultOk, resultMatch, resultFail] else #[]
   let extra := publics.foldl (fun acc f => acc ++ f.sig.instFns) #[] ++
     (if publics.any (·.sig.io) then #[``IO.Error.toString] else #[]) ++ aeneas
-  match generateInternal env (publics.map (·.lean) ++ extra) with
+  match generateInternal env subst (publics.map (·.lean) ++ extra) with
   | .error e => return .error e
   | .ok o =>
     let declMap := o.decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
@@ -1180,12 +1211,23 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
             match parseRustExtern sym with
             | .ok c => rustFns := rustFns.push (f, ps, ty, c)
             | .error e => return .error e
-    let (rustSigs, st) ← (do
+    let ((rustSigs, copies), st) ← (do
         let mut out := #[]
         for (f, ps, _, _) in rustFns do
           try out := out.push (← publicSig f ps)
           catch e => throwError "the Rust extern {f}: {e.toMessageData}"
-        return out : MarshalM _).run cfg |>.run st
+        let mut copies : Array PublicFn := #[]
+        let copyOf (n : Name) := if o.specs.contains n then Leanfran.Csimp.specName n else n
+        for f in publics do
+          let target := copyOf f.lean
+          if target == f.target && !f.sig.instFns.any o.specs.contains then continue
+          let some d := declMap[target]? | continue
+          let sig ← publicSig f.lean d.params
+          let params := sig.params.map fun
+            | .inst code => .inst (code.rename copyOf)
+            | p => p
+          copies := copies.push { f with target, sig := { sig with params } }
+        return (out, copies) : MarshalM _).run cfg |>.run st
     let types := st.types.foldl (fun m td => m.insert td.rust td) shared.defs
     let callees : Std.HashMap Name RustCallee := rustFns.foldl (fun m (f, _, _, c) => m.insert f c) {}
     let mut items := o.items ++ emitResultHelpers declMap ++ "\n"
@@ -1208,15 +1250,14 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
       match res with
       | .ok s => items := items ++ s ++ "\n"
       | .error e => return .error e
-      if callees[f.target]?.isNone then
-        match emitHandle types declMap f with
-        | .ok (some s) => handles := handles ++ s
-        | .ok none => pure ()
-        | .error e => return .error e
-        match emitHandle types declMap f "Local" with
-        | .ok (some s) => locals := locals ++ s
-        | .ok none => pure ()
-        | .error e => return .error e
+      match emitHandle types declMap f with
+      | .ok (some s) => handles := handles ++ s
+      | .ok none => pure ()
+      | .error e => return .error e
+      match emitHandle types declMap f "Local" with
+      | .ok (some s) => locals := locals ++ s
+      | .ok none => pure ()
+      | .error e => return .error e
     unless handles.isEmpty do
       items := items ++ "#[doc = \"The public functions on handles: an argument is a Rust value or a handle (`&Lean<L>`, `Lean<L>`, `&Local<L>`, `Local<L>`), and the result is a `Lean<L>` that keeps the Lean value without converting it and can be shared between threads.\"]\n#[allow(unused_imports, clippy::all)]\npub mod lean {\n    use super::*;\n" ++ handles ++ "}\n\n"
       items := items ++ "#[doc = \"The public functions on handles of one thread: like the module `lean`, with a `Local<L>` as the result. A value whose only handle is passed by value is updated in place.\"]\n#[allow(unused_imports, clippy::all)]\npub mod local {\n    use super::*;\n" ++ locals ++ "}\n\n"
