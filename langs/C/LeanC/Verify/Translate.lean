@@ -76,14 +76,17 @@ inductive Result where
   | status (ty : Ty) (boundary : String)
   deriving Inhabited
 
-structure Function where
-  name : String
-  lean : String
+structure Signature where
   params : Array Param
   result : Result
+  resultType : String := ""
+  deriving Inhabited
+
+structure Function extends Signature where
+  name : String
+  lean : String
   fallible : Bool
   source : String
-  resultType : String := ""
   deriving Inhabited
 
 structure Env where
@@ -1015,12 +1018,16 @@ private def functionType (node : Node) : String × String :=
   let split := fun (ty : String) => ((ty.splitOn "(")[0]!).trimAscii.toString
   (split node.typeName, split (node.typeName "desugaredQualType"))
 
-private def translateFunction (node : Node) : M Function := do
-  let name := node.string "name"
+private def pointee? (qual : String) : Option (String × Bool) :=
+  let pointer := strip qual
+  let isRestrict := pointer.endsWith "*restrict"
+  let pointer := if isRestrict then (pointer.dropEnd 8).toString else pointer
+  if pointer.endsWith "*" then some ((pointer.dropEnd 1).trimAscii.toString, isRestrict) else none
+
+private def signature (node : Node) : M Signature := do
   if (node.get? "variadic") == some (.bool true) then fail node "variadic function"
   if node.typeName.contains "(*" then fail node "function pointer type"
   let params := node.children.filter (·.kind == "ParmVarDecl")
-  let some bodyNode := node.children.find? (·.kind == "CompoundStmt") | fail node "function without a body"
   let (resultQual, resultDesugared) := functionType node
   let isStatus := strip resultQual == "lf_status"
   let mut result : Result := .value .unit "Unit"
@@ -1030,20 +1037,13 @@ private def translateFunction (node : Node) : M Function := do
     let env ← read
     result := .value ty (if ty == .unit then "Unit" else boundaryOf env resultQual ty)
   let mut out : Array Param := #[]
-  let mut restricted : Array String := #[]
-  modify fun s => {s with assigned := assignedIds bodyNode}
   for (param, index) in params.zipIdx do
     let pname := param.string "name"
     if pname.isEmpty then fail param "unnamed parameter"
     let qual := param.typeName
     let lean ← localName pname
     let id := param.string "id"
-    let pointer := strip qual
-    let isRestrict := pointer.endsWith "*restrict"
-    let pointer := if isRestrict then (pointer.dropEnd 8).toString else pointer
-    if pointer.endsWith "*" then
-      if isRestrict then restricted := restricted.push pname
-      let pointee := (pointer.dropEnd 1).trimAscii.toString
+    if let some (pointee, _) := pointee? qual then
       let arrays := annotations param "array"
       if let some #[length] := arrays[0]? then
         unless qual.trimAscii.startsWith "const " do fail param s!"LF_ARRAY parameter '{pname}' must point to const"
@@ -1062,6 +1062,7 @@ private def translateFunction (node : Node) : M Function := do
       let ty ← resolve param qual (param.typeName "desugaredQualType")
       let boundary := boundaryOf (← read) qual ty
       out := out.push {name := pname, id, lean, ty, boundary, kind := .value, cType := strip qual}
+  let restricted := params.filter (fun p => (pointee? p.typeName).any (·.2)) |>.map (·.string "name")
   match out.find? fun p => match p.kind with | .out => true | _ => false with
   | none => if isStatus then fail node "lf_status result without an out parameter"
   | some o =>
@@ -1077,6 +1078,13 @@ private def translateFunction (node : Node) : M Function := do
       let .value := params[i]!.kind | fail node s!"LF_ARRAY({length}) names a non-integer parameter"
       let .int .. := params[i]!.ty | fail node s!"LF_ARRAY({length}) names a non-integer parameter"
       params := params.set! i {params[i]! with kind := .length p.lean}
+  return {params, result, resultType := strip resultQual}
+
+private def translateFunction (node : Node) : M Function := do
+  let name := node.string "name"
+  let some bodyNode := node.children.find? (·.kind == "CompoundStmt") | fail node "function without a body"
+  modify fun s => {s with assigned := assignedIds bodyNode}
+  let {params, result, resultType := resultCType} ← signature node
   for p in params do
     match p.kind with
     | .array elem boundary _ =>
@@ -1121,7 +1129,7 @@ private def translateFunction (node : Node) : M Function := do
     | .value ty boundary => Result.value ty boundary
     | .status ty boundary => Result.status ty boundary
   let source := source ++ "\n".intercalate st.lines.toList ++ "\n"
-  return {name := name, lean := lean, params := params, result := resultValue, fallible := st.fallible, source := source, resultType := strip resultQual}
+  return {name := name, lean := lean, params := params, result := resultValue, fallible := st.fallible, source := source, resultType := resultCType}
 
 def callees (node : Node) : Array String :=
   (node.walk.filterMap fun n => do
@@ -1134,6 +1142,7 @@ def callees (node : Node) : Array String :=
 structure Output where
   functions : Array Function
   unextracted : Array (String × Problem)
+  signatures : Std.HashMap String Signature := {}
 
 private partial def visit (byName : Std.HashMap String Node) (name : String) (path : List String) :
     StateM (Array String × Std.HashSet String × Std.HashSet String) Unit := do
@@ -1204,8 +1213,12 @@ def translate (root : Node) (file : FilePath) (directory : FilePath) (target : O
       functions := functions.push fn
       env := {env with functions := env.functions.insert name fn}
     | .error problem => unextracted := unextracted.push (name, problem)
+  let signatures := defs.foldl (init := {}) fun m node =>
+    match (signature node).run {} |>.run env with
+    | .ok (s, _) => m.insert (node.string "name") s
+    | .error _ => m
   let rank : Std.HashMap String Nat := defs.zipIdx.foldl (init := {}) fun m (n, i) => m.insert (n.string "name") i
-  return {functions, unextracted := unextracted.qsort fun a b => rank[a.1]?.getD 0 < rank[b.1]?.getD 0}
+  return {functions, signatures, unextracted := unextracted.qsort fun a b => rank[a.1]?.getD 0 < rank[b.1]?.getD 0}
 
 def emitModule (block : String) (imports : Array String) (functions : Array Function) : String :=
   let ns := s!"LeanCModel.{leanIdent block}"

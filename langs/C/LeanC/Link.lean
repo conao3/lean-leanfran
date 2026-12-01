@@ -31,7 +31,7 @@ private def pkgFlags (args : Array String) : String :=
     let escaped := arg.replace "\\" "\\\\" |>.replace "\"" "\\\""
     "\"" ++ escaped ++ "\"")
 
-private def cmakeQuote (arg : String) : String :=
+def cmakeQuote (arg : String) : String :=
   Id.run do
     let mut equals := ""
     while arg.contains s!"]{equals}]" do

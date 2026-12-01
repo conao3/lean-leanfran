@@ -529,7 +529,7 @@ mv lean/Proofs/Dou-ble.lean lean/Proofs/Double.lean
 write_scan a2 '' '' ''
 rm gen/alpha.txt
 expect 1 --lang fake-byte status --output json
-[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"}],"functions":[{"id":"fake.double","status":"removed"}],"theorems":[{"block":"beta","status":"stale"}]}' ]] ||
+[[ $(cat "$work/out") == '{"blocks":[{"changed":true,"name":"alpha","status":"stale"}],"functions":[{"id":"fake.double","status":"removed"}],"theorems":[{"block":"beta","status":"stale"}]}' ]] ||
     fail "status --output json printed $(cat "$work/out")"
 write_scan a1 '' '' ''
 expect 1 --lang fake-byte status --output json
@@ -538,7 +538,7 @@ contains out '{"file":"gen/alpha.txt","name":"alpha","status":"missing"}'
 mkdir -p "$work/json/fake"
 (cd "$work/json" && touch leanfran.toml && cp "$work/all/fake/translate.json" fake/ && write_scan a1 '' '' "$double")
 expect 1 --lang fake-byte status --output json --dir "$work/json"
-[[ $(cat "$work/out") == '{"blocks":[{"name":"alpha","status":"stale"},{"name":"beta","status":"stale"}],"functions":[{"id":"fake.double","label":"refines","status":"stale"}],"theorems":[]}' ]] ||
+[[ $(cat "$work/out") == '{"blocks":[{"changed":true,"name":"alpha","status":"stale"},{"changed":true,"name":"beta","status":"stale"}],"functions":[{"id":"fake.double","label":"refines","status":"stale"}],"theorems":[]}' ]] ||
     fail "status --output json printed $(cat "$work/out")"
 expect 1 --lang fake-byte status --output text --dir "$work/json"
 line out 'fake.double [refines]: stale'

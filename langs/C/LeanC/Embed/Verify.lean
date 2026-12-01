@@ -35,6 +35,7 @@ structure ModelFunction where
   checks : Array ModelCheck := #[]
   hash : String := ""
   error : Option ModelError := none
+  signature : Option Verify.Signature := none
   closure : Array Verify.Function := #[]
   callees : Std.HashMap String (Array String) := {}
   declaration : Bool := false
@@ -163,8 +164,25 @@ private partial def calleeClosure (byName : Std.HashMap String Node) (name : Str
     | some node => (Verify.callees node).foldl (init := seen) fun seen callee =>
       if byName.contains callee then calleeClosure byName callee seen else seen
 
+private def typeNames (node : Node) : Array String :=
+  node.walk.flatMap fun n => #[n.typeName, n.typeName "desugaredQualType"].flatMap fun type =>
+    (type.splitToList fun c => !(c.isAlphanum || c == '_')).toArray.filter (!·.isEmpty)
+
+private def usedRecords (records roots : Array Node) : Array Node := Id.run do
+  let mut pending := roots
+  let mut used : Std.HashSet Nat := {}
+  while let some node := pending.back? do
+    pending := pending.pop
+    let names : Std.HashSet String := .ofArray (typeNames node)
+    for (record, i) in records.zipIdx do
+      let name := record.string "name"
+      if used.contains i || !(name.isEmpty || names.contains name) then continue
+      used := used.insert i
+      pending := pending.push record
+  return records.zipIdx.filterMap fun (record, i) => if used.contains i then some record else none
+
 private def discoverFile (root : FilePath) (command : CompileCommand) (extra : Array String)
-    (blocks : Array Block) (modelSource : String) : IO (Array ModelFunction) := do
+    (blocks : Array Block) (modelSource : String) (modelBlocks : Array String) : IO (Array ModelFunction) := do
   let file := command.file
   let ast ← dump command extra
   let source ← IO.FS.readBinFile file
@@ -182,7 +200,6 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
   let records := ast.walk.filter fun n =>
     (n.kind == "RecordDecl" || n.kind == "EnumDecl") &&
       (!(annotations n "lean").isEmpty || !(annotations n "struct").isEmpty)
-  let recordJson := records.map (normalize ·.json)
   let relativeTo := fun (path : FilePath) =>
     FilePath.mk ((path.toString.drop (root.toString.length + 1)).toString)
   let localBlocks := blocks.filter (·.file == relative)
@@ -216,7 +233,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
           | _ => ""
         pure {base with home, error := some {file := relative, line, column, message}}
       | .ok (block, requires, checks) =>
-        let model := {base with block, requires, checks}
+        let model := {base with block, requires, checks, signature := output.signatures[name]?}
         match translated[name]? with
         | some _ =>
           let names := calleeClosure byName name {}
@@ -243,6 +260,8 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
       |>.map (normalize ·.json)
     let asts := asts ++ enumJson
     let specBlocks := if model.block.isEmpty then #[] else blockClosure blocks model.block
+    let recordJson := (usedRecords records closureDefs).map (normalize ·.json)
+    let modelSource := if specBlocks.any (modelBlocks.contains ·.name) then modelSource else ""
     let hash ← sha256 (Json.compress (Lean.toJson #[
       Json.str (Json.compress (Lean.toJson (attrs.map Lean.toJson))), Json.arr asts, Json.arr recordJson,
       Lean.toJson (specBlocks.map fun b => (b.name, b.uses, b.source)), Json.str modelSource,
@@ -273,7 +292,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
   return result
 
 def discoverModels (root : FilePath) (config : Config) (blocks : Array Block) (sources : Array FilePath)
-    (modelSource : String) (headers : FilePath) : IO (Array ModelFunction) := do
+    (modelSource : String) (modelBlocks : Array String) (headers : FilePath) : IO (Array ModelFunction) := do
   if sources.isEmpty then return #[]
   let clang ← (IO.Process.output {cmd := "clang", args := #["--version"]}).toBaseIO
   unless clang.toOption.any (·.exitCode == 0) do
@@ -289,7 +308,7 @@ def discoverModels (root : FilePath) (config : Config) (blocks : Array Block) (s
     let mut models := #[]
     for path in paths do
       let command ← commandFor db config root path extra
-      models := models ++ (← discoverFile root command (extra ++ #["-x", "c"]) blocks modelSource)
+      models := models ++ (← discoverFile root command (extra ++ #["-x", "c"]) blocks modelSource modelBlocks)
     let defined := models.filter (!·.declaration) |>.map (·.name)
     let mut seen : Std.HashSet String := {}
     let mut result := #[]
