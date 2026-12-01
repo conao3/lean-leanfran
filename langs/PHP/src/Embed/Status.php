@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Embed;
 
-use Conao3\Leanfran\Lean;
 
 /** Checks generated output without invoking the Lean toolchain. */
 final class Status
@@ -59,7 +58,6 @@ final class Status
         return (
             $manifest !== null
             && $entry !== null
-            && $manifest->compiler === Lean::GENERATOR_VERSION . '/' . Lean::LEAN_VERSION
             && $entry['hash'] === $project->digest($block)
             && array_all($entry['files'], static fn(string $file): bool => is_file("$project->root/$file"))
         );
