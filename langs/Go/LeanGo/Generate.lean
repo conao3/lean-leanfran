@@ -1,7 +1,7 @@
 import LeanGo.Marshal
+import LeanGo.Host
 
 open Lean Meta Lean.IR
-open Leanfran (csimpTarget)
 
 namespace LeanGo
 
@@ -14,6 +14,39 @@ structure PublicFn where
   target : IR.Decl
   ident : String
   sig : PublicSig
+
+/-- Where a bridge finds its function: the package has it, another package sets it in a variable of the package, or
+    the package of another block calls it. -/
+inductive BridgeForm where
+  | direct
+  | variable
+  | block (path : String)
+  deriving BEq
+
+structure Bridge where
+  spec : Name
+  decl : IR.Decl
+  extern : String
+  host : Host
+  params : Array Desc
+  result : Desc
+  results : Array Desc
+  form : BridgeForm
+  /-- The variable or the function of the package of the block of the spec. -/
+  impl : String
+
+/-- Whether the function is absent when its package does not set it. -/
+def Bridge.optional (b : Bridge) : Bool :=
+  match b.form with
+  | .direct => false
+  | .variable => true
+  | .block path => b.host.path != path
+
+/-- What the generated tests and the other packages call. -/
+structure TestSpecs where
+  shared : Bool := false
+  specs : Array String := #[]
+  exported : Array String := #[]
 
 structure ValueConversion where
   desc : Desc
@@ -29,6 +62,12 @@ structure PublicModule where
   skipped : Array Skipped
   handles : Array PublicFn
   conversions : Array ValueConversion
+  bridges : Array Bridge := #[]
+  replacements : Replacements := {}
+
+/-- Whether the code of `f` without the bridges is another one. -/
+def PublicModule.hasCopy (m : PublicModule) (f : PublicFn) : Bool :=
+  m.replacements.bridges.contains f.target.name || m.replacements.specs.contains f.target.name
 
 def isNameCollision (reason : String) : Bool := reason.startsWith collisionLabel
 
@@ -67,6 +106,118 @@ def PublicSig.valueInputs (sig : PublicSig) : List Desc :=
     | .value _ d => d.valueDependencies
     | .world => [])
 
+/-- The Go type `<import path>.<Name>` of a type with a name. -/
+def Desc.namedType? (st : MarshalState) (goPath : String) (d : Desc) : Option String := do
+  let (path, name, t) ← match d with
+    | .named n => do pure (goPath, n, ← st.types.find? (·.ident == n))
+    | .foreign path n => do pure (path, n, ← st.foreignTypes[(path, n)]?)
+    | _ => none
+  match t with
+  | {model := some m, ..} => some s!"{m.path}.{m.name}"
+  | {anonymous := true, ..} => none
+  | _ => some s!"{path}.{name}"
+
+def Desc.matches (st : MarshalState) (goPath : String) : Desc → HostType → Bool
+  | .array d, .slice t => d.matches st goPath t
+  | d, .leaf go _ => match d with
+    | .uint b => go == s!"uint{b}"
+    | .sint b => go == s!"int{b}"
+    | .bool => go == "bool"
+    | .string => go == "string"
+    | .float => go == "float64"
+    | _ => d.namedType? st goPath == some go
+  | _, _ => false
+
+def Desc.results : Desc → Nat → Option (Array Desc)
+  | .unit, 0 => some #[]
+  | d, 1 => some #[d]
+  | .prod a b, n + 2 => (#[a] ++ ·) <$> b.results (n + 1)
+  | _, _ => none
+
+/-- The names of the functions and the variables that the packages of the blocks have for other packages. -/
+def implNames (env : Environment) (origins : Std.HashMap Name Name) : Std.HashMap Name String := Id.run do
+  let specs := (origins.toArray.map (·.2)).qsort Name.lt
+  let mut claims : Std.HashMap Nat NameClaims := {}
+  let mut names := {}
+  for spec in specs do
+    let some idx := env.getModuleIdxFor? spec | continue
+    let module := env.header.moduleNames[idx.toNat]!
+    let (name, next) := (claims.getD idx.toNat {}).claim ("LeanfranImpl" ++ publicMethod module spec)
+    claims := claims.insert idx.toNat next
+    names := names.insert spec name
+  return names
+
+/-- The bridge of `spec` if the Go types of the function are the ones of the Lean types. -/
+def bridge? (impls : Std.HashMap Name String) (target spec : Name) : MarshalM (Option Bridge) := do
+  let env ← getEnv
+  let cfg ← read
+  let some extern := Leanfran.Csimp.target? env "go" target | return none
+  let some host := Host.parse? extern | return none
+  let some d@(.fdecl ..) := findEnvDecl env spec | return none
+  if (getInitFnNameFor? env spec).isSome then return none
+  let some (.extern f _ _ data) := findEnvDecl env target | return none
+  let some idx := env.getModuleIdxFor? spec | return none
+  let some impl := impls[spec]? | return none
+  unless cfg.hosts.contains host.id && !d.resultType.isVoid && d.params.all liveParam do return none
+  let module := env.header.moduleNames[idx.toNat]!
+  let form ← if module == cfg.module then
+      pure (if host.path == cfg.goPath then .direct else .variable)
+    else match cfg.typeModules.find? (·.1 == module) with
+      | some (_, path) => pure (.block path)
+      | none => return none
+  let sig ← publicSig spec d.params
+  let params := sig.params.filterMap fun | .value _ d => some d | .world => none
+  let some results := sig.result.results host.results.size | return none
+  let st ← get
+  let same (ds : Array Desc) (ts : Array HostType) :=
+    ds.size == ts.size && (ds.zip ts).all fun (d, t) => d.matches st cfg.goPath t
+  unless !sig.io && same params host.params && same results host.results do return none
+  return some {
+    spec, extern, host, params, result := sig.result, results, form, impl
+    decl := .extern f d.params d.resultType data }
+
+/-- The bridges of the specs that the code of `names` runs, and the code that calls them. -/
+def replace (m : PublicModule) (roots : Array Name) : MarshalM PublicModule := do
+  let env ← getEnv
+  let plain := Replacements.ofEnv env
+  if plain.origins.isEmpty then return m
+  let exports := exportedFns env
+  let module := (← read).module
+  let inits := initializers env module {}
+  let targets := m.functions.map (·.target.name) ++ m.handles.map (·.target.name) ++ inits.roots
+  let reached ← ofExcept (collect env plain exports (targets ++ (← get).deciders))
+  let reached : Std.HashSet Name := .ofArray (reached.map (·.name) ++ roots)
+  let impls := implNames env plain.origins
+  let mut bridges := #[]
+  for (target, spec) in plain.origins.toArray.qsort (fun a b => Name.lt a.1 b.1) do
+    unless reached.contains spec do continue
+    let saved ← get
+    let savedEnv ← getEnv
+    try
+      match ← bridge? impls target spec with
+      | some bridge => bridges := bridges.push bridge
+      | none => setEnv savedEnv; set saved
+    catch _ =>
+      setEnv savedEnv
+      set saved
+  if bridges.isEmpty then return {m with replacements := plain}
+  let env ← getEnv
+  let subst := bridges.foldl (fun s b => s.insert b.spec b.decl.name) {}
+  let original ← ofExcept (collect env plain exports (targets ++ (← get).deciders ++ bridges.map (·.spec)))
+  let specs := (Leanfran.Csimp.reaches original subst).filter (!inits.globals.contains ·)
+  let copies := Leanfran.Csimp.specDecls original specs
+  let repl : Replacements := {plain with
+    subst, specs
+    bridges := bridges.foldl (fun s b => s.insert b.decl.name b.decl) {}
+    fallbacks := bridges.foldl (fun s b => if b.optional then s.insert b.decl.name (Leanfran.Csimp.specName b.spec) else s) {}
+    copies := copies.foldl (fun s d => s.insert d.name d) {}}
+  let retarget (f : PublicFn) := match (subst[f.source]?).bind (repl.bridges[·]?) with
+    | some target => {f with target}
+    | none => f
+  return {m with
+    state := ← get, bridges, replacements := repl
+    functions := m.functions.map retarget, handles := m.handles.map retarget}
+
 def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
   let env ← getEnv
   let cfg ← read
@@ -88,7 +239,7 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
     let savedEnv ← getEnv
     try
       if isPrivateName r then throwError "private definition `{r}`"
-      let some target := IR.findEnvDecl env (csimpTarget env r) | throwError "no IR"
+      let some target := IR.findEnvDecl env (leanTarget env r) | throwError "no IR"
       let sig ← publicSig r target.params
       let ident ← freshIdent (publicMethod cfg.strip r)
       functions := functions.push { source := r, target, ident, sig }
@@ -105,14 +256,14 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
     let savedEnv ← getEnv
     try
       if isPrivateName r then continue
-      let some target := IR.findEnvDecl env (csimpTarget env r) | continue
+      let some target := IR.findEnvDecl env (leanTarget env r) | continue
       let previous := functions.find? (·.source == r)
       let sig ← match previous with
         | some f => pure f.sig
         | none =>
           let sig ← publicSig r target.params handleDescOf
           let exports := exportedFns env
-          discard <| ofExcept (collect env exports #[target.name] >>= checkExterns env exports)
+          discard <| ofExcept (collect env (.ofEnv env) exports #[target.name] >>= checkExterns env exports)
           pure sig
       let base := reserveNames ["In"] (publicMethod cfg.strip r)
       let (ident, claims) := handleNames.claim base
@@ -130,7 +281,7 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
     let (stem, claims) := conversionNames.claim desc.valueStem
     conversionNames := claims
     conversions := conversions.push { desc, stem }
-  return { state := ← get, functions, skipped, handles, conversions }
+  replace { state := ← get, functions, skipped, handles, conversions } roots
 
 def inspectPublic (cfg : MarshalCfg) (types roots : Array Name) : CoreM (PublicModule × Environment) := do
   let (r, _) ← (((collectPublic types roots).run { foreignTypes := cfg.shared.defs }).run cfg).run'
@@ -170,6 +321,7 @@ structure RenderCfg where
   imports : Array String
   goPath : String
   codecs : Array Desc
+  repl : Replacements := {}
 
 def RenderCfg.findType (cfg : RenderCfg) (name : String) : TypeDef :=
   (cfg.state.types.find? (·.ident == name)).getD default
@@ -315,7 +467,8 @@ def valueMethods (ty root : String) (unmarshal : Bool) : String :=
     else ""
 
 def callDecider (cfg : RenderCfg) (inv : InvInfo) (fields : Array (Desc × String)) : Except String String := do
-  let some d := IR.findEnvDecl cfg.env inv.decider | throw s!"missing decider {inv.decider}"
+  let decider := if cfg.repl.specs.contains inv.decider then Leanfran.Csimp.specName inv.decider else inv.decider
+  let some d := cfg.repl.find cfg.env decider | throw s!"missing decider {inv.decider}"
   let mut before := ""
   let mut args := #[]
   for (i, p) in d.params.zipIdx.map Prod.swap do
@@ -592,6 +745,88 @@ def emitPublicFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
     "\t_lfCodecsOnce.Do(_lfBuildCodecs)\n"
   return s!"func {f.ident}({joinArgs binders}) {signature}\{\n{ready}{checkBody}{ownership}{run}{cleanup}{branch}{returnValues output canFail}}\n\n"
 
+def RenderCfg.aliases (cfg : RenderCfg) : Aliases :=
+  {current := cfg.goPath, aliases := cfg.imports.map fun path => (path, cfg.alias path)}
+
+def RenderCfg.ready (cfg : RenderCfg) : String :=
+  if cfg.codecs.isEmpty && cfg.state.types.isEmpty then "" else "\t_lfCodecsOnce.Do(_lfBuildCodecs)\n"
+
+def resultTuple (types : Array String) : String :=
+  match types with
+  | #[] => ""
+  | #[t] => " " ++ t
+  | ts => s!" ({joinArgs ts})"
+
+/-- The variable or the function of the package of the block that other packages set or call. -/
+def emitImpl (cfg : RenderCfg) (shared : Bool) (b : Bridge) : String :=
+  let types := b.params.map (·.go cfg)
+  let results := resultTuple (b.results.map (·.go cfg))
+  match b.form with
+  | .variable => s!"var {b.impl} func({joinArgs types}){results}\n\n"
+  | .direct =>
+    if !shared then "" else
+      let params := types.mapIdx fun i t => s!"_lfA{i} {t}"
+      let (run, values) := b.host.call cfg.aliases b.host.name (types.mapIdx fun i _ => s!"_lfA{i}")
+      let ret := if values.isEmpty then "" else s!"\treturn {joinArgs values}\n"
+      s!"func {b.impl}({joinArgs params}){results} \{\n{run}{ret}}\n\n"
+  | .block _ => ""
+
+/-- A value of the type of the result of the spec. -/
+def resultValue (cfg : RenderCfg) : Desc → List String → String
+  | _, [x] => x
+  | d@(.prod _ b), x :: xs => s!"{d.go cfg}\{Fst: {x}, Snd: {resultValue cfg b xs}}"
+  | _, _ => ""
+
+/-- The function that the code of the package calls instead of the spec, with the ownership of its arguments. -/
+def emitBridge (cfg : RenderCfg) (b : Bridge) : String := Id.run do
+  let fn := match b.form with
+    | .direct => b.host.name
+    | .variable => b.impl
+    | .block path => s!"{cfg.alias path}.{b.impl}"
+  let ty := b.decl.resultType
+  let mut body := cfg.ready
+  if b.optional then
+    let call := s!"{methodName false (Leanfran.Csimp.specName b.spec)}({joinArgs (b.decl.params.map (varName ·.x))})"
+    body := s!"\tif {fn} == nil \{\n\t\treturn {call}\n\t}\n" ++ body
+  for ((p, d), i) in (b.decl.params.zip b.params).zipIdx do
+    let x := varName p.x
+    body := body ++ s!"\t_lfA{i} := {d.codec cfg}.FromLean({box p.ty x})\n"
+    if p.ty.isPossibleRef && !p.borrow then body := body ++ s!"\trt.Lean_dec({x})\n"
+  let args := b.params.mapIdx fun i _ => s!"_lfA{i}"
+  let (run, values) := match b.form with
+    | .direct => b.host.call cfg.aliases fn args
+    | _ =>
+      let names := b.results.mapIdx fun i _ => s!"_lfR{i}"
+      let call := s!"{fn}({joinArgs args})"
+      (if names.isEmpty then s!"\t{call}\n" else s!"\t{joinArgs names} := {call}\n", names)
+  let value := if values.isEmpty then "rt.Lean_box(0)" else
+    s!"{b.result.codec cfg}.ToLean({resultValue cfg b.result values.toList})"
+  let value := if b.params.isEmpty && ty.isPossibleRef then s!"rt.Lean_mark_persistent({value})" else value
+  return functionHeader (methodName false b.decl.name) (parameters b.decl.params) ty ++ body ++ run ++
+    s!"\treturn {unbox ty value}\n}\n\n"
+
+def Bridge.codecInputs (b : Bridge) : List Desc :=
+  b.params.toList ++ if b.results.isEmpty then [] else [b.result]
+
+def Bridge.imports (b : Bridge) : Array String :=
+  match b.form with
+  | .direct => b.host.packages
+  | .block path => #[path]
+  | .variable => #[]
+
+/-- The public functions without the bridges, for the generated tests. -/
+def specFns (env : Environment) (tests : TestSpecs) (m : PublicModule) (strip : Name) : Except String (Array PublicFn) := do
+  let mut found := #[]
+  for f in m.functions do
+    unless m.hasCopy f do continue
+    let target := leanTarget env f.source
+    let target := if m.replacements.specs.contains target then Leanfran.Csimp.specName target else target
+    let some target := m.replacements.find env target | throw s!"no IR for {target}"
+    let named (names : Array String) := names.any fun n => f.source == strip ++ n.toName || f.source == n.toName
+    if named tests.specs then found := found.push {f with target, ident := "lfSpec" ++ f.ident}
+    if named tests.exported then found := found.push {f with target, ident := "LeanfranSpec" ++ f.ident}
+  return found
+
 def valueNamespace (name : String) : String :=
   s!"var {name} lf{name}\n\ntype lf{name} struct\{}\n\ntype lfScoped{name} struct \{\n\tscope *leanfran.ValueScope\n}\n\n" ++
   s!"func (lf{name}) In(scope *leanfran.ValueScope) lfScoped{name} \{\n\treturn lfScoped{name}\{scope: scope}\n}\n\n"
@@ -794,22 +1029,25 @@ def blockCheck (goPath : String) (block? : Option BlockCheck) : String :=
     s!"func init() \{ leanfran.CheckBlock({quoteGo goPath}, {quoteGo key}, _lfBlock) }\n\n"
 
 def publicSources (env : Environment) (mod : Name) (pkg version goPath : String) (block? : Option BlockCheck)
-    (collected : PublicModule) :
+    (tests : TestSpecs) (collected : PublicModule) :
     Except String (Array (String × String) × Output) := do
   let paths := collected.state.foreignTypes.toArray.map (·.1.1) ++
     (collected.state.foreignTypes.toArray.filterMap (·.2.model.map (·.path))).filter (· != goPath) ++
-    (collected.state.types.filterMap (·.model.map (·.path))).filter (· != goPath)
+    (collected.state.types.filterMap (·.model.map (·.path))).filter (· != goPath) ++
+    (collected.bridges.flatMap Bridge.imports).filter (· != goPath)
   let imports := paths.toList.eraseDups.toArray.qsort (· < ·)
   let types := collected.state.types.qsort (fun a b => a.ident < b.ident)
   let funcs := collected.functions.qsort (fun a b => a.ident < b.ident)
   let conversions := collected.conversions.qsort (fun a b => a.newIdent < b.newIdent)
   let handles := collected.handles.qsort (fun a b => a.ident < b.ident)
   let inputs := types.toList.flatMap TypeDef.codecInputs ++ funcs.toList.flatMap (PublicFn.codecInputs collected.state) ++
-    conversions.toList.map (·.desc)
+    conversions.toList.map (·.desc) ++ collected.bridges.toList.flatMap Bridge.codecInputs
   let codecs := (inputs.flatMap Desc.codecDependencies).eraseDups.toArray
-  let cfg := { env, state := collected.state, imports, goPath, codecs : RenderCfg }
+  let repl := collected.replacements
+  let cfg := { env, state := collected.state, imports, goPath, codecs, repl : RenderCfg }
   let typeBody ← types.mapM (emitType cfg)
-  let funcBody ← funcs.mapM (emitPublicFn cfg)
+  let specs := (← specFns env tests collected mod).qsort (fun a b => a.ident < b.ident)
+  let funcBody ← (funcs ++ specs).mapM (emitPublicFn cfg)
   let valueBody ← handles.mapM (emitValueFn cfg)
   let conversionBody := conversions.map (emitValueConversion cfg)
   let markers := cfg.state.opaqueTypes ++ (types.filterMap fun t =>
@@ -818,11 +1056,14 @@ def publicSources (env : Environment) (mod : Name) (pkg version goPath : String)
   let valueAPI := if conversions.isEmpty then "" else valueNamespace "Value" ++ String.join conversionBody.toList
   let handleAPI := if handles.isEmpty then "" else valueNamespace "Handle" ++ String.join valueBody.toList
   let lean ← generate env mod (collected.functions.map (·.target.name) ++ collected.handles.map (·.target.name) ++
-      cfg.state.deciders) pkg none version false
+      specs.map (·.target.name) ++ cfg.state.deciders.map fun d =>
+        if repl.specs.contains d then Leanfran.Csimp.specName d else d) pkg none version false repl
+  let bridges := collected.bridges.filter (lean.bridges.contains ·.decl.name)
+  let implBody := collected.bridges.map (emitImpl cfg tests.shared) ++ bridges.map (emitBridge cfg)
   let sources := #[
     ("leanfran_types_gen.go", packageSource cfg mod pkg version (packageCodecs cfg types ++ String.join typeBody.toList ++ markerBody ++ valueAPI)),
     ("leanfran_funcs_gen.go", packageSource cfg mod pkg version
-      (blockCheck goPath block? ++ String.join funcBody.toList ++ handleAPI)),
+      (blockCheck goPath block? ++ String.join funcBody.toList ++ String.join implBody.toList ++ handleAPI)),
     ("leanfran_lean_gen.go", lean.source)]
   return (sources, lean)
 

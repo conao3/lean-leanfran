@@ -22,8 +22,22 @@ func InRange(a0 uint8, a1 uint8) bool {
 func NibbleSpec(a0 uint8) uint8 {
 	_lfCodecsOnce.Do(_lfBuildCodecs)
 	v0 := _lfCodec0.ToLean(a0)
-	_lfResult := rt.Lean_box(uint64(l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec(uint8(rt.Lean_unbox(v0)))))
+	_lfResult := rt.Lean_box(uint64(l_LeanGoCsimp_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec(uint8(rt.Lean_unbox(v0)))))
 	return _lfCodec0.FromLean(_lfResult)
+}
+
+func lfSpecNibbleSpec(a0 uint8) uint8 {
+	_lfCodecsOnce.Do(_lfBuildCodecs)
+	v0 := _lfCodec0.ToLean(a0)
+	_lfResult := rt.Lean_box(uint64(l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec___leanfran__spec(uint8(rt.Lean_unbox(v0)))))
+	return _lfCodec0.FromLean(_lfResult)
+}
+
+func l_LeanGoCsimp_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec(x_1 uint8) uint8 {
+	_lfCodecsOnce.Do(_lfBuildCodecs)
+	_lfA0 := _lfCodec0.FromLean(rt.Lean_box(uint64(x_1)))
+	_lfR0 := Nibble(_lfA0)
+	return uint8(rt.Lean_unbox(_lfCodec0.ToLean(_lfR0)))
 }
 
 var Handle lfHandle
@@ -60,6 +74,6 @@ func (api lfScopedHandle) NibbleSpec(a0 leanfran.ValueInput[uint8]) leanfran.Val
 	op := leanfran.BeginValueOperation(api.scope, inputs[:])
 	defer op.End()
 	op.Acquire(inputs[:])
-	raw := rt.Lean_box(uint64(l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec(uint8(rt.Lean_unbox(inputs[0].Lean())))))
+	raw := rt.Lean_box(uint64(l_LeanGoCsimp_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d6e6962626c65_nibbleSpec(uint8(rt.Lean_unbox(inputs[0].Lean())))))
 	return leanfran.WrapValueIn[uint8](op, raw)
 }

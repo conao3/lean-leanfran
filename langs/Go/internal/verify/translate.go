@@ -16,8 +16,10 @@ type Definition struct {
 	Fallible    bool
 	Imports     []string
 	TypeImports []string
-	Err         error
-	errorPair   bool
+	// Host has the Go types of the parameters and the results, empty if generated code cannot call the function.
+	Host      string
+	Err       error
+	errorPair bool
 }
 
 type translation struct {
@@ -188,6 +190,7 @@ func (t *translation) translate() (err error) {
 		fmt.Fprintf(&out, "abbrev %s.obligation.%s : Prop := %s%s%s\n", model, leanName(check.Label), quantified, requires, proposition)
 	}
 	t.def.Source = out.String()
+	t.def.Host = t.host(sig, n)
 	return nil
 }
 
@@ -289,6 +292,60 @@ func (t *translation) leanType(node ast.Node, typ types.Type) string {
 	}
 	t.reject(node, "unsupported Go type %v", typ)
 	return ""
+}
+
+// host is the signature that the emitter of the Go code reads: a type is the Go type that the generated code has
+// for the Lean type, followed by `=<type>` where the function has another one.
+func (t *translation) host(sig *types.Signature, results int) string {
+	var params, rets []string
+	for i := range sig.Params().Len() {
+		params = append(params, t.hostType(sig.Params().At(i).Type()))
+	}
+	for i := range results {
+		rets = append(rets, t.hostType(sig.Results().At(i).Type()))
+	}
+	if slices.Contains(params, "") || slices.Contains(rets, "") {
+		return ""
+	}
+	if t.def.errorPair {
+		rets = append(rets, "error")
+	}
+	return "(" + strings.Join(params, ",") + ")" + strings.Join(rets, ",")
+}
+
+var hostTypes = map[types.BasicKind]string{
+	types.Int: "int64=int", types.Uint: "uint64=uint", types.Uint8: "uint8", types.Int32: "int32",
+}
+
+func (t *translation) hostType(typ types.Type) string {
+	typ = types.Unalias(typ)
+	if s, ok := typ.(*types.Slice); ok {
+		if elem := t.hostType(s.Elem()); elem != "" {
+			return "[]" + elem
+		}
+		return ""
+	}
+	if n, ok := typ.(*types.Named); ok {
+		obj := n.Obj()
+		pkg := obj.Pkg()
+		if pkg == nil || obj.Parent() != pkg.Scope() || n.TypeArgs().Len() > 0 ||
+			!obj.Exported() && pkg.Path() != t.model.Package {
+			return ""
+		}
+		name := pkg.Path() + "." + obj.Name()
+		if _, ok := t.namedType(typ); ok {
+			return name
+		}
+		return "string=" + name
+	}
+	b, ok := typ.(*types.Basic)
+	if !ok {
+		return ""
+	}
+	if name := hostTypes[b.Kind()]; name != "" {
+		return name
+	}
+	return b.Name()
 }
 
 func tuple(values []string) string {

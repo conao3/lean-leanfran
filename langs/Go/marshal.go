@@ -254,6 +254,15 @@ func Sequence[T any](kind string, item Codec[T]) Codec[[]T] {
 	return c
 }
 
+// MapSlice converts the elements of the slices of the functions that generated code calls.
+func MapSlice[A, B any](xs []A, f func(A) B) []B {
+	out := make([]B, len(xs))
+	for i, x := range xs {
+		out[i] = f(x)
+	}
+	return out
+}
+
 func Product[A, B any](a Codec[A], b Codec[B]) Codec[Pair[A, B]] {
 	c := Scalar("prod", 0, func(x Pair[A, B]) rt.V {
 		return Ctor(0, a.ToLean(x.Fst), b.ToLean(x.Snd))
