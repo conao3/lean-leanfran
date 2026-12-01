@@ -1,4 +1,7 @@
 import LeanPhpLib.Php
+import LeanPhpModel.App.Grid
+import LeanPhpModel.App.Names
+import LeanPhpModel.App.Names.Names
 
 namespace Semantics
 
@@ -16,6 +19,9 @@ def floatCompare (a b : Float) : UInt8 :=
 def boolCompare (a b : Bool) : UInt8 :=
   (if a == b then 1 else 0) + (if a < b then 2 else 0) + (if a ≤ b then 4 else 0) +
     (if a > b then 8 else 0) + (if a ≥ b then 16 else 0)
+
+def integerCompare (a : Int) (b : Nat) : UInt8 := intCompare a (Int.ofNat b)
+def intFloat (a : Int) : Float := Int.toFloat a
 
 def stringEqual (a b : String) : Bool := a == b
 def index (a : List Int) (i : Int) : Php.M Int := Php.getItem a i

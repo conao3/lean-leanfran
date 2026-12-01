@@ -51,7 +51,7 @@ final class Scan
             'files' => [],
             'stray' => Status::stray($project),
             'functions' => $functions,
-            'proof_inputs' => Lock::inputs($discovery),
+            'proof_inputs' => Lock::inputs(),
         ];
     }
 

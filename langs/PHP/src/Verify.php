@@ -49,9 +49,9 @@ final class Verify
             throw new \InvalidArgumentException("$name: expected a callable with a Model attribute");
         }
         $project = self::project($file);
-        $declaration = Discover::project($project)->models[strtolower($name)] ?? throw new RuntimeException(
-            "$name: no Model attribute found in $file",
-        );
+        $declaration = Discover::project($project, names: false)->models[strtolower(
+            $name,
+        )] ?? throw new RuntimeException("$name: no Model attribute found in $file");
         $block = $declaration->block ?? throw new RuntimeException(
             "$name: no Lean block for the specs in " . Manifest::FILE . "; run 'leanfran --lang php sync'",
         );

@@ -24,3 +24,41 @@ missingResultType	expected a supported native type
 mixedArgument	expected a supported native type
 untypedArray	expected a supported native type
 unionArgument	expected a supported native type
+widenAssign	expected float, got int
+widenTernary	expected float, got int
+widenMatch	expected float, got int
+widenList	expected float, got int
+widenAppend	expected float, got int
+widenGenerated	expected float, got integer
+minFloats	unsupported arguments to min
+maxFloats	unsupported arguments to max
+hexFloat	a float literal must be decimal
+octalFloat	a float literal must be decimal
+implicitNull	a parameter with the default null needs a nullable type
+nullBranches	null needs a nullable type
+nullArms	null needs a nullable type
+destructor	unsupported destructor
+checkedConstructor	expected a structural constructor
+privateMethod	a method of another class must be public
+localConstant	the namespace App\Shadow defines PHP_INT_MAX
+localFunction	app\shadow\min hides the global function min
+loadedFunction	app\shadow\count hides the global function count
+flattened	unsupported property toWords
+rootName	expected a local variable
+spread	expected positional, by-value arguments
+named	expected positional, by-value arguments
+bitwise	unsupported operator <<
+power	unsupported operator **
+castInt	unsupported expression Expr_Cast_Int
+truthy	expected bool, got int
+negated	expected bool, got string
+mixedCompare	operands of the same type
+mixedIdentity	strict comparison requires
+keyed	expected a zero-based array literal
+setElement	unsupported assignment target
+foreachReference	expected a by-value foreach
+closure	unsupported expression Expr_ArrowFunction
+caught	must return a value or throw on every path
+asserted	call to unmodeled function assert
+recursive	recursive model calls
+sorted	call to unmodeled function sort

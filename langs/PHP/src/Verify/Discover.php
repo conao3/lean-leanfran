@@ -21,14 +21,16 @@ final readonly class Discover
     /**
      * @param array<string, Declaration> $models
      * @param array<string, true> $functions
+     * @param array<string, true> $constants
      */
     private function __construct(
         public array $models,
         public array $functions,
+        public array $constants,
     ) {}
 
-    /** Reads model declarations and function names needed to resolve PHP's global fallback. */
-    public static function project(Project $project): self
+    /** Reads model declarations and, for a translation, the names needed to resolve PHP's fallback to global functions and constants. */
+    public static function project(Project $project, bool $names = true): self
     {
         $models = [];
         $scanned = [];
@@ -64,19 +66,141 @@ final readonly class Discover
             }
         }
         $functions = [];
-        if ($models !== []) {
-            $finder = new NodeFinder();
+        $constants = [];
+        if ($names && $models !== []) {
             foreach ($project->sources as $file) {
-                $nodes = $scanned[$file] ?? self::parse($file, Files::read("$project->root/$file"));
-                foreach ($finder->findInstanceOf($nodes, Node\Stmt\Function_::class) as $function) {
-                    $name = $function->namespacedName ?? null;
-                    if ($name !== null) {
-                        $functions[strtolower($name->toString())] = true;
-                    }
+                self::names(
+                    $scanned[$file] ?? self::parse($file, Files::read("$project->root/$file")),
+                    $functions,
+                    $constants,
+                );
+            }
+            foreach (self::others($project) as $file) {
+                $source = Files::read($file);
+                if (preg_match(self::hiding(), $source) !== 1) {
+                    continue;
+                }
+                try {
+                    self::names(self::parse($file, $source), $functions, $constants);
+                } catch (RuntimeException) {
+                    continue;
                 }
             }
         }
-        return new self($models, $functions);
+        return new self($models, $functions, $constants);
+    }
+
+    /**
+     * Finds the PHP files of the project outside the directories that hold its models.
+     *
+     * @return iterable<string>
+     */
+    private static function others(Project $project): iterable
+    {
+        $sources = array_fill_keys($project->sources, true);
+        foreach (Files::walk($project->root) as $file) {
+            if (
+                str_ends_with($file, '.php')
+                && !isset($sources[substr($file, strlen($project->root) + 1)])
+                && !Files::generated($file)
+            ) {
+                yield $file;
+            }
+        }
+    }
+
+    private static function hiding(): string
+    {
+        $functions = implode('|', array_keys(Translate::BUILTINS));
+        return "/\\bfunction\\s+&?\\s*(?:$functions)\\s*\\(|\\bPHP_INT_(?:MIN|MAX)\\b/i";
+    }
+
+    /**
+     * Adds the functions and constants that a file defines.
+     *
+     * @param array<Node> $nodes
+     * @param array<string, true> $functions
+     * @param array<string, true> $constants
+     */
+    private static function names(array $nodes, array &$functions, array &$constants): void
+    {
+        $finder = new NodeFinder();
+        foreach ($finder->findInstanceOf($nodes, Node\Stmt\Function_::class) as $function) {
+            $name = $function->namespacedName ?? null;
+            if ($name !== null) {
+                $functions[strtolower($name->toString())] = true;
+            }
+        }
+        foreach ($finder->findInstanceOf($nodes, Node\Const_::class) as $constant) {
+            $name = $constant->namespacedName ?? null;
+            if ($name !== null) {
+                $constants[self::constantKey($name->toString())] = true;
+            }
+        }
+        foreach ($finder->findInstanceOf($nodes, Node\Expr\FuncCall::class) as $call) {
+            $argument = $call->args[0] ?? null;
+            if (
+                $call->name instanceof Node\Name
+                && $call->name->toLowerString() === 'define'
+                && $argument instanceof Node\Arg
+                && $argument->value instanceof Node\Scalar\String_
+            ) {
+                $constants[self::constantKey($argument->value->value)] = true;
+            }
+        }
+    }
+
+    /** Tests whether the project or its autoloader defines a function. */
+    public function function(string $name): bool
+    {
+        return isset($this->functions[strtolower($name)]) || function_exists($name);
+    }
+
+    /** Tests whether the project or its autoloader defines a constant. */
+    public function constant(string $name): bool
+    {
+        return isset($this->constants[self::constantKey($name)]) || defined($name);
+    }
+
+    /**
+     * Lists what the unqualified names in a function may name.
+     *
+     * @return list<string>
+     */
+    public function fallbacks(Declaration $model): array
+    {
+        if ($model->namespace === '') {
+            return [];
+        }
+        $names = [];
+        foreach (new NodeFinder()->find($model->node, static fn(Node $_): bool => true) as $node) {
+            $function = $node instanceof Node\Expr\FuncCall;
+            if (
+                !$function && !$node instanceof Node\Expr\ConstFetch
+                || !$node->name instanceof Node\Name
+                || !$node->name->isUnqualified()
+            ) {
+                continue;
+            }
+            $name = $node->name->toString();
+            $local = "$model->namespace\\$name";
+            $found = $function
+                ? [$this->function($local), $this->function($name), isset($this->models[strtolower($name)])]
+                : [$this->constant($local)];
+            $names[$name . ($function ? '()' : '')] = $found;
+        }
+        ksort($names, SORT_STRING);
+        return array_map(
+            static fn(string $name, array $found): string => $name . ' ' . implode(' ', array_map(intval(...), $found)),
+            array_keys($names),
+            $names,
+        );
+    }
+
+    private static function constantKey(string $name): string
+    {
+        $at = strrpos($name, '\\');
+        return $at === false ? $name : strtolower(substr($name, 0, $at)) . substr($name, $at);
     }
 
     /** @return array<Node> */
@@ -151,6 +275,7 @@ final readonly class Discover
                         $imports,
                         $node->namespacedName->toString(),
                         $method,
+                        $node instanceof Node\Stmt\Trait_,
                     );
                     if ($model !== null) {
                         yield $model;

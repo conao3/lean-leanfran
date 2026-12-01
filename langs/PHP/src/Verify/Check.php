@@ -24,12 +24,11 @@ final class Check
 
     /**
      * @param array<string, Declaration> $models
-     * @param array<string, true> $functions
      */
     private function __construct(
         private readonly Project $project,
         private readonly array $models,
-        private readonly array $functions,
+        private readonly Discover $discovery,
     ) {
         $this->objects = new Objects($project);
     }
@@ -43,7 +42,7 @@ final class Check
     {
         $project = Project::load($root, $config);
         $discovery = Discover::project($project);
-        $check = new self($project, $discovery->models, $discovery->functions);
+        $check = new self($project, $discovery->models, $discovery);
         foreach (array_keys($discovery->models) as $key) {
             try {
                 $check->translate($key);
@@ -104,7 +103,7 @@ final class Check
                 $model,
                 $this->objects,
                 $this->translate(...),
-                $this->functions,
+                $this->discovery,
             )->definition();
         } catch (TranslateError $error) {
             $this->errors[$key] = $error->getMessage();

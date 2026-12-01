@@ -5,15 +5,15 @@
     "php": {
       "inputs": {
         "compiler": "8/4.35.0",
-        "library": "155084103d4bbb4d1b579681356ff58ead13c9c41d30d35d1193d02f9ca509f5",
-        "host": "3bfe0825bfba479e36e6909060e7ef54be368e1f751746d72de5aaec3188d126",
+        "library": "aea068d77e27130cf2b72277fd79897d55ce1e7345f7177b347e24a249bc35cf",
+        "host": "ed57d9a627abfbd0a3bd75b490b479c95cbea7d2b51cc4947feacee6e1d7c64a",
         "proofs": "904eda141776293e6ceac5b06bcd4584151011037f2f1f8bfa953c82c36093b5"
       },
       "blocks": [
         {
           "name": "App\\Calc",
           "source": "src/Calc.php",
-          "hash": "7393bfdff3aa73e0a35cceddb4b8107cc0ec7a93a3dabc2f11d9939ac10392a7"
+          "hash": "f1f8473d5f2748b8e70e895ce62226c40f346986e769c8eeb63cc08e937169fc"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "App\\Calc\\clamp",
           "source": "src/Calc.php",
-          "hash": "3ad68bc920dea700c8af1dfe720adbafb6385d4fcdac5f1ce7e6bf41757b3979",
+          "hash": "c2f1ec2b491be0774ec5a3ae416a791cc02a09e373ad5dba85d25484613d2040",
           "model": "LeanPhpModel.App.Calc.clamp",
           "dependencies": [],
           "obligations": [
