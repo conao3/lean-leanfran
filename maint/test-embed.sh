@@ -648,6 +648,7 @@ rm -f "$work/translate.log"
 LEANFRAN_SYNC_MODELS=0 expect 0 --lang fake-byte sync
 translated ''
 line err 'leanfran: 1 blocks checked and generated'
+[[ $(grep -c 'blocks checked and generated' "$work/err") == 1 ]] || fail 'sync without the models generated the first stage again'
 grep -Fxq e1 gen/early.txt || fail 'sync without the models did not place the first stage'
 grep -Fxq l1 gen/late.txt || fail 'sync without the models removed the second stage'
 expect 1 --lang fake-byte status

@@ -22,10 +22,11 @@ private def currentSupports (backend : Backend) (ctx : Context) (scan : Scan) (s
   let modules := Csimp.modules backend scan (← Csimp.applied backend ctx.root scan saved)
   Csimp.supports scan modules (scan.blocks.qsort (·.name < ·.name))
 
-/-- Generates the blocks again when the replacements of the proved functions are not those of `synced`. -/
+/-- Generates the blocks again when the replacements of the proved functions are not those of the blocks that
+    `synced` generated. -/
 private def resync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (saved : LockSection)
     (synced : Sync.Result) (translation? : Option (Scan × Translation) := none) : ExceptT Failure IO Unit := do
-  let supports ← currentSupports backend ctx scan saved
+  let supports := (← currentSupports backend ctx scan saved).filter fun (name, _) => synced.supports.any (·.1 == name)
   unless supports == synced.supports.qsort (·.1 < ·.1) do
     discard <| Sync.sync backend ctx state scan saved (scanProject backend ctx) translation?
 
