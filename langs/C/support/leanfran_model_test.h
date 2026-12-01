@@ -98,24 +98,61 @@ static inline bool lf_model_pick(uint64_t *pick, uint64_t count,
     return true;
 }
 
-#define LF_MODEL_SIGNED_CASES 9
-#define LF_MODEL_UNSIGNED_CASES 5
-#define LF_MODEL_BOOL_CASES 2
-#define LF_MODEL_DOUBLE_CASES 12
+#define LF_MODEL_SIGNED_CASES(width)                                           \
+    ((width) == 8    ? UINT64_C(9)                                             \
+     : (width) == 16 ? UINT64_C(15)                                            \
+     : (width) == 32 ? UINT64_C(21)                                            \
+                     : UINT64_C(31))
+#define LF_MODEL_UNSIGNED_CASES(width)                                         \
+    ((width) == 8    ? UINT64_C(7)                                             \
+     : (width) == 16 ? UINT64_C(11)                                            \
+     : (width) == 32 ? UINT64_C(15)                                            \
+                     : UINT64_C(22))
+#define LF_MODEL_BOOL_CASES UINT64_C(2)
+#define LF_MODEL_DOUBLE_CASES UINT64_C(32)
 
 static inline int64_t lf_model_signed(lf_model_rng *rng, unsigned width,
                                       uint64_t *pick) {
     int64_t max = (int64_t)((UINT64_C(1) << (width - 1)) - 1);
     int64_t min = -max - 1;
-    int64_t cases[LF_MODEL_SIGNED_CASES] = {0,   1,       -1,      2,  -2,
-                                            min, min + 1, max - 1, max};
+    int64_t cases[] = {0,
+                       1,
+                       -1,
+                       2,
+                       -2,
+                       min,
+                       min + 1,
+                       max - 1,
+                       max,
+                       INT8_MAX,
+                       INT64_C(128),
+                       UINT8_MAX,
+                       INT64_C(256),
+                       INT8_MIN,
+                       INT64_C(-129),
+                       INT16_MAX,
+                       INT64_C(32768),
+                       UINT16_MAX,
+                       INT64_C(65536),
+                       INT16_MIN,
+                       INT64_C(-32769),
+                       INT32_MAX,
+                       INT64_C(2147483648),
+                       UINT32_MAX,
+                       INT64_C(4294967296),
+                       INT32_MIN,
+                       INT64_C(-2147483649),
+                       INT64_C(9007199254740991),
+                       INT64_C(9007199254740992),
+                       INT64_C(9007199254740993),
+                       INT64_C(-9007199254740993)};
     uint64_t index;
-    if (lf_model_pick(pick, LF_MODEL_SIGNED_CASES, &index))
+    if (lf_model_pick(pick, LF_MODEL_SIGNED_CASES(width), &index))
         return cases[index];
     uint64_t bits = lf_model_next(rng);
     switch (bits % 4) {
     case 0:
-        return cases[(bits >> 8) % LF_MODEL_SIGNED_CASES];
+        return cases[(bits >> 8) % LF_MODEL_SIGNED_CASES(width)];
     case 1:
         return (int64_t)((bits >> 8) % 33) - 16;
     default: {
@@ -133,14 +170,35 @@ static inline int64_t lf_model_signed(lf_model_rng *rng, unsigned width,
 static inline uint64_t lf_model_unsigned(lf_model_rng *rng, unsigned width,
                                          uint64_t *pick) {
     uint64_t max = width == 64 ? UINT64_MAX : (UINT64_C(1) << width) - 1;
-    uint64_t cases[LF_MODEL_UNSIGNED_CASES] = {0, 1, 2, max - 1, max};
+    uint64_t cases[] = {0,
+                        1,
+                        2,
+                        max - 1,
+                        max,
+                        max / 2,
+                        max / 2 + 1,
+                        INT8_MAX,
+                        UINT64_C(128),
+                        UINT8_MAX,
+                        UINT64_C(256),
+                        INT16_MAX,
+                        UINT64_C(32768),
+                        UINT16_MAX,
+                        UINT64_C(65536),
+                        INT32_MAX,
+                        UINT64_C(2147483648),
+                        UINT32_MAX,
+                        UINT64_C(4294967296),
+                        UINT64_C(9007199254740991),
+                        UINT64_C(9007199254740992),
+                        UINT64_C(9007199254740993)};
     uint64_t index;
-    if (lf_model_pick(pick, LF_MODEL_UNSIGNED_CASES, &index))
+    if (lf_model_pick(pick, LF_MODEL_UNSIGNED_CASES(width), &index))
         return cases[index];
     uint64_t bits = lf_model_next(rng);
     switch (bits % 4) {
     case 0:
-        return cases[(bits >> 8) % LF_MODEL_UNSIGNED_CASES];
+        return cases[(bits >> 8) % LF_MODEL_UNSIGNED_CASES(width)];
     case 1:
         return (bits >> 8) % 33;
     default:
@@ -156,9 +214,38 @@ static inline bool lf_model_bool(lf_model_rng *rng, uint64_t *pick) {
 }
 
 static inline double lf_model_double(lf_model_rng *rng, uint64_t *pick) {
-    double cases[LF_MODEL_DOUBLE_CASES] = {
-        0.0,       -0.0, 1.0,     -1.0,     0.5,     INFINITY,
-        -INFINITY, NAN,  DBL_MAX, -DBL_MAX, DBL_MIN, 4.9e-324};
+    double cases[] = {0.0,
+                      -0.0,
+                      1.0,
+                      -1.0,
+                      0.5,
+                      INFINITY,
+                      -INFINITY,
+                      NAN,
+                      DBL_MAX,
+                      -DBL_MAX,
+                      DBL_MIN,
+                      4.9e-324,
+                      -0.5,
+                      0.49999999999999994,
+                      1.5,
+                      2.5,
+                      0.1,
+                      DBL_EPSILON,
+                      -DBL_MIN,
+                      -4.9e-324,
+                      2147483647.0,
+                      2147483648.0,
+                      -2147483648.0,
+                      -2147483649.0,
+                      4294967295.0,
+                      4294967296.0,
+                      9007199254740991.0,
+                      9007199254740992.0,
+                      -9007199254740992.0,
+                      9223372036854775808.0,
+                      -9223372036854775808.0,
+                      18446744073709551616.0};
     uint64_t index;
     if (lf_model_pick(pick, LF_MODEL_DOUBLE_CASES, &index))
         return cases[index];
@@ -186,6 +273,11 @@ static inline double lf_model_double(lf_model_rng *rng, uint64_t *pick) {
 
 static inline size_t lf_model_length(lf_model_rng *rng) {
     return (size_t)(lf_model_next(rng) % (LF_MODEL_MAX_LENGTH + 1));
+}
+
+static inline size_t lf_model_repeat(lf_model_rng *rng, size_t index) {
+    uint64_t bits = lf_model_next(rng);
+    return index > 0 && bits % 4 == 0 ? (size_t)((bits >> 8) % index) : index;
 }
 
 static inline bool lf_model_same_double(double a, double b) {
@@ -545,7 +637,10 @@ static inline void lf_model_search(const lf_model_run *run) {
             state->outcome = LF_MODEL_REJECTED;
             return;
         }
-        uint64_t index = attempt;
+        uint64_t index =
+            run->cases > run->runs / 2 && attempt >= run->runs / 4
+                ? attempt * UINT64_C(0x9e3779b97f4a7c15) % run->cases
+                : attempt;
         uint64_t *pick =
             attempt < run->cases && attempt < run->runs / 2 ? &index : NULL;
         memset(state->input, 0, test->input_size);

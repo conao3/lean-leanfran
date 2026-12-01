@@ -184,6 +184,7 @@ private partial def namedTag (aliasing : Std.HashSet String) (type : Node) : Opt
   else
     guard (["ElaboratedType", "TypedefType", "QualType", "ParenType", "AttributedType"].contains type.kind)
     guard !(type.kind == "TypedefType" && decl.any aliasing.contains)
+    guard (type.kind != "QualType" || type.string "qualifiers" == "const")
     namedTag aliasing (← type.children[0]?)
 
 private def leanPath (name : String) : String :=
@@ -723,7 +724,10 @@ private partial def arrayArg (node : Node) (elem : Ty) (boundary : String) : M L
 private partial def lengthArg (node : Node) (array : Local) (param : Param) : M String := do
   if let some (id, _, _) := referenced (stripCasts node) then
     if let some var := (← get).locals[id]? then
-      if var.length == some array.lean && !(← get).assigned.contains id then return array.lean
+      let narrows := match var.ty, param.ty with
+        | .int _ _ own, .int _ _ passed => passed ≤ own
+        | _, _ => false
+      if var.length == some array.lean && narrows && !(← get).assigned.contains id then return array.lean
   let n ← castCode node (← expr node) param.ty
   lift s!"C.arrayPrefix {array.lean} (C.IntType.toInt {n.text})"
 

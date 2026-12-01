@@ -13,34 +13,23 @@ private def jsType (name : String) : Json :=
 private def integer (value : Int) : Json :=
   toJson value
 
-private def schemaNumber (value : Int) : Json := Id.run do
-  let n := value.natAbs
-  if n <= 2 ^ 53 then return integer value
-  let binary : Float := OfScientific.ofScientific n false 0
-  if binary.isInf then return integer value
-  let sign : Int := if value < 0 then -1 else 1
-  let bits := binary.toBits.toNat
-  let significand := (bits % (2 ^ 52)) + 2 ^ 52
-  let exact := significand * 2 ^ (bits / (2 ^ 52) - 1075)
-  let digits := (toString exact).length
-  for i in [:digits] do
-    let scale := digits - i - 1
-    let base := 10 ^ scale
-    let whole := exact / base
-    let remainder := exact % base
-    let rounded := whole + if 2 * remainder > base || (2 * remainder == base && whole % 2 != 0)
-      then 1 else 0
-    if (OfScientific.ofScientific rounded false scale : Float) == binary then
-      return integer (sign * Int.ofNat (rounded * base))
-  return integer (sign * Int.ofNat exact)
+private def tighter (key : String) (a b : Int) : Int :=
+  if key.startsWith "min" || key == "exclusiveMinimum" then max a b else min a b
 
 private def withBounds (schema : Json) (bounds : Array (String × Int)) : Json :=
-  if bounds.isEmpty then schema else
-    let fields := bounds.toList.map fun (key, value) => (key, schemaNumber value)
-    if ["$ref", "anyOf", "oneOf", "allOf"].any (fun key => (schema.getObjVal? key).isOk) then
-      obj [("allOf", .arr #[schema, obj fields])]
-    else
-      fields.foldl (fun s (key, value) => s.setObjVal! key value) schema
+  let limited : Array (String × Int) := bounds.foldl (init := #[]) fun limited (key, value) =>
+    match limited.findIdx? (·.1 == key) with
+    | some i => limited.modify i fun (key, old) => (key, tighter key old value)
+    | none => limited.push (key, value)
+  if limited.isEmpty then schema
+  else if ["$ref", "anyOf", "oneOf", "allOf"].any (fun key => (schema.getObjVal? key).isOk) then
+    obj [("allOf", .arr #[schema, obj (limited.toList.map fun (key, value) => (key, integer value))])]
+  else
+    limited.foldl (init := schema) fun s (key, value) =>
+      let value := match s.getObjValAs? Int key with
+        | .ok old => tighter key old value
+        | .error _ => value
+      s.setObjVal! key (integer value)
 
 private def record (properties : Array (String × Json)) (required : Array String) : Json :=
   obj [("type", "object"), ("properties", obj properties.toList),

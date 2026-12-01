@@ -247,6 +247,8 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
         | none =>
           let #[block] := localBlocks | throw "LF_MODEL needs spec=<block> unless the file has exactly one Lean block"
           pure block.name
+      if ["C", "Id"].contains block then
+        throw s!"the Lean block '{block}' has the name of a namespace that the translation uses"
       return (block, requires, checks)
     let model ← match parsed with
       | .error message =>

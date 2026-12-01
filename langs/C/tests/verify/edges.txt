@@ -1,0 +1,33 @@
+edges.edge_wide [refines]: mismatch (seed 1, run 24)
+  input: x=4294967296
+  expected: false, got: true
+edges.edge_narrow [refines]: mismatch (seed 1, run 14)
+  input: x=65536
+  expected: false, got: true
+edges.edge_sign_bit [refines]: mismatch (seed 1, run 6)
+  input: x=32768
+  expected: false, got: true
+edges.edge_exact [refines]: mismatch (seed 1, run 28)
+  input: x=9007199254740992
+  expected: false, got: true
+edges.edge_second [refines]: mismatch (seed 1, run 55)
+  input: a=0, b=32768
+  expected: false, got: true
+edges.edge_positive [refines]: mismatch (seed 1, run 7)
+  input: x=nan
+  expected: false, got: true
+edges.edge_zero [refines]: mismatch (seed 1, run 1)
+  input: x=-0
+  expected: 0, got: -0
+edges.edge_finite [refines]: mismatch (seed 1, run 5)
+  input: x=inf
+  expected: false, got: true
+edges.edge_fits [refines]: mismatch (seed 1, run 21)
+  input: x=2147483648
+  expected: false, got: true
+edges.edge_distinct [refines]: mismatch (seed 1, run 0)
+  input: xs=[65536, 65536]
+  expected: false, got: true
+edges.edge_empty [refines]: mismatch (seed 1, run 12)
+  input: xs=[]
+  expected: true, got: false

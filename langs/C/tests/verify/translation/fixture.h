@@ -10,4 +10,10 @@ typedef struct LF_STRUCT(fixture) item {
     size_t weight;
 } item;
 
+typedef struct LF_STRUCT(fixture) bytes {
+    uint8_t a;
+    uint8_t b;
+    uint16_t c;
+} bytes;
+
 #endif

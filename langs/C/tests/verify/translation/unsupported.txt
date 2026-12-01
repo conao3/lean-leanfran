@@ -49,3 +49,30 @@ character_constant 265:53 unsupported expression CharacterLiteral
 character_parameter 267:34 unsupported type 'char'
 characters 269:32 pointer parameter 's'
 is_empty 271:22 unsupported type 'lf_str'
+packed_enum 276:16 unsupported type 'enum small'
+fixed_enum 283:16 unsupported type 'enum fixed'
+character_label 289:10 case label that is not an integer constant
+range_label 298:5 case range
+not_label 307:10 case label that is not an integer constant
+weak_function 314:31 attribute 'Weak' of 'weak_function'
+inline_function 316:16 inline definition, which a call need not use
+calls_inline 318:42 call to unextracted function 'inline_function'
+overloaded 320:39 attribute 'Overloadable' of 'overloaded'
+renamed 324:9 attribute 'AsmLabel' of 'renamed'
+no_return 326:35 function type 'int32_t (int32_t) __attribute__((noreturn))'
+clean 328:28 pointer parameter 'p'
+cleanup 331:30 attribute 'Cleanup' of 'b'
+abs 335:9 the compiler may replace 'abs' by its function of the same name
+calls_abs 337:39 call to unextracted function 'abs'
+toascii 339:9 the compiler may replace 'toascii' by its function of the same name
+calls_no_prototype 343:48 call to 'no_prototype' without a prototype
+huge_constant 347:39 decimal constant 9223372036854775808, which no signed integer type holds
+huge_label 351:10 decimal constant 9223372036854775808, which no signed integer type holds
+static_length 358:37 LF_ARRAY parameter 'xs' with a static length
+macro_length 364:36 LF_ARRAY parameter 'xs' with a static length
+any_out 371:70 unsupported out type 'any_int2'
+any_struct 379:53 unsupported out type 'any_point'
+same_point 386:31 unsupported type 'point_pointer'
+device_x 390:32 unsupported element type 'device'
+byte_struct_out 394:11 out parameter 'out' of type 'int32_t *' may point into LF_ARRAY parameter 'bs' of element type 'bytes'; declare one of them restrict
+int_bool 404:6 unsupported result type 'bool'

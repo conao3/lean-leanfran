@@ -94,7 +94,7 @@ sed 's/return x <= 10;/return x < 10;/' "$scratch/random.c" >"$source"
 check 0
 for cc in "${compilers[@]}"; do
     model_test 2 "$cc"
-    grep -Fxq 'random.at_most [refines]: mismatch (seed 1, run 105)' "$scratch/err"
+    grep -Fxq 'random.at_most [refines]: mismatch (seed 1, run 117)' "$scratch/err"
     grep -Fxq '  input: x=10' "$scratch/err"
     grep -Fxq '  expected: true, got: false' "$scratch/err"
     grep -Fxq 'random.clamp: 200 inputs passed (seed 1)' "$scratch/out"
@@ -125,13 +125,13 @@ kinds_mismatch() {
         fi
     done
 }
-kinds_mismatch 's/if (x < 10)/if (x <= 10)/' level_of 172 'x=10' \
+kinds_mismatch 's/if (x < 10)/if (x <= 10)/' level_of 184 'x=10' \
     'expected: kinds_level_mid, got: kinds_level_low'
 kinds_mismatch 's/    case kinds_level_mid:/    case kinds_level_high:/' weight 1 'l=kinds_level_mid' \
     'expected: 5, got: 9'
-kinds_mismatch 's/s.as.rect.w > s.as.rect.h/s.as.rect.w >= s.as.rect.h/' wide 9 \
+kinds_mismatch 's/s.as.rect.w > s.as.rect.h/s.as.rect.w >= s.as.rect.h/' wide 21 \
     's=kinds_shape_rect{w=0, h=0, level=kinds_level_low}' 'expected: false, got: true'
-kinds_mismatch 's/shape_size(b) > shape_size(a)/shape_size(b) >= shape_size(a)/' bigger 9 \
+kinds_mismatch 's/shape_size(b) > shape_size(a)/shape_size(b) >= shape_size(a)/' bigger 21 \
     'a=kinds_shape_rect{w=0, h=0, level=kinds_level_low}, b=kinds_shape_circle{r=0}' \
     'expected: kinds_shape_rect{w=0, h=0, level=kinds_level_low}, got: kinds_shape_circle{r=0}'
 kinds_mismatch 's/        return b;/        return a;/' bigger 2 \
@@ -198,6 +198,14 @@ grep -Eq '^  expected: [0-9]+, got: failed: no result after 10 seconds$' "$scrat
 grep -Fxq 'fails.flag: 200 inputs passed (seed 1)' "$scratch/out"
 rm "$app/src/fails.c"
 
+cp "$backend/tests/verify/edges.c" "$app/src/edges.c"
+"$compiler" --lang c sync --dir "$app" >/dev/null 2>"$scratch/sync.err" || { cat "$scratch/sync.err" >&2; exit 1; }
+for cc in "${compilers[@]}"; do
+    model_test 2 "$cc"
+    grep -E '^(edges\.|  (input|expected): )' "$scratch/err" | diff "$backend/tests/verify/edges.txt" -
+done
+rm "$app/src/edges.c"
+
 if [[ $(uname -s) == Linux ]]; then
     cp "$app/leanfran.toml" "$scratch/leanfran.toml"
     printf '[embed.c]\nsources = ["src/*.c"]\n' >"$app/leanfran.toml"
@@ -218,4 +226,4 @@ C
     cp "$scratch/leanfran.toml" "$app/leanfran.toml"
     cp "$scratch/random.c" "$source"
 fi
-echo "random: model tests passed, off-by-one implementations, functions and specs that fail, an unsatisfiable requires and a contracted multiply-add failed"
+echo "random: model tests passed, off-by-one implementations, functions and specs that fail, functions that differ at boundary values, an unsatisfiable requires and a contracted multiply-add failed"

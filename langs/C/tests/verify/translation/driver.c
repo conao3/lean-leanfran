@@ -11,29 +11,93 @@ typedef struct {
 } spec;
 
 static const spec specs[] = {
-    {"clamp", "iii"},       {"add_i32", "ii"},    {"twice", "i"},
-    {"clamp_plus", "i"},    {"arith_u32", "uu"},  {"div_mod", "ii"},
-    {"shifts", "ii"},       {"ushift", "Li"},     {"narrow", "cw"},
-    {"conv", "l"},          {"logic", "ii"},      {"ternary", "ii"},
-    {"bools", "bbi"},       {"doubles", "dd"},    {"d2i", "d"},
-    {"i2d", "lL"},          {"dcmp", "dd"},       {"loop_while", "u"},
-    {"loop_do", "i"},       {"loop_for", "i"},    {"nested_loops", "i"},
-    {"choose", "i"},        {"switch_loop", "i"}, {"sum", "A"},
-    {"at", "Bi"},           {"total", "I"},       {"item_value", "T"},
-    {"dot", "PP"},          {"pick", "PPb"},      {"safe_div", "ii"},
-    {"size_ops", "zL"},     {"use_helper", "i"},  {"uneg", "u"},
-    {"lmix", "lu"},         {"lits", ""},         {"compare", "ii"},
-    {"negate", "id"},       {"compound", "ii"},   {"nested_ternary", "ii"},
-    {"and_ternary", "ii"},  {"bool_literal", ""}, {"shadow", "i"},
-    {"lit_pick", "i"},      {"sum_twice", "A"},   {"sum_prefix", "Au"},
-    {"div_sum", "iii"},     {"forward", "ii"},    {"div_or", "iii"},
-    {"countdown", "ii"},    {"checked_sum", "A"}, {"total_or", "A"},
-    {"count_pos", "B"},     {"count_or", "B"},    {"color_code", "K"},
-    {"next_color", "K"},    {"keep_color", "Kb"}, {"shape_area", "S"},
-    {"circle_radius", "S"}, {"shape_tag", "S"},   {"bigger", "SS"},
-    {"color_sum", "E"},     {"area_sum", "U"},    {"area_tail", "UN"},
-    {"color_at", "En"},     {"color_or", "En"},   {"largest", "U"},
-    {"largest_area", "US"}, {"sign_end", "i"},
+    {"clamp", "iii"},
+    {"add_i32", "ii"},
+    {"twice", "i"},
+    {"clamp_plus", "i"},
+    {"arith_u32", "uu"},
+    {"div_mod", "ii"},
+    {"shifts", "ii"},
+    {"ushift", "Li"},
+    {"narrow", "cw"},
+    {"conv", "l"},
+    {"logic", "ii"},
+    {"ternary", "ii"},
+    {"bools", "bbi"},
+    {"doubles", "dd"},
+    {"d2i", "d"},
+    {"i2d", "lL"},
+    {"dcmp", "dd"},
+    {"loop_while", "u"},
+    {"loop_do", "i"},
+    {"loop_for", "i"},
+    {"nested_loops", "i"},
+    {"choose", "i"},
+    {"switch_loop", "i"},
+    {"sum", "A"},
+    {"at", "Bi"},
+    {"total", "I"},
+    {"item_value", "T"},
+    {"dot", "PP"},
+    {"pick", "PPb"},
+    {"safe_div", "ii"},
+    {"size_ops", "zL"},
+    {"use_helper", "i"},
+    {"uneg", "u"},
+    {"lmix", "lu"},
+    {"lits", ""},
+    {"compare", "ii"},
+    {"negate", "id"},
+    {"compound", "ii"},
+    {"nested_ternary", "ii"},
+    {"and_ternary", "ii"},
+    {"bool_literal", ""},
+    {"shadow", "i"},
+    {"lit_pick", "i"},
+    {"sum_twice", "A"},
+    {"sum_prefix", "Au"},
+    {"div_sum", "iii"},
+    {"forward", "ii"},
+    {"div_or", "iii"},
+    {"countdown", "ii"},
+    {"checked_sum", "A"},
+    {"total_or", "A"},
+    {"count_pos", "B"},
+    {"count_or", "B"},
+    {"color_code", "K"},
+    {"next_color", "K"},
+    {"keep_color", "Kb"},
+    {"shape_area", "S"},
+    {"circle_radius", "S"},
+    {"shape_tag", "S"},
+    {"bigger", "SS"},
+    {"color_sum", "E"},
+    {"area_sum", "U"},
+    {"area_tail", "UN"},
+    {"color_at", "En"},
+    {"color_or", "En"},
+    {"largest", "U"},
+    {"largest_area", "US"},
+    {"sign_end", "i"},
+    {"enumerator", "i"},
+    {"plain_enum", "u"},
+    {"unsigned_labels", "V"},
+    {"signed_labels", "v"},
+    {"narrow_labels", "c"},
+    {"decide", "b"},
+    {"named", "iib"},
+    {"named_out", "i"},
+    {"named_out_or", "i"},
+    {"wide_length", "G"},
+    {"smaller", "dd"},
+    {"double_bits", "dd"},
+    {"d2small", "d"},
+    {"d2u", "d"},
+    {"round_trip", "l"},
+    {"quotient", "dd"},
+    {"mixed_update", "yd"},
+    {"words", "ww"},
+    {"mixed_sign", "iul"},
 };
 
 static uint64_t state = 1;
@@ -70,10 +134,40 @@ static void print_scalar(char kind) {
     static const int64_t i32[] = {0,   1,  -1,        2,         -2,
                                   31,  32, 7,         100,       -100,
                                   -50, 50, INT32_MAX, INT32_MIN, INT32_MAX - 1};
-    static const int64_t i64[] = {0, 1, -1, 63, 64, INT64_MAX, INT64_MIN, 1000};
-    static const double reals[] = {
-        0.0,    -0.0,         1.0,           -1.5,         0.1,          1e300,
-        -1e300, 2147483647.5, -2147483648.5, 2147483648.0, 4294967296.0, 3.0};
+    static const int64_t i64[] = {0,
+                                  1,
+                                  -1,
+                                  63,
+                                  64,
+                                  INT64_MAX,
+                                  INT64_MIN,
+                                  1000,
+                                  9007199254740993,
+                                  -9007199254740993};
+    static const double reals[] = {0.0,
+                                   -0.0,
+                                   1.0,
+                                   -1.5,
+                                   0.1,
+                                   1e300,
+                                   -1e300,
+                                   2147483647.5,
+                                   -2147483648.5,
+                                   2147483648.0,
+                                   4294967296.0,
+                                   3.0,
+                                   127.5,
+                                   -128.5,
+                                   255.99,
+                                   -0.99,
+                                   9223372036854775808.0,
+                                   18446744073709549568.0,
+                                   18446744073709551616.0,
+                                   4.9e-324};
+    static const uint64_t unsigned_labels[] = {
+        0, 10, 64, 4294967295u, 2147483648u, 0xffffffff80000000u, UINT64_MAX};
+    static const int64_t signed_labels[] = {
+        0, -1, -3, 4294967295, 2147483648, -2147483648};
     switch (kind) {
     case 'b':
         printf(" %d", (int)(next() % 2));
@@ -84,6 +178,15 @@ static void print_scalar(char kind) {
     case 'w':
         printf(" %u", (unsigned)(uint16_t)pick_int(i32, 15));
         break;
+    case 'y':
+        printf(" %u", (unsigned)(uint8_t)pick_int(i32, 15));
+        break;
+    case 'V':
+        printf(" %" PRIu64, unsigned_labels[next() % 7]);
+        break;
+    case 'v':
+        printf(" %" PRId64, signed_labels[next() % 6]);
+        break;
     case 'i':
         printf(" %" PRId32, (int32_t)pick_int(i32, 15));
         break;
@@ -91,17 +194,17 @@ static void print_scalar(char kind) {
         printf(" %" PRIu32, (uint32_t)pick_int(i32, 15));
         break;
     case 'l':
-        printf(" %" PRId64, pick_int(i64, 8));
+        printf(" %" PRId64, pick_int(i64, 10));
         break;
     case 'L':
     case 'z':
-        printf(" %" PRIu64, (uint64_t)pick_int(i64, 8));
+        printf(" %" PRIu64, (uint64_t)pick_int(i64, 10));
         break;
     case 'd': {
         uint64_t r = next() % 5;
         double value;
         if (r < 2)
-            value = reals[next() % 12];
+            value = reals[next() % 20];
         else if (r == 2)
             value = (double)small() / 4;
         else if (r == 3)
@@ -152,7 +255,12 @@ static void print_inputs(void) {
             printf("%s %s", specs[s].name,
                    specs[s].kinds[0] ? specs[s].kinds : "-");
             for (const char *k = specs[s].kinds; *k; k++) {
-                if (strchr("ABIEU", *k)) {
+                if (*k == 'G') {
+                    size_t len = next() % 6 * 60;
+                    printf(" %zu", len);
+                    for (size_t i = 0; i < len; i++)
+                        printf(" %zu", i % 10);
+                } else if (strchr("ABIEU", *k)) {
                     size_t len = next() % 5;
                     printf(" %zu", len);
                     for (size_t i = 0; i < len; i++)
@@ -549,6 +657,60 @@ static void evaluate(char *line) {
         free(ss);
     } else if (NAME("sign_end")) {
         printf("%" PRId32, sign_end(read_int()));
+    } else if (NAME("enumerator")) {
+        printf("%" PRId64, enumerator(read_int()));
+    } else if (NAME("plain_enum")) {
+        printf("%" PRIu32, plain_enum(read_uint()));
+    } else if (NAME("unsigned_labels")) {
+        printf("%" PRId32, unsigned_labels(read_uint()));
+    } else if (NAME("signed_labels")) {
+        printf("%" PRId32, signed_labels(read_int()));
+    } else if (NAME("narrow_labels")) {
+        printf("%" PRId32, narrow_labels(read_int()));
+    } else if (NAME("decide")) {
+        printf("%d", (int)decide(read_int()));
+    } else if (NAME("named")) {
+        int32_t a = read_int(), b = read_int();
+        bool c = read_int();
+        printf("%" PRId32, named(a, b, c));
+    } else if (NAME("named_out")) {
+        int32_t out = 0;
+        lf_status status = named_out(read_int(), &out);
+        print_status(status, out);
+    } else if (NAME("named_out_or")) {
+        printf("%" PRId32, named_out_or(read_int()));
+    } else if (NAME("wide_length")) {
+        size_t n = read_uint();
+        int32_t *xs = malloc(n * sizeof(*xs));
+        for (size_t i = 0; i < n; i++)
+            xs[i] = read_int();
+        printf("%zu", wide_length(xs, n));
+        free(xs);
+    } else if (NAME("smaller")) {
+        double x = from_bits(read_uint()), y = from_bits(read_uint());
+        print_double(smaller(x, y));
+    } else if (NAME("double_bits")) {
+        double x = from_bits(read_uint()), y = from_bits(read_uint());
+        printf("%" PRIu64, double_bits(x, y));
+    } else if (NAME("d2small")) {
+        printf("%" PRId32, d2small(from_bits(read_uint())));
+    } else if (NAME("d2u")) {
+        printf("%" PRIu64, d2u(from_bits(read_uint())));
+    } else if (NAME("round_trip")) {
+        printf("%" PRId64, round_trip(read_int()));
+    } else if (NAME("quotient")) {
+        double x = from_bits(read_uint()), y = from_bits(read_uint());
+        print_double(quotient(x, y));
+    } else if (NAME("mixed_update")) {
+        uint8_t a = read_uint();
+        printf("%u", (unsigned)mixed_update(a, from_bits(read_uint())));
+    } else if (NAME("words")) {
+        uint16_t a = read_uint(), b = read_uint();
+        printf("%" PRId32, words(a, b));
+    } else if (NAME("mixed_sign")) {
+        int32_t a = read_int();
+        uint32_t b = read_uint();
+        printf("%d", (int)mixed_sign(a, b, read_int()));
     } else if (NAME("lits")) {
         print_double(lits());
     } else {

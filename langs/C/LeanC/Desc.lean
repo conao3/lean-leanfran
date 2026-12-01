@@ -244,6 +244,16 @@ private def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × I
       | _ => false
   let (op, target, lit) := if isNumericView a || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
   let some c ← literalInt? lit | return none
+  let c := match (← inferType lit).constName? with
+    | some ``UInt8 => c.emod (2 ^ 8)
+    | some ``UInt16 => c.emod (2 ^ 16)
+    | some ``UInt32 => c.emod (2 ^ 32)
+    | some ``UInt64 => c.emod (2 ^ 64)
+    | some ``Int8 => c.bmod (2 ^ 8)
+    | some ``Int16 => c.bmod (2 ^ 16)
+    | some ``Int32 => c.bmod (2 ^ 32)
+    | some ``Int64 => c.bmod (2 ^ 64)
+    | _ => c
   if let some k := lenKind target then
     return some <| match op with
       | "lt" => (s!"max{k}", c - 1)
