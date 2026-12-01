@@ -77,6 +77,8 @@ name = "cargo-leanfran"
 version = "0.15.0"
 dependencies = [
  "leanfran-build",
+ "proc-macro2",
+ "quote",
  "serde_json",
  "sha2",
  "syn",

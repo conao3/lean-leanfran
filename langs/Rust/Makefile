@@ -51,7 +51,8 @@ wasm: leanfran
 check: format-check lint wasm test test-generate check-samples check-cli
 
 # The translation and the proofs with Charon, Aeneas and Mathlib, whose Lake packages (7.9 GB) the
-# projects of tests/verify and samples/ share (packages-dir of leanfran.toml). `check` leaves it out.
+# projects of tests/ and samples/ share (packages-dir of leanfran.toml). `check` leaves it out.
 check-verify: leanfran
 	tests/verify/test.sh
+	tests/embed/late.sh
 	$(MAKE) -C samples verify
