@@ -14,570 +14,6 @@ use rt::Obj;
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_items_apply(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: u8 = 0;
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: u8 = 0;
-    let mut x_12: Obj = rt::lean_box(0);
-    let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
-    let mut x_17: Obj = rt::lean_box(0);
-    let mut x_18: Obj = rt::lean_box(0);
-    let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: Obj = rt::lean_box(0);
-    let mut x_22: u8 = 0;
-    let mut x_23: Obj = rt::lean_box(0);
-    let mut x_24: u8 = 0;
-    let mut x_26: Obj = rt::lean_box(0);
-    let mut x_27: u8 = 0;
-    let mut x_28: Obj = rt::lean_box(0);
-    let mut x_30: Obj = rt::lean_box(0);
-    let mut x_31: Obj = rt::lean_box(0);
-    let mut x_32: u8 = 0;
-    let mut x_33: Obj = rt::lean_box(0);
-    let mut x_34: Obj = rt::lean_box(0);
-    let mut x_35: Obj = rt::lean_box(0);
-    let mut x_36: u8 = 0;
-    let mut x_38: Obj = rt::lean_box(0);
-    let mut x_39: u8 = 0;
-    let mut x_40: Obj = rt::lean_box(0);
-    let mut x_42: Obj = rt::lean_box(0);
-    let mut x_43: Obj = rt::lean_box(0);
-    let mut x_44: u8 = 0;
-    let mut x_45: Obj = rt::lean_box(0);
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
-                0 => {
-                    x_3 = rt::lean_ctor_get(x_2, 0);
-                    x_4 = rt::lean_ctor_get(x_2, 1);
-                    x_5 = rt::lean_ctor_get(x_1, 0);
-                    x_6 =
-                        rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
-                    x_7 = rt::lean_ctor_get(x_1, 1);
-                    x_8 = rt::lean_nat_dec_eq(x_3, x_5);
-                    match x_8 as u32 {
-                        0 => {
-                            return x_1;
-                        }
-                        1 => {
-                            rt::lean_inc(x_7);
-                            rt::lean_inc(x_5);
-                            x_16 = (!rt::lean_is_exclusive(x_1)) as u8;
-                            match x_16 as u32 {
-                                0 => {
-                                    x_17 = rt::lean_ctor_get(x_1, 1);
-                                    rt::lean_dec(x_17);
-                                    x_18 = rt::lean_ctor_get(x_1, 0);
-                                    rt::lean_dec(x_18);
-                                    {
-                                        let t_0 = x_1;
-                                        let t_1 = x_16;
-                                        x_10 = t_0;
-                                        x_11 = t_1;
-                                    }
-                                    __blk = 1;
-                                    continue 'body;
-                                }
-                                1 => {
-                                    rt::lean_dec(x_1);
-                                    {
-                                        let t_0 = rt::lean_box(0);
-                                        let t_1 = x_16;
-                                        x_10 = t_0;
-                                        x_11 = t_1;
-                                    }
-                                    __blk = 1;
-                                    continue 'body;
-                                }
-                                _ => rt::lean_internal_panic_unreachable(),
-                            }
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
-                }
-                1 => {
-                    x_19 = rt::lean_ctor_get(x_2, 0);
-                    x_20 = rt::lean_ctor_get(x_2, 1);
-                    x_21 = rt::lean_ctor_get(x_1, 0);
-                    x_22 =
-                        rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
-                    x_23 = rt::lean_ctor_get(x_1, 1);
-                    x_24 = rt::lean_nat_dec_eq(x_19, x_21);
-                    match x_24 as u32 {
-                        0 => {
-                            return x_1;
-                        }
-                        1 => {
-                            rt::lean_inc(x_23);
-                            rt::lean_inc(x_21);
-                            x_32 = (!rt::lean_is_exclusive(x_1)) as u8;
-                            match x_32 as u32 {
-                                0 => {
-                                    x_33 = rt::lean_ctor_get(x_1, 1);
-                                    rt::lean_dec(x_33);
-                                    x_34 = rt::lean_ctor_get(x_1, 0);
-                                    rt::lean_dec(x_34);
-                                    {
-                                        let t_0 = x_1;
-                                        let t_1 = x_32;
-                                        x_26 = t_0;
-                                        x_27 = t_1;
-                                    }
-                                    __blk = 3;
-                                    continue 'body;
-                                }
-                                1 => {
-                                    rt::lean_dec(x_1);
-                                    {
-                                        let t_0 = rt::lean_box(0);
-                                        let t_1 = x_32;
-                                        x_26 = t_0;
-                                        x_27 = t_1;
-                                    }
-                                    __blk = 3;
-                                    continue 'body;
-                                }
-                                _ => rt::lean_internal_panic_unreachable(),
-                            }
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
-                }
-                2 => {
-                    x_35 = rt::lean_ctor_get(x_1, 0);
-                    x_36 =
-                        rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
-                    x_44 = (!rt::lean_is_exclusive(x_1)) as u8;
-                    match x_44 as u32 {
-                        0 => {
-                            x_45 = rt::lean_ctor_get(x_1, 1);
-                            rt::lean_dec(x_45);
-                            {
-                                let t_0 = x_1;
-                                let t_1 = x_44;
-                                x_38 = t_0;
-                                x_39 = t_1;
-                            }
-                            __blk = 5;
-                            continue 'body;
-                        }
-                        1 => {
-                            rt::lean_inc(x_35);
-                            rt::lean_dec(x_1);
-                            {
-                                let t_0 = rt::lean_box(0);
-                                let t_1 = x_44;
-                                x_38 = t_0;
-                                x_39 = t_1;
-                            }
-                            __blk = 5;
-                            continue 'body;
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            1 => {
-                x_12 = l_Aeneas_Std_core_num_U32_saturating__add(x_7, x_4);
-                rt::lean_dec(x_7);
-                match x_11 as u32 {
-                    0 => {
-                        rt::lean_ctor_set(x_10, 1, x_12);
-                        {
-                            let t_0 = x_10;
-                            x_14 = t_0;
-                        }
-                        __blk = 2;
-                        continue 'body;
-                    }
-                    1 => {
-                        x_15 =
-                            rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
-                        rt::lean_ctor_set(x_15, 0, x_5);
-                        rt::lean_ctor_set(x_15, 1, x_12);
-                        rt::lean_ctor_set_uint8(
-                            x_15,
-                            2 * core::mem::size_of::<usize>() as u32 + 0,
-                            x_6,
-                        );
-                        {
-                            let t_0 = x_15;
-                            x_14 = t_0;
-                        }
-                        __blk = 2;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            2 => {
-                return x_14;
-            }
-            3 => {
-                x_28 = l_Aeneas_Std_core_num_U32_saturating__sub(x_23, x_20);
-                rt::lean_dec(x_23);
-                match x_27 as u32 {
-                    0 => {
-                        rt::lean_ctor_set(x_26, 1, x_28);
-                        {
-                            let t_0 = x_26;
-                            x_30 = t_0;
-                        }
-                        __blk = 4;
-                        continue 'body;
-                    }
-                    1 => {
-                        x_31 =
-                            rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
-                        rt::lean_ctor_set(x_31, 0, x_21);
-                        rt::lean_ctor_set(x_31, 1, x_28);
-                        rt::lean_ctor_set_uint8(
-                            x_31,
-                            2 * core::mem::size_of::<usize>() as u32 + 0,
-                            x_22,
-                        );
-                        {
-                            let t_0 = x_31;
-                            x_30 = t_0;
-                        }
-                        __blk = 4;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            4 => {
-                return x_30;
-            }
-            5 => {
-                x_40 = rt::lean_unsigned_to_nat(0u32);
-                match x_39 as u32 {
-                    0 => {
-                        rt::lean_ctor_set(x_38, 1, x_40);
-                        {
-                            let t_0 = x_38;
-                            x_42 = t_0;
-                        }
-                        __blk = 6;
-                        continue 'body;
-                    }
-                    1 => {
-                        x_43 =
-                            rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
-                        rt::lean_ctor_set(x_43, 0, x_35);
-                        rt::lean_ctor_set(x_43, 1, x_40);
-                        rt::lean_ctor_set_uint8(
-                            x_43,
-                            2 * core::mem::size_of::<usize>() as u32 + 0,
-                            x_36,
-                        );
-                        {
-                            let t_0 = x_43;
-                            x_42 = t_0;
-                        }
-                        __blk = 6;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            6 => {
-                return x_42;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_core_num_U32_saturating__add(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: u8 = 0;
-    let mut x_4: Obj = rt::lean_box(0);
-    x_3 = 3u8;
-    x_4 = l_Aeneas_Std_UScalar_saturating__add(x_3, x_1, x_2);
-    return x_4;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_UScalar_saturating__add(
-    mut x_1: u8,
-    mut x_2: Obj,
-    mut x_3: Obj,
-) -> Obj {
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    x_4 = l_Aeneas_Std_UScalarTy_numBits(x_1);
-    x_5 = l_Aeneas_Std_definition_00___x40_Aeneas_Std_Scalar_Core_610360971____hygCtx___hyg_2_(x_1);
-    x_6 = rt::lean_nat_add(x_2, x_3);
-    x_7 = rt::lean_nat_dec_le(x_5, x_6);
-    match x_7 as u32 {
-        0 => {
-            rt::lean_dec(x_5);
-            x_8 = l_BitVec_ofNat(x_4, x_6);
-            rt::lean_dec(x_6);
-            rt::lean_dec(x_4);
-            return x_8;
-        }
-        1 => {
-            rt::lean_dec(x_6);
-            x_9 = l_BitVec_ofNat(x_4, x_5);
-            rt::lean_dec(x_5);
-            rt::lean_dec(x_4);
-            return x_9;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_UScalarTy_numBits(mut x_1: u8) -> Obj {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: Obj = rt::lean_box(0);
-    match x_1 as u32 {
-        0 => {
-            x_2 = l_System_Platform_numBits();
-            return x_2;
-        }
-        1 => {
-            x_3 = rt::lean_unsigned_to_nat(8u32);
-            return x_3;
-        }
-        2 => {
-            x_4 = rt::lean_unsigned_to_nat(16u32);
-            return x_4;
-        }
-        3 => {
-            x_5 = rt::lean_unsigned_to_nat(32u32);
-            return x_5;
-        }
-        4 => {
-            x_6 = rt::lean_unsigned_to_nat(64u32);
-            return x_6;
-        }
-        5 => {
-            x_7 = rt::lean_unsigned_to_nat(128u32);
-            return x_7;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    clippy::all
-)]
-unsafe fn l_System_Platform_numBits_init() -> Obj {
-    let mut x_1: Obj = rt::lean_box(0);
-    x_1 = l_System_Platform_numBits___closed__0();
-    return x_1;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_System_Platform_numBits() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_System_Platform_numBits_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    clippy::all
-)]
-unsafe fn l_System_Platform_numBits___closed__0_init() -> Obj {
-    let mut x_1: Obj = rt::lean_box(0);
-    let mut x_2: Obj = rt::lean_box(0);
-    x_1 = rt::lean_box(0);
-    x_2 = rt::lean_system_platform_nbits(x_1);
-    return x_2;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_System_Platform_numBits___closed__0() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_System_Platform_numBits___closed__0_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_definition_00___x40_Aeneas_Std_Scalar_Core_610360971____hygCtx___hyg_2_(
-    mut x_1: u8,
-) -> Obj {
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    x_2 = rt::lean_unsigned_to_nat(2u32);
-    x_3 = l_Aeneas_Std_UScalarTy_numBits(x_1);
-    x_4 = rt::lean_nat_pow(x_2, x_3);
-    rt::lean_dec(x_3);
-    x_5 = rt::lean_unsigned_to_nat(1u32);
-    x_6 = rt::lean_nat_sub(x_4, x_5);
-    rt::lean_dec(x_4);
-    return x_6;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_BitVec_ofNat(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    x_3 = rt::lean_unsigned_to_nat(2u32);
-    x_4 = rt::lean_nat_pow(x_3, x_1);
-    x_5 = rt::lean_nat_mod(x_2, x_4);
-    rt::lean_dec(x_4);
-    return x_5;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_core_num_U32_saturating__sub(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut x_3: u8 = 0;
-    let mut x_4: Obj = rt::lean_box(0);
-    x_3 = 3u8;
-    x_4 = l_Aeneas_Std_UScalar_saturating__sub(x_3, x_1, x_2);
-    return x_4;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Aeneas_Std_UScalar_saturating__sub(
-    mut x_1: u8,
-    mut x_2: Obj,
-    mut x_3: Obj,
-) -> Obj {
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    x_4 = l_Aeneas_Std_UScalarTy_numBits(x_1);
-    x_5 = rt::lean_unsigned_to_nat(0u32);
-    x_6 = rt::lean_nat_sub(x_2, x_3);
-    x_7 = rt::lean_nat_dec_le(x_5, x_6);
-    match x_7 as u32 {
-        0 => {
-            rt::lean_dec(x_6);
-            x_8 = l_BitVec_ofNat(x_4, x_5);
-            rt::lean_dec(x_4);
-            return x_8;
-        }
-        1 => {
-            x_9 = l_BitVec_ofNat(x_4, x_6);
-            rt::lean_dec(x_6);
-            rt::lean_dec(x_4);
-            return x_9;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
 pub(crate) unsafe fn l_items_same__id(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
     let mut x_4: u8 = 0;
     x_4 = l_items_same__id___redArg(x_1, x_3);
@@ -1497,6 +933,570 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_ITree_vis___redArg(
     return x_4;
 }
 
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_core_num_U32_saturating__add(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    x_3 = 3u8;
+    x_4 = l_Aeneas_Std_UScalar_saturating__add(x_3, x_1, x_2);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_UScalar_saturating__add(
+    mut x_1: u8,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> Obj {
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    x_4 = l_Aeneas_Std_UScalarTy_numBits(x_1);
+    x_5 = l_Aeneas_Std_definition_00___x40_Aeneas_Std_Scalar_Core_610360971____hygCtx___hyg_2_(x_1);
+    x_6 = rt::lean_nat_add(x_2, x_3);
+    x_7 = rt::lean_nat_dec_le(x_5, x_6);
+    match x_7 as u32 {
+        0 => {
+            rt::lean_dec(x_5);
+            x_8 = l_BitVec_ofNat(x_4, x_6);
+            rt::lean_dec(x_6);
+            rt::lean_dec(x_4);
+            return x_8;
+        }
+        1 => {
+            rt::lean_dec(x_6);
+            x_9 = l_BitVec_ofNat(x_4, x_5);
+            rt::lean_dec(x_5);
+            rt::lean_dec(x_4);
+            return x_9;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_UScalarTy_numBits(mut x_1: u8) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    match x_1 as u32 {
+        0 => {
+            x_2 = l_System_Platform_numBits();
+            return x_2;
+        }
+        1 => {
+            x_3 = rt::lean_unsigned_to_nat(8u32);
+            return x_3;
+        }
+        2 => {
+            x_4 = rt::lean_unsigned_to_nat(16u32);
+            return x_4;
+        }
+        3 => {
+            x_5 = rt::lean_unsigned_to_nat(32u32);
+            return x_5;
+        }
+        4 => {
+            x_6 = rt::lean_unsigned_to_nat(64u32);
+            return x_6;
+        }
+        5 => {
+            x_7 = rt::lean_unsigned_to_nat(128u32);
+            return x_7;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_System_Platform_numBits_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = l_System_Platform_numBits___closed__0();
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_System_Platform_numBits() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_System_Platform_numBits_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_System_Platform_numBits___closed__0_init() -> Obj {
+    let mut x_1: Obj = rt::lean_box(0);
+    let mut x_2: Obj = rt::lean_box(0);
+    x_1 = rt::lean_box(0);
+    x_2 = rt::lean_system_platform_nbits(x_1);
+    return x_2;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_System_Platform_numBits___closed__0() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_System_Platform_numBits___closed__0_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_definition_00___x40_Aeneas_Std_Scalar_Core_610360971____hygCtx___hyg_2_(
+    mut x_1: u8,
+) -> Obj {
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    x_2 = rt::lean_unsigned_to_nat(2u32);
+    x_3 = l_Aeneas_Std_UScalarTy_numBits(x_1);
+    x_4 = rt::lean_nat_pow(x_2, x_3);
+    rt::lean_dec(x_3);
+    x_5 = rt::lean_unsigned_to_nat(1u32);
+    x_6 = rt::lean_nat_sub(x_4, x_5);
+    rt::lean_dec(x_4);
+    return x_6;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_BitVec_ofNat(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    x_3 = rt::lean_unsigned_to_nat(2u32);
+    x_4 = rt::lean_nat_pow(x_3, x_1);
+    x_5 = rt::lean_nat_mod(x_2, x_4);
+    rt::lean_dec(x_4);
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_core_num_U32_saturating__sub(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    x_3 = 3u8;
+    x_4 = l_Aeneas_Std_UScalar_saturating__sub(x_3, x_1, x_2);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Aeneas_Std_UScalar_saturating__sub(
+    mut x_1: u8,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> Obj {
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    x_4 = l_Aeneas_Std_UScalarTy_numBits(x_1);
+    x_5 = rt::lean_unsigned_to_nat(0u32);
+    x_6 = rt::lean_nat_sub(x_2, x_3);
+    x_7 = rt::lean_nat_dec_le(x_5, x_6);
+    match x_7 as u32 {
+        0 => {
+            rt::lean_dec(x_6);
+            x_8 = l_BitVec_ofNat(x_4, x_5);
+            rt::lean_dec(x_4);
+            return x_8;
+        }
+        1 => {
+            x_9 = l_BitVec_ofNat(x_4, x_6);
+            rt::lean_dec(x_6);
+            rt::lean_dec(x_4);
+            return x_9;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_items_apply___leanfran__spec(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: u8 = 0;
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: Obj = rt::lean_box(0);
+    let mut x_22: u8 = 0;
+    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_24: u8 = 0;
+    let mut x_26: Obj = rt::lean_box(0);
+    let mut x_27: u8 = 0;
+    let mut x_28: Obj = rt::lean_box(0);
+    let mut x_30: Obj = rt::lean_box(0);
+    let mut x_31: Obj = rt::lean_box(0);
+    let mut x_32: u8 = 0;
+    let mut x_33: Obj = rt::lean_box(0);
+    let mut x_34: Obj = rt::lean_box(0);
+    let mut x_35: Obj = rt::lean_box(0);
+    let mut x_36: u8 = 0;
+    let mut x_38: Obj = rt::lean_box(0);
+    let mut x_39: u8 = 0;
+    let mut x_40: Obj = rt::lean_box(0);
+    let mut x_42: Obj = rt::lean_box(0);
+    let mut x_43: Obj = rt::lean_box(0);
+    let mut x_44: u8 = 0;
+    let mut x_45: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_2) {
+                0 => {
+                    x_3 = rt::lean_ctor_get(x_2, 0);
+                    x_4 = rt::lean_ctor_get(x_2, 1);
+                    x_5 = rt::lean_ctor_get(x_1, 0);
+                    x_6 =
+                        rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
+                    x_7 = rt::lean_ctor_get(x_1, 1);
+                    x_8 = rt::lean_nat_dec_eq(x_3, x_5);
+                    match x_8 as u32 {
+                        0 => {
+                            return x_1;
+                        }
+                        1 => {
+                            rt::lean_inc(x_7);
+                            rt::lean_inc(x_5);
+                            x_16 = (!rt::lean_is_exclusive(x_1)) as u8;
+                            match x_16 as u32 {
+                                0 => {
+                                    x_17 = rt::lean_ctor_get(x_1, 1);
+                                    rt::lean_dec(x_17);
+                                    x_18 = rt::lean_ctor_get(x_1, 0);
+                                    rt::lean_dec(x_18);
+                                    {
+                                        let t_0 = x_1;
+                                        let t_1 = x_16;
+                                        x_10 = t_0;
+                                        x_11 = t_1;
+                                    }
+                                    __blk = 1;
+                                    continue 'body;
+                                }
+                                1 => {
+                                    rt::lean_dec(x_1);
+                                    {
+                                        let t_0 = rt::lean_box(0);
+                                        let t_1 = x_16;
+                                        x_10 = t_0;
+                                        x_11 = t_1;
+                                    }
+                                    __blk = 1;
+                                    continue 'body;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            }
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                1 => {
+                    x_19 = rt::lean_ctor_get(x_2, 0);
+                    x_20 = rt::lean_ctor_get(x_2, 1);
+                    x_21 = rt::lean_ctor_get(x_1, 0);
+                    x_22 =
+                        rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
+                    x_23 = rt::lean_ctor_get(x_1, 1);
+                    x_24 = rt::lean_nat_dec_eq(x_19, x_21);
+                    match x_24 as u32 {
+                        0 => {
+                            return x_1;
+                        }
+                        1 => {
+                            rt::lean_inc(x_23);
+                            rt::lean_inc(x_21);
+                            x_32 = (!rt::lean_is_exclusive(x_1)) as u8;
+                            match x_32 as u32 {
+                                0 => {
+                                    x_33 = rt::lean_ctor_get(x_1, 1);
+                                    rt::lean_dec(x_33);
+                                    x_34 = rt::lean_ctor_get(x_1, 0);
+                                    rt::lean_dec(x_34);
+                                    {
+                                        let t_0 = x_1;
+                                        let t_1 = x_32;
+                                        x_26 = t_0;
+                                        x_27 = t_1;
+                                    }
+                                    __blk = 3;
+                                    continue 'body;
+                                }
+                                1 => {
+                                    rt::lean_dec(x_1);
+                                    {
+                                        let t_0 = rt::lean_box(0);
+                                        let t_1 = x_32;
+                                        x_26 = t_0;
+                                        x_27 = t_1;
+                                    }
+                                    __blk = 3;
+                                    continue 'body;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            }
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                2 => {
+                    x_35 = rt::lean_ctor_get(x_1, 0);
+                    x_36 =
+                        rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
+                    x_44 = (!rt::lean_is_exclusive(x_1)) as u8;
+                    match x_44 as u32 {
+                        0 => {
+                            x_45 = rt::lean_ctor_get(x_1, 1);
+                            rt::lean_dec(x_45);
+                            {
+                                let t_0 = x_1;
+                                let t_1 = x_44;
+                                x_38 = t_0;
+                                x_39 = t_1;
+                            }
+                            __blk = 5;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_35);
+                            rt::lean_dec(x_1);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_44;
+                                x_38 = t_0;
+                                x_39 = t_1;
+                            }
+                            __blk = 5;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_12 = l_Aeneas_Std_core_num_U32_saturating__add(x_7, x_4);
+                rt::lean_dec(x_7);
+                match x_11 as u32 {
+                    0 => {
+                        rt::lean_ctor_set(x_10, 1, x_12);
+                        {
+                            let t_0 = x_10;
+                            x_14 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_15 =
+                            rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                        rt::lean_ctor_set(x_15, 0, x_5);
+                        rt::lean_ctor_set(x_15, 1, x_12);
+                        rt::lean_ctor_set_uint8(
+                            x_15,
+                            2 * core::mem::size_of::<usize>() as u32 + 0,
+                            x_6,
+                        );
+                        {
+                            let t_0 = x_15;
+                            x_14 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                return x_14;
+            }
+            3 => {
+                x_28 = l_Aeneas_Std_core_num_U32_saturating__sub(x_23, x_20);
+                rt::lean_dec(x_23);
+                match x_27 as u32 {
+                    0 => {
+                        rt::lean_ctor_set(x_26, 1, x_28);
+                        {
+                            let t_0 = x_26;
+                            x_30 = t_0;
+                        }
+                        __blk = 4;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_31 =
+                            rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                        rt::lean_ctor_set(x_31, 0, x_21);
+                        rt::lean_ctor_set(x_31, 1, x_28);
+                        rt::lean_ctor_set_uint8(
+                            x_31,
+                            2 * core::mem::size_of::<usize>() as u32 + 0,
+                            x_22,
+                        );
+                        {
+                            let t_0 = x_31;
+                            x_30 = t_0;
+                        }
+                        __blk = 4;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            4 => {
+                return x_30;
+            }
+            5 => {
+                x_40 = rt::lean_unsigned_to_nat(0u32);
+                match x_39 as u32 {
+                    0 => {
+                        rt::lean_ctor_set(x_38, 1, x_40);
+                        {
+                            let t_0 = x_38;
+                            x_42 = t_0;
+                        }
+                        __blk = 6;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_43 =
+                            rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                        rt::lean_ctor_set(x_43, 0, x_35);
+                        rt::lean_ctor_set(x_43, 1, x_40);
+                        rt::lean_ctor_set_uint8(
+                            x_43,
+                            2 * core::mem::size_of::<usize>() as u32 + 0,
+                            x_36,
+                        );
+                        {
+                            let t_0 = x_43;
+                            x_42 = t_0;
+                        }
+                        __blk = 6;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            6 => {
+                return x_42;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
 #[allow(dead_code, non_snake_case, clippy::all)]
 unsafe fn __lr_result_ok(v: Obj) -> Obj {
     {
@@ -1528,8 +1528,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_items_apply(mut x_1: Obj, mut x_2: Obj) -> 
     let i: crate::item::Item = <crate::item::Item as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
     let e: crate::item::Event = <crate::item::Event as rt::Model>::from_model(x_2);
-    rt::lean_dec(x_2);
-    let __v = {
+    let __v: crate::item::Item = {
         let __v = crate::item::apply(i, &e);
         __v
     };
@@ -1570,7 +1569,7 @@ pub mod __leanfran_spec {
         unsafe {
             let __a0: Obj = rt::Model::to_model(i);
             let __a1: Obj = rt::Model::to_model(e);
-            let __r: Obj = l_items_apply(__a0, __a1);
+            let __r: Obj = l_items_apply___leanfran__spec(__a0, __a1);
             rt::lean_dec(__a1);
             let __v = <crate::item::Item as rt::Model>::from_model(__r);
             rt::lean_dec(__r);

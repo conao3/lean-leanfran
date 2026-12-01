@@ -18,7 +18,7 @@
           "name": "verified_rust::spec::bits",
           "source": "src/spec.rs",
           "hash": "43950209626f1147475d323deb597ee149740ee057753962649e5e2ecb410d08",
-          "support": "3d55400a2791029e0c4aec1453c023a6510bce412ac8e5b061d1a6ee7d62a59c",
+          "support": "376ed6479a5659f910d14c4fa1c474dce45eb1101c9e6997528c57224aa4622a",
           "files": [".leanfran/rust/cache/43950209626f1147475d323deb597ee149740ee057753962649e5e2ecb410d08.rs"]
         },
         {

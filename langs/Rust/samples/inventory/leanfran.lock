@@ -45,7 +45,7 @@
               "label": "refines",
               "spec": "items.apply",
               "module": "LeanRustGen.Embed.inventory.hcdda342bf128cef0.items",
-              "extern": "rs:crate::item::apply(_,&)"
+              "extern": "rs:crate::item::apply(_,&) in inventory"
             }
           ],
           "data": {

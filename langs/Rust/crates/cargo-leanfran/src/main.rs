@@ -15,6 +15,7 @@ mod lean;
 mod project;
 mod scan;
 mod translate;
+mod types;
 
 use cli::{Request, USAGE_ERROR};
 use leanfran_build::Error;

@@ -71,6 +71,10 @@ expect_status "$d" "arith::halve [halved]" missing
 expect_status "$d" "arith::succ [pos]" mismatch
 expect_status "$d" "effects::guarded [same]" axioms
 expect_status "$d" "counter::Counter::reset [refines]" proved
+expect_status "$d" "counter::Counter::take [refines]" proved
+for f in halved_exactly is_empty kept limit sum_to; do
+  expect_status "$d" "replaced::$f [refines]" proved
+done
 run 1 "$d" status --require proved
 rm -rf "$d/.leanfran" "$d/leanfran.lock" "$d/leanfran.manifest.json"
 run 0 "$d" check
@@ -179,6 +183,48 @@ sed -i "s|#\[leanfran::model(instances = \[u32, i64\], ensures|#[leanfran::model
 rejects "a type the spec is not instantiated for" "the trait bound \`u8: spec::generic_specs::__leanfran_inst::MaxGe\` is not satisfied"
 echo "verify-test: rustc rejects a wrong spec path and a spec of other argument types"
 
+# The coercions of Lean prove functions whose types are not those of the spec: no spec is replaced.
+d=$(copy coerced)
+sed -i 's|^    def double |    @[noinline] def is_zero (x : Nat) : Bool := x == 0\n\n    @[noinline] def is_some (x : Option (Option Std.U32)) : Bool := x.isSome\n\n&|' "$d/src/spec.rs"
+cat >>"$d/src/arith.rs" <<'RS'
+
+#[leanfran::model(refines = specs::is_zero)]
+pub fn is_zero(x: u32) -> bool {
+    x == 0
+}
+
+#[leanfran::model(refines = specs::is_some)]
+pub fn is_some(x: Option<u32>) -> bool {
+    match x {
+        Some(_) => true,
+        None => false,
+    }
+}
+RS
+cat >>"$d/lean/Proofs/Arith.lean" <<'LEAN'
+
+theorem leanfran_verify_test.arith.is_zero.proof.refines :
+    leanfran_verify_test.arith.is_zero.obligation.refines := by
+  intro x
+  unfold leanfran_verify_test.arith.is_zero specs.is_zero
+  rw [ok.injEq, Bool.eq_iff_iff]
+  simp [UScalar.eq_equiv]
+
+theorem leanfran_verify_test.arith.is_some.proof.refines :
+    leanfran_verify_test.arith.is_some.obligation.refines := by
+  intro x
+  cases x <;> rfl
+LEAN
+run 0 "$d" check
+expect_status "$d" "arith::is_zero [refines]" proved
+expect_status "$d" "arith::is_some [refines]" proved
+expect_status "$d" "arith::bigger [refines]" proved
+if grep -rqE 'LeanRustCsimp_specs_is__(zero|some)' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
+grep -rq 'LeanRustCsimp_specs_bigger' "$d/.leanfran/rust/cache" || fail "no function replaces its spec"
+if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a spec of other types compiles"; fi
+grep -q 'mismatched types' "$work/err" || fail "a spec of other types: $(cat "$work/err")"
+echo "verify-test: a function whose types are not those of its spec does not replace the spec"
+
 # The tests of a wrong function or model: wrong <name> <test> <function> <label>
 wrong() {
   if (cd "$d" && cargo test -q --lib >"$work/out" 2>"$work/err"); then fail "the test of $1 passes"; fi
@@ -190,6 +236,12 @@ sed -i 's|        b$|        a|' "$d/src/arith.rs"
 wrong "a wrong implementation" arith::__leanfran_bigger::check arith::bigger refines
 matches out '^  input: a=[0-9]+, b=[0-9]+$'
 matches out '^  expected: [0-9]+, got: [0-9]+$'
+d=$(copy wrong-recursive)
+sed -i 's|^        0$|        1|' "$d/src/replaced.rs"
+wrong "a function that is off its recursive spec by one" replaced::__leanfran_sum_to::check replaced::sum_to refines
+d=$(copy wrong-late)
+sed -i 's|^    sum(n)$|    sum(n) + u64::from(n > 100)|' "$d/src/replaced.rs"
+wrong "a function that is wrong above 100" replaced::__leanfran_sum_to::check replaced::sum_to refines
 echo "verify-test: the test of a refines catches a wrong implementation"
 
 d=$(copy wrong-model)
@@ -332,3 +384,23 @@ if grep -rq LeanRustCsimp "$d/13-refines/.leanfran/rust/cache"; then fail "sync 
 run 0 "$d" check --require proved
 diff -r "$root/samples/steps/13-refines/.leanfran/rust/cache" "$d/13-refines/.leanfran/rust/cache" || fail "check after an edit of a proof"
 echo "verify-test: two crates in one root, with one workspace and one lockfile"
+# A block of another crate that calls the spec keeps the Lean definition: the function is not in its crate.
+module=$(grep -o 'LeanRustGen\.Embed\.step_13_refines\.h[0-9a-f]*\.calendar' "$d/leanfran.lock" | head -n 1)
+[[ -n $module ]] || fail "the module of calendar"
+sed -i 's|    def leap|    @[noinline] def leap|' "$d/13-refines/src/"*.rs
+printf 'pub mod leaps;\n' >>"$d/10-ensures/src/lib.rs"
+cat >"$d/10-ensures/src/leaps.rs" <<RS
+leanfran::lean! {
+    #[lean(imports = ["$module"])]
+    pub mod years;
+    r#"
+    def leap (y : Aeneas.Std.U32) : Bool := calendar.leap y
+    "#
+}
+RS
+run 0 "$d" check --require proved
+code=$(grep -l 'mod __leanfran_spec' "$d/10-ensures/.leanfran/rust/cache/"*.rs | xargs grep -l 'pub fn leap')
+grep -q 'l_calendar_leap(' $code || fail "the block of the other crate does not call the spec"
+if grep -q LeanRustCsimp $code; then fail "the block of the other crate calls the function of this one"; fi
+(cd "$d" && cargo build -q --workspace 2>"$work/err") || fail "cargo build: $(cat "$work/err")"
+echo "verify-test: the function of a crate replaces the spec in the blocks of the crate"

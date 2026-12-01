@@ -1,4 +1,5 @@
 import Lean
+import Leanfran.Csimp
 import Leanfran.Names
 import LeanRust.RuntimeExterns
 
@@ -13,6 +14,7 @@ the same places. `goto` is replaced by a state machine over the join points. -/
 
 open Lean Lean.IR
 open Leanfran (csimpTarget)
+open Leanfran.Csimp (calls reaches specDecls specName substDecl)
 
 namespace LeanRust
 
@@ -114,7 +116,8 @@ def closureMaxArgs : Nat := 16
 /-- A boxed function with more than `closureMaxArgs` parameters takes them as an array
     `*mut Obj`, as in the C backend (`lean_apply_m` calls it that way). -/
 def takesArgArray (d : Decl) : Bool :=
-  (d.params.filter (!·.ty.isVoid)).size > closureMaxArgs && Lean.Compiler.LCNF.isBoxedName d.name
+  let name := if d.name == specName d.name.getPrefix then d.name.getPrefix else d.name
+  (d.params.filter (!·.ty.isVoid)).size > closureMaxArgs && Lean.Compiler.LCNF.isBoxedName name
 
 def varType (x : VarId) : EmitM IRType := do
   return (← read).varTypes.getD x.idx .object
@@ -381,6 +384,12 @@ partial def bodySelfTail (f : Name) (b : FnBody) : Bool :=
   | .ret _ | .jmp .. | .unreachable => false
   | b => bodySelfTail f b.body
 
+/-- The function of the constant `f`: the value of `_init`, evaluated once on first use and marked persistent. -/
+def constantFn (f : Name) (ty : IRType) : String :=
+  let cell := if isObjType ty then "Obj" else rsType ty
+  let mark := if isObjType ty then "rt::lean_mark_persistent(v); " else ""
+  s!"#[allow(dead_code, non_snake_case, clippy::all)]\npub(crate) unsafe fn {fnName f}() -> {rsType ty} \{\n  thread_local! \{ static CELL: core::cell::OnceCell<{cell}> = const \{ core::cell::OnceCell::new() }; }\n  if let Some(v) = CELL.with(|c| c.get().copied()) \{ return v; }\n  let v = {fnName f}_init();\n  {mark}CELL.with(|c| *c.get_or_init(|| v))\n}\n"
+
 def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.HashMap String Name) (d : Decl) : Except String String := do
   let .fdecl f ps ty body _ := d | return ""
   let jps := joinPoints body {}
@@ -403,9 +412,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
     return s
   let mut out := ""
   if ps.isEmpty then
-    -- constants: evaluated once on first use and marked persistent
     let inner ← run body
-    let cell := if isObjType ty then "Obj" else rsType ty
     out := out ++ s!"#[allow(dead_code, non_snake_case, unused_mut, unused_assignments, unused_variables, unreachable_code, clippy::all)]\nunsafe fn {fnName f}_init() -> {rsType ty} \{\n"
     for (i, t) in vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
       out := out ++ s!"let mut x_{i}: {rsType t} = {defaultValue t};\n"
@@ -415,9 +422,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
       out := out ++ "_ => rt::lean_internal_panic_unreachable(),\n} }\n"
     else out := out ++ inner
     out := out ++ "}\n"
-    let mark := if isObjType ty then "rt::lean_mark_persistent(v); " else ""
-    out := out ++ s!"#[allow(dead_code, non_snake_case, clippy::all)]\npub(crate) unsafe fn {fnName f}() -> {rsType ty} \{\n  thread_local! \{ static CELL: core::cell::OnceCell<{cell}> = const \{ core::cell::OnceCell::new() }; }\n  if let Some(v) = CELL.with(|c| c.get().copied()) \{ return v; }\n  let v = {fnName f}_init();\n  {mark}CELL.with(|c| *c.get_or_init(|| v))\n}\n"
-    return out
+    return out ++ constantFn f ty
   out := out ++ fnHeader d f ps ty
   for (i, t) in vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     out := out ++ s!"let mut x_{i}: {rsType t} = {defaultValue t};\n"
@@ -432,19 +437,9 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
 
 /-! ## Collection -/
 
-partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
-  match b with
-  | .vdecl _ _ e k =>
-    let acc := match e with
-      | .fap c _ | .pap c _ => acc.push c
-      | _ => acc
-    bodyCallees k acc
-  | .jdecl _ _ v k => bodyCallees k (bodyCallees v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => bodyCallees a.body acc) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyCallees b.body acc
-
-def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name) : Except String (Array Decl) := do
+/-- The declarations that `roots` reach after the replacement of the calls by `subst`. -/
+def collect (env : Environment) (exports : Std.HashMap String Name) (subst : Std.HashMap Name Name) (roots : Array Name) :
+    Except String (Array Decl) := do
   let mut seen : Std.HashSet Name := {}
   let mut out : Array Decl := #[]
   let mut stack := roots.reverse
@@ -453,13 +448,13 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
     stack := stack.pop
     if seen.contains n then continue
     seen := seen.insert n
-    let some d := findEnvDecl env n | throw s!"no IR for {n} (is it noncomputable?)"
+    let some d := (findEnvDecl env n).map (substDecl subst) | throw s!"no IR for {n} (is it noncomputable?)"
     out := out.push d
     if let .extern f .. := d then
       if let some t := (externSymbol env f).bind (exports[·]?) then
         unless seen.contains t do stack := stack.push t
     if let .fdecl _ _ _ b _ := d then
-      for c in (bodyCallees b #[]).reverse do
+      for c in (calls b).reverse do
         unless seen.contains c do stack := stack.push c
   return out
 
@@ -478,16 +473,36 @@ structure Output where
   items : String
   externs : Array String
   decls : Array Decl
+  /-- The definitions that have a copy under `specName`, which keeps the Lean bodies. -/
+  specs : Std.HashSet Name := {}
 
-def generateInternal (env : Environment) (roots : Array Name) : Except String Output := do
-  let targets := roots.map (csimpTarget env)
+/-- The definition that runs in place of the public function `root`: a Rust function only if it is in `subst`. -/
+def replacement (env : Environment) (subst : Std.HashMap Name Name) (root : Name) : Name :=
+  let target := subst.getD root (csimpTarget env root)
+  if (Leanfran.Csimp.target? env "rs" target).isSome && !subst.contains root then root else target
+
+/-- The functions that `roots` need. The calls of the keys of `subst` are calls of their values,
+    Rust functions (`rs:` externs) that take and return what the definitions in their place do. -/
+def generateInternal (env : Environment) (subst : Std.HashMap Name Name) (roots : Array Name) : Except String Output := do
+  let targets := roots.map (replacement env subst)
   let exports := exportedFns env
-  let decls ← collect env exports (roots ++ targets)
+  let back : Std.HashMap Name Name := subst.fold (fun m n target => m.insert target n) {}
+  let original ← if subst.isEmpty then pure #[] else collect env exports back roots
+  let specs := reaches original subst
+  let replaced ← collect env exports subst (roots.filter (!subst.contains ·) ++ targets)
+  let known : Std.HashSet Name := .ofArray (replaced.map (·.name))
+  let bridges := replaced.map fun
+    | d@(.extern f _ _ data) => match (back[f]?).bind (findEnvDecl env) with
+      | some s => .extern f s.params s.resultType data
+      | none => d
+    | d => d
+  let decls := bridges ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
+    specDecls original specs
   let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
   let externs ← externsOf env exports decls
   let mut items := ""
   for d in decls do
     items := items ++ (← emitDecl env declMap exports d) ++ "\n"
-  return { items, externs, decls }
+  return { items, externs, decls, specs }
 
 end LeanRust
