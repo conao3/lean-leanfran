@@ -868,7 +868,7 @@ def emitRustExtern (types : Std.HashMap String TypeDef) (name : Name) (ps : Arra
   let body := match sig.result with
     | .result inner =>
       s!"match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(move || {call})) \{\n        Ok(__v) => __lr_result_ok({toObj inner "__v"}),\n        Err(_) => __lr_result_fail_panic(),\n    }"
-    | d => s!"let __v = {call};\n    {toIR types d ty "__v"}"
+    | d => s!"let __v: {d.rustType} = {call};\n    {toIR types d ty "__v"}"
   let stmtStr := String.join (stmts.toList.map (s!"    " ++ · ++ "\n"))
   let allow := "#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]\n"
   if ps.isEmpty then

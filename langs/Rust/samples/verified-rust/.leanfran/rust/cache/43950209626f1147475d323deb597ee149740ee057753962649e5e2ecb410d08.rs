@@ -1186,7 +1186,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_bits_popcount(mut x_1: Obj) -> Obj {
     let x: u64 = <u64 as rt::Model>::from_model(x_1);
-    let __v = {
+    let __v: u32 = {
         let __v = crate::bits::popcount_fast(x);
         __v
     };
@@ -1197,7 +1197,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_bits_popcount(mut x_1: Obj) -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_bits_max(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let a: u32 = <u32 as rt::Model>::from_model(x_1);
     let b: u32 = <u32 as rt::Model>::from_model(x_2);
-    let __v = {
+    let __v: u32 = {
         let __v = crate::bits::max_u32(a, b);
         __v
     };

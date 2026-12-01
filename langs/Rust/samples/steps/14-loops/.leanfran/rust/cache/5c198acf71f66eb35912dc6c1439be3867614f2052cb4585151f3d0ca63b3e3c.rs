@@ -930,7 +930,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_sums_sum__to(mut x_1: Obj) -> Obj {
     let n: u32 = <u32 as rt::Model>::from_model(x_1);
-    let __v = {
+    let __v: u64 = {
         let __v = crate::sum_to(n);
         __v
     };

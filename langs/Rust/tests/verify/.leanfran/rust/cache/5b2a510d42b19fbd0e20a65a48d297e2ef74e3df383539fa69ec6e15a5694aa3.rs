@@ -1267,7 +1267,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_generic__specs_larger_inst__U32(
 ) -> Obj {
     let a: u32 = <u32 as rt::Model>::from_model(x_1);
     let b: u32 = <u32 as rt::Model>::from_model(x_2);
-    let __v = {
+    let __v: u32 = {
         let __v = crate::generic::larger::<u32>(a, b);
         __v
     };

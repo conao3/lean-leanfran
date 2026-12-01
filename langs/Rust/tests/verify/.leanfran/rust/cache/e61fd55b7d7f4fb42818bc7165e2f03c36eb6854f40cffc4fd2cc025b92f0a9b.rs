@@ -965,7 +965,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_pairs_swapped(mut x_1: Obj) -> Obj {
     let p: crate::generic::Pair<u32> = <crate::generic::Pair<u32> as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
-    let __v = {
+    let __v: crate::generic::Pair<u32> = {
         let __v = crate::generic::Pair::<u32>::swap(&p);
         __v
     };

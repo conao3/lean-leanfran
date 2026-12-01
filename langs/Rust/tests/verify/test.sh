@@ -183,6 +183,48 @@ sed -i "s|#\[leanfran::model(instances = \[u32, i64\], ensures|#[leanfran::model
 rejects "a type the spec is not instantiated for" "the trait bound \`u8: spec::generic_specs::__leanfran_inst::MaxGe\` is not satisfied"
 echo "verify-test: rustc rejects a wrong spec path and a spec of other argument types"
 
+# The coercions of Lean prove functions whose types are not those of the spec: no spec is replaced.
+d=$(copy coerced)
+sed -i 's|^    def double |    @[noinline] def is_zero (x : Nat) : Bool := x == 0\n\n    @[noinline] def is_some (x : Option (Option Std.U32)) : Bool := x.isSome\n\n&|' "$d/src/spec.rs"
+cat >>"$d/src/arith.rs" <<'RS'
+
+#[leanfran::model(refines = specs::is_zero)]
+pub fn is_zero(x: u32) -> bool {
+    x == 0
+}
+
+#[leanfran::model(refines = specs::is_some)]
+pub fn is_some(x: Option<u32>) -> bool {
+    match x {
+        Some(_) => true,
+        None => false,
+    }
+}
+RS
+cat >>"$d/lean/Proofs/Arith.lean" <<'LEAN'
+
+theorem leanfran_verify_test.arith.is_zero.proof.refines :
+    leanfran_verify_test.arith.is_zero.obligation.refines := by
+  intro x
+  unfold leanfran_verify_test.arith.is_zero specs.is_zero
+  rw [ok.injEq, Bool.eq_iff_iff]
+  simp [UScalar.eq_equiv]
+
+theorem leanfran_verify_test.arith.is_some.proof.refines :
+    leanfran_verify_test.arith.is_some.obligation.refines := by
+  intro x
+  cases x <;> rfl
+LEAN
+run 0 "$d" check
+expect_status "$d" "arith::is_zero [refines]" proved
+expect_status "$d" "arith::is_some [refines]" proved
+expect_status "$d" "arith::bigger [refines]" proved
+if grep -rqE 'LeanRustCsimp_specs_is__(zero|some)' "$d/.leanfran/rust/cache"; then fail "a function of other types than its spec replaces the spec"; fi
+grep -rq 'LeanRustCsimp_specs_bigger' "$d/.leanfran/rust/cache" || fail "no function replaces its spec"
+if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a spec of other types compiles"; fi
+grep -q 'mismatched types' "$work/err" || fail "a spec of other types: $(cat "$work/err")"
+echo "verify-test: a function whose types are not those of its spec does not replace the spec"
+
 # The tests of a wrong function or model: wrong <name> <test> <function> <label>
 wrong() {
   if (cd "$d" && cargo test -q --lib >"$work/out" 2>"$work/err"); then fail "the test of $1 passes"; fi

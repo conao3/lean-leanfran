@@ -1299,7 +1299,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_counters_reset(mut x_1: Obj) -> Obj {
     let mut c: crate::counter::Counter = <crate::counter::Counter as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
-    let __v = {
+    let __v: crate::counter::Counter = {
         crate::counter::Counter::reset(&mut c);
         c
     };
@@ -1310,7 +1310,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_counters_reset(mut x_1: Obj) -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_counters_taken(mut x_1: Obj) -> Obj {
     let mut c: crate::counter::Counter = <crate::counter::Counter as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
-    let __v = {
+    let __v: (u32, crate::counter::Counter) = {
         let __v = crate::counter::Counter::take(&mut c);
         (__v, c)
     };

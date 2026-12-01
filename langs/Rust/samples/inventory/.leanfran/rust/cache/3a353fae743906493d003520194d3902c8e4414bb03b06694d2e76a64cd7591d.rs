@@ -1528,7 +1528,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_items_apply(mut x_1: Obj, mut x_2: Obj) -> 
     let i: crate::item::Item = <crate::item::Item as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
     let e: crate::item::Event = <crate::item::Event as rt::Model>::from_model(x_2);
-    let __v = {
+    let __v: crate::item::Item = {
         let __v = crate::item::apply(i, &e);
         __v
     };

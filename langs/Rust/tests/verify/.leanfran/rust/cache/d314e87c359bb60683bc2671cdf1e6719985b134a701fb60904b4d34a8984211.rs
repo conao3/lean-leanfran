@@ -2317,7 +2317,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_specs_bigger(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let a: u32 = <u32 as rt::Model>::from_model(x_1);
     let b: u32 = <u32 as rt::Model>::from_model(x_2);
-    let __v = {
+    let __v: u32 = {
         let __v = crate::arith::bigger(a, b);
         __v
     };
@@ -2327,7 +2327,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_specs_bigger(mut x_1: Obj, mut x_2: Obj) ->
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_specs_sum__to(mut x_1: Obj) -> Obj {
     let n: u32 = <u32 as rt::Model>::from_model(x_1);
-    let __v = {
+    let __v: u64 = {
         let __v = crate::replaced::sum_to(n);
         __v
     };
@@ -2338,7 +2338,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_specs_sum__to(mut x_1: Obj) -> Obj {
 pub(crate) unsafe fn l_LeanRustCsimp_specs_halved__exactly(mut x_1: Obj) -> Obj {
     let x: u32 = <u32 as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
-    let __v = {
+    let __v: ::core::result::Result<u32, u32> = {
         let __v = crate::replaced::halved_exactly(x);
         __v
     };
@@ -2347,7 +2347,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_specs_halved__exactly(mut x_1: Obj) -> Obj 
 
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 unsafe fn l_LeanRustCsimp_specs_limit_init() -> Obj {
-    let __v = {
+    let __v: u32 = {
         let __v = crate::replaced::limit();
         __v
     };
@@ -2367,7 +2367,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_specs_limit() -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_specs_kept(mut x_1: Obj) -> Obj {
     let v: Vec<u64> = rt::slice_from_model(x_1, |v0| <u64 as rt::Model>::from_model(v0));
-    let __v = {
+    let __v: Vec<u64> = {
         let __v = crate::replaced::kept(v);
         __v
     };
@@ -2377,7 +2377,7 @@ pub(crate) unsafe fn l_LeanRustCsimp_specs_kept(mut x_1: Obj) -> Obj {
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
 pub(crate) unsafe fn l_LeanRustCsimp_specs_is__empty(mut x_1: Obj) -> u8 {
     let v: Vec<u64> = rt::slice_from_model(x_1, |v0| <u64 as rt::Model>::from_model(v0));
-    let __v = {
+    let __v: bool = {
         let __v = crate::replaced::is_empty(&v);
         __v
     };
