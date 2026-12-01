@@ -36,12 +36,40 @@ def length (xs : List α) : Int := xs.length
 def strLength (s : String) : Int :=
   (s.toList.map fun c => if c.toNat ≥ 0x10000 then (2 : Int) else 1).sum
 
+def utf16 (s : String) : List Nat :=
+  s.toList.flatMap fun c =>
+    let n := c.toNat
+    if n < 0x10000 then [n] else [0xD800 + (n - 0x10000) / 0x400, 0xDC00 + (n - 0x10000) % 0x400]
+
+def strLt (s t : String) : Bool := decide (utf16 s < utf16 t)
+
+def strLe (s t : String) : Bool := !strLt t s
+
+def strGt (s t : String) : Bool := strLt t s
+
+def strGe (s t : String) : Bool := !strLt s t
+
 def startsWith (s t : String) : Bool := t.toList.isPrefixOf s.toList
 
 def endsWith (s t : String) : Bool := t.toList.isSuffixOf s.toList
 
 def includes (s t : String) : Bool :=
   (List.range (s.length + 1)).any fun i => t.toList.isPrefixOf (s.toList.drop i)
+
+theorem utf16_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x10000) : utf16 s = s.toList.map Char.toNat := by
+  have (cs : List Char) : (∀ c ∈ cs, c.toNat < 0x10000) →
+      (cs.flatMap fun c =>
+        let n := c.toNat
+        if n < 0x10000 then [n] else [0xD800 + (n - 0x10000) / 0x400, 0xDC00 + (n - 0x10000) % 0x400]) =
+        cs.map Char.toNat := by
+    induction cs with
+    | nil => simp
+    | cons c cs ih =>
+      intro h
+      simp only [List.flatMap_cons, List.map_cons, ite_eq_left (h c (by simp))]
+      rw [ih fun c hc => h c (by simp [hc])]
+      rfl
+  exact this s.toList h
 
 class Str (α : Type) where
   str : α → String

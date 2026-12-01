@@ -496,10 +496,21 @@ generated inputs in `test/leanfran/core_model_test.clj`.
 A theorem holds for the Clojure function where the function returns a value:
 calls that throw (`Long` overflow, division by zero, an index out of range)
 are outside what the models describe. The models take integers in the `Long`
-range to be `Long`s, and `clojure.string` case conversion and whitespace to be
-those of ASCII. `count` of a string is the number of its UTF-16 code units, as in Clojure
-(`Clj.count_string_of_lt` states that it is the number of characters when none is above U+FFFF). The other
-functions on strings take a character above U+FFFF as one element, where Clojure has two.
+range to be `Long`s.
+
+A Clojure string is a sequence of UTF-16 code units, in which a character above U+FFFF is two, and a Lean `String` is one
+of characters. `count` is the number of the code units (`Clj.count_string_of_lt` states that it is the number of
+characters when none is above U+FFFF), and `sort`, `sort-by`, `max-key` and `min-key` order strings by them
+(`Clj.utf16_of_lt`). A function has no model, so that `check` prints `unextracted`, when its result depends on the
+locale or on dynamic vars, or can hold a half of a character, which is no Lean `Char`:
+
+| Clojure | Why it has no model |
+| --- | --- |
+| `first`, `nth`, `seq`, `map`, `reduce`, `vec`, `sort` and the other sequence functions on a string, destructuring of a string, `subs`, `clojure.string/reverse` | code units |
+| `clojure.string/replace` with a match that is not a string literal or is empty, `clojure.string/split` on an empty regular expression | code units |
+| a string literal with a half of a character | no Lean `String` |
+| `clojure.string/upper-case`, `lower-case`, `capitalize` | the default locale (`"i"` is `"İ"` under `tr`) |
+| `str` of a collection | `*print-length*`, `*print-level*`, `*print-readably*` |
 
 ### Random tests
 

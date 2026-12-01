@@ -26,11 +26,7 @@ func (t *translation) value(node ast.Expr, typ types.Type) string {
 		case constant.Bool:
 			return tv.Value.String()
 		case constant.String:
-			s := constant.StringVal(tv.Value)
-			if !utf8.ValidString(s) {
-				t.reject(node, "invalid UTF-8 string constant")
-			}
-			return leanString(s)
+			return t.text(node, constant.StringVal(tv.Value))
 		case constant.Int:
 			return "(" + tv.Value.ExactString() + " : " + name + ")"
 		case constant.Float:
@@ -139,6 +135,13 @@ func (t *translation) value(node ast.Expr, typ types.Type) string {
 	}
 	t.reject(node, "unsupported Go expression %T", node)
 	return ""
+}
+
+func (t *translation) text(node ast.Node, s string) string {
+	if !utf8.ValidString(s) {
+		t.reject(node, "invalid UTF-8 string constant")
+	}
+	return leanString(s)
 }
 
 func leanString(s string) string {

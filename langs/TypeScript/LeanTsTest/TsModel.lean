@@ -22,6 +22,20 @@ def lengthInt (xs : List Int) : Int := Ts.length xs
 
 def strLength (s : String) : Int := Ts.strLength s
 
+def strLt (s t : String) : Bool := Ts.strLt s t
+
+def strLe (s t : String) : Bool := Ts.strLe s t
+
+def strGt (s t : String) : Bool := Ts.strGt s t
+
+def strGe (s t : String) : Bool := Ts.strGe s t
+
+def strEq (s t : String) : Bool := s == t
+
+def append (s t : String) : String := s ++ t
+
+def listIncludes (xs : List String) (s : String) : Bool := xs.contains s
+
 def startsWith (s t : String) : Bool := Ts.startsWith s t
 
 def endsWith (s t : String) : Bool := Ts.endsWith s t

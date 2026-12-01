@@ -21,7 +21,8 @@
                def fussy (x : Int) : Bool := if x > 5 then panic! \"big\" else true
                def total (xs : List Int) : Int := xs.foldl (· + ·) 0
                def ends (a : Int) (xs : List Int) : Int := a + xs.length
-               def same (s : String) : String := s"
+               def same (s : String) : String := s
+               def characters (s : String) : Nat := s.length"
               (structure Account [owner String balance Nat])
               (def credit [a Account n Nat] Account (with a {:balance (+ (.balance a) n)})))
 
@@ -124,6 +125,13 @@
   (if (< (count s) 4) s ""))
 
 
+(lt/defn units
+  {:refines characters}
+  [s String]
+  Nat
+  (count s))
+
+
 (lt/defn counted-up
   "The marks of the name."
   {:added "1.0"}
@@ -170,7 +178,20 @@
             "expected: {:owner \"\", :balance 101}, got: {:owner \"\", :balance 100}"]
            (failure #'capped)))
   (t/is (= ["leanfran.property-test/spoiled [refines]: mismatch (seed 1" "input: s=\"aaaa\"" "expected: \"aaaa\", got: \"\""]
-           (failure #'spoiled))))
+           (failure #'spoiled)))
+  (t/is (= ["leanfran.property-test/units [refines]: mismatch (seed 1" "input: s=\"😀\"" "expected: 1, got: 2"]
+           (failure #'units))))
+
+
+(t/deftest strings-are-of-characters-of-one-and-of-two-units
+  (let [strings (gen/sample (types/gen 'String) 200)
+        chars (gen/sample (types/gen 'Char) 200)]
+    (t/is (every? #(types/valid? 'String %) strings))
+    (t/is (every? #(types/valid? 'Char %) chars))
+    (t/is (some #(not= (count %) (.codePointCount ^String % 0 (count %))) strings))
+    (t/is (some #(< 0x7F (int %)) chars)))
+  (t/is (not (types/valid? 'String "\ud83d")))
+  (t/is (not (types/valid? 'Char (char 0xD83D)))))
 
 
 (t/deftest a-function-that-throws-fails
@@ -279,6 +300,8 @@
   (t/is (every? #(< Long/MIN_VALUE % 1) (types/smaller 'Int Long/MIN_VALUE)))
   (t/is (= [false] (types/smaller 'Bool true)))
   (t/is (= ["" "b" "a" "aa"] (distinct (types/smaller 'String "ab"))))
+  (t/is (= ["" "a"] (distinct (types/smaller 'String "😀"))))
+  (t/is (= ["" "a" "😀"] (distinct (types/smaller 'String "\ud801\udc00"))))
   (t/is (= [[] [2] [1] [0 2] [1 0] [1 1]] (types/smaller '(Array Nat) [1 2])))
   (t/is (every? list? (types/smaller '(List Nat) '(1 2))))
   (t/is (= [nil 0] (types/smaller '(Option Nat) 1)))

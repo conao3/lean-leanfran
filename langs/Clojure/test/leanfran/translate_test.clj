@@ -46,6 +46,54 @@
   (.length s))
 
 
+(lt/defn units-from
+  [s String]
+  String
+  (subs s 1))
+
+
+(lt/defn upper
+  [s String]
+  String
+  (str/upper-case s))
+
+
+(lt/defn lower-each
+  [xs (List String)]
+  (List String)
+  (map str/lower-case xs))
+
+
+(lt/defn without
+  [s String m String]
+  String
+  (str/replace s m ""))
+
+
+(lt/defn between-units
+  [s String]
+  String
+  (str/replace s "" "-"))
+
+
+(lt/defn split-units
+  [s String]
+  (Array String)
+  (str/split s #""))
+
+
+(lt/defn half
+  [s String]
+  Bool
+  (= s "\ud83d"))
+
+
+(lt/defn with-controls
+  [s String]
+  String
+  (str s "\u0000\r\n\u007f\"\\" \return))
+
+
 (lt/defn with-invented-names
   [xs (List Nat) n Nat]
   (List Nat)
@@ -78,7 +126,19 @@
 
 (t/deftest rejects-what-it-cannot-model
   (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"has no model in Clj|outside|cannot translate"
-          (render 'uses-interop))))
+          (render 'uses-interop)))
+  (doseq [[f message] {'units-from #"clojure.core/subs has no model in Clj: it takes UTF-16 code units"
+                       'upper #"clojure.string/upper-case has no model in Clj: it depends on the locale"
+                       'lower-each #"clojure.string/lower-case has no model in Clj: it depends on the locale"
+                       'without #"replace takes a string, a string literal that is not empty, and a string"
+                       'between-units #"replace takes a string, a string literal that is not empty, and a string"
+                       'split-units #"split takes a regular expression literal of plain characters"
+                       'half #"half of a character above U\+FFFF has no Lean value"}]
+    (t/is (thrown-with-msg? clojure.lang.ExceptionInfo message (render f)))))
+
+
+(t/deftest literals-are-escaped
+  (t/is (str/includes? (render 'with-controls) "\"\\x00\\r\\n\\x7f\\\"\\\\\")) ++ (Clj.str '\\r')")))
 
 
 (t/deftest models-have-the-same-names-in-every-process

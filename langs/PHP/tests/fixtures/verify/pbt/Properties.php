@@ -104,6 +104,12 @@ final class Properties
         return $x + 1;
     }
 
+    #[Model(spec: Calc::class, refines: 'basicBytes')]
+    public static function bytes(string $s): int
+    {
+        return strlen($s);
+    }
+
     /** @param list<int> $xs */
     #[Model(spec: Calc::class, refines: 'firstOf')]
     public static function emptyList(array $xs): int

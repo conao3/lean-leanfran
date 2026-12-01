@@ -96,13 +96,21 @@ func TestGoOperations(t *testing.T) {
 		check(int64(rng.Uint64()), int64(rng.Uint64()))
 	}
 
-	corpus := []string{"", "\x00", "a", "é", "aé\x00", "猫", "🙂"}
+	corpus := []string{
+		"", "\x00", "a", "ab", "\r\n", "\x7f", "\u0085", "é", "e\u0301", "\u0301", "aé\x00", "ß", "ẞ", "İ", "i\u0307",
+		"猫", "\u2028", "\uff61", "\ufffd", "\uffff", "𐐀", "🙂", "a🙂", "🙂a", "\U0010ffff",
+	}
 	for _, a := range corpus {
 		for _, b := range corpus {
 			got, err := models.Text(a, b)
 			if err != nil || got.Fst != a+b || got.Snd.Fst != int64(len(a)) ||
 				got.Snd.Snd.Fst != (a < b) || got.Snd.Snd.Snd != (a == b) {
 				t.Fatalf("text(%q, %q) = %v, %v", a, b, got, err)
+			}
+			order, err := models.Order(a, b)
+			if err != nil || order.Fst != (a <= b) || order.Snd.Fst != (a > b) ||
+				order.Snd.Snd.Fst != (a >= b) || order.Snd.Snd.Snd != (a != b) {
+				t.Fatalf("order(%q, %q) = %v, %v", a, b, order, err)
 			}
 			bounds, err := models.StringBounds(a, b)
 			if err != nil || bounds.Fst != min(a, b) || bounds.Snd != max(a, b) {

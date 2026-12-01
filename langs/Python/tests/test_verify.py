@@ -543,3 +543,83 @@ print(failure(broken))
 def test_ensures_labels(label, message):
     with pytest.raises(ValueError, match=re.escape(message)):
         model(ensures={label: bool})(lambda x: x)
+
+
+PROBES = ["", "ab", "ba", "aab", "aaab", "a\0", "\r\n", "e\u0301", "ss", "i\u0307", "a😀", "😀a"]
+PROBES += "abA\0\r\n\x7f\x85\xa0é\u0301ßẞİﬁ\u2028\u3000\ufeff\uff61\uffff😀𐐀\U0010ffff"
+
+
+def test_strings(tmp_path):
+    d = tmp_path / "strings"
+    shutil.copytree(ROOT / "tests/strings", d, ignore=shutil.ignore_patterns("_lean", "__pycache__", ".leanfran"))
+    r = run(["check", "--require", "proved"], d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert len(statuses(r.stdout)) == 12
+    code = f"""
+from leanfran.verify import check_module, strategy
+from text import ops
+check_module(ops, max_examples=1000)
+probes = {PROBES!a}
+for spec in ops.__dict__.values():
+    if not (m := getattr(spec, "__lean_model__", None)):
+        continue
+    lean = m.refines.__lean_spec__
+    if spec.__name__ in ("length", "literal"):
+        inputs = [(s,) for s in probes]
+    elif spec.__name__ == "member":
+        inputs = [(s, probes[k:]) for k, s in enumerate(probes)] + [(s, probes[k + 1 :]) for k, s in enumerate(probes)]
+    else:
+        inputs = [(s, t) for s in probes for t in probes] + [(s, t + u) for s in probes for t in probes for u in probes]
+    for args in inputs:
+        assert spec(*args) == lean(*args), (spec.__name__, args)
+"""
+    program(d, code)
+
+
+def test_strings_of_characters_above_the_basic_plane(tmp_path):
+    d = tmp_path / "strings"
+    shutil.copytree(ROOT / "tests/strings", d, ignore=shutil.ignore_patterns("_lean", "__pycache__", ".leanfran"))
+    ops = d / "text/ops.py"
+    ops.write_text(
+        ops.read_text()
+        + """
+
+@model(refines=spec.length)
+def units(s: str) -> int:
+    return len(s.encode("utf-16-le")) // 2
+
+
+@model(refines=spec.same)
+def half(s: str, t: str) -> bool:
+    return s == "\\ud83d"
+
+
+@model(refines=spec.length)
+def raises(s: str) -> int:
+    if s == "":
+        raise ValueError("\\udc00")
+    return len(s)
+"""
+    )
+    r = run(["check"], d)
+    assert r.returncode == 1
+    got = statuses(r.stdout)
+    for name in ("half", "raises"):
+        assert got[(f"text.ops:{name}", "refines")] == "unextracted"
+        assert f"error: unextracted text.ops:{name}: a str with a surrogate is not a Lean String" in r.stderr
+    assert got[("text.ops:literal", "refines")] == "proved"
+    shown = program(
+        d,
+        """
+from leanfran.verify import PropertyFailure, check_model
+from text import ops
+try:
+    check_model(ops.units)
+except PropertyFailure as e:
+    print(str(e))
+""",
+    )
+    assert re.fullmatch(
+        r"text\.ops:units \[refines\]: mismatch \(seed 1, run \d+\)\n  input: s='[^\0-\uffff]'\n  expected: 1, got: 2\n",
+        shown,
+    ), shown

@@ -372,7 +372,7 @@ func (t *translation) errorMessage(expr ast.Expr) string {
 					if key == "fmt.Errorf" {
 						message = fmt.Sprintf(message, []any{}...)
 					}
-					return leanString(message)
+					return t.text(c.Args[0], message)
 				}
 			}
 		}
