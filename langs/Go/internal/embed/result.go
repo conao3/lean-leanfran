@@ -125,8 +125,7 @@ type Input struct {
 	} `json:"config"`
 	Blocks map[string]struct {
 		Summary struct {
-			Types      []verify.NamedType `json:"types"`
-			Signatures map[string]string  `json:"signatures"`
+			Types []verify.NamedType `json:"types"`
 		} `json:"summary"`
 	} `json:"blocks"`
 }
@@ -497,8 +496,7 @@ func Translate(input Input, versions Versions) (*Translation, error) {
 		packages[pkg] = append(packages[pkg], d.Module())
 		host := hostID(model)
 		spec := moduleName(model.Spec) + "." + model.Refines()
-		if signature := input.Blocks[model.Spec].Summary.Signatures[spec]; d.Host != "" && sameTypes(signature, d.Host) &&
-			slices.Contains(jobs[model.Spec].Hosts, host) {
+		if d.Host != "" && slices.Contains(jobs[model.Spec].Hosts, host) {
 			f.Csimp = []Csimp{{Label: "refines", Spec: spec, Extern: "go:" + host + d.Host}}
 		}
 		result.Functions = append(result.Functions, f)

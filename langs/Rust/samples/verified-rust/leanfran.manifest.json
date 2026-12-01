@@ -17,15 +17,15 @@
         {
           "name": "verified_rust::spec::bits",
           "source": "src/spec.rs",
-          "hash": "43950209626f1147475d323deb597ee149740ee057753962649e5e2ecb410d08",
+          "hash": "35f3e41e8fa7c0022c510bdefd6bfcf9fb95f478dd94c362691913e215d446dd",
           "support": "376ed6479a5659f910d14c4fa1c474dce45eb1101c9e6997528c57224aa4622a",
-          "files": [".leanfran/rust/cache/43950209626f1147475d323deb597ee149740ee057753962649e5e2ecb410d08.rs"]
+          "files": [".leanfran/rust/cache/35f3e41e8fa7c0022c510bdefd6bfcf9fb95f478dd94c362691913e215d446dd.rs"]
         },
         {
           "name": "verified_rust::spec::sorting",
           "source": "src/spec.rs",
-          "hash": "2d7cad2918ceb12677b1e7fc2e571021302a83064825be727721029aa6df7f1b",
-          "files": [".leanfran/rust/cache/2d7cad2918ceb12677b1e7fc2e571021302a83064825be727721029aa6df7f1b.rs"]
+          "hash": "55f46158fd6fee182167aa7a7f99943d83594829f7b0c453ed933dd3ed05b420",
+          "files": [".leanfran/rust/cache/55f46158fd6fee182167aa7a7f99943d83594829f7b0c453ed933dd3ed05b420.rs"]
         }
       ],
       "files": []

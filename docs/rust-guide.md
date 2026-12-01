@@ -520,7 +520,9 @@ function. The generated `bits::max` then calls the Rust `max_u32`, and so does e
 `lean!` blocks of the crate that calls the spec, also from another block. Lean keeps its own code where it inlines a small spec into a caller
 (`@[noinline]` on the spec prevents it) or calls a variant of it. A panic of the Rust function
 reaches the caller. The next `sync` drops the replacement when `status` no longer
-prints `proved` for the `refines`, and a function that runs generated code whose spec is replaced, or whose Rust types are not those of the spec, replaces nothing. The tests keep comparing with the Lean
+prints `proved` for the `refines`, and a function that runs generated code whose spec is replaced replaces nothing. Neither does
+a function whose Lean types are not those of the spec, up to `abbrev`: Lean coerces the arguments and the result, and
+proves more than the types allow (a `u32` function for a spec of `Nat`). The tests keep comparing with the Lean
 spec: the public functions that run a replaced spec have a copy in `__leanfran_spec` that runs the Lean definitions only
 (`bits::__leanfran_spec::max`). Every model also has `M.rs`, an extern calling the Rust
 function from Lean (a panic is `fail panic`).

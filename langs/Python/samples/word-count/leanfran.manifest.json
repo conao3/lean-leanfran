@@ -10,7 +10,7 @@
         {
           "name": "wordcount.count:wc",
           "source": "wordcount/count.py",
-          "hash": "1a40018fa86a6eee0ca24c3c9b5ff0099812396adea209d0255a63ba1900fc79",
+          "hash": "bf433e3e810cbf5a8970df9466fdb14818dc3882833b373cb708ac2bd3fed35a",
           "files": ["wordcount/_lean/wordcount__count__wc.py"]
         }
       ],

@@ -196,5 +196,14 @@ int main(void) {
     printf("plusThree = %u, plusFive = %u, ", u32, v32);
     CALL(rich_ignores(2, 3, &u32, &error));
     printf("ignores = %u\n", u32);
+    size_t size;
+    CALL(rich_small(1, &u32, &error));
+    CALL(rich_spot_x(&p, &i32, &error));
+    CALL(rich_size_up(9, &size, &error));
+    printf("small = %u, spotX = %d, sizeUp = %zu, ", u32, i32, size);
+    CALL(rich_use_wrap_of(7, &u8, &error));
+    CALL(rich_use_hidden_up(1, &u32, &error));
+    CALL(rich_use_own_x(&p, &i32, &error));
+    printf("useWrapOf = %d, useHiddenUp = %u, useOwnX = %d\n", u8, u32, i32);
     return 0;
 }

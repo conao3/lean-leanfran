@@ -10,7 +10,7 @@
         {
           "name": "todo.model/model",
           "source": "src/todo/model.clj",
-          "hash": "aa24b6adf1fa445d12b89b59fcef90878111fee4f37a5267209dc866c449d879",
+          "hash": "2c5dae6cfacf9096d440b0dc6fbe21fa97ef3de9513d43dffb89309ce5305037",
           "files": ["src/todo/model/_lean/model.clj"]
         }
       ],

@@ -100,8 +100,8 @@ and the verification of TypeScript functions (10 to 14).
 - `output: { tagKey, option }` of a block replaces the `tag-key` and `option` of
   [`[embed.typescript]`](#configuration); a block and the blocks it uses must have the same settings.
 - A generated module registers its block when imported. `lean(...)` throws `LeanBlockStale` when no
-  registered module was generated from the same name, source, options, model JSON Schemas and
-  generator version: `leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'`.
+  registered module was generated from the same name, source, options and model JSON
+  Schemas: `leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'`.
   With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang typescript sync` instead, and
   the regenerated module is used from the next start. When the generated module of the block exists and its module does not
   import it, the error names the module to import. `lean(...)` does not read `leanfran.toml`: after a
@@ -462,8 +462,10 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
     longer prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/`
     or the compiler changed. Until then the generated code calls the edited function; `status` prints
     `stale` for the blocks that use the specification, and `checkModel` compares the function with the Lean body.
-  - A function that runs generated code whose specification is replaced, or that has both `number` and `bigint`
-    in a parameter, replaces nothing. Of several functions with one specification, the first by id replaces it.
+  - A function replaces its specification when its Lean types are those of the specification, up to `abbrev`; a
+    result `Int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types:
+    a function of `Nat` can prove a specification of `Int` and does not replace it. A function that runs generated
+    code whose specification is replaced, or that has both `number` and `bigint` in a parameter, replaces nothing. Of several functions with one specification, the first by id replaces it.
   - The lemmas are in `LeanTsCsimp/` of the workspace (`@[extern "ts:src/calc.ts#addOne(n)->n"]` and an `rfl`
     `@[csimp]` theorem for each specification).
 - The proofs hold for the translation of the function and assume that `number`

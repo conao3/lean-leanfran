@@ -18,6 +18,7 @@ test: build
 check-verify: build
 	uv run pytest -q tests/test_verify.py
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran python
+	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran python
 	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran python
 
 test-generate: build

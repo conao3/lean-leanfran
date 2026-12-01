@@ -10,7 +10,7 @@
         {
           "name": "src/count.ts:wc",
           "source": "src/count.ts",
-          "hash": "646cb7ab79875bf00fd4657f2a77eb7c7281718baf70301edf04d4e6423c8337",
+          "hash": "f39d1e0767db075f02d2c0fedcd3f8c8661246849de10da79a2f44f41d4ceb73",
           "files": ["src/_lean/count.ts", "src/_lean/count__wc.ts"]
         }
       ],

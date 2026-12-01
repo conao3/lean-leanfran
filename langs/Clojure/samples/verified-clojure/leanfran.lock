@@ -13,17 +13,17 @@
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "be288abd4dac1503a0107dbae3214b26b55b544f6fdb1c5b077b930223fabaa4"
+          "hash": "8ea5400d114e80bb49c79de3d39e270c25d2468ccdacb0ae9d5e7b037e95e4ef"
         },
         {
           "name": "verified.sort/spec",
           "source": "src/verified/sort.clj",
-          "hash": "877db9eb2ce0f74d5fc1aea3f4fc77be511757f901f5122a4c9bab0e7113e953"
+          "hash": "b7f7839bb4c46c4b751b5e92f3d6a752f80d1421e9073a77586c9a58839a4e1c"
         },
         {
           "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "14b6a6fb2129eb1487a4c11b68b79d7bd77a47262d66bcaa10987c9214611b2a"
+          "hash": "f9bf9cc4ef2f5f012922b7830adf83cf87f00b212587dd90b8dae38ffed8b309"
         }
       ],
       "theorems": [],
@@ -40,7 +40,7 @@
         {
           "id": "verified.sort/sort-ints",
           "source": "src/verified/sort.clj",
-          "hash": "0361caea2a787547d972ff0a140be99197118fc12a0a17f2c30db41368afda77",
+          "hash": "6851230fb446efe1e1f0ac8be510997099d0720cf67f25a7629f3a86006a910b",
           "model": "LeanCljModel.Verified.Sort.sortInts",
           "dependencies": ["verified.sort/insert-sorted"],
           "obligations": [
@@ -57,7 +57,7 @@
         {
           "id": "verified.sum/sum-to-fast",
           "source": "src/verified/sum.clj",
-          "hash": "43e73f94be311679d2fe1a233917844fd5ccb60e1f7720e11fba573f260ace4c",
+          "hash": "bb919ed81becf5f4564b4513ed837e209ed8cd0abeae76683f5b822f255fe6af",
           "model": "LeanCljModel.Verified.Sum.sumToFast",
           "dependencies": [],
           "obligations": [

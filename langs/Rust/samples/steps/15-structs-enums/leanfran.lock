@@ -13,7 +13,7 @@
         {
           "name": "step_15_structs_enums::spec::counter",
           "source": "src/lib.rs",
-          "hash": "eeb23b2d8900767fb53e731500d8af789fcdf2f2520b406ac0eafaee09b2b0c3"
+          "hash": "2cba5b3a5f1ea6947d97652a24615a4d487dc69746ada6e927f8b4c6f9deb78e"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "step_15_structs_enums::apply",
           "source": "src/lib.rs",
-          "hash": "sha256:942cba29a3249366bc4735c561092ee4130fb6a2a041f765226a2e18f13c3a10",
+          "hash": "sha256:2a05ab41bee21ed9cec686d2114eafd00e0c839b51460b688406f22d248690be",
           "model": "step_15_structs_enums.apply",
           "dependencies": [],
           "obligations": [
@@ -51,11 +51,11 @@
             ],
             "specs": [
               {
-                "hash": "sha256:647632b029c6761923aa54a0ec9da0bd468e8c9cf3f73d7c5e6f48895915a6cf",
+                "hash": "sha256:e5f26f2009847e7ca2a1196672b3e050b97a29a19fa43e90d7df48d66e50d4c4",
                 "label": "refines",
                 "spec": "counter.apply",
                 "spec_block": "step_15_structs_enums::spec::counter",
-                "spec_hash": "sha256:76c6551464667704de9dc91ace2189ae2888e83532736f371701822f2307deae"
+                "spec_hash": "sha256:f36e1036b0cbf75c5acb343153aeed1a62fa69c6929f5c42bcf10a215ddffcfb"
               }
             ]
           }

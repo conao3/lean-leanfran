@@ -13,7 +13,7 @@
         {
           "name": "search.core/spec",
           "source": "src/search/core.clj",
-          "hash": "600195122c9764aea8a8101dda24d8ae4329f8feb9fa44693dfa142bbe6be612"
+          "hash": "b32ea43e3b72cc04af42d56e7b3e0725f9870520e273f76a7f4e6034fa847a78"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "search.core/sorted-member?",
           "source": "src/search/core.clj",
-          "hash": "2879b14d6ce7cc826c92bea2d131a7c51a0f16069174d4a45c5a9973b86d3c42",
+          "hash": "b2729a411c9e1150b5ef463ed2cb54696681886bea87693e000c3a44d8bcac76",
           "model": "LeanCljModel.Search.Core.sortedMember?",
           "dependencies": [],
           "obligations": [

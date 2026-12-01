@@ -13,12 +13,12 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "e1f1ab0855de50c6affa2da831021ef30a745dfc7a72f944f31ee35da94090e7"
+          "hash": "abfbf0368cb331dffa13bc2d6cb2d51edaf71a2fb4f599ecc5126f99d0cd201f"
         },
         {
           "name": "step_16_opaque::spec::bar",
           "source": "src/lib.rs",
-          "hash": "f2c4eb478fd34ff46a024ec92e5c7ab8cea58029b9c0aff253cad2f04ff462ef"
+          "hash": "fd14c556fa47f8b28f7ddb8c9ee83c7e353d96b5d6ecc6f47950a3101fcee363"
         }
       ],
       "theorems": [],
@@ -26,7 +26,7 @@
         {
           "id": "step_16_opaque::bar_width",
           "source": "src/lib.rs",
-          "hash": "sha256:168649ff607bb9a4813b52f28aed2b0550e90ff19b2fab099fef00909ec7886c",
+          "hash": "sha256:73299f9ac337c0a56cdf35a0e8e51b8c7d3cf6654a208b1e6f6914b9301e0b1f",
           "model": "step_16_opaque.bar_width",
           "dependencies": [],
           "obligations": [
@@ -48,11 +48,11 @@
             ],
             "specs": [
               {
-                "hash": "sha256:df78eeaece948743f0f970bf74cc565cc24b9ce9547362e3a6475baeda5ab8b3",
+                "hash": "sha256:1f8500997afbf99f5d0ae9e22ded376c55db87f1f5fa9b6621c2063100540f9d",
                 "label": "fits",
                 "spec": "bar.fits",
                 "spec_block": "step_16_opaque::spec::bar",
-                "spec_hash": "sha256:5c4d78641cbbbaa71e3619f17f0122bbaec1ad6fab0385d15b58b4fbc3a522ed"
+                "spec_hash": "sha256:90098f280b5d8baf1255a9ce08e668104bd249541f66692fecfe0b44ec00a854"
               }
             ]
           }

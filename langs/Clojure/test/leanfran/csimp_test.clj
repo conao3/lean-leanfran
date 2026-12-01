@@ -187,7 +187,7 @@ theorem LeanCljModel.App." ns ".twofoldFast.proof.refines : LeanCljModel.App." n
       (t/is (zero? exit) err))
     (t/is (= [0 ""] ((juxt :exit #(str/replace (:out %) #"(?m)^.*: proved\n" "")) (leanfran dir "status"))))
     (t/testing "the functions whose obligation states all of their specs, on values that come back as they are"
-      (t/is (= #{"sumTo" "ten" "sameChar" "ends" "twofold"}
+      (t/is (= #{"sumTo" "ten" "sameChar" "ends" "twofold" "addSelf"}
                (set (map second (re-seq #"\"spec\": \"LeanCljEmbed\.App\.\w+\.Spec\.(\w+)\"" (slurp (io/file dir "leanfran.lock"))))))))
     (t/is (= lean (run dir (load-in 'app.spec))))
     (write! dir "src/app/impl.clj" (impl-source 1000))
@@ -202,7 +202,7 @@ theorem LeanCljModel.App." ns ".twofoldFast.proof.refines : LeanCljModel.App." n
       (doseq [order [['app.spec 'app.impl] ['app.impl 'app.spec] ['app.spec]]]
         (t/is (= clojure (run dir (apply load-in order) "-Sdeps" "{:paths [\"classes\"]}")))))
     (t/testing "values that the functions do not take, and the specs that are not replaced"
-      (t/is (= ["\\z (\\z \\z) \"😀\" (\"😀\" \\z) 1003 8 7 0 5 4 -4 {\"a\" 1}"]
+      (t/is (= ["\\z (\\z \\z) \"😀\" (\"😀\" \\z) 1003 8 7 0 5 1004 -4 {\"a\" 1}"]
                (run dir '(do (require '[app.spec :as spec])
                              (eval '(prn (spec/same-char \a) (spec/same-chars '(\a \b)) (spec/same-char "😀") (spec/same-chars '("😀" \b))
                                          (spec/ends 1 '(5 5)) (spec/shift 5 3) (spec/head-or '(7) 1) (spec/bump -1)

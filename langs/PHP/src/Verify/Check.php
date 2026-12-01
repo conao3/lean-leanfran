@@ -146,12 +146,6 @@ final class Check
         ) {
             return [];
         }
-        $trait = "{$model->block->name}\\Functions";
-        $method = trait_exists($trait) ? Wrappers::of($model->block, $trait)[$model->refines] ?? null : null;
-        $types = array_values(array_map($this->wrapped(...), $definition->parameters));
-        if ($method === null || !Wrappers::matches($method, $types, $this->wrapped($definition->result))) {
-            return [];
-        }
         $private = $model->node instanceof Stmt\ClassMethod && !$model->node->isPublic();
         if ($private && $model->class !== $model->block->name) {
             return [];
@@ -160,11 +154,9 @@ final class Check
             'label' => 'refines',
             'spec' => Translate::leanName("{$model->block->module}.$model->refines"),
             'extern' => sprintf(
-                'php:%s%s(%s)->%s',
+                'php:%s%s',
                 $private ? 'private ' : '',
                 $model->class === null ? $model->name : "$model->class::{$model->node->name}",
-                implode(', ', array_map($this->signature(...), $definition->parameters)),
-                $this->signature($definition->result),
             ),
         ]];
     }
@@ -189,30 +181,6 @@ final class Check
             [...$type->args, ...$this->objects->fields($type)],
             fn(Type $inner): bool => $this->convertible($inner, $seen),
         );
-    }
-
-    /** Renders a type as the PHPDoc of the generated PHP, where an integer is `int|\GMP`. */
-    private function wrapped(Type $type): string
-    {
-        return match ($type->kind) {
-            'int' => 'int|\GMP',
-            'option' => $this->wrapped($type->at(0)) . '|null',
-            'list' => 'list<' . $this->wrapped($type->at(0)) . '>',
-            'pair' => 'array{0: ' . $this->wrapped($type->at(0)) . ', 1: ' . $this->wrapped($type->at(1)) . '}',
-            default => $this->signature($type),
-        };
-    }
-
-    private function signature(Type $type): string
-    {
-        return match ($type->kind) {
-            'option' => '?' . $this->signature($type->at(0)),
-            'list' => 'list<' . $this->signature($type->at(0)) . '>',
-            'pair' => 'array{' . $this->signature($type->at(0)) . ', ' . $this->signature($type->at(1)) . '}',
-            'object', 'enum' => '\\'
-                . ($this->objects->publicDescriptor($type)->cls ?? $this->objects->phpClass($type)),
-            default => $type->kind,
-        };
     }
 
     private function module(string $key): string

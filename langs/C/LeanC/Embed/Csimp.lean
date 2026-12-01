@@ -12,62 +12,40 @@ replace their specs, the C functions between the two, and the calls in the C fil
 
 namespace LeanC.Embed.Csimp
 
-/-- The name of the Lean type of a C type, for the types that a C function of `LF_MODEL` can have. -/
-def typeName? (descs : Array Desc) : CType → Option String
-  | .named name => do
-    let desc ← descs.find? (·.name == name)
-    match desc.shape with
-    | .array =>
-      guard desc.externalType.isNone
-      let item ← match desc.item with
-        | .named item => do
-          let item ← descs.find? (·.name == item)
-          guard (item.shape != .array && item.shape != .subtype && item.params.isEmpty)
-          some (item.sourceName.toString (escape := false))
-        | .char | .unit => none
-        | ty => some ty.leanName
-      return s!"Array {item}"
-    | .record | .enum | .variant =>
-      guard desc.params.isEmpty
-      return desc.sourceName.toString (escape := false)
-    | _ => none
-  | .char | .unit => none
-  | ty => some ty.leanName
+/-- Whether the functions between the two convert the values of a C type in both directions. -/
+private def converts (descs : Array Desc) : CType → Bool
+  | .named name => match descs.find? (·.name == name) with
+    | none => false
+    | some desc => match desc.shape with
+      | .array => desc.externalType.isNone && match desc.item with
+        | .named item => descs.any fun item' =>
+          item'.name == item && item'.shape != .array && item'.shape != .subtype && item'.params.isEmpty
+        | .char | .unit => false
+        | _ => true
+      | .record | .enum | .variant => desc.params.isEmpty
+      | _ => false
+  | .char | .unit => false
+  | _ => true
 
-private def functionSummary (name : String) (args : Array String) (result : String) : Json :=
-  Json.mkObj [("name", toJson name), ("args", toJson args), ("result", toJson result)]
-
-/-- The types of the functions of a block whose specs a C function can replace, for `translate`. -/
+/-- The functions of a block whose specs a C function can replace, for `translate`. -/
 def summary (exports : Array Export) (descs : Array Desc) : Json :=
-  Json.mkObj [("functions", .arr <| exports.filterMap fun entry => do
-    guard (!entry.io && entry.exception.isNone && !entry.args.isEmpty)
-    return functionSummary (entry.name.toString (escape := false)) (← entry.args.mapM (typeName? descs))
-      (← typeName? descs entry.result))]
-
-private def leanType (boundary : String) : String :=
-  boundary.toName.toString (escape := false)
-
-private def argTypes (params : Array Param) : Array String :=
-  params.filterMap fun p =>
-    match p.kind with
-    | .value => some (leanType p.boundary)
-    | .array _ boundary _ => some s!"Array {leanType boundary}"
-    | _ => none
+  let replaceable := exports.filter fun entry => !entry.io && entry.exception.isNone && !entry.args.isEmpty &&
+    (entry.args.push entry.result).all (converts descs)
+  Json.mkObj [("functions", toJson (replaceable.map (·.name.toString (escape := false))))]
 
 def bridgeName (function : String) : String := s!"leanfran_bridge_{function}"
 
-/-- The spec that `m` replaces in the generated code: the function is visible to the linker, has no
-    `requires`, and has the argument and result types of the spec, so that the two take the same values. -/
+/-- The spec that `m` replaces in the generated code: the function is visible to the linker and has no
+    `requires`, and the values of the spec are C values. -/
 def replaced? (models : Array ModelFunction) (summaries : Array Json) (m : ModelFunction) :
     Option Leanfran.Embed.Csimp := do
   let check ← m.checks.find? (·.label == "refines")
   let signature ← m.signature
   guard (m.requires.isNone && m.error.isNone && m.external)
   guard ((models.filter fun other => other.external && other.name == m.name).size == 1)
-  let .value _ result := signature.result | none
-  let functions := summaries.flatMap fun summary =>
-    ((summary.getObjValAs? (Array Json) "functions").toOption).getD #[]
-  guard (functions.contains (functionSummary check.predicate (argTypes signature.params) (leanType result)))
+  let .value .. := signature.result | none
+  guard <| summaries.any fun summary =>
+    (summary.getObjValAs? (Array String) "functions").toOption.any (·.contains check.predicate)
   return {label := check.label, spec := check.predicate, extern := bridgeName m.name}
 
 /-- A spec that the modules `LeanCCsimp` replace: the symbol of its C function, with the types and the
