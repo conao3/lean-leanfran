@@ -42,6 +42,13 @@ a1 6 4
 5
 true'
 
+types='{2 [a]} <nil>
+{4 []} <nil>
+true true
+0.5 0.25
+a <nil>
+ab <nil>'
+
 snapshot() {
     rm -rf "$out/$1"
     mkdir "$out/$1"
@@ -50,11 +57,11 @@ snapshot() {
 
 "$cli" --lang go check --require proved
 test -z "$(gofmt -l .)"
-go vet ./cmd/... ./same ./spec ./host ./user
-for name in alone both same; do
+go vet ./cmd/... ./same ./spec ./host ./user ./types
+for name in alone both same types; do
     program "$name" 'after a check' <<< "${!name}"
 done
-go test -count=1 -skip '/(SameHost|ScaledHost)$' ./same ./spec ./host ./user
+go test -count=1 -skip '/(SameHost|ScaledHost)$' ./same ./spec ./host ./user ./types
 test -f host/leanfran_impl_gen.go
 test ! -e loop/impl/leanfran_impl_gen.go
 if grep -q LeanGoCsimp loop/*_gen.go; then fail 'the package of a block imports the one of a function that replaces a spec'; fi
@@ -87,6 +94,16 @@ sed -i 's/return n + 1, nil/return n, fmt.Errorf("not %d", n)/; s/^import .*/imp
 if go run ./cmd/same > "$out/program.txt" 2> "$out/program.err"; then exit 1; fi
 grep -Fq 'not 1' "$out/program.err"
 sed -i 's/fmt.Errorf("not %d", n)/nil/' same/same.go
+sed -i 's/Notes: a.Notes/Notes: []string{"b"}/; s/return ColorGreen()/return ColorRed()/; s/return x \/ 2/return x/; s/return s$/return "c"/' types/types.go
+program types 'with other functions' <<'OUT'
+{2 [b]} <nil>
+{4 [b]} <nil>
+false false
+1 1
+a <nil>
+ac <nil>
+OUT
+cp "$out/proved/types/types.go" types/types.go
 sed -i 's|return n < 10$|return n < 100|; s|^\t"fmt"$|\t_ "fmt"|' same/same.go
 sed -i 's/^\t\treturn a$/\t\treturn a + "!"/; s/return Point{X: p.Y, Y: p.X}/return Point{X: p.Y + 1, Y: p.X}/; s/return 7$/return 8/; s/return "go"/return "no"/' same/same.go
 sed -i 's/return x$/return x + 500/' same/same.go
@@ -111,7 +128,7 @@ cp "$out/proved/same/same.go" same/same.go
 sed -i '/loop\/impl"/d; /^func Direct/,/^}/d' loop/loop.go
 sed -i 's/, loop.Direct(1)//' cmd/both/main.go
 sed -i 's/_ "fixture.test\/replace\/host"/_ "fixture.test\/replace\/host"\n\t_ "fixture.test\/replace\/loop\/impl"/' cmd/both/main.go
-"$cli" --lang go sync
+"$cli" --lang go check --require proved
 test -f loop/impl/leanfran_impl_gen.go
 program both 'with a function of a package that the block does not import' <<'OUT'
 55 110 20 165
@@ -121,6 +138,9 @@ OUT
 cp "$out/proved/loop/loop.go" loop/loop.go
 cp "$out/proved/cmd/both/main.go" cmd/both/main.go
 "$cli" --lang go sync
+test ! -e loop/impl/leanfran_impl_gen.go
+go build ./...
+"$cli" --lang go check --require proved
 snapshot again
 diff -r "$out/proved" "$out/again"
 

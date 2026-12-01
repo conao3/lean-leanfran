@@ -440,7 +440,7 @@ func Diagnostic(root string, err error) string {
 }
 
 func Translate(input Input, versions Versions) (*Translation, error) {
-	p, _, models, err := load(input, versions)
+	p, blocks, models, err := load(input, versions)
 	if err != nil {
 		return nil, err
 	}
@@ -460,6 +460,13 @@ func Translate(input Input, versions Versions) (*Translation, error) {
 	ids := make(map[string]string)
 	for _, d := range defs {
 		ids[d.Module()] = functionID(d.Model)
+	}
+	jobs := make(map[string]*batchJob)
+	for _, b := range blocks {
+		jobs[b.pkg.path] = &batchJob{}
+	}
+	if err := p.replacements(blocks, models, jobs); err != nil {
+		return nil, err
 	}
 	result := &Translation{Format: 1, Modules: []ModelModule{}, Aggregates: []ModelModule{}, Functions: []TranslatedFunction{}}
 	packages := make(map[string][]string)
@@ -487,10 +494,9 @@ func Translate(input Input, versions Versions) (*Translation, error) {
 		})
 		pkg := verify.ModelModule(model.Package)
 		packages[pkg] = append(packages[pkg], d.Module())
-		if d.Host != "" && p.replacesSpec(model) {
+		if host := hostID(model); d.Host != "" && slices.Contains(jobs[model.Spec].Hosts, host) {
 			f.Csimp = []Csimp{{
-				Label: "refines", Spec: moduleName(model.Spec) + "." + model.Refines(),
-				Extern: "go:" + model.Package + "#" + model.Decl.Name.Name + d.Host,
+				Label: "refines", Spec: moduleName(model.Spec) + "." + model.Refines(), Extern: "go:" + host + d.Host,
 			}}
 		}
 		result.Functions = append(result.Functions, f)

@@ -71,6 +71,7 @@ def labels (name : String) : String := label name ++ label name'
 #   namespace: the Lean namespace of the block spec
 #   expected <0|1000>: the lines of the program, with the functions a constant off their specs
 names='firstOr norm succ sumTo'
+namespace=''
 others() { :; }
 expected() {
     printf 'sumTo %d %d %d\nfirstOr %d %d\nnorm %d %d\nsucc %d %d\n' \

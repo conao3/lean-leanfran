@@ -20,6 +20,10 @@ func (p *project) replacesSpec(m *verify.Function) bool {
 		name != "_" && name != "init" && (name != "main" || p.packages[m.Package].name != "main") && p.everyTarget(m)
 }
 
+func hostID(m *verify.Function) string {
+	return m.Package + "#" + m.Decl.Name.Name
+}
+
 // everyTarget reports whether the file of the function is a part of every build of its package.
 func (p *project) everyTarget(m *verify.Function) bool {
 	path := m.Files.PositionFor(m.Decl.Pos(), false).Filename
@@ -169,7 +173,7 @@ func (p *project) replacements(blocks []*block, models []*verify.Function, jobs 
 			registered[pair] = ok
 		}
 		if ok {
-			hosts[m.Spec] = append(hosts[m.Spec], m.Package+"#"+m.Decl.Name.Name)
+			hosts[m.Spec] = append(hosts[m.Spec], hostID(m))
 		}
 	}
 	for path, deps := range used {
