@@ -9,6 +9,7 @@ open Lean Lake System
 namespace LeanC.Embed
 
 private def supportHeader := include_str "../../support/leanfran.h"
+private def checkSupport := include_str "../../support/leanfran-check.sh"
 private def supportSource := include_str "../../support/leanfran.c"
 
 def outputFiles : Array String :=
@@ -86,12 +87,38 @@ unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (block
 def writeModelTest (generatorVersion : String) (root scratch stage out : FilePath) (config : Config) (blocks : Array Block)
     (models : Models) (verified : Array FilePath) (exports : Std.HashMap String (Array Export))
     (types : Array Desc) : IO Unit := do
-  let functions ← discoverModels root config blocks verified models.source scratch
+  let functions ← discoverModels root config blocks verified models.source models.blocks scratch
   if functions.isEmpty then return
   let (source, files) := modelTest functions blocks exports types
   IO.FS.writeFile (stage / modelTestSource) (generatedC generatorVersion ++ source)
   IO.FS.writeFile (stage / "leanfran_model_test.h") (generatedC generatorVersion ++ modelTestSupport)
   let mk := stage / "leanfran.mk"
   IO.FS.writeFile mk ((← IO.FS.readFile mk) ++ modelTestMake out config (files.map (root / ·)))
+
+def checkScript := "leanfran-check.sh"
+
+/-- Makes the builds that include `leanfran.mk` or find the CMake package compare the Lean blocks with the generated files. -/
+def writeCheck (generatorVersion : String) (root stage out : FilePath) : IO Unit := do
+  let script := (out / checkScript).toString
+  IO.FS.writeFile (stage / checkScript) <|
+    generatedConfig generatorVersion ++ s!"root={shellFlags #[root.toString]}\n" ++ checkSupport
+  let make := fun (args : Array String) => (shellFlags args).replace "$" "$$" |>.replace "#" "\\#"
+  let mk := stage / "leanfran.mk"
+  let header :: lines := (← IO.FS.readFile mk).splitOn "\n" | return
+  IO.FS.writeFile mk <| header ++ "\n" ++
+    "ifndef LEANFRAN_CHECKED\nLEANFRAN_CHECKED := 1\n" ++
+    "leanfran_goals := $(or $(MAKECMDGOALS),$(.DEFAULT_GOAL),all)\n" ++
+    "ifneq ($(filter-out clean distclean mostlyclean maintainer-clean,$(leanfran_goals)),)\n" ++
+    "leanfran_quote = '$(subst ','\\'',$(1))'\n" ++
+    "ifneq ($(shell LEANFRAN_CLI=$(call leanfran_quote,$(LEANFRAN_CLI)) " ++
+    s!"LEANFRAN_AUTO_SYNC=$(call leanfran_quote,$(LEANFRAN_AUTO_SYNC)) sh {make #[script]} && echo fresh),fresh)\n" ++
+    "$(error the Lean blocks need sync)\nendif\nendif\n" ++
+    s!"include {((((out / "leanfran.mk").toString.replace "\\" "\\\\").replace " " "\\ ").replace "$" "$$").replace "#" "\\#"}\n" ++
+    "else\n" ++ "\n".intercalate lines ++ "endif\n"
+  let cmake := stage / "leanfran-config.cmake"
+  IO.FS.writeFile cmake <| (← IO.FS.readFile cmake) ++
+    "if(NOT TARGET leanfran-check)\n" ++
+    s!"  add_custom_target(leanfran-check COMMAND sh {cmakeQuote script} VERBATIM)\n" ++
+    "  add_dependencies(leanfran::leanfran leanfran-check)\nendif()\n"
 
 end LeanC.Embed
