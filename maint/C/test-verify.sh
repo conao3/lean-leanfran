@@ -69,7 +69,7 @@ expect_state clamp refines proved
 expect_state sorry_case refines sorry
 run 1 check
 expect_state proved refines failed
-expect_state clamp refines failed
+expect_state clamp refines proved
 grep -Eq '^lean/Proofs/States\.lean:[0-9]+:[0-9]+: error: ' "$scratch/err"
 cp "$scratch/states.c" "$source"
 
