@@ -63,11 +63,11 @@
 
 
 (t/deftest checks-per-arity-and-instantiation
-  (t/is (:pass? (lt/check #'member? {:seed 2})))
-  (t/is (:pass? (lt/check #'member? {:seed 2 :at '{α String}})))
-  (t/is (:pass? (lt/check #'clamp {:seed 2})))
-  (t/is (:pass? (lt/check #'total {:seed 2})))
-  (t/is (:pass? (lt/check #'uses-member {:seed 2}))))
+  (t/is (:pass? (lt/check-translation #'member? {:seed 2})))
+  (t/is (:pass? (lt/check-translation #'member? {:seed 2 :at '{α String}})))
+  (t/is (:pass? (lt/check-translation #'clamp {:seed 2})))
+  (t/is (:pass? (lt/check-translation #'total {:seed 2})))
+  (t/is (:pass? (lt/check-translation #'uses-member {:seed 2}))))
 
 
 (t/deftest exported-instances

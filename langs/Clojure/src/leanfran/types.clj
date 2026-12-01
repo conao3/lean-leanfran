@@ -245,6 +245,99 @@
     :else (unsupported t)))
 
 
+(defn- smaller-int
+  "The integers nearer to 0 than `x`, the nearest to 0 first, then the first
+  ones below it."
+  [x]
+  (when-not (zero? x)
+    (let [toward (if (neg? x) + -)
+          magnitude (if (neg? x) (- (bigint x)) (bigint x))
+          sign (if (neg? x) - identity)
+          normal (if (instance? Long x) long identity)]
+      (distinct
+        (map normal
+             (concat (map #(toward (bigint x) (sign (sign %)))
+                          (take-while pos? (iterate #(quot % 2) magnitude)))
+                     (map #(toward (bigint x) %) (filter #(< % magnitude) (range 2 17)))))))))
+
+
+(defn- shorter
+  "The vectors that `xs` without some of its items leaves, the shortest first."
+  [xs]
+  (let [n (count xs)]
+    (for [size (take-while pos? (iterate #(quot % 2) n))
+          i (range 0 n size)]
+      (into (subvec xs 0 i) (subvec xs (min n (+ i size)))))))
+
+
+(declare smaller)
+
+
+(defn- smaller-at
+  "The versions of the vector `xs` with one item replaced by a smaller one, given
+  the type of each item."
+  [ts xs]
+  (for [[i t] (map-indexed vector ts) x (smaller t (xs i))]
+    (assoc xs i x)))
+
+
+(defn- smaller-items
+  [t xs]
+  (concat (shorter xs) (smaller-at (repeat (count xs) t) xs)))
+
+
+(defn- smaller-fields
+  [fields m]
+  (for [[f ft] fields
+        :let [k (field-key f)]
+        x (smaller ft (get m k))]
+    (assoc m k x)))
+
+
+(defn smaller
+  "The Clojure values of the Lean type `t` that are simpler than its value `x`,
+  from which shrinking takes the first that fails: integers nearer to 0, shorter
+  collections and strings, `false`, earlier constructors, and values with such
+  parts."
+  [t x]
+  (cond
+    (symbol? t)
+    (case t
+      (Nat Int UInt8 UInt16 UInt32 UInt64 USize) (smaller-int x)
+      Bool (when x [false])
+      String (map #(apply str %) (smaller-items 'Char (vec x)))
+      Char (when-not (= \a x) [\a])
+      Float (when (and (Double/isFinite x) (not (zero? (double x))))
+              (let [whole (bigint x)]
+                (map double (distinct (concat [0N] (when-not (== x whole) [whole]) (smaller-int whole))))))
+      Unit nil
+      (let [{:keys [kind fields ctors]} (lookup t)]
+        (case kind
+          :struct (smaller-fields fields x)
+          :enum (take-while #(not= x %) (map field-key ctors))
+          :sum (let [tags (map (comp tagged :name) ctors)]
+                 (concat (for [[tag ctor] (map vector tags ctors)
+                               :while (not= tag (:tag x))
+                               :when (empty? (:fields ctor))]
+                           {:tag tag})
+                         (smaller-fields (:fields (first (filter #(= (:tag x) (tagged (:name %))) ctors))) x))))))
+
+    (seq? t)
+    (let [[head a b] t]
+      (case (head-of head)
+        List (map #(apply list %) (smaller-items a (vec x)))
+        Array (smaller-items a x)
+        Option (when-not (nil? x) (cons nil (smaller a x)))
+        Prod (smaller-at [a b] x)
+        Map (map #(into {} %) (concat (shorter (vec x))
+                                      (for [[k v] x v (smaller b v)] (assoc x k v))))
+        Set (map set (shorter (vec x)))
+        Fin (smaller-int x)
+        nil))
+
+    :else nil))
+
+
 (defn valid?
   "Whether `x` is a Clojure value of the Lean type `t`, telling lists from
   vectors as the generated code does."

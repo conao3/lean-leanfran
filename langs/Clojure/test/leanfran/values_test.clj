@@ -95,4 +95,4 @@
 
 (t/deftest translated-code-on-maps-and-sets
   (doseq [v [#'word-counts #'add-tag #'inventory-total]]
-    (t/is (:pass? (lt/check v {:seed 7})) (str v))))
+    (t/is (:pass? (lt/check-translation v {:seed 7})) (str v))))

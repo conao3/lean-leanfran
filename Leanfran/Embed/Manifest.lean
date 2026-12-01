@@ -64,7 +64,8 @@ def render (manifest : Manifest) (lang : String) (s : Option Section) : String :
 
 def recordedHash (scan : Scan) (late : Array Block) (block : Block) : IO String := do
   unless late.any (·.name == block.name) do return block.hash
-  sha256 (Json.compress (toJson (block.hash, scan.proofInputs, (scan.functions.map fun f => (f.id, f.hash)).qsort (·.1 < ·.1))))
+  let needed := scan.functions.filter fun f => block.functions?.all (·.contains f.id)
+  sha256 (Json.compress (toJson (block.hash, scan.proofInputs, (needed.map fun f => (f.id, f.hash)).qsort (·.1 < ·.1))))
 
 structure BlockRow where
   name : String

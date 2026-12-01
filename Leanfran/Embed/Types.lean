@@ -147,13 +147,15 @@ structure Block where
   job : Json
   output : Output
   needsModels : Bool := false
+  functions? : Option (Array String) := none
   deriving Inhabited
 
 instance : ToJson Block where
   toJson b := withOptional [("name", toJson b.name), ("module", toJson b.module), ("path", toJson b.path),
     ("prelude", toJson b.prelude), ("text", toJson b.text), ("postlude", toJson b.postlude), ("map", toJson b.map),
     ("origin", toJson b.origin), ("uses", toJson b.uses), ("hash", toJson b.hash), ("job", b.job),
-    ("output", toJson b.output)] [("needs_models", if b.needsModels then some true else none)]
+    ("output", toJson b.output)] [("needs_models", if b.needsModels then some true else none),
+      ("functions", b.functions?.map toJson)]
 
 instance : FromJson Block where
   fromJson? j := return {
@@ -163,7 +165,7 @@ instance : FromJson Block where
     map := ← j.getObjValAs? (Array MapEntry) "map", origin := ← j.getObjValAs? Origin "origin"
     uses := ← j.getObjValAs? (Array String) "uses", hash := ← j.getObjValAs? String "hash"
     job := ← j.getObjVal? "job", output := ← j.getObjValAs? Output "output"
-    needsModels := ← fieldD j "needs_models" false}
+    needsModels := ← fieldD j "needs_models" false, functions? := ← field? j "functions"}
 
 structure WorkspaceFile where
   path : String
@@ -241,6 +243,14 @@ instance : FromJson Scan where
       functions := ← j.getObjValAs? (Array Function) "functions"
       functionsError := ← field? j "functions_error"
       proofInputs := ← j.getObjValAs? String "proof_inputs"}
+
+/-- `scan` with the functions that a later scan of the same blocks found. -/
+def Scan.refresh (scan now : Scan) : Scan :=
+  let blocks := scan.blocks.map fun block =>
+    match now.blocks.find? (·.name == block.name) with
+    | some found => {block with functions? := found.functions?}
+    | none => block
+  {scan with blocks, functions := now.functions, functionsError := now.functionsError, proofInputs := now.proofInputs}
 
 def Scan.late (scan : Scan) : Array Block := Id.run do
   let mut names : Std.HashSet String := .ofList ((scan.blocks.filter (·.needsModels)).toList.map (·.name))

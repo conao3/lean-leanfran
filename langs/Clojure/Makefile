@@ -23,10 +23,10 @@ format-check:
 lint:
 	clj-kondo --lint src test resources samples/todo-cli/src samples/word-count/src samples/verified-clojure/src samples/sorted-search/src samples/typed-schemas/src samples/inventory/src samples/generic-search/src
 
-# Regenerate the code of the Lean blocks of the tests.
+# Regenerate the code of the Lean blocks of the tests and the lock.
 .PHONY: sync
 sync: build
-	$(LEANFRAN_CLI) --lang clojure sync --dir test
+	$(LEANFRAN_CLI) --lang clojure check --dir test
 
 .PHONY: test
 test: build

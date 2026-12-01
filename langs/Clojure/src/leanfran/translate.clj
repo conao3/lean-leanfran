@@ -783,6 +783,62 @@
                    commands)))
 
 
+(defn spec
+  "The function from Lean that the symbol `s` of a verification mark of the
+  function with the signature `sig` names: its `:var`, `:name` and `:module`."
+  [{:keys [ns]} s]
+  (let [resolved #(try (ns-resolve (the-ns ns) s) (catch ClassNotFoundException _ nil))
+        v (or (resolved)
+              (when-let [q (some-> (namespace s) symbol)]
+                (try (require q) (catch java.io.FileNotFoundException _ nil))
+                (resolved)))]
+    (if (and (var? v) (lean-var? v))
+      {:var v :name (:lean/name (meta v)) :module (:lean/module (meta v))}
+      (throw (ex-info (str s " is not a function of a deflean block") {::message (str s " is not a function of a deflean block")})))))
+
+
+(defn marks-problem
+  "Why the verification marks of the function with the signature `sig` state no
+  obligations, or nil."
+  [{:keys [marks arities]}]
+  (cond
+    (nil? marks) nil
+    (:problem marks) (:problem marks)
+    (next arities) "a function with verification marks has one arity"
+    (seq (:type-params (types/binder-parts (:binders (first arities))))) "a function with verification marks has no type parameters"))
+
+
+(defn- root
+  [name]
+  (list 'lean (str "_root_." name)))
+
+
+(defn obligations
+  "The `leanfran.dsl` commands of the obligations of the marks of the function
+  with the signature `sig`: one `abbrev` for each label."
+  [{:keys [ns name arities] :as sig}]
+  (let [{:keys [refines requires ensures]} (:marks sig)
+        {:keys [binders ret]} (first arities)
+        {:keys [params rest]} (types/binder-parts binders)
+        pairs (cond-> params rest (conj rest))
+        named (frequencies (map first pairs))
+        xs (vec (map-indexed (fn [i [p _]]
+                               (if (and (symbol? p) (not= '_ p) (= 1 (named p))) p (symbol (str "arg" (inc i)))))
+                             pairs))
+        apply-to (fn [f args] (if (seq args) (list* f args) f))
+        spec-of #(root (:name (spec sig %)))
+        call (apply-to (root (str (lean-namespace "LeanCljModel" ns) "." (dsl/ident name))) xs)
+        obligation (fn [label prop]
+                     (let [prop (if requires (list '-> (list '= (apply-to (spec-of requires) xs) 'true) prop) prop)]
+                       (list 'abbrev (symbol (str name ".obligation." label)) [] 'Prop
+                             (if (seq xs) (list 'forall (vec (mapcat (fn [x [_ t]] [x t]) xs pairs)) prop) prop))))]
+    (concat
+      (when refines
+        [(obligation "refines" (list '= call (list 'the ret (apply-to (spec-of refines) xs))))])
+      (for [[label s] ensures]
+        (obligation label (list '= (apply-to (spec-of s) (conj xs call)) 'true))))))
+
+
 (defn- extern-name
   [{:keys [ns name]} variadic?]
   (str (if variadic? "clj&:" "clj:") ns "/" name))

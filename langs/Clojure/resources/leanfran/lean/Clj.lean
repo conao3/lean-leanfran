@@ -741,3 +741,17 @@ elab "clj_checks " ns:ident : command => do
     if n.getPrefix == ns.getId && c.isDefinition then acc.push n else acc
   for n in names.qsort (·.toString < ·.toString) do
     Lean.Elab.Command.elabCommand (← `(def $(Lean.mkIdent (.mkSimple n.getString!)) := @$(Lean.mkCIdent n)))
+
+/-- `clj_optional cs clj_else es clj_end` elaborates the commands `cs`, or `es`
+    when one of `cs` has an error, which is not reported. -/
+elab "clj_optional" cs:command* "clj_else" es:command* "clj_end" : command => do
+  let before ← get
+  let options := Lean.Elab.async.set (← Lean.getOptions) false
+  let ok ← try
+      Lean.Elab.Command.withScope (fun scope => {scope with opts := options}) do
+        for c in cs do Lean.Elab.Command.elabCommand c
+      pure !(← get).messages.hasErrors
+    catch _ => pure false
+  unless ok do
+    set before
+    for e in es do Lean.Elab.Command.elabCommand e

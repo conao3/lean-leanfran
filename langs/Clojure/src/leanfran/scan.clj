@@ -5,7 +5,10 @@
     [clojure.java.io :as io]
     [clojure.string :as str]
     [leanfran.core :as core]
-    [leanfran.translate :as translate])
+    [leanfran.dsl :as dsl]
+    [leanfran.marks :as marks]
+    [leanfran.translate :as translate]
+    [leanfran.types :as types])
   (:import
     (clojure.lang
       LineNumberingPushbackReader
@@ -294,6 +297,12 @@
   (some translate/clojure-command? body))
 
 
+(defn late-blocks
+  "The blocks of a project that name Clojure functions."
+  [{:keys [blocks]}]
+  (vec (filter needs-models? (vals blocks))))
+
+
 (defn- with-options
   [{:keys [ns block opts body file line column] :as b}]
   (try
@@ -307,7 +316,7 @@
 
 
 (defn- scanned
-  "The block as `scan` returns it."
+  "The block as `scan` returns it, without its functions."
   [by-module {:keys [ns block name module options body file line column text starts positions] :as b}]
   (let [rendered (try
                    (core/render (create-ns ns) block body)
@@ -360,17 +369,27 @@
     (go x)))
 
 
+(defn- symbols
+  [form]
+  (filter symbol? (tree-seq coll? seq form)))
+
+
 (defn- references
   "The qualified names that the symbols of `form` may stand for in `env`."
   [env form]
   (into #{}
-        (comp (filter symbol?)
-              (mapcat (fn [s]
-                        (if-let [q (namespace s)]
-                          [(symbol (str (get (:aliases env) (symbol q) q)) (name s))]
-                          (cons (or (get (:refers env) s) (symbol (str (:ns env)) (name s)))
-                                (for [{:keys [lib]} (:all env)] (symbol (str lib) (name s))))))))
-        (tree-seq coll? seq form)))
+        (mapcat (fn [s]
+                  (if-let [q (namespace s)]
+                    [(symbol (str (get (:aliases env) (symbol q) q)) (name s))]
+                    (cons (or (get (:refers env) s) (symbol (str (:ns env)) (name s)))
+                          (for [{:keys [lib]} (:all env)] (symbol (str lib) (name s)))))))
+        (symbols form)))
+
+
+(defn- short-type
+  "The last component of the Lean name of a type."
+  [s]
+  (last (str/split (dsl/ident s) #"\.")))
 
 
 (defn- definition
@@ -381,12 +400,17 @@
     (let [{:keys [line column]} (meta form)
           typed? (= 'leanfran.typed/defn (resolve-head env (first form)))
           [_ nm & more] form
-          more (if (and typed? (string? (first more))) (rest more) more)]
+          [attrs arities] (when typed? (marks/attributes (rest form)))
+          more (if typed? (cons (select-keys attrs (concat model-metadata marks/names)) arities) more)
+          marks (when typed? (marks/of attrs))]
       {:name (symbol (str (:ns env)) (name nm))
        :ns (:ns env)
        :typed? typed?
+       :marks marks
+       :specs (delay (references env (marks/specs marks)))
        :form (delay (canonical (list* nm more)))
        :references (delay (references env more))
+       :types (delay (into #{} (map short-type) (symbols more)))
        :origin {"file" file "line" line "column" column}})))
 
 
@@ -403,25 +427,102 @@
       found)))
 
 
-(defn- functions
-  "The `leanfran.typed/defn` functions that the names `named` reach in
-  `definitions`. The hash of one is that of its form and of the macros and other
-  definitions that it reaches without passing through another function."
-  [definitions named]
-  (vec (for [[n {:keys [typed? form references origin]}] (sort-by key (reached definitions (constantly true) named))
-             :when typed?]
+(defn- named-functions
+  "The functions of `definitions` that the block names."
+  [definitions {:keys [env body]}]
+  (for [n (references env (translate/named body)) :when (:typed? (definitions n))]
+    n))
+
+
+(defn- provided
+  "What the code that sync generated for a block defines: the names of its
+  functions, and the last components of the names of its types."
+  [root {:keys [ns module] :as b}]
+  (let [file (io/file root (output-file b))
+        text (if (.isFile file) (slurp file) "")]
+    {:names (for [[_ n] (re-seq #":lean/module \"[^\"]*\"\} (\S+)" text)] (symbol (str ns) n))
+     :types (distinct (concat (for [[n t] @types/types :when (= module (:module t))] (short-type n))
+                              (for [[_ n] (re-seq #"register-type! \"([^\"]+)\"" text)
+                                    :when (str/starts-with? n (str module "."))]
+                                (short-type n))))}))
+
+
+(defn- closure
+  "What `edges` reaches from `nodes`, with `nodes`."
+  [edges nodes]
+  (loop [todo (vec nodes) seen #{}]
+    (if-let [n (peek todo)]
+      (if (contains? seen n)
+        (recur (pop todo) seen)
+        (recur (into (pop todo) (edges n)) (conj seen n)))
+      seen)))
+
+
+(defn- node-hash
+  [nodes contents]
+  (core/sha256 (pr-str (sort-by pr-str (map (fn [n] [n (contents n)]) nodes)))))
+
+
+(defn- graph
+  "The functions of a project with the blocks that they need, given the hash of
+  each block by module. A node is the name of a function or the module of a
+  block. `:edges` gives the nodes that a node needs: those of a function are the
+  functions that it calls, the blocks that define the functions and the types
+  that it names, its specifications among them, and the blocks that the blocks
+  naming it use; those of a block are the blocks that it uses and the functions
+  that it names. `:contents` gives what a node is itself, and `:functions` the
+  names of the functions."
+  [root {:keys [definitions blocks] :as project} hashes]
+  (let [late (late-blocks project)
+        named (into {} (map (juxt :module #(named-functions definitions %))) late)
+        marked (for [[n d] definitions :when (:marks d)] n)
+        functions (into #{}
+                        (comp (filter (comp :typed? val)) (map key))
+                        (reached definitions (constantly true) (concat marked (apply concat (vals named)))))
+        provided (map (juxt key #(provided root (val %))) blocks)
+        by-name (into {} (for [[m {:keys [names]}] provided n names] [n m]))
+        by-type (reduce (fn [acc [m {:keys [types]}]] (reduce #(update %1 %2 (fnil conj #{}) m) acc types)) {} provided)
+        used (fn [m] (filter blocks (:imports (:options (blocks m)))))
+        own (into {} (for [n functions
+                           :let [d (definitions n)
+                                 found (reached definitions (complement :typed?) (disj @(:references d) n))
+                                 plain (remove (comp :typed? val) found)
+                                 names (into @(:references d) (mapcat (comp deref :references val)) plain)]]
+                       [n {:calls (for [[m e] found :when (and (:typed? e) (not= m n))] m)
+                           :blocks (concat (keep by-name names) (mapcat by-type @(:types d)))
+                           :form [@(:form d) (for [[m e] (sort-by key plain)] [m @(:form e)])]}]))
+        users (reduce (fn [acc {:keys [module]}]
+                        (reduce #(update %1 %2 (fnil conj []) module) acc (closure (comp :calls own) (named module))))
+                      {} late)]
+    {:functions functions
+     :edges (fn [n]
+              (if-let [{:keys [calls blocks]} (own n)]
+                (concat calls blocks (mapcat used (users n)))
+                (concat (used n) (named n))))
+     :contents (fn [n]
+                 (if-let [{:keys [form]} (own n)]
+                   [form (for [m (users n)] (select-keys (:opts (blocks m)) [:imports :uses :opens]))]
+                   (hashes n)))}))
+
+
+(defn- scanned-functions
+  "The functions of a project as `scan` returns them: those that its blocks name,
+  those with verification marks, and those that they call. The hash of one is
+  that of its form, of the macros and other definitions that it reaches, and of
+  the functions and the blocks that it needs."
+  [definitions {:keys [functions edges contents]}]
+  (vec (for [n (sort functions)
+             :let [{:keys [marks origin]} (definitions n)]]
          {"id" (str n)
-          "labels" []
-          "hash" (core/sha256 (pr-str (cons @form (for [[m d] (sort-by key (reached definitions (complement :typed?) (disj @references n)))
-                                                        :when (not (:typed? d))]
-                                                    [m @(:form d)]))))
+          "labels" (if marks (marks/labels marks) [])
+          "hash" (node-hash (closure edges [n]) contents)
           "origin" origin})))
 
 
 (defn- check-block
-  "The block of the models that `leanfran.typed/check` runs for the functions of
-  a namespace."
-  [[ns dir origin]]
+  "The block of the models that `leanfran.typed/check-translation` runs for the
+  functions of a namespace."
+  [[ns dir origin functions]]
   (let [block core/check-block
         module (core/module-name ns block)
         [options source] (core/check-source ns)
@@ -438,7 +539,8 @@
      "uses" []
      "hash" (core/block-hash ns block options source)
      "job" {"path" (str ns)}
-     "output" {"file" (output-file {:dir dir :ns ns :block block})}}))
+     "output" {"file" (output-file {:dir dir :ns ns :block block})}
+     "functions" (mapv #(get % "id") functions)}))
 
 
 ;; Projects
@@ -525,44 +627,45 @@
                      (array-map) blocks)}))
 
 
-(defn late-blocks
-  "The blocks of `project` that name Clojure functions."
-  [{:keys [blocks]}]
-  (vec (filter needs-models? (vals blocks))))
-
-
-(defn project-functions
-  "The functions of `project` that the blocks name, and those that they call."
-  [{:keys [definitions] :as project}]
-  (functions definitions (for [{:keys [env body]} (late-blocks project)
-                               s (translate/named body)
-                               n (references env [s])]
-                           n)))
-
-
 (defn check-namespaces
   "The namespaces of `functions`, each with the directory of the classpath that
-  holds it and the position of a function: `[ns dir origin]`."
+  holds it, the position of a function and its functions:
+  `[ns dir origin functions]`."
   [{:keys [definitions]} functions]
   (for [[[dir ns] fs] (sort-by (comp str first) (group-by (fn [{:strs [id]}]
                                                             (let [d (definitions (symbol id))] [(:dir d) (:ns d)]))
                                                           functions))]
-    [ns dir (get (first fs) "origin")]))
+    [ns dir (get (first fs) "origin") fs]))
+
+
+(defn spec-namespaces
+  "The namespaces of the project that the verification marks of `functions` may
+  name."
+  [{:keys [definitions blocks]} functions]
+  (let [own (set (map :ns (vals blocks)))]
+    (distinct (for [{:strs [id]} functions
+                    n @(:specs (definitions (symbol id)))
+                    :let [ns (symbol (namespace n))]
+                    :when (own ns)]
+                ns))))
 
 
 (defn scan
   "What `leanfran --lang clojure` reads of the project at `root` with the table
   `config` of `[embed.clojure]`."
   [root config]
-  (let [{:keys [root blocks] :as project} (project root config)
-        functions (project-functions project)
-        checks (mapv check-block (check-namespaces project functions))
-        own (mapv #(scanned blocks %) (vals blocks))]
+  (let [{:keys [root blocks definitions] :as project} (project root config)
+        own (into {} (map (fn [[m b]] [m (scanned blocks b)])) blocks)
+        {:keys [edges] :as graph} (graph root project (update-vals own #(get % "hash")))
+        functions (scanned-functions definitions graph)
+        needed (fn [m] (vec (sort (map str (filter (:functions graph) (closure edges [m]))))))]
     {"format" 1
      "scope" ["."]
      "require" []
      "inputs" ""
-     "blocks" (into own checks)
+     "blocks" (into (mapv #(assoc (own %) "functions" (needed %)) (keys blocks))
+                    (map check-block)
+                    (check-namespaces project functions))
      "workspace" []
      "files" []
      "stray" (vec (for [dir (project-dirs root (get config "paths" ["src"]))
@@ -570,9 +673,4 @@
                         :when (and (generated-file? f) (not (Files/isSymbolicLink (.toPath (io/file f)))))]
                     (relative root f)))
      "functions" functions
-     "proof_inputs" (if (seq functions)
-                      (core/sha256 (pr-str (for [file (sort (map #(get-in % ["output" "file"]) own))
-                                                 :let [f (io/file root file)]
-                                                 :when (.isFile f)]
-                                             [file (slurp f)])))
-                      "")}))
+     "proof_inputs" ""}))

@@ -129,7 +129,7 @@
        "(lt/defn g [xs (List Nat)] Nat (count xs))\n\n"
        "(deflean b2 {:uses [b1]} (clojure g)\n  \"" h "\")\n\n"
        "(defn -main [& args] (prn (f 4) (g [1 2 3]) (twice-g [1 2 3])\n"
-       "                          (when (seq args) [(:pass? (lt/check #'f)) (:pass? (lt/check #'g))])))\n"))
+       "                          (when (seq args) [(:pass? (lt/check-translation #'f)) (:pass? (lt/check-translation #'g))])))\n"))
 
 
 (def ^:private generic-count
@@ -201,7 +201,7 @@
                     "(lt/defn g [n Nat] Nat (f (more/third n)))\n\n"
                     "(deflean b (clojure g half)\n  (theorem g-half [n Nat] (= (f n) (+ (half n) " k "))\n    (by (simp [f half Clj.add]))))\n\n"
                     "(defn -main [& _]\n"
-                    "  (prn (g 12) (mapv (comp :pass? lt/check) [#'f #'g #'half #'more/third])))\n"))]
+                    "  (prn (g 12) (mapv (comp :pass? lt/check-translation) [#'f #'g #'half #'more/third])))\n"))]
     (io/delete-file (io/file dir "src/app/base_types.clj"))
     (write! dir "src/app/macros.clj" "(ns app.macros)\n\n(defmacro twice [x] `(let [y# ~x] (+ y# y#)))\n")
     (write! dir "src/app/more.clj"
