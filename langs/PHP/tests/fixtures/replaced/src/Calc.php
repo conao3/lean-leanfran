@@ -22,6 +22,12 @@ use Conao3\Leanfran\Model;
 
     @[noinline] def swap (p : Pt) : Pt := { x := p.y, y := p.x }
     def rotate (p : Pt) : Pt × Pt := (swap p, swap (swap p))
+    inductive Color where
+      | Red
+      | Blue
+
+    @[noinline] def opposite (c : Color) : Color := match c with | .Red => .Blue | .Blue => .Red
+    def oppositeTwice (c : Color) : Color := opposite (opposite c)
     @[noinline] def flip (p : Int × String) : String × Int := (p.2, p.1)
     def flipTwice (p : Int × String) : Int × String := let q := flip p; (q.2, q.1 ++ (flip p).1)
     @[noinline] def greet (s : String) : String := "hi " ++ s
@@ -75,6 +81,15 @@ final class Calc
     public static function swap_pt(Calc\Pt $p): Calc\Pt
     {
         return new Calc\Pt($p->y, $p->x);
+    }
+
+    #[Model(refines: 'opposite')]
+    public static function other_color(Calc\Color $c): Calc\Color
+    {
+        return match ($c) {
+            Calc\Color::Red => Calc\Color::Blue,
+            Calc\Color::Blue => Calc\Color::Red,
+        };
     }
 
     /**

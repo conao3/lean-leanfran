@@ -33,6 +33,7 @@ use Conao3\Leanfran\Model;
     def boxedTwice (n : Int) : Int := boxed ⟨n⟩ + boxed ⟨n⟩
     def smallValue (s : Small) : Int := s.value
     def allPositive (ns : List Int) : Bool := ns.all positive
+    def swapped (p : Pt) : Pt × Color := (swap p, opposite .Red)
     def sumCap (n : Int) : Int := cap (sumTo n)
     LEAN, uses: [Calc::class], models: [Box::class])]
 final class Spec

@@ -47,6 +47,10 @@ theorem first_or.proof.refines : first_or.obligation.refines := by
 
 theorem swap_pt.proof.refines : swap_pt.obligation.refines := fun _ => rfl
 
+theorem other_color.proof.refines : other_color.obligation.refines := by
+  intro c
+  cases c <;> rfl
+
 theorem flip_pair.proof.refines : flip_pair.obligation.refines := fun _ => rfl
 
 theorem greet_s.proof.refines : greet_s.obligation.refines := fun _ => rfl
