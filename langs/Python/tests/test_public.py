@@ -317,6 +317,12 @@ class Odd(int):
     def __add__(self, other):
         return 99
 
+    def __lt__(self, other):
+        return False
+
+    def __and__(self, other):
+        return 99
+
 
 class Half(float):
     def __float__(self):
@@ -333,6 +339,9 @@ def test_subclass_values_are_lean_values(pub):
     assert pub.negate(Odd(-5)) == 5
     assert pub.halve(Half(3.0)) == 1.5
     assert pub.greet(Shout("λ")) == "こんにちは, λ! (1)"
+    assert pub.signed(Odd(-1), -2, -3, -4) == -10
+    with pytest.raises(ValidationError):
+        pub.double(Odd(-1))
     for v in (True, 1.0, "1"):
         with pytest.raises(ValidationError):
             pub.double(v)

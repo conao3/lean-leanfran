@@ -60,17 +60,19 @@ class Desc:
         return (self.__class__,)
 
 
-def _is_int(v):
-    return isinstance(v, int) and not isinstance(v, bool)
+def _int(v, expected):
+    """The ``int`` of a value that is an ``int`` and not a ``bool``, also of a subclass."""
+    if not isinstance(v, int) or isinstance(v, bool):
+        _fail(f"expected {expected}", v)
+    return int.__pos__(v)
 
 
 class _Nat(Desc):
     def to_lean(self, v):
-        if not _is_int(v):
-            _fail("expected an int (Lean `Nat`)", v)
-        if v < 0:
+        n = _int(v, "an int (Lean `Nat`)")
+        if n < 0:
             _fail("expected a non-negative int (Lean `Nat`)", v)
-        return int.__pos__(v)
+        return n
 
     def to_py(self, x):
         return x
@@ -78,9 +80,7 @@ class _Nat(Desc):
 
 class _Int(Desc):
     def to_lean(self, v):
-        if not _is_int(v):
-            _fail("expected an int (Lean `Int`)", v)
-        return int.__pos__(v)
+        return _int(v, "an int (Lean `Int`)")
 
     def to_py(self, x):
         return x
@@ -95,9 +95,11 @@ class UIntD(Desc):
         return (UIntD, self.bits)
 
     def to_lean(self, v):
-        if not _is_int(v) or not 0 <= v < self.limit:
-            _fail(f"expected an int in [0, 2^{self.bits}) (Lean `UInt{self.bits}`)", v)
-        return int.__pos__(v)
+        expected = f"an int in [0, 2^{self.bits}) (Lean `UInt{self.bits}`)"
+        n = _int(v, expected)
+        if not 0 <= n < self.limit:
+            _fail(f"expected {expected}", v)
+        return n
 
     def to_py(self, x):
         return x
@@ -113,9 +115,11 @@ class SIntD(Desc):
         return (SIntD, self.bits)
 
     def to_lean(self, v):
-        if not _is_int(v) or not -self.half <= v < self.half:
-            _fail(f"expected an int in [-2^{self.bits - 1}, 2^{self.bits - 1}) (Lean `Int{self.bits}`)", v)
-        return v & self.mask
+        expected = f"an int in [-2^{self.bits - 1}, 2^{self.bits - 1}) (Lean `Int{self.bits}`)"
+        n = _int(v, expected)
+        if not -self.half <= n < self.half:
+            _fail(f"expected {expected}", v)
+        return n & self.mask
 
     def to_py(self, x):
         return x - (1 << self.bits) if x >= self.half else x
@@ -129,9 +133,11 @@ class FinD(Desc):
         return (FinD, self.n)
 
     def to_lean(self, v):
-        if not _is_int(v) or not 0 <= v < self.n:
-            _fail(f"expected an int in [0, {self.n}) (Lean `Fin {self.n}`)", v)
-        return int.__pos__(v)
+        expected = f"an int in [0, {self.n}) (Lean `Fin {self.n}`)"
+        n = _int(v, expected)
+        if not 0 <= n < self.n:
+            _fail(f"expected {expected}", v)
+        return n
 
     def to_py(self, x):
         return x
@@ -149,7 +155,7 @@ class _Bool(Desc):
 
 class _Char(Desc):
     def to_lean(self, v):
-        if not isinstance(v, str) or len(v) != 1:
+        if not isinstance(v, str) or str.__len__(v) != 1:
             _fail("expected a str of one character (Lean `Char`)", v)
         c = ord(str.__str__(v))
         if 0xD800 <= c <= 0xDFFF:
