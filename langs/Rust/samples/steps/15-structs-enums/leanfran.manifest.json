@@ -17,7 +17,7 @@
         {
           "name": "step_15_structs_enums::spec::counter",
           "source": "src/lib.rs",
-          "hash": "a6651208afe15950181792c5492a9b20b387c2bb693888315687a83b0a153184",
+          "hash": "cc952dab835b55c75030ea6462d7095ca4f0a4345e39328b657c16a4d482f3dc",
           "files": [".leanfran/rust/cache/76c6551464667704de9dc91ace2189ae2888e83532736f371701822f2307deae.rs"]
         }
       ],

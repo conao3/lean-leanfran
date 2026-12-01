@@ -13,7 +13,7 @@
         {
           "name": "inventory::spec::items",
           "source": "src/spec.rs",
-          "hash": "580835a59d7f0f3b682d50ce81854d0396ae7da865405877d3ac4be51de8543b"
+          "hash": "32bb98bd6cbe4ce0bce0adf8b6b62eecbacaac1421ddf8376a26792d144515d9"
         }
       ],
       "theorems": [],
@@ -70,14 +70,14 @@
             ],
             "specs": [
               {
-                "hash": "sha256:a99677600ebcc174dafb6fa316672ad7025ac4115d117d84f4f9f430cad29fbb",
+                "hash": "sha256:c4ac6fa6e08eb9fabe9e71e51ade4cdc78607ff24d0ac7e4786c774294702ea6",
                 "label": "refines",
                 "spec": "items.apply",
                 "spec_block": "inventory::spec::items",
                 "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
               },
               {
-                "hash": "sha256:1efe64e4f4c0d7cf7ffa9a4b86ae94ea7cf9a8ef7862857113a31bcbc2e1cdfa",
+                "hash": "sha256:d5f07988d2a3ce2e08744e5a9c2e799077a098279fbde59baa4118077b72f022",
                 "label": "same_id",
                 "spec": "items.same_id",
                 "spec_block": "inventory::spec::items",

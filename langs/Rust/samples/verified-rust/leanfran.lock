@@ -63,14 +63,14 @@
             ],
             "specs": [
               {
-                "hash": "sha256:9f4d5ba1cf06a617e952cb971feacf78cb3f9cc786a634c2a96b8293a647e6be",
+                "hash": "sha256:27d644659bde4ee84510a88af99b9605a171eae454285b80c36adbfb014f337d",
                 "label": "bound",
                 "spec": "bits.max_bound",
                 "spec_block": "verified_rust::spec::bits",
                 "spec_hash": "sha256:43950209626f1147475d323deb597ee149740ee057753962649e5e2ecb410d08"
               },
               {
-                "hash": "sha256:6e21365f31ff16e46f4245f892a4eb7f275a4d864f4a2b52b8a2c7d94afac34c",
+                "hash": "sha256:0e44981a7ce7636f1e61afa895eb4b9d01dc95dce340d300d8976381061dd482",
                 "label": "refines",
                 "spec": "bits.max",
                 "spec_block": "verified_rust::spec::bits",
@@ -112,7 +112,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:9ac9842941dfbf503ff4e958ebe727059cec4ee11e7bccdbb06b0c18d4bb0492",
+                "hash": "sha256:14dc96fb1b2af8d97edec01e792ecf59929f42597fd4da60d37f4ae04fa5c0b2",
                 "label": "refines",
                 "spec": "bits.popcount",
                 "spec_block": "verified_rust::spec::bits",
@@ -153,14 +153,14 @@
             ],
             "specs": [
               {
-                "hash": "sha256:edbfc7e21421a366cdcedfefb8bc43c0d4c41b081aebdb3d62a76316b4182620",
+                "hash": "sha256:3cda2319efde4b1ae85c172dfa0ff51b5d8d9d9608a39dcfca01be6f516860ce",
                 "label": "perm",
                 "spec": "OutputPerm",
                 "spec_block": "",
                 "spec_hash": ""
               },
               {
-                "hash": "sha256:7d48cba2a1d29078ac413c8ce0ff9986c4cf0d5305b6fb7568dffc68b843286a",
+                "hash": "sha256:f6263ec5d8e01c5cbfec65520c0f5b3d1529a6cb038285e5d02e96f65e7d8584",
                 "label": "sorted",
                 "spec": "sorting.output_sorted",
                 "spec_block": "verified_rust::spec::sorting",

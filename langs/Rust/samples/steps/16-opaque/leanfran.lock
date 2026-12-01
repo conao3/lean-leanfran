@@ -13,7 +13,7 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "e1f1ab0855de50c6affa2da831021ef30a745dfc7a72f944f31ee35da94090e7"
+          "hash": "00f271128a38654127688ff2a6a8f15bfd336ce72b5420873ff74a3727b8e487"
         },
         {
           "name": "step_16_opaque::spec::bar",
@@ -48,7 +48,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:df78eeaece948743f0f970bf74cc565cc24b9ce9547362e3a6475baeda5ab8b3",
+                "hash": "sha256:f5662c95ca6c6c98a3147c5a26562b40de68a0cd01407fee8d2e747d6725f31f",
                 "label": "fits",
                 "spec": "bar.fits",
                 "spec_block": "step_16_opaque::spec::bar",

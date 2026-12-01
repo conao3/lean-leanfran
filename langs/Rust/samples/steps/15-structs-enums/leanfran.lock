@@ -13,7 +13,7 @@
         {
           "name": "step_15_structs_enums::spec::counter",
           "source": "src/lib.rs",
-          "hash": "eeb23b2d8900767fb53e731500d8af789fcdf2f2520b406ac0eafaee09b2b0c3"
+          "hash": "5dbc339c0836586c9a631669332e1ca557ee58156e1a056ab5a50555775e4818"
         }
       ],
       "theorems": [],
@@ -51,7 +51,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:647632b029c6761923aa54a0ec9da0bd468e8c9cf3f73d7c5e6f48895915a6cf",
+                "hash": "sha256:8bc70781d0321d4a646d0573f2917b1a604467f97bd0ff37a3391800faaad65e",
                 "label": "refines",
                 "spec": "counter.apply",
                 "spec_block": "step_15_structs_enums::spec::counter",

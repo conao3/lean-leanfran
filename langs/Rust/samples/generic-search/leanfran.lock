@@ -43,7 +43,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:7539f0c3901c4c0671806d98419e81bd7c4b8f8805313f89e20da1a6cde4383f",
+                "hash": "sha256:b41e3aa8bf46c37d0550f9c1404d5d312b9cdecb42e8c0e478830d02faad73b8",
                 "label": "refines",
                 "spec": "search.mem",
                 "spec_block": "generic_search::spec::search",
@@ -77,7 +77,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:e54c15fa61c9f55c217fefa0ffd44b8e29801d8b444809d3a60186686e8c4c96",
+                "hash": "sha256:441cfd4c90cccff44e0c3d960de524b4e0c0e16a9536deccf562c714cb992792",
                 "label": "max",
                 "spec": "search.is_max",
                 "spec_block": "generic_search::spec::search",

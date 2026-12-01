@@ -47,7 +47,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:8fce249ca2d45fc9374b6f96f9d2e5aac3f87251bf51a618e6d909b3f0bd245b",
+                "hash": "sha256:b8e45d5e662b7d21dd99934051da3b797825424d154eb5858bb936b2fb7f4d20",
                 "label": "refines",
                 "spec": "search.mem",
                 "spec_block": "sorted_search::spec::search",
@@ -81,7 +81,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:722e2b0e024e526adb4ad77db78087f7bb0e9bd720efb5756bf07da537abadb7",
+                "hash": "sha256:1715a3f4923226ec5bec2194af15389f003401dcc54920d41517e0762bb51fd5",
                 "label": "refines",
                 "spec": "search.lower_bound",
                 "spec_block": "sorted_search::spec::search",

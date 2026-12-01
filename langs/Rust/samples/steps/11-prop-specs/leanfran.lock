@@ -43,7 +43,7 @@
             ],
             "specs": [
               {
-                "hash": "sha256:21e17167108daaa162cee320457d1a54c1702ee29aa7860a800c2197ec12d6bc",
+                "hash": "sha256:b3496fe6110735dfbec32cf1847a96092a7bf598ff3f32768b715847ef8740bd",
                 "label": "exact",
                 "spec": "IsSaturatingDouble",
                 "spec_block": "",
