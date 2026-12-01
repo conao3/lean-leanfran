@@ -23,6 +23,11 @@ use Conao3\Leanfran\Model;
       valid : lo ≤ hi
 
     def boundsLo (b : Bounds) : Int := b.lo
+    def even (x : Int) : Bool := x % 2 == 0
+    def atLeast (x r : Int) : Bool := r ≥ x
+    def positive (_x r : Int) : Bool := r > 0
+    def unfinished (x : Int) : Int := if x > 100 then panic! "too big" else x + 1
+    def firstOf (xs : List Int) : Int := xs[0]!
     def impossible (_ : Int) : Bool := false
     def Recording.sameBounds (_ : Int) (_ : Bool) (_ : String) (_ : Float) (_ : Option Int)
         (_ : List Int) (_ : Int × String) (_ : LeanPhpModels.App.Color)

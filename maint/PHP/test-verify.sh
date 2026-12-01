@@ -6,17 +6,15 @@ app="$(realpath -m test-out/verify)"
 cd "$app"
 
 workspace="$app/.leanfran/php/workspace"
-cp Oracle.lean Semantics.lean "$workspace/verification/"
+cp Oracle.lean Semantics.lean "$workspace/"
 cat >> "$workspace/lakefile.toml" <<'TOML'
 
 [[lean_lib]]
 name = "Semantics"
-srcDir = "verification"
 
 [[lean_exe]]
 name = "verify-oracle"
 root = "Oracle"
-srcDir = "verification"
 TOML
 generate_semantics() {
     lake env "$compiler" --lang php module generate --internal-only --module-name Semantics --class 'Verification\Semantics' \
@@ -38,7 +36,7 @@ php ../../tests/Verify/operations.php "$app/Generated.php"
 
 (
     cd "$workspace"
-    model=verification/LeanPhpLib/Php.lean
+    model=LeanPhpLib/Php.lean
     cp "$model" "$app/original-Php.lean"
     trap 'cp "$app/original-Php.lean" "$model"' EXIT
     sed -i 's/checked (a + b)/checked (a - b)/' "$model"
@@ -116,6 +114,17 @@ grep -Fx 'App\Negative\unsafeAdd [refines]: failed' status-failed.out
 if grep -E ': (stale|removed)$' status-failed.out; then
     exit 1
 fi
+check_stale() {
+    PATH="$php_only" "$compiler" --lang php status > status-scope.out || true
+    diff -u <(printf '%s' "$1") <(grep ': stale$' status-scope.out || true)
+}
+grep -Fx 'App\Negative\plain [refines]: missing' states.out
+sed -i 's/public int \$value,/&\n        public int $other = 0,/' src/Plain.php
+check_stale $'App\\Negative\\plain [refines]: stale\n'
+cp "$app/../../tests/fixtures/verify/src/Plain.php" src/Plain.php
+sed -i 's/^use Conao3/use ArrayObject;\n&/' src/Negative.php
+check_stale ''
+cp negative/Negative.php src/
 printf 'All seven proof states, source positions and stale status checked.\n'
 
 composer install --no-dev --no-interaction --no-progress

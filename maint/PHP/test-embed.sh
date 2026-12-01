@@ -81,7 +81,8 @@ for case in constant installed earlier; do
 done
 printf 'Repeated sync: PHP and manifests are byte-identical\n'
 
-assert_status 0 pricing php -r 'require "vendor/autoload.php"; echo App\Pricing::width(new App\Pricing\Range(lo: 2, hi: 5)), "\n";'
+call_pricing=(php -r 'require "vendor/autoload.php"; echo App\Pricing::width(new App\Pricing\Range(lo: 2, hi: 5)), "\n";')
+assert_status 0 pricing "${call_pricing[@]}"
 grep -Fxq '3' "$out/pricing.log"
 
 php run.php > "$out/php"
@@ -183,17 +184,50 @@ sed -i 's/width r ≤ r.hi/width r ≤ r.lo/' src/Pricing.php
 assert_status 254 bad-proof "$compiler" --lang php sync
 grep -E '^src/Pricing\.php:18:21: error: \(lean block App\\Pricing, Lean 9:16\).*omega could not prove' "$out/bad-proof.log"
 compare_generated
-assert_status 0 pricing-after-failed-proof php -r 'require "vendor/autoload.php"; echo App\Pricing::width(new App\Pricing\Range(lo: 2, hi: 5)), "\n";'
-diff -u "$out/pricing.log" "$out/pricing-after-failed-proof.log"
+assert_status 255 pricing-after-failed-proof "${call_pricing[@]}"
+grep -Fq "LeanBlockStale: leanfran: the Lean block App\Pricing is out of date; run 'leanfran --lang php sync' in " "$out/pricing-after-failed-proof.log"
 cp "$OLDPWD/$project_template/src/Pricing.php" src/Pricing.php
+assert_status 0 pricing-after-restore "${call_pricing[@]}"
+diff -u "$out/pricing.log" "$out/pricing-after-restore.log"
 
 sed -i 's/offset (width r + width r)/)/' src/Basket.php
 assert_status 254 bad-syntax "$compiler" --lang php sync
 grep -E '^src/Basket\.php:10:40: error: \(lean block App\\Basket, Lean 1:35\).*unexpected token' "$out/bad-syntax.log"
 compare_generated
+cp "$OLDPWD/$project_template/src/Basket.php" src/Basket.php
 php run.php > "$out/after-syntax"
 diff -u "$out/php" "$out/after-syntax"
-cp "$OLDPWD/$project_template/src/Basket.php" src/Basket.php
+
+call_basket=(php -r 'require "vendor/autoload.php"; echo App\Basket::twiceWidth(new App\Pricing\Range(lo: 2, hi: 5)), "\n";')
+assert_status 0 basket "${call_basket[@]}"
+sed -i 's/$/\r/' src/Pricing.php
+assert_status 0 carriage-returns "${call_pricing[@]}"
+cp "$OLDPWD/$project_template/src/Pricing.php" src/Pricing.php
+sed -i 's/r.hi - r.lo/r.hi - r.lo + 0/' src/Pricing.php
+assert_status 255 edited-block "${call_pricing[@]}"
+grep -Fq "the Lean block App\Pricing is out of date; run 'leanfran --lang php sync'" "$out/edited-block.log"
+assert_status 255 edited-dependency "${call_basket[@]}"
+grep -Fq "the Lean block App\Basket is out of date; run 'leanfran --lang php sync'" "$out/edited-dependency.log"
+assert_status 255 auto-sync-without-compiler env PATH="$temp_path" LEANFRAN_CLI= LEANFRAN_AUTO_SYNC=1 "${call_pricing[@]}"
+grep -Fq 'leanfran: LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)' "$out/auto-sync-without-compiler.log"
+assert_status 255 auto-sync-failed env LEANFRAN_CLI=false LEANFRAN_AUTO_SYNC=1 "${call_pricing[@]}"
+grep -Fq "leanfran: \`leanfran --lang php sync --dir $project\` failed (exit " "$out/auto-sync-failed.log"
+compare_generated
+sed -i 's/r.hi - r.lo + 0/r.hi - r.lo - 1/' src/Pricing.php
+auto_sync=(env LEANFRAN_CLI="$compiler" LEANFRAN_AUTO_SYNC=1)
+assert_status 0 auto-sync "${auto_sync[@]}" "${call_pricing[@]}"
+grep -Fxq "leanfran: regenerated the Lean block App\Pricing of $project; the generated PHP takes effect when the program starts again" "$out/auto-sync.log"
+grep -Fxq 3 "$out/auto-sync.log"
+assert_status 0 auto-synced "${auto_sync[@]}" "${call_pricing[@]}"
+test "$(cat "$out/auto-synced.log")" = 2
+cp "$OLDPWD/$project_template/src/Pricing.php" src/Pricing.php
+mv src/Basket "$out/Basket"
+assert_status 255 missing-trait "${call_basket[@]}"
+grep -Fq "the Lean block App\Basket is out of date; run 'leanfran --lang php sync'" "$out/missing-trait.log"
+assert_status 0 auto-sync-missing "${auto_sync[@]}" "${call_basket[@]}"
+grep -Fxq "$(cat "$out/basket.log")" "$out/auto-sync-missing.log"
+compare_generated
+assert_status 0 after-auto-sync php_status
 
 sed -i 's/twiceWidth/twiceWidtH/' src/Receipt.php
 assert_status 1 source-change php_status
