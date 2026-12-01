@@ -309,7 +309,7 @@ JSON
 # A part of a model module that Lean rejects, or that stops Lean, leaves the functions of the others.
 mkdir -p "$work/parts/fake" "$work/parts/lean/Proofs"
 cd "$work/parts"
-names=(boom caller fine good slow unused)
+names=(boom caller fine good kept slow unused whole)
 functions='' entries='' comma='' at=0
 for f in "${names[@]}"; do
     at=$((at + 1))
@@ -334,8 +334,12 @@ cat >fake/translate.json <<JSON
     {"text": "def fine : Nat := good\n\n", "functions": ["fine"]},
     {"text": "def callers : Nat := caller\n\n", "functions": ["caller"]},
     {"text": "def unused : Nat := good\n\n", "functions": ["unused"]}],
-   "tail": "end FakeModel\n", "functions": ["boom", "caller", "fine", "unused"]}],
- "aggregates": [{"module": "FakeModel.All", "path": "FakeModel/All.lean", "text": "import FakeModel.Parts\nimport FakeModel.Stop\n"}],
+   "tail": "end FakeModel\n", "functions": ["boom", "caller", "fine", "unused"]},
+  {"module": "FakeModel.Whole", "path": "FakeModel/Whole.lean", "text": "namespace FakeModel\n\n",
+   "parts": [{"text": "def kept : Nat := 1\n\n", "functions": ["kept", "whole"]},
+    {"text": "partial def whole (n : Nat) : Nat := whole (n + kept) + 1\n#eval whole 0\n\n", "functions": ["whole"]}],
+   "tail": "end FakeModel\n", "functions": ["kept", "whole"]}],
+ "aggregates": [{"module": "FakeModel.All", "path": "FakeModel/All.lean", "text": "import FakeModel.Parts\nimport FakeModel.Stop\nimport FakeModel.Whole\n"}],
  "functions": [$entries]}
 JSON
 printf 'import FakeModel.All\n\ntheorem fine_refines : FakeModel.fine = FakeModel.good := rfl\n' >lean/Proofs/Fine.lean
@@ -344,10 +348,12 @@ expect 1 --lang fake-byte check
 caller [refines]: unextracted
 fine [refines]: proved
 good [refines]: proved
+kept [refines]: proved
 slow [refines]: unextracted
-unused [refines]: proved" ]] || { cat "$work/out" "$work/err" >&2; fail 'the rows of parts that Lean rejects'; }
+unused [refines]: proved
+whole [refines]: unextracted" ]] || { cat "$work/out" "$work/err" >&2; fail 'the rows of parts that Lean rejects'; }
 line err 'src/f.fake:2:1: error: unextracted caller: calls slow, which is unextracted'
-grep -Eq '^src/f.fake:5:1: error: unextracted slow: Lean rejects the translation: \(deterministic\) timeout ' "$work/err" ||
+grep -Eq '^src/f.fake:6:1: error: unextracted slow: Lean rejects the translation: \(deterministic\) timeout ' "$work/err" ||
     { cat "$work/err" >&2; fail 'the reason of a timeout'; }
 grep -Eq '^src/f.fake:1:1: error: unextracted boom: Lean cannot check the translation: .' "$work/err" ||
     { cat "$work/err" >&2; fail 'the reason of a translation that stops Lean'; }

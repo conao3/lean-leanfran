@@ -106,8 +106,7 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
           for id in m.parts.flatMap (·.functions) |>.toList.eraseDups do
             if built.rejected.contains id then continue
             let own := {m with parts := m.parts.filter fun p => p.functions.isEmpty || p.functions.contains id}
-            if own.parts.size == m.parts.size then continue
-            let (code, output) ← check own
+            let (code, output) ← if own.parts.size == m.parts.size then pure (code, output) else check own
             if code == 0 then others := true
             else
               built := {built with rejected := built.rejected.insert id (reason backend own output)}
