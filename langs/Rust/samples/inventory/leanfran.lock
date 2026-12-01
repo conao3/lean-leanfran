@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "d5f2c74de219c68ac6484b2b22e221da06034de452cbc8a14e2d57ea34da3245"
       },
+      "blocks": [
+        {
+          "name": "inventory::spec::items",
+          "source": "src/spec.rs",
+          "hash": "580835a59d7f0f3b682d50ce81854d0396ae7da865405877d3ac4be51de8543b"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "inventory::item::apply",

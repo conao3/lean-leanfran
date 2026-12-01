@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "6ea64d437f693fd6b3c43fcc7bf91c66c1f4810aea0f502e90f1eeddfd088cbd"
       },
+      "blocks": [
+        {
+          "name": "step_17_generics::spec::range",
+          "source": "src/lib.rs",
+          "hash": "f8d10a532c53d58e2f1421dd930235bf4574c6ba470d8395106183e70400961b"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "step_17_generics::clamp",

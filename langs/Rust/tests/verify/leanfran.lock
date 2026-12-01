@@ -9,6 +9,54 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "5a2bee4aa86349d1eb372b23e24ff7101c3bb4243152ecfee7ce11c3d92e07c2"
       },
+      "blocks": [
+        {
+          "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
+          "source": "src/effects.rs",
+          "hash": "14ad3824143b03d464ada9fa898fa376b55d7bed2917b0e6c002828ff4f861e5"
+        },
+        {
+          "name": "leanfran_verify_test::effects::check [opaque]",
+          "source": "src/effects.rs",
+          "hash": "cce0ecc4ba636c890c88309408aeac3f44c1f842c0415cc2bca31212778930fd"
+        },
+        {
+          "name": "leanfran_verify_test::effects::clamp [opaque]",
+          "source": "src/effects.rs",
+          "hash": "812a2ad0a7f10e47d88545c0f5d8507b4352ccc79b9cd5791736625cadd3c150"
+        },
+        {
+          "name": "leanfran_verify_test::effects::trace [opaque]",
+          "source": "src/effects.rs",
+          "hash": "61b8bdccfa2e5af8b803ba9316007c7ded5366b5f13ffc6c5e6d53144ebd85bc"
+        },
+        {
+          "name": "leanfran_verify_test::spec::calls",
+          "source": "src/spec.rs",
+          "hash": "bb560a3ef956fdf91a27715d7f46058b8851558cd6085c5bd19eff5e347370a7"
+        },
+        {
+          "name": "leanfran_verify_test::spec::counters",
+          "source": "src/spec.rs",
+          "hash": "2bbe4af07877a106c9ef203b16f0d93e89a5c2f2084607310b8ae31103d42b51"
+        },
+        {
+          "name": "leanfran_verify_test::spec::generic_specs",
+          "source": "src/spec.rs",
+          "hash": "646195e806444bc5c79031dac904d93907c78a8bec72592b117512fd83f0e57c"
+        },
+        {
+          "name": "leanfran_verify_test::spec::pairs",
+          "source": "src/spec.rs",
+          "hash": "d3e91e2d0c16685934ed73b4aff512c9e1dfd49b70f782d13540418a06e2e9c2"
+        },
+        {
+          "name": "leanfran_verify_test::spec::specs",
+          "source": "src/spec.rs",
+          "hash": "530811b5f2675b84996df4ac2809317a351bfa4891d62b196c7239086f9f63be"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "leanfran_verify_test::arith::bigger",

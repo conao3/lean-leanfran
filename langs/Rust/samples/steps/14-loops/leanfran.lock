@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "61b993b72dbdd7a91227062690bd400c72369a4c5c8eae22a9efe59f4b2bc728"
       },
+      "blocks": [
+        {
+          "name": "step_14_loops::spec::sums",
+          "source": "src/lib.rs",
+          "hash": "0e5ee37cc49d73776b04ecab0bbd296e004b792546e34dad1d9986ef9ac093a9"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "step_14_loops::sum_to",

@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "438cdef27d2f2ce50175169eb639760fa454d634c495f751a94222519bafa299"
       },
+      "blocks": [
+        {
+          "name": "step_12_requires::spec::mid",
+          "source": "src/lib.rs",
+          "hash": "4d723476afc17de533eb9a20f4dcdc85675dd4f6fa92f41eb43ca8087dd9e68b"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "step_12_requires::midpoint",

@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "5d6de9dbce5c9dd62a22f8c026096f5723b6733776874d2cafa99c4fee0fdc7d"
       },
+      "blocks": [
+        {
+          "name": "step_11_prop_specs::spec::double",
+          "source": "src/lib.rs",
+          "hash": "ae930d0b716eb88546dd509830305bbe9354eb3315308c8578071799fbb6aa76"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "step_11_prop_specs::saturating_double",

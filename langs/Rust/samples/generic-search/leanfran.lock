@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "8787355c7cef9abe5aa8b23b69ef30b278ab0211617937b41b84a8f15e9d632e"
       },
+      "blocks": [
+        {
+          "name": "generic_search::spec::search",
+          "source": "src/spec.rs",
+          "hash": "1715287c1065d1bddfc5fd4c81f18a932f49607585ef141a0cb6efb6887f2f1b"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "generic_search::search::contains",

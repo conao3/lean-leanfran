@@ -9,6 +9,14 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "be0296737e4883acb1d60c67bbd28577c0d3f83eb339b1104571b0cff5ccc3c6"
       },
+      "blocks": [
+        {
+          "name": "step_15_structs_enums::spec::counter",
+          "source": "src/lib.rs",
+          "hash": "eeb23b2d8900767fb53e731500d8af789fcdf2f2520b406ac0eafaee09b2b0c3"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "step_15_structs_enums::apply",

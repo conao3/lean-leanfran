@@ -9,6 +9,19 @@
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "892c2b1355956df757fb47904ccaab15f37e8036ea7febe9f819ed5217340105"
       },
+      "blocks": [
+        {
+          "name": "step_16_opaque::percent [opaque]",
+          "source": "src/lib.rs",
+          "hash": "e1f1ab0855de50c6affa2da831021ef30a745dfc7a72f944f31ee35da94090e7"
+        },
+        {
+          "name": "step_16_opaque::spec::bar",
+          "source": "src/lib.rs",
+          "hash": "f2c4eb478fd34ff46a024ec92e5c7ab8cea58029b9c0aff253cad2f04ff462ef"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "step_16_opaque::bar_width",
