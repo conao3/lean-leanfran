@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/conao3/leanfran-go/rt"
 )
 
 type point struct {
@@ -43,11 +45,10 @@ func TestFailureText(t *testing.T) {
 		{panics, Model{Refines: func(n int64) int64 { return n }}, failure{"refines", "mismatch", "expected: 3, got: failed: panic: stop"}},
 		{panics, Model{Ensures: map[string]any{"holds": holds}}, failure{"holds", "holds does not hold", "result: failed: panic: stop"}},
 	} {
-		var labels []string
 		for label := range tt.model.Ensures {
-			labels = append(labels, label)
+			tt.model.Order = append(tt.model.Order, label)
 		}
-		failed, _ := compare(tt.model, reflect.ValueOf(tt.function), input, labels)
+		failed, _ := compare(tt.model, reflect.ValueOf(tt.function), input)
 		if failed == nil || *failed != tt.want {
 			t.Fatalf("got %+v, want %+v", failed, tt.want)
 		}
@@ -68,13 +69,131 @@ func TestRunsCountAcceptedInputs(t *testing.T) {
 		}
 		return n
 	}
-	message := m.search(reflect.ValueOf(m.Function), nil, 200, 1)
-	if first != 21 || !strings.HasPrefix(message, "late [refines]: mismatch (seed 1, run 20)\n  input: n=") {
+	message := m.search(reflect.ValueOf(m.Function), 200, 1)
+	if first <= 21 || message != "late [refines]: mismatch (seed 1, run 20)\n  input: n=0\n  expected: 0, got: 1" {
 		t.Fatalf("call %d: %s", first, message)
 	}
 	m.Requires = func(n int64) bool { return false }
-	if message, want := m.search(reflect.ValueOf(m.Function), nil, 3, 7), "late: only 0 of 3 inputs satisfied requires (seed 7)"; message != want {
+	if message, want := m.search(reflect.ValueOf(m.Function), 3, 7), "late: only 0 of 3 inputs satisfied requires (seed 7)"; message != want {
 		t.Fatalf("got %s, want %s", message, want)
+	}
+}
+
+func searchMessage(function any, m Model) string {
+	m.Name, m.Params = "f", []string{"x"}
+	return m.search(reflect.ValueOf(function), 200, 1)
+}
+
+func TestShrink(t *testing.T) {
+	succ := func(x int64) int64 { return x + 1 }
+	late := func(x int64) int64 {
+		if x > 100 {
+			return x
+		}
+		return x + 1
+	}
+	even := func(x int64) bool { return x%2 == 0 }
+	never := func(x int64) int64 { panic("too big") }
+	for _, tt := range []struct {
+		function any
+		model    Model
+		want     string
+	}{
+		{late, Model{Refines: succ}, "f [refines]: mismatch (seed 1, run 4)\n  input: x=101\n  expected: 102, got: 101"},
+		{late, Model{Requires: even, Refines: succ}, "f [refines]: mismatch (seed 1, run 7)\n  input: x=102\n  expected: 103, got: 102"},
+		{never, Model{Refines: succ}, "f [refines]: mismatch (seed 1, run 0)\n  input: x=0\n  expected: 1, got: failed: panic: too big"},
+		{func(x int64) int64 { return min(x, -x) }, Model{Refines: func(x int64) int64 { return x }}, "f [refines]: mismatch (seed 1, run 1)\n  input: x=1\n  expected: 1, got: -1"},
+		{func(x int8) int8 { return max(x, -7) }, Model{Refines: func(x int8) int8 { return x }}, "f [refines]: mismatch (seed 1, run 3)\n  input: x=-8\n  expected: -8, got: -7"},
+		{func(x uint64) uint64 { return x &^ (1 << 40) }, Model{Refines: func(x uint64) uint64 { return x }}, "f [refines]: mismatch (seed 1, run 2)\n  input: x=1099511627776\n  expected: 1099511627776, got: 0"},
+		{func(x float64) float64 { return min(x, 2.5) }, Model{Refines: func(x float64) float64 { return x }}, "f [refines]: mismatch (seed 1, run 5)\n  input: x=3\n  expected: 3, got: 2.5"},
+		{func(x bool) bool { return !x }, Model{Refines: func(x bool) bool { return x }}, "f [refines]: mismatch (seed 1, run 0)\n  input: x=false\n  expected: false, got: true"},
+		{func(x string) int64 { return min(int64(len(x)), 2) }, Model{Refines: func(x string) int64 { return int64(len(x)) }}, "f [refines]: mismatch (seed 1, run 4)\n  input: x=\"界\"\n  expected: 3, got: 2"},
+		{func(x []int64) int64 { return int64(len(x)) }, Model{Refines: func(x []int64) int64 { return min(int64(len(x)), 1) }}, "f [refines]: mismatch (seed 1, run 6)\n  input: x=[0, 0]\n  expected: 1, got: 2"},
+		{func(x point) int8 { return x.X }, Model{Refines: func(x point) int8 { return min(x.X, 5) }}, "f [refines]: mismatch (seed 1, run 4)\n  input: x=point{X=6, Y=0, Name=\"\"}\n  expected: 5, got: 6"},
+		{func(x []int64) int64 {
+			for i := range x {
+				x[i] = 9
+			}
+			return 0
+		}, Model{Refines: func(x []int64) int64 { return int64(len(x)) }}, "f [refines]: mismatch (seed 1, run 1)\n  input: x=[0]\n  expected: 1, got: 0"},
+	} {
+		if got := searchMessage(tt.function, tt.model); got != tt.want {
+			t.Errorf("got %s, want %s", got, tt.want)
+		}
+	}
+}
+
+func TestShrinkCalls(t *testing.T) {
+	calls := 0
+	message := searchMessage(func(x int64) int64 { calls++; return x }, Model{Refines: func(x int64) int64 {
+		if x > 1_000_000 && x%1_000_003 == 0 {
+			return x
+		}
+		return x + 1
+	}})
+	if !strings.HasPrefix(message, "f [refines]: mismatch (seed 1, run 0)") || calls > 1+shrinkCalls {
+		t.Fatalf("%d calls: %s", calls, message)
+	}
+}
+
+func TestShrinkKeepsTheFailure(t *testing.T) {
+	got := searchMessage(func(x int64) int64 { return x }, Model{Order: []string{"later", "early"}, Ensures: map[string]any{
+		"early": func(x, _ int64) bool { return x < 1 },
+		"later": func(x, _ int64) bool { return x < 100 },
+	}, Names: map[string]string{"later": "isLater", "early": "isEarly"}})
+	if want := "f [early]: isEarly does not hold (seed 1, run 1)\n  input: x=1\n  result: 1"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestOrder(t *testing.T) {
+	no := func(x, _ int64) bool { return false }
+	m := Model{Name: "f", Order: []string{"zero", "any"}, Ensures: map[string]any{"any": no, "zero": no}}
+	if err := m.checkOrder(); err != nil {
+		t.Fatal(err)
+	}
+	if got := searchMessage(func(x int64) int64 { return x }, m); !strings.HasPrefix(got, "f [zero]: zero does not hold (seed 1, run 0)") {
+		t.Error(got)
+	}
+	for _, order := range [][]string{nil, {"zero"}, {"zero", "zero"}, {"zero", "any", "any"}} {
+		m.Order = order
+		if err := m.checkOrder(); err == nil || err.Error() != "f: Order must list each label of Ensures once" {
+			t.Errorf("%v: %v", order, err)
+		}
+	}
+}
+
+func leanPanic(message string) {
+	rt.Lean_dec(rt.Lean_panic_fn(rt.Lean_box(0), rt.Lean_mk_string(message)))
+}
+
+func TestSpecificationPanics(t *testing.T) {
+	spec := func(x int64) int64 {
+		leanPanic("PANIC at B61.spec B61:11:51: spec too big")
+		return 0
+	}
+	function := func(x int64) int64 {
+		if x == 2 {
+			leanPanic("the function continues")
+		}
+		return x
+	}
+	want := "f [refines]: the spec failed (seed 1, run 0)\n  input: x=0\n  error: panic: spec too big"
+	if got := searchMessage(function, Model{Refines: spec}); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	done := make(chan any)
+	rt.RaisingPanics(func() {
+		go func() {
+			defer func() { done <- recover() }()
+			leanPanic("another goroutine continues")
+		}()
+		if caught := <-done; caught != nil {
+			t.Errorf("another goroutine raised %v", caught)
+		}
+	})
+	if got := searchMessage(function, Model{Refines: func(x int64) int64 { return x }}); got != "" {
+		t.Error(got)
 	}
 }
 

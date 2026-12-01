@@ -205,6 +205,7 @@ func (b *block) readCall(call *ast.CallExpr, name, alias, data string) error {
 			return b.errorf("%v", err)
 		}
 		b.source = source{text: string(body), original: string(body), file: file}
+		b.content.File = filename
 	} else {
 		start := b.pkg.fset.PositionFor(lit.Pos(), false).Offset
 		end := start + 1
@@ -258,6 +259,7 @@ func (b *block) readCall(call *ast.CallExpr, name, alias, data string) error {
 			return b.errorf("unsupported option %q", name)
 		}
 	}
+	b.content.Source, b.content.Imports, b.content.Uses = b.source.text, b.imports, b.uses
 	return nil
 }
 

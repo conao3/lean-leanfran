@@ -6,7 +6,7 @@
       "inputs": {
         "compiler": "15/4.35.0",
         "library": "376c0a4e095ba373794c5d5a1c8eb6df1b964b7352e394670abdccc38071212b",
-        "host": "d449fc2b8d340b0d7583f0480d27b24e8ebf5e3238f9c9acc9efa55520b302e4",
+        "host": "5cc28b5941d43c62455cd0d1cacd017147538c43b4cc4e8377145717b927323b",
         "proofs": "20a0666ce4b46b313492987e8e2a725eddd8a451790f6ebc3fe9278f2c32b04a"
       },
       "blocks": [
@@ -21,7 +21,7 @@
         {
           "id": "example.com/verified-clamp.Clamp",
           "source": "clamp.go",
-          "hash": "80b65f14e29cc447269e42bf0040756ecb3d9e8bbeae43d7b2793e76a43fddb7",
+          "hash": "a61026fdf20bedcf8b4ff859dc5fc8240f98f0b6aba891979b92dacdf670572e",
           "model": "LeanGoModel.B6578616d706c652e636f6d2f76657269666965642d636c616d70.Clamp",
           "dependencies": [],
           "obligations": [

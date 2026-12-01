@@ -124,7 +124,8 @@ expect_failure 254 leanfran --lang go check --verbose
 grep -q '^trace:' result.err
 grep -Eq "consumer/consumer.go:8:${omega_col}: error: \\(lean block example.com/embed-fixture/consumer, Lean 3:.*omega could not prove" result.err
 unchanged
-go test ./...
+expect_failure 1 go test ./...
+grep -Fxq "panic: leanfran: the Lean block example.com/embed-fixture/consumer is out of date; run 'leanfran --lang go sync'" result.out
 sed -i 's/theorem alternateImpossible : False := by omega/def alternate :=)/' consumer/consumer.go
 expect_failure 254 leanfran --lang go sync
 syntax_col=$(awk '/def alternate :=\)/ { print index($0, "def alternate :=)") + length("def alternate :=") }' consumer/consumer.go)

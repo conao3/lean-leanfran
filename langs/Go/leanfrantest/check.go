@@ -3,6 +3,7 @@ package leanfrantest
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -13,15 +14,19 @@ import (
 	"testing"
 
 	"github.com/conao3/leanfran-go"
+	"github.com/conao3/leanfran-go/internal/block"
+	"github.com/conao3/leanfran-go/rt"
 	"github.com/conao3/leanfran-go/schema"
 )
 
 type Model struct {
 	Name     string
+	Spec     string
 	Function any
 	Params   []string
 	Requires any
 	Refines  any
+	Order    []string
 	Ensures  map[string]any
 	Names    map[string]string
 }
@@ -98,19 +103,30 @@ func Check(t *testing.T, m Model, opts ...Option) {
 	if m.Refines == nil && len(m.Ensures) == 0 {
 		t.Fatalf("%s: model needs a refines or ensures function", m.Name)
 	}
-	names := make([]string, 0, len(m.Ensures))
-	for label := range m.Ensures {
-		names = append(names, label)
+	if err := m.checkOrder(); err != nil {
+		t.Fatal(err)
 	}
-	slices.Sort(names)
-	if message := m.search(fn, names, runs, seed); message != "" {
+	if m.Spec != "" {
+		if err := block.Require(m.Spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if message := m.search(fn, runs, seed); message != "" {
 		t.Error(message)
 		return
 	}
 	t.Logf("%s: %d inputs passed (seed %d)", m.Name, runs, seed)
 }
 
-func (m Model) search(fn reflect.Value, labels []string, runs int, seed uint64) string {
+func (m Model) checkOrder() error {
+	order, labels := slices.Sorted(slices.Values(m.Order)), slices.Sorted(maps.Keys(m.Ensures))
+	if !slices.Equal(order, labels) {
+		return fmt.Errorf("%s: Order must list each label of Ensures once", m.Name)
+	}
+	return nil
+}
+
+func (m Model) search(fn reflect.Value, runs int, seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0))
 	accepted, rejected := 0, int64(0)
 	signature := fn.Type()
@@ -126,12 +142,13 @@ func (m Model) search(fn reflect.Value, labels []string, runs int, seed uint64) 
 			}
 			input[i] = v
 		}
-		failure, discard := compare(m, fn, input, labels)
+		failure, discard := compare(m, fn, input)
 		if discard {
 			rejected++
 			continue
 		}
 		if failure != nil {
+			input, failure = m.shrink(fn, input, failure)
 			return fmt.Sprintf("%s [%s]: %s (seed %d, run %d)\n  input: %s\n  %s",
 				m.Name, failure.label, failure.what, seed, accepted, arguments(m.Params, input), failure.detail)
 		}
@@ -257,8 +274,13 @@ func adapt(v reflect.Value, want reflect.Type) (reflect.Value, bool) {
 	}
 }
 
+func specification(oracle any, inputs []reflect.Value) (result []reflect.Value, err error) {
+	rt.RaisingPanics(func() { result, err = invoke(oracle, inputs) })
+	return result, err
+}
+
 func predicate(oracle any, inputs []reflect.Value) (bool, error) {
-	out, err := invoke(oracle, inputs)
+	out, err := specification(oracle, inputs)
 	if err != nil {
 		return false, err
 	}
@@ -268,7 +290,7 @@ func predicate(oracle any, inputs []reflect.Value) (bool, error) {
 	return out[0].Bool(), nil
 }
 
-func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string) (*failure, bool) {
+func compare(m Model, fn reflect.Value, inputs []reflect.Value) (*failure, bool) {
 	if m.Requires != nil {
 		ok, err := predicate(m.Requires, inputs)
 		if err != nil {
@@ -283,7 +305,7 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string)
 	}
 	var expected []reflect.Value
 	if m.Refines != nil {
-		result, err := invoke(m.Refines, inputs)
+		result, err := specification(m.Refines, inputs)
 		if err != nil {
 			if _, invalid := err.(*leanfran.ValidationError); invalid {
 				return nil, true
@@ -292,18 +314,18 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value, labels []string)
 		}
 		expected = result
 	}
-	actual, err := invoke(fn.Interface(), inputs)
+	actual, err := invoke(fn.Interface(), cloneAll(inputs))
 	if err != nil {
 		got := "failed: " + err.Error()
 		if m.Refines != nil {
 			return &failure{"refines", "mismatch", "expected: " + results(expected) + ", got: " + got}, false
 		}
-		return m.broken(labels[0], got), false
+		return m.broken(m.Order[0], got), false
 	}
 	if m.Refines != nil && !equalResults(actual, expected) {
 		return &failure{"refines", "mismatch", "expected: " + results(expected) + ", got: " + results(actual)}, false
 	}
-	for _, label := range labels {
+	for _, label := range m.Order {
 		oracle := m.Ensures[label]
 		args := slices.Concat(inputs, actual)
 		if len(actual) > 1 {

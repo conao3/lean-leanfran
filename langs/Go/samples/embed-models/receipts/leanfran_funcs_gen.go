@@ -3,10 +3,18 @@
 package receipts
 
 import (
+	_ "embed"
 	lfmod0 "example.com/embed-models/orders"
 	"github.com/conao3/leanfran-go"
 	"github.com/conao3/leanfran-go/rt"
 )
+
+//go:embed "receipt.lean"
+var _lfBlock string
+
+func init() {
+	leanfran.CheckBlock("example.com/embed-models/receipts", "914792ec5d6ae701b1983e662e7168ffc98e255fa69cd5a0b9936d2e4a43f78a", _lfBlock)
+}
 
 func Count(a0 lfmod0.Order) (uint16, error) {
 	_lfCodecsOnce.Do(_lfBuildCodecs)

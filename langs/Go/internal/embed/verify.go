@@ -1,15 +1,12 @@
 package embed
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"go/build"
-	"go/format"
 	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"path/filepath"
@@ -93,11 +90,6 @@ func (p *project) proofInputs() (string, error) {
 	if err := w.Encode([]any{leanlib.Source, hostIntBytes()}); err != nil {
 		return "", err
 	}
-	for _, path := range sortedKeys(p.blocks) {
-		if err := w.Encode(p.blocks[path].hash); err != nil {
-			return "", err
-		}
-	}
 	for _, name := range []string{"go.mod", "go.sum"} {
 		data, err := readRegular(filepath.Join(p.moduleDir, name))
 		if err != nil && !os.IsNotExist(err) {
@@ -108,20 +100,6 @@ func (p *project) proofInputs() (string, error) {
 		}
 		if err := w.Encode(data); err != nil {
 			return "", err
-		}
-	}
-	for _, pkg := range sortedKeys(p.packages) {
-		if err := w.Encode(pkg); err != nil {
-			return "", err
-		}
-		for _, file := range p.packages[pkg].files {
-			var source bytes.Buffer
-			if err := format.Node(&source, token.NewFileSet(), file); err != nil {
-				return "", err
-			}
-			if err := w.Encode(source.String()); err != nil {
-				return "", err
-			}
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
