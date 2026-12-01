@@ -42,6 +42,8 @@ class TranslateError(Exception):
         super().__init__(f"{where}{msg}")
 
 
+BUILTINS = {name: getattr(builtins, name) for name in ("abs", "len", "max", "min", "range", "sum")}
+
 INT, BOOL, STR, FLOAT, NONE = "int", "bool", "str", "float", "none"
 EMPTY = ("list", None)
 NO_VALUE = ("opt", None)
@@ -289,7 +291,7 @@ class Fn:
             isinstance(e, ast.Call)
             and isinstance(e.func, ast.Name)
             and e.func.id == name
-            and self.global_value(name, e) is getattr(builtins, name)
+            and self.global_value(name, e) is BUILTINS[name]
         )
 
 
@@ -327,10 +329,12 @@ def global_names(fn):
                 found[name] = spec.qualname
             elif isinstance(v, type):
                 found[name] = f"{v.__module__}.{v.__qualname__}"
-            elif getattr(builtins, name, None) is not v:
+            elif BUILTINS.get(name) is not v:
                 found[name] = type(v).__name__
             if name in rebound_names(fn.__code__.co_filename):
                 found[name] = f"global {found.get(name)}"
+        elif name in BUILTINS and fn.__builtins__.get(name) is not BUILTINS[name]:
+            found[name] = type(fn.__builtins__.get(name)).__name__
     return found
 
 
@@ -643,7 +647,7 @@ class Translator:
         callee = fn.global_value(name, e)
         if isinstance(callee, types.FunctionType) and callee in self.fns:
             return self.call_function(self.fns[callee], e, env, fn)
-        if name not in ("len", "abs", "min", "max", "sum") or callee is not getattr(builtins, name):
+        if name == "range" or name not in BUILTINS or callee is not BUILTINS[name]:
             raise TranslateError(CALLS, f, e)
         args = [self.expr(a, env, fn) for a in e.args]
         types_ = [a.type for a in args]
@@ -1010,14 +1014,12 @@ class Aliases:
             return (self.reached(e.elt) - assigned_names([g.target])) | self.elements(g.iter)
         if isinstance(e, ast.Call) and isinstance(e.func, ast.Name):
             target = self.callee(e)
-            if target is not None and has_list(target.ret) or e.func.id not in self.SCALAR and target is None:
+            if has_list(target.ret) if target is not None else e.func.id not in BUILTINS:
                 return set().union(*(self.reached(a) for a in e.args))
             return set()
         if isinstance(e, (ast.Constant, ast.Compare, ast.BoolOp, ast.UnaryOp, ast.Attribute)):
             return set()
         return {n.id for n in ast.walk(e) if isinstance(n, ast.Name)}
-
-    SCALAR = ("len", "abs", "min", "max", "sum", "range")
 
     def elements(self, e):
         """The names whose value an element of the value of an expression may be."""
