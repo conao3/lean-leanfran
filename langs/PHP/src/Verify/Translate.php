@@ -958,7 +958,7 @@ final class Translate
         try {
             $target = ($this->target)($resolved);
         } catch (TranslateError $error) {
-            $this->fail($expr, "cannot call $resolved: {$error->getMessage()}");
+            $this->fail($expr, $error->getMessage());
         }
         if ($target !== null) {
             if (count($args) !== count($target->parameters)) {

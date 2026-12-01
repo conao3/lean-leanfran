@@ -11,7 +11,7 @@ import sys
 import pytest
 from conftest import CLI, ROOT
 
-from leanfran.verify import model
+from leanfran.verify import check_model, model
 
 
 def execute(cmd, cwd):
@@ -259,7 +259,7 @@ def test_function_hash_covers_the_models_of_its_types(tmp_path):
     fns = tmp_path / "shop/fns.py"
     fns.write_text("""from pydantic import BaseModel
 from leanfran import lean
-from leanfran.verify import model
+from leanfran.verify import check_model, model
 
 class Item(BaseModel):
     qty: int
@@ -550,8 +550,9 @@ print(failure(broken))
     ],
 )
 def test_ensures_labels(label, message):
+    fn = model(ensures={label: bool})(lambda x: x)
     with pytest.raises(ValueError, match=re.escape(message)):
-        model(ensures={label: bool})(lambda x: x)
+        check_model(fn)
 
 
 PROBES = ["", "ab", "ba", "aab", "aaab", "a\0", "\r\n", "e\u0301", "ss", "i\u0307", "a😀", "😀a"]
@@ -772,6 +773,7 @@ def test_operations(operations):
         ("zeros", r"x=.*, y=.*\n  expected: .*, got: .*"),
         ("through_float", r"x=-?\d{16,19}\n  expected: -?\d+, got: -?\d+"),
         ("halved", r"n=\d{16,20}\n  expected: \d+, got: \d+"),
+        ("is_63", "x=9223372036854775808\n  expected: False, got: True"),
         ("rounded", r"x=-?\d{16,20}\n  expected: -?\d+, got: -?\d+"),
         ("top", "x=18446744073709551615\n  expected: False, got: True"),
         ("truth", "x=0\n  expected: 0, got: False"),
@@ -798,3 +800,15 @@ for _ in range(2):
     r = subprocess.run([sys.executable, "-c", code], cwd=d, env=e, capture_output=True, text=True, check=False)
     message = rf"ops\.wrong:{function} \[refines\]: mismatch \(seed 1, run \d+\)\n  input: {detail}\n"
     assert re.fullmatch(f"({message})\\1", r.stdout), r.stdout + r.stderr
+
+
+def test_large_numbers_of_fast_functions(operations):
+    d, _ = operations
+    code = """
+from leanfran.verify import _fast, check_model
+from ops import wrong
+print(_fast(wrong.doubled), _fast(wrong.looped))
+check_model(wrong.doubled)
+check_model(wrong.looped)
+"""
+    assert program(d, code) == "True False\n"

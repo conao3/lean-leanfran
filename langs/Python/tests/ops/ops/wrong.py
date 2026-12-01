@@ -1,4 +1,4 @@
-"""Functions that differ from their specifications only at boundary values."""
+"""Functions that differ from their specifications only at boundary values, and functions that do not differ."""
 
 from leanfran import Nat
 from leanfran.types import Int64, UInt64
@@ -41,6 +41,11 @@ def rounded(x: int) -> int:
     return round(x * 1.0)
 
 
+@model(refines=wrong.is63)
+def is_63(x: int) -> bool:
+    return x == 2**63
+
+
 @model(refines=wrong.isTop)
 def top(x: UInt64) -> bool:
     return x == 2**64 - 1
@@ -75,3 +80,16 @@ def same_object(xs: list[list[int]]) -> bool:
 @model(refines=wrong.none)
 def equal_object(xs: list[list[int]]) -> bool:
     return any(a == b and a is not b for i, a in enumerate(xs) for b in xs[:i])
+
+
+@model(refines=wrong.doubled)
+def doubled(n: Nat) -> Nat:
+    return n * 2
+
+
+@model(refines=wrong.doubled)
+def looped(n: Nat) -> Nat:
+    total = 0
+    for _ in range(n):
+        total += 2
+    return total

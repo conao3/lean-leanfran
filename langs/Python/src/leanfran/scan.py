@@ -322,7 +322,7 @@ def function_labels(spec, hints):
     labels.extend(spec.ensures)
     if translate.is_nat(hints.get("return")):
         labels.append("returns_nat")
-    return labels
+    return labels or ["model"] if spec.problem is not None else labels
 
 
 def spec_blocks(root, spec, by_name):
@@ -347,17 +347,32 @@ def spec_blocks(root, spec, by_name):
 
 def function_hash(root, spec, by_name, registry):
     """The hash of what one function depends on: its source, its global names, the models of its types and its blocks."""
-    classes = set()
-    for ann in hints_of(spec.fn).values():
-        collect_models(ann, classes)
+    classes = function_classes(spec)
+    sources, problem = models_text(classes)
     data = {
         "blocks": {q: registry[q] for q in spec_blocks(root, spec, by_name)},
-        "models": models.modules_source(list(classes)) if classes else {},
+        "models": sources if problem is None else problem,
         "names": translate.global_names(spec.fn),
         "hidden": sorted(f"{c.__qualname__}.{n}" for c in classes for n in translate.hidden_fields(c)),
         "source": ast.dump(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def function_classes(spec):
+    """The models of the types of a ``@model`` function."""
+    classes = set()
+    for ann in hints_of(spec.fn).values():
+        collect_models(ann, classes)
+    return classes
+
+
+def models_text(classes):
+    """The Lean source of models by Python module, and why there is none."""
+    try:
+        return (models.modules_source(list(classes)) if classes else {}), None
+    except models.ModelError as e:
+        return {}, str(e)
 
 
 def hints_of(fn):
@@ -435,8 +450,9 @@ def scan(root, config):
     specs = model_specs(packages)
     function_models = set()
     for s in specs:
-        for ann in hints_of(s.fn).values():
-            collect_models(ann, function_models)
+        classes = function_classes(s)
+        if models_text(classes)[1] is None:
+            function_models |= classes
     if function_models:
         for module, src in models.modules_source(list(function_models)).items():
             model_modules.setdefault(module, src)

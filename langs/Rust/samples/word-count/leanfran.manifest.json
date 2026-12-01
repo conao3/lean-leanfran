@@ -10,8 +10,8 @@
         {
           "name": "word_count::count",
           "source": "src/lib.rs",
-          "hash": "81673a8040537540418bab4c7b34acc550356c2371754af4eff13d842e1faf54",
-          "files": [".leanfran/rust/cache/81673a8040537540418bab4c7b34acc550356c2371754af4eff13d842e1faf54.rs"]
+          "hash": "26e0edd3b53aa842aeb69ee42c4370af2e5da977f05ff2c38dd79747b07955fe",
+          "files": [".leanfran/rust/cache/26e0edd3b53aa842aeb69ee42c4370af2e5da977f05ff2c38dd79747b07955fe.rs"]
         }
       ],
       "files": []

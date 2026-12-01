@@ -287,6 +287,17 @@ class Fn:
             return self.fn.__globals__[name]
         return self.fn.__builtins__.get(name)
 
+    def called(self):
+        """The functions of the module that the function calls by name."""
+        found = []
+        for stmt in self.node.body:
+            for n in ast.walk(stmt):
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id not in self.locals:
+                    g = self.fn.__globals__.get(n.func.id)
+                    if isinstance(g, types.FunctionType):
+                        found.append(g)
+        return found
+
     def is_builtin(self, e, name):
         return (
             isinstance(e, ast.Call)
@@ -366,14 +377,7 @@ class Translator:
 
     def callees(self, f):
         """The translated functions that the function calls."""
-        found = []
-        for stmt in f.node.body:
-            for n in ast.walk(stmt):
-                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id not in f.locals:
-                    target = f.fn.__globals__.get(n.func.id)
-                    if isinstance(target, types.FunctionType) and target in self.fns:
-                        found.append(self.fns[target])
-        return found
+        return [self.fns[g] for g in f.called() if g in self.fns]
 
     def _may_fail(self, node):
         for stmt in node.body:

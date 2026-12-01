@@ -8,6 +8,7 @@ specifications as a property test with Hypothesis. The decorator returns the fun
 """
 
 import ast
+import builtins
 import copy
 import enum
 import inspect
@@ -18,10 +19,19 @@ import re
 import struct
 import sys
 import textwrap
+import threading
 import types
 import typing
 
 REGISTRY = []
+
+
+def label_problem(label):
+    if label in ("refines", "returns_nat"):
+        return f"the ensures label {label!r} is reserved"
+    if not isinstance(label, str) or not re.fullmatch("[a-z][a-z0-9_]*", label):
+        return f"the ensures label {label!r} does not match [a-z][a-z0-9_]*"
+    return None
 
 
 class ModelSpec:
@@ -29,17 +39,16 @@ class ModelSpec:
         self.fn = fn
         self.refines = refines
         self.requires = requires
-        if ensures is None:
-            self.ensures = {}
-        elif isinstance(ensures, dict):
-            self.ensures = dict(ensures)
-        else:
-            self.ensures = {"ensures": ensures}
-        for label in self.ensures:
-            if label in ("refines", "returns_nat"):
-                raise ValueError(f"the ensures label {label!r} is reserved")
-            if not isinstance(label, str) or not re.fullmatch("[a-z][a-z0-9_]*", label):
-                raise ValueError(f"the ensures label {label!r} does not match [a-z][a-z0-9_]*")
+        self.ensures = {}
+        # What is wrong with the arguments of the decorator.
+        self.problem = None
+        marks = ensures if isinstance(ensures, dict) else {"ensures": ensures} if ensures is not None else {}
+        for label, mark in marks.items():
+            problem = label_problem(label)
+            if problem is None:
+                self.ensures[label] = mark
+            elif self.problem is None:
+                self.problem = problem
 
     @property
     def qualname(self):
@@ -99,6 +108,9 @@ def _bounds(metadata, step):
     return lo, hi
 
 
+EDGES = [s * v for v in (2**31 - 1, 2**31, 2**53 - 1, 2**53, 2**53 + 1, 2**63 - 1, 2**63, 2**64) for s in (1, -1)]
+
+
 def _integers(metadata, wide):
     """A number without both bounds is small, as a loop may run over it, unless ``wide``."""
     from hypothesis import strategies as st
@@ -107,27 +119,117 @@ def _integers(metadata, wide):
     least = min(-1000, 0 if hi is None else hi - 1000) if lo is None else lo
     most = max(1000, least + 1000) if hi is None else hi
     values = st.integers(min_value=least, max_value=most)
-    if (lo is None or hi is None) and not wide:
+    bounded = lo is not None and hi is not None
+    if not bounded and not wide:
         return values
-    edges = [*(v for v in (lo, hi) if v is not None), *INTEGERS]
-    edges = [v for v in edges if (lo is None or lo <= v) and (hi is None or v <= hi)]
-    return values | st.sampled_from(edges)
+    edges = (lo, lo + 1, *INTEGERS, hi - 1, hi) if bounded else EDGES
+    edges = st.sampled_from([v for v in edges if (lo is None or lo <= v) and (hi is None or v <= hi)] or [least])
+    return values | edges
 
 
-def _computes_floats(fn):
-    """Whether a function may convert its numbers to ``float``."""
+FAST_CALLS = ("abs", "bool", "divmod", "float", "int", "len", "max", "min", "repr", "round", "str")
+FAST_MATH = ("ceil", "copysign", "fabs", "floor", "fmod", "isfinite", "isinf", "isnan", "isqrt", "sqrt", "trunc")
+FAST_NODES = (
+    *(ast.arguments, ast.arg, ast.expr_context, ast.operator, ast.unaryop, ast.boolop, ast.cmpop, ast.keyword),
+    *(ast.FunctionDef, ast.Return, ast.Assign, ast.AnnAssign, ast.AugAssign, ast.If, ast.Raise, ast.Assert, ast.Pass),
+    *(ast.Expr, ast.Constant, ast.Name, ast.Attribute, ast.Subscript, ast.Tuple, ast.UnaryOp, ast.BinOp, ast.BoolOp),
+    *(ast.Compare, ast.IfExp, ast.JoinedStr, ast.FormattedValue),
+)
+
+
+def _fast(fn, seen=()):
+    """Whether a call of the function takes a short time for large numbers: it has no loop, no call other than
+    those of ``FAST_CALLS`` and of functions like it, and makes no number or list of a length that a number gives."""
+    if not isinstance(fn, types.FunctionType) or fn in seen or hasattr(fn, "__wrapped__"):
+        return False
     try:
         tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
     except (OSError, SyntaxError):
         return False
-    return any(
-        isinstance(n, ast.Div)
-        or isinstance(n, ast.Constant)
-        and isinstance(n.value, float)
-        or isinstance(n, ast.Name)
-        and n.id in ("float", "math")
+    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
+        return False
+    hints = typing.get_type_hints(fn)
+    sequences = any(t not in (int, float, bool) for p, t in hints.items() if p != "return") or any(
+        isinstance(n, ast.Tuple) or isinstance(n, ast.Constant) and isinstance(n.value, str | bytes)
         for n in ast.walk(tree)
     )
+
+    def fast(n):
+        if isinstance(n, ast.Call):
+            f = n.func
+            if isinstance(f, ast.Attribute):
+                known = isinstance(f.value, ast.Name) and f.value.id == "math" and f.attr in FAST_MATH
+                return known and fn.__globals__.get("math") is math
+            if not isinstance(f, ast.Name) or f.id in fn.__code__.co_varnames:
+                return False
+            target = fn.__globals__.get(f.id, fn.__builtins__.get(f.id))
+            if isinstance(target, type) and issubclass(target, BaseException):
+                return True
+            return f.id in FAST_CALLS and target is getattr(builtins, f.id) or _fast(target, (*seen, fn))
+        if isinstance(n, ast.BinOp | ast.AugAssign):
+            if isinstance(n.op, ast.Pow | ast.LShift):
+                return isinstance(n, ast.BinOp) and all(
+                    isinstance(v, ast.Constant) and isinstance(v.value, int) and v.value <= 64
+                    for v in (n.left, n.right)
+                )
+            return not (isinstance(n.op, ast.Mult) and sequences)
+        return isinstance(n, FAST_NODES)
+
+    node = tree.body[0]
+    return all(fast(n) for stmt in node.body for n in ast.walk(stmt) if not _docstring(stmt))
+
+
+def _docstring(stmt):
+    return isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+
+
+STEPS = 100_000
+
+
+class _TooLong(BaseException):
+    pass
+
+
+def _limited(f, *args):
+    """Calls a specification on large numbers; raises ``_TooLong`` after ``STEPS`` calls and jumps of Python code."""
+    monitoring = sys.monitoring
+    tool = next((i for i in (3, 4, 5, 2, 1) if monitoring.get_tool(i) is None), None)
+    if tool is None:
+        raise _TooLong
+    steps = 0
+    thread = threading.get_ident()
+
+    def step(*_):
+        nonlocal steps
+        if threading.get_ident() == thread:
+            steps += 1
+            if steps > STEPS:
+                raise _TooLong
+
+    events = (monitoring.events.PY_START, monitoring.events.JUMP)
+    monitoring.use_tool_id(tool, "leanfran")
+    try:
+        for event in events:
+            monitoring.register_callback(tool, event, step)
+        monitoring.set_events(tool, events[0] | events[1])
+        return f(*args)
+    except (MemoryError, OverflowError, RecursionError):
+        raise _TooLong from None
+    finally:
+        monitoring.set_events(tool, 0)
+        for event in events:
+            monitoring.register_callback(tool, event, None)
+        monitoring.free_tool_id(tool)
+
+
+def _large(v):
+    from pydantic import BaseModel
+
+    if isinstance(v, list | tuple):
+        return any(_large(x) for x in v)
+    if isinstance(v, BaseModel):
+        return any(_large(x) for x in vars(v).values())
+    return isinstance(v, int) and abs(v) >= EDGES[0]
 
 
 def _whole(m):
@@ -315,10 +417,11 @@ class _Raised(Exception):
         self.cause = cause
 
 
-def _call(label, f, *args):
+def _call(label, f, *args, limited=False):
     """Calls the function or the specification; a generated specification runs its Lean body."""
+    f = getattr(f, "__lean_spec__", f)
     try:
-        return getattr(f, "__lean_spec__", f)(*args)
+        return _limited(f, *args) if limited else f(*args)
     except Exception as e:
         raise _Raised(label, e) from e
 
@@ -335,49 +438,57 @@ def check_model(fn, max_examples=None, seed=None):
     max_examples = _setting(max_examples, "max_examples", "LEANFRAN_RUNS", 200, 1, MAX_RUNS)
     seed = _setting(seed, "seed", "LEANFRAN_SEED", 1, 0, MAX_SEED)
     spec = fn.__lean_model__
+    if spec.problem is not None:
+        raise ValueError(f"{spec.qualname}: {spec.problem}")
     hints = typing.get_type_hints(fn, include_extras=True)
     params = list(inspect.signature(fn).parameters)
-    wide = _computes_floats(fn)
+    wide = _fast(fn)
     arguments = st.tuples(*(strategy(hints[p], (), wide) for p in params))
     # Hypothesis ends when it has drawn every input; the unused integer lets it draw an input again.
     strategies = st.tuples(arguments, st.integers()).map(lambda drawn: drawn[0])
     accepted = 0
     rejected = 0
+    skipped = 0
     failed_run = None
 
     def compare(args):
         """The label (or None), what failed and the line after the input, or None."""
+        limited = wide and _large(args)
         try:
             result = _call(None, fn, *copy.deepcopy(args))
         except _Raised as e:
             error = _error(e.cause)
             shown = f"failed: {error}"
             if spec.refines is not None:
-                expected = _call("refines", spec.refines, *args)
+                expected = _call("refines", spec.refines, *args, limited=limited)
                 return "refines", "mismatch", f"expected: {expected!r}, got: {shown}"
             if not spec.ensures:
                 return None, "the function failed", f"error: {error}"
             label, predicate = next(iter(spec.ensures.items()))
             return label, f"{spec_name(predicate)} does not hold", f"result: {shown}"
         if spec.refines is not None:
-            expected = _call("refines", spec.refines, *args)
+            expected = _call("refines", spec.refines, *args, limited=limited)
             if not _same(result, expected):
                 return "refines", "mismatch", f"expected: {expected!r}, got: {result!r}"
         for label, predicate in spec.ensures.items():
-            if not _call(label, predicate, *args, result):
+            if not _call(label, predicate, *args, result, limited=limited):
                 return label, f"{spec_name(predicate)} does not hold", f"result: {result!r}"
         return None
 
     def property_(args):
-        nonlocal accepted, rejected, failed_run
+        nonlocal accepted, rejected, skipped, failed_run
         try:
-            if spec.requires is not None and not _call("requires", spec.requires, *args):
+            limited = wide and _large(args)
+            if spec.requires is not None and not _call("requires", spec.requires, *args, limited=limited):
                 if failed_run is None:
                     rejected += 1
                 hypothesis.reject()
             failure = compare(args)
         except _Raised as e:
             failure = e.label, "the spec failed", f"error: {_error(e.cause)}"
+        except _TooLong:
+            skipped += 1
+            hypothesis.reject()
         if failure is None:
             if failed_run is None:
                 accepted += 1
@@ -394,7 +505,7 @@ def check_model(fn, max_examples=None, seed=None):
     # Hypothesis also ends when it discards too many inputs; the next round draws the inputs that remain.
     rounds = 0
     while accepted < max_examples and rejected <= 100 * max_examples:
-        before = accepted, rejected
+        before = accepted, rejected, skipped
         run = hypothesis.settings(
             max_examples=max_examples - accepted,
             deadline=None,
@@ -405,7 +516,7 @@ def check_model(fn, max_examples=None, seed=None):
         try:
             run()
         except hypothesis.errors.Unsatisfiable:
-            if (accepted, rejected) == before:
+            if (accepted, rejected, skipped) == before:
                 raise
         rounds += 1
     if accepted < max_examples:

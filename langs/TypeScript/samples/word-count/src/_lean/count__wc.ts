@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "wc", module: "src/count.ts", fnv: "e08965f2191c1bba", url: import.meta.url })
+L.registerBlock({ name: "wc", module: "src/count.ts", fnv: "0e4dec3d5dd57a0d", url: import.meta.url })
 
 function l_LeanTsEmbed_count_wc_top__closed_0(): Obj {
   const x_2: Obj = []

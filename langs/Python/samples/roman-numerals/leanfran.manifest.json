@@ -10,7 +10,7 @@
         {
           "name": "roman.numerals:roman",
           "source": "roman/numerals.py",
-          "hash": "4bf1cc419b205474bcfd5f211aca999cf793e86e8125922e8d0536638b6079fa",
+          "hash": "f2dd6be77534fbe57444f1c4c1ce60cd17ef3eb8a7c7e09f80b658c7976d214e",
           "files": ["roman/_lean/roman__numerals__roman.py"]
         }
       ],

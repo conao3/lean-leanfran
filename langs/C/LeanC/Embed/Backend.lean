@@ -34,9 +34,11 @@ private def relative (root path : FilePath) : String :=
   (Leanfran.Embed.relativeTo root path).getD path.toString
 
 private def located (root : FilePath) (message : String) : IO String := do
-  let file :: rest := message.splitOn ":" | return message
-  if rest.isEmpty || file.isEmpty || !(← (root / file).pathExists) then return message
-  return ":".intercalate ((← Leanfran.Embed.display root file) :: rest)
+  let lines ← (message.splitOn "\n").mapM fun line => do
+    let file :: rest := line.splitOn ":" | return line
+    if rest.isEmpty || file.isEmpty || !(← (root / file).pathExists) then return line
+    return ":".intercalate ((← Leanfran.Embed.display root file) :: rest)
+  return "\n".intercalate lines
 
 private def outDir (root : FilePath) (config : Config) : String := relative root config.out
 

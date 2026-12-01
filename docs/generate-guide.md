@@ -166,6 +166,20 @@ A definition is listed when its own value has a `sorry` or an axiom, or a proof 
 
 `leanfran --lang <language> theorems check --modules <Name> ...` judges Lean modules of the search path.
 
+### Functions that a tool rejects
+
+`check` judges each function apart from the others. A function is `unextracted` when the translation does not support its code, when its marks are wrong, when Lean rejects its translation (a wrong type, a recursion without a proof that it ends, a limit such as `maxHeartbeats`), or when a tool that the translation runs stops at it. A function that calls an `unextracted` function is `unextracted` too. The other functions keep their results, and `check` exits with 1. Each `unextracted` function has a line with its reason on standard error:
+
+```text
+src/calc.ts:24:10: error: unextracted src/calc.ts:power: the operator ** is outside the subset
+src/calc.ts:28:8: error: unextracted src/calc.ts:cube: calls src/calc.ts:power, which is unextracted
+src/calc.ts:33:8: error: unextracted src/calc.ts:label: Lean rejects the translation: Type mismatch
+```
+
+In a proof file with errors, the proofs without errors count, and a proof with an error, or one that uses such a declaration, is `failed`. When Lean cannot read the imports of a file, or the file starts with `module`, all its proofs are `failed`.
+
+When the source itself does not parse, compile or load, `check` judges no function: it prints `<file>:<line>:<column>: error: <message>`, exits with 254 and leaves `leanfran.lock` as it is.
+
 ### Status as JSON
 
 `status --output json` prints the rows as one JSON object on standard output, with the exit code of `--output text`, which is the default:

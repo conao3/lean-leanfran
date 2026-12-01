@@ -3,7 +3,7 @@ import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 import * as $x0 from "./geometry__geometry.ts"
 
-L.registerBlock({ name: "report", module: "src/report.ts", fnv: "3a3ae1b0578090a8", url: import.meta.url })
+L.registerBlock({ name: "report", module: "src/report.ts", fnv: "957ab385d5b5b817", url: import.meta.url })
 
 function l_LeanTsEmbed_report_report_boxArea__tc(x_1: Obj): Obj | L.Bounce {
   return { tc: 1, f: l_LeanTsEmbed_geometry_geometry_Box_area__tc, a: [x_1] }

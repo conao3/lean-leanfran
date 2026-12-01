@@ -80,8 +80,8 @@ A Lean error points at the Python file:
 src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` failed: The left-hand side ...
 ```
 
-At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
-of its models and the generator version) with `blocks.json`. If the block changed since the last
+At run time `lean(...)` compares a hash of the block (its source, imports, uses and the Lean structures
+of its models) with `blocks.json`. If the block changed since the last
 sync or its generated module is missing, it raises `LeanBlockStale`:
 
 ```
@@ -487,15 +487,15 @@ prove a loop by induction on the list (`tests/verify/lean/Proofs/Calc.lean` prov
 
 The states:
 
-| state         | meaning                                   |
-| ------------- | ----------------------------------------- |
-| `proved`      | the theorem holds                         |
-| `sorry`       | the proof uses `sorry`                    |
-| `axioms`      | the proof uses non-standard axioms        |
-| `failed`      | the proof file does not build             |
-| `missing`     | no theorem for the obligation             |
-| `mismatch`    | the theorem states something else         |
-| `unextracted` | the obligation's statement is not defined |
+| state         | meaning                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `proved`      | the theorem holds                                                                                    |
+| `sorry`       | the proof uses `sorry`                                                                               |
+| `axioms`      | the proof uses non-standard axioms                                                                   |
+| `failed`      | the proof has an error, or the kernel rejects it                                                     |
+| `missing`     | no theorem for the obligation                                                                        |
+| `mismatch`    | the theorem states something else                                                                    |
+| `unextracted` | the function has no obligation to prove ([reasons](generate-guide.md#functions-that-a-tool-rejects)) |
 
 A function that cannot be translated also prints
 `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr, for example
@@ -519,9 +519,10 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
   prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler
   changed. Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use
   the specification, and `check_model` compares the function with the Lean body.
-- A function replaces its specification when the types of its parameters are those of the specification: a function
-  of `Nat` does not replace a specification of `Int`, which also takes negative numbers. It replaces nothing when a
-  value would not convert back to itself (`Option (Option α)`, `Option Unit`, a tuple of three or more), when it has a
+- A function replaces its specification when its Lean types are those of the specification, up to `abbrev`; a result
+  `int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types: a function
+  of `Nat` can prove a specification of `Int`, which also takes negative numbers, and does not replace it. It replaces nothing when a
+  value would not convert back to itself (a tuple of three or more), when it has a
   keyword-only parameter or another decorator around it, when it is defined in a function, or when it runs generated code whose
   specification is replaced. Of several functions with one specification, the first by id replaces it.
 - The lemmas are in `LeanPythonCsimp/` of the workspace (`@[extern "py:calc.calc#sum_to"]` and an `rfl` `@[csimp]`
@@ -532,8 +533,11 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
   included), skip those failing `requires`, and compare with `refines` and `ensures`. A `float` can be a NaN, an infinity or `-0.0`, and a
   list can have an element twice. An `int` with a lower and an upper bound (`Int64`) takes the bounds and the numbers around
-  powers of two such as 2⁵³; without both bounds it is between -1000 and 1000, and one of those numbers too when the function divides with `/` or uses
-  `float`, `math` or a `float` literal. A result is the value of `refines` when its type
+  powers of two such as 2⁵³; without both bounds it is between -1000 and 1000, and about one of three
+  is around ±2³¹, ±2⁵³, ±2⁶³ or ±2⁶⁴ when the function is fast for them: it has no loop, comprehension or recursion, calls only
+  such `@model` functions, `abs`, `min`, `max`, `len`, `int`, `float`, `round` and functions of `math`, and repeats no list or `str`. Such an argument is
+  left out when the specification takes more than 100,000 steps. Give the parameter bounds (`Int64`) to test a function with a loop on large numbers.
+  A result is the value of `refines` when its type
   is the same too: `True` is not `1`, `0.0` is not `-0.0`, and a NaN is a NaN. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
   arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
   A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of

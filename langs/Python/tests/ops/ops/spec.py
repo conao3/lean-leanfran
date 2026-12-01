@@ -30,6 +30,12 @@ def halved (n : Nat) : Nat := n / 2
 
 def rounded (x : Int) : Int := x
 
+def is63 (_x : Int) : Bool := false
+
+def doubled : Nat → Nat
+  | 0 => 0
+  | n + 1 => doubled n + 2
+
 def isTop (_x : UInt64) : Bool := false
 
 def above (x : Int) : Int := if x > 0 then 1 else 0

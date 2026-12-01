@@ -13,7 +13,7 @@
         {
           "name": "step_10_ensures::spec::double",
           "source": "src/lib.rs",
-          "hash": "9a6bf789e3c0162df3349d8aae9956dc6223b602b0072524c84796985d821517"
+          "hash": "a7f884a93b69ec6d1f370c3a9020ee0b90b14239b172854ce88131337c289197"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "step_10_ensures::saturating_double",
           "source": "src/lib.rs",
-          "hash": "sha256:e750fa622666ae5351c6770308216f92e3c92a69e85eefe6345e84d899f5f510",
+          "hash": "sha256:afa8e062d4b1f6c34fec9d58784ea798d23d66649a4401a8fb55214a248f5f7a",
           "model": "step_10_ensures.saturating_double",
           "dependencies": [],
           "obligations": [
@@ -43,11 +43,11 @@
             ],
             "specs": [
               {
-                "hash": "sha256:05815987852e03e21f779b27efd7f84292e5240b7e798261450645c3376f54b4",
+                "hash": "sha256:deee70650234ae955c45cd5f0dc2388b6161b7f18e22eeb03ee5c59eae151498",
                 "label": "ge",
                 "spec": "double.ge",
                 "spec_block": "step_10_ensures::spec::double",
-                "spec_hash": "sha256:ce8f1dfdf354a8f716d96cedcf7bdebe60796e38b30c4b673c16e0146ca899da"
+                "spec_hash": "sha256:db4eb765459db1a3ae1a13785106385aaaee50f77e317cc4fee6872f239771d3"
               }
             ]
           }

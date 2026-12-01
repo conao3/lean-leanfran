@@ -249,10 +249,23 @@
 (defn- failure
   "The error of the project for the translation failure `e`."
   [functions default e]
-  (let [message (or (::translate/message (ex-data e)) (ex-message e))]
+  (let [message (or (::translate/message (ex-data e))
+                    (str (when-not (ex-data e) (str (.getName (class e)) ": ")) (ex-message e)))]
     (if (:where (ex-data e))
       (assoc (position functions e) "message" message)
       (assoc default "message" message))))
+
+
+(defn- own-failure
+  "The error of the function `id` for the translation failure `e`, which may be
+  one of a function that it calls."
+  [functions id e]
+  (let [{:keys [ns name]} (:where (ex-data e))
+        called (str ns "/" name)
+        {:strs [origin]} (functions id)]
+    (if (and name (not= id called) (seq (get-in functions [called "labels"])))
+      (assoc origin "message" (str "calls " called ", which is unextracted"))
+      (failure functions origin e))))
 
 
 (defn- blocked
@@ -301,7 +314,7 @@
                                 :let [v (loaded id)]
                                 :when (and v (:marks (sig-of v)))]
                             [id (try {:components (translate/components [v] true)}
-                                     (catch clojure.lang.ExceptionInfo e {:error e}))]))
+                                     (catch Throwable e {:error e}))]))
         components (into {} (map (juxt :vars identity)) (concat (mapcat :components (vals of-marks)) (apply concat of-blocks)))
         components (with-surroundings (map components (sort-by str (keys components))) blocks)
         required (into #{} (comp cat (mapcat :vars)) of-blocks)
@@ -312,7 +325,7 @@
                                     [id (if-let [problem (translate/marks-problem (sig-of v))]
                                           {:problem problem}
                                           (try {:module (obligations-module components v)}
-                                               (catch clojure.lang.ExceptionInfo e {:problem (ex-message e)})))])))
+                                               (catch Throwable e {:problem (ex-message e)})))])))
         ids (into #{} (mapcat #(map id-of (:vars %))) (vals components))
         calls (into {} (mapcat :calls) (vals components))
         ordered (loop [todo (sort (keys components)) done [] seen #{}]
@@ -340,7 +353,7 @@
                             :let [v (loaded id)
                                   error (cond
                                           (nil? v) (assoc origin "message" "not defined with leanfran.typed/defn when its namespace is loaded")
-                                          (:error (of-marks id)) (failure by-id origin (:error (of-marks id)))
+                                          (:error (of-marks id)) (own-failure by-id id (:error (of-marks id)))
                                           (get-in of-obligations [id :problem]) (assoc origin "message" (get-in of-obligations [id :problem])))]]
                         (cond-> {"id" id "model" "" "dependencies" []}
                           (contains? ids id) (assoc "model" (str (translate/lean-namespace "LeanCljModel" (:ns (sig-of v)))

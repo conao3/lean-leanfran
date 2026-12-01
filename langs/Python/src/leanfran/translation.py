@@ -10,7 +10,9 @@ import inspect
 import pathlib
 import typing
 
-from leanfran import marshal, models, runtime, scan, translate, verify
+from pydantic import BaseModel
+
+from leanfran import models, runtime, scan, translate, verify
 
 
 def model_module(module):
@@ -79,50 +81,25 @@ def parts(annotation):
     return base, None if args is None else [a for a in args if a is not type(None)]
 
 
-NUMBERS = (marshal._Nat, marshal._Int, marshal.FinD)
-
-
-def carries(desc, annotation, ints):
-    """Whether every Lean value of the descriptor is a value of the annotation, and converts back to itself."""
+def round_trips(annotation, seen=frozenset()):
+    """Whether every value of the annotation converts to Lean and back to itself."""
     base, rest = parts(annotation)
-    if isinstance(desc, marshal.OptionD):
-        if (
-            rest is None
-            or len(rest) == len(typing.get_args(base))
-            or isinstance(desc.d, marshal.OptionD | marshal._Unit)
-        ):
-            return False
-        return carries(desc.d, typing.Union[tuple(rest)], ints)  # noqa: UP007
-    if isinstance(desc, marshal.NamedD):
-        return carries_named(desc.info(), base, rest)
-    if typing.get_origin(base) is list:
-        return type(desc) is marshal.ListD and carries(desc.d, typing.get_args(base)[0], ints)
-    if typing.get_origin(base) is tuple:
-        args = typing.get_args(base)
-        if not isinstance(desc, marshal.ProdD) or len(args) != 2:
-            return False
-        return carries(desc.a, args[0], ints) and carries(desc.b, args[1], ints)
-    if base is int:
-        return isinstance(desc, ints)
-    scalars = {bool: marshal._Bool, str: marshal._String, float: marshal._Float, type(None): marshal._Unit}
-    return base in scalars and type(desc) is scalars[base]
-
-
-def carries_named(info, base, rest):
-    if isinstance(info, marshal.ModelUnion):
-        classes = [d.info().cls for _, d in info.alternatives]
+    if rest is not None:
+        classes = [parts(a)[0] for a in rest] if len(rest) > 1 else []
         nested = any(a is not b and issubclass(a, b) for a in classes for b in classes)
-        return rest is not None and set(classes) == set(rest) and not nested
-    if isinstance(info, marshal.EnumInfo):
-        return typing.get_origin(base) is typing.Literal if info.plain else info.cls is base
-    if not isinstance(info, marshal.StructInfo) or info.cls is not base:
-        return False
-    fields = base.model_fields
-    return all(f.name in fields and carries(f.desc, fields[f.name].annotation, NUMBERS) for f in info.ctor.fields)
+        return not nested and all(round_trips(a, seen) for a in rest)
+    args = typing.get_args(base)
+    if typing.get_origin(base) is list:
+        return round_trips(args[0], seen)
+    if typing.get_origin(base) is tuple:
+        return len(args) == 2 and all(round_trips(a, seen) for a in args)
+    if isinstance(base, type) and issubclass(base, BaseModel) and base not in seen:
+        return all(round_trips(f.annotation, seen | {base}) for f in base.model_fields.values())
+    return True
 
 
 def replaces(spec, tfn):
-    """Whether generated code can call the function for its ``refines`` on every argument of the specification."""
+    """Whether generated code can call the function for its ``refines``."""
     fn = spec.fn
     if spec.refines is None or spec.requires is not None or hasattr(fn, "__wrapped__"):
         return False
@@ -132,21 +109,115 @@ def replaces(spec, tfn):
         p.kind not in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in inspect.signature(fn).parameters.values()
     ):
         return False
-    lean = getattr(spec.refines, "lean", None)
-    params = getattr(lean, "params", None)
-    if not isinstance(params, dict) or len(params) != len(tfn.params):
-        return False
-    exact = [(marshal._Nat,) if translate.is_nat(ann) else (marshal._Int,) for _, ann in tfn.params]
-    return carries(lean.result.desc, tfn.hints["return"], NUMBERS) and all(
-        carries(t.desc, ann, ints) for t, (_, ann), ints in zip(params.values(), tfn.params, exact, strict=True)
-    )
+    return all(round_trips(ann) for ann in tfn.hints.values())
 
 
 def located(root, spec, error):
     fn = spec.fn
-    file = error.file or fn.__code__.co_filename
-    line = error.line or fn.__code__.co_firstlineno
-    return {"file": scan.relative(root, file), "line": line, "column": error.column, "message": error.message}
+    known = isinstance(error, translate.TranslateError)
+    file = (known and error.file) or fn.__code__.co_filename
+    line = (known and error.line) or fn.__code__.co_firstlineno
+    return {
+        "file": scan.relative(root, file),
+        "line": line,
+        "column": error.column if known else 1,
+        "message": error.message if known else f"{type(error).__name__}: {error}",
+    }
+
+
+def reached(graph, start):
+    """What ``graph`` reaches from ``start``, with ``start``, the targets of an edge before its source."""
+    out = []
+    seen = set()
+
+    def visit(n):
+        if n in seen:
+            return
+        seen.add(n)
+        for m in graph.get(n, []):
+            visit(m)
+        out.append(n)
+
+    for n in start:
+        visit(n)
+    return out
+
+
+def translated_function(spec):
+    if spec.problem is not None:
+        raise translate.TranslateError(spec.problem, spec.fn)
+    problem = scan.models_text(scan.function_classes(spec))[1]
+    if problem is not None:
+        raise translate.TranslateError(problem, spec.fn)
+    return translate.Fn(spec.fn, function_name(spec.fn))
+
+
+def translate_module(root, module, ss):
+    """The Lean module of the functions of one Python module, or None, and the entries of the functions."""
+    errors = {}
+    tfns = {}
+
+    def attempt(s, action):
+        try:
+            return action()
+        except Exception as e:  # noqa: BLE001
+            errors[s.qualname] = located(root, s, e)
+            return None
+
+    for s in ss:
+        tfn = attempt(s, lambda s=s: translated_function(s))
+        if tfn is not None:
+            tfns[s.qualname] = tfn
+    tr = translate.Translator(list(tfns.values()))
+    ids = {s.fn: s.qualname for s in ss}
+    dependencies = {q: sorted({ids[f] for f in t.called() if f in ids} - {q}) for q, t in tfns.items()}
+    callers = {}
+    for q, deps in dependencies.items():
+        for d in deps:
+            callers.setdefault(d, []).append(q)
+
+    def part(s, t):
+        definition = tr.definition(t)
+        obls, imports = obligations(s, t)
+        classes = set()
+        for _, ann in t.params:
+            scan.collect_models(ann, classes)
+        scan.collect_models(t.hints["return"], classes)
+        props = (f"abbrev {t.lean_name}.obligation.{label} : Prop :=\n  {prop}" for label, prop in obls.items())
+        return "\n\n".join([definition, *props]), imports, classes, replaces(s, t)
+
+    parts = {}
+    specs = {s.qualname: s for s in ss}
+    for q in reached(dependencies, [s.qualname for s in ss]):
+        if q not in tfns or any(d in errors for d in reached(dependencies, [q])):
+            continue
+        made = attempt(specs[q], lambda q=q: part(specs[q], tfns[q]))
+        if made is not None:
+            parts[q] = made
+    defined = [q for q in parts if not any(d in errors for d in reached(dependencies, [q]))]
+    entries = []
+    for s in ss:
+        q = s.qualname
+        entry = {"id": q, "model": plain(function_name(s.fn)), "dependencies": dependencies.get(q, [])}
+        if q in errors:
+            entry["error"] = errors[q]
+        elif q in defined and parts[q][3]:
+            extern = f"py:{module}#{s.fn.__qualname__}"
+            entry["csimp"] = [{"label": "refines", "spec": s.refines.__lean_name__, "extern": extern}]
+        entries.append(entry)
+    if not defined:
+        return None, entries
+    imports = {"LeanPythonLib.Py"}.union(*(parts[q][1] for q in defined))
+    classes = set().union(*(parts[q][2] for q in defined))
+    if classes:
+        imports |= {models.dotted(models.models_namespace(m)) for m in models.modules_source(list(classes))}
+    return {
+        "module": ".".join(model_module(module)),
+        "path": pathlib.PurePosixPath(*model_module(module)).with_suffix(".lean").as_posix(),
+        "text": "".join(f"import {i}\n" for i in sorted(imports)) + "\n",
+        "parts": [{"text": parts[q][0] + "\n\n", "functions": sorted(reached(callers, [q]))} for q in defined],
+        "functions": defined,
+    }, entries
 
 
 def translate_project(root, request):
@@ -163,72 +234,10 @@ def translate_project(root, request):
     modules = []
     functions = []
     for module, ss in sorted(by_module.items()):
-        errors = {}
-        tfns = {}
-        for s in ss:
-            try:
-                tfns[s.qualname] = translate.Fn(s.fn, function_name(s.fn))
-            except translate.TranslateError as e:
-                errors[s.qualname] = located(root, s, e)
-        tr = translate.Translator(list(tfns.values()))
-        ids = {t.fn: q for q, t in tfns.items()}
-        dependencies = {q: sorted({ids[d.fn] for d in tr.callees(t)} - {q}) for q, t in tfns.items()}
-        texts = {}
-        imports = {"LeanPythonLib.Py"}
-        model_classes = set()
-        for s in ss:
-            t = tfns.get(s.qualname)
-            if t is None:
-                continue
-            try:
-                definition = tr.definition(t)
-                obls, extra = obligations(s, t)
-            except translate.TranslateError as e:
-                errors[s.qualname] = located(root, s, e)
-                continue
-            for _, ann in t.params:
-                scan.collect_models(ann, model_classes)
-            scan.collect_models(t.hints["return"], model_classes)
-            imports |= extra
-            texts[s.qualname] = "\n\n".join(
-                [
-                    definition,
-                    *(f"abbrev {t.lean_name}.obligation.{label} : Prop :=\n  {prop}" for label, prop in obls.items()),
-                ]
-            )
-        excluded = set(errors)
-        grew = True
-        while grew:
-            grew = False
-            for q, deps in dependencies.items():
-                if q not in excluded and any(d in excluded for d in deps):
-                    excluded.add(q)
-                    grew = True
-        if model_classes:
-            imports |= {models.dotted(models.models_namespace(m)) for m in models.modules_source(list(model_classes))}
-        defined = [s.qualname for s in ss if s.qualname in texts and s.qualname not in excluded]
-        if defined:
-            head = "".join(f"import {i}\n" for i in sorted(imports))
-            modules.append(
-                {
-                    "module": ".".join(model_module(module)),
-                    "path": pathlib.PurePosixPath(*model_module(module)).with_suffix(".lean").as_posix(),
-                    "text": head + "\n" + "\n\n".join(texts[q] for q in defined) + "\n",
-                    "functions": defined,
-                }
-            )
-        for s in ss:
-            entry = {
-                "id": s.qualname,
-                "model": plain(function_name(s.fn)),
-                "dependencies": dependencies.get(s.qualname, []),
-            }
-            if s.qualname in errors:
-                entry["error"] = errors[s.qualname]
-            elif replaces(s, tfns[s.qualname]):
-                extern = f"py:{module}#{s.fn.__qualname__}"
-                entry["csimp"] = [{"label": "refines", "spec": s.refines.__lean_name__, "extern": extern}]
-            functions.append(entry)
+        model, entries = translate_module(root, module, ss)
+        if model is not None:
+            modules.append(model)
+        functions += entries
 
     aggregates = []
     if modules:

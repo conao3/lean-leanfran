@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "spec", module: "src/search.ts", fnv: "9e8efc1cc9560f8b", url: import.meta.url })
+L.registerBlock({ name: "spec", module: "src/search.ts", fnv: "fcee2ec055b76254", url: import.meta.url })
 
 function l_List_elem__at__LeanTsEmbed_search_spec_includes_spec_0__tc(x_1: Obj, x_2: Obj): number | L.Bounce {
   for (;;) {

@@ -4,6 +4,7 @@ import Lean.Elab.Term
 import Lean.Meta.Instances
 import Lean.Replay
 import Lean.Util.CollectAxioms
+import Leanfran.Check.Rejected
 import Leanfran.Cli
 import Leanfran.Embed.Types
 import Leanfran.Module.Job
@@ -28,9 +29,11 @@ structure Policy where
   models : Array Name
   replay : Bool := true
   instances : Bool := true
-  /-- Whether generated code may replace the constant by the function that an obligation with the statement
-      is about, besides what `replaceable` asks of it. -/
-  replaces : (statement spec : Name) → MetaM Bool := fun _ _ => pure true
+  /-- The constructors that an obligation applies to the value of a spec, for a model that may fail. -/
+  ok : Array Name := #[``Except.ok]
+  /-- Whether generated code may replace the constant by the function of the language, besides what
+      `replaceable` and `sameValues` ask of it. -/
+  replaces : (spec : Name) → MetaM Bool := fun _ => pure true
   deriving Inhabited
 
 structure ObligationRef where
@@ -79,13 +82,15 @@ instance : ToJson Judgement where
 structure Judge where
   policy : Policy
   toolchain : NameSet
+  /-- The modules with files that Lean rejects. -/
+  rejected : NameSet := {}
   checked : IO.Ref Kernel.Environment
 
-def Judge.new (policy : Policy) (sysroot : FilePath) (env : Environment) : IO Judge := do
+def Judge.new (policy : Policy) (sysroot : FilePath) (env : Environment) (rejected : NameSet := {}) : IO Judge := do
   let lib := s!"{sysroot / "lib" / "lean"}/"
   let toolchain ← env.header.moduleNames.filterM fun m => return (← findOLean m).toString.startsWith lib
   let base ← importModules ((if policy.replay then toolchain else #[]).map fun m => {module := m}) {}
-  return {policy, toolchain := toolchain.foldl NameSet.insert {}, checked := ← IO.mkRef base.toKernelEnv}
+  return {policy, rejected, toolchain := toolchain.foldl NameSet.insert {}, checked := ← IO.mkRef base.toKernelEnv}
 
 private def moduleOf (env : Environment) (n : Name) : Option Name :=
   (env.getModuleIdxFor? n).map fun idx => env.header.moduleNames[idx.toNat]!
@@ -169,6 +174,8 @@ def checkObligation (judge : Judge) (o : ObligationRef) : MetaM Judgement := do
     if let some (inst, module) ← orphanInstance judge stmt then
       let detail := s!"the translated definition uses the instance {inst} from {module} on standard types"
       return result {label, status := .unextracted, detail, file, line}
+  if hasError env judge.rejected thm then
+    return result {label, status := .failed, detail := s!"Lean rejects the proof {thm}", file, line}
   let axioms ← collectAxioms thm
   return result {label, status := axiomStatus axioms, axioms := (axioms.map toString).qsort (· < ·), file, line}
 
@@ -205,13 +212,63 @@ def replaceable (env : Environment) (refs : Array ObligationRef) : Array (Array 
     if r.specs.isEmpty || !env.contains r.model || runsSpec env modules specs r.model then #[]
     else r.specs.filterMap fun spec => (moduleOf env spec).map (spec, ·)
 
-def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : Array ObligationRef) :
-    IO (Array Judgement) := do
-  let judge ← Judge.new policy sysroot env
+private def sameType (a b : Expr) : MetaM Bool := withReducible (isDefEq a b)
+
+/-- The parameter types of `fn` at `args`. -/
+private def domains (fn : Expr) (args : Array Expr) : MetaM (Array Expr) := do
+  let mut type ← inferType fn
+  let mut found := #[]
+  for arg in args do
+    let .forallE _ domain body _ ← whnf type | throwError "not a function"
+    found := found.push domain
+    type := body.instantiate1 arg
+  return found
+
+/-- The number that the cast of a natural number to an integer casts. -/
+private def natOfInt? (e : Expr) : Option Expr :=
+  match e.getAppFnArgs with
+  | (``Nat.cast, #[.const ``Int [], _, n]) | (``Int.ofNat, #[n]) => some n
+  | _ => none
+
+/-- Whether the obligation `statement`, `∀ xs, model xs = spec xs`, is about every argument of `spec`, with
+    the types of `spec` up to reducible definitions. The elaborator also states it with a coercion of an
+    argument or of the result, with the default value of a parameter, and at an instance of a polymorphic
+    spec, and the proof then says nothing about the other values of `spec`. The `Int` that a model returns may be the
+    cast of the `Nat` of `spec`, which are the same number. `spec` may be an instance of the spec of `statement`. -/
+def sameValues (ok : Array Name) (statement model spec : Name) : MetaM Bool := do
+  let some info := (← getEnv).find? statement | return false
+  let some value := info.value? | return false
+  let levels ← info.levelParams.mapM fun _ => mkFreshLevelMVar
+  let spec ← mkConstWithFreshMVarLevels spec
+  forallTelescope (← inferType spec) fun ys result => do
+    let (_, _, body) ← forallMetaTelescope (value.instantiateLevelParams info.levelParams levels)
+    let some (_, lhs, rhs) := body.consumeMData.eq? | return false
+    let rhs := rhs.consumeMData
+    let wrapped := rhs.getAppFn.constName?.any ok.contains
+    let rhs := if wrapped then rhs.appArg!.consumeMData else rhs
+    let applied := mkAppN spec ys
+    let cast := natOfInt? rhs
+    unless ← withReducible (isDefEq ((cast.getD rhs).consumeMData) applied) do return false
+    let lhs ← instantiateMVars lhs.consumeMData
+    unless lhs.getAppFn.isConstOf model do return false
+    let args := lhs.getAppArgs
+    unless args.filter ys.contains == ys do return false
+    for (arg, type) in args.zip (← domains lhs.getAppFn args) do
+      if ys.contains arg then
+        unless ← sameType type (← inferType arg) do return false
+    let returned ← inferType lhs
+    let returned ← if wrapped then (·.appArg!) <$> whnfR returned else pure returned
+    if cast.isSome then return (← sameType returned (mkConst ``Int)) && (← sameType result (mkConst ``Nat))
+    sameType returned result
+
+def judgeAll (policy : Policy) (sysroot : FilePath) (env : Environment) (refs : Array ObligationRef)
+    (rejected : NameSet := {}) : IO (Array Judgement) := do
+  let judge ← Judge.new policy sysroot env rejected
   let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}
   let judged : MetaM (Array Judgement) := do
     (refs.zip (replaceable env refs)).mapM fun (r, specs) => do
-      let specs ← specs.filterM fun (spec, _) => try policy.replaces r.statement spec catch _ => pure false
+      let specs ← specs.filterM fun (spec, _) =>
+        try sameValues policy.ok r.statement r.model spec <&&> policy.replaces spec catch _ => pure false
       return {← checkObligation judge r with specs}
   return (← judged.run'.toIO ctx {env}).1
 
@@ -226,26 +283,38 @@ def options : Array Cli.Opt := #[
    description := "Modules with the obligations and their proofs."},
   {name := "--obligations", metavar := "<file>", required := true
    description := "JSON array of {\"model\": <Lean name>, \"label\": <label>, \"specs\"?: [<Lean name>]}."},
+  {name := "--rejected", arity := .many, metavar := "<Name>=<file>"
+   description := "Modules with proofs, and their files, that Lean rejects: those of their proofs without errors count."},
   {name := "--search-path", arity := .many, metavar := "<dir>", description := "More .olean search directories."}]
 
 def check (policy : Policy) (obligations : String) (modules : Array Name) (searchPath : Array FilePath)
-    (sysroot? : Option FilePath := none) : IO UInt32 := do
+    (sysroot? : Option FilePath := none) (rejected : Array RejectedModule := #[]) : IO UInt32 := do
   let refs ← match ← readRefs obligations with
     | .ok refs => pure refs
     | .error (code, message) => return ← Cli.Exit.fail code message
-  match ← Module.importAll searchPath modules (sysroot? := sysroot?) with
+  let sysroot ← sysroot?.getDM findSysroot
+  initSearchPath sysroot searchPath.toList
+  let rejected := (← rejected.filterM (·.elaborate)).map (·.name)
+  match ← Module.importAll searchPath (modules ++ rejected) (sysroot? := sysroot) with
   | .error module => Cli.Exit.fail Cli.Exit.content (Module.missingOlean module)
   | .ok env =>
-    IO.println (toJson (← judgeAll policy (← sysroot?.getDM findSysroot) env refs)).compress
+    IO.println (toJson (← judgeAll policy sysroot env refs (rejected.foldl NameSet.insert {}))).compress
     return Cli.Exit.ok
 
 def moduleNames (parsed : Cli.Parsed) : Except String (Array Name) :=
   (parsed.many "--modules").mapM (Module.optionName "--modules")
 
+def rejectedModules (parsed : Cli.Parsed) : Except String (Array RejectedModule) :=
+  (parsed.many "--rejected").mapM fun text => do
+    let name :: file := text.splitOn "=" | throw s!"expected '--rejected <Name>=<file>', got '--rejected {text}'"
+    if file.isEmpty then throw s!"expected '--rejected <Name>=<file>', got '--rejected {text}'"
+    return {name := ← Module.optionName "--rejected" name, file := "=".intercalate file}
+
 def run (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UInt32 := do
-  match moduleNames parsed with
-  | .ok modules =>
+  match (do return (← moduleNames parsed, ← rejectedModules parsed) : Except String _) with
+  | .ok (modules, rejected) =>
     check policy (parsed.getD "--obligations" "") modules ((parsed.many "--search-path").map FilePath.mk)
+      (rejected := rejected)
   | .error message => Cli.Exit.usageError s!"leanfran --lang {lang} obligations check" message
 
 def command (lang : String) (policy : Policy) : Cli.Command := {

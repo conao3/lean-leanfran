@@ -354,7 +354,6 @@ def recursive(n: Nat) -> int:
 
 @model()
 def mutual(n: Nat) -> int:
-    """a recursive call, which Python ends at its recursion limit"""
     return mutual_other(n)
 
 
