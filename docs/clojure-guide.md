@@ -8,8 +8,8 @@ Source paths below are relative to `langs/Clojure/`.
 
 Add the dependency to `deps.edn` (see the [Clojure quick start](../langs/Clojure/README.md#install)) and install
 the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is
-the release of the library. Clojure 1.12 and JDK 21 or later are required, and generation needs `lean` and `lake`
-of Lean 4.35.0 on `PATH`. Generated namespaces and cached blocks run without Lean.
+the release of the library. Clojure 1.12 and JDK 21 or later are required, and `sync` needs `lean` and `lake` of
+Lean 4.35.0 on `PATH`. The generated code runs without Lean and without the compiler.
 
 ## Quick start
 
@@ -34,8 +34,14 @@ of Lean 4.35.0 on `PATH`. Generated namespaces and cached blocks run without Lea
 (deposit {:owner "ann" :balance 10} 5)     ;=> {:owner "ann", :balance 15}
 ```
 
-If a proof in the block fails, compilation stops and prints Lean's error
-messages next to the Lean source of the block.
+Generate the code of the block, and load the namespace:
+
+```sh
+leanfran --lang clojure sync
+clojure -M -m demo.core
+```
+
+If a proof in the block fails, `sync` stops and prints Lean's error messages at the positions in the Clojure file.
 
 ### Samples
 
@@ -105,20 +111,23 @@ The block becomes the Lean module `LeanCljEmbed.<Namespace>.<Block>` (for `demo.
 - `(export f {:at {α Int} :as name})` adds a monomorphic definition that calls
   the polymorphic definition `f` of the block. Clojure calls it as `name`
   (by default `f-int`). A definition that cannot be a Clojure function (one
-  with instance arguments, say) is reported on standard error when the block
-  expands, as `leanfran: skipped <name>: <reason>`.
+  with instance arguments, say) is reported on standard error by `sync`, as
+  `leanfran: skipped <name>: <reason>`.
 - Each Clojure function that a block defines carries `:lean/name` and
   `:lean/module` metadata.
 
 - An error from Lean is reported as
   `<file>:<line>:<column>: error: (lean block <ns>/<block>, Lean <line>:<column>) <message>`.
-  The first position is the start of the form that the error came from, or of
-  the block for a string of Lean source; the second is in the Lean source of
-  the block, which follows.
+  The first position is that in a string of Lean source, or the start of the
+  S-expression that the error came from; the second is in the Lean source of
+  the block.
 
-- A block with `sorry` is generated and reported as
+- A block with `sorry` is generated, and `sync` reports it as
   ``<file>:<line>:<column>: warning: (lean block <ns>/<block>, Lean <line>:<column>) declaration uses `sorry` `` on
-  standard error, also when it expands from the cache. With [`require = "proved"`](#configuration) it is an error.
+  standard error.
+
+- `sync` reads the top-level `deflean` forms of the files, without loading their namespaces. A `deflean` that a macro or
+  `eval` makes has no code.
 
 clj-kondo picks up the names a block defines through the hook exported in
 `resources/clj-kondo.exports/io.github.conao3/leanfran`.
@@ -152,7 +161,7 @@ integers and `Bool` are `Long`, `UInt64` holds the 64-bit pattern in a `Long`,
 `String` positions are UTF-8 byte offsets as in Lean, and `Array` is a
 persistent vector.
 
-At run time, only the JVM runs. Lean runs when a `deflean` block expands or
+At run time, only the JVM runs. Lean runs in `leanfran --lang clojure sync` and
 when the CLI compiles a module, and `leanfran.runtime` replaces Lean's C
 runtime, so no Lean process, FFI, or second heap takes part. The values that
 cross between Clojure and generated code are immutable, and Lean's mutable
@@ -182,18 +191,22 @@ function schemas of the `lt/defn` functions of namespaces and instruments them
 
 ## Generated code
 
-leanfran caches the generated code of a block in `.leanfran/clojure/cache/<key>.clj`. The key covers the block's
-Lean module, the `deflean` modules it imports, the Lean version and the generator version, so changing a block
-regenerates the blocks that use it, and a release with another generator or Lean version regenerates all. The key also
-covers the [settings](#configuration) that affect the block: `require = "proved"`, and for a block that imports a module
-outside Lean's own library, also through the blocks that it uses, the `[[require]]` tables and the Lean and Lake files
-of those with a `path`. `.leanfran/clojure/cache/<key>.edn` holds the settings that the compiler read from
-`leanfran.toml`, under a hash of the file. With the cache present, expanding a block runs neither Lean nor the compiler.
-After a change of `leanfran.toml`, the first expansion runs the compiler once to read it. `.leanfran/.gitignore` keeps
-`.leanfran/clojure/` and `.leanfran/lock` out of git; `deflean` adds the missing lines. Clojure has no section in
-`leanfran.manifest.json` and `leanfran.lock`.
+`leanfran --lang clojure sync` writes the code of the block `my-block` of the namespace `demo.core` to
+`demo/core/_lean/my_block.clj`, next to the namespace. Commit it, with `leanfran.manifest.json` and, after `check`,
+`leanfran.lock`. `deflean` expands to this file, which it finds on the classpath as a resource, and starts neither Lean
+nor the compiler. The second line of the file holds a hash of the block. When the file is missing or the hash is that
+of another block, compilation stops with
 
-The cached code and the namespaces of `module generate` start with
+```text
+leanfran: the Lean block demo.core/my-block is out of date; run 'leanfran --lang clojure sync'
+```
+
+Comments and blank lines are not a part of the hash. `.leanfran/`, the workspace of Lean, is not committed.
+
+`_lean/leanfran.typed.clj` holds the models of the functions of a namespace that [`leanfran.typed/check`](#random-tests)
+runs; `deflean` does not read it.
+
+The files of `sync` and the namespaces of `module generate` start with
 
 ```clojure
 ;; Code generated by leanfran --lang clojure (generator 2) from Roman. DO NOT EDIT.
@@ -212,14 +225,18 @@ at load time that the runtime has the symbols it uses.
 
 ## Commands
 
-Clojure has no `leanfran --lang clojure sync`, `check` and `status`: the Clojure compiler generates a block and checks
-its proofs when it expands the `deflean` form.
+Run the commands in the project, or with `--dir <dir>`:
 
-`deflean` builds with the `lake` of `LAKE` or, if unset, of `PATH`, and calls
-`leanfran --lang clojure` using the executable at `LEANFRAN_CLI` or, if unset,
-`leanfran` on `PATH`. The compiler must generate code of the version that the
-library works with (`leanfran --lang clojure --generator-version`); a compiler
-of the same release does.
+| Command | Effect |
+| --- | --- |
+| `leanfran --lang clojure sync` | Checks the blocks with Lean and writes their code and `leanfran.manifest.json`. |
+| `leanfran --lang clojure check` | `sync`, then checks the models of the functions and the proofs in `lean/Proofs/`, and writes `leanfran.lock`. |
+| `leanfran --lang clojure status` | Prints a line for each block and function that is out of date, without Lean. `--output json` prints JSON. |
+
+The commands run `clojure -M -m leanfran.cli` with the `deps.edn` of the project root. `sync` and `check` load the
+namespaces that have blocks with `(clojure f ...)`, since a function may use macros of the project. They add the
+directories of `paths` to the classpath, but not the `:extra-deps` of aliases. A block whose code is missing stops the
+load of its namespace, and `sync` repeats the load after it generated the block.
 
 ```
 leanfran --lang clojure --help | --version | --generator-version
@@ -240,13 +257,11 @@ lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
 `leanfran --lang clojure module generate --help` prints the options.
 
 ```
-leanfran --lang clojure settings [--dir <dir>]
 leanfran --lang clojure theorems check --modules <Name> ... [--output text|json] [--search-path <dir> ...]
 ```
 
-`deflean` runs these two. `settings` prints an EDN map of the settings of the project's `leanfran.toml`. `theorems
-check` exits with 1 and prints `<file>:<line>:<column>: error: <name>: <status>` for each declaration of the modules with
-a theorem or a proof that is not proved, or a JSON array of them with `--output json`.
+`theorems check` exits with 1 and prints `<file>:<line>:<column>: error: <name>: <status>` for each declaration of the
+modules with a theorem or a proof that is not proved, or a JSON array of them with `--output json`.
 
 The summary is a JSON array with the `module`, `files`, `functions`, `externs`,
 `skipped`, `data` (the `namespace` and the `public` functions), and for a
@@ -261,14 +276,13 @@ table keys and the names and files of the namespaces.
 
 ### Exit codes
 
-0 success, 1 unproved theorems (`theorems check`), 252 invalid parameters, 254 input that cannot be
+0 success, 1 out-of-date output or unmet obligations (`status`, `check`) or unproved theorems (`theorems check`), 252 invalid parameters, 254 input that cannot be
 converted (a missing module, an unsupported definition, a mistake in `leanfran.toml`), 255 other errors.
 
 ## Configuration
 
-The project root is the nearest directory from the working directory up with a `leanfran.toml`, or else with a
-`deps.edn`, or else the working directory. `deflean` takes two [shared settings](generate-guide.md#settings-of-sync-check-and-status)
-of the `leanfran.toml` of the root:
+The project root is the nearest directory with a `leanfran.toml`, or else with a `deps.edn`. It must have a `deps.edn`.
+The [shared settings](generate-guide.md#settings-of-sync-check-and-status) and the table of Clojure:
 
 ```toml
 [check]
@@ -277,31 +291,16 @@ require = "proved"
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
+
+[embed.clojure]
+paths = ["src"]
 ```
 
-- `require = "proved"` makes a block with an unproved theorem stop the compilation, instead of a warning. A theorem is
-  proved when neither it nor a theorem or definition that it uses, in other blocks and packages too, depends on `sorry`
-  or on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one), and the kernel
-  accepts them again. This covers the theorems of the block that expands, the proofs inside its definitions, and
-  its definitions and `example`s that are themselves `sorry`:
-
-  ```text
-  leanfran: deflean demo.core/arith is not proved ([check] require = "proved")
-  demo/core.clj:9:3: error: (lean block demo.core/arith, Lean 3:8) double_eq: sorry
-  demo/core.clj:12:3: error: (lean block demo.core/arith, Lean 5:8) big: axioms: LeanCljEmbed.Demo.Core.Arith.big._native.native_decide.ax_1_1
-  ```
-
-- `[[require]]` adds Lake packages to the workspace of `deflean`; a block imports their modules with `:imports`.
-
-`deflean` ignores the `[embed.<language>]` tables, which have no `[embed.clojure]`, and the
-[`[[generate]]` tables](generate-guide.md), from which `leanfran generate` takes those with `lang = "clojure"`. An unknown
-key or a value of another type stops the expansion with an error such as
-`leanfran.toml:2:1: error: unknown key 'requires'`.
+`paths` are the directories of the classpath to scan (default: `["src"]`). `[[require]]` adds Lake packages to the
+workspace; a block imports their modules with `:imports`, and so do the models of the functions that the block names.
 
 | Variable | Effect |
 | --- | --- |
-| `LEANFRAN_CLOJURE_WORKSPACE` | The directory that holds `workspace/` and `cache/` instead of `.leanfran/clojure/`. |
-| `LEANFRAN_CLI` | The executable `leanfran` (default: `leanfran` on `PATH`). |
 | `LAKE` | The executable `lake` (default: `lake` on `PATH`). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 
@@ -343,6 +342,13 @@ a Lean definition, its model, to state and prove theorems about:
 - `:termination-by` (a Lean term) and `:decreasing-by` metadata on the name
   give Lean the termination argument; Lean finds it itself for recursion on
   `(rest xs)` under `(if-let [y (first xs)] ...)`.
+- `:at` metadata on the name lists the types, besides `Int`, at which
+  [`check`](#random-tests) runs a polymorphic function: `^{:at [{α String}]}`.
+
+The model of `f` of the namespace `demo.core` is the Lean definition `LeanCljModel.Demo.Core.f`, in a module of its
+own, which the block imports. In the block, it has the name `f`. The model sees the types of the blocks and packages
+that the block imports, and not those that the block defines itself. `import LeanCljModel.Demo.Core` imports the models
+of the namespace.
 
 #### What the translation takes
 
@@ -371,9 +377,10 @@ the Clojure function `spec` itself, run the Clojure `impl`.
 
 ### Obligations and proof status
 
-The obligations of a Clojure function are the theorems that you state about its model in the `deflean` block. Lean
-checks them when the block expands: a failed proof stops the compilation, and a proof with `sorry` gives a warning.
-There is no lock and no list of states.
+The obligations of a Clojure function are the theorems that you state about its model in the `deflean` block. `sync`
+checks them: a failed proof stops it, and a proof with `sorry` gives a warning. When a function changes, `status` prints
+`stale` for the blocks with `(clojure f ...)`. `leanfran.lock` lists the functions that the blocks name and the ones that
+they call.
 
 #### The models of clojure.core
 
@@ -399,10 +406,13 @@ those of ASCII.
 
 `(lt/check #'f opts)` compares each arity of `f` with its model on inputs
 generated from the signature, with test.check, and returns the result with a
-`:counterexample` (the arguments and both values) when they differ. Options:
+`:counterexample` (the arguments and both values) when they differ. It runs the
+model that `sync` generated, for a function that a block names in `(clojure f ...)`
+or that such a function calls, and stops when that is the model of another
+version of the function. Options:
 `:num-tests` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
 (`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:at` (the
-types of a polymorphic function's type variables), `:max-size`, `:big-ints?`
+types of a polymorphic function's type variables, which the `:at` metadata of the function lists), `:max-size`, `:big-ints?`
 (integers beyond `Long`), and `:throws :fail` (count a call that throws as a
 failure). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs
 it.
@@ -421,8 +431,9 @@ With `:throws :fail`, a function that throws shows `failed: <exception>` as its 
 
 ## Limits
 
-- `deflean` blocks share no lock, so `leanfran check` and `leanfran status` do not cover Clojure.
+- A block with `(clojure f ...)` cannot define a type that `f` uses; another block defines it.
+- `status` reads no library: a change of a macro outside the project leaves the blocks that use it as they are until the
+  next `sync`.
 - A definition whose signature has no Clojure form is skipped and reported, such as one with instance arguments.
 - The translation of `leanfran.typed` functions takes the forms [above](#what-the-translation-takes), and theorems
   say nothing about calls that throw.
-- The cache does not follow the files of a package that a `[[require]]` package with a `path` requires by `path` itself.

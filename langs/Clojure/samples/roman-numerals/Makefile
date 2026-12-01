@@ -15,7 +15,10 @@ generate: leanfran
 	  --search-path lean/.lake/build/lib/lean --output-file src/roman/core.clj --output text
 	cljstyle fix src/roman/core.clj
 
-.PHONY: test
-test: generate
+.PHONY: verify
+verify: generate
 	git diff --exit-code -- src/roman/core.clj
+
+.PHONY: test
+test:
 	./test.sh

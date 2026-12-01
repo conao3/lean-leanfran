@@ -177,6 +177,9 @@
   (mapv str/trim (str/split line #",")))
 
 
+(lean/deflean more-checks (clojure even-nat? total total-by-apply inc-twice-all add-to-all richest-first shout csv-fields))
+
+
 (t/deftest phase-three-translations-agree
   (doseq [v [#'total #'total-by-apply #'inc-twice-all #'add-to-all #'richest-first #'shout #'csv-fields]]
     (t/is (:pass? (lt/check v {:seed 5})) (str v))))

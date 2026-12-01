@@ -180,7 +180,7 @@ In each project:
 1. Upgrade the compiler and the host package to the same release.
 2. Move the settings to `leanfran.toml` as the [settings table](#settings-from-0150) says.
 3. Rename the labels, options and theorems of the [source table](#sources-from-0150).
-4. Run `leanfran --lang <language> sync`, then `check` for a project with verified functions, and commit the result. Until then, `status` reports every block and function as `stale`. A Rust crate follows the [Rust table](#rust-from-0150), and Clojure regenerates its blocks when they expand.
+4. Run `leanfran --lang <language> sync`, then `check` for a project with verified functions, and commit the result. Until then, `status` reports every block and function as `stale`. A Rust crate follows the [Rust table](#rust-from-0150).
 
 #### Settings from 0.15.0
 
@@ -194,8 +194,9 @@ In each project:
 | Go | `paths` and `require` of `leanfran.config.json` | `paths` in `[embed.go]`, and `[[require]]` |
 | C | `sources`, `lean-files`, `cflags` and `out-dir` at the top level of `leanfran.toml` | `sources`, `lean-files`, `cflags` and `output-dir` in `[embed.c]` |
 | Rust | `[package.metadata.leanfran] require` of `Cargo.toml`, `LEANFRAN_REQUIRE` | `[check] require = "proved"`. `LEANFRAN_REQUIRE` has no effect |
-| Clojure | The workspace in `.leanfran/`, with `cache/` and `out/` | `.leanfran/clojure/` with `workspace/` and `cache/`. Delete `cache/`, `out/` and the Lake files of the old workspace directly in `.leanfran/` |
-| Clojure | No settings of `deflean` | `[check] require = "proved"` stops the expansion of a block with an unproved theorem, `[[require]]` adds Lake packages to the workspace, and a mistake in `leanfran.toml` stops the expansion |
+| Clojure | `deflean` generates the code when it expands, in `.leanfran/cache/` | `leanfran --lang clojure sync` generates the code in `_lean/` next to the namespace, and `deflean` reads it. Commit the code, and delete `cache/`, `out/` and the Lake files directly in `.leanfran/` |
+| Clojure | No settings of `deflean` | `paths` in `[embed.clojure]`, and `[[require]]` |
+| Clojure | `leanfran.typed/check` translates the function when it runs | It runs the model that `sync` generated, for the functions that a block names in `(clojure f ...)`. `:at` metadata of the function lists the types of `:at` |
 | `[[generate]]` | `out-dir` | `output-dir` |
 
 Settings left in an old place of TypeScript, PHP, Go, C or Rust exit with 254 and a message that names the new table.
@@ -268,8 +269,8 @@ The random test of Clojure has no label. With PHP, `Verify::checkModel` takes `?
 | Environment variable | 0.15.0 | Now |
 | --- | --- | --- |
 | Automatic `sync` of the Python and TypeScript runtimes | `LEANFRAN_PYTHON_AUTO_SYNC`, `LEANFRAN_TS_AUTO_SYNC` | `LEANFRAN_AUTO_SYNC` |
-| Clojure workspace | `LEANFRAN_CLJ_WORKSPACE`, the workspace | `LEANFRAN_CLOJURE_WORKSPACE`, the directory of `workspace/` and `cache/` |
-| `lake` of Clojure `deflean` and Rust `lean!` | `lake` on PATH | `LAKE`, or `lake` on PATH |
+| Clojure workspace | `LEANFRAN_CLJ_WORKSPACE` | None |
+| `lake` of Rust `lean!` | `lake` on PATH | `LAKE`, or `lake` on PATH |
 
 | Exit code | 0.15.0 | Now |
 | --- | --- | --- |

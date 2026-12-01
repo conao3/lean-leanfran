@@ -732,3 +732,12 @@ macro_rules
   | `(tactic| decreasing_trivial) => `(tactic| exact Clj.sizeOf_next_lt ‹_›)
 macro_rules
   | `(tactic| decreasing_trivial) => `(tactic| (simp_all <;> omega))
+
+/-- `clj_checks N` defines, in the current namespace, the functions that the
+    namespace `N` holds. The code generated for the block that says so holds
+    the models that `leanfran.typed/check` runs. -/
+elab "clj_checks " ns:ident : command => do
+  let names := (← Lean.getEnv).constants.fold (init := #[]) fun acc n c =>
+    if n.getPrefix == ns.getId && c.isDefinition then acc.push n else acc
+  for n in names.qsort (·.toString < ·.toString) do
+    Lean.Elab.Command.elabCommand (← `(def $(Lean.mkIdent (.mkSimple n.getString!)) := @$(Lean.mkCIdent n)))

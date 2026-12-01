@@ -111,19 +111,20 @@ output-dir = "leanfran"
 
 | Key | Default | Meaning |
 |---|---|---|
-| `[check] require` | none | `"proved"` makes `check`, `status` and the Rust build script work as with `--require proved`, and [`deflean`](clojure-guide.md#configuration) of Clojure reject a block with an unproved theorem |
+| `[check] require` | none | `"proved"` makes `check`, `status` and the Rust build script work as with `--require proved` |
 | `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for the workspaces of Python, TypeScript, Clojure, PHP, Go and C. `name` is required, and a relative `path` starts at the project root. Rust uses `lean/lakefile.toml` |
 | `[lake] packages-dir` | none | The directory of the [Lake packages](#lake-packages) of the workspaces |
 | `paths` of [`[embed.python]`](python-guide.md#configuration) | The package `src/<name>` or `<name>` of the project name in `pyproject.toml` | The packages |
 | `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
 | `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
+| `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
 | `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
 
-Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`. `deflean` stops the expansion with the same message.
+Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 
 ### Lake packages
 
@@ -135,7 +136,7 @@ The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each lan
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254, except that `deflean` of Clojure uses the working directory. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; `.leanfran/rust/` and `lean/` of a Rust crate are in the crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; `.leanfran/rust/` and `lean/` of a Rust crate are in the crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 

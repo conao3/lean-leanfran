@@ -195,7 +195,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let vd := backend.verificationDir.toString
   let kept : Std.HashSet String := .ofList <| scan.blocks.toList.map (·.path) ++
     (scan.workspace ++ backend.supportFiles ++ synced.support).toList.map (·.path) ++
-    (if !scan.late.isEmpty then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
+    (if synced.translation?.isSome then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
   let tops := (translation.modules ++ translation.aggregates).filterMap fun m =>
     ((Workspace.modelPath backend m.path).splitOn "/").head?
   for top in tops.toList.eraseDups ++ ["Proofs"] do

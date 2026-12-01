@@ -140,9 +140,10 @@ private def modelsRecord (ctx : Context) : FilePath := ctx.workspace / "leanfran
 def writeModels (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
     IO Unit := do
   let current := (translation.modules ++ translation.aggregates).map (·.path)
-  let saved := (← (IO.FS.readFile (modelsRecord ctx)).toBaseIO).toOption.bind fun text =>
-    (Json.parse text >>= fromJson? (α := Array String)).toOption
-  for path in saved.getD #[] do
+  let saved := ((← (IO.FS.readFile (modelsRecord ctx)).toBaseIO).toOption.bind fun text =>
+    (Json.parse text >>= fromJson? (α := Array String)).toOption).getD #[]
+  let current := if translation.blocked.isEmpty then current else current ++ saved.filter (!current.contains ·)
+  for path in saved do
     if current.contains path then continue
     if ← (ctx.workspace / path).pathExists then IO.FS.removeFile (ctx.workspace / path)
     removeArtifacts ctx (modelPath backend path)

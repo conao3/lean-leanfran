@@ -670,6 +670,66 @@ rm -f "$work/translate.log"
 expect 0 --lang fake-byte sync
 translated 'translate'
 line err 'leanfran: 2 blocks checked and generated'
+mkdir -p "$work/blocked/fake"
+cd "$work/blocked"
+first=$(block late1 Late1 l1 'import FakeShared.Model.Double\n' 'theorem late1 : FakeModel.double 1 = 2 := rfl' ', "needs_models": true')
+second=$(block late2 Late2 m1 'import FakeShared.Model.Triple\n' 'theorem late2 : FakeModel.triple 1 = 3 := rfl' ', "needs_models": true')
+second=${second/\"uses\": []/\"uses\": [\"late1\"]}
+blocked_scan() {
+    late_scan "$1, $second, $early" "$double"
+    sed "s/\"proof_inputs\": \"p1\"/\"proof_inputs\": \"$2\"/" fake/scan.json >"$work/scan.json"
+    cp "$work/scan.json" fake/scan.json
+}
+model() {
+    printf '{"module": "FakeShared.Model.%s", "path": "FakeShared/Model/%s.lean", "text": "%s", "functions": []}' "$1" "$1" "$2"
+}
+double_model=$(model Double 'import FakeShared.Embed.Early\n\ndef FakeModel.double (n : Nat) : Nat := n + n\n')
+triple_model=$(model Triple 'import FakeShared.Embed.Late1\n\ndef FakeModel.triple (n : Nat) : Nat := FakeModel.double n + n\n')
+blocked_translation() {
+    printf '{"format": 1, "modules": [%s], "aggregates": [], "functions": [{"id": "fake.double", "model": "FakeModel.double"}], "blocked": [%s]}\n' "$1" "$2"
+}
+blocked_translation "$double_model" '"late1"' >fake/none.json
+blocked_translation "$double_model, $triple_model" '"late2"' >fake/one.json
+blocked_translation "$double_model, $triple_model" '' >fake/two.json
+cat >fake/translate.hook <<'SH'
+if [[ ! -f gen/late1.txt ]]; then cp fake/none.json fake/translate.json
+elif [[ ! -f gen/late2.txt ]]; then cp fake/one.json fake/translate.json
+else cp fake/two.json fake/translate.json; fi
+SH
+blocked_scan "$first" p1
+expect 0 --lang fake-byte sync
+translated $'translate gen/early.txt\ntranslate gen/early.txt gen/late1.txt\ntranslate gen/early.txt gen/late1.txt gen/late2.txt'
+line err 'leanfran: 3 blocks checked and generated'
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == 'fake.double [refines]: stale' ]] || fail "status after the blocked blocks: $(cat "$work/out")"
+cp leanfran.manifest.json "$work/manifest.json"
+expect 0 --lang fake-byte sync
+translated 'translate gen/early.txt gen/late1.txt gen/late2.txt'
+cmp leanfran.manifest.json "$work/manifest.json" || fail 'a second sync of blocked blocks changed the manifest'
+rm gen/late2.txt
+expect 0 --lang fake-byte sync
+translated $'translate gen/early.txt gen/late1.txt\ntranslate gen/early.txt gen/late1.txt gen/late2.txt'
+cmp leanfran.manifest.json "$work/manifest.json" || fail 'a sync of one blocked block changed the manifest'
+grep -Fxq l1 gen/late1.txt || fail 'the block that a blocked block uses has no code'
+blocked_scan "${first//l1/l2}" p1
+expect 0 --lang fake-byte sync
+translated 'translate gen/early.txt gen/late1.txt gen/late2.txt'
+blocked_scan "${first//l1/l3}" p1
+cp fake/translate.hook fake/hook
+printf 'sed "s/\\"p1\\"/\\"p2\\"/" fake/scan.json >fake/scan2.json; mv fake/scan2.json fake/scan.json\n' >>fake/translate.hook
+expect 0 --lang fake-byte sync
+translated $'translate gen/early.txt gen/late1.txt gen/late2.txt\ntranslate gen/early.txt gen/late1.txt gen/late2.txt'
+expect 1 --lang fake-byte status
+[[ $(cat "$work/out") == 'fake.double [refines]: stale' ]] || fail "status after another translation: $(cat "$work/out")"
+printf 'cp fake/none.json fake/translate.json\n' >fake/translate.hook
+expect 254 --lang fake-byte sync
+line err 'leanfran: the code of the Lean blocks late1 is not the one that the functions need'
+mv fake/hook fake/translate.hook
+expect 0 --lang fake-byte sync
+for model in Double Triple; do
+    test -f ".leanfran/fake-byte/workspace/FakeShared/Model/$model.lean" || fail "the model $model is gone"
+done
+rm -f "$work/translate.log"
 unset LEANFRAN_FAKE_TRANSLATE_LOG
 
 mkdir -p "$work/theorems/fake"
@@ -895,4 +955,4 @@ for command in sync check; do
 done
 rm lean-toolchain
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
