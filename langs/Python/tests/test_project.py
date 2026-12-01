@@ -337,10 +337,13 @@ def test_packages_share_the_lock(tmp_path):
     (tmp_path / "a/calc.py").write_text("")
     r = run(["status"], tmp_path, env)
     assert r.returncode == 1
-    assert r.stdout == "b.calc:first_or [refines]: proved\na.calc:first_or: removed\n"
+    assert r.stdout == "a.spec:spec: stale\nb.calc:first_or [refines]: proved\na.calc:first_or: removed\n"
     (tmp_path / "lean/Proofs/B.lean").unlink()
     r = run(["status"], tmp_path, env)
-    assert (r.returncode, r.stdout) == (1, "b.calc:first_or [refines]: stale\na.calc:first_or: removed\n")
+    assert (r.returncode, r.stdout) == (
+        1,
+        "a.spec:spec: stale\nb.spec:spec: stale\nb.calc:first_or [refines]: stale\na.calc:first_or: removed\n",
+    )
     (tmp_path / "lean/Proofs/A.lean").unlink()
     r = run(["check"], tmp_path, env)
     assert (r.returncode, r.stdout) == (1, "b.calc:first_or [refines]: missing\n"), r.stderr
