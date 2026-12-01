@@ -4,12 +4,12 @@ import type * as FastCheck from "fast-check"
 import { type BlockEntry, blockRegistry, leanNameOf, leanSpecOf } from "../runtime/block.ts"
 import { checkValue, standardValidate, type TypeDesc } from "../runtime/marshal.ts"
 import { callerFile, modelSchema, projectRoot, requireCurrent } from "../embed.ts"
-import { moduleParts, scannedFnv } from "../project.ts"
+import { isRecord, moduleParts, scannedFnv } from "../project.ts"
 import { posixRelative } from "../scan.ts"
 import { arbitrary, type FC, stringArb } from "../schema/arbitrary.ts"
 import { modelStruct, readSource } from "./check.ts"
 import { shrink } from "./shrink.ts"
-import { astHash, BIG, Fn, type TsType, type TypeResolver } from "./translate.ts"
+import { astHash, BIG, Fn, same, type TsType, type TypeResolver } from "./translate.ts"
 
 export type Spec = (...args: never[]) => unknown
 
@@ -98,7 +98,7 @@ function normal(v: unknown): unknown {
 }
 
 function unsafeNumber(v: unknown): boolean {
-  if (typeof v === "number") return !Number.isSafeInteger(v)
+  if (typeof v === "number") return Number.isInteger(v) && !Number.isSafeInteger(v)
   if (Array.isArray(v)) return v.some(unsafeNumber)
   if (typeof v === "object" && v !== null) return Object.values(v).some(unsafeNumber)
   return false
@@ -121,6 +121,56 @@ async function loadFastCheck(): Promise<FC> {
 interface Tables {
   readonly descs: Map<string, TypeDesc>
   readonly models: Map<string, unknown>
+  /** The bounds of the properties of the models. */
+  readonly edges: Map<string, readonly bigint[]>
+}
+
+const POWERS: readonly bigint[] = [31n, 32n, 53n, 63n, 64n].flatMap((n) => [
+  2n ** n - 1n,
+  2n ** n,
+  2n ** n + 1n,
+])
+
+/** The integers around which a function of integers changes: 0, the ends of the types of integers, and
+    the factors of a product that is not safe. */
+const EDGES: readonly bigint[] = [0n, 1n, 2n, 10n, 94906265n, 94906267n, ...POWERS].flatMap((n) =>
+  n === 0n ? [n] : [n, -n],
+)
+
+function integers(
+  fc: FC,
+  min: bigint,
+  max: bigint,
+  edges: readonly bigint[],
+): FastCheck.Arbitrary<bigint> {
+  const inside = [min, max, ...edges, ...EDGES].filter((n) => min <= n && n <= max)
+  return fc.oneof(
+    { weight: 3, arbitrary: fc.bigInt({ min, max }) },
+    { weight: 1, arbitrary: fc.constantFrom(...new Set(inside)) },
+  )
+}
+
+/** Lists, and lists of few values, whose equal items are other objects. */
+function listOf(fc: FC, item: FastCheck.Arbitrary<unknown>): FastCheck.Arbitrary<unknown[]> {
+  const few = fc
+    .array(item, { minLength: 1, maxLength: 3 })
+    .chain((xs) =>
+      fc
+        .array(fc.constantFrom(...xs), { maxLength: 10 })
+        .map((ys) => ys.map((y) => structuredClone(y))),
+    )
+  return fc.oneof({ weight: 2, arbitrary: fc.array(item, { maxLength: 10 }) }, few)
+}
+
+function edgesOf(schema: unknown): bigint[] {
+  if (typeof schema !== "object" || schema === null) return []
+  return Object.entries(schema).flatMap(([k, v]) =>
+    k === "items" || k === "anyOf" || k === "0" || k === "1"
+      ? edgesOf(v)
+      : typeof v === "number" && /^(?:min|max|exclusiveM|multipleOf)/u.test(k)
+        ? [Math.floor(v), Math.ceil(v)].flatMap((n) => [BigInt(n) - 1n, BigInt(n), BigInt(n) + 1n])
+        : [],
+  )
 }
 
 const MAX_RUNS = 2n ** 31n - 1n
@@ -242,6 +292,7 @@ async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; 
       modules.set(i.from, await load(entry.name, i.from.endsWith(".ts") ? i.from : `${i.from}.ts`))
   const descs = new Map<string, TypeDesc>()
   const models = new Map<string, unknown>()
+  const edges = new Map<string, readonly bigint[]>()
   const own: unknown = astHash(node.params).includes("TSTypeQuery")
     ? await load(entry.name, file)
     : undefined
@@ -276,10 +327,14 @@ async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; 
       if (typeof v !== "object" || v === null || !("~standard" in v)) return undefined
       const key = `${i?.from ?? file}#${exportName}`
       models.set(key, v)
-      return modelStruct(modelSchema(exportName, v), key, exportName, src.where(at))
+      const json = modelSchema(exportName, v)
+      const properties: unknown = isRecord(json) ? json["properties"] : undefined
+      for (const [k, x] of Object.entries(isRecord(properties) ? properties : {}))
+        edges.set(`${key}#${k}`, edgesOf(x))
+      return modelStruct(json, key, exportName, src.where(at))
     },
   }
-  return { fn: new Fn(entry.name, node, src, types), tables: { descs, models }, file }
+  return { fn: new Fn(entry.name, node, src, types), tables: { descs, models, edges }, file }
 }
 
 function arbOf(
@@ -288,6 +343,7 @@ function arbOf(
   nat: boolean,
   tables: Tables,
   options: CheckOptions,
+  edges: readonly bigint[] = [],
 ): FastCheck.Arbitrary<unknown> {
   const lo = options.range?.min
   const hi = options.range?.max
@@ -295,30 +351,39 @@ function arbOf(
     case "num": {
       const min = lo === undefined ? -SAFE : lo < -SAFE ? -SAFE : lo
       const max = hi === undefined ? SAFE : hi > SAFE ? SAFE : hi
-      return fc.bigInt({ min: nat && min < 0n ? 0n : min, max }).map(Number)
+      const whole = integers(fc, nat && min < 0n ? 0n : min, max, edges).map(Number)
+      return min <= 0n && 0n <= max
+        ? fc.oneof({ weight: 31, arbitrary: whole }, fc.constant(-0))
+        : whole
     }
-    case "big":
-      return fc.bigInt({
-        min: nat && (lo === undefined || lo < 0n) ? 0n : (lo ?? -(2n ** 64n)),
-        max: hi ?? 2n ** 64n,
-      })
+    case "big": {
+      const min = nat && (lo === undefined || lo < 0n) ? 0n : (lo ?? -(2n ** 64n) - 1n)
+      return integers(fc, min, hi ?? 2n ** 64n + 1n, edges)
+    }
     case "bool":
       return fc.boolean()
     case "str":
       return stringArb(fc)
     case "list":
-      return fc.array(arbOf(fc, t.item, false, tables, options), { maxLength: 10 })
+      return listOf(fc, arbOf(fc, t.item, false, tables, options, edges))
     case "tuple":
       return fc.tuple(...t.items.map((x) => arbOf(fc, x, false, tables, options)))
     case "opt":
-      return fc.option(arbOf(fc, t.item, false, tables, options), {
+      return fc.option(arbOf(fc, t.item, false, tables, options, edges), {
         nil: t.absent === "null" ? null : undefined,
       })
     default: {
       const schema = tables.models.get(t.lean)
       if (schema !== undefined && t.k === "struct") {
         const parts = t.fields.map((f) =>
-          arbOf(fc, f.type, f.nat, tables, options).map((v): [string, unknown] => [f.key, v]),
+          arbOf(
+            fc,
+            f.type,
+            f.nat,
+            tables,
+            options,
+            tables.edges.get(`${t.lean}#${f.key}`) ?? [],
+          ).map((v): [string, unknown] => [f.key, v]),
         )
         return fc
           .tuple(...parts)
@@ -330,6 +395,21 @@ function arbOf(
       return arbitrary(d, fc)
     }
   }
+}
+
+/** The arguments with an equal value in the place of a later argument of the same type. */
+function linked(sig: Fn, args: readonly unknown[], k: number): unknown[] {
+  return args.map((v, i) => {
+    const p = sig.params[i]
+    const j = i === 0 ? -1 : k % i
+    const q = sig.params[j]
+    const w = args[j]
+    if (p === undefined || q === undefined) return v
+    if (same(p.type, q.type) && (!p.nat || q.nat)) return structuredClone(w)
+    if (q.type.k === "list" && same(p.type, q.type.item) && !p.nat && Array.isArray(w))
+      return structuredClone(w[k % w.length] ?? v)
+    return v
+  })
 }
 
 const MAX_SHRINK_CALLS = 1000
@@ -425,7 +505,7 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
       calls++
       let result: unknown
       try {
-        result = Reflect.apply(fn, undefined, args)
+        result = Reflect.apply(fn, undefined, structuredClone(args))
       } catch (e) {
         const failed = `failed: ${errorText(e)}`
         if (refines !== undefined)
@@ -448,7 +528,10 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
     }
   }
   let first: Counterexample | undefined
-  const property = fc.property(fc.tuple(...arbs), (args: unknown[]) => {
+  const inputs = fc
+    .tuple(fc.tuple(...arbs), fc.integer({ min: 0, max: 63 }))
+    .map(([args, k]) => (k < 48 ? args : linked(sig, args, k)))
+  const property = fc.property(inputs, (args: unknown[]) => {
     const r = run(args)
     fc.pre(r !== "discarded")
     if (r !== undefined) first = r

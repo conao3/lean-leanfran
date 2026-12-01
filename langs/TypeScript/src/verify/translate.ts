@@ -112,6 +112,8 @@ export class Fn {
     this.src = src
     if (node.async || node.generator)
       throw new TranslateError(`${src.where(node.start)}: ${name} is async or a generator`)
+    if (node.typeParameters !== null && node.typeParameters !== undefined)
+      throw new TranslateError(`${src.where(node.start)}: ${name} has type parameters`)
     const params: Param[] = []
     for (const p of node.params) params.push(paramOf(p, src, types, name))
     this.params = params
@@ -162,6 +164,9 @@ function isNat(t: TSType, types: TypeResolver): boolean {
   )
 }
 
+/** The types of zod, valibot, arktype and Standard Schema for the values that a schema returns. */
+const OUTPUTS: ReadonlySet<string> = new Set(["infer", "output", "InferOutput"])
+
 export function tsType(t: TSType, src: Located, types: TypeResolver): TsType {
   const bad = (): never => {
     throw new TranslateError(
@@ -204,6 +209,12 @@ export function tsType(t: TSType, src: Located, types: TypeResolver): TsType {
         absent: t.types.some((x) => x.type === "TSNullKeyword") ? "null" : "undefined",
       }
     }
+    case "TSTypeQuery": {
+      const q = t.exprName
+      if (q.type !== "TSQualifiedName" || q.left.type !== "Identifier" || q.right.name !== "infer")
+        return bad()
+      return types.model(q.left.name, t.start) ?? bad()
+    }
     case "TSTypeReference": {
       const n = t.typeName
       const args = t.typeArguments?.params ?? []
@@ -212,12 +223,16 @@ export function tsType(t: TSType, src: Located, types: TypeResolver): TsType {
         args.length === 1 &&
         query?.type === "TSTypeQuery" &&
         query.exprName.type === "Identifier"
-      )
-        return types.model(query.exprName.name, t.start) ?? bad()
+      ) {
+        const of =
+          n.type === "TSQualifiedName" ? n.right.name : n.type === "Identifier" ? n.name : ""
+        return OUTPUTS.has(of) ? (types.model(query.exprName.name, t.start) ?? bad()) : bad()
+      }
       if (n.type === "Identifier") {
         const arg = args[0]
         if (
           (n.name === "Array" || n.name === "ReadonlyArray") &&
+          !src.declared.has(n.name) &&
           args.length === 1 &&
           arg !== undefined
         )
@@ -318,7 +333,7 @@ export function stringLit(s: string): string {
   return out + '"'
 }
 
-function same(a: TsType, b: TsType): boolean {
+export function same(a: TsType, b: TsType): boolean {
   if (a.k === "list") return b.k === "list" && same(a.item, b.item)
   if (a.k === "opt") return b.k === "opt" && a.absent === b.absent && same(a.item, b.item)
   if (a.k === "tuple")
@@ -349,16 +364,19 @@ export function hasNum(t: TsType): boolean {
 }
 
 /** The proposition that the numbers in the value `v` of the type `t` are safe integers. */
-export function safeProp(t: TsType, v: string): string {
+export function safeProp(t: TsType, v: string, depth = 0): string {
   if (t.k === "num") return `_root_.Ts.Safe ${v}`
-  if (t.k === "list" || t.k === "opt") return `(∀ «.v» ∈ ${v}, ${safeProp(t.item, "«.v»")})`
+  if (t.k === "list" || t.k === "opt") {
+    const item = `«.${depth}»`
+    return `(∀ ${item} ∈ ${v}, ${safeProp(t.item, item, depth + 1)})`
+  }
   const parts =
     t.k === "tuple"
       ? t.items.map((x, i): [TsType, string] => [x, tupleProj(v, i, t.items.length)])
       : t.k === "struct"
         ? t.fields.map((f): [TsType, string] => [f.type, `${v}.${ident(f.lean)}`])
         : []
-  const props = parts.filter(([x]) => hasNum(x)).map(([x, w]) => safeProp(x, w))
+  const props = parts.filter(([x]) => hasNum(x)).map(([x, w]) => safeProp(x, w, depth))
   return `(${props.join(" ∧ ")})`
 }
 

@@ -618,7 +618,7 @@ function obligations(
     if (!fn.fails) return of(call)
     return fn.stuck
       ? `_root_.Ts.Holds ${call} fun «.r» => ${of("«.r»")}`
-      : `∀ r, ${call} = Except.ok r → ${of("r")}`
+      : `∀ «.r», ${call} = _root_.Except.ok «.r» → ${of("«.r»")}`
   }
   const ret = leanType(fn.ret)
   const props = new Map<string, string>()
@@ -626,7 +626,7 @@ function obligations(
     const expected = `(${spec(m.refines)}${a} : ${ret})`
     props.set(
       "refines",
-      wrap(fn.fails ? `${call} = Except.ok ${expected}` : `${call} = ${expected}`),
+      wrap(fn.fails ? `${call} = _root_.Except.ok ${expected}` : `${call} = ${expected}`),
     )
   }
   for (const [label, r] of m.ensures) {
