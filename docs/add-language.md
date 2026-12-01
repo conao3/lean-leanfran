@@ -72,6 +72,8 @@ The emitter applies the lemmas with `Leanfran/Csimp.lean`: `replacements` gives 
 extern of the scheme, `substDecl` replaces their calls in the IR, and `reaches` and `specDecls` give the copies that keep the
 Lean bodies. A bridge of a replaced spec converts the arguments, calls the function and converts the result. It calls the
 copy when a value is outside the range of the function's types. The random tests call the copies of the specs.
+C has no emitter of its own: `LeanC/Embed/Csimp.lean` replaces the calls in the C files that Lake built, and the Lean
+bodies are in a second library.
 
 The Go backend is the example: `langs/Go/LeanGo/Embed.lean` holds its `Backend`, and
 `langs/Go/cmd/leanfran-go/` holds `scan` and `translate`. `maint/test-embed.sh` runs the
