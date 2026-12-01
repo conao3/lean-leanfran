@@ -235,6 +235,51 @@ run_tests 101 LEANFRAN_RUNS=0
 grep -Fq 'leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got "0")' "$work/out" || fail "LEANFRAN_RUNS=0"
 echo "project-test: the tests of a wrong function fail with the same input for a seed"
 
+# The rows of functions that an edit makes stale, in a copy of tests/verify with its committed lock.
+d="$work/stale"
+mkdir -p "$d"
+(cd "$root/tests/verify" && git ls-files -z | xargs -0 cp --parents -t "$d")
+verify=leanfran_verify_test
+# The rows of an edit of a file: edits <file> <sed script> <line>...
+edits() {
+  local file="$d/src/$1" script=$2
+  shift 2
+  cp "$file" "$work/original.rs"
+  sed -i "$script" "$file"
+  if diff -q "$work/original.rs" "$file" >/dev/null; then fail "the edit $script changes nothing"; fi
+  (cd "$d" && "$LEANFRAN_CLI" --lang rust status) >"$work/out" 2>"$work/err" || [[ $? == 1 ]] || fail "status"
+  if [[ $# != 0 ]]; then printf "$verify::%s\n" "$@"; fi | diff - <(grep -E ' \[.*\]: stale$' "$work/out" | grep -Fv ' [opaque]') ||
+    fail "the rows after $script in $file"
+  cp "$work/original.rs" "$file"
+}
+edits arith.rs 's|^    x / 2$|    x / 4|' 'arith::halve [halved]: stale'
+edits arith.rs 's|^    half(x)$|    half(half(x))|' 'arith::halve [halved]: stale'
+edits arith.rs 's|^    half(x)$|    // a comment\n&|'
+edits arith.rs '1s|^|// a comment\n|'
+edits arith.rs '$a fn unrelated() {}'
+edits spec.rs '$a leanfran::lean! {\n    pub mod other;\n    r#"\n    def value : UInt32 := 1\n    "#\n}'
+edits spec.rs 's|^    def max_ge |    def  max_ge |' 'generic::larger [refines.i64]: stale' 'generic::larger [refines.u32]: stale' 'generic::max_of [ge]: stale'
+echo "project-test: an edit of a function, a helper, a comment or a block makes only the functions that depend on it stale"
+
+# The hash of a function holds the blocks that its spec uses.
+hashes() {
+  printf '{"root": "%s", "config": {}, "require": []}' "$d" >"$work/request"
+  (cd "$d" && env LEANFRAN_VERSION="$("$LEANFRAN_CLI" --version | cut -d' ' -f2)" LEANFRAN_LEAN_VERSION="$(sed 's|.*:v||' "$root/../../lean-toolchain")" \
+    LEANFRAN_GENERATOR_VERSION="$("$LEANFRAN_CLI" --lang rust --generator-version)" cargo leanfran scan <"$work/request") >"$work/out" 2>"$work/err" ||
+    fail "scan"
+  grep -o '"hash":"sha256:[0-9a-f]*","id":"[^"]*"' "$work/out"
+}
+sed -i '1,/imports = \["Aeneas"\]/s|imports = \["Aeneas"\]|&, uses = [crate::spec::base]|' "$d/src/spec.rs"
+printf 'leanfran::lean! {\n    pub mod base;\n    r#"\n    def one : Nat := 1\n    "#\n}\n' >>"$d/src/spec.rs"
+hashes >"$work/hashes"
+sed -i 's|def one : Nat := 1|def one : Nat := 2|' "$d/src/spec.rs"
+hashes >"$work/hashes.edited"
+diff "$work/hashes" "$work/hashes.edited" | sed -n 's|^> .*"id":"\(.*\)"|\1|p' | sort >"$work/changed"
+printf "$verify::%s\n" arith::bigger arith::double arith::halve arith::succ >"$work/some"
+[[ -z $(comm -13 "$work/changed" "$work/some") ]] || fail "an edit of a used block does not change $(comm -13 "$work/changed" "$work/some")"
+if grep -q '::generic::' "$work/changed"; then fail "an edit of a used block changes a function of another spec"; fi
+echo "project-test: an edit of a block changes the functions whose spec uses it"
+
 # The specs are written in Rust, in the form of generated code.
 d="$work/tests"
 mkdir -p "$d/src"
