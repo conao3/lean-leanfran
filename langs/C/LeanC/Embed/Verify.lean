@@ -40,6 +40,7 @@ structure ModelFunction where
   callees : Std.HashMap String (Array String) := {}
   declaration : Bool := false
   isStatic : Bool := false
+  isInline : Bool := false
   scope : String := ""
   home : String := ""
   fileScoped : Array String := #[]
@@ -58,6 +59,10 @@ def ModelFunction.model (m : ModelFunction) : String :=
   if m.block.isEmpty then s!"LeanCModel.{m.name}"
   else if m.scope.isEmpty then s!"LeanCModel.{m.block}.{m.name}"
   else s!"LeanCModel.{m.block}.{m.scope}.{m.name}"
+
+/-- Whether the object of the file defines the symbol of the function. -/
+def ModelFunction.external (m : ModelFunction) : Bool :=
+  !m.declaration && !m.isStatic && !m.isInline
 
 def ModelFunction.labels (m : ModelFunction) : Array String :=
   if m.checks.isEmpty then #["model"] else m.checks.map (·.label)
@@ -214,7 +219,8 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let line := lineOf source node.location.offset
     let column := node.location.column
     let base : ModelFunction := {
-      name, block := "", file := relative, line, column, isStatic := node.string "storageClass" == "static"}
+      name, block := "", file := relative, line, column, isStatic := node.string "storageClass" == "static"
+      isInline := node.get? "inline" == some (.bool true) && node.string "storageClass" != "extern"}
     let parsed : Except String _ := do
       if attrs.size != 1 then throw "expected one LF_MODEL on the function definition"
       let (spec, requires, checks) ← parseModel attrs[0]!
@@ -368,7 +374,9 @@ private def modulePath (name : String) : String :=
 private def functionModule (m : ModelFunction) (name : String) : String :=
   s!"LeanCModel.{m.block}.{fileIdent m.file}.Fn_{name}"
 
-def translation (models : Array ModelFunction) (hasModels : Bool) : Leanfran.Embed.Translation := Id.run do
+/-- The translation of `models`, where `replaced` gives the spec that a proved function replaces. -/
+def translation (models : Array ModelFunction) (hasModels : Bool) (replaced : ModelFunction → Array Leanfran.Embed.Csimp) :
+    Leanfran.Embed.Translation := Id.run do
   let mut modules : Array Leanfran.Embed.ModelModule := #[]
   let mut byBlock : Array (String × Array String) := #[]
   let addBlock := fun (byBlock : Array (String × Array String)) (block : String) (mod : Option String) =>
@@ -382,7 +390,7 @@ def translation (models : Array ModelFunction) (hasModels : Bool) : Leanfran.Emb
   let mut functions := #[]
   for m in models do
     functions := functions.push ({
-      id := m.id, model := m.model
+      id := m.id, model := m.model, csimp := replaced m
       error := m.error.map fun e => {file := e.file.toString, line := e.line, column := e.column, message := e.message}
       } : Leanfran.Embed.TranslatedFunction)
     if m.error.isSome then
