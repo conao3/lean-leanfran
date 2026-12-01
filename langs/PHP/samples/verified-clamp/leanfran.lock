@@ -13,7 +13,7 @@
         {
           "name": "App\\Calc",
           "source": "src/Calc.php",
-          "hash": "7393bfdff3aa73e0a35cceddb4b8107cc0ec7a93a3dabc2f11d9939ac10392a7"
+          "hash": "2f49692603ceecdf4dd3d5f0774ca667ae2ea65d349939da3ce7dd3b264ead9f"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "App\\Calc\\clamp",
           "source": "src/Calc.php",
-          "hash": "3ad68bc920dea700c8af1dfe720adbafb6385d4fcdac5f1ce7e6bf41757b3979",
+          "hash": "4d8183569c8d4cc582507bf0069d4979e5a3c7a18752088e8bf3335559753f90",
           "model": "LeanPhpModel.App.Calc.clamp",
           "dependencies": [],
           "obligations": [

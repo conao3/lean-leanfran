@@ -13,7 +13,7 @@
         {
           "name": "App\\Cart",
           "source": "src/Cart.php",
-          "hash": "2c02a2a798ac8ba6df904d9821df4a0d27bb34ad3d96cc83043d07a7e8c8a156"
+          "hash": "2c4467bbd36362fd5ead4f793597f4c0cdf30fb47735f6880f0f6813d61454a6"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "App\\Cart\\total",
           "source": "src/Cart.php",
-          "hash": "2b7c71620df22d9347eba51082de7d5e5dd4f14bd36321c70a064fb2259bb48d",
+          "hash": "11cd81e4d49e87167397fa8c2c895a7b6e94586673237da108493f72c5f2607b",
           "model": "LeanPhpModel.App.Cart.total",
           "dependencies": [],
           "obligations": [
