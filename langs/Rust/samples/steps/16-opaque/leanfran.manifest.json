@@ -17,14 +17,14 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "4dc936f7455becdcf253010b5d4d2902fb86b2071ca46f9a46c340d89ce6704e",
-          "files": [".leanfran/rust/cache/2df831de12c46dff42e191b0032824022d1eafa1f2db1aa8b5135d46b0802d78.rs"]
+          "hash": "d9d43b5d91f1f9a0a5a89ce194ee3567814ab335635ffaa525dcffe401456397",
+          "files": [".leanfran/rust/cache/686c16d198f993107f2fc0829b15c94b7ee447ce06d51c3ff1dd92da7cf96655.rs"]
         },
         {
           "name": "step_16_opaque::spec::bar",
           "source": "src/lib.rs",
-          "hash": "5c4d78641cbbbaa71e3619f17f0122bbaec1ad6fab0385d15b58b4fbc3a522ed",
-          "files": [".leanfran/rust/cache/5c4d78641cbbbaa71e3619f17f0122bbaec1ad6fab0385d15b58b4fbc3a522ed.rs"]
+          "hash": "90098f280b5d8baf1255a9ce08e668104bd249541f66692fecfe0b44ec00a854",
+          "files": [".leanfran/rust/cache/90098f280b5d8baf1255a9ce08e668104bd249541f66692fecfe0b44ec00a854.rs"]
         }
       ],
       "files": []

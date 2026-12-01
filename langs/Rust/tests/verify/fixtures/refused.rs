@@ -173,6 +173,20 @@ pub fn pattern(a: u64) -> bool {
     matches!(a, LAST)
 }
 
+/// the function depends on the size of usize in the compiler
+#[leanfran::model(ensures(x = "any"))]
+pub fn looped(a: u64) -> u64 {
+    const LAST: u64 = usize::MAX as u64;
+    let mut n = a;
+    'halve: while n > 3 {
+        if matches!(n, LAST) {
+            return 1;
+        }
+        n /= 2;
+    }
+    n
+}
+
 /// floating-point numbers have no model
 #[leanfran::model(ensures(x = "any"))]
 pub fn float(c: bool, a: f64, b: f64) -> f64 {

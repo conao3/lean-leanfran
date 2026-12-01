@@ -3,7 +3,7 @@ import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 import * as $x0 from "./shapes__shapes.ts"
 
-L.registerBlock({ name: "report", module: "src/report.ts", fnv: "0876ab0b88c3860f", url: import.meta.url })
+L.registerBlock({ name: "report", module: "src/report.ts", fnv: "5965a72b05147126", url: import.meta.url })
 
 function l_List_foldl__at__LeanTsEmbed_report_report_largest_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   for (;;) {

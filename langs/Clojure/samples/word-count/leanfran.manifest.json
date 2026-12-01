@@ -10,7 +10,7 @@
         {
           "name": "words.count/count",
           "source": "src/words/count.clj",
-          "hash": "87627e69eb50556fc88e649127c3e120b8e6d211e52bd9ee6198b98ff1cb2fc4",
+          "hash": "a8d7bba0af01e0ec4b482cde045a4a0675dc2e42299ec9fcde20e119c07518de",
           "files": ["src/words/count/_lean/count.clj"]
         }
       ],

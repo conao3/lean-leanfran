@@ -16,7 +16,7 @@ Paths in this guide are relative to `langs/Rust/`.
 
 - Raise `generatorVersion` in `LeanRust/Cli.lean` and `GENERATOR_VERSION` in `crates/leanfran-build/src/lib.rs` together when the generated code changes. The caches of the samples hold it in their first line.
 - `make gen-externs` regenerates the extern table.
-- The cache key of a block has only what the build script reads: the name of the crate, the file, the name, the imports and the source of the block, the keys of the blocks in `uses`, and `GENERATOR_VERSION`. Other changes rewrite the file of the same key in `sync`.
+- The cache key of a block has only what the build script reads: the name of the crate, the file, the name, the imports and the source of the block, and the keys of the blocks in `uses`. Other changes, also of `GENERATOR_VERSION`, rewrite the file of the same key in `sync`.
 - The model of a function of `#[leanfran::opaque]` is a block `<crate>::<function> [opaque]` in the output of `scan`, whose Lean file only imports the model.
 - `translate` sets `LEANFRAN_EXTRACTING=1` for Charon: the build script does not stop at a block without code, and the macros expand to the bare items. Charon compiles the whole crate: when that fails and a block has no code, `translate` runs Charon on a copy of the crate in `.leanfran/rust/translate/<crate>/crate/` (links to the other files of the workspace). There the block is a module of the names that declarations use, and the bodies with errors of rustc panic. `translate` then names the block in `blocked`, and runs again with its code.
 - Charon builds in the subdirectory `leanfran` of the target directory. A `cargo build` with `LEANFRAN_AUTO_SYNC=1` holds the lock of the target directory and may wait for a `sync` that runs Charon.
@@ -41,7 +41,7 @@ runs the format check, clippy, the diff tests against Lean's C backend (`../../m
 public API tests (`../../maint/Rust/test-public.sh`), the tests of the crates, the `lean!` tests
 (`tests/embed/test.sh` for the build, and `tests/embed/sync.sh` for `leanfran --lang rust sync`), the
 tests of `tests/verify` and the samples, a project of Rust and C (`tests/project`), the theorems of
-the blocks (`../../maint/test-theorems.sh`), and builds the runtime for
+the blocks (`../../maint/test-theorems.sh`), when their code is out of date (`../../maint/test-freshness.sh`), and builds the runtime for
 `wasm32-unknown-unknown` and runs `tests/wasm` in node, all without Charon or Mathlib.
 
 ```

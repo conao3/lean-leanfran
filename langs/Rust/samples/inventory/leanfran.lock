@@ -13,7 +13,7 @@
         {
           "name": "inventory::spec::items",
           "source": "src/spec.rs",
-          "hash": "48fe04cacf42f0264113f445a7fcda332e31e74a336bc8e0a26b73b977c59342"
+          "hash": "d77324418fc073a7e67fdd3ec172491eda9603ea9e87b25c58fddd5a1e0cf696"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "inventory::item::apply",
           "source": "src/item.rs",
-          "hash": "sha256:2f495aa50d8a9a818af7594756ff7a0d42248135389c7281884b42e0977ae622",
+          "hash": "sha256:a7c2b7fae8015155bc64a63a4662012f4f0275c18d9a7b8d31b260d71e8d6389",
           "model": "inventory.item.apply",
           "dependencies": [],
           "obligations": [
@@ -70,18 +70,18 @@
             ],
             "specs": [
               {
-                "hash": "sha256:c4ac6fa6e08eb9fabe9e71e51ade4cdc78607ff24d0ac7e4786c774294702ea6",
+                "hash": "sha256:783bbca2f6fb9d38bec4835b92f1b4676daff294c7c23aaf5e4b6e9604b174e2",
                 "label": "refines",
                 "spec": "items.apply",
                 "spec_block": "inventory::spec::items",
-                "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
+                "spec_hash": "sha256:2ac5346e7a4c7af31cb3545c42294924b7658a93e0c5934cddd611b5aa6e9038"
               },
               {
-                "hash": "sha256:d5f07988d2a3ce2e08744e5a9c2e799077a098279fbde59baa4118077b72f022",
+                "hash": "sha256:f91bc1a9e645782506ad8b92f4f10f7443256bdd1fb9e3aaa207c9aeb1eae355",
                 "label": "same_id",
                 "spec": "items.same_id",
                 "spec_block": "inventory::spec::items",
-                "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
+                "spec_hash": "sha256:2ac5346e7a4c7af31cb3545c42294924b7658a93e0c5934cddd611b5aa6e9038"
               }
             ]
           }

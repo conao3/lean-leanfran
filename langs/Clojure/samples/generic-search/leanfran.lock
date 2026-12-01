@@ -13,7 +13,7 @@
         {
           "name": "generic.core/proofs",
           "source": "src/generic/core.clj",
-          "hash": "47b53136558d57b63ac822bd8baf34fbab3a50c86375a3257fed7e13e4f79325"
+          "hash": "be5223bf8d5e7afa437307b710ce9096529e85e2e2d6db70cc5494eca134ee68"
         }
       ],
       "theorems": [],

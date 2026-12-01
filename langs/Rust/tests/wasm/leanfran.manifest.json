@@ -10,8 +10,8 @@
         {
           "name": "leanfran_wasm_test::funcs",
           "source": "src/lib.rs",
-          "hash": "e17ae580b75f053208e5482de9d667fcfa2eb7031dbd128c04f83c3be9d9aca1",
-          "files": [".leanfran/rust/cache/e17ae580b75f053208e5482de9d667fcfa2eb7031dbd128c04f83c3be9d9aca1.rs"]
+          "hash": "08d3baa376532b9c6810ed6afd667498f67e854760f82ad6d5d09b5887d4494e",
+          "files": [".leanfran/rust/cache/08d3baa376532b9c6810ed6afd667498f67e854760f82ad6d5d09b5887d4494e.rs"]
         }
       ],
       "files": []

@@ -835,31 +835,6 @@ pub struct Exported {
     pub lean: String,
     pub type_params: Vec<String>,
     pub instances: Vec<(String, String)>,
-    /// The Rust types of the parameters and of the result of the generated function.
-    pub params: Vec<String>,
-    pub result: String,
-}
-
-/// The `exported` attribute and the signature of a generated function.
-pub fn exported_fn(attrs: &[Attribute], sig: &syn::Signature) -> Option<Exported> {
-    let mut e = attrs
-        .iter()
-        .filter(|a| is_attr(a, "exported"))
-        .find_map(parse_exported)?;
-    let text = |t: &Type| t.to_token_stream().to_string();
-    e.params = sig
-        .inputs
-        .iter()
-        .filter_map(|p| match p {
-            syn::FnArg::Typed(p) => Some(text(&p.ty)),
-            syn::FnArg::Receiver(_) => None,
-        })
-        .collect();
-    e.result = match &sig.output {
-        syn::ReturnType::Default => "()".into(),
-        syn::ReturnType::Type(_, t) => text(t),
-    };
-    Some(e)
 }
 
 /// The arguments of an `exported` attribute.
@@ -921,6 +896,13 @@ pub fn normalize_type(t: &str) -> String {
         .replace("leanfran::runtime::", "")
         .replace("leanfran::", "")
         .replace("rt::", "")
+}
+
+fn exported_name(attrs: &[Attribute]) -> Option<Exported> {
+    attrs
+        .iter()
+        .filter(|a| is_attr(a, "exported"))
+        .find_map(parse_exported)
 }
 
 fn collect_use(tree: &syn::UseTree, prefix: &mut Vec<String>, uses: &mut Uses) {
@@ -1114,7 +1096,7 @@ impl Scanner<'_> {
                     &f.sig.ident,
                 ));
             }
-            if let Some(n) = exported_fn(&f.attrs, &f.sig) {
+            if let Some(n) = exported_name(&f.attrs) {
                 self.out.exported.insert(unit, (n, self.file.clone()));
             }
             let inner = match model_attr(&f.attrs) {
@@ -1158,7 +1140,7 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
                         &f.sig.ident,
                     ));
                 }
-                if let Some(n) = exported_fn(&f.attrs, &f.sig) {
+                if let Some(n) = exported_name(&f.attrs) {
                     self.out.exported.insert(unit, (n, self.file.clone()));
                 }
                 match model_attr(&f.attrs) {

@@ -10,8 +10,8 @@
         {
           "name": "todo_cli::model",
           "source": "src/lib.rs",
-          "hash": "a2a0f4810cc8ffe784f973c3e742542f79d0c079044b3e1eaea3d59ad22c0e5a",
-          "files": [".leanfran/rust/cache/a2a0f4810cc8ffe784f973c3e742542f79d0c079044b3e1eaea3d59ad22c0e5a.rs"]
+          "hash": "860594184b4733cb509b5d80594e6318a2e560b310b9220ed9d27b89c505383b",
+          "files": [".leanfran/rust/cache/860594184b4733cb509b5d80594e6318a2e560b310b9220ed9d27b89c505383b.rs"]
         }
       ],
       "files": []

@@ -128,7 +128,7 @@ def modRs (names : Array String) : String :=
     String.join ((names.qsort (· < ·)).toList.map fun name =>
       s!"#[allow(dead_code, non_snake_case, non_camel_case_types, unused_imports, unused_parens, unused_qualifications, unsafe_op_in_unsafe_fn, clippy::all)]\npub mod {name};\n")
 
-def policy : Check.Policy := {library := #[`Aeneas, `Mathlib], models := #[`LeanRustGen]}
+def policy : Check.Policy := {library := #[`Aeneas, `Mathlib], models := #[`LeanRustGen], ok := #[`Aeneas.Std.Result.ok]}
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

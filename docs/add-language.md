@@ -36,12 +36,17 @@ errors to the host source, generates and installs the files, and writes
   receives the table `[embed.<language>]` of `leanfran.toml` as `config` (an empty object
   without one) and the `[[require]]` tables as `require`, reads the project's sources and
   prints the blocks, their source positions and hashes, and the functions to verify as one
-  JSON object. Its `data` is passed on to `translate` and to the `fresh` function of the `Backend`,
+  JSON object. The hash of a block is of its content. The build, the loading program and the random tests compare
+  this content with the key in the generated code and stop when it differs. Neither has the generator version, since a user
+  cannot sync the generated code of a dependency: `status` reports code of another version as `stale`. The `data` of `scan` is passed on to `translate` and to the `fresh` function of the `Backend`,
   which decides whether the state of a function in the lock still holds. A block whose Lean imports the translation of a function has
   `"needs_models": true`, and may list the ids of the functions that it needs as `"functions"`:
   the block is stale when one of them changes, or any function without the list. `translate` also receives that result as `scan`
   and the generation summaries as `blocks`, and prints the Lean translation of the
-  functions. A block that the package adds to those of the sources may have `"theorems": false`: `check` judges no theorems of it. `sync` builds, generates and installs the blocks without `needs_models` first,
+  functions: the modules with the ids of their `functions`, the aggregates that the proofs import, and an `error` for each function that it
+  cannot translate. Lean rejects a module for all its `functions`, so a module has one function, or `parts` (`text`, and the
+  ids of the `functions` that need the part, with those that call it) between its `text` and its `tail`: a part that Lean
+  rejects is left out with the parts of its functions. `translate` catches every error of one function, and leaves out those that call it. `maint/test-isolation.sh` checks this. A block that the package adds to those of the sources may have `"theorems": false`: `check` judges no theorems of it. `sync` builds, generates and installs the blocks without `needs_models` first,
   then runs `translate` and does the same with the others and with the blocks that use them;
   `blocks` has only the blocks of the first stage, and the lakefile must build them without
   the modules of the second stage. A `sync` that the language starts while it compiles or loads the project, with
@@ -61,8 +66,11 @@ Generated code can call a function of the language that proves to compute a spec
 `"csimp": [{"label", "spec", "extern"}]` with a function that may replace its spec: the obligation that must be
 `proved`, the Lean name of the spec, and the string of `@[extern]`, `<scheme>:<target>`. The generated code must be
 able to call the function, its arguments and result must convert in both directions, and a function with `requires`
-has none. `Policy.replaces` of the backend's `Lean<X>/Cli.lean` can judge these conditions in Lean instead (Clojure does:
-the statement of the obligation and the type of the spec are exact there). `check` records those whose model runs no replaced spec in the lock, with the module of the spec, and
+has none. `Policy.replaces` of the backend's `Lean<X>/Cli.lean` can judge these conditions in Lean instead, as Clojure
+does for the conversions of the types of the spec. `translate` does not compare the types of the function and the spec:
+`obligations check` (`sameValues` of `Leanfran/Check.lean`) reads them from the obligation `∀ xs, model xs = spec xs`,
+whose right side is in a constructor of `Policy.ok` for a model that may fail. `check` records those of the same types
+whose model runs no replaced spec in the lock, with the module of the spec, and
 `Leanfran/Embed/Csimp.lean` writes the modules `Lean<X>Csimp.<module of the spec>` (an `@[extern]` definition and an
 `rfl` `@[csimp]` theorem for each spec) for the functions that `status` prints as `proved`. `Batch.run` passes them as
 `--import`; the lakefile builds the library by default, and `languages` of `Leanfran/Config.lean` lists it. The
@@ -79,8 +87,9 @@ The Go backend is the example: `langs/Go/LeanGo/Embed.lean` holds its `Backend`,
 `langs/Go/cmd/leanfran-go/` holds `scan` and `translate`. `maint/test-embed.sh` runs the
 shared flow with the fake package `tests/embed/fake.sh`; the `scan` and `translate` results
 that the script writes for it show the JSON that the two commands exchange with the compiler.
-`maint/test-theorems.sh` checks a block with unproved theorems in a new project of each language, and
-`maint/test-csimp.sh` the functions that replace their specs.
+`maint/test-theorems.sh` checks a block with unproved theorems in a new project of each language,
+`maint/test-freshness.sh` when the generated code of a block is out of date, and `maint/test-csimp.sh` the functions
+that replace their specs.
 
 A backend that uses Lean's native emitter and runtime should exercise the API
 and build integration it supplies. See the [C development guide](c-development.md)

@@ -40,3 +40,12 @@ pub fn copied(x: &[u8]) -> Vec<u8> {
     v.extend_from_slice(x);
     v
 }
+
+#[leanfran::model]
+pub fn looped(x: usize) -> usize {
+    let mut n = x;
+    'halve: while n > 3 {
+        n = (n ^ usize::MAX) >> 3;
+    }
+    n
+}

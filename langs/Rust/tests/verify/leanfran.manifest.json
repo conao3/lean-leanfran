@@ -17,65 +17,65 @@
         {
           "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
           "source": "src/effects.rs",
-          "hash": "3d56c33228cf78001582db542b5e808352ab57b5b24d6e4c9238e8aa35d6652e",
+          "hash": "ed66b0e47c464a1fef81da8a4a859739e40cfda06a7e64cfbfd38e9938402434",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/6c24ff3a3f7efc7de437116bc17ca23ff6112028936caaea92f32b9533ca4add.rs"]
+          "files": [".leanfran/rust/cache/926eb0b43b2f6d35d0577a85e3fa5b126a3ff41721587f23ca7a66a7095cb04f.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::check [opaque]",
           "source": "src/effects.rs",
-          "hash": "53d92db77880ca2ac5c50f417d8694e18a918238ae335d8e253602e28e089d47",
+          "hash": "46a1416af41ce7d3c221cc567837f922b064abd3347ecf82afbf06c1e53ef883",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/c9f0c0a3b0846c694ccd392b65e3722c665c549dd856f3b423784a587bb92f6a.rs"]
+          "files": [".leanfran/rust/cache/5a34b4ecef7ae642e87106dc206f5242978bd74afe23d94cfbc99914dcf8b1b1.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::clamp [opaque]",
           "source": "src/effects.rs",
-          "hash": "ee850b967327c7069e89d90756dc01388bf87aac6d55af6918a79712b8e53a14",
+          "hash": "19ec1908476523908f7e323c56491e00bb66db9a2b05828e023910a187e2c4d6",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/b393f3cd7220773bada56af85f7b32fb014d34cc02b0211bd4184d4eabdb903f.rs"]
+          "files": [".leanfran/rust/cache/8e2916f6b4b0aca2dc9dc4475ccd55c993dad585bc99799e9c42f90ce0810cd8.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::trace [opaque]",
           "source": "src/effects.rs",
-          "hash": "513eb017390a3ad1a6bff398bae3f0d2faf092f19005af76338c93239d5c6942",
+          "hash": "333014d3cc34943fb34f93fb3a41126bd0416fb3f5d0e91554888ffe020491ff",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/003efe50065b74d092af58894b77850a7ae8de25daebb1d0d0cd686f3de151be.rs"]
+          "files": [".leanfran/rust/cache/6f10e4fc88d12c1def0397d7a1b2ee9021eab5b6dfbfcd6bee1b29466d41e666.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::calls",
           "source": "src/spec.rs",
-          "hash": "bc980f20bb0062235a5e6972b348883e3334fd036ac7ad6277e98a27ce82b17e",
+          "hash": "8c682b420943fde6065ef3c0e7d41dcd65c13003b1f7df51730b226906f2be70",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/5afb503b7c6a37e0585fc42e55310340967bc6a7fa5301ca93377a0d887c3bf0.rs"]
+          "files": [".leanfran/rust/cache/0211f4a3b3c821d6eda6215c8147e751af6b6ae57ef8791a7c247ac0b056eebf.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::counters",
           "source": "src/spec.rs",
-          "hash": "7e2a5161d9326c62746cb3258ef43964f2d3b1025cc842916acba5440b8c3904",
+          "hash": "46ed1f495b7213f4f984809efca2d2d9b90c3ac5a5359081fb3eaf90c70438b8",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/8f820f48d95c3d7ddee02f4443e046f05f76c37b128891c2c202a16cab7bbbb8.rs"]
+          "files": [".leanfran/rust/cache/9fb6a214af69d124c7e09f412700f8309f533626b59eeae8b4458c5b9d142ee3.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::generic_specs",
           "source": "src/spec.rs",
-          "hash": "5b2a510d42b19fbd0e20a65a48d297e2ef74e3df383539fa69ec6e15a5694aa3",
+          "hash": "e9cf711d75262d55b6f9ae608de9447589d81c1c747114960a3f3d91633eb80a",
           "support": "94bd0508f9a143ddbcb68e4bf9a36371414cfc1a779e23aa530c24b9eb25b4d3",
-          "files": [".leanfran/rust/cache/5b2a510d42b19fbd0e20a65a48d297e2ef74e3df383539fa69ec6e15a5694aa3.rs"]
+          "files": [".leanfran/rust/cache/e9cf711d75262d55b6f9ae608de9447589d81c1c747114960a3f3d91633eb80a.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::pairs",
           "source": "src/spec.rs",
-          "hash": "31a3cc034d1d0a9989c667a298b7c6f41ef71ab56f64fa88075a9c93923fc483",
+          "hash": "5361b226c1f3a0f9d8fda21a25ef238cf84f0be3b23566f9cce43e2a20e8f732",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
-          "files": [".leanfran/rust/cache/e61fd55b7d7f4fb42818bc7165e2f03c36eb6854f40cffc4fd2cc025b92f0a9b.rs"]
+          "files": [".leanfran/rust/cache/11baa26375c8090f01e5e7b2dffc37fe398ea2a6b91c2d3d944b2b70f1f463d0.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::specs",
           "source": "src/spec.rs",
-          "hash": "1363ff7847c2d7ecd9e8b8378122cf7a032ad962351bafa6106382d6f4845fd6",
+          "hash": "e4994739b38d1d4dbbde4d0ac90f1e8efef8cd21ffb5e32988fbe70530a0730d",
           "support": "15795b6afbe1856bca0474c098c6719433c55c90f76cdc97f523138b50f56d5b",
-          "files": [".leanfran/rust/cache/1363ff7847c2d7ecd9e8b8378122cf7a032ad962351bafa6106382d6f4845fd6.rs"]
+          "files": [".leanfran/rust/cache/e4994739b38d1d4dbbde4d0ac90f1e8efef8cd21ffb5e32988fbe70530a0730d.rs"]
         }
       ],
       "files": []

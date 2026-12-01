@@ -17,7 +17,6 @@ mod llbc;
 mod project;
 mod scan;
 mod translate;
-mod types;
 
 use cli::{Request, USAGE_ERROR};
 use leanfran_build::Error;
@@ -59,7 +58,19 @@ fn report(e: &Error) -> ExitCode {
     ExitCode::from(e.code())
 }
 
+/// The stack of the parser, which calls itself for each operator of an expression.
+const STACK: usize = 256 << 20;
+
 fn main() -> ExitCode {
+    let thread = std::thread::Builder::new().stack_size(STACK).spawn(run);
+    match thread.map(|t| t.join()) {
+        Ok(Ok(code)) => code,
+        Ok(Err(panic)) => std::panic::resume_unwind(panic),
+        Err(e) => report(&Error::from(e)),
+    }
+}
+
+fn run() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "leanfran") {
         args.remove(0);
