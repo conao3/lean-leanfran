@@ -1,7 +1,7 @@
 import LeanPhp.Marshal
 
 open Lean Meta
-open Leanfran (csimpTarget sanitize)
+open Leanfran (sanitize)
 
 namespace LeanPhp
 
@@ -29,12 +29,85 @@ structure PublicFn where
   method : String
   sig : PublicSig
 
+/-- The `php:` extern of a function that replaces a spec: `<function>(<parameter types>)-><result type>`,
+    after `private ` for a method that only the class of its block can call. -/
+structure HostExtern where
+  isPrivate : Bool
+  function : String
+  signature : String
+
+def HostExtern.parse (extern : String) : Option HostExtern := do
+  let text := (← extern.dropPrefix? "php:").toString
+  let private? := (text.dropPrefix? "private ").map (·.toString)
+  let function :: rest := (private?.getD text).splitOn "(" | none
+  if rest.isEmpty then none
+  return { isPrivate := private?.isSome, function, signature := "(" ++ "(".intercalate rest }
+
+/-- A spec and the PHP function that replaces it. -/
+structure Replaced where
+  spec : IR.Decl
+  target : Name
+  host : HostExtern
+  sig : PublicSig
+
 structure Collected where
   state : MarshalState
   functions : Array PublicFn
   skipped : Array Skipped
+  replaced : Array Replaced
 
-def collectPublic (types roots : Array Name) (facade : String) : MarshalM Collected := do
+/-- The type of a PHP function's parameter or result that has the values of `d`, in the notation of a
+    `php:` extern. A type of another notation matches no extern. -/
+partial def Desc.hostType (ns : String) (st : MarshalState) : Desc → String
+  | .int => "int"
+  | .bool => "bool"
+  | .float => "float"
+  | .string => "string"
+  | .option d => "?" ++ d.hostType ns st
+  | .list d => s!"list<{d.hostType ns st}>"
+  | .prod a b => s!"array\{{a.hostType ns st}, {b.hostType ns st}}"
+  | .named ident => classOf (st.types.find? (·.ident == ident)) s!"{ns}\\{ident}"
+  | .foreign ns ident => classOf st.foreignTypes[(ns, ident)]? s!"{ns}\\{ident}"
+  | _ => "!"
+where
+  classOf (type? : Option TypeDef) (generated : String) : String :=
+    match type? with
+    | some { model := some cls, .. } => "\\" ++ cls
+    | some { anonymous := false, .. } => "\\" ++ generated
+    | _ => "!"
+
+/-- The signature of a function whose arguments and result are those of the Lean definition. Lean
+    coerces a `Nat` result to the `Int` of the function. -/
+def PublicSig.hostSignature (ns : String) (st : MarshalState) (sig : PublicSig) : String :=
+  let params := sig.params.map fun
+    | .value _ d => d.hostType ns st
+    | .world => "!"
+  let result := if sig.result == .nat then Desc.int else sig.result
+  s!"({joinArgs params})->{result.hostType ns st}"
+
+/-- The replaced specs that `roots` reach. The others need no types of their signatures. -/
+def collectReplaced (ns : String) (roots : Array Name) : MarshalM (Array Replaced) := do
+  let env ← getEnv
+  let subst := Leanfran.Csimp.replacements env "php"
+  if subst.isEmpty then return #[]
+  let .ok reached := collect env (exportedFns env) (roots ++ roots.map (leanTarget env)) | return #[]
+  let mut found := #[]
+  for spec in reached.qsort (·.name.quickLt ·.name) do
+    let some target := subst[spec.name]? | continue
+    let some host := (Leanfran.Csimp.target? env "php" target).bind HostExtern.parse | continue
+    let saved ← get
+    let savedEnv ← getEnv
+    try
+      let sig ← publicSig spec.name spec.params
+      unless sig.hostSignature ns (← get) == host.signature do throwError "other types than the function"
+      if (← get).types.size != saved.types.size then throwError "a type that the block does not have"
+      found := found.push { spec, target, host, sig }
+    catch _ =>
+      setEnv savedEnv
+      set saved
+  return found
+
+def collectPublic (types roots : Array Name) (ns facade : String) : MarshalM Collected := do
   let env ← getEnv
   let cfg ← read
   discard <| freshIdent facade
@@ -60,7 +133,7 @@ def collectPublic (types roots : Array Name) (facade : String) : MarshalM Collec
     let savedEnv ← getEnv
     try
       if isPrivateName r then throwError "private definition `{r}`"
-      let some target := IR.findEnvDecl env (csimpTarget env r) | throwError "no IR"
+      let some target := IR.findEnvDecl env (leanTarget env r) | throwError "no IR"
       let sig ← publicSig r target.params
       let (method, claims) ← ofExcept (methods.claim (publicMethod cfg.strip r))
       methods := claims
@@ -69,13 +142,26 @@ def collectPublic (types roots : Array Name) (facade : String) : MarshalM Collec
       setEnv savedEnv
       set saved
       skipped := skipped.push { name := r, reason := ← e.toMessageData.toString }
-  return { state := ← get, functions, skipped }
+  let replaced ← collectReplaced ns (functions.map (·.lean) ++ (← get).deciders)
+  functions ← functions.mapM fun f => do
+    let some r := replaced.find? (·.spec.name == f.lean) | return f
+    return { f with target := r.spec, sig := r.sig }
+  return { state := ← get, functions, skipped, replaced }
 
-def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) (facade : String) :
+/-- The environment without the replacements by PHP functions: the deciders, which the conversions of the
+    values run, keep the Lean bodies. -/
+def withoutReplacements (env : Environment) : Environment :=
+  let subst := Leanfran.Csimp.replacements env "php"
+  if subst.isEmpty then env
+  else Compiler.CSimp.ext.modifyState env fun s =>
+    { s with map := { s.map with map₁ := subst.fold (fun m spec target =>
+        if (m[spec]?).any (·.toDeclName == target) then m.erase spec else m) s.map.map₁ } }
+
+def inspectPublic (env : Environment) (cfg : MarshalCfg) (types roots : Array Name) (ns facade : String) :
     IO (Collected × Environment) := do
   let ctx : Core.Context := { fileName := "<leanfran --lang php>", fileMap := default, maxHeartbeats := 0 }
   let state : MarshalState := { foreignTypes := (cfg.shared.getD {}).defs }
-  let ((r, _), st) ← ((((collectPublic types roots facade).run state).run cfg).run').toIO ctx { env }
+  let ((r, _), st) ← ((((collectPublic types roots ns facade).run state).run cfg).run').toIO ctx { env := withoutReplacements env }
   return (r, st.env)
 
 private def qualifyDesc (ns : String) : Desc → Desc
@@ -111,13 +197,21 @@ structure RenderCfg where
   ns : String
   internal : String
   state : MarshalState
-  methods : Std.HashMap Name String
+  methods : Std.HashMap Name String := {}
   env : Environment
+  /-- The functions that call the PHP functions, by the specs that these replace. -/
+  bridges : Std.HashMap Name Name := {}
+  /-- The functions that have a copy with the Lean bodies of the replaced specs. -/
+  specs : Std.HashSet Name := {}
 
 def RenderCfg.qualified (c : RenderCfg) (name : String) : String := s!"\\{c.ns}\\{name}"
 
 def RenderCfg.target (c : RenderCfg) (name : Name) : String :=
   c.internal ++ "::" ++ c.methods[name]!
+
+/-- The method of a function that calls no PHP function. -/
+def RenderCfg.specTarget (c : RenderCfg) (name : Name) : String :=
+  c.target (if c.specs.contains name then Leanfran.Csimp.specName name else name)
 
 def descNew (kind : String) (args : Array String := #[]) : String :=
   s!"new {descClass}({joinArgs (#[quoteBytes kind] ++ args)})"
@@ -266,7 +360,7 @@ def invariantCode (c : RenderCfg) (inv : InvInfo) : String := Id.run do
   let args := args.map fun (i, p) =>
     let v := s!"$args[{i}]"
     if !p.borrow && p.ty.isPossibleRef then s!"{runtime "Runtime\\lean_inc_ret"}({v})" else asScalar p.ty v
-  let dec := s!"static fn (mixed ...$args): bool => {c.target inv.decider}({joinArgs args}) !== 0"
+  let dec := s!"static fn (mixed ...$args): bool => {c.specTarget inv.decider}({joinArgs args}) !== 0"
   return assoc #[("field", quoteBytes inv.field), ("prop", quoteBytes inv.prop),
     ("args", phpArray (inv.args.map toString)), ("decide", dec)]
 
@@ -406,7 +500,9 @@ def emitResult (c : RenderCfg) (f : PublicFn) : String :=
 def blockCheck (blockKey? : Option String) : String :=
   (blockKey?.map fun key => s!"        {runtime "Embed\\Freshness"}::check(__NAMESPACE__, {quoteBytes key});\n").getD ""
 
-def emitPublicFn (c : RenderCfg) (blockKey? : Option String) (f : PublicFn) : String := Id.run do
+def specMethod (f : PublicFn) : String := "spec_" ++ f.method
+
+def emitPublicFn (c : RenderCfg) (blockKey? : Option String) (f : PublicFn) (spec := false) : String := Id.run do
   let mut docs := #[s!"Lean `{docText f.lean.toString} : {docText f.sig.type}`."]
   let mut params := #[]
   let mut inputs := #[]
@@ -426,10 +522,56 @@ def emitPublicFn (c : RenderCfg) (blockKey? : Option String) (f : PublicFn) : St
   let result := f.sig.result.phpType c
   let retDoc := f.sig.result.phpDoc c
   if retDoc != result then docs := docs.push s!"@return {retDoc}"
-  let call := s!"{c.target f.target.name}({joinArgs args})"
+  let target := if spec then c.specTarget f.target.name
+    else c.target (c.bridges.getD f.target.name f.target.name)
+  let call := s!"{target}({joinArgs args})"
   let prologue := if inputs.isEmpty then "" else
     s!"        $__leanArgs = {marshalClass}::arguments({phpArray inputs});\n"
+  if spec then docs := docs.map (·.replace "Lean `" "The Lean body of `")
   return docLines docs ++
-    s!"    public static function {f.method}({joinArgs params}): {result}\n    \{\n{blockCheck blockKey?}{prologue}        return {c.internal}::{resultMethod f}({call});\n    }\n"
+    s!"    public static function {if spec then specMethod f else f.method}({joinArgs params}): {result}\n    \{\n{blockCheck blockKey?}{prologue}        return {c.internal}::{resultMethod f}({call});\n    }\n"
+
+/-- The type of `d` in the declaration of a PHP function. -/
+partial def Desc.hostDeclared (c : RenderCfg) : Desc → String
+  | .int | .nat => "int"
+  | .option d => "?" ++ d.hostDeclared c
+  | d => d.phpType c
+
+partial def Desc.hostDoc (c : RenderCfg) : Desc → String
+  | .int | .nat => "int"
+  | .option d => d.hostDoc c ++ "|null"
+  | .list d => s!"list<{d.hostDoc c}>"
+  | .prod a b => s!"array\{0: {a.hostDoc c}, 1: {b.hostDoc c}}"
+  | d => d.phpType c
+
+def HostExtern.method (h : HostExtern) : String := (h.function.splitOn "::").getLast!
+
+def HostExtern.forwarder (h : HostExtern) : String := "__leanfran_" ++ h.method
+
+/-- The name that a bridge calls: the function, or the method of the trait that calls a private one. -/
+def HostExtern.callable (h : HostExtern) : String :=
+  if h.isPrivate then s!"{(h.function.splitOn "::").head!}::{h.forwarder}" else h.function
+
+def bridge (c : RenderCfg) (r : Replaced) : Bridge := {
+  spec := r.spec.name, target := r.target, function := r.host.callable, result := r.sig.result.code c
+  params := r.sig.params.map fun
+    | .value _ d => d.code c
+    | .world => "" }
+
+/-- The method of the trait that calls a private method of the class that uses it. -/
+def emitForwarder (c : RenderCfg) (r : Replaced) : String := Id.run do
+  let mut docs := #[]
+  let mut params := #[]
+  let mut args := #[]
+  for p in r.sig.params do
+    let .value nm d := p | continue
+    if d.hostDoc c != (if let .option e := d then e.hostDeclared c ++ "|null" else d.hostDeclared c) then
+      docs := docs.push s!"@param {d.hostDoc c} ${nm}"
+    params := params.push s!"{d.hostDeclared c} ${nm}"
+    args := args.push ("$" ++ nm)
+  let result := r.sig.result.hostDeclared c
+  if (r.sig.result matches .list _ | .prod .. | .option _) then docs := docs.push s!"@return {r.sig.result.hostDoc c}"
+  return docLines docs ++
+    s!"    public static function {r.host.forwarder}({joinArgs params}): {result}\n    \{\n        return self::{r.host.method}({joinArgs args});\n    }\n"
 
 end LeanPhp
