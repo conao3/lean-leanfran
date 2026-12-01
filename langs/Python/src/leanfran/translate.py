@@ -218,6 +218,16 @@ def assigned_names(stmts):
     return names
 
 
+def breaks(stmts):
+    """Whether a ``break`` in the body of a loop ends this loop."""
+    for s in stmts:
+        if isinstance(s, ast.Break):
+            return True
+        if isinstance(s, ast.If) and (breaks(s.body) or breaks(s.orelse)):
+            return True
+    return False
+
+
 class Fn:
     """A function to translate: its signature and the names Lean knows it by."""
 
@@ -412,6 +422,9 @@ class Translator:
         if isinstance(node, ast.List) and is_list(t) and t[1] is not None:
             parts = [self.typed(v, t[1], env, fn) for v in node.elts]
             return Expr("[" + ", ".join(p.src for p in parts) + "]", t, any(p.fails for p in parts))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add) and is_list(t):
+            a, b = self.typed(node.left, t, env, fn), self.typed(node.right, t, env, fn)
+            return self.binary(node, node.op, a, b, fn)
         if isinstance(node, ast.Tuple) and is_tuple(t) and len(node.elts) == len(t[1]):
             parts = [self.typed(v, a, env, fn) for v, a in zip(node.elts, t[1], strict=True)]
             return Expr("(" + ", ".join(p.src for p in parts) + ")", t, any(p.fails for p in parts))
@@ -499,7 +512,8 @@ class Translator:
             obj = self.expr(e.value, env, fn)
             if is_tuple(obj.type):
                 return Expr(*project(obj.src, obj.type[1], tuple_index(e.slice, len(obj.type[1]), f, e)), obj.fails)
-            if is_list(obj.type) and obj.type[1] is not None:
+            if is_list(obj.type):
+                obj = self.items(obj, e.value, fn)
                 i = self.typed(e.slice, INT, env, fn)
                 return Expr(f"(← Py.getItem {obj.src} {i.src})", obj.type[1], True)
             raise TranslateError("unsupported subscript", f, e)
@@ -525,6 +539,14 @@ class Translator:
         if isinstance(e, ast.Call):
             return self.call(e, env, fn)
         raise TranslateError(f"unsupported expression {type(e).__name__}", f, e)
+
+    def items(self, e, node, fn):
+        """A list expression; the elements of ``[]`` are ``int`` when nothing else gives their type."""
+        if e.type == EMPTY:
+            return Expr("([] : List Int)", ("list", INT))
+        if is_list(e.type):
+            self.resolved(e.type, node, fn)
+        return e
 
     def resolved(self, t, node, fn):
         """Refuses the types of ``None`` and ``[]``, which no Lean type is known for."""
@@ -559,9 +581,10 @@ class Translator:
         if isinstance(op, (ast.In, ast.NotIn)):
             if a == STR and b == STR:
                 found = f"(Py.strIn {left.src} {right.src})" if fails else f"({right.src}.contains {left.src})"
-            elif is_list(b) and b[1] is not None and has_equality(b[1]):
-                item = self.typed(left_node, b[1], env, fn).src
-                found = f"(Py.isIn {item} {right.src})" if fails else f"({right.src}.contains {item})"
+            elif is_list(b) and has_equality(a if b == EMPTY else b[1]):
+                t = a if b == EMPTY else b[1]
+                item, items = self.typed(left_node, t, env, fn).src, self.typed(right_node, ("list", t), env, fn).src
+                found = f"(Py.isIn {item} {items})" if fails else f"({items}.contains {item})"
             else:
                 raise error
             return Expr(f"(!{found})" if isinstance(op, ast.NotIn) else found, BOOL, fails)
@@ -577,7 +600,8 @@ class Translator:
             a = b = self.join(a, b, e, fn)
         if sym is None or a != b or a == EMPTY or not (a == FLOAT or has_order(a)):
             raise error
-        return Expr(f"(decide ({left.src} {sym} {right.src}))", BOOL, fails)
+        x, y = self.typed(left_node, a, env, fn).src, self.typed(right_node, a, env, fn).src
+        return Expr(f"(decide ({x} {sym} {y}))", BOOL, fails)
 
     def listcomp(self, e, env, fn):
         if len(e.generators) != 1 or e.generators[0].is_async or not isinstance(e.generators[0].target, ast.Name):
@@ -604,9 +628,8 @@ class Translator:
                 raise TranslateError("range with a step is not supported", fn.fn, e)
             start = args[0].src if len(args) == 2 else "0"
             return Expr(f"(Py.range {start} {args[-1].src})", INT, any(a.fails for a in args))
-        v = self.expr(e, env, fn)
-        if is_list(v.type) and v.type[1] is not None:
-            self.resolved(v.type, e, fn)
+        v = self.items(self.expr(e, env, fn), e, fn)
+        if is_list(v.type):
             return Expr(v.src, v.type[1], v.fails)
         raise TranslateError("iteration over a non-list", fn.fn, e)
 
@@ -629,9 +652,7 @@ class Translator:
         if name == "len" and types_ == [STR]:
             return Expr(f"(Py.strLen {one})", INT, fails)
         if name == "len" and len(args) == 1 and is_list(types_[0]):
-            if types_[0] != EMPTY:
-                self.resolved(types_[0], e, fn)
-            return Expr(f"(Py.len (α := Int) {one})" if types_[0] == EMPTY else f"(Py.len {one})", INT, fails)
+            return Expr(f"(Py.len {self.items(args[0], e, fn).src})", INT, fails)
         if name == "abs" and types_ == [INT]:
             return Expr(f"(Py.abs {one})", INT, fails)
         if name == "sum" and types_ in ([("list", INT)], [EMPTY]):
@@ -722,6 +743,8 @@ class Translator:
             c = self.condition(s.test, env, fn)
             body, _ = self.body(s.body, env, fn, indent + 1, mutable)
             stop = [f"{pad}  if !{c.src} then", f"{pad}    break"]
+            if isinstance(s.test, ast.Constant) and s.test.value and not breaks(s.body):
+                return [f"{pad}for _ in Py.loop do", *body, f"{pad}throw .nonTermination"], False
             return [f"{pad}for _ in Py.loop do", *stop, *body], True
         if isinstance(s, ast.Break):
             return [f"{pad}break"], False

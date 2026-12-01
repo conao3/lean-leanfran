@@ -1,5 +1,6 @@
 """`@model`, `leanfran check` and `leanfran status`, and property tests against the Lean specs."""
 
+import ast
 import json
 import os
 import re
@@ -291,6 +292,14 @@ def unrelated(i: Item) -> int:
     before = hashes()
     fns.write_text(fns.read_text().replace("qty: int", "qty: str"))
     after = hashes()
+    assert {f for f in before if before[f] != after[f]} == {"shop.fns:qty", "shop.fns:unrelated"}
+    fns.write_text(fns.read_text().replace("    return n\n", "    return abs(n)\n"))
+    before = hashes()
+    fns.write_text(fns.read_text() + "\ndef abs(n):\n    return 7\n")
+    after = hashes()
+    assert {f for f in before if before[f] != after[f]} == {"shop.fns:same"}
+    fns.write_text(fns.read_text() + "\nItem.__getattribute__ = lambda self, name: 7\n")
+    before, after = after, hashes()
     assert {f for f in before if before[f] != after[f]} == {"shop.fns:qty", "shop.fns:unrelated"}
 
 
@@ -623,3 +632,151 @@ except PropertyFailure as e:
         r"text\.ops:units \[refines\]: mismatch \(seed 1, run \d+\)\n  input: s='[^\0-\uffff]'\n  expected: 1, got: 2\n",
         shown,
     ), shown
+
+
+@pytest.fixture(scope="module")
+def operations(tmp_path_factory):
+    d = tmp_path_factory.mktemp("operations") / "ops"
+    shutil.copytree(ROOT / "tests/ops", d, ignore=shutil.ignore_patterns("_lean", "__pycache__", ".leanfran"))
+    r = run(["check"], d)
+    assert r.returncode == 1, r.stdout + r.stderr
+    return d, r
+
+
+def test_proved_operations(operations):
+    _, r = operations
+    got = {row: status for row, status in statuses(r.stdout).items() if row[0].startswith("ops.proved:")}
+    assert set(got.values()) == {"proved"}, r.stderr
+    assert len(got) == 5
+
+
+def test_refused_operations(operations):
+    d, r = operations
+    got = dict(re.findall(r"error: unextracted (ops\.(?:refused|shadow):\S+): (.*)", r.stderr))
+    expected = {}
+    for module in ("refused", "shadow"):
+        for node in ast.walk(ast.parse((d / f"ops/{module}.py").read_text())):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and ast.get_docstring(node):
+                expected[f"ops.{module}:{node.name}"] = ast.get_docstring(node)
+    names = {id.replace("Group.", "").replace("outer.<locals>.", ""): message for id, message in got.items()}
+    assert names == expected
+
+
+COMPARE = """
+import copy, importlib, itertools, math, typing
+from leanfran import Err, Nat, Ok
+from ops import kept, shadow
+
+nan, other_nan = math.nan, -float("nan")
+POOLS = {
+    int: [0, 1, -1, 2, 3, -7, 2**53 - 1, 2**53 + 1, 2**63 - 1, -(2**63), 2**64, 10**30],
+    Nat: [0, 1, 2, 7, 10],
+    bool: [False, True],
+    float: [0.0, -0.0, 1.0, -1.5, nan, other_nan, math.inf, -math.inf, 5e-324, 1.7976931348623157e308, 2.0**53, 0.1],
+    list[int]: [[], [0], [1], [1, 1], [2, 1], [-1, 2, 0], [2**63, -1]],
+    list[list[int]]: [[], [[]], [[1]], [[1], []], [[1], [1]], [[1, 2]], [[2], [0]]],
+    tuple[int, bool]: [(1, True), (1, False), (0, True)],
+    tuple[int, int, int]: [(1, 2, 3)],
+    int | None: [None, 0, 1, 2],
+    float | None: [None, 0.0, -0.0, nan, 1.0],
+}
+
+def pairs(v):
+    if isinstance(v, tuple):
+        *rest, last = map(pairs, v)
+        while rest:
+            last = (rest.pop(), last)
+        return last
+    return [pairs(x) for x in v] if isinstance(v, list) else v
+
+def shown(v):
+    return "nan" if v != v else [shown(x) for x in v] if isinstance(v, list | tuple) else repr(v)
+
+def python(f, args):
+    args = copy.deepcopy(args)
+    before = shown(args)
+    try:
+        v = f(*args)
+    except Exception as e:
+        return type(e).__name__
+    assert shown(args) == before, (f, args)
+    return shown(pairs(v))
+
+NAMES = {
+    "indexError": "IndexError", "zeroDivisionError": "ZeroDivisionError",
+    "assertionError": "AssertionError", "valueError": "ValueError",
+}
+
+def lean(f, args):
+    match f(*map(pairs, args)):
+        case Ok(value=v):
+            return shown(v)
+        case Err(error=e):
+            name = getattr(e, "value", None) or type(e).__name__
+            return e.name if name == "other" else NAMES[name]
+        case v:
+            return shown(v)
+
+count = 0
+for module in (kept, shadow):
+    model = importlib.import_module(f"model.{module.__name__.split('.')[1]}")
+    for name, f in vars(module).items():
+        if not hasattr(f, "__lean_model__") or f.__doc__ or name == "later":
+            continue
+        hints = typing.get_type_hints(f, include_extras=True)
+        pools = [POOLS[t] for p, t in hints.items() if p != "return"]
+        inputs = list(itertools.product(*pools))
+        for args in inputs[:: max(1, len(inputs) // 2000)]:
+            got = lean(getattr(model, name), args)
+            assert python(f, args) == got, (name, args, python(f, args), got)
+            count += 1
+print(count)
+"""
+
+
+def test_operations(operations):
+    d, _ = operations
+    lib = d / ".leanfran/python/workspace/.lake/build/lib/lean"
+    (d / "model").mkdir()
+    (d / "model/__init__.py").write_text("")
+    for module in ("kept", "shadow"):
+        name = f"LeanPythonModel.ops.{module}"
+        args = ["--module-name", name, "--namespace", name, "--search-path", str(lib)]
+        r = run(["module", "generate", *args, "--output-file", str(d / f"model/{module}.py")], d)
+        assert r.returncode == 0, r.stdout + r.stderr
+    assert int(program(d, COMPARE)) > 3000
+
+
+@pytest.mark.parametrize(
+    ("function", "detail"),
+    [
+        ("nan", "x=nan\n  expected: True, got: False"),
+        ("zero", "x=0.0\n  expected: -0.0, got: 0.0"),
+        ("infinity", "x=inf\n  expected: True, got: False"),
+        ("zeros", r"x=.*, y=.*\n  expected: .*, got: .*"),
+        ("through_float", r"x=-?\d{16,19}\n  expected: -?\d+, got: -?\d+"),
+        ("top", "x=18446744073709551615\n  expected: False, got: True"),
+        ("truth", "x=0\n  expected: 0, got: False"),
+        ("identical", r"xs=\[nan\]\n  expected: False, got: True"),
+        ("cleared", r"xs=\[0\]\n  expected: 1, got: 0"),
+        ("distinct", r"xs=\[0, 0\]\n  expected: 2, got: 1"),
+        ("same_object", r"xs=\[\[\], \[\]\]\n  expected: False, got: True"),
+        ("equal_object", r"xs=\[\[\], \[\]\]\n  expected: False, got: True"),
+    ],
+)
+def test_boundary_values(operations, function, detail):
+    d, _ = operations
+    code = f"""
+from leanfran.verify import PropertyFailure, check_model
+from ops import wrong
+for _ in range(2):
+    try:
+        check_model(wrong.{function})
+    except PropertyFailure as e:
+        print(e)
+"""
+    e = {k: v for k, v in os.environ.items() if k not in ("LEANFRAN_RUNS", "LEANFRAN_SEED")}
+    e |= {"LEANFRAN_CLI": str(CLI), "PYTHONPATH": str(d)}
+    r = subprocess.run([sys.executable, "-c", code], cwd=d, env=e, capture_output=True, text=True, check=False)
+    message = rf"ops\.wrong:{function} \[refines\]: mismatch \(seed 1, run \d+\)\n  input: {detail}\n"
+    assert re.fullmatch(f"({message})\\1", r.stdout), r.stdout + r.stderr

@@ -1,11 +1,13 @@
+import enum
 import json
 import math
 
+import annotated_types as at
 import pydantic
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from leanfran import Err, Lean, LeanType, Local, Ok
+from leanfran import Err, Lean, LeanType, Local, Ok, marshal, models
 
 
 def test_scalars(pub):
@@ -305,3 +307,67 @@ def test_io_files(pub, tmp_path):
     assert pub.readBack(str(f)) == "héllo\n"
     with pytest.raises(OSError, match="no such file"):
         pub.readBack(str(tmp_path / "missing"))
+
+
+class Three(enum.IntEnum):
+    THREE = 3
+
+
+class Odd(int):
+    def __add__(self, other):
+        return 99
+
+
+class Half(float):
+    def __float__(self):
+        return 0.0
+
+
+class Shout(str):
+    def encode(self, *args):
+        return b"SHOUT"
+
+
+def test_subclass_values_are_lean_values(pub):
+    assert (pub.double(Odd(21)), type(pub.double(Three.THREE))) == (42, int)
+    assert pub.negate(Odd(-5)) == 5
+    assert pub.halve(Half(3.0)) == 1.5
+    assert pub.greet(Shout("λ")) == "こんにちは, λ! (1)"
+    for v in (True, 1.0, "1"):
+        with pytest.raises(ValidationError):
+            pub.double(v)
+    with pytest.raises(ValidationError, match="the int is too large"):
+        pub.halve(10**400)
+    assert pub.halve(2**53 + 1) == 2.0**52
+
+
+def test_bounds_of_int_fields():
+    ctx = models.Context(pydantic.BaseModel)
+    for bound in (1, 1.0, True):
+        assert models.lean_field_type(int, [at.Ge(bound)], ctx, "x") == ("Nat", ([("ge", "1 ≤ x")], []))
+    assert models.lean_field_type(int, [at.Interval(gt=-1)], ctx, "x") == ("Nat", ([], []))
+
+
+def test_constraints_have_no_addresses():
+    ctx = models.Context(pydantic.BaseModel)
+    _, (_, unmapped) = models.lean_field_type(int, [pydantic.AfterValidator(lambda v: v)], ctx, "x")
+    assert unmapped == ["AfterValidator(func=<function test_constraints_have_no_addresses.<locals>.<lambda>>)"]
+
+
+def test_a_union_of_models_takes_the_class_of_the_value():
+    class Animal(pydantic.BaseModel):
+        name: str
+
+    class Cat(Animal):
+        lives: int
+
+    for cls, fields in ((Animal, ["name"]), (Cat, ["name", "lives"])):
+        infos = [
+            marshal.FieldInfo(n, marshal.Obj(i), marshal.STRING if n == "name" else marshal.NAT)
+            for i, n in enumerate(fields)
+        ]
+        marshal.adopt(cls, marshal.CtorInfo("mk", 0, len(fields), False, infos, [], False))
+    g = {"Animal": Animal, "Cat": Cat}
+    union = marshal.ModelUnion([(0, marshal.NamedD(g, "Animal")), (1, marshal.NamedD(g, "Cat"))])
+    for v in (Cat(name="a", lives=9), Animal(name="b")):
+        assert union.to_py(union.to_lean(v)) == v

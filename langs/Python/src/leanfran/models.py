@@ -86,6 +86,11 @@ def _whole(c):
     return c
 
 
+def _shown(c):
+    """A constraint without the addresses of its functions."""
+    return re.sub(r" at 0x[0-9a-f]+", "", repr(c))
+
+
 def _is_model(t):
     return isinstance(t, type) and issubclass(t, BaseModel)
 
@@ -234,7 +239,7 @@ def lean_field_type(t, constraints, ctx, name):
             elif isinstance(c, at.Lt):
                 proofs.append(("lt", f"{ident(name)} < {lit(c.lt)}"))
             else:
-                unmapped.append(repr(c))
+                unmapped.append(_shown(c))
         return base, (proofs, unmapped)
     base = lean_type(t, ctx, name)
     for c in constraints:
@@ -243,7 +248,7 @@ def lean_field_type(t, constraints, ctx, name):
         elif isinstance(c, at.MaxLen) and (t is str or typing.get_origin(t) is list):
             proofs.append(("max_length", f"{ident(name)}.length ≤ {c.max_length}"))
         else:
-            unmapped.append(repr(c))
+            unmapped.append(_shown(c))
     return base, (proofs, unmapped)
 
 
