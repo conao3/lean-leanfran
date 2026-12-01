@@ -4,12 +4,12 @@ Paths in this guide are relative to `langs/Rust/`.
 
 ## Layout
 
-- `LeanRust/` and `LeanRust/Cli.lean`: Lean IR emitter and compiler CLI.
+- `LeanRust/` and `LeanRust/Cli.lean`: Lean IR emitter and compiler CLI. `LeanRust/Embed.lean` has the `Backend` of `leanfran --lang rust sync`.
 - `crates/leanfran-runtime/`: runtime and C-symbol externs.
 - `crates/leanfran-build/`: embedding, generation and verification.
 - `crates/leanfran-macros/`: host-language macros.
 - `crates/leanfran/`: public API.
-- `crates/cargo-leanfran/`: Cargo CLI.
+- `crates/cargo-leanfran/`: Cargo CLI. The compiler runs `cargo leanfran scan` (`src/scan.rs`), which prints the `lean!` blocks with the cache keys of the build script.
 - `tests/`, `LeanRustTest/`, `samples/`: host tests, native oracles and examples.
 
 ## Conventions
@@ -30,7 +30,7 @@ make check
 
 runs the format check, clippy, the diff tests against Lean's C backend (`../../maint/Rust/test-diff.sh`), the
 public API tests (`../../maint/Rust/test-public.sh`), the runtime and build tests, the `lean!` tests
-(`tests/embed`), the tests of `tests/verify` and the samples, the project files with the real
+(`tests/embed/test.sh`, and `tests/embed/sync.sh` for `leanfran --lang rust sync`), the tests of `tests/verify` and the samples, the project files with the real
 `cargo leanfran` (`tests/project`), and builds the runtime for
 `wasm32-unknown-unknown` and runs `tests/wasm` in node, all without Charon or Mathlib.
 

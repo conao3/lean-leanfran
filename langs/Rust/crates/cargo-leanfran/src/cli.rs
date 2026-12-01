@@ -105,6 +105,11 @@ pub const COMMANDS: &[Command] = &[
             },
         ],
     },
+    Command {
+        name: "scan",
+        summary: "Print the lean! blocks of a project as JSON (run by leanfran --lang rust sync).",
+        options: &[],
+    },
 ];
 
 /// The options of a command line.
@@ -132,6 +137,7 @@ pub enum Request {
     /// [`USAGE_ERROR`].
     Print(String),
     Usage(String),
+    Fail(leanfran_build::Error),
     Run(&'static Command, Parsed),
 }
 
@@ -207,9 +213,7 @@ pub fn read(args: &[String]) -> Request {
         return Request::Print(format!(
             "leanfran {} (Lean {})\n",
             env!("CARGO_PKG_VERSION"),
-            leanfran_build::LEAN_TOOLCHAIN
-                .rsplit_once(":v")
-                .map_or("", |(_, v)| v)
+            crate::scan::lean_version()
         ));
     }
     let Some(command) = COMMANDS.iter().find(|c| c.name == first) else {
@@ -217,6 +221,11 @@ pub fn read(args: &[String]) -> Request {
     };
     if args[1..].iter().any(|a| is_help(a)) {
         return Request::Print(command_usage(command));
+    }
+    if command.name == "scan" {
+        if let Err(e) = crate::scan::check_versions() {
+            return Request::Fail(e);
+        }
     }
     match parse(command, &args[1..]) {
         Ok(parsed) => Request::Run(command, parsed),

@@ -1,5 +1,6 @@
 import Leanfran.Header
 import LeanRust
+import LeanRust.Embed
 import Leanfran.Check
 import Leanfran.Module
 import Leanfran.Version
@@ -11,7 +12,7 @@ open Leanfran.Module (Job Language Summary)
 namespace LeanRust.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes; the build script of
-    leanfran-build checks it and puts it into its cache keys. -/
+    leanfran-build and `cargo leanfran scan` check it and put it into the cache keys. -/
 def generatorVersion : String := "7"
 
 structure Options where
@@ -173,7 +174,9 @@ def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Leanfran.Module.command moduleGenerate, obligationsCheck] }
+  commands := (Leanfran.Embed.commands (LeanRust.Embed.backend generatorVersion)).filter (·.name == "sync") ++
+    #[Leanfran.Module.command moduleGenerate, obligationsCheck]
+  notes := "sync runs `cargo leanfran scan` in the project." }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

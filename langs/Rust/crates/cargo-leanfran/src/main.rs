@@ -8,10 +8,13 @@
 //! - `check` builds the package, checks the proofs of the obligations, records their states and
 //!   writes the `@[csimp]` replacements of the proved `refines`.
 //! - `status` prints the states, or the section of the lockfile (`--output json`).
+//!
+//! `leanfran --lang rust sync` runs `scan`, which prints the `lean!` blocks of a project as JSON.
 
 mod check;
 mod cli;
 mod extract;
+mod scan;
 
 use cli::{Parsed, Request, UNMET, USAGE_ERROR};
 use leanfran_build::lock::{Function, Lock};
@@ -77,6 +80,20 @@ pub fn run(cmd: &mut Command, what: &str) -> Result<String, Error> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// The name of the package of `manifest`, which the errors call `shown`.
+pub fn package_name(manifest: &Path, shown: &str) -> Result<String, Error> {
+    let text =
+        std::fs::read_to_string(manifest).map_err(|e| Error::content(format!("{shown}: {e}")))?;
+    let value: toml::Value =
+        toml::from_str(&text).map_err(|e| Error::content(format!("{shown}: {e}")))?;
+    value
+        .get("package")
+        .and_then(|p| p.get("name"))
+        .and_then(|n| n.as_str())
+        .map(str::to_string)
+        .ok_or_else(|| Error::content(format!("{shown}: no package name")))
+}
+
 fn find_crate(opts: &Parsed) -> Result<Crate, Error> {
     let manifest = match opts.get("--manifest-path") {
         Some(p) => PathBuf::from(p),
@@ -101,16 +118,7 @@ fn find_crate(opts: &Parsed) -> Result<Crate, Error> {
     let manifest = manifest
         .canonicalize()
         .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
-    let text = std::fs::read_to_string(&manifest)
-        .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
-    let value: toml::Value = toml::from_str(&text)
-        .map_err(|e| Error::content(format!("{}: {e}", manifest.display())))?;
-    let name = value
-        .get("package")
-        .and_then(|p| p.get("name"))
-        .and_then(|n| n.as_str())
-        .ok_or_else(|| Error::content(format!("{}: no package name", manifest.display())))?
-        .to_string();
+    let name = package_name(&manifest, &manifest.display().to_string())?;
     let dir = manifest.parent().unwrap().to_path_buf();
     let meta = run(
         Command::new(tool("CARGO", "cargo"))
@@ -452,14 +460,35 @@ pub fn states(c: &Crate, lock: &Lock) -> Result<States, Error> {
     ))
 }
 
-fn execute(command: &str, opts: &Parsed) -> Result<u8, Error> {
+/// An error of a command.
+pub enum Failure {
+    /// Invalid parameters.
+    Usage(String),
+    Error(Error),
+}
+
+impl From<Error> for Failure {
+    fn from(e: Error) -> Self {
+        Failure::Error(e)
+    }
+}
+
+fn execute(command: &str, opts: &Parsed) -> Result<u8, Failure> {
+    if command == "scan" {
+        return scan::run().map(|()| 0);
+    }
     let c = find_crate(opts)?;
-    match command {
+    Ok(match command {
         "init" => init(&c, opts).map(|()| 0),
         "extract" => extract::extract(&c).map(|()| 0),
         "check" => check::check(&c, require(&c, opts)),
         _ => status(&c, opts),
-    }
+    }?)
+}
+
+fn report(e: &Error) -> ExitCode {
+    eprintln!("{e}");
+    ExitCode::from(e.code())
 }
 
 fn main() -> ExitCode {
@@ -476,11 +505,13 @@ fn main() -> ExitCode {
             eprint!("{text}");
             ExitCode::from(USAGE_ERROR)
         }
+        Request::Fail(e) => report(&e),
         Request::Run(command, opts) => match execute(command.name, &opts) {
             Ok(code) => ExitCode::from(code),
-            Err(e) => {
-                eprintln!("{e}");
-                ExitCode::from(e.code())
+            Err(Failure::Error(e)) => report(&e),
+            Err(Failure::Usage(text)) => {
+                message(text);
+                ExitCode::from(USAGE_ERROR)
             }
         },
     }

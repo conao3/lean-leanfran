@@ -18,6 +18,7 @@ structure Backend where
   lakefile : String
   supportFiles : Array WorkspaceFile
   ownedDirs : Array FilePath
+  ignored : Array String := #[s!"/{lang}/"]
   verificationDir : FilePath
   columnUnit : ColumnUnit
   recognizes : (path text : String) → Bool := fun _ _ => false
