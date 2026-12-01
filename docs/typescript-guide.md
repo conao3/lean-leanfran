@@ -446,15 +446,22 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   It exits with 1 when it prints `stale`, `removed`, `unextracted` or `failed`, and with
   `--require proved` also when an obligation is not `proved`.
 
-- A proved `refines` without `requires` replaces the specification: the lock records
-  it, `sync` writes `LeanTsCsimp/<module>.lean` (`@[extern "ts:src/calc.ts#addOne(n)"]
-  def addOne := @spec.succ` and an `rfl` `@[csimp]` theorem), and the emitter makes the
-  public function of the specification and every Lean function of the block that calls
-  it call the TypeScript function (the arguments pass through `toTs`, and `tsNumbers`
-  for `number` parameters, the result through `toLean`). Their Lean bodies stay in the generated module
-  as the functions that `checkModel` calls (`L.leanSpec`). The generated module then
-  imports the user's module; it registers its block in `<module>__<name>.block.ts`
-  first so that either module can be imported first.
+- A proved `refines` without `requires` replaces the specification: the generated public
+  function of the specification, and every Lean function of the blocks that calls it, call the
+  TypeScript function. The Lean bodies stay in the generated module: `checkModel` calls them, and
+  so does a call with an integer that is not safe for a `number` in the arguments or the result
+  (`spec.succ(2n ** 60n + 1n)` of a function that takes `number` is `1152921504606846978n`).
+  An exception of the TypeScript function reaches the caller. The generated module imports the
+  user's module; it registers its block in `<module>__<name>.block.ts` first so that either module can be
+  imported first.
+  - `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no
+    longer prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/`
+    or the compiler changed. Until then the generated code calls the edited function; `status` prints
+    `stale` for the blocks that use the specification, and `checkModel` compares the function with the Lean body.
+  - A function that runs generated code whose specification is replaced, or that has both `number` and `bigint`
+    in a parameter, replaces nothing. Of several functions with one specification, the first by id replaces it.
+  - The lemmas are in `LeanTsCsimp/` of the workspace (`@[extern "ts:src/calc.ts#addOne(n)->n"]` and an `rfl`
+    `@[csimp]` theorem for each specification).
 - The proofs hold for the translation of the function and assume that `number`
   arguments and intermediate values are safe integers (`bigint` needs no assumption),
   that the arguments have their annotated types (`tsc --strict`, `validate` at the
@@ -473,6 +480,8 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
 
   A specification runs the Lean definitions of its block, also when the generated code calls a proved TypeScript function
   in their place. `checkModel` throws `LeanBlockStale` when the block of a specification is out of date.
+  Await it in a test or in a module of its own: `checkModel` loads the generated modules of the function, and at the
+  top level of a module that they import it throws a `TypeError` after 10 seconds.
 
   `run` is the number (from 0, of the arguments that satisfy `requires`) of the arguments that failed first, and `input`
   is what they shrank to with the same label, in up to 1000 calls of the function:

@@ -16,7 +16,8 @@ Paths in this guide are relative to `langs/TypeScript/`. See the [backend README
 - `LeanTs/Cli.lean`: the CLI `leanfran --lang typescript` (the options of `module generate`, its jobs and the
   policy of `obligations check`, on the modules of `Leanfran/`); `LeanTs/Embed.lean`: the TypeScript
   `Backend` that `sync`, `check` and `status` of `Leanfran/Embed/` run (the launch of `dist/cli.js`,
-  the workspace's `lakefile.toml` and `LeanTsLib`, the `LeanTsCsimp` modules built from the lock).
+  the workspace's `lakefile.toml` and `LeanTsLib`). The emitter takes the replacements of `@[csimp]` lemmas whose
+  target is a `ts:` extern, and the copies that keep the Lean bodies, from `Leanfran/Csimp.lean`.
 - `src/verify/`: `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) the `model(...)` functions of `scan` and the `translate` command (`check.ts`) and the shrinking of failing arguments (`shrink.ts`; fast-check takes an argument that `requires` discards for one that passes, and stops there); `src/lean/LeanTsLib/Ts.lean`: the meaning of the TypeScript operations; `src/schema/arbitrary.ts`: fast-check arbitraries of the descriptors.
 - `src/index.ts`, `src/embed.ts`: `lean(...)`, `LeanBlockStale` and the block keys;
   `src/scan.ts`, `src/project.ts`, `src/cli.ts`: the commands `scan` and `translate` that the

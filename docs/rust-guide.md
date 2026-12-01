@@ -513,9 +513,10 @@ calls, or the spec changed since `extract`, a Lean file of the crate's `lean/` c
 `proved` with `require = "proved"` in `[check]` of `leanfran.toml`. After an edit of a Lean file in `lean/`, such a
 build fails until `cargo leanfran check` runs again.
 
-When a `refines` without `requires` is proved, `check` writes `lean/LeanRustGen/Csimp.lean`:
-a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_)"]` function, so
-the generated `bits::max` calls the Rust `max_u32`. The tests keep comparing with the Lean
+When a `refines` without `requires` is proved, `check` writes a module of `LeanRustCsimp` in
+`.leanfran/rust/workspace/`: a `@[csimp]` lemma replacing the spec by an `@[extern "rs:crate::max_u32(_,_)"]`
+function, so the generated `bits::max` calls the Rust `max_u32`. The next `sync` drops it when `status` no longer
+prints `proved` for the `refines`, and a function that runs generated code whose spec is replaced replaces nothing. The tests keep comparing with the Lean
 spec (`bits::__leanfran_spec::max`). Every model also has `M.rs`, an extern calling the Rust
 function from Lean (a panic is `fail panic`).
 
@@ -523,7 +524,7 @@ function from Lean (a panic is `fail panic`).
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `lean/lakefile.toml`, `lean/lean-toolchain`                 | the Lean package (`require aeneas` at the rev of this leanfran), written by `init`           |
 | `lean/LeanRustGen/Model/<crate>/`                           | Aeneas's output                                                                              |
-| `lean/LeanRustGen/{Alias,Obligation,Extern}/`, `Csimp.lean` | the loop aliases, the obligations, the `rs:` externs, the csimp replacements                 |
+| `lean/LeanRustGen/{Alias,Obligation,Extern}/`,             | the loop aliases, the obligations, the `rs:` externs                                         |
 | `lean/External.lean`, `lean/ExternalTypes.lean`             | hand-written models of opaque functions and unknown types                                    |
 | `lean/Proofs/`                                              | the proofs                                                                                   |
 | `leanfran.lock` (section `rust`)                            | the items each model was extracted from with their hashes, and the state of every obligation |
