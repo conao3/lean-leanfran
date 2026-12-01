@@ -17,6 +17,7 @@ structure Data where
   main? : Option Name := none
   models : Array ModelSpec := #[]
   internalOnly : Bool := false
+  block? : Option BlockCheck := none
 
 def modelMap (fields : Fields) (key : String) : Except String (Std.TreeMap String String) := do
   let some object ← fields.object? key | return {}
@@ -31,6 +32,13 @@ def readModel (fields : Fields) : Except String ModelSpec := do
     fields := ← modelMap fields "fields", cases := ← modelMap fields "cases"
     plain := (← fields.bool? "plain").getD false, restricted := (← fields.bool? "restricted").getD false }
 
+def readBlock (fields : Fields) : Except String (Option BlockCheck) := do
+  let file? ← fields.string? "block_file"
+  let some key ← fields.string? "block_key" | do
+    if file?.isSome then throw "'block_file' requires 'block_key'"
+    return none
+  return some {key, file?}
+
 def readData (parsed : Parsed) (fields : Fields) : Except String Data := do
   let main? ← (← fields.string? "main").mapM fun text => match Module.leanName text with
     | some name => pure name
@@ -38,7 +46,8 @@ def readData (parsed : Parsed) (fields : Fields) : Except String Data := do
   return {
     package? := ← fields.string? "package", main?
     models := ← ((← fields.objects "models").mapM readModel).mapError (s!"'models': {·}")
-    internalOnly := (← fields.bool? "internal_only").getD (parsed.flag "--internal-only") }
+    internalOnly := (← fields.bool? "internal_only").getD (parsed.flag "--internal-only")
+    block? := ← readBlock fields }
 
 def parseData (parsed : Parsed) : Except String Data := do
   return {
@@ -65,8 +74,10 @@ def checkJob (job : Job Data) : Except String Unit := do
     if job.data.main?.isSome then throw "an output directory cannot be used with a main function"
     if job.data.internalOnly then throw "an output directory cannot be used with internal-only generation"
     if job.typeGroup?.isSome && job.path?.isNone then throw "'type_group' requires 'path'"
+    if job.data.block?.isSome && job.path?.isNone then throw "'block_key' requires 'path'"
   | _ =>
     unless job.typeModules.isEmpty do throw "type modules require an output directory"
+    if job.data.block?.isSome then throw "'block_key' requires 'output_dir'"
     if job.typeGroup?.isSome then throw "'type_group' requires 'output_dir'"
 
 def defaultRoots (env : Environment) (job : Job Data) : Array Name := Id.run do
@@ -147,7 +158,7 @@ def emitPublic (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Dat
     models := job.data.models, shared }
   let result ← try
       let (m, env) ← inspectPublic cfg types roots
-      pure <| (publicSources env job.module pkg generatorVersion goPath m).map (m, ·)
+      pure <| (publicSources env job.module pkg generatorVersion goPath job.data.block? m).map (m, ·)
     catch e => pure (.error (← e.toMessageData.toString))
   match result with
   | .error message => return .failure job.module Leanfran.Cli.Exit.content message
@@ -191,8 +202,9 @@ def moduleGenerate : Language Data := {
   details := "--output-dir receives the public Go types and functions; --output-file receives the Lean functions.\n\n" ++
     "The keys of a --batch job are module, output_file or output_dir, roots, namespace, package, main,\n" ++
     "internal_only, type_modules ({\"namespace\", \"target\"}), path (the import path of the generated package),\n" ++
-    "type_group (jobs that share types), and models."
-  keys := #["package", "main", "internal_only", "models"]
+    "type_group (jobs that share types), models, block_key (the content of the leanfran.Lean block that the package\n" ++
+    "compares when it initializes), and block_file (the file of leanfran.LeanFile)."
+  keys := #["package", "main", "internal_only", "models", "block_key", "block_file"]
   read := readData
   parse := parseData
   check := checkJob

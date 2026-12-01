@@ -2,10 +2,7 @@ package embed
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
-	"go/format"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -54,6 +51,8 @@ type batchJob struct {
 	Path        string       `json:"path"`
 	TypeModules []typeModule `json:"type_modules,omitempty"`
 	Models      []*model     `json:"models,omitempty"`
+	BlockKey    string       `json:"block_key"`
+	BlockFile   string       `json:"block_file,omitempty"`
 }
 
 type Block struct {
@@ -194,7 +193,10 @@ func (p *project) prelude(b *block, models *strings.Builder, emitted map[string]
 	for _, use := range b.uses {
 		imports = append(imports, p.blocks[use].module)
 	}
-	job := batchJob{Module: b.module, Package: b.pkg.name, Path: b.pkg.path}
+	job := batchJob{Module: b.module, Package: b.pkg.name, Path: b.pkg.path, BlockKey: b.content.Key()}
+	if b.content.File != "" {
+		job.BlockFile = filepath.Base(b.source.file)
+	}
 	job.Models = slices.Clone(b.models)
 	for _, dep := range b.deps {
 		job.TypeModules = append(job.TypeModules, typeModule{Namespace: dep.module, Target: dep.pkg.path})
@@ -281,22 +283,6 @@ func (p *project) origin(file string, line, column int) Origin {
 	return Origin{File: p.relative(file), Line: line, Column: column}
 }
 
-func functionHash(m *verify.Function) (string, error) {
-	var buf bytes.Buffer
-	if m.Decl.Doc != nil {
-		for _, c := range m.Decl.Doc.List {
-			buf.WriteString(c.Text + "\n")
-		}
-	}
-	decl := *m.Decl
-	decl.Doc = nil
-	if err := format.Node(&buf, m.Files, &decl); err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(buf.Bytes())
-	return hex.EncodeToString(sum[:]), nil
-}
-
 func functionID(m *verify.Function) string {
 	return m.Package + "." + m.Decl.Name.Name
 }
@@ -362,8 +348,9 @@ func Scan(input Input, versions Versions) (*ScanResult, error) {
 	if result.Stray == nil {
 		result.Stray = []string{}
 	}
+	names := newScopes(p)
 	for _, m := range models {
-		hash, err := functionHash(m)
+		hash, err := names.functionHash(m)
 		if err != nil {
 			return nil, err
 		}
@@ -463,7 +450,7 @@ func Translate(input Input, versions Versions) (*Translation, error) {
 		}
 		source.WriteString("\n" + d.Source)
 		result.Modules = append(result.Modules, ModelModule{
-			Module: d.Module(), Path: "verification/" + strings.ReplaceAll(d.Module(), ".", "/") + ".lean",
+			Module: d.Module(), Path: strings.ReplaceAll(d.Module(), ".", "/") + ".lean",
 			Text: source.String(), Functions: []string{f.ID},
 		})
 		pkg := verify.ModelModule(model.Package)
@@ -472,7 +459,7 @@ func Translate(input Input, versions Versions) (*Translation, error) {
 	}
 	for _, pkg := range sortedKeys(packages) {
 		result.Aggregates = append(result.Aggregates, ModelModule{
-			Module: pkg, Path: "verification/" + strings.ReplaceAll(pkg, ".", "/") + ".lean",
+			Module: pkg, Path: strings.ReplaceAll(pkg, ".", "/") + ".lean",
 			Text: "import " + strings.Join(packages[pkg], "\nimport ") + "\n",
 		})
 	}

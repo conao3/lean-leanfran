@@ -9,10 +9,11 @@ import (
 
 func TestLeanfranModels(t *testing.T) {
 	t.Run("Clamp", func(t *testing.T) {
-		leanfrantest.Check(t, leanfrantest.Model{Name: "example.com/verified-clamp.Clamp", Function: Clamp,
+		leanfrantest.Check(t, leanfrantest.Model{Name: "example.com/verified-clamp.Clamp", Spec: "example.com/verified-clamp", Function: Clamp,
 			Params:   []string{"x", "lo", "hi"},
 			Requires: Ordered,
 			Refines:  ClampSpec,
+			Order:    []string{"in_range"},
 			Ensures: map[string]any{
 				"in_range": InRange,
 			},

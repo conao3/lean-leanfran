@@ -705,6 +705,7 @@ def packageSource (cfg : RenderCfg) (mod : Name) (pkg generatorVersion body : St
     if usesQualifier body qualifier then some <|
       if alias.isEmpty then quoteGo path else s!"{alias} {quoteGo path}"
     else none
+  let imports := if body.startsWith "//go:embed " then #["_ \"embed\""] ++ imports else imports
   let imports := if imports.isEmpty then "" else
     "\nimport (\n" ++ String.join (imports.toList.map (fun i => s!"\t{i}\n")) ++ ")\n"
   s!"{generatedLine generatorVersion mod}\npackage {pkg}\n{imports}\n{body}"
@@ -778,7 +779,22 @@ def packageCodecs (cfg : RenderCfg) (types : Array TypeDef) : String := Id.run d
     String.join ((makeCodecs ++ makeDescriptors).toList) ++ "}\n\n" ++
     "func init() { _lfCodecsOnce.Do(_lfBuildCodecs) }\n\n"
 
-def publicSources (env : Environment) (mod : Name) (pkg version goPath : String) (collected : PublicModule) :
+structure BlockCheck where
+  key : String
+  file? : Option String := none
+
+def blockCheck (goPath : String) (block? : Option BlockCheck) : String :=
+  match block? with
+  | none => ""
+  | some {key, file? := none} =>
+    s!"func init() \{ leanfran.CheckBlock({quoteGo goPath}, {quoteGo key}, \"\") }\n\n"
+  | some {key, file? := some file} =>
+    let pattern := String.join (file.toList.map fun c => if "*?[\\".contains c then s!"\\{c}" else c.toString)
+    s!"//go:embed {quoteGo pattern}\nvar _lfBlock string\n\n" ++
+    s!"func init() \{ leanfran.CheckBlock({quoteGo goPath}, {quoteGo key}, _lfBlock) }\n\n"
+
+def publicSources (env : Environment) (mod : Name) (pkg version goPath : String) (block? : Option BlockCheck)
+    (collected : PublicModule) :
     Except String (Array (String × String) × Output) := do
   let paths := collected.state.foreignTypes.toArray.map (·.1.1) ++
     (collected.state.foreignTypes.toArray.filterMap (·.2.model.map (·.path))).filter (· != goPath) ++
@@ -805,7 +821,8 @@ def publicSources (env : Environment) (mod : Name) (pkg version goPath : String)
       cfg.state.deciders) pkg none version false
   let sources := #[
     ("leanfran_types_gen.go", packageSource cfg mod pkg version (packageCodecs cfg types ++ String.join typeBody.toList ++ markerBody ++ valueAPI)),
-    ("leanfran_funcs_gen.go", packageSource cfg mod pkg version (String.join funcBody.toList ++ handleAPI)),
+    ("leanfran_funcs_gen.go", packageSource cfg mod pkg version
+      (blockCheck goPath block? ++ String.join funcBody.toList ++ handleAPI)),
     ("leanfran_lean_gen.go", lean.source)]
   return (sources, lean)
 
