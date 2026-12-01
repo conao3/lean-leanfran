@@ -165,10 +165,10 @@
   (map :owner (reverse (sort-by :balance as))))
 
 
-(lt/defn shout
+(lt/defn sentence
   [words (List String)]
   String
-  (str/upper-case (str/join " " words)))
+  (str (str/replace (str/join " " words) "." "") "."))
 
 
 (lt/defn csv-fields
@@ -177,9 +177,9 @@
   (mapv str/trim (str/split line #",")))
 
 
-(lean/deflean more-checks (clojure even-nat? total total-by-apply inc-twice-all add-to-all richest-first shout csv-fields))
+(lean/deflean more-checks (clojure even-nat? total total-by-apply inc-twice-all add-to-all richest-first sentence csv-fields))
 
 
 (t/deftest phase-three-translations-agree
-  (doseq [v [#'total #'total-by-apply #'inc-twice-all #'add-to-all #'richest-first #'shout #'csv-fields]]
+  (doseq [v [#'total #'total-by-apply #'inc-twice-all #'add-to-all #'richest-first #'sentence #'csv-fields]]
     (t/is (:pass? (lt/check-translation v {:seed 5})) (str v))))

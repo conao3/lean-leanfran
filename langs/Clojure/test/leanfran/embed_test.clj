@@ -293,7 +293,9 @@
        "(lt/defn rejected {:refines spec/succ} [x Int] Int (map inc x))\n"
        "(lt/defn bad-label {:ensures {Bad spec/low}} [x Int] Int x)\n"
        "(lt/defn no-spec {:refines spec/nothing} [x Int] Int x)\n"
-       "(lt/defn two-arities {:refines spec/succ} ([x Int] Int x) ([x Int y Int] Int (+ x y)))\n\n"
+       "(lt/defn two-arities {:refines spec/succ} ([x Int] Int x) ([x Int y Int] Int (+ x y)))\n"
+       "(lt/defn head {:refines spec/head} [s String] (Option Char) (first s))\n"
+       "(lt/defn tail {:refines spec/tail} [s String] String (subs s 1))\n\n"
        "(defn -main [& args]\n"
        "  (doseq [v (map #(resolve (symbol \"app.core\" %)) args) f [lt/check lt/check-translation]]\n"
        "    (println (try (let [r (f v {:num-tests 200 :seed 1})] (or (:message r) (:pass? r))) (catch Exception e (ex-message e))))))\n"))
@@ -301,7 +303,8 @@
 
 (def ^:private spec-source
   (str "(ns app.spec (:require [app.base-types] [leanfran.core :refer [deflean]]))\n\n"
-       "(deflean spec\n  \"def succ (x : Int) : Int := x + 1\n   def even (x : Int) : Bool := x % 2 == 0\")\n\n"
+       "(deflean spec\n  \"def succ (x : Int) : Int := x + 1\n   def even (x : Int) : Bool := x % 2 == 0\n"
+       "   def head (s : String) : Option Char := s.toList.head?\n   def tail (s : String) : String := String.ofList s.toList.tail\")\n\n"
        "(deflean bounds {:uses [app.base-types/types]}\n"
        "  \"def low (x r : Int) : Bool := x < r\n   def high (x r : Int) : Bool := r < x + 2 + origin.x\")\n"))
 
@@ -324,10 +327,12 @@
         judged (str "app.core/bad-label [model]: unextracted\n"
                     "app.core/between [high]: mismatch\n"
                     "app.core/between [low]: proved\n"
+                    "app.core/head [refines]: unextracted\n"
                     "app.core/no-spec [refines]: unextracted\n"
                     "app.core/rejected [refines]: unextracted\n"
                     "app.core/succ [refines]: proved\n"
                     "app.core/sum-to-fast [refines]: proved\n"
+                    "app.core/tail [refines]: unextracted\n"
                     "app.core/throws [refines]: unextracted\n"
                     "app.core/two-arities [refines]: unextracted\n")]
     (write! dir "src/app/spec.clj" spec-source)
@@ -344,6 +349,8 @@
                       "src/app/core.clj:15:1: error: unextracted app.core/rejected: could not elaborate the translated definition or its obligations\n"
                       "src/app/core.clj:14:1: error: unextracted app.core/throws: cannot translate the call: (throw (ex-info \"too big\" {}))\n"
                       "src/app/core.clj:18:1: error: unextracted app.core/two-arities: a function with verification marks has one arity\n"
+                      "src/app/core.clj:19:1: error: unextracted app.core/head: could not elaborate the translated definition or its obligations\n"
+                      "src/app/core.clj:20:1: error: unextracted app.core/tail: clojure.core/subs has no model in Clj: it takes UTF-16 code units, and a half of a character above U+FFFF is no Lean Char: (subs s 1)\n"
                       "lean/Proofs/Core.lean:18:0: error: LeanCljModel.App.Core.between.proof.high : ∀ (x : Int), x = x\n"]]
           (t/is (str/includes? err line) err)))
       (t/is (= [1 judged] (rows "status")))
@@ -358,6 +365,8 @@
                (run "sum-to-fast" "throws" "bad-label")))
       (let [[line _ _ translation] (run "rejected")]
         (t/is (= "app.core/rejected [refines]: mismatch (seed 1, run 0)" line))
+        (t/is (= ["app.core/head [refines]: mismatch (seed 1" "  input: s=\"😀\""]
+                 (update (vec (take 2 (run "head"))) 0 #(first (str/split % #", run")))))
         (t/is (= "leanfran: app.core/rejected: Lean rejects the model; 'leanfran --lang clojure check' prints why" translation))))
     (t/testing "a proved function that is edited is stale, with those that call it, and check finds the mistake"
       (edit! core "[x Int] Int (inc x))" "[x Int] Int (if (> x 100) x (inc x)))")
@@ -383,7 +392,7 @@
         (t/is (= ["bad-label" "between" "between"] (stale "src/app/base_types.clj" ":x 0" ":x (+ 0 0)")))
         (t/is (= ["sum-to-fast"] (stale core "(+ (sum-to k) (+ k 1))" "(+ (+ k 1) (sum-to k))")))
         (t/is (= [] (stale core "(deflean sums" "(deflean other (def k [] Nat 1))\n\n(deflean sums")))
-        (t/is (= 9 (count (stale "lean/Proofs/Core.lean" "rfl" "by rfl"))))))
+        (t/is (= 11 (count (stale "lean/Proofs/Core.lean" "rfl" "by rfl"))))))
     (t/testing "a theorem of a block that names functions"
       (edit! core "(clojure sum-to-fast)\n" "(clojure sum-to-fast)\n  \"theorem unfinished : sumToFast 2 = 3 := sorry\n   axiom cheat : 1 = 2\n   theorem assumed : sumToFast 1 = 2 := absurd cheat (by decide)\"\n")
       (t/is (str/includes? (:err (sync! dir)) "src/app/core.clj:8:12: warning: (lean block app.core/sums, Lean 3:8) declaration uses `sorry`"))

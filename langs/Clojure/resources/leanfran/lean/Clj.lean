@@ -486,7 +486,28 @@ def partition (n : Nat) (x : c) : List (List α) := (chunks n (toList x)).filter
 @[simp, clj_simp] theorem distinct_eq [BEq α] (x : c) : distinct x = (toList x).eraseDups := rfl
 @[simp, clj_simp] theorem mapv_eq (f : α → β) (x : c) : mapv f x = ((toList x).map f).toArray := rfl
 
-/-- Clojure's `compare` on the types whose order Lean states the same way. -/
+/-- The UTF-16 code units of a string. -/
+def utf16 (s : String) : List Nat :=
+  s.toList.flatMap fun c =>
+    let n := c.toNat
+    if n < 0x10000 then [n] else [0xD800 + (n - 0x10000) / 0x400, 0xDC00 + (n - 0x10000) % 0x400]
+
+theorem utf16_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x10000) : utf16 s = s.toList.map Char.toNat := by
+  have (cs : List Char) : (∀ c ∈ cs, c.toNat < 0x10000) →
+      (cs.flatMap fun c =>
+        let n := c.toNat
+        if n < 0x10000 then [n] else [0xD800 + (n - 0x10000) / 0x400, 0xDC00 + (n - 0x10000) % 0x400]) =
+        cs.map Char.toNat := by
+    induction cs with
+    | nil => simp
+    | cons c cs ih =>
+      intro h
+      simp only [List.flatMap_cons, List.map_cons, if_pos (h c (by simp))]
+      rw [ih fun c hc => h c (by simp [hc])]
+      rfl
+  exact this s.toList h
+
+/-- Clojure's `compare`, which orders strings by their UTF-16 code units. -/
 class Compare (α : Type u) where
   lt : α → α → Bool
 
@@ -494,7 +515,7 @@ instance : Compare Nat := ⟨fun a b => decide (a < b)⟩
 instance : Compare Int := ⟨fun a b => decide (a < b)⟩
 instance : Compare Bool := ⟨fun a b => !a && b⟩
 instance : Compare Char := ⟨fun a b => decide (a < b)⟩
-instance : Compare String := ⟨fun a b => decide (a < b)⟩
+instance : Compare String := ⟨fun a b => decide (utf16 a < utf16 b)⟩
 
 /-- `sort` is stable, as Clojure's: equal elements keep their order. -/
 def sort [Compare α] (x : c) : List α := (toList x).mergeSort fun a b => !Compare.lt b a
@@ -503,7 +524,7 @@ def maxKey [Compare β] (k : α → β) (a b : α) : α := if Compare.lt (k b) (
 def minKey [Compare β] (k : α → β) (a b : α) : α := if Compare.lt (k a) (k b) then a else b
 
 /-- `not-empty`: the collection, or `nil` when it is empty. -/
-def notEmpty (x : c) : Option c := if (toList x).isEmpty then none else some x
+def notEmpty [Size c'] (x : c') : Option c' := if «empty?» x then none else some x
 
 class Empty (c : Type u) where
   empty : c → c
@@ -633,32 +654,10 @@ def difference [BEq α] (a b : Set α) : Set α := ⟨a.elems.filter fun x => !b
 
 /-! ## Strings -/
 
+/-- `str` prints a collection as `pr` does, which depends on `*print-length*`,
+    `*print-level*`, and `*print-readably*`: a collection has no instance. -/
 class Str (α : Type u) where
   str : α → String
-
-/-- Clojure's `pr-str`: how `str` prints the elements of a vector. -/
-class Pr (α : Type u) where
-  pr : α → String
-
-def escapeChar : Char → String
-  | '"' => "\\\""
-  | '\\' => "\\\\"
-  | '\n' => "\\n"
-  | '\t' => "\\t"
-  | '\r' => "\\r"
-  | c => String.singleton c
-
-instance : Pr String := ⟨fun s => "\"" ++ String.join (s.toList.map escapeChar) ++ "\""⟩
-/-- Clojure prints a `BigInt` with `N`. The models take an integer in the
-    `Long` range to be a `Long`, as the values leanfran passes are. -/
-def prInt (n : Int) : String :=
-  if -9223372036854775808 ≤ n ∧ n ≤ 9223372036854775807 then toString n else toString n ++ "N"
-
-instance : Pr Nat := ⟨fun n => prInt n⟩
-instance : Pr Int := ⟨prInt⟩
-instance : Pr Bool := ⟨fun b => if b then "true" else "false"⟩
-instance [Pr α] : Pr (Option α) := ⟨fun | none => "nil" | some a => Pr.pr a⟩
-instance [Pr α] : Pr (Array α) := ⟨fun xs => "[" ++ " ".intercalate (xs.toList.map Pr.pr) ++ "]"⟩
 
 instance : Str String := ⟨id⟩
 instance : Str Nat := ⟨toString⟩
@@ -666,20 +665,17 @@ instance : Str Int := ⟨toString⟩
 instance : Str Bool := ⟨fun b => if b then "true" else "false"⟩
 instance : Str Char := ⟨String.singleton⟩
 instance [Str α] : Str (Option α) := ⟨fun | none => "" | some a => Str.str a⟩
-instance [Pr α] : Str (Array α) := ⟨Pr.pr⟩
 
 def str [Str α] (x : α) : String := Str.str x
 
 @[simp, clj_simp] theorem str_string (s : String) : str s = s := rfl
 
-instance : Seqable String Char := ⟨String.toList⟩
-
-@[simp, clj_simp] theorem toList_string (s : String) : toList s = s.toList := rfl
-
 /-- The number of the UTF-16 code units of a character. -/
 def units (c : Char) : Nat := if c.toNat < 0x10000 then 1 else 2
 
-/-- `count` of a string: the number of its UTF-16 code units. -/
+/-- `count` of a string: the number of its UTF-16 code units. A string is no
+    `Seqable`: the elements that Clojure takes it apart into are code units,
+    and a half of a character above U+FFFF is no `Char`. -/
 instance : Size String := ⟨fun s => (s.toList.map units).sum⟩
 
 @[simp, clj_simp] theorem count_string (s : String) : count s = (s.toList.map units).sum := rfl
@@ -701,21 +697,14 @@ theorem count_string_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x100
     unfold units
     split <;> omega
 
-/-- `subs` by character index. Clojure indexes UTF-16 code units, which agree
-    with characters in the Basic Multilingual Plane. -/
-def subs (s : String) (start stop : Nat) : String := String.ofList ((s.toList.drop start).take (stop - start))
-def subsFrom (s : String) (start : Nat) : String := String.ofList (s.toList.drop start)
-
 namespace Str'
 
-/-- `Character/isWhitespace` on the ASCII range, as `clojure.string` uses it. -/
+/-- `Character/isWhitespace`. -/
 def isWhitespace (c : Char) : Bool :=
-  c == ' ' || (c.toNat ≥ 9 && c.toNat ≤ 13) || (c.toNat ≥ 28 && c.toNat ≤ 31)
+  let n := c.toNat
+  (9 ≤ n && n ≤ 13) || (28 ≤ n && n ≤ 32) || n == 0x1680 || (0x2000 ≤ n && n ≤ 0x2006) ||
+    (0x2008 ≤ n && n ≤ 0x200A) || n == 0x2028 || n == 0x2029 || n == 0x205F || n == 0x3000
 
-/-- `clojure.string`'s case conversion on ASCII letters. Java also converts
-    letters beyond ASCII, which these models leave as they are. -/
-def upperCase (s : String) : String := String.ofList (s.toList.map Char.toUpper)
-def lowerCase (s : String) : String := String.ofList (s.toList.map Char.toLower)
 def trim (s : String) : String :=
   String.ofList (((s.toList.dropWhile isWhitespace).reverse.dropWhile isWhitespace).reverse)
 def triml (s : String) : String := String.ofList (s.toList.dropWhile isWhitespace)
@@ -730,13 +719,15 @@ def includes? (s sub : String) : Bool := (s.splitOn sub).length > 1 || sub.isEmp
 def join (sep : String) [Str α] (x : c) : String := sep.intercalate ((toList x).map Str.str)
 def join1 [Str α] (x : c) : String := String.join ((toList x).map Str.str)
 /-- `split` on a regular expression of plain characters, which removes the
-    trailing empty strings as Java's `String.split` does. -/
-def split (s sep : String) : Array String :=
+    trailing empty strings as Java's `String.split` does. The empty one splits
+    a character above U+FFFF. -/
+def split (s sep : String) (_ : sep ≠ "" := by decide) : Array String :=
   if s.isEmpty then #[""]
   else ((s.splitOn sep).reverse.dropWhile String.isEmpty).reverse.toArray
-def replace (s match_ replacement : String) : String :=
-  if match_.isEmpty then String.join (s.toList.map fun c => replacement ++ c.toString) ++ replacement
-  else replacement.intercalate (s.splitOn match_)
+/-- `replace` of a string. The empty one is also between the halves of a
+    character above U+FFFF. -/
+def replace (s match_ replacement : String) (_ : match_ ≠ "" := by decide) : String :=
+  replacement.intercalate (s.splitOn match_)
 
 end Str'
 

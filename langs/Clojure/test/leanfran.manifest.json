@@ -10,7 +10,7 @@
         {
           "name": "leanfran.core-model-test/core-model",
           "source": "leanfran/core_model_test.clj",
-          "hash": "28436c10a00de1757badf5b225074c5110c33f0942101d4b04766f1cc1a04961",
+          "hash": "5b4753f327d6418c69a5e3de96755306eb221db81001363df8d8e4bf5ad18460",
           "files": ["leanfran/core_model_test/_lean/core_model.clj"]
         },
         {
@@ -64,31 +64,31 @@
         {
           "name": "leanfran.property-test/leanfran.typed",
           "source": "leanfran/property_test.clj",
-          "hash": "2ece1236da8293c586c2fa08d26e87bb8e61e74b1fafd15e90ccd8e8ab9ae8de",
+          "hash": "e11adcb2f33dc17afd04463b5b14cc53da2d99dc2f89806d4862848ec4c9c59b",
           "files": ["leanfran/property_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.property-test/specs",
           "source": "leanfran/property_test.clj",
-          "hash": "c4b0ca31965a5e28ca4f3aa7fdef5f5062e89d9aa978bdf4293d68452178f79c",
+          "hash": "d31035e5e8ab56c14231586defdf55453c094c7adaff7bf2bff8bc71b31ff9cd",
           "files": ["leanfran/property_test/_lean/specs.clj"]
         },
         {
           "name": "leanfran.translate-more-test/checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "3ddeaa7a43a4cf7222ae7193e65221989d2273aae48c850c84112679ad7abf41",
+          "hash": "362d8df8f5878bdbc12baae644057fac1361c53a628dee1f66595b7485ceff5a",
           "files": ["leanfran/translate_more_test/_lean/checks.clj"]
         },
         {
           "name": "leanfran.translate-more-test/leanfran.typed",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "c96aded8d1bc656d40e523737ccd7b067f8fa75d28a2a89db39700e9f949dae3",
+          "hash": "81d95ea2ab769eb05b168b2af1c4f457e0d9dc875f540a7a46383df15a09b592",
           "files": ["leanfran/translate_more_test/_lean/leanfran.typed.clj"]
         },
         {
           "name": "leanfran.translate-more-test/more-checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "4e2d5edaaf2db08e55b07dd747175e52c4563cab6a307e78378c091a6e5ef983",
+          "hash": "35276621604141252027742b06944e2d49e945242754e20f4d951393afa10790",
           "files": ["leanfran/translate_more_test/_lean/more_checks.clj"]
         },
         {

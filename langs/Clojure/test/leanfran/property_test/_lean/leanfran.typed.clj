@@ -58,6 +58,9 @@
          lean--List-foldr-_at_-List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2-spec_2
          lean--LeanCljCheck-Leanfran-PropertyTest-spoiled-_closed_0
          lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-cfe675879438a8fa6
+         lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ca651872e0dc70e90
+         lean--Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-units-spec_0
+         lean--List-mapTR-loop-_at_-Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-units-spec_0-spec_0
          lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ca05e88c14ea71da3
          lean--LeanCljCheck-Leanfran-PropertyTest-zeroThrows
          lean--LeanCljCheck-Leanfran-PropertyTest-zeroThrows-_closed_0
@@ -120,6 +123,39 @@
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ca05e88c14ea71da3
                     [x_1]
                     (lean--LeanCljCheck-Leanfran-PropertyTest-zeroThrows x_1))
+
+(clojure.core/defn- lean--List-mapTR-loop-_at_-Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-units-spec_0-spec_0
+                    [x_1 x_2]
+                    (loop [x_1 x_1
+                           x_2 x_2]
+                      (let [r__ (case (leanfran.runtime/tag x_1)
+                                  0 (lean--List-reverse-_redArg x_2)
+                                  1
+                                    (let [x_4 (leanfran.runtime/proj x_1 0)
+                                          x_5 (leanfran.runtime/proj x_1 1)]
+                                      (letfn [(block_6 [x_7 x_8] (let [x_9 x_4 x_10 (lean--Clj-units x_9)] (letfn [(block_11 [x_12] (leanfran.runtime/restart x_5 x_12))] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_2) (leanfran.runtime/set-obj! x_7 0 x_10) (block_11 x_7)) 1 (let [x_14 (leanfran.runtime/ctor 1 2 0 x_10 x_2)] (block_11 x_14)) (leanfran.runtime/unreachable)))))]
+                                        (let [x_15 1]
+                                          (case (long x_15)
+                                            0 (block_6 x_1 x_15)
+                                            1 (block_6 nil x_15)
+                                            (leanfran.runtime/unreachable)))))
+                                  (leanfran.runtime/unreachable))]
+                        (if (leanfran.runtime/restart? r__)
+                            (recur (leanfran.runtime/restart-arg r__ 0)
+                                   (leanfran.runtime/restart-arg r__ 1))
+                            r__))))
+
+(clojure.core/defn- lean--Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-units-spec_0
+                    [x_1]
+                    (let [x_2 (leanfran.runtime/lean_string_data x_1)
+                          x_3 0
+                          x_4 (lean--List-mapTR-loop-_at_-Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-units-spec_0-spec_0 x_2
+                                                                                                                                x_3)]
+                      (lean--List-sum-_at_-Lean-PersistentHashMap-subarrayMeasure-spec_2 x_4)))
+
+(clojure.core/defn- lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ca651872e0dc70e90
+                    [x_1]
+                    (lean--Clj-count-_at_-LeanCljCheck-Leanfran-PropertyTest-units-spec_0 x_1))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-cfe675879438a8fa6
                     [x_1]
@@ -495,6 +531,12 @@
                    [a0]
                    (leanfran.runtime/to-clj :int
                                             (lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-cfe675879438a8fa6 (leanfran.runtime/from-clj :int
+                                                                                                                                                  a0))))
+
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.PropertyTest.Leanfran.typed.ca651872e0dc70e90" :lean/module "LeanCljEmbed.Leanfran.PropertyTest.Leanfran.typed"} ca651872e0dc70e90
+                   [a0]
+                   (leanfran.runtime/to-clj :nat
+                                            (lean--LeanCljEmbed-Leanfran-PropertyTest-Leanfran-typed-ca651872e0dc70e90 (leanfran.runtime/from-clj :string
                                                                                                                                                   a0))))
 
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.PropertyTest.Leanfran.typed.ca05e88c14ea71da3" :lean/module "LeanCljEmbed.Leanfran.PropertyTest.Leanfran.typed"} ca05e88c14ea71da3
