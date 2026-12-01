@@ -177,7 +177,7 @@ class Translator:
             if isinstance(v, int):
                 return (f"({v} : Int)"), INT
             if isinstance(v, str):
-                return json_str(v), STR
+                return string(v, f, e), STR
             if isinstance(v, float):
                 return repr(v), FLOAT
             if v is None:
@@ -372,7 +372,7 @@ class Translator:
             elif isinstance(s, ast.Raise):
                 msg = '""'
                 if isinstance(s.exc, ast.Call) and s.exc.args and isinstance(s.exc.args[0], ast.Constant):
-                    msg = json_str(str(s.exc.args[0].value))
+                    msg = string(str(s.exc.args[0].value), fn.fn, s.exc.args[0])
                 out.append(f"{pad}throw (.valueError {msg})")
             elif (
                 isinstance(s, ast.Expr)
@@ -464,15 +464,16 @@ def lean_ident(name):
     return models.ident(name)
 
 
-def json_str(s):
+def string(s, fn, node):
+    """The Lean literal of a Python string."""
     out = '"'
     for c in s:
-        if c == '"':
-            out += '\\"'
-        elif c == "\\":
-            out += "\\\\"
-        elif c == "\n":
-            out += "\\n"
+        if "\ud800" <= c <= "\udfff":
+            raise TranslateError("a str with a surrogate is not a Lean String", fn, node)
+        if c in '"\\':
+            out += f"\\{c}"
+        elif c < " " or c == "\x7f":
+            out += f"\\x{ord(c):02x}"
         else:
             out += c
     return out + '"'

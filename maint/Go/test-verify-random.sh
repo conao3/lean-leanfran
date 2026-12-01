@@ -33,6 +33,7 @@ failure Two "$fixture.Two [negated]: negated does not hold (seed 1, run 0)" 'inp
 failure BadSpec "$fixture.BadSpec [refines]: the spec failed (seed 1, run 4)" 'input: x=101' 'error: panic: spec too big'
 failure BadEnsures "$fixture.BadEnsures [small]: the spec failed (seed 1, run 4)" 'input: x=101' 'error: panic: ensures too big'
 failure NoteSize "$fixture.NoteSize [refines]: mismatch (seed 1, run 5)" 'input: a=Amount{Value=0, Note="🙂"}' 'expected: 4, got: 3'
+failure Bytes "$fixture.Bytes [refines]: mismatch (seed 1, run 5)" 'input: s="🙂"' 'expected: 3, got: 4'
 go test -count=1 -v -run '^TestLeanfranModels/Flip$' . > "$out/result.txt"
 grep -Fq "$fixture.Flip: 200 inputs passed (seed 1)" "$out/result.txt"
 go test -count=1 ./host
@@ -65,7 +66,7 @@ edit host/near.go 's/near = 1/near = 2/' "$fixture/host.Near [refines]" "$fixtur
 edit limits/limits.go 's/Zero = iota/Zero = iota + 1/' "$fixture/host.Far [refines]"
 edit properties.go 's/:= x + 1$/:= 1 + x/' "$fixture" "$fixture.Wrong [refines]" "$fixture.Panics [refines]" \
     "$fixture.Two [negated]" "$fixture.Two [at_least]" "$fixture.Flip [refines]" "$fixture.BadSpec [refines]" "$fixture.BadEnsures [small]" \
-    "$fixture.NoteSize [refines]" "$fixture/host.Far [refines]" "$fixture/host.Near [refines]" "$fixture/host.Calls [refines]"
+    "$fixture.NoteSize [refines]" "$fixture.Bytes [refines]" "$fixture/host.Far [refines]" "$fixture/host.Near [refines]" "$fixture/host.Calls [refines]"
 sed -i '1s/$/ \/\/ text/' limits/limits.go
 status
 test "$code" = 0

@@ -397,6 +397,10 @@ model(clamp, {
   `some`, `every`, `includes`, `startsWith`, `endsWith`, template literals,
   `Math.max`/`min`/`abs`, `BigInt`, `Number`, `String` and calls of the module's model
   functions. A `x === null` test on a parameter narrows it as in TypeScript.
+- Strings: `.length` is the number of the UTF-16 code units (`Ts.strLength`), and `<`, `<=`, `>` and `>=`
+  compare them (`Ts.strLt`; `Ts.utf16_of_lt` states that they are the characters when none is above
+  U+FFFF), where Lean's `s.length` and `s < t` are about characters. A literal with a lone surrogate is
+  no Lean `String`, so `check` prints `unextracted`.
 - Loops: `for (const x of xs)` is `for x in xs` over the list, which `simp` turns into
   `List.foldl` when the body only updates variables; a body with an early `return` or a `push`
   under `if` is proved by induction on the list (the `forIn` equations of `List.cons`).

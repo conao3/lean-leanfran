@@ -16,6 +16,18 @@
 (def ^:private small-nat (gen/choose 0 40))
 
 
+(def ^:private short-string
+  "Strings that share parts with each other."
+  (gen/fmap #(apply str %)
+            (gen/vector (gen/elements ["a" "b" "," " " "\t" "\r" "\u0000" "\u001f" "\u0301" "\u00a0" "\u00df" "\u0130" "\u2028"
+                                       "\u3000" "\uff61" "\uffff" "\ud801\udc00" "\ud83d\ude00"])
+                        0 6)))
+
+
+(def ^:private part
+  (gen/one-of [short-string (gen/elements ["" "a" "a," "\u0301" "\ud83d\ude00"])]))
+
+
 (lean/deflean core-model {:imports ["Clj"]}
               (def add-int
                 [a Int b Int] Int
@@ -413,25 +425,33 @@
                 [xs (Array Int) n Nat] (Option (List Int))
                 (Clj.nthnext xs n))
 
-              (def str-array
-                [xs (Array Int)] String
-                (Clj.str xs))
+              (def distinct-strings
+                [xs (List String)] (List String)
+                (Clj.distinct xs))
 
-              (def str-array-strings
-                [xs (Array String)] String
-                (Clj.str xs))
+              (def sort-chars
+                [xs (List Char)] (List Char)
+                (Clj.sort xs))
 
-              (def str-array-options
-                [xs (Array (Option Bool))] String
-                (Clj.str xs))
+              (def sort-by-string
+                [xs (List (Prod String Int))] (List (Prod String Int))
+                (Clj.sortBy (fn [x] (.fst x)) xs))
 
-              (def subs-from
-                [s String a Nat] String
-                (Clj.subsFrom s a))
+              (def not-empty-string
+                [s String] (Option String)
+                (Clj.notEmpty s))
 
-              (def subs-range
-                [s String a Nat b Nat] String
-                (Clj.subs s a b))
+              (def not-empty-map
+                [m (Clj.Map Int Bool)] (Option (Clj.Map Int Bool))
+                (Clj.notEmpty m))
+
+              (def append
+                [a String b String] String
+                (++ a b))
+
+              (def whitespace
+                [n Nat] Bool
+                (Clj.Str'.blank? (some (Char.toString (Char.ofNat n)))))
 
               (def count-string
                 [s String] Nat
@@ -440,18 +460,6 @@
               (def empty-string
                 [s String] Bool
                 (Clj.empty? s))
-
-              (def first-string
-                [s String] (Option Char)
-                (Clj.first s))
-
-              (def upper-case
-                [s String] String
-                (Clj.Str'.upperCase s))
-
-              (def lower-case
-                [s String] String
-                (Clj.Str'.lowerCase s))
 
               (def trim-string
                 [s String] String
@@ -489,13 +497,37 @@
                 [xs (Array String)] String
                 (Clj.Str'.join1 xs))
 
+              (def join-chars
+                [sep String cs (List Char)] String
+                (Clj.Str'.join sep cs))
+
+              (def join-options
+                [xs (List (Option String))] String
+                (Clj.Str'.join1 xs))
+
               (def split-comma
                 [s String] (Array String)
                 (Clj.Str'.split s ","))
 
+              (def split-parts
+                [s String] (Array String)
+                (Clj.Str'.split s "ab"))
+
+              (def split-emoji
+                [s String] (Array String)
+                (Clj.Str'.split s "\ud83d\ude00"))
+
               (def replace-string
-                [s String m String r String] String
-                (Clj.Str'.replace s m r))
+                [s String r String] String
+                (Clj.Str'.replace s "ab" r))
+
+              (def replace-emoji
+                [s String r String] String
+                (Clj.Str'.replace s "\ud83d\ude00" r))
+
+              (def replace-mark
+                [s String r String] String
+                (Clj.Str'.replace s "\u0301" r))
 
               (def add-float
                 [a Float b Float] Float
@@ -729,7 +761,7 @@
    ['partition-list partition-list partition '[Nat (List Int)] [(gen/choose 1 5) (types/gen '(List Int))]]
    ['partition-all-list partition-all-list partition-all '[Nat (Array Int)] [(gen/choose 1 5) (types/gen '(Array Int))]]
    ['sort-ints sort-ints sort '[(List Int)]]
-   ['sort-strings sort-strings sort '[(Array String)]]
+   ['sort-strings sort-strings sort '[(Array String)] [(gen/vector part)]]
    ['sort-by-neg sort-by-neg #(sort-by - %) '[(List Int)]]
    ['sort-by-parity sort-by-parity #(sort-by even? %) '[(List Int)]]
    ['max-key-square max-key-square #(max-key (fn [x] (* x x)) %1 %2) '[Int Int]]
@@ -740,27 +772,33 @@
    ['reduce1-max reduce1-max #(reduce max %) '[(List Int)]]
    ['nthrest-list nthrest-list nthrest '[(List Int) Nat]]
    ['nthnext-array nthnext-array nthnext '[(Array Int) Nat]]
-   ['str-array str-array str '[(Array Int)]]
-   ['str-array-strings str-array-strings str '[(Array String)]]
-   ['str-array-options str-array-options str '[(Array (Option Bool))]]
-   ['subs-from subs-from subs '[String Nat]]
-   ['subs-range subs-range subs '[String Nat Nat]]
-   ['count-string count-string count '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements ["a" "é" "あ" "\uFFFF" "😀"])))]]
-   ['empty-string empty-string empty? '[String] [(gen/elements ["" "a" "😀"])]]
-   ['first-string first-string first '[String]]
-   ['upper-case upper-case str/upper-case '[String]]
-   ['lower-case lower-case str/lower-case '[String]]
-   ['trim-string trim-string str/trim '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements [\a \space \tab \newline \b])))]]
-   ['triml-string triml-string str/triml '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements [\a \space \tab \newline \b])))]]
-   ['trimr-string trimr-string str/trimr '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements [\a \space \tab \newline \b])))]]
-   ['blank-string blank-string str/blank? '[(Option String)] [(gen/one-of [(gen/return nil) (gen/fmap #(apply str %) (gen/vector (gen/elements [\a \space \tab])))])]]
-   ['starts-with starts-with str/starts-with? '[String String] [(gen/elements ["abc" "ab" "" "b"]) (gen/elements ["a" "ab" "" "c"])]]
-   ['ends-with ends-with str/ends-with? '[String String] [(gen/elements ["abc" "bc" "" "b"]) (gen/elements ["c" "bc" "" "a"])]]
-   ['includes includes str/includes? '[String String] [(gen/elements ["abc" "bcd" "" "b"]) (gen/elements ["bc" "c" "" "x"])]]
+   ['distinct-strings distinct-strings distinct '[(List String)] [(gen/fmap #(apply list %) (gen/vector part))]]
+   ['sort-chars sort-chars sort '[(List Char)]]
+   ['sort-by-string sort-by-string #(sort-by first %) '[(List (Prod String Int))]
+    [(gen/fmap #(apply list %) (gen/vector (gen/tuple part gen/small-integer)))]]
+   ['not-empty-string not-empty-string not-empty '[String]]
+   ['not-empty-map not-empty-map not-empty '[(Clj.Map Int Bool)]]
+   ['append append str '[String String]]
+   ['count-string count-string count '[String]]
+   ['empty-string empty-string empty? '[String]]
+   ['trim-string trim-string str/trim '[String] [short-string]]
+   ['triml-string triml-string str/triml '[String] [short-string]]
+   ['trimr-string trimr-string str/trimr '[String] [short-string]]
+   ['blank-string blank-string str/blank? '[(Option String)] [(gen/one-of [(gen/return nil) short-string])]]
+   ['starts-with starts-with str/starts-with? '[String String] [short-string part]]
+   ['ends-with ends-with str/ends-with? '[String String] [short-string part]]
+   ['includes includes str/includes? '[String String] [short-string part]]
    ['join-sep join-sep str/join '[String (List Int)]]
+   ['join-chars join-chars str/join '[String (List Char)]]
+   ['join-options join-options str/join '[(List (Option String))]]
    ['join-all join-all str/join '[(Array String)]]
-   ['split-comma split-comma #(str/split % #",") '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements [\a \, \b])))]]
-   ['replace-string replace-string str/replace '[String String String] [(gen/elements ["abab" "" "ba"]) (gen/elements ["a" "ab" ""]) (gen/elements ["x" ""])]]
+   ['split-comma split-comma #(str/split % #",") '[String] [short-string]]
+   ['split-parts split-parts #(str/split % #"ab") '[String] [(gen/fmap #(apply str %) (gen/vector (gen/elements ["a" "b" "ab" "\ud83d\ude00"])))]]
+   ['split-emoji split-emoji #(str/split % #"😀") '[String] [short-string]]
+   ['replace-string replace-string #(str/replace %1 "ab" %2) '[String String]
+    [(gen/fmap #(apply str %) (gen/vector (gen/elements ["a" "b" "ab"]))) (gen/elements ["" "a" "b" "$1" "\\"])]]
+   ['replace-emoji replace-emoji #(str/replace %1 "😀" %2) '[String String] [short-string part]]
+   ['replace-mark replace-mark #(str/replace %1 "\u0301" %2) '[String String] [short-string part]]
    ['add-float add-float + '[Float Float]]
    ['mul-float mul-float * '[Float Float]]
    ['sub-float sub-float - '[Float Float]]
@@ -808,6 +846,15 @@
 
 (t/deftest count-of-a-string-is-that-of-its-utf-16-units
   (t/is (= 2 (count-string "😀") (count "😀"))))
+
+
+(t/deftest whitespace-is-that-of-java
+  (t/is (empty? (remove #(= (whitespace %) (Character/isWhitespace (int %)))
+                        (concat (range 0xD800) (range 0xE000 0x11000) [0x1F600 0xE0020 0x10FFFF])))))
+
+
+(t/deftest strings-are-ordered-by-their-utf-16-units
+  (t/is (= ["\ud83d\ude00" "\uff61"] (sort-strings ["\uff61" "\ud83d\ude00"]) (sort ["\uff61" "\ud83d\ude00"]))))
 
 
 (t/deftest models-agree-with-clojure-core

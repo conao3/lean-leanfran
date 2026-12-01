@@ -401,7 +401,8 @@ def clamp(x: int, lo: int, hi: int) -> int:
   `Py.M α = Except Py.Exc α`, with Python's negative indices and floor division (`LeanPythonLib.Py`).
   Supported: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, pydantic models (as the
   Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
-  local lists, and calls of other `@model` functions of the module.
+  local lists, and calls of other `@model` functions of the module. On `str`: literals without a
+  surrogate, `+`, `len`, the comparisons and `in`, which are about code points as in Lean.
 
 ### Obligations and proof status
 

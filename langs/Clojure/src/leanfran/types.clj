@@ -193,6 +193,23 @@
   '{UInt8 255 UInt16 65535 UInt32 4294967295 UInt64 18446744073709551615 USize 18446744073709551615})
 
 
+(def ^:private gen-char
+  "Characters that are one `char`: ASCII, and others of which a program may
+  treat each in its own way."
+  (gen/frequency [[9 gen/char-ascii]
+                  [1 (gen/elements [\u0000 \newline \formfeed \u00DF \u00E9 \u0130 \u0301 \u3042 \u3000 \uFF61])]
+                  [1 (gen/fmap char (gen/one-of [(gen/choose 0x80 0xD7FF) (gen/choose 0xE000 0xFFFF)]))]]))
+
+
+(def ^:private gen-string
+  "Strings of `gen-char` and of characters above U+FFFF, which are two `char`s."
+  (gen/fmap #(apply str %)
+            (gen/vector (gen/frequency [[9 gen-char]
+                                        [1 (gen/fmap #(String. (Character/toChars (int %)))
+                                                     (gen/one-of [(gen/elements [0x1F600 0x10400])
+                                                                  (gen/choose 0x10000 0x10FFFF)]))]]))))
+
+
 (defn- fin-bound
   [t]
   (when (and (seq? t) (= 'Fin (first t)) (integer? (second t))) (second t)))
@@ -214,8 +231,8 @@
       Nat (if *big-ints* (gen/frequency [[9 gen/nat] [1 big-nat]]) gen/nat)
       Int (if *big-ints* (gen/frequency [[9 gen/small-integer] [1 big-nat] [1 big-neg]]) gen/small-integer)
       Bool gen/boolean
-      String gen/string-ascii
-      Char gen/char-ascii
+      String gen-string
+      Char gen-char
       Float (gen/double* {:NaN? false :infinite? false})
       Unit (gen/return nil)
       (UInt8 UInt16 UInt32 UInt64 USize) (gen/fmap bigint (gen/large-integer* {:min 0 :max (min Long/MAX_VALUE (uint-max t))}))
@@ -305,8 +322,11 @@
     (case t
       (Nat Int UInt8 UInt16 UInt32 UInt64 USize) (smaller-int x)
       Bool (when x [false])
-      String (map #(apply str %) (smaller-items 'Char (vec x)))
-      Char (when-not (= \a x) [\a])
+      String (map #(apply str %)
+                  (smaller-items 'Char (mapv #(let [s (String. (Character/toChars (int %)))]
+                                                (if (= 1 (count s)) (first s) s))
+                                             (iterator-seq (.iterator (.codePoints ^String x))))))
+      Char (when-not (= \a x) (if (or (char? x) (= "😀" x)) [\a] [\a "😀"]))
       Float (when (and (Double/isFinite x) (not (zero? (double x))))
               (let [whole (bigint x)]
                 (map double (distinct (concat [0N] (when-not (== x whole) [whole]) (smaller-int whole))))))
@@ -348,8 +368,8 @@
       Nat (and (integer? x) (not (neg? x)))
       Int (integer? x)
       Bool (boolean? x)
-      String (string? x)
-      Char (char? x)
+      String (and (string? x) (dsl/unicode? x))
+      Char (and (char? x) (dsl/unicode? x))
       Float (double? x)
       Unit (nil? x)
       (UInt8 UInt16 UInt32 UInt64 USize) (and (integer? x) (<= 0 x (uint-max t)))

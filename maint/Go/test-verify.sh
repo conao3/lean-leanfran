@@ -24,11 +24,12 @@ done
     if "$cli" --lang go check --require proved > "$out/states.txt" 2> "$out/states.err"; then
         exit 1
     fi
-    for row in 'Proved proved' 'Sorry sorry' 'Axioms axioms' 'Missing missing'         'Mismatch mismatch' 'Failed failed' 'Unsupported unextracted'; do
+    for row in 'Proved proved' 'Sorry sorry' 'Axioms axioms' 'Missing missing'         'Mismatch mismatch' 'Failed failed' 'Unsupported unextracted' 'BadMessage unextracted'; do
         read -r fn state <<< "$row"
         grep -Fx "fixture.test/states.$fn [refines]: $state" "$out/states.txt"
     done
     grep -E 'states.go:[0-9]+:[0-9]+: error: unextracted fixture.test/states.Unsupported: unsupported' "$out/states.err"
+    grep -E 'states.go:[0-9]+:[0-9]+: error: unextracted fixture.test/states.BadMessage: invalid UTF-8 string constant' "$out/states.err"
     code=0
     PATH="$out/tools" "$cli" --lang go status > "$out/fresh.txt" || code=$?
     test "$code" = 1

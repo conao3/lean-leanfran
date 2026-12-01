@@ -6,7 +6,7 @@ import { checkValue, standardValidate, type TypeDesc } from "../runtime/marshal.
 import { callerFile, modelSchema, projectRoot, requireCurrent } from "../embed.ts"
 import { moduleParts, scannedFnv } from "../project.ts"
 import { posixRelative } from "../scan.ts"
-import { arbitrary, type FC } from "../schema/arbitrary.ts"
+import { arbitrary, type FC, stringArb } from "../schema/arbitrary.ts"
 import { modelStruct, readSource } from "./check.ts"
 import { shrink } from "./shrink.ts"
 import { astHash, BIG, Fn, type TsType, type TypeResolver } from "./translate.ts"
@@ -305,7 +305,7 @@ function arbOf(
     case "bool":
       return fc.boolean()
     case "str":
-      return fc.string({ unit: "grapheme", maxLength: 12 })
+      return stringArb(fc)
     case "list":
       return fc.array(arbOf(fc, t.item, false, tables, options), { maxLength: 10 })
     case "tuple":

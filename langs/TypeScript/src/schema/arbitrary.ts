@@ -11,6 +11,15 @@ export type FC = typeof FastCheck
 
 const MAX_DEPTH = 3
 
+/** Strings of characters of one and of two UTF-16 code units. */
+export function stringArb(fc: FC): FastCheck.Arbitrary<string> {
+  const unit = fc.oneof(
+    fc.string({ unit: "grapheme", minLength: 1, maxLength: 1 }),
+    fc.constantFrom("a", "\0", "ß", "İ", "\u0301", "\uff61", "\uffff", "😀"),
+  )
+  return fc.string({ unit, maxLength: 12 })
+}
+
 function bound(f: FieldDesc, key: string): bigint | undefined {
   const v = f.bounds[key]
   return v === undefined ? undefined : BigInt(v)
@@ -78,7 +87,7 @@ function gen(fc: FC, desc: TypeDesc, depth: number): FastCheck.Arbitrary<unknown
         .filter((c) => c < 0xd800 || c > 0xdfff)
         .map((c) => String.fromCodePoint(c))
     case "string":
-      return fc.string({ unit: "grapheme", maxLength: 12 })
+      return stringArb(fc)
     case "float":
     case "float32":
       return fc.double({ noNaN: true })

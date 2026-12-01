@@ -308,6 +308,8 @@ interface Local {
 
 type Scope = Map<string, Local>
 
+const STRING_ORDER = { "<": "strLt", "<=": "strLe", ">": "strGt", ">=": "strGe" }
+
 const ERRORS = new Set(["Error", "RangeError", "TypeError"])
 
 function tupleProj(base: string, i: number, n: number): string {
@@ -366,6 +368,12 @@ export class Translator {
 
   private fail(fn: Fn, at: number, msg: string): never {
     throw new TranslateError(`${fn.src.where(at)}: ${fn.name}: ${msg}`)
+  }
+
+  private text(fn: Fn, at: number, s: string): string {
+    if (/[\uD800-\uDFFF]/u.test(s))
+      return this.fail(fn, at, "a string with a lone surrogate is no Lean String")
+    return stringLit(s)
   }
 
   definition(fn: Fn): string {
@@ -602,7 +610,7 @@ export class Translator {
           if (!subject.t.ctors.includes(label))
             return this.fail(fn, c.test.start, `${subject.t.ts} has no constructor ${label}`)
           pat = `.${ident(label)}`
-        } else if (subject.t.k === "str") pat = stringLit(label)
+        } else if (subject.t.k === "str") pat = this.text(fn, c.test.start, label)
         else
           return this.fail(
             fn,
@@ -822,6 +830,7 @@ export class Translator {
     if (op === "<" || op === "<=" || op === ">" || op === ">=") {
       if (!((isInt(a.t) && a.t.k === b.t.k) || (a.t.k === "str" && b.t.k === "str")))
         return this.fail(fn, at, `${op} compares two numbers, two bigints or two strings`)
+      if (a.t.k === "str") return { c: `(Ts.${STRING_ORDER[op]} ${a.c} ${b.c})`, t: BOOL }
       const sym = op === "<=" ? "≤" : op === ">=" ? "≥" : op
       return { c: `(decide (${a.c} ${sym} ${b.c}))`, t: BOOL }
     }
@@ -845,7 +854,7 @@ export class Translator {
             return this.fail(fn, e.start, "only safe integers are in the subset")
           return { c: `(${v} : Int)`, t: want?.k === "big" ? BIG : NUM }
         }
-        if (typeof v === "string") return { c: stringLit(v), t: STR }
+        if (typeof v === "string") return { c: this.text(fn, e.start, v), t: STR }
         if (v === null && want?.k === "opt") return { c: "none", t: want }
         return this.fail(fn, e.start, "this literal is outside the subset")
       }
@@ -859,7 +868,7 @@ export class Translator {
         const parts: string[] = []
         e.quasis.forEach((q, i) => {
           const text = q.value.cooked ?? this.fail(fn, q.start, "invalid escape in the template")
-          if (text !== "") parts.push(stringLit(text))
+          if (text !== "") parts.push(this.text(fn, q.start, text))
           const x = e.expressions[i]
           if (x !== undefined) {
             const o = this.expr(fn, x, scope)

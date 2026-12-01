@@ -16,6 +16,8 @@ def flipSpec (b : Bool) : Bool := !b
 def panicSpec (x : Int64) : Int64 := if x > 100 then panic! "spec too big" else x
 def panicEnsures (x _r : Int64) : Bool := if x > 100 then panic! "ensures too big" else true
 def noteSpec (a : GoValues.Amount) : Int64 := Int64.ofNat a.Note.utf8ByteSize
+def basicBytes (s : String) : Int64 :=
+  s.toList.foldl (fun n c => n + if c.toNat < 0x80 then 1 else if c.toNat < 0x800 then 2 else 3) 0
 `, leanfran.Models(Amount{}))
 
 //leanfran:model refines=succ requires=even
@@ -48,3 +50,6 @@ func BadEnsures(x int64) int64 { return x }
 
 //leanfran:model refines=noteSpec
 func NoteSize(a Amount) int64 { return int64(min(len(a.Note), 3)) }
+
+//leanfran:model refines=basicBytes
+func Bytes(s string) int64 { return int64(len(s)) }

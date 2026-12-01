@@ -131,16 +131,27 @@
 
 (def ^:private string-fns
   "clojure.string functions that are one model in `Clj.Str'`."
-  {'upper-case {:model 'Clj.Str'.upperCase :arity #{1}}
-   'lower-case {:model 'Clj.Str'.lowerCase :arity #{1}}
-   'trim {:model 'Clj.Str'.trim :arity #{1}}
+  {'trim {:model 'Clj.Str'.trim :arity #{1}}
    'triml {:model 'Clj.Str'.triml :arity #{1}}
    'trimr {:model 'Clj.Str'.trimr :arity #{1}}
    'blank? {:model 'Clj.Str'.blank? :arity #{1}}
    'starts-with? {:model 'Clj.Str'.startsWith? :arity #{2}}
    'ends-with? {:model 'Clj.Str'.endsWith? :arity #{2}}
-   'includes? {:model 'Clj.Str'.includes? :arity #{2}}
-   'replace {:model 'Clj.Str'.replace :arity #{3}}})
+   'includes? {:model 'Clj.Str'.includes? :arity #{2}}})
+
+
+(def ^:private without-model
+  "Why functions have no model, where their names do not say it."
+  {'clojure.core/subs "takes UTF-16 code units, and a half of a character above U+FFFF is no Lean Char"
+   'clojure.string/upper-case "depends on the locale"
+   'clojure.string/lower-case "depends on the locale"
+   'clojure.string/capitalize "depends on the locale"
+   'clojure.string/reverse "takes UTF-16 code units, and a half of a character above U+FFFF is no Lean Char"})
+
+
+(defn- no-model
+  [sym form]
+  (fail (str sym " has no model in Clj" (when-let [why (without-model sym)] (str ": it " why))) form))
 
 
 (def ^:private folds
@@ -166,7 +177,7 @@
       (chains sym)
       (values sym)
       (when (= 'identity sym) (list 'fn ['x0] 'x0))
-      (fail (str "clojure.core/" sym " has no model in Clj") form)))
+      (no-model (symbol "clojure.core" (str sym)) form)))
 
 
 ;; Context
@@ -386,7 +397,8 @@
   (let [default? (odd? (count clauses))
         pairs (partition 2 clauses)
         pattern #(cond (keyword? %) (field %)
-                       (or (number? %) (string? %) (char? %) (boolean? %)) %
+                       (or (string? %) (char? %)) (tr ctx %)
+                       (or (number? %) (boolean? %)) %
                        :else (fail "case takes keyword and literal constants" form))]
     (list* 'match (tr ctx x)
            (concat (vec (mapcat (fn [[p e]] [(pattern p) (tr ctx e)]) pairs))
@@ -495,10 +507,6 @@
                              x (fresh! ctx "x")]
                          (list 'fn [x] (concat (list (tr-arg ctx #{0} 0 f)) (tr-all ctx bound) [x])))
       (= 'constantly sym) (list 'fn [(fresh! ctx "_x")] (tr ctx (first args)))
-      (= 'subs sym) (case n
-                      2 (list* 'Clj.subsFrom (tr-all ctx args))
-                      3 (list* 'Clj.subs (tr-all ctx args))
-                      (fail "subs takes two or three arguments" form))
       (= 'list sym) (tr-all ctx args)
       (= 'vector sym) (tr ctx (vec args))
       (= 'range sym) (case n
@@ -543,7 +551,7 @@
                   (if (contains? arity n)
                     (list* model (vec (map-indexed (fn [i x] (tr-arg ctx (or fn-args #{}) i x)) args)))
                     (fail (str "the model of " sym " takes " (str/join " or " (sort arity)) " arguments") form)))
-      :else (fail (str "clojure.core/" sym " has no model in Clj") form))))
+      :else (no-model (symbol "clojure.core" (str sym)) form))))
 
 
 (defn- string-var?
@@ -558,10 +566,13 @@
 
 (defn- plain-regex
   "The string a regular expression literal matches, when it has no
-  metacharacters."
+  metacharacters and is not empty."
   [x form]
   (let [s (str x)]
-    (if (and (instance? java.util.regex.Pattern x) (not (re-find #"[\\.\[\]{}()*+?^$|]" s)))
+    (if (and (instance? java.util.regex.Pattern x)
+             (zero? (.flags ^java.util.regex.Pattern x))
+             (not (re-find #"[\\.\[\]{}()*+?^$|]" s))
+             (not= "" s))
       s
       (fail "split takes a regular expression literal of plain characters" form))))
 
@@ -575,13 +586,16 @@
                       2 (list 'Clj.Str'.join (tr ctx (first args)) (tr ctx (second args)))
                       (fail "join takes one or two arguments" form))
       (= 'split sym) (if (= 2 n)
-                       (list 'Clj.Str'.split (tr ctx (first args)) (plain-regex (second args) form))
+                       (list 'Clj.Str'.split (tr ctx (first args)) (tr ctx (plain-regex (second args) form)))
                        (fail "split takes a string and a regular expression" form))
+      (= 'replace sym) (if (and (= 3 n) (string? (second args)) (not= "" (second args)))
+                         (list* 'Clj.Str'.replace (tr-all ctx args))
+                         (fail "replace takes a string, a string literal that is not empty, and a string" form))
       (string-fns sym) (let [{:keys [model arity]} (string-fns sym)]
                          (if (contains? arity n)
                            (list* model (tr-all ctx args))
                            (fail (str "the model of clojure.string/" sym " takes " (str/join " or " (sort arity)) " arguments") form)))
-      :else (fail (str "clojure.string/" sym " has no model in Clj") form))))
+      :else (no-model (symbol "clojure.string" (str sym)) form))))
 
 
 (defn- tr-call
@@ -703,10 +717,13 @@
                       (lean-var? v) (do (swap! (:modules ctx) conj (:lean/module (meta v)))
                                         (symbol (:lean/name (meta v))))
                       (string-var? v) (or (:model (string-fns (.sym ^clojure.lang.Var v)))
-                                          (fail (str "clojure.string/" (.sym ^clojure.lang.Var v) " has no model in Clj") x))
+                                          (no-model (symbol "clojure.string" (str (.sym ^clojure.lang.Var v))) x))
                       (core-var? v) (value-of-core (.sym ^clojure.lang.Var v) x)
                       :else (fail (str x " is not a leanfran.typed/defn function, a function from Lean, or modelled in Clj") x))))
-    (or (string? x) (char? x) (boolean? x) (integer? x)) x
+    (or (string? x) (char? x)) (if (dsl/unicode? x)
+                                 x
+                                 (fail "half of a character above U+FFFF has no Lean value" x))
+    (or (boolean? x) (integer? x)) x
     (double? x) (if (Double/isFinite x) x (fail "a model takes finite floating-point literals" x))
     (map? x) (cond
                (empty? x) 'Clj.Map.empty
