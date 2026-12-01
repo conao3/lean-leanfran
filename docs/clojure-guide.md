@@ -367,9 +367,10 @@ a random test:
 - `(lt/defn f ([x Int] Int ...) ([x Int y Int] Int ...))` has several arities;
   their models are `f.arity1` and `f.arity2`.
 - `(implicit α Type)` and `(inst (BEq α))` make a polymorphic function. Its
-  model takes `[Clj.Truthy α]` too, so that a test of an `α` value means what
-  it means at the type the caller uses; theorems about it state
-  `(inst (Clj.Truthy α))` among their binders.
+  model takes `[Clj.Truthy α]`, so that a test of an `α` value means what
+  it means at the type the caller uses, `[Clj.NonNil α]`, since `nil` is not a value of `α`, and `[Clj.Same α]` for
+  `[BEq α]`, which is Clojure's `=`; theorems about it state
+  `(inst (Clj.Truthy α))`, `(inst (Clj.NonNil α))` and `(inst (Clj.Same α))`, or `(inst (LawfulBEq α))`, among their binders.
 - Types are Lean types, and `(Map K V)` and `(Set α)` are the models of Clojure
   maps and sets.
 - `:termination-by` (a Lean term) and `:decreasing-by` metadata on the name
@@ -399,13 +400,44 @@ of the namespace.
 
 `do` with several forms, atoms, Java interop, `try`, `keys` and `vals` of a hash
 map (whose order is the hash order), and keyword-keyed maps other than
-structures stop the translation with the reason.
+structures stop the translation with the reason. So do forms whose value in Clojure is not the one that their model would
+have:
+
+| Clojure | Why it has no model |
+| --- | --- |
+| primitive type hints (`^long`, `^double`), also those that macros write; a namespace with `*unchecked-math*` | numbers are converted, and `Long` arithmetic wraps |
+| a map or set literal of variables | equal keys throw; `hash-map` and `hash-set` take them |
+| keywords with a namespace, and keys that are not in kebab-case | they are no fields of the generated maps |
+| `:strs` and `:syms` in destructuring | the maps of structures have keyword keys |
+| a body of several forms in `when-let`, `when-some`, `lt/loop`, `lt/letfn` | all but the last are discarded |
+| functions with several arities, with rest parameters or without parameters as values, functions that return functions, and calls of what a call returns | Clojure functions are not curried |
+| a function from Lean with fewer arguments than parameters | Lean fills in default values |
+| `^:dynamic` and `:inline` functions, functions whose var holds another function (`alter-var-root`), symbols that name another var since the function was defined | other code runs |
+| macros that read `&env` | the translation expands them without the locals of the compiler |
+
+Lean checks the types of the rest, and `clj_body`, which the body of each model starts with, checks what Lean made of it.
+These give no model either:
+
+| Clojure | Why it has no model |
+| --- | --- |
+| a call that can throw: `(quot a b)`, `(nth xs i)`, `(subvec v a b)`, `(reduce max xs)` | Lean cannot prove that it returns; see [below](#the-models-of-clojurecore) |
+| `=`, `distinct`, `set`, map keys and others that compare doubles, or structures that hold them | two `##NaN` are equal when they are one object |
+| `=` of a type whose `BEq` instance is not equality | Clojure compares the values |
+| an integer literal as a double, `(reduce + doubles)` | `0` is a `Long`; next to a double, as in `(+ x 1)` and `(< 0 x)`, it has a model |
+| `max`, `min`, `quot`, `rem`, `mod`, `even?` of doubles; `/` by anything but a double literal that is not zero | the sign of zero and the exceptions depend on whether a number is primitive |
+| `first`, `get`, destructuring and others that return an element or `nil`, where the elements can be `nil` | the two are one value |
+| a field that is no field of the structure, a structure without all its fields, a keyword that is no constructor of an enumeration | Lean has other names there, and default values |
+| coercions, instances and literals that a block defines | Clojure does not know them |
+| an integer literal that `UInt8` or `(Fin n)` does not hold | Lean wraps it |
+| types without [Clojure values](#types), `(Option (Option T))`, a constructor with a field `tag` | their values are not told apart |
 
 #### Running Clojure from Lean
 
 The model of a monomorphic function is `@[extern]` to the Clojure var, so
 compiled Lean code that calls it runs the Clojure function. The generated code
 finds the var when it calls it, and loads its namespace when it is not loaded.
+A function that takes or returns a `Clj.Map`, a `Clj.Set` or a `Char` runs as its model: a hash map has an order of its
+own, and a `Char` above U+FFFF is no Clojure character.
 
 A proved `refines` without `:requires` replaces the specification: the Clojure function of the specification, and every
 Lean function of the blocks that calls it, call the Clojure function. With `{:refines sum-to}` proved for the closed
@@ -488,15 +520,31 @@ functions (`map`, `filter`, `reduce`, `some`, `every?`, `mapcat`, `keep`,
 `partition`, `distinct`, `sort`, `sort-by`, `take-while`, `interpose`, and
 more); maps and sets; `str` and `clojure.string`. Where Clojure's meaning
 depends on the type, a model has instances only for the types on which Lean can
-state it: `-` and `dec` take `Int` (Clojure's `(- 3 5)` is `-2`), and `first`,
+state it: `-` and `dec` take `Int` and `Float` (Clojure's `(- 3 5)` is `-2`), and `first`,
 `next`, `seq`, and `get` return `Option`. `simp only [clj_simp]` rewrites the
 models to Lean's own operations. Each model is compared with `clojure.core` on
 generated inputs in `test/leanfran/core_model_test.clj`.
 
-A theorem holds for the Clojure function where the function returns a value:
-calls that throw (`Long` overflow, division by zero, an index out of range)
-are outside what the models describe. The models take integers in the `Long`
-range to be `Long`s.
+The models of functions that throw for some arguments take a proof that the call returns, which Lean looks for in the
+conditions around the call:
+
+| Clojure | What Lean proves |
+| --- | --- |
+| `(quot a b)` | `b` is not 0, and not -1 when `a` is `Long/MIN_VALUE` (the `Long` result is `Long/MIN_VALUE`, and the `BigInt` one 2^63) |
+| `(rem a b)`, `(mod a b)` | `b` is not 0 |
+| `(nth xs i)` | `i` is below the length, and for a list also below 2^31 |
+| `(nth xs i default)` | `i` is below 2^31 |
+| `(assoc v i x)`, `(update v i f)` of a vector | `i` is at most the length, or below it |
+| `(subvec v a b)` | `a` is at most `b`, and `b` at most the length |
+| `(drop n xs)`, `(split-at n xs)`, `(nthrest xs n)`, `(nthnext xs n)` | `n` is below 2^31, or at most the length of a vector; not 0 for `nthrest` of a vector |
+| `(partition n xs)`, `(partition-all n xs)` | `n` is not 0, and for `partition-all` below 2^31 |
+| `(reduce f xs)`, `(apply max xs)`, `(apply min xs)` | `xs` is not empty |
+
+`(quot n 2)`, `(if (< i (count v)) (nth v i) 0)` and `(if (seq xs) (reduce max xs) 0)` have models. Tests by `if`, `cond`
+and the like are conditions, and so are the hypotheses of a `lt/loop`; `:requires` is none.
+
+`+`, `-`, `*`, `inc` and `dec` throw on a `Long` overflow, and their models return the integer: a theorem holds for the
+Clojure function where no arithmetic overflows. `+'`, `-'`, `*'`, `inc'` and `dec'` have the same models, and do not throw.
 
 A Clojure string is a sequence of UTF-16 code units, in which a character above U+FFFF is two, and a Lean `String` is one
 of characters. `count` is the number of the code units (`Clj.count_string_of_lt` states that it is the number of
@@ -520,7 +568,7 @@ runs the Lean code of the specifications that `sync` generated, also of those th
 [replaces](#running-clojure-from-lean). The options:
 `:num-tests`, the number of arguments that satisfy `:requires` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
 (`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:max-size`, and
-`:big-ints?` (integers beyond `Long`). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs it. The
+`:big-ints?` (integers on the bounds of `Long` and beyond). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs it. The
 result has `:pass?`, and a failure has a `:message`, which `defcheck` reports, with the seed, the number (from 0, of the
 arguments that satisfy `:requires`) of the run that failed first, and the arguments that were shrunk. A function that is wrong for
 `x > 100`, with a `:requires` that accepts even numbers:
@@ -544,8 +592,14 @@ Functions that cannot be translated are tested like the others.
 `(lt/check-translation #'f opts)` compares each arity of `f` with its model instead, and also takes `:at`, the types of
 the type variables of a polymorphic function, which the `:at` metadata of the function lists. It finds mistakes of the translation, and works on
 functions without specifications: those with marks, those that a block names in `(clojure f ...)`, and those that they
-call. A call that throws is outside what the model describes and passes. It runs the model that `sync` generated, and stops when that
-is the model of another version of the function.
+call. A call where `Long` arithmetic overflows is outside what the model describes and passes; another exception fails.
+It runs the model that `sync` generated, and stops when that is the model of another version of the function.
+
+The generators make values on the bounds of the types too: `##NaN`, `##Inf`, `-0.0` and the bounds of doubles, those of
+`UInt8` to `UInt64` and `(Fin n)`, strings with characters above U+FFFF, lists with equal elements, and arguments equal to
+the one before. `Nat` and `Int` are small, as functions recurse on them; with `:big-ints?` they are on the bounds of
+`Long`, 2^31, 2^32 and 2^53 too, and beyond.
+Results are compared as Lean values: `##NaN` is itself, and `0.0` is not `-0.0`.
 
 ## Limits
 
@@ -554,4 +608,5 @@ is the model of another version of the function.
   next `sync`.
 - A definition whose signature has no Clojure form is skipped and reported, such as one with instance arguments.
 - The translation of `leanfran.typed` functions takes the forms [above](#what-the-translation-takes), and theorems
-  say nothing about calls that throw.
+  say nothing about calls where `Long` arithmetic overflows, the stack or the memory ends, or a var of `clojure.core` is
+  redefined.

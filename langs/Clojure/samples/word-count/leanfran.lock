@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "a4b404114613263e5adadcb124ea98a41343303887165aa0cb58f54be8a9705a",
+        "library": "fe4b7b2f41e68b4272d38f0cf65734df85830ffa1a076d8cc98ccf3777848b28",
         "host": "",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
@@ -13,7 +13,7 @@
         {
           "name": "words.count/count",
           "source": "src/words/count.clj",
-          "hash": "2993eab5b9401f197335348d3cefd37118a1e453b089f1d8febd51c5ac6ccec9"
+          "hash": "d48dfc8b867c46f65c23b3db8abd32063a9dd4d27147de180bf9a293668dff86"
         }
       ],
       "theorems": [],

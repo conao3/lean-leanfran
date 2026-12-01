@@ -22,7 +22,13 @@
                def total (xs : List Int) : Int := xs.foldl (· + ·) 0
                def ends (a : Int) (xs : List Int) : Int := a + xs.length
                def same (s : String) : String := s
-               def characters (s : String) : Nat := s.length"
+               def characters (s : String) : Nat := s.length
+               def minus (x : Float) : Float := -x
+               def notBelow (a b : Float) : Bool := !(a < b)
+               def unchanged (x : Int) : Int := x
+               def word (x : UInt64) : UInt64 := x
+               def size (xs : List String) : Nat := xs.length
+               def differ (a b : String) : Bool := a != b"
               (structure Account [owner String balance Nat])
               (def credit [a Account n Nat] Account (with a {:balance (+ (.balance a) n)})))
 
@@ -48,25 +54,25 @@
   x)
 
 
-(lt/defn zero-throws
+(lt/defn next-int
   {:refines succ :requires even}
   [x Int]
   Int
-  (if (> x 100) (quot x 0) (inc x)))
+  (inc x))
 
 
-(lt/defn result-throws
+(lt/defn greater-int
   {:ensures {above above}}
   [x Int]
   Int
-  (if (> x 100) (quot x 0) (inc x)))
+  (inc x))
 
 
 (lt/defn only-requires
   {:requires even}
   [x Int]
   Int
-  (if (> x 100) (quot x 0) x))
+  x)
 
 
 (lt/defn never-runs
@@ -132,6 +138,48 @@
   (count s))
 
 
+(lt/defn subtracted
+  {:refines minus}
+  [x Float]
+  Float
+  (- 0.0 x))
+
+
+(lt/defn at-least
+  {:refines not-below}
+  [a Float b Float]
+  Bool
+  (>= a b))
+
+
+(lt/defn bounded
+  {:refines unchanged}
+  [x Int]
+  Int
+  (min x 2147483647))
+
+
+(lt/defn wrapped
+  {:refines word}
+  [x UInt64]
+  UInt64
+  (if (= x 18446744073709551615) 0 x))
+
+
+(lt/defn different
+  {:refines size}
+  [xs (List String)]
+  Nat
+  (count (distinct xs)))
+
+
+(lt/defn unequal
+  {:refines differ}
+  [a String _b String]
+  Bool
+  (not= a a))
+
+
 (lt/defn counted-up
   "The marks of the name."
   {:added "1.0"}
@@ -174,13 +222,44 @@
            (failure #'ordered-labels)))
   (t/is (= ["leanfran.property-test/total-of [refines]: mismatch (seed 1" "input: xs=(0 0 0 -1)" "expected: -1, got: 0"]
            (failure #'total-of)))
-  (t/is (= ["leanfran.property-test/capped [refines]: mismatch (seed 1" "input: a={:owner \"\", :balance 39}, n=62"
+  (t/is (= ["leanfran.property-test/capped [refines]: mismatch (seed 1" "input: a={:owner \"\", :balance 34}, n=67"
             "expected: {:owner \"\", :balance 101}, got: {:owner \"\", :balance 100}"]
            (failure #'capped)))
   (t/is (= ["leanfran.property-test/spoiled [refines]: mismatch (seed 1" "input: s=\"aaaa\"" "expected: \"aaaa\", got: \"\""]
            (failure #'spoiled)))
   (t/is (= ["leanfran.property-test/units [refines]: mismatch (seed 1" "input: s=\"😀\"" "expected: 1, got: 2"]
            (failure #'units))))
+
+
+(t/deftest values-on-the-bounds-of-the-types
+  (t/is (= ["leanfran.property-test/subtracted [refines]: mismatch (seed 1" "input: x=0.0" "expected: -0.0, got: 0.0"]
+           (failure #'subtracted)))
+  (t/is (= ["leanfran.property-test/at-least [refines]: mismatch (seed 1" "input: a=##NaN, b=0.0" "expected: true, got: false"]
+           (failure #'at-least)))
+  (t/is (= ["leanfran.property-test/bounded [refines]: mismatch (seed 1" "input: x=2147483648N" "expected: 2147483648, got: 2147483647"]
+           (let [[_ head lines] (re-matches #"(?s)(.*), run [0-9]+\)\n(.*)" (message #'bounded {:big-ints? true}))]
+             (into [head] (map str/trim) (str/split-lines lines)))))
+  (t/is (= ["leanfran.property-test/wrapped [refines]: mismatch (seed 1" "input: x=18446744073709551615N"
+            "expected: 18446744073709551615N, got: 0"]
+           (failure #'wrapped)))
+  (t/is (= ["leanfran.property-test/different [refines]: mismatch (seed 1" "input: xs=(\"\" \"\")" "expected: 2, got: 1"]
+           (failure #'different)))
+  (t/is (= ["leanfran.property-test/unequal [refines]: mismatch (seed 1"] (take 1 (failure #'unequal))))
+  (let [floats (gen/sample (types/gen 'Float) 3000)]
+    (t/is (some #(Double/isNaN %) floats))
+    (t/is (every? (fn [x] (some #(types/same? x %) floats)) [-0.0 0.0 ##Inf ##-Inf])))
+  (doseq [x [Long/MIN_VALUE Long/MAX_VALUE 9223372036854775808N 9007199254740993 4294967296]]
+    (t/is (some #{x} (gen/sample (types/gen 'Int) 5000)))))
+
+
+(t/deftest values-that-stand-for-one-lean-value
+  (t/is (types/same? ##NaN ##NaN))
+  (t/is (not (types/same? 0.0 -0.0)))
+  (t/is (types/same? ['(##NaN) {1 ##NaN} #{2.0}] ['(##NaN) {1 ##NaN} #{2.0}]))
+  (t/is (not (types/same? {1 0.0} {1 -0.0})))
+  (t/is (not (types/same? '(1 2) '(1))))
+  (t/is (types/same? nil nil))
+  (t/is (types/same? {:a 1} {:a 1N})))
 
 
 (t/deftest strings-are-of-characters-of-one-and-of-two-units
@@ -195,14 +274,16 @@
 
 
 (t/deftest a-function-that-throws-fails
-  (let [error "failed: java.lang.ArithmeticException: Divide by zero"]
-    (t/is (= ["leanfran.property-test/zero-throws [refines]: mismatch (seed 1" "input: x=102" (str "expected: 103, got: " error)]
-             (failure #'zero-throws)))
-    (t/is (= ["leanfran.property-test/result-throws [above]: above does not hold (seed 1" "input: x=101" (str "result: " error)]
-             (failure #'result-throws)))
-    (t/is (= ["leanfran.property-test/only-requires: the function failed (seed 1" "input: x=102"
-              "error: java.lang.ArithmeticException: Divide by zero"]
-             (failure #'only-requires)))
+  (let [error "failed: java.lang.ArithmeticException: Divide by zero"
+        throws (fn [x] (if (> x 100) (quot x 0) (inc x)))]
+    (with-redefs [next-int throws greater-int throws only-requires throws]
+      (t/is (= ["leanfran.property-test/next-int [refines]: mismatch (seed 1" "input: x=102" (str "expected: 103, got: " error)]
+               (failure #'next-int)))
+      (t/is (= ["leanfran.property-test/greater-int [above]: above does not hold (seed 1" "input: x=101" (str "result: " error)]
+               (failure #'greater-int)))
+      (t/is (= ["leanfran.property-test/only-requires: the function failed (seed 1" "input: x=102"
+                "error: java.lang.ArithmeticException: Divide by zero"]
+               (failure #'only-requires))))
     (with-redefs [negated (fn [_] (assert false))]
       (t/is (= "expected: true, got: failed: java.lang.AssertionError: Assert failed: false" (last (failure #'negated)))))
     (with-redefs [half-wrong (fn [x] (map inc x))]

@@ -128,6 +128,17 @@
        (apply str)))
 
 
+(def ^:private forms
+  "The heads of lists that are no applications, besides the operators."
+  '#{lean if let fn fun match match-eq let-rec the Subtype -> forall exists <> with array by})
+
+
+(defn special?
+  "Whether a list with the symbol `sym` as its head is no application of `sym`."
+  [sym]
+  (or (contains? unops sym) (contains? binops sym) (contains? forms sym) (str/starts-with? (name sym) ".")))
+
+
 (defn- list-term
   [[head & args]]
   (cond

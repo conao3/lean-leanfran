@@ -2,7 +2,7 @@
 ;; leanfran: block d8a1710993c85ae9a161f21412e92027eb52804eacc9150617c7a07a1a3c90ac
 (leanfran.runtime/check-symbols! ["lean_int_dec_eq" "lean_int_dec_lt"])
 
-(declare lean--LeanCljEmbed-Search-Core-Leanfran-typed-c75ac0a2c752e281e
+(declare lean--LeanCljEmbed-Search-Core-Leanfran-typed-cd8124bcd7624fe6a
          lean--LeanCljCheck-Search-Core-sortedMember?
          lean--List-head?-_redArg)
 
@@ -43,14 +43,14 @@
                                 (leanfran.runtime/unreachable)))
                           (leanfran.runtime/unreachable)))))
 
-(clojure.core/defn- lean--LeanCljEmbed-Search-Core-Leanfran-typed-c75ac0a2c752e281e
+(clojure.core/defn- lean--LeanCljEmbed-Search-Core-Leanfran-typed-cd8124bcd7624fe6a
                     [x_1 x_2]
                     (lean--LeanCljCheck-Search-Core-sortedMember? x_1 x_2))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Search.Core.Leanfran.typed.c75ac0a2c752e281e" :lean/module "LeanCljEmbed.Search.Core.Leanfran.typed"} c75ac0a2c752e281e
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Search.Core.Leanfran.typed.cd8124bcd7624fe6a" :lean/module "LeanCljEmbed.Search.Core.Leanfran.typed"} cd8124bcd7624fe6a
                    [a0 a1]
                    (leanfran.runtime/to-clj :bool
-                                            (lean--LeanCljEmbed-Search-Core-Leanfran-typed-c75ac0a2c752e281e (leanfran.runtime/from-clj :int
+                                            (lean--LeanCljEmbed-Search-Core-Leanfran-typed-cd8124bcd7624fe6a (leanfran.runtime/from-clj :int
                                                                                                                                         a0)
                                                                                                              (leanfran.runtime/from-clj [:list
                                                                                                                                          :int]

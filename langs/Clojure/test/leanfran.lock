@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "a4b404114613263e5adadcb124ea98a41343303887165aa0cb58f54be8a9705a",
+        "library": "fe4b7b2f41e68b4272d38f0cf65734df85830ffa1a076d8cc98ccf3777848b28",
         "host": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
@@ -13,102 +13,102 @@
         {
           "name": "leanfran.core-model-test/core-model",
           "source": "leanfran/core_model_test.clj",
-          "hash": "cc05a11a1b60b39cde86d5b173e51877dca9fe846595f14a83900d741c745b43"
+          "hash": "90b595a9553eb151eaef0472374509994ef51fe00f87e4f861502fcbf6baa835"
         },
         {
           "name": "leanfran.core-test/arith",
           "source": "leanfran/core_test.clj",
-          "hash": "abe664a4399d753a2e060854dcd8ed26cf046e956cbf9304b4cdfa6f68e1411a"
+          "hash": "81828321cc9a81bd61072554ddb5d12bc470ecccebbcbbf207be7f011ec03496"
         },
         {
           "name": "leanfran.core-test/collections",
           "source": "leanfran/core_test.clj",
-          "hash": "33ebd11f689a3c562070b6c49fac2bed639b9bea30b2c47d951233287fab16f3"
+          "hash": "3321073a192557a0b8310c1568563aa044db5245d7b4da02b0c82253cfddbbc7"
         },
         {
           "name": "leanfran.core-test/shared-types",
           "source": "leanfran/core_test.clj",
-          "hash": "a50799dd9405e9e8784d3d42b0a46cbef0275f1fe7530324d43555d0519ffff5"
+          "hash": "08f925a446e8f05a9812919c11c0850c189151c07d4ad1e59c1f06b57702e158"
         },
         {
           "name": "leanfran.core-test/uses-shared",
           "source": "leanfran/core_test.clj",
-          "hash": "d009f7ed98fec19a8ef10e12719a2ef32f49a9d88beff06c4e101dd64028ae39"
+          "hash": "ab215bd39c310d19402859ab36f0aeda0665eeed2e052da2c369e8bd9721bf63"
         },
         {
           "name": "leanfran.io-test/actions",
           "source": "leanfran/io_test.clj",
-          "hash": "f44c4102c3682e1a66fdcd1dfb77e305353dcb82f07a6aaad64a122fe8cdec88"
+          "hash": "8cc7c5d25b6d7c193747336ac760548cf17b2fedb8b18ece7a51acbab2de0583"
         },
         {
           "name": "leanfran.poly-test/generic",
           "source": "leanfran/poly_test.clj",
-          "hash": "cfbaf6c76832ad61f0c36ff417a34c6ce4c5efa5897f0a5a2601435e9807eacb"
+          "hash": "e7e176e9abb19164ad2184203e263bd55444ae0f141033fa17d3356666dec2ba"
         },
         {
           "name": "leanfran.poly-test/proofs",
           "source": "leanfran/poly_test.clj",
-          "hash": "8ea325c4e0ed3f97a3e9ecc17903bab5d17af2c3ea2180b3faa844cfad77f70f"
+          "hash": "5509261a96c36b530e881100fe34db035107d93dad2ab68584bbc331511672ab"
         },
         {
           "name": "leanfran.property-test/specs",
           "source": "leanfran/property_test.clj",
-          "hash": "6fce15c5fa013264c1524acd618662abd7ea61a80a335991022a72c65cb74135"
+          "hash": "9d77be1cd4e71bcf86109041977e59a515f02c7695c11ff90b09e321c229fa90"
         },
         {
           "name": "leanfran.translate-more-test/checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "fd5c09833d3a4e8c0172d06ed360ba13b9e144203b455ec528c7461d7b2cc797"
+          "hash": "151fd40646a2e793088d0316a9047446d5608aa7f2a4eacb931c8d19772503c7"
         },
         {
           "name": "leanfran.translate-more-test/more-checks",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "67858c8303c244d717dc846d42bfa6e33063e2b044217962e74326cb6acee424"
+          "hash": "52d7c0004adf95926880fded2cbfd9db80192afaffda8441c4657321b89a3fc2"
         },
         {
           "name": "leanfran.translate-more-test/types",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "93680b0857e3b95cbe881f3232849e5a575ffd56623f66596791bebf85e64685"
+          "hash": "061940f20c9f5e9cc580c17c1daafb0ff3573ed1569c96b32a9129c6b0494a5a"
         },
         {
           "name": "leanfran.typed-test/coin-models",
           "source": "leanfran/typed_test.clj",
-          "hash": "8c9852420194f72315daf1e5913620039fbed6e8e973e30577555cd309e75fbc"
+          "hash": "43b7ef137c939b8d2f268ced507ab4032b865968a9bd97cdce613fe6060376ee"
         },
         {
           "name": "leanfran.typed-test/models",
           "source": "leanfran/typed_test.clj",
-          "hash": "d203095f2a4f96be1dfd9996987f2b2a482c4bf0b70f2332226a4895ef1d81ba"
+          "hash": "140c803ab96f924ba948f68c8860ee5407887f8c15e086f5c17cab3b3a7013a7"
         },
         {
           "name": "leanfran.typed-test/throwing-models",
           "source": "leanfran/typed_test.clj",
-          "hash": "3f2f0b60fc58cd2422d7261ab6ad535654de4f8034b97c942c98602e3dfe0798"
+          "hash": "c13f626e6f802e14a18276343ff9ea6ebc409a23a61afdc175402e87a51da857"
         },
         {
           "name": "leanfran.typed-test/wallet",
           "source": "leanfran/typed_test.clj",
-          "hash": "bdb91d462fef9c041ab58b112dd2abcf74c8cd823e6de6a917cfb27dff8d2d1f"
+          "hash": "2acc177d5fd523f5b1c73a224c78d7b4fff944f1bf54b77f99d83f3d007e1a8c"
         },
         {
           "name": "leanfran.values-test/models",
           "source": "leanfran/values_test.clj",
-          "hash": "74d5b51df09bc0fa4f5b092b4cc0897a4069ea22a095f15071ed727bbf7e80cd"
+          "hash": "8daa2e20794711e29dd0df34a0a3255570aa0c02c097df65692fad101bb5cf51"
         },
         {
           "name": "leanfran.values-test/shapes",
           "source": "leanfran/values_test.clj",
-          "hash": "c41a9b63eed6892f273c28244d6e2ad7bbfdad3d48b687ce93dfc55ba3b5636a"
+          "hash": "e599b7be966481e571058c805b18b11382b791c53753383546475cd0f641ecbb"
         },
         {
           "name": "leanfran.verify-test/sorting",
           "source": "leanfran/verify_test.clj",
-          "hash": "4df5958fd6f56faa22c8a65d8c2e29245598c6abb7dd1f2ac41f4b0b31ac7ea4"
+          "hash": "d9ebb0e78fc518e736c765cc22bf1f1d4663803bb7cca7d93cdfc89b9ccec494"
         },
         {
           "name": "leanfran.verify-test/sums",
           "source": "leanfran/verify_test.clj",
-          "hash": "79cd670276a205172db0ff875886de942cef7d747d3d58173780f04f2e073dba"
+          "hash": "3393a0f5c50f9dac6d881d4f57ab0d9b7b060dadd96df91dd088d521beecdf0a"
         }
       ],
       "theorems": [],
@@ -150,9 +150,53 @@
           "data": {}
         },
         {
+          "id": "leanfran.property-test/at-least",
+          "source": "leanfran/property_test.clj",
+          "hash": "72fd2fd4255728d6b8850190cb4b057c283a1b50003f62426b5ca64aeb698395",
+          "model": "LeanCljModel.Leanfran.PropertyTest.atLeast",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.notBelow",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/at-least"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "leanfran.property-test/bounded",
+          "source": "leanfran/property_test.clj",
+          "hash": "12ceae36e960cc0b4396650c3e030a29f59689c7791247235168d1904c252cfa",
+          "model": "LeanCljModel.Leanfran.PropertyTest.bounded",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.unchanged",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/bounded"
+            }
+          ],
+          "data": {}
+        },
+        {
           "id": "leanfran.property-test/capped",
           "source": "leanfran/property_test.clj",
-          "hash": "49a2658cdfeca8ad8b13a7e1246170f4b022ef0e3374ffa5d36517877cf0754d",
+          "hash": "eed6159d2e9d2ca26e4c6ebda7b9b7b48fa6fa0a60541d847edfbba1f73196d2",
           "model": "LeanCljModel.Leanfran.PropertyTest.capped",
           "dependencies": [],
           "obligations": [
@@ -172,9 +216,45 @@
           "data": {}
         },
         {
+          "id": "leanfran.property-test/different",
+          "source": "leanfran/property_test.clj",
+          "hash": "ea4868ff7c63d9b98ada13b3ce8e30e54c60ea77679b8ec34ef04b787b7903b5",
+          "model": "LeanCljModel.Leanfran.PropertyTest.different",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.size",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/different"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "leanfran.property-test/greater-int",
+          "source": "leanfran/property_test.clj",
+          "hash": "6a85e8a0493c1708bd5ea3a65217426203d7831d96039b47991896a047319626",
+          "model": "LeanCljModel.Leanfran.PropertyTest.greaterInt",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "above",
+              "status": "missing"
+            }
+          ],
+          "data": {}
+        },
+        {
           "id": "leanfran.property-test/half-wrong",
           "source": "leanfran/property_test.clj",
-          "hash": "ff21875d04e169a46dfbd0d33faf52a86c17b84064929f68925806b82c45a5da",
+          "hash": "4b8682874d67c4663e9d5ea66c83e9501d0d74da3c2430a36db9b974be1fd631",
           "model": "LeanCljModel.Leanfran.PropertyTest.halfWrong",
           "dependencies": [],
           "obligations": [
@@ -188,7 +268,7 @@
         {
           "id": "leanfran.property-test/negated",
           "source": "leanfran/property_test.clj",
-          "hash": "301ce8cf0a9222d0ee53e7c0d375b370abc989f2333f30173ec4765fab09f57f",
+          "hash": "b3f835c8c4867fd003ad3fd06e6e0b699549d5c649a79e783ab99b6a22ef32fd",
           "model": "LeanCljModel.Leanfran.PropertyTest.negated",
           "dependencies": [],
           "obligations": [
@@ -210,8 +290,22 @@
         {
           "id": "leanfran.property-test/never-runs",
           "source": "leanfran/property_test.clj",
-          "hash": "06db37325ca14660f677830f09db1b83fffe1eec5e27ca31f3891fb466e162b7",
+          "hash": "494891750b9714ec679527b20f73bbe0e60803bae7a62c8e0eb332fefad3718e",
           "model": "LeanCljModel.Leanfran.PropertyTest.neverRuns",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "leanfran.property-test/next-int",
+          "source": "leanfran/property_test.clj",
+          "hash": "a59fe05d5b241715cfbb4d0ae55a49296baa557e89a3c5806c3df2b1b94edcfd",
+          "model": "LeanCljModel.Leanfran.PropertyTest.nextInt",
           "dependencies": [],
           "obligations": [
             {
@@ -224,7 +318,7 @@
         {
           "id": "leanfran.property-test/only-requires",
           "source": "leanfran/property_test.clj",
-          "hash": "3dde37e4e2b8a31b1088a64da5734f2a6239a036d3bcbaeaa902c2ec82fc5ab1",
+          "hash": "634ea1e6df5a571e86cfb8af67d492c0a88540b2141b0155acf8784e0b12345c",
           "model": "LeanCljModel.Leanfran.PropertyTest.onlyRequires",
           "dependencies": [],
           "obligations": [],
@@ -233,7 +327,7 @@
         {
           "id": "leanfran.property-test/ordered-labels",
           "source": "leanfran/property_test.clj",
-          "hash": "2b12ebb6301f7fb7268503ef0a0761d74bc1a3a6e31b53ab158e08e3b4190a58",
+          "hash": "f68a0bf92e90e171ed92f0196d1a4c8b7c83fc3434e80378ee8ab985b22df93b",
           "model": "LeanCljModel.Leanfran.PropertyTest.orderedLabels",
           "dependencies": [],
           "obligations": [
@@ -251,7 +345,7 @@
         {
           "id": "leanfran.property-test/requires-panics",
           "source": "leanfran/property_test.clj",
-          "hash": "b721ce3016e878501f58b75827d4a08167f54ef1890b61624c5de79a519eb794",
+          "hash": "eddb462631bf4a6a0c13c014fc673d9755a302ef5fd7aee2f632bec4a8ca71a4",
           "model": "LeanCljModel.Leanfran.PropertyTest.requiresPanics",
           "dependencies": [],
           "obligations": [
@@ -265,7 +359,7 @@
         {
           "id": "leanfran.property-test/rest-args",
           "source": "leanfran/property_test.clj",
-          "hash": "d35b8d3b2d73790e8e50148ee0a74b98223560a18b72492af7162d3cc5503f84",
+          "hash": "df1879554db66e5405878c762f57fc78e2f58e5f496c96ebf41dfa09ac522989",
           "model": "LeanCljModel.Leanfran.PropertyTest.restArgs",
           "dependencies": [],
           "obligations": [
@@ -285,23 +379,9 @@
           "data": {}
         },
         {
-          "id": "leanfran.property-test/result-throws",
-          "source": "leanfran/property_test.clj",
-          "hash": "8bfa6220eed54cc6eddd8f7e1920b0a7a9b0bb6f941ab3d91f33326c1bec4224",
-          "model": "LeanCljModel.Leanfran.PropertyTest.resultThrows",
-          "dependencies": [],
-          "obligations": [
-            {
-              "label": "above",
-              "status": "missing"
-            }
-          ],
-          "data": {}
-        },
-        {
           "id": "leanfran.property-test/spec-panics",
           "source": "leanfran/property_test.clj",
-          "hash": "225fc45a3b5facff304760560f8cc89d9c754bbab4f2d26698173da82947198e",
+          "hash": "6938b16de05391f53175933b646d6c3e17717e147397fd883b86948b5c7b7cbe",
           "model": "LeanCljModel.Leanfran.PropertyTest.specPanics",
           "dependencies": [],
           "obligations": [
@@ -323,7 +403,7 @@
         {
           "id": "leanfran.property-test/spoiled",
           "source": "leanfran/property_test.clj",
-          "hash": "04c18edf40d75b2efdd7366f3f79f915786c9a74e2e6b40e836c3bfd3f694e11",
+          "hash": "9db33c44197bf8e3c795b9d3acaec540c6cd106264ab4c960a2cfb856f583517",
           "model": "LeanCljModel.Leanfran.PropertyTest.spoiled",
           "dependencies": [],
           "obligations": [
@@ -343,9 +423,31 @@
           "data": {}
         },
         {
+          "id": "leanfran.property-test/subtracted",
+          "source": "leanfran/property_test.clj",
+          "hash": "ee4c92cc6560db2e28a5f5d9db3c481a8e2c8650d8a771c923865e1f7fca5bc1",
+          "model": "LeanCljModel.Leanfran.PropertyTest.subtracted",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.minus",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/subtracted"
+            }
+          ],
+          "data": {}
+        },
+        {
           "id": "leanfran.property-test/total-of",
           "source": "leanfran/property_test.clj",
-          "hash": "ffc3ffeb50856bb11f41f1866c332e0436066041ad4bcbc32984e4e7a1b0e131",
+          "hash": "6a43b6e1fa4f40ec329b6f4a34a28949cfd4a195960f406424f38f0fdbf66958",
           "model": "LeanCljModel.Leanfran.PropertyTest.totalOf",
           "dependencies": [],
           "obligations": [
@@ -367,7 +469,7 @@
         {
           "id": "leanfran.property-test/two-wrong",
           "source": "leanfran/property_test.clj",
-          "hash": "01103da93e8d7b432a68c2352a6dff23c4da0b99582aa70d08bf5705cbd25dbe",
+          "hash": "947c87d880ed27dbd59822f2f937d8ded2f0e5d799db973509a8f444a28f5dcb",
           "model": "LeanCljModel.Leanfran.PropertyTest.twoWrong",
           "dependencies": [],
           "obligations": [
@@ -383,9 +485,31 @@
           "data": {}
         },
         {
+          "id": "leanfran.property-test/unequal",
+          "source": "leanfran/property_test.clj",
+          "hash": "a9a3e9c2b93119a5d710688d059ab6fc3511c03c467341e5070b449f18ff975f",
+          "model": "LeanCljModel.Leanfran.PropertyTest.unequal",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.differ",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/unequal"
+            }
+          ],
+          "data": {}
+        },
+        {
           "id": "leanfran.property-test/units",
           "source": "leanfran/property_test.clj",
-          "hash": "653d2e35770d49f7408d66a07f5ff80fca3c3976501ef286b24303fca8e54e87",
+          "hash": "fe5064a1e14d8dc4935231504e701766602a1bfe2ac292f8a8e16fb81df98a99",
           "model": "LeanCljModel.Leanfran.PropertyTest.units",
           "dependencies": [],
           "obligations": [
@@ -405,15 +529,23 @@
           "data": {}
         },
         {
-          "id": "leanfran.property-test/zero-throws",
+          "id": "leanfran.property-test/wrapped",
           "source": "leanfran/property_test.clj",
-          "hash": "82a9f6838661e3fd738b532556f0129a602c0e2e52712184ffd3c05b7e13f0ed",
-          "model": "LeanCljModel.Leanfran.PropertyTest.zeroThrows",
+          "hash": "2b94afeee2b00fcd87bdc4d4ba70fc6726bbbb3cefb68b9e771b390b82023d9c",
+          "model": "LeanCljModel.Leanfran.PropertyTest.wrapped",
           "dependencies": [],
           "obligations": [
             {
               "label": "refines",
               "status": "missing"
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Leanfran.PropertyTest.Specs.word",
+              "module": "LeanCljEmbed.Leanfran.PropertyTest.Specs",
+              "extern": "clj:leanfran.property-test/wrapped"
             }
           ],
           "data": {}
@@ -430,7 +562,7 @@
         {
           "id": "leanfran.translate-more-test/balance-of",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "b9b5bf263d954131cfb4dc8542b3d7859f5a516fddca3636c92d8c7b5284ff06",
+          "hash": "ea8cc35bdd2098b9ab4191de822218776cd60b0f38098a2f05f91e4b511ae039",
           "model": "LeanCljModel.Leanfran.TranslateMoreTest.balanceOf",
           "dependencies": [],
           "obligations": [],
@@ -466,7 +598,7 @@
         {
           "id": "leanfran.translate-more-test/display-name",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "c661e87de46ebd5e053b3017734773c0f09f82c3da6cc5ca4c932e667b88b789",
+          "hash": "e0c35a1034c541242b126aa121b5ad78900212f56beba4fcf940a674fef7ff60",
           "model": "LeanCljModel.Leanfran.TranslateMoreTest.displayName",
           "dependencies": [],
           "obligations": [],
@@ -529,7 +661,7 @@
         {
           "id": "leanfran.translate-more-test/owners",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "eeb3ae2801ed99af3b9ed616ada331fcd6b68d702b0d7db0f85bb397f647a09d",
+          "hash": "b4ba7c6f4cc658abf77d53b4d8af5c6162c4953549cec5cdf5ddfda54fd37d42",
           "model": "LeanCljModel.Leanfran.TranslateMoreTest.owners",
           "dependencies": [],
           "obligations": [],
@@ -538,7 +670,7 @@
         {
           "id": "leanfran.translate-more-test/richest-first",
           "source": "leanfran/translate_more_test.clj",
-          "hash": "6f803c9a9f6d57577a9acfa15759810f96f0019736540132589388803c06bea8",
+          "hash": "21a81faa2764fa08593780b83b7fa65022a30f36c1c5505a29d20473c92d62da",
           "model": "LeanCljModel.Leanfran.TranslateMoreTest.richestFirst",
           "dependencies": [],
           "obligations": [],
@@ -622,19 +754,19 @@
           "data": {}
         },
         {
-          "id": "leanfran.typed-test/clamp",
+          "id": "leanfran.typed-test/add-greatest",
           "source": "leanfran/typed_test.clj",
-          "hash": "1bb70ff0699694f673d0e7468872eb018babbf39832a835ed74965a682964901",
-          "model": "LeanCljModel.Leanfran.TypedTest.clamp",
+          "hash": "107db745e1a5701633b2fc3407d0453d28de9303abe31d74f81d77255db1385b",
+          "model": "LeanCljModel.Leanfran.TypedTest.addGreatest",
           "dependencies": [],
           "obligations": [],
           "data": {}
         },
         {
-          "id": "leanfran.typed-test/throws-on-zero",
+          "id": "leanfran.typed-test/clamp",
           "source": "leanfran/typed_test.clj",
-          "hash": "6f5a1a07e54bc4eaca8b80a59a461126de3f25a7af8f5f2121dd28d762632474",
-          "model": "LeanCljModel.Leanfran.TypedTest.throwsOnZero",
+          "hash": "1bb70ff0699694f673d0e7468872eb018babbf39832a835ed74965a682964901",
+          "model": "LeanCljModel.Leanfran.TypedTest.clamp",
           "dependencies": [],
           "obligations": [],
           "data": {}

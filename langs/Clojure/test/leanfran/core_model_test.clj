@@ -1,7 +1,9 @@
 (ns leanfran.core-model-test
   "Each model in `Clj` against the `clojure.core` function it describes, on
-  the same generated inputs. A call where Clojure throws is outside what the
-  models describe and counts as agreeing."
+  the same generated inputs. A model that takes a proof that the call returns is
+  nil here where there is none, and so is the function next to it. A call where
+  `Long` arithmetic overflows is outside what the models describe and counts as
+  agreeing."
   (:require
     [clojure.set]
     [clojure.string :as str]
@@ -14,6 +16,12 @@
 
 
 (def ^:private small-nat (gen/choose 0 40))
+
+
+(def ^:private gen-edge
+  "Integers on the bounds of `Long`, and small ones."
+  (gen/one-of [(gen/elements [Long/MIN_VALUE Long/MAX_VALUE -9223372036854775809N 9223372036854775808N -1 0 1 2])
+               (types/gen 'Int)]))
 
 
 (def ^:private short-string
@@ -58,24 +66,24 @@
                 (Clj.dec a))
 
               (def quot-int
-                [a Int b Int] Int
-                (Clj.quot a b))
+                [a Int b Int] (Option Int)
+                (if h (and (not= b 0) (-> (= b -1) (not= a -9223372036854775808))) (some (Clj.quot a b h)) none))
 
               (def rem-int
-                [a Int b Int] Int
-                (Clj.rem a b))
+                [a Int b Int] (Option Int)
+                (if h (not= b 0) (some (Clj.rem a b h)) none))
 
               (def mod-int
-                [a Int b Int] Int
-                (Clj.mod a b))
+                [a Int b Int] (Option Int)
+                (if h (not= b 0) (some (Clj.mod a b h)) none))
 
               (def quot-nat
-                [a Nat b Nat] Nat
-                (Clj.quot a b))
+                [a Nat b Nat] (Option Nat)
+                (if h (not= b 0) (some (Clj.quot a b h)) none))
 
               (def mod-nat
-                [a Nat b Nat] Nat
-                (Clj.mod a b))
+                [a Nat b Nat] (Option Nat)
+                (if h (not= b 0) (some (Clj.mod a b h)) none))
 
               (def lt-int
                 [a Int b Int] Bool
@@ -218,8 +226,8 @@
                 (Clj.take n xs))
 
               (def drop-array
-                [n Nat xs (Array Int)] (List Int)
-                (Clj.drop n xs))
+                [n Nat xs (Array Int)] (Option (List Int))
+                (if h (or (< n 2147483648) (<= n (.size xs))) (some (Clj.drop n xs h)) none))
 
               (def reverse-array
                 [xs (Array Int)] (List Int)
@@ -238,12 +246,12 @@
                 (Clj.concat xs ys))
 
               (def nth-list
-                [xs (List Int) i Nat] Int
-                (Clj.nth xs i))
+                [xs (List Int) i Nat] (Option Int)
+                (if h (and (< i (.length xs)) (< i 2147483648)) (some (Clj.nth xs i h)) none))
 
               (def nth3-array
-                [xs (Array Int) i Nat d Int] Int
-                (Clj.nth3 xs i d))
+                [xs (Array Int) i Nat d Int] (Option Int)
+                (if h (< i 2147483648) (some (Clj.nth3 xs i d h)) none))
 
               (def range-nat
                 [n Nat] (List Nat)
@@ -346,8 +354,8 @@
                 (Clj.dropWhile (fn [x] (Clj.pos? x)) xs))
 
               (def split-at-list
-                [n Nat xs (List Int)] (Prod (List Int) (List Int))
-                (Clj.splitAt n xs))
+                [n Nat xs (List Int)] (Option (Prod (List Int) (List Int)))
+                (if h (< n 2147483648) (some (Clj.splitAt n xs h)) none))
 
               (def interpose-list
                 [x Int xs (List Int)] (List Int)
@@ -370,12 +378,12 @@
                 (Clj.filterv (fn [x] (Clj.even? x)) xs))
 
               (def partition-list
-                [n Nat xs (List Int)] (List (List Int))
-                (Clj.partition n xs))
+                [n Nat xs (List Int)] (Option (List (List Int)))
+                (if h (< 0 n) (some (Clj.partition n xs h)) none))
 
               (def partition-all-list
-                [n Nat xs (Array Int)] (List (List Int))
-                (Clj.partitionAll n xs))
+                [n Nat xs (Array Int)] (Option (List (List Int)))
+                (if h (and (< 0 n) (< n 2147483648)) (some (Clj.partitionAll n xs h)) none))
 
               (def sort-ints
                 [xs (List Int)] (List Int)
@@ -410,20 +418,20 @@
                 (Clj.empty xs))
 
               (def subvec-array
-                [xs (Array Int) a Nat b Nat] (Array Int)
-                (Clj.subvec xs a b))
+                [xs (Array Int) a Nat b Nat] (Option (Array Int))
+                (if h (and (<= a b) (<= b (.size xs))) (some (Clj.subvec xs a b h)) none))
 
               (def reduce1-max
-                [xs (List Int)] Int
-                (Clj.reduce1 Clj.max xs))
+                [xs (List Int)] (Option Int)
+                (if h (not= xs []) (some (Clj.reduce1 Clj.max xs h)) none))
 
               (def nthrest-list
-                [xs (List Int) n Nat] (List Int)
-                (Clj.nthrest xs n))
+                [xs (List Int) n Nat] (Option (List Int))
+                (if h (< n 2147483648) (some (Clj.nthrest xs n h)) none))
 
               (def nthnext-array
                 [xs (Array Int) n Nat] (Option (List Int))
-                (Clj.nthnext xs n))
+                (if h (or (< n 2147483648) (<= n (.size xs))) (Clj.nthnext xs n h) none))
 
               (def distinct-strings
                 [xs (List String)] (List String)
@@ -541,29 +549,9 @@
                 [a Float b Float] Float
                 (Clj.sub a b))
 
-              (def div-float
-                [a Float b Float] Float
-                (Clj.div a b))
-
-              (def quot-float
-                [a Float b Float] Float
-                (Clj.quot a b))
-
-              (def rem-float
-                [a Float b Float] Float
-                (Clj.rem a b))
-
-              (def mod-float
-                [a Float b Float] Float
-                (Clj.mod a b))
-
               (def lt-float
                 [a Float b Float] Bool
                 (Clj.lt a b))
-
-              (def max-float
-                [a Float b Float] Float
-                (Clj.max a b))
 
               (def inc-float
                 [a Float] Float
@@ -574,8 +562,8 @@
                 (Clj.assoc m k v))
 
               (def assoc-vec
-                [v (Array Int) i Nat x Int] (Array Int)
-                (Clj.assoc v i x))
+                [v (Array Int) i Nat x Int] (Option (Array Int))
+                (if h (<= i (.size v)) (some (Clj.assoc v i x h)) none))
 
               (def dissoc-map
                 [m (Clj.Map Int String) k Int] (Clj.Map Int String)
@@ -602,8 +590,8 @@
                 (Clj.update m k (fn [x] (+ (Option.getD x 0) 1))))
 
               (def update-vec
-                [v (Array Int) i Nat] (Array Int)
-                (Clj.update v i Clj.inc))
+                [v (Array Int) i Nat] (Option (Array Int))
+                (if h (< i (.size v)) (some (Clj.update v i Clj.inc h)) none))
 
               (def merge-maps
                 [a (Clj.Map Int Int) b (Clj.Map Int Int)] (Clj.Map Int Int)
@@ -665,6 +653,182 @@
                 [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
                 (Clj.intersection a b))
 
+              (def rem-nat
+                [a Nat b Nat] (Option Nat)
+                (if h (not= b 0) (some (Clj.rem a b h)) none))
+
+              (def num-eq-int
+                [a Int b Int] Bool
+                (Clj.numEq a b))
+
+              (def num-int
+                [a Int] Int
+                (Clj.num a))
+
+              (def max-nat
+                [a Nat b Nat] Nat
+                (Clj.max a b))
+
+              (def min-int
+                [a Int b Int] Int
+                (Clj.min a b))
+
+              (def even-nat
+                [a Nat] Bool
+                (Clj.even? a))
+
+              (def neg-nat
+                [a Nat] Bool
+                (Clj.neg? a))
+
+              (def inc-int
+                [a Int] Int
+                (Clj.inc a))
+
+              (def not-option-bool
+                [a (Option Bool)] Bool
+                (Clj.not a))
+
+              (def if-option-bool
+                [a (Option Bool)] Bool
+                (if h (= (Clj.truthy a) true) (Clj.Unwrap.unwrap a h) false))
+
+              (def filter-option-bool
+                [xs (List (Option Bool))] (List (Option Bool))
+                (Clj.filter (fn [x] x) xs))
+
+              (def first-bool
+                [xs (Array Bool)] (Option Bool)
+                (Clj.first xs))
+
+              (def some-bool
+                [xs (List Bool)] (Option Bool)
+                (Clj.someBy (fn [x] x) xs))
+
+              (def some-value
+                [xs (List Int)] (Option Int)
+                (Clj.someBy (fn [x] (if (Clj.pos? x) (some x) none)) xs))
+
+              (def some-false
+                [xs (List Int)] (Option Bool)
+                (Clj.someBy (fn [x] (if (Clj.pos? x) (some (Clj.even? x)) none)) xs))
+
+              (def nth-array
+                [xs (Array Int) i Nat] (Option Int)
+                (if h (< i (.size xs)) (some (Clj.nth xs i h)) none))
+
+              (def nth3-list
+                [xs (List Int) i Nat d Int] (Option Int)
+                (if h (< i 2147483648) (some (Clj.nth3 xs i d h)) none))
+
+              (def drop-list
+                [n Nat xs (List Int)] (Option (List Int))
+                (if h (< n 2147483648) (some (Clj.drop n xs h)) none))
+
+              (def nthrest-array
+                [xs (Array Int) n Nat] (Option (List Int))
+                (if h (and (< 0 n) (or (< n 2147483648) (<= n (.size xs)))) (some (Clj.nthrest xs n h)) none))
+
+              (def get3-array
+                [xs (Array Int) i Nat d Int] Int
+                (Clj.get3 xs i d))
+
+              (def concat-all
+                [xs (List String)] String
+                (Clj.Str'.concatAll xs))
+
+              (def eq-float
+                [a Float b Float] Bool
+                (Clj.numEq a b))
+
+              (def le-float
+                [a Float b Float] Bool
+                (Clj.le a b))
+
+              (def gt-float
+                [a Float b Float] Bool
+                (Clj.gt a b))
+
+              (def ge-float
+                [a Float b Float] Bool
+                (Clj.ge a b))
+
+              (def zero-float
+                [a Float] Bool
+                (Clj.zero? a))
+
+              (def pos-float
+                [a Float] Bool
+                (Clj.pos? a))
+
+              (def negative-float
+                [a Float] Bool
+                (Clj.neg? a))
+
+              (def neg-float
+                [a Float] Float
+                (Clj.neg a))
+
+              (def dec-float
+                [a Float] Float
+                (Clj.dec a))
+
+              (def half-float
+                [a Float] Float
+                (Clj.div a 2.0))
+
+              (def third-float
+                [a Float] Float
+                (Clj.div a -3.0))
+
+              (def reduce-add-float
+                [xs (List Float)] Float
+                (Clj.reduce Clj.add 0.0 xs))
+
+              (def max-key-float
+                [a Float b Float] Float
+                (Clj.maxKey (fn [x] x) a b))
+
+              (def min-key-float
+                [a Float b Float] Float
+                (Clj.minKey (fn [x] x) a b))
+
+              (def case-int
+                [a Int] Nat
+                (match a 0 0 -1 1 99999999999999999999 2 9223372036854775807 3 _ 4))
+
+              (def eq-option
+                [a (Option Int) b (Option Int)] Bool
+                (Clj.eq a b))
+
+              (def eq-pairs
+                [a (List (Prod Int String)) b (List (Prod Int String))] Bool
+                (Clj.eq a b))
+
+              (def get-map-option
+                [m (Clj.Map Int (Option Int)) k Int] (Option Int)
+                (Clj.get3 m k (some 7)))
+
+              (def distinct-maps
+                [xs (List (Clj.Map Int Int))] Nat
+                (.length (Clj.distinct xs)))
+
+              (def sort-nats
+                [xs (List Nat)] (List Nat)
+                (Clj.sort xs))
+
+              (def range-sum
+                [a Nat b Nat] Nat
+                (Clj.count (Clj.range2 a b)))
+
+              (def hash-map-pairs
+                [a Int b Int] (Clj.Map Int Nat)
+                (Clj.mapOf [(Clj.entry a 1) (Clj.entry b 2)]))
+
+              (def hash-set-pair
+                [a Int b Int] (Clj.Set Int)
+                (Clj.setOf [a b]))
+
               (def difference-sets
                 [a (Clj.Set Int) b (Clj.Set Int)] (Clj.Set Int)
                 (Clj.difference a b)))
@@ -680,11 +844,11 @@
    ['mul-int mul-int * '[Int Int]]
    ['inc-nat inc-nat inc '[Nat]]
    ['dec-int dec-int dec '[Int]]
-   ['quot-int quot-int quot '[Int Int]]
-   ['rem-int rem-int rem '[Int Int]]
-   ['mod-int mod-int mod '[Int Int]]
-   ['quot-nat quot-nat quot '[Nat Nat]]
-   ['mod-nat mod-nat mod '[Nat Nat]]
+   ['quot-int quot-int #(when-not (or (zero? %2) (and (= -1 %2) (= Long/MIN_VALUE %1))) (quot %1 %2)) '[Int Int] [gen-edge gen-edge]]
+   ['rem-int rem-int #(when-not (zero? %2) (rem %1 %2)) '[Int Int] [gen-edge gen-edge]]
+   ['mod-int mod-int #(when-not (zero? %2) (mod %1 %2)) '[Int Int] [gen-edge gen-edge]]
+   ['quot-nat quot-nat #(when-not (zero? %2) (quot %1 %2)) '[Nat Nat]]
+   ['mod-nat mod-nat #(when-not (zero? %2) (mod %1 %2)) '[Nat Nat]]
    ['lt-int lt-int < '[Int Int]]
    ['le-int le-int <= '[Int Int]]
    ['gt-nat gt-nat > '[Nat Nat]]
@@ -720,13 +884,13 @@
    ['remove-even remove-even #(remove even? %) '[(Array Int)]]
    ['reduce-add reduce-add #(reduce + 0 %) '[(Array Int)]]
    ['take-list take-list take '[Nat (List Int)]]
-   ['drop-array drop-array drop '[Nat (Array Int)]]
+   ['drop-array drop-array #(when (or (< %1 2147483648) (<= %1 (count %2))) (drop %1 %2)) '[Nat (Array Int)]]
    ['reverse-array reverse-array reverse '[(Array Int)]]
    ['vec-list vec-list vec '[(List Int)]]
    ['cons-array cons-array cons '[Int (Array Int)]]
    ['concat-list-array concat-list-array concat '[(List Int) (Array Int)]]
-   ['nth-list nth-list nth '[(List Int) Nat]]
-   ['nth3-array nth3-array nth '[(Array Int) Nat Int]]
+   ['nth-list nth-list #(when (< %2 (count %1)) (nth %1 %2)) '[(List Int) Nat]]
+   ['nth3-array nth3-array #(when (< %2 2147483648) (nth %1 %2 %3)) '[(Array Int) Nat Int]]
    ['range-nat range-nat range '[Nat] [small-nat]]
    ['range2-nat range2-nat range '[Nat Nat] [small-nat small-nat]]
    ['conj-list conj-list conj '[(List Int) Int]]
@@ -752,14 +916,14 @@
    ['butlast-list butlast-list butlast '[(List Int)]]
    ['take-while-pos take-while-pos #(take-while pos? %) '[(List Int)]]
    ['drop-while-pos drop-while-pos #(drop-while pos? %) '[(Array Int)]]
-   ['split-at-list split-at-list split-at '[Nat (List Int)]]
+   ['split-at-list split-at-list #(when (< %1 2147483648) (split-at %1 %2)) '[Nat (List Int)]]
    ['interpose-list interpose-list interpose '[Int (List Int)]]
    ['interleave-list interleave-list interleave '[(List Int) (Array Int)]]
    ['distinct-list distinct-list distinct '[(List Int)] [(gen/fmap #(apply list %) (gen/vector (gen/choose 0 5)))]]
    ['mapv-inc mapv-inc #(mapv inc %) '[(List Int)]]
    ['filterv-even filterv-even #(filterv even? %) '[(Array Int)]]
-   ['partition-list partition-list partition '[Nat (List Int)] [(gen/choose 1 5) (types/gen '(List Int))]]
-   ['partition-all-list partition-all-list partition-all '[Nat (Array Int)] [(gen/choose 1 5) (types/gen '(Array Int))]]
+   ['partition-list partition-list #(when (pos? %1) (partition %1 %2)) '[Nat (List Int)]]
+   ['partition-all-list partition-all-list #(when (< 0 %1 2147483648) (partition-all %1 %2)) '[Nat (Array Int)]]
    ['sort-ints sort-ints sort '[(List Int)]]
    ['sort-strings sort-strings sort '[(Array String)] [(gen/vector part)]]
    ['sort-by-neg sort-by-neg #(sort-by - %) '[(List Int)]]
@@ -768,10 +932,10 @@
    ['min-key-square min-key-square #(min-key (fn [x] (* x x)) %1 %2) '[Int Int]]
    ['not-empty-list not-empty-list not-empty '[(List Int)]]
    ['empty-array empty-array empty '[(Array Int)]]
-   ['subvec-array subvec-array subvec '[(Array Int) Nat Nat]]
-   ['reduce1-max reduce1-max #(reduce max %) '[(List Int)]]
-   ['nthrest-list nthrest-list nthrest '[(List Int) Nat]]
-   ['nthnext-array nthnext-array nthnext '[(Array Int) Nat]]
+   ['subvec-array subvec-array #(when (<= %2 %3 (count %1)) (subvec %1 %2 %3)) '[(Array Int) Nat Nat]]
+   ['reduce1-max reduce1-max #(when (seq %) (reduce max %)) '[(List Int)]]
+   ['nthrest-list nthrest-list #(when (< %2 2147483648) (nthrest %1 %2)) '[(List Int) Nat]]
+   ['nthnext-array nthnext-array #(when (or (< %2 2147483648) (<= %2 (count %1))) (nthnext %1 %2)) '[(Array Int) Nat]]
    ['distinct-strings distinct-strings distinct '[(List String)] [(gen/fmap #(apply list %) (gen/vector part))]]
    ['sort-chars sort-chars sort '[(List Char)]]
    ['sort-by-string sort-by-string #(sort-by first %) '[(List (Prod String Int))]
@@ -802,22 +966,17 @@
    ['add-float add-float + '[Float Float]]
    ['mul-float mul-float * '[Float Float]]
    ['sub-float sub-float - '[Float Float]]
-   ['div-float div-float / '[Float Float]]
-   ['quot-float quot-float quot '[Float Float]]
-   ['rem-float rem-float rem '[Float Float]]
-   ['mod-float mod-float mod '[Float Float]]
    ['lt-float lt-float < '[Float Float]]
-   ['max-float max-float max '[Float Float]]
    ['inc-float inc-float inc '[Float]]
    ['assoc-map assoc-map assoc '[(Clj.Map String Nat) String Nat]]
-   ['assoc-vec assoc-vec assoc '[(Array Int) Nat Int] [(types/gen '(Array Int)) (gen/choose 0 6) gen/small-integer]]
+   ['assoc-vec assoc-vec #(when (<= %2 (count %1)) (assoc %1 %2 %3)) '[(Array Int) Nat Int]]
    ['dissoc-map dissoc-map dissoc '[(Clj.Map Int String) Int]]
    ['get-map get-map get '[(Clj.Map String Int) String] [(gen/map (gen/elements ["a" "b" "c"]) gen/small-integer) (gen/elements ["a" "b" "d"])]]
    ['contains-map contains-map contains? '[(Clj.Map Int Int) Int]]
    ['count-map count-map count '[(Clj.Map Int Bool)]]
    ['empty-map empty-map empty? '[(Clj.Map Int Bool)]]
    ['update-map update-map #(update %1 %2 (fnil inc 0)) '[(Clj.Map String Nat) String] [(gen/map (gen/elements ["a" "b"]) gen/nat) (gen/elements ["a" "c"])]]
-   ['update-vec update-vec #(update %1 %2 inc) '[(Array Int) Nat] [(types/gen '(Array Int)) (gen/choose 0 4)]]
+   ['update-vec update-vec #(when (< %2 (count %1)) (update %1 %2 inc)) '[(Array Int) Nat]]
    ['merge-maps merge-maps merge '[(Clj.Map Int Int) (Clj.Map Int Int)]]
    ['select-keys-map select-keys-map select-keys '[(Clj.Map Int Int) (List Int)]]
    ['eq-maps eq-maps = '[(Clj.Map Int Int) (Clj.Map Int Int)] [(gen/map (gen/choose 0 2) (gen/choose 0 1)) (gen/map (gen/choose 0 2) (gen/choose 0 1))]]
@@ -833,15 +992,66 @@
    ['eq-sets eq-sets = '[(Clj.Set Int) (Clj.Set Int)] [(gen/set (gen/choose 0 2)) (gen/set (gen/choose 0 2))]]
    ['union-sets union-sets clojure.set/union '[(Clj.Set Int) (Clj.Set Int)]]
    ['intersection-sets intersection-sets clojure.set/intersection '[(Clj.Set Int) (Clj.Set Int)] [(gen/set (gen/choose 0 4)) (gen/set (gen/choose 0 4))]]
+   ['rem-nat rem-nat #(when-not (zero? %2) (rem %1 %2)) '[Nat Nat]]
+   ['num-eq-int num-eq-int == '[Int Int]]
+   ['num-int num-int + '[Int]]
+   ['max-nat max-nat max '[Nat Nat]]
+   ['min-int min-int min '[Int Int]]
+   ['even-nat even-nat even? '[Nat]]
+   ['neg-nat neg-nat neg? '[Nat]]
+   ['inc-int inc-int inc '[Int]]
+   ['not-option-bool not-option-bool not '[(Option Bool)]]
+   ['if-option-bool if-option-bool #(if % % false) '[(Option Bool)]]
+   ['filter-option-bool filter-option-bool #(filter identity %) '[(List (Option Bool))]]
+   ['first-bool first-bool first '[(Array Bool)]]
+   ['some-bool some-bool #(some identity %) '[(List Bool)]]
+   ['some-value some-value #(some (fn [x] (when (pos? x) x)) %) '[(List Int)]]
+   ['some-false some-false #(some (fn [x] (when (pos? x) (even? x))) %) '[(List Int)]]
+   ['nth-array nth-array #(when (< %2 (count %1)) (nth %1 %2)) '[(Array Int) Nat]]
+   ['nth3-list nth3-list #(when (< %2 2147483648) (nth %1 %2 %3)) '[(List Int) Nat Int]]
+   ['drop-list drop-list #(when (< %1 2147483648) (drop %1 %2)) '[Nat (List Int)]]
+   ['nthrest-array nthrest-array #(when (and (pos? %2) (or (< %2 2147483648) (<= %2 (count %1)))) (nthrest %1 %2)) '[(Array Int) Nat]]
+   ['get3-array get3-array get '[(Array Int) Nat Int]]
+   ['concat-all concat-all #(reduce str %) '[(List String)]]
+   ['eq-float eq-float == '[Float Float]]
+   ['le-float le-float <= '[Float Float]]
+   ['gt-float gt-float > '[Float Float]]
+   ['ge-float ge-float >= '[Float Float]]
+   ['zero-float zero-float zero? '[Float]]
+   ['pos-float pos-float pos? '[Float]]
+   ['negative-float negative-float neg? '[Float]]
+   ['neg-float neg-float - '[Float]]
+   ['dec-float dec-float dec '[Float]]
+   ['half-float half-float #(/ % 2.0) '[Float]]
+   ['third-float third-float #(/ % -3.0) '[Float]]
+   ['reduce-add-float reduce-add-float #(reduce + 0.0 %) '[(List Float)]]
+   ['max-key-float max-key-float #(max-key identity %1 %2) '[Float Float]]
+   ['min-key-float min-key-float #(min-key identity %1 %2) '[Float Float]]
+   ['case-int case-int #(case % 0 0 -1 1 99999999999999999999 2 9223372036854775807 3 4) '[Int]
+    [(gen/one-of [gen-edge (gen/elements [99999999999999999999 0N -1N 9223372036854775807N])])]]
+   ['eq-option eq-option = '[(Option Int) (Option Int)]]
+   ['eq-pairs eq-pairs = '[(List (Prod Int String)) (List (Prod Int String))]]
+   ['get-map-option get-map-option #(get %1 %2 7) '[(Clj.Map Int (Option Int)) Int]
+    [(gen/map (gen/choose 0 2) (gen/elements [nil 0 1])) (gen/choose 0 3)]]
+   ['distinct-maps distinct-maps #(count (distinct %)) '[(List (Clj.Map Int Int))]]
+   ['sort-nats sort-nats sort '[(List Nat)]]
+   ['range-sum range-sum #(count (range %1 %2)) '[Nat Nat] [(gen/fmap #(+ 9223372036854775800 (bigint %)) small-nat) (gen/fmap #(+ 9223372036854775800 (bigint %)) small-nat)]]
+   ['hash-map-pairs hash-map-pairs #(hash-map %1 1 %2 2) '[Int Int]]
+   ['hash-set-pair hash-set-pair hash-set '[Int Int]]
    ['difference-sets difference-sets clojure.set/difference '[(Clj.Set Int) (Clj.Set Int)] [(gen/set (gen/choose 0 4)) (gen/set (gen/choose 0 4))]]])
+
+
+(defn- overflow?
+  [e]
+  (contains? #{"integer overflow" "long overflow" nil} (ex-message e)))
 
 
 (defn- agrees?
   [model clj args]
   (let [expected (apply model args)]
     (try
-      (= (apply clj args) expected)
-      (catch Exception _ true))))
+      (types/same? expected (let [x (apply clj args) _ (hash x)] x))
+      (catch ArithmeticException e (or (overflow? e) (throw e))))))
 
 
 (t/deftest count-of-a-string-is-that-of-its-utf-16-units
@@ -857,8 +1067,20 @@
   (t/is (= ["\ud83d\ude00" "\uff61"] (sort-strings ["\uff61" "\ud83d\ude00"]) (sort ["\uff61" "\ud83d\ude00"]))))
 
 
+(defn- gen-arg
+  [t]
+  (if (and (seq? t) (= 'List (first t)))
+    (gen/let [xs (types/gen t) kind (gen/elements [0 1 2 3])]
+      (case (int kind)
+        0 xs
+        1 (or (seq (vec xs)) ())
+        2 (map identity xs)
+        3 (rest (cons 0 xs))))
+    (types/gen t)))
+
+
 (t/deftest models-agree-with-clojure-core
   (doseq [[name model clj types gens] models]
-    (let [g (apply gen/tuple (or gens (map types/gen types)))
-          r (tc/quick-check 200 (prop/for-all [args g] (agrees? model clj args)) :seed 42)]
+    (let [g (apply gen/tuple (or gens (map gen-arg types)))
+          r (tc/quick-check 300 (prop/for-all [args g] (agrees? model clj args)) :seed 42)]
       (t/is (:pass? r) (str name " disagrees on " (pr-str (-> r :shrunk :smallest)))))))

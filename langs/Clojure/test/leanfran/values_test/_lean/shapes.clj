@@ -48,7 +48,7 @@
          lean--LeanCljEmbed-Leanfran-ValuesTest-Shapes-safeDiv-_closed_0
          lean--LeanCljEmbed-Leanfran-ValuesTest-Shapes-Shape-rect-elim
          lean--LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally
-         lean--Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0
+         lean--Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-_redArg
          lean--List-foldl-_at_-Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-spec_2
          lean--Clj-Map-insert-_at_-Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-spec_0-_redArg
          lean--Clj-Map-erase-_at_-Clj-Map-insert-_at_-Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-spec_0-spec_1-_redArg
@@ -213,7 +213,7 @@
                                    (leanfran.runtime/restart-arg r__ 1))
                             r__))))
 
-(clojure.core/defn- lean--Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0
+(clojure.core/defn- lean--Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-_redArg
                     [x_1]
                     (let [x_2 0]
                       (lean--List-foldl-_at_-Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-spec_2 x_2
@@ -221,7 +221,7 @@
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally
                     [x_1]
-                    (lean--Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0 x_1))
+                    (lean--Clj-frequencies-_at_-LeanCljEmbed-Leanfran-ValuesTest-Shapes-tally-spec_0-_redArg x_1))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-ValuesTest-Shapes-Shape-rect-elim
                     [x_1 x_2 x_3 x_4]
