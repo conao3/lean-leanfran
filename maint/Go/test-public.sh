@@ -138,7 +138,6 @@ import sys
 from pathlib import Path
 
 directory = Path(sys.argv[1])
-# JavaScript writes the bounds of 64-bit integers as doubles.
 go = json.loads((directory / "go-schema.json").read_text(), parse_int=float)
 ts = json.loads((directory / "typescript-schema.json").read_text(), parse_int=float)
 if go != ts:

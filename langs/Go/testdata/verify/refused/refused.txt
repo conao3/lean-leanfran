@@ -49,3 +49,4 @@ TargetOfProject: runtime.GOARCH may differ in another build
 TypeSwitch: unsupported Go type any
 Variadic: variadic function
 WrappedError: expected nil, errors.New or fmt.Errorf with a constant message
+names.Size: int in a package that does not import the one of a Lean block has 32 bits in some builds

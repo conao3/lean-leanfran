@@ -198,7 +198,6 @@ def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
   if let some n ← (evalNat e).run then return some (Int.ofNat n)
   return none
 
-/-- The value of an integer literal of type `t`, which wraps around in the types of fixed width. -/
 def fixedLiteral (t : Lean.Expr) (c : Int) : MetaM (Option Int) := do
   match (← whnfR t).getAppFnArgs with
   | (``UInt8, _) => return some (c.emod (2 ^ 8))
@@ -274,8 +273,6 @@ def modelTypes : List Name :=
   [``Bool, ``String, ``Float, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``Int8, ``Int16, ``Int32, ``Int64,
    ``Char, ``USize, ``ISize]
 
-/-- A type of `modelTypes`, a type with constructors, or an array of one, with the definitions unfolded that `unfold`
-    unfolds. -/
 partial def modelTypeBy (unfold : Lean.Expr → MetaM Lean.Expr) (t : Lean.Expr) : MetaM String := do
   let t := (← unfold (← instantiateMVars t)).consumeMData
   match t.getAppFnArgs with

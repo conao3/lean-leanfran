@@ -12,7 +12,6 @@ func isFloat(typ types.Type) bool {
 	return b != nil && b.Info()&types.IsFloat != 0
 }
 
-// floats has the values that each local variable of a function holds, nil for a value of no expression.
 type floats struct {
 	t      *translation
 	values map[types.Object][]ast.Expr
@@ -63,7 +62,6 @@ func (t *translation) checkFloats() {
 	})
 }
 
-// exactParent reports whether the parent of a product cannot be fused with it.
 func exactParent(info *types.Info, stack []ast.Node) bool {
 	for i := len(stack) - 1; i >= 0; i-- {
 		switch x := stack[i].(type) {
@@ -133,7 +131,6 @@ func (f *floats) record(n ast.Node) {
 	}
 }
 
-// rounded reports whether a value is none that Go may compute as a part of another operation.
 func (f *floats) rounded(node ast.Expr) bool {
 	info := f.t.model.Info
 	if info.Types[node].Value != nil {

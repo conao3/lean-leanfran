@@ -199,7 +199,6 @@ func (b *builder) withBounds(s document, bounds map[string]string) document {
 	return s
 }
 
-// limit sets a bound of a schema unless the schema has a tighter one. OpenAPI 3.0 has an exclusive bound as a flag.
 func (b *builder) limit(s document, key string, value any) {
 	side, exclusive := strings.CutPrefix(key, "exclusive")
 	if b.target != "openapi-3.0" || !strings.HasSuffix(side, "imum") {
@@ -222,7 +221,6 @@ func (b *builder) limit(s document, key string, value any) {
 	}
 }
 
-// compareBounds is negative if a is tighter than b.
 func compareBounds(key string, a, b any) int {
 	x, _, errX := big.ParseFloat(fmt.Sprint(a), 10, 256, big.ToNearestEven)
 	y, _, errY := big.ParseFloat(fmt.Sprint(b), 10, 256, big.ToNearestEven)

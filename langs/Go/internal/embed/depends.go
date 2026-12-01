@@ -84,8 +84,7 @@ type dependencies struct {
 	Decls    map[string]string
 	Packages map[string]bool
 	Blocks   map[string]string
-	// nodes are Decls with the paths of their packages.
-	nodes map[ast.Node]string
+	nodes    map[ast.Node]string
 }
 
 func (s *scopes) block(d *dependencies, name string) {

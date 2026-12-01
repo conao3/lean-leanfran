@@ -199,7 +199,6 @@ func (t *translation) translate() (err error) {
 // may have the name of the constant.
 const root = "_root_."
 
-// holds writes the proposition of a Bool, which a block could coerce to another one.
 const holds = " = _root_.Bool.true"
 
 func embedName(path string) string {
@@ -273,7 +272,6 @@ func (t *translation) namedType(typ types.Type) (NamedType, bool) {
 	return NamedType{}, false
 }
 
-// modelType is the text of a type of NamedType.Types in a model.
 func modelType(name string) string {
 	if item, ok := strings.CutPrefix(name, "Array "); ok {
 		return "(_root_.Array " + modelType(item) + ")"

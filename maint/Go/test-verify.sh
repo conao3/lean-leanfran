@@ -85,8 +85,8 @@ LAKE
     if "$cli" --lang go check > "$out/refused.txt" 2> "$out/refused.err"; then
         exit 1
     fi
-    sed -n 's/.*error: unextracted fixture\.test\/refused\.//p' "$out/refused.err" | LC_ALL=C sort | diff -u refused.txt -
-    diff -u <(printf 'fixture.test/refused.%s [result]: missing\n' OtherField Standard) <(grep -v ': unextracted$' "$out/refused.txt")
+    sed -n 's/.*error: unextracted fixture\.test\/refused[/.]//p' "$out/refused.err" | LC_ALL=C sort | diff -u refused.txt -
+    diff -u <(printf 'fixture.test/refused%s [result]: missing\n' .OtherField .Standard /names.Total) <(grep -v ': unextracted$' "$out/refused.txt")
 )
 
 (

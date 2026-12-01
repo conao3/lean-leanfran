@@ -53,6 +53,10 @@ func (p *project) typeModels(models []*verify.Function) error {
 			}
 		}
 	}
+	graph, err := p.imports()
+	if err != nil {
+		return err
+	}
 	checkErrors := make(map[string]error)
 	intBytes := hostIntBytes()
 	for _, m := range models {
@@ -79,20 +83,48 @@ func (p *project) typeModels(models []*verify.Function) error {
 		if m.Err == nil {
 			m.Err = i.checkTargets(m)
 		}
+		if m.Err == nil && !graph.needsRuntime(p, m.Package) {
+			m.Err = i.checkIntSize(m)
+		}
 		m.Named = named
 	}
 	return nil
 }
 
-// targetConstants are the constants of the standard library that depend on the target or on the Go version.
 var targetConstants = regexp.MustCompile(`^(syscall\..*|runtime\.(Compiler|GOARCH|GOOS)|os\.(DevNull|O_.*|Path.*Separator)|path/filepath\..*Separator|unicode\.Version)$`)
 
-// checkTargets rejects a function with a constant or a type that another build of it may define otherwise.
 func (i *modelImporter) checkTargets(m *verify.Function) error {
 	seen := make(map[types.Object]bool)
 	for id, obj := range i.uses(m.Package, m.Decl) {
 		if name := i.varying(obj, seen); name != "" {
 			return fmt.Errorf("%s: %s may differ in another build", m.Files.PositionFor(id.Pos(), false), name)
+		}
+	}
+	return nil
+}
+
+func (g importGraph) needsRuntime(p *project, path string) bool {
+	for block := range p.blocks {
+		if g.reaches(path, block) {
+			return true
+		}
+	}
+	return g.reaches(path, runtimePath) || g.reaches(path, runtimePath+"/rt")
+}
+
+func (i *modelImporter) checkIntSize(m *verify.Function) error {
+	for n := range ast.Preorder(m.Decl) {
+		x, ok := n.(ast.Expr)
+		if id, blank := x.(*ast.Ident); !ok || blank && id.Name == "_" {
+			continue
+		}
+		typ := m.Info.TypeOf(x)
+		if typ == nil || m.Info.Types[x].Value != nil {
+			continue
+		}
+		if b, ok := typ.Underlying().(*types.Basic); ok && (b.Kind() == types.Int || b.Kind() == types.Uint) {
+			return fmt.Errorf("%s: %s in a package that does not import the one of a Lean block has 32 bits in some builds",
+				m.Files.PositionFor(x.Pos(), false), b)
 		}
 	}
 	return nil
@@ -116,7 +148,6 @@ func (i *modelImporter) uses(pkg string, node ast.Node) iter.Seq2[*ast.Ident, ty
 	}
 }
 
-// varying is the name of the constant or the type outside the project that decides obj, empty without one.
 func (i *modelImporter) varying(obj types.Object, seen map[types.Object]bool) string {
 	path := obj.Pkg().Path()
 	name := path + "." + obj.Name()
@@ -152,8 +183,6 @@ func (i *modelImporter) standard(path string) bool {
 	return i.std[path]
 }
 
-// declarationAt is the specification that defines the constant or the type at pos. A constant without values has those of
-// the specification before it.
 func declarationAt(files []*ast.File, pos token.Pos) ast.Node {
 	for _, file := range files {
 		if pos < file.FileStart || pos >= file.FileEnd {

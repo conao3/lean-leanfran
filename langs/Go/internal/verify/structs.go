@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// fieldReads converts the fields of the Lean types that the Go type of the field holds in another way.
 var fieldReads = map[string]string{
 	"Char":  "(_root_.UInt32.toInt32 (_root_.Char.val (%s)))",
 	"Fin":   "(_root_.UInt64.ofNat (_root_.Fin.val (%s)))",
@@ -16,7 +15,6 @@ var fieldReads = map[string]string{
 	"USize": "(_root_.USize.toUInt64 (%s))",
 }
 
-// field is the value of a field of the Lean type of NamedType.Types as a value of the model of its Go type.
 func (t *translation) field(node ast.Node, lean, value string, typ types.Type) string {
 	name, alias := strings.CutPrefix(lean, "=")
 	read := fieldReads[name]

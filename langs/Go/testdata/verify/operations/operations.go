@@ -251,6 +251,10 @@ func Loops(n int8) (int, int8, int) {
 	for range 3 {
 		k++
 	}
+	for j := 0; j < 20; j++ {
+		j += k
+		k++
+	}
 	return count, i, k
 }
 

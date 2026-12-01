@@ -17,7 +17,6 @@ type Obj struct {
 	nfs  uint16
 }
 
-// Lean's UInt64 and the handles need the 64-bit int and uint of the target.
 const _ uint = 1 << 63
 
 const (

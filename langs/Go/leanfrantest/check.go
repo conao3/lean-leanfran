@@ -448,17 +448,14 @@ func equal(a, b reflect.Value) bool {
 	}
 }
 
-// sampler makes the values of one input.
 type sampler struct {
 	rng   *rand.Rand
 	trial int
 	used  map[reflect.Type][]reflect.Value
 }
 
-// firstTrials are the inputs whose values are the edges of their types in order.
 const firstTrials = 6
 
-// sample returns a value that the input has already, or another one.
 func (s *sampler) sample(typ reflect.Type, depth int) (reflect.Value, error) {
 	if s.trial < firstTrials {
 		return s.fresh(typ, depth)
