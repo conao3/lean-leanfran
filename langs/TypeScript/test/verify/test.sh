@@ -309,6 +309,37 @@ node "$root/test/verify/values.mjs" lean "$out/values"
 (cd "$out/values/.leanfran/typescript/workspace" && lake env lean Values.lean >"$out/values/lean.out" 2>&1) || fail "the models of values.ts did not run: $(grep error "$out/values/lean.out" | head)"
 node "$root/test/verify/values.mjs" compare "$out/values" "$out/values/lean.out" || fail "the models of values.ts differ from JavaScript"
 
+rm -rf "${out:?}/schemas"
+mkdir -p "$out/schemas/node_modules/@valibot"
+for name in leanfran zod valibot arktype @valibot/to-json-schema; do
+  target="node_modules/$name"
+  [[ "$name" == leanfran ]] && target="."
+  ln -sfn "$root/$target" "$out/schemas/node_modules/$name"
+done
+echo '{ "name": "schemas", "private": true, "type": "module" }' >"$out/schemas/package.json"
+node "$root/test/verify/schemas.mjs" generate "$out/schemas"
+(cd "$out/schemas" && "${lts[@]}" sync --dir . >sync.out 2>&1) || fail "sync of the models of zod, valibot and arktype: $(grep -A6 error "$out/schemas/sync.out")"
+node "$root/test/verify/schemas.mjs" compare "$out/schemas" || fail "a condition of Lean differs from the validator of its model"
+for name in zod valibot arktype; do
+  grep -A2 -E '^structure (Mmin2|Mmax1) ' "$out/schemas/.leanfran/typescript/workspace/LeanTsModels/$name.lean" | sed -n 's/^  x_[a-z_]* : //p' | sort
+done >"$out/schemas/lengths"
+diff - "$out/schemas/lengths" <<'EOF' || fail "unexpected conditions for the length of a string"
+2 ≤ x.length
+x.length ≤ 1
+2 ≤ Ts.strLength x
+Ts.strLength x ≤ 1
+2 ≤ Ts.strLength x
+Ts.strLength x ≤ 1
+EOF
+refused_model() {
+  printf 'import { lean } from "leanfran"\nimport * as z from "zod"\nexport const M = z.object({ x: %s })\nexport const block = lean("zod", `def same (m : M) : M := m`, { models: { M } })\n' "$1" >"$out/schemas/src/zod.ts"
+  local printed
+  printed="$(cd "$out/schemas" && "${lts[@]}" sync --dir . 2>&1 >/dev/null)" && fail "sync of a model of $1 exited with 0"
+  grep -qF "$2" <<<"$printed" || fail "sync of a model of $1 printed: $printed"
+}
+refused_model 'z.number().int().nullish()' 'the model M.x: the property takes null and undefined'
+refused_model 'z.array(z.string().optional())' 'the model M takes undefined at x.0, which its JSON Schema does not have'
+
 scene edges "$out/base"
 cat >"$out/edges/src/edges.ts" <<'EOF'
 import { lean, type LeanBlock } from "leanfran"

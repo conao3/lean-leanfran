@@ -174,7 +174,7 @@ const $d2: L.TypeDesc<bigint[]> = L.listDesc(L.intDesc)
 const $d3: L.TypeDesc<boolean> = L.boolDesc
 
 function l_LeanTsCsimp_LeanTsEmbed_calc_spec_succ(a0: Obj): Obj {
-  const v0 = L.tsNumbers(L.toTs($d0, a0))
+  const v0 = L.tsNumbers(L.toArgument($d0, a0))
   if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_calc_spec_succ__leanfran_spec(a0)
   const r = $s0.addOne(v0)
   if (!L.tsSafe($d0, r)) return l_LeanTsEmbed_calc_spec_succ__leanfran_spec(a0)
@@ -182,8 +182,8 @@ function l_LeanTsCsimp_LeanTsEmbed_calc_spec_succ(a0: Obj): Obj {
 }
 
 function l_LeanTsCsimp_LeanTsEmbed_calc_spec_firstOr(a0: Obj, a1: Obj): Obj {
-  const v0 = L.tsNumbers(L.toTs($d2, a0))
-  const v1 = L.tsNumbers(L.toTs($d0, a1))
+  const v0 = L.tsNumbers(L.toArgument($d2, a0))
+  const v1 = L.tsNumbers(L.toArgument($d0, a1))
   if (!L.tsSafe($d2, v0) || !L.tsSafe($d0, v1)) return l_LeanTsEmbed_calc_spec_firstOr__leanfran_spec(a0, a1)
   const r = $s0.firstOr(v0, v1)
   if (!L.tsSafe($d0, r)) return l_LeanTsEmbed_calc_spec_firstOr__leanfran_spec(a0, a1)

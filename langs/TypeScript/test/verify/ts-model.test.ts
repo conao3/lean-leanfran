@@ -4,6 +4,8 @@ import * as M from "../../test-out/ts-model.ts"
 
 const safe = fc.maxSafeInteger()
 const nonzero = safe.filter((n) => n !== 0)
+const MAX = Number.MAX_SAFE_INTEGER
+const edge = fc.constantFrom(0, 1, -1, 2, 94906265, 94906267, 2 ** 52, MAX - 1, MAX, 1 - MAX, -MAX)
 const small = fc.integer({ min: -50, max: 50 })
 const unit = fc.oneof(
   fc.constantFrom("a", "b", "\u0000", "\r", "é", "\u0301", "ß", "İ", "\uff61", "\uffff", "𐐀", "😀"),
@@ -14,6 +16,12 @@ const parts = fc.string({ unit: fc.constantFrom("a", "b", "😀", "é", "\u0301"
 
 function ok(v: bigint): { ok: true; value: bigint } {
   return { ok: true, value: v }
+}
+
+/** The safe integer before the multiple of `b` that is at most `a`. */
+function near(a: number, b: number): number {
+  const x = a - (a % b) - 1
+  return Number.isSafeInteger(x) ? x : a
 }
 
 function num(n: number): bigint {
@@ -33,16 +41,16 @@ describe("LeanTsLib.Ts agrees with JavaScript", () => {
     )
   })
 
-  test("Math.floor(a / b) and Math.trunc(a / b) where the quotient is exact enough", () => {
+  test("Math.floor(a / b) and Math.trunc(a / b) of safe integers", () => {
     fc.assert(
-      fc.property(
-        small,
-        nonzero.filter((b) => Math.abs(b) < 1e6),
-        (a, b) => {
-          expect(M.floorDiv(a, b)).toEqual(ok(num(Math.floor(a / b))))
-          expect(M.truncDiv(a, b)).toEqual(ok(num(Math.trunc(a / b))))
-        },
-      ),
+      fc.property(fc.oneof(edge, safe, small), fc.oneof(edge, safe, small), (a, b) => {
+        fc.pre(b !== 0)
+        for (const x of [a, near(a, b)]) {
+          expect(M.floorDiv(x, b)).toEqual(ok(num(Math.floor(x / b))))
+          expect(M.truncDiv(x, b)).toEqual(ok(num(Math.trunc(x / b))))
+        }
+      }),
+      { numRuns: 1000 },
     )
     expect(M.floorDiv(1, 0)).toEqual({ ok: false, error: { ctor: "zeroDivision" } })
   })
@@ -53,8 +61,8 @@ describe("LeanTsLib.Ts agrees with JavaScript", () => {
         fc.bigInt(),
         fc.bigInt().filter((b) => b !== 0n),
         (a, b) => {
-          expect(M.truncDiv(a, b)).toEqual(ok(a / b))
-          expect(M.rem(a, b)).toEqual(ok(a % b))
+          expect(M.bigDiv(a, b)).toEqual(ok(a / b))
+          expect(M.bigRem(a, b)).toEqual(ok(a % b))
         },
       ),
     )
@@ -63,8 +71,40 @@ describe("LeanTsLib.Ts agrees with JavaScript", () => {
         expect(M.rem(a, b)).toEqual(ok(num(a % b)))
       }),
     )
-    expect(() => 1n / 0n).toThrow(RangeError)
+    for (const [model, run] of [
+      [M.bigDiv(1n, 0n), (): bigint => 1n / 0n],
+      [M.bigRem(1n, 0n), (): bigint => 1n % 0n],
+    ] as const) {
+      const name = "RangeError"
+      const message = "Division by zero"
+      expect(run).toThrow(new RangeError(message))
+      expect(model).toEqual({ ok: false, error: { ctor: "error", name, message } })
+    }
     expect(M.rem(1n, 0n)).toEqual({ ok: false, error: { ctor: "zeroDivision" } })
+  })
+
+  test("+, - and * of numbers are exact when the result is a safe integer", () => {
+    fc.assert(
+      fc.property(fc.oneof(edge, safe, small), fc.oneof(edge, safe, small), (a, b) => {
+        for (const [js, exact] of [
+          [a + b, BigInt(a) + BigInt(b)],
+          [a - b, BigInt(a) - BigInt(b)],
+          [a * b, BigInt(a) * BigInt(b)],
+        ] as const) {
+          const model = M.safe(exact)
+          expect(model.ok).toBe(Number.isSafeInteger(js))
+          if (model.ok) expect(model.value).toBe(num(js))
+          else expect(model.error).toEqual({ ctor: "unsafeInteger" })
+        }
+      }),
+      { numRuns: 1000 },
+    )
+  })
+
+  test("a Nat is a bigint from 0", () => {
+    expect(M.toNat(0n)).toEqual(ok(0n))
+    expect(M.toNat(2n ** 64n)).toEqual(ok(2n ** 64n))
+    expect(M.toNat(-1n)).toEqual({ ok: false, error: { ctor: "negativeNat" } })
   })
 
   test("for (let i = a; i < b; i++) is Ts.range", () => {

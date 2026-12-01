@@ -101,7 +101,10 @@ const SCHEMAS = `function schema(min: number) {
     "~standard": {
       version: 1 as const,
       vendor: "test",
-      validate: (value: unknown) => ({ value }),
+      validate: (value: unknown) =>
+        JSON.stringify(Object.values(Object(value))).includes("null")
+          ? { issues: [{ message: "expected a value" }] }
+          : { value },
       jsonSchema: { input: () => json, output: () => json },
     },
   }
