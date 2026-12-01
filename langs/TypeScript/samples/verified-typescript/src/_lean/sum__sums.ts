@@ -31,13 +31,13 @@ function l_LeanTsEmbed_sum_sums_sumTo__leanfran_spec(x_1: Obj): Obj {
 
 const $d0: L.TypeDesc<bigint> = L.natDesc
 
-function l_LeanTsCsimp_sum_sumTo(a0: Obj): Obj {
+function l_LeanTsCsimp_LeanTsEmbed_sum_sums_sumTo(a0: Obj): Obj {
   return L.toLean($d0, $s0.sumTo(L.toTs($d0, a0)), "sumTo")
 }
 
 /** Lean `LeanTsEmbed.sum.sums.sumTo : Nat → Nat`. */
 export function sumTo(arg0: bigint | number): bigint {
-  return L.toTs($d0, l_LeanTsCsimp_sum_sumTo(L.toLean($d0, arg0, "arg0")))
+  return L.toTs($d0, l_LeanTsCsimp_LeanTsEmbed_sum_sums_sumTo(L.toLean($d0, arg0, "arg0")))
 }
 L.leanName(sumTo, "LeanTsEmbed.sum.sums.sumTo")
 L.leanSpec(sumTo, (arg0: bigint | number): bigint => L.toTs($d0, l_LeanTsEmbed_sum_sums_sumTo__leanfran_spec(L.toLean($d0, arg0, "arg0"))))

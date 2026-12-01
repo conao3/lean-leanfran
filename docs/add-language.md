@@ -26,7 +26,7 @@ errors to the host source, generates and installs the files, and writes
 - A `Leanfran.Embed.Backend` value in `Lean<X>/Embed.lean`. It names the language and the
   package file (such as `go.mod`) that marks the project root without `leanfran.toml`, launches
   the language package, and gives the
-  workspace `lakefile.toml` and the Lean support modules. `Lean<X>.Cli` adds
+  workspace `lakefile.toml`, the Lean support modules and the name of the library `Lean<X>Csimp` (see below). `Lean<X>.Cli` adds
   `Leanfran.Embed.commands` of this value to its command table, and `languages` of
   `Leanfran/Config.lean` lists the keys of its `[embed.<language>]` table and its Lean libraries.
   Generated files start with the line of `Leanfran.Header.text`: `sync` removes and overwrites the
@@ -57,11 +57,27 @@ errors to the host source, generates and installs the files, and writes
   `leanfran: the input of <command> is not JSON: <reason>` or
   `leanfran: the input of <command> must be an object with the string "root"`.
 
+Generated code can call a function of the language that proves to compute a spec of a block. `translate` returns
+`"csimp": [{"label", "spec", "extern"}]` with a function that may replace its spec: the obligation that must be
+`proved`, the Lean name of the spec, and the string of `@[extern]`, `<scheme>:<target>`. The generated code must be
+able to call the function, its arguments and result must convert in both directions, and a function with `requires`
+has none. `check` records those whose model runs no replaced spec in the lock, with the module of the spec, and
+`Leanfran/Embed/Csimp.lean` writes the modules `Lean<X>Csimp.<module of the spec>` (an `@[extern]` definition and an
+`rfl` `@[csimp]` theorem for each spec) for the functions that `status` prints as `proved`. `Batch.run` passes them as
+`--import`; the lakefile builds the library by default, and `languages` of `Leanfran/Config.lean` lists it. The
+manifest has the hash of the modules that a block depends on as the `support` of the block.
+
+The emitter applies the lemmas with `Leanfran/Csimp.lean`: `replacements` gives the specs whose replacement is an
+extern of the scheme, `substDecl` replaces their calls in the IR, and `reaches` and `specDecls` give the copies that keep the
+Lean bodies. A bridge of a replaced spec converts the arguments, calls the function and converts the result. It calls the
+copy when a value is outside the range of the function's types. The random tests call the copies of the specs.
+
 The Go backend is the example: `langs/Go/LeanGo/Embed.lean` holds its `Backend`, and
 `langs/Go/cmd/leanfran-go/` holds `scan` and `translate`. `maint/test-embed.sh` runs the
 shared flow with the fake package `tests/embed/fake.sh`; the `scan` and `translate` results
 that the script writes for it show the JSON that the two commands exchange with the compiler.
-`maint/test-theorems.sh` checks a block with unproved theorems in a new project of each language.
+`maint/test-theorems.sh` checks a block with unproved theorems in a new project of each language, and
+`maint/test-csimp.sh` the functions that replace their specs.
 
 A backend that uses Lean's native emitter and runtime should exercise the API
 and build integration it supplies. See the [C development guide](c-development.md)

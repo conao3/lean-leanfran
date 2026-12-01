@@ -109,13 +109,17 @@ const $d0: L.TypeDesc<L.InferOutput<typeof $m0>> = L.modelDesc<L.InferOutput<typ
 const $d1: L.TypeDesc<bigint> = L.intDesc
 const $d2: L.TypeDesc<boolean> = L.boolDesc
 
-function l_LeanTsCsimp_orders_lineTotal(a0: Obj): Obj {
-  return L.toLean($d1, $s0.lineTotal(L.tsNumbers(L.toTs($d0, a0))), "lineTotal")
+function l_LeanTsCsimp_LeanTsEmbed_orders_orders_lineTotal(a0: Obj): Obj {
+  const v0 = L.tsNumbers(L.toTs($d0, a0))
+  if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(a0)
+  const r = $s0.lineTotal(v0)
+  if (!L.tsSafe($d1, r)) return l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(a0)
+  return L.toLean($d1, r, "lineTotal")
 }
 
 /** Lean `LeanTsEmbed.orders.orders.lineTotal : LeanTsModels.orders.Line → Int`. */
 export function lineTotal(l: L.InferOutput<typeof $m0>): bigint {
-  return L.toTs($d1, l_LeanTsCsimp_orders_lineTotal(L.toLean($d0, l, "l")))
+  return L.toTs($d1, l_LeanTsCsimp_LeanTsEmbed_orders_orders_lineTotal(L.toLean($d0, l, "l")))
 }
 L.leanName(lineTotal, "LeanTsEmbed.orders.orders.lineTotal")
 L.leanSpec(lineTotal, (l: L.InferOutput<typeof $m0>): bigint => L.toTs($d1, l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(L.toLean($d0, l, "l"))))

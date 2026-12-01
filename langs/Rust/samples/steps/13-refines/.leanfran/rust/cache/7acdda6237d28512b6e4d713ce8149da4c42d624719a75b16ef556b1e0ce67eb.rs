@@ -952,7 +952,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 }
 
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
-pub(crate) unsafe fn l_step__13__refines_is__leap_impl(mut x_1: Obj) -> u8 {
+pub(crate) unsafe fn l_LeanRustCsimp_calendar_leap(mut x_1: Obj) -> u8 {
     let y: u32 = <u32 as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
     let __v = {

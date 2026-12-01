@@ -13,9 +13,10 @@ def goLibSource : String := include_str "../lean/LeanGoLib/Go.lean"
 
 def lakefile : String :=
   "name = \"leanfran-go-workspace\"\n" ++
-  "defaultTargets = [\"LeanGoEmbed\", \"LeanGoModels\"]\n" ++
+  "defaultTargets = [\"LeanGoEmbed\", \"LeanGoModels\", \"LeanGoCsimp\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanGoEmbed\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanGoModels\"\n" ++
+  "\n[[lean_lib]]\nname = \"LeanGoCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanGoLib\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanGoModel\"\n" ++
   "\n[[lean_lib]]\nname = \"Proofs\"\n"
@@ -181,9 +182,10 @@ def backend (version generatorVersion : String) : Backend := {
   scan := Host.scan (launch version) version generatorVersion
   translate := Host.translate (launch version) version generatorVersion
   lakefile, supportFiles := #[{path := "LeanGoLib/Go.lean", text := goLibSource}]
+  csimp := "LeanGoCsimp"
   ownedDirs := #["LeanGoEmbed"], verificationDir := "."
   columnUnit := .byte
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
-  supportModules := fun _ _ => #[], extraOutputs := extraOutputs generatorVersion}
+  extraOutputs := extraOutputs generatorVersion}
 
 end LeanGo.Embed

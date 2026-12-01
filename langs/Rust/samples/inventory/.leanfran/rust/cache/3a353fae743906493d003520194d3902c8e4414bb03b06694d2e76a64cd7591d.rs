@@ -1524,7 +1524,7 @@ unsafe fn __lr_result_fail_panic() -> Obj {
 }
 
 #[allow(dead_code, non_snake_case, unused_mut, clippy::all)]
-pub(crate) unsafe fn l_inventory_item_apply_impl(mut x_1: Obj, mut x_2: Obj) -> Obj {
+pub(crate) unsafe fn l_LeanRustCsimp_items_apply(mut x_1: Obj, mut x_2: Obj) -> Obj {
     let i: crate::item::Item = <crate::item::Item as rt::Model>::from_model(x_1);
     rt::lean_dec(x_1);
     let e: crate::item::Event = <crate::item::Event as rt::Model>::from_model(x_2);

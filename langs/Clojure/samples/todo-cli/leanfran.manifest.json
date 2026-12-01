@@ -6,7 +6,6 @@
       "compiler": "2/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "todo.model/model",

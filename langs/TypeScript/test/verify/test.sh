@@ -82,15 +82,28 @@ set -e
 rows="$(cd "$out/base" && "${lts[@]}" status --dir .)"
 expect_rows "$rows" "$base_rows" "status"
 
-grep -q '$s0.addOne(L.tsNumbers(' "$out/base/src/_lean/calc__spec.ts" || fail "the proved refines of addOne did not make succ call the TypeScript function"
+grep -q '$s0.addOne(v0)' "$out/base/src/_lean/calc__spec.ts" || fail "the proved refines of addOne did not make succ call the TypeScript function"
 grep -q '$s0.clamp(' "$out/base/src/_lean/calc__spec.ts" && fail "clamp has a requires and must not replace clampSpec"
 got="$(cd "$out/base" && node --input-type=module -e 'await import("./src/calc.ts"); const s = await import("./src/_lean/calc.ts"); console.log(String(s.succTwice(1)), String(s.succ(41n)))')"
 [[ "$got" == "3 42" ]] || fail "succTwice through the TypeScript addOne printed: $got"
 got="$(cd "$out/base" && node --input-type=module -e 'const s = await import("./src/_lean/calc.ts"); console.log(String(s.succTwice(1)))')"
 [[ "$got" == "3" ]] || fail "importing the generated module before the TypeScript module printed: $got"
 
+got="$(cd "$out/base" && node --input-type=module -e 'const s = await import("./src/_lean/calc.ts"); const n = 2n ** 60n + 1n; console.log(s.succ(n), s.succ(2n ** 53n - 1n), s.succTwice(n), s.firstOr([n], 0n), s.firstOr([1n], n))')"
+[[ "$got" == "1152921504606846978n 9007199254740992n 1152921504606846979n 1152921504606846977n 1n" ]] ||
+  fail "the specifications of number functions at integers that are not safe printed: $got"
+
+(cd "$out/base/.leanfran/typescript/workspace" && lake env "${lts[0]}" --lang typescript module generate --module-name LeanTsEmbed.calc.spec \
+  --roots LeanTsEmbed.calc.spec.succTwice LeanTsEmbed.calc.spec.succ --import LeanTsCsimp --internal-only --ts-root ../ \
+  --output-file "$out/base/src/internal.ts" >/dev/null) || fail "module generate --internal-only with replaced specifications failed"
+got="$(cd "$out/base" && node --input-type=module -e 'const m = await import("./src/internal.ts"); console.log(...Object.values(m).flatMap((f) => [f(41n), f(2n ** 60n)]).sort())')"
+[[ "$got" == "1152921504606846977n 1152921504606846978n 42n 43n" ]] || fail "the internal functions with replaced specifications printed: $got"
+rm "$out/base/src/internal.ts"
+
 scene csimp-off "$out/base"
 sed -i 's/^  simp \[addOne, LeanTsEmbed.calc.spec.succ\]$/  sorry/' "$out/csimp-off/lean/Proofs/Calc.lean"
+(cd "$out/csimp-off" && "${lts[@]}" sync --dir . >/dev/null 2>&1)
+grep -q '$s0.' "$out/csimp-off/src/_lean/calc__spec.ts" && fail "sync after an edit of a proof kept a replaced specification"
 (cd "$out/csimp-off" && "${lts[@]}" check --dir . >/dev/null 2>&1)
 grep -q '$s0.addOne(' "$out/csimp-off/src/_lean/calc__spec.ts" && fail "a sorry refines still replaced the specification"
 grep -q '"sorry"' "$out/csimp-off/leanfran.lock" || fail "the lock of csimp-off has no sorry"
@@ -213,6 +226,19 @@ PropertyFailure: src/calc.ts:addOne [refines]: mismatch (seed 1, run R)
   expected: 102n, got: 103
 addTwo passed'
 [[ "$got" == "$want" ]] || fail "checkModel of a function changed after its proof printed: $got"
+
+scene top-level "$out/base"
+for name in calc:addOne orders:hasNote; do
+  sed -i '1i import { checkModel } from "leanfran/verify"' "$out/top-level/src/${name%:*}.ts"
+  printf '\nawait checkModel(%s)\n' "${name#*:}" >>"$out/top-level/src/${name%:*}.ts"
+  (cd "$out/top-level" && node "src/${name%:*}.ts" >"${name%:*}.out" 2>&1 || echo "exit $?" >>"${name%:*}.out") &
+done
+wait
+for name in calc:addOne orders:hasNote; do
+  grep -q "^TypeError: leanfran: the check of ${name#*:} waits for .*, which is still loading after 10 seconds; " "$out/top-level/${name%:*}.out" &&
+    grep -Fxq 'exit 1' "$out/top-level/${name%:*}.out" ||
+    fail "checkModel at the top level of the module of its function: $(cat "$out/top-level/${name%:*}.out")"
+done
 
 scene copies "$out/base"
 sed -i '0,/^def succTwice/s//def ten : Int := succ 9\n\ndef applied (b : Bool) (x : Int) : Int := (if b then succ else double) x\n\nstructure Pos where\n  x : Int\n  h : 0 ≤ succ x\n\ndef posX (p : Pos) : Int := p.x\n\ndef succTwice/' "$out/copies/src/calc.ts"

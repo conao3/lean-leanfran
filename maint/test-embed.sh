@@ -648,6 +648,7 @@ rm -f "$work/translate.log"
 LEANFRAN_SYNC_MODELS=0 expect 0 --lang fake-byte sync
 translated ''
 line err 'leanfran: 1 blocks checked and generated'
+[[ $(grep -c 'blocks checked and generated' "$work/err") == 1 ]] || fail 'sync without the models generated the first stage again'
 grep -Fxq e1 gen/early.txt || fail 'sync without the models did not place the first stage'
 grep -Fxq l1 gen/late.txt || fail 'sync without the models removed the second stage'
 expect 1 --lang fake-byte status
@@ -938,6 +939,258 @@ cached get
 
 cd "$work/two"
 
+mkdir -p "$work/csimp/fake" "$work/csimp/lean/Proofs"
+cd "$work/csimp"
+touch leanfran.toml
+json() {
+    local text=$1
+    text=${text//\\/\\\\}
+    text=${text//\"/\\\"}
+    printf '"%s"' "${text//$'\n'/\\n}"
+}
+spec_block() {
+    local name=$1 module=$2 hash=$3 prelude=$4 uses=$5 text=$6 rest=${7:-}
+    printf '{"name": "%s", "module": "FakeShared.Embed.%s", "path": "FakeShared/Embed/%s.lean", "prelude": %s,
+   "text": %s, "postlude": "", "map": [[0, 3, 1]], "origin": {"file": "src/%s.fake", "line": 2, "column": 1},
+   "uses": [%s], "hash": "%s", "job": {"module": "FakeShared.Embed.%s", "calls": "%s.txt"}, "output": {"file": "gen/%s.txt"}%s}' \
+        "$name" "$module" "$module" "$(json "$prelude")" "$(json "$text")" "$name" "$uses" "$hash" "$module" "$name" "$name" "$rest"
+}
+spec_fn() {
+    printf '{"id": "fake.%s", "labels": ["refines"], "hash": "%s", "origin": {"file": "src/%s.fake", "line": 8, "column": 1}}' "$1" "$2" "$1"
+}
+num=$(spec_block num Num k1 '' '' 'def num.sumTo : Nat → Nat
+  | 0 => 0
+  | n + 1 => num.sumTo n + (n + 1)
+
+def num.twice (n : Nat) : Nat := num.sumTo n + num.sumTo n
+')
+user=$(spec_block user User u1 'import FakeShared.Embed.Num
+' '"num"' 'def user.thrice (n : Nat) : Nat := num.sumTo n * 3
+')
+other=$(spec_block other Other o1 '' '' 'def other.len : List Nat → Nat
+  | [] => 0
+  | _ :: xs => other.len xs + 1
+
+def other.both (xs : List Nat) : Nat := other.len xs + other.len xs
+')
+late=$(spec_block late Late l1 'import FakeShared.Model.Zero
+' '' 'def late.down : Nat → Nat
+  | 0 => FakeModel.zero
+  | n + 1 => late.down n
+
+def late.pair (n : Nat) : Nat := late.down n + late.down n
+' ', "needs_models": true')
+csimp_scan() {
+    cat >fake/scan.json <<JSON
+{"format": 1, "scope": ["."], "require": [], "inputs": "", "blocks": [$num, $user, $other${1:-}], "workspace": [], "files": [],
+ "stray": [], "functions": [$(spec_fn sum "${sum_hash:-s1}"), $(spec_fn sum2 s2), $(spec_fn len "${len_hash:-n1}"), $(spec_fn via v1)${2:-}], "proof_inputs": "p1"}
+JSON
+}
+model_module() {
+    printf '{"module": "%s", "path": "%s.lean", "text": %s, "functions": [%s]}' "$1" "${1//.//}" "$(json "$2")" "$3"
+}
+csimp_fn() {
+    printf '{"id": "fake.%s", "model": "FakeModel.%s", "dependencies": [], "csimp": [{"label": "refines", "spec": "%s", "extern": "fake:src#%s"}]}' \
+        "$1" "$1" "$2" "$1"
+}
+sums=$(model_module FakeModel.Sums 'import FakeShared.Embed.Num
+import FakeShared.Embed.Other
+
+def FakeModel.sum : Nat → Nat
+  | 0 => 0
+  | n + 1 => FakeModel.sum n + (n + 1)
+
+def FakeModel.sum.obligation.refines : Prop := ∀ n, FakeModel.sum n = num.sumTo n
+
+def FakeModel.sum2 : Nat → Nat
+  | 0 => 0
+  | n + 1 => FakeModel.sum2 n + (n + 1)
+
+def FakeModel.sum2.obligation.refines : Prop := ∀ n, FakeModel.sum2 n = num.sumTo n
+
+def FakeModel.len : List Nat → Nat
+  | [] => 0
+  | _ :: xs => FakeModel.len xs + 1
+
+def FakeModel.len.obligation.refines : Prop := ∀ xs, FakeModel.len xs = other.len xs
+
+def FakeModel.helper (n : Nat) : Nat := num.twice n
+
+def FakeModel.via (n : Nat) : Nat := FakeModel.helper n
+
+def FakeModel.via.obligation.refines : Prop := ∀ n, FakeModel.via n = num.twice n
+' '"fake.sum", "fake.sum2", "fake.len", "fake.via"')
+csimp_translate() {
+    cat >fake/translate.json <<JSON
+{"format": 1, "modules": [$sums${1:-}],
+ "aggregates": [$(model_module FakeModel.All "import FakeModel.Sums${3:-}
+" '')],
+ "functions": [$(csimp_fn sum num.sumTo), $(csimp_fn sum2 num.sumTo), $(csimp_fn len other.len), $(csimp_fn via num.twice)${2:-}]}
+JSON
+}
+proofs='import FakeModel.Sums
+
+theorem FakeModel.sum.proof.refines : FakeModel.sum.obligation.refines := by
+  intro n; induction n with
+  | zero => rfl
+  | succ n ih => simp [FakeModel.sum, num.sumTo, ih]
+
+theorem FakeModel.sum2.proof.refines : FakeModel.sum2.obligation.refines := by
+  intro n; induction n with
+  | zero => rfl
+  | succ n ih => simp [FakeModel.sum2, num.sumTo, ih]
+
+theorem FakeModel.len.proof.refines : FakeModel.len.obligation.refines := by
+  intro xs; induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [FakeModel.len, other.len, ih]
+
+theorem FakeModel.via.proof.refines : FakeModel.via.obligation.refines := fun _ => rfl
+'
+printf '%s' "$proofs" >lean/Proofs/Sums.lean
+calls() {
+    [[ $(tail -n +2 "gen/$1.txt") == "$2" ]] || fail "expected the calls '$2' of $1, found '$(tail -n +2 "gen/$1.txt")'"
+}
+generations() {
+    [[ $(grep -c 'blocks checked and generated' "$work/err") == "$1" ]] || fail "expected $1 generations: $(cat "$work/err")"
+}
+blocks_stale() {
+    expect 1 --lang fake-byte status
+    [[ $(grep -v 'fake\.\|theorems' "$work/out") == "$1" ]] || fail "expected the rows '$1', found '$(cat "$work/out")'"
+}
+called='num.sumTo calls fake:src#sum
+num.twice calls fake:src#sum
+num.sumTo._leanfran_spec calls 0 functions
+num.twice._leanfran_spec calls 0 functions'
+len_called='other.both calls fake:src#len
+other.len calls fake:src#len
+other.both._leanfran_spec calls 0 functions
+other.len._leanfran_spec calls 0 functions'
+csimp_scan
+csimp_translate
+expect 0 --lang fake-byte check --require proved
+generations 2
+calls num "$called"
+calls user 'user.thrice calls fake:src#sum'
+calls other "$len_called"
+lemmas=.leanfran/fake-byte/workspace/FakeCsimp/FakeShared/Embed/Num.lean
+grep -Fxq 'def FakeCsimp.num.sumTo := @_root_.num.sumTo' "$lemmas" || fail 'the lemmas of num'
+if grep -q twice "$lemmas"; then fail 'a function whose model runs a replaced spec replaces its spec'; fi
+[[ $(grep -c '"module": "FakeShared.Embed' leanfran.lock) == 3 ]] || fail 'the lock has other replacements than those of sum, sum2 and len'
+expect 0 --lang fake-byte status --require proved
+cp leanfran.lock "$work/csimp.lock"
+cp leanfran.manifest.json "$work/csimp.manifest.json"
+for command in sync check; do
+    expect 0 --lang fake-byte "$command"
+    generations 1
+    cmp leanfran.lock "$work/csimp.lock" || fail "a second $command changed the lock"
+    cmp leanfran.manifest.json "$work/csimp.manifest.json" || fail "a second $command changed the manifest"
+done
+cp -r "$work/csimp" "$work/csimp-langs"
+cd "$work/csimp-langs"
+sed -i.bak 's|"gen/|"utf16/|g' fake/scan.json
+expect 0 --lang fake-utf16 check
+lock_section() { sed -n '/^    "fake-byte"/,/^    }/p' "$1" | sed '$s/,$//'; }
+[[ $(lock_section leanfran.lock) == "$(lock_section "$work/csimp.lock")" ]] ||
+    fail 'the check of another language changed the section of the lock'
+cd "$work/csimp"
+
+len_hash=n2 csimp_scan
+blocks_stale 'other: stale'
+line out 'fake.len [refines]: stale'
+line out 'fake.sum [refines]: proved'
+expect 0 --lang fake-byte sync
+calls other ''
+calls num "$called"
+expect 1 --lang fake-byte status
+[[ $(grep -v theorems "$work/out") == $'fake.len [refines]: stale\nfake.sum [refines]: proved\nfake.sum2 [refines]: proved\nfake.via [refines]: proved' ]] ||
+    fail "status after sync: $(cat "$work/out")"
+expect 0 --lang fake-byte check
+generations 2
+calls other "$len_called"
+sum_hash=s3 len_hash=n2 csimp_scan
+blocks_stale $'num: stale\nuser: stale'
+expect 0 --lang fake-byte sync
+calls user 'user.thrice calls fake:src#sum2'
+len_hash=n2 csimp_scan
+expect 0 --lang fake-byte sync
+calls user 'user.thrice calls fake:src#sum'
+expect 0 --lang fake-byte status
+
+printf '%s' "${proofs/fun _ => rfl/fun _ => sorry}" >lean/Proofs/Sums.lean
+blocks_stale $'num: stale\nother: stale\nuser: stale'
+expect 0 --lang fake-byte sync
+for name in num user other; do calls "$name" ''; done
+expect 1 --lang fake-byte status
+lacks out 'user: stale'
+expect 0 --lang fake-byte check
+generations 2
+line out 'fake.via [refines]: sorry'
+calls num "$called"
+printf '%s' "${proofs/fun _ => rfl/fun _ => rfl
+
+theorem FakeModel.len.unused : True := trivial}" | sed 's/^theorem FakeModel.len.proof.refines.*/&\n  sorry/; /^  intro xs/d; /^  | nil/d; /^  | cons/d' >lean/Proofs/Sums.lean
+expect 0 --lang fake-byte check
+line out 'fake.len [refines]: sorry'
+calls other ''
+calls num "$called"
+printf '%s' "$proofs" >lean/Proofs/Sums.lean
+expect 0 --lang fake-byte check --require proved
+calls other "$len_called"
+
+sed 's/"functions": \[.*\], "proof_inputs"/"functions": [], "functions_error": {"file": "src\/num.fake", "line": 1, "column": 1, "message": "no header"}, "proof_inputs"/' \
+    fake/scan.json >fake/ungenerated.json
+rm -rf gen .leanfran leanfran.manifest.json
+expect 1 --lang fake-byte status
+line out 'fake.sum [refines]: stale'
+expect 0 --lang fake-byte sync
+generations 2
+calls num "$called"
+test ! -e .leanfran/fake-byte/workspace/FakeModel || fail 'sync wrote the models'
+expect 0 --lang fake-byte status --require proved
+rm fake/ungenerated.json
+
+csimp_scan ", $late" ", $(spec_fn down d1)"
+csimp_translate ", $(model_module FakeShared.Model.Zero 'def FakeModel.zero : Nat := 0
+' ''), $(model_module FakeModel.Down 'import FakeShared.Embed.Late
+
+def FakeModel.down : Nat → Nat
+  | 0 => 0
+  | n + 1 => FakeModel.down n
+
+def FakeModel.down.obligation.refines : Prop := ∀ n, FakeModel.down n = late.down n
+' '"fake.down"')" ", $(csimp_fn down late.down)" '
+import FakeModel.Down'
+printf 'import FakeModel.Down
+
+theorem FakeModel.down.proof.refines : FakeModel.down.obligation.refines := by
+  intro n; induction n with
+  | zero => rfl
+  | succ n ih => simp [FakeModel.down, late.down, ih]
+' >lean/Proofs/Down.lean
+expect 0 --lang fake-byte check --require proved
+generations 2
+calls num "$called"
+calls late 'late.down calls fake:src#down
+late.pair calls fake:src#down
+late.down._leanfran_spec calls 0 functions
+late.pair._leanfran_spec calls 0 functions'
+expect 0 --lang fake-byte status --require proved
+cp leanfran.manifest.json "$work/csimp.manifest.json"
+expect 0 --lang fake-byte check --require proved
+generations 1
+cmp leanfran.manifest.json "$work/csimp.manifest.json" || fail 'a second check of a late block changed the manifest'
+len_hash=n3 csimp_scan ", $late" ", $(spec_fn down d1)"
+blocks_stale $'late: stale\nother: stale'
+csimp_scan ", $late" ", $(spec_fn down d1)"
+expect 0 --lang fake-byte status
+printf '\n-- edited\n' >>lean/Proofs/Sums.lean
+blocks_stale $'late: stale\nnum: stale\nother: stale\nuser: stale'
+expect 0 --lang fake-byte sync
+for name in num late; do calls "$name" ''; done
+expect 0 --lang fake-byte check --require proved
+calls num "$called"
+
 tool=sha256sum
 [[ $(uname) == Darwin ]] && tool=shasum
 nosha="$work/nosha"
@@ -976,4 +1229,4 @@ for command in sync check; do
 done
 rm lean-toolchain
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, replacements of proved functions, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"

@@ -43,16 +43,15 @@
               "line": 47
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«calc».«spec»",
-              "name": "addOne",
-              "namespace": "LeanTsCsimp.«calc»",
-              "path": "LeanTsCsimp/calc.lean",
-              "spec": "LeanTsEmbed.calc.spec.succ"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.calc.spec.succ",
+              "module": "LeanTsEmbed.calc.spec",
+              "extern": "ts:src/calc.ts#addOne(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/calc.ts:clamp",
@@ -93,16 +92,15 @@
               "line": 17
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n", "n"],
-              "module": "LeanTsEmbed.«calc».«spec»",
-              "name": "firstOr",
-              "namespace": "LeanTsCsimp.«calc»",
-              "path": "LeanTsCsimp/calc.lean",
-              "spec": "LeanTsEmbed.calc.spec.firstOr"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.calc.spec.firstOr",
+              "module": "LeanTsEmbed.calc.spec",
+              "extern": "ts:src/calc.ts#firstOr(n,n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/calc.ts:sumAbs",
@@ -140,16 +138,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«calc».«spec»",
-              "name": "sumTo",
-              "namespace": "LeanTsCsimp.«calc»",
-              "path": "LeanTsCsimp/calc.lean",
-              "spec": "LeanTsEmbed.calc.spec.sumTo"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.calc.spec.sumTo",
+              "module": "LeanTsEmbed.calc.spec",
+              "extern": "ts:src/calc.ts#sumTo(_)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/calc.ts:twice",
@@ -166,16 +163,15 @@
               "line": 43
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«calc».«spec»",
-              "name": "twice",
-              "namespace": "LeanTsCsimp.«calc»",
-              "path": "LeanTsCsimp/calc.lean",
-              "spec": "LeanTsEmbed.calc.spec.double"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.calc.spec.double",
+              "module": "LeanTsEmbed.calc.spec",
+              "extern": "ts:src/calc.ts#twice(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:area",
@@ -192,16 +188,15 @@
               "line": 9
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "area",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.area"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.area",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#area(_)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:code",
@@ -218,16 +213,15 @@
               "line": 5
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "code",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.code"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.code",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#code(_)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:countDown",
@@ -241,16 +235,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "countDown",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.countDown"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.countDown",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#countDown(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:describe",
@@ -266,16 +259,15 @@
               "line": 13
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "describe",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.describe"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.describe",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#describe(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:evens",
@@ -289,16 +281,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "evens",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.evens"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.evens",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#evens(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:firstPositive",
@@ -312,16 +303,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "firstPositive",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.firstPositive"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.firstPositive",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#firstPositive(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:label",
@@ -338,16 +328,15 @@
               "line": 25
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "label",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.label"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.label",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#label(n)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:manhattan",
@@ -361,16 +350,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "manhattan",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.manhattan"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.manhattan",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#manhattan(_)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:nonNeg",
@@ -398,16 +386,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n", "n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "safeDiv",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.safeDiv"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.safeDiv",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#safeDiv(n,n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:shift",
@@ -423,16 +410,15 @@
               "line": 17
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_", "_"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "shift",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.shift"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.shift",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#shift(_,_)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:sumSquares",
@@ -446,16 +432,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "sumSquares",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.sumSquares"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.sumSquares",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#sumSquares(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:swap",
@@ -471,16 +456,15 @@
               "line": 21
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "swap",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.swap"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.swap",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#swap(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/more.ts:tag",
@@ -494,16 +478,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_", "n"],
-              "module": "LeanTsEmbed.«more».«more»",
-              "name": "tag",
-              "namespace": "LeanTsCsimp.«more»",
-              "path": "LeanTsCsimp/more.lean",
-              "spec": "LeanTsEmbed.more.more.tag"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.more.more.tag",
+              "module": "LeanTsEmbed.more.more",
+              "extern": "ts:src/more.ts#tag(_,n)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/orders.ts:hasNote",
@@ -517,16 +500,15 @@
               "status": "missing"
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«orders».«orders»",
-              "name": "hasNote",
-              "namespace": "LeanTsCsimp.«orders»",
-              "path": "LeanTsCsimp/orders.lean",
-              "spec": "LeanTsEmbed.orders.orders.noted"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.orders.orders.noted",
+              "module": "LeanTsEmbed.orders.orders",
+              "extern": "ts:src/orders.ts#hasNote(n)"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/orders.ts:lineTotal",
@@ -543,16 +525,15 @@
               "line": 5
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«orders».«orders»",
-              "name": "lineTotal",
-              "namespace": "LeanTsCsimp.«orders»",
-              "path": "LeanTsCsimp/orders.lean",
-              "spec": "LeanTsEmbed.orders.orders.lineTotal"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.orders.orders.lineTotal",
+              "module": "LeanTsEmbed.orders.orders",
+              "extern": "ts:src/orders.ts#lineTotal(n)->n"
             }
-          }
+          ],
+          "data": {}
         },
         {
           "id": "src/orders.ts:quantity",

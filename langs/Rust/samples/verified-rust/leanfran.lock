@@ -45,16 +45,15 @@
               "line": 6
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "bits.max",
+              "module": "LeanRustGen.Embed.verified_rust.hcdda342bf128cef0.bits",
+              "extern": "rs:crate::bits::max_u32(_,_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::bits::max_u32(_,_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.verified_rust.hcdda342bf128cef0.bits",
-                "spec": "bits.max",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {
@@ -95,16 +94,15 @@
               "line": 86
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "bits.popcount",
+              "module": "LeanRustGen.Embed.verified_rust.hcdda342bf128cef0.bits",
+              "extern": "rs:crate::bits::popcount_fast(_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::bits::popcount_fast(_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.verified_rust.hcdda342bf128cef0.bits",
-                "spec": "bits.popcount",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {
@@ -146,7 +144,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": [],
             "items": [
               {

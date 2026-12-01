@@ -6,7 +6,6 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
       "blocks": [
         {
           "name": "word_count::count",

@@ -6,7 +6,6 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "8cbba4360dd14a12631e4b483f4d1db46440c0a32787911aaa4d10899e799445",
-      "support": "",
       "blocks": [
         {
           "name": "todo.model:todos",

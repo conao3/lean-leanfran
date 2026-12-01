@@ -58,7 +58,7 @@ private def moduleGenerate (generateArgs : Array String) (ctx : Context) (stage 
   let batch := stage / "batch.json"
   IO.FS.writeFile batch (Json.arr jobs).pretty
   let args := #["env", ctx.app.toString, "--lang", ctx.lang, "module", "generate", "--batch", batch.toString,
-    "--output", "json"] ++ generateArgs
+    "--output", "json", "--import", ctx.csimp] ++ generateArgs
   match ← (IO.Process.output {cmd := ctx.lake, args, cwd := some ctx.workspace}).toBaseIO with
   | .ok child => return .ok {
       stdout := child.stdout, stderr := child.stderr, exitCode := child.exitCode

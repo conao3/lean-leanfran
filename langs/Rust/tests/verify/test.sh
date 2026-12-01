@@ -324,6 +324,11 @@ for step in 10-ensures 13-refines; do
 done
 printf '\n-- edited\n' >>"$d/lean/Proofs/IsLeap.lean"
 run 1 "$d" status
-[[ $(cat "$work/out") == "step_10_ensures::saturating_double [ge]: stale
+[[ $(cat "$work/out") == "step_13_refines::spec::calendar: stale
+step_10_ensures::saturating_double [ge]: stale
 step_13_refines::is_leap [refines]: stale" ]] || fail "status after an edit of a proof: $(cat "$work/out")"
+run 0 "$d" sync
+if grep -rq LeanRustCsimp "$d/13-refines/.leanfran/rust/cache"; then fail "sync after an edit of a proof keeps a replaced spec"; fi
+run 0 "$d" check --require proved
+diff -r "$root/samples/steps/13-refines/.leanfran/rust/cache" "$d/13-refines/.leanfran/rust/cache" || fail "check after an edit of a proof"
 echo "verify-test: two crates in one root, with one workspace and one lockfile"

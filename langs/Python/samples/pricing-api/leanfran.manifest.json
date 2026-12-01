@@ -6,7 +6,6 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "8b9606258c4a5da1fbc5bd0bb783e9d97c1f325a6d0a3fe1bea3f6d99c926113",
-      "support": "",
       "blocks": [
         {
           "name": "pricing.api:pricing",

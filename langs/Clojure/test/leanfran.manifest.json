@@ -6,7 +6,6 @@
       "compiler": "2/4.35.0",
       "require": [],
       "inputs": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
-      "support": "",
       "blocks": [
         {
           "name": "leanfran.core-model-test/core-model",

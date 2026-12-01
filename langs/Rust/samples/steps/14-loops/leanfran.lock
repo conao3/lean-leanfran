@@ -33,16 +33,15 @@
               "line": 40
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "sums.sum_to",
+              "module": "LeanRustGen.Embed.step_14_loops.hb1a35a68f14e6962.sums",
+              "extern": "rs:crate::sum_to(_)"
+            }
+          ],
           "data": {
-            "csimp": [
-              {
-                "extern": "rs:crate::sum_to(_)",
-                "label": "refines",
-                "module": "LeanRustGen.Embed.step_14_loops.hb1a35a68f14e6962.sums",
-                "spec": "sums.sum_to",
-                "suffix": ""
-              }
-            ],
             "instances": [],
             "items": [
               {

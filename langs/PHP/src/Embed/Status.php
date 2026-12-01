@@ -60,7 +60,6 @@ final class Status
             $manifest !== null
             && $entry !== null
             && $manifest->compiler === Lean::GENERATOR_VERSION . '/' . Lean::LEAN_VERSION
-            && $manifest->support === ''
             && $entry['hash'] === $project->digest($block)
             && array_all($entry['files'], static fn(string $file): bool => is_file("$project->root/$file"))
         );

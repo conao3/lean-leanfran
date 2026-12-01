@@ -33,16 +33,15 @@
               "line": 12
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«calendar».«calendar»",
-              "name": "isLeap",
-              "namespace": "LeanTsCsimp.«calendar»",
-              "path": "LeanTsCsimp/calendar.lean",
-              "spec": "LeanTsEmbed.calendar.calendar.leap"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.calendar.calendar.leap",
+              "module": "LeanTsEmbed.calendar.calendar",
+              "extern": "ts:src/calendar.ts#isLeap(n)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }

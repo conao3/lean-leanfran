@@ -6,7 +6,6 @@
       "compiler": "11/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "8f8cf623cd3a043feebefec3e75ed1b0a688f8a5d93c0ac7e01644f33a284810",
       "blocks": [
         {
           "name": "src/sort.ts:spec",
@@ -18,6 +17,7 @@
           "name": "src/sum.ts:sums",
           "source": "src/sum.ts",
           "hash": "876837b38ba384eeb583007cd46c727bcdc23227d048b6f89623cbc29709d27f",
+          "support": "d35d3e9bf3cc7b18b93e25232ee0827557fdf291ae89956a2e293305a9cc99b5",
           "files": ["src/_lean/sum.ts", "src/_lean/sum__sums.block.ts", "src/_lean/sum__sums.ts"]
         }
       ],

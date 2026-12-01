@@ -240,7 +240,7 @@ function l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_
             const x_8: number = x_16
             L.lean_inc(x_4)
             const x_9: Obj = L.lean_int_of_nat(x_4)
-            const x_10: number = l_LeanTsCsimp_calendar_isLeap(x_9)
+            const x_10: number = l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(x_9)
             L.lean_dec(x_9)
             switch (x_10) {
               case 0: {
@@ -289,7 +289,7 @@ function l_List_filterTR_loop__at__List_filterTR_loop__at__LeanTsEmbed_calendar_
             const x_8: number = x_16
             L.lean_inc(x_4)
             const x_9: Obj = L.lean_int_of_nat(x_4)
-            const x_10: number = l_LeanTsCsimp_calendar_isLeap(x_9)
+            const x_10: number = l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(x_9)
             L.lean_dec(x_9)
             switch (x_10) {
               case 0: {
@@ -357,7 +357,7 @@ function l_List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_
           const x_8: number = x_16
           L.lean_inc(x_4)
           const x_9: Obj = L.lean_int_of_nat(x_4)
-          const x_10: number = l_LeanTsCsimp_calendar_isLeap(x_9)
+          const x_10: number = l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(x_9)
           L.lean_dec(x_9)
           switch (x_10) {
             case 0: {
@@ -394,7 +394,7 @@ function l_List_filterTR_loop__at__LeanTsEmbed_calendar_calendar_leapYears_spec_
           const x_8: number = x_16
           L.lean_inc(x_4)
           const x_9: Obj = L.lean_int_of_nat(x_4)
-          const x_10: number = l_LeanTsCsimp_calendar_isLeap(x_9)
+          const x_10: number = l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(x_9)
           L.lean_dec(x_9)
           switch (x_10) {
             case 0: {
@@ -735,13 +735,15 @@ const $d1: L.TypeDesc<boolean> = L.boolDesc
 const $d2: L.TypeDesc<bigint> = L.natDesc
 const $d3: L.TypeDesc<bigint[]> = L.listDesc(L.natDesc)
 
-function l_LeanTsCsimp_calendar_isLeap(a0: Obj): number {
-  return L.lean_unbox(L.toLean($d1, $s0.isLeap(L.tsNumbers(L.toTs($d0, a0))), "isLeap"))
+function l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(a0: Obj): number {
+  const v0 = L.tsNumbers(L.toTs($d0, a0))
+  if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(a0)
+  return L.lean_unbox(L.toLean($d1, $s0.isLeap(v0), "isLeap"))
 }
 
 /** Lean `LeanTsEmbed.calendar.calendar.leap : Int → Bool`. */
 export function leap(y: bigint | number): boolean {
-  return L.toTs($d1, l_LeanTsCsimp_calendar_isLeap(L.toLean($d0, y, "y")))
+  return L.toTs($d1, l_LeanTsCsimp_LeanTsEmbed_calendar_calendar_leap(L.toLean($d0, y, "y")))
 }
 L.leanName(leap, "LeanTsEmbed.calendar.calendar.leap")
 L.leanSpec(leap, (y: bigint | number): boolean => L.toTs($d1, l_LeanTsEmbed_calendar_calendar_leap__leanfran_spec(L.toLean($d0, y, "y"))))

@@ -24,7 +24,11 @@ case $command in
             cat "$fake/scan.err" >&2
             exit "$(cat "$fake/scan.exit")"
         fi
-        cat "$fake/scan.json"
+        if [[ -f $fake/ungenerated.json && ! -d gen ]]; then
+            cat "$fake/ungenerated.json"
+        else
+            cat "$fake/scan.json"
+        fi
         ;;
     translate)
         cat >"${LEANFRAN_FAKE_INPUT:-/dev/null}"

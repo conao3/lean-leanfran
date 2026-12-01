@@ -117,23 +117,31 @@ def located (text : String) : Bool := (Diagnostics.failure 254 text).message.isE
 def rust : LockFunction := {
   id := "app::bits::max_u32", source := "src/bits.rs", hash := "f", model := "LeanRustGen.max_u32"
   obligations := #[{label := "refines", status := .proved, axioms := #["propext"], file := "lean/Proofs/Bits.lean", line := 14}]
+  csimp := #[{label := "refines", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}]
   data := toJson ({
     instances := #["u32"], items := #[{rust := "app::bits::max_u32", hash := "i"}]
-    specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]
-    csimp := #[{label := "refines", suffix := "", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}]}
-    : Rust.Data)}
+    specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]} : Rust.Data)}
 
-#guard rust.data.compress == "{\"csimp\":[{\"extern\":\"rs:crate::bits::max_u32(_)\",\"label\":\"refines\",\"module\":\"Bits\"," ++
-  "\"spec\":\"Bits.max\",\"suffix\":\"\"}],\"instances\":[\"u32\"],\"items\":[{\"hash\":\"i\",\"rust\":\"app::bits::max_u32\"}]," ++
+#guard rust.data.compress == "{\"instances\":[\"u32\"],\"items\":[{\"hash\":\"i\",\"rust\":\"app::bits::max_u32\"}]," ++
   "\"specs\":[{\"hash\":\"s\",\"label\":\"refines\",\"spec\":\"Bits.max\",\"spec_block\":\"app::spec::bits\",\"spec_hash\":\"sha256:b\"}]}"
 #guard (fromJson? (α := Rust.Data) rust.data).toOption == some {
   instances := #["u32"], items := #[{rust := "app::bits::max_u32", hash := "i"}]
-  specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]
-  csimp := #[{label := "refines", suffix := "", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}]}
+  specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]}
 
 def rustSection : LockSection := {inputs := {compiler := "6/4.35.0", host := "aeneas charon"}, functions := #[rust]}
 
 #guard (Verify.sectionDoc rustSection.doc.toJson).render == rustSection.doc.render
+#guard (rust.doc.render.splitOn "
+  \"csimp\": [
+    {
+      \"label\": \"refines\",
+      \"spec\": \"Bits.max\",
+      \"module\": \"Bits\",
+      \"extern\": \"rs:crate::bits::max_u32(_)\"
+    }
+  ],
+  \"data\": {").length == 2
+#guard (fromJson? (α := LockFunction) (toJson rust)).toOption.map (·.csimp) == some rust.csimp
 #guard (Verify.sectionDoc (Json.mkObj [("later", 1), ("inputs", 2)])).toJson == Json.mkObj [("inputs", 2), ("later", 1)]
 #guard (Verify.sectionDoc ((toJson rustSection).setObjVal! "later" 1)).toJson == (toJson rustSection).setObjVal! "later" 1
 #guard (Verify.sectionDoc ((Json.parse ((toJson rustSection).compress.replace "\"proved\"" "\"later\"")).toOption.getD .null)).toJson.compress ==

@@ -21,17 +21,6 @@ def Row.ofTheorem (t : LockTheorem) : Row := {block := t.block, name? := t.name,
 def unmet (require : Bool) (rows : Array Row) : Bool :=
   rows.any fun row => require || row.status.unmet || row.status == .stale
 
-private def closure (scan : Scan) (block : Block) : Array Block := Id.run do
-  let mut pending := #[block.name]
-  let mut found : Array Block := #[]
-  while let some name := pending.back? do
-    pending := pending.pop
-    if found.any (·.name == name) then continue
-    let some b := scan.blocks.find? (·.name == name) | continue
-    found := found.push b
-    pending := pending ++ b.uses
-  return found.qsort (·.name < ·.name)
-
 def blocks (backend : Backend) (root : FilePath) (scan : Scan) : IO (Except Failure (Array LockBlock)) := do
   if scan.blocks.isEmpty then return .ok #[]
   let late := scan.late
@@ -42,10 +31,10 @@ def blocks (backend : Backend) (root : FilePath) (scan : Scan) : IO (Except Fail
     match ← Verify.proofSources root with
     | .ok sources => proofs := sources.map fun (_, path, text) => (path, text)
     | .error failure => return .error failure
-  let library ← Sync.filesHash backend.supportFiles
+  let library ← filesHash backend.supportFiles
   let mut result := #[]
   for block in scan.blocks.qsort (·.name < ·.name) do
-    let used := (closure scan block).map fun b => (b.name, recorded.getD b.name "")
+    let used := (scan.closure block).map fun b => (b.name, recorded.getD b.name "")
     let ownProofs := if late.any (·.name == block.name) then proofs else #[]
     let hash ← sha256 (Json.compress (toJson
       ((backend.compiler, library, scan.theoremInputs), toJson scan.require, used, ownProofs)))

@@ -34,7 +34,6 @@
             }
           ],
           "data": {
-            "csimp": [],
             "instances": ["u32", "i64"],
             "items": [
               {

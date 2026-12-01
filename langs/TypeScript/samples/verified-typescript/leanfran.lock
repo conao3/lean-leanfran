@@ -69,16 +69,15 @@
               "line": 24
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«sum».«sums»",
-              "name": "sumTo",
-              "namespace": "LeanTsCsimp.«sum»",
-              "path": "LeanTsCsimp/sum.lean",
-              "spec": "LeanTsEmbed.sum.sums.sumTo"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.sum.sums.sumTo",
+              "module": "LeanTsEmbed.sum.sums",
+              "extern": "ts:src/sum.ts#sumTo(_)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }

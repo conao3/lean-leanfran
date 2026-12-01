@@ -110,7 +110,7 @@ private def packagesLine (ctx : Context) : String :=
   | some dir => s!"packagesDir = {tomlValue (.str dir.toString)}\n"
   | none => ""
 
-def write (backend : Backend) (ctx : Context) (scan : Scan) (supportModules : Array WorkspaceFile)
+def write (backend : Backend) (ctx : Context) (scan : Scan) (csimp : Array WorkspaceFile)
     (later : Array Block := #[]) : IO Unit := do
   let ws := ctx.workspace
   IO.FS.createDirAll ws
@@ -120,17 +120,17 @@ def write (backend : Backend) (ctx : Context) (scan : Scan) (supportModules : Ar
   for block in scan.blocks do
     discard <| writeChanged (ws / block.path) (block.prelude ++ block.text ++ block.postlude)
     written := written.insert block.path
-  for file in scan.workspace ++ backend.supportFiles ++ supportModules do
+  for file in scan.workspace ++ backend.supportFiles ++ csimp do
     discard <| writeChanged (ws / file.path) file.text
     written := written.insert file.path
-  for dir in backend.ownedDirs do
+  for dir in backend.ownedDirs.push backend.csimp do
     IO.FS.createDirAll (ws / dir)
     for path in ← (ws / dir).walkDir do
       unless path.extension == some "lean" do continue
       let some relative := relativeTo ws path | continue
       unless written.contains relative do
         IO.FS.removeFile path
-        unless later.any (·.path == relative) do removeArtifacts ctx relative
+        unless later.any (fun b => b.path == relative || s!"{backend.csimp}/{b.path}" == relative) do removeArtifacts ctx relative
 
 def modelPath (backend : Backend) (path : String) : String :=
   if backend.verificationDir.toString == "." then path else (relativeTo backend.verificationDir path).getD path

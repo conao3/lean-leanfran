@@ -81,16 +81,15 @@
               "line": 13
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«stock».«spec»",
-              "name": "total",
-              "namespace": "LeanTsCsimp.«stock»",
-              "path": "LeanTsCsimp/stock.lean",
-              "spec": "LeanTsEmbed.stock.spec.total"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.stock.spec.total",
+              "module": "LeanTsEmbed.stock.spec",
+              "extern": "ts:src/stock.ts#total(_)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }
