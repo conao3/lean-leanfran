@@ -21,11 +21,13 @@ type NamedType struct {
 	Path, Name, Lean string
 	Module           string
 	Fields           map[string]string
-	Cases            map[string]string
-	Constructors     map[string]string
-	ZeroCase         string
-	Invariants       bool
-	Plain            bool
+	// Types has the Lean type of each field, empty for a type that models cannot read.
+	Types        map[string]string
+	Cases        map[string]string
+	Constructors map[string]string
+	ZeroCase     string
+	Invariants   bool
+	Plain        bool
 }
 
 type Function struct {

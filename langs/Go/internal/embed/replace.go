@@ -17,23 +17,40 @@ import (
 func (p *project) replacesSpec(m *verify.Function) bool {
 	name := m.Decl.Name.Name
 	return m.Err == nil && m.Needs == "" && m.Refines() != "" && p.blocks[m.Spec] != nil &&
-		name != "_" && name != "init" && (name != "main" || p.packages[m.Package].name != "main") && p.everyTarget(m)
+		name != "_" && name != "init" && (name != "main" || p.packages[m.Package].name != "main") && p.everyBuild(m)
 }
 
 func hostID(m *verify.Function) string {
 	return m.Package + "#" + m.Decl.Name.Name
 }
 
-// everyTarget reports whether the file of the function is a part of every build of its package.
-func (p *project) everyTarget(m *verify.Function) bool {
-	path := m.Files.PositionFor(m.Decl.Pos(), false).Filename
+// everyBuild reports whether the function and the declarations that it names are a part of every build.
+func (p *project) everyBuild(m *verify.Function) bool {
+	if p.names == nil {
+		p.names = newScopes(p)
+	}
+	d, err := p.names.dependencies(m)
+	if err != nil || !p.everyTarget(m.Package, m.Decl.Pos()) {
+		return false
+	}
+	for node, pkg := range d.nodes {
+		if !p.everyTarget(pkg, node.Pos()) {
+			return false
+		}
+	}
+	return true
+}
+
+// everyTarget reports whether the file of a declaration is a part of every build of its package.
+func (p *project) everyTarget(pkg string, pos token.Pos) bool {
+	path := p.packages[pkg].fset.PositionFor(pos, false).Filename
 	ctx := build.Default
 	ctx.GOOS, ctx.GOARCH, ctx.BuildTags = "leanfran", "leanfran", nil
 	if match, err := ctx.MatchFile(filepath.Dir(path), filepath.Base(path)); err != nil || !match {
 		return false
 	}
-	for _, file := range p.packages[m.Package].files {
-		if m.Decl.Pos() < file.FileStart || m.Decl.Pos() >= file.FileEnd {
+	for _, file := range p.packages[pkg].files {
+		if pos < file.FileStart || pos >= file.FileEnd {
 			continue
 		}
 		for _, spec := range file.Imports {

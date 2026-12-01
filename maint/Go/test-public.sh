@@ -138,8 +138,8 @@ import sys
 from pathlib import Path
 
 directory = Path(sys.argv[1])
-go = json.loads((directory / "go-schema.json").read_text())
-ts = json.loads((directory / "typescript-schema.json").read_text())
+go = json.loads((directory / "go-schema.json").read_text(), parse_int=float)
+ts = json.loads((directory / "typescript-schema.json").read_text(), parse_int=float)
 if go != ts:
     left = json.dumps(ts, sort_keys=True, indent=2).splitlines()
     right = json.dumps(go, sort_keys=True, indent=2).splitlines()

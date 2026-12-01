@@ -2,22 +2,20 @@ import Init
 
 namespace Go
 
+/-- What a Go function does instead of returning its values. Go leaves open which of several panics and endless calls in
+    one expression comes first, so `failed` stands for all of them. -/
 inductive Exc where
-  | divideByZero
-  | indexOutOfRange
-  | negativeShift
-  | panic
+  | failed
   | error (message : String)
-  | diverged
   deriving DecidableEq, Repr, Inhabited
 
 abbrev M := Except Exc
 
 def div [OfNat α 0] [BEq α] [Div α] (a b : α) : M α :=
-  if b == 0 then .error .divideByZero else .ok (a / b)
+  if b == 0 then .error .failed else .ok (a / b)
 
 def mod [OfNat α 0] [BEq α] [Mod α] (a b : α) : M α :=
-  if b == 0 then .error .divideByZero else .ok (a % b)
+  if b == 0 then .error .failed else .ok (a % b)
 
 def shl [OfNat α 0] [HShiftLeft α α α] (width : Nat) (ofNat : Nat → α) (a : α)
     (b : Nat) : α :=
@@ -28,16 +26,16 @@ def shr [OfNat α 0] [HShiftRight α α α] (width : Nat) (ofNat : Nat → α) (
   if b < width then a >>> ofNat b else 0
 
 def shift (f : α → Nat → α) (a : α) (b : Int) : M α :=
-  if b < 0 then .error .negativeShift else .ok (f a b.toNat)
+  if b < 0 then .error .failed else .ok (f a b.toNat)
 
 def index (a : Array α) (i : Int) : M α :=
-  if i < 0 then .error .indexOutOfRange
+  if i < 0 then .error .failed
   else match a[i.toNat]? with
     | some v => .ok v
-    | none => .error .indexOutOfRange
+    | none => .error .failed
 
 def setIndex (a : Array α) (i : Int) (v : α) : M (Array α) :=
-  if i < 0 || i.toNat ≥ a.size then .error .indexOutOfRange else .ok (a.set! i.toNat v)
+  if i < 0 || i.toNat ≥ a.size then .error .failed else .ok (a.set! i.toNat v)
 
 def strLen (s : String) : Int64 := Int64.ofNat s.utf8ByteSize
 
@@ -54,7 +52,7 @@ def repeatStep (step : Unit → σ → M (ForInStep σ)) (state : σ) : Option (
 partial_fixpoint
 
 instance : ForIn M Loop Unit where
-  forIn _ state step := (repeatStep step state).getD (.error .diverged)
+  forIn _ state step := (repeatStep step state).getD (.error .failed)
 
 def andThen (a : Bool) (b : Unit → M Bool) : M Bool :=
   if a then b () else pure false

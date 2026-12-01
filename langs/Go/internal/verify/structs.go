@@ -8,6 +8,28 @@ import (
 	"strings"
 )
 
+var fieldReads = map[string]string{
+	"Char":  "(_root_.UInt32.toInt32 (_root_.Char.val (%s)))",
+	"Fin":   "(_root_.UInt64.ofNat (_root_.Fin.val (%s)))",
+	"ISize": "(_root_.ISize.toInt64 (%s))",
+	"USize": "(_root_.USize.toUInt64 (%s))",
+}
+
+func (t *translation) field(node ast.Node, lean, value string, typ types.Type) string {
+	name, alias := strings.CutPrefix(lean, "=")
+	read := fieldReads[name]
+	if read == "" && (name == "" || modelType(name) != t.leanType(node, typ)) {
+		t.reject(node, "field of another Lean type than %v", typ)
+	}
+	if alias {
+		value = "(@_root_.id " + modelType(name) + " (" + value + "))"
+	}
+	if read != "" {
+		return fmt.Sprintf(read, value)
+	}
+	return value
+}
+
 func (t *translation) structure(node ast.Node, typ types.Type, init map[int]string) string {
 	desc, ok := t.namedType(typ)
 	shape, structure := typ.Underlying().(*types.Struct)
@@ -20,6 +42,9 @@ func (t *translation) structure(node ast.Node, typ types.Type, init map[int]stri
 		name, ok := desc.Fields[field.Name()]
 		if !ok {
 			t.reject(node, "missing Lean field for %s.%s", typ, field.Name())
+		}
+		if modelType(strings.TrimPrefix(desc.Types[field.Name()], "=")) != t.leanType(node, field.Type()) {
+			t.reject(node, "construction of %v with the field %s of another Lean type than %v", typ, field.Name(), field.Type())
 		}
 		value, exists := init[i]
 		if !exists {
@@ -58,10 +83,10 @@ func (t *translation) structLiteral(x *ast.CompositeLit, typ types.Type, shape *
 func (t *translation) equal(node ast.Node, a, b string, typ types.Type) string {
 	desc, named := t.namedType(typ)
 	if named && desc.Cases != nil {
-		return "(" + enumString(desc, a) + " == " + enumString(desc, b) + ")"
+		return operate("BEq.beq", root+"String", enumString(desc, a), enumString(desc, b))
 	}
 	if base := basic(typ); base != nil && basicTypes[base.Kind()] != "" {
-		return "(" + a + " == " + b + ")"
+		return operate("BEq.beq", t.leanType(node, typ), a, b)
 	}
 	shape, ok := typ.Underlying().(*types.Struct)
 	if !ok || !named {
@@ -72,12 +97,18 @@ func (t *translation) equal(node ast.Node, a, b string, typ types.Type) string {
 	for i := range shape.NumFields() {
 		field := shape.Field(i)
 		key := "." + leanName(desc.Fields[field.Name()])
-		parts[i] = t.equal(node, x+key, y+key, field.Type())
+		lean, typ := desc.Types[field.Name()], field.Type()
+		parts[i] = t.equal(node, t.field(node, lean, x+key, typ), t.field(node, lean, y+key, typ), typ)
 	}
-	if len(parts) == 0 {
-		parts = []string{"true"}
+	conjunction := "_root_.Bool.true"
+	for i, part := range parts {
+		if i == 0 {
+			conjunction = part
+		} else {
+			conjunction = apply("_root_.Bool.and", conjunction, part)
+		}
 	}
-	return "(let " + x + " := " + a + "; let " + y + " := " + b + "; " + strings.Join(parts, " && ") + ")"
+	return "(let " + x + " := " + a + "; let " + y + " := " + b + "; " + conjunction + ")"
 }
 
 func enumString(desc NamedType, val string) string {
@@ -89,7 +120,7 @@ func enumString(desc NamedType, val string) string {
 	var match strings.Builder
 	fmt.Fprintf(&match, "(match %s with", val)
 	for _, value := range values {
-		fmt.Fprintf(&match, " | %s.%s => %s", leanName(desc.Lean), leanName(desc.Cases[value]), leanString(value))
+		fmt.Fprintf(&match, " | %s%s.%s => %s", root, leanName(desc.Lean), leanName(desc.Cases[value]), leanString(value))
 	}
 	match.WriteByte(')')
 	return match.String()

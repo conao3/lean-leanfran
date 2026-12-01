@@ -131,12 +131,13 @@ func (m Model) search(fn reflect.Value, runs int, seed uint64) string {
 	accepted, rejected := 0, int64(0)
 	signature := fn.Type()
 	for trial := 0; accepted < runs; trial++ {
+		values := sampler{rng: rng, trial: trial, used: make(map[reflect.Type][]reflect.Value)}
 		if rejected > 100*int64(runs) {
 			return fmt.Sprintf("%s: only %d of %d inputs satisfied requires (seed %d)", m.Name, accepted, runs, seed)
 		}
 		input := make([]reflect.Value, signature.NumIn())
 		for i := range input {
-			v, err := sample(signature.In(i), rng, trial, 0)
+			v, err := values.sample(signature.In(i), 0)
 			if err != nil {
 				return fmt.Sprintf("%s: argument %d: %v", m.Name, i+1, err)
 			}
@@ -447,7 +448,38 @@ func equal(a, b reflect.Value) bool {
 	}
 }
 
-func sample(typ reflect.Type, rng *rand.Rand, trial, depth int) (reflect.Value, error) {
+type sampler struct {
+	rng   *rand.Rand
+	trial int
+	used  map[reflect.Type][]reflect.Value
+}
+
+const firstTrials = 6
+
+func (s *sampler) sample(typ reflect.Type, depth int) (reflect.Value, error) {
+	if s.trial < firstTrials {
+		return s.fresh(typ, depth)
+	}
+	if used := s.used[typ]; len(used) > 0 && s.rng.IntN(6) == 0 {
+		return clone(used[s.rng.IntN(len(used))]), nil
+	}
+	v, err := s.fresh(typ, depth)
+	s.used[typ] = append(s.used[typ], v)
+	return v, err
+}
+
+func edge[T any](s *sampler, edges []T, other func() T) T {
+	if s.trial < firstTrials {
+		return edges[s.trial]
+	}
+	if s.rng.IntN(4) == 0 {
+		return edges[s.rng.IntN(len(edges))]
+	}
+	return other()
+}
+
+func (s *sampler) fresh(typ reflect.Type, depth int) (reflect.Value, error) {
+	rng, trial := s.rng, s.trial
 	val := reflect.New(typ).Elem()
 	if named, ok := val.Interface().(interface{ LeanfranDesc() *schema.Desc }); ok {
 		if cases := named.LeanfranDesc().Cases; len(cases) > 0 {
@@ -465,65 +497,74 @@ func sample(typ reflect.Type, rng *rand.Rand, trial, depth int) (reflect.Value, 
 	switch typ.Kind() {
 	case reflect.Bool:
 		val.SetBool(trial%2 != 0)
-		if trial >= 6 {
+		if trial >= firstTrials {
 			val.SetBool(rng.Uint64()%2 != 0)
 		}
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		limit := int64(1) << (typ.Bits() - 1)
-		edges := [...]int64{0, 1, -1, -limit, limit - 1, 2}
-		n := rng.Int64N(33) - 16
-		if trial < len(edges) {
-			n = edges[trial]
-		} else if trial%2 == 0 {
-			shift := 64 - typ.Bits()
-			n = int64(rng.Uint64()<<shift) >> shift
+		edges := []int64{0, 1, -1, -limit, limit - 1, 2, -limit + 1, limit - 2}
+		for bits := 8; bits < typ.Bits(); bits *= 2 {
+			small := int64(1) << (bits - 1)
+			edges = append(edges, small-1, small, -small, -small-1, 2*small-1, 2*small)
 		}
-		val.SetInt(n)
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		limit := uint64(1) << typ.Bits()
-		edges := [...]uint64{0, 1, limit - 1, limit - 2, 2, 3}
-		n := rng.Uint64N(33)
-		if trial < len(edges) {
-			n = edges[trial]
-		} else if trial%2 == 0 {
-			n = rng.Uint64() & (limit - 1)
+		if typ.Bits() == 64 {
+			edges = append(edges, 1<<53-1, 1<<53, 1<<53+1, -1<<53-1)
 		}
-		val.SetUint(n)
-	case reflect.Float64:
-		edges := [...]float64{0, math.Copysign(0, -1), 1, -1, math.SmallestNonzeroFloat64, math.MaxFloat64}
-		f := rng.Float64()*32 - 16
-		if trial < len(edges) {
-			f = edges[trial]
-		} else if trial%2 == 0 {
-			f = math.Float64frombits(rng.Uint64())
-			if math.IsNaN(f) || math.IsInf(f, 0) {
-				f = 0
+		val.SetInt(edge(s, edges, func() int64 {
+			if trial%2 == 0 {
+				shift := 64 - typ.Bits()
+				return int64(rng.Uint64()<<shift) >> shift
 			}
+			return rng.Int64N(33) - 16
+		}))
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		half := uint64(1) << (typ.Bits() - 1)
+		most := half - 1 + half
+		edges := []uint64{0, 1, most, most - 1, 2, 3, half, half - 1, uint64(typ.Bits()), uint64(typ.Bits()) - 1}
+		for bits := 8; bits < typ.Bits(); bits *= 2 {
+			edges = append(edges, 1<<bits-1, 1<<bits)
 		}
-		val.SetFloat(f)
+		if typ.Bits() == 64 {
+			edges = append(edges, 1<<53-1, 1<<53, 1<<53+1)
+		}
+		val.SetUint(edge(s, edges, func() uint64 {
+			if trial%2 == 0 {
+				return rng.Uint64() & most
+			}
+			return rng.Uint64N(33)
+		}))
+	case reflect.Float64:
+		edges := []float64{
+			0, math.Copysign(0, -1), 1, -1, math.SmallestNonzeroFloat64, math.MaxFloat64, math.NaN(), math.Inf(1), math.Inf(-1),
+			-math.SmallestNonzeroFloat64, -math.MaxFloat64, 0x1p-1022, 0.1, 0.5, 1 << 53, 1<<53 + 2, 1<<53 - 1, 1 << 63,
+		}
+		val.SetFloat(edge(s, edges, func() float64 {
+			if trial%2 == 0 {
+				return math.Float64frombits(rng.Uint64())
+			}
+			return rng.Float64()*32 - 16
+		}))
 	case reflect.String:
-		edges := [...]string{"", "a", "é", "\x00", "界", "🙂"}
-		if trial < len(edges) {
-			val.SetString(edges[trial])
-		} else {
+		edges := []string{"", "a", "é", "\x00", "界", "🙂"}
+		val.SetString(edge(s, edges, func() string {
 			chars := []rune("abcABC012é界🙂\x00")
 			out := make([]rune, rng.IntN(9))
 			for i := range out {
 				out[i] = chars[rng.IntN(len(chars))]
 			}
-			val.SetString(string(out))
-		}
+			return string(out)
+		}))
 	case reflect.Slice:
 		if depth >= 4 || trial == 0 {
 			return val, nil
 		}
 		length := 1
-		if trial >= 6 {
+		if trial >= firstTrials {
 			length = rng.IntN(9)
 		}
 		val.Set(reflect.MakeSlice(typ, length, length))
 		for i := range length {
-			v, err := sample(typ.Elem(), rng, trial, depth+1)
+			v, err := s.sample(typ.Elem(), depth+1)
 			if err != nil {
 				return reflect.Value{}, err
 			}
@@ -534,7 +575,7 @@ func sample(typ reflect.Type, rng *rand.Rand, trial, depth int) (reflect.Value, 
 			if !val.Field(i).CanSet() {
 				return reflect.Value{}, fmt.Errorf("inaccessible field %s.%s", typ, typ.Field(i).Name)
 			}
-			v, err := sample(typ.Field(i).Type, rng, trial, depth+1)
+			v, err := s.sample(typ.Field(i).Type, depth+1)
 			if err != nil {
 				return reflect.Value{}, err
 			}

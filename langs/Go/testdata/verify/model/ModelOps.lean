@@ -4,10 +4,8 @@ namespace ModelOps
 
 private def checked (result : Go.M α) : Except String α :=
   result.mapError fun
-    | .divideByZero => "divideByZero"
-    | .indexOutOfRange => "indexOutOfRange"
-    | .negativeShift => "negativeShift"
-    | _ => "unexpected"
+    | .failed => "failed"
+    | .error _ => "unexpected"
 
 def signed (a b : Int64) : Except String (Int64 × Int64) := checked do
   let q ← Go.div a b

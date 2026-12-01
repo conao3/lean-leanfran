@@ -66,6 +66,8 @@ structure FieldInfo where
   omitNone : Bool := false
   flat : Bool := false
   bounds : Array (String × Int) := #[]
+  /-- The Lean type that `//leanfran:model` functions read, empty for a type that they cannot read. -/
+  lean : String := ""
   deriving Inhabited
 
 structure InvInfo where
@@ -196,6 +198,19 @@ def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
   if let some n ← (evalNat e).run then return some (Int.ofNat n)
   return none
 
+def fixedLiteral (t : Lean.Expr) (c : Int) : MetaM (Option Int) := do
+  match (← whnfR t).getAppFnArgs with
+  | (``UInt8, _) => return some (c.emod (2 ^ 8))
+  | (``UInt16, _) => return some (c.emod (2 ^ 16))
+  | (``UInt32, _) => return some (c.emod (2 ^ 32))
+  | (``UInt64, _) | (``USize, _) => return some (c.emod (2 ^ 64))
+  | (``Int8, _) => return some (c.bmod (2 ^ 8))
+  | (``Int16, _) => return some (c.bmod (2 ^ 16))
+  | (``Int32, _) => return some (c.bmod (2 ^ 32))
+  | (``Int64, _) | (``ISize, _) => return some (c.bmod (2 ^ 64))
+  | (``Fin, #[n]) => return (← (evalNat n).run).map fun n => c.emod n
+  | _ => return some c
+
 def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := do
   let p := p.consumeMData
   let (op, a, b) ← match p.getAppFnArgs with
@@ -228,6 +243,7 @@ def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := 
       | "gt" => (s!"min{k}", c + 1)
       | _ => (s!"min{k}", c)
   unless isNumericView target do return none
+  let some c ← if target == v then fixedLiteral (← inferType v) c else pure (some c) | return none
   return some <| match op with
     | "lt" => ("exclusiveMaximum", c)
     | "le" => ("maximum", c)
@@ -252,6 +268,31 @@ def ppProp (strip : Name) (e : Lean.Expr) : MetaM String := do
   let f ← withTheReader Core.Context (fun c => { c with currNamespace := strip, openDecls := [] }) <|
     withOptions (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr e)
   return toString f
+
+def modelTypes : List Name :=
+  [``Bool, ``String, ``Float, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``Int8, ``Int16, ``Int32, ``Int64,
+   ``Char, ``USize, ``ISize]
+
+partial def modelTypeBy (unfold : Lean.Expr → MetaM Lean.Expr) (t : Lean.Expr) : MetaM String := do
+  let t := (← unfold (← instantiateMVars t)).consumeMData
+  match t.getAppFnArgs with
+  | (``Array, #[a]) =>
+    let item ← modelTypeBy unfold a
+    return if item.isEmpty then "" else s!"Array {item}"
+  | (``Fin, #[_]) => return "Fin"
+  | (c, #[]) =>
+    if modelTypes.contains c then return c.toString
+    let some (.inductInfo _) := (← getEnv).find? c | return ""
+    return c.toString
+  | _ => return ""
+
+/-- The type of a field as the model of a Go function writes it, after `=` for a definition that unfolds to it and has
+    its own instances. -/
+def modelType (t : Lean.Expr) : MetaM String := do
+  let direct ← modelTypeBy whnfR t
+  if !direct.isEmpty then return direct
+  let unfolded ← modelTypeBy whnf t
+  return if unfolded.isEmpty then "" else "=" ++ unfolded
 
 def unsupportedTypes : List Name :=
   [``FloatArray, ``Thunk, ``Task, ``IO.Ref, ``Decidable, ``String.Pos.Raw, ``Substring,
@@ -412,7 +453,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let property := if model.isSome then raw else property
         let flat := isStruct && (isSubobjectField? env c names[i]!).isSome
         let (slot, pos) := slotOf (layout.fieldInfo[i]?.getD .erased)
-        fields := fields.push { key, property, slot, pos, desc := d, omitNone := optKey, flat }
+        fields := fields.push { key, property, slot, pos, desc := d, omitNone := optKey, flat, lean := ← modelType ty }
         valueFvars := valueFvars.push f
         origIdx := origIdx.push i
       let info := layout.ctorInfo
