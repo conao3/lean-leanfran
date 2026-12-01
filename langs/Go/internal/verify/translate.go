@@ -72,7 +72,7 @@ func Definitions(models []*Function) []*Definition {
 				}
 				result := compile(callee)
 				if result.Err != nil {
-					panic(unsupported{m.problem(pos, "call to unextracted model %s", fn.FullName())})
+					panic(unsupported{m.problem(pos, "calls %s, which is unextracted", fn.FullName())})
 				}
 				return result
 			}
@@ -96,7 +96,7 @@ func (t *translation) translate() (err error) {
 				err = rejected.error
 				return
 			}
-			panic(caught)
+			err = t.model.problem(t.model.Decl.Pos(), "cannot translate the function: %v", caught)
 		}
 	}()
 	fn := t.model.Decl

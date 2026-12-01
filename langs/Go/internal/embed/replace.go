@@ -6,7 +6,6 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,14 +22,6 @@ func (p *project) replacesSpec(m *verify.Function) bool {
 
 func hostID(m *verify.Function) string {
 	return m.Package + "#" + m.Decl.Name.Name
-}
-
-var hostOnly = regexp.MustCompile(`=[^,)]*|,?\berror$`)
-
-// sameTypes reports whether the function has the types of its spec. The obligation also elaborates with a coercion
-// between them, with default arguments, and at an instance of a polymorphic spec.
-func sameTypes(signature, host string) bool {
-	return signature != "" && signature == hostOnly.ReplaceAllString(host, "")
 }
 
 // everyBuild reports whether the function and the declarations that it names are a part of every build.

@@ -30,7 +30,7 @@ final class Freshness
     }
 
     /**
-     * Returns the key of a block's content and of the generator. The models are class names here: `status` and the property checks
+     * Returns the key of a block's content. The models are class names here: `status` and the property checks
      * compare their definitions.
      *
      * @param list<string> $imports
@@ -39,7 +39,7 @@ final class Freshness
      */
     public static function key(string $source, array $imports, array $uses, array $models): string
     {
-        return hash('xxh128', serialize([Lean::GENERATOR_VERSION, $source, $imports, $uses, $models]));
+        return hash('xxh128', serialize([$source, $imports, $uses, $models]));
     }
 
     private static function current(string $class): string

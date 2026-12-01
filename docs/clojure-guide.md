@@ -419,8 +419,10 @@ character, runs them too. An exception of the Clojure function reaches the calle
   `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler changed.
   Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use the
   specification, and `leanfran.typed/check` compares the function with the Lean body.
-- A function replaces nothing when its obligation states only a part of the specification, which takes other types, type
-  parameters, or parameters with default values, when a parameter or the result holds a `Clj.Map`, a `Clj.Set` or a type
+- A function replaces its specification when its types are those of the specification, up to `abbrev`; a result `Int` of
+  a `Nat` specification is the same number. Lean coerces the arguments and the result of other types: a function of `Nat`
+  can prove a specification of `Int` and does not replace it. It replaces nothing when the specification has type
+  parameters or parameters with default values, when a parameter or the result holds a `Clj.Map`, a `Clj.Set` or a type
   [without a Clojure value](#types), and when it runs a function of a block whose specification another function, or the
   function itself, refines. Of several functions with one specification, the first by id replaces it.
 - The lemmas are in `LeanCljCsimp/` of the workspace (`@[extern "clj:demo.core/sum-to-fast"]` and an `rfl` `@[csimp]`
@@ -454,15 +456,15 @@ demo.core/clamp [refines]: proved
 
 The states:
 
-| state         | meaning                                   |
-| ------------- | ----------------------------------------- |
-| `proved`      | the theorem holds                         |
-| `sorry`       | the proof uses `sorry`                    |
-| `axioms`      | the proof uses non-standard axioms        |
-| `failed`      | the proof file does not build             |
-| `missing`     | no theorem for the obligation             |
-| `mismatch`    | the theorem states something else         |
-| `unextracted` | the obligation's statement is not defined |
+| state         | meaning                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `proved`      | the theorem holds                                                                                    |
+| `sorry`       | the proof uses `sorry`                                                                               |
+| `axioms`      | the proof uses non-standard axioms                                                                   |
+| `failed`      | the proof has an error, or the kernel rejects it                                                     |
+| `missing`     | no theorem for the obligation                                                                        |
+| `mismatch`    | the theorem states something else                                                                    |
+| `unextracted` | the function has no obligation to prove ([reasons](generate-guide.md#functions-that-a-tool-rejects)) |
 
 A function that cannot be translated, and one with marks that state no obligations (which has the label `model` when it
 has no other), also prints `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr. It does not stop

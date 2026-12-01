@@ -17,8 +17,8 @@
         {
           "name": "generic_search::spec::search",
           "source": "src/spec.rs",
-          "hash": "d568285c0c6d27f634c559d5e06abed1a254cad635bdd268cf4e386a857c93da",
-          "files": [".leanfran/rust/cache/d568285c0c6d27f634c559d5e06abed1a254cad635bdd268cf4e386a857c93da.rs"]
+          "hash": "967d9aa8af91346b8b566cc034a7bd61817b3977ac134a5df47eca6f852b7212",
+          "files": [".leanfran/rust/cache/967d9aa8af91346b8b566cc034a7bd61817b3977ac134a5df47eca6f852b7212.rs"]
         }
       ],
       "files": []

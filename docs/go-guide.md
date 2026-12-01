@@ -406,11 +406,11 @@ leanfran --lang go status
 | `axioms` | The declaration depends on an axiom outside the allowed set. This includes tactics that add a native-computation axiom. |
 | `missing` | The expected proof declaration is absent. |
 | `mismatch` | The declaration's type differs from the obligation. |
-| `failed` | A proof file declaring the expected proof fails to build. |
-| `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location. |
+| `failed` | The proof or a declaration it uses has an error, or the kernel rejects one of them. |
+| `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location and one of the [reasons](generate-guide.md#functions-that-a-tool-rejects). |
 | `stale` | `status` needs a fresh lock after a change to the function, a Go declaration that it names (also through other declarations), the block of its specs or a block that it uses, a proof, `go.mod`, `go.sum`, the configuration, or the model library. |
 
-`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof build fails. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
+`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
 
 #### Functions that replace their specs
 
@@ -421,7 +421,7 @@ A proved `refines` without `requires` replaces the spec: the generated public fu
 - A function in another package (`spec=`) reaches the block through the variable `LeanfranImpl<Name>` of the block's package. `sync` writes `leanfran_impl_gen.go` in the function's package, whose `init` sets the variable. Commit the file. The generated code runs the Lean body while the variable is nil: in a program that does not link the function's package, and for definitions without parameters, which the block's package computes before the function's package is initialized.
 - The package of a block that has the spec's block in `Uses` calls the function through `LeanfranImpl<Name>` of the package of the spec's block.
 - Arguments and results are converted as in the public functions, and `int`, `uint`, and named strings as Go conversions. An error of a `(T, error)` function panics. A panic of the function reaches the caller.
-- These functions replace nothing: a function whose parameters or results are not the ones of the spec (a coercion between them, a polymorphic spec, or one with more parameters), a function in a file with build constraints or cgo or one that names a declaration in such a file, a function in a package that the block's package imports, and a function in a package that cannot import the block's package. Of several functions with one spec, the first by id replaces it.
+- These functions replace nothing: a function whose Lean types are not those of the spec, up to `abbrev` (Lean coerces the arguments and the results, so it can prove such a spec), a function of a polymorphic spec or of one with more parameters, a function in a file with build constraints or cgo or one that names a declaration in such a file, a function in a package that the block's package imports, and a function in a package that cannot import the block's package. Of several functions with one spec, the first by id replaces it.
 - The lemmas are in `LeanGoCsimp/` of the workspace (`@[extern "go:example.com/app#SumTo(uint64)uint64"]` and an `rfl` `@[csimp]` theorem for each spec).
 
 ### Random tests

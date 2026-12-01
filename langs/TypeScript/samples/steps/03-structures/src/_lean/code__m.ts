@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "m", module: "src/code.ts", fnv: "92bc64d50fd8fd5d", url: import.meta.url })
+L.registerBlock({ name: "m", module: "src/code.ts", fnv: "7b2d240d62df2472", url: import.meta.url })
 
 function l_LeanTsEmbed_code_m_Point_norm1(x_1: Obj): Obj {
   const x_2: Obj = L.lean_ctor_get(x_1, 0)

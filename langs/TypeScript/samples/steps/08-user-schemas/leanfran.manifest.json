@@ -10,7 +10,7 @@
         {
           "name": "src/code.ts:bank",
           "source": "src/code.ts",
-          "hash": "4eb7d4f3f1a54ece369cb86ed4d444c3d8074d28510eb69d17b2a825fb09e082",
+          "hash": "67be87b0aadf2bbe0dde2edd7ac86070c6554d259d93afe4280c013b48880fdc",
           "files": ["src/_lean/code.ts", "src/_lean/code__bank.ts"]
         }
       ],

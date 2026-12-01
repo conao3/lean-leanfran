@@ -64,7 +64,6 @@ def block_key(block):
         "imports": list(block.imports),
         "uses": list(block.uses),
         "models": model_sources,
-        "generator": GENERATOR_VERSION,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 

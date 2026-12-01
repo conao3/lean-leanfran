@@ -80,8 +80,8 @@ A Lean error points at the Python file:
 src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` failed: The left-hand side ...
 ```
 
-At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
-of its models and the generator version) with `blocks.json`. If the block changed since the last
+At run time `lean(...)` compares a hash of the block (its source, imports, uses and the Lean structures
+of its models) with `blocks.json`. If the block changed since the last
 sync or its generated module is missing, it raises `LeanBlockStale`:
 
 ```
@@ -459,15 +459,15 @@ prove a loop by induction on the list (`tests/verify/lean/Proofs/Calc.lean` prov
 
 The states:
 
-| state         | meaning                                   |
-| ------------- | ----------------------------------------- |
-| `proved`      | the theorem holds                         |
-| `sorry`       | the proof uses `sorry`                    |
-| `axioms`      | the proof uses non-standard axioms        |
-| `failed`      | the proof file does not build             |
-| `missing`     | no theorem for the obligation             |
-| `mismatch`    | the theorem states something else         |
-| `unextracted` | the obligation's statement is not defined |
+| state         | meaning                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `proved`      | the theorem holds                                                                                    |
+| `sorry`       | the proof uses `sorry`                                                                               |
+| `axioms`      | the proof uses non-standard axioms                                                                   |
+| `failed`      | the proof has an error, or the kernel rejects it                                                     |
+| `missing`     | no theorem for the obligation                                                                        |
+| `mismatch`    | the theorem states something else                                                                    |
+| `unextracted` | the function has no obligation to prove ([reasons](generate-guide.md#functions-that-a-tool-rejects)) |
 
 A function that cannot be translated also prints
 `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr, for example
@@ -491,9 +491,10 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
   prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler
   changed. Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use
   the specification, and `check_model` compares the function with the Lean body.
-- A function replaces its specification when the types of its parameters are those of the specification: a function
-  of `Nat` does not replace a specification of `Int`, which also takes negative numbers. It replaces nothing when a
-  value would not convert back to itself (`Option (Option α)`, `Option Unit`, a tuple of three or more), when it has a
+- A function replaces its specification when its Lean types are those of the specification, up to `abbrev`; a result
+  `int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types: a function
+  of `Nat` can prove a specification of `Int`, which also takes negative numbers, and does not replace it. It replaces nothing when a
+  value would not convert back to itself (a tuple of three or more), when it has a
   keyword-only parameter or another decorator around it, when it is defined in a function, or when it runs generated code whose
   specification is replaced. Of several functions with one specification, the first by id replaces it.
 - The lemmas are in `LeanPythonCsimp/` of the workspace (`@[extern "py:calc.calc#sum_to"]` and an `rfl` `@[csimp]`

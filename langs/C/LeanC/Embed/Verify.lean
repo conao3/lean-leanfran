@@ -17,6 +17,7 @@ structure ModelError where
   line : Nat
   column : Nat
   message : String
+  callee? : Option String := none
 
 def ModelError.report (e : ModelError) (name : String) : String :=
   s!"{e.file}:{e.line}:{e.column}: error: unextracted {name}: {e.message}"
@@ -268,7 +269,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
         | none =>
           let reason := (output.unextracted.find? (·.1 == name)).map fun (_, problem) =>
             ({file := relative, line := lineOf source problem.location.offset
-              column := problem.location.column, message := problem.reason} : ModelError)
+              column := problem.location.column, message := problem.reason, callee? := problem.callee?} : ModelError)
           pure {model with error := some (reason.getD {file := relative, line, column, message := "not translated"})}
     let names := calleeClosure byName name {}
     let closureDefs := defs.filter (names.contains <| ·.string "name")
@@ -407,9 +408,13 @@ def translation (models : Array ModelFunction) (hasModels : Bool) (replaced : Mo
       | none => byBlock.push (block, match mod with | some mod => #[mod] | none => #[])
   let mut functions := #[]
   for m in models do
+    let called := models.filter fun c => c.name != m.name && c.block == m.block && m.closure.any (·.name == c.name)
     functions := functions.push ({
-      id := m.id, model := m.model, csimp := replaced m
-      error := m.error.map fun e => {file := e.file.toString, line := e.line, column := e.column, message := e.message}
+      id := m.id, model := m.model, dependencies := called.map (·.id), csimp := replaced m
+      error := m.error.map fun e =>
+        let callee? := e.callee?.bind fun name => models.find? fun c => c.name == name && c.block == m.block
+        let message := (callee?.map fun c => s!"calls {c.id}, which is unextracted").getD e.message
+        {file := e.file.toString, line := e.line, column := e.column, message}
       } : Leanfran.Embed.TranslatedFunction)
     if m.error.isSome then
       byBlock := addBlock byBlock (if m.block.isEmpty then m.home else m.block) none

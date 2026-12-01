@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "spec", module: "src/mid.ts", fnv: "66d4524cb6bee670", url: import.meta.url })
+L.registerBlock({ name: "spec", module: "src/mid.ts", fnv: "28b5d8544771b4c3", url: import.meta.url })
 
 function l_LeanTsEmbed_mid_spec_ordered(x_1: Obj, x_2: Obj): number {
   const x_3: number = L.lean_int_dec_le(x_1, x_2)
