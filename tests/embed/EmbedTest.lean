@@ -1,3 +1,4 @@
+import Leanfran.Check
 import Leanfran.Embed
 import Leanfran.Module
 
@@ -92,6 +93,9 @@ def runLanguage (lang : String) (args : List String) : IO UInt32 := do
   | "obligations" :: "check" :: tail =>
     let some file := (tail.dropWhile (· != "--obligations")).drop 1 |>.head? | return 252
     obligationsCheck file
+  | "theorems" :: "check" :: tail =>
+    let command := Leanfran.Check.theoremsCommand lang {library := #[], models := #[]}
+    Leanfran.Cli.runCommand s!"leanfran --lang {lang}" command tail
   | command :: tail => run (backend lang unit) command tail
   | [] => return 252
 

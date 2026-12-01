@@ -66,10 +66,10 @@ leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus'
 leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
 leanfran	theorems	stderr	252	leanfran: unknown command 'theorems'
 leanfran	theorems check --help	stdout	0	usage: leanfran --lang clojure theorems check [options]
-leanfran	theorems check	stderr	252	leanfran: --module-name is required
-leanfran	theorems check --module-name «	stderr	252	leanfran: '--module-name': '«' is not a Lean name
-leanfran	theorems check --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
-leanfran	theorems check --module-name A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
 host		stderr	252	usage: clojure -M -m leanfran.cli <command> [options]
 host	--help	stdout	0	usage: clojure -M -m leanfran.cli <command> [options]
 host	-h	stdout	0	usage: clojure -M -m leanfran.cli <command> [options]

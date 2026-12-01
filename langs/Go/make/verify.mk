@@ -6,6 +6,7 @@ CHECK_TARGETS += check-verify
 check-verify: build
 	go test ./leanfrantest
 	bash ../../maint/Go/test-verify.sh
+	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran go
 
 check-samples: test-verify-samples
 

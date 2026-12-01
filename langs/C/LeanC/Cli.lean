@@ -106,7 +106,7 @@ unsafe def program (operands : Verify.Operands) : Leanfran.Cli.Program := {
     s!"{moduleGenerate.place} --generator-version"]
   commands := #[Leanfran.Module.command moduleGenerate, buildCommand] ++
     Leanfran.Embed.commands (Embed.backend generatorVersion) ++
-    #[Verify.translateCommand moduleGenerate.place operands, Check.command "c" policy] }
+    #[Verify.translateCommand moduleGenerate.place operands, Check.command "c" policy, Check.theoremsCommand "c" policy] }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

@@ -13,7 +13,7 @@ status:
 
 .PHONY: verify
 verify:
-	for s in $(EMBEDDED); do $(LEANFRAN) check --dir $$s || exit 1; done
+	for s in $(EMBEDDED); do $(LEANFRAN) check --require proved --dir $$s || exit 1; done
 	$(MAKE) -C roman-numerals verify
 
 .PHONY: test

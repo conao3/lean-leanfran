@@ -9,6 +9,14 @@
         "host": "d449fc2b8d340b0d7583f0480d27b24e8ebf5e3238f9c9acc9efa55520b302e4",
         "proofs": "20a0666ce4b46b313492987e8e2a725eddd8a451790f6ebc3fe9278f2c32b04a"
       },
+      "blocks": [
+        {
+          "name": "example.com/verified-clamp",
+          "source": "clamp.go",
+          "hash": "8ef721cd48964d07c79471acc666a59341f6fc5568c621c1a6434799dd510e41"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "example.com/verified-clamp.Clamp",

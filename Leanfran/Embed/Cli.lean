@@ -1,4 +1,4 @@
-import Leanfran.Embed.Verify
+import Leanfran.Embed.Theorems
 import Leanfran.Cli
 
 open Lean System Leanfran
@@ -14,7 +14,8 @@ private def scanProject (backend : Backend) (ctx : Context) : ExceptT Failure IO
   return ({scan with
     stray := ← (scan.stray.filterM (Install.generated backend ctx.root) : IO (Array String))
     require := s.require ++ scan.require, inputs := ← s.inputs packages scan.inputs
-    proofInputs := ← s.proofInputs packages scan.proofInputs}, state)
+    proofInputs := ← s.proofInputs packages scan.proofInputs
+    theoremInputs := ← s.proofInputs packages scan.inputs}, state)
 
 def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
@@ -23,11 +24,17 @@ def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : Ex
   let blockRows ← Manifest.blockStatus ctx.root backend.lang backend.compiler support (← Manifest.read ctx.root) scan
   unless json do
     for row in blockRows do IO.println row.text
+  let stale := (blockRows.filter (·.status == "stale")).map (·.name)
+  let theorems := Theorems.status (lock.section? backend.lang) (← ofIO (Theorems.blocks backend ctx.root scan)) stale require
+  unless json do
+    for row in theorems do IO.println row.text
   let functions ← ofIO (Verify.functionStatus backend ctx.root scan lock)
-  if json then IO.println (Json.mkObj [("blocks", toJson blockRows), ("functions", toJson functions.rows)]).compress
+  if json then
+    IO.println (Json.mkObj [("blocks", toJson blockRows), ("theorems", toJson theorems),
+      ("functions", toJson functions.rows)]).compress
   else
     for row in functions.rows do IO.println row.text
-  if !blockRows.isEmpty || functions.stale || functions.unmet || (require && !functions.proved) then return 1
+  if !blockRows.isEmpty || Theorems.unmet require theorems || functions.stale || functions.unmet || (require && !functions.proved) then return 1
   return 0
 
 def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : ExceptT Failure IO UInt32 := do
@@ -38,14 +45,21 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
   let (scan, state) ← if scan.functionsError.isSome || synced.changed then scanProject backend ctx
     else pure (scan, state)
   if let some e := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root e)
-  if scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
+  if scan.blocks.isEmpty && scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
+  let blocks ← ofIO (Theorems.blocks backend ctx.root scan)
+  let theorems ← Theorems.judge backend ctx scan
+  let rows := (theorems.qsort LockTheorem.before).map Theorems.Row.ofTheorem
+  for row in rows do IO.println row.text
   let outcome ← Verify.obligations backend ctx state scan synced require
-  let section? := Verify.merge (lock.section? backend.lang) scan outcome.section?
+  let inputs ← Verify.inputs backend scan (← ofIO (Verify.proofSources ctx.root))
+  let section? := Verify.merge (lock.section? backend.lang) scan outcome.section? inputs blocks theorems
   Verify.writeLock ctx.root lock backend.lang section?
   let next := backend.supportModules (section?.getD {}) scan
   if (← Sync.supportHash next) != (← Sync.supportHash synced.support) then
     discard <| Sync.sync backend ctx state scan (section?.getD {}) (scanProject backend ctx) outcome.translation?
-  return outcome.code
+  unless Theorems.unmet require rows do return outcome.code
+  Cli.Exit.message "theorems of the Lean blocks did not pass check"
+  return max outcome.code Cli.Exit.unmet
 
 def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UInt32 := do
   if let some message ← sha256Missing then return ← Cli.Exit.fail Cli.Exit.environment message
@@ -79,14 +93,14 @@ def commandsWith (run : String → Cli.Parsed → IO UInt32) (each : String := "
   let verbose : Cli.Opt := {name := "--verbose", arity := .flag, description := "Print the full output of lake."}
   let require : Cli.Opt := {
     name := "--require", choices := #["proved"]
-    description := "Exit with 1 unless every function in the lock is proved."}
+    description := "Exit with 1 unless the theorems of every Lean block and every function in the lock are proved."}
   let output : Cli.Opt := {
     name := "--output", choices := #["json", "text"], default? := some "text", description := "The form of the rows."}
   #[{name := "sync", summary := s!"Generate code for the Lean blocks of the project{each}.", options := #[dir, verbose],
       run := run "sync"},
-    {name := "check", summary := s!"Sync, then check the obligations of the functions and write the lock{each}."
+    {name := "check", summary := s!"Sync, then check the theorems of the blocks and the obligations of the functions and write the lock{each}."
      options := #[dir, verbose, require], run := run "check"},
-    {name := "status", summary := s!"Report out-of-date blocks and the proof status of the functions{each}."
+    {name := "status", summary := s!"Report out-of-date blocks and the proof status of the blocks and the functions{each}."
      options := #[dir, require, output], run := run "status"}]
 
 def commands (backend : Backend) : Array Cli.Command :=

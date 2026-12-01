@@ -9,6 +9,14 @@
         "host": "",
         "proofs": "f6a040db524474a122531a064311d29a5bd7a5993f270b211d18d4740d0832b0"
       },
+      "blocks": [
+        {
+          "name": "src/stock.ts:spec",
+          "source": "src/stock.ts",
+          "hash": "c94317e4653b1ebf0f9c90ef18598a75d2b7bd923b7fa7948400fc3655764a6a"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/stock.ts:discard",

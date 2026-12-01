@@ -9,6 +9,14 @@
         "host": "",
         "proofs": "d3a47994b6976c0ce822a8a6c1539ce45bbeabd2387717269f9c1a939cb85151"
       },
+      "blocks": [
+        {
+          "name": "src/mid.ts:spec",
+          "source": "src/mid.ts",
+          "hash": "d1fd5ef260eff6ef8ee26454cd4534f57ab3fd72affa76ec2f521ad1cc1d0035"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/mid.ts:midpoint",

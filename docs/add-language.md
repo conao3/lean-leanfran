@@ -9,7 +9,8 @@ Give the backend a Lake project under `langs/<LANGUAGE>/` for its tests and orac
 compare its public calls with the native Lean oracle. Put its command line in the module
 `Lean<X>.Cli`: a command table of `Leanfran.Cli` with `module generate`, which
 `Leanfran.Module.command` runs with the `emit` function of a `Leanfran.Module.Language` value,
-and `obligations check`, which `Leanfran.Check.command` runs with a policy. Add its library to
+and `obligations check` and `theorems check`, which `Leanfran.Check.command` and
+`Leanfran.Check.theoremsCommand` run with a policy. Add its library to
 the root `lakefile.toml` and to the `leanfran` package of `flake.nix`, and its `--lang` value to
 the root `Main.lean` and to `maint/test-cli.sh`. Write
 the expected command-line output of the language in `maint/cli-expect/<language>.txt` (the format is in
@@ -44,7 +45,9 @@ errors to the host source, generates and installs the files, and writes
   functions. `sync` builds, generates and installs the blocks without `needs_models` first,
   then runs `translate` and does the same with the others and with the blocks that use them;
   `blocks` has only the blocks of the first stage, and the lakefile must build them without
-  the modules of the second stage. Both run in the project root, write no files, compare
+  the modules of the second stage. `check` then judges the theorems of every block with
+  `theorems check`: the workspace must not turn warnings into errors, since a `sorry` of a block is a
+  warning of `sync`, and the runtime must define `lean_sorry`. Both run in the project root, write no files, compare
   `LEANFRAN_VERSION`, `LEANFRAN_GENERATOR_VERSION` and `LEANFRAN_LEAN_VERSION` with the
   package's own constants, and exit with 0, with 252 for arguments or an input that they
   cannot read, with 254 for an error in the project
@@ -57,6 +60,7 @@ The Go backend is the example: `langs/Go/LeanGo/Embed.lean` holds its `Backend`,
 `langs/Go/cmd/leanfran-go/` holds `scan` and `translate`. `maint/test-embed.sh` runs the
 shared flow with the fake package `tests/embed/fake.sh`; the `scan` and `translate` results
 that the script writes for it show the JSON that the two commands exchange with the compiler.
+`maint/test-theorems.sh` checks a block with unproved theorems in a new project of each language.
 
 A backend that uses Lean's native emitter and runtime should exercise the API
 and build integration it supplies. See the [C development guide](c-development.md)

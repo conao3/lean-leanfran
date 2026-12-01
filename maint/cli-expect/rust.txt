@@ -47,6 +47,13 @@ leanfran	obligations check --obligations a.json	stderr	252	leanfran: --modules i
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
 leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
 leanfran	obligations check --modules Init --obligations missing.json --lake-dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang rust theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules Init.Prelude --output json	stdout	0	[]
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
 host		stderr	252	usage: cargo leanfran <command> [options]
 host	--help	stdout	0	usage: cargo leanfran <command> [options]
 host	-h	stdout	0	usage: cargo leanfran <command> [options]

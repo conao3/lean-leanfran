@@ -9,6 +9,14 @@
         "host": "cf7912265c8cb791168249b8863defd2265a481a097e0244d1aab2da6a436bf1",
         "proofs": "904eda141776293e6ceac5b06bcd4584151011037f2f1f8bfa953c82c36093b5"
       },
+      "blocks": [
+        {
+          "name": "App\\Calc",
+          "source": "src/Calc.php",
+          "hash": "6c56cac913f9b009e55b4eb7ae18bb3100462ff04c176b9fe87d610a5e005209"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "App\\Calc\\clamp",

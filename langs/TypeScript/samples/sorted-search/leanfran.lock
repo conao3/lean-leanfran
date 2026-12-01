@@ -9,6 +9,14 @@
         "host": "",
         "proofs": "f50504f342a39258a9f11c9d6717efe79836c7c02177497207027d5a76558923"
       },
+      "blocks": [
+        {
+          "name": "src/search.ts:spec",
+          "source": "src/search.ts",
+          "hash": "ff446859f043cc5fe8c1d5bcef41d9264726c99391c1eddce95ddc0a999c9136"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/search.ts:sortedIncludes",

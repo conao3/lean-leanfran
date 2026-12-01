@@ -195,7 +195,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands backend ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "typescript" policy]
+    #[Leanfran.Module.command moduleGenerate, Check.command "typescript" policy, Check.theoremsCommand "typescript" policy]
   notes := "sync, check and status run the scan and translate commands of the package's npm package leanfran." }
 
 unsafe def main (args : List String) : IO UInt32 := do

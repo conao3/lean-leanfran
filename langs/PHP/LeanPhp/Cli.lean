@@ -296,7 +296,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanPhp.Embed.backend generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "php" policy] }
+    #[Leanfran.Module.command moduleGenerate, Check.command "php" policy, Check.theoremsCommand "php" policy] }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution
