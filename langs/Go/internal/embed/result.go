@@ -210,7 +210,7 @@ func (p *project) prelude(b *block, models *strings.Builder, emitted map[string]
 	for _, name := range imports {
 		fmt.Fprintf(&header, "import %s\n", name)
 	}
-	fmt.Fprintf(&header, "set_option warningAsError true\n\nnamespace %s\n", b.module)
+	fmt.Fprintf(&header, "\nnamespace %s\n", b.module)
 	for _, use := range b.uses {
 		fmt.Fprintf(&header, "open %s\n", p.blocks[use].module)
 	}

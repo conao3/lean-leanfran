@@ -56,10 +56,10 @@ unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (block
     sources := sources.push (scratch / s!"{block.name}.c", s!"block_{block.name}", true)
   let projectModule := "LeanfranProject"
   discard <| Leanfran.Embed.writeChanged (dir / s!"{projectModule}.lean") (imports modules)
-  lake #["build", s!"+{projectModule}:olean"]
+  lake #["build", "--log-level=error", s!"+{projectModule}:olean"]
   let ws ← content (loadWorkspace dir)
   let mod ← content (findModule ws {moduleName := projectModule, cPrefix := "leanfran"})
-  let objects ← content (moduleObjects ws mod)
+  let objects ← content (moduleObjects ws mod (quiet := true))
   let flags ← moduleLinkFlags ws mod
   let support := scratch / "leanfran.c"
   let init := scratch / "leanfran-init.c"

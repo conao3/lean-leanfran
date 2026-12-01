@@ -91,16 +91,25 @@ run_meta do
 run_meta do
   let module := `LeanfranTest.Check.Theorems
   let judge ← Judge.new {library := #[], models := #[]} (← findSysroot) (← getEnv)
-  let lines ← unprovedTheorems judge module
   let path := "LeanfranTest/Check/Theorems.lean"
-  expect "theorems" lines #[
+  expect "theorems" ((← unprovedTheorems judge module).map (·.text)) #[
     s!"{path}:9:8: error: assumed: axioms: {module}.assumption",
     s!"{path}:12:16: error: hidden: sorry",
     s!"{path}:14:8: error: rests: sorry",
-    s!"{path}:16:4: error: inside: axioms: {module}.assumption"]
-  let calls ← checkTheorem judge {name := `LeanfranTest.Check.Model.double.proof.calls, declaration := .anonymous, position := ⟨0, 0⟩}
-  unless calls.any (contains · "failed: the kernel rejected LeanfranTest.Check.Model.double.proof.calls") do
-    throwError "kernel: {calls}"
+    s!"{path}:16:4: error: inside: axioms: {module}.assumption",
+    s!"{path}:25:4: error: value: sorry",
+    s!"{path}:28:4: error: index: sorry",
+    s!"{path}:30:4: error: held: axioms: {module}.assumption",
+    s!"{path}:32:4: error: loops: sorry",
+    s!"{path}:36:12: error: search: sorry",
+    s!"{path}:38:4: error: carries: sorry",
+    s!"{path}:41:0: error: instInhabitedPair: sorry"]
+  let name := `LeanfranTest.Check.Model.double.proof.calls
+  let calls ← checkDeclaration judge `LeanfranTest.Check.Proofs {name, position := ⟨3, 8⟩, theorems := #[name]}
+  let some calls := calls | throwError "kernel: proved"
+  expect "kernel" (calls.name, calls.status) (name, .failed)
+  unless contains calls.text s!"LeanfranTest/Check/Proofs.lean:3:8: error: {name}: failed: the kernel rejected {name}" do
+    throwError "kernel: {calls.text}"
 
 run_meta do
   let searchPath ← searchPathRef.get
@@ -111,9 +120,18 @@ run_meta do
       Cli.runCommand "leanfran --lang toy" (theoremsCommand "toy" policy) args
     return (code, String.fromUTF8! (← out.get).data, String.fromUTF8! (← err.get).data)
   let dirs := searchPath.map (·.toString)
-  expect "proved" (← run (["--module-name", "LeanfranTest.Check.Library", "--search-path"] ++ dirs)) (0, "", "")
-  let (code, out, err) ← run (["--module-name", "LeanfranTest.Check.Theorems", "--search-path"] ++ dirs)
-  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 5, "")
+  expect "proved" (← run (["--modules", "LeanfranTest.Check.Library", "--search-path"] ++ dirs)) (0, "", "")
+  let modules := ["--modules", "LeanfranTest.Check.Library", "LeanfranTest.Check.Theorems"]
+  let (code, out, err) ← run (modules ++ ["--search-path"] ++ dirs)
+  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 12, "")
+  let (code, out, err) ← run (modules ++ ["--output", "json", "--search-path"] ++ dirs)
+  let rows := (Json.parse out >>= fromJson? (α := Array Json)).toOption.getD #[]
+  expect "json" (code, rows.size, err) (1, 11, "")
+  expect "row" (rows[0]?.map (·.compress)) (some ("{\"axioms\":[\"LeanfranTest.Check.Theorems.assumption\"],\"column\":8," ++
+    "\"line\":9,\"module\":\"LeanfranTest.Check.Theorems\",\"name\":\"assumed\",\"status\":\"axioms\"}"))
+  expect "json without rows" (← run (["--modules", "LeanfranTest.Check.Library", "--output", "json", "--search-path"] ++ dirs)) (0, "[]\n", "")
+  let (code, _, err) ← run (["--modules", "LeanfranTest.Check.Library", "LeanfranTest.Check.Missing", "--search-path"] ++ dirs)
+  expect "missing module" (code, err) (254, "leanfran: no .olean for LeanfranTest.Check.Missing in the search path\n")
   searchPathRef.set searchPath
 
 end LeanfranTest.Check

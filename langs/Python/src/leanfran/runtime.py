@@ -240,6 +240,10 @@ def lean_internal_panic_unreachable():
     lean_internal_panic("unreachable code has been reached")
 
 
+def lean_sorry(_synthetic):
+    lean_internal_panic("executed 'sorry'")
+
+
 def lean_dbg_trace(msg, fn):
     _eprint(_s(msg))
     return lean_apply(fn, [0])
@@ -1033,7 +1037,7 @@ def lean_uint64_mix_hash(a, b):
     r = 47
     b = (b * m) & _M64
     b ^= b >> r
-    b = (b * m) & _M64
+    b ^= m
     a ^= b
     a = (a * m) & _M64
     return a

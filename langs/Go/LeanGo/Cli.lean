@@ -206,7 +206,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanGo.Embed.backend Leanfran.version generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "go" policy]
+    #[Leanfran.Module.command moduleGenerate, Check.command "go" policy, Check.theoremsCommand "go" policy]
   notes := "Run sync, check and status in a Go project with the leanfran-go module tool." }
 
 unsafe def main (args : List String) : IO UInt32 := do

@@ -98,13 +98,16 @@ grep -E '^src/nested/catalog\.h:5:50: error:' "$scratch/diagnostics"
 diff -r "$scratch/previous" "$out"
 
 sed 's/by decide/by sorry/' "$scratch/catalog.h" >"$header"
-expect_status 254 sync
-grep -Ei 'src/nested/catalog\.h:5:[0-9]+: error:.*sorry' "$scratch/diagnostics"
-diff -r "$scratch/previous" "$out"
-
-sed 's/theorem basePrice_checked/set_option warningAsError false in theorem basePrice_checked/; s/by decide/by sorry/'     "$scratch/catalog.h" >"$header"
-expect_status 254 sync
-grep -F "'basePrice_checked' uses sorryAx" "$scratch/diagnostics"
+expect_status 0 sync
+grep -Ei '^src/nested/catalog\.h:5:[0-9]+: warning:.*sorry' "$scratch/diagnostics"
+if [[ $(grep -ic 'declaration uses .sorry' "$scratch/diagnostics") != 1 ]]; then
+    cat "$scratch/diagnostics" >&2
+    exit 1
+fi
+expect_status 1 check --require proved
+grep -Fx 'catalog [basePrice_checked]: sorry' "$scratch/diagnostics"
+cp "$scratch/catalog.h" "$header"
+expect_status 0 check --require proved
 diff -r "$scratch/previous" "$out"
 
 printf '/* leanfran:lean catalog\ndef broken : String := "before */ after"\n' >"$header"

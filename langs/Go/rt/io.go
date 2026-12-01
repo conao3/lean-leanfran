@@ -54,6 +54,11 @@ func Lean_internal_panic_unreachable() {
 	Lean_internal_panic("unreachable code has been reached")
 }
 
+func Lean_sorry(_ uint8) V {
+	Lean_internal_panic("executed 'sorry'")
+	return V{}
+}
+
 func RecoverInternalPanic() {
 	if value := recover(); value != nil {
 		failure, ok := value.(*InternalPanic)

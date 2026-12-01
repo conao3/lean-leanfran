@@ -107,6 +107,11 @@ function lean_internal_panic_unreachable(): never
     lean_internal_panic('unreachable code has been reached');
 }
 
+function lean_sorry(int $_synthetic): never
+{
+    lean_internal_panic("executed 'sorry'");
+}
+
 function lean_dbg_trace(LString $message, LClosure $fn): mixed
 {
     ioWriteTrace($message->s);

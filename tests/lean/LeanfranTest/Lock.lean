@@ -62,9 +62,50 @@ def read (text : String) : Option LockSection := (Json.parse text >>= fromJson?)
 
 #guard (read (toJson lock).compress).map (·.doc.render) == some lock.doc.render
 #guard (read (lock.doc.render)).map (·.doc.render) == some lock.doc.render
+def judged : LockSection := {lock with
+  blocks? := some #[{name := "a", source := "src/a", hash := "b"}]
+  theorems := #[{block := "a", name := "t", status := .sorry, axioms := #["sorryAx"], file := "src/a", line := 4},
+    {block := "a", name := "u", status := .failed, detail := "d", file := "src/a", line := 5}]}
+
+#guard (Doc.obj [("theorems", .arr (judged.theorems.map (·.doc)))]).render == "{
+  \"theorems\": [
+    {
+      \"block\": \"a\",
+      \"name\": \"t\",
+      \"status\": \"sorry\",
+      \"axioms\": [\"sorryAx\"],
+      \"file\": \"src/a\",
+      \"line\": 4
+    },
+    {
+      \"block\": \"a\",
+      \"name\": \"u\",
+      \"status\": \"failed\",
+      \"detail\": \"d\",
+      \"file\": \"src/a\",
+      \"line\": 5
+    }
+  ]
+}"
+#guard (judged.doc.render.splitOn "\n  \"theorems\": [").length == 2
+#guard (({lock with blocks? := some #[]} : LockSection).doc.render.splitOn "\n  \"blocks\": [],\n  \"theorems\": [],\n").length == 2
+#guard (read judged.doc.render).map (·.doc.render) == some judged.doc.render
+#guard (Verify.sectionDoc judged.doc.toJson).render == judged.doc.render
+#guard (Verify.sectionDoc lock.doc.toJson).render == lock.doc.render
+
+def judgedScan (scope : Array String) : Scan := {scope, blocks := #[{(default : Block) with name := "b"}]}
+def merged (scope : Array String) : Option LockSection :=
+  Verify.merge judged (judgedScan scope) none {} #[{name := "b", source := "src/b", hash := "c"}] #[]
+
+#guard (merged #["."]).map (fun s => (s.blocks?.map (·.map (·.name)), s.theorems.size, s.functions.size)) == some (some #["b"], 0, 0)
+#guard (merged #["other"]).map (fun s => (s.blocks?.map (·.map (·.name)), s.theorems.size, s.functions.size)) ==
+  some (some #["a", "b"], 2, 1)
+#guard (Verify.merge none {} none {} #[] #[]).isNone
+
 #guard (read ((toJson lock).compress.replace "\"source\"" "\"file\"")).map (·.functions.size) == some 0
 #guard (read ((toJson lock).compress.replace "\"missing\"" "\"unchecked\"")).map (·.functions.size) == some 0
 #guard (read ((toJson lock).compress.replace "\"inputs\"" "\"input\"")).isNone
+#guard (read ((toJson judged).compress.replace "\"sorry\"" "\"unchecked\"")).map (·.theorems.size) == some 1
 
 def located (text : String) : Bool := (Diagnostics.failure 254 text).message.isEmpty
 

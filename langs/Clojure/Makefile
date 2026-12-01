@@ -31,6 +31,7 @@ test: build
 .PHONY: check-verify
 check-verify: build
 	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
+	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check-samples
 check-samples: build

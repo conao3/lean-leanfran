@@ -147,7 +147,7 @@ private def proofOutput (dir : FilePath) (relative : String) (output : String) :
   let output := if relative == "." then output else output.replace s!"{relative}/Proofs/" "lean/Proofs/"
   lakeOutput ((output.replace "Proofs/" "lean/Proofs/").replace "lean/lean/Proofs/" "lean/Proofs/")
 
-def merge (saved : Option LockSection) (scan : Scan) (current : Option LockSection) : Option LockSection :=
+private def mergeFunctions (saved : Option LockSection) (scan : Scan) (current : Option LockSection) : Option LockSection :=
   let kept := ((saved.map (·.functions)).getD #[]).filter (!inScope scan.scope ·.source)
   match current with
   | some c =>
@@ -156,6 +156,19 @@ def merge (saved : Option LockSection) (scan : Scan) (current : Option LockSecti
       else #[]
     some {c with functions := (kept ++ c.functions).qsort (·.id < ·.id)}
   | none => if kept.isEmpty then none else saved.map ({· with functions := kept})
+
+def merge (saved : Option LockSection) (scan : Scan) (current : Option LockSection) (inputs : LockInputs)
+    (blocks : Array LockBlock) (theorems : Array LockTheorem) : Option LockSection :=
+  let functions := mergeFunctions saved scan current
+  let keptBlocks := ((saved.bind (·.blocks?)).getD #[]).filter fun b =>
+    !inScope scan.scope b.source && !scan.blocks.any (·.name == b.name)
+  let blocks := (keptBlocks ++ blocks).qsort (·.name < ·.name)
+  if functions.isNone && blocks.isEmpty then none
+  else
+    let keptTheorems := ((saved.map (·.theorems)).getD #[]).filter fun t => keptBlocks.any (·.name == t.block)
+    some {functions.getD {inputs} with
+      blocks? := some blocks
+      theorems := (keptTheorems ++ theorems).qsort LockTheorem.before}
 
 private def judgementLine (backend : Backend) (ctx : Context) (scan : Scan) (function? : Option Function)
     (o : LockObligation) (column : Nat) : IO String := do

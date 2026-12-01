@@ -9,6 +9,14 @@
         "host": "e14b37e709fb3eef957d781ea57bfe1e4622cbb65ce4f3b6f65fce27e81c2a9e",
         "proofs": "354d2da1a6fec3bd6def4ce256c8fabec5aa658f5dcc1e148d5d79dbfee797e2"
       },
+      "blocks": [
+        {
+          "name": "example.com/verified-nibble",
+          "source": "nibble.go",
+          "hash": "4e929d346ec50a1c8190eff215ed3914093c73d905f3b33e6b84c769b4ebf1f0"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "example.com/verified-nibble.Nibble",
