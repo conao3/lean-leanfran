@@ -135,7 +135,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanRust.Embed.backend generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Leanfran.Check.command "rust" policy]
+    #[Leanfran.Module.command moduleGenerate, Check.command "rust" policy, Check.theoremsCommand "rust" policy]
   notes := "sync, check and status run `cargo leanfran` in the project." }
 
 unsafe def main (args : List String) : IO UInt32 := do

@@ -143,15 +143,37 @@ A `leanfran.toml` in a directory above a project makes that directory the root. 
 
 `leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for each `[embed.<language>]` table in the order of the file. They run the next language after a failure and exit with the largest code. Without a `leanfran.toml` or an `[embed.<language>]` table they exit with 252. For `[embed.rust]`, `sync` does nothing. Every language has its own section in `leanfran.manifest.json` and `leanfran.lock`, and a command for one language keeps the bytes of the others.
 
+### Theorems of the blocks
+
+A proof with `sorry` in a Lean block gives a warning of `sync`, and the code is generated. `check` judges the theorems of every block and the proofs inside its definitions, and prints a row for each declaration that is not proved, before the rows of the functions:
+
+```text
+app.facts:facts [assumed]: axioms
+app.facts:facts [unfinished]: sorry
+```
+
+| Status | Meaning |
+|---|---|
+| `sorry` | The declaration has a `sorry`, or is a theorem that rests on one |
+| `axioms` | It rests on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one) |
+| `failed` | The kernel rejects the theorem or a declaration that it uses |
+| `stale` | `status` only, as `<block> [theorems]: stale`: the block, a block that it uses, or a setting changed after the last `check` |
+
+A definition is listed when its own value has a `sorry` or an axiom, or a proof that rests on one; a definition that calls it is not. An `example` is not a declaration, so it only gives the warning.
+
+`check` writes the judged blocks and the rows to `blocks` and `theorems` of the language in `leanfran.lock`, and `status` prints them without running Lean. A `failed` or a `stale` row exits with 1, and with `--require proved` or `[check] require = "proved"` every row does. `status --require proved` also prints `stale` for the blocks of a project without a lock; without it, such a project has no rows.
+
+`leanfran --lang <language> theorems check --modules <Name> ...` judges Lean modules of the search path.
+
 ### Status as JSON
 
 `status --output json` prints the rows as one JSON object on standard output, with the exit code of `--output text`, which is the default:
 
 ```json
-{"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}]}
+{"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}],"theorems":[{"block":"app:arith","name":"unfinished","status":"sorry"}]}
 ```
 
-A row of `blocks` has the status `stale`, `missing` (with the missing `file`) or `removed`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[]}}`; a language whose command fails has none.
+A row of `blocks` has the status `stale`, `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`; a language whose command fails has none.
 
 ### The proofs
 

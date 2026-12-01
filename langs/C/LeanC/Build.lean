@@ -39,8 +39,10 @@ private def runContent (args : IO.Process.SpawnArgs) : ExceptT String IO Unit :=
     throw s!"{args.cmd} exited with {output.exitCode}"
   unless output.stderr.isEmpty do IO.eprint output.stderr
 
-private def runLake (ws : Workspace) (build : FetchM (Lake.Job α)) (target : String) : ExceptT String IO α := do
-  let .ok value ← (ws.runBuild build).toBaseIO | throw s!"Lake could not build {target}"
+private def runLake (ws : Workspace) (build : FetchM (Lake.Job α)) (target : String)
+    (quiet : Bool := false) : ExceptT String IO α := do
+  let config : BuildConfig := if quiet then {outLv := .error} else {}
+  let .ok value ← (ws.runBuild build config).toBaseIO | throw s!"Lake could not build {target}"
   return value
 
 def findSysroot (dir : FilePath) : IO FilePath := do
@@ -165,14 +167,9 @@ def jsonSupportSource : String := include_str "../lean/LeanfranC/Json.lean"
 def generateFiles (generatorVersion : String) (env : Environment) (lean : LeanInstall) (target : Target)
     (out : FilePath) (roots : Array Name) (checks : Checks := {}) (renames : Renames := {})
     (projectInit : Bool := false) (externalTypes : ExternalTypes := {}) : ExceptT String IO Generated := do
-  if projectInit then
-    if let some idx := env.getModuleIdx? target.moduleName.toName then
-      for info in env.header.moduleData[idx.toNat]!.constants do
-        if info.type.hasSorry || (info.value? (allowOpaque := true)).any Expr.hasSorry then
-          throw s!"'{info.name}' uses sorryAx"
   let (exports, descs, skipped) ← selectExports env target.moduleName.toName target.cPrefix roots checks renames externalTypes
   let reachable := reachableRoots exports descs
-  checkSorry env checks reachable
+  unless projectInit do checkSorry env checks reachable
   let calls ← foreignCalls env reachable
   let externs ← missingExterns lean calls.externs
   let implementations := calls.implementations.map fun pair => s!"{pair.1} -> {pair.2}"
@@ -208,15 +205,15 @@ def generateFiles (generatorVersion : String) (env : Environment) (lean : LeanIn
 unsafe def generate (generatorVersion : String) (ws : Workspace) (target : Target) (out : FilePath) (roots : Array Name)
     (projectInit : Bool) (externalTypes : ExternalTypes) : ExceptT String IO Generated := do
   let mod ← findModule ws target
-  discard <| runLake ws mod.olean.fetch target.moduleName
+  discard <| runLake ws mod.olean.fetch target.moduleName projectInit
   Lean.initSearchPath ws.lakeEnv.lean.sysroot ws.leanPath
   Lean.enableInitializersExecution
   let env ← Lean.importModules #[{module := mod.name}] {} (loadExts := true)
   generateFiles generatorVersion env ws.lakeEnv.lean target out roots (projectInit := projectInit) (externalTypes := externalTypes)
 
-def moduleObjects (ws : Workspace) (mod : Lake.Module) : ExceptT String IO (Array FilePath) := do
-  let imports ← runLake ws mod.transImports.fetch mod.name.toString
-  runLake ws (Lake.Job.collectArray <$> (imports.push mod).mapM (·.oExport.fetch)) mod.name.toString
+def moduleObjects (ws : Workspace) (mod : Lake.Module) (quiet : Bool := false) : ExceptT String IO (Array FilePath) := do
+  let imports ← runLake ws mod.transImports.fetch mod.name.toString quiet
+  runLake ws (Lake.Job.collectArray <$> (imports.push mod).mapM (·.oExport.fetch)) mod.name.toString quiet
 
 def moduleLinkFlags (ws : Workspace) (mod : Lake.Module) : IO LinkFlags := do
   let lean := ws.lakeEnv.lean

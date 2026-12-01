@@ -23,6 +23,7 @@ test: leanfran
 	tests/embed/test.sh
 	tests/embed/sync.sh
 	tests/project/test.sh
+	../../maint/test-theorems.sh "$(LEANFRAN_CLI)" rust
 
 test-generate: leanfran
 	../../maint/test-generate.sh "$(LEANFRAN_CLI)" rust

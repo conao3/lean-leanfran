@@ -60,10 +60,10 @@ leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: I
 leanfran	module generate --module-name Missing --clojure-namespace missing	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	theorems	stderr	252	leanfran: unknown command 'theorems'
 leanfran	theorems check --help	stdout	0	usage: leanfran --lang clojure theorems check [options]
-leanfran	theorems check	stderr	252	leanfran: --module-name is required
-leanfran	theorems check --module-name «	stderr	252	leanfran: '--module-name': '«' is not a Lean name
-leanfran	theorems check --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
-leanfran	theorems check --module-name A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
 leanfran	settings --help	stdout	0	usage: leanfran --lang clojure settings [options]
 leanfran	settings --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	settings --bogus	stderr	252	leanfran: unknown option '--bogus' for settings

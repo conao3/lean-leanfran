@@ -109,10 +109,11 @@ cp "$work/External.lean" "$d/lean/Proofs/External.lean"
 echo "verify-test: errors of the proofs and of lean/Proofs/External.lean"
 
 mv "$d/lean/Proofs/External.lean" "$work/External.lean"
-run 0 "$d" check
+run 1 "$d" check
 matches err '^leanfran: lean/Proofs/External.lean does not exist, .*: copy \.leanfran/rust/translate/leanfran_verify_test/LeanRustGen/Model/leanfran_verify_test/FunsExternal_Template\.lean '
 matches err '^leanfran: leanfran_verify_test::effects::clamp \[opaque\]: lean/Proofs/External.lean has no computable model '
-expect_status "$d" "arith::bigger [refines]" proved
+expect_status "$d" "effects::guarded [same]" failed
+expect_status "$d" "counter::Counter::reset [refines]" proved
 cp "$work/External.lean" "$d/lean/Proofs/External.lean"
 echo "verify-test: the model has axioms without lean/Proofs/External.lean"
 

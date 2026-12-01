@@ -58,7 +58,7 @@ printf '[embed.rust]\n' >"$d/leanfran.toml"
 expect 0 "$d" "$LEANFRAN_CLI" status
 expect 0 "$d" "$LEANFRAN_CLI" check
 expect 0 "$d" "$LEANFRAN_CLI" status
-[[ ! -e $d/leanfran.lock ]] || fail "check of a crate without models wrote a lockfile"
+grep -Fq '"functions": []' "$d/leanfran.lock" || fail "check of a crate without models wrote functions"
 diff "$root/samples/steps/01-functions/leanfran.manifest.json" "$d/leanfran.manifest.json" || fail "check changed the manifest"
 echo "project-test: leanfran check and status of a crate without #[leanfran::model]"
 
@@ -76,7 +76,7 @@ expect 1 "$d" "$LEANFRAN_CLI" status
 [[ $(cat "$work/out") == "clamp.clamp [refines]: proved
 $function_row: stale" ]] || fail "status of C and Rust"
 expect 1 "$d" "$LEANFRAN_CLI" status --output json
-[[ $(cat "$work/out") == '{"c":{"blocks":[],"functions":[{"id":"clamp.clamp","label":"refines","status":"proved"}]},"rust":{"blocks":[],"functions":[{"id":"step_10_ensures::saturating_double","label":"ge","status":"stale"}]}}' ]] ||
+[[ $(cat "$work/out") == '{"c":{"blocks":[],"functions":[{"id":"clamp.clamp","label":"refines","status":"proved"}],"theorems":[]},"rust":{"blocks":[],"functions":[{"id":"step_10_ensures::saturating_double","label":"ge","status":"stale"}],"theorems":[]}}' ]] ||
   fail "status --output json of C and Rust"
 for pattern in /c/ '/rust/*' '!/rust/cache/' /lock; do
   grep -Fxq -- "$pattern" "$d/.leanfran/.gitignore" || fail ".leanfran/.gitignore: $(cat "$d/.leanfran/.gitignore")"

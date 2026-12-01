@@ -70,6 +70,7 @@ verify-fixture: build pack verify-links
 
 check-verify: build pack
 	test/verify/test.sh
+	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran typescript
 
 check-samples: build pack
 	$(MAKE) -C samples status

@@ -221,6 +221,7 @@ structure Scan where
   functions : Array Function := #[]
   functionsError : Option SourceError := none
   proofInputs : String := ""
+  theoremInputs : String := ""
   data : Json := Json.mkObj []
   deriving Inhabited
 
@@ -468,19 +469,60 @@ def LockInputs.doc (i : LockInputs) : Doc :=
 
 instance : ToJson LockInputs := ⟨fun i => i.doc.toJson⟩
 
+structure LockBlock where
+  name : String
+  source : String
+  hash : String
+  deriving FromJson, Inhabited, BEq, Repr
+
+def LockBlock.doc (b : LockBlock) : Doc :=
+  .obj [("name", .json (toJson b.name)), ("source", .json (toJson b.source)), ("hash", .json (toJson b.hash))]
+
+structure LockTheorem where
+  block : String
+  name : String
+  status : Status
+  detail : String := ""
+  axioms : Array String := #[]
+  file : String
+  line : Nat
+  deriving Inhabited, BEq, Repr
+
+def LockTheorem.before (a b : LockTheorem) : Bool :=
+  a.block < b.block || (a.block == b.block && a.name < b.name)
+
+def LockTheorem.doc (t : LockTheorem) : Doc :=
+  .obj <| [("block", .json (toJson t.block)), ("name", .json (toJson t.name)), ("status", .json (toJson t.status))] ++
+    (if t.detail.isEmpty then [] else [("detail", .json (toJson t.detail))]) ++
+    (if t.axioms.isEmpty then [] else [("axioms", .json (toJson t.axioms))]) ++
+    [("file", .json (toJson t.file)), ("line", .json (toJson t.line))]
+
+instance : FromJson LockTheorem where
+  fromJson? j := return {
+    block := ← j.getObjValAs? String "block", name := ← j.getObjValAs? String "name"
+    status := ← j.getObjValAs? Status "status", detail := ← fieldD j "detail" "", axioms := ← fieldD j "axioms" #[]
+    file := ← j.getObjValAs? String "file", line := ← j.getObjValAs? Nat "line"}
+
 structure LockSection where
   inputs : LockInputs := {}
+  blocks? : Option (Array LockBlock) := none
+  theorems : Array LockTheorem := #[]
   functions : Array LockFunction := #[]
   deriving Inhabited
 
 def LockSection.doc (s : LockSection) : Doc :=
-  .obj [("inputs", s.inputs.doc), ("functions", .arr (s.functions.map (·.doc)))]
+  let judged := match s.blocks? with
+    | some blocks => [("blocks", .arr (blocks.map (·.doc))), ("theorems", .arr (s.theorems.map (·.doc)))]
+    | none => []
+  .obj ([("inputs", s.inputs.doc)] ++ judged ++ [("functions", .arr (s.functions.map (·.doc)))])
 
 instance : ToJson LockSection := ⟨fun s => s.doc.toJson⟩
 
 instance : FromJson LockSection where
   fromJson? j := return {
     inputs := ← j.getObjValAs? LockInputs "inputs"
+    blocks? := ← field? j "blocks"
+    theorems := (← fieldD (α := Array Json) j "theorems" #[]).filterMap fun t => (fromJson? t).toOption
     functions := (← j.getObjValAs? (Array Json) "functions").filterMap fun f => (fromJson? f).toOption}
 
 namespace Rust

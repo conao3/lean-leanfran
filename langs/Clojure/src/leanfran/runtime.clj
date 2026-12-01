@@ -786,6 +786,14 @@
     (bit-xor h (unsigned-bit-shift-right h r))))
 
 
+(defn lean_uint64_mix_hash
+  [h k]
+  (let [m -4132994306676758123
+        k (unchecked-multiply (long k) m)
+        k (bit-xor k (unsigned-bit-shift-right k 47) m)]
+    (unchecked-multiply (bit-xor (long h) k) m)))
+
+
 (defn lean_string_isempty
   [^String s]
   (bool (.isEmpty s)))
@@ -1403,6 +1411,11 @@
 (defn lean_panic_fn_borrowed
   [dflt msg]
   (lean_panic_fn dflt msg))
+
+
+(defn lean_sorry
+  [_synthetic]
+  (throw (ex-info "leanfran: executed 'sorry'" {})))
 
 
 (defn lean_array_propagate_mark

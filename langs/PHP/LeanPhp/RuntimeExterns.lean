@@ -472,6 +472,7 @@ def runtimeExterns : Array String := #[
   "lean_runtime_mark_persistent",
   "lean_sarray_dec_eq",
   "lean_sarray_size",
+  "lean_sorry",
   "lean_st_mk_ref",
   "lean_st_ref_get",
   "lean_st_ref_ptr_eq",
