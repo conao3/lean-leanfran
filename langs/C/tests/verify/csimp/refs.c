@@ -72,8 +72,8 @@ int main(void) {
         call();
     size_t after = live_blocks();
     if (before != after) {
-        fprintf(stderr, "mimalloc live blocks changed from %zu to %zu\n", before,
-                after);
+        fprintf(stderr, "mimalloc live blocks changed from %zu to %zu\n",
+                before, after);
         return 1;
     }
     return 0;

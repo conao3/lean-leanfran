@@ -83,11 +83,29 @@ private def annotations (node : Node) (kind : String) : Array (Array String) :=
     guard (args[0]? == some kind)
     return args.extract 1 args.size
 
+/-- The text without the places of the types that have no name, which clang writes as `(unnamed at <file>:<line>:<column>)`
+    and `(unnamed union at <file>:<line>:<column>)`. -/
+private def withoutPlaces (text : String) : String :=
+  let parts := text.splitOn "(unnamed"
+  "(unnamed".intercalate (parts.take 1 ++ (parts.drop 1).map place)
+where
+  place (part : String) : String :=
+    match part.splitOn " at " with
+    | kind :: file :: more => kind ++ dropPlace ((" at ".intercalate (file :: more)).splitOn ")")
+    | _ => part
+  dropPlace : List String → String
+    | [] => ""
+    | file :: rest =>
+      match (file.splitOn ":").reverse with
+      | column :: line :: _ :: _ =>
+        if column.isNat && line.isNat then ")" ++ ")".intercalate rest else dropPlace rest
+      | _ => dropPlace rest
+
 private partial def normalize : Json → Json
   | .obj fields => .obj <| fields.foldl (init := {}) fun acc key value =>
     if ["loc", "range", "isUsed", "isReferenced", "mangledName"].contains key then acc
     else match value with
-      | .str text => if text.startsWith "0x" then acc else acc.insert key value
+      | .str text => if text.startsWith "0x" then acc else acc.insert key (.str (withoutPlaces text))
       | value => acc.insert key (normalize value)
   | .arr items => .arr (items.map normalize)
   | json => json

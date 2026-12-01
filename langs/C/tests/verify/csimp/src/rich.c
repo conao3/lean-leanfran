@@ -84,9 +84,11 @@ def pointSum (p : Point) : Int64 := p.x.toInt64 + p.y.toInt64
 def usePoint (p : Point) : Int64 := pointSum p * 2
 def pointSums (ps : Array Point) : Array Int64 := ps.map pointSum
 
-@[noinline] def pick (first : Bool) (p q : Point) : Point := if first then p else q
+@[noinline] def pick (first : Bool) (p q : Point) : Point :=
+  if first then p else q
 def usePick (p q : Point) : Box := ⟨pick true p q, pick false p q⟩
-def pickAll (ps : Array Point) (q : Point) : Array Point := ps.map (pick true · q)
+def pickAll (ps : Array Point) (q : Point) : Array Point :=
+  ps.map (pick true · q)
 @[noinline] def same (b : Box) : Box := #[b].getD 0 b
 @[noinline] def twiceWith (f : Box → Box) (b : Box) : Box := f (f b)
 def useSame (b : Box) : Box := twiceWith same b
@@ -121,7 +123,7 @@ def wrapValue (x : UInt8) : UInt8 := (wrapSame ⟨x⟩).value
 def pricePlus (o : order) : Int64 := price o + price o
 
 def statusOf (x : Int32) : C.Status × Option Int32 := (C.Status.ok, some x)
-def hiddenSpec (x : UInt32) : UInt32 := x / 3 + x % 5
+@[noinline] def hiddenSpec (x : UInt32) : UInt32 := x * 3 + 5
 def useHidden (x : UInt32) : UInt32 := hiddenSpec x
 def ten : UInt32 := 10
 
@@ -172,9 +174,7 @@ int32_t first_or8(const int32_t *xs LF_ARRAY(n), int8_t n, int32_t d) {
 }
 
 LF_MODEL("refines=lengthOf")
-uint64_t length_of(size_t n, const uint8_t *xs LF_ARRAY(n)) {
-    return MOVE(n);
-}
+uint64_t length_of(size_t n, const uint8_t *xs LF_ARRAY(n)) { return MOVE(n); }
 
 LF_MODEL("refines=pointSum")
 int64_t point_sum(rich_point p) { return MOVE((int64_t)p.x + (int64_t)p.y); }
@@ -257,7 +257,7 @@ lf_status status_of(int32_t x, int32_t *out) {
 }
 
 LF_MODEL("refines=hiddenSpec")
-static uint32_t hidden(uint32_t x) { return MOVE(x / 3 + x % 5); }
+static uint32_t hidden(uint32_t x) { return MOVE(x * 3 + 5); }
 uint32_t use_hidden(uint32_t x) { return hidden(x); }
 
 LF_MODEL("refines=ten")

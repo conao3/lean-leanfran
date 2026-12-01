@@ -116,7 +116,8 @@ private unsafe def generateProject (generatorVersion : String) (ctx : Leanfran.E
       (writeModelTest generatorVersion ctx.root scratch output config.out config state.blocks state.models state.verified exports types).toBaseIO
     if let .error error := written then
       throw (Leanfran.Embed.Diagnostics.failure 254 (← located ctx.root (toString error)))
-    writeCheck generatorVersion ctx.root output config.out
+    writeCheck generatorVersion ctx.root output config.out config state.models
+      (!state.verified.isEmpty || !state.models.source.isEmpty)
     state.built.set (some {stage := output, files := ← Leanfran.Embed.Batch.filesUnder output})
     return state.blocks.map fun block => {
       block := block.name, stage := output, files := #[s!"{block.name}.h"]

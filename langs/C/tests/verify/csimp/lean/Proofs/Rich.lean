@@ -175,6 +175,8 @@ theorem order_price.proof.refines : order_price.obligation.refines := fun _ => r
 
 theorem status_of.proof.refines : status_of.obligation.refines := fun _ => rfl
 
+theorem hidden.proof.refines : hidden.obligation.refines := fun _ => rfl
+
 theorem ten.proof.refines : ten.obligation.refines := rfl
 
 theorem low_bits.proof.refines : low_bits.obligation.refines := by

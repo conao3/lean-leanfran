@@ -2,6 +2,8 @@ import LeanC.Build
 import LeanC.Embed.Models
 import LeanC.Embed.ModelTest
 import LeanC.Embed.Csimp
+import LeanC.Embed.Fresh
+import Leanfran.Embed.Batch
 import Leanfran.Embed.Diagnostics
 import Leanfran.Version
 
@@ -10,7 +12,6 @@ open Lean Lake System
 namespace LeanC.Embed
 
 private def supportHeader := include_str "../../support/leanfran.h"
-private def checkSupport := include_str "../../support/leanfran-check.sh"
 private def supportSource := include_str "../../support/leanfran.c"
 
 def imports (modules : Array String) : String :=
@@ -126,13 +127,13 @@ def writeModelTest (generatorVersion : String) (root scratch stage out : FilePat
   let mk := stage / "leanfran.mk"
   IO.FS.writeFile mk ((← IO.FS.readFile mk) ++ modelTestMake out config (files.map (root / ·)))
 
-def checkScript := "leanfran-check.sh"
-
 /-- Makes the builds that include `leanfran.mk` or find the CMake package compare the Lean blocks with the generated files. -/
-def writeCheck (generatorVersion : String) (root stage out : FilePath) : IO Unit := do
-  let script := (out / checkScript).toString
-  IO.FS.writeFile (stage / checkScript) <|
-    generatedConfig generatorVersion ++ s!"root={shellFlags #[root.toString]}\n" ++ checkSupport
+def writeCheck (generatorVersion : String) (root stage out : FilePath) (config : Config) (models : Models) (clang : Bool) :
+    IO Unit := do
+  let script := (out / Fresh.script).toString
+  let files ← Leanfran.Embed.Batch.filesUnder stage
+  IO.FS.writeFile (stage / Fresh.script) <|
+    Fresh.checkScript generatorVersion root (← Fresh.sources root config models) clang (files.push Fresh.script)
   let make := fun (args : Array String) => (shellFlags args).replace "$" "$$" |>.replace "#" "\\#"
   let mk := stage / "leanfran.mk"
   let header :: lines := (← IO.FS.readFile mk).splitOn "\n" | return
