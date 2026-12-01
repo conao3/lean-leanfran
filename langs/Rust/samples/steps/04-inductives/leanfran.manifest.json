@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "support": "d11d92bbfe4a2c327f96903cfe3004395157b6f69761b7b477b4e2f77b171f53",
+      "blocks": [
+        {
+          "name": "step_04_inductives::shapes",
+          "source": "src/lib.rs",
+          "hash": "c58ca718421f8b65cb6bf12106364066c93492677af0260df8633923fc49c387",
+          "files": [".leanfran/rust/cache/c58ca718421f8b65cb6bf12106364066c93492677af0260df8633923fc49c387.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

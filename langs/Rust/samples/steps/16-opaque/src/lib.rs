@@ -1,5 +1,5 @@
 //! Step 16: `#[leanfran::opaque]`, a function whose model is written by hand in
-//! `lean/External.lean`.
+//! `lean/Proofs/External.lean`.
 
 pub mod spec {
     leanfran::lean! {
@@ -16,7 +16,7 @@ pub mod spec {
 use spec::bar;
 
 /// `x` capped at 100. Its body stays out of the model; `cargo test` compares it with the model
-/// in `lean/External.lean`.
+/// in `lean/Proofs/External.lean`.
 #[leanfran::opaque]
 pub fn percent(x: u32) -> u32 {
     x.min(100)

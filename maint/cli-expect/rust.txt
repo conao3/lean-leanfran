@@ -17,8 +17,21 @@ leanfran	sync --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
 leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	sync --dir . --require proved	stderr	252	leanfran: unknown option '--require' for sync
 leanfran	sync --output json	stderr	252	leanfran: unknown option '--output' for sync
-leanfran	check	stderr	252	leanfran: unknown command 'check'
-leanfran	status	stderr	252	leanfran: unknown command 'status'
+leanfran	check --help	stdout	0	usage: leanfran --lang rust check [options]
+leanfran	check --manifest-path Cargo.toml	stderr	252	leanfran: unknown option '--manifest-path' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --help	stdout	0	usage: leanfran --lang rust status [options]
+leanfran	status --manifest-path Cargo.toml	stderr	252	leanfran: unknown option '--manifest-path' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	check --dir . --require maybe	stderr	252	leanfran: expected '--require proved', got '--require maybe'
+leanfran	status --dir . --verbose	stderr	252	leanfran: unknown option '--verbose' for status
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
 leanfran	module generate --help	stdout	0	usage: leanfran --lang rust module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang rust module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
@@ -42,11 +55,11 @@ leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job
 leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_file": "/dev/null/out"}]
 leanfran	module generate --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang rust obligations check [options]
-leanfran	obligations check	stderr	252	leanfran: --obligations is required
-leanfran	obligations check --obligations a.json	stderr	252	leanfran: --modules is required
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --lake-dir .	stderr	252	leanfran: unknown option '--lake-dir' for obligations check
 leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
-leanfran	obligations check --modules Init --obligations missing.json --lake-dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	theorems check --help	stdout	0	usage: leanfran --lang rust theorems check [options]
 leanfran	theorems check	stderr	252	leanfran: --modules is required
 leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
@@ -75,3 +88,19 @@ host	scan	stderr	252	leanfran: the input of scan must be an object with the stri
 host	scan	stderr	252	leanfran: the input of scan must be an object with the object "config"	{"root": "/nonexistent"}
 host	scan	stderr	252	leanfran: the input of scan must have an array of strings as "paths" of "config"	{"root": "/nonexistent", "config": {"paths": "."}}
 host	scan	stderr	254	leanfran: Cargo.toml: {any}	{"format": 1, "root": "/nonexistent", "config": {}, "require": []}
+host	translate --help	stdout	0	usage: cargo leanfran translate [options]
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang rust sync, check or status in the Cargo project
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang rust sync, check or status in the Cargo project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang rust sync, check or status in the Cargo project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	LEANFRAN_GENERATOR_VERSION=0 translate	stderr	255	leanfran: compiler generator version "0", expected {int}; {any}
+host	LEANFRAN_LEAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler Lean version "0.0.0", expected {lean}; {any}
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the object "config"	{"root": "/nonexistent"}
+host	translate	stderr	252	leanfran: the input of translate must have an array of strings as "paths" of "config"	{"root": "/nonexistent", "config": {"paths": "."}}
+host	translate	stderr	254	leanfran: Cargo.toml: {any}	{"format": 1, "root": "/nonexistent", "config": {}, "require": []}

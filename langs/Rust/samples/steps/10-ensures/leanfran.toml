@@ -1,0 +1,4 @@
+[embed.rust]
+
+[lake]
+packages-dir = "../../../.lake-aeneas/packages"

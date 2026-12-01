@@ -15,6 +15,7 @@ structure Backend where
   ready : Context → IO (Except Failure Unit) := fun _ => return .ok ()
   scan : Context → IO (Except Failure (Scan × State))
   translate : Context → State → TranslateInput → IO (Except Failure Translation)
+  fresh : Scan → Function → LockFunction → Bool := fun _ _ _ => true
   lakefile : String
   supportFiles : Array WorkspaceFile
   ownedDirs : Array FilePath

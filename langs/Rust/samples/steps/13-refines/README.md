@@ -12,7 +12,7 @@ def step_13_refines.is_leap.obligation.refines : Prop :=
   ∀ year, step_13_refines.is_leap year = ok (_root_.calendar.leap year)
 ```
 
-Once it is proved, `cargo leanfran check` writes `lean/LeanRustGen/Csimp.lean`: a `@[csimp]`
+Once it is proved, `leanfran --lang rust check` generates the block again with a `@[csimp]`
 lemma that replaces the spec by the Rust function, so `calendar::leap` (the Lean spec compiled
 to Rust) calls `is_leap`. A spec can then be written for clarity and still run as fast as the
 implementation.
