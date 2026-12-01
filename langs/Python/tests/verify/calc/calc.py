@@ -1,4 +1,4 @@
-from calc.spec import lists, spec
+from calc.spec import arith, lists, spec
 from leanfran import Nat
 from leanfran.verify import model
 
@@ -25,6 +25,11 @@ def sum_to(n: Nat) -> Nat:
     for i in range(n + 1):
         total += i
     return total
+
+
+@model(refines=arith.half)
+def half(n: Nat) -> Nat:
+    return n // 2
 
 
 @model(ensures={"nonneg": lists.nonneg})
