@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conao3\Leanfran\Verify;
 
 use Conao3\Leanfran\Embed\Project;
+use PhpParser\Node\Stmt;
 use stdClass;
 
 /** Translates the #[Model] functions to the Lean modules that `leanfran --lang php check` builds. */
@@ -60,6 +61,7 @@ final class Check
                     fn(string $child): string => $discovery->models[$child]->name,
                     $check->definitions[$key]->dependencies ?? [],
                 );
+                $function['csimp'] = $check->csimp($key);
             } else {
                 $function['error'] = self::error($model, $error);
             }
@@ -110,6 +112,75 @@ final class Check
         } finally {
             unset($this->active[$key]);
         }
+    }
+
+    /**
+     * Returns the replacement of the spec of `refines` by the function, if the generated PHP can call it.
+     *
+     * @return list<array{label: string, spec: string, extern: string}>
+     */
+    private function csimp(string $key): array
+    {
+        $definition = $this->definitions[$key] ?? null;
+        $model = $definition?->model;
+        if (
+            $definition === null
+            || $model?->block === null
+            || $model->refines === null
+            || $model->requires !== null
+            || !array_all($definition->parameters, fn(Type $type): bool => $this->convertible($type, []))
+        ) {
+            return [];
+        }
+        $private = $model->node instanceof Stmt\ClassMethod && !$model->node->isPublic();
+        if ($private && $model->class !== $model->block->name) {
+            return [];
+        }
+        return [[
+            'label' => 'refines',
+            'spec' => Translate::leanName("{$model->block->module}.$model->refines"),
+            'extern' => sprintf(
+                'php:%s%s(%s)->%s',
+                $private ? 'private ' : '',
+                $model->class === null ? $model->name : "$model->class::{$model->node->name}",
+                implode(', ', array_map($this->signature(...), $definition->parameters)),
+                $this->signature($definition->result),
+            ),
+        ]];
+    }
+
+    /**
+     * Tests whether every Lean value of a type is a PHP value: the constructor of a class can reject one.
+     *
+     * @param array<string, true> $seen
+     */
+    private function convertible(Type $type, array $seen): bool
+    {
+        if ($type->kind === 'object') {
+            if (isset($seen[$type->name])) {
+                return true;
+            }
+            $seen[$type->name] = true;
+            if ($this->objects->publicDescriptor($type) === null && !$this->objects->constructible($type)) {
+                return false;
+            }
+        }
+        return array_all(
+            [...$type->args, ...$this->objects->fields($type)],
+            fn(Type $inner): bool => $this->convertible($inner, $seen),
+        );
+    }
+
+    private function signature(Type $type): string
+    {
+        return match ($type->kind) {
+            'option' => '?' . $this->signature($type->at(0)),
+            'list' => 'list<' . $this->signature($type->at(0)) . '>',
+            'pair' => 'array{' . $this->signature($type->at(0)) . ', ' . $this->signature($type->at(1)) . '}',
+            'object', 'enum' => '\\'
+                . ($this->objects->publicDescriptor($type)->cls ?? $this->objects->phpClass($type)),
+            default => $type->kind,
+        };
     }
 
     private function module(string $key): string
