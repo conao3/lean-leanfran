@@ -285,7 +285,7 @@ for model in 'shop.line_total' 'shop.point_sum' 'shop.size_weight' 'shop.parcel_
     expect_model "$model [refines]" stale
 done
 grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
-grep -Eq '/src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
+grep -Eq '^src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
 run 254 check
 grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
 cmp "$scratch/records.lock" "$app/leanfran.lock"
