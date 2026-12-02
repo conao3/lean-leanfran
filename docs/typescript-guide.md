@@ -256,6 +256,9 @@ Passing 10⁴ structures to a Lean function takes 0.024 s (zod's
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 ```text
 leanfran --lang typescript sync [--dir <dir>] [--verbose]
 leanfran --lang typescript check [--dir <dir>] [--verbose] [--require proved]
@@ -349,11 +352,11 @@ error with exit code 254 that names the `[embed.typescript]` table. The compiler
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_AUTO_SYNC=1` | A stale `lean(...)` runs `leanfran --lang typescript sync --dir <root>` instead of throwing `LeanBlockStale`. |
-| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on PATH). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
 
-## Verifying TypeScript functions
+<a id="verifying-typescript-functions"></a>
+
+## Verifying functions
 
 `model(...)` binds a TypeScript function to specifications in a Lean block. The function stays ordinary TypeScript.
 `leanfran --lang typescript check` translates it to Lean and checks your proofs, and `checkModel` runs the same
@@ -480,31 +483,43 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   It exits with 1 when it prints `stale`, `removed`, `unextracted` or `failed`, and with
   `--require proved` also when an obligation is not `proved`.
 
-- A proved `refines` without `requires` replaces the specification: the generated public
-  function of the specification, and every Lean function of the blocks that calls it, call the
-  TypeScript function. The Lean bodies stay in the generated module: `checkModel` calls them, and
-  so does a call with an integer that is not safe for a `number` in the arguments or the result
-  (`spec.succ(2n ** 60n + 1n)` of a function that takes `number` is `1152921504606846978n`).
-  An exception of the TypeScript function reaches the caller. The generated module imports the
-  user's module; it registers its block in `<module>__<name>.block.ts` first so that either module can be
-  imported first.
-  - `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no
-    longer prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/`
-    or the compiler changed. Until then the generated code calls the edited function; `status` prints
-    `stale` for the blocks that use the specification, and `checkModel` compares the function with the Lean body.
-  - A function replaces its specification when its Lean types are those of the specification, up to `abbrev`; a
-    result `Int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types:
-    a function of `Nat` can prove a specification of `Int` and does not replace it. A function that runs generated
-    code whose specification is replaced, that has both `number` and `bigint` in a parameter, or that its module does
-    not export under its own name, replaces nothing. Of several functions with one specification, the first by id replaces it.
-  - The lemmas are in `LeanTsCsimp/` of the workspace (`@[extern "ts:src/calc.ts#addOne(n)->n"]` and an `rfl`
-    `@[csimp]` theorem for each specification).
+#### Replacing a proved specification
+
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+The generated module imports the host function; its `<module>__<name>.block.ts` registers
+the block first. It uses the original Lean body for integer arguments or results that are
+unsafe as JavaScript `number` values. The generated module also keeps that body for
+`checkModel` to call. Host exceptions reach the caller.
+
+Types mixing `number` and `bigint` in a parameter are not eligible, nor are functions
+that their module does not export under their own name.
+
 - The proofs hold for the translation of the function and assume that the arguments have their
   annotated types (`tsc --strict`, `validate` at the boundary) and that nothing replaces the
   built-in objects. `checkModel`, `test/verify/values.mjs` and `test/verify/ts-model.test.ts` compare the
   translation and `LeanTsLib.Ts` with TypeScript.
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 - `checkModel(fn, { numRuns?, seed?, range? })` runs the specifications as a fast-check
   random test (fast-check is an optional peer dependency): it reads the parameter

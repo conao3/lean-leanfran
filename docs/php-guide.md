@@ -35,6 +35,17 @@ final class Pricing
 
 Run `leanfran --lang php sync` in the directory of `composer.json`. `App\Pricing::width(new App\Pricing\Range(lo: 2, hi: 5))` then returns 3. The [PHP quick start](../langs/PHP/README.md) has the Composer setup.
 
+### Generate from a Lake project
+
+You can also generate PHP directly from a compiled Lean module. From the application directory, build the standalone pricing sample and generate its PHP API.
+
+```sh
+(cd ../lean-leanfran/langs/PHP/samples/pricing/lean && lake build)
+leanfran --lang php module generate --module-name Pricing \
+  --search-path ../lean-leanfran/langs/PHP/samples/pricing/lean/.lake/build/lib/lean \
+  --output-dir generated --php-namespace 'App\Lean\Pricing'
+```
+
 ### Samples
 
 [`samples/`](../langs/PHP/samples/README.md) holds embedded blocks, verified functions, and programs generated from Lean modules.
@@ -205,6 +216,9 @@ php -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 Run the `leanfran` executable with `--lang php` from the application directory. Pass `--dir <dir>` to select another directory. The project root is the nearest directory at or above it with a `leanfran.toml`, or else with a `composer.json`.
 
 | Command | Effect |
@@ -277,12 +291,75 @@ paths = ["src"]
 | --- | --- |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 | `LEANFRAN_AUTO_SYNC=1` | A Lean block that is out of date runs `leanfran --lang php sync --dir <root>` instead of throwing `LeanBlockStale`. |
-| `LEANFRAN_CLI` | The compiler that `LEANFRAN_AUTO_SYNC=1` runs (default: `leanfran` on PATH). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
 
-## Verifying PHP functions
+<a id="verifying-php-functions"></a>
 
-Attach `#[Conao3\Leanfran\Model(...)]` to a typed static method or a named function. The attribute binds the function to executable Lean specifications in a `#[Lean]` block. The [quick start](../langs/PHP/README.md#verify-a-php-function) walks through `clamp`. The [cart sample](../langs/PHP/samples/verified-cart) proves a summation loop correct when every price and the list length are bounded.
+## Verifying functions
+
+Attach `#[Conao3\Leanfran\Model(...)]` to a typed static method or a named function. The attribute binds the function to executable Lean specifications in a `#[Lean]` block. The [cart sample](../langs/PHP/samples/verified-cart) proves a summation loop correct when every price and the list length are bounded.
+
+### Verify a PHP function
+
+Start in the application directory from the [PHP quick start](../langs/PHP/README.md). Save this as `src/Calc.php`. The `#[Model]` attribute links the PHP implementation to an executable Lean specification, an input condition, and a property of the result.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App;
+
+use Conao3\Leanfran\Lean;
+use Conao3\Leanfran\Model;
+
+#[Lean(<<<'LEAN'
+    def clampSpec (x lo hi : Int) : Int := max lo (min hi x)
+    def ordered (_x lo hi : Int) : Bool := lo ≤ hi
+    def inRange (_x lo hi : Int) (r : Int) : Bool := lo ≤ r && r ≤ hi
+    LEAN)]
+final class Calc
+{
+    use Calc\Functions;
+
+    #[Model(refines: 'clampSpec', requires: 'ordered', ensures: ['in_range' => 'inRange'])]
+    public static function clamp(int $x, int $lo, int $hi): int
+    {
+        if ($x < $lo) {
+            return $lo;
+        }
+        if ($x > $hi) {
+            return $hi;
+        }
+        return $x;
+    }
+}
+```
+
+Copy the proofs into `lean/Proofs/` next to `composer.json`. Install the PHP parser as a development dependency.
+
+```sh
+mkdir -p lean/Proofs
+cp ../lean-leanfran/langs/PHP/samples/verified-clamp/lean/Proofs/Calc.lean lean/Proofs/
+composer require --dev --no-interaction 'nikic/php-parser:^5.9'
+leanfran --lang php check --require proved
+```
+
+The proof check reports both obligations as proved and writes `leanfran.lock`. Commit it with the manifest.
+
+```text
+App\Calc\clamp [in_range]: proved
+App\Calc\clamp [refines]: proved
+```
+
+Run the random test and call the implementation.
+
+```sh
+php -r 'require "vendor/autoload.php"; Conao3\Leanfran\Verify::checkClass(App\Calc::class); echo App\Calc::clamp(12, 0, 10), PHP_EOL;'
+```
+
+```text
+10
+```
 
 ### Marking a function
 
@@ -367,19 +444,40 @@ end LeanPhpModel.App.Calc
 
 `check` and `status` print `<id> [<label>]: <state>` lines, where `<id>` is the namespaced function or method name such as `App\Calc\clamp`. An unextracted function also prints `<file>:<line>:<column>: error: unextracted <id>: <reason>` to standard error. [Functions that a tool rejects](generate-guide.md#functions-that-a-tool-rejects) lists the reasons. `check` exits 1 if any obligation is `unextracted` or `failed`, and with `--require proved` if any obligation has a state other than `proved`. `status` runs without Lean, parses the model source using the same PHP parser, and compares the lock with the current model bodies, the Lean blocks, the translator sources and the proof files. It reports a function as `stale` when its saved result is missing, or when its source, the block of its specs, a class or enum that it names, a function it calls, or one of the other inputs has changed, and a locked function without `#[Model]` as `<id>: removed`. Stale outputs, stale proof results and saved `unextracted` or `failed` states produce exit 1. The other fresh saved states give a successful `status`, unless `--require proved` is given.
 
-#### Generated code that calls the function
+#### Replacing a proved specification
 
-A proved `refines` without `requires` replaces the specification. The generated public method of the specification, and every Lean function of the blocks that calls it, call the PHP function:
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
 
-- The function is a named function or a static method of a class or an enum. The generated PHP finds it when it calls it, through the Composer autoloader (`autoload.files` for a named function), and calls the Lean body if the program does not have it. A `private` or `protected` method of the block class is called through a public method `__leanfran_<method>` of the generated trait.
-- Its Lean types are those of the specification, up to `abbrev`; a result `int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types, and a function that proves such a specification (an `int` parameter for an `Option Int`) does not replace it. A parameter of an imported class must have no constructor or a constructor with an empty body.
-- A call with an integer outside the 64-bit range anywhere in its arguments calls the Lean body: `twice(gmp_pow(2, 70))` has the same value as before.
-- An exception of the function reaches the caller of the generated method.
-- Calls that the Lean compiler inlined into another definition keep the Lean body, with the same value. Add `@[noinline]` to a small specification to call its function from the other definitions. The invariants of a structure run the Lean bodies.
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
 
-`check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler changed. Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use the specification, and `checkModel` compares the function with the Lean body, which stays in the generated class under `Internal/`. Of several functions with one specification, the first by id replaces it. Because PHP integers have 64 bits, a function that can overflow needs `requires` for its proof and replaces nothing; give its specification limits instead.
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+Generated code resolves a named function or static method through Composer autoloading
+(`autoload.files` for a function) and calls the Lean body if the target is unavailable or an
+argument contains an integer outside the native 64-bit range. The unreplaced methods used by
+the random tests remain in the generated class under `Internal/`. Exceptions reach the caller.
+
+Instance methods and parameters of classes whose constructors can reject converted values
+are not eligible. A bounded integer implementation that needs `requires` for its proof is
+not substituted. Calls already inlined by Lean keep the Lean body; use `@[noinline]` to keep
+a callable definition.
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 `Conao3\Leanfran\Verify::checkModel(callable $f, ?int $runs = null, ?int $seed = null): void` runs one model, with `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) accepted inputs and the seed `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) for the arguments it lacks. `Verify::checkClass(string $class): void` runs the annotated methods declared by that class with the defaults and reports failures together. Pass `[Calc::class, 'clamp']` to test just that method. Call either entry point from PHPUnit or a standalone PHP script. The [clamp sample](../langs/PHP/samples/verified-clamp/main.php) calls `checkClass` before printing its result.
 

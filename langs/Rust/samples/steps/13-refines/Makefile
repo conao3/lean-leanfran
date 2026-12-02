@@ -18,5 +18,5 @@ tools:
 
 .PHONY: verify
 verify: tools
-	$(LEANFRAN) --lang rust check
+	$(LEANFRAN) --lang rust check --require proved
 	git diff --exit-code -- .leanfran leanfran.lock leanfran.manifest.json

@@ -13,6 +13,7 @@ are up to date.
 | [roman-numerals](roman-numerals) | a round-trip theorem checked for every number below 1000 (`decide +kernel`) |
 | [todo-cli](todo-cli) | an invariant over a list (`∀ t ∈ items, t.id < nextId`) kept by every operation, JSON storage, tampered JSON rejected |
 | [pricing-api](pricing-api) | FastAPI with a user's pydantic model and a Lean inductive type as request body, 422 for invalid input, OpenAPI schema |
+| [verified-python](verified-python) | a proved refinement and a random test against the original Lean specification |
 
 `steps/` introduces one feature at a time:
 

@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "python": {
+      "compiler": "7/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "verified_python.invert:spec",
+          "source": "verified_python/invert.py",
+          "hash": "df628c072f5a6756ac1715e8d36cdfe74515278c9e8b70164b2575f1b0df5c49",
+          "support": "817d8cb01d42a129470f295c478a94a0d8e1eb722cb458f106594390c91b1969",
+          "files": ["verified_python/_lean/verified_python__invert__spec.py"]
+        }
+      ],
+      "files": ["verified_python/_lean/__init__.py", "verified_python/_lean/blocks.json"]
+    }
+  }
+}

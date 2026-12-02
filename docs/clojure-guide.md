@@ -194,7 +194,7 @@ function schemas of the `lt/defn` functions of namespaces and instruments them
 `leanfran --lang clojure sync` writes the code of the block `my-block` of the namespace `demo.core` to
 `demo/core/_lean/my_block.clj`, next to the namespace. Commit it, with `leanfran.manifest.json` and, after `check`,
 `leanfran.lock`. `deflean` expands to this file, which it finds on the classpath as a resource, and starts neither Lean
-nor the compiler. The second line of the file holds a hash of the block. When the file is missing or the hash is that
+nor the compiler. Do not commit the Lake workspace at `.leanfran/clojure/workspace/`. The second line of the file holds a hash of the block. When the file is missing or the hash is that
 of another block, compilation stops with
 
 ```text
@@ -205,7 +205,7 @@ With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang clojure sync` in the direct
 the blocks that need no Clojure functions. A block with `(clojure f ...)`, and one that uses such a block, still stops:
 its models come from namespaces that load, and this one is loading.
 
-Comments and blank lines are not a part of the hash. `.leanfran/`, the workspace of Lean, is not committed.
+Comments and blank lines are not a part of the hash. Commit `.leanfran/.gitignore` to exclude workspace files.
 
 `_lean/leanfran.typed.clj` holds the models of the functions of a namespace that
 [`leanfran.typed/check-translation`](#random-tests) runs; `deflean` does not read it.
@@ -241,6 +241,14 @@ The commands run `clojure -M -m leanfran.cli` with the `deps.edn` of the project
 namespaces that have blocks with `(clojure f ...)`, since a function may use macros of the project. They add the
 directories of `paths` to the classpath, but not the `:extra-deps` of aliases. A block whose code is missing stops the
 load of its namespace, and `sync` repeats the load after it generated the block.
+
+`sync` and `check` accept `--verbose` for Lake output. `check` and `status` accept
+`--require proved`; this gate does not apply to Clojure compilation.
+
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
+### `module generate`
 
 ```
 leanfran --lang clojure --help | --version | --generator-version
@@ -307,11 +315,11 @@ workspace; a block imports their modules with `:imports`, and so do the models o
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_AUTO_SYNC=1` | A stale `deflean` without `(clojure f ...)` runs `leanfran --lang clojure sync` instead of stopping the compilation. |
-| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on `PATH`). |
-| `LAKE` | The executable `lake` (default: `lake` on `PATH`). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 
-## Verifying Clojure functions
+<a id="verifying-clojure-functions"></a>
+
+## Verifying functions
 
 `leanfran.typed/defn` defines an ordinary Clojure function with a Lean
 signature, and binds it to specifications written in a `deflean` block.
@@ -442,27 +450,32 @@ finds the var when it calls it, and loads its namespace when it is not loaded.
 A function that takes or returns a `Clj.Map`, a `Clj.Set` or a `Char` runs as its model: a hash map has an order of its
 own, and a `Char` above U+FFFF is no Clojure character.
 
-A proved `refines` without `:requires` replaces the specification: the Clojure function of the specification, and every
-Lean function of the blocks that calls it, call the Clojure function. With `{:refines sum-to}` proved for the closed
-form `sum-to-fast`, `(sum-to 1000000)` runs the closed form. The Lean bodies stay in the generated code, in the private
-functions `lean-spec--<name>`, which `leanfran.typed/check` calls. A call with a `Char` above U+FFFF, which is no Clojure
-character, runs them too. An exception of the Clojure function reaches the caller.
+#### Replacing a proved specification
 
-- The first call loads the namespace of the function. While another namespace is being loaded, a call does not load it,
-  and runs the Lean body when the function is not there yet. So does a call whose function cannot be loaded.
-- `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer prints
-  `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler changed.
-  Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use the
-  specification, and `leanfran.typed/check` compares the function with the Lean body.
-- A function replaces its specification when its types are those of the specification, up to `abbrev`; a result `Int` of
-  a `Nat` specification is the same number. Lean coerces the arguments and the result of other types: a function of `Nat`
-  can prove a specification of `Int` and does not replace it. It replaces nothing when the specification has type
-  parameters or parameters with default values, when a parameter or the result holds a `Clj.Map`, a `Clj.Set` or a type
-  [without a Clojure value](#types), and when it runs a function of a block whose specification another function, or the
-  function itself, refines. Of several functions with one specification, the first by id replaces it.
-- The lemmas are in `LeanCljCsimp/` of the workspace (`@[extern "clj:demo.core/sum-to-fast"]` and an `rfl` `@[csimp]`
-  theorem for each specification). A `@[csimp]` theorem `(= (the (-> Nat Nat) spec) impl)` of a block replaces the calls
-  of `spec` in that block and in the blocks that use it by those of the Clojure function `impl`.
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+Generated code resolves the implementation's var on demand. If it cannot load the
+namespace or the var is not bound yet, it uses the original `lean-spec--<name>` function.
+It also uses that function for a `Char` argument above U+FFFF. The property test uses the
+original function through the public function's `:lean/spec` metadata.
+
+Raw types (such as recursive inductives, nested options and function values), `Clj.Map`,
+`Clj.Set`, and `IO` are not eligible. Default or variadic parameters are not eligible.
+`from-clj` rejects a negative value at a `Nat` boundary, both when a public Lean function
+takes a `Nat` and when a replacement for a `Nat` specification returns an `Int`.
 
 ### Obligations and proof status
 
@@ -504,7 +517,7 @@ The states:
 A function that cannot be translated, and one with marks that state no obligations (which has the label `model` when it
 has no other), also prints `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr. It does not stop
 `sync`. `check` exits 1 when an obligation is `unextracted` or `failed`, and with `--require proved` when an obligation is
-not `proved`. It writes the results to `leanfran.lock` at the project root; commit the lock with the manifest.
+not `proved`. It writes `leanfran.lock` at the project root. In CI, run `leanfran --lang clojure check --require proved`, then use `git diff --exit-code` to compare the lock, manifest and generated files.
 
 `status` prints `stale` for a function when one of these changes: its form, the functions, the macros and the other
 definitions that it reaches, the blocks of its specifications and of the types and the functions that it names with the
@@ -566,6 +579,12 @@ locale or on dynamic vars, or can hold a half of a character, which is no Lean `
 | `str` of a collection | `*print-length*`, `*print-level*`, `*print-readably*` |
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 `(lt/check #'f opts)` generates arguments from the signature with test.check, skips those that do not satisfy
 `:requires`, and compares the results with `:refines` and then with `:ensures`, in the order that they are written in. It

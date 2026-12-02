@@ -95,7 +95,8 @@ cc -std=c11 main.c $(pkg-config --cflags --libs out/pricing.pc) -o pricing-demo
 ./pricing-demo
 ```
 
-The program prints `3600`.
+The program prints `3600`. With no `--prefix`, the prefix is the last component of the module
+name in snake case. For `Pricing.Core`, use `core.h`, `core_init`, and `out/core.pc`.
 
 ### Samples
 
@@ -268,6 +269,9 @@ On an Intel Core i5-8400 with the standard Nix C development shell and Lean 4.35
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 `leanfran --lang c --version` prints the release and the Lean version, as in `leanfran <version> (Lean 4.35.0)`. `leanfran --lang c --generator-version` prints the version of the generated code and the C translation; `sync`, `status`, and `check` record it with the Lean version, so outputs and proof results stay current across releases that keep it. `leanfran --lang c --help` lists the commands and the exit codes, and `leanfran --lang c <command> --help` lists the options of a command.
 
 - `leanfran --lang c sync` writes the headers, the library, and the link settings. A failed proof stops the build, and a `sorry` gives a warning; [`check`](generate-guide.md#theorems-of-the-blocks) reports it. Lean diagnostics use the C file and line, as in `src/pricing.c:12:5: error: (lean block pricing, Lean 3:4) …`. A failure leaves the previous outputs unchanged.
@@ -338,10 +342,10 @@ cflags = ["-Isrc/include"]
 | `LEAN_SYSROOT` | The Lean toolchain of `module generate` and `build` (default: that of `lean` on PATH). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 | `LEANFRAN_AUTO_SYNC=1` | A build with a Lean block that is out of date runs `leanfran --lang c sync --dir <root>` instead of stopping. |
-| `LEANFRAN_CLI` | The compiler that `leanfran-check.sh` runs (default: `leanfran` on PATH). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
 
-## Verifying C functions
+<a id="verifying-c-functions"></a>
+
+## Verifying functions
 
 Put `LF_MODEL(...)` from `leanfran.h` before a C function and write the specification in a Lean block. `leanfran --lang c check` translates the function from clang's JSON AST into a Lean definition and checks the proofs you write about it.
 
@@ -441,17 +445,40 @@ leanfran --lang c status
 
 `check --require proved` exits with status 1 unless every obligation is `proved`. Plain `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` reads the lock, prints each obligation's saved state in the same form, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. When every `LF_MODEL` function of a Lean block is `unextracted`, there is no `LeanCModel.<block>` module, and `check` skips the proof files whose `LeanCModel` imports, direct or through other proof files, name only such blocks.
 
-A proved `refines` without `requires` replaces the specification: the public function of the specification in `libleanfran.a`, and the Lean functions of the blocks that call it, call the C function. `libleanfran_spec.a` has the Lean code without the replacements, and the random test links it.
+#### Replacing a proved specification
 
-- A program that links `libleanfran.a` must define the C functions, or the linker reports `undefined reference to '<function>'`. Put the objects of your functions before the library, and a static library of them after it. A shared library that contains `libleanfran.a` takes them from the program: pass `-rdynamic` on Linux if the program loads it with `dlopen`, and link the library with `-Wl,-undefined,dynamic_lookup` on macOS.
-- A program without the C functions links `libleanfran_spec.a`: `$(LEANFRAN_SPEC_LDLIBS)` in Make, `leanfran-spec` with pkg-config, or `leanfran::spec` in CMake.
-- `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/`, or the compiler changed. Until then the library calls the edited function; `status` prints `stale` for the blocks that use the specification, and the random test compares the function with the Lean body. In a new checkout, `sync` reads the lock and builds no proof.
-- A function replaces its specification, a public function of a block, when its Lean types are those of the specification, up to `abbrev` and `typedef`. Lean coerces the arguments and the result of other types, and a function that proves such a specification, such as one of `Option UInt32` for a `uint32_t` argument, does not replace it. A specification with `@[extern]` or `@[implemented_by]` is not replaced either. `static` and `inline` functions, functions that return `lf_status`, functions without parameters, and two functions of the same name replace nothing. Of several functions with one specification, the first by id replaces it.
-- The library calls the Lean body for an array whose size the length argument cannot hold, such as 128 elements and an `int8_t` length. Arrays, structs, and tagged unions are converted at each call. `abort()` or undefined behavior in the function ends the program as in any C call.
-- Lean inlines small specifications, such as a field read, into the functions that call them, and those calls stay Lean code. Put `@[noinline]` before a specification to replace all of its calls.
-- The lemmas are in `LeanCCsimp/` of the workspace (`@[extern "leanfran_bridge_<function>"]` and an `rfl` `@[csimp]` theorem for each specification). `sync` replaces the calls in the C files that Lake compiles, and the names that start with `leanfran_bridge_` and `leanfran_public_` are reserved for the functions between the two.
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+Generated calls use `libleanfran.a` and resolve the C implementation at link time. The
+unreplaced library `libleanfran_spec.a` is what the random test links. If the bridge cannot
+represent an array's length in the C length parameter, it calls the Lean body instead.
+
+A replacement needs a public block specification without `@[extern]` or `@[implemented_by]`.
+Functions with incompatible types, `static` or `inline` functions, duplicate names, functions
+returning `lf_status`, and functions without parameters are not eligible. Put the implementation's
+object files before `libleanfran.a` when linking; put a separate static library of them after it.
+Calls inlined by Lean keep the Lean body; use `@[noinline]` to keep a callable definition.
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 When the sources contain `LF_MODEL`, `sync` also writes `leanfran_model_test.c` and `leanfran_model_test.h` to the output directory and a `leanfran-model-test` target to `leanfran.mk`. The test calls the Lean body of the spec through the block's public C function in `libleanfran_spec.a` and compares it with your C function. It enumerates boundary values first and then uses seeded random inputs, and it discards inputs that `requires` rejects. The boundary values of an integer are 0, ±1, ±2, the ends of its type, and the ends of the smaller types, and for 64 bits the integers around 2^53. Those of `double` are the zeros, the infinities, NaN, the smallest and largest numbers, ±0.5 and other ties, and the ends of the integer types. Array elements repeat. The test fails when it discards more than 100 inputs per run. The target first compares the Lean blocks ([Generated code](#generated-code)). The test is generated by `sync`, so run `sync` or `check` after you add or remove an `LF_MODEL` function or change its signature. Until then the target runs the previous test, and `status` exits with status 1. Random `double` inputs include values from 1/16 to 32 with random mantissas. NaN results match each other, and other `double` results are compared bit for bit.
 

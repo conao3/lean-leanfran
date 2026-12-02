@@ -70,7 +70,10 @@ has none. `Policy.replaces` of the backend's `Lean<X>/Cli.lean` can judge these 
 does for the conversions of the types of the spec. `translate` does not compare the types of the function and the spec:
 `obligations check` (`sameValues` of `Leanfran/Check.lean`) reads them from the obligation `∀ xs, model xs = spec xs`,
 whose right side is in a constructor of `Policy.ok` for a model that may fail. `check` records those of the same types
-whose model runs no replaced spec in the lock, with the module of the spec, and
+whose model does not refer to any candidate replacement in the lock, with the module of the spec. The
+obligation must cover all spec arguments in order and the types must match after unfolding reducible
+definitions; the only result exception is an Int model for a Nat spec. When several functions qualify,
+the smallest function id wins. Then
 `Leanfran/Embed/Csimp.lean` writes the modules `Lean<X>Csimp.<module of the spec>` (an `@[extern]` definition and an
 `rfl` `@[csimp]` theorem for each spec) for the functions that `status` prints as `proved`. `Batch.run` passes them as
 `--import`; the lakefile builds the library by default, and `languages` of `Leanfran/Config.lean` lists it. The
@@ -93,6 +96,21 @@ that the script writes for it show the JSON that the two commands exchange with 
 `maint/test-freshness.sh` when the generated code of a block is out of date, and `maint/test-csimp.sh` the functions
 that replace their specs, and functions of other types than their specs.
 
+At build, load or property-test time, reject missing or stale blocks and tell the user
+to run `leanfran --lang <language> sync`. Only opt-in `LEANFRAN_AUTO_SYNC=1` can
+run `sync` automatically; do not reenter translation from a host load.
+Use `LEANFRAN_CLI` to locate the compiler, and leave lock-based proof gates to `check`
+and `status`. Judge theorems in each block through the common checker, including proofs
+inside definitions; an unproved theorem is not a reason to omit the block's generated code.
+
+Property tests run 200 accepted inputs by default, seed 1, with `LEANFRAN_RUNS` and
+`LEANFRAN_SEED` overrides. Include boundary values, reject inputs whose precondition
+fails, and stop after 100 discards per requested run. Compare the host result to the
+unreplaced Lean specification, then evaluate postconditions in their written order.
+Retain the initial run number and shrink the input without changing the failure's label
+or reason. Print `failed: <reason>` as the result of a failed host call, and continue
+testing the remaining functions.
+
 A backend that uses Lean's native emitter and runtime should exercise the API
 and build integration it supplies. See the [C development guide](c-development.md)
 for checks covering wrappers, initialization, ownership and linking.
@@ -100,16 +118,20 @@ for checks covering wrappers, initialization, ownership and linking.
 Give the backend's Makefile the targets `build`, `test`, `test-generate`, `check-samples`,
 `check-verify`, `check-cli`, `check`, `format`, `format-check` and `gen-externs`; a target
 without work in this backend has no recipe. `check` runs the checks and `format-check`.
-`maint/test-make-targets.sh` checks the names. List the expected command lines of
+Each `samples/Makefile` exposes `test` to run the samples and `verify` to run
+`leanfran --lang <language> check --require proved` in the verified projects and use
+`git diff --exit-code` to check their committed outputs, manifests and locks.
+`maint/test-make-targets.sh` checks both sets of target names. List the expected command lines of
 `leanfran --lang <language>` and of the language package in
 `maint/cli-expect/<language>.txt`, and add the language to `maint/test-cli.sh`,
 `maint/test-host.sh` (`check-cli`) and `maint/test-generate.sh` (`test-generate`).
 
 Write `docs/<language>-guide.md` with the sections `Install`, `Quick start`, `Lean blocks`,
-`Types`, `Generated code`, `Commands`, `Configuration`, `Verifying <Language> functions` and
+`Types`, `Generated code`, `Commands`, `Configuration`, `Verifying functions` and
 `Limits`, in this order. Samples go under `Quick start`, performance and the runtime under
 `Generated code`, and the verification section has `Marking a function`,
-`Obligations and proof status` and `Random tests`. `langs/<LANGUAGE>/README.md` has `Install`,
+`Obligations and proof status` and `Random tests`. Explain the proof gate, replacement lifecycle,
+the original Lean body, and the host types that cannot be replaced. `langs/<LANGUAGE>/README.md` has `Install`,
 `First Lean block` and `Next steps`, and `docs/<language>-development.md` has `Layout`,
 `Conventions`, `Testing` and `Publishing`. Use the words "Lean block", "generated code",
 "model" (the Lean translation of a function), "obligation", "workspace"

@@ -13,6 +13,7 @@ test:
 
 verify:
 	for s in $(VERIFY); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript check --require proved) || exit 1; done
+	git diff --exit-code -- $(VERIFY)
 
 status:
 	for s in $(SYNCED); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript status) || exit 1; done
