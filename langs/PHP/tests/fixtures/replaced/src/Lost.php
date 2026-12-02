@@ -19,6 +19,12 @@ final class Lost
         return self::lost($n);
     }
 
+    /** @param array<mixed> $arguments */
+    public static function __callStatic(string $name, array $arguments): never
+    {
+        throw new \LogicException("Unexpected magic call: $name");
+    }
+
     #[Model(refines: 'keepFloat', spec: Spec::class)]
     protected static function keep_float(float $x): float
     {

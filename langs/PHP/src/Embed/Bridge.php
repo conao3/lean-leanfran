@@ -42,17 +42,17 @@ final class Bridge
     private static function find(string $function): ?callable
     {
         [$class, $method] = [...explode('::', $function), ''];
-        if ($method !== '' && (!class_exists($class) || !method_exists($class, $method))) {
-            return null;
-        }
-        if (is_callable($function)) {
-            return $function;
-        }
         if ($method === '') {
+            return is_callable($function) ? $function : null;
+        }
+        if (!class_exists($class) || !method_exists($class, $method)) {
             return null;
         }
         $reflection = new ReflectionMethod($class, $method);
-        return $reflection->isStatic() ? $reflection->getClosure() : null;
+        if (!$reflection->isStatic()) {
+            return null;
+        }
+        return $reflection->isPublic() ? $function : $reflection->getClosure();
     }
 
     private static function native(mixed $value): bool
