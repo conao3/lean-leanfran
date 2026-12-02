@@ -72,6 +72,14 @@
   (t/is (= :spades (flip :hearts))))
 
 
+(t/deftest deflean-rejects-invalid-public-inputs
+  (t/is (thrown-with-msg? IllegalArgumentException #"not a natural number" (double -1)))
+  (t/is (thrown-with-msg? IllegalArgumentException #"missing field :frozen"
+          (deposit {:owner "ann" :balance 10} 5)))
+  (t/is (thrown-with-msg? IllegalArgumentException #"expected a string"
+          (deposit {:owner 1 :balance 10 :frozen false} 5))))
+
+
 (t/deftest deflean-mixes-forms-and-lean-source
   (t/is (= [["a" 2] ["b" 1]] (vec (histogram ["b" "a" "a"]))))
   (t/is (= 3 (safe-div 7 2)))

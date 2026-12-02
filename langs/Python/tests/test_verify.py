@@ -392,6 +392,22 @@ def test_property_checks(project):
     assert (r.returncode, r.stdout) == (0, ""), r.stderr
 
 
+def test_module_reports_multiple_counterexamples(project):
+    r = python(
+        project,
+        """
+from types import SimpleNamespace
+try:
+    check_module(SimpleNamespace(bad_clamp=bad_clamp, first=first))
+except PropertyFailure as error:
+    print(error)
+""",
+    )
+    assert r.returncode == 0, r.stderr
+    assert "bad_clamp [refines]: mismatch (seed 1, run " in r.stdout
+    assert "first [refines]: mismatch (seed 1, run " in r.stdout
+
+
 @pytest.mark.parametrize(
     ("function", "label", "message", "detail"),
     [

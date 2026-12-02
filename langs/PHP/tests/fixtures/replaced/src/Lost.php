@@ -9,8 +9,19 @@ use Conao3\Leanfran\Model;
 final class Lost
 {
     #[Model(refines: 'lost', spec: Spec::class)]
-    public static function lost(int $n): int
+    private static function lost(int $n): int
     {
         return $n;
+    }
+
+    public static function direct(int $n): int
+    {
+        return self::lost($n);
+    }
+
+    #[Model(refines: 'keepFloat', spec: Spec::class)]
+    protected static function keep_float(float $x): float
+    {
+        return $x;
     }
 }

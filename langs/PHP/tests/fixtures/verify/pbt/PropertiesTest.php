@@ -43,6 +43,17 @@ final class PropertiesTest extends TestCase
         }
     }
 
+    public function testClassReportsMultipleCounterexamples(): void
+    {
+        try {
+            Verify::checkClass(Properties::class);
+            self::fail('Expected the modeled methods to fail');
+        } catch (RuntimeException $error) {
+            self::assertStringContainsString('Properties\\offByOne [refines]: mismatch', $error->getMessage());
+            self::assertStringContainsString('Properties\\throwsAbove [refines]: mismatch', $error->getMessage());
+        }
+    }
+
     public function testEnvironmentSetsTheDefaultsOfRunsAndSeed(): void
     {
         try {

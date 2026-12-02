@@ -63,8 +63,10 @@ check='require "vendor/autoload.php";
     foreach ([[App\Calc::class], [App\Spec::class], [App\Lost::class], [App\Impl::class, "other"], "App\\named"] as $f) {
         try {
             is_array($f) && count($f) === 1 ? Verify::checkClass($f[0]) : Verify::checkModel($f);
-        } catch (Conao3\Leanfran\Verify\PropertyFailure $e) {
-            echo strtok($e->getMessage(), "("), "\n";
+        } catch (RuntimeException $e) {
+            preg_match_all("/^[^ ].* \\[refines\\]: mismatch(?= \\(seed)/m", $e->getMessage(), $rows);
+            if ($rows[0] === []) throw $e;
+            echo implode("\n", $rows[0]), "\n";
         }
     }'
 diff -u /dev/null <(php -r "$check")
@@ -73,11 +75,13 @@ diff -u /dev/null <(php -r "$check")
 sed -i 's/return intdiv(\$n \* (\$n + 1), 2);/return intdiv($n * ($n + 1), 2) + ($n > 100 ? 1 : 0);/' src/Calc.php
 sed -i '/function same(/,/}/ s/return \$n;/return $n + 1;/; s/return min(/return 1 + min(/' src/Spec.php
 sed -i 's/return \$n;/return -$n;/' src/Impl.php src/functions.php src/Lost.php
-expected='App\Calc\sum_to [refines]: mismatch 
-App\Spec\cap_private [refines]: mismatch 
-App\Lost\lost [refines]: mismatch 
-App\Impl\other [refines]: mismatch 
-App\named [refines]: mismatch '
+expected='App\Calc\sum_to [refines]: mismatch
+App\Calc\double_sum [refines]: mismatch
+App\Spec\cap_private [refines]: mismatch
+App\Spec\same [refines]: mismatch
+App\Lost\lost [refines]: mismatch
+App\Impl\other [refines]: mismatch
+App\named [refines]: mismatch'
 diff -u <(printf '%s\n' "$expected") <(php -r "$check")
 mismatch() {
     php -r 'require "vendor/autoload.php";
@@ -120,7 +124,7 @@ diff -u expected.txt <(php main.php)
 # Without the functions the generated PHP runs the Lean bodies.
 mv src/Lost.php Lost.php
 sed -i '/#\[Model/,$ d' src/functions.php
-diff -u <(sed 's/ <- App.named.*//; s/ <- lost.*//' expected.txt) <(php main.php)
+diff -u <(sed 's/ <- App.named.*//; s/ <- lost.*//; s/ <- keep_float.*//' expected.txt) <(php main.php)
 mv Lost.php src/Lost.php
 
 # An exception of a function reaches the caller.

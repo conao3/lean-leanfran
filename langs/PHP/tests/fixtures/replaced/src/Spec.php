@@ -14,6 +14,7 @@ use Conao3\Leanfran\Model;
     @[noinline] def other (n : Int) : Int := if n = 8 then 8 else n
     @[noinline] def named (n : Int) : Int := if n = 9 then 9 else n
     @[noinline] def lost (n : Int) : Int := if n = 5 then 5 else n
+    @[noinline] def keepFloat (x : Float) : Float := x
     @[noinline] def ofOption (n : Option Int) : Int := n.getD 3
     @[noinline] def nested (n : Option (Option Int)) : Option Int := n.getD none
     @[noinline] def positiveOr (n : Int) : Int := max n 1
@@ -31,6 +32,7 @@ use Conao3\Leanfran\Model;
     def otherTwice (n : Int) : Int := other (other n)
     def namedTwice (n : Int) : Int := named (named n)
     def lostTwice (n : Int) : Int := lost (lost n)
+    def floatTwice (x : Float) : Float := keepFloat (keepFloat x)
     def ofOptionTwice (n : Option Int) : Int := ofOption n + ofOption none
     def nestedTwice (n : Int) : Option Int × Option Int := (nested (some (some n)), nested none)
     def positiveOrTwice (n : Int) : Int := positiveOr (positiveOr n)

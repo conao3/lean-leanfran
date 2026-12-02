@@ -531,7 +531,7 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
 ### Random tests
 
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
-  included), skip those failing `requires`, and compare with `refines` and `ensures`. A `float` can be a NaN, an infinity or `-0.0`, and a
+  included), skip those failing `requires`, and compare with `refines` and `ensures`. `check_module(m)` reports failures from all modeled functions together. A `float` can be a NaN, an infinity or `-0.0`, and a
   list can have an element twice. An `int` with a lower and an upper bound (`Int64`) takes the bounds and the numbers around
   powers of two such as 2⁵³; without both bounds it is between -1000 and 1000, and about one of three
   is around ±2³¹, ±2⁵³, ±2⁶³ or ±2⁶⁴ when the function is fast for them: it has no loop, comprehension or recursion, calls only

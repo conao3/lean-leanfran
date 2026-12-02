@@ -2,6 +2,7 @@ import { dirname } from "node:path"
 import { pathToFileURL } from "node:url"
 import type * as FastCheck from "fast-check"
 import { type BlockEntry, blockRegistry, leanNameOf, leanSpecOf } from "../runtime/block.ts"
+import { withLeanPanics } from "../runtime/io.ts"
 import { checkValue, standardValidate, type TypeDesc } from "../runtime/marshal.ts"
 import { callerFile, leanModel, projectRoot, requireCurrent } from "../embed.ts"
 import { isRecord, moduleParts, scannedFnv } from "../project.ts"
@@ -478,7 +479,7 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   ])
   const callSpec = (label: string, spec: Spec, args: unknown[]): unknown => {
     try {
-      return Reflect.apply(leanSpecOf(spec), undefined, args)
+      return withLeanPanics(() => Reflect.apply(leanSpecOf(spec), undefined, args))
     } catch (e) {
       throw new Counterexample({
         label,
@@ -578,5 +579,16 @@ export async function checkModule(
   const values = new Set(Object.values(module))
   const entries = [...modelRegistry().values()].filter((e) => values.has(e.fn))
   if (entries.length === 0) throw new TypeError("leanfran: the module has no model(...) functions")
-  for (const entry of entries) await checkModel(entry.fn, options)
+  const failures: PropertyFailure[] = []
+  for (const entry of entries) {
+    try {
+      await checkModel(entry.fn, options)
+    } catch (error) {
+      if (!(error instanceof PropertyFailure)) throw error
+      failures.push(error)
+    }
+  }
+  if (failures.length === 1) throw failures[0]
+  if (failures.length > 1)
+    throw new PropertyFailure(failures.map((error) => error.message).join("\n"))
 }

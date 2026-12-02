@@ -9,6 +9,29 @@ use std::io::Write;
 thread_local! {
     static EXIT_ON_PANIC: Cell<bool> = const { Cell::new(false) };
     static PANIC_MESSAGES: Cell<bool> = const { Cell::new(true) };
+    static RAISE_PANICS: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn with_lean_panics<T>(run: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            RAISE_PANICS.set(self.0);
+        }
+    }
+    let _restore = Restore(RAISE_PANICS.replace(true));
+    run()
+}
+
+fn panic_text(message: &[u8]) -> String {
+    let message = String::from_utf8_lossy(message);
+    if let Some((_, text)) = message
+        .strip_prefix("PANIC at ")
+        .and_then(|p| p.split_once(": "))
+    {
+        return text.to_owned();
+    }
+    message.into_owned()
 }
 
 fn eprint_line(bytes: &[u8]) {
@@ -52,11 +75,20 @@ fn panic_impl(msg: &[u8]) {
 
 /// `lean_panic`: prints `msg` to stderr (and exits if `setExitOnPanic` was set).
 pub unsafe fn lean_panic(msg: &str, _force_stderr: bool) {
+    if RAISE_PANICS.get() {
+        std::panic::resume_unwind(Box::new(panic_text(msg.as_bytes())));
+    }
     panic_impl(msg.as_bytes());
 }
 
 /// `panicCore`: prints the message `msg` (owned) and returns `default_val` (owned).
 pub unsafe fn lean_panic_fn(default_val: Obj, msg: Obj) -> Obj {
+    if RAISE_PANICS.get() {
+        let text = panic_text(lean_string_bytes(msg));
+        lean_dec(msg);
+        lean_dec(default_val);
+        std::panic::resume_unwind(Box::new(text));
+    }
     panic_impl(lean_string_bytes(msg));
     lean_dec(msg);
     default_val
@@ -71,6 +103,9 @@ pub unsafe fn lean_panic_fn_borrowed(default_val: Obj, msg: Obj) -> Obj {
 /// Prints `INTERNAL PANIC: msg` and exits with code 1.
 #[cold]
 pub fn lean_internal_panic(msg: &str) -> ! {
+    if RAISE_PANICS.get() {
+        std::panic::resume_unwind(Box::new(msg.to_owned()));
+    }
     eprint_line(format!("INTERNAL PANIC: {msg}").as_bytes());
     abort_on_panic();
     std::process::exit(1)

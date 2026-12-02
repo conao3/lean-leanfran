@@ -415,7 +415,7 @@ pub fn spec<T>(
     label: &'static str,
     f: impl FnOnce() -> Result<T, String>,
 ) -> Result<T, (&'static str, Failure)> {
-    let value = attempt(f).and_then(|value| value);
+    let value = attempt(|| leanfran_runtime::panic::with_lean_panics(f)).and_then(|value| value);
     value.map_err(|error| (label, Failure::spec(&error)))
 }
 

@@ -8,6 +8,7 @@ use Conao3\Leanfran\Marshal;
 use Conao3\Leanfran\Runtime as L;
 use Conao3\Leanfran\Schema\Desc;
 use Conao3\Leanfran\ValidationError;
+use ReflectionMethod;
 
 /** Calls the PHP functions that replace Lean specifications in the generated PHP. */
 final class Bridge
@@ -44,7 +45,14 @@ final class Bridge
         if ($method !== '' && (!class_exists($class) || !method_exists($class, $method))) {
             return null;
         }
-        return is_callable($function) ? $function : null;
+        if (is_callable($function)) {
+            return $function;
+        }
+        if ($method === '') {
+            return null;
+        }
+        $reflection = new ReflectionMethod($class, $method);
+        return $reflection->isStatic() ? $reflection->getClosure() : null;
     }
 
     private static function native(mixed $value): bool

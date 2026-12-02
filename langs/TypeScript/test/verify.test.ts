@@ -160,6 +160,12 @@ describe("checkModel", () => {
     await checkModule(orders, { range: { min: -2000n, max: 2000n }, numRuns: 100 })
   })
 
+  test("checkModule reports multiple counterexamples", async () => {
+    await expect(checkModule({ overEven, throwsEven })).rejects.toThrow(
+      /overEven \[refines\]: mismatch[^]*throwsEven \[refines\]: mismatch/u,
+    )
+  })
+
   test("a wrong implementation fails with a counterexample", async () => {
     const err: unknown = await checkModel(badClamp).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PropertyFailure)

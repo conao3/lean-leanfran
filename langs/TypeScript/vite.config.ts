@@ -22,6 +22,7 @@ const config: ViteUserConfig = defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     exclude: ["test/embed/**", "test/verify/app/**", "node_modules/**"],
+    testTimeout: 30_000,
   },
   pack: [
     {

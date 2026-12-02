@@ -39,7 +39,7 @@ jobs:
           echo "backends=$backends" >> "$GITHUB_OUTPUT"
 
   check:
-    name: make check (${{ matrix.dir }})
+    name: make check (${{ matrix.dir }}${{ matrix.suffix }})
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -55,6 +55,11 @@ jobs:
           - dir: TypeScript
           - dir: Clojure
             maven: true
+            target: check-core
+          - dir: Clojure
+            maven: true
+            suffix: ', verification'
+            target: check-verify
           - dir: PHP
             nix-shells: php php85
           - dir: Go
@@ -91,8 +96,10 @@ jobs:
             ~/.gitlibs
           key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
           restore-keys: maven-${{ runner.os }}-
-      - if: env.RUN_BACKEND == 'true'
+      - if: env.RUN_BACKEND == 'true' && !matrix.target
         run: make check BACKENDS=${{ matrix.dir }}
+      - if: env.RUN_BACKEND == 'true' && matrix.target
+        run: nix develop .#clojure -c make -C langs/Clojure ${{ matrix.target }}
   check-compiler:
     name: leanfran (all languages, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}

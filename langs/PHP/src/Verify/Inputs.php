@@ -6,8 +6,10 @@ namespace Conao3\Leanfran\Verify;
 
 use Conao3\Leanfran\Marshal;
 use Conao3\Leanfran\Schema\Desc;
+use Conao3\Leanfran\ValidationError;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
+use Throwable;
 
 use function Conao3\Leanfran\Runtime\utf8Scalar;
 
@@ -265,7 +267,11 @@ final readonly class Inputs
         foreach ($this->objects->fields($type) as $key => $field) {
             $values[$key] = $this->construct($field, $draft[$key]);
         }
-        return new $class(...$values);
+        try {
+            return new $class(...$values);
+        } catch (Throwable $error) {
+            throw new ValidationError([['path' => [], 'message' => $error->getMessage()]]);
+        }
     }
 
     /**

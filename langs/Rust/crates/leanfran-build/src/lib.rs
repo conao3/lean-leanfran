@@ -226,6 +226,18 @@ impl Builder {
     /// Copies the Rust modules of the `lean!` blocks and of the models of the
     /// `#[leanfran::opaque]` functions from the cache to `OUT_DIR`.
     pub fn compile(&self) -> Result<(), Error> {
+        std::thread::scope(|scope| {
+            let worker = std::thread::Builder::new()
+                .stack_size(32 << 20)
+                .spawn_scoped(scope, || self.compile_on_worker())?;
+            match worker.join() {
+                Ok(result) => result,
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        })
+    }
+
+    fn compile_on_worker(&self) -> Result<(), Error> {
         println!("cargo:rerun-if-env-changed={EXTRACTING}");
         let mut items = model::CrateItems::default();
         let (blocks, files) = self.scan_blocks(Some(&mut items))?;
