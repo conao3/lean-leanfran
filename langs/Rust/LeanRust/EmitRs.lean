@@ -218,7 +218,7 @@ def ownedParams (ps : Array Param) : String :=
 
 /-- Ownership of extern results follows the C ABI, not the IR return type. -/
 def borrowedExternResult (sym : String) : Bool :=
-  ["lean_array_fget_borrowed", "lean_array_get_borrowed", "lean_array_uget_borrowed",
+  ["lean_array_fget_borrowed", "lean_array_get_borrowed", "lean_array_get_core", "lean_array_uget_borrowed",
    "lean_ctor_get", "lean_closure_get", "lean_thunk_get", "lean_thunk_get_core",
    "lean_task_get", "lean_io_wait_any_core", "lean_io_result_get_value",
    "lean_io_result_get_error"].contains sym

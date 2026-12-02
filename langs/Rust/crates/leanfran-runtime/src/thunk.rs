@@ -307,6 +307,7 @@ pub unsafe fn lean_option_get_or_block(o: Obj) -> Obj {
             "PANIC: Promise.result!: promise has been dropped without ever being resolved",
             true,
         );
+        crate::panic::check_pending_panic();
         lean_internal_panic(
             "Promise.result!: promise has been dropped without ever being resolved",
         );
@@ -315,4 +316,41 @@ pub unsafe fn lean_option_get_or_block(o: Obj) -> Obj {
     lean_inc(v);
     lean_dec(o);
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::closure::{lean_alloc_closure, lean_closure_set};
+    use crate::panic::{lean_panic, with_lean_panics};
+    use crate::string::lean_mk_string_unchecked;
+    use std::panic::catch_unwind;
+
+    #[test]
+    fn failed_spec_does_not_cache_a_thunk_result_or_lose_its_closure() {
+        unsafe fn evaluate(value: Obj, _unit: Obj) -> Obj {
+            if crate::panic::spec_panics_enabled() {
+                lean_dec(value);
+                lean_panic("thunk failed", false);
+                crate::panic::check_pending_panic();
+            }
+            value
+        }
+
+        unsafe {
+            let value = lean_mk_string_unchecked("value", 5, 5);
+            lean_inc(value);
+            let closure = lean_alloc_closure(evaluate as *const (), 2, 1);
+            lean_closure_set(closure, 0, value);
+            let thunk = lean_mk_thunk(closure);
+            for _ in 0..2 {
+                assert!(catch_unwind(|| with_lean_panics(|| lean_thunk_get(thunk))).is_err());
+                assert_eq!((*value).m_rc.unsigned_abs(), 2);
+            }
+            assert_eq!(lean_thunk_get(thunk), value);
+            lean_dec(thunk);
+            assert_eq!((*value).m_rc.unsigned_abs(), 1);
+            lean_dec(value);
+        }
+    }
 }

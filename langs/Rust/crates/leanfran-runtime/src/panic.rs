@@ -38,6 +38,7 @@ pub fn spec_panics_enabled() -> bool {
 #[inline]
 pub fn check_pending_panic() {
     if spec_panics_enabled() {
+        // A Rust extern can catch the unwind. Keep the failure pending for its caller.
         if let Some(message) = PENDING.with_borrow(Clone::clone) {
             std::panic::resume_unwind(Box::new(message));
         }
@@ -204,7 +205,8 @@ pub fn lean_internal_panic_overflow() -> ! {
 /// `sorry` at run time.
 pub unsafe fn lean_sorry(_dummy: u8) -> Obj {
     if spec_panics_enabled() {
-        std::panic::resume_unwind(Box::new("executed 'sorry'".to_owned()));
+        panic_impl(b"executed 'sorry'");
+        check_pending_panic();
     }
     lean_internal_panic("executed 'sorry'")
 }
@@ -239,4 +241,25 @@ pub unsafe fn lean_dbg_trace_if_shared(s: Obj, a: Obj) -> Obj {
 /// `dbgStackTrace`: no stack traces are available; applies `fn` (owned) to `()`.
 pub unsafe fn lean_dbg_stack_trace(f: Obj) -> Obj {
     lean_apply_1(f, lean_box(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::panic::catch_unwind;
+
+    #[test]
+    fn spec_scope_retains_the_first_panic_across_nested_scopes_and_catches() {
+        let result = catch_unwind(|| {
+            with_lean_panics(|| {
+                panic_impl(b"PANIC at f M:1:2: first");
+                assert_eq!(with_lean_panics(|| 4), 4);
+                panic_impl(b"second");
+                assert!(catch_unwind(check_pending_panic).is_err());
+            })
+        });
+        assert_eq!(*result.unwrap_err().downcast::<String>().unwrap(), "first");
+        assert_eq!(with_lean_panics(|| 5), 5);
+        assert!(!spec_panics_enabled());
+    }
 }

@@ -20,10 +20,14 @@ generate LeanRustTest.Io LeanRustTest.Io.run test-out/io.rs
 .lake/build/bin/oracle > test-out/oracle.txt 2> test-out/oracle.err
 .lake/build/bin/oracle-io < /dev/null > test-out/io-oracle.txt 2> test-out/io-oracle.err
 cargo build -q --release -p leanfran-difftest
-target/release/leanfran-difftest > test-out/rust.txt 2> test-out/rust.err
-target/release/leanfran-difftest-io < /dev/null > test-out/io-rust.txt 2> test-out/io-rust.err
-diff -u test-out/oracle.txt test-out/rust.txt
-diff -u test-out/oracle.err test-out/rust.err
-diff -u test-out/io-oracle.txt test-out/io-rust.txt
-diff -u test-out/io-oracle.err test-out/io-rust.err
-echo "diff-test: $(wc -l < test-out/oracle.txt) + $(wc -l < test-out/io-oracle.txt) lines match"
+compare() {
+  target/release/leanfran-difftest "$@" > test-out/rust.txt 2> test-out/rust.err
+  target/release/leanfran-difftest-io "$@" < /dev/null > test-out/io-rust.txt 2> test-out/io-rust.err
+  diff -u test-out/oracle.txt test-out/rust.txt
+  diff -u test-out/oracle.err test-out/rust.err
+  diff -u test-out/io-oracle.txt test-out/io-rust.txt
+  diff -u test-out/io-oracle.err test-out/io-rust.err
+}
+compare
+compare --spec
+echo "diff-test: $(wc -l < test-out/oracle.txt) + $(wc -l < test-out/io-oracle.txt) lines match with and without spec mode"

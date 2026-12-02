@@ -105,7 +105,7 @@ fn check_spec_panic_cleanup() {
     let failure = spec("refines", || Ok(h::spec_replace(unique, 5))).unwrap_err();
     assert!(format!("{failure:?}").contains("panic: invalid stride"));
     assert_eq!(child.get(), "keep");
-    assert_eq!(unsafe { (*child.as_obj()).m_rc }, 1);
+    assert_eq!(unsafe { (*child.as_obj()).m_rc }.unsigned_abs(), 1);
 }
 
 #[test]
