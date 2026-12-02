@@ -459,7 +459,7 @@ def _shrink_wide_integers(inputs, failure, hints, test):
             for value in _smaller_integer(inputs[i]):
                 candidate = (*inputs[:i], value, *inputs[i + 1 :])
                 remaining -= 1
-                _, next_failure = test(candidate)
+                _, next_failure = test(candidate, force_limit=True)
                 if next_failure is not None and next_failure[:2] == failure[:2]:
                     inputs, failure = candidate, next_failure
                     break
@@ -495,9 +495,8 @@ def check_model(fn, max_examples=None, seed=None):
     skipped = 0
     failed_run = None
 
-    def compare(args):
+    def compare(args, limited):
         """The label (or None), what failed and the line after the input, or None."""
-        limited = wide and _large(args)
         try:
             result = _call(None, fn, *copy.deepcopy(args))
         except _Raised as e:
@@ -519,12 +518,12 @@ def check_model(fn, max_examples=None, seed=None):
                 return label, f"{spec_name(predicate)} does not hold", f"result: {result!r}"
         return None
 
-    def test(args):
+    def test(args, *, force_limit=False):
         try:
-            limited = wide and _large(args)
+            limited = force_limit or (wide and _large(args))
             if spec.requires is not None and not _call("requires", spec.requires, *args, limited=limited):
                 return False, None
-            return True, compare(args)
+            return True, compare(args, limited)
         except _Raised as e:
             return True, (e.label, "the spec failed", f"error: {_error(e.cause)}")
         except _TooLong:
