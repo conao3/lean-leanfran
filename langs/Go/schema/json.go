@@ -150,7 +150,7 @@ func Parse(d *Desc, value any, report Report) rt.V {
 	switch d.dataKind() {
 	case "nat", "int", "fin":
 		num, ok := value.(json.Number)
-		if n, parsed := new(big.Int).SetString(string(num), 10); ok && parsed {
+		if n, parsed := integerOf(num); ok && parsed {
 			if d.Kind == "int" {
 				return rt.IntFromBig(n)
 			}
@@ -165,19 +165,19 @@ func Parse(d *Desc, value any, report Report) rt.V {
 			}
 		}
 	case "uint", "usize":
-		var s string
-		if d.Bits == 64 {
-			s, _ = value.(string)
-		} else if n, ok := value.(json.Number); ok {
-			s = string(n)
+		var n *big.Int
+		if s, ok := value.(string); d.Bits == 64 && ok && canonical.MatchString(s) {
+			n, _ = new(big.Int).SetString(s, 10)
+		} else if num, ok := value.(json.Number); d.Bits < 64 && ok {
+			n, _ = integerOf(num)
 		}
-		if v, err := strconv.ParseUint(s, 10, d.Bits); err == nil {
-			return rt.Lean_box(v)
+		if n != nil && n.Sign() >= 0 && n.BitLen() <= d.Bits {
+			return rt.Lean_box(n.Uint64())
 		}
 	case "sint", "isize":
-		if s, ok := value.(json.Number); ok {
-			if v, err := strconv.ParseInt(string(s), 10, d.Bits); err == nil {
-				return rt.Lean_box(uint64(v))
+		if num, ok := value.(json.Number); ok {
+			if n, parsed := integerOf(num); parsed && n.BitLen() < d.Bits || parsed && n.Cmp(new(big.Int).Lsh(big.NewInt(-1), uint(d.Bits-1))) == 0 {
+				return rt.Lean_box(uint64(n.Int64()))
 			}
 		}
 	case "float", "float32":

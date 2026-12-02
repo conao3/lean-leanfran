@@ -209,7 +209,7 @@ The region's mutex also serializes the callbacks of one tenant, so `t.snapshot` 
 
 Generated types implement `json.Marshaler`. Use `json.Unmarshal` for structs, enums, and a known constructor. For an interface, use `Unmarshal<Type>(data)` to select the constructor from JSON.
 
-Lean JSON conventions include decimal strings for `UInt64` and `USize`, numbers for unbounded integers, arrays for products and bytes, and externally tagged objects such as `{"percent":{"p":10}}` for constructors with fields. Constructors with no fields are strings. A named structure field such as `note?` is emitted as `note` when present and omitted otherwise. JSON uses `null` for both `none` and `some none` in nested options. The Go representation preserves both cases across calls into Lean.
+Lean JSON conventions include decimal strings for `UInt64` and `USize` (without leading zeros, within the range of the type and of its conditions, as the pattern of the JSON Schema says), numbers for unbounded integers (`1.0` and `1e2` are integers, as in JSON Schema), arrays for products and bytes, and externally tagged objects such as `{"percent":{"p":10}}` for constructors with fields. Constructors with no fields are strings. A named structure field such as `note?` is emitted as `note` when present and omitted otherwise. JSON uses `null` for both `none` and `some none` in nested options. The Go representation preserves both cases across calls into Lean.
 
 Call a generated value's `JSONSchema(target)` method with `draft-2020-12`, `draft-07`, or `openapi-3.0`. Some proof constraints appear as numeric or length bounds. Call `Validate` to evaluate arbitrary decidable invariants. `LeanfranDesc()` returns the shared type descriptor for read-only use.
 

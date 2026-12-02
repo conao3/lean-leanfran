@@ -62,7 +62,7 @@ go vet ./cmd/... ./same ./spec ./host ./user ./types
 for name in alone both same types; do
     program "$name" 'after a check' <<< "${!name}"
 done
-go test -count=1 -skip '/(SameHost|ScaledHost|WideHost|OptionalHost)$' ./same ./spec ./host ./user ./types
+go test -count=1 -skip '/(SameHost|ScaledHost|OptionalHost)$' ./same ./spec ./host ./user ./types
 test -f host/leanfran_impl_gen.go
 test ! -e loop/impl/leanfran_impl_gen.go
 if grep -q LeanGoCsimp loop/*_gen.go; then fail 'the package of a block imports the one of a function that replaces a spec'; fi

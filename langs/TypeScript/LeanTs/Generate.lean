@@ -218,7 +218,8 @@ def TypeDef.inType (s : Settings) (td : TypeDef) : String :=
   | .subtype base _ _ => base.jsonType s
 
 def boundsLit (bs : Array (String × Int)) : String :=
-  if bs.isEmpty then "{}" else "{ " ++ ", ".intercalate (bs.toList.map fun (k, v) => s!"{k}: {v}") ++ " }"
+  if bs.isEmpty then "{}" else
+    "{ " ++ ", ".intercalate (bs.toList.map fun (k, v) => s!"{k}: {v}{if v.natAbs > 2 ^ 53 then "n" else ""}") ++ " }"
 
 def boolLit (b : Bool) : String := if b then "true" else "false"
 

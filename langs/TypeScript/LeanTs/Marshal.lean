@@ -264,6 +264,19 @@ def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
   if let some n ← (evalNat e).run then return some (Int.ofNat n)
   return none
 
+def fixedLiteral (t : Lean.Expr) (c : Int) : MetaM (Option Int) := do
+  match (← whnfR t).getAppFnArgs with
+  | (``UInt8, _) => return some (c.emod (2 ^ 8))
+  | (``UInt16, _) => return some (c.emod (2 ^ 16))
+  | (``UInt32, _) => return some (c.emod (2 ^ 32))
+  | (``UInt64, _) | (``USize, _) => return some (c.emod (2 ^ 64))
+  | (``Int8, _) => return some (c.bmod (2 ^ 8))
+  | (``Int16, _) => return some (c.bmod (2 ^ 16))
+  | (``Int32, _) => return some (c.bmod (2 ^ 32))
+  | (``Int64, _) | (``ISize, _) => return some (c.bmod (2 ^ 64))
+  | (``Fin, #[n]) => return (← (evalNat n).run).map fun n => c.emod n
+  | _ => return some c
+
 def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := do
   let p := p.consumeMData
   let (op, a, b) ← match p.getAppFnArgs with
@@ -279,7 +292,14 @@ def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := 
     | _ => none
   let flip : String → String
     | "lt" => "gt" | "le" => "ge" | "gt" => "lt" | _ => "le"
-  let (op, target, lit) := if a == v || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
+  let isNumericView (e : Lean.Expr) : Bool :=
+    let e := match e.getAppFnArgs with | (``Int.ofNat, #[x]) => x | _ => e
+    e == v || match e.getAppFnArgs with
+      | (n, #[x]) =>
+        ([``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat, ``UInt64.toNat,
+          ``Int8.toInt, ``Int16.toInt, ``Int32.toInt, ``Int64.toInt].contains n) && x == v
+      | _ => false
+  let (op, target, lit) := if isNumericView a || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
   let some c ← literalInt? lit | return none
   if let some k := lenKind target then
     return some <| match op with
@@ -287,7 +307,8 @@ def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := 
       | "le" => (s!"max{k}", c)
       | "gt" => (s!"min{k}", c + 1)
       | _ => (s!"min{k}", c)
-  unless target == v do return none
+  unless isNumericView target do return none
+  let some c ← if target == v then fixedLiteral (← inferType v) c else pure (some c) | return none
   return some <| match op with
     | "lt" => ("exclusiveMaximum", c)
     | "le" => ("maximum", c)
