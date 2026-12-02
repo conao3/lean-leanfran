@@ -10,14 +10,14 @@
         {
           "name": "verified.sort/leanfran.typed",
           "source": "src/verified/sort.clj",
-          "hash": "789befdc2111d5e5a61d16686aed9ea085a0f3485950a02b09f21f0b03ef1ac4",
+          "hash": "1886d45682b18e1934acad9644fb80eb4249b9ad7904a4ec7511bb7c58d3b74a",
           "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
           "files": ["src/verified/sort/_lean/leanfran.typed.clj"]
         },
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "c15b7aeea9a706c63a079fc289279ee73aaa4b743d997101e6f121758e5747a9",
+          "hash": "1b54bf3b8705565d37d68118894b2264b5dc1c69aa4a224cb6a736e12cfdea79",
           "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
           "files": ["src/verified/sort/_lean/proofs.clj"]
         },

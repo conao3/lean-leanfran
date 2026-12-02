@@ -10,6 +10,7 @@
   about."
   (:refer-clojure :exclude [defn loop letfn])
   (:require
+    [clojure.java.io :as io]
     [clojure.test]
     [clojure.test.check :as tc]
     [clojure.test.check.generators :as gen]
@@ -18,6 +19,7 @@
     [leanfran.core :as core]
     [leanfran.marks :as marks]
     [leanfran.property :as property]
+    [leanfran.scan :as scan]
     [leanfran.translate :as translate]
     [leanfran.types :as types]))
 
@@ -88,6 +90,51 @@
     `(clojure.core/defn ~nm'
        ~@(for [{:keys [binders body]} arities]
            (list (:args (types/binder-parts binders)) body)))))
+
+
+(clojure.core/defn attach-verification!
+  "Attach a signature without changing the root of the Var."
+  [^clojure.lang.Var v sig]
+  (alter-meta! v assoc :lean/sig sig ::verified-root (.getRawRoot v))
+  v)
+
+
+(clojure.core/defn verified-root?
+  "Whether the Var still has the root that verify annotated."
+  [^clojure.lang.Var v]
+  (identical? (::verified-root (meta v)) (.getRawRoot v)))
+
+
+(defmacro verify
+  "Give an ordinary defn in the same source file a Lean signature and marks.
+  Use (verify f {:sig [[T1 T2 ...] R] :ensures {label spec}}) after the defn."
+  [nm attrs]
+  (let [{:keys [line column]} (meta &form)
+        error #(scan/fail *file* (or line 1) (or column 1) (str "leanfran.typed/verify: " %))
+        disk (io/file *file*)
+        source (if (.isFile disk) disk (io/resource *file*))
+        ns (ns-name *ns*)
+        id (when (symbol? nm) (symbol (str ns) (name nm)))
+        {:keys [target form arity marks setting] :as declaration}
+        (when source (get (scan/verifications *file* (scan/read-source (slurp source))) id))]
+    (when-not (and declaration (= attrs (nth form 2)) (= nm (second form))
+                   (= [line column] ((juxt :line :column) (meta form))))
+      (error "expected a declaration after a defn in the same saved source file"))
+    (when (and (nil? setting) *unchecked-math*)
+      (error "the defn must not use *unchecked-math*"))
+    (let [^clojure.lang.Var v (ns-resolve *ns* (symbol (name nm)))
+          expected-class (str (munge (str ns)) "$" (munge (name nm)))]
+      (when-not (and (var? v) (= *ns* (:ns (meta v))) (= *file* (:file (meta v)))
+                     (= (:line (meta target)) (:line (meta v)))
+                     (= expected-class (some-> v .getRawRoot class .getName)))
+        (error "the Var is not bound to the preceding defn"))
+      `(attach-verification! (var ~(symbol (name nm)))
+                             '~(merge {:arities [arity]
+                                       :ns ns :name (symbol (name nm))
+                                       :file *file* :line (:line (meta target))
+                                       :vars (vars-of (symbol (name nm)) [arity (marks/specs marks)])}
+                                      (when marks {:marks marks})
+                                      (select-keys attrs model-keys))))))
 
 
 (defmacro loop

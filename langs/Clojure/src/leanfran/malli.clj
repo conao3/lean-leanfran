@@ -10,15 +10,16 @@
 
 
 (defn register!
-  "Register the malli function schema (`leanfran.types/fn-schema`) of every
-  `leanfran.typed/defn` function of the namespaces `nss`, as `malli.core/=>`
-  does. Returns the registered vars."
+  "Register the Malli function schema (`leanfran.types/fn-schema`) of each
+  Lean-signed function in `nss` that has no registered schema. Returns the
+  newly registered vars; leaves user registrations such as `malli.core/=>` intact."
   [nss]
-  (let [register (requiring-resolve 'malli.core/-register-function-schema!)]
+  (let [register (requiring-resolve 'malli.core/-register-function-schema!)
+        schemas ((requiring-resolve 'malli.core/function-schemas))]
     (vec (for [ns nss
                :let [ns (the-ns ns)]
                [sym v] (ns-interns ns)
-               :when (:lean/sig (meta v))]
+               :when (and (:lean/sig (meta v)) (not (get-in schemas [(ns-name ns) sym])))]
            (do (register (ns-name ns) sym (types/fn-schema v) {})
                v)))))
 

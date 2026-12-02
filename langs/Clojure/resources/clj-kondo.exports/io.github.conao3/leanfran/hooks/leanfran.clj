@@ -100,6 +100,11 @@
                        (api/list-node (cons (clojure-args bs) body)))))}))
 
 
+(defn verify
+  [{:keys [node]}]
+  {:node (or (second (:children node)) node)})
+
+
 (defn typed-loop
   [{:keys [node]}]
   (let [[_ bs & body] (:children node)]

@@ -13,7 +13,7 @@
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "8811e664992f5f243edd8887222316083ac2fe4cf23f156aba5f867faced9128"
+          "hash": "0b9e104c6546afe09cd51d9b45c89225bb8521f73b6cd182a4fd67e3cbdae99a"
         },
         {
           "name": "verified.sort/spec",
@@ -40,7 +40,7 @@
         {
           "id": "verified.sort/sort-ints",
           "source": "src/verified/sort.clj",
-          "hash": "6851230fb446efe1e1f0ac8be510997099d0720cf67f25a7629f3a86006a910b",
+          "hash": "cf6a08c4da9f8fc5d553e50d128e464dfef82d5e6033e6136a37cc1418d6d5da",
           "model": "LeanCljModel.Verified.Sort.sortInts",
           "dependencies": ["verified.sort/insert-sorted"],
           "obligations": [
