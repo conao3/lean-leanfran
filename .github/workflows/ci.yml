@@ -172,7 +172,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: cachix/install-nix-action@v32.0.0
-      - run: nix develop .#c -c make -C langs/C check VERIFY_TARGET=
+      - run: nix develop .#c -c make -C langs/C check-models test-generate check-cli
+  check-c-macos-integration:
+    name: C macOS arm64 (integration)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.backends), 'C')
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.0.0
+      - run: nix develop .#c -c make -C langs/C check-integration
   check-c-macos-verification:
     name: C macOS arm64 (verification)
     needs: changes
@@ -185,12 +195,16 @@ jobs:
       - run: nix develop .#c -c make -C langs/C check-verify
   check-c-macos:
     name: make check (C, macOS arm64)
-    needs: [changes, check-c-macos-checks, check-c-macos-verification]
+    needs: [changes, check-c-macos-checks, check-c-macos-integration, check-c-macos-verification]
     if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: test "$CHECKS_RESULT" = success && test "$VERIFICATION_RESULT" = success
+      - run: >-
+          test "$CHECKS_RESULT" = success &&
+          test "$INTEGRATION_RESULT" = success &&
+          test "$VERIFICATION_RESULT" = success
         env:
           CHECKS_RESULT: ${{ needs.check-c-macos-checks.result }}
+          INTEGRATION_RESULT: ${{ needs.check-c-macos-integration.result }}
           VERIFICATION_RESULT: ${{ needs.check-c-macos-verification.result }}
