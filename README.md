@@ -183,6 +183,7 @@ In each project:
 2. Move the settings to `leanfran.toml` as the [settings table](#settings-from-0150) says.
 3. Rename the labels, options and theorems of the [source table](#sources-from-0150).
 4. Follow the [Rust](#rust-from-0150) or [Clojure](#clojure-from-0150) migration if applicable. Run `leanfran --lang <language> sync`, then `check` for a project with verified functions, and commit the result. Until then, `status` reports the old entries as stale.
+5. If you link `libleanfran.a` in C, link the implementations of any functions that replace proved specifications as well. Put implementation object files before `-lleanfran`, or a static library that holds them after it. For tests that need the original Lean definitions, use `LEANFRAN_SPEC_LDLIBS` from `leanfran.mk`, `leanfran-spec.pc` (pkg-config), or `leanfran::spec` (CMake) instead. See [C linking and replacement](docs/c-guide.md#replacing-a-proved-specification).
 
 #### Settings from 0.15.0
 
@@ -232,6 +233,20 @@ Settings left in an old place of TypeScript, PHP, Go, C or Rust exit with 254 an
 | Few inputs satisfy `requires` | Different in each language | Fails with `<id>: only <n> of <m> inputs satisfied requires (seed <seed>)` after 100 discarded inputs per run |
 
 With PHP, `Verify::checkModel` takes `?int $runs = null, ?int $seed = null`.
+
+#### Calls to proved implementations
+
+Generated code can call a host function in place of its Lean definition after `check` proves an eligible `refines` obligation. Random tests still compare the host function against the original Lean definition. How the generated code finds the host function depends on the language:
+
+| Language | How it finds the host function | If the implementation is not present |
+| --- | --- | --- |
+| Rust | A direct call within the same crate | The implementation must be present at build time |
+| Python | Looks up the function in its module when called | Uses the Lean definition if the module or function is not available |
+| TypeScript | Imports the host module in the generated code | The host module must be present at import time |
+| Clojure | Resolves the Var when called | Uses the Lean definition if the Var is unavailable or unbound |
+| PHP | Looks up the function or loads its class when called | Uses the Lean definition if the function or class is not available |
+| Go | Calls the function directly in the same package; other packages register the function when they load | Uses the Lean definition until the other package registers its function |
+| C | Resolves the function when linking | Linking `libleanfran.a` fails if the definition is missing |
 
 #### Rust from 0.15.0
 
