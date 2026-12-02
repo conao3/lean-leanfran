@@ -170,7 +170,7 @@ def Env.mayOverlap (env : Env) (a b : Ty) : Bool :=
     | _, _ => true
 
 private def Env.cType (env : Env) (qual : String) : String :=
-  strip ((env.expand qual).find? (fun type => (env.typedefs[strip type]?.getD #[]).isEmpty) |>.getD qual)
+  (((env.expand qual).map strip).filter (!·.contains ' ')).getLast?.getD (strip qual)
 
 private def boundaryOf (env : Env) (qual : String) (ty : Ty) : String :=
   if (env.expand qual).any (strip · == "size_t") then "USize" else env.lean ty

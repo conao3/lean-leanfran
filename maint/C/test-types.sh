@@ -56,7 +56,7 @@ leanfran 1 check
 diff "$fixture/status.txt" "$scratch/out" || fail 'the states of check'
 grep -Fxq "src/types.c:$(grep -n '^ids pointer' src/types.c | cut -d: -f1):5: error: unextracted types.pointer: unsupported result type 'ids'" "$scratch/err" ||
     fail 'the pointer of a typedef'
-test "$(grep -c ': error: unextracted .*: could not elaborate the translated definition or its obligations$' "$scratch/err")" == 8 ||
+test "$(grep -c ': error: unextracted .*: Lean rejects the translation: ' "$scratch/err")" == 8 ||
     fail 'the functions whose types Lean does not convert'
 leanfran 1 status
 diff "$fixture/status.txt" "$scratch/out" || fail 'the states of status'
