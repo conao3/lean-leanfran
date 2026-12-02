@@ -1,7 +1,8 @@
 SAMPLES := todo-cli word-count roman-numerals verified-clojure sorted-search inventory generic-search typed-schemas
 
 EMBEDDED := todo-cli word-count verified-clojure sorted-search inventory generic-search typed-schemas
-LEANFRAN := $(abspath ../../../.lake/build/bin/leanfran) --lang clojure
+LEANFRAN_CLI ?= $(abspath ../../../.lake/build/bin/leanfran)
+LEANFRAN := "$(LEANFRAN_CLI)" --lang clojure
 
 .PHONY: sync
 sync:
@@ -15,6 +16,7 @@ status:
 verify:
 	for s in $(EMBEDDED); do $(LEANFRAN) check --require proved --dir $$s || exit 1; done
 	$(MAKE) -C roman-numerals verify
+	git diff --exit-code -- $(EMBEDDED) roman-numerals
 
 .PHONY: test
 test:

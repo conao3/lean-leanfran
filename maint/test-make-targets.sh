@@ -12,6 +12,12 @@ for backend in Rust Python TypeScript Clojure PHP Go C; do
             failed=1
         fi
     done
+    for target in test verify; do
+        if ! make -C "$root/langs/$backend/samples" -n "$target" >/dev/null 2>&1; then
+            printf 'test-make-targets.sh: langs/%s/samples/Makefile has no target %s\n' "$backend" "$target" >&2
+            failed=1
+        fi
+    done
 done
 if [[ $failed != 0 ]]; then exit 1; fi
-echo "test-make-targets.sh: ${#targets[@]} shared targets in every backend passed"
+echo "test-make-targets.sh: ${#targets[@]} shared backend targets and 2 sample targets passed for every backend"

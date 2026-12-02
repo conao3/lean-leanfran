@@ -52,23 +52,6 @@ $ ./demo
 
 Commit the `leanfran.manifest.json` that `sync` writes and the `leanfran.lock` that `check` writes in the project root. `leanfran --lang c status` reports changed blocks and stale proofs, and `leanfran --lang c check` also translates the C functions marked with `LF_MODEL` to Lean and checks your proofs about the translated definitions.
 
-### Generate from a Lake workspace
-
-Run the following commands from a Lake workspace.
-
-```sh
-lake build Pricing.Core
-lake env leanfran --lang c module generate --module-name Pricing.Core --roots Pricing.total --output-dir out
-lake env leanfran --lang c build --output-dir out
-cc main.c $(pkg-config --cflags --libs out/core.pc) -o main
-```
-
-`lake env` gives `module generate` the search path of the built modules. `build` uses the Lake workspace of the working directory.
-
-The module must belong to a Lake library. With no `--roots`, the generator selects supported public definitions declared by the module. Pass fully qualified names separated by spaces to select specific definitions. The C prefix defaults to the last component of the module name in snake case. Use `--prefix` to set it explicitly.
-
-Include `core.h` and call `core_init` before calling any generated function. The [guide](../../docs/c-guide.md#commands) describes the checks of the generation, and [how to link the library](../../docs/c-guide.md#link-the-library) with Make, CMake, or as a shared library.
-
 ## Next steps
 
 - [Full C guide](../../docs/c-guide.md): Lean blocks, public types, ownership, linking, verification, commands, configuration and limits. The [proof scope](../../docs/c-guide.md#c-subset-and-proof-scope) lists the calling contract that the proofs assume and what they trust.

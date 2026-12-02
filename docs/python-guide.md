@@ -57,6 +57,7 @@ blocks. `make check-samples` syncs each one, runs it, and compares the output wi
 | [word-count](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/word-count)         | strings and lists, a proof by induction                                                        |
 | [roman-numerals](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/roman-numerals) | a round-trip theorem checked for every number below 1000 (`decide +kernel`)                    |
 | [todo-cli](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/todo-cli)             | an invariant over a list kept by every operation, JSON storage, tampered JSON rejected         |
+| [verified-python](../langs/Python/samples/verified-python) | a proved `refines` and a property test of the original Lean specification |
 | [pricing-api](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/pricing-api)       | FastAPI with a pydantic model and a Lean inductive type as request body, 422 for invalid input |
 
 [`samples/steps/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/steps) introduces one
@@ -259,6 +260,9 @@ Passing 10⁴ models to a Lean function takes 0.036 s (pydantic's `TypeAdapter(l
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 Every command is a command of the executable `leanfran`:
 
 ```
@@ -359,11 +363,11 @@ Python imports it from the directory above: in `flat/`, `sync` generates the blo
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_AUTO_SYNC=1` | A stale `lean(...)` runs `leanfran --lang python sync` instead of raising `LeanBlockStale`. |
-| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on `PATH`). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on `PATH`). |
 
-## Verifying Python functions
+<a id="verifying-python-functions"></a>
+
+## Verifying functions
 
 `@model` binds a typed, pure Python function to specifications written in a Lean block. The function
 stays ordinary Python. `leanfran --lang python check` translates it to Lean and checks your proofs, and
@@ -507,28 +511,40 @@ commit the lock with the manifest.
 The hash of a function covers its source and the blocks of the project. Import the model module of the function
 in its proof file (`import LeanPythonModel.<module>`).
 
-A proved `refines` without `requires` replaces the specification: the generated public function of the
-specification, and every Lean function of the blocks that calls it, call the Python function. The Lean bodies stay
-in the generated module: the attribute `spec` of a public function (`spec.sumTo.spec(4)`) runs them, and
-`check_model` calls it.
+#### Replacing a proved specification
 
-- The generated code looks the function up in its module at each call and imports the module when it is not
-  imported. It calls the Lean body while the module fails to import or has not defined the function yet. An exception
-  of the function reaches the caller.
-- `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer
-  prints `proved` for the `refines`: the function, a function that it calls, a file of `lean/Proofs/` or the compiler
-  changed. Until then the generated code calls the edited function; `status` prints `stale` for the blocks that use
-  the specification, and `check_model` compares the function with the Lean body.
-- A function replaces its specification when its Lean types are those of the specification, up to `abbrev`; a result
-  `int` of a `Nat` specification is the same number. Lean coerces the arguments and the result of other types: a function
-  of `Nat` can prove a specification of `Int`, which also takes negative numbers, and does not replace it. It replaces nothing when a
-  value would not convert back to itself (a tuple of three or more), when it has a
-  keyword-only parameter or another decorator around it, when it is defined in a function, or when it runs generated code whose
-  specification is replaced. Of several functions with one specification, the first by id replaces it.
-- The lemmas are in `LeanPythonCsimp/` of the workspace (`@[extern "py:calc.calc#sum_to"]` and an `rfl` `@[csimp]`
-  theorem for each specification).
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+The bridge looks up the function on each call and imports its module if needed. If the
+module is unavailable or has not defined the function yet, it runs the Lean body. The
+original is available as `spec.sumTo.spec` for a function named `sumTo` and is what
+`check_model` compares against. Exceptions from the host function reach the caller.
+
+Values that do not round-trip, such as triples, unions with a subclass of another arm, and
+model fields of those types, make a function ineligible. Keyword-only parameters, nested
+functions, and decorators that prevent resolving the original modeled function also prevent
+replacement.
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
   included), skip those failing `requires`, and compare with `refines` and `ensures`. `check_module(m)` reports failures from all modeled functions together. A `float` can be a NaN, an infinity or `-0.0`, and a

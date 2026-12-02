@@ -1,0 +1,48 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "python": {
+      "inputs": {
+        "compiler": "7/4.35.0",
+        "library": "35f601e8c5bf8144e0ab29e2da5ea6f1cac572ca9626105d8d8f20cb392884e3",
+        "host": "cbdf222ce9555573d957c7e10ecc3f0aec860dd8d8fd727358f134ef6815b98b",
+        "proofs": "84f7cc141af29bfd44721f86a2745ba3249d658fe49824baeb83432fe0723f2a"
+      },
+      "blocks": [
+        {
+          "name": "verified_python.invert:spec",
+          "source": "verified_python/invert.py",
+          "hash": "f2931a1099bc7e33f5dc12d34c8c61dba62dbe385ec2e285979eeeefe8865e13"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "verified_python.invert:invert",
+          "source": "verified_python/invert.py",
+          "hash": "91f4566dfa3dd783aa388866558b916a7064aec3391ff28531a91151d7f53545",
+          "model": "LeanPythonModel.verified_python.invert.invert",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "file": "lean/Proofs/Invert.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanPythonEmbed.verified_python.invert.spec.invertSpec",
+              "module": "LeanPythonEmbed.verified_python.invert.spec",
+              "extern": "py:verified_python.invert#invert"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

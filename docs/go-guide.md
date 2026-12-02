@@ -72,6 +72,17 @@ Run `leanfran --lang go sync`. The Go package can then call `NewRange(big.NewInt
 
 [`samples/`](../langs/Go/samples/) holds embedded blocks, verified functions, a server that keeps Lean values, and programs generated from Lean modules.
 
+### Verify a Go function
+
+Add `//leanfran:model refines=nibbleSpec ensures=in_range:inRange` to a top-level Go function. Define the executable specifications in a Lean block and prove the generated obligations under `lean/Proofs/`. `check` writes the results to `leanfran.lock`, which you commit.
+
+```sh
+leanfran --lang go check --require proved
+go test ./...
+```
+
+The [nibble sample](../langs/Go/samples/verified-nibble) checks a bit mask against a remainder, and the [clamp sample](../langs/Go/samples/verified-clamp) checks a clamp against an independently written specification. See [Verifying functions](#verifying-functions) for the directive, proof states, and supported Go syntax.
+
 ## Lean blocks
 
 Each package has one block, identified by its Go import path. Use a raw or interpreted string literal with `Lean`, or place the source in the same package directory and pass its filename to `LeanFile`. `Imports("Std.Data.HashMap")` imports a Lean module. `Uses("example.com/app/orders")` opens another block's Lean namespace and shares the Go types generated for it. Pass the options after the source. The options return `leanfran.BlockOption`.
@@ -134,6 +145,8 @@ Generated functions can run concurrently. Each call copies input data into Lean'
 To reuse public types from a generated library, use `--type-module Library.Namespace=example.com/myapp/library` when generating the consumer. Generate both packages using the Lean namespace on the left as the library's naming prefix. The consumer imports the library's Go types and conversion functions.
 
 ### Keep Lean values with `Value[T]`
+
+Use generated methods such as `arithmetic.Value.NewNat`, `arithmetic.Handle.Twice`, and `arithmetic.Value.ReadNat` to pass an owned Lean value without converting it between calls. Inside a `leanfran.WithValues` callback, use `arithmetic.Handle.In(scope).Twice` and `arithmetic.Value.In(scope).ReadNat`.
 
 Use the ordinary wrappers for Go data such as input from JSON. Use handles when Go keeps a Lean value across calls, such as a server's snapshot. A `leanfran.Value[T]` owns one Lean reference. The generated `Value.NewT` converts Go data once and returns an `error` when T requires input validation. `Value.ReadT` copies the contents back to Go.
 
@@ -288,6 +301,9 @@ Generated Lean code calls the runtime through one-line wrappers such as `l_Array
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 | Command | Effect |
 | --- | --- |
 | `leanfran --lang go sync` | Scans the module, builds the Lean blocks in `.leanfran/go/workspace`, generates the Go files of every block, installs them, and writes the `go` section of `leanfran.manifest.json`. |
@@ -341,10 +357,10 @@ A directory above the module with a `leanfran.toml` is the project root, so give
 | --- | --- |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
 | `LEANFRAN_AUTO_SYNC=1` | A Lean block that is out of date runs `leanfran --lang go sync --dir <root>` instead of stopping the program. |
-| `LEANFRAN_CLI` | The compiler that `LEANFRAN_AUTO_SYNC=1` runs (default: `leanfran` on PATH). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
 
-## Verifying Go functions
+<a id="verifying-go-functions"></a>
+
+## Verifying functions
 
 Attach a `//leanfran:model` directive to a Go function. Put the specification in an embedded Lean block. This example checks a nibble mask against a remainder operation.
 
@@ -414,17 +430,41 @@ leanfran --lang go status
 
 #### Functions that replace their specs
 
-A proved `refines` without `requires` replaces the spec: the generated public function of the spec, its handle function, and every Lean function of the blocks that calls the spec call the Go function. The Lean bodies stay in the generated package. The random tests call them through `lfSpec<Name>`, or through `LeanfranSpec<Name>` from a test in another package.
+#### Replacing a proved specification
 
-- `check` applies the replacement when it has written the lock. The next `sync` drops it when `status` no longer prints `proved` for the `refines`, because the function, a function that it calls, a file of `lean/Proofs/`, or the compiler changed. Until then the generated code calls the edited function. `status` prints `stale` for the blocks that use the spec, and the random tests compare the function with the Lean body.
-- A function in the package of the block is called directly. Its package variables are initialized by then, but a definition without parameters is computed in the generated `init`, which can run before your own `init` functions.
-- A function in another package (`spec=`) reaches the block through the variable `LeanfranImpl<Name>` of the block's package. `sync` writes `leanfran_impl_gen.go` in the function's package, whose `init` sets the variable. Commit the file. The generated code runs the Lean body while the variable is nil: in a program that does not link the function's package, and for definitions without parameters, which the block's package computes before the function's package is initialized.
-- The package of a block that has the spec's block in `Uses` calls the function through `LeanfranImpl<Name>` of the package of the spec's block.
-- Arguments and results are converted as in the public functions, and `int`, `uint`, and named strings as Go conversions. An error of a `(T, error)` function panics. A panic of the function reaches the caller.
-- These functions replace nothing: a function whose Lean types are not those of the spec, up to `abbrev` (Lean coerces the arguments and the results, so it can prove such a spec), a function of a polymorphic spec or of one with more parameters, a function in a file with build constraints or cgo or one that names a declaration in such a file, a function in a package that the block's package imports, and a function in a package that cannot import the block's package. Of several functions with one spec, the first by id replaces it.
-- The lemmas are in `LeanGoCsimp/` of the workspace (`@[extern "go:example.com/app#SumTo(uint64)uint64"]` and an `rfl` `@[csimp]` theorem for each spec).
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+Within the same package the generated code calls the function directly. Across packages it
+uses `LeanfranImpl<Name>`, assigned in the implementation package's generated
+`leanfran_impl_gen.go`; commit that file. If the variable is nil, the code calls the Lean body.
+The random tests use that body through `lfSpec<Name>` in the same package or
+`LeanfranSpec<Name>` across packages.
+
+Build-constrained or cgo functions and functions that would introduce an import cycle are not
+eligible. A polymorphic spec is not replaced by a monomorphic function. The bridge converts
+arguments and results like public wrappers; `leanfran.MapSlice` converts slice elements. An
+error from a `(T, error)` implementation panics, and a panic reaches the caller.
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 `sync` generates `leanfran_model_test.go` in each modeled Go package. Commit it alongside the embedded Go outputs and the lock. The generated `TestLeanfranModels` calls `leanfrantest.Check(t, model)`. It uses boundary values (the ends and powers of two of the integer types, 2^53 and its neighbors, NaN, infinities, -0, empty slices), seeded random values, and values that occur twice in an input, discards inputs rejected by the precondition, and prints the obligation, the seed, the run, the input, and both results when the implementation and spec disagree. An error or a panic from the implementation is shown as the value `failed: <error>`, and one from a specification as `the spec failed` with `error: <error>`. A Lean panic in a specification shows `error: panic: <message>`. The test fails when it discards more than 100 inputs per run. The defaults are 200 accepted inputs and seed 1. `LEANFRAN_RUNS` and `LEANFRAN_SEED` change them, and a value that is not a decimal number from 1 to 2147483647 (from 0 to 9223372036854775807 for the seed) fails the test. For manual tests, the options `leanfrantest.Runs(n)` and `leanfrantest.Seed(seed)` take precedence over the variables. With `go test -v`, a passing test prints `<id>: <n> inputs passed (seed <seed>)`. The sampler uses the generated enum constructors as inputs by decoding their JSON names. These tests use the generated Go specifications and run with Go alone. They accept specification wrappers with either a direct result or a trailing error, depending on the Lean signature.
 

@@ -111,8 +111,8 @@ output-dir = "leanfran"
 
 | Key | Default | Meaning |
 |---|---|---|
-| `[check] require` | none | `"proved"` makes `check`, `status` and the Rust build script work as with `--require proved` |
-| `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for the workspaces of Python, TypeScript, Clojure, PHP, Go and C. `name` is required, and a relative `path` starts at the project root. Rust uses `lean/lakefile.toml` |
+| `[check] require` | none | `"proved"` makes `check` and `status` work as with `--require proved` |
+| `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for each language's workspace. `name` is required, and a relative `path` starts at the project root |
 | `[lake] packages-dir` | none | The directory of the [Lake packages](#lake-packages) of the workspaces |
 | `paths` of [`[embed.python]`](python-guide.md#configuration) | The package `src/<name>` or `<name>` of the project name in `pyproject.toml` | The packages |
 | `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
@@ -136,7 +136,7 @@ The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each lan
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; `.leanfran/rust/` and `lean/` of a Rust crate are in the crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 
