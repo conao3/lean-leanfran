@@ -54,7 +54,7 @@ func (b *builder) generate(d *Desc) document {
 		return document{"type": "integer"}
 	case "uint", "usize":
 		if d.Bits == 64 {
-			return document{"type": "string", "pattern": "^(0|[1-9][0-9]*)$"}
+			return decimalString(nil)
 		}
 		return document{"type": "integer", "minimum": 0, "maximum": uint64(1)<<d.Bits - 1}
 	case "sint", "isize":
@@ -95,7 +95,7 @@ func (b *builder) generate(d *Desc) document {
 	case "except":
 		return document{"oneOf": []document{tagged("ok", b.generate(d.Second)), tagged("error", b.generate(d.First))}}
 	case "subtype":
-		return b.withBounds(b.generate(d.First), d.Bounds)
+		return b.bounded(d.First, d.Bounds)
 	default:
 		return b.namedType(d)
 	}
@@ -148,7 +148,7 @@ func (b *builder) recordFields(v Variant, properties document, required *[]strin
 			b.recordFields(d.Variants[0], properties, required)
 			continue
 		}
-		properties[f.Key] = b.withBounds(b.generate(d), f.Bounds)
+		properties[f.Key] = b.bounded(d, f.Bounds)
 		if d.Kind != "option" {
 			*required = append(*required, f.Key)
 		}
@@ -167,7 +167,7 @@ func (b *builder) variant(v Variant) document {
 	}
 	items := make([]document, len(v.Fields))
 	for i, f := range v.Fields {
-		items[i] = b.withBounds(b.generate(f.Desc), f.Bounds)
+		items[i] = b.bounded(f.Desc, f.Bounds)
 	}
 	if len(items) == 1 {
 		return tagged(v.Name, items[0])
@@ -181,6 +181,13 @@ func (b *builder) tuple(items []document) document {
 		key = "prefixItems"
 	}
 	return document{"type": "array", key: items, "minItems": len(items), "maxItems": len(items)}
+}
+
+func (b *builder) bounded(d *Desc, bounds map[string]string) document {
+	if r := d.resolve(); (r.Kind == "uint" || r.Kind == "usize") && r.Bits == 64 {
+		return decimalString(bounds)
+	}
+	return b.withBounds(b.generate(d), bounds)
 }
 
 func (b *builder) withBounds(s document, bounds map[string]string) document {
