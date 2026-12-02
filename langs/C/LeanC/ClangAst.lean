@@ -74,7 +74,7 @@ partial def Node.fileScope (node : Node) : Array Node :=
   else #[node] ++ node.children.flatMap Node.fileScope
 
 /-- The canonical type of each typedef of the file scope. -/
-def typedefs (nodes : Array Node) : Std.HashMap String String :=
+def canonicalTypes (nodes : Array Node) : Std.HashMap String String :=
   nodes.foldl (init := {}) fun types node =>
     if node.kind != "TypedefDecl" then types
     else

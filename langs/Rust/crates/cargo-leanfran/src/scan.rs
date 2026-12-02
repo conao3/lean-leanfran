@@ -143,10 +143,15 @@ impl<'a> Scan<'a> {
                 parts.extend([name, hash]);
             }
         }
+        parts.extend(f.attr.problem.clone());
         let labels = f.attr.obligation_labels().into_iter().map(|(l, _, _)| l);
+        let mut labels: Vec<String> = labels.collect();
+        if labels.is_empty() && f.attr.problem.is_some() {
+            labels.push("model".to_string());
+        }
         json!({
             "id": c.id(&f.rust),
-            "labels": labels.collect::<Vec<_>>(),
+            "labels": labels,
             "hash": format!("sha256:{}", sha256(parts.iter().map(String::as_str))),
             "origin": { "file": self.file(&f.file), "line": f.line, "column": f.column },
         })

@@ -56,6 +56,7 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
             printf '\n#[leanfran::model(ensures(same = %s))]\npub fn %s(x: u32) -> u32 {\n    %s\n}\n' "$spec" "$1" "$3"
         }
         unsupported='unsafe { *(&raw const x) }'
+        marked() { printf '\n#[leanfran::model(ensures(Bad = spec::same))]\npub fn marked(x: u32) -> u32 {\n    x\n}\n'; }
         ;;
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
@@ -130,7 +131,6 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
 esac
 declare -F call >/dev/null || call() { printf '%s(x)' "$1"; }
 declare -F tail >/dev/null || tail() { :; }
-declare -F marked >/dev/null || marked() { :; }
 
 # proof <name>: a theorem for the obligation of a function.
 proof() {
@@ -198,14 +198,11 @@ failed=(after=missing later=missing wrong=failed)
 [[ $lang != rust ]] || failed+=(endless=missing)
 expect 1 check
 rows "${base[@]}" "${failed[@]}" "${rejected[@]/%/=unextracted}" >rows
-if [[ $lang != rust ]]; then
-    # The macro of Rust rejects a wrong label, so the crate does not compile.
-    marked_id=${prefix}marked
-    [[ $lang != c ]] || marked_id=marked
-    rejected+=(marked)
-    { cat rows; printf '%s [model]: unextracted\n' "$marked_id"; } | LC_ALL=C sort >all
-    mv all rows
-fi
+marked_id=${prefix}marked
+[[ $lang != c ]] || marked_id=marked
+rejected+=(marked)
+{ cat rows; printf '%s [model]: unextracted\n' "$marked_id"; } | LC_ALL=C sort >all
+mv all rows
 diff rows <(LC_ALL=C sort out) || fail 'the rows with functions that a tool rejects'
 grep -Fxq 'leanfran: obligations did not pass check' err || fail 'the message of check'
 reported=$(sed -nE "s#^$file:[0-9]+:[0-9]+: error: unextracted ([^ ]+): .+#\1#p" err | sed "s#.*[^A-Za-z]##" | LC_ALL=C sort)

@@ -113,6 +113,15 @@ private def resolve (types : Types) (cName boundary : String) : Option VTy :=
         desc.ctors.all fun c => c.fields.all fun f => (fieldType types f).isSome then some (.variant desc)
     else none
 
+private def specType (types : Types) : CType → Option VTy
+  | .named name => resolve types name "Unit"
+  | .char | .float32 | .string | .unit | .nat | .int | .bytes | .floats => none
+  | ty => some (.scalar ty)
+
+private def shownType : CType → String
+  | .char => "uint32_t (Char)"
+  | ty => ty.cName
+
 private def generated (desc : Desc) : Array Constructor :=
   desc.ctors.filter (·.invariants.isEmpty)
 
@@ -221,12 +230,24 @@ private def findExport (exports : Std.HashMap String (Array Export)) (blocks : A
     ((exports[block]?.getD #[]).find? (·.name.toString (escape := false) == name)).map (block, ·)
 
 private def checkExport (blocks : Array String) (exports : Std.HashMap String (Array Export))
-    (name : String) (args : String → Array CType) (result : CType) : Except String (String × Export) := do
+    (name : String) : Except String (String × Export) := do
   let some (block, entry) := findExport exports blocks name
     | throw s!"'{name}' is not a public function of the Lean blocks"
-  if entry.io || entry.exception.isSome || entry.args != args block || entry.result != result then
-    throw s!"the C signature of '{name}' does not match the C function"
+  if entry.io || entry.exception.isSome then
+    throw s!"'{name}' does not return its value directly"
   return (block, entry)
+
+private def otherArguments (entry : Export) (args : Array CType) : Option String :=
+  if entry.args.size != args.size then
+    let plural := if entry.args.size == 1 then "" else "s"
+    some s!"the spec takes {entry.args.size} argument{plural}, not {args.size}"
+  else (args.zip entry.args).zipIdx.findSome? fun ((arg, param), i) =>
+    if arg == param then none
+    else some s!"argument {i + 1} has type {shownType arg}, the spec expects {shownType param}"
+
+private def otherPredicate (entry : Export) (args : Array CType) : Option String :=
+  otherArguments entry args <|>
+    if entry.result == .bool then none else some s!"the predicate returns {shownType entry.result}, not bool"
 
 private def leanArgs (inputs : Array Input) (cPrefix : String) : Array CType :=
   inputs.map fun input => if input.array then arrayType cPrefix input.ty.cType else input.ty.cType
@@ -267,9 +288,12 @@ private def testFunction (index : Nat) (m : ModelFunction) (fn : Verify.Signatur
       if i.array then s!"&({(arrayType block i.ty.cType).cName})\{lf_items_{i.param.name}, {length i}}"
       else i.ty.ref (value i)
     s!"{symbol}({", ".intercalate (args ++ extra ++ #[out, "&lf_err"]).toList})"
-  let spec := fun (block symbol label : String) (extra : Array String) (out : String) =>
-    s!"    lf_model_spec_begin(lf_state, {cString label});\n" ++
-    s!"    if (!lf_model_spec_end(lf_state, {call block symbol extra out}, &lf_err))\n"
+  let spec := fun (block symbol label : String) (extra : Array String) (out : String) (problem : Option String) =>
+    match problem with
+    | some reason => s!"    if (!lf_model_spec_types(lf_state, {cString label}, {cString reason}))\n"
+    | none =>
+      s!"    lf_model_spec_begin(lf_state, {cString label});\n" ++
+      s!"    if (!lf_model_spec_end(lf_state, {call block symbol extra out}, &lf_err))\n"
   let items := inputs.filter (·.array)
   let inputVar := s!"    {inputType} *lf_in = lf_state->input;\n    (void)lf_in;\n" ++
     String.join (items.toList.map fun i =>
@@ -278,32 +302,46 @@ private def testFunction (index : Nat) (m : ModelFunction) (fn : Verify.Signatur
   let failed := "        return LF_MODEL_FAILED;\n"
   let mut requiresCode := ""
   if let some name := m.requires then
-    let (block, entry) ← checkExport blocks exports name (leanArgs inputs) .bool
+    let (block, entry) ← checkExport blocks exports name
     headers := headers.push block
-    requiresCode := "    bool lf_allowed = false;\n" ++
-      spec block entry.symbol "requires" #[] "&lf_allowed" ++ failed ++
+    let problem := otherPredicate entry (leanArgs inputs block)
+    requiresCode := "    bool lf_allowed = false;\n    (void)lf_allowed;\n" ++
+      spec block entry.symbol "requires" #[] "&lf_allowed" problem ++ failed ++
       "    if (!lf_allowed)\n        return LF_MODEL_REJECTED;\n"
   let checks := m.checks.filter (·.label == "refines") ++ m.checks.filter (·.label != "refines")
   let mut body := ""
   let mut expected := ""
+  let mut other : Option (CType × Option VTy) := none
   for check in checks do
     if check.label == "refines" then
-      let (block, entry) ← checkExport blocks exports check.predicate (leanArgs inputs) result.cType
+      let (block, entry) ← checkExport blocks exports check.predicate
       headers := headers.push block
-      let evaluate := spec block entry.symbol "refines" #[] "lf_state->expected"
+      let problem := otherArguments entry (leanArgs inputs block)
+      if problem.isNone && entry.result != result.cType then
+        other := some (entry.result, specType types entry.result)
+      let evaluate := match other with
+        | some (_, none) => "    lf_state->label = \"refines\";\n    if (false)\n"
+        | _ => spec block entry.symbol "refines" #[] "lf_state->expected" problem
+      let differs := if other.isSome then "true"
+        else s!"!({result.same s!"*({result.cName} *)lf_state->expected" s!"*({result.cName} *)lf_state->actual"})"
       body := body ++ evaluate ++ failed ++
-        s!"    if (!({result.same s!"*({result.cName} *)lf_state->expected" s!"*({result.cName} *)lf_state->actual"})) \{\n" ++
+        s!"    if ({differs}) \{\n" ++
         "        lf_state->predicate = NULL;\n" ++ failed ++ "    }\n"
       expected := s!"static bool lf_model_expected_{index}(lf_model_state *lf_state) \{\n" ++ inputVar ++
         evaluate ++ "        return false;\n    return true;\n}\n\n"
     else
       let (block, entry) ← checkExport blocks exports check.predicate
-        (fun b => leanArgs inputs b |>.push result.cType) .bool
+      let problem := otherPredicate entry ((leanArgs inputs block).push result.cType)
       headers := headers.push block
       let actual := if result.byPointer then "lf_state->actual" else s!"*({result.cName} *)lf_state->actual"
       body := body ++ "    lf_holds = false;\n" ++
-        spec block entry.symbol check.label #[actual] "&lf_holds" ++ failed ++
+        spec block entry.symbol check.label #[actual] "&lf_holds" problem ++ failed ++
         s!"    if (!lf_holds) \{\n        lf_state->predicate = {cString check.predicate};\n" ++ failed ++ "    }\n"
+  if let some (type, value?) := other then
+    let printValue := match value? with
+      | some value => value.print s!"*(const {value.cName} *)lf_value" ++ s!"\n    fprintf(stderr, \" ({shownType type})\");"
+      | none => s!"(void)lf_value;\n    fprintf(stderr, \"a value of type {shownType type}\");"
+    expected := expected ++ s!"static void lf_model_print_expected_{index}(const void *lf_value) \{\n    {printValue}\n}\n\n"
   let some first := checks[0]? | throw "LF_MODEL requires refines= or ensures="
   if checks.any (·.label != "refines") then body := "    bool lf_holds;\n" ++ body
   let inputCName := fun (p : Param) => (inputs.find? (·.param.name == p.name)).map (·.ty.cName)
@@ -345,6 +383,10 @@ private def testFunction (index : Nat) (m : ModelFunction) (fn : Verify.Signatur
       "        if (lf_i)\n            fprintf(stderr, \", \");\n" ++
       s!"        {i.ty.print s!"{value i}[lf_i]"}\n    }\n    fprintf(stderr, \"]\");\n"
     else s!"    fprintf(stderr, \"{sep}{i.param.name}=\");\n    {i.ty.print (value i)}\n")
+  let resultSize := match other with
+    | some (_, some value) =>
+      s!"sizeof({value.cName}) > sizeof({result.cName}) ? sizeof({value.cName}) : sizeof({result.cName})"
+    | _ => s!"sizeof({result.cName})"
   let constInput := s!"    const {inputType} *lf_in = lf_input;\n    (void)lf_in;\n"
   let source :=
     s!"typedef struct \{\n{if fields.isEmpty then "    char lf_unused;\n" else fields}} {inputType};\n\n" ++
@@ -363,18 +405,20 @@ private def testFunction (index : Nat) (m : ModelFunction) (fn : Verify.Signatur
     s!"    switch (lf_argument) \{\n{simpler}    default:\n        break;\n    }\n    return false;\n}\n\n" ++
     s!"static void lf_model_print_input_{index}(const void *lf_input) \{\n{constInput}{printInput}}\n\n" ++
     s!"static void lf_model_print_result_{index}(const void *lf_value) \{\n" ++
-    s!"    {result.print s!"*(const {result.cName} *)lf_value"}\n}\n\n" ++
+    s!"    {result.print s!"*(const {result.cName} *)lf_value"}\n" ++
+    (if other.isSome then s!"    fprintf(stderr, \" ({result.cName})\");\n" else "") ++ "}\n\n" ++
     s!"static const lf_model_test lf_model_test_{index} = \{\n" ++
     s!"    .id = {cString m.id},\n    .label = {cString first.label},\n" ++
     s!"    .predicate = {if first.label == "refines" then "NULL" else cString first.predicate},\n" ++
-    s!"    .input_size = sizeof({inputType}),\n    .result_size = sizeof({result.cName}),\n" ++
+    s!"    .input_size = sizeof({inputType}),\n    .result_size = {resultSize},\n" ++
     s!"    .arguments = {inputs.size},\n    .generate = lf_model_generate_{index},\n" ++
     s!"    .check = lf_model_check_{index},\n" ++
     s!"    .expected = {if expected.isEmpty then "NULL" else s!"lf_model_expected_{index}"},\n" ++
     s!"    .simpler = lf_model_simpler_{index},\n    .print_input = lf_model_print_input_{index},\n" ++
-    s!"    .print_result = lf_model_print_result_{index},\n};\n"
+    s!"    .print_result = lf_model_print_result_{index},\n" ++
+    s!"    .print_expected = lf_model_print_{if other.isSome then "expected" else "result"}_{index},\n};\n"
   let run := s!"lf_model_test_run(&lf_model_test_{index}, {cases}, lf_runs, lf_seed)"
-  let used := (inputs.filter (!·.array) |>.map (·.ty)).push result
+  let used := (inputs.filter (!·.array) |>.map (·.ty)).push result ++ ((other.bind (·.2)).map (#[·])).getD #[]
   return {prototype, source, run, headers, types := used.flatMap (dependencies types)}
 
 def modelTest (models : Array ModelFunction) (allBlocks : Array Block)

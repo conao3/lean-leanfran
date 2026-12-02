@@ -440,6 +440,7 @@ typedef struct {
     bool (*simpler)(void *input, size_t argument, uint64_t n);
     void (*print_input)(const void *input);
     void (*print_result)(const void *result);
+    void (*print_expected)(const void *result);
 } lf_model_test;
 
 static int lf_model_log = -1;
@@ -516,6 +517,15 @@ static inline void lf_model_spec_begin(lf_model_state *state,
     state->in_spec = true;
     state->mark = lseek(lf_model_log, 0, SEEK_END);
     alarm(LF_MODEL_SECONDS);
+}
+
+static inline bool lf_model_spec_types(lf_model_state *state, const char *label,
+                                       const char *reason) {
+    state->label = label;
+    state->spec_failed = true;
+    state->reason[0] = '\0';
+    lf_model_because(state, reason);
+    return false;
 }
 
 static inline bool lf_model_spec_end(lf_model_state *state, lf_status status,
@@ -785,7 +795,7 @@ static inline void lf_model_report(const lf_model_run *run) {
     }
     if (state->predicate == NULL) {
         fprintf(stderr, "\n  expected: ");
-        test->print_result(state->expected);
+        test->print_expected(state->expected);
         fprintf(stderr, ", got: ");
     } else {
         fprintf(stderr, "\n  result: ");

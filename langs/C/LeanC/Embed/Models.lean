@@ -88,7 +88,7 @@ private def readRecords (command : CompileCommand) (extra : Array String) (file 
   let root ← dump command extra
   let nodes := root.walk
   let records := recordIndex nodes
-  let types := typedefs root.fileScope
+  let types := canonicalTypes root.fileScope
   let mut result := #[]
   for node in nodes do
     if node.kind != "RecordDecl" || absolute command.directory node.location.file != file then continue

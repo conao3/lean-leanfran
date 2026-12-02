@@ -31,6 +31,7 @@ func TestFailureText(t *testing.T) {
 		t.Fatalf("got %s, want %s", got, want)
 	}
 	input := valuesOf(int64(3))
+	id := func(n int64) int64 { return n }
 	swap := func(n int64) (int64, int64) { return n, n + 1 }
 	panics := func(n int64) int64 { panic("stop") }
 	holds := func(n, r int64) bool { return true }
@@ -44,6 +45,13 @@ func TestFailureText(t *testing.T) {
 		{swap, Model{Ensures: map[string]any{"even": func(n, a, b int64) bool { return false }}, Names: map[string]string{"even": "isEven"}}, failure{"even", "isEven does not hold", "result: (3, 4)"}},
 		{swap, Model{Requires: func(n int64) bool { panic("stop") }}, failure{"requires", "the spec failed", "error: panic: stop"}},
 		{panics, Model{Refines: func(n int64) int64 { return n }}, failure{"refines", "mismatch", "expected: 3, got: failed: panic: stop"}},
+		{id, Model{Refines: func(n string) int64 { return 0 }}, failure{"refines", "the spec failed", "error: argument 1 has type int64, the spec expects string"}},
+		{id, Model{Refines: func(n, m int64) int64 { return 0 }}, failure{"refines", "the spec failed", "error: the spec takes 2 arguments, not 1"}},
+		{id, Model{Refines: func() int64 { return 0 }}, failure{"refines", "the spec failed", "error: the spec takes 0 arguments, not 1"}},
+		{id, Model{Refines: func(n int64) uint64 { return uint64(n) }}, failure{"refines", "mismatch", "expected: 3 (uint64), got: 3 (int64)"}},
+		{id, Model{Requires: func(n string) bool { return true }}, failure{"requires", "the spec failed", "error: argument 1 has type int64, the spec expects string"}},
+		{id, Model{Ensures: map[string]any{"holds": func(n int64, r string) bool { return true }}}, failure{"holds", "the spec failed", "error: argument 2 has type int64, the spec expects string"}},
+		{id, Model{Ensures: map[string]any{"holds": func(n, r int64) int64 { return n }}}, failure{"holds", "the spec failed", "error: the predicate returns int64, not bool"}},
 		{panics, Model{Ensures: map[string]any{"holds": holds}}, failure{"holds", "holds does not hold", "result: failed: panic: stop"}},
 	} {
 		for label := range tt.model.Ensures {

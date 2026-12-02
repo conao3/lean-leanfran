@@ -398,6 +398,14 @@ lf_status byte_struct_out(const bytes *bs LF_ARRAY(n), size_t n, int32_t *out) {
     return LF_OK;
 }
 
+typedef const int32_t *numbers;
+
+numbers pointer_result(int32_t a) { return &counter + a; }
+
+typedef volatile int32_t unstable;
+
+unstable volatile_result(int32_t a) { return a; }
+
 #undef bool
 typedef int bool;
 

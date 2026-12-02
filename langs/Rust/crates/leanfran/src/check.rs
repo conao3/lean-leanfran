@@ -8,6 +8,10 @@ pub use proptest;
 
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
+use std::any::type_name;
+use std::cell::Cell;
+use std::convert::Infallible;
+use std::ops::Mul;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// A value in the message of a failed test: `(&Shown(&v)).show()` is the `Debug` form of
@@ -31,6 +35,175 @@ pub trait ShowOther {
 impl<T> ShowOther for &Shown<'_, T> {
     fn show(&self) -> String {
         "_".to_string()
+    }
+}
+
+/// The call of a spec with a tuple of arguments: `(&Call::new(spec, args)).call(params)` is its result
+/// when the spec takes values of these types ([`CallMatching`]), and what is wrong with them
+/// otherwise ([`CallOther`]).
+pub struct Call<S, A>(Cell<Option<(S, A)>>);
+
+impl<S, A> Call<S, A> {
+    pub fn new(spec: S, args: A) -> Self {
+        Call(Cell::new(Some((spec, args))))
+    }
+}
+
+pub trait CallMatching {
+    type Output;
+    fn call(&self, params: &[&str]) -> Result<Self::Output, String>;
+}
+
+impl<S: Mul<A>, A> CallMatching for Call<S, A> {
+    type Output = S::Output;
+    fn call(&self, _: &[&str]) -> Result<S::Output, String> {
+        let (spec, args) = self.0.take().expect("a spec is called once");
+        Ok(spec * args)
+    }
+}
+
+pub trait CallOther {
+    fn call(&self, params: &[&str]) -> Result<Infallible, String>;
+}
+
+impl<S, A> CallOther for &Call<S, A> {
+    fn call(&self, params: &[&str]) -> Result<Infallible, String> {
+        Err(other_types(params, type_name::<A>()))
+    }
+}
+
+/// The type `name` without the paths of its names.
+fn short_type(name: &str) -> String {
+    let mut out = String::new();
+    let mut start = 0;
+    let mut chars = name.chars().filter(|c| !c.is_whitespace()).peekable();
+    while let Some(c) = chars.next() {
+        if c == ':' && chars.peek() == Some(&':') {
+            chars.next();
+            out.truncate(start);
+            continue;
+        }
+        out.push(c);
+        if !c.is_alphanumeric() && c != '_' {
+            start = out.len();
+        }
+    }
+    out
+}
+
+/// The types of the tuple type `name`.
+fn tuple_types(name: &str) -> Vec<String> {
+    let inner = name.strip_prefix('(').and_then(|n| n.strip_suffix(')'));
+    let mut out = vec![String::new()];
+    let mut depth = 0;
+    for c in inner.unwrap_or(name).chars() {
+        match c {
+            '(' | '[' | '<' => depth += 1,
+            ')' | ']' | '>' => depth -= 1,
+            _ => {}
+        }
+        match out.last_mut() {
+            Some(last) if c != ',' || depth > 0 => last.push(c),
+            _ => out.push(String::new()),
+        }
+    }
+    out.iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+/// Why a spec with the parameters `params` takes no values of the tuple type `args`.
+fn other_types(params: &[&str], args: &str) -> String {
+    let args = tuple_types(args);
+    if params.len() != args.len() {
+        let plural = if params.len() == 1 { "" } else { "s" };
+        return format!(
+            "the spec takes {} argument{plural}, not {}",
+            params.len(),
+            args.len()
+        );
+    }
+    let short = params.iter().zip(&args).map(|(param, arg)| {
+        let param: Vec<String> = param.split(" or ").map(short_type).collect();
+        (param, short_type(arg))
+    });
+    match short
+        .enumerate()
+        .find(|(_, (param, arg))| !param.contains(arg))
+    {
+        Some((i, (param, arg))) => format!(
+            "argument {} has type {arg}, the spec expects {}",
+            i + 1,
+            param.join(" or ")
+        ),
+        None => format!(
+            "the arguments have the types {}, the spec expects {}",
+            args.join(", "),
+            params.join(", ")
+        ),
+    }
+}
+
+/// The result of a predicate: `(&Truth(x)).holds()` is `x` when it is a `bool` ([`HoldsBool`]), and
+/// what is wrong with it otherwise ([`HoldsOther`]).
+pub struct Truth<T>(pub T);
+
+pub trait HoldsBool {
+    fn holds(&self) -> Result<bool, String>;
+}
+
+impl HoldsBool for Truth<bool> {
+    fn holds(&self) -> Result<bool, String> {
+        Ok(self.0)
+    }
+}
+
+pub trait HoldsOther {
+    fn holds(&self) -> Result<bool, String>;
+}
+
+impl<T> HoldsOther for &Truth<T> {
+    fn holds(&self) -> Result<bool, String> {
+        Err(format!(
+            "the predicate returns {}, not bool",
+            short_type(type_name::<T>())
+        ))
+    }
+}
+
+/// The results of the spec and of the function: `(&Results(&a, &b)).compare(..)` is `a == b` when the
+/// types can be compared ([`CompareEq`]), and they are different otherwise ([`CompareOther`]).
+pub struct Results<'a, A, B>(pub &'a A, pub &'a B);
+
+pub trait CompareEq {
+    fn compare(&self, expected: String, got: String) -> Option<Failure>;
+}
+
+impl<A: PartialEq<B>, B> CompareEq for Results<'_, A, B> {
+    fn compare(&self, expected: String, got: String) -> Option<Failure> {
+        (self.0 != self.1).then(|| Failure::mismatch(&expected, &got))
+    }
+}
+
+pub trait CompareOther {
+    fn compare(&self, expected: String, got: String) -> Option<Failure>;
+}
+
+impl<A, B> CompareOther for &Results<'_, A, B> {
+    fn compare(&self, expected: String, got: String) -> Option<Failure> {
+        let (a, b) = (type_name::<A>(), type_name::<B>());
+        if a == b {
+            return Some(Failure {
+                what: "the results cannot be compared".to_string(),
+                detail: format!("error: {} does not implement PartialEq", short_type(a)),
+            });
+        }
+        if expected != got {
+            return Some(Failure::mismatch(&expected, &got));
+        }
+        let typed = |value: &str, name| format!("{value} ({})", short_type(name));
+        Some(Failure::mismatch(&typed(&expected, a), &typed(&got, b)))
     }
 }
 
@@ -238,8 +411,12 @@ pub fn call<T>(f: impl FnOnce() -> T) -> Result<T, String> {
 }
 
 /// The value of the spec of `label`, or its failure.
-pub fn spec<T>(label: &'static str, f: impl FnOnce() -> T) -> Result<T, (&'static str, Failure)> {
-    attempt(f).map_err(|error| (label, Failure::spec(&error)))
+pub fn spec<T>(
+    label: &'static str,
+    f: impl FnOnce() -> Result<T, String>,
+) -> Result<T, (&'static str, Failure)> {
+    let value = attempt(f).and_then(|value| value);
+    value.map_err(|error| (label, Failure::spec(&error)))
 }
 
 /// The Lean name of a spec as its block writes it: without the namespace of the block, which is
@@ -305,7 +482,7 @@ pub fn run<S: Strategy>(
     id: &str,
     strategy: S,
     show: impl Fn(&S::Value) -> String,
-    requires: impl Fn(&S::Value) -> bool,
+    requires: impl Fn(&S::Value) -> Result<bool, String>,
     smaller: impl Fn(S::Value, &mut dyn FnMut(S::Value) -> bool) -> S::Value,
     test: impl Fn(S::Value) -> Result<(), (&'static str, Failure)>,
 ) {
@@ -327,7 +504,7 @@ fn search<S: Strategy>(
     seed: u64,
     strategy: S,
     show: impl Fn(&S::Value) -> String,
-    requires: impl Fn(&S::Value) -> bool,
+    requires: impl Fn(&S::Value) -> Result<bool, String>,
     smaller: impl Fn(S::Value, &mut dyn FnMut(S::Value) -> bool) -> S::Value,
     test: impl Fn(S::Value) -> Result<(), (&'static str, Failure)>,
 ) -> Result<(), String> {
@@ -410,7 +587,7 @@ mod tests {
             seed,
             any::<u32>(),
             |x| format!("x={x:?}"),
-            |_| true,
+            |_| Ok(true),
             Shrink::smaller,
             test,
         )
@@ -457,7 +634,7 @@ mod tests {
             1,
             any::<String>(),
             |s| format!("s={s:?}"),
-            |_| true,
+            |_| Ok(true),
             Shrink::smaller,
             |s| {
                 let (chars, units) = (s.chars().count(), s.encode_utf16().count());
@@ -584,7 +761,7 @@ mod tests {
                 1,
                 any::<u32>(),
                 |_| String::new(),
-                |_| false,
+                |_| Ok(false),
                 |x, _| x,
                 |_| Ok(())
             ),
@@ -604,7 +781,7 @@ mod tests {
                 1,
                 any::<u32>(),
                 |x| format!("x={x}"),
-                |x| x % 2 == 0,
+                |x| Ok(x % 2 == 0),
                 |x, _| x,
                 |x| {
                     assert!(x % 2 == 0);
@@ -658,7 +835,7 @@ mod tests {
                 seed,
                 any::<u32>(),
                 |x| format!("x={x}"),
-                |x| x % 2 == 0,
+                |x| Ok(x % 2 == 0),
                 Shrink::smaller,
                 below(101),
             )
@@ -687,6 +864,66 @@ mod tests {
         assert_eq!(
             (&Shrinker(&crate::Nat::from(5u32))).smaller(&mut |_| true),
             crate::Nat::from(5u32)
+        );
+    }
+
+    #[test]
+    fn types() {
+        struct Double;
+        impl Mul<(u32,)> for Double {
+            type Output = u32;
+            fn mul(self, (x,): (u32,)) -> u32 {
+                x * 2
+            }
+        }
+        let expected: Result<u32, String> = Call::new(Double, (3u32,)).call(&["u32"]);
+        assert_eq!(expected, Ok(6));
+        let other = |params: &[&str]| (&Call::new(Double, (Some("a"), 1u8))).call(params);
+        assert_eq!(
+            other(&["u32"]).unwrap_err(),
+            "the spec takes 1 argument, not 2"
+        );
+        assert_eq!(
+            other(&["Option < & str >", "u32 or u64"]).unwrap_err(),
+            "argument 2 has type u8, the spec expects u32 or u64"
+        );
+        assert_eq!(
+            other(&["Option<::leanfran::Nat>", "u8"]).unwrap_err(),
+            "argument 1 has type Option<&str>, the spec expects Option<Nat>"
+        );
+        assert_eq!(
+            other_types(&["point::Point", "(u8,u8)"], "(a::Point, (u8, u8))"),
+            "the arguments have the types a::Point, (u8, u8), the spec expects point::Point, (u8,u8)"
+        );
+        assert_eq!(
+            other_types(&["u8"], "()"),
+            "the spec takes 1 argument, not 0"
+        );
+        assert_eq!(Truth(true).holds(), Ok(true));
+        assert_eq!(
+            (&Truth(crate::Nat::from(1u32))).holds().unwrap_err(),
+            "the predicate returns Nat, not bool"
+        );
+        struct Opaque;
+        let shown = || ("1".to_string(), "1".to_string());
+        let compare = |failure: Option<Failure>| failure.map(|f| (f.what, f.detail));
+        let (a, b) = shown();
+        assert_eq!(compare(Results(&1u32, &1u32).compare(a, b)), None);
+        let (a, b) = shown();
+        assert_eq!(
+            compare((&Results(&1u64, &1u32)).compare(a, b)),
+            Some((
+                "mismatch".to_string(),
+                "expected: 1 (u64), got: 1 (u32)".to_string()
+            ))
+        );
+        let (a, b) = shown();
+        assert_eq!(
+            compare((&Results(&Opaque, &Opaque)).compare(a, b)),
+            Some((
+                "the results cannot be compared".to_string(),
+                "error: Opaque does not implement PartialEq".to_string()
+            ))
         );
     }
 

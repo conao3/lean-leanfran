@@ -72,7 +72,8 @@ static_length 358:37 LF_ARRAY parameter 'xs' with a static length
 macro_length 364:36 LF_ARRAY parameter 'xs' with a static length
 any_out 371:70 unsupported out type 'any_int2'
 any_struct 379:53 unsupported out type 'any_point'
-same_point 386:31 unsupported type 'point_pointer'
+same_point 386:31 pointer parameter 'a'
 device_x 390:32 unsupported element type 'device'
 byte_struct_out 394:11 out parameter 'out' of type 'int32_t *' may point into LF_ARRAY parameter 'bs' of element type 'bytes'; declare one of them restrict
-int_bool 404:6 unsupported result type 'bool'
+pointer_result 403:9 unsupported result type 'numbers'
+volatile_result 407:10 unsupported result type 'unstable'

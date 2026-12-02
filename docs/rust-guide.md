@@ -411,7 +411,8 @@ $ cargo test                  # proptest of each spec against the function
 ### Marking a function
 
 Specs are public functions generated from Lean (`lean!` or `leanfran generate`) and are named by
-their Rust path, so rustc checks the name and the argument types; a string names a Lean
+their Rust path, so rustc checks the name; Lean and the test check the
+[types](generate-guide.md#functions-of-other-types-than-their-specs). A string names a Lean
 definition (a `Prop` is fine) for an obligation without a test. Specs are written in the types
 of Aeneas's model: `Std.U8`…`Std.I128`, `Std.Usize` (Rust `u8`…`i128`, `usize`), `Slice α` and
 `alloc.vec.Vec α` (`Vec<T>`), `Std.Array α n` (`[T; N]`), `Str` (`String`), `core.result.Result α β` (`Result<T, E>`), `Result α` (the value; a panic unless `ok`),
@@ -584,7 +585,9 @@ crate::max_u32 [refines]: mismatch (seed 1, run 0)
 For `ensures`, the first line is `crate::max_u32 [bound]: max_bound does not hold (seed 1,
 run 0)`, with the name of the spec in its `lean!` block, and the last one `result: 0`. The value of a
 function that panics is `failed: panic: <message>`. When the spec panics, the first line says
-`the spec failed` and the last one `error: panic: <message>`. A label `opaque` is the test of a `#[leanfran::opaque]`
+`the spec failed` and the last one `error: panic: <message>`. When the spec does not take the types of the
+function, the test fails at its first input with that line and `error: argument 1 has type u32, the spec expects
+Nat`, and the other tests of the crate run. A label `opaque` is the test of a `#[leanfran::opaque]`
 function against its model.
 
 ## Limits

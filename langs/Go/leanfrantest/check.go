@@ -192,6 +192,17 @@ func results(args []reflect.Value) string {
 	return "(" + arguments(nil, args) + ")"
 }
 
+func resultTypes(args []reflect.Value) string {
+	out := make([]string, len(args))
+	for i, arg := range args {
+		out[i] = arg.Type().String()
+	}
+	if len(out) == 1 {
+		return out[0]
+	}
+	return "(" + strings.Join(out, ", ") + ")"
+}
+
 func show(v reflect.Value) string {
 	if v.CanInterface() {
 		if named, ok := v.Interface().(interface{ LeanfranDesc() *schema.Desc }); ok && named.LeanfranDesc().Kind == "enum" {
@@ -226,8 +237,15 @@ var errorType = reflect.TypeFor[error]()
 
 func invoke(callable any, args []reflect.Value) (result []reflect.Value, err error) {
 	f := reflect.ValueOf(callable)
-	if f.Kind() != reflect.Func || f.IsNil() || f.Type().NumIn() != len(args) || f.Type().IsVariadic() {
-		return nil, fmt.Errorf("oracle must be a non-variadic function taking %d values", len(args))
+	if f.Kind() != reflect.Func || f.IsNil() || f.Type().IsVariadic() {
+		return nil, fmt.Errorf("the spec must be a non-variadic function")
+	}
+	if n := f.Type().NumIn(); n != len(args) {
+		plural := "s"
+		if n == 1 {
+			plural = ""
+		}
+		return nil, fmt.Errorf("the spec takes %d argument%s, not %d", n, plural, len(args))
 	}
 	defer func() {
 		if e := recover(); e != nil {
@@ -239,7 +257,7 @@ func invoke(callable any, args []reflect.Value) (result []reflect.Value, err err
 		want := f.Type().In(i)
 		adapted, ok := adapt(arg, want)
 		if !ok {
-			return nil, fmt.Errorf("argument %d has type %s, oracle expects %s", i+1, arg.Type(), want)
+			return nil, fmt.Errorf("argument %d has type %s, the spec expects %s", i+1, arg.Type(), want)
 		}
 		in[i] = adapted
 	}
@@ -286,7 +304,7 @@ func predicate(oracle any, inputs []reflect.Value) (bool, error) {
 		return false, err
 	}
 	if len(out) != 1 || out[0].Kind() != reflect.Bool {
-		return false, fmt.Errorf("predicate must return bool or (bool, error)")
+		return false, fmt.Errorf("the predicate returns %s, not bool", resultTypes(out))
 	}
 	return out[0].Bool(), nil
 }
@@ -324,7 +342,11 @@ func compare(m Model, fn reflect.Value, inputs []reflect.Value) (*failure, bool)
 		return m.broken(m.Order[0], got), false
 	}
 	if m.Refines != nil && !equalResults(actual, expected) {
-		return &failure{"refines", "mismatch", "expected: " + results(expected) + ", got: " + results(actual)}, false
+		want, got := results(expected), results(actual)
+		if a, b := resultTypes(expected), resultTypes(actual); want == got && a != b {
+			want, got = want+" ("+a+")", got+" ("+b+")"
+		}
+		return &failure{"refines", "mismatch", "expected: " + want + ", got: " + got}, false
 	}
 	for _, label := range m.Order {
 		oracle := m.Ensures[label]
