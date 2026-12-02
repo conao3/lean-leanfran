@@ -1,7 +1,9 @@
 //! Panics (`lean_panic_fn`, internal panics) and `dbgTrace`, with the messages of the C runtime.
 
 use crate::closure::lean_apply_1;
-use crate::object::{lean_box, lean_dec, lean_has_rc, lean_inc, lean_is_scalar, Obj};
+use crate::object::{lean_box, lean_dec, lean_inc, Obj};
+#[cfg(not(leanfran_extracting))]
+use crate::object::{lean_has_rc, lean_is_scalar};
 use crate::string::lean_string_bytes;
 use std::cell::{Cell, RefCell};
 use std::io::Write;
@@ -48,6 +50,7 @@ pub fn check_pending_panic() {
 /// The owned references of one generated frame, including multiple references to the same object.
 #[doc(hidden)]
 pub struct PanicFrame {
+    #[cfg(not(leanfran_extracting))]
     owned: Option<Vec<Obj>>,
 }
 
@@ -55,6 +58,7 @@ impl PanicFrame {
     #[inline]
     pub fn new() -> Self {
         Self {
+            #[cfg(not(leanfran_extracting))]
             owned: spec_panics_enabled().then(Vec::new),
         }
     }
@@ -66,6 +70,9 @@ impl PanicFrame {
     /// `obj` must be a live Lean value with at least `count` owned references to transfer.
     #[inline]
     pub unsafe fn own(&mut self, obj: Obj, count: usize) {
+        #[cfg(leanfran_extracting)]
+        let _ = (obj, count);
+        #[cfg(not(leanfran_extracting))]
         if let Some(ref mut owned) = self.owned {
             if !lean_is_scalar(obj) && lean_has_rc(obj) {
                 owned.resize(owned.len() + count, obj);
@@ -76,6 +83,9 @@ impl PanicFrame {
     /// Unregisters a reference as it leaves the frame.
     #[inline]
     pub fn transfer(&mut self, obj: Obj) {
+        #[cfg(leanfran_extracting)]
+        let _ = obj;
+        #[cfg(not(leanfran_extracting))]
         if let Some(ref mut owned) = self.owned {
             if let Some(i) = owned.iter().rposition(|&v| v == obj) {
                 owned.swap_remove(i);
@@ -90,6 +100,8 @@ impl Default for PanicFrame {
     }
 }
 
+// Model extraction does not execute specs, and Aeneas rejects calls that drop an owned frame.
+#[cfg(not(leanfran_extracting))]
 impl Drop for PanicFrame {
     fn drop(&mut self) {
         if std::thread::panicking() {
