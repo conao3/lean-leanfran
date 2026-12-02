@@ -91,7 +91,8 @@ check_order() {
     cd project
     local lang file
     for lang; do expect 0 --lang "$lang" sync; done
-    for lang; do expect 0 --lang "$lang" check; done
+    for lang; do expect 0 --lang "$lang" check; done >"$work/check-ordered"
+    LC_ALL=C sort "$work/check-ordered" | diff -u "$work/rows" -
     for file in "${files[@]}"; do diff -u "$work/$file" "$file"; done
     expect 0 status --output json | diff -u "$work/status.json" -
 }
