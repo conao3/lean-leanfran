@@ -180,7 +180,7 @@ Discount["~standard"].validate({ percent: { p: 10 } }) // { value: { ctor: "perc
   `deriving ToJson`: a structure is an object (the fields of a parent flat, an `x?`
   field omitted when `none`), a constructor without arguments is `"none"`, named
   arguments are `{ "percent": { "p": 10 } }`, one unnamed argument `{ "tag": v }`, several
-  `{ "pair": [a, b] }`, `UInt64`/`USize` are strings. `validate` takes the JSON and the
+  `{ "pair": [a, b] }`, `UInt64`/`USize` are decimal strings without leading zeros, within the range of the type and of its conditions (the `pattern` of the JSON Schema), and `parse` reads `1.0` and `1e2` as integers. `validate` takes the JSON and the
   TypeScript form and returns the TypeScript form; it is synchronous.
 - A proof field (`ok : lo ≤ hi`) or the property of a subtype is checked by the
   decision procedure Lean compiles from the proposition (`LeanTsGen.Range.mk.ok_decide`),

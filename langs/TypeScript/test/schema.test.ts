@@ -15,8 +15,16 @@ function bounded<T>(base: L.TypeDesc<T>, bounds: L.SchemaBounds): L.TypeDesc<T> 
   })
 }
 
-function pattern(desc: L.TypeDesc): unknown {
+function pattern(desc: L.TypeDesc): Record<string, unknown> {
   return S.schema(desc)["~standard"].jsonSchema.output({ target: "draft-2020-12" })
+}
+
+function values(desc: L.TypeDesc, text: string): unknown {
+  try {
+    return S.parse(S.schema(desc), text)
+  } catch {
+    return "rejected"
+  }
 }
 
 describe("the JSON Schema and the decoder of an integer agree", () => {
@@ -27,7 +35,7 @@ describe("the JSON Schema and the decoder of an integer agree", () => {
       pattern: "^([8-9]|[1-9][0-9]|[1-9][0-9]{2}|1([0-1][0-9]{2}|2([0-4][0-9]|50)))$",
     })
     const large = pattern(bounded(L.uintDesc(64), { maximum: 9007199254740993n }))
-    const re = new RegExp(String((large as { pattern: string }).pattern), "u")
+    const re = new RegExp(String(large["pattern"]), "u")
     expect([re.test("9007199254740993"), re.test("9007199254740994"), re.test("0")]).toEqual([
       true,
       false,
@@ -43,13 +51,6 @@ describe("the JSON Schema and the decoder of an integer agree", () => {
       maximum: 255,
     })
   })
-  const values = (desc: L.TypeDesc, text: string): unknown => {
-    try {
-      return S.parse(S.schema(desc), text)
-    } catch {
-      return "rejected"
-    }
-  }
   test.each([
     ['"18446744073709551615"', 18446744073709551615n],
     ['"18446744073709551616"', "rejected"],
