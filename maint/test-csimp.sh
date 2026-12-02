@@ -2309,5 +2309,5 @@ wrong_states=$({
 while read -r row; do grep -Fxq "$row" out || fail "check does not print '$row'"; done <<<"$wrong_states"
 expect 1 status
 while read -r row; do grep -Fxq "$row" out || fail "status does not print '$row'"; done <<<"$wrong_states"
-[[ $(grep -Ec '(un)?wrapped[A-Za-z-]* \[refines\]: proved$' out) == 2 ]] || fail 'status does not print that functions of other types are proved'
+[[ $(grep -Eic '(un)?wrapped[A-Za-z-]* \[refines\]: proved$' out) == 2 ]] || fail 'status does not print that functions of other types are proved'
 echo "test-csimp.sh: $lang passed"
