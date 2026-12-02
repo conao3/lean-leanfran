@@ -631,24 +631,6 @@ impl Translator<'_> {
             )));
         }
         let reached = gen::reachable(&out.decls, &decl.lean);
-        for d in &reached {
-            let modelled = |m: &ModelFn| self.is(d, m);
-            let name = gen::name_of_aeneas(&d.lean);
-            if let Some(m) = self.c.items.models.iter().find(|m| modelled(m)) {
-                match name {
-                    Some(name) if m.rust == f.rust => {
-                        return Err(f.error(format!(
-                            "the function has the name of {name} of Aeneas: rename it"
-                        )));
-                    }
-                    Some(_) => {
-                        let id = self.c.id(&m.rust);
-                        return Err(f.error(format!("calls {id}, which is unextracted")));
-                    }
-                    None => {}
-                }
-            }
-        }
         let Some((d, reason)) = self.unfaithful(&reached, out) else {
             return Ok(());
         };

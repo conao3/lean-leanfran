@@ -545,20 +545,20 @@ check` and `git diff --exit-code -- lean/LeanRustGen leanfran.lock`.
 A function is `unextracted` when its model would not return what the function returns in every
 build of the crate:
 
-| The function, or a function that it calls                                                                    | Why                                                                                         |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| drops a value of a type with a `Drop` of the crate                                                           | the model does not run it                                                                   |
-| has code under `cfg`, or names an alias, a `use` or a macro under `cfg`                                      | the model has the code of one build                                                         |
-| has a `debug_assert!` with a call or an assignment in its condition                                          | a release build does not run it                                                             |
-| calls `line!`, `column!`, `file!`, `env!` or `include!`                                                      | their values do not depend on the function only                                             |
-| calls a macro of another crate, or has an attribute macro                                                    | leanfran does not see its code                                                              |
-| has a constant that depends on the size of `usize` in an array or a pattern                                  | rustc computes it for one target (leanfran also compiles the crate for a target of 32 bits) |
-| uses floating-point numbers or `get_unchecked`                                                               | Aeneas has no model                                                                         |
-| calls `Vec::with_capacity` with no sum of constants and lengths                                              | it panics above `isize::MAX` bytes                                                          |
-| uses a `Clone` that is not derived with `vec![x; n]`, `resize` or `fill`                                     | Rust moves `x` to the last element                                                          |
-| uses a `clone_from`, or an `ne` of a `PartialEq`, with a `Vec`, an array or a `Box`                          | the models of the instances have `clone` and `eq` only                                      |
-| uses a `PartialEq` that is not derived with `contains`                                                       | Rust compares the element with the argument                                                 |
-| has a name of Aeneas (`ok`, `lift`), or uses one that a type or a module of the crate has (`Result`, `core`) | Lean takes the name for that of the crate                                                   |
+| The function, or a function that it calls                                           | Why                                                                                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| drops a value of a type with a `Drop` of the crate                                  | the model does not run it                                                                   |
+| has code under `cfg`, or names an alias, a `use` or a macro under `cfg`             | the model has the code of one build                                                         |
+| has a `debug_assert!` with a call or an assignment in its condition                 | a release build does not run it                                                             |
+| calls `line!`, `column!`, `file!`, `env!` or `include!`                             | their values do not depend on the function only                                             |
+| calls a macro of another crate, or has an attribute macro                           | leanfran does not see its code                                                              |
+| has a constant that depends on the size of `usize` in an array or a pattern         | rustc computes it for one target (leanfran also compiles the crate for a target of 32 bits) |
+| uses floating-point numbers or `get_unchecked`                                      | Aeneas has no model                                                                         |
+| calls `Vec::with_capacity` with no sum of constants and lengths                     | it panics above `isize::MAX` bytes                                                          |
+| uses a `Clone` that is not derived with `vec![x; n]`, `resize` or `fill`            | Rust moves `x` to the last element                                                          |
+| uses a `clone_from`, or an `ne` of a `PartialEq`, with a `Vec`, an array or a `Box` | the models of the instances have `clone` and `eq` only                                      |
+| uses a `PartialEq` that is not derived with `contains`                              | Rust compares the element with the argument                                                 |
+| uses a name of Aeneas (`Result`, `core`) that a type or a module of its module has  | Lean takes the name for that of the crate                                                   |
 
 The overflow of `+`, `-`, `*`, unary `-`, `<<` and `>>` is a failure of the model, as in a build with
 `overflow-checks`. An obligation that is proved holds without it: its function does not overflow for

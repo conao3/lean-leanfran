@@ -595,19 +595,14 @@ const FULL: &[(&str, &str)] = &[
     ("toStr", "Aeneas.Std.toStr"),
 ];
 
-/// The last part of the name of a function that is also one of Aeneas's output.
-pub fn name_of_aeneas(lean: &str) -> Option<&str> {
-    let last = lean.rsplit('.').next()?;
-    FULL.iter().any(|(n, _)| *n == last).then_some(last)
-}
-
 /// The namespaces, without that of the crate, in which Lean looks up the names in a declaration.
 fn namespaces(lean: &str) -> Vec<&str> {
     lean.match_indices('.').map(|(i, _)| &lean[..i]).collect()
 }
 
 /// The output of Aeneas with the full names of what Lean would take for a declaration of a namespace
-/// inside the crate: Aeneas writes the names of the crate from its root.
+/// inside the crate: Aeneas writes the names of the crate from its root. The name of a declaration
+/// stays its own in it.
 pub fn with_full_names(text: &str, named: &[AeneasDecl], crate_ident: &str) -> String {
     let known: BTreeSet<&str> = named.iter().map(|d| d.lean.as_str()).collect();
     let mut out = String::new();
@@ -627,7 +622,8 @@ pub fn with_full_names(text: &str, named: &[AeneasDecl], crate_ident: &str) -> S
         let spaces = namespaces(&lean);
         out.push_str(&map_names(body, |name, _| {
             let inner = |s: &&str| known.contains(format!("{s}.{name}").as_str());
-            if name == lean || !spaces.iter().any(|s| inner(&s)) {
+            let own = |s: &&str| format!("{s}.{name}") == lean;
+            if name == lean || spaces.iter().any(own) || !spaces.iter().any(inner) {
                 return None;
             }
             if let Some((_, full)) = FULL.iter().find(|(n, _)| *n == name) {

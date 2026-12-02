@@ -1,5 +1,5 @@
-//! Functions with names of Aeneas and of other modules: those with a comment are refused for the
-//! reason in it.
+//! Functions with names of Aeneas and of other modules, which have their models, and one in `typed`
+//! that is refused.
 
 #![allow(dead_code)]
 
@@ -7,14 +7,12 @@ pub fn limit() -> u8 {
     9
 }
 
-/// the function has the name of lift of Aeneas: rename it
-#[leanfran::model(ensures(x = "any"))]
+#[leanfran::model]
 pub fn lift(x: u8) -> u8 {
     x / 2
 }
 
-/// calls leanfran_verify_test::hidden::lift, which is unextracted
-#[leanfran::model(ensures(x = "any"))]
+#[leanfran::model]
 pub fn next(x: u8) -> u8 {
     lift(x).wrapping_add(1) / 2
 }
@@ -43,4 +41,13 @@ pub fn looped(x: usize) -> usize {
         n = (n ^ usize::MAX) >> 3;
     }
     n
+}
+
+pub mod typed {
+    pub struct Result(pub u8);
+
+    #[leanfran::model(ensures(x = "any"))]
+    pub fn get(x: u8) -> u8 {
+        Result(x).0
+    }
 }

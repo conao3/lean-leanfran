@@ -156,7 +156,8 @@ for m in hidden refused; do
   done < <(awk '/^\/\/\/ /{r=substr($0,5)} /^pub fn /{if (r) {split($3,n,/[<(]/); print n[1], r}; r=""}' "$d/src/$m.rs")
 done
 matches err 'unextracted leanfran_verify_test::refused::<Both as Get>::get: the crate has several methods of the type, the trait and the name of the function'
-if grep -Eq 'unextracted leanfran_verify_test::hidden::(added|outer|copied|looped)' "$work/err"; then fail "a function of hidden is refused: $(cat "$work/err")"; fi
+matches err 'unextracted leanfran_verify_test::hidden::typed::get: the model takes hidden.typed.Result for a name of Aeneas or of another module: rename it'
+if grep -Eq 'unextracted leanfran_verify_test::hidden::(lift|next|added|outer|copied|looped)' "$work/err"; then fail "a function of hidden is refused: $(cat "$work/err")"; fi
 expect_status "$d" "arith::bigger [refines]" proved
 echo "verify-test: a function whose model would not return what Rust returns is unextracted"
 
