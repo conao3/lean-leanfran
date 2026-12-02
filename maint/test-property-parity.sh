@@ -293,8 +293,11 @@ diff -u examples.1 examples.2
 cat examples.1
 if [[ $(grep -cE 'input: x=102n?$' examples.1) != 3 ]] ||
     ! grep -Eq 'wrong \[refines\]: mismatch \(seed 1, run [0-9]+\)$' examples.1 ||
+    ! grep -Eq '^  expected: 103n?, got: 102n?$' examples.1 ||
     ! grep -Eq 'host[-_]?([Pp])anic \[refines\]: mismatch \(seed 1, run [0-9]+\)$' examples.1 ||
+    ! grep -Eq '^  expected: 103n?, got: failed: .+$' examples.1 ||
     ! grep -Eq 'spec[-_]?([Pp])anic \[refines\]: the spec failed \(seed 1, run [0-9]+\)$' examples.1 ||
+    ! grep -Fxq '  error: panic: bad specification' examples.1 ||
     ! grep -Eq 'ordered \[z_last\]: zLast does not hold \(seed 1, run 0\)$' examples.1; then
     cat output >&2
     exit 1

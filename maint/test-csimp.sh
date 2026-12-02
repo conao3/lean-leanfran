@@ -1038,7 +1038,6 @@ CLJ
 CLJ
             clojure -M models.clj
         }
-        # A generated function does not check its arguments: the spec compares the number with the text.
         typed_failures='app.types/wrapped-of-int [refines]: mismatch
 app.types/unwrapped-of-int [refines]: the spec failed
 app.types/nested-of-option [refines]: the spec failed'

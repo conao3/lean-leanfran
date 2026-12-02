@@ -46,6 +46,7 @@ check-verify: build
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c
 	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran c
 	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran c
+	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran c
 
 check-random: build
 	../../maint/C/test-random.sh

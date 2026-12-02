@@ -12,4 +12,5 @@ check-verify: test-verify-pbt
 	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran php
 	bash ../../maint/test-isolation.sh ../../.lake/build/bin/leanfran php
 	bash ../../maint/test-freshness.sh ../../.lake/build/bin/leanfran php
+	bash ../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran php
 	bash ../../maint/test-csimp.sh ../../.lake/build/bin/leanfran php

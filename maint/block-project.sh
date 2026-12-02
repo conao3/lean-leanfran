@@ -111,7 +111,7 @@ call() {
             out=$(find . -name leanfran.pc -exec dirname {} \; | head -1)
             printf 'include %s/leanfran.mk\nbuild:\n\t@true\n' "$out" >build.mk
             make -s -f build.mk build || return
-            eval 'cc -std=c11 main.c -o main '"$(PKG_CONFIG_PATH=$out pkg-config --cflags --libs leanfran)"
+            eval 'cc -std=c11 main.c -o main '"$(PKG_CONFIG_PATH=$out pkg-config --cflags --libs leanfran)" || return
             ./main
             ;;
     esac
