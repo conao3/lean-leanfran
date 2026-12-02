@@ -4,7 +4,7 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
+        "compiler": "8/4.35.0",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "3a72ded2c9144364108f6829cf0e3f4d796503761609509961a55ddc3ae6c3ae"
@@ -13,12 +13,12 @@
         {
           "name": "verified_rust::spec::bits",
           "source": "src/spec.rs",
-          "hash": "aea4e07495ab2f493519baf3d8edc3485e138335c91a5768502295e62ad8eece"
+          "hash": "d0730df309a7a64fa444c37a49b6ad94d1664077f0b889f05bbe414415113f8e"
         },
         {
           "name": "verified_rust::spec::sorting",
           "source": "src/spec.rs",
-          "hash": "fdd393b3a77801bf3f88191be277fe16a0cf9c2fdb526a052a3f6dd6fda5349a"
+          "hash": "01cb8774bbeb7def8f4844c18daf5fed8b248651abd8b68ad7e2b180bd403ed4"
         }
       ],
       "theorems": [],

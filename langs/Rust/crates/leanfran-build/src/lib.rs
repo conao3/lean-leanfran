@@ -25,7 +25,7 @@ use syn::visit::Visit;
 use syntax::{file_hash, normalize_path, LeanBlock};
 
 /// Version of the generated code: the `leanfran --lang rust --generator-version` this crate works with.
-pub const GENERATOR_VERSION: &str = "7";
+pub const GENERATOR_VERSION: &str = "8";
 
 /// The exit code of an error in the content of the crate.
 pub const EXIT_CONTENT: u8 = 254;

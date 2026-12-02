@@ -205,33 +205,73 @@ def ssetFn : IRType → Except String String
 def offsetStr (n offset : Nat) : String :=
   s!"{n} * core::mem::size_of::<usize>() as u32 + {offset}"
 
+def transfer (a : Arg) : EmitM Unit := do
+  if let .var x := a then
+    if isObjType (← varType x) then
+      emitLn s!"__frame.transfer({varName x});"
+
+def ownedParams (ps : Array Param) : String :=
+  String.join (ps.toList.filterMap fun p =>
+    if !p.borrow && isObjType p.ty && !p.ty.isVoid then
+      some s!"__frame.own({varName p.x}, 1);\n"
+    else none)
+
+/-- Ownership of extern results follows the C ABI, not the IR return type. -/
+def borrowedExternResult (sym : String) : Bool :=
+  ["lean_array_fget_borrowed", "lean_array_get_borrowed", "lean_array_get_core", "lean_array_uget_borrowed",
+   "lean_ctor_get", "lean_closure_get", "lean_thunk_get", "lean_thunk_get_core",
+   "lean_task_get", "lean_io_wait_any_core", "lean_io_result_get_value",
+   "lean_io_result_get_error"].contains sym
+
 /-- One `let` binding: statements assigning `x`. -/
 def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
   let xs := varName x
+  let mut ownsResult := isObjType ty && !ty.isVoid
+  let mut check := false
   match e with
   | .ctor i ys =>
+    for y in ys do transfer y
     if i.size == 0 && i.usize == 0 && i.ssize == 0 then emitLn s!"{xs} = rt::lean_box({i.cidx});"
     else emitLn s!"{xs} = {ctorAlloc i};{ctorSets xs ys}"
   | .reset n y =>
+    transfer (.var y)
     let ys := varName y
     let mut rel := ""
     for i in [0:n] do rel := rel ++ s!" rt::lean_ctor_release({ys}, {i});"
-    emitLn s!"if rt::lean_is_exclusive({ys}) \{{rel} {xs} = {ys}; } else \{ rt::lean_dec_ref({ys}); {xs} = rt::lean_box(0); }"
+    emitLn s!"if !rt::spec_panics_enabled() && rt::lean_is_exclusive({ys}) \{{rel} {xs} = {ys}; } else \{ rt::lean_dec_ref({ys}); {xs} = rt::lean_box(0); }"
   | .reuse y i upd ys =>
+    transfer (.var y)
+    for arg in ys do transfer arg
     let yv := varName y
     let tag := if upd then s!" rt::lean_ctor_set_tag({xs}, {i.cidx});" else ""
     emitLn s!"if rt::lean_is_scalar({yv}) \{ {xs} = {ctorAlloc i}; } else \{ {xs} = {yv};{tag} }{ctorSets xs ys}"
-  | .proj i y => emitLn s!"{xs} = rt::lean_ctor_get({varName y}, {i});"
+  | .proj i y =>
+    ownsResult := false
+    emitLn s!"{xs} = rt::lean_ctor_get({varName y}, {i});"
   | .uproj i y => emitLn s!"{xs} = rt::lean_ctor_get_usize({varName y}, {i});"
   | .sproj n off y => emitLn s!"{xs} = rt::{← liftExcept (sprojFn ty)}({varName y}, {offsetStr n off});"
-  | .fap c ys => emitLn s!"{xs} = {← callStr c ys};"
+  | .fap c ys =>
+    let ctx ← read
+    let some d := ctx.decls[c]? | throw s!"function was not collected: {c}"
+    for (p, y) in d.params.zip ys do
+      if !p.borrow && !p.ty.isVoid && !p.ty.isErased then transfer y
+    if isConst d then
+      ownsResult := false
+    else if let .extern .. := d then
+      ownsResult := ownsResult && !(externSymbol ctx.env c |>.any borrowedExternResult)
+    emitLn s!"{xs} = {← callStr c ys};"
+    check := true
   | .pap c ys =>
+    for y in ys do transfer y
     let ctx ← read
     let some d := ctx.decls[c]? | throw s!"function was not collected: {c}"
     emit s!"{xs} = rt::lean_alloc_closure({fnName c} as *const (), {d.params.size}, {ys.size});"
     for h : i in [0:ys.size] do emit s!" rt::lean_closure_set({xs}, {i}, {argStr ys[i]});"
     emitLn ""
   | .ap f ys =>
+    transfer (.var f)
+    for y in ys do transfer y
+    check := true
     if ys.size > 16 then
       emitLn s!"\{ let mut aargs: [Obj; {ys.size}] = [{", ".intercalate (ys.toList.map argStr)}]; {xs} = rt::lean_apply_m({varName f}, {ys.size}, aargs.as_mut_ptr()); }"
     else
@@ -249,7 +289,12 @@ def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
     | .float32 => emitLn s!"{xs} = rt::lean_unbox_float32({varName y});"
     | t => emitLn s!"{xs} = rt::lean_unbox({varName y}) as {rsType t};"
   | .lit v => emitLn s!"{xs} = {litStr ty v};"
-  | .isShared y => emitLn s!"{xs} = (!rt::lean_is_exclusive({varName y})) as u8;"
+  | .isShared y =>
+    -- Expanded reset/reuse temporarily leaves freed fields in the constructor on the
+    -- exclusive path. Use the allocating path when a spec may unwind.
+    emitLn s!"{xs} = (rt::spec_panics_enabled() || !rt::lean_is_exclusive({varName y})) as u8;"
+  if ownsResult then emitLn s!"__frame.own({xs}, 1);"
+  if check then emitLn "rt::check_pending_panic();"
 
 /-! ## Join points -/
 
@@ -307,7 +352,10 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
   match b with
   | .vdecl x ty e k => emitVDecl x ty e; emitBody k
   | .jdecl _ _ _ k => emitBody k
-  | .set x i y k => emitLn s!"rt::lean_ctor_set({varName x}, {i}, {argStr y});"; emitBody k
+  | .set x i y k =>
+    transfer y
+    emitLn s!"rt::lean_ctor_set({varName x}, {i}, {argStr y});"
+    emitBody k
   | .uset x i y k => emitLn s!"rt::lean_ctor_set_usize({varName x}, {i}, {varName y});"; emitBody k
   | .sset x n off y ty k =>
     emitLn s!"rt::{← liftExcept (ssetFn ty)}({varName x}, {offsetStr n off}, {varName y});"; emitBody k
@@ -316,13 +364,18 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
     unless p do
       let f := if c then "lean_inc" else "lean_inc_ref"
       if n == 1 then emitLn s!"rt::{f}({varName x});" else emitLn s!"rt::{f}_n({varName x}, {n});"
+      emitLn s!"__frame.own({varName x}, {n});"
     emitBody k
   | .dec x _ c p k =>
     unless p do
+      transfer (.var x)
       let f := if c then "lean_dec" else "lean_dec_ref"
       emitLn s!"rt::{f}({varName x});"
     emitBody k
-  | .del x k => emitLn s!"rt::lean_del_object({varName x});"; emitBody k
+  | .del x k =>
+    transfer (.var x)
+    emitLn s!"rt::lean_del_object({varName x});"
+    emitBody k
   | .case _ x xType alts =>
     let xt ← varType x
     let scrut := if isObjType xType && isObjType xt then s!"rt::lean_obj_tag({varName x})"
@@ -342,7 +395,9 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
         emitLn "}"
     unless hasDefault do emitLn "_ => rt::lean_internal_panic_unreachable(),"
     emitLn "}"
-  | .ret y => emitLn s!"return {argStr y};"
+  | .ret y =>
+    transfer y
+    emitLn s!"return {argStr y};"
   | .jmp j ys =>
     match ctx.inlineJps[j.idx]? with
     | some (xs, v) =>
@@ -411,9 +466,11 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
     let ((), s) ← ((emitBody b).run ctx).run ""
     return s
   let mut out := ""
+  let frame := "let mut __frame = rt::PanicFrame::new();\n" ++ ownedParams ps
   if ps.isEmpty then
     let inner ← run body
     out := out ++ s!"#[allow(dead_code, non_snake_case, unused_mut, unused_assignments, unused_variables, unreachable_code, clippy::all)]\nunsafe fn {fnName f}_init() -> {rsType ty} \{\n"
+    out := out ++ frame
     for (i, t) in vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
       out := out ++ s!"let mut x_{i}: {rsType t} = {defaultValue t};\n"
     if machine then
@@ -424,6 +481,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
     out := out ++ "}\n"
     return out ++ constantFn f ty
   out := out ++ fnHeader d f ps ty
+  out := out ++ frame
   for (i, t) in vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     out := out ++ s!"let mut x_{i}: {rsType t} = {defaultValue t};\n"
   let inner ← run body

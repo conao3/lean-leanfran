@@ -2,6 +2,8 @@
 
 use crate::closure::lean_apply_1;
 use crate::object::{lean_box, lean_dec, lean_inc, Obj};
+#[cfg(not(leanfran_extracting))]
+use crate::object::{lean_has_rc, lean_is_scalar};
 use crate::string::lean_string_bytes;
 use std::cell::{Cell, RefCell};
 use std::io::Write;
@@ -9,44 +11,107 @@ use std::io::Write;
 thread_local! {
     static EXIT_ON_PANIC: Cell<bool> = const { Cell::new(false) };
     static PANIC_MESSAGES: Cell<bool> = const { Cell::new(true) };
-    static SPEC_PANIC: RefCell<Option<Option<String>>> = const { RefCell::new(None) };
+    static SPEC: Cell<bool> = const { Cell::new(false) };
+    static PENDING: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
+#[doc(hidden)]
 pub fn with_lean_panics<T>(run: impl FnOnce() -> T) -> T {
-    struct Restore(Option<Option<String>>);
+    struct Restore(bool, Option<String>);
     impl Drop for Restore {
         fn drop(&mut self) {
-            SPEC_PANIC.replace(self.0.take());
+            PENDING.replace(self.1.take());
+            SPEC.set(self.0);
         }
     }
-    let _restore = Restore(SPEC_PANIC.replace(Some(None)));
+    let _restore = Restore(SPEC.replace(true), PENDING.take());
     let result = run();
-    if let Some(Some(message)) = SPEC_PANIC.take() {
-        std::panic::resume_unwind(Box::new(message));
-    }
+    check_pending_panic();
     result
 }
 
-fn record_panic(message: &[u8]) -> bool {
-    SPEC_PANIC.with_borrow_mut(|scope| {
-        if let Some(panic) = scope {
-            panic.get_or_insert_with(|| panic_text(message));
-            true
-        } else {
-            false
-        }
-    })
+#[doc(hidden)]
+#[inline]
+pub fn spec_panics_enabled() -> bool {
+    SPEC.get()
 }
 
-fn panic_text(message: &[u8]) -> String {
-    let message = String::from_utf8_lossy(message);
-    if let Some((_, text)) = message
-        .strip_prefix("PANIC at ")
-        .and_then(|p| p.split_once(": "))
-    {
-        return text.to_owned();
+#[doc(hidden)]
+#[inline]
+pub fn check_pending_panic() {
+    if spec_panics_enabled() {
+        // A Rust extern can catch the unwind. Keep the failure pending for its caller.
+        if let Some(message) = PENDING.with_borrow(Clone::clone) {
+            std::panic::resume_unwind(Box::new(message));
+        }
     }
-    message.into_owned()
+}
+
+/// The owned references of one generated frame, including multiple references to the same object.
+#[doc(hidden)]
+pub struct PanicFrame {
+    #[cfg(not(leanfran_extracting))]
+    owned: Option<Vec<Obj>>,
+}
+
+impl PanicFrame {
+    #[inline]
+    pub fn new() -> Self {
+        Self {
+            #[cfg(not(leanfran_extracting))]
+            owned: spec_panics_enabled().then(Vec::new),
+        }
+    }
+
+    /// Registers `count` references that the frame already owns.
+    ///
+    /// # Safety
+    ///
+    /// `obj` must be a live Lean value with at least `count` owned references to transfer.
+    #[inline]
+    pub unsafe fn own(&mut self, obj: Obj, count: usize) {
+        #[cfg(leanfran_extracting)]
+        let _ = (obj, count);
+        #[cfg(not(leanfran_extracting))]
+        if let Some(ref mut owned) = self.owned {
+            if !lean_is_scalar(obj) && lean_has_rc(obj) {
+                owned.resize(owned.len() + count, obj);
+            }
+        }
+    }
+
+    /// Unregisters a reference as it leaves the frame.
+    #[inline]
+    pub fn transfer(&mut self, obj: Obj) {
+        #[cfg(leanfran_extracting)]
+        let _ = obj;
+        #[cfg(not(leanfran_extracting))]
+        if let Some(ref mut owned) = self.owned {
+            if let Some(i) = owned.iter().rposition(|&v| v == obj) {
+                owned.swap_remove(i);
+            }
+        }
+    }
+}
+
+impl Default for PanicFrame {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// Model extraction does not execute specs, and Aeneas rejects calls that drop an owned frame.
+#[cfg(not(leanfran_extracting))]
+impl Drop for PanicFrame {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            if let Some(ref mut owned) = self.owned {
+                while let Some(obj) = owned.pop() {
+                    unsafe { lean_dec(obj) };
+                }
+            }
+        }
+    }
 }
 
 fn eprint_line(bytes: &[u8]) {
@@ -79,6 +144,21 @@ pub unsafe fn lean_set_panic_messages(flag: bool) {
 }
 
 fn panic_impl(msg: &[u8]) {
+    if spec_panics_enabled() {
+        PENDING.with_borrow_mut(|pending| {
+            pending.get_or_insert_with(|| {
+                let msg = String::from_utf8_lossy(msg);
+                match msg
+                    .strip_prefix("PANIC at ")
+                    .and_then(|m| m.split_once(": "))
+                {
+                    Some((_, text)) => text.to_owned(),
+                    None => msg.into_owned(),
+                }
+            });
+        });
+        return;
+    }
     if PANIC_MESSAGES.get() {
         eprint_line(msg);
     }
@@ -90,17 +170,12 @@ fn panic_impl(msg: &[u8]) {
 
 /// `lean_panic`: prints `msg` to stderr (and exits if `setExitOnPanic` was set).
 pub unsafe fn lean_panic(msg: &str, _force_stderr: bool) {
-    if !record_panic(msg.as_bytes()) {
-        panic_impl(msg.as_bytes());
-    }
+    panic_impl(msg.as_bytes());
 }
 
 /// `panicCore`: prints the message `msg` (owned) and returns `default_val` (owned).
 pub unsafe fn lean_panic_fn(default_val: Obj, msg: Obj) -> Obj {
-    // Return the default so generated Lean code can release its references before reporting the panic.
-    if !record_panic(lean_string_bytes(msg)) {
-        panic_impl(lean_string_bytes(msg));
-    }
+    panic_impl(lean_string_bytes(msg));
     lean_dec(msg);
     default_val
 }
@@ -114,9 +189,6 @@ pub unsafe fn lean_panic_fn_borrowed(default_val: Obj, msg: Obj) -> Obj {
 /// Prints `INTERNAL PANIC: msg` and exits with code 1.
 #[cold]
 pub fn lean_internal_panic(msg: &str) -> ! {
-    if SPEC_PANIC.with_borrow(Option::is_some) {
-        std::panic::resume_unwind(Box::new(msg.to_owned()));
-    }
     eprint_line(format!("INTERNAL PANIC: {msg}").as_bytes());
     abort_on_panic();
     std::process::exit(1)
@@ -144,6 +216,10 @@ pub fn lean_internal_panic_overflow() -> ! {
 
 /// `sorry` at run time.
 pub unsafe fn lean_sorry(_dummy: u8) -> Obj {
+    if spec_panics_enabled() {
+        panic_impl(b"executed 'sorry'");
+        check_pending_panic();
+    }
     lean_internal_panic("executed 'sorry'")
 }
 
@@ -182,29 +258,20 @@ pub unsafe fn lean_dbg_stack_trace(f: Obj) -> Obj {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::marshal::ToLean;
+    use std::panic::catch_unwind;
 
     #[test]
-    fn spec_panic_reports_the_first_message_after_lean_cleanup() {
-        let mut cleaned_up = false;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            with_lean_panics(|| unsafe {
-                let arg = "argument".to_lean();
-                let default = lean_box(3);
-                assert_eq!(
-                    lean_panic_fn(default, "PANIC at f M:1:2: first".to_lean()),
-                    default
-                );
-                assert_eq!(lean_panic_fn(default, "second".to_lean()), default);
-                lean_dec(arg);
-                cleaned_up = true;
-            });
-        }));
-        assert_eq!(
-            result.unwrap_err().downcast_ref::<String>().unwrap(),
-            "first"
-        );
-        assert!(cleaned_up);
-        assert_eq!(with_lean_panics(|| 4), 4);
+    fn spec_scope_retains_the_first_panic_across_nested_scopes_and_catches() {
+        let result = catch_unwind(|| {
+            with_lean_panics(|| {
+                panic_impl(b"PANIC at f M:1:2: first");
+                assert_eq!(with_lean_panics(|| 4), 4);
+                panic_impl(b"second");
+                assert!(catch_unwind(check_pending_panic).is_err());
+            })
+        });
+        assert_eq!(*result.unwrap_err().downcast::<String>().unwrap(), "first");
+        assert_eq!(with_lean_panics(|| 5), 5);
+        assert!(!spec_panics_enabled());
     }
 }

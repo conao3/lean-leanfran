@@ -8,6 +8,11 @@ use std::path::Path;
 fn main() {
     let src = Path::new("src");
     println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-env-changed=LEANFRAN_EXTRACTING");
+    println!("cargo:rustc-check-cfg=cfg(leanfran_extracting)");
+    if std::env::var("LEANFRAN_EXTRACTING").as_deref() == Ok("1") {
+        println!("cargo:rustc-cfg=leanfran_extracting");
+    }
     println!(
         "cargo:rustc-env=LEANFRAN_TARGET={}",
         std::env::var("TARGET").unwrap()
