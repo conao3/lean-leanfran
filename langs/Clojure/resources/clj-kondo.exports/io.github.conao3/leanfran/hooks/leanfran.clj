@@ -73,6 +73,15 @@
       (api/vector-node acc))))
 
 
+(defn- inline-form
+  [attrs]
+  (let [ensures (some (fn [[k v]] (when (= :ensures (api/sexpr k)) v))
+                      (partition 2 (:children attrs)))
+        [label form & extra] (:children ensures)]
+    (when (and label form (empty? extra) (api/list-node? form))
+      form)))
+
+
 (defn- attributes
   "The attribute map node without the verification marks, whose specifications
   a later block may define, and with the specifications of other namespaces."
@@ -80,10 +89,19 @@
   (let [entries (partition 2 (:children attrs))
         mark? (fn [[k _]] (#{:refines :requires :ensures} (api/sexpr k)))
         specs (->> (filter mark? entries)
+                   (remove (fn [[k _]] (and (= :ensures (api/sexpr k)) (inline-form attrs))))
                    (mapcat #(tree-seq :children :children (second %)))
                    (filter #(and (api/token-node? %) (qualified-symbol? (api/sexpr %)))))]
     (api/map-node (concat (mapcat identity (remove mark? entries))
                           (when (seq specs) [(api/keyword-node :leanfran/specs) (api/vector-node specs)])))))
+
+
+(defn- predicate
+  [args form]
+  (api/list-node
+    [(api/token-node 'clojure.core/fn)
+     (api/vector-node (conj (vec args) (api/token-node '%)))
+     form]))
 
 
 (defn typed-defn
@@ -91,18 +109,43 @@
   (let [[_ nm & more] (:children node)
         [doc more] (if (api/string-node? (first more)) [(first more) (rest more)] [nil more])
         [attrs more] (if (api/map-node? (first more)) [(first more) (rest more)] [nil more])
-        arities (if (api/vector-node? (first more)) [more] (map :children more))]
+        arities (if (api/vector-node? (first more)) [more] (map :children more))
+        inline (inline-form attrs)]
     {:node (api/list-node
              (concat [(api/token-node 'clojure.core/defn) (api/token-node (with-meta (api/sexpr nm) nil))]
                      (when doc [doc])
                      (when attrs [(attributes attrs)])
-                     (for [[bs _ret & body] arities]
-                       (api/list-node (cons (clojure-args bs) body)))))}))
+                     (for [[bs _ret & body] arities
+                           :let [args (clojure-args bs)]]
+                       (api/list-node (concat [args]
+                                              (when (and inline (= 1 (count arities)))
+                                                [(predicate (remove #(= '& (api/sexpr %)) (:children args)) inline)])
+                                              body)))))}))
+
+
+(def ^:private ordinary-args (atom {}))
+
+
+(defn ordinary-defn
+  [{:keys [node filename ns lang]}]
+  (let [[_ nm & more] (:children node)
+        args (first (drop-while #(or (api/string-node? %) (api/map-node? %)) more))]
+    (when nm
+      (swap! ordinary-args assoc [filename ns lang (api/sexpr nm)]
+             {:row (:row (meta node)) :args (when (api/vector-node? args) (api/sexpr args))})))
+  nil)
 
 
 (defn verify
-  [{:keys [node]}]
-  {:node (or (second (:children node)) node)})
+  [{:keys [node filename ns lang]}]
+  (let [[_ nm attrs] (:children node)
+        id (when nm (api/sexpr nm))
+        local (when (symbol? id) (symbol (name id)))
+        {:keys [row args]} (get @ordinary-args [filename ns lang local])
+        inline (inline-form attrs)]
+    {:node (if (and inline args row (< row (:row (meta node))))
+             (api/list-node [(api/token-node 'do) nm (predicate (map api/coerce args) inline)])
+             (or nm node))}))
 
 
 (defn typed-loop

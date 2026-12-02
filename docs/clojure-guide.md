@@ -646,6 +646,23 @@ the one before. `Nat` and `Int` are small, as functions recurse on them; with `:
 `Long`, 2^31, 2^32 and 2^53 too, and beyond.
 Results are compared as Lean values: `##NaN` is itself, and `0.0` is not `-0.0`.
 
+### Inline postconditions
+
+For a short Bool postcondition, put one list expression in `:ensures`. It
+sees the function's arguments (including destructured locals) and its result as `%`.
+
+```clojure
+(defn echo-flag [flag] flag)
+(lt/verify echo-flag
+  {:sig [[Bool] Bool]
+   :ensures {same (= flag %)}})
+```
+
+The same `:ensures` works on a single-arity `lt/defn`. Write `(= flag true)`
+to use a Bool argument as a condition; a standalone symbol still names a
+`deflean` specification. `lt/check` runs the JVM predicate, while
+`lt/check-translation` compares it with the translated Lean predicate.
+
 ### Checking a saved project from the REPL
 
 ```clojure
@@ -670,6 +687,48 @@ separately only with `:random? true`.
 lock. `status` shows `:stale` after edits and omits old proof locations.
 `proof-stub` gives Lean text for missing obligations without writing a proof
 file. `show-lean` reads the generated model and obligation files.
+
+### Checking a saved project from the Clojure CLI
+
+```sh
+clojure -X leanfran.tools/sync
+clojure -X leanfran.tools/check :require-proved true
+clojure -X leanfran.tools/status
+```
+
+These commands print Clojure data and preserve the compiler's exit status.
+Pass `:dir '"path/to/project"'` to select another saved project.
+For `clojure -T`, add the dependency explicitly because tool aliases do
+not use the project's dependencies. Replace `<version>` with the same
+leanfran release used by the project:
+
+```clojure
+{:aliases
+ {:leanfran
+  {:extra-deps {io.github.conao3/leanfran {:mvn/version "<version>"}}
+   :ns-default leanfran.tools}}}
+```
+
+```sh
+clojure -T:leanfran check :require-proved true
+```
+
+### Comparing a Malli schema with a Lean signature
+
+`sync` and `check` compare a verified function's same-file
+`(m/=> f [:=> [:cat ...] R])` declaration with the loaded Malli registration
+and the Lean signature. They do not replace the registration.
+
+| Malli | Lean | Result |
+| --- | --- | --- |
+| `:boolean` / `boolean?`, `:double` / `double?`, `:nil` / `nil?` | `Bool`, `Float`, `Unit` | Match |
+| `[:vector T]`, `[:set T]`, `[:map-of K V]` | `Array`, `Set`, `Map` | Match if elements match |
+| `[:tuple A B]`, `[:maybe T]` | `Prod`, `Option` | Match if elements match; nested `:maybe` is unsupported |
+| `:int` / `nat-int?`, `:string` | `Int` / `Nat`, `String` | Warning: arbitrary-precision integers or lone UTF-16 surrogates |
+| `[:sequential T]` | `List` | Error: Malli accepts vectors and Lean's Clojure representation does not |
+
+Dynamic registries, references (including references from dependency JARs),
+schema properties, multiple arities, and guards are not supported.
 
 ## Limits
 

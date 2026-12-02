@@ -1,7 +1,6 @@
 (ns leanfran.marks
   "The verification marks of a `leanfran.typed/defn` function: `:refines`,
-  `:requires` and `:ensures`, whose values are the names of functions of
-  `deflean` blocks."
+  `:requires` and `:ensures`, with named specifications or an inline postcondition."
   (:require
     [clojure.string :as str]))
 
@@ -48,9 +47,14 @@
   [{:keys [refines requires ensures] :as m}]
   (when (some #(contains? m %) names)
     (let [entries (ensures-entries ensures)
+          inline? (= 1 (count entries))
           judged (second (reduce (fn [[seen acc] [label spec]]
                                    (let [problem (or (label-problem seen label)
-                                                     (value-problem (str ":ensures " (name label)) spec))]
+                                                     (cond
+                                                       (and (seq? spec) (not inline?))
+                                                       "an inline :ensures needs exactly one label"
+                                                       (and (seq? spec) (seq spec)) nil
+                                                       :else (value-problem (str ":ensures " (name label)) spec)))]
                                      [(cond-> seen (nil? problem) (conj (name label)))
                                       (conj acc {:label label :spec spec :problem problem})]))
                                  [#{} []] entries))
@@ -58,7 +62,7 @@
                         (concat [(when (contains? m :refines) (value-problem ":refines" refines))
                                  (when (contains? m :requires) (value-problem ":requires" requires))
                                  (when (and (contains? m :ensures) (nil? entries) (not= {} ensures) (not= [] ensures))
-                                   ":ensures takes a map from labels to functions of deflean blocks")]
+                                   ":ensures takes labels paired with specification names or an inline Bool expression")]
                                 (map :problem judged)))]
       (cond-> {:ensures (vec (for [{:keys [label spec problem]} judged :when (nil? problem)] [(name label) spec]))}
         (symbol? refines) (assoc :refines refines)
@@ -77,7 +81,18 @@
 (defn specs
   "The names of the specifications of `marks`."
   [{:keys [refines requires ensures]}]
-  (filter some? (concat [refines requires] (map second ensures))))
+  (filter symbol? (concat [refines requires] (map second ensures))))
+
+
+(defn inline
+  "The label and source of the inline postcondition, if present."
+  [{:keys [ensures]}]
+  (first (filter (comp seq? second) ensures)))
+
+
+(defn inline-name
+  [name label]
+  (symbol (str name ".inline." label)))
 
 
 (defn local-name

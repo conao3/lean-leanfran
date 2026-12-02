@@ -1,6 +1,6 @@
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test leanfran.refused-test
+VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test leanfran.refused-test leanfran.inline-contract-test
 
 .PHONY: all
 all: build

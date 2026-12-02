@@ -11,6 +11,7 @@
     [clojure.string :as str]
     [clojure.walk :as walk]
     [leanfran.dsl :as dsl]
+    [leanfran.marks :as marks]
     [leanfran.types :as types]))
 
 
@@ -1051,11 +1052,15 @@
   "Why the verification marks of the function with the signature `sig` state no
   obligations, or nil."
   [{:keys [marks arities]}]
-  (cond
-    (nil? marks) nil
-    (:problem marks) (:problem marks)
-    (next arities) "a function with verification marks has one arity"
-    (seq (:type-params (types/binder-parts (:binders (first arities))))) "a function with verification marks has no type parameters"))
+  (when marks
+    (let [{:keys [params rest type-params]} (types/binder-parts (:binders (first arities)))]
+      (cond
+        (:problem marks) (:problem marks)
+        (next arities) "a function with verification marks has one arity"
+        (seq type-params) "a function with verification marks has no type parameters"
+        (and (marks/inline marks)
+             (some #{'%} (take-nth 2 (destructure (vec (mapcat (fn [[p _]] [p nil]) (cond-> params rest (conj rest))))))))
+        "an inline :ensures reserves % for the result"))))
 
 
 (defn- root
@@ -1085,8 +1090,11 @@
     (concat
       (when refines
         [(obligation "refines" (list '= call (list 'the ret (apply-to (spec-of refines) xs))))])
-      (for [[label s] ensures]
-        (obligation label (list '= (apply-to (spec-of s) (conj xs call)) 'true))))))
+      (for [[label s] ensures
+            :let [predicate (if (seq? s)
+                              (root (str (lean-namespace "LeanCljModel" ns) "." (dsl/ident (marks/inline-name name label))))
+                              (spec-of s))]]
+        (obligation label (list '= (apply-to predicate (conj xs call)) 'true))))))
 
 
 (defn extern-name
@@ -1114,55 +1122,50 @@
           (for [[kind c] type-params :when (and (= 'inst kind) (seq? c) (= 'BEq (first c)))] (list 'inst (list 'Clj.Same (second c))))))
 
 
+(defn- model-command
+  [ctx model pairs rest type-params body attributes recursive?]
+  (let [ctx (assoc ctx :name model :names (atom #{}) :counter (atom 0)
+                   :taken (into #{} (comp (filter symbol?) (map dsl/ident)) (tree-seq coll? seq [body pairs]))
+                   :recur (when recursive? {:helper model :arity (count pairs)}))
+        xs (mapv (fn [[p _]] (if (symbol? p) p (fresh! ctx "arg"))) pairs)
+        destr (mapcat (fn [[p _] x] (when-not (symbol? p) [p x])) pairs xs)
+        ctx' (bind ctx xs)
+        xs' (mapv #(variable ctx' % xs) xs)
+        _ (when-not (= (count xs') (count (distinct xs'))) (fail "parameters have different names" (mapv first pairs)))
+        ctx' (if rest (bind-as-rest ctx' (first rest) (variable ctx' (first rest) xs)) ctx')
+        body (if (seq destr) (list 'clojure.core/let (vec destr) body) body)
+        body' (list 'clj_body ::names (doto (tr ctx' body) (->> (tree-seq coll? seq) dorun)))]
+    (list 'def (with-meta model attributes)
+          (vec (concat (type-binders type-params) (mapcat (fn [x [_ t]] [x t]) xs' pairs)))
+          (:ret ctx)
+          (walk/postwalk #(if (= ::names %) (vec (sort-by str @(:names ctx))) %) body'))))
+
+
 (defn- model-of
   "The models of the arities of the function `v`: their commands, the
   translated functions they call, and the Lean modules of the functions from
   Lean they call. A polymorphic arity has no `@[extern]`: its type arguments
   have no Clojure value to pass."
   [v extern?]
-  (let [{:keys [arities] :as sig} (:lean/sig (meta v))
+  (let [{:keys [arities marks] :as sig} (:lean/sig (meta v))
         deps (atom #{})
         modules (atom #{})
-        commands
-        (vec (for [a arities]
-               (binding [*where* (select-keys sig [:file :line :ns :name])]
-                 (checked-sig (model-root extern?) v (:name sig))
-                 (let [{:keys [params rest type-params]} (arity-parts a)
-                       pairs (cond-> params rest (conj rest))
-                       names (atom #{})
-                       model (arity-name sig a)
-                       functions (for [[nm x] (ns-interns (the-ns (:ns sig))) :when (typed-var? x)] (dsl/ident nm))
-                       ctx {:ns (:ns sig)
-                            :root (model-root extern?)
-                            :name model
-                            :ret (:ret a)
-                            :vars (:vars sig)
-                            :locals {}
-                            :scope (zipmap functions (repeat ::function))
-                            :taken (into #{} (comp (filter symbol?) (map dsl/ident)) (tree-seq coll? seq [(:body a) pairs]))
-                            :recur {:helper model :arity (count pairs)}
-                            :counter (atom 0)
-                            :deps deps
-                            :modules modules
-                            :names names}
-                       xs (mapv (fn [[p _]] (if (symbol? p) p (fresh! ctx "arg"))) pairs)
-                       destr (mapcat (fn [[p _] x] (when-not (symbol? p) [p x])) pairs xs)
-                       ctx' (bind ctx xs)
-                       xs' (mapv #(variable ctx' % xs) xs)
-                       _ (when-not (= (count xs') (count (distinct xs'))) (fail "parameters have different names" (:args (arity-parts a))))
-                       ctx' (if rest (bind-as-rest ctx' (last xs) (last xs')) ctx')
-                       body (if (seq destr) (list 'clojure.core/let (vec destr) (:body a)) (:body a))
-                       body' (list 'clj_body ::names (doto (tr ctx' body) (->> (tree-seq coll? seq) dorun)))
-                       m (cond-> (select-keys sig [:termination-by :decreasing-by])
-                           (and extern? (empty? type-params)) (assoc :attrs [(str "clj_extern \"" (extern-name sig rest) "\"")]))]
-                   (list 'def (with-meta model m)
-                         (vec (concat (type-binders type-params)
-                                      (mapcat (fn [x [_ t]] [x t]) xs' pairs)))
-                         (:ret a)
-                         (walk/postwalk #(if (= ::names %) (vec (sort-by str @names)) %) body'))))))]
-    {:commands commands
-     :deps (disj @deps v)
-     :modules @modules}))
+        functions (for [[nm x] (ns-interns (the-ns (:ns sig))) :when (typed-var? x)] (dsl/ident nm))
+        ctx {:ns (:ns sig) :root (model-root extern?) :vars (:vars sig)
+             :locals {} :scope (zipmap functions (repeat ::function)) :deps deps :modules modules}]
+    (binding [*where* (select-keys sig [:file :line :ns :name])]
+      (checked-sig (model-root extern?) v (:name sig))
+      (let [commands (vec (for [{:keys [ret body] :as a} arities
+                                :let [{:keys [params rest type-params]} (arity-parts a)
+                                      pairs (cond-> params rest (conj rest))
+                                      m (cond-> (select-keys sig [:termination-by :decreasing-by])
+                                          (and extern? (empty? type-params)) (assoc :attrs [(str "clj_extern \"" (extern-name sig rest) "\"")]))]]
+                            (model-command (assoc ctx :ret ret) (arity-name sig a) pairs rest type-params body m true)))
+            predicate (when-let [[label body] (when-not (marks-problem sig) (marks/inline marks))]
+                        (let [{:keys [params rest]} (arity-parts (first arities))
+                              pairs (cond-> params rest (conj rest) true (conj ['% (:ret (first arities))]))]
+                          (model-command (assoc ctx :ret 'Bool) (marks/inline-name (:name sig) label) pairs rest nil body nil false)))]
+        {:commands commands :predicate predicate :deps (disj @deps v) :modules @modules}))))
 
 
 (defn- sccs
@@ -1218,14 +1221,15 @@
     (vec (for [c (sccs (sort-by str (keys found)) #(sort-by str (:deps (found %))))
                :let [vars (vec (sort-by str c))
                      namespaces (distinct (map #(:ns (:lean/sig (meta %))) vars))
-                     commands (vec (mapcat #(:commands (found %)) vars))]]
+                     commands (vec (mapcat #(:commands (found %)) vars))
+                     predicates (keep #(:predicate (found %)) vars)]]
            (do
              (when (next namespaces)
                (throw (ex-info (str "leanfran.translate: functions of two namespaces call each other: " (str/join ", " vars))
                                {:vars vars ::message (str "functions of two namespaces call each other: " (str/join ", " vars))})))
              {:vars vars
               :ns (first namespaces)
-              :commands (if (= 1 (count commands)) commands [(list* 'mutual commands)])
+              :commands (into (if (= 1 (count commands)) commands [(list* 'mutual commands)]) predicates)
               :deps (reduce disj (into #{} (mapcat #(:deps (found %))) vars) vars)
               :calls (into {} (map (juxt identity #(:deps (found %)))) vars)
               :modules (into (sorted-set) (mapcat #(:modules (found %))) vars)})))))

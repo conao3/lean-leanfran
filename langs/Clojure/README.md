@@ -46,6 +46,9 @@ A failed proof stops `sync`, and `deflean` stops compilation while the code is m
 Use `leanfran.typed/verify` to add a Lean signature and verification marks
 after an ordinary `defn`. `leanfran.repl/check!` checks the saved project
 without reloading the REPL. See [verifying functions](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-guide.md#verifying-clojure-functions).
+Use `clojure -X leanfran.tools/check :require-proved true` to check from
+the Clojure CLI. A single `:ensures` expression can use the arguments and
+the return value `%`.
 
 ## Next steps
 

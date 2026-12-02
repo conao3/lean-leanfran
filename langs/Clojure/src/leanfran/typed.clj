@@ -56,6 +56,20 @@
           [s (symbol v)])))
 
 
+(clojure.core/defn- with-inline
+  [definition nm arities marks]
+  (if-let [[label predicate] (when-not (translate/marks-problem {:arities arities :marks marks})
+                               (marks/inline marks))]
+    (let [{:keys [params rest]} (types/binder-parts (:binders (first arities)))
+          args (mapv first (cond-> params rest (conj rest)))
+          args (conj args '%)]
+      `(do
+         ~definition
+         (alter-meta! (var ~nm) assoc :lean/inline-preds {~label (fn ~args ~predicate)})
+         (var ~nm)))
+    definition))
+
+
 (defmacro defn
   "Define a function with a Lean signature: `[x T y U] R` as in `deflean`.
 
@@ -67,7 +81,8 @@
 
   The attribute map, or the metadata of the name, takes the verification marks
   `:refines spec`, `:requires spec` and `:ensures {label spec}`, where a spec
-  names a function of a `deflean` block, `:termination-by` and
+  names a function of a `deflean` block or is a single inline Bool
+  postcondition with `%` bound to the result. It also takes `:termination-by` and
   `:decreasing-by`, which give Lean the termination argument of a recursive
   function, and `:at`, the types, besides `Int`, at which `check-translation`
   runs a polymorphic function: `[{α String}]`."
@@ -80,16 +95,18 @@
                     :name (with-meta nm nil)
                     :file *file*
                     :line (:line (meta &form))
-                    :vars (vars-of nm arities)}
+                    :vars (vars-of nm [arities (second (marks/inline marks))])}
                    (when-let [tag (translate/hint [nm arities])] {:hint tag})
                    (when *unchecked-math* {:unchecked-math true})
                    (when marks {:marks marks})
                    (select-keys attrs model-keys))
         nm' (with-meta nm (assoc (apply dissoc attrs (concat model-keys marks/names))
                                  :lean/sig (list 'quote sig)))]
-    `(clojure.core/defn ~nm'
-       ~@(for [{:keys [binders body]} arities]
-           (list (:args (types/binder-parts binders)) body)))))
+    (with-inline
+      `(clojure.core/defn ~nm'
+         ~@(for [{:keys [binders body]} arities]
+             (list (:args (types/binder-parts binders)) body)))
+      nm arities marks)))
 
 
 (clojure.core/defn attach-verification!
@@ -128,13 +145,16 @@
                      (= (:line (meta target)) (:line (meta v)))
                      (= expected-class (some-> v .getRawRoot class .getName)))
         (error "the Var is not bound to the preceding defn"))
-      `(attach-verification! (var ~(symbol (name nm)))
-                             '~(merge {:arities [arity]
-                                       :ns ns :name (symbol (name nm))
-                                       :file *file* :line (:line (meta target))
-                                       :vars (vars-of (symbol (name nm)) [arity (marks/specs marks)])}
-                                      (when marks {:marks marks})
-                                      (select-keys attrs model-keys))))))
+      (let [nm (symbol (name nm))]
+        (with-inline
+          `(attach-verification! (var ~nm)
+                                 '~(merge {:arities [arity]
+                                           :ns ns :name nm
+                                           :file *file* :line (:line (meta target))
+                                           :vars (vars-of nm [arity (marks/specs marks) (second (marks/inline marks))])}
+                                          (when marks {:marks marks})
+                                          (select-keys attrs model-keys)))
+          nm [arity] marks)))))
 
 
 (defmacro loop
@@ -179,25 +199,35 @@
   (translate/source (translate/components [v] false)))
 
 
+(clojure.core/defn- predicate-check-name
+  [base]
+  (symbol (str base "-predicate")))
+
+
 (clojure.core/defn check-commands
   "The `leanfran.dsl` commands of the functions that `check-translation` calls
-  for the function `v`: its model at the types that a check may instantiate it
-  at."
+  for the function `v`: its model at the types of the check, and its inline
+  postcondition when present."
   [v]
-  (let [{:keys [ns arities at] :as sig} (:lean/sig (meta v))
+  (let [{:keys [ns name arities at marks] :as sig} (:lean/sig (meta v))
         source (model-source v)]
-    (for [[i a] (map-indexed vector arities)
-          inst (distinct (map #(instantiation a %) (cons {} at)))
-          :let [{:keys [params rest]} (types/binder-parts (:binders a))
-                s (partial substitute inst)
-                xs (map #(symbol (str "a" %)) (range (count params)))
-                r (when rest 'arest)]]
-      (list 'def (check-name sig i inst source)
-            (vec (concat (mapcat (fn [x [_ t]] [x (s t)]) xs params)
-                         (when rest [r (s (second rest))])))
-            (s (:ret a))
-            (list* (symbol (str (translate/lean-namespace "LeanCljCheck" ns) "." (translate/arity-name sig a)))
-                   (concat xs (when rest [r])))))))
+    (mapcat identity
+            (for [[i a] (map-indexed vector arities)
+                  inst (distinct (map #(instantiation a %) (cons {} at)))
+                  :let [{:keys [params rest]} (types/binder-parts (:binders a))
+                        s (partial substitute inst)
+                        xs (mapv #(symbol (str "a" %)) (range (count params)))
+                        r (when rest 'arest)
+                        args (cond-> xs rest (conj r))
+                        binders (vec (concat (mapcat (fn [x [_ t]] [x (s t)]) xs params)
+                                             (when rest [r (s (second rest))])))
+                        ret (s (:ret a))
+                        base (check-name sig i inst source)
+                        model #(symbol (str (translate/lean-namespace "LeanCljCheck" ns) "." %))
+                        [label] (when-not (translate/marks-problem sig) (marks/inline marks))]]
+              (cond-> [(list 'def base binders ret (list* (model (translate/arity-name sig a)) args))]
+                label (conj (list 'def (predicate-check-name base) (conj binders 'result ret) 'Bool
+                                  (list* (model (marks/inline-name name label)) (conj args 'result)))))))))
 
 
 (clojure.core/defn- rejected-name
@@ -242,7 +272,7 @@
   instantiated at the types `at`: one function per arity, taking the arguments
   of that arity."
   [v at]
-  (let [{:keys [ns arities] :as sig} (:lean/sig (meta v))
+  (let [{:keys [ns arities marks] :as sig} (:lean/sig (meta v))
         insts (mapv #(instantiation % at) arities)
         listed (set (for [a arities at (cons {} (:at sig))] (instantiation a at)))]
     (doseq [inst insts :when (not (contains? listed inst))]
@@ -250,14 +280,20 @@
                            "; list the types in ^{:at [" (pr-str inst) "]} of the function")
                       {:function v :at at})))
     (let [source (model-source v)
-          checks (check-namespace ns)]
+          checks (check-namespace ns)
+          [label] (when-not (translate/marks-problem sig) (marks/inline marks))
+          lookup (fn [n]
+                   (if-let [f (ns-resolve checks n)]
+                     (core/lean-function f)
+                     (throw (if (ns-resolve checks (rejected-name v))
+                              (ex-info (str "leanfran: " (subs (str v) 2) ": Lean rejects the model; 'leanfran --lang clojure check' prints why")
+                                       {:function v})
+                              (core/out-of-date ns core/check-block)))))]
       (mapv (fn [i inst]
-              (if-let [f (ns-resolve checks (check-name sig i inst source))]
-                (core/lean-function f)
-                (throw (if (ns-resolve checks (rejected-name v))
-                         (ex-info (str "leanfran: " (subs (str v) 2) ": Lean rejects the model; 'leanfran --lang clojure check' prints why")
-                                  {:function v})
-                         (core/out-of-date ns core/check-block)))))
+              (let [base (check-name sig i inst source)]
+                (cond-> {:model (lookup base)}
+                  label (assoc :inline {:label label :lean (lookup (predicate-check-name base))
+                                        :clj (get-in (meta v) [:lean/inline-preds label])}))))
             (range) insts))))
 
 
@@ -313,12 +349,20 @@
               g (binding [types/*big-ints* (boolean big-ints?)]
                   (mapv (fn [[p t]] (or (get gens p) (types/gen (substitute inst t)))) ps))
               ret (substitute inst (:ret a))
-              model (models i)
+              {:keys [model inline]} (models i)
               call (fn [args] (if rest (apply f (concat (butlast args) (last args))) (apply f args)))
+              attempt #(try (%) (catch Exception e e))
+              predicates (fn [args value]
+                           (let [args (conj (vec args) value)]
+                             [(attempt #(apply (:clj inline) args))
+                              (attempt #(apply (:lean inline) args))]))
               agrees? (fn [args]
                         (let [[problem actual] (try [nil (call args)] (catch Exception e [e nil]))]
                           (cond
-                            (nil? problem) (and (types/valid? ret actual) (types/same? (apply model args) actual))
+                            (nil? problem) (and (types/valid? ret actual) (types/same? (apply model args) actual)
+                                                (or (not inline)
+                                                    (let [[clj lean] (predicates args actual)]
+                                                      (and (boolean? clj) (= clj lean)))))
                             (overflow? problem) true
                             :else (throw problem))))
               r (apply tc/quick-check num-tests
@@ -327,15 +371,19 @@
           (if (:pass? r)
             (recur (inc i) r)
             (let [args (first (get-in r [:shrunk :smallest]))
-                  attempt #(try (%) (catch Exception e e))
                   actual (attempt #(call args))
                   expected (attempt #(apply model args))
-                  [problem detail] (if (instance? Exception expected)
-                                     ["the model failed" (str "error: " expected)]
-                                     ["mismatch" (str "expected: " (pr-str expected) ", got: "
-                                                      (if (instance? Exception actual) (str "failed: " actual) (pr-str actual)))])]
+                  predicate? (and inline (types/valid? ret actual) (types/same? actual expected))
+                  [clj lean] (when predicate? (predicates args actual))
+                  [problem detail] (cond
+                                     predicate? [(str "inline :ensures " (:label inline) " mismatch")
+                                                 (str "Lean: " (pr-str lean) ", Clojure: " (pr-str clj))]
+                                     (instance? Exception expected) ["the model failed" (str "error: " expected)]
+                                     :else ["mismatch" (str "expected: " (pr-str expected) ", got: "
+                                                            (if (instance? Exception actual) (str "failed: " actual) (pr-str actual)))])]
               (assoc r
-                     :counterexample {:arity (count ps) :args args :clojure actual :model expected}
+                     :counterexample (cond-> {:arity (count ps) :args args :clojure actual :model expected}
+                                       predicate? (assoc :predicate {:label (:label inline) :clojure clj :model lean}))
                      :message (str id ": " problem " (seed " seed ", run " (dec (:num-tests r)) ")\n"
                                    (property/shown-input (map first ps) args) "\n  " detail)))))))))
 
