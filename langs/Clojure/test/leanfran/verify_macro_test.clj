@@ -52,19 +52,24 @@
                     "(def original @#'f)\n"
                     "(m/=> f [:=> [:cat [:tuple :boolean]] :boolean])\n"
                     declaration))
-    (try
-      (load-file (str file))
-      (let [v (find-var 'verify-fixture/f)
-            original @(find-var 'verify-fixture/original)
-            schema (get-in (m/function-schemas) ['verify-fixture 'f :schema])]
-        (t/is (identical? original @v))
-        (t/is (true? (v [true])))
-        (t/is (= "Identity." (:doc (meta v))))
-        (t/is (= '[[x] Bool] (get-in (meta v) [:lean/sig :arities 0 :binders])))
-        (t/is (some? schema))
-        (t/is (empty? (malli/register! ['verify-fixture])))
-        (t/is (identical? schema (get-in (m/function-schemas) ['verify-fixture 'f :schema]))))
-      (finally (remove-ns 'verify-fixture)))))
+    (with-redefs-fn {(ns-resolve 'malli.core '-function-schemas*) (atom {})}
+      (fn []
+        (try
+          (load-file (str file))
+          (let [v (find-var 'verify-fixture/f)
+                original @(find-var 'verify-fixture/original)
+                schema (get-in (m/function-schemas) ['verify-fixture 'f :schema])]
+            (t/is (identical? original @v))
+            (t/is (true? (v [true])))
+            (t/is (= "Identity." (:doc (meta v))))
+            (t/is (= '[[x] Bool] (get-in (meta v) [:lean/sig :arities 0 :binders])))
+            (t/is (some? schema))
+            (t/is (empty? (malli/register! ['verify-fixture])))
+            (t/is (identical? schema (get-in (m/function-schemas) ['verify-fixture 'f :schema])))
+            (malli/instrument! ['verify-fixture])
+            (t/is (true? (v [true])))
+            (t/is (thrown? clojure.lang.ExceptionInfo (v true))))
+          (finally (remove-ns 'verify-fixture)))))))
 
 
 (t/deftest scans-the-definition-and-contract-but-not-same-name-calls
