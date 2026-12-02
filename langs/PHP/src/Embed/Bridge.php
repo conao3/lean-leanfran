@@ -52,7 +52,10 @@ final class Bridge
         if (!$reflection->isStatic()) {
             return null;
         }
-        return $reflection->isPublic() ? $function : $reflection->getClosure();
+        if ($reflection->isPublic() && is_callable($function)) {
+            return $function;
+        }
+        return $reflection->getClosure();
     }
 
     private static function native(mixed $value): bool
