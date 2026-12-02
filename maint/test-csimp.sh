@@ -92,6 +92,19 @@ abbrev Small := Int
 
 @[noinline] def small (x : Small) : Small := x + 1'
 
+# The specs of functions of types that Lean does not convert.
+wrong='def text (s : String) : Bool := s.isEmpty
+
+def words (x : Int) : String := toString x
+
+def two (x y : Int) : Int := x + y
+
+def holds (x : Int) (r : String) : Bool := toString x == r
+
+def allowed (s : String) : Bool := s.isEmpty
+
+def fine (x : Int) : Int := x'
+
 # Per language:
 #   functions <base|offset|late>: the functions, a constant off their specs, or off their specs above 100
 #   proofs: the proofs of the functions
@@ -108,6 +121,11 @@ abbrev Small := Int
 #   typed <base|offset|negative>: the functions of the specs of $typed, and a constant off the specs
 #   typed_proofs: the proofs of these functions, of which Lean's coercions prove those of other types than the specs
 #   typed_program: prints a line for each of $typed
+#   wrong_functions: the functions of the specs of $wrong
+#   wrong_rows: the names of these functions in the rows of status
+#   typed_models: prints the functions of $typed and $wrong that the random tests find different from their specs
+#   typed_failures: these functions of $typed
+#   held_failure: what is wrong with the function whose ensures takes a result of another type
 base_range='range 1152921504606846978 9007199254740992 1'
 labels() { echo refines; }
 model_rows() { :; }
@@ -115,6 +133,7 @@ called=unextracted
 called_code=1
 label_row='label <a> <a><a>'
 synced_rows=''
+held_failure='the spec failed'
 typed_base='whole 5
 wrapped 5
 unwrapped 5
@@ -366,6 +385,58 @@ print("small", types.small(5))
 PY
             python3 typed.py
         }
+        wrong_functions() {
+            block wrong '' "$wrong" >src/app/wrong.py
+            cat >>src/app/wrong.py <<'PY'
+
+
+@model(refines=wrong.text)
+def text(x: int) -> bool:
+    return x == 0
+
+
+@model(refines=wrong.words)
+def words(x: int) -> int:
+    return x
+
+
+@model(refines=wrong.two)
+def two(x: int) -> int:
+    return x
+
+
+@model(ensures={"holds": wrong.holds})
+def held(x: int) -> int:
+    return x
+
+
+@model(refines=wrong.fine, requires=wrong.allowed)
+def asked(x: int) -> int:
+    return x
+
+
+@model(refines=wrong.fine)
+def fine(x: int) -> int:
+    return x
+PY
+        }
+        wrong_rows() { printf 'app.wrong:%s\n' "$@"; }
+        typed_models() {
+            cat >models.py <<'PY'
+from app import types, wrong
+from leanfran.verify import PropertyFailure, check_model, models_of
+
+for module in (types, wrong):
+    for spec in models_of(module):
+        try:
+            check_model(spec.fn)
+        except PropertyFailure as e:
+            print(str(e).split(" (seed")[0])
+PY
+            python3 models.py
+        }
+        typed_failures='app.types:wrapped [refines]: mismatch
+app.types:unwrapped [refines]: the spec failed'
         rows() { printf 'app.%s:%s' "${1/spec/sums}" "$1"; }
         function_rows() {
             local name=${2/sumTo/sum_to}
@@ -593,6 +664,62 @@ console.log("small", types.small(5n))
 TS
             node typed.ts | sed 's/\([0-9]\)n/\1/g'
         }
+        wrong_functions() {
+            block wrong wrongBlock 'import { model } from "leanfran/verify"
+import * as wrong from "./_lean/wrong.ts"
+' "$wrong" >src/wrong.ts
+            cat >>src/wrong.ts <<'TS'
+
+export function text(x: bigint): boolean {
+  return x === 0n
+}
+
+export function words(x: bigint): bigint {
+  return x
+}
+
+export function two(x: bigint): bigint {
+  return x
+}
+
+export function held(x: bigint): bigint {
+  return x
+}
+
+export function asked(x: bigint): bigint {
+  return x
+}
+
+export function fine(x: bigint): bigint {
+  return x
+}
+
+model(text, { refines: wrong.text })
+model(words, { refines: wrong.words })
+model(two, { refines: wrong.two })
+model(held, { ensures: { holds: wrong.holds } })
+model(asked, { refines: wrong.fine, requires: wrong.allowed })
+model(fine, { refines: wrong.fine })
+TS
+        }
+        wrong_rows() { printf 'src/wrong.ts:%s\n' "$@"; }
+        typed_models() {
+            cat >models.ts <<'TS'
+import { checkModel } from "leanfran/verify"
+import * as types from "./src/types.ts"
+import * as wrong from "./src/wrong.ts"
+
+const { typesBlock: _types, ...functions } = types
+const { wrongBlock: _wrong, ...wrongFunctions } = wrong
+for (const fn of [...Object.values(functions), ...Object.values(wrongFunctions)])
+  await checkModel(fn).catch((e: unknown) => {
+    console.log(String(e).split("\n")[0]?.replace(/^PropertyFailure: | \(seed.*/gu, ""))
+  })
+TS
+            node models.ts
+        }
+        typed_failures='src/types.ts:wrapped [refines]: mismatch
+src/types.ts:unwrapped [refines]: the spec failed'
         rows() { printf 'src/%s.ts:%s' "${1/spec/sums}" "$1"; }
         function_rows() { printf 'src/%s.ts:%s' "$1" "$2"; }
         labels() {
@@ -856,6 +983,66 @@ LEAN
 CLJ
             clojure -M typed.clj
         }
+        wrong_functions() {
+            {
+                printf '(ns app.wrong\n  (:require [leanfran.core :as lean] [leanfran.typed :as lt]))\n'
+                block wrong "$wrong"
+                cat <<'CLJ'
+
+(lt/defn text-of
+  {:refines text}
+  [x Int]
+  Bool
+  (= x 0))
+
+(lt/defn words-of
+  {:refines words}
+  [x Int]
+  Int
+  x)
+
+(lt/defn two-of
+  {:refines two}
+  [x Int]
+  Int
+  x)
+
+(lt/defn held-of
+  {:ensures {:holds holds}}
+  [x Int]
+  Int
+  x)
+
+(lt/defn asked-of
+  {:refines fine :requires allowed}
+  [x Int]
+  Int
+  x)
+
+(lt/defn fine-of
+  {:refines fine}
+  [x Int]
+  Int
+  x)
+CLJ
+            } >src/app/wrong.clj
+        }
+        wrong_rows() { printf 'app.wrong/%s-of\n' "$@"; }
+        typed_models() {
+            cat >models.clj <<'CLJ'
+(require 'app.types 'app.wrong '[clojure.string :as str] '[leanfran.typed :as lt])
+
+(doseq [ns '[app.types app.wrong] f (vals (ns-publics ns)) :when (re-find #"-of" (str f)) :when (:lean/sig (meta f))]
+  (when-let [message (:message (lt/check f))]
+    (println (str/replace (first (str/split-lines message)) #" \(seed.*" ""))))
+CLJ
+            clojure -M models.clj
+        }
+        # A generated function does not check its arguments: the spec compares the number with the text.
+        held_failure='holds does not hold'
+        typed_failures='app.types/wrapped-of-int [refines]: mismatch
+app.types/unwrapped-of-int [refines]: the spec failed
+app.types/nested-of-option [refines]: the spec failed'
         rows() { printf 'app.%s/%s' "${1/spec/sums}" "$1"; }
         model_rows() { printf 'app.%s/leanfran.typed\n' impl sums; }
         function_rows() {
@@ -1129,9 +1316,9 @@ pub struct Meters {
 }
 
 impl leanfran::spec::SpecArg for Meters {
-    type Spec = u32;
-    fn spec_arg(&self) -> u32 {
-        self.value
+    type Spec = Meters;
+    fn spec_arg(&self) -> Meters {
+        *self
     }
 }
 
@@ -1189,6 +1376,82 @@ fn main() {
 RS
             cargo run -q --bin typed
         }
+        wrong='open Aeneas Aeneas.Std
+
+@[noinline] def is_zero (x : Nat) : Bool := x == 0
+
+@[noinline] def is_some (x : Option (Option Std.U32)) : Bool := x.isSome
+
+def text (s : String) : Bool := s.isEmpty
+
+def words (x : Std.U32) : String := toString x.val
+
+def two (x _y : Std.U32) : Std.U32 := x
+
+def holds (x : Std.U32) (r : String) : Bool := toString x.val == r
+
+def allowed (s : String) : Bool := s.isEmpty
+
+def fine (x : Std.U32) : Std.U32 := x'
+        wrong_functions() {
+            echo 'pub mod wrong;' >>src/lib.rs
+            block wrong 'imports = ["Aeneas"]' "$wrong" >src/wrong.rs
+            cat >>src/wrong.rs <<'RS'
+
+#[leanfran::model(refines = wrong::text)]
+pub fn text(x: u32) -> bool {
+    x == 0
+}
+
+#[leanfran::model(refines = wrong::words)]
+pub fn words(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(refines = wrong::two)]
+pub fn two(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(ensures(holds = wrong::holds))]
+pub fn held(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(requires = wrong::allowed, refines = wrong::fine)]
+pub fn asked(x: u32) -> u32 {
+    x
+}
+
+#[leanfran::model(refines = wrong::fine)]
+pub fn fine(x: u32) -> u32 {
+    x
+}
+
+pub type Small = u32;
+pub type Maybe = Option<u32>;
+
+#[leanfran::model(refines = wrong::is_zero)]
+pub fn is_zero(x: Small) -> bool {
+    x == 0
+}
+
+#[leanfran::model(refines = wrong::is_some)]
+pub fn is_some(x: Maybe) -> bool {
+    x.is_some()
+}
+RS
+        }
+        wrong_rows() { printf 'app::wrong::%s\n' "$@"; }
+        typed_models() {
+            cargo build -q
+            cargo test -q --lib --no-run
+            { cargo test -q --lib 2>/dev/null || true; } | sed -n 's/^\(app::.* [[].*\) (seed.*/\1/p'
+        }
+        typed_failures='app::types::wrapped [refines]: mismatch
+app::types::unwrapped [refines]: the spec failed
+app::wrong::is_zero [refines]: the spec failed
+app::wrong::is_some [refines]: the spec failed'
         rows() { [[ $1 == use ]] && printf app::uses::thrices || printf app::sums::spec; }
         function_rows() { echo "app::$1::$2"; }
         ;;
@@ -1473,6 +1736,69 @@ LEAN
                     "\noptional ", Types::optional(5), "\nnested ", var_export(Types::nestedOf(false), true),
                     "\ncounted ", Types::counted([7, 8]), "\nsmall ", Types::small(5), "\n";'
         }
+        wrong_functions() {
+            block Wrong "$wrong" >src/Wrong.php
+            {
+                header
+                cat <<'PHP'
+final class WrongTypes
+{
+    #[Model(refines: 'text', spec: Wrong::class)]
+    public static function text(int $x): bool
+    {
+        return $x === 0;
+    }
+
+    #[Model(refines: 'words', spec: Wrong::class)]
+    public static function words(int $x): int
+    {
+        return $x;
+    }
+
+    #[Model(refines: 'two', spec: Wrong::class)]
+    public static function two(int $x): int
+    {
+        return $x;
+    }
+
+    #[Model(ensures: ['holds' => 'holds'], spec: Wrong::class)]
+    public static function held(int $x): int
+    {
+        return $x;
+    }
+
+    #[Model(refines: 'fine', requires: 'allowed', spec: Wrong::class)]
+    public static function asked(int $x): int
+    {
+        return $x;
+    }
+
+    #[Model(refines: 'fine', spec: Wrong::class)]
+    public static function fine(int $x): int
+    {
+        return $x;
+    }
+}
+PHP
+            } >src/WrongTypes.php
+        }
+        wrong_rows() { printf 'App\\WrongTypes\\%s\n' "$@"; }
+        typed_models() {
+            php -r 'require "vendor/autoload.php";
+                foreach (["App\Typed", "App\WrongTypes"] as $class) {
+                    foreach (get_class_methods($class) as $name) {
+                        try {
+                            Conao3\Leanfran\Verify::checkModel([$class, $name]);
+                        } catch (RuntimeException $e) {
+                            echo preg_replace("/ \\(seed.*/s", "", $e->getMessage()), "\n";
+                        }
+                    }
+                }'
+        }
+        # A nested option has no PHP function.
+        typed_failures='App\Typed\wrapped [refines]: mismatch
+App\Typed\unwrapped [refines]: the spec failed
+App\Typed\nested: no generated PHP wrapper for Lean spec nested'
         rows() { case $1 in spec) printf 'App\\Sums' ;; use) printf 'App\\Uses' ;; *) printf 'App\\Other' ;; esac; }
         function_rows() { printf 'App\\Calc\\%s' "$2"; }
         ;;
@@ -1766,6 +2092,67 @@ func main() {
 GO
             go run ./cmd/typed
         }
+        wrong='def text (s : String) : Bool := s.isEmpty
+
+def words (x : Int64) : String := toString x
+
+def two (x y : Int64) : Int64 := x + y
+
+def holds (x : Int64) (r : String) : Bool := toString x == r
+
+def allowed (s : String) : Bool := s.isEmpty
+
+def fine (x : Int64) : Int64 := x'
+        wrong_functions() {
+            mkdir -p wrong
+            block wrong "$wrong" >wrong/wrong.go
+            cat >>wrong/wrong.go <<'GO'
+
+//leanfran:model refines=text
+func TextHost(x int64) bool {
+	return x == 0
+}
+
+//leanfran:model refines=words
+func WordsHost(x int64) int64 {
+	return x
+}
+
+//leanfran:model refines=two
+func TwoHost(x int64) int64 {
+	return x
+}
+
+//leanfran:model ensures=holds:holds
+func HeldHost(x int64) int64 {
+	return x
+}
+
+//leanfran:model refines=fine requires=allowed
+func AskedHost(x int64) int64 {
+	return x
+}
+
+//leanfran:model refines=fine
+func FineHost(x int64) int64 {
+	return x
+}
+GO
+        }
+        wrong_rows() {
+            local name
+            for name in "$@"; do function_rows wrong "$name"; echo; done | sed '/^$/d'
+        }
+        typed_models() {
+            go build ./...
+            go test -count=1 ./types ./wrong >models.txt || true
+            if grep -Eq 'cannot|build failed' models.txt; then return 1; fi
+            sed -nE 's/^ *leanfran_model_test.go:[0-9]+: (.*) \(seed.*/\1/p' models.txt
+        }
+        typed_failures='example.com/app/types.WholeHost [refines]: the spec failed
+example.com/app/types.WrappedHost [refines]: mismatch
+example.com/app/types.UnwrappedHost [refines]: the spec failed
+example.com/app/types.NestedHost [refines]: the spec failed'
         rows() { printf 'example.com/app/%s' "${1/spec/sums}"; }
         function_rows() {
             printf 'example.com/app/%s.%sHost' "$1" "$(tr '[:lower:]' '[:upper:]' <<<"${2:0:1}")${2:1}"
@@ -1897,4 +2284,30 @@ if [[ $typed_base == *counted* ]]; then
     if typed_program >out 2>err; then fail 'a negative number is a natural number'; fi
     [[ $(tail -n 1 out) != counted* ]] || fail 'a negative number is a natural number'
 fi
+
+# Functions of other types than their specs: the code builds, and the random test of each reports the types.
+typed base
+wrong_functions
+expect 0 sync
+wrong_failures=$(
+    read -rd '' -a name < <(wrong_rows text words two held asked) || true
+    echo "${name[0]} [refines]: the spec failed"
+    echo "${name[1]} [refines]: mismatch"
+    echo "${name[2]} [refines]: the spec failed"
+    echo "${name[3]} [holds]: $held_failure"
+    echo "${name[4]} [requires]: the spec failed"
+)
+typed_models >out 2>err || fail 'the random tests of other types failed'
+[[ $(sort out) == "$(printf '%s\n' "$typed_failures" "$wrong_failures" | sort)" ]] ||
+    fail "expected '$typed_failures $wrong_failures' of the random tests of other types"
+expect 1 check
+wrong_states=$({
+    for name in $(wrong_rows text words two asked); do echo "$name [refines]: unextracted"; done
+    echo "$(wrong_rows held) [holds]: unextracted"
+    echo "$(wrong_rows fine) [refines]: missing"
+})
+while read -r row; do grep -Fxq "$row" out || fail "check does not print '$row'"; done <<<"$wrong_states"
+expect 1 status
+while read -r row; do grep -Fxq "$row" out || fail "status does not print '$row'"; done <<<"$wrong_states"
+[[ $(grep -Eic '(un)?wrapped[A-Za-z-]* \[refines\]: proved$' out) == 2 ]] || fail 'status does not print that functions of other types are proved'
 echo "test-csimp.sh: $lang passed"

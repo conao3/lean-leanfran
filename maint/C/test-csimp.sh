@@ -155,18 +155,30 @@ run 0 "$scratch/program" "$shared"
 grep -Fxq 12100 "$scratch/out" || fail 'the library that a program loads does not call the functions'
 
 tested='other.scale rich.sum_to rich.half rich.first_or rich.first_or8 rich.length_of rich.level_of rich.weight rich.wide rich.pick_shape rich.decay rich.negative rich.mid rich.ten rich.plus_three rich.plus_five rich.ignores rich.small rich.size_up'
+# The functions of other types than their specs, which Lean's coercions prove, fail their random tests.
+typed='rich.low_bits [refines]: the spec failed (seed 1, run 0)
+  input: n=0
+  error: argument 1 has type uint32_t, the spec expects lf_nat
+rich.opt_or [refines]: the spec failed (seed 1, run 0)
+  input: n=0
+  error: argument 1 has type uint32_t, the spec expects rich_option_uint32
+rich.wrap_of [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: a value of type rich_wrap, got: 0 (uint8_t)'
+others() { grep -E '^[a-z]' "$scratch/err" | grep -Ev '^rich\.(low_bits|opt_or|wrap_of) '; }
 for cc in "${compilers[@]}"; do
-    model_test 0 "$cc" ''
+    model_test 2 "$cc" ''
     for name in $tested; do
         grep -Fxq "$name: 200 inputs passed (seed 1)" "$scratch/out" || fail "the random test of $name ($cc)"
     done
+    [[ $(grep -E '^(rich\.(low_bits|opt_or|wrap_of) |  )' "$scratch/err") == "$typed" ]] || fail "the random tests of other types ($cc)"
     model_test 2 "$cc" -DMOVED
     for name in $tested; do
         grep -Eq "^$name \[refines\]: mismatch \(seed 1, run [0-9]+\)$" "$scratch/err" || fail "the random test of the moved $name ($cc)"
     done
     model_test 2 "$cc" -DLATE
-    test "$(grep -c mismatch "$scratch/err")" == 1
-    grep -Eq '^rich\.sum_to \[refines\]: mismatch' "$scratch/err" || fail "the random test of sum_to ($cc)"
+    test "$(others | grep -c mismatch)" == 1
+    others | grep -Eq '^rich\.sum_to \[refines\]: mismatch' || fail "the random test of sum_to ($cc)"
 done
 
 clone="$scratch/clone"
@@ -185,8 +197,8 @@ cp src/rich.c "$scratch/rich.c"
 sed 's/return MOVE(x \/ 2 + x % 7);/return MOVE(x \/ 2 + x % 7) + (x > 100);/' "$scratch/rich.c" >src/rich.c
 cmp -s src/rich.c "$scratch/rich.c" && fail 'the edit did not change the function'
 model_test 2 clang ''
-test "$(grep -c mismatch "$scratch/err")" == 1
-grep -Eq '^rich\.half \[refines\]: mismatch' "$scratch/err" || fail 'the random test of a function that is wrong after its proof'
+test "$(others | grep -c mismatch)" == 1
+others | grep -Eq '^rich\.half \[refines\]: mismatch' || fail 'the random test of a function that is wrong after its proof'
 rows 1 'rich: stale
 use: stale
 rich.half [refines]: stale' 'after an edit of a function'

@@ -1,0 +1,36 @@
+types.whole [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type int32_t, the spec expects lf_int
+types.nested [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type uint32_t, the spec expects types_option_option_uint32
+types.wrapped [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: a value of type types_meters, got: 0 (int32_t)
+types.unwrapped [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type int32_t, the spec expects types_meters
+types.text [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type int32_t, the spec expects lf_str
+types.words [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: a value of type lf_str, got: 0 (int32_t)
+types.wide [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: 0 (int64_t), got: 0 (int32_t)
+types.two [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the spec takes 2 arguments, not 1
+types.held [holds]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 2 has type int32_t, the spec expects lf_str
+types.asked [requires]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type int32_t, the spec expects lf_str
+types.natural [refines]: the spec failed (seed 1, run 0)
+  input: n=0
+  error: argument 1 has type uint64_t, the spec expects lf_nat
+types.truth [truth]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the predicate returns int32_t, not bool

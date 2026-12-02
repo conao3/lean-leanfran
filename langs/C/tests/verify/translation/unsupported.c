@@ -269,3 +269,11 @@ int32_t character_parameter(char c) { return c; }
 int32_t characters(const char *s) { return s[0]; }
 
 bool is_empty(lf_str s) { return s.len == 0; }
+
+typedef const int32_t *numbers;
+
+numbers pointer_result(int32_t a) { return &counter + a; }
+
+typedef volatile int32_t unstable;
+
+unstable volatile_result(int32_t a) { return a; }
