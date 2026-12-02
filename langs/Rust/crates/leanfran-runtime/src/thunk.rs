@@ -43,6 +43,26 @@ pub unsafe fn lean_thunk_get_core(t: Obj) -> Obj {
     if c.is_null() {
         lean_internal_panic("thunk forced while it is being evaluated");
     }
+    struct Restore(Obj, Obj);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if !self.1.is_null() {
+                unsafe {
+                    if (*to_thunk(self.0)).m_value.is_null() {
+                        (*to_thunk(self.0)).m_closure = self.1;
+                    } else {
+                        lean_dec(self.1);
+                    }
+                }
+            }
+        }
+    }
+    let _restore = if crate::panic::spec_panics_enabled() {
+        lean_inc(c);
+        Restore(t, c)
+    } else {
+        Restore(t, ptr::null_mut())
+    };
     (*to_thunk(t)).m_closure = ptr::null_mut();
     let r = lean_apply_1(c, lean_box(0));
     (*to_thunk(t)).m_value = r;

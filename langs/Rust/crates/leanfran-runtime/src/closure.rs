@@ -128,10 +128,11 @@ pub unsafe fn lean_curry(f: *const (), args: &mut [Obj]) -> Obj {
     }
 }
 
-/// Calls the function of `f` with its fixed arguments (incremented when `inc`) followed by
-/// `extra`. `f` itself is left alone.
+/// Calls the function of `f` with its fixed arguments followed by `extra`.
+/// If `move_fixed`, it frees the closure and transfers the fields; otherwise it copies them.
 #[inline]
-unsafe fn call_fixed(f: Obj, inc: bool, extra: &[Obj]) -> Obj {
+unsafe fn call_fixed(f: Obj, move_fixed: bool, extra: &[Obj]) -> Obj {
+    let fun = lean_closure_fun(f);
     let fixed = lean_closure_num_fixed(f) as usize;
     let total = fixed + extra.len();
     let fx = lean_closure_arg_cptr(f);
@@ -145,13 +146,16 @@ unsafe fn call_fixed(f: Obj, inc: bool, extra: &[Obj]) -> Obj {
     };
     for (i, b) in buf.iter_mut().enumerate().take(fixed) {
         let a = *fx.add(i);
-        if inc {
+        if !move_fixed {
             lean_inc(a);
         }
         *b = a;
     }
     buf[fixed..].copy_from_slice(extra);
-    lean_curry(lean_closure_fun(f), buf)
+    if move_fixed {
+        lean_free_object(f);
+    }
+    lean_curry(fun, buf)
 }
 
 /// A closure with the fixed arguments of `f` followed by `args` (`fix_args` in `apply.cpp`).
@@ -195,20 +199,33 @@ pub unsafe fn lean_apply_slice(f: Obj, args: &[Obj]) -> Obj {
     let fixed = lean_closure_num_fixed(f) as usize;
     if arity == fixed + n {
         if arity <= LEAN_CLOSURE_MAX_ARGS && lean_is_exclusive(f) {
-            let r = call_fixed(f, false, args);
-            lean_free_object(f);
-            return r;
+            return call_fixed(f, true, args);
         }
-        let r = call_fixed(f, true, args);
-        lean_dec_ref(f);
-        r
+        let _closure = OwnedClosure(f);
+        call_fixed(f, false, args)
     } else if arity < fixed + n {
         let k = arity - fixed;
-        let new_f = call_fixed(f, true, &args[..k]);
-        lean_dec_ref(f);
+        let closure = OwnedClosure(f);
+        let mut remaining = crate::panic::PanicFrame::new();
+        for &arg in &args[k..] {
+            remaining.own(arg, 1);
+        }
+        let new_f = call_fixed(f, false, &args[..k]);
+        remaining.own(new_f, 1);
+        crate::panic::check_pending_panic();
+        drop(remaining);
+        drop(closure);
         lean_apply_slice(new_f, &args[k..])
     } else {
         fix_args(f, args)
+    }
+}
+
+struct OwnedClosure(Obj);
+
+impl Drop for OwnedClosure {
+    fn drop(&mut self) {
+        unsafe { lean_dec_ref(self.0) };
     }
 }
 

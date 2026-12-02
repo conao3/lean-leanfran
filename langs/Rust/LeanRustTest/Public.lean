@@ -258,4 +258,23 @@ def applyArray (snap : ArraySnapshot) (w : Option Memory) : ArraySnapshot :=
 
 end Calc
 
+private partial def advance (i step : UInt32) : UInt32 :=
+  if i >= 1 then i else advance (i + step) step
+
+@[noinline] private def stride (x : UInt32) : UInt32 :=
+  if x == 5 then panic! "invalid stride" else 1
+
+@[noinline, nospecialize] private def applyStride (f : UInt32 → UInt32) (x : UInt32) : UInt32 :=
+  f x
+
+def specStride (s : @& String) (x : UInt32) : UInt32 :=
+  advance 0 (stride x) + s.utf8ByteSize.toUInt32
+
+def specClosure (s : @& String) (x : UInt32) : UInt32 :=
+  let n := applyStride (fun y => stride (y + if s.isEmpty then 1 else 0)) x
+  advance 0 n + s.utf8ByteSize.toUInt32
+
+def specReplace (p : String × String) (x : UInt32) : String × String :=
+  (p.1, toString (advance 0 (stride x)))
+
 end LeanRustTest.Public

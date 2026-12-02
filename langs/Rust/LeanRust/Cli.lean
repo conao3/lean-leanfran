@@ -13,7 +13,7 @@ namespace LeanRust.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes; `cargo leanfran`
     checks it, and the build script of leanfran-build puts it into the cache keys. -/
-def generatorVersion : String := "7"
+def generatorVersion : String := "8"
 
 structure Options where
   runtimePath : String

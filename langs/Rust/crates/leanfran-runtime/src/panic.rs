@@ -1,14 +1,104 @@
 //! Panics (`lean_panic_fn`, internal panics) and `dbgTrace`, with the messages of the C runtime.
 
 use crate::closure::lean_apply_1;
-use crate::object::{lean_box, lean_dec, lean_inc, Obj};
+use crate::object::{lean_box, lean_dec, lean_has_rc, lean_inc, lean_is_scalar, Obj};
 use crate::string::lean_string_bytes;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::io::Write;
 
 thread_local! {
     static EXIT_ON_PANIC: Cell<bool> = const { Cell::new(false) };
     static PANIC_MESSAGES: Cell<bool> = const { Cell::new(true) };
+    static SPEC: Cell<bool> = const { Cell::new(false) };
+    static PENDING: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+#[doc(hidden)]
+pub fn with_lean_panics<T>(run: impl FnOnce() -> T) -> T {
+    struct Restore(bool, Option<String>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PENDING.replace(self.1.take());
+            SPEC.set(self.0);
+        }
+    }
+    let _restore = Restore(SPEC.replace(true), PENDING.take());
+    let result = run();
+    check_pending_panic();
+    result
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn spec_panics_enabled() -> bool {
+    SPEC.get()
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn check_pending_panic() {
+    if spec_panics_enabled() {
+        if let Some(message) = PENDING.with_borrow(Clone::clone) {
+            std::panic::resume_unwind(Box::new(message));
+        }
+    }
+}
+
+/// The owned references of one generated frame, including multiple references to the same object.
+#[doc(hidden)]
+pub struct PanicFrame {
+    owned: Option<Vec<Obj>>,
+}
+
+impl PanicFrame {
+    #[inline]
+    pub fn new() -> Self {
+        Self {
+            owned: spec_panics_enabled().then(Vec::new),
+        }
+    }
+
+    /// Registers `count` references that the frame already owns.
+    ///
+    /// # Safety
+    ///
+    /// `obj` must be a live Lean value with at least `count` owned references to transfer.
+    #[inline]
+    pub unsafe fn own(&mut self, obj: Obj, count: usize) {
+        if let Some(ref mut owned) = self.owned {
+            if !lean_is_scalar(obj) && lean_has_rc(obj) {
+                owned.resize(owned.len() + count, obj);
+            }
+        }
+    }
+
+    /// Unregisters a reference as it leaves the frame.
+    #[inline]
+    pub fn transfer(&mut self, obj: Obj) {
+        if let Some(ref mut owned) = self.owned {
+            if let Some(i) = owned.iter().rposition(|&v| v == obj) {
+                owned.swap_remove(i);
+            }
+        }
+    }
+}
+
+impl Default for PanicFrame {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for PanicFrame {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            if let Some(ref mut owned) = self.owned {
+                while let Some(obj) = owned.pop() {
+                    unsafe { lean_dec(obj) };
+                }
+            }
+        }
+    }
 }
 
 fn eprint_line(bytes: &[u8]) {
@@ -41,6 +131,21 @@ pub unsafe fn lean_set_panic_messages(flag: bool) {
 }
 
 fn panic_impl(msg: &[u8]) {
+    if spec_panics_enabled() {
+        PENDING.with_borrow_mut(|pending| {
+            pending.get_or_insert_with(|| {
+                let msg = String::from_utf8_lossy(msg);
+                match msg
+                    .strip_prefix("PANIC at ")
+                    .and_then(|m| m.split_once(": "))
+                {
+                    Some((_, text)) => text.to_owned(),
+                    None => msg.into_owned(),
+                }
+            });
+        });
+        return;
+    }
     if PANIC_MESSAGES.get() {
         eprint_line(msg);
     }
@@ -98,6 +203,9 @@ pub fn lean_internal_panic_overflow() -> ! {
 
 /// `sorry` at run time.
 pub unsafe fn lean_sorry(_dummy: u8) -> Obj {
+    if spec_panics_enabled() {
+        std::panic::resume_unwind(Box::new("executed 'sorry'".to_owned()));
+    }
     lean_internal_panic("executed 'sorry'")
 }
 

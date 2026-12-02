@@ -156,8 +156,13 @@ pub unsafe fn lean_array_get_borrowed(def_val: Obj, a: Obj, i: Obj) -> Obj {
             return lean_array_get_core(a, idx);
         }
     }
-    lean_inc(def_val);
-    lean_array_get_panic(def_val)
+    if crate::panic::spec_panics_enabled() {
+        crate::panic::lean_panic("Error: index out of bounds", false);
+        def_val
+    } else {
+        lean_inc(def_val);
+        lean_array_get_panic(def_val)
+    }
 }
 
 /// A copy of the array `a` (consumed), with a larger capacity when `expand`.

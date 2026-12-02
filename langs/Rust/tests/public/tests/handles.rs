@@ -58,6 +58,57 @@ fn values_round_trip() {
 }
 
 #[test]
+fn spec_panics_stop_at_the_failed_call_and_reclaim_references() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+    let (done, result) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        check_spec_panic_cleanup();
+        done.send(()).unwrap();
+    });
+    result.recv_timeout(Duration::from_secs(5)).unwrap();
+    worker.join().unwrap();
+}
+
+fn check_spec_panic_cleanup() {
+    use leanfran::{check::spec, runtime::lean_ctor_get};
+
+    let s = Lean::<String>::new("argument".to_owned());
+    let input = Lean::<(String, String)>::new(("keep".to_owned(), "replace".to_owned()));
+    let field = unsafe { lean_ctor_get(input.as_obj(), 0) };
+    let s_rc = unsafe { (*s.as_obj()).m_rc };
+    let input_rc = unsafe { (*input.as_obj()).m_rc };
+    let field_rc = unsafe { (*field).m_rc };
+    assert_eq!(p::spec_stride("argument", 7), 9);
+    for _ in 0..3 {
+        let failure = spec("refines", || Ok(h::spec_stride(s.clone(), 5))).unwrap_err();
+        assert!(format!("{failure:?}").contains("panic: invalid stride"));
+        let failure = spec("refines", || Ok(h::spec_closure(s.clone(), 5))).unwrap_err();
+        assert!(format!("{failure:?}").contains("panic: invalid stride"));
+        let failure = spec("refines", || Ok(h::spec_replace(input.clone(), 5))).unwrap_err();
+        assert!(format!("{failure:?}").contains("panic: invalid stride"));
+        assert_eq!(unsafe { (*s.as_obj()).m_rc }, s_rc);
+        assert_eq!(unsafe { (*input.as_obj()).m_rc }, input_rc);
+        assert_eq!(unsafe { (*field).m_rc }, field_rc);
+    }
+    assert_eq!(
+        spec("refines", || Ok(h::spec_stride(s, 7))).unwrap().get(),
+        9
+    );
+
+    let unique = Lean::<(String, String)>::new(("keep".to_owned(), "replace".to_owned()));
+    let child = unsafe {
+        let child = lean_ctor_get(unique.as_obj(), 0);
+        leanfran::runtime::lean_inc(child);
+        Lean::<String>::from_owned(child)
+    };
+    let failure = spec("refines", || Ok(h::spec_replace(unique, 5))).unwrap_err();
+    assert!(format!("{failure:?}").contains("panic: invalid stride"));
+    assert_eq!(child.get(), "keep");
+    assert_eq!(unsafe { (*child.as_obj()).m_rc }, 1);
+}
+
+#[test]
 fn handle_functions_agree_with_the_value_functions() {
     let mut values = p::calc_init();
     let mut handle = h::calc_init();

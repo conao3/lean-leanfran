@@ -662,19 +662,32 @@ partial def instExpr (decls : Std.HashMap Name Decl) : InstCode → String
       let vals := args.map fun a => match a with
         | none => "rt::lean_box(0)"
         | some code => instExpr decls code
-      let binds := String.join (vals.toList.zipIdx.map fun (v, i) => s!"let i{i} = {v}; ")
+      let binds := String.join (vals.toList.zipIdx.map fun (v, i) =>
+        s!"let i{i} = {v}; " ++ if isObjType d.params[i]!.ty then s!"__inst.own(i{i}, 1); " else "")
       let call := s!"{fnName c}({", ".intercalate ((List.range vals.size).map (s!"i{·}")) })"
+      let transfers := String.join ((d.params.toList.zipIdx).filterMap fun (p, i) =>
+        if !p.borrow && isObjType p.ty then some s!"__inst.transfer(i{i}); " else none)
       let decs := String.join ((d.params.toList.zipIdx).filterMap fun (p, i) =>
-        if p.borrow && !p.ty.isScalar then some s!" rt::lean_dec(i{i});" else none)
-      "{ " ++ binds ++ s!"let r = {call};" ++ decs ++ " r }"
+        if p.borrow && isObjType p.ty then some s!" __inst.transfer(i{i}); rt::lean_dec(i{i});" else none)
+      "{ let mut __inst = rt::PanicFrame::new(); " ++ binds ++ transfers ++ s!"let r = {call};" ++ decs ++ " r }"
+
+def trackArg (i : Nat) : String :=
+  s!"__frame.own(__a{i}, 1);"
+
+def transferArg (i : Nat) : String :=
+  s!"__frame.transfer(__a{i});"
+
+def releaseArg (i : Nat) : String :=
+  transferArg i ++ s!" rt::lean_dec(__a{i});"
 
 def emitPublic (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name Decl) (facade : String)
     (f : PublicFn) : Except String String := do
   let some d := decls[f.target]? | throw s!"function was not collected: {f.target}"
   let ps := d.params
   let mut sigParams := #[]
-  let mut stmts := #[]
+  let mut stmts := #["let mut __frame = rt::PanicFrame::new();"]
   let mut args := #[]
+  let mut transfers := #[]
   let mut decs := #[]
   for h : i in [0:f.sig.params.size] do
     let p := ps[i]!
@@ -684,7 +697,9 @@ def emitPublic (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
     | .inst code =>
       stmts := stmts.push s!"let __a{i}: Obj = {instExpr decls code};"
       args := args.push s!"__a{i}"
-      if p.borrow then decs := decs.push s!"rt::lean_dec(__a{i});"
+      stmts := stmts.push (trackArg i)
+      if p.borrow then decs := decs.push (releaseArg i)
+      else transfers := transfers.push (transferArg i)
     | .value nm desc =>
       if desc == .prim "String" then
         sigParams := sigParams.push s!"{nm}: impl AsRef<str>"
@@ -693,7 +708,10 @@ def emitPublic (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
         sigParams := sigParams.push s!"{nm}: {desc.rustType}"
         stmts := stmts.push s!"let __a{i}: {rsType p.ty} = {toIR types desc p.ty nm};"
       args := args.push s!"__a{i}"
-      if p.borrow && !p.ty.isScalar then decs := decs.push s!"rt::lean_dec(__a{i});"
+      unless p.ty.isScalar do
+        stmts := stmts.push (trackArg i)
+        if p.borrow then decs := decs.push (releaseArg i)
+        else transfers := transfers.push (transferArg i)
   let resTy := f.sig.result.rustType
   let retTy := if f.sig.io then s!"std::io::Result<{resTy}>" else resTy
   let call := if isConst d then s!"{fnName f.target}()" else s!"{fnName f.target}({", ".intercalate args.toList})"
@@ -707,14 +725,14 @@ def emitPublic (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
       let res := if f.sig.io then
           s!"if rt::lean_io_result_is_ok(__r) \{ Ok({value}) } else \{ let __e = rt::lean_io_result_get_error(__r); Err(rt::io_error_to_std(__e, {errorCall})) }"
         else value
-      s!"let __r: Obj = {call};\n        {String.join (decs.toList.map (· ++ " "))}let __v = {res};\n        rt::lean_dec(__r);\n        __v"
+      s!"let __r: Obj = {call};\n        __frame.own(__r, 1);\n        {String.join (decs.toList.map (· ++ " "))}let __v = {res};\n        __frame.transfer(__r);\n        rt::lean_dec(__r);\n        __v"
     else if d.resultType.isScalar then
       s!"let __r: {rsType d.resultType} = {call};\n        {String.join (decs.toList.map (· ++ " "))}{fromIR types f.sig.result d.resultType "__r"}"
     else if isConst d then
       s!"let __r: Obj = {call};\n        {fromObj f.sig.result "__r"}"
     else
-      s!"let __r: Obj = {call};\n        {String.join (decs.toList.map (· ++ " "))}let __v = {fromObj f.sig.result "__r"};\n        rt::lean_dec(__r);\n        __v"
-  let stmtStr := String.join (stmts.toList.map (s!"        " ++ · ++ "\n"))
+      s!"let __r: Obj = {call};\n        __frame.own(__r, 1);\n        {String.join (decs.toList.map (· ++ " "))}let __v = {fromObj f.sig.result "__r"};\n        __frame.transfer(__r);\n        rt::lean_dec(__r);\n        __v"
+  let stmtStr := String.join ((stmts ++ transfers).toList.map (s!"        " ++ · ++ "\n"))
   return s!"#[doc = {quoteString f.doc}]\n#[{facade}::exported({quoteString (toString f.lean)})]\npub fn {f.rust}({", ".intercalate sigParams.toList}) -> {retTy} \{\n    unsafe \{\n{stmtStr}        {body}\n    }\n}\n"
 
 /-! ## Functions on handles -/
@@ -761,8 +779,9 @@ def emitHandle (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
   let some resTy := f.sig.result.leanType? | return none
   let ps := d.params
   let mut sigParams := #[]
-  let mut stmts := #[]
+  let mut stmts := #["let mut __frame = rt::PanicFrame::new();"]
   let mut args := #[]
+  let mut transfers := #[]
   let mut decs := #[]
   for h : i in [0:f.sig.params.size] do
     let p := ps[i]!
@@ -772,7 +791,9 @@ def emitHandle (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
     | .inst code =>
       stmts := stmts.push s!"let __a{i}: Obj = {instExpr decls code};"
       args := args.push s!"__a{i}"
-      if p.borrow then decs := decs.push s!"rt::lean_dec(__a{i});"
+      stmts := stmts.push (trackArg i)
+      if p.borrow then decs := decs.push (releaseArg i)
+      else transfers := transfers.push (transferArg i)
     | .value nm desc =>
       let some ty := desc.leanType? | return none
       sigParams := sigParams.push s!"{nm}: impl rt::IntoLean<{ty}>"
@@ -781,7 +802,9 @@ def emitHandle (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
         stmts := stmts.push s!"let __a{i}: {rsType p.ty} = \{ let o = {obj}; let v = {unboxExpr p.ty "o"}; rt::lean_dec(o); v };"
       else
         stmts := stmts.push s!"let __a{i}: Obj = {obj};"
-        if p.borrow then decs := decs.push s!"rt::lean_dec(__a{i});"
+        stmts := stmts.push (trackArg i)
+        if p.borrow then decs := decs.push (releaseArg i)
+        else transfers := transfers.push (transferArg i)
       args := args.push s!"__a{i}"
   let call := if isConst d then s!"{fnName f.target}()" else s!"{fnName f.target}({", ".intercalate args.toList})"
   let decStr := String.join (decs.toList.map (· ++ " "))
@@ -793,7 +816,7 @@ def emitHandle (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
       s!"let __r: Obj = {call};\n            rt::lean_inc(__r);\n            rt::{handle}::from_owned(__r)"
     else
       s!"let __r: Obj = {call};\n            {decStr}rt::{handle}::from_owned(__r)"
-  let stmtStr := String.join (stmts.toList.map (s!"            " ++ · ++ "\n"))
+  let stmtStr := String.join ((stmts ++ transfers).toList.map (s!"            " ++ · ++ "\n"))
   let doc := s!"`{f.rust}` on handles. {f.doc}"
   return some s!"    #[doc = {quoteString doc}]\n    pub fn {f.rust}({", ".intercalate sigParams.toList}) -> rt::{handle}<{resTy}> \{\n        unsafe \{\n{stmtStr}            {body}\n        }\n    }\n"
 
@@ -858,7 +881,8 @@ def emitRustExtern (types : Std.HashMap String TypeDef) (name : Name) (ps : Arra
       let m := c.modes[args.size]?.getD "_"
       let mutKw := if m == "&mut" then "mut " else ""
       stmts := stmts.push s!"let {mutKw}{nm}: {d.rustType} = {fromIR types d p.ty (varName p.x)};"
-      if !p.borrow && !p.ty.isScalar then stmts := stmts.push s!"rt::lean_dec({varName p.x});"
+      if !p.borrow && !p.ty.isScalar then
+        stmts := stmts.push s!"__frame.transfer({varName p.x}); rt::lean_dec({varName p.x});"
       args := args.push nm
     | .erased => pure ()
     | _ => throw s!"{name}: the Rust extern takes an argument that is not a value"
@@ -873,7 +897,7 @@ def emitRustExtern (types : Std.HashMap String TypeDef) (name : Name) (ps : Arra
   let allow := "#[allow(dead_code, non_snake_case, unused_mut, clippy::all)]\n"
   if ps.isEmpty then
     return s!"{allow}unsafe fn {fnName name}_init() -> {rsType ty} \{\n    {body}\n}\n{constantFn name ty}"
-  return s!"{allow}pub(crate) unsafe fn {fnName name}({paramList ps}) -> {rsType ty} \{\n{stmtStr}    {body}\n}\n"
+  return s!"{allow}pub(crate) unsafe fn {fnName name}({paramList ps}) -> {rsType ty} \{\nlet mut __frame = rt::PanicFrame::new();\n{ownedParams ps}{stmtStr}    {body}\n}\n"
 
 /-- The specs whose calls the module of the crate `modelNs` replaces, with the externs that replace
     them: those of the functions of the crate whose arguments and result cross to Rust and back. -/
@@ -921,9 +945,11 @@ def helperCall (d : Decl) (vals : List String) : String := Id.run do
     binds := binds ++ s!"let __h{k} = {rest.headD "rt::lean_box(0)"}; "
     rest := rest.tail
     args := args.push s!"__h{k}"
-    if p.borrow && !p.ty.isScalar then decs := decs ++ s!" rt::lean_dec(__h{k});"
+    if p.borrow && !p.ty.isScalar then
+      binds := binds ++ s!"__helper.own(__h{k}, 1); "
+      decs := decs ++ s!" __helper.transfer(__h{k}); rt::lean_dec(__h{k});"
     k := k + 1
-  return "{ " ++ binds ++ s!"let __r = {fnName d.name}({", ".intercalate args.toList});" ++ decs ++ " __r }"
+  return "{ let mut __helper = rt::PanicFrame::new(); " ++ binds ++ s!"let __r = {fnName d.name}({", ".intercalate args.toList});" ++ decs ++ " __r }"
 
 def resultOk : Name := `Aeneas.Std.Result.ok
 def resultMatch : Name := `Aeneas.Std.Result.match
