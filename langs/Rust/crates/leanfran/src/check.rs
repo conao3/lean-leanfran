@@ -664,7 +664,7 @@ mod tests {
             1,
             Inputs::<A>::new().strategy(),
             |a| format!("{a:?}"),
-            |_| true,
+            |_| Ok(true),
             |a, _| a,
             |a| {
                 let (expected, got) = (spec(&a), rust(&a));
