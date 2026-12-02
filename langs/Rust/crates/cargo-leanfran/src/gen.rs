@@ -352,7 +352,9 @@ pub fn reachable<'a>(decls: &'a [AeneasDecl], root: &str) -> Vec<&'a AeneasDecl>
         let d = by_name[n];
         out.push(d);
         for id in identifiers(&d.body) {
-            let mut cand = id.as_str();
+            let full = id.strip_prefix("_root_.");
+            let full = full.and_then(|id| id.split_once('.'));
+            let mut cand = full.map_or(id.as_str(), |(_, name)| name);
             loop {
                 if let Some((k, _)) = by_name.get_key_value(cand) {
                     stack.push(k);
@@ -464,8 +466,8 @@ fn replaced(name: &str, before: &str) -> Option<String> {
         .then(|| format!("(LeanRust.IScalarStep {name})"))
 }
 
-/// The output of Aeneas with the definitions of [`AENEAS_STD`].
-pub fn with_aeneas_std(text: &str) -> String {
+/// `text` with the names for which `f` returns another one, from the name and the one before it.
+fn map_names(text: &str, f: impl Fn(&str, &str) -> Option<String>) -> String {
     let mut out = String::new();
     let mut before = String::new();
     let mut name = String::new();
@@ -473,7 +475,7 @@ pub fn with_aeneas_std(text: &str) -> String {
         if name.is_empty() {
             return;
         }
-        match replaced(name, &before) {
+        match f(name, &before) {
             Some(with) => out.push_str(&with),
             None => out.push_str(name),
         }
@@ -488,8 +490,13 @@ pub fn with_aeneas_std(text: &str) -> String {
         }
     }
     end(&mut name, &mut out);
+    out
+}
+
+/// The output of Aeneas with the definitions of [`AENEAS_STD`].
+pub fn with_aeneas_std(text: &str) -> String {
     let import = "public import Aeneas\n";
-    out.replacen(
+    map_names(text, replaced).replacen(
         import,
         &format!("{import}public import {AENEAS_STD_MODULE}\n"),
         1,
@@ -575,6 +582,64 @@ const LIBRARY: &[&str] = &[
     "true",
     "vis",
 ];
+
+/// The names of functions of Aeneas's output that a function of a crate may have, with their full names.
+const FULL: &[(&str, &str)] = &[
+    ("fail", "Aeneas.Std.Result.fail"),
+    ("lift", "Aeneas.Std.lift"),
+    ("massert", "Aeneas.Std.massert"),
+    ("none", "Option.none"),
+    ("ok", "Aeneas.Std.Result.ok"),
+    ("panic", "Aeneas.Std.Error.panic"),
+    ("some", "Option.some"),
+    ("toStr", "Aeneas.Std.toStr"),
+];
+
+/// The last part of the name of a function that is also one of Aeneas's output.
+pub fn name_of_aeneas(lean: &str) -> Option<&str> {
+    let last = lean.rsplit('.').next()?;
+    FULL.iter().any(|(n, _)| *n == last).then_some(last)
+}
+
+/// The namespaces, without that of the crate, in which Lean looks up the names in a declaration.
+fn namespaces(lean: &str) -> Vec<&str> {
+    lean.match_indices('.').map(|(i, _)| &lean[..i]).collect()
+}
+
+/// The output of Aeneas with the full names of what Lean would take for a declaration of a namespace
+/// inside the crate: Aeneas writes the names of the crate from its root.
+pub fn with_full_names(text: &str, named: &[AeneasDecl], crate_ident: &str) -> String {
+    let known: BTreeSet<&str> = named.iter().map(|d| d.lean.as_str()).collect();
+    let mut out = String::new();
+    for (i, chunk) in text.split("/--").enumerate() {
+        if i == 0 {
+            out.push_str(chunk);
+            continue;
+        }
+        out.push_str("/--");
+        let Some((doc, body)) = chunk.split_once("-/") else {
+            out.push_str(chunk);
+            continue;
+        };
+        out.push_str(doc);
+        out.push_str("-/");
+        let lean = decl_name(body).unwrap_or_default();
+        let spaces = namespaces(&lean);
+        out.push_str(&map_names(body, |name, _| {
+            let inner = |s: &&str| known.contains(format!("{s}.{name}").as_str());
+            if name == lean || !spaces.iter().any(|s| inner(&s)) {
+                return None;
+            }
+            if let Some((_, full)) = FULL.iter().find(|(n, _)| *n == name) {
+                return Some(format!("_root_.{full}"));
+            }
+            known
+                .contains(name)
+                .then(|| format!("_root_.{crate_ident}.{name}"))
+        }));
+    }
+    out
+}
 
 /// The declaration that Lean takes a name in `d` for, when it is not the one that Aeneas means: Lean
 /// looks a name up in the namespaces of the declaration first.
@@ -1474,6 +1539,20 @@ mod tests {
             found,
             [None, None, some("m.limit"), None, None, some("n.ok"), None]
         );
+        let text: Vec<String> = decls
+            .iter()
+            .map(|d| format!("/-- [c::{}] -/\n{}\n", d.lean, d.body))
+            .collect();
+        let full = with_full_names(&text.concat(), &decls, "c");
+        let decls = parse_aeneas(&full);
+        assert_eq!(decls[2].body.trim(), "def m.f : R := _root_.c.limit");
+        assert_eq!(
+            decls[5].body.trim(),
+            "def n.f : R := _root_.Aeneas.Std.Result.ok 1"
+        );
+        assert!(decls.iter().all(|d| captured(&decls, d).is_none()));
+        let reached: Vec<_> = reachable(&decls, "m.f").iter().map(|d| &d.lean).collect();
+        assert_eq!(reached, ["m.f", "limit"]);
     }
 
     const MAX_OF: &str = "def max_of

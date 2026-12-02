@@ -461,5 +461,11 @@ leanfran::lean! {
     def shapes_units (x : Units) : Result (Bool × Std.U64 × Units) := leanfran_ops_test.shapes.units x
 
     def shapes_pair (x : Pair Std.I8) : Result (Pair Std.I8) := leanfran_ops_test.shapes.pair x
+
+    def names_id (x : Std.U8) : Result Std.U8 := leanfran_ops_test.names.id x
+
+    def names_wrapped (x : Std.U8) : Result Std.U8 := leanfran_ops_test.names.wrapped x
+
+    def names_asserted (x : Std.U8) : Result (Option Std.U8) := leanfran_ops_test.names.asserted x
     "#
 }

@@ -477,19 +477,26 @@ impl Translator<'_> {
                 Error::content("aeneas failed").with_output(text),
             ));
         }
-        if let Some(text) = files.get_mut("Funs") {
-            *text = gen::with_aeneas_std(text);
+        let parse = |text: Option<&String>| gen::parse_aeneas(text.map_or("", String::as_str));
+        let externals = parse(files.get("FunsExternal_Template"));
+        let of_crate = |decls: Vec<AeneasDecl>| {
+            let path = format!("{ident}::");
+            decls
+                .into_iter()
+                .filter(move |d| d.rust.as_deref().is_some_and(|r| r.contains(&path)))
+        };
+        let mut named: Vec<AeneasDecl> = of_crate(externals.clone()).collect();
+        for name in ["Funs", "Types"] {
+            named.extend(of_crate(parse(files.get(name))));
         }
-        let parse = |name: &str| gen::parse_aeneas(files.get(name).map_or("", String::as_str));
-        let mut decls = parse("Funs");
-        decls.extend(parse("Types"));
-        let externals = parse("FunsExternal_Template");
-        let of_crate = externals.iter().chain(&decls).filter(|d| {
-            let path = d.rust.as_deref().unwrap_or_default();
-            path.contains(&format!("{ident}::"))
-        });
+        if let Some(text) = files.get_mut("Funs") {
+            let full = gen::with_full_names(text, &named, ident);
+            *text = gen::with_aeneas_std(&full);
+        }
+        let mut decls = parse(files.get("Funs"));
+        decls.extend(parse(files.get("Types")));
         let out = Aeneas {
-            named: of_crate.cloned().collect(),
+            named,
             decls,
             llbc,
             conditions: Conditions::read(self.c)?,
@@ -624,6 +631,24 @@ impl Translator<'_> {
             )));
         }
         let reached = gen::reachable(&out.decls, &decl.lean);
+        for d in &reached {
+            let modelled = |m: &ModelFn| self.is(d, m);
+            let name = gen::name_of_aeneas(&d.lean);
+            if let Some(m) = self.c.items.models.iter().find(|m| modelled(m)) {
+                match name {
+                    Some(name) if m.rust == f.rust => {
+                        return Err(f.error(format!(
+                            "the function has the name of {name} of Aeneas: rename it"
+                        )));
+                    }
+                    Some(_) => {
+                        let id = self.c.id(&m.rust);
+                        return Err(f.error(format!("calls {id}, which is unextracted")));
+                    }
+                    None => {}
+                }
+            }
+        }
         let Some((d, reason)) = self.unfaithful(&reached, out) else {
             return Ok(());
         };

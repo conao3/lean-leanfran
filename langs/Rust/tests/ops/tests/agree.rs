@@ -1419,3 +1419,22 @@ fn shapes_() {
         |(x,)| models::shapes_pair(x),
     );
 }
+
+#[test]
+fn names_() {
+    agree(
+        "names::id",
+        |(x,): (u8,)| names::id(x),
+        |(x,)| models::names_id(x),
+    );
+    agree(
+        "names::wrapped",
+        |(x,): (u8,)| names::wrapped(x),
+        |(x,)| models::names_wrapped(x),
+    );
+    agree(
+        "names::asserted",
+        |(x,): (u8,)| names::asserted(x),
+        |(x,)| models::names_asserted(x),
+    );
+}

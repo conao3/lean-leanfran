@@ -19,6 +19,7 @@
 pub mod flow;
 pub mod int;
 pub mod loops;
+pub mod names;
 pub mod num;
 pub mod opt;
 pub mod seq;
@@ -26,3 +27,7 @@ pub mod shapes;
 pub mod spec;
 pub mod types;
 pub mod user;
+
+pub fn limit() -> u8 {
+    3
+}
