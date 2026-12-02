@@ -4,7 +4,7 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
+        "compiler": "8/4.35.0",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "61b993b72dbdd7a91227062690bd400c72369a4c5c8eae22a9efe59f4b2bc728"
@@ -13,7 +13,7 @@
         {
           "name": "step_14_loops::spec::sums",
           "source": "src/lib.rs",
-          "hash": "2d448e113752ce7698a594292f5b6d8d68ebf8befac757651af8865244e8a8d2"
+          "hash": "d246850204e8d73c2d5c2a3c8eb074fc955df1c808cc9d7d71d8d08ffeb16aee"
         }
       ],
       "theorems": [],

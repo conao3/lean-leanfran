@@ -4,7 +4,7 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
+        "compiler": "8/4.35.0",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "be0296737e4883acb1d60c67bbd28577c0d3f83eb339b1104571b0cff5ccc3c6"
@@ -13,7 +13,7 @@
         {
           "name": "step_15_structs_enums::spec::counter",
           "source": "src/lib.rs",
-          "hash": "13f2ab0c3d41449f48353e8cafa352319a1f4790269c1b38bf029d5f7eeab9ab"
+          "hash": "dfbff1fd59021dece3324e9c6977557434574623c662953803edc4441df79b0c"
         }
       ],
       "theorems": [],

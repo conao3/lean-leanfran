@@ -4,7 +4,7 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
+        "compiler": "8/4.35.0",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "5d6de9dbce5c9dd62a22f8c026096f5723b6733776874d2cafa99c4fee0fdc7d"
@@ -13,7 +13,7 @@
         {
           "name": "step_11_prop_specs::spec::double",
           "source": "src/lib.rs",
-          "hash": "e2f6a1ef474b2bcc6b485b13f4fbf624e5f74429a29390db3170236945d26185"
+          "hash": "18b537b8ef1df2d925773c96a24457b40f925fd7c044d70d8d2f53087f021699"
         }
       ],
       "theorems": [],

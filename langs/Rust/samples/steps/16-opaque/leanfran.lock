@@ -4,7 +4,7 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
+        "compiler": "8/4.35.0",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
         "proofs": "892c2b1355956df757fb47904ccaab15f37e8036ea7febe9f819ed5217340105"
@@ -13,12 +13,12 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "e2be498e30af80a06f22d9d227d874a14309f39ef59dd4735eabea10bf8ac6f9"
+          "hash": "588f9db6c9e1085f7a048e1d66886e5a4bd0115284a3b55ef7df8cd6c9cea35f"
         },
         {
           "name": "step_16_opaque::spec::bar",
           "source": "src/lib.rs",
-          "hash": "fd14c556fa47f8b28f7ddb8c9ee83c7e353d96b5d6ecc6f47950a3101fcee363"
+          "hash": "8c75ce1dcf8bd8b7c8ac92eb00e98fc454370bc676a7b03aec5a3766fc02435c"
         }
       ],
       "theorems": [],
