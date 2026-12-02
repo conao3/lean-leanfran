@@ -3,24 +3,39 @@
 use crate::closure::lean_apply_1;
 use crate::object::{lean_box, lean_dec, lean_inc, Obj};
 use crate::string::lean_string_bytes;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::io::Write;
 
 thread_local! {
     static EXIT_ON_PANIC: Cell<bool> = const { Cell::new(false) };
     static PANIC_MESSAGES: Cell<bool> = const { Cell::new(true) };
-    static RAISE_PANICS: Cell<bool> = const { Cell::new(false) };
+    static SPEC_PANIC: RefCell<Option<Option<String>>> = const { RefCell::new(None) };
 }
 
 pub fn with_lean_panics<T>(run: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
+    struct Restore(Option<Option<String>>);
     impl Drop for Restore {
         fn drop(&mut self) {
-            RAISE_PANICS.set(self.0);
+            SPEC_PANIC.replace(self.0.take());
         }
     }
-    let _restore = Restore(RAISE_PANICS.replace(true));
-    run()
+    let _restore = Restore(SPEC_PANIC.replace(Some(None)));
+    let result = run();
+    if let Some(Some(message)) = SPEC_PANIC.take() {
+        std::panic::resume_unwind(Box::new(message));
+    }
+    result
+}
+
+fn record_panic(message: &[u8]) -> bool {
+    SPEC_PANIC.with_borrow_mut(|scope| {
+        if let Some(panic) = scope {
+            panic.get_or_insert_with(|| panic_text(message));
+            true
+        } else {
+            false
+        }
+    })
 }
 
 fn panic_text(message: &[u8]) -> String {
@@ -75,21 +90,17 @@ fn panic_impl(msg: &[u8]) {
 
 /// `lean_panic`: prints `msg` to stderr (and exits if `setExitOnPanic` was set).
 pub unsafe fn lean_panic(msg: &str, _force_stderr: bool) {
-    if RAISE_PANICS.get() {
-        std::panic::resume_unwind(Box::new(panic_text(msg.as_bytes())));
+    if !record_panic(msg.as_bytes()) {
+        panic_impl(msg.as_bytes());
     }
-    panic_impl(msg.as_bytes());
 }
 
 /// `panicCore`: prints the message `msg` (owned) and returns `default_val` (owned).
 pub unsafe fn lean_panic_fn(default_val: Obj, msg: Obj) -> Obj {
-    if RAISE_PANICS.get() {
-        let text = panic_text(lean_string_bytes(msg));
-        lean_dec(msg);
-        lean_dec(default_val);
-        std::panic::resume_unwind(Box::new(text));
+    // Return the default so generated Lean code can release its references before reporting the panic.
+    if !record_panic(lean_string_bytes(msg)) {
+        panic_impl(lean_string_bytes(msg));
     }
-    panic_impl(lean_string_bytes(msg));
     lean_dec(msg);
     default_val
 }
@@ -103,7 +114,7 @@ pub unsafe fn lean_panic_fn_borrowed(default_val: Obj, msg: Obj) -> Obj {
 /// Prints `INTERNAL PANIC: msg` and exits with code 1.
 #[cold]
 pub fn lean_internal_panic(msg: &str) -> ! {
-    if RAISE_PANICS.get() {
+    if SPEC_PANIC.with_borrow(Option::is_some) {
         std::panic::resume_unwind(Box::new(msg.to_owned()));
     }
     eprint_line(format!("INTERNAL PANIC: {msg}").as_bytes());
@@ -166,4 +177,34 @@ pub unsafe fn lean_dbg_trace_if_shared(s: Obj, a: Obj) -> Obj {
 /// `dbgStackTrace`: no stack traces are available; applies `fn` (owned) to `()`.
 pub unsafe fn lean_dbg_stack_trace(f: Obj) -> Obj {
     lean_apply_1(f, lean_box(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::marshal::ToLean;
+
+    #[test]
+    fn spec_panic_reports_the_first_message_after_lean_cleanup() {
+        let mut cleaned_up = false;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            with_lean_panics(|| unsafe {
+                let arg = "argument".to_lean();
+                let default = lean_box(3);
+                assert_eq!(
+                    lean_panic_fn(default, "PANIC at f M:1:2: first".to_lean()),
+                    default
+                );
+                assert_eq!(lean_panic_fn(default, "second".to_lean()), default);
+                lean_dec(arg);
+                cleaned_up = true;
+            });
+        }));
+        assert_eq!(
+            result.unwrap_err().downcast_ref::<String>().unwrap(),
+            "first"
+        );
+        assert!(cleaned_up);
+        assert_eq!(with_lean_panics(|| 4), 4);
+    }
 }
