@@ -1,8 +1,8 @@
 # verified-clojure
 
-Clojure functions proved correct in Lean. The functions are written with
-`leanfran.typed/defn`, which keeps a Lean signature on an ordinary Clojure
-function. Its verification marks name the Lean functions that specify it, and
+Clojure functions proved correct in Lean. `leanfran.typed/defn` defines a
+function with a Lean signature, and `leanfran.typed/verify` adds a signature to
+an ordinary `defn`. Verification marks name the Lean functions that specify it, and
 `leanfran --lang clojure check` judges the proofs in `lean/Proofs/`:
 
 ```
@@ -38,8 +38,12 @@ recursive sum `0 + 1 + ... + n`, and `sum-to-fast` in Clojure as
       (cons y (insert-sorted x (rest xs))))
     (list x)))
 
-(lt/defn sort-ints {:ensures {ascending ascending}} [xs (Array Int)] (List Int)
+(defn sort-ints [xs]
   (reduce (fn [acc x] (insert-sorted x acc)) () xs))
+
+(lt/verify sort-ints
+  {:sig [[(Array Int)] (List Int)]
+   :ensures {ascending ascending}})
 ```
 
 `(clojure sort-ints)` in the `deflean` block `proofs` gives the block the Lean
@@ -65,3 +69,19 @@ make run
 `verified.main` also runs `leanfran.typed/check`, which compares each function
 with its specifications on generated inputs, and
 `leanfran.typed/check-translation`, which compares it with its Lean model.
+
+From a REPL in this sample, require `leanfran.repl` as `lr` and
+`verified.sort` as `sort`, then run
+`(lr/check! #'sort/sort-ints {:require-proved? true})` to check the saved
+source. If the body returns `(list 1 0)`, `lr/status` reports `:stale` and
+the next proof check fails. After explicitly loading the edited source,
+`(lt/check #'sort/sort-ints)` finds `[]` as a counterexample.
+
+Wall-clock time for `check!` with `:require-proved? true`, on Ubuntu 22.04
+(8 vCPUs, cached dependencies):
+
+| Saved source and workspace | Time | Result |
+| --- | ---: | --- |
+| First check, no workspace | 25.19 s | `proved` |
+| No source change | 14.83 s | `proved` |
+| Only `sort-ints` changed to return `(list 1 0)` | 7.31 s | CLI failed; no obligations returned |

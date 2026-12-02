@@ -6,7 +6,8 @@
     [clojure.string :as str]
     [leanfran.core :as core]
     [leanfran.models :as models]
-    [leanfran.scan :as scan])
+    [leanfran.scan :as scan]
+    [leanfran.typed :as typed])
   (:import
     (clojure.lang
       DynamicClassLoader)))
@@ -29,6 +30,8 @@
 (defn- load-failure
   "The error of the project for the failure `e` to load the namespace `ns`."
   [files ns e]
+  (when-let [position (some #(when (::scan/position (ex-data %)) %) (causes e))]
+    (throw position))
   (let [{:clojure.error/keys [source line column]} (some #(when (:clojure.error/line (ex-data %)) (ex-data %))
                                                          (reverse (causes e)))
         file (some #(when (and source (str/ends-with? (str "/" (:file %)) (str "/" source))) (:file %)) files)
@@ -58,7 +61,7 @@
   of `[embed.clojure]`, given the output of `scan`. The directories of `paths`
   are added to the classpath."
   [root config {functions "functions"}]
-  (let [{:keys [files definitions] :as project} (scan/project root config)
+  (let [{:keys [files definitions verifications] :as project} (scan/project root config)
         blocks (scan/late-blocks project)
         loader (DynamicClassLoader. (.getContextClassLoader (Thread/currentThread)))
         late (set (map :name blocks))
@@ -72,6 +75,13 @@
     (binding [core/*translating* state
               *ns* (create-ns 'user)]
       (load! files (filter some? namespaces)))
+    (doseq [{id "id"} functions
+            :let [sym (symbol id)
+                  {:keys [file form]} (verifications sym)
+                  v (when file (find-var sym))]
+            :when (and v (:lean/sig (meta v)) (not (typed/verified-root? v)))]
+      (let [{:keys [line column]} (meta form)]
+        (scan/fail file line column (str "leanfran.typed/verify: the root of " id " is replaced"))))
     (models/translation functions blocks
                         (map first (scan/check-namespaces project functions))
                         {:expanded @(:expanded state) :stopped @(:stopped state)}

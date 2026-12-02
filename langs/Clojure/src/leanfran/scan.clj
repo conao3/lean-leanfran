@@ -67,6 +67,13 @@
   (if (and (seq? x) (= 'quote (first x))) (second x) x))
 
 
+(defn- core-refers
+  [env opts]
+  (let [{:keys [exclude only rename]} (apply hash-map opts)]
+    (assoc env :core-exclude (set (concat exclude (keys rename)))
+           :core-only (some-> only set) :core-rename (into {} (map (fn [[k v]] [v k])) rename))))
+
+
 (defn- enter
   "The environment `env` after the top-level form `form`: the namespace, its
   aliases and the names it refers to."
@@ -79,6 +86,7 @@
                      (case (first clause)
                        :require (add-specs env false (rest clause))
                        :use (add-specs env true (rest clause))
+                       :refer-clojure (core-refers env (rest clause))
                        env)
                      env))
                  {:ns (second form) :aliases {} :refers {} :all [] :libs #{}}
@@ -86,6 +94,7 @@
       in-ns {:ns (unquoted (second form)) :aliases {} :refers {} :all [] :libs #{}}
       require (add-specs env false (map unquoted (rest form)))
       use (add-specs env true (map unquoted (rest form)))
+      refer-clojure (core-refers env (map unquoted (rest form)))
       alias (assoc-in env [:aliases (unquoted (second form))] (unquoted (nth form 2 nil)))
       env)))
 
@@ -100,8 +109,16 @@
           (some (fn [{:keys [lib exclude rename]}]
                   (let [original (or (some (fn [[k v]] (when (= v head) k)) rename) head)]
                     (when-not (or (contains? exclude original) (and (contains? rename head) (= original head)))
-                      (when (= lib 'leanfran.core) (symbol (str lib) (name original))))))
-                (:all env))))))
+                      (when (or (= lib 'leanfran.core)
+                                (and (= lib 'leanfran.typed) (#{'defn 'verify} original)))
+                        (symbol (str lib) (name original))))))
+                (:all env))
+          (when-let [core-name (or (get (:core-rename env) head)
+                                   (when (and (not (contains? (:core-exclude env) head))
+                                              (or (nil? (:core-only env)) (contains? (:core-only env) head)))
+                                     head))]
+            (when (ns-resolve 'clojure.core core-name)
+              (symbol "clojure.core" (name core-name))))))))
 
 
 (defn- resolver
@@ -396,11 +413,130 @@
   (last (str/split (dsl/ident s) #"\.")))
 
 
+(def ^:private definition-heads
+  '#{clojure.core/def clojure.core/defn clojure.core/defn-
+     clojure.core/defmacro clojure.core/defonce clojure.core/defmulti
+     clojure.core/defprotocol clojure.core/defrecord clojure.core/deftype
+     leanfran.typed/defn})
+
+
+(defn- definition-head
+  [env form]
+  (when (seq? form)
+    (if (= 'def (first form)) 'clojure.core/def (resolve-head env (first form)))))
+
+
+(defn- at
+  [file form message]
+  (let [{:keys [line column]} (meta form)]
+    (fail file (or line 1) (or column 1) message)))
+
+
+(defn- qualified-in
+  [env locals sym]
+  (if (and (not (namespace sym)) (contains? locals sym))
+    (symbol (str (:ns env)) (name sym))
+    (or (resolve-head env sym) (symbol (str (:ns env)) (name sym)))))
+
+
+(defn- unchecked-setting
+  [env form]
+  (when (and (seq? form) (= 'set! (first form))
+             (= 'clojure.core/*unchecked-math* (resolve-head env (second form))))
+    [(nth form 2 nil)]))
+
+
+(defn- root-mutations
+  [env locals form]
+  (for [f (tree-seq #(and (coll? %) (not (and (seq? %) (= 'quote (first %))))) seq form)
+        :when (seq? f)
+        :let [[head arg value] f
+              q (resolve-head env head)
+              target (cond
+                       (or (= 'clojure.core/alter-var-root q)
+                           (#{'.bindRoot '.unbindRoot} head)) arg
+                       (= '. head) (when (#{'bindRoot 'unbindRoot} (if (seq? value) (first value) value)) arg))
+              name (when (and (seq? target) (= 'var (first target))) (second target))]
+        :when (symbol? name)]
+    [(qualified-in env locals name) f]))
+
+
+(defn- verify-definition
+  [file definitions all-mutations {:keys [env form index locals]}]
+  (let [[_ nm attrs & extra] form
+        error (fn [message] (at file form (str "leanfran.typed/verify: " message)))]
+    (when-not (and (symbol? nm) (or (nil? (namespace nm)) (= (namespace nm) (str (:ns env))))
+                   (map? attrs) (empty? extra))
+      (error "expected a same-namespace defn name and a literal attribute map"))
+    (let [id (symbol (str (:ns env)) (name nm))
+          candidates (get definitions id)
+          {:keys [head setting] target :form def-env :env def-index :index def-locals :locals} (first candidates)]
+      (when (> (count candidates) 1)
+        (at file (:form (second candidates)) (str "leanfran.typed/verify: " id " is redefined")))
+      (when-not (and (= head 'clojure.core/defn) (< def-index index))
+        (error (str id " needs a preceding clojure.core/defn in the same file")))
+      (when-let [replacement (some (fn [[v f]] (when (= v id) f)) all-mutations)]
+        (at file replacement (str "leanfran.typed/verify: the root of " id " is replaced")))
+      (let [[metadata [args & body]] (marks/attributes (rest target))
+            sig (:sig attrs)
+            [params ret] (when (vector? sig) sig)
+            ms (marks/of attrs)]
+        (when-not (and (vector? args) (not-any? #{'&} args)
+                       (= 1 (count body))
+                       (not (and (map? (first body)) (some #{:pre :post} (keys (first body))))))
+          (at file target "leanfran.typed/verify needs a fixed single arity, one body form, and no :pre or :post"))
+        (when (or (contains? metadata :inline) (contains? metadata :inline-arities))
+          (at file target "leanfran.typed/verify does not support :inline metadata"))
+        (when (translate/hint [(with-meta (second target) metadata) args])
+          (at file target "leanfran.typed/verify does not support primitive type hints"))
+        (when (and setting (not (#{false nil} (first setting))))
+          (at file target "leanfran.typed/verify does not support *unchecked-math*"))
+        (when-not (and (vector? sig) (= 2 (count sig)) (vector? params) (some? ret)
+                       (= (count args) (count params)) (every? some? params))
+          (error ":sig must be [[T1 T2 ...] R] with one type per parameter"))
+        (when-let [problem (:problem ms)] (error problem))
+        (when-let [s (some (fn [s]
+                             (when-not (= (qualified-in def-env def-locals s) (qualified-in env locals s)) s))
+                           (symbols body))]
+          (error (str "the definition-time resolution of " s " changed before verification")))
+        {:id id :env env :def-env def-env :target target :form form :attrs attrs
+         :setting setting :marks ms
+         :arity {:binders (vec (interleave args params)) :ret ret :body (first body)}}))))
+
+
+(defn verifications
+  "The validated verification declarations of one file, by qualified Var name."
+  [file forms]
+  (let [{:keys [definitions declarations mutations]}
+        (reduce (fn [{:keys [locals setting] :as acc} [i [env form]]]
+                  (let [head (definition-head env form)
+                        ns (:ns env)
+                        context {:env env :form form :head head :index i
+                                 :locals (get locals ns) :setting setting}
+                        nm (when (seq? form) (second form))
+                        id (when (symbol? nm) (symbol (str ns) (name nm)))]
+                    (cond-> (update acc :mutations conj [env (get locals ns) form])
+                      (and id (definition-heads head)) (update-in [:definitions id] (fnil conj []) context)
+                      (and id (definition-heads head)) (update-in [:locals ns] (fnil conj #{}) nm)
+                      (= 'clojure.core/declare head) (update-in [:locals ns] (fnil into #{}) (rest form))
+                      (= 'leanfran.typed/verify head) (update :declarations conj context)
+                      (unchecked-setting env form) (assoc :setting (unchecked-setting env form)))))
+                {:declarations []} (map-indexed vector forms))]
+    (if (seq declarations)
+      (let [targets (vec (mapcat #(apply root-mutations %) mutations))]
+        (reduce (fn [out declaration]
+                  (let [{:keys [id form] :as verified} (verify-definition file definitions targets declaration)]
+                    (when (contains? out id)
+                      (at file form (str "leanfran.typed/verify: " id " is declared twice")))
+                    (assoc out id verified)))
+                {} declarations))
+      {})))
+
+
 (defn- definition
   "The definition that the top-level form `form` makes in `env`."
   [file env form]
-  (when (and (seq? form) (symbol? (first form)) (symbol? (second form)) (not (#{'ns 'in-ns 'declare} (first form)))
-             (not= 'leanfran.core/deflean (resolve-head env (first form))))
+  (when (and (definition-heads (definition-head env form)) (symbol? (second form)))
     (let [{:keys [line column]} (meta form)
           typed? (= 'leanfran.typed/defn (resolve-head env (first form)))
           [_ nm & more] form
@@ -416,6 +552,19 @@
        :references (delay (references env more))
        :types (delay (into #{} (map short-type) (symbols more)))
        :origin {"file" file "line" line "column" column}})))
+
+
+(defn- verified-definition
+  [entry {:keys [env def-env target form marks attrs]}]
+  (let [defs (delay (references def-env (drop 2 target)))
+        contract (delay (references env (concat (:sig attrs) (marks/specs marks))))]
+    (assoc entry
+           :typed? true
+           :marks marks
+           :specs (delay (references env (marks/specs marks)))
+           :form (delay [(canonical target) (canonical form)])
+           :references (delay (into @defs @contract))
+           :types (delay (into #{} (map short-type) (symbols [target (:sig attrs)]))))))
 
 
 (defn- reached
@@ -614,14 +763,26 @@
         files (sources root (get config "paths" ["src"]))
         blocks (vec (for [{:keys [dir] :as f} files b (read-blocks f)]
                       (assoc (with-options b) :dir dir)))
+        verifications (reduce (fn [out {:keys [file forms]}]
+                                (reduce-kv (fn [out id {:keys [form] :as verified}]
+                                             (when (contains? out id)
+                                               (at file form (str "leanfran.typed/verify: " id " is declared twice")))
+                                             (assoc out id (assoc verified :file file)))
+                                           out (verifications file forms)))
+                              {} files)
         definitions (into {} (for [{:keys [dir file forms]} files
                                    [env form] forms
                                    :let [d (definition file env form)]
                                    :when d]
-                               [(:name d) (assoc d :dir dir)]))]
+                               (let [verified (verifications (:name d))]
+                                 (when (and verified (not= file (:file verified)))
+                                   (at file form (str "leanfran.typed/verify: " (:name d) " is redefined")))
+                                 [(:name d) (cond-> (assoc d :dir dir)
+                                              verified (verified-definition verified))])))]
     {:root root
      :files files
      :definitions definitions
+     :verifications verifications
      :blocks (reduce (fn [acc {:keys [name module file line column] :as b}]
                        (when-let [other (get acc module)]
                          (fail file line column

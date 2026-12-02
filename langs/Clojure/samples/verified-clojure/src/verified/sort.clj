@@ -23,12 +23,15 @@
     (list x)))
 
 
-(lt/defn sort-ints
+(defn sort-ints
   "The integers of `xs` in ascending order."
-  {:ensures {ascending ascending}}
-  [xs (Array Int)]
-  (List Int)
+  [xs]
   (reduce (fn [acc x] (insert-sorted x acc)) () xs))
+
+
+(lt/verify sort-ints
+           {:sig [[(Array Int)] (List Int)]
+            :ensures {ascending ascending}})
 
 
 (deflean proofs

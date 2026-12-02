@@ -342,6 +342,27 @@ a random test:
   (max lo (min hi x)))
 ```
 
+To verify a function without changing its ordinary `defn`, add `lt/verify`
+after it in the same namespace and source file:
+
+```clojure
+(defn clamp [x lo hi]
+  (max lo (min hi x)))
+
+(lt/verify clamp
+  {:sig [[Int Int Int] Int]
+   :refines clamp-spec
+   :requires ordered
+   :ensures {in_range in-range}})
+```
+
+Declare `verify` once per function. It does not wrap or replace the function.
+The signature has one type per argument, including destructuring arguments,
+and a return type. The definition must have one fixed arity and one body form;
+it cannot use pre/post conditions, primitive hints, unchecked math, or inline
+metadata. If you register a Malli schema yourself, `leanfran.malli/register!`
+leaves it in place.
+
 `(clojure f ...)` in a `deflean` block gives the block the models of functions, to state and prove theorems about:
 
 ```clojure
@@ -624,6 +645,31 @@ The generators make values on the bounds of the types too: `##NaN`, `##Inf`, `-0
 the one before. `Nat` and `Int` are small, as functions recurse on them; with `:big-ints?` they are on the bounds of
 `Long`, 2^31, 2^32 and 2^53 too, and beyond.
 Results are compared as Lean values: `##NaN` is itself, and `0.0` is not `-0.0`.
+
+### Checking a saved project from the REPL
+
+```clojure
+(require '[leanfran.repl :as lr])
+
+(lr/sync!)
+(lr/status #'clamp)
+(lt/check #'clamp)
+(lr/check! #'clamp {:require-proved? true})
+(lr/proof-stub #'clamp)
+(lr/show-lean #'clamp)
+```
+
+Save the source before running a proof check. `sync!`, `status`, and
+`check!` call the Clojure backend of `leanfran` (or `LEANFRAN_CLI`) and never
+reload a namespace. Pass `{:dir root}` to select another project. The proof
+results describe the saved files, not the REPL's current function. Use
+`lt/check` for a quick random test of that function; `check!` runs it
+separately only with `:random? true`.
+
+`check!` returns label results only when the CLI succeeds and writes a new
+lock. `status` shows `:stale` after edits and omits old proof locations.
+`proof-stub` gives Lean text for missing obligations without writing a proof
+file. `show-lean` reads the generated model and obligation files.
 
 ## Limits
 
