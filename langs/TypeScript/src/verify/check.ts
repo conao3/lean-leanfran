@@ -26,15 +26,20 @@ import {
 import { resolve as resolveDesc, type TypeDesc } from "../runtime/marshal.ts"
 import { posixRelative, ProjectError } from "../scan.ts"
 import {
+  assignedNames,
   astHash,
   BIG,
   BOOL,
+  BUILTINS,
+  declaredNames,
   type FieldType,
   Fn,
+  hasNum,
   ident,
   leanType,
   NUM,
   type Located,
+  safeProp,
   STR,
   Translator,
   TranslateError,
@@ -77,6 +82,8 @@ export interface Source extends Located {
   readonly program: Program
   readonly imports: ReadonlyMap<string, Import>
   readonly fns: ReadonlyMap<string, FunctionNode | ArrowFunctionExpression>
+  /** The functions that the module exports under their own names. */
+  readonly exported: ReadonlySet<string>
   readonly models: readonly ModelCall[]
 }
 
@@ -113,6 +120,7 @@ export function readSource(root: string, file: string): Source {
     throw new ProjectError(`${where(err.labels[0]?.start ?? 0)}: cannot parse: ${err.message}`, 254)
   const imports = new Map<string, Import>()
   const fns = new Map<string, FunctionNode | ArrowFunctionExpression>()
+  const exported = new Set<string>()
   const modelNames = new Set<string>()
   const verifyNamespaces = new Set<string>()
   for (const s of parsed.program.body) {
@@ -134,6 +142,17 @@ export function readSource(root: string, file: string): Source {
       continue
     }
     const d = s.type === "ExportNamedDeclaration" ? s.declaration : s
+    if (s.type === "ExportNamedDeclaration") {
+      for (const name of d === null ? [] : declaredNames(d)) exported.add(name)
+      for (const x of s.specifiers)
+        if (
+          s.source === null &&
+          x.local.type === "Identifier" &&
+          x.exported.type === "Identifier" &&
+          x.local.name === x.exported.name
+        )
+          exported.add(x.local.name)
+    }
     if (d === null) continue
     if (d.type === "FunctionDeclaration" && d.id !== null) fns.set(d.id.name, d)
     if (d.type === "VariableDeclaration" && d.kind === "const")
@@ -141,6 +160,11 @@ export function readSource(root: string, file: string): Source {
         if (x.id.type === "Identifier" && x.init?.type === "ArrowFunctionExpression")
           fns.set(x.id.name, x.init)
   }
+  const declared = declaredNames(parsed.program)
+  const assigned = assignedNames(parsed.program)
+  const redefined = [...BUILTINS, ...fns.keys()].filter(
+    (n) => assigned.has(n) || (!fns.has(n) && declared.has(n)),
+  )
   const module = posixRelative(root, file)
   const models: ModelCall[] = []
   const specRef = (e: Expression, label: string): SpecRef => {
@@ -261,14 +285,27 @@ export function readSource(root: string, file: string): Source {
         ensures,
         labels: [...labels],
         hash: createHash("sha256")
-          .update(astHash({ fn: fnNode, options }))
+          .update(
+            astHash({ fn: fnNode, options, ...(redefined.length === 0 ? {} : { redefined }) }),
+          )
           .digest("hex"),
         at: c.start,
         problem,
       })
     },
   }).visit(parsed.program)
-  return { file, where, module, program: parsed.program, imports, fns, models }
+  return {
+    file,
+    where,
+    declared,
+    assigned,
+    module,
+    program: parsed.program,
+    imports,
+    fns,
+    exported,
+    models,
+  }
 }
 
 export function readSources(pkg: Package): Source[] {
@@ -391,6 +428,30 @@ function loadDescs(pkg: Package, sources: readonly Source[]): Descs {
   return out
 }
 
+/** The Lean function from a value with `Nat` inside to the one with `Int`. */
+function descLift(d: TypeDesc): string | undefined {
+  const r = resolveDesc(d)
+  switch (r.kind) {
+    case "nat":
+      return "_root_.Int.ofNat"
+    case "list":
+      return liftOf("_root_.List.map", descLift(r.item))
+    case "option":
+      return liftOf("_root_.Option.map", descLift(r.item))
+    case "prod": {
+      const [a, b] = [descLift(r.fst), descLift(r.snd)]
+      if (a === undefined && b === undefined) return undefined
+      return `(_root_.Prod.map ${a ?? "_root_.id"} ${b ?? "_root_.id"})`
+    }
+    default:
+      return undefined
+  }
+}
+
+function liftOf(map: string, item: string | undefined): string | undefined {
+  return item === undefined ? undefined : `(${map} ${item})`
+}
+
 function descType(d: TypeDesc, names: ReadonlyMap<string, string>, seen: Set<string>): TsType {
   const r = resolveDesc(d)
   const fields = (
@@ -408,6 +469,7 @@ function descType(d: TypeDesc, names: ReadonlyMap<string, string>, seen: Set<str
           lean: f.omitNone ? `${f.key}?` : f.key,
           type: descType(f.desc, names, seen),
           nat: fr.kind === "nat",
+          lift: fr.kind === "nat" ? undefined : descLift(f.desc),
         },
       ]
     })
@@ -452,6 +514,7 @@ function descType(d: TypeDesc, names: ReadonlyMap<string, string>, seen: Set<str
             lean: f.key,
             type: descType(f.desc, names, inner),
             nat: resolveDesc(f.desc).kind === "nat",
+            lift: resolveDesc(f.desc).kind === "nat" ? undefined : descLift(f.desc),
           })),
         })),
       }
@@ -476,20 +539,38 @@ function nullableOf(
   return undefined
 }
 
-function jsonType(s: unknown, where: string): { t: TsType; nat: boolean } {
+interface JsonType {
+  readonly t: TsType
+  readonly nat: boolean
+  readonly lift: string | undefined
+}
+
+function jsonType(s: unknown, where: string): JsonType {
   if (!isRecord(s)) throw new TranslateError(`${where}: a property schema is not an object`)
   const min = s["minimum"]
   const ex = s["exclusiveMinimum"]
-  const lo = typeof min === "number" ? min : typeof ex === "number" ? Math.floor(ex) + 1 : undefined
+  const lo =
+    typeof min === "number"
+      ? Math.ceil(min)
+      : typeof ex === "number"
+        ? Math.floor(ex) + 1
+        : undefined
   switch (s["type"]) {
     case "integer":
-      return { t: NUM, nat: lo !== undefined && lo >= 0 }
+      return { t: NUM, nat: lo !== undefined && lo >= 0, lift: undefined }
     case "string":
-      return { t: STR, nat: false }
+      return { t: STR, nat: false, lift: undefined }
     case "boolean":
-      return { t: BOOL, nat: false }
-    case "array":
-      return { t: { k: "list", item: jsonType(s["items"], where).t }, nat: false }
+      return { t: BOOL, nat: false, lift: undefined }
+    case "array": {
+      const item = jsonType(s["items"], where)
+      const lift = item.nat ? "_root_.Int.ofNat" : item.lift
+      return {
+        t: { k: "list", item: item.t },
+        nat: false,
+        lift: liftOf("_root_.List.map", lift),
+      }
+    }
     default:
       throw new TranslateError(
         `${where}: the model property ${JSON.stringify(s)} is outside the subset leanfran translates`,
@@ -506,12 +587,27 @@ export function modelStruct(json: Json, lean: string, ts: string, where: string)
     if (!isRecord(raw))
       throw new TranslateError(`${where}: the property ${key} of ${ts} is not an object`)
     const inner = nullableOf(raw)
-    const { t, nat } = jsonType(inner ?? raw, where)
+    const { t, nat, lift } = jsonType(inner ?? raw, where)
+    const option = liftOf("_root_.Option.map", nat ? "_root_.Int.ofNat" : lift)
+    if (!required.has(key) && inner !== undefined)
+      throw new TranslateError(`${where}: the property ${key} of ${ts} takes null and undefined`)
     if (!required.has(key))
-      return { key, lean: `${key}?`, type: { k: "opt", item: t, absent: "undefined" }, nat: false }
+      return {
+        key,
+        lean: `${key}?`,
+        type: { k: "opt", item: t, absent: "undefined" },
+        nat: false,
+        lift: option,
+      }
     if (inner !== undefined)
-      return { key, lean: key, type: { k: "opt", item: t, absent: "null" }, nat: false }
-    return { key, lean: key, type: t, nat }
+      return {
+        key,
+        lean: key,
+        type: { k: "opt", item: t, absent: "null" },
+        nat: false,
+        lift: option,
+      }
+    return { key, lean: key, type: t, nat, lift }
   })
   return { k: "struct", lean, ts, fields }
 }
@@ -600,28 +696,49 @@ function obligations(
     imports.add(n.module)
     return `_root_.${n.lean}`
   }
-  const pre = m.requires === undefined ? "" : `${spec(m.requires)}${a} = true → `
+  const safe = fn.checked ? fn.params.filter((p) => hasNum(p.type)) : []
+  const pre = [
+    ...safe.map((p) => `${safeProp(p.type, ident(p.name))} → `),
+    ...(m.requires === undefined ? [] : [`${spec(m.requires)}${a} = true → `]),
+  ].join("")
   const wrap = (body: string): string =>
     binders.length === 0 ? `${pre}${body}` : `∀ ${binders.join(" ")}, ${pre}${body}`
+  const result = (prop: (r: string) => string): string => {
+    const of = (r: string): string => (fn.loose ? `${safeProp(fn.ret, r)} → ${prop(r)}` : prop(r))
+    if (!fn.fails) return of(call)
+    return fn.stuck
+      ? `_root_.Ts.Holds ${call} fun «.r» => ${of("«.r»")}`
+      : `∀ «.r», ${call} = _root_.Except.ok «.r» → ${of("«.r»")}`
+  }
   const ret = leanType(fn.ret)
   const props = new Map<string, string>()
   if (m.refines !== undefined) {
     const expected = `(${spec(m.refines)}${a} : ${ret})`
     props.set(
       "refines",
-      wrap(fn.fails ? `${call} = Except.ok ${expected}` : `${call} = ${expected}`),
+      wrap(fn.fails ? `${call} = _root_.Except.ok ${expected}` : `${call} = ${expected}`),
     )
   }
   for (const [label, r] of m.ensures) {
     const e = spec(r)
-    props.set(
-      label,
-      wrap(fn.fails ? `∀ r, ${call} = Except.ok r → ${e}${a} r = true` : `${e}${a} ${call} = true`),
-    )
+    props.set(label, wrap(result((x) => `${e}${a} ${x} = true`)))
   }
-  if (fn.retNat)
-    props.set("returns_nat", wrap(fn.fails ? `∀ r, ${call} = Except.ok r → 0 ≤ r` : `0 ≤ ${call}`))
+  if (fn.retNat) props.set("returns_nat", wrap(result((x) => `0 ≤ ${x}`)))
   return { props, imports }
+}
+
+/** `none` of the function is the value of `none` in the block. */
+function sameAbsent(fn: Fn, block: Block): boolean {
+  return [...fn.params.map((p) => p.type), fn.ret]
+    .flatMap(absents)
+    .every((x) => x === block.settings["option"])
+}
+
+/** The values of `none` in a type. A structure has its own. */
+function absents(t: TsType): string[] {
+  if (t.k === "opt") return [t.absent, ...absents(t.item)]
+  if (t.k === "list") return absents(t.item)
+  return t.k === "tuple" ? t.items.flatMap(absents) : []
 }
 
 function modeOf(t: TsType): "n" | "_" | "mixed" {
@@ -826,13 +943,13 @@ function translateSource(
     )
     const failed = failures.size
     for (let round = 0; round <= fns.length + 1; round++) {
-      const before = fns.map((x) => x.fn.fails).join()
+      const before = fns.map((x) => x.fn.state).join()
       defs = new Map()
       for (const x of fns) {
         const def = attempt(x.m, () => tr.definition(x.fn))
         if (def !== undefined) defs.set(x.m.fn, def)
       }
-      if (failures.size !== failed || fns.map((x) => x.fn.fails).join() === before) break
+      if (failures.size !== failed || fns.map((x) => x.fn.state).join() === before) break
     }
     if (failures.size === failed) break
   }
@@ -844,7 +961,13 @@ function translateSource(
       const target = `ts:${m.module}#${m.fn}(${modes.map((x) => (x === "mixed" ? "_" : x)).join(",")})${result}`
       const csimp: Csimp[] = []
       const { props, imports } = obligations(m, fn, pkg, src, summaries)
-      if (m.refines !== undefined && m.requires === undefined && !modes.includes("mixed")) {
+      if (
+        m.refines !== undefined &&
+        m.requires === undefined &&
+        !modes.includes("mixed") &&
+        src.exported.has(m.fn) &&
+        sameAbsent(fn, specBlock(pkg, src, m.refines))
+      ) {
         const { lean } = specName(pkg, src, m.refines, summaries)
         csimp.push({ label: "refines", spec: lean, extern: target })
       }

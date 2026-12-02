@@ -5,7 +5,7 @@
     "clojure": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "a4b404114613263e5adadcb124ea98a41343303887165aa0cb58f54be8a9705a",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
         "host": "",
         "proofs": "4e8ddfb858d8fc788649827f83df4d29264ebe64d1ba43bdefd089b14e80ec9b"
       },
@@ -13,17 +13,17 @@
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "8ea5400d114e80bb49c79de3d39e270c25d2468ccdacb0ae9d5e7b037e95e4ef"
+          "hash": "8811e664992f5f243edd8887222316083ac2fe4cf23f156aba5f867faced9128"
         },
         {
           "name": "verified.sort/spec",
           "source": "src/verified/sort.clj",
-          "hash": "b7f7839bb4c46c4b751b5e92f3d6a752f80d1421e9073a77586c9a58839a4e1c"
+          "hash": "771b96fc52883458abf418cfe98bb647389a5ca5bab83ef901cad6896614903f"
         },
         {
           "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "f9bf9cc4ef2f5f012922b7830adf83cf87f00b212587dd90b8dae38ffed8b309"
+          "hash": "3b3dd9a917236f7b8c81717fcb5e93cdbaac7fb757e300fd56c9cdf0137af307"
         }
       ],
       "theorems": [],

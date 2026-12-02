@@ -2,7 +2,9 @@
 //! obligations, from Charon and Aeneas.
 
 use crate::callers::{Copy, Metadata};
+use crate::conditions::Conditions;
 use crate::gen::{self, AeneasDecl, AeneasError, Binder, Spec};
+use crate::llbc::Llbc;
 use crate::message;
 use crate::project::{Crate, Request, SpecPath, AENEAS_REV, CHARON_VERSION};
 use leanfran_build::model::{
@@ -152,10 +154,19 @@ struct Aeneas {
     decls: Vec<AeneasDecl>,
     /// The functions without a body.
     externals: Vec<AeneasDecl>,
+    /// Those of the crate and [`Self::decls`].
+    named: Vec<AeneasDecl>,
     errors: Vec<AeneasError>,
     /// The blocks without code whose callers Charon did not compile.
     without: BTreeSet<String>,
+    llbc: Llbc,
+    conditions: Conditions,
+    /// The declarations that differ between targets of 64 and of 32 bits.
+    widths: BTreeSet<String>,
 }
+
+/// A target of 32 bits that Charon has the standard library of.
+const NARROW: &str = "i686-unknown-linux-gnu";
 
 impl Aeneas {
     /// The output for a crate without functions.
@@ -164,8 +175,12 @@ impl Aeneas {
             files: BTreeMap::new(),
             decls: Vec::new(),
             externals: Vec::new(),
+            named: Vec::new(),
             errors: Vec::new(),
             without: BTreeSet::new(),
+            llbc: Llbc::default(),
+            conditions: Conditions::default(),
+            widths: BTreeSet::new(),
         }
     }
 
@@ -181,7 +196,7 @@ impl Aeneas {
 
 /// What a run of Charon and Aeneas found.
 enum Run {
-    Translated(Aeneas),
+    Translated(Box<Aeneas>),
     /// The functions, by their `rust`, that stop it, and why.
     Stopped(BTreeMap<String, String>),
     /// It stopped, and no function is known to be the reason.
@@ -278,24 +293,15 @@ impl Translator<'_> {
         names(if early.is_empty() { &missing } else { &early })
     }
 
-    /// Runs Charon for `models`; the blocks without code whose callers it did not compile, or the
-    /// functions that it does not find.
-    fn charon(
+    /// The command of Charon for `models` that writes `llbc`.
+    fn charon_command(
         &self,
         llbc: &Path,
         models: &[&ModelFn],
-    ) -> Result<Result<BTreeSet<String>, BTreeMap<String, String>>, Error> {
+        metadata: &Metadata,
+    ) -> Result<Command, Error> {
         let items = &self.c.items;
-        let charon = tool("CHARON", "charon");
-        let mut version = Command::new(&charon);
-        let (_, version) = output(version.arg("version"), "charon version")?;
-        let version = version.split_whitespace().next().unwrap_or("");
-        if version != CHARON_VERSION {
-            return Err(Error::environment(format!(
-                "charon is {version}; this leanfran needs the Charon {CHARON_VERSION} of Aeneas {AENEAS_REV}"
-            )));
-        }
-        let mut cmd = Command::new(charon);
+        let mut cmd = Command::new(tool("CHARON", "charon"));
         cmd.args(["cargo", "--preset=aeneas"])
             .arg(format!("--dest-file={}", llbc.display()));
         for f in models {
@@ -306,11 +312,33 @@ impl Translator<'_> {
             cmd.arg("--start-from").arg(start);
             cmd.arg("--opaque").arg(opaque);
         }
-        let metadata = Metadata::read(&self.c.dir)?;
         cmd.env(EXTRACTING, "1")
             .env("CARGO_TARGET_DIR", &metadata.target)
-            .current_dir(&self.c.dir)
-            .arg("--");
+            .env("CARGO_PROFILE_DEV_OVERFLOW_CHECKS", "true")
+            .env("CARGO_PROFILE_DEV_DEBUG_ASSERTIONS", "true")
+            .current_dir(&self.c.dir);
+        Ok(cmd)
+    }
+
+    /// Runs Charon for `models`; the blocks without code whose callers it did not compile, or the
+    /// functions that it does not find.
+    fn charon(
+        &self,
+        llbc: &Path,
+        models: &[&ModelFn],
+        metadata: &Metadata,
+    ) -> Result<Result<BTreeSet<String>, BTreeMap<String, String>>, Error> {
+        let items = &self.c.items;
+        let mut version = Command::new(tool("CHARON", "charon"));
+        let (_, version) = output(version.arg("version"), "charon version")?;
+        let version = version.split_whitespace().next().unwrap_or("");
+        if version != CHARON_VERSION {
+            return Err(Error::environment(format!(
+                "charon is {version}; this leanfran needs the Charon {CHARON_VERSION} of Aeneas {AENEAS_REV}"
+            )));
+        }
+        let mut cmd = self.charon_command(llbc, models, metadata)?;
+        cmd.arg("--");
         if metadata.library {
             cmd.arg("--lib");
         }
@@ -342,12 +370,62 @@ impl Translator<'_> {
         }
         cmd.arg("--message-format=json");
         let cmd = RefCell::new(cmd);
-        Copy::new(self.c, missing, &metadata, self.dir.join("crate"))?.compile(|dir| {
+        Copy::new(self.c, missing, metadata, self.dir.join("crate"))?.compile(|dir| {
             let (out, _) = output(cmd.borrow_mut().current_dir(dir), "charon")?;
             let lines = String::from_utf8_lossy(&out.stdout).into_owned();
             Ok((!out.status.success()).then_some(lines))
         })?;
         Ok(Ok(self.next()))
+    }
+
+    /// Runs Aeneas with the output in `LeanRustGen/Model/<crate>` of `dir`.
+    fn run_aeneas(&self, llbc: &Path, dir: &Path) -> Result<(Output, String), Error> {
+        let ident = &self.c.ident;
+        let sub = format!("LeanRustGen/Model/{ident}");
+        let mut cmd = Command::new(tool("AENEAS", "aeneas"));
+        cmd.args(["-backend", "lean"])
+            .arg(llbc)
+            .arg("-dest")
+            .arg(dir)
+            .args(["-subdir", &sub, "-split-files", "-namespace", ident])
+            .arg("-loops-to-rec");
+        output(&mut cmd, "aeneas")
+    }
+
+    /// The declarations that differ between `target`, which has 64 bits, and [`NARROW`]: what rustc
+    /// computes from the size of `usize` has the value of one of them in the output of Aeneas.
+    /// Those that Aeneas does not write for both are among them.
+    fn widths(&self, models: &[&ModelFn], all: &Aeneas) -> Result<BTreeSet<String>, Error> {
+        let target = all.llbc.target.as_str();
+        let metadata = Metadata::read(&self.c.dir)?;
+        let dir = self.dir.join("widths");
+        fs::create_dir_all(&dir)?;
+        let llbc = dir.join("widths.llbc");
+        let mut cmd = self.charon_command(&llbc, models, &metadata)?;
+        cmd.arg(format!("--targets={target},{NARROW}")).arg("--");
+        if metadata.library {
+            cmd.arg("--lib");
+        }
+        message(format!(
+            "charon cargo --preset=aeneas --targets={target},{NARROW}"
+        ));
+        let (out, text) = output(&mut cmd, "charon")?;
+        if !out.status.success() {
+            return Err(Error::content(format!(
+                "charon cargo failed for {NARROW}, with which leanfran finds the functions that depend on the size of usize"
+            ))
+            .with_output(text));
+        }
+        let (_, text) = self.run_aeneas(&llbc, &dir)?;
+        let files = dir.join("LeanRustGen/Model").join(&self.c.ident);
+        let read = |name: &str| fs::read_to_string(files.join(name)).unwrap_or_default();
+        let (funs, types) = (read("Funs.lean"), read("Types.lean"));
+        if funs.is_empty() && types.is_empty() {
+            return Err(Error::content("aeneas failed").with_output(text));
+        }
+        let mut decls = gen::parse_aeneas(&funs);
+        decls.extend(gen::parse_aeneas(&types));
+        Ok(gen::differing(&decls, [target, NARROW], &all.decls))
     }
 
     /// The path, relative to the root, of a file of a diagnostic of rustc.
@@ -367,23 +445,23 @@ impl Translator<'_> {
         }
         fs::create_dir_all(&self.dir)?;
         if models.is_empty() && self.c.items.opaque.is_empty() {
-            return Ok(Run::Translated(Aeneas::empty()));
+            return Ok(Run::Translated(Box::new(Aeneas::empty())));
         }
-        let llbc = self.dir.join(format!("{ident}.llbc"));
-        let without = match self.charon(&llbc, models)? {
+        let path = self.dir.join(format!("{ident}.llbc"));
+        let metadata = Metadata::read(&self.c.dir)?;
+        let without = match self.charon(&path, models, &metadata)? {
             Ok(without) => without,
             Err(unknown) => return Ok(Run::Stopped(unknown)),
         };
+        let llbc = Llbc::read(&path)?;
+        if !llbc.overflow_checks {
+            return Err(Error::content(
+                "the flags of rustc turn off the checks of overflow, which the models of the functions have: remove -C overflow-checks from the flags of the crate",
+            ));
+        }
         message(format!("aeneas -backend lean ({ident})"));
         let sub = format!("LeanRustGen/Model/{ident}");
-        let mut cmd = Command::new(tool("AENEAS", "aeneas"));
-        cmd.args(["-backend", "lean"])
-            .arg(&llbc)
-            .arg("-dest")
-            .arg(&self.dir)
-            .args(["-subdir", &sub, "-split-files", "-namespace", ident])
-            .arg("-loops-to-rec");
-        let (out, text) = output(&mut cmd, "aeneas")?;
+        let (out, text) = self.run_aeneas(&path, &self.dir)?;
         let errors = gen::aeneas_errors(&text);
         let mut files = BTreeMap::new();
         if let Ok(entries) = fs::read_dir(self.dir.join(&sub)) {
@@ -399,12 +477,31 @@ impl Translator<'_> {
                 Error::content("aeneas failed").with_output(text),
             ));
         }
-        let parse = |name: &str| gen::parse_aeneas(files.get(name).map_or("", String::as_str));
-        let mut decls = parse("Funs");
-        decls.extend(parse("Types"));
+        let parse = |text: Option<&String>| gen::parse_aeneas(text.map_or("", String::as_str));
+        let externals = parse(files.get("FunsExternal_Template"));
+        let of_crate = |decls: Vec<AeneasDecl>| {
+            let path = format!("{ident}::");
+            decls
+                .into_iter()
+                .filter(move |d| d.rust.as_deref().is_some_and(|r| r.contains(&path)))
+        };
+        let mut named: Vec<AeneasDecl> = of_crate(externals.clone()).collect();
+        for name in ["Funs", "Types"] {
+            named.extend(of_crate(parse(files.get(name))));
+        }
+        if let Some(text) = files.get_mut("Funs") {
+            let full = gen::with_full_names(text, &named, ident);
+            *text = gen::with_aeneas_std(&full);
+        }
+        let mut decls = parse(files.get("Funs"));
+        decls.extend(parse(files.get("Types")));
         let out = Aeneas {
+            named,
             decls,
-            externals: parse("FunsExternal_Template"),
+            llbc,
+            conditions: Conditions::read(self.c)?,
+            widths: BTreeSet::new(),
+            externals,
             errors,
             files,
             without,
@@ -415,7 +512,7 @@ impl Translator<'_> {
             return Ok(if unreported {
                 Run::Failed(Error::content("aeneas reported errors").with_output(text))
             } else {
-                Run::Translated(out)
+                Run::Translated(Box::new(out))
             });
         }
         let stopped: BTreeMap<String, String> = models
@@ -466,7 +563,12 @@ impl Translator<'_> {
             let models = self.c.items.models.iter();
             let models: Vec<&ModelFn> = models.filter(|f| !failed.contains_key(&f.rust)).collect();
             match self.run(&models)? {
-                Run::Translated(out) => return Ok((out, failed)),
+                Run::Translated(mut out) => {
+                    if out.without.is_empty() && !out.decls.is_empty() {
+                        out.widths = self.widths(&models, &out)?;
+                    }
+                    return Ok((*out, failed));
+                }
                 Run::Stopped(found) => failed.extend(found),
                 Run::Failed(e) => {
                     if models.is_empty() || !matches!(self.run(&[])?, Run::Translated(_)) {
@@ -506,13 +608,91 @@ impl Translator<'_> {
             }
             return Err(f.error(self.reason(f, None, out)));
         };
-        let untranslated = gen::reachable(&out.decls, &decl.lean)
-            .into_iter()
-            .find(|d| gen::untranslated(d));
-        match untranslated {
-            Some(d) => Err(f.error(self.reason(f, Some(d), out))),
-            None => Ok(decl),
+        let reached = gen::reachable(&out.decls, &decl.lean);
+        if let Some(d) = reached.iter().find(|d| gen::untranslated(d)) {
+            return Err(f.error(self.reason(f, Some(d), out)));
         }
+        Ok(decl)
+    }
+
+    /// Why `f` has no model although Aeneas translated it to `decl`.
+    fn faithful(&self, f: &ModelFn, decl: &AeneasDecl, out: &Aeneas) -> Result<(), SourceError> {
+        let models = self.c.items.models.iter().filter(|m| m.rust == f.rust);
+        let decls = out.decls.iter().filter(|d| self.is(d, f));
+        if models.count() > 1 || decls.count() > 1 {
+            return Err(f.error(
+                "the crate has several methods of the type, the trait and the name of the function",
+            ));
+        }
+        let elsewhere = decl
+            .source
+            .as_ref()
+            .filter(|(file, _, _)| *file != f.file && !file.ends_with(&format!("/{}", f.file)));
+        if let (Some((file, _, _)), None) = (elsewhere, &decl.expansion) {
+            return Err(f.error(format!(
+                "Charon finds the function of the name in {file}: rename one"
+            )));
+        }
+        let reached = gen::reachable(&out.decls, &decl.lean);
+        let Some((d, reason)) = self.unfaithful(&reached, out) else {
+            return Ok(());
+        };
+        let unit = self.unit(d).filter(|unit| *unit != f.rust);
+        Err(f.error(match unit {
+            Some(unit) if self.c.items.models.iter().any(|m| m.rust == unit) => {
+                format!("calls {}, which is unextracted", self.c.id(&unit))
+            }
+            Some(unit) => format!("{}: {reason}", self.c.id(&unit)),
+            None => reason,
+        }))
+    }
+
+    /// The declaration of the model whose Rust code may return something else, and why.
+    fn unfaithful<'d>(
+        &self,
+        reached: &[&'d AeneasDecl],
+        out: &Aeneas,
+    ) -> Option<(&'d AeneasDecl, String)> {
+        let written = |name: &str, second: bool| {
+            out.llbc.written.iter().any(|w| {
+                w.trait_name == name
+                    && (w.second || !second)
+                    && reached.iter().any(|d| d.source.as_ref() == Some(&w.place))
+            })
+        };
+        let written = gen::Handwritten {
+            clone: written("Clone", false),
+            clone_from: written("Clone", true),
+            eq: written("PartialEq", false),
+            ne: written("PartialEq", true),
+        };
+        reached.iter().find_map(|d| {
+            let places = || d.source.iter().chain(&d.expansion);
+            let dropped = out.llbc.drops.iter();
+            let reason = if out.widths.contains(&d.lean) {
+                Some("the function depends on the size of usize in the compiler".to_string())
+            } else if let Some((_, t)) = dropped
+                .into_iter()
+                .find(|(place, _)| d.source.as_ref() == Some(place))
+            {
+                Some(format!("the model does not run the Drop of {t}"))
+            } else {
+                let expansion = d.source.as_ref().zip(d.expansion.as_ref());
+                places()
+                    .find_map(|p| out.conditions.reason(p))
+                    .or_else(|| expansion.and_then(|(s, c)| out.conditions.expansion(s, c)))
+                    .or_else(|| {
+                        let own = d.source.as_ref().filter(|_| self.unit(d).is_some());
+                        out.conditions.elsewhere(own?)
+                    })
+                    .or_else(|| gen::unfaithful(d, &written))
+                    .or_else(|| {
+                        let name = gen::captured(&out.named, d)?;
+                        Some(format!("the model takes {name} for a name of Aeneas or of another module: rename it"))
+                    })
+            };
+            reason.map(|r| (*d, r))
+        })
     }
 
     /// Why Aeneas did not translate `f`, or the declaration `d` that it depends on.
@@ -989,7 +1169,7 @@ impl Translator<'_> {
                 let label = format!("{base}{}", case.suffix);
                 let stmt = gen::obligation_statement(
                     f,
-                    &lean,
+                    &format!("_root_.{lean}"),
                     &label,
                     &case.spec,
                     case.requires.as_ref(),
@@ -1037,7 +1217,12 @@ impl Translator<'_> {
                 let ty = rest.split(" as ").next().unwrap_or("");
                 format!("{module}::{ty}")
             } else {
-                continue;
+                let outer = u.match_indices("::").map(|(i, _)| &u[..i]);
+                let outer = outer.filter(|o| items.hashes.contains_key(*o)).last();
+                match outer {
+                    Some(outer) => outer.to_string(),
+                    None => continue,
+                }
             };
             let Some(h) = items.hashes.get(&unit) else {
                 continue;
@@ -1049,6 +1234,17 @@ impl Translator<'_> {
                 models.push(self.c.id(&unit));
             }
             hashes.push(json!({ "rust": self.c.id(&unit), "hash": h }));
+        }
+        let expanded = gen::reachable(&out.decls, &decl.lean);
+        let expanded = expanded.iter().filter_map(|d| d.expansion.as_ref());
+        for (file, _, _) in expanded {
+            for unit in out.conditions.macro_items(file) {
+                if let Some(h) = items.hashes.get(&unit) {
+                    if seen.insert(unit.clone()) {
+                        hashes.push(json!({ "rust": self.c.id(&unit), "hash": h }));
+                    }
+                }
+            }
         }
         (hashes, models)
     }
@@ -1074,6 +1270,7 @@ impl Translator<'_> {
                 None => self.decl(f, &out),
             };
             let result = found.and_then(|decl| {
+                self.faithful(f, decl, &out)?;
                 let loops = gen::loop_aliases(f, &out.decls, &decl.lean)?;
                 Ok((decl, loops, self.obligations(f, decl, &funs_text)?))
             });
@@ -1107,7 +1304,7 @@ impl Translator<'_> {
                     let labels: Vec<String> = labels.iter().map(|l| gen::lean_ident(l)).collect();
                     let _ = writeln!(
                         text,
-                        "@[reducible] def {lean}.{} := @{ident}.{target}",
+                        "@[reducible] def {lean}.{} := @_root_.{ident}.{target}",
                         labels.join(".")
                     );
                 }
@@ -1119,7 +1316,7 @@ impl Translator<'_> {
                 add(
                     parts,
                     format!(
-                        "@[extern \"{name}\"]\ndef {lean}.rs : type_of% @{lean} := @{lean}\n\n"
+                        "@[extern \"{name}\"]\nopaque {lean}.rs : type_of% @_root_.{lean} := @_root_.{lean}\n\n"
                     ),
                 );
             }
@@ -1195,6 +1392,10 @@ impl Translator<'_> {
 pub fn translate(request: &Request) -> Result<Value, Error> {
     let crates = request.crates()?;
     let mut modules = Vec::new();
+    if crates.iter().any(Crate::modelled) {
+        let name = gen::AENEAS_STD_MODULE.to_string();
+        modules.push(Module::new(name, gen::AENEAS_STD.to_string(), Vec::new()).json());
+    }
     let mut functions = Vec::new();
     let mut blocked = BTreeSet::new();
     let mut aggregate = gen::lean_header();

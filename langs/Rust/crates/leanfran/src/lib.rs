@@ -19,4 +19,7 @@ pub use leanfran_runtime::{
 #[cfg(feature = "check")]
 pub mod check;
 
+#[cfg(feature = "check")]
+mod inputs;
+
 pub mod spec;

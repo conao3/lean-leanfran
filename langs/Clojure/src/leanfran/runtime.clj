@@ -349,9 +349,15 @@
   (norm (-' a)))
 
 
+(defn- int-quot
+  "`quot`, which returns `Long/MIN_VALUE` for that by -1."
+  [a b]
+  (if (= -1 b) (-' a) (quot a b)))
+
+
 (defn lean_int_div
   [a b]
-  (if (zero? b) 0 (norm (quot a b))))
+  (if (zero? b) 0 (norm (int-quot a b))))
 
 
 (defn lean_int_mod
@@ -366,7 +372,7 @@
 
 (defn lean_int_ediv
   [a b]
-  (if (zero? b) 0 (norm (quot (-' a (lean_int_emod a b)) b))))
+  (if (zero? b) 0 (norm (int-quot (-' a (lean_int_emod a b)) b))))
 
 
 (defn lean_int_dec_eq
@@ -552,7 +558,8 @@
     (cond
       (Double/isNaN a) "NaN"
       (Double/isInfinite a) (if (pos? a) "inf" "-inf")
-      :else (String/format java.util.Locale/ROOT "%f" (object-array [a])))))
+      :else (str (when (neg? (Math/copySign 1.0 a)) "-")
+                 (.toPlainString (.setScale (BigDecimal. (Math/abs a)) 6 java.math.RoundingMode/HALF_EVEN))))))
 
 
 (defn lean_float_of_scientific
@@ -577,7 +584,9 @@
 
 (defn round
   [a]
-  (Math/round (double a)))
+  (let [a (double a)
+        below (Math/floor (Math/abs a))]
+    (Math/copySign (if (<= 0.5 (- (Math/abs a) below)) (+ below 1.0) below) a)))
 
 
 (defn exp

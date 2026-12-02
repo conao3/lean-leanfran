@@ -26,7 +26,7 @@
         {
           "id": "verified_rust::bits::max_u32",
           "source": "src/bits.rs",
-          "hash": "sha256:1fb13290179bf65c67dd76ca9edc56729ff4bff560773df583bf64c9ee837136",
+          "hash": "sha256:e0a9982e355cd6c384f9dc43d25ee42cc588cc89b8b8bf8e76d305075d3622ed",
           "model": "verified_rust.bits.max_u32",
           "dependencies": [],
           "obligations": [
@@ -57,20 +57,20 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:5645da841372e5c060dff1cc315f923c3bfca224343228b46a43becaab7b1261",
+                "hash": "sha256:0b13bb19c213bbcfbe589b7290978d835ebeb7320b9f19163918b7fd814f6c08",
                 "rust": "verified_rust::bits::max_u32"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:3c44c6c9414df8370fc68918e25098d256575e21d5b71495a40aab3e16df9473",
+                "hash": "sha256:82bb3f6095cc9eec5c2803ce78aac794b5394276a7b642aea30f967658f221e3",
                 "label": "bound",
                 "spec": "bits.max_bound",
                 "spec_block": "verified_rust::spec::bits",
                 "spec_hash": "sha256:35f3e41e8fa7c0022c510bdefd6bfcf9fb95f478dd94c362691913e215d446dd"
               },
               {
-                "hash": "sha256:f5ff8782eeb4c559c5636764a7a436c43bdc68b76650d800939c3e4b09228614",
+                "hash": "sha256:2f0c9770d9e65abc96394a0f6fadb289e2db33c3c092e9d9ff6adffd54989575",
                 "label": "refines",
                 "spec": "bits.max",
                 "spec_block": "verified_rust::spec::bits",
@@ -82,7 +82,7 @@
         {
           "id": "verified_rust::bits::popcount_fast",
           "source": "src/bits.rs",
-          "hash": "sha256:6b4981e1045d895609e976939aa3605e67060b6dc6d81a8140edd259460e305b",
+          "hash": "sha256:e8928e74878bd5ce835f72deb5826547a7a645c1ab7f3237980405c4069c6b34",
           "model": "verified_rust.bits.popcount_fast",
           "dependencies": [],
           "obligations": [
@@ -106,13 +106,13 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:80039133dd1ef641e950a5a887180461243d31e3d086be63846da49e9becf1b1",
+                "hash": "sha256:d05c2ffc6f8da0b4c55477dfd84ba4b5e51ab555c6c0938234f792e4676179ce",
                 "rust": "verified_rust::bits::popcount_fast"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:54c17c5a05e2d6b8ba324389013f5341141edc755250817375f285b35e8ca5eb",
+                "hash": "sha256:dad95c7adff9e13811489588b070e627bf0c4690b17080242d5e39ae8a9c4aa8",
                 "label": "refines",
                 "spec": "bits.popcount",
                 "spec_block": "verified_rust::spec::bits",
@@ -124,7 +124,7 @@
         {
           "id": "verified_rust::sort::insert_sorted",
           "source": "src/sort.rs",
-          "hash": "sha256:22fffc30983746b450364b8ff198b88332c140d5aeff54bdf88f370c41c3caad",
+          "hash": "sha256:3b31840ee1d84ca0487e2bd3f229b8842b5699d51b65f486df228252783c8e19",
           "model": "verified_rust.sort.insert_sorted",
           "dependencies": [],
           "obligations": [
@@ -147,20 +147,20 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:8bb0e248be028850f525fd4f458fd431d9b349bbeec82a1bf4d7d77148fe0ad0",
+                "hash": "sha256:c72eca7999471c06b80708392a4337fad85d19e5323184aed87482361e2eff2b",
                 "rust": "verified_rust::sort::insert_sorted"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:edbfc7e21421a366cdcedfefb8bc43c0d4c41b081aebdb3d62a76316b4182620",
+                "hash": "sha256:3cda2319efde4b1ae85c172dfa0ff51b5d8d9d9608a39dcfca01be6f516860ce",
                 "label": "perm",
                 "spec": "OutputPerm",
                 "spec_block": "",
                 "spec_hash": ""
               },
               {
-                "hash": "sha256:65de478ac430c7ce19b35d3e0fe0ac36654b1fe99698d6f22a27d4412ecbbe03",
+                "hash": "sha256:81a6cffdaadef66787cd7e3380826521203268fb3a2f646b68e922c3738e2a6b",
                 "label": "sorted",
                 "spec": "sorting.output_sorted",
                 "spec_block": "verified_rust::spec::sorting",

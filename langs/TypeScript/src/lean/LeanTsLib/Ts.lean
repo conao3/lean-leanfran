@@ -4,9 +4,32 @@ inductive Exc where
   | error (name : String) (message : String)
   | undefinedValue
   | zeroDivision
+  | unsafeInteger
+  | negativeNat
   deriving Repr, DecidableEq
 
 abbrev M := Except Exc
+
+/-- A run ends with a value of `p` or with an error that JavaScript throws. -/
+def Holds (m : M α) (p : α → Prop) : Prop :=
+  match m with
+  | .ok a => p a
+  | .error (.error _ _) => True
+  | .error _ => False
+
+/-- The integers that a `number` holds exactly with both neighbours. -/
+def Safe (n : Int) : Prop := -9007199254740991 ≤ n ∧ n ≤ 9007199254740991
+
+instance (n : Int) : Decidable (Safe n) := inferInstanceAs (Decidable (_ ∧ _))
+
+def checked (p : α → Prop) [DecidablePred p] (a : α) : M α :=
+  if p a then pure a else throw .unsafeInteger
+
+/-- The result of an operation of `number`. -/
+def safe (n : Int) : M Int := checked Safe n
+
+/-- An integer as the `Nat` that a function or a field takes. -/
+def toNat (n : Int) : M Nat := if n < 0 then throw .negativeNat else pure n.toNat
 
 def index (xs : List α) (i : Int) : Option α :=
   if i < 0 then none else xs[i.toNat]?
@@ -27,11 +50,20 @@ def truncDiv (a b : Int) : M Int := if b = 0 then throw .zeroDivision else pure 
 
 def rem (a b : Int) : M Int := if b = 0 then throw .zeroDivision else pure (Int.tmod a b)
 
+def bigDiv (a b : Int) : M Int :=
+  if b = 0 then throw (.error "RangeError" "Division by zero") else pure (Int.tdiv a b)
+
+def bigRem (a b : Int) : M Int :=
+  if b = 0 then throw (.error "RangeError" "Division by zero") else pure (Int.tmod a b)
+
 def range (a b : Int) : List Int := (List.range (b - a).toNat).map fun (k : Nat) => a + (k : Int)
 
 def abs (a : Int) : Int := if a < 0 then -a else a
 
 def length (xs : List α) : Int := xs.length
+
+/-- `includes` of the values of an enum. -/
+def mem [DecidableEq α] (xs : List α) (a : α) : Bool := xs.any fun x => decide (x = a)
 
 def strLength (s : String) : Int :=
   (s.toList.map fun c => if c.toNat ≥ 0x10000 then (2 : Int) else 1).sum
@@ -71,16 +103,45 @@ theorem utf16_of_lt {s : String} (h : ∀ c ∈ s.toList, c.toNat < 0x10000) : u
       rfl
   exact this s.toList h
 
-class Str (α : Type) where
-  str : α → String
+def strInt (n : Int) : String := toString n
 
-instance : Str Int := ⟨fun n => toString n⟩
-instance : Str String := ⟨id⟩
-instance : Str Bool := ⟨fun b => if b then "true" else "false"⟩
+def strBool (b : Bool) : String := if b then "true" else "false"
 
-def str [Str α] (a : α) : String := Str.str a
+@[simp] theorem holds_ok (a : α) (p : α → Prop) : Holds (.ok a) p ↔ p a := Iff.rfl
 
-@[simp] theorem str_string (s : String) : str s = s := rfl
+@[simp] theorem holds_pure (a : α) (p : α → Prop) : Holds (pure a) p ↔ p a := Iff.rfl
+
+@[simp] theorem holds_error (name message : String) (p : α → Prop) :
+    Holds (.error (.error name message)) p ↔ True := Iff.rfl
+
+theorem holds_iff (m : M α) (p : α → Prop) :
+    Holds m p ↔ (∀ a, m = .ok a → p a) ∧ ∀ e, m = .error e → ∃ name message, e = .error name message := by
+  cases m with
+  | ok a => simp [Holds]
+  | error e => cases e <;> simp [Holds]
+
+@[simp] theorem mem_eq [DecidableEq α] (xs : List α) (a : α) : mem xs a = decide (a ∈ xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [mem] at ih
+    simp [mem, ih, eq_comm (a := a)]
+
+theorem safe_iff (n : Int) : Safe n ↔ -9007199254740991 ≤ n ∧ n ≤ 9007199254740991 := Iff.rfl
+
+theorem checked_ok {p : α → Prop} [DecidablePred p] {a : α} (h : p a) : checked p a = .ok a := by
+  simp [checked, h]; rfl
+
+theorem safe_ok {n : Int} (h : Safe n) : safe n = .ok n := checked_ok h
+
+theorem safe_eq_ok (n m : Int) : safe n = .ok m ↔ Safe n ∧ n = m := by
+  unfold safe checked
+  split
+  · rename_i h; simp [h, pure, Except.pure]
+  · rename_i h; simp [h, throw, throwThe, MonadExceptOf.throw]
+
+theorem toNat_ok {n : Int} (h : 0 ≤ n) : toNat n = .ok n.toNat := by
+  simp [toNat, Int.not_lt.mpr h]; rfl
 
 @[simp] theorem length_eq (xs : List α) : length xs = (xs.length : Int) := rfl
 

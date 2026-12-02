@@ -3,12 +3,14 @@ import LeanTsModel.mid
 namespace LeanTsModel.mid
 
 theorem midpoint.proof.between : midpoint.obligation.between := by
-  intro lo hi h r hr
-  simp only [LeanTsEmbed.mid.spec.ordered, decide_eq_true_eq] at h
-  simp only [midpoint, Ts.floorDiv] at hr
-  simp at hr
-  have hr : lo + (hi - lo).fdiv 2 = r := Except.ok.inj hr
-  subst hr
+  intro lo hi hlo hhi h
+  simp only [LeanTsEmbed.mid.spec.ordered, Bool.and_eq_true, decide_eq_true_eq] at h
+  have hd : Ts.Safe (hi - lo) := by rw [Ts.safe_iff]; omega
+  have hm : midpoint lo hi = Except.ok (lo + (hi - lo).fdiv 2) := by
+    simp [midpoint, Ts.safe_ok hd, Ts.floorDiv]
+    rfl
+  rw [hm, Ts.holds_ok]
+  intro _
   simp only [LeanTsEmbed.mid.spec.between, Bool.and_eq_true, decide_eq_true_eq]
   rw [Int.fdiv_eq_ediv]
   simp

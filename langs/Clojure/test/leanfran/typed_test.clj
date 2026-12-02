@@ -102,6 +102,11 @@
     (t/is (m/validate (types/malli-schema t) x) (pr-str t x))
     (t/is (types/valid? t x) (pr-str t x)))
   (t/is (not (m/validate (types/malli-schema 'Nat) -1)))
+  (t/is (not (m/validate (types/malli-schema 'String) "a\ud83d")))
+  (t/is (m/validate (types/malli-schema 'String) "a\n\ud83d\ude00"))
+  (t/is (not (m/validate (types/malli-schema 'Char) (char 0xD83D))))
+  (t/is (not (m/validate (types/malli-schema '(List Int)) [1])))
+  (t/is (every? #(m/validate (types/malli-schema 'Float) %) [##NaN ##Inf -0.0]))
   (t/is (not (m/validate (types/malli-schema 'LeanCljEmbed.Test.Types.Account) {:owner "a" :balance 1 :extra 2})))
   (t/is (= [:=> [:cat 'integer? 'integer? 'integer?] 'integer?] (types/fn-schema #'clamp))))
 
@@ -173,22 +178,30 @@
       (t/is (:pass? (check {:num-tests run}))))))
 
 
-(lt/defn throws-on-zero
+(lt/defn add-greatest
   [n Int]
   Int
-  (quot 10 n))
+  (+ 9223372036854775807 n))
 
 
-(lean/deflean throwing-models (clojure throws-on-zero))
+(lean/deflean throwing-models (clojure add-greatest))
 
 
-(t/deftest a-call-that-throws-is-outside-the-model
-  (t/is (:pass? (lt/check-translation #'throws-on-zero {:seed 1 :gens {'n (gen/return 0)}}))))
+(t/deftest an-overflow-is-outside-the-model
+  (t/is (:pass? (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return 1)}}))))
+
+
+(t/deftest another-exception-is-a-mismatch
+  (with-redefs [add-greatest (fn [n] (quot 1 n))]
+    (t/is (= (str "leanfran.typed-test/add-greatest: mismatch (seed 1, run 0)\n"
+                  "  input: n=0\n"
+                  "  expected: 9223372036854775807, got: failed: java.lang.ArithmeticException: Divide by zero")
+             (:message (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return 0)}}))))))
 
 
 (t/deftest a-model-that-throws-is-the-model-that-failed
   (with-redefs-fn {#'lt/model-fns (fn [_ _] [(fn [_] (throw (ex-info "no model" {})))])}
-    #(t/is (= (str "leanfran.typed-test/throws-on-zero: the model failed (seed 1, run 0)\n"
-                   "  input: n=2\n"
+    #(t/is (= (str "leanfran.typed-test/add-greatest: the model failed (seed 1, run 0)\n"
+                   "  input: n=-2\n"
                    "  error: clojure.lang.ExceptionInfo: no model {}")
-              (:message (lt/check-translation #'throws-on-zero {:seed 1 :gens {'n (gen/return 2)}}))))))
+              (:message (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return -2)}}))))))

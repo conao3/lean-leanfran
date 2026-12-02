@@ -24,7 +24,10 @@ function shrinkInteger(start: bigint, keeps: Keeps<bigint>): bigint {
 
 function removeItems<T>(start: readonly T[], keeps: Keeps<readonly T[]>): readonly T[] {
   let current = start
+  const sizes: number[] = []
   for (let size = current.length; size > 0; size >>= 1)
+    sizes.push(...(size === 3 ? [3, 2] : [size]))
+  for (const size of sizes)
     for (let i = 0; i < current.length;) {
       const candidate = [...current.slice(0, i), ...current.slice(i + size)]
       if (keeps(candidate)) current = candidate

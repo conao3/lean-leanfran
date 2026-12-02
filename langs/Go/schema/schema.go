@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/big"
 	"strconv"
+	"strings"
 )
 
 type document = map[string]any
@@ -53,7 +54,7 @@ func (b *builder) generate(d *Desc) document {
 		return document{"type": "integer"}
 	case "uint", "usize":
 		if d.Bits == 64 {
-			return document{"type": "string", "pattern": "^(0|[1-9][0-9]*)$"}
+			return decimalString(nil)
 		}
 		return document{"type": "integer", "minimum": 0, "maximum": uint64(1)<<d.Bits - 1}
 	case "sint", "isize":
@@ -94,7 +95,7 @@ func (b *builder) generate(d *Desc) document {
 	case "except":
 		return document{"oneOf": []document{tagged("ok", b.generate(d.Second)), tagged("error", b.generate(d.First))}}
 	case "subtype":
-		return b.withBounds(b.generate(d.First), d.Bounds)
+		return b.bounded(d.First, d.Bounds)
 	default:
 		return b.namedType(d)
 	}
@@ -147,7 +148,7 @@ func (b *builder) recordFields(v Variant, properties document, required *[]strin
 			b.recordFields(d.Variants[0], properties, required)
 			continue
 		}
-		properties[f.Key] = b.withBounds(b.generate(d), f.Bounds)
+		properties[f.Key] = b.bounded(d, f.Bounds)
 		if d.Kind != "option" {
 			*required = append(*required, f.Key)
 		}
@@ -166,7 +167,7 @@ func (b *builder) variant(v Variant) document {
 	}
 	items := make([]document, len(v.Fields))
 	for i, f := range v.Fields {
-		items[i] = b.withBounds(b.generate(f.Desc), f.Bounds)
+		items[i] = b.bounded(f.Desc, f.Bounds)
 	}
 	if len(items) == 1 {
 		return tagged(v.Name, items[0])
@@ -182,34 +183,61 @@ func (b *builder) tuple(items []document) document {
 	return document{"type": "array", key: items, "minItems": len(items), "maxItems": len(items)}
 }
 
+func (b *builder) bounded(d *Desc, bounds map[string]string) document {
+	if r := d.resolve(); (r.Kind == "uint" || r.Kind == "usize") && r.Bits == 64 {
+		return decimalString(bounds)
+	}
+	return b.withBounds(b.generate(d), bounds)
+}
+
 func (b *builder) withBounds(s document, bounds map[string]string) document {
 	limited := make(document)
 	for key, value := range bounds {
-		if b.target == "openapi-3.0" {
-			switch key {
-			case "exclusiveMinimum":
-				limited["minimum"] = schemaNumber(value)
-				limited[key] = true
-				continue
-			case "exclusiveMaximum":
-				limited["maximum"] = schemaNumber(value)
-				limited[key] = true
-				continue
-			}
-		}
-		if _, exists := limited[key]; !exists {
-			limited[key] = schemaNumber(value)
-		}
+		b.limit(limited, key, schemaNumber(value))
 	}
 	for _, k := range []string{"$ref", "anyOf", "oneOf", "allOf"} {
 		if _, exists := s[k]; exists && len(limited) > 0 {
 			return document{"allOf": []document{s, limited}}
 		}
 	}
-	for key, value := range limited {
-		s[key] = value
+	for key, value := range bounds {
+		b.limit(s, key, schemaNumber(value))
 	}
 	return s
+}
+
+func (b *builder) limit(s document, key string, value any) {
+	side, exclusive := strings.CutPrefix(key, "exclusive")
+	if b.target != "openapi-3.0" || !strings.HasSuffix(side, "imum") {
+		if previous, ok := s[key]; !ok || compareBounds(key, value, previous) < 0 {
+			s[key] = value
+		}
+		return
+	}
+	key = strings.ToLower(side)
+	flag := "exclusive" + strings.ToUpper(key[:1]) + key[1:]
+	if previous, ok := s[key]; ok {
+		if order := compareBounds(key, value, previous); order > 0 || order == 0 && !exclusive {
+			return
+		}
+	}
+	s[key] = value
+	delete(s, flag)
+	if exclusive {
+		s[flag] = true
+	}
+}
+
+func compareBounds(key string, a, b any) int {
+	x, _, errX := big.ParseFloat(fmt.Sprint(a), 10, 256, big.ToNearestEven)
+	y, _, errY := big.ParseFloat(fmt.Sprint(b), 10, 256, big.ToNearestEven)
+	if errX != nil || errY != nil {
+		return -1
+	}
+	if strings.HasPrefix(key, "max") || key == "exclusiveMaximum" {
+		return x.Cmp(y)
+	}
+	return y.Cmp(x)
 }
 
 func record(properties document, required []string) document {
@@ -221,10 +249,7 @@ func tagged(key string, payload document) document {
 }
 
 func schemaNumber(value string) any {
-	if n, err := strconv.ParseInt(value, 10, 64); err == nil && n >= -(1<<53) && n <= 1<<53 {
-		return n
-	}
-	if n, err := strconv.ParseFloat(value, 64); err == nil {
+	if n, err := strconv.ParseInt(value, 10, 64); err == nil {
 		return n
 	}
 	return json.Number(value)

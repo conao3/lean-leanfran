@@ -17,9 +17,19 @@ for spec in schema:Schema.sample range:Checked.echo mixed:Typed.mixed; do
         --prefix "$name" --output-dir "$scratch/$name"
 done
 
+lake env "$compiler" --lang c module generate --module-name PublicTypes --roots Checked.limits \
+    --prefix limits --output-dir "$scratch/limits"
+for schema in '"small":{"maximum":255,"minimum":0,' '"wrapped":{"maximum":44,"minimum":0,' \
+    '"exact":{"exclusiveMaximum":9223372036854775808,"maximum":9007199254740993,"minimum":-9223372036854775808,' \
+    '"below":{"exclusiveMaximum":9007199254740995,"minimum":0,' '"twice":{"minimum":5,' '"signed":{"minimum":0,' \
+    '"count":{"pattern":"^([8-9]|[1-9][0-9]|[1-9][0-9]{2}|1([0-1][0-9]{2}|2([0-4][0-9]|50)))$","type":"string"}' \
+    '"never":{"pattern":"x^","type":"string"}'; do
+    grep -Fq "$schema" "$scratch/limits/limits.schema.json" || { cat "$scratch/limits/limits.schema.json"; exit 1; }
+done
+
 "$compiler" --lang go module generate --module-name PublicTypes \
     --search-path "$backend/tests/types/.lake/build/lib/lean" \
-    --roots Schema.sample Checked.echo Typed.mixed --go-package schematest --output-dir "$scratch" --output text
+    --roots Schema.sample Checked.echo Typed.mixed Checked.limits --go-package schematest --output-dir "$scratch" --output text
 
 cd "$scratch"
 cp "$backend/tests/types/schema_test.go" .

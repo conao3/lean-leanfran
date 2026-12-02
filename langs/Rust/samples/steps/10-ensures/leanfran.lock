@@ -21,7 +21,7 @@
         {
           "id": "step_10_ensures::saturating_double",
           "source": "src/lib.rs",
-          "hash": "sha256:afa8e062d4b1f6c34fec9d58784ea798d23d66649a4401a8fb55214a248f5f7a",
+          "hash": "sha256:ba2167f670d2c422d67b070e7ba51904013fad73ae301a7bcc918145f111ea21",
           "model": "step_10_ensures.saturating_double",
           "dependencies": [],
           "obligations": [
@@ -37,13 +37,13 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855",
+                "hash": "sha256:43a0994a74174872e72473ad84043e2b77bf7f3902ee62c983354c13eaca5c6b",
                 "rust": "step_10_ensures::saturating_double"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:deee70650234ae955c45cd5f0dc2388b6161b7f18e22eeb03ee5c59eae151498",
+                "hash": "sha256:ae7c0c0e9181165e06704ab16fe3a9b84658dbc67e875683b203a8578f600cda",
                 "label": "ge",
                 "spec": "double.ge",
                 "spec_block": "step_10_ensures::spec::double",

@@ -55,7 +55,7 @@ private def VTy.generator (ty : VTy) (rng pick : String) : String :=
 private def VTy.caseCount : VTy → String
   | .scalar .bool => "LF_MODEL_BOOL_CASES"
   | .scalar .float => "LF_MODEL_DOUBLE_CASES"
-  | .scalar ty => if ty.isSignedInt then "LF_MODEL_SIGNED_CASES" else "LF_MODEL_UNSIGNED_CASES"
+  | .scalar ty => s!"LF_MODEL_{if ty.isSignedInt then "SIGNED" else "UNSIGNED"}_CASES({width ty})"
   | .enum desc | .variant desc => s!"LF_MODEL_CASES_{desc.name}"
 
 private def VTy.simpler (ty : VTy) (value n : String) : String :=
@@ -135,7 +135,7 @@ private def typeSupport (types : Types) (ty : VTy) : String :=
   | .enum desc =>
     let n := desc.ctors.size
     let tags := ", ".intercalate (desc.ctors.toList.map (·.tag desc))
-    s!"#define LF_MODEL_CASES_{desc.name} {n}\n\n" ++
+    s!"#define LF_MODEL_CASES_{desc.name} UINT64_C({n})\n\n" ++
     s!"LF_MODEL_UNUSED static {desc.name} lf_model_gen_{desc.name}(lf_model_rng *lf_rng, uint64_t *lf_pick) \{\n" ++
     s!"    static const {desc.name} lf_values[{n}] = \{{tags}};\n" ++
     "    uint64_t lf_index;\n" ++
@@ -364,8 +364,9 @@ private def testFunction (index : Nat) (m : ModelFunction) (fn : Verify.Signatur
   let generate := String.join (inputs.toList.map fun i =>
     if i.array then
       s!"    {length i} = lf_model_length(lf_rng);\n" ++
-      s!"    for (size_t lf_i = 0; lf_i < {length i}; lf_i++)\n" ++
-      s!"        {value i}[lf_i] = {i.ty.generator "lf_rng" "NULL"};\n"
+      s!"    for (size_t lf_i = 0; lf_i < {length i}; lf_i++) \{\n" ++
+      "        size_t lf_from = lf_model_repeat(lf_rng, lf_i);\n" ++
+      s!"        {value i}[lf_i] = lf_from < lf_i ? {value i}[lf_from] : {i.ty.generator "lf_rng" "NULL"};\n    }\n"
     else s!"    {value i} = {i.ty.generator "lf_rng" "lf_pick"};\n")
   let simpler := String.join (inputs.toList.zipIdx.map fun (i, n) =>
     s!"    case {n}:\n" ++

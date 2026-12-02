@@ -21,7 +21,7 @@
         {
           "id": "sorted_search::search::contains",
           "source": "src/search.rs",
-          "hash": "sha256:3186ec9efe1e05bf0e485fbdb85c07808fca86f2ec49d7b6dbba3357374e8298",
+          "hash": "sha256:695c6c1d81a38ee4c540811635843411f9b0e76764d439d28c876b319da223c3",
           "model": "sorted_search.search.contains",
           "dependencies": ["sorted_search::search::lower_bound"],
           "obligations": [
@@ -37,17 +37,17 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:0da5273c5f43469c4436f52ee785a62de4b6711a98f24f419c1846fbc4582c04",
+                "hash": "sha256:7e3ac5fd4089c549e720b08c79fb46cbfcc20ffd5e52b65a721cc460e40db2e5",
                 "rust": "sorted_search::search::contains"
               },
               {
-                "hash": "sha256:89a6c86d5c22aa089b0ba468ffdb24bc6f7a7025d84bad04e04beec3aa37008a",
+                "hash": "sha256:cd6ca5ab34dd1c8c901e69308aa6681f07d58a0ba8bea81d1b18ac827f55cd9f",
                 "rust": "sorted_search::search::lower_bound"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:5edc53629722e10ba47bc2bee0b1a2d9b653f013963fd9d074734c08a514ce5f",
+                "hash": "sha256:04858ade18fab29ae79cb34b8792d77c26ec8e623e538d3fab3c45a5dad23995",
                 "label": "refines",
                 "spec": "search.mem",
                 "spec_block": "sorted_search::spec::search",
@@ -59,7 +59,7 @@
         {
           "id": "sorted_search::search::lower_bound",
           "source": "src/search.rs",
-          "hash": "sha256:30809afae4037aa8ac56273ebf4616f82094b691b3386a36eece87c22ece7d84",
+          "hash": "sha256:c9b56eebd25be379da666cbf6eae6ed82f1b0b5864c9c4a64ff0caa0379d65ab",
           "model": "sorted_search.search.lower_bound",
           "dependencies": [],
           "obligations": [
@@ -75,13 +75,13 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:89a6c86d5c22aa089b0ba468ffdb24bc6f7a7025d84bad04e04beec3aa37008a",
+                "hash": "sha256:cd6ca5ab34dd1c8c901e69308aa6681f07d58a0ba8bea81d1b18ac827f55cd9f",
                 "rust": "sorted_search::search::lower_bound"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:92816017387fa33b78c41c740e3e31b36b7f9bab679e887704e813a08fefbb4b",
+                "hash": "sha256:da51bef27dc65872ed88bab221e5e923b6f0e48121dd71566fd43ac183f1d470",
                 "label": "refines",
                 "spec": "search.lower_bound",
                 "spec_block": "sorted_search::spec::search",

@@ -89,8 +89,9 @@ function gen(fc: FC, desc: TypeDesc, depth: number): FastCheck.Arbitrary<unknown
     case "string":
       return stringArb(fc)
     case "float":
+      return fc.oneof({ weight: 7, arbitrary: fc.double() }, fc.constantFrom(0, -0, Number.NaN))
     case "float32":
-      return fc.double({ noNaN: true })
+      return fc.oneof({ weight: 7, arbitrary: fc.float() }, fc.constantFrom(0, -0, Number.NaN))
     case "unit":
       return fc.constant(undefined)
     case "uint":

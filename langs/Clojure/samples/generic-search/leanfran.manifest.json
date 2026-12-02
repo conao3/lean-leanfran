@@ -16,7 +16,7 @@
         {
           "name": "generic.core/proofs",
           "source": "src/generic/core.clj",
-          "hash": "7d4ea9a040de931926bcf4d496c963fea81400bdd372c00130ac6d0e255df73b",
+          "hash": "9b3dd426e31acd277747ed96eac5ee7a836f67115e9722e56eacb6391437cad8",
           "files": ["src/generic/core/_lean/proofs.clj"]
         }
       ],

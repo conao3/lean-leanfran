@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # leanfran --lang rust check on copies of this crate: it reproduces the committed code, lock and
-# manifest from nothing, a proof that does not build is failed, what Aeneas cannot translate is
-# unextracted, a change of a function, of a function it calls or of a spec makes its obligations
-# stale, a wrong spec path is a rustc error, only the tests of functions of other types than their
-# specs fail, the test of a refines catches a wrong implementation, and the test of an opaque
-# function catches a wrong model.
+# manifest from nothing, a proof that does not build is failed, a function that Aeneas cannot
+# translate or whose model does not return what Rust returns is unextracted, the models of tests/ops
+# return what Rust returns, a change of a function, of a function or a constant it uses or of a spec
+# makes its obligations stale, a wrong spec path is a rustc error, only the tests of functions of
+# other types than their specs fail, the test of a refines catches a wrong implementation, and the
+# test of an opaque function catches a wrong model.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src="$root/tests/verify"
@@ -145,8 +146,30 @@ matches err 'error: unextracted leanfran_verify_test::arith::pointer: '
 sed -i '/^#\[leanfran::model(ensures(small = specs::smaller/,$d' "$d/src/arith.rs"
 echo "verify-test: a function that Aeneas cannot translate is unextracted, and the others are checked"
 
+d=$(copy refused)
+cp "$src"/fixtures/*.rs "$d/src"
+printf '\npub mod hidden;\npub mod refused;\n\npub fn limit() -> u8 {\n    3\n}\n' >>"$d/src/lib.rs"
+run 1 "$d" check
+for m in hidden refused; do
+  while read -r name reason; do
+    grep -Fq -- "error: unextracted leanfran_verify_test::$m::$name: $reason" "$work/err" ||
+      fail "$m::$name is not refused: $reason: $(cat "$work/err")"
+  done < <(awk '/^\/\/\/ /{r=substr($0,5)} /^pub fn /{if (r) {split($3,n,/[<(]/); print n[1], r}; r=""}' "$d/src/$m.rs")
+done
+matches err 'unextracted leanfran_verify_test::refused::<Both as Get>::get: the crate has several methods of the type, the trait and the name of the function'
+matches err 'unextracted leanfran_verify_test::hidden::typed::get: the model takes hidden.typed.Result for a name of Aeneas or of another module: rename it'
+if grep -Eq 'unextracted leanfran_verify_test::hidden::(lift|next|added|outer|copied|looped)' "$work/err"; then fail "a function of hidden is refused: $(cat "$work/err")"; fi
+expect_status "$d" "arith::bigger [refines]" proved
+echo "verify-test: a function whose model would not return what Rust returns is unextracted"
+
+d=$(copy ops "$root/tests/ops")
+run 0 "$d" sync
+(cd "$d" && RUST_MIN_STACK=1000000000 cargo test -q >"$work/out" 2>"$work/err") ||
+  fail "the models of the operations: $(cat "$work/out" "$work/err")"
+echo "verify-test: the models of the operations return what Rust returns on the boundaries of their arguments"
+
 d=$(copy stale)
-sed -i 's|    x / 2|    x / 4|' "$d/src/arith.rs"
+sed -i 's|HALF: u32 = 2|HALF: u32 = 4|' "$d/src/arith.rs"
 expect_status "$d" "arith::halve [halved]" stale
 expect_status "$d" "arith::bigger [refines]" proved
 sed -i 's|        a$|        a.max(b)|' "$d/src/arith.rs"
@@ -159,7 +182,7 @@ sed -i 's|decide (x.val < 1000)|decide (x.val < 999)|' "$d/src/spec.rs"
 expect_status "$d" "arith::succ [pos]" stale
 if (cd "$d" && cargo build -q 2>"$work/err"); then fail "a build with an edited block"; fi
 matches err "leanfran: the Lean block leanfran_verify_test::spec::specs is out of date; run 'leanfran --lang rust sync'$"
-echo "verify-test: changes of a function, a called function, the instances and a spec make the obligations stale"
+echo "verify-test: changes of a function, a constant, a called function, the instances and a spec make the obligations stale"
 
 d=$(copy require)
 printf '\n[check]\nrequire = "proved"\n' >>"$d/leanfran.toml"

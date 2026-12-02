@@ -1,0 +1,35 @@
+package main
+
+//leanfran:model ensures=result:binary
+func Bits_INT(a, b INT) (INT, INT, INT, INT, INT) {
+	return a & b, a | b, a ^ b, a &^ b, ^a
+}
+
+//leanfran:model ensures=result:unary
+func ConstantShifts_INT(a INT) (INT, INT, INT, INT, INT, INT) {
+	return a << 0, a >> 0, a << 7, a >> 7, a << 64, a >> 200
+}
+
+//leanfran:model ensures=result:binary
+func Shifts_INT(a INT, count uint64) (INT, INT, INT) { return a << count, a >> count, 1 << count }
+
+//leanfran:model ensures=result:binary
+func ShiftsByUint8_INT(a INT, count uint8) (INT, INT) { return a << count, a >> count }
+
+//leanfran:model ensures=result:binary
+func SignedShifts_INT(a INT, count int64) (INT, INT) { return a << count, a >> count }
+
+//leanfran:model ensures=result:binary
+func ShiftsByInt8_INT(a INT, count int8) (INT, INT) { return a << count, a >> count }
+
+func unsigned_INT() {
+	pairs(func(x, y int64) {
+		a, b := INT(x), INT(y)
+		show(Bits_INT(a, b))
+		show(Shifts_INT(a, uint64(y)))
+		show(ShiftsByUint8_INT(a, uint8(y)))
+		panics(func() { show(SignedShifts_INT(a, y)) })
+		panics(func() { show(ShiftsByInt8_INT(a, int8(y))) })
+	})
+	singles(func(x int64) { show(ConstantShifts_INT(INT(x))) })
+}

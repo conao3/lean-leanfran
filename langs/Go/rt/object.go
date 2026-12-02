@@ -17,6 +17,8 @@ type Obj struct {
 	nfs  uint16
 }
 
+const _ uint = 1 << 63
+
 const (
 	headerSize = unsafe.Sizeof(Obj{})
 	fieldSize  = unsafe.Sizeof(V{})

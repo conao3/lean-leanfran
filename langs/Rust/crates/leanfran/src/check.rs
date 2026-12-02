@@ -3,6 +3,7 @@
 //! The tests run with the inputs of a seed: `LEANFRAN_RUNS` is the number of inputs that satisfy
 //! `requires` (default 200), `LEANFRAN_SEED` the seed (default 1).
 
+pub use crate::inputs::{Inputs, InputsAny, InputsKnown, Values};
 pub use proptest;
 
 use proptest::strategy::{Strategy, ValueTree};
@@ -650,6 +651,58 @@ mod tests {
             "{message}"
         );
         assert!(message.ends_with("\n  expected: 1, got: 2"), "{message}");
+    }
+
+    /// The message of the test of `rust` against `spec` with the default number and seed.
+    fn compare<A: Values, R: PartialEq + std::fmt::Debug>(
+        spec: impl Fn(&A) -> R,
+        rust: impl Fn(&A) -> R,
+    ) -> String {
+        let found = search(
+            "crate::f",
+            200,
+            1,
+            Inputs::<A>::new().strategy(),
+            |a| format!("{a:?}"),
+            |_| Ok(true),
+            |a, _| a,
+            |a| {
+                let (expected, got) = (spec(&a), rust(&a));
+                if expected == got {
+                    return Ok(());
+                }
+                let failure = Failure::mismatch(&format!("{expected:?}"), &format!("{got:?}"));
+                Err(("refines", failure))
+            },
+        );
+        found.unwrap_err()
+    }
+
+    #[test]
+    fn functions_that_differ_at_a_boundary_only() {
+        let found = [
+            compare(
+                |a: &(i32, i32)| a.0.checked_rem(a.1),
+                |a| (a.1 != 0).then(|| a.0.wrapping_rem(a.1)),
+            ),
+            compare(
+                |a: &u64| *a as f64 as u64 == *a,
+                |a| *a < 1 << 54 || a % 2048 == 0,
+            ),
+            compare(
+                |a: &(u32, u32)| a.0.checked_shl(a.1),
+                |a| Some(a.0.wrapping_shl(a.1)),
+            ),
+            compare(|a: &i64| a.checked_neg(), |a| Some(a.wrapping_neg())),
+            compare(|a: &usize| a.checked_add(1), |a| Some(a.wrapping_add(1))),
+            compare(|a: &Vec<u64>| a.first() == a.last(), |a| a.len() < 2),
+            compare(|a: &Vec<i32>| !a.is_empty(), |_| true),
+            compare(|a: &(u128, u128)| a.0 <= a.1, |a| a.0 < a.1),
+        ];
+        for message in found {
+            let start = "crate::f [refines]: mismatch (seed 1, run ";
+            assert!(message.starts_with(start), "{message}");
+        }
     }
 
     #[test]

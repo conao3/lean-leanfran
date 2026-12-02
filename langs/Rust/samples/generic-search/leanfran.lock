@@ -21,7 +21,7 @@
         {
           "id": "generic_search::search::contains",
           "source": "src/search.rs",
-          "hash": "sha256:68406088c1d50832fca795d4fe7c73fec5f9ff15889299d2644b10e0f8ee7923",
+          "hash": "sha256:676eebcf84b2aa8a7e31bf5ccb198b02d2e192bb10ca36fe7f7aac9b88a3865a",
           "model": "generic_search.search.contains",
           "dependencies": [],
           "obligations": [
@@ -37,13 +37,13 @@
             "instances": ["u32", "i64", "String"],
             "items": [
               {
-                "hash": "sha256:9dccdae5b2c28f4a4017a6be0bb776de8f84316e7189edcbd70eb7eb949d66a9",
+                "hash": "sha256:c6b7fc61b1fe7985f93a2ac97e4127508125261b03ece05d08eece10c241eeac",
                 "rust": "generic_search::search::contains"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:e67788faa3dc664abf24bfb66238d812072e477a7bba9411ba68091059a30627",
+                "hash": "sha256:96de56ace6d74e37be83041bb765739c48f0f228f83b492cd3fed8ba46cb0e72",
                 "label": "refines",
                 "spec": "search.mem",
                 "spec_block": "generic_search::spec::search",
@@ -55,7 +55,7 @@
         {
           "id": "generic_search::search::max_of",
           "source": "src/search.rs",
-          "hash": "sha256:1fc2cb769f0f0e3e6db422077fd9e0a2753040aeaa91b8418664a8c0a9e933eb",
+          "hash": "sha256:d89c2a6b5405e3f66f8738f88a7130e0eb5f93b1631f97246287328abda7ce95",
           "model": "generic_search.search.max_of",
           "dependencies": [],
           "obligations": [
@@ -71,13 +71,13 @@
             "instances": ["u32", "i64"],
             "items": [
               {
-                "hash": "sha256:2c1fe35c5698bb0b225fa943c0b4afdb622d6adcd66bbc669e9cbb4c5f67b823",
+                "hash": "sha256:d2aea920f140b7072b9621651cee148ea9d8d40f8e8f598fff3b1ed996039590",
                 "rust": "generic_search::search::max_of"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:83b2173edf589b2c2fd39e7c6581ff754c0385dcdb99cf596cdda48eb9f999a5",
+                "hash": "sha256:bec318164881d8b72642b349b546edcf79dc15f9b8162d48b4ff496c135beb9f",
                 "label": "max",
                 "spec": "search.is_max",
                 "spec_block": "generic_search::spec::search",

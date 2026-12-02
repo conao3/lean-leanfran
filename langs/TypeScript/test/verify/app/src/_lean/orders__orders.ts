@@ -110,7 +110,7 @@ const $d1: L.TypeDesc<bigint> = L.intDesc
 const $d2: L.TypeDesc<boolean> = L.boolDesc
 
 function l_LeanTsCsimp_LeanTsEmbed_orders_orders_lineTotal(a0: Obj): Obj {
-  const v0 = L.tsNumbers(L.toTs($d0, a0))
+  const v0 = L.tsNumbers(L.toArgument($d0, a0))
   if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(a0)
   const r = $s0.lineTotal(v0)
   if (!L.tsSafe($d1, r)) return l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(a0)

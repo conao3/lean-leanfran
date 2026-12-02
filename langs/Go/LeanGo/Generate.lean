@@ -959,7 +959,8 @@ def verificationTypes (st : MarshalState) (goPath : String) : Json := Json.arr <
       if shape.positional || shape.fields.any (fun f => f.flat || f.omitNone) then continue
       if t.model.any (·.restricted) then continue
       let fields := Json.mkObj (shape.fields.toList.map fun f => (f.property, toJson f.key))
-      entries := entries.push (Json.mkObj (base ++ [("fields", fields),
+      let types := Json.mkObj (shape.fields.toList.map fun f => (f.property, toJson f.lean))
+      entries := entries.push (Json.mkObj (base ++ [("fields", fields), ("types", types),
         ("invariants", toJson (!shape.invariants.isEmpty))]))
     | .enum cases =>
       if t.model.isNone then

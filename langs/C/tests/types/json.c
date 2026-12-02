@@ -49,6 +49,53 @@ static void check_codec(lf_error *err) {
     public_types_schema_record_free(&value);
 }
 
+static lf_status decode_with(const char *json, const char *from, const char *to,
+                             lf_error *err) {
+    const char *at = strstr(json, from);
+    assert(at != NULL);
+    char text[4096];
+    int length = snprintf(text, sizeof(text), "%.*s%s%s", (int)(at - json),
+                          json, to, at + strlen(from));
+    assert(length > 0 && (size_t)length < sizeof(text));
+    public_types_schema_record decoded;
+    lf_status status =
+        public_types_schema_record_from_json(text, strlen(text), &decoded, err);
+    if (status == LF_OK)
+        public_types_schema_record_free(&decoded);
+    lf_error_clear(err);
+    return status;
+}
+
+static void check_numbers(lf_error *err) {
+    public_types_schema_record value;
+    assert(public_types_sample(&value, err) == LF_OK);
+    lf_str json;
+    assert(public_types_schema_record_to_json(&value, &json, err) == LF_OK);
+    const char count[] = "\"count\":\"18446744073709551615\"";
+    static const char *const accepted[] = {"\"count\":\"0\"",
+                                           "\"count\":\"1000\""};
+    static const char *const rejected[] = {
+        "\"count\":\"007\"", "\"count\":\"1_000\"",
+        "\"count\":\"+5\"",  "\"count\":\"\"",
+        "\"count\":\" 5\"",  "\"count\":\"18446744073709551616\"",
+        "\"count\":5"};
+    for (size_t i = 0; i < sizeof(accepted) / sizeof(*accepted); ++i)
+        assert(decode_with(json.ptr, count, accepted[i], err) == LF_OK);
+    for (size_t i = 0; i < sizeof(rejected) / sizeof(*rejected); ++i)
+        assert(decode_with(json.ptr, count, rejected[i], err) == LF_INVALID);
+    const char huge[] = "\"huge\":123456789012345678901234567890";
+    static const char *const integral[] = {
+        "\"huge\":1.0", "\"huge\":1e2", "\"huge\":100e-2", "\"huge\":1E+10000"};
+    static const char *const fractional[] = {"\"huge\":1.5", "\"huge\":1e-1",
+                                             "\"huge\":1e10001", "\"huge\":-1"};
+    for (size_t i = 0; i < sizeof(integral) / sizeof(*integral); ++i)
+        assert(decode_with(json.ptr, huge, integral[i], err) == LF_OK);
+    for (size_t i = 0; i < sizeof(fractional) / sizeof(*fractional); ++i)
+        assert(decode_with(json.ptr, huge, fractional[i], err) == LF_INVALID);
+    lf_free(json.ptr);
+    public_types_schema_record_free(&value);
+}
+
 static void check_floats(lf_error *err) {
     double raw[] = {1.5, -0.25, 0.1, 1e300, -0.0, INFINITY, -INFINITY, NAN};
     size_t count = sizeof(raw) / sizeof(*raw);
@@ -143,6 +190,7 @@ int main(void) {
     assert(error.status == LF_NOT_INITIALIZED);
     assert(public_types_init(&error) == LF_OK);
     check_codec(&error);
+    check_numbers(&error);
     check_floats(&error);
     check_invariants(&error);
     lf_error_clear(&error);

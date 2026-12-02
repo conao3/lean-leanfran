@@ -1,6 +1,9 @@
-//! The keys `instances`, `obligations` and `ensures`, and the arguments of `exported`.
+//! The keys `instances`, `obligations` and `ensures`, the arguments of `exported`, and the hashes of
+//! the items.
 
-use leanfran_build::model::{instance_name, normalize_type, parse_exported, parse_model_args};
+use leanfran_build::model::{
+    instance_name, normalize_type, parse_exported, parse_model_args, scan_file, CrateItems,
+};
 
 #[test]
 fn instances_and_obligations_keys() {
@@ -61,4 +64,42 @@ fn ensures_labels() {
         labels("ensures(ge = specs::ge, ge = specs::gt)"),
         ("ge".to_string(), "the label `ge` is used twice".to_string())
     );
+}
+
+#[test]
+fn the_hash_of_a_function_has_what_its_names_stand_for() {
+    let hash = |edit: (&str, &str)| {
+        let source = r#"
+            use other::limit;
+            use more::unused;
+            type Word = u32;
+            macro_rules! add { ($a:expr) => { plus!($a) }; }
+            macro_rules! plus { ($a:expr) => { $a + 1 }; }
+            const ONE: u32 = 1;
+            fn f(x: Word) -> Word { add!(x) + limit() + ONE }
+        "#;
+        let source = source.replace(edit.0, edit.1);
+        let mut items = CrateItems::default();
+        let ast = syn::parse_file(&source).unwrap();
+        scan_file("src/a.rs", vec!["a".to_string()], &ast, &mut items);
+        items.finish();
+        (
+            items.hashes["crate::a::f"].clone(),
+            items.hashes["crate::a::ONE"].clone(),
+        )
+    };
+    let (f, one) = hash(("", ""));
+    for edit in [
+        ("use other::limit", "use another::limit"),
+        ("type Word = u32", "type Word = u64"),
+        ("$a + 1", "$a + 2"),
+        ("use more::unused", "use more::*"),
+        ("use more::unused", "use more::x as Word2; use more::y as x"),
+    ] {
+        assert_ne!(hash(edit).0, f, "{edit:?}");
+    }
+    assert_eq!(hash(("use more::unused", "use less::unused")).0, f);
+    let (with_two, two) = hash(("ONE: u32 = 1", "ONE: u32 = 2"));
+    assert_eq!(with_two, f);
+    assert_ne!(two, one);
 }

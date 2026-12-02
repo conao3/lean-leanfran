@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Verify;
 
+use Conao3\Leanfran\Embed\Files;
 use Conao3\Leanfran\Embed\Models;
 use Conao3\Leanfran\Embed\Project;
 use Conao3\Leanfran\Schema\Desc;
+use PhpParser\Node;
+use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
 use RuntimeException;
 
 /** Resolves the value types imported by an embedded block and its public types. */
@@ -24,7 +28,10 @@ final class Objects
     /** @var array<string, array<string, Type>> */
     private array $fields = [];
 
-    /** @var array<string, list<string>> */
+    /** @var array<string, array<string, array{string, Type}>> */
+    private array $properties = [];
+
+    /** @var array<string, array<string, string>> */
     private array $cases = [];
 
     /** @var array<string, list<LeanInvariant>> */
@@ -72,6 +79,9 @@ final class Objects
                 $desc = $class::desc();
                 if ($desc instanceof Desc) {
                     $lean = $block->module . '.' . $tail;
+                    if (!str_contains((string) new \ReflectionClass($class)->getDocComment(), "Lean `$lean`.")) {
+                        throw new RuntimeException("the Lean type of $class has another name");
+                    }
                     $this->classes[$lean] = $class;
                     return $this->generated($key, $lean, $desc);
                 }
@@ -118,7 +128,21 @@ final class Objects
         return $this->fields[$type->name] ?? [];
     }
 
-    /** @return list<string> */
+    /**
+     * Returns the Lean fields and the types of the PHP properties.
+     *
+     * @return array<string, array{string, Type}>
+     */
+    public function properties(Type $type): array
+    {
+        return $this->properties[$type->name] ?? [];
+    }
+
+    /**
+     * Returns the Lean constructors by the names of the PHP cases.
+     *
+     * @return array<string, string>
+     */
     public function cases(Type $type): array
     {
         return $this->cases[$type->name] ?? [];
@@ -144,7 +168,7 @@ final class Objects
         $this->classes[$lean] = $class;
         if (str_starts_with($source, 'inductive ')) {
             preg_match_all('/^  \| «([^»]+)»/m', $source, $cases);
-            $this->cases[$lean] = $cases[1];
+            $this->cases[$lean] = array_combine($cases[1], $cases[1]);
             return $this->types[$key] = new Type('enum', name: $lean);
         }
         $fields = [];
@@ -154,8 +178,15 @@ final class Objects
             }
             $fields[$parts[1]] = $this->leanType($parts[2]);
         }
+        $reflection = new \ReflectionClass($class);
+        if ($reflection->hasMethod('__destruct')) {
+            throw new RuntimeException("unsupported destructor of $class");
+        }
         $this->fields[$lean] = $fields;
-        $constructor = new \ReflectionClass($class)->getConstructor();
+        foreach ($fields as $field => $type) {
+            $this->properties[$lean][$field] = [$field, $type];
+        }
+        $constructor = $reflection->getConstructor();
         if ($constructor === null || self::emptyConstructor($constructor)) {
             $this->constructible[$lean] = true;
         }
@@ -165,17 +196,25 @@ final class Objects
     private static function emptyConstructor(\ReflectionMethod $constructor): bool
     {
         $file = $constructor->getFileName();
-        $start = $constructor->getStartLine();
-        $end = $constructor->getEndLine();
-        if ($file === false || $start === false || $end === false) {
+        if ($file === false) {
             return false;
         }
-        $lines = file($file);
-        if ($lines === false) {
-            return false;
-        }
-        $method = implode('', array_slice($lines, $start - 1, $end - $start + 1));
-        return preg_match('/\)\s*\{\s*\}\s*$/D', trim($method)) === 1;
+        $found = new NodeFinder()->find(
+            Discover::parse($file, Files::read($file)),
+            static fn(Node $node): bool => (
+                $node instanceof Stmt\ClassMethod
+                && $node->name->toLowerString() === '__construct'
+                && $node->getStartLine() <= $constructor->getStartLine()
+                && $constructor->getEndLine() <= $node->getEndLine()
+            ),
+        );
+        return (
+            $found !== []
+            && array_all(
+                $found,
+                static fn(Node $node): bool => $node instanceof Stmt\ClassMethod && $node->stmts === [],
+            )
+        );
     }
 
     private function leanType(string $text): Type
@@ -216,7 +255,7 @@ final class Objects
     {
         $this->descriptors[$lean] = $desc;
         if ($desc->kind === 'enum') {
-            $this->cases[$lean] = $desc->cases;
+            $this->cases[$lean] = $this->enumCases($lean);
             return $this->types[$key] = new Type('enum', name: $lean);
         }
         if ($desc->kind !== 'struct') {
@@ -227,6 +266,10 @@ final class Objects
         try {
             foreach ($desc->variants[0]['fields'] ?? [] as $field) {
                 $fields[$field['key']] = $this->descriptor($field['desc']);
+                if (!$field['flat']) {
+                    $name = $field['key'] . ($field['omitNone'] ? '?' : '');
+                    $this->properties[$lean][$field['prop']] = [$name, $fields[$field['key']]];
+                }
             }
         } catch (RuntimeException $error) {
             unset($this->types[$key]);
@@ -240,11 +283,25 @@ final class Objects
         return $type;
     }
 
+    /** @return array<string, string> */
+    private function enumCases(string $lean): array
+    {
+        $class = $this->classes[$lean];
+        $cases = [];
+        if (is_subclass_of($class, \BackedEnum::class)) {
+            foreach ($class::cases() as $case) {
+                $cases[$case->name] = (string) $case->value;
+            }
+        }
+        return $cases;
+    }
+
     private function descriptor(Desc $desc): Type
     {
         $desc = $desc->resolve();
         return match ($desc->kind) {
-            'int', 'nat', 'bool', 'float', 'string' => new Type($desc->kind),
+            'int' => new Type('integer'),
+            'nat', 'bool', 'float', 'string' => new Type($desc->kind),
             'list', 'option' => new Type($desc->kind, [$this->descriptor($desc->first())]),
             'prod' => new Type('pair', [$this->descriptor($desc->first()), $this->descriptor($desc->second())]),
             default => $desc->cls === null

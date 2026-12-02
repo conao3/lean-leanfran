@@ -17,11 +17,11 @@ func panicFrom(f func()) (panicked bool) {
 	return false
 }
 
-func outcome(t *testing.T, op, kind string, panicked bool, err error, args ...any) {
+func outcome(t *testing.T, op string, panicked bool, err error, args ...any) {
 	t.Helper()
 	if panicked {
 		var modeled *leanfran.ExceptError[string]
-		if !errors.As(err, &modeled) || modeled.Value != kind {
+		if !errors.As(err, &modeled) || modeled.Value != "failed" {
 			t.Fatalf("%s%v: Go panicked, model error = %v", op, args, err)
 		}
 	} else if err != nil {
@@ -36,7 +36,7 @@ func TestGoOperations(t *testing.T) {
 		var q, r int64
 		p := panicFrom(func() { q, r = a/b, a%b })
 		got, err := models.Signed(a, b)
-		outcome(t, "signed", "divideByZero", p, err, a, b)
+		outcome(t, "signed", p, err, a, b)
 		if !p && (got.Fst != q || got.Snd != r) {
 			t.Fatalf("signed(%d, %d) = %v, want (%d, %d)", a, b, got, q, r)
 		}
@@ -44,7 +44,7 @@ func TestGoOperations(t *testing.T) {
 		var uq, ur uint64
 		p = panicFrom(func() { uq, ur = ua/ub, ua%ub })
 		gotU, err := models.Unsigned(ua, ub)
-		outcome(t, "unsigned", "divideByZero", p, err, ua, ub)
+		outcome(t, "unsigned", p, err, ua, ub)
 		if !p && (gotU.Fst != uq || gotU.Snd != ur) {
 			t.Fatalf("unsigned(%d, %d) = %v, want (%d, %d)", ua, ub, gotU, uq, ur)
 		}
@@ -55,7 +55,7 @@ func TestGoOperations(t *testing.T) {
 		var signedShift uint8
 		p = panicFrom(func() { signedShift = uint8(a) << b })
 		s, err := models.SignedShift(uint8(a), b)
-		outcome(t, "signedShift", "negativeShift", p, err, uint8(a), b)
+		outcome(t, "signedShift", p, err, uint8(a), b)
 		if !p && s != signedShift {
 			t.Fatalf("signedShift(%d, %d) = %d, want %d", a, b, s, signedShift)
 		}
@@ -67,14 +67,14 @@ func TestGoOperations(t *testing.T) {
 		var value int64
 		p = panicFrom(func() { value = xs[b] })
 		at, err := models.IndexValue(xs, b)
-		outcome(t, "at", "indexOutOfRange", p, err, xs, b)
+		outcome(t, "at", p, err, xs, b)
 		if !p && at != value {
 			t.Fatalf("at(%v, %d) = %d, want %d", xs, b, at, value)
 		}
 		ys := slices.Clone(xs)
 		p = panicFrom(func() { ys[b] = a })
 		updated, err := models.Update(xs, b, a)
-		outcome(t, "update", "indexOutOfRange", p, err, xs, b, a)
+		outcome(t, "update", p, err, xs, b, a)
 		if !p && !slices.Equal(updated, ys) {
 			t.Fatalf("update(%v, %d, %d) = %v, want %v", xs, b, a, updated, ys)
 		}

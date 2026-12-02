@@ -346,11 +346,14 @@ def spec_blocks(root, spec, by_name):
 
 
 def function_hash(root, spec, by_name, registry):
-    """The hash of what one function depends on: its source, the models of its types and its blocks."""
-    sources, problem = models_text(function_classes(spec))
+    """The hash of what one function depends on: its source, its global names, the models of its types and its blocks."""
+    classes = function_classes(spec)
+    sources, problem = models_text(classes)
     data = {
         "blocks": {q: registry[q] for q in spec_blocks(root, spec, by_name)},
         "models": sources if problem is None else problem,
+        "names": translate.global_names(spec.fn),
+        "hidden": sorted(f"{c.__qualname__}.{n}" for c in classes for n in translate.hidden_fields(c)),
         "source": ast.dump(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()

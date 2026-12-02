@@ -537,7 +537,7 @@ const $d3: L.TypeDesc<string> = L.stringDesc
 const $d4: L.TypeDesc<bigint> = L.intDesc
 
 function l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(a0: Obj): Obj {
-  return L.toLean($d4, $s0.total(L.toTs($d0, a0)), "total")
+  return L.toLean($d4, $s0.total(L.toArgument($d0, a0)), "total")
 }
 
 /** Lean `LeanTsEmbed.stock.spec.shrinks : List LeanTsEmbed.stock.spec.Item → LeanTsEmbed.stock.spec.Kind → List LeanTsEmbed.stock.spec.Item → Bool`. */

@@ -113,7 +113,8 @@ become proof fields. Field types:
   as `val`
 
 Lean proofs cannot assume `multiple_of`, `pattern` or validators; the structure's docstring lists
-them. Generated functions take and return your classes. Values that skipped validation
+them. A length is the number of code points in pydantic and in Lean. A value that a validator or `str_to_lower` changes
+after pydantic has checked its length or bounds is rejected on the way to Lean when the new value breaks the constraint. Generated functions take and return your classes. Values that skipped validation
 (`model_construct`) go through validation again on the way to Lean.
 
 ## Types
@@ -397,12 +398,39 @@ def clamp(x: int, lo: int, hi: int) -> int:
 
 - The translation: `int` is `Int` (a `Nat` parameter is a `Nat` converted to `Int` on entry);
   statements become Lean `do` notation (`let mut`, `for`, `while`, `break`, `continue`, early
-  `return`); indexing, `//`, `%`, `assert` and `raise` make the function return
+  `return`); indexing, `//`, `%`, `raise` and `while` make the function return
   `Py.M α = Except Py.Exc α`, with Python's negative indices and floor division (`LeanPythonLib.Py`).
-  Supported: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, pydantic models (as the
-  Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
-  local lists, and calls of other `@model` functions of the module. On `str`: literals without a
-  surrogate, `+`, `len`, the comparisons and `in`, which are about code points as in Lean.
+  A `while` loop that does not end is the error `nonTermination`, so a `refines` of it includes that it
+  ends; `Py.Loop.forIn_eq` unfolds one round (`tests/ops/lean/Proofs/Ops.lean`).
+
+- Supported types: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, and pydantic models (as the
+  Lean structures of `models=`). An operation is translated for the types for which Python returns the value of the
+  Lean operation, and a value of another type is not converted (`bool` to `int`, `int` to `float`):
+
+  | operation | types |
+  | --- | --- |
+  | `+`, `-`, `*`, unary `-` | `int`, `float`; `+` also `str`, `list` |
+  | `//`, `%` | `int` |
+  | `==`, `!=` | `int`, `bool`, `str`, `float` and their `T \| None`; lists and tuples of `int`, `bool`, `str` |
+  | `<`, `<=`, `>`, `>=` | `int`, `bool`, `str`, `float`; lists of `int`, `bool`, `str` |
+  | `in`, `not in` | `str` in `str`; a list of a type that has `==` in a list |
+  | `and`, `or`, `not`, conditions | `bool` |
+  | `x[i]` | lists; tuples with a literal index |
+  | `len` / `sum` / `abs` / `min`, `max` of two | `str`, `list` / `list[int]` / `int` / `int`, `bool`, `float` |
+  | fields, list comprehensions, calls of other `@model` functions of the module | |
+
+- Not translated: `==` and `in` on lists and tuples with a `float` (Python compares the elements by identity
+  first, so a NaN is equal to itself) and on models (`__eq__` of the class); `assert` (`python -O` removes it);
+  recursive calls; the `else` of a loop; a variable that is read in another block than the block of its first assignment;
+  `raise` of a value that is not an exception class or its call; a negative number for a `Nat` parameter;
+  `*args`, default values and keyword arguments in calls; a name that the module, an outer function or a local variable
+  defines in place of a builtin function; a function below a decorator other than `@model`.
+
+- `append` and `+=` update a list that the function created (a literal, a comprehension, `xs + ys`). They are not
+  translated while another name or value may refer to the list, and in a loop over it.
+
+- On `str`: literals without a surrogate, `+`, `len`, the comparisons and `in`, which are about code points as in
+  Lean.
 
 ### Obligations and proof status
 
@@ -416,9 +444,9 @@ import LeanPythonLib.Py
 
 /-- `calc.calc.clamp`, translated from Python. -/
 def LeanPythonModel.«calc».«calc».clamp (x : Int) (lo : Int) (hi : Int) : Int := Id.run do
-  if ((decide (x < lo))) then
+  if (decide (x < lo)) then
     return lo
-  if ((decide (x > hi))) then
+  if (decide (x > hi)) then
     return hi
   return x
 
@@ -503,7 +531,14 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
 ### Random tests
 
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
-  included), skip those failing `requires`, and compare with `refines` and `ensures`. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
+  included), skip those failing `requires`, and compare with `refines` and `ensures`. A `float` can be a NaN, an infinity or `-0.0`, and a
+  list can have an element twice. An `int` with a lower and an upper bound (`Int64`) takes the bounds and the numbers around
+  powers of two such as 2⁵³; without both bounds it is between -1000 and 1000, and about one of three
+  is around ±2³¹, ±2⁵³, ±2⁶³ or ±2⁶⁴ when the function is fast for them: it has no loop, comprehension or recursion, calls only
+  such `@model` functions, `abs`, `min`, `max`, `len`, `int`, `float`, `round` and functions of `math`, and repeats no list or `str`. Such an argument is
+  left out when the specification takes more than 100,000 steps. Give the parameter bounds (`Int64`) to test a function with a loop on large numbers.
+  A result is the value of `refines` when its type
+  is the same too: `True` is not `1`, `0.0` is not `-0.0`, and a NaN is a NaN. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
   arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
   A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of
   the arguments that satisfy `requires`) of the run that failed first:
@@ -526,4 +561,7 @@ in the generated module: the attribute `spec` of a public function (`spec.sumTo.
 - `Task`s run synchronously.
 - Building a `String` with `String.push` copies the string each time (Python `bytes`), so it grows
   quadratically.
-- The translation of Python functions covers the subset above; the guarantee is partial correctness.
+- The translation of Python functions covers the subset above. A proof is about arguments of the annotated types, with
+  the names that the module has when `check` imports it: an `int` for a `float` parameter, a `bool` for an `int` parameter, and a
+  global name that another module replaces while the program runs are outside of it. `ensures` says nothing about a call that fails or
+  does not end.

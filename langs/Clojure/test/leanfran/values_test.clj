@@ -90,9 +90,19 @@
   (reduce + (map (fn [i] (get stock i 0)) items)))
 
 
-(lean/deflean models (clojure word-counts add-tag inventory-total))
+(lean/deflean models
+              (clojure word-counts add-tag inventory-total)
+
+              (def different-words
+                [words (List String)] Nat
+                (Clj.count (word-counts words))))
 
 
 (t/deftest translated-code-on-maps-and-sets
   (doseq [v [#'word-counts #'add-tag #'inventory-total]]
     (t/is (:pass? (lt/check-translation v {:seed 7})) (str v))))
+
+
+(t/deftest a-function-of-maps-runs-as-its-model-in-lean
+  (with-redefs [word-counts (fn [_] {})]
+    (t/is (= 2 (different-words '("a" "b" "a"))))))

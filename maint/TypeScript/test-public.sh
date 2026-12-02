@@ -21,5 +21,5 @@ echo $? > test-out/public-badkey.status
 "${gen[@]}" --output-file test-out/public-badopt.ts --option none 2> test-out/public-badopt.stderr
 echo $? > test-out/public-badopt.status
 set -e
-vp test test/public.test.ts test/json.test.ts test/verify/ts-model.test.ts
+vp test test/public.test.ts test/json.test.ts test/schema.test.ts test/verify/ts-model.test.ts
 echo "PUBLIC PASS"

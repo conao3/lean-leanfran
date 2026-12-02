@@ -8,6 +8,9 @@ use std::fmt::Write;
 /// A line and a column.
 pub type Pos = (usize, usize);
 
+/// A file, and the start and the end of a part of it.
+pub type Place = (String, Pos, Pos);
+
 /// A declaration of Aeneas's output.
 #[derive(Debug, Clone)]
 pub struct AeneasDecl {
@@ -18,13 +21,16 @@ pub struct AeneasDecl {
     /// `loop N` of the docstring.
     pub loop_index: Option<usize>,
     /// `Source:` file, start and end (line, column).
-    pub source: Option<(String, Pos, Pos)>,
+    pub source: Option<Place>,
+    /// The call of the macro that the declaration is from.
+    pub expansion: Option<Place>,
     /// The text after the docstring.
     pub body: String,
 }
 
 const DECL_KEYWORDS: &[&str] = &[
     "def",
+    "impl_def",
     "structure",
     "inductive",
     "axiom",
@@ -38,6 +44,17 @@ const DECL_KEYWORDS: &[&str] = &[
 fn parse_pos(s: &str) -> Option<(usize, usize)> {
     let (l, c) = s.split_once(':')?;
     Some((l.trim().parse().ok()?, c.trim().parse().ok()?))
+}
+
+/// `'src/a.rs', lines 1:0-2:3`.
+fn parse_place(text: &str) -> Option<Place> {
+    let (file, range) = text.trim().strip_prefix('\'')?.split_once('\'')?;
+    let (a, b) = range
+        .trim_start_matches(',')
+        .trim()
+        .strip_prefix("lines ")?
+        .split_once('-')?;
+    Some((file.to_string(), parse_pos(a)?, parse_pos(b)?))
 }
 
 fn decl_name(body: &str) -> Option<String> {
@@ -98,7 +115,10 @@ pub fn parse_aeneas(text: &str) -> Vec<AeneasDecl> {
         let doc = doc.trim();
         let mut rust = None;
         let mut loop_index = None;
-        if let Some(rest) = doc.strip_prefix('[') {
+        let path = doc
+            .strip_prefix("Trait implementation: ")
+            .or_else(|| doc.strip_prefix("Trait declaration: "));
+        if let Some(rest) = path.unwrap_or(doc).strip_prefix('[') {
             let mut depth = 1;
             let mut end = 0;
             for (i, ch) in rest.char_indices() {
@@ -123,23 +143,21 @@ pub fn parse_aeneas(text: &str) -> Vec<AeneasDecl> {
                     .and_then(|n| n.parse().ok());
             }
         }
-        let source = doc.lines().find_map(|l| {
-            let l = l.trim().strip_prefix("Source: '")?;
-            let (file, rest) = l.split_once('\'')?;
-            let range = rest
-                .trim()
-                .trim_start_matches(',')
-                .trim()
-                .strip_prefix("lines ")?;
-            let (a, b) = range.split_once('-')?;
-            Some((file.to_string(), parse_pos(a)?, parse_pos(b)?))
-        });
+        let mut places = doc
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("Source: "))
+            .into_iter()
+            .flat_map(|l| l.split("; this code is generated from a macro invocation at: "))
+            .map(parse_place);
+        let source = places.next().flatten();
+        let expansion = places.next().flatten();
         let end = body.find("\nend ").unwrap_or(body.len());
         out.push(AeneasDecl {
             lean,
             rust,
             loop_index,
             source,
+            expansion,
             body: body[..end].to_string(),
         });
     }
@@ -334,7 +352,9 @@ pub fn reachable<'a>(decls: &'a [AeneasDecl], root: &str) -> Vec<&'a AeneasDecl>
         let d = by_name[n];
         out.push(d);
         for id in identifiers(&d.body) {
-            let mut cand = id.as_str();
+            let full = id.strip_prefix("_root_.");
+            let full = full.and_then(|id| id.split_once('.'));
+            let mut cand = full.map_or(id.as_str(), |(_, name)| name);
             loop {
                 if let Some((k, _)) = by_name.get_key_value(cand) {
                     stack.push(k);
@@ -389,6 +409,404 @@ pub fn aeneas_errors(output: &str) -> Vec<AeneasError> {
             source,
         });
     }
+    out
+}
+
+/// The module of the definitions in place of Aeneas's.
+pub const AENEAS_STD_MODULE: &str = "LeanRustGen.Lib.AeneasStd";
+pub const AENEAS_STD: &str = include_str!("AeneasStd.lean");
+
+/// A definition of Aeneas that does not return what Rust returns, where its name follows one of
+/// `after` (anywhere for none), and the definition in its place.
+struct Replacement {
+    name: &'static str,
+    after: &'static [&'static str],
+    with: &'static str,
+}
+
+const REPLACEMENTS: &[Replacement] = &[
+    Replacement {
+        name: "alloc.vec.Vec.insert",
+        after: &[],
+        with: "LeanRust.Vec.insert",
+    },
+    Replacement {
+        name: "core.slice.index.SliceIndexRangeFromUsizeSlice",
+        after: &["core.slice.Slice.get_mut"],
+        with: "LeanRust.SliceIndexRangeFromUsizeSlice",
+    },
+];
+
+/// The functions and the instances that take the steps of a range from its end.
+const FROM_THE_END: &[&str] = &[
+    "core.ops.range.Range.Insts.DoubleEndedIterator",
+    "core.ops.range.Range.Insts.CoreIterTraitsDoubleEndedIterator.next_back",
+    "core.ops.range.RangeInclusive.Insts.CoreIterTraitsDouble_endedDoubleEndedIterator",
+    "core.ops.range.RangeInclusive.Insts.CoreIterTraitsDoubleEndedIterator.next_back",
+];
+
+const SIGNED: &[&str] = &["I8", "I16", "I32", "I64", "I128", "Isize"];
+
+/// The text in place of the name `name` after the name `before` in Aeneas's output.
+fn replaced(name: &str, before: &str) -> Option<String> {
+    if let Some(r) = REPLACEMENTS
+        .iter()
+        .find(|r| r.name == name && (r.after.is_empty() || r.after.contains(&before)))
+    {
+        return Some(r.with.to_string());
+    }
+    let signed = |s: &str| SIGNED.contains(&s);
+    let int = name.strip_suffix(".checked_rem");
+    let int = int.map(|s| s.trim_start_matches("core.num."));
+    if int.is_some_and(|s| signed(s.trim_start_matches("Std."))) {
+        return Some("LeanRust.IScalar.checked_rem".to_string());
+    }
+    let int = name.strip_prefix("core.iter.range.Step");
+    (FROM_THE_END.contains(&before) && int.is_some_and(signed))
+        .then(|| format!("(LeanRust.IScalarStep {name})"))
+}
+
+/// `text` with the names for which `f` returns another one, from the name and the one before it.
+fn map_names(text: &str, f: impl Fn(&str, &str) -> Option<String>) -> String {
+    let mut out = String::new();
+    let mut before = String::new();
+    let mut name = String::new();
+    let mut end = |name: &mut String, out: &mut String| {
+        if name.is_empty() {
+            return;
+        }
+        match f(name, &before) {
+            Some(with) => out.push_str(&with),
+            None => out.push_str(name),
+        }
+        before = std::mem::take(name);
+    };
+    for c in text.chars() {
+        if c.is_alphanumeric() || c == '_' || c == '.' || c == '\'' {
+            name.push(c);
+        } else {
+            end(&mut name, &mut out);
+            out.push(c);
+        }
+    }
+    end(&mut name, &mut out);
+    out
+}
+
+/// The output of Aeneas with the definitions of [`AENEAS_STD`].
+pub fn with_aeneas_std(text: &str) -> String {
+    let import = "public import Aeneas\n";
+    map_names(text, replaced).replacen(
+        import,
+        &format!("{import}public import {AENEAS_STD_MODULE}\n"),
+        1,
+    )
+}
+
+/// The functions of Aeneas whose values do not say what the Rust function returns.
+const WITHOUT_MODEL: &[(&str, &str)] = &[
+    ("F16", "floating-point numbers have no model"),
+    ("F32", "floating-point numbers have no model"),
+    ("F64", "floating-point numbers have no model"),
+    ("F128", "floating-point numbers have no model"),
+    (
+        "core.slice.Slice.get_unchecked",
+        "get_unchecked has no model",
+    ),
+];
+
+/// The first parts of the names of Lean, of Aeneas's library and of [`AENEAS_STD`] in a model.
+const LIBRARY: &[&str] = &[
+    "Aeneas",
+    "Array",
+    "Bool",
+    "Char",
+    "ConstRawPtr",
+    "ControlFlow",
+    "Discriminant",
+    "Error",
+    "I128",
+    "I16",
+    "I32",
+    "I64",
+    "I8",
+    "IScalar",
+    "Int",
+    "Isize",
+    "Lean",
+    "LeanRust",
+    "List",
+    "MutRawPtr",
+    "Nat",
+    "Never",
+    "Option",
+    "Ordering",
+    "Prod",
+    "Result",
+    "SharedArray",
+    "SharedSlice",
+    "Slice",
+    "Std",
+    "Str",
+    "String",
+    "U128",
+    "U16",
+    "U32",
+    "U64",
+    "U8",
+    "UScalar",
+    "Unit",
+    "Usize",
+    "alloc",
+    "bind",
+    "cont",
+    "core",
+    "decide",
+    "discriminant",
+    "div",
+    "done",
+    "fail",
+    "false",
+    "get_target",
+    "lift",
+    "loop",
+    "massert",
+    "none",
+    "not",
+    "ok",
+    "pure",
+    "read_discriminant",
+    "some",
+    "std",
+    "toStr",
+    "true",
+    "vis",
+];
+
+/// The names of functions of Aeneas's output that a function of a crate may have, with their full names.
+const FULL: &[(&str, &str)] = &[
+    ("fail", "Aeneas.Std.Result.fail"),
+    ("lift", "Aeneas.Std.lift"),
+    ("massert", "Aeneas.Std.massert"),
+    ("none", "Option.none"),
+    ("ok", "Aeneas.Std.Result.ok"),
+    ("panic", "Aeneas.Std.Error.panic"),
+    ("some", "Option.some"),
+    ("toStr", "Aeneas.Std.toStr"),
+];
+
+/// The namespaces, without that of the crate, in which Lean looks up the names in a declaration.
+fn namespaces(lean: &str) -> Vec<&str> {
+    lean.match_indices('.').map(|(i, _)| &lean[..i]).collect()
+}
+
+/// The output of Aeneas with the full names of what Lean would take for a declaration of a namespace
+/// inside the crate: Aeneas writes the names of the crate from its root. The name of a declaration
+/// stays its own in it.
+pub fn with_full_names(text: &str, named: &[AeneasDecl], crate_ident: &str) -> String {
+    let known: BTreeSet<&str> = named.iter().map(|d| d.lean.as_str()).collect();
+    let mut out = String::new();
+    for (i, chunk) in text.split("/--").enumerate() {
+        if i == 0 {
+            out.push_str(chunk);
+            continue;
+        }
+        out.push_str("/--");
+        let Some((doc, body)) = chunk.split_once("-/") else {
+            out.push_str(chunk);
+            continue;
+        };
+        out.push_str(doc);
+        out.push_str("-/");
+        let lean = decl_name(body).unwrap_or_default();
+        let spaces = namespaces(&lean);
+        out.push_str(&map_names(body, |name, _| {
+            let inner = |s: &&str| known.contains(format!("{s}.{name}").as_str());
+            let own = |s: &&str| format!("{s}.{name}") == lean;
+            if name == lean || spaces.iter().any(own) || !spaces.iter().any(inner) {
+                return None;
+            }
+            if let Some((_, full)) = FULL.iter().find(|(n, _)| *n == name) {
+                return Some(format!("_root_.{full}"));
+            }
+            known
+                .contains(name)
+                .then(|| format!("_root_.{crate_ident}.{name}"))
+        }));
+    }
+    out
+}
+
+/// The declaration that Lean takes a name in `d` for, when it is not the one that Aeneas means: Lean
+/// looks a name up in the namespaces of the declaration first.
+pub fn captured(decls: &[AeneasDecl], d: &AeneasDecl) -> Option<String> {
+    let known: BTreeSet<&str> = decls.iter().map(|d| d.lean.as_str()).collect();
+    let names = identifiers(&d.body);
+    let spaces: Vec<&str> = d
+        .lean
+        .match_indices('.')
+        .map(|(i, _)| &d.lean[..i])
+        .collect();
+    for name in names.iter().filter(|n| **n != d.lean) {
+        let library = LIBRARY.contains(&name.split('.').next().unwrap_or(name));
+        if library && known.contains(name.as_str()) {
+            return Some(name.clone());
+        }
+        let inner = spaces.iter().rev().map(|s| format!("{s}.{name}"));
+        let mut inner = inner.take_while(|n| *n != d.lean);
+        if let Some(inner) = inner.find(|n| known.contains(n.as_str())) {
+            if library || known.contains(name.as_str()) {
+                return Some(inner);
+            }
+        }
+    }
+    None
+}
+
+/// The functions of Aeneas that clone a value more often than Rust.
+const CLONES: &[&str] = &[
+    "alloc.vec.Vec.resize",
+    "alloc.vec.from_elem",
+    "core.slice.Slice.fill",
+];
+
+/// The instances of Aeneas without the `clone_from` and the `ne` of the elements.
+const CLONE_INSTANCES: &[&str] = &[
+    "core.array.CloneArray.clone_from",
+    "core.clone.CloneArray",
+    "core.clone.CloneBox",
+    "core.clone.CloneallocvecVec",
+];
+const EQUALITY_INSTANCES: &[&str] = &[
+    "alloc.boxed.PartialEqBox.eq",
+    "alloc.vec.partial_eq.PartialEqVec.eq",
+    "core.cmp.PartialEqBox",
+    "core.cmp.PartialEqVec",
+];
+
+/// A `Clone` or a `PartialEq` of the crate that no `derive` wrote.
+pub struct Handwritten {
+    pub clone: bool,
+    pub clone_from: bool,
+    pub eq: bool,
+    pub ne: bool,
+}
+
+/// Why the model `d` does not return what the Rust function returns: what it uses of Aeneas, with
+/// the implementations that the model of the function has.
+pub fn unfaithful(d: &AeneasDecl, written: &Handwritten) -> Option<String> {
+    let names = identifiers(&d.body);
+    let names: BTreeSet<&str> = names.iter().map(|n| n.trim_start_matches("Std.")).collect();
+    let any = |of: &[&str]| of.iter().any(|n| names.contains(n));
+    if let Some((_, reason)) = WITHOUT_MODEL.iter().find(|(n, _)| names.contains(n)) {
+        return Some(reason.to_string());
+    }
+    if written.clone && any(CLONES) {
+        return Some("vec![x; n], resize and fill have no model with a Clone that is not derived: Rust moves x to the last element".to_string());
+    }
+    if written.clone_from && any(CLONE_INSTANCES) {
+        return Some(
+            "the Clone of an array, a Vec or a Box has no model with a clone_from of the elements"
+                .to_string(),
+        );
+    }
+    if written.ne && any(EQUALITY_INSTANCES) {
+        return Some(
+            "the PartialEq of a Vec or a Box has no model with an ne of the elements".to_string(),
+        );
+    }
+    if written.eq && names.contains("core.slice.Slice.contains") {
+        return Some("contains has no model with a PartialEq that is not derived: Rust compares the element with the argument".to_string());
+    }
+    if names.contains("alloc.vec.Vec.with_capacity") && !capacities_exist(&d.body) {
+        return Some("with_capacity panics above isize::MAX bytes, and its model does not: use Vec::new, or a sum of constants and lengths".to_string());
+    }
+    let range = "core.slice.index.SliceIndexRangeFromUsizeSlice";
+    (names.contains(range) && !range_from_read(&d.body, range)).then(|| {
+        "a range without an end has no model as the index of a generic function".to_string()
+    })
+}
+
+/// `true` when every argument of `with_capacity` is a sum of constants and lengths of a slice or a
+/// `Vec`.
+fn capacities_exist(body: &str) -> bool {
+    fn exists(body: &str, a: &str, depth: usize) -> bool {
+        let lengths = ["Slice.len", "alloc.vec.Vec.len"];
+        if a.ends_with("#usize")
+            || lengths
+                .iter()
+                .any(|f| body.contains(&format!("let {a} := {f} ")))
+        {
+            return true;
+        }
+        let sum = body.split(&format!("let {a} ← ")).nth(1);
+        let sum = sum.and_then(|s| s.lines().next());
+        let parts = sum.and_then(|s| s.split_once(" + "));
+        depth < 8
+            && parts.is_some_and(|(x, y)| {
+                exists(body, x.trim(), depth + 1) && exists(body, y.trim(), depth + 1)
+            })
+    }
+    let mut calls = body.match_indices("alloc.vec.Vec.with_capacity");
+    calls.all(|(i, name)| {
+        let line = body[i + name.len()..].lines().next().unwrap_or("");
+        let argument = line.trim_end_matches(')').split_whitespace().next_back();
+        argument.is_some_and(|a| exists(body, a, 0))
+    })
+}
+
+/// `true` when `name` is the argument of the functions that do not need its `get_mut` only.
+fn range_from_read(body: &str, name: &str) -> bool {
+    let heads = [
+        "alloc.vec.Vec.index",
+        "alloc.vec.Vec.index_mut",
+        "core.ops.index.IndexMutSlice",
+        "core.ops.index.IndexSlice",
+        "core.slice.Slice.get",
+        "core.slice.index.Slice.index",
+        "core.slice.index.Slice.index_mut",
+    ];
+    body.match_indices(name).all(|(i, _)| {
+        let before = body[..i].trim_end().trim_end_matches('(').trim_end();
+        let start = before
+            .rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
+            .map_or(0, |i| i + 1);
+        let after = &body[i + name.len()..];
+        heads.contains(&&before[start..]) || after.starts_with('.')
+    })
+}
+
+/// `text` with the names that Aeneas writes without targets for those of `target` (`f.«<target>»`, and
+/// `f.«<target>_loop»` for the loop of `f`).
+fn without_target(text: &str, target: &str) -> String {
+    let suffixed = format!(".«{target}");
+    let mut parts = text.split(&suffixed);
+    let mut out = parts.next().unwrap_or("").to_string();
+    for part in parts {
+        let (suffix, rest) = part.split_once('»').unwrap_or((part, ""));
+        out.push_str(suffix);
+        out.push_str(rest);
+    }
+    out
+}
+
+/// The declarations, by their names without targets, whose Lean text differs between `targets` in the
+/// output of Aeneas for both, and those of `all` that it does not have.
+pub fn differing(decls: &[AeneasDecl], targets: [&str; 2], all: &[AeneasDecl]) -> BTreeSet<String> {
+    let of = |target: &str| -> BTreeMap<String, String> {
+        let own = decls.iter().filter_map(|d| {
+            let name = without_target(&d.lean, target);
+            let body: String = without_target(&d.body, target).split_whitespace().collect();
+            (name != d.lean).then_some((name, body))
+        });
+        own.collect()
+    };
+    let [a, b] = targets.map(of);
+    let differs = |name: &&String| a.get(*name) != b.get(*name);
+    let mut out: BTreeSet<String> = a.keys().chain(b.keys()).filter(differs).cloned().collect();
+    let plain: BTreeSet<&str> = decls.iter().map(|d| d.lean.as_str()).collect();
+    let known = |n: &str| plain.contains(n) || a.contains_key(n);
+    out.extend(all.iter().map(|d| d.lean.clone()).filter(|n| !known(n)));
     out
 }
 
@@ -698,7 +1116,7 @@ pub fn obligation_statement(
         } else {
             format!("({})", spec_call(spec, &params))
         };
-        format!("{call} = ok {s}")
+        format!("{call} = _root_.Aeneas.Std.Result.ok {s}")
     } else {
         let mut args = params.clone();
         args.extend(result_parts(f, &res));
@@ -1039,6 +1457,100 @@ pub fn imports(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn decl(lean: &str, body: &str) -> AeneasDecl {
+        AeneasDecl {
+            lean: lean.to_string(),
+            rust: Some(format!("c::{}", lean.replace('.', "::"))),
+            loop_index: None,
+            source: None,
+            expansion: None,
+            body: body.to_string(),
+        }
+    }
+
+    #[test]
+    fn the_definitions_in_place_of_those_of_aeneas() {
+        let text = "module\npublic import Aeneas\npublic import A.Types\n";
+        assert_eq!(
+            with_aeneas_std(text),
+            "module\npublic import Aeneas\npublic import LeanRustGen.Lib.AeneasStd\npublic import A.Types\n"
+        );
+        for (from, to) in [
+            (
+                "core.slice.Slice.get_mut\n (core.slice.index.SliceIndexRangeFromUsizeSlice T) s",
+                "core.slice.Slice.get_mut\n (LeanRust.SliceIndexRangeFromUsizeSlice T) s",
+            ),
+            (
+                "core.slice.Slice.get (core.slice.index.SliceIndexRangeFromUsizeSlice T) s",
+                "core.slice.Slice.get (core.slice.index.SliceIndexRangeFromUsizeSlice T) s",
+            ),
+            ("ok (I8.checked_rem a b)", "ok (LeanRust.IScalar.checked_rem a b)"),
+            ("ok (U8.checked_rem a b)", "ok (U8.checked_rem a b)"),
+            (
+                "(core.ops.range.Range.Insts.DoubleEndedIterator\n core.iter.range.StepI8) r",
+                "(core.ops.range.Range.Insts.DoubleEndedIterator\n (LeanRust.IScalarStep core.iter.range.StepI8)) r",
+            ),
+            (
+                "IteratorRange.next core.iter.range.StepI8 r",
+                "IteratorRange.next core.iter.range.StepI8 r",
+            ),
+            ("alloc.vec.Vec.insert v i x", "LeanRust.Vec.insert v i x"),
+        ] {
+            assert_eq!(with_aeneas_std(from), to);
+        }
+    }
+
+    #[test]
+    fn the_declarations_that_differ_between_targets() {
+        let decls = [
+            decl("f.«a»", "def f.«a» : R := do\n ok 64"),
+            decl("f.«b»", "def f.«b» : R := do\n  ok 32"),
+            decl("g.«a»", "def g.«a» : R := do\n  core.MAX.«a»"),
+            decl("g.«b»", "def g.«b» : R :=\n do core.MAX.«b»"),
+            decl("h", "def h : R := g"),
+            decl("l.«a»", "def l.«a» : R := l.«a_loop» core.MAX.«a»"),
+            decl("l.«b»", "def l.«b» : R := l.«b_loop» core.MAX.«b»"),
+            decl("l.«a_loop»", "def l.«a_loop» : R := ok 1"),
+            decl("l.«b_loop»", "def l.«b_loop» : R := ok 1"),
+        ];
+        let all = ["f", "g", "h", "i", "l", "l_loop"].map(|n| decl(n, ""));
+        let found = differing(&decls, ["a", "b"], &all);
+        assert_eq!(found, BTreeSet::from(["f".to_string(), "i".to_string()]));
+    }
+
+    #[test]
+    fn the_names_that_lean_takes_for_others() {
+        let decls = [
+            decl("limit", "def limit : R := ok 1"),
+            decl("m.limit", "def m.limit : R := ok 2"),
+            decl("m.f", "def m.f : R := limit"),
+            decl("m.g", "def m.g : R := m.limit"),
+            decl("n.ok", "def n.ok : R := fail panic"),
+            decl("n.f", "def n.f : R := ok 1"),
+            decl("o.f", "def o.f : R := ok 1"),
+        ];
+        let found: Vec<_> = decls.iter().map(|d| captured(&decls, d)).collect();
+        let some = |s: &str| Some(s.to_string());
+        assert_eq!(
+            found,
+            [None, None, some("m.limit"), None, None, some("n.ok"), None]
+        );
+        let text: Vec<String> = decls
+            .iter()
+            .map(|d| format!("/-- [c::{}] -/\n{}\n", d.lean, d.body))
+            .collect();
+        let full = with_full_names(&text.concat(), &decls, "c");
+        let decls = parse_aeneas(&full);
+        assert_eq!(decls[2].body.trim(), "def m.f : R := _root_.c.limit");
+        assert_eq!(
+            decls[5].body.trim(),
+            "def n.f : R := _root_.Aeneas.Std.Result.ok 1"
+        );
+        assert!(decls.iter().all(|d| captured(&decls, d).is_none()));
+        let reached: Vec<_> = reachable(&decls, "m.f").iter().map(|d| &d.lean).collect();
+        assert_eq!(reached, ["m.f", "limit"]);
+    }
 
     const MAX_OF: &str = "def max_of
       {T : Type _} (corecmpOrdInst : core.cmp.Ord T) (coremarkerCopyInst :

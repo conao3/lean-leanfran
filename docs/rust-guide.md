@@ -509,7 +509,7 @@ The proof of `M.obligation.l` is `theorem M.proof.l : M.obligation.l` in `lean/P
 `cargo leanfran check` records one of `proved` (the standard axioms only), `sorry`, `axioms`
 (others, listed), `missing`, `mismatch` (another statement) or `failed` (the proof has an
 error, or the kernel rejects it). `cargo build` adds `stale` (the function, a function it
-calls, or the spec changed since `extract`, a Lean file of the crate's `lean/` changed since
+calls, a constant, an alias, a macro or a `use` that they name, or the spec changed since `extract`, a Lean file of the crate's `lean/` changed since
 `check`, or `check` did not run since), `unextracted` and
 `removed` (a function that is only in the lockfile), warns about them, and fails on any state but
 `proved` with `require = "proved"` in `[check]` of `leanfran.toml`. After an edit of a Lean file in `lean/`, such a
@@ -526,7 +526,7 @@ a function whose Lean types are not those of the spec, up to `abbrev`: Lean coer
 proves more than the types allow (a `u32` function for a spec of `Nat`). The tests keep comparing with the Lean
 spec: the public functions that run a replaced spec have a copy in `__leanfran_spec` that runs the Lean definitions only
 (`bits::__leanfran_spec::max`). Every model also has `M.rs`, an extern calling the Rust
-function from Lean (a panic is `fail panic`).
+function from Lean (a panic is `fail panic`), about whose value Lean proves nothing.
 
 | Path                                                        | Content                                                                                      |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -541,9 +541,36 @@ function from Lean (a panic is `fail panic`).
 Commit all of them (and `.leanfran/rust/cache/`). CI runs `cargo leanfran extract && cargo leanfran
 check` and `git diff --exit-code -- lean/LeanRustGen leanfran.lock`.
 
+### Functions without a model
+
+A function is `unextracted` when its model would not return what the function returns in every
+build of the crate:
+
+| The function, or a function that it calls                                           | Why                                                                                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| drops a value of a type with a `Drop` of the crate                                  | the model does not run it                                                                   |
+| has code under `cfg`, or names an alias, a `use` or a macro under `cfg`             | the model has the code of one build                                                         |
+| has a `debug_assert!` with a call or an assignment in its condition                 | a release build does not run it                                                             |
+| calls `line!`, `column!`, `file!`, `env!` or `include!`                             | their values do not depend on the function only                                             |
+| calls a macro of another crate, or has an attribute macro                           | leanfran does not see its code                                                              |
+| has a constant that depends on the size of `usize` in an array or a pattern         | rustc computes it for one target (leanfran also compiles the crate for a target of 32 bits) |
+| uses floating-point numbers or `get_unchecked`                                      | Aeneas has no model                                                                         |
+| calls `Vec::with_capacity` with no sum of constants and lengths                     | it panics above `isize::MAX` bytes                                                          |
+| uses a `Clone` that is not derived with `vec![x; n]`, `resize` or `fill`            | Rust moves `x` to the last element                                                          |
+| uses a `clone_from`, or an `ne` of a `PartialEq`, with a `Vec`, an array or a `Box` | the models of the instances have `clone` and `eq` only                                      |
+| uses a `PartialEq` that is not derived with `contains`                              | Rust compares the element with the argument                                                 |
+| uses a name of Aeneas (`Result`, `core`) that a type or a module of its module has  | Lean takes the name for that of the crate                                                   |
+
+The overflow of `+`, `-`, `*`, unary `-`, `<<` and `>>` is a failure of the model, as in a build with
+`overflow-checks`. An obligation that is proved holds without it: its function does not overflow for
+the arguments that satisfy `requires`, so that a release build returns the same value.
+
 ### Random tests
 
-`cargo test` runs each test with 200 inputs of the seed 1 that satisfy `requires`.
+`cargo test` runs each test with 200 inputs of the seed 1 that satisfy `requires`. Without a
+`strategy`, they are the boundaries of the types of the arguments (the minimum and the maximum, -1, 0,
+1, the powers of two around which a conversion changes a value), small and equal values, empty
+collections, and the values of proptest's `any`.
 `LEANFRAN_RUNS` (1 to 2147483647) sets the number of inputs and `LEANFRAN_SEED` (0 to
 9223372036854775807) the seed. A test fails when it rejects more than 100 inputs per run. A
 failure prints the smallest input found and the number (from 0, of the inputs that

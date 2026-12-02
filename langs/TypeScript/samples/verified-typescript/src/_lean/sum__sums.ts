@@ -32,7 +32,7 @@ function l_LeanTsEmbed_sum_sums_sumTo__leanfran_spec(x_1: Obj): Obj {
 const $d0: L.TypeDesc<bigint> = L.natDesc
 
 function l_LeanTsCsimp_LeanTsEmbed_sum_sums_sumTo(a0: Obj): Obj {
-  return L.toLean($d0, $s0.sumTo(L.toTs($d0, a0)), "sumTo")
+  return L.toLean($d0, $s0.sumTo(L.toArgument($d0, a0)), "sumTo")
 }
 
 /** Lean `LeanTsEmbed.sum.sums.sumTo : Nat → Nat`. */

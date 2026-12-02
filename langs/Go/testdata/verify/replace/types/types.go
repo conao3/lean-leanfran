@@ -39,7 +39,7 @@ func NextHost(c Color) Color {
 
 //leanfran:model refines=half
 func HalfHost(x float64) float64 {
-	return x / 2
+	return float64(x / 2)
 }
 
 //leanfran:model refines=firstText

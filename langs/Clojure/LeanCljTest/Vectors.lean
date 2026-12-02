@@ -77,7 +77,10 @@ def unicode : List String :=
 
 def ints : List Int :=
   [(-7) / 2, (-7) % 2, 7 / (-2), 7 % (-2), Int.tdiv (-7) 2, Int.tmod (-7) 2, Int.fdiv (-7) 2,
-   Int.fmod (-7) 2, (-7 : Int) / 0, (-7 : Int) % 0, Int.natAbs (-12), (-3 : Int) ^ 3]
+   Int.fmod (-7) 2, (-7 : Int) / 0, (-7 : Int) % 0, Int.natAbs (-12), (-3 : Int) ^ 3] ++
+  [-9223372036854775808, 9223372036854775807, 9223372036854775808].flatMap fun a =>
+    [-1, 1, -9223372036854775808].flatMap fun b =>
+      [a / b, a % b, Int.tdiv a b, Int.tmod a b, Int.fdiv a b, Int.fmod a b, a * b, a - b, -a]
 
 def nats : List Nat :=
   [10 - 20, 10 / 0, 10 % 0, 2 ^ 100, Nat.gcd 84 36, Nat.lcm 4 6, 1000000007 * 1000000009,
@@ -97,7 +100,9 @@ def floats : List String :=
    toString (Float.ofNat 3), toString ((0.1 : Float) + 0.2 == 0.3), toString (1.0 / 0.0 : Float),
    toString (3.7 : Float).toUInt64, toString (Float.exp 1.0), toString (0.0 / 0.0 : Float),
    toString (-1.0 / 0.0 : Float), toString (1e300 * 1e10 : Float), toString (-0.0 : Float), toString (123456789.125 : Float),
-   toString (-2.5 : Float).toUInt64, toString (1e30 : Float).toUInt64]
+   toString (-2.5 : Float).toUInt64, toString (1e30 : Float).toUInt64] ++
+  [2.5, -2.5, 0.49999999999999994, -0.2, 4503599627370497.0, 1e300, 0.0 / 0.0, -1.0 / 0.0].map (fun x => toString (Float.round x)) ++
+  [0.0000005, 0.0000015, -1e-10, 1e22, 123456789012345678.0, 0.1, 5e-324].map toString
 
 def chars : List String :=
   [toString 'a'.toNat, toString (Char.ofNat 955), toString 'Z'.toLower, toString '9'.isDigit,

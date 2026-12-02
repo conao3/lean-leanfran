@@ -365,7 +365,10 @@ fn test_fns(attr: &ModelAttr, a: &Adapter, suffix: &str) -> TokenStream {
         checks.extend(quote! {
             #expected
             let __got = (&Shown(&__value)).show();
-            if let Some(__failure) = (&Results(&__spec, &__value)).compare(__expected, __got) {
+            let __failure = (&Results(&__spec, &__value))
+                .compare(__expected.clone(), __got.clone())
+                .or_else(|| (__expected != __got).then(|| Failure::mismatch(&__expected, &__got)));
+            if let Some(__failure) = __failure {
                 return Err((#label, __failure));
             }
         });
@@ -437,7 +440,7 @@ struct Input {
     pat: TokenStream,
     show: TokenStream,
     /// How a failing input gets smaller after the steps of the strategy: only for the inputs of
-    /// `any`, as a strategy of the user may give fewer values than the types have.
+    /// the types, as a strategy of the user may give fewer values than the types have.
     smaller: TokenStream,
 }
 
@@ -452,11 +455,19 @@ fn input(attr: &ModelAttr, a: &Adapter, turbofish: TokenStream) -> Input {
             quote! { #p #turbofish () }
         }
         None if owned.is_empty() => quote! { ::leanfran::check::proptest::strategy::Just(()) },
-        None if owned.len() == 1 => {
-            let t = &owned[0];
-            quote! { ::leanfran::check::proptest::prelude::any::<#t>() }
+        None => {
+            let each = quote! { #((&Inputs::<#owned>::new()).strategy()),* };
+            let all = if owned.len() == 1 {
+                each
+            } else {
+                quote! { (#each) }
+            };
+            quote! {{
+                #[allow(unused_imports)]
+                use ::leanfran::check::{Inputs, InputsAny as _, InputsKnown as _};
+                #all
+            }}
         }
-        None => quote! { (#(::leanfran::check::proptest::prelude::any::<#owned>()),*) },
     };
     let pat = if names.len() == 1 {
         quote! { #(#names)* }
@@ -958,34 +969,43 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
         .map(|p| p.ident.to_string())
         .collect();
     let name = &input.ident;
-    let body = match &input.data {
-        syn::Data::Struct(s) => {
-            let tys: Vec<&Type> = s.fields.iter().map(|f| &f.ty).collect();
-            let (pat, vars) = bindings(&s.fields);
+    let single = match &input.data {
+        syn::Data::Struct(s) => Some((quote! { #name }, &s.fields)),
+        syn::Data::Enum(e) if e.variants.len() == 1 => {
+            let v = &e.variants[0];
+            let vn = &v.ident;
+            Some((quote! { #name::#vn }, &v.fields))
+        }
+        _ => None,
+    };
+    let body = match (single, &input.data) {
+        (Some((path, fields)), _) => {
+            let tys: Vec<&Type> = fields.iter().map(|f| &f.ty).collect();
+            let (pat, vars) = bindings(fields);
             if tys.len() == 1 {
                 let t = tys[0];
                 let read = construct(
-                    quote! { #name },
-                    &s.fields,
+                    path.clone(),
+                    fields,
                     vec![quote! { <#t as ::leanfran::runtime::Model>::from_model(o) }],
                 );
                 let read_scalar = construct(
-                    quote! { #name },
-                    &s.fields,
+                    path.clone(),
+                    fields,
                     vec![quote! { <#t as ::leanfran::runtime::Model>::get_scalar(o, off) }],
                 );
                 let v = &vars[0];
                 quote! {
                     const SCALAR_SIZE: u32 = <#t as ::leanfran::runtime::Model>::SCALAR_SIZE;
                     unsafe fn to_model(self) -> ::leanfran::runtime::Obj {
-                        let #name #pat = self;
+                        let #path #pat = self;
                         ::leanfran::runtime::Model::to_model(#v)
                     }
                     unsafe fn from_model(o: ::leanfran::runtime::Obj) -> Self {
                         #read
                     }
                     unsafe fn set_scalar(self, o: ::leanfran::runtime::Obj, off: u32) {
-                        let #name #pat = self;
+                        let #path #pat = self;
                         ::leanfran::runtime::Model::set_scalar(#v, o, off)
                     }
                     unsafe fn get_scalar(o: ::leanfran::runtime::Obj, off: u32) -> Self {
@@ -995,10 +1015,10 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
             } else {
                 let build = build_ctor(0, &vars, &tys, &params);
                 let (layout, reads) = read_fields(&tys, &params);
-                let read = construct(quote! { #name }, &s.fields, reads);
+                let read = construct(path.clone(), fields, reads);
                 quote! {
                     unsafe fn to_model(self) -> ::leanfran::runtime::Obj {
-                        let #name #pat = self;
+                        let #path #pat = self;
                         #build
                     }
                     unsafe fn from_model(o: ::leanfran::runtime::Obj) -> Self {
@@ -1008,7 +1028,7 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
                 }
             }
         }
-        syn::Data::Enum(e) => {
+        (None, syn::Data::Enum(e)) => {
             if e.variants.iter().all(|v| v.fields.is_empty()) {
                 let arms = e.variants.iter().enumerate().map(|(i, v)| {
                     let vn = &v.ident;
@@ -1020,8 +1040,16 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
                 });
                 let arms2 = arms.clone();
                 let to2 = to.clone();
+                let (size, bits) = match e.variants.len() {
+                    ..=0x100 => (1u32, 8u32),
+                    0x101..=0x1_0000 => (2, 16),
+                    _ => (4, 32),
+                };
+                let int = format_ident!("u{}", bits);
+                let set = format_ident!("lean_ctor_set_uint{}", bits);
+                let get = format_ident!("lean_ctor_get_uint{}", bits);
                 quote! {
-                    const SCALAR_SIZE: u32 = 1;
+                    const SCALAR_SIZE: u32 = #size;
                     unsafe fn to_model(self) -> ::leanfran::runtime::Obj {
                         ::leanfran::runtime::lean_box(match self { #(#to)* })
                     }
@@ -1032,10 +1060,10 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
                         }
                     }
                     unsafe fn set_scalar(self, o: ::leanfran::runtime::Obj, off: u32) {
-                        ::leanfran::runtime::lean_ctor_set_uint8(o, off, match self { #(#to2)* } as u8)
+                        ::leanfran::runtime::#set(o, off, match self { #(#to2)* } as #int)
                     }
                     unsafe fn get_scalar(o: ::leanfran::runtime::Obj, off: u32) -> Self {
-                        match ::leanfran::runtime::lean_ctor_get_uint8(o, off) as usize {
+                        match ::leanfran::runtime::#get(o, off) as usize {
                             #(#arms2)*
                             _ => unreachable!("leanfran::Model: invalid tag"),
                         }
@@ -1077,7 +1105,8 @@ pub fn derive(input: TokenStream) -> syn::Result<TokenStream> {
                 }
             }
         }
-        syn::Data::Union(u) => {
+        (None, syn::Data::Struct(_)) => unreachable!("a structure has one constructor"),
+        (None, syn::Data::Union(u)) => {
             return Err(syn::Error::new_spanned(
                 u.union_token,
                 "derive(leanfran::Model): unions are not supported",
@@ -1217,7 +1246,7 @@ fn opaque_test(
                     Err(panic) => panic.clone(),
                 };
                 let __same = match (__rust, __lean) {
-                    (Ok(r), Ok(l)) => r == l,
+                    (Ok(r), Ok(l)) => r == l && __expected == __got,
                     (Err(_), Err(_)) => true,
                     _ => false,
                 };

@@ -75,7 +75,7 @@ fi
 awk '{ n[$1 " " $NF]++ } n[$1 " " $NF] <= 20' "$scratch/undefined.txt" | sed 's/ = .*//' \
     >"$scratch/undefined-inputs.txt"
 grep '= !indexOutOfRange$' "$scratch/lean.txt" | sed 's/ = .*//' |
-    awk '($1 == "at" && $NF >= -16 && $NF < $3 + 16) || $1 == "sum_prefix"' \
+    awk '($1 == "at" && $NF >= -16 && $NF < $3 + 16) || $1 == "sum_prefix" || $1 == "flag_index"' \
     >"$scratch/out-of-range.txt"
 grep -q '^at ' "$scratch/out-of-range.txt"
 grep -q '^sum_prefix ' "$scratch/out-of-range.txt"
@@ -145,6 +145,112 @@ while read -r fn line reason; do
         exit 1
     fi
 done <unsupported.txt
+cat >"$scratch/names.c" <<'C'
+#include <stdbool.h>
+bool decide(bool x) { return !x; }
+bool below(int a, int b) { return decide(a < b); }
+int addS(int a, int b) { return a - b; }
+int sum(int a, int b) { return addS(a, b) + a; }
+C
+for block in C Decidable Id; do
+    "$compiler" --lang c translate --block "$block" --out "$scratch/Names.lean" "$scratch/names.c" >"$scratch/names.out"
+    test "$(wc -l <"$scratch/names.out")" -eq 4
+    printf '#eval (LeanCModel.%s.below 1 2, (LeanCModel.%s.sum 5 3 : C.M Int32))\n' "$block" "$block" >>"$scratch/Names.lean"
+    (cd "$project" && lake env lean "$scratch/Names.lean") >"$scratch/names.txt"
+    grep -Fxq '(false, Except.ok 7)' "$scratch/names.txt"
+done
+
+cat >"$scratch/flags.c" <<'C'
+#include "leanfran.h"
+enum plain { PLAIN_A, PLAIN_B };
+uint32_t integers(uint32_t a, uint32_t b) { return a + b; }
+double doubles(double a, double b, double c) { return a * b + c; }
+uint32_t enums(uint32_t a) { enum plain p = a; return p; }
+lf_status wide(const int32_t *xs LF_ARRAY(n), size_t n, int64_t *out) { *out = (int64_t)n; return LF_OK; }
+int32_t abs(int32_t a) { return a + 7; }
+C
+flags_refuse() {
+    local expected=$1
+    shift
+    "$compiler" --lang c translate --block flags --out "$scratch/Flags.lean" "$scratch/flags.c" -- "$@" \
+        >"$scratch/flags.out" 2>"$scratch/flags.err"
+    sed "s#^.*: error: unextracted ##" "$scratch/flags.err" >"$scratch/flags.txt"
+    if ! diff -u <(printf '%s\n' "$expected" 'abs: the compiler may replace '\''abs'\'' by its function of the same name' | sed '/^$/d') \
+        "$scratch/flags.txt"; then
+        echo "flags: $*" >&2
+        exit 1
+    fi
+}
+flags_refuse '' -ffp-contract=off
+flags_refuse 'enums: unsupported type '\''enum plain'\'': compiled with -fshort-enums, which changes the size of the type' \
+    -ffp-contract=off -fshort-enums
+wide_problem="wide: out parameter 'out' of type 'int64_t *' may point into LF_ARRAY parameter 'xs' of element type 'int32_t'; declare one of them restrict"
+flags_refuse "$wide_problem" -ffp-contract=off -fno-strict-aliasing
+flags_refuse '' -ffp-contract=off -fno-strict-aliasing -fstrict-aliasing
+double_flags=(-ffp-model=fast -ffp-model=precise -fdenormal-fp-math=preserve-sign -fsingle-precision-constant
+    -fassociative-math)
+if [[ $(uname -m) == x86_64 ]]; then
+    double_flags+=(-ffp-eval-method=extended -mrecip)
+fi
+for flag in "${double_flags[@]}"; do
+    flags_refuse "doubles: compiled with $flag, which changes double results" -ffp-contract=off "$flag"
+done
+flags_refuse 'doubles: compiled with -menable-no-nans, which changes double results' -ffp-contract=off -Xclang -menable-no-nans
+flags_refuse 'doubles: compiled with -mllvm, which changes double results' -ffp-contract=off -mllvm -enable-misched=false
+flags_refuse 'doubles: compiled with -ffp-contract=on, which can contract double operations' -ffp-contract=on
+if [[ $(uname -m) == x86_64 ]]; then
+    flags_refuse ''
+    flags_refuse 'doubles: the target has FMA instructions and the flags do not contain -ffp-contract=off' -mfma4
+fi
+every_function() {
+    printf '%s: '"$1"'\n' integers doubles enums wide abs
+}
+every_refuse() {
+    local reason=$1
+    shift
+    "$compiler" --lang c translate --block flags --out "$scratch/Flags.lean" "$scratch/flags.c" -- "$@" \
+        >"$scratch/flags.out" 2>"$scratch/flags.err"
+    diff -u <(every_function "$reason") <(sed "s#^.*: error: unextracted ##" "$scratch/flags.err")
+}
+every_refuse 'compiled with -fsanitize=unsigned-integer-overflow, which stops operations that the translation computes' \
+    -fsanitize=unsigned-integer-overflow -fno-sanitize-recover=all
+flags_refuse '' -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=all
+printf 'const char *name = "\xe9";\nint same(int a) { return a; }\n' >"$scratch/latin.c"
+"$compiler" --lang c translate --block flags --out "$scratch/Flags.lean" "$scratch/latin.c" | grep -Fxq 'translated same'
+printf '#include <stdint.h>\nint32_t same(int32_t a) { return a; }\n' >"$scratch/cxx.c"
+"$compiler" --lang c translate --block flags --out "$scratch/Flags.lean" "$scratch/cxx.c" -- -x c++ 2>"$scratch/flags.err"
+grep -Eq ': error: unextracted same: compiled with -x c\+\+, the translation needs C$' "$scratch/flags.err"
+cp "$scratch/flags.c" "$scratch/flags.saved"
+printf 'typedef unsigned char byte __attribute__((hardbool));\n' | cat - "$scratch/flags.saved" >"$scratch/flags.c"
+every_refuse "the attribute 'hardbool' changes a type for GCC" -ffp-contract=off
+mv "$scratch/flags.saved" "$scratch/flags.c"
+pragma_refuse() {
+    local expected=$1
+    cp "$scratch/flags.c" "$scratch/flags.saved"
+    printf '%s\n' "$2" | cat - "$scratch/flags.saved" >"$scratch/flags.c"
+    shift 2
+    flags_refuse "$expected" -ffp-contract=off "$@"
+    mv "$scratch/flags.saved" "$scratch/flags.c"
+}
+for pragma in 'STDC FP_CONTRACT ON' 'clang fp contract(fast)' 'clang fp reassociate(on)' 'float_control(precise, off)' \
+    'GCC target("fma")'; do
+    pragma_refuse "doubles: '#pragma $pragma' changes double results" "#pragma $pragma"
+done
+pragma_refuse '' '#pragma STDC FP_CONTRACT OFF'
+pragma_refuse '' '#pragma clang fp contract(off)'
+pragma_refuse "doubles: '#pragma GCC optimize(\"fast-math\")' changes double results
+$wide_problem" '#pragma GCC optimize("fast-math")'
+pragma_refuse "doubles: the attribute 'optimize' can change double results
+$wide_problem" '__attribute__((optimize("fast-math"))) void unused(void);'
+pragma_refuse "doubles: '#pragma STDC FP_CONTRACT ON' changes double results
+$wide_problem" '#pragma STDC FP_CONTRACT ON
+#pragma GCC optimize("O3")'
+pragma_refuse "doubles: the attribute 'optimize' can change double results
+$wide_problem" '[[gnu::__optimize__(2, "fast-math")]] void unused(void);'
+pragma_refuse "doubles: the attribute 'target' can change double results" \
+    '__attribute__((target("fpmath=387"))) void unused(void);'
+pragma_refuse '' 'int optimize(int a); int target(const char *a);'
+pragma_refuse "doubles: '#pragma float_control(precise, off)' changes double results" '_Pragma("float_control(precise, off)")'
 status=0
 printf 'int broken( {\n' >"$scratch/broken.c"
 "$compiler" --lang c translate "$scratch/broken.c" --block broken --out "$scratch/Broken.lean" \

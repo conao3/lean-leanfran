@@ -62,7 +62,7 @@ go vet ./cmd/... ./same ./spec ./host ./user ./types
 for name in alone both same types; do
     program "$name" 'after a check' <<< "${!name}"
 done
-go test -count=1 -skip '/(SameHost|ScaledHost|WideHost|OptionalHost)$' ./same ./spec ./host ./user ./types
+go test -count=1 -skip '/(SameHost|ScaledHost|OptionalHost)$' ./same ./spec ./host ./user ./types
 test -f host/leanfran_impl_gen.go
 test ! -e loop/impl/leanfran_impl_gen.go
 if grep -q LeanGoCsimp loop/*_gen.go; then fail 'the package of a block imports the one of a function that replaces a spec'; fi
@@ -96,7 +96,7 @@ sed -i 's/return n + 1, nil/return n, fmt.Errorf("not %d", n)/; s/^import .*/imp
 if go run ./cmd/same > "$out/program.txt" 2> "$out/program.err"; then exit 1; fi
 grep -Fq 'not 1' "$out/program.err"
 sed -i 's/fmt.Errorf("not %d", n)/nil/' same/same.go
-sed -i 's/Notes: a.Notes/Notes: []string{"b"}/; s/return ColorGreen()/return ColorRed()/; s/return x \/ 2/return x/; s/return s$/return "c"/' types/types.go
+sed -i 's/Notes: a.Notes/Notes: []string{"b"}/; s/return ColorGreen()/return ColorRed()/; s/return float64(x \/ 2)/return x/; s/return s$/return "c"/' types/types.go
 program types 'with other functions' <<'OUT'
 {2 [b]} <nil>
 {4 [b]} <nil>
@@ -154,4 +154,12 @@ cp "$out/proved/same/same.go" same/same.go
 "$cli" --lang go check --require proved
 snapshot again
 diff -r "$out/proved" "$out/again"
+sed -i 's/(uint64(n) + 1)/(uint64(n) + one)/' host/host.go
+printf 'package host\n\nconst one = 1\n' > host/one.go
+"$cli" --lang go check --require proved
+grep -q LeanfranImplSumTo host/leanfran_impl_gen.go
+sed -i '1s/^/\/\/go:build !plan9\n\n/' host/one.go
+"$cli" --lang go check --require proved
+if grep -q LeanfranImplSumTo host/leanfran_impl_gen.go; then fail 'a function with a constant that some builds do not have replaces a spec'; fi
+grep -q LeanfranImplSwap host/leanfran_impl_gen.go
 echo 'test-verify-replace.sh: passed'

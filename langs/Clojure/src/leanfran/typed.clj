@@ -42,6 +42,18 @@
   {:binders bs :ret ret :body (first body)})
 
 
+(clojure.core/defn- vars-of
+  "The vars that the symbols in `forms` name in the namespace being loaded,
+  without the function `nm` itself."
+  [nm forms]
+  (into {}
+        (for [s (distinct (filter symbol? (tree-seq coll? seq forms)))
+              :when (not= s nm)
+              :let [v (try (ns-resolve *ns* s) (catch Exception _ nil))]
+              :when (var? v)]
+          [s (symbol v)])))
+
+
 (defmacro defn
   "Define a function with a Lean signature: `[x T y U] R` as in `deflean`.
 
@@ -65,7 +77,10 @@
                     :ns (ns-name *ns*)
                     :name (with-meta nm nil)
                     :file *file*
-                    :line (:line (meta &form))}
+                    :line (:line (meta &form))
+                    :vars (vars-of nm arities)}
+                   (when-let [tag (translate/hint [nm arities])] {:hint tag})
+                   (when *unchecked-math* {:unchecked-math true})
                    (when marks {:marks marks})
                    (select-keys attrs model-keys))
         nm' (with-meta nm (assoc (apply dissoc attrs (concat model-keys marks/names))
@@ -202,14 +217,22 @@
 (declare check-translation*)
 
 
+(clojure.core/defn- overflow?
+  "Whether `e` is the exception of `+`, `-`, `*`, `inc` and `dec` on a `Long`
+  overflow, which has no message when the JVM throws it often."
+  [e]
+  (and (instance? ArithmeticException e) (contains? #{"integer overflow" "long overflow" nil} (ex-message e))))
+
+
 (clojure.core/defn check-translation
   "Compare the `leanfran.typed/defn` function `v` with its Lean model on
   inputs generated from the signature, as `clojure.test.check/quick-check`,
   arity by arity. The model is the one that `leanfran --lang clojure sync`
   generated, for a function with verification marks, one that a `deflean` block
-  names in `(clojure f ...)`, or one that such a function calls. A call where the
-  Clojure function throws is outside what the model describes and passes; a
-  result that is not a value of the return type fails. The result is that of the
+  names in `(clojure f ...)`, or one that such a function calls. A call where `Long`
+  arithmetic of the Clojure function overflows is outside what the model describes
+  and passes; one that throws another exception, and a result that is not a value of
+  the return type, fail. The result is that of the
   first arity that fails, or of the last.
 
   Options: those of `check`, and `:at`, the types of the type variables of a
@@ -246,21 +269,24 @@
               model (models i)
               call (fn [args] (if rest (apply f (concat (butlast args) (last args))) (apply f args)))
               agrees? (fn [args]
-                        (let [result (try [(call args)] (catch Exception _ nil) (catch AssertionError _ nil))
-                              actual (first result)]
-                          (or (nil? result)
-                              (and (types/valid? ret actual) (= (apply model args) actual)))))
+                        (let [[problem actual] (try [nil (call args)] (catch Exception e [e nil]))]
+                          (cond
+                            (nil? problem) (and (types/valid? ret actual) (types/same? (apply model args) actual))
+                            (overflow? problem) true
+                            :else (throw problem))))
               r (apply tc/quick-check num-tests
                        (prop/for-all [args (apply gen/tuple g)] (agrees? args))
                        [:max-size max-size :seed seed])]
           (if (:pass? r)
             (recur (inc i) r)
             (let [args (first (get-in r [:shrunk :smallest]))
-                  actual (call args)
-                  expected (try (apply model args) (catch Exception e e))
+                  attempt #(try (%) (catch Exception e e))
+                  actual (attempt #(call args))
+                  expected (attempt #(apply model args))
                   [problem detail] (if (instance? Exception expected)
                                      ["the model failed" (str "error: " expected)]
-                                     ["mismatch" (str "expected: " (pr-str expected) ", got: " (pr-str actual))])]
+                                     ["mismatch" (str "expected: " (pr-str expected) ", got: "
+                                                      (if (instance? Exception actual) (str "failed: " actual) (pr-str actual)))])]
               (assoc r
                      :counterexample {:arity (count ps) :args args :clojure actual :model expected}
                      :message (str id ": " problem " (seed " seed ", run " (dec (:num-tests r)) ")\n"
@@ -278,7 +304,7 @@
   Options: `:num-tests`, the number of inputs that satisfy `:requires`
   (`LEANFRAN_RUNS`, or 200), `:seed` (`LEANFRAN_SEED`, or 1), `:gens`, a map from
   parameter names to generators that replace the ones of their types,
-  `:big-ints?`, to generate integers beyond `Long` (which recursion on a `Nat`
+  `:big-ints?`, to generate integers on the bounds of `Long` and beyond (which recursion on a `Nat`
   would take that many steps to finish), and `:max-size`, the largest size of
   generated collections (200).
 

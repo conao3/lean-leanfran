@@ -1,5 +1,6 @@
 import { blockRegistry } from "../runtime/block.ts"
 import { resolve, type SchemaBounds, type TypeDesc, type VariantDesc } from "../runtime/marshal.ts"
+import { decimalString } from "./decimal.ts"
 
 export {
   type Absent,
@@ -31,16 +32,25 @@ function unreachable(d: never): never {
   throw new TypeError(`leanfran: unknown type descriptor ${JSON.stringify(d)}`)
 }
 
+function tighter(key: string, value: number, previous: unknown): boolean {
+  if (typeof previous !== "number") return true
+  return key.startsWith("max") || key === "exclusiveMaximum" ? value < previous : value > previous
+}
+
 function withBounds(s: Js, bounds: SchemaBounds): Js {
-  if (Object.keys(bounds).length === 0) return s
-  if ("$ref" in s || "anyOf" in s || "oneOf" in s || "allOf" in s)
-    return { allOf: [s, { ...bounds }] }
-  return { ...s, ...bounds }
+  const limited = Object.fromEntries(Object.entries(bounds).map(([k, v]) => [k, Number(v)]))
+  if (Object.keys(limited).length === 0) return s
+  if ("$ref" in s || "anyOf" in s || "oneOf" in s || "allOf" in s) return { allOf: [s, limited] }
+  const out: Js = { ...s }
+  for (const [key, value] of Object.entries(limited))
+    if (tighter(key, value, out[key])) out[key] = value
+  return out
 }
 
 function modelJsonSchema(key: string, name: string, target: JsonSchemaTarget): Js {
   const s: unknown = blockRegistry().models.get(key)
-  const std: unknown = isRecord(s) ? s["~standard"] : undefined
+  const std: unknown =
+    isRecord(s) || typeof s === "function" ? Reflect.get(s, "~standard") : undefined
   const converter: unknown = isRecord(std) ? std["jsonSchema"] : undefined
   const input: unknown = isRecord(converter) ? converter["input"] : undefined
   if (typeof input !== "function")
@@ -110,10 +120,15 @@ export function jsonSchemaOf(root: TypeDesc, target: string): Js {
         if (Array.isArray(req)) for (const r of req) if (typeof r === "string") required.push(r)
         continue
       }
-      properties[f.key] = withBounds(gen(f.desc), f.bounds)
+      properties[f.key] = bounded(f.desc, f.bounds)
       if (resolve(f.desc).kind !== "option") required.push(f.key)
     }
     return { type: "object", properties, required, additionalProperties: false }
+  }
+  const bounded = (d: TypeDesc, bounds: SchemaBounds): Js => {
+    const r = resolve(d)
+    if ((r.kind === "uint" && r.bits === 64) || r.kind === "usize") return decimalString(bounds)
+    return withBounds(gen(d), bounds)
   }
   const gen = (d: TypeDesc): Js => {
     switch (d.kind) {
@@ -123,14 +138,14 @@ export function jsonSchemaOf(root: TypeDesc, target: string): Js {
         return { type: "integer" }
       case "uint":
         return d.bits === 64
-          ? { type: "string", pattern: "^(0|[1-9][0-9]*)$" }
+          ? decimalString({})
           : { type: "integer", minimum: 0, maximum: 2 ** d.bits - 1 }
       case "sint":
         return d.bits === 64
           ? { type: "integer", minimum: -(2 ** 63), exclusiveMaximum: 2 ** 63 }
           : { type: "integer", minimum: -(2 ** (d.bits - 1)), maximum: 2 ** (d.bits - 1) - 1 }
       case "usize":
-        return { type: "string", pattern: "^(0|[1-9][0-9]*)$" }
+        return decimalString({})
       case "isize":
         return { type: "integer", minimum: -(2 ** 63), exclusiveMaximum: 2 ** 63 }
       case "fin":
@@ -185,8 +200,8 @@ export function jsonSchemaOf(root: TypeDesc, target: string): Js {
             const payload = !v.positional
               ? fieldsSchema(v)
               : v.fields.length === 1 && v.fields[0] !== undefined
-                ? withBounds(gen(v.fields[0].desc), v.fields[0].bounds)
-                : tuple(v.fields.map((f) => withBounds(gen(f.desc), f.bounds)))
+                ? bounded(v.fields[0].desc, v.fields[0].bounds)
+                : tuple(v.fields.map((f) => bounded(f.desc, f.bounds)))
             return {
               type: "object",
               properties: { [v.name]: payload },
@@ -196,7 +211,7 @@ export function jsonSchemaOf(root: TypeDesc, target: string): Js {
           }),
         }))
       case "subtype":
-        return named(d.name, () => withBounds(gen(d.base), d.bounds))
+        return named(d.name, () => bounded(d.base, d.bounds))
       case "model":
         return named(d.name, () => modelJsonSchema(d.key, d.name, target))
       case "ref":

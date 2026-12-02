@@ -5,25 +5,25 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "22e67b37f40b4fa3881062401262186e4f930647c3b58de0ba19bbdcca219251",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
-        "proofs": "ba107aaf10c5223903c820407214361cf38470b52214c9b9cc48f4dccebeb5e3"
+        "proofs": "df9b6e294843a81987d388fbc225c7c6cc7e5d82a434d0965298102516add8c5"
       },
       "blocks": [
         {
           "name": "src/calc.ts:spec",
           "source": "src/calc.ts",
-          "hash": "b80583503d79795c1a469d2093bdc70baa1bbdb48f478beee6d17df63511afe9"
+          "hash": "c55560c997dbd154755bfd924eb1d335b4d0f233101e7eab496d2afa9d476446"
         },
         {
           "name": "src/more.ts:more",
           "source": "src/more.ts",
-          "hash": "aa4ee37020413bdb16081f0f12658e124d4db17dd31f7b40c5211f0563ed76a9"
+          "hash": "8c7e0fdcea71e9c08da603f8a4b65ecacddca31123f70e3fc5c6b4a2bb042beb"
         },
         {
           "name": "src/orders.ts:orders",
           "source": "src/orders.ts",
-          "hash": "001bc1b3b813fdb390b4d8246bab441cb574fcf979f1694fb9709b90f3646657"
+          "hash": "4e3ccc029cffd31fa5ad31016096f9de6cb1b4721ee8e0c413c2e2b80241f125"
         }
       ],
       "theorems": [],
@@ -40,7 +40,7 @@
               "status": "proved",
               "axioms": ["propext"],
               "file": "lean/Proofs/Calc.lean",
-              "line": 47
+              "line": 46
             }
           ],
           "csimp": [
@@ -105,7 +105,7 @@
         {
           "id": "src/calc.ts:sumAbs",
           "source": "src/calc.ts",
-          "hash": "3021e18ab5a13ad9a7b371af35bb799bd24503735c72e3ccc6edc99c7612e702",
+          "hash": "008c4a9aaf1133132f0b230fc96619800a1f1908e754c630008528d58a365470",
           "model": "LeanTsModel.calc.sumAbs",
           "dependencies": [],
           "obligations": [
@@ -114,7 +114,7 @@
               "status": "proved",
               "axioms": ["Quot.sound", "propext"],
               "file": "lean/Proofs/Calc.lean",
-              "line": 34
+              "line": 33
             }
           ],
           "data": {}
@@ -160,7 +160,7 @@
               "status": "axioms",
               "axioms": ["LeanTsModel.calc.twice_eq"],
               "file": "lean/Proofs/Calc.lean",
-              "line": 43
+              "line": 42
             }
           ],
           "csimp": [

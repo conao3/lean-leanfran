@@ -26,6 +26,10 @@ Paths in this guide are relative to `langs/Clojure/`.
   and `LeanCljModel.<Ns>`, which imports the functions and the obligations of a namespace.
 - `src/leanfran/typed.clj`, `types.clj`, `translate.clj`: typed functions, their types and their translation.
   `marks.clj`: the verification marks, as `scan` and `defn` read them. `property.clj`: the random test of `check`.
+- `resources/leanfran/lean/`: the Lean library of the models, which the compiler embeds. `Clj.lean` has the models of
+  `clojure.core`, and `Clj/Model.lean` the syntax that the translation writes: `clj_body` checks what Lean made of the body
+  of a model, and `clj_field`, `clj_struct`, `clj_with`, `clj_keyword`, `clj_case` and `clj_fn` the types that only Lean
+  knows.
 - `src/leanfran/dsl.clj`: S-expressions → Lean source for `deflean`.
 - `LeanCljTest/`: Lean test programs. `Vectors.lean` holds the diff-test
   cases; `OracleMain.lean` is the native oracle.

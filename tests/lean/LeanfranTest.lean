@@ -5,3 +5,4 @@ import LeanfranTest.Header
 import LeanfranTest.Lock
 import LeanfranTest.Module
 import LeanfranTest.Names
+import LeanfranTest.Syntax

@@ -2,10 +2,10 @@
 ;; leanfran: block e7981a730dc4ae26ab2a32bd88a23a2d7e9fd6a4d87c13334a2492ab238faf39
 (leanfran.runtime/check-symbols! ["lean_int_dec_le" "lean_array_to_list"])
 
-(declare lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c356b44bd9308102f
+(declare lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-cda1e535f15443be1
          lean--LeanCljCheck-Verified-Sort-insertSorted
          lean--List-head?-_redArg
-         lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c3bbc162268715116
+         lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c121fc7ed65036d68
          lean--LeanCljCheck-Verified-Sort-sortInts
          lean--LeanCljCheck-Verified-Sort-sortInts-_closed_0
          lean--LeanCljCheck-Verified-Sort-sortInts-_lam_0
@@ -49,7 +49,7 @@
                                                                                                 x_3
                                                                                                 x_1)))
 
-(clojure.core/defn- lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c3bbc162268715116
+(clojure.core/defn- lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c121fc7ed65036d68
                     [x_1]
                     (lean--LeanCljCheck-Verified-Sort-sortInts x_1))
 
@@ -82,22 +82,22 @@
                                   (leanfran.runtime/unreachable)))))
                         (leanfran.runtime/unreachable))))
 
-(clojure.core/defn- lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c356b44bd9308102f
+(clojure.core/defn- lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-cda1e535f15443be1
                     [x_1 x_2]
                     (lean--LeanCljCheck-Verified-Sort-insertSorted x_1 x_2))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Verified.Sort.Leanfran.typed.c356b44bd9308102f" :lean/module "LeanCljEmbed.Verified.Sort.Leanfran.typed"} c356b44bd9308102f
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Verified.Sort.Leanfran.typed.cda1e535f15443be1" :lean/module "LeanCljEmbed.Verified.Sort.Leanfran.typed"} cda1e535f15443be1
                    [a0 a1]
                    (leanfran.runtime/to-clj [:list :int]
-                                            (lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c356b44bd9308102f (leanfran.runtime/from-clj :int
+                                            (lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-cda1e535f15443be1 (leanfran.runtime/from-clj :int
                                                                                                                                           a0)
                                                                                                                (leanfran.runtime/from-clj [:list
                                                                                                                                            :int]
                                                                                                                                           a1))))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Verified.Sort.Leanfran.typed.c3bbc162268715116" :lean/module "LeanCljEmbed.Verified.Sort.Leanfran.typed"} c3bbc162268715116
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Verified.Sort.Leanfran.typed.c121fc7ed65036d68" :lean/module "LeanCljEmbed.Verified.Sort.Leanfran.typed"} c121fc7ed65036d68
                    [a0]
                    (leanfran.runtime/to-clj [:list :int]
-                                            (lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c3bbc162268715116 (leanfran.runtime/from-clj [:array
+                                            (lean--LeanCljEmbed-Verified-Sort-Leanfran-typed-c121fc7ed65036d68 (leanfran.runtime/from-clj [:array
                                                                                                                                            :int]
                                                                                                                                           a0))))

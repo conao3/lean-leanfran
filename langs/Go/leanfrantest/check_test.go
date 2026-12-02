@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,7 +79,7 @@ func TestRunsCountAcceptedInputs(t *testing.T) {
 		return n
 	}
 	message := m.search(reflect.ValueOf(m.Function), 200, 1)
-	if first <= 21 || message != "late [refines]: mismatch (seed 1, run 20)\n  input: n=0\n  expected: 0, got: 1" {
+	if first < 21 || message != "late [refines]: mismatch (seed 1, run 20)\n  input: n=0\n  expected: 0, got: 1" {
 		t.Fatalf("call %d: %s", first, message)
 	}
 	m.Requires = func(n int64) bool { return false }
@@ -108,12 +109,17 @@ func TestShrink(t *testing.T) {
 		want     string
 	}{
 		{late, Model{Refines: succ}, "f [refines]: mismatch (seed 1, run 4)\n  input: x=101\n  expected: 102, got: 101"},
-		{late, Model{Requires: even, Refines: succ}, "f [refines]: mismatch (seed 1, run 7)\n  input: x=102\n  expected: 103, got: 102"},
+		{late, Model{Requires: even, Refines: succ}, "f [refines]: mismatch (seed 1, run 3)\n  input: x=102\n  expected: 103, got: 102"},
 		{never, Model{Refines: succ}, "f [refines]: mismatch (seed 1, run 0)\n  input: x=0\n  expected: 1, got: failed: panic: too big"},
 		{func(x int64) int64 { return min(x, -x) }, Model{Refines: func(x int64) int64 { return x }}, "f [refines]: mismatch (seed 1, run 1)\n  input: x=1\n  expected: 1, got: -1"},
 		{func(x int8) int8 { return max(x, -7) }, Model{Refines: func(x int8) int8 { return x }}, "f [refines]: mismatch (seed 1, run 3)\n  input: x=-8\n  expected: -8, got: -7"},
 		{func(x uint64) uint64 { return x &^ (1 << 40) }, Model{Refines: func(x uint64) uint64 { return x }}, "f [refines]: mismatch (seed 1, run 2)\n  input: x=1099511627776\n  expected: 1099511627776, got: 0"},
 		{func(x float64) float64 { return min(x, 2.5) }, Model{Refines: func(x float64) float64 { return x }}, "f [refines]: mismatch (seed 1, run 5)\n  input: x=3\n  expected: 3, got: 2.5"},
+		{func(x float64) bool { return x != x }, Model{Refines: func(x float64) bool { return false }}, "f [refines]: mismatch (seed 1, run 24)\n  input: x=NaN\n  expected: false, got: true"},
+		{func(x float64) bool { return x > math.MaxFloat64 }, Model{Refines: func(x float64) bool { return false }}, "f [refines]: mismatch (seed 1, run 23)\n  input: x=+Inf\n  expected: false, got: true"},
+		{func(x float64) float64 { return x + 0 }, Model{Refines: func(x float64) float64 { return x }}, "f [refines]: mismatch (seed 1, run 1)\n  input: x=-0\n  expected: -0, got: 0"},
+		{func(x [2]int64) bool { return false }, Model{Refines: func(x [2]int64) bool { return false }}, "f: argument 1: unsupported type [2]int64"},
+		{func(x []string) int { return len(slices.Compact(x)) }, Model{Refines: func(x []string) int { return len(x) }}, "f [refines]: mismatch (seed 1, run 6)\n  input: x=[\"aé1界1A\", \"aé1界1A\"]\n  expected: 2, got: 1"},
 		{func(x bool) bool { return !x }, Model{Refines: func(x bool) bool { return x }}, "f [refines]: mismatch (seed 1, run 0)\n  input: x=false\n  expected: false, got: true"},
 		{func(x string) int64 { return min(int64(len(x)), 2) }, Model{Refines: func(x string) int64 { return int64(len(x)) }}, "f [refines]: mismatch (seed 1, run 4)\n  input: x=\"界\"\n  expected: 3, got: 2"},
 		{func(x []int64) int64 { return int64(len(x)) }, Model{Refines: func(x []int64) int64 { return min(int64(len(x)), 1) }}, "f [refines]: mismatch (seed 1, run 6)\n  input: x=[0, 0]\n  expected: 1, got: 2"},

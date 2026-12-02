@@ -5,15 +5,15 @@
     "go": {
       "inputs": {
         "compiler": "15/4.35.0",
-        "library": "376c0a4e095ba373794c5d5a1c8eb6df1b964b7352e394670abdccc38071212b",
-        "host": "a9b1cadd603e2c5236f08c5ac0ca608756b0f131bf3ddff6af8fb211cbd5f5f6",
+        "library": "2e50203e272af87130394c258690df13f3fb60bb5ec51f571828981df32ff88c",
+        "host": "c32738244adf7810a64162043bae941b48e75390cab70fd920bd8c058f0fd54d",
         "proofs": "354d2da1a6fec3bd6def4ce256c8fabec5aa658f5dcc1e148d5d79dbfee797e2"
       },
       "blocks": [
         {
           "name": "example.com/verified-nibble",
           "source": "nibble.go",
-          "hash": "4e929d346ec50a1c8190eff215ed3914093c73d905f3b33e6b84c769b4ebf1f0"
+          "hash": "47a9fa65b1e2c6d82752e7e606f21ae74ed38a27dd0fb8457355e039f7d8490c"
         }
       ],
       "theorems": [],

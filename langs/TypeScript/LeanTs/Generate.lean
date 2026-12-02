@@ -218,7 +218,8 @@ def TypeDef.inType (s : Settings) (td : TypeDef) : String :=
   | .subtype base _ _ => base.jsonType s
 
 def boundsLit (bs : Array (String × Int)) : String :=
-  if bs.isEmpty then "{}" else "{ " ++ ", ".intercalate (bs.toList.map fun (k, v) => s!"{k}: {v}") ++ " }"
+  if bs.isEmpty then "{}" else
+    "{ " ++ ", ".intercalate (bs.toList.map fun (k, v) => s!"{k}: {v}{if v.natAbs > 2 ^ 53 then "n" else ""}") ++ " }"
 
 def boolLit (b : Bool) : String := if b then "true" else "false"
 
@@ -275,7 +276,7 @@ def emitBridge (s : Settings) (alias : String) (exported : Bool) (b : Bridge) (t
     let (dn, t) := tbl.get s values[i]!
     tbl := t
     ps := ps.push s!"a{i}: {tsType p.ty}"
-    let v := s!"L.toTs({dn}, a{i})"
+    let v := s!"L.toArgument({dn}, a{i})"
     if b.target.modes[i]? == some "n" then
       args := args.push s!"v{i}"
       values' := values' ++ s!"  const v{i} = L.tsNumbers({v})\n"
