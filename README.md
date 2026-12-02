@@ -35,6 +35,8 @@
 
 leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, and C. Write functions and proofs together, compile them to your application's language, and call them through native types. The generated code runs with a small host-language runtime, or with Lean's runtime library for C; Lean is needed to check and generate code, not to run the result.
 
+The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
+
 ## Quick look
 
 Install the compiler `leanfran` and Lean 4.35.0, and start a project. The two install lines take the compiler and the Python package from `master`:
