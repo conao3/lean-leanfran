@@ -6,7 +6,7 @@ use crate::syntax::file_hash;
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
@@ -586,6 +586,18 @@ fn type_hash(i: &Item) -> String {
     })
 }
 
+fn trait_item_hash(i: &syn::TraitItem) -> String {
+    item_hash(i, |i| {
+        syn::visit_mut::VisitMut::visit_trait_item_mut(&mut DocStripper, i)
+    })
+}
+
+fn impl_item_hash(i: &ImplItem) -> String {
+    item_hash(i, |i| {
+        syn::visit_mut::VisitMut::visit_impl_item_mut(&mut DocStripper, i)
+    })
+}
+
 /* Crate scan */
 
 /// The last identifier of a type path (`crate::inv::Item<T>` → `Item`).
@@ -726,14 +738,65 @@ impl OpaqueFn {
     }
 }
 
+/// The module of a unit and the names in it.
+#[derive(Debug, Default, Clone)]
+pub struct Unit {
+    pub module: Vec<String>,
+    pub names: BTreeSet<String>,
+}
+
+/// The unit of the `use` declarations of `name` in a module: `*` for those of every name.
+fn use_unit(module: &[String], name: &str) -> String {
+    unit_name(module, &[&format!("{{use {name}}}")])
+}
+
+/// The unit of an alias of a type.
+fn alias_unit(module: &[String], name: &str) -> String {
+    unit_name(module, &[&format!("{{type {name}}}")])
+}
+
+/// The unit of a macro of the crate.
+fn macro_unit(name: &str) -> String {
+    unit_name(&[], &[&format!("{{macro {name}}}")])
+}
+
+/// The unit of the items that the calls of macros in a module define.
+pub fn macro_items_unit(module: &[String]) -> String {
+    unit_name(module, &["{macros}"])
+}
+
+/// `true` for the units of what names stand for.
+fn is_name(unit: &str) -> bool {
+    ["::{use ", "::{type ", "::{macro "]
+        .iter()
+        .any(|kind| unit.contains(kind))
+}
+
+/// The identifiers of `tokens`.
+pub fn names(tokens: TokenStream, out: &mut BTreeSet<String>) {
+    for t in tokens {
+        match t {
+            TokenTree::Group(g) => names(g.stream(), out),
+            TokenTree::Ident(i) => {
+                out.insert(i.to_string());
+            }
+            _ => {}
+        }
+    }
+}
+
 /// What a scan of `src/**/*.rs` finds.
 #[derive(Debug, Default)]
 pub struct CrateItems {
     pub models: Vec<ModelFn>,
     /// `#[leanfran::opaque]` functions and methods.
     pub opaque: Vec<OpaqueFn>,
-    /// Hash of every function, method and type, by unit name.
+    /// Hash of every function, method, constant and type, by unit name, and of the items that the
+    /// calls of macros in a module define. After [`CrateItems::finish`], a hash also has what the names
+    /// in the unit stand for.
     pub hashes: BTreeMap<String, String>,
+    /// The module of each unit and the names in it.
+    pub units: BTreeMap<String, Unit>,
     /// `use` declarations, by module path.
     pub uses: BTreeMap<Vec<String>, Uses>,
     /// `#[leanfran::exported("<Lean name>")]` functions, by unit name: the arguments and the
@@ -894,6 +957,55 @@ impl Scanner<'_> {
         });
     }
 
+    /// Adds a unit of the module, or more tokens to it.
+    fn unit(&mut self, name: String, hash: String, tokens: impl ToTokens) {
+        let old = self.out.hashes.get(&name);
+        let hash = match old {
+            Some(old) if !old.is_empty() && name.ends_with('}') => {
+                item_hash(&format!("{old} {hash}").to_token_stream(), |_| {})
+            }
+            _ => hash,
+        };
+        self.out.hashes.insert(name.clone(), hash);
+        let unit = self.out.units.entry(name).or_default();
+        unit.module.clone_from(&self.module);
+        names(tokens.to_token_stream(), &mut unit.names);
+    }
+
+    fn uses(&mut self, u: &syn::ItemUse) {
+        let mut found = Uses::default();
+        collect_use(&u.tree, &mut Vec::new(), &mut found);
+        for (name, target) in &found.names {
+            let path = target.join("::");
+            self.unit(
+                use_unit(&self.module, name),
+                item_hash(&path.to_token_stream(), |_| {}),
+                TokenStream::new(),
+            );
+        }
+        for target in &found.globs {
+            let path = target.join("::");
+            self.unit(
+                use_unit(&self.module, "*"),
+                item_hash(&path.to_token_stream(), |_| {}),
+                TokenStream::new(),
+            );
+        }
+    }
+
+    fn item_trait(&mut self, t: &syn::ItemTrait) {
+        let name = t.ident.to_string();
+        for item in &t.items {
+            let ident = match item {
+                syn::TraitItem::Fn(f) if f.default.is_some() => &f.sig.ident,
+                syn::TraitItem::Const(c) if c.default.is_some() => &c.ident,
+                _ => continue,
+            };
+            let unit = unit_name(&self.module, &[&name, &ident.to_string()]);
+            self.unit(unit, trait_item_hash(item), item);
+        }
+    }
+
     fn model_fn(
         &mut self,
         attr: ModelAttr,
@@ -961,13 +1073,20 @@ impl Scanner<'_> {
             }
         };
         for item in &i.items {
-            let ImplItem::Fn(f) = item else { continue };
-            let name = f.sig.ident.to_string();
+            let name = match item {
+                ImplItem::Fn(f) => f.sig.ident.to_string(),
+                ImplItem::Const(c) => c.ident.to_string(),
+                _ => continue,
+            };
             let unit = match &trait_name {
                 Some(tr) => trait_unit(&self.module, &self_ty, tr, &name),
                 None => unit_name(&self.module, &[&self_ty, &name]),
             };
-            self.out.hashes.insert(unit.clone(), method_hash(f));
+            let ImplItem::Fn(f) = item else {
+                self.unit(unit, impl_item_hash(item), item);
+                continue;
+            };
+            self.unit(unit.clone(), method_hash(f), f);
             if opaque {
                 self.out.opaque.push(OpaqueFn::new(
                     unit.clone(),
@@ -1011,7 +1130,7 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
             Item::Fn(f) => {
                 let name = f.sig.ident.to_string();
                 let unit = unit_name(&self.module, &[&name]);
-                self.out.hashes.insert(unit.clone(), fn_hash(f));
+                self.unit(unit.clone(), fn_hash(f), f);
                 if f.attrs.iter().any(|a| is_attr(a, "opaque")) {
                     self.out.opaque.push(OpaqueFn::new(
                         unit.clone(),
@@ -1034,16 +1153,44 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
             }
             Item::Struct(s) => {
                 let unit = unit_name(&self.module, &[&s.ident.to_string()]);
-                self.out.hashes.insert(unit, type_hash(item));
+                self.unit(unit, type_hash(item), item);
             }
             Item::Enum(e) => {
                 let unit = unit_name(&self.module, &[&e.ident.to_string()]);
-                self.out.hashes.insert(unit, type_hash(item));
+                self.unit(unit, type_hash(item), item);
             }
+            Item::Const(c) => {
+                let unit = unit_name(&self.module, &[&c.ident.to_string()]);
+                self.unit(unit, type_hash(item), item);
+            }
+            Item::Static(s) => {
+                let unit = unit_name(&self.module, &[&s.ident.to_string()]);
+                self.unit(unit, type_hash(item), item);
+            }
+            Item::Type(t) => {
+                let unit = alias_unit(&self.module, &t.ident.to_string());
+                self.unit(unit, type_hash(item), item);
+            }
+            Item::Macro(m)
+                if !m
+                    .mac
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|s| s.ident == "lean") =>
+            {
+                let unit = match &m.ident {
+                    Some(name) => macro_unit(&name.to_string()),
+                    None => macro_items_unit(&self.module),
+                };
+                self.unit(unit, type_hash(item), item);
+            }
+            Item::Trait(t) => self.item_trait(t),
             Item::Impl(i) => self.item_impl(i),
             Item::Use(u) => {
                 let uses = self.out.uses.entry(self.module.clone()).or_default();
                 collect_use(&u.tree, &mut Vec::new(), uses);
+                self.uses(u);
             }
             Item::Mod(m) => {
                 self.module.push(m.ident.to_string());
@@ -1094,6 +1241,52 @@ pub fn file_module(rel: &str) -> Vec<String> {
 }
 
 impl CrateItems {
+    /// Adds what the names in a unit stand for to its hash: the `use` declarations and the aliases of
+    /// its module, the aliases of other modules and the macros of the crate.
+    pub fn finish(&mut self) {
+        let mut aliases: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for unit in self.hashes.keys() {
+            if let Some((_, name)) = unit.split_once("::{type ") {
+                let name = name.trim_end_matches('}').to_string();
+                aliases.entry(name).or_default().push(unit.clone());
+            }
+        }
+        let mut finished = BTreeMap::new();
+        for (name, hash) in self.hashes.iter().filter(|(u, _)| !is_name(u)) {
+            let mut found: BTreeSet<&str> = BTreeSet::new();
+            let mut rest = vec![name.as_str()];
+            while let Some(unit) = rest.pop() {
+                let Some(unit) = self.units.get(unit) else {
+                    continue;
+                };
+                let mut add = |unit: &str| {
+                    if let Some((unit, _)) = self.hashes.get_key_value(unit) {
+                        if found.insert(unit) {
+                            rest.push(unit);
+                        }
+                    }
+                };
+                add(&use_unit(&unit.module, "*"));
+                for n in &unit.names {
+                    add(&use_unit(&unit.module, n));
+                    add(&macro_unit(n));
+                    aliases.get(n).into_iter().flatten().for_each(|a| add(a));
+                }
+            }
+            let hash = if found.is_empty() {
+                hash.clone()
+            } else {
+                let mut text = hash.clone();
+                for unit in found {
+                    text.push_str(&format!(" {unit} {}", self.hashes[unit]));
+                }
+                item_hash(&text.to_token_stream(), |_| {})
+            };
+            finished.insert(name.clone(), hash);
+        }
+        self.hashes = finished;
+    }
+
     /// The absolute path (segments after `crate`) that `path` names in `module`, following
     /// the `use` declarations of the modules.
     pub fn resolve(&self, module: &[String], path: &Path) -> Vec<String> {

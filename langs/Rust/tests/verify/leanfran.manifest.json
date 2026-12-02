@@ -17,42 +17,42 @@
         {
           "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
           "source": "src/effects.rs",
-          "hash": "5f5a43ef1d3c7b88ae323e4de6bcbac2d983844dd0e955d806a80a9091521aef",
+          "hash": "ed66b0e47c464a1fef81da8a4a859739e40cfda06a7e64cfbfd38e9938402434",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/926eb0b43b2f6d35d0577a85e3fa5b126a3ff41721587f23ca7a66a7095cb04f.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::check [opaque]",
           "source": "src/effects.rs",
-          "hash": "b415fd18d370b8349d9e7bde08ffb845b624e5a68678722c5117bb635a1e9d7e",
+          "hash": "46a1416af41ce7d3c221cc567837f922b064abd3347ecf82afbf06c1e53ef883",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/5a34b4ecef7ae642e87106dc206f5242978bd74afe23d94cfbc99914dcf8b1b1.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::clamp [opaque]",
           "source": "src/effects.rs",
-          "hash": "ad9b3a12579c8bfa6c03a0b7e3d708cf5bf8eef6f0660102c3faaba8339d3627",
+          "hash": "19ec1908476523908f7e323c56491e00bb66db9a2b05828e023910a187e2c4d6",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/8e2916f6b4b0aca2dc9dc4475ccd55c993dad585bc99799e9c42f90ce0810cd8.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::trace [opaque]",
           "source": "src/effects.rs",
-          "hash": "b4d7aa73f0680e61e240005deb637c36b844f4938025f09ec2fbd716f4606590",
+          "hash": "333014d3cc34943fb34f93fb3a41126bd0416fb3f5d0e91554888ffe020491ff",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/6f10e4fc88d12c1def0397d7a1b2ee9021eab5b6dfbfcd6bee1b29466d41e666.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::calls",
           "source": "src/spec.rs",
-          "hash": "3cedbf2738e7a30aab7763c955500f588302d7a3777c2f191236bfe0d768c22e",
+          "hash": "8c682b420943fde6065ef3c0e7d41dcd65c13003b1f7df51730b226906f2be70",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/0211f4a3b3c821d6eda6215c8147e751af6b6ae57ef8791a7c247ac0b056eebf.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::counters",
           "source": "src/spec.rs",
-          "hash": "36bd1eba59be3c8977da4279d9095f52733d8c120c14d0db1c13ac984b8446c1",
+          "hash": "46ed1f495b7213f4f984809efca2d2d9b90c3ac5a5359081fb3eaf90c70438b8",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/9fb6a214af69d124c7e09f412700f8309f533626b59eeae8b4458c5b9d142ee3.rs"]
         },
@@ -66,16 +66,16 @@
         {
           "name": "leanfran_verify_test::spec::pairs",
           "source": "src/spec.rs",
-          "hash": "518155578496865260b31509898c95bac8c18a128237882f45f5c416ca0ae7d7",
+          "hash": "5361b226c1f3a0f9d8fda21a25ef238cf84f0be3b23566f9cce43e2a20e8f732",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/11baa26375c8090f01e5e7b2dffc37fe398ea2a6b91c2d3d944b2b70f1f463d0.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::specs",
           "source": "src/spec.rs",
-          "hash": "2c938a2e243b87efc1db8d917acf05854884290e043f46aada3cea52308a989c",
+          "hash": "e4994739b38d1d4dbbde4d0ac90f1e8efef8cd21ffb5e32988fbe70530a0730d",
           "support": "15795b6afbe1856bca0474c098c6719433c55c90f76cdc97f523138b50f56d5b",
-          "files": [".leanfran/rust/cache/2c938a2e243b87efc1db8d917acf05854884290e043f46aada3cea52308a989c.rs"]
+          "files": [".leanfran/rust/cache/e4994739b38d1d4dbbde4d0ac90f1e8efef8cd21ffb5e32988fbe70530a0730d.rs"]
         }
       ],
       "files": []

@@ -25,8 +25,16 @@ pub fn halve(x: u32) -> u32 {
     half(x)
 }
 
+const HALF: u32 = 2;
+
 fn half(x: u32) -> u32 {
-    x / 2
+    x / HALF
+}
+
+/// `proved`: the remainder of signed integers.
+#[leanfran::model(ensures(digit = specs::digit))]
+pub fn digit(x: i32) -> i32 {
+    x % 10
 }
 
 /// `mismatch`.

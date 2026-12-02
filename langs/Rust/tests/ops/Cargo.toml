@@ -1,0 +1,11 @@
+[package]
+name = "leanfran-ops-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+leanfran = { path = "../../crates/leanfran" }
+
+[build-dependencies]
+leanfran-build = { path = "../../crates/leanfran-build" }

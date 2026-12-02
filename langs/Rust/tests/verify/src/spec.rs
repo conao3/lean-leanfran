@@ -61,6 +61,8 @@ leanfran::lean! {
     def kept_twice (v : alloc.vec.Vec Std.U64) : alloc.vec.Vec Std.U64 × Bool × alloc.vec.Vec Std.U64 :=
       (kept v, is_empty v && is_empty (kept v), v)
 
+    def digit (x r : Std.I32) : Bool := decide (r.val = x.val.tmod 10)
+
     def arr_sum (a : Std.Array Std.U32 3#usize) : Std.U64 := ⟨BitVec.ofNat 64 (a.val.map (·.val)).sum⟩
 
     def arr_fill (x : Std.U32) : Std.Array Std.U32 3#usize := Std.Array.repeat 3#usize x

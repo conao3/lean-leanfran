@@ -252,14 +252,18 @@ edits() {
     fail "the rows after $script in $file"
   cp "$work/original.rs" "$file"
 }
-edits arith.rs 's|^    x / 2$|    x / 4|' 'arith::halve [halved]: stale'
+edits arith.rs 's|^    x / HALF$|    x / HALF / 2|' 'arith::halve [halved]: stale'
+edits arith.rs 's|HALF: u32 = 2|HALF: u32 = 4|' 'arith::halve [halved]: stale'
+edits arith.rs 's|^const HALF|use std::cmp::Reverse as HALF;\n&|' 'arith::halve [halved]: stale'
+edits arith.rs 's|^const HALF|use std::cmp::Reverse;\n\n&|'
+edits arith.rs 's|^use crate::spec::specs;|use crate::{spec::specs};|'
 edits arith.rs 's|^    half(x)$|    half(half(x))|' 'arith::halve [halved]: stale'
 edits arith.rs 's|^    half(x)$|    // a comment\n&|'
 edits arith.rs '1s|^|// a comment\n|'
 edits arith.rs '$a fn unrelated() {}'
 edits spec.rs '$a leanfran::lean! {\n    pub mod other;\n    r#"\n    def value : UInt32 := 1\n    "#\n}'
 edits spec.rs 's|^    def max_ge |    def  max_ge |' 'generic::larger [refines.i64]: stale' 'generic::larger [refines.u32]: stale' 'generic::max_of [ge]: stale'
-echo "project-test: an edit of a function, a helper, a comment or a block makes only the functions that depend on it stale"
+echo "project-test: an edit of a function, a helper, a constant, a use, a comment or a block makes only the functions that depend on it stale"
 
 # The hash of a function holds the blocks that its spec uses.
 hashes() {

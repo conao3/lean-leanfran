@@ -17,7 +17,7 @@
         {
           "name": "inventory::spec::items",
           "source": "src/spec.rs",
-          "hash": "4a444b92539dbcf225c489c409d8eb702c74d2b97b297623a287197021116cd5",
+          "hash": "8cdfffa7d2cd41b7d88d758cc54b4c2f61860dcb85901341ebf70a36350cf001",
           "support": "c49d241efabfc3ba3777ae00e5f70dfaab9b18b4517406aa68200abcca30ba0a",
           "files": [".leanfran/rust/cache/2ac5346e7a4c7af31cb3545c42294924b7658a93e0c5934cddd611b5aa6e9038.rs"]
         }

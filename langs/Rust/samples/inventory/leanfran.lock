@@ -13,7 +13,7 @@
         {
           "name": "inventory::spec::items",
           "source": "src/spec.rs",
-          "hash": "8ae702f54d583089547c7e0198c4d9d5ce4d3958c18683e5510601999ad9ee15"
+          "hash": "d77324418fc073a7e67fdd3ec172491eda9603ea9e87b25c58fddd5a1e0cf696"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "inventory::item::apply",
           "source": "src/item.rs",
-          "hash": "sha256:9993232fccad138c47cec6902dfd58baa02b40ab9b2a935795d89f8b9ad990c0",
+          "hash": "sha256:a7c2b7fae8015155bc64a63a4662012f4f0275c18d9a7b8d31b260d71e8d6389",
           "model": "inventory.item.apply",
           "dependencies": [],
           "obligations": [
@@ -64,20 +64,20 @@
                 "rust": "inventory::item::Kind"
               },
               {
-                "hash": "sha256:5e8fd848abd5c4e0d1cfdc6cbde912a4e278c46711e06a4e21675226c86fc7ca",
+                "hash": "sha256:443a55ee3dacd7da92b925cd524366a671a4c22192e25d5215c64eaee10b6ed4",
                 "rust": "inventory::item::apply"
               }
             ],
             "specs": [
               {
-                "hash": "sha256:b88a707f80d94b7001619871cdf6672339553008f2dbcd572ef53c64bb7e2918",
+                "hash": "sha256:783bbca2f6fb9d38bec4835b92f1b4676daff294c7c23aaf5e4b6e9604b174e2",
                 "label": "refines",
                 "spec": "items.apply",
                 "spec_block": "inventory::spec::items",
                 "spec_hash": "sha256:2ac5346e7a4c7af31cb3545c42294924b7658a93e0c5934cddd611b5aa6e9038"
               },
               {
-                "hash": "sha256:0d75d76bb58d44f189df5e502c351895bc1e9d7a6abefb5cc960cef0c4f3b385",
+                "hash": "sha256:f91bc1a9e645782506ad8b92f4f10f7443256bdd1fb9e3aaa207c9aeb1eae355",
                 "label": "same_id",
                 "spec": "items.same_id",
                 "spec_block": "inventory::spec::items",
@@ -89,7 +89,7 @@
         {
           "id": "inventory::stock::quantity",
           "source": "src/stock.rs",
-          "hash": "sha256:19cbd17d6b6e50307acd3864d8ec06e19debd7f4468a41e41355b65f9ce2eb21",
+          "hash": "sha256:267983ce502f74b5c046c0aa12e900674eac67dd9b8f8d97f25a15ffee2ac7ef",
           "model": "inventory.stock.quantity",
           "dependencies": [],
           "obligations": [],
@@ -97,7 +97,7 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:adc8ce7a624e4ec744afe1824eae82144301eafb4edf0836d33a2fcb137c4cfb",
+                "hash": "sha256:2cf572372cc387f62725b6b34255dc3d72395e425b0269684850568dc7d4c6e1",
                 "rust": "inventory::stock::quantity"
               }
             ],
