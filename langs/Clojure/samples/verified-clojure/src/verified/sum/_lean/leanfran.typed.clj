@@ -2,7 +2,7 @@
 ;; leanfran: block 27ad86eba12bb44c295ddc96cab1fa4917e621c95bd7474d3277b3426c6a21a7
 (leanfran.runtime/check-symbols! ["lean_nat_add" "lean_nat_mul" "lean_nat_shiftr"])
 
-(declare lean--LeanCljEmbed-Verified-Sum-Leanfran-typed-c59e230a118f5c4be
+(declare lean--LeanCljEmbed-Verified-Sum-Leanfran-typed-cba358827db053379
          lean--LeanCljCheck-Verified-Sum-sumToFast)
 
 (clojure.core/defn- lean--LeanCljCheck-Verified-Sum-sumToFast
@@ -12,12 +12,12 @@
                           x_4 (leanfran.runtime/lean_nat_mul x_1 x_3)]
                       (leanfran.runtime/lean_nat_shiftr x_4 x_2)))
 
-(clojure.core/defn- lean--LeanCljEmbed-Verified-Sum-Leanfran-typed-c59e230a118f5c4be
+(clojure.core/defn- lean--LeanCljEmbed-Verified-Sum-Leanfran-typed-cba358827db053379
                     [x_1]
                     (lean--LeanCljCheck-Verified-Sum-sumToFast x_1))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Verified.Sum.Leanfran.typed.c59e230a118f5c4be" :lean/module "LeanCljEmbed.Verified.Sum.Leanfran.typed"} c59e230a118f5c4be
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Verified.Sum.Leanfran.typed.cba358827db053379" :lean/module "LeanCljEmbed.Verified.Sum.Leanfran.typed"} cba358827db053379
                    [a0]
                    (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Verified-Sum-Leanfran-typed-c59e230a118f5c4be (leanfran.runtime/from-clj :nat
+                                            (lean--LeanCljEmbed-Verified-Sum-Leanfran-typed-cba358827db053379 (leanfran.runtime/from-clj :nat
                                                                                                                                          a0))))

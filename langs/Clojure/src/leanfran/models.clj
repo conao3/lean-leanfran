@@ -113,7 +113,8 @@
   "The text that opens the namespaces of a component. A parameter that the
   function does not use is not a mistake of the Lean source."
   [{:keys [imports opens]}]
-  (str "set_option linter.unusedVariables false\n"
+  (str "set_option autoImplicit false\n"
+       "set_option linter.unusedVariables false\n"
        "open " core/clj-opens "\n"
        (str/join (for [o opens
                        :when (or (not (str/starts-with? o "LeanCljEmbed.")) (contains? imports o))]
@@ -135,9 +136,17 @@
   {"module" name "path" (module-path name) "text" text "functions" (vec functions)})
 
 
+(defn- lawful
+  "The text that makes the derived `BEq` instances of the types of `component` those
+  of Clojure's `=`, in a namespace of its own."
+  [{:keys [vars]}]
+  (let [ns (str "same_" (munge (str (:name (sig-of (first vars))))))]
+    (str "namespace " ns "\nclj_same\nend " ns "\n\n")))
+
+
 (defn- component-text
   [root c]
-  (in-namespace (translate/lean-namespace root (:ns c)) (opened c) "\n" (translate/source [c]) "\n"))
+  (in-namespace (translate/lean-namespace root (:ns c)) (opened c) "\n" (lawful c) (translate/source [c]) "\n"))
 
 
 (defn- block-module
@@ -218,7 +227,7 @@
         (module (check-component-module c)
                 (str (imported (checks around))
                      (in-namespace (translate/lean-namespace "LeanCljCheck" ns)
-                                   (opened around) "\n" (if (every? required vars) text (optional text "")) "\n"))
+                                   (opened around) "\n" (lawful c) (if (every? required vars) text (optional text "")) "\n"))
                 (map id-of vars)))
       (for [ns namespaces
             :let [own (filter #(= ns (:ns (sig-of %))) vars)]]

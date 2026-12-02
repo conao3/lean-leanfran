@@ -95,7 +95,7 @@
   (t/is (:pass? (lt/check #'sum-to-fast)))
   (with-redefs [sum-to-fast (fn [n] (if (> n 100) 101 (quot (* n (inc n)) 2)))]
     (t/is (= 101 (sum-to 200)))
-    (t/is (= "leanfran.verify-test/sum-to-fast [refines]: mismatch (seed 1, run 108)\n  input: n=101\n  expected: 5151, got: 101"
+    (t/is (= "leanfran.verify-test/sum-to-fast [refines]: mismatch (seed 1, run 107)\n  input: n=101\n  expected: 5151, got: 101"
              (:message (lt/check #'sum-to-fast))))))
 
 

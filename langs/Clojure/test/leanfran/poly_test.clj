@@ -35,7 +35,7 @@
 (lean/deflean proofs
               (clojure member? clamp total uses-member)
 
-              (theorem member-nil [(implicit α Type) (inst (BEq α)) (inst (Clj.Truthy α)) x α] (= (member? x []) false)
+              (theorem member-nil [(implicit α Type) (inst (BEq α)) (inst (Clj.Truthy α)) (inst (Clj.NonNil α)) (inst (Clj.Same α)) x α] (= (member? x []) false)
                        (by (simp [member?])))
 
               (theorem clamp-default [x Int] (= (clamp.arity1 x) (clamp.arity3 x 0 100))
@@ -80,7 +80,7 @@
   (t/is (= [:function [:=> [:cat 'integer?] 'integer?] [:=> [:cat 'integer? 'integer? 'integer?] 'integer?]]
            (types/fn-schema #'clamp)))
   (t/is (= [:=> [:cat 'integer? [:* 'integer?]] 'integer?] (types/fn-schema #'total)))
-  (t/is (= [:=> [:cat :any [:sequential :any]] :boolean] (types/fn-schema #'member?)))
+  (t/is (= [:=> [:cat :any [:and 'seq? [:sequential :any]]] :boolean] (types/fn-schema #'member?)))
   (let [cfg (get-in (types/kondo-config [(the-ns 'leanfran.poly-test)])
                     [:linters :type-mismatch :namespaces 'leanfran.poly-test])]
     (t/is (= #{1 3} (set (keys (:arities (get cfg 'clamp))))))

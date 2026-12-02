@@ -7,6 +7,8 @@ namespace LeanClj.Embed
 
 def cljSource : String := include_str "../resources/leanfran/lean/Clj.lean"
 
+def modelSource : String := include_str "../resources/leanfran/lean/Clj/Model.lean"
+
 def attrSource : String := include_str "../resources/leanfran/lean/Clj/Attr.lean"
 
 def lakefile : String :=
@@ -80,7 +82,8 @@ def backend (generatorVersion : String) : Backend := {
   projectFile? := some "deps.edn", ready
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
-  lakefile, supportFiles := #[{path := "Clj.lean", text := cljSource}, {path := "Clj/Attr.lean", text := attrSource}]
+  lakefile, supportFiles := #[{path := "Clj.lean", text := cljSource}, {path := "Clj/Model.lean", text := modelSource},
+    {path := "Clj/Attr.lean", text := attrSource}]
   csimp := "LeanCljCsimp"
   ownedDirs := #["LeanCljEmbed"], verificationDir := "."
   columnUnit := .utf16

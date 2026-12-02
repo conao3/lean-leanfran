@@ -109,7 +109,7 @@
                   (let [[state expected] (call-spec refines args)]
                     (cond
                       (= :failed state) (spec-failed "refines" expected)
-                      (not (and valid? (= expected actual)))
+                      (not (and valid? (types/same? expected actual)))
                       {:label "refines" :problem "mismatch" :detail (str "expected: " (pr-str expected) ", got: " shown)
                        :expected expected :kind ["refines" shape]})))]
     (or refined
@@ -152,12 +152,18 @@
 (defn- input
   "The trees of the arguments that `generators` make from `rng` at `size`, given
   the types of the parameters, or nil for those whose generators the caller
-  gives."
+  gives. Some arguments are equal to the one before of their type."
   [generators ts rng size]
-  (mapv (fn [g t r]
-          (let [generated (gen/call-gen g r size)]
-            (if t (tree t (rose/root generated)) (rose-tree generated))))
-        generators ts (random/split-n rng (count generators))))
+  (reduce (fn [trees [g t r]]
+            (let [[chance r] (random/split r)
+                  before (when t (last (keep (fn [[u x]] (when (= t u) x)) (map vector ts trees))))
+                  generated (gen/call-gen g r size)]
+              (conj trees (cond
+                            (and before (< (random/rand-double chance) 0.125)) before
+                            t (tree t (rose/root generated))
+                            :else (rose-tree generated)))))
+          []
+          (map vector generators ts (random/split-n rng (count generators)))))
 
 
 (defn- shrink
