@@ -52,6 +52,8 @@ pub struct ModelAttr {
     /// tuple for several.
     pub instances: Vec<Type>,
     pub obligations: Option<ObligationMode>,
+    /// What is wrong with the labels of `ensures`, which has the others.
+    pub problem: Option<String>,
 }
 
 /// The text of a type without spaces: `Vec<u32>`, `(u32,String)`.
@@ -128,6 +130,7 @@ impl ModelAttr {
                 inner.instances.clone()
             },
             obligations: inner.obligations.or(self.obligations),
+            problem: inner.problem.clone().or_else(|| self.problem.clone()),
         }
     }
 }
@@ -151,23 +154,21 @@ pub fn parse_model_args(tokens: TokenStream) -> syn::Result<ModelAttr> {
             attr.requires = Some(spec_value(meta.value()?)?);
         } else if meta.path.is_ident("ensures") {
             meta.parse_nested_meta(|inner| {
-                let Some(label) = inner.path.get_ident() else {
-                    return Err(inner.error("expected a label"));
-                };
-                let label = label.to_string();
+                let label = path_string(&inner.path);
+                let spec = spec_value(inner.value()?)?;
                 let letters = label.starts_with(|c: char| c.is_ascii_lowercase())
                     && label
                         .bytes()
                         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-                if !letters || label == "refines" || label == "returns_nat" {
-                    return Err(inner.error(format!(
-                        "`{label}` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)"
-                    )));
-                }
-                if attr.ensures.iter().any(|(l, _)| *l == label) {
-                    return Err(inner.error(format!("the label `{label}` is used twice")));
-                }
-                attr.ensures.push((label, spec_value(inner.value()?)?));
+                let problem = if !letters || label == "refines" || label == "returns_nat" {
+                    format!("`{label}` cannot be a label of ensures (a label matches [a-z][a-z0-9_]* and is not refines or returns_nat)")
+                } else if attr.ensures.iter().any(|(l, _)| *l == label) {
+                    format!("the label `{label}` is used twice")
+                } else {
+                    attr.ensures.push((label, spec));
+                    return Ok(());
+                };
+                attr.problem.get_or_insert(problem);
                 Ok(())
             })?;
         } else if meta.path.is_ident("check") {
@@ -776,7 +777,14 @@ pub struct Exported {
 
 /// The arguments of an `exported` attribute.
 pub fn parse_exported(a: &Attribute) -> Option<Exported> {
-    a.parse_args_with(|input: syn::parse::ParseStream| {
+    match &a.meta {
+        syn::Meta::List(l) => parse_exported_args(l.tokens.clone()),
+        _ => None,
+    }
+}
+
+pub fn parse_exported_args(args: proc_macro2::TokenStream) -> Option<Exported> {
+    let parse = |input: syn::parse::ParseStream| {
         let lean: LitStr = input.parse()?;
         let mut e = Exported {
             lean: lean.value(),
@@ -793,7 +801,9 @@ pub fn parse_exported(a: &Attribute) -> Option<Exported> {
             syn::bracketed!(content in input);
             if key == "type_params" {
                 let names =
-                    syn::punctuated::Punctuated::<LitStr, syn::Token![,]>::parse_terminated(&content)?;
+                    syn::punctuated::Punctuated::<LitStr, syn::Token![,]>::parse_terminated(
+                        &content,
+                    )?;
                 e.type_params = names.iter().map(LitStr::value).collect();
             } else if key == "instances" {
                 let pairs = syn::punctuated::Punctuated::<syn::ExprTuple, syn::Token![,]>::parse_terminated(
@@ -820,8 +830,8 @@ pub fn parse_exported(a: &Attribute) -> Option<Exported> {
             }
         }
         Ok(e)
-    })
-    .ok()
+    };
+    syn::parse::Parser::parse2(parse, args).ok()
 }
 
 /// A Rust type of an instance in the form both sides write: without spaces and the paths of

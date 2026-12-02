@@ -180,6 +180,28 @@ In a proof file with errors, the proofs without errors count, and a proof with a
 
 When the source itself does not parse, compile or load, `check` judges no function: it prints `<file>:<line>:<column>: error: <message>`, exits with 254 and leaves `leanfran.lock` as it is.
 
+### Functions of other types than their specs
+
+A function and its spec have the same types when the Lean types of the model are those of the spec, up to `abbrev`. Functions of other types build, and `check`, `status` and the random test report them:
+
+| Types | `check` and `status` | Random test |
+| --- | --- | --- |
+| Lean converts them with a coercion (a fixed-width integer for a spec of `Int`, `Option α` for `Option (Option α)`) | The state of the proof. A `proved` function does not replace its spec | Fails when the language cannot pass the argument to the spec, or when the result is not a value of the spec's type. In Python, TypeScript, PHP and Clojure, numbers that are equal are the same value |
+| Lean does not convert them (a number for a spec of `String`, another number of arguments) | `unextracted`, exit code 1 | Fails |
+
+The test of an argument that the spec does not take prints `<function> [<label>]: the spec failed` with the error, and that of a result of another type `<function> [refines]: mismatch`. The tests of other functions run:
+
+```text
+app::wrong::text [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type u32, the spec expects String
+app::wrong::words [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: "0", got: 0
+```
+
+A generated Clojure function does not check its arguments, so a spec that computes a value for an argument of another type returns it.
+
 ### Status as JSON
 
 `status --output json` prints the rows as one JSON object on standard output, with the exit code of `--output text`, which is the default:

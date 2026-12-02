@@ -492,6 +492,9 @@ impl Translator<'_> {
 
     /// The definition of `f`, when Aeneas translated it and what it calls.
     fn decl<'d>(&self, f: &ModelFn, out: &'d Aeneas) -> Result<&'d AeneasDecl, SourceError> {
+        if let Some(problem) = &f.attr.problem {
+            return Err(f.error(problem.clone()));
+        }
         if !f.sig.generics.is_empty() && f.attr.instances.is_empty() {
             return Err(f.error(
                 "the function is generic: give the types of its tests with `instances = [..]`",
