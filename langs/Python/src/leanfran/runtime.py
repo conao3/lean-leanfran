@@ -17,8 +17,11 @@ Values:
 
 import importlib
 import math
+import re
 import struct
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 PERSISTENT = 1 << 62
 
@@ -216,7 +219,25 @@ def _eprint(msg):
     sys.stderr.flush()
 
 
+class LeanPanic(RuntimeError):
+    pass
+
+
+_raise_panics = ContextVar("leanfran_raise_panics", default=False)
+
+
+@contextmanager
+def raising_panics():
+    token = _raise_panics.set(True)
+    try:
+        yield
+    finally:
+        _raise_panics.reset(token)
+
+
 def _panic(msg):
+    if _raise_panics.get():
+        raise LeanPanic(re.sub(r"\APANIC at .*?:\d+:\d+: ", "", msg, flags=re.DOTALL))
     _eprint(msg)
 
 
@@ -226,12 +247,14 @@ def lean_panic_fn(default, msg):
 
 
 def lean_panic_fn_borrowed(default, msg):
-    lean_inc(default)
     _panic(_s(msg))
+    lean_inc(default)
     return default
 
 
 def lean_internal_panic(msg):
+    if _raise_panics.get():
+        raise LeanPanic(msg)
     _eprint(f"INTERNAL PANIC: {msg}")
     sys.exit(1)
 

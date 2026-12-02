@@ -145,10 +145,10 @@ final class Check
         ) {
             return [];
         }
-        $private = $model->node instanceof Stmt\ClassMethod && !$model->node->isPublic();
-        if ($private && $model->class !== $model->block->name) {
-            return [];
-        }
+        $private =
+            $model->node instanceof Stmt\ClassMethod
+            && !$model->node->isPublic()
+            && $model->class === $model->block->name;
         return [[
             'label' => 'refines',
             'spec' => Translate::leanName("{$model->block->module}.$model->refines"),

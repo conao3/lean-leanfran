@@ -511,7 +511,7 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   types from the source of the `model(...)` call, discards arguments that fail
   `requires` and results that are integers but not safe ones, and throws `PropertyFailure` with
   the smallest failing arguments it found: integers near 0, short arrays and strings, each field of an object. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
-  the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module.
+  the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module and reports failures together.
   `arbitrary(schema, fc)` of `leanfran/schema` generates the values of a descriptor.
 
   A specification runs the Lean definitions of its block, also when the generated code calls a proved TypeScript function

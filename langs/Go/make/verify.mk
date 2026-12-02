@@ -12,6 +12,7 @@ check-verify: build
 	bash ../../maint/test-theorems.sh ../../.lake/build/bin/leanfran go
 	bash ../../maint/test-isolation.sh ../../.lake/build/bin/leanfran go
 	bash ../../maint/test-freshness.sh ../../.lake/build/bin/leanfran go
+	bash ../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran go
 
 check-samples: test-verify-samples
 

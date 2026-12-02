@@ -35,7 +35,7 @@ case $lang in
         export PATH="$root/langs/Rust/target/debug:$PATH"
         depend "$root/langs/Rust"
         printf 'fn main() {\n    leanfran_build::Builder::new().compile().unwrap();\n}\n' >build.rs
-        mkdir src
+        mkdir -p src
         printf 'mod facts;\n\nfn main() {\n    println!("{}", facts::facts::twice(3));\n    let n = std::env::args().nth(1).unwrap().parse().unwrap();\n    facts::facts::unwritten(n);\n}\n' >src/main.rs
         file=src/facts.rs block=app::facts::facts
         before=$'leanfran::lean! {\n    pub mod facts;\n    r#"' after=$'\n"#\n}'
@@ -52,7 +52,7 @@ case $lang in
         ;;
     typescript)
         printf '{"name": "app", "type": "module", "dependencies": {"leanfran": "*"}}\n' >package.json
-        mkdir src
+        mkdir -p src
         depend "$root/langs/TypeScript"
         file=src/facts.ts block=src/facts.ts:facts
         before=$'import { lean, type LeanBlock } from "leanfran"\n\nexport const block: LeanBlock = lean(\n  "facts",\n  String.raw`' after=$'\n`,\n)'
@@ -65,7 +65,7 @@ case $lang in
         ;;
     php)
         printf '{"name": "app/app", "autoload": {"psr-4": {"App\\\\": "src/"}}}\n' >composer.json
-        mkdir src
+        mkdir -p src
         depend "$root/langs/PHP"
         file=src/Facts.php block='App\Facts'
         before=$'<?php\n\ndeclare(strict_types=1);\n\nnamespace App;\n\nuse Conao3\\Leanfran\\Lean;\n\n#[Lean(<<<\'LEAN\'' after=$'\nLEAN)]\nfinal class Facts\n{\n    use Facts\\Functions;\n}'
@@ -76,7 +76,7 @@ case $lang in
         before=$'package facts\n\nimport "github.com/conao3/leanfran-go"\n\nvar _ = leanfran.Lean(`' after=$'\n`)'
         ;;
     c)
-        mkdir src
+        mkdir -p src
         printf 'sources = ["src/**/*.c"]\n' >>leanfran.toml
         file=src/facts.c block=facts
         before='/* leanfran:lean facts' after=$'\n*/'
@@ -111,7 +111,7 @@ call() {
             out=$(find . -name leanfran.pc -exec dirname {} \; | head -1)
             printf 'include %s/leanfran.mk\nbuild:\n\t@true\n' "$out" >build.mk
             make -s -f build.mk build || return
-            eval 'cc -std=c11 main.c -o main '"$(PKG_CONFIG_PATH=$out pkg-config --cflags --libs leanfran)"
+            eval 'cc -std=c11 main.c -o main '"$(PKG_CONFIG_PATH=$out pkg-config --cflags --libs leanfran)" || return
             ./main
             ;;
     esac

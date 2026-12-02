@@ -73,6 +73,7 @@ check-verify: build pack
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran typescript
 	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran typescript
 	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran typescript
+	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran typescript
 	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran typescript
 
 check-samples: build pack

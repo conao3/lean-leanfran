@@ -34,7 +34,7 @@ def unwritten (n : UInt32) : UInt32 := n'
 
 runs() {
     call 0 >out 2>err || fail "the program failed, $1"
-    [[ $(head -1 out) == 6 ]] || fail "twice 3, $1"
+    [[ $(head -1 out) == "${2:-6}" ]] || fail "twice 3, $1"
 }
 
 # A copy of the package with another generator version, in files where a sed script changes it: other <language> <script> <file>...
@@ -92,12 +92,24 @@ if grep -Fq '"changed"' out; then fail 'another version is a change of the block
 expect 0 sync
 cmp leanfran.manifest.json manifest.json || fail 'the manifest after a sync'
 
-write "${text/n + n/n * 2}"
+write "${text/n + n/unknown}"
 if call 0 >out 2>err; then fail 'the program runs the code of another block'; fi
 cat out err | grep -Fq "leanfran: the Lean block $block is out of date; run 'leanfran --lang $lang sync'" ||
     fail 'the message of an edited block'
 expect 1 status --output json
 grep -Fq '"changed"' out || fail 'an edited block has not changed'
-expect 0 sync
-runs 'after a sync of the edited block'
+if LEANFRAN_AUTO_SYNC=1 call 0 >out 2>err; then fail 'an invalid block can be auto-synced'; fi
+grep -F "leanfran --lang $lang sync --dir " out err | grep -Fq 'failed (exit ' ||
+    fail 'the message of a failed automatic sync'
+cmp leanfran.manifest.json manifest.json || fail 'a failed sync changed the manifest'
+
+write "${text/n + n/n * 3}"
+LEANFRAN_AUTO_SYNC=1 call 0 >out 2>err || fail 'automatic sync of a valid block'
+case $lang in
+    typescript|php|go) first=6 ;;
+    *) first=9 ;;
+esac
+[[ $(head -1 out) == "$first" ]] || fail 'unexpected result during automatic sync'
+runs 'after an automatic sync' 9
+expect 0 status
 echo "test-freshness.sh: $lang passed"

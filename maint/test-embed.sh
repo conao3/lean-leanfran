@@ -1245,6 +1245,25 @@ for name in num late; do calls "$name" ''; done
 expect 0 --lang fake-byte check --require proved
 calls num "$called"
 
+coerced=$(spec_block coerced Coerced c1 '' '' 'def coerced.spec (x : Int) : Int := x
+def coerced.call (x : Int) : Int := coerced.spec x + 1
+')
+csimp_scan ", $coerced" ", $(spec_fn cast c1)"
+csimp_translate ", $(model_module FakeModel.Cast 'import FakeShared.Embed.Coerced
+
+def FakeModel.cast (x : Nat) : Int := x
+def FakeModel.cast.obligation.refines : Prop := ∀ x, FakeModel.cast x = coerced.spec (x : Int)
+' '"fake.cast"')" ", $(csimp_fn cast coerced.spec)" '
+import FakeModel.Cast'
+rm lean/Proofs/Down.lean
+printf 'import FakeModel.Cast\n\ntheorem FakeModel.cast.proof.refines : FakeModel.cast.obligation.refines := fun _ => rfl\n' \
+    >lean/Proofs/Cast.lean
+expect 0 --lang fake-byte check --require proved
+line out 'fake.cast [refines]: proved'
+calls coerced ''
+lacks csimp/leanfran.lock 'fake:src#cast'
+expect 0 --lang fake-byte status --require proved
+
 tool=sha256sum
 [[ $(uname) == Darwin ]] && tool=shasum
 nosha="$work/nosha"

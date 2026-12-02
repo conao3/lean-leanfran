@@ -1329,6 +1329,13 @@
 (declare to-clj from-clj)
 
 
+(defn- required-field
+  [m k]
+  (if (and (map? m) (contains? m k))
+    (get m k)
+    (throw (IllegalArgumentException. (str "leanfran: missing field " k)))))
+
+
 (defn- struct->map
   [{:keys [fields]} v]
   (into {}
@@ -1340,7 +1347,7 @@
   [{:keys [tag size ssize fields]} m]
   (let [c (ctor tag size ssize)]
     (doseq [[k [where i] d] fields]
-      (let [x (from-clj d (get m k))]
+      (let [x (from-clj d (required-field m k))]
         (if (= where :obj) (set-obj! c i x) (sset! c i x))))
     c))
 
@@ -1362,7 +1369,7 @@
       tag
       (let [c (ctor tag size ssize)]
         (doseq [[k [where i] d] fields]
-          (let [x (from-clj d (get m k))]
+          (let [x (from-clj d (required-field m k))]
             (if (= where :obj) (set-obj! c i x) (sset! c i x))))
         c))))
 
@@ -1408,8 +1415,10 @@
              (when (neg? n) (throw (IllegalArgumentException. (str "leanfran: " n " is not a natural number"))))
              n)
       :int (norm (bigint v))
-      :bool (if v 1 0)
-      :string v
+      :bool (case v true 1 false 0
+                  (throw (IllegalArgumentException. "leanfran: expected a boolean")))
+      :string (if (string? v) v
+                  (throw (IllegalArgumentException. "leanfran: expected a string")))
       :char (cond
               (char? v) (long (int v))
               (string? v) (long (.codePointAt ^String v 0))
@@ -1423,7 +1432,7 @@
       :array (mapv #(from-clj (second d) %) v)
       :option (if (nil? v) 0 (ctor 1 1 0 (from-clj (second d) v)))
       :prod (ctor 0 2 0 (from-clj (nth d 1) (nth v 0)) (from-clj (nth d 2) (nth v 1)))
-      :field1 (from-clj (nth d 2) (get v (nth d 1)))
+      :field1 (from-clj (nth d 2) (required-field v (nth d 1)))
       :map (reduce (fn [acc [k x]] (ctor 1 2 0 (ctor 0 2 0 (from-clj (nth d 1) k) (from-clj (nth d 2) x)) acc)) 0 (reverse (seq v)))
       :set (reduce (fn [acc x] (ctor 1 2 0 (from-clj (second d) x) acc)) 0 (reverse (seq v)))
       :ref (let [t (get @types (second d))]

@@ -105,6 +105,8 @@ theorem Lost.lost.proof.refines : Lost.lost.obligation.refines := by
   intro n
   simp [Lost.lost, LeanPhpEmbed.App.Spec.lost]
 
+theorem Lost.keep_float.proof.refines : Lost.keep_float.obligation.refines := fun _ => rfl
+
 theorem named.proof.refines : named.obligation.refines := by
   intro n
   simp [named, LeanPhpEmbed.App.Spec.named]

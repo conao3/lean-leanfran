@@ -10,6 +10,19 @@ use Leanfran\Generated\Complexity;
 require 'vendor/autoload.php';
 require 'test-out/Complexity.php';
 
+function cpuTimeMicros(): int
+{
+    $usage = getrusage();
+    if ($usage === false) {
+        throw new RuntimeException('Unable to read process CPU time.');
+    }
+    return (
+        (1_000_000 * ($usage['ru_utime.tv_sec'] + $usage['ru_stime.tv_sec']))
+        + $usage['ru_utime.tv_usec']
+        + $usage['ru_stime.tv_usec']
+    );
+}
+
 $suffix = new LString('é猫');
 Conao3\Leanfran\Runtime\lean_mark_persistent($suffix);
 
@@ -54,9 +67,9 @@ foreach ($cases as $name => [$run, $input, $check]) {
     for ($i = 0; $i < 3; ++$i) {
         foreach ([$n, 4 * $n] as $size) {
             $startValue = $input($size);
-            $start = hrtime(true);
+            $start = cpuTimeMicros();
             $result = $run($size, $startValue);
-            $times[$size][] = (hrtime(true) - $start) / 1e6;
+            $times[$size][] = (cpuTimeMicros() - $start) / 1000;
             if (!$check($result, $size)) {
                 throw new RuntimeException("$name returned incorrect contents for $size updates.");
             }

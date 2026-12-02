@@ -33,6 +33,9 @@ function text(mixed $value): string
 }
 
 $big = gmp_pow(2, 70);
+if (class_exists(Lost::class) && Lost::direct(5) !== 5) {
+    throw new \RuntimeException('The direct call of Lost changed the argument.');
+}
 
 show('sumTo', 10);
 show('twice', 10);
@@ -70,6 +73,7 @@ show('Spec::sameTwice', 7);
 show('Spec::otherTwice', 8);
 show('Spec::namedTwice', 9);
 show('Spec::lostTwice', 5);
+show('Spec::floatTwice', 0.5);
 show('Spec::ofOptionTwice', 1);
 show('Spec::ofOptionTwice', null);
 show('Spec::nestedTwice', 1);

@@ -23,6 +23,8 @@ import threading
 import types
 import typing
 
+from .runtime import LeanPanic, raising_panics
+
 REGISTRY = []
 
 
@@ -379,6 +381,13 @@ class PropertyFailure(AssertionError):
     pass
 
 
+class _SampleFailure(PropertyFailure):
+    def __init__(self, inputs, failure):
+        self.inputs = inputs
+        self.failure = failure
+        super().__init__(*failure)
+
+
 MAX_RUNS = 2**31 - 1
 MAX_SEED = 2**63 - 1
 
@@ -408,6 +417,8 @@ def spec_name(spec):
 
 def _error(e):
     text = str(e)
+    if isinstance(e, LeanPanic):
+        return f"panic: {text}"
     return f"{type(e).__name__}: {text}" if text else type(e).__name__
 
 
@@ -421,9 +432,42 @@ def _call(label, f, *args, limited=False):
     """Calls the function or the specification; a generated specification runs its Lean body."""
     f = getattr(f, "__lean_spec__", f)
     try:
-        return _limited(f, *args) if limited else f(*args)
+        if label is None:
+            return f(*args)
+        with raising_panics():
+            return _limited(f, *args) if limited else f(*args)
     except Exception as e:
         raise _Raised(label, e) from e
+
+
+def _smaller_integer(value):
+    yield 0
+    magnitude = abs(value)
+    sign = -1 if value < 0 else 1
+    for i in range(magnitude.bit_length() - 1, -1, -1):
+        step = 1 << i
+        if step < magnitude:
+            yield sign * (magnitude - step)
+
+
+def _shrink_wide_integers(inputs, failure, hints, test):
+    remaining = 1000
+    for i, hint in enumerate(hints):
+        if hint is not int or type(inputs[i]) is not int:
+            continue
+        while inputs[i] and remaining:
+            for value in _smaller_integer(inputs[i]):
+                candidate = (*inputs[:i], value, *inputs[i + 1 :])
+                remaining -= 1
+                _, next_failure = test(candidate, force_limit=True)
+                if next_failure is not None and next_failure[:2] == failure[:2]:
+                    inputs, failure = candidate, next_failure
+                    break
+                if not remaining:
+                    break
+            else:
+                break
+    return inputs, failure
 
 
 def check_model(fn, max_examples=None, seed=None):
@@ -451,9 +495,8 @@ def check_model(fn, max_examples=None, seed=None):
     skipped = 0
     failed_run = None
 
-    def compare(args):
+    def compare(args, limited):
         """The label (or None), what failed and the line after the input, or None."""
-        limited = wide and _large(args)
         try:
             result = _call(None, fn, *copy.deepcopy(args))
         except _Raised as e:
@@ -475,19 +518,25 @@ def check_model(fn, max_examples=None, seed=None):
                 return label, f"{spec_name(predicate)} does not hold", f"result: {result!r}"
         return None
 
+    def test(args, *, force_limit=False):
+        try:
+            limited = force_limit or (wide and _large(args))
+            if spec.requires is not None and not _call("requires", spec.requires, *args, limited=limited):
+                return False, None
+            return True, compare(args, limited)
+        except _Raised as e:
+            return True, (e.label, "the spec failed", f"error: {_error(e.cause)}")
+        except _TooLong:
+            return None, None
+
     def property_(args):
         nonlocal accepted, rejected, skipped, failed_run
-        try:
-            limited = wide and _large(args)
-            if spec.requires is not None and not _call("requires", spec.requires, *args, limited=limited):
-                if failed_run is None:
-                    rejected += 1
-                hypothesis.reject()
-            failure = compare(args)
-        except _Raised as e:
-            failure = e.label, "the spec failed", f"error: {_error(e.cause)}"
-        except _TooLong:
-            skipped += 1
+        allowed, failure = test(args)
+        if not allowed:
+            if allowed is None:
+                skipped += 1
+            elif failed_run is None:
+                rejected += 1
             hypothesis.reject()
         if failure is None:
             if failed_run is None:
@@ -495,12 +544,7 @@ def check_model(fn, max_examples=None, seed=None):
             return
         if failed_run is None:
             failed_run = accepted
-        label, what, detail = failure
-        where = spec.qualname if label is None else f"{spec.qualname} [{label}]"
-        shown = ", ".join(f"{p}={a!r}" for p, a in zip(params, args, strict=True))
-        raise PropertyFailure(
-            f"{where}: {what} (seed {seed}, run {failed_run})\n  input: {shown}\n  {detail}"
-        ) from None
+        raise _SampleFailure(args, failure)
 
     # Hypothesis also ends when it discards too many inputs; the next round draws the inputs that remain.
     rounds = 0
@@ -515,6 +559,16 @@ def check_model(fn, max_examples=None, seed=None):
         )(hypothesis.seed(seed + rounds * (MAX_SEED + 1))(hypothesis.given(strategies)(property_)))
         try:
             run()
+        except _SampleFailure as error:
+            inputs, failure = error.inputs, error.failure
+            if wide and _large(inputs):
+                inputs, failure = _shrink_wide_integers(inputs, failure, [hints[p] for p in params], test)
+            label, what, detail = failure
+            where = spec.qualname if label is None else f"{spec.qualname} [{label}]"
+            shown = ", ".join(f"{p}={a!r}" for p, a in zip(params, inputs, strict=True))
+            raise PropertyFailure(
+                f"{where}: {what} (seed {seed}, run {failed_run})\n  input: {shown}\n  {detail}"
+            ) from None
         except hypothesis.errors.Unsatisfiable:
             if (accepted, rejected, skipped) == before:
                 raise
@@ -527,5 +581,13 @@ def check_model(fn, max_examples=None, seed=None):
 
 def check_module(module, max_examples=None, seed=None):
     """``check_model`` for every ``@model`` function of the module."""
+    failures = []
     for spec in models_of(module):
-        check_model(spec.fn, max_examples, seed)
+        try:
+            check_model(spec.fn, max_examples, seed)
+        except PropertyFailure as error:
+            failures.append(error)
+    if len(failures) == 1:
+        raise failures[0]
+    if failures:
+        raise PropertyFailure("\n".join(map(str, failures)))

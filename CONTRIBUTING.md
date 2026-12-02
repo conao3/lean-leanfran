@@ -31,6 +31,8 @@ The Rust and PHP environments contain store paths that cache.nixos.org lacks: Ae
 
 Pull requests run the checks for affected backends, including cross-backend test inputs listed in `maint/ci-backends.sh`. Shared or unrecognized paths trigger all checks. A new commit cancels the previous CI run for that pull request. Runs on `master` and release tags still check every backend.
 
+`maint/test-all-languages.sh .lake/build/bin/leanfran` runs `sync`, `check`, and `status` in one project with all seven backends and compares the manifest and lock byte for byte across command orders. Run it in the default development shell after building the compiler and preparing the Python environment, TypeScript distribution, and PHP dependencies. `maint/test-property-parity.sh .lake/build/bin/leanfran <language>` uses the same counterexample and boolean inputs in each backend's development shell. It prints the first failing run and the shrunk input so their values can be compared across languages.
+
 ## Packaging
 
 [LICENSE](LICENSE) applies to all backends. Cargo inherits its path from the Rust workspace. Hatch includes it in Python wheels and source distributions. The TypeScript `make pack` target copies it into `dist/LICENSE`, and the Clojure JAR builder includes it as `META-INF/LICENSE`. The PHP runtime declares the repository's Apache-2.0 license in its Composer manifest.

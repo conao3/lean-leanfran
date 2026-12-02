@@ -40,6 +40,7 @@ check-verify: build
 	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran clojure
 	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran clojure
 	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran clojure
 	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check-samples
@@ -60,7 +61,10 @@ test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check
-check: format-check lint test check-verify test-generate check-samples check-cli
+check: check-core check-verify
+
+.PHONY: check-core
+check-core: format-check lint test test-generate check-samples check-cli
 
 .PHONY: jar
 jar:

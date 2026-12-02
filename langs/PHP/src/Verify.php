@@ -76,6 +76,7 @@ final class Verify
             throw new \InvalidArgumentException("Unknown model class $class");
         }
         $reflection = new ReflectionClass($class);
+        $failures = [];
         foreach ($reflection->getMethods() as $method) {
             if (
                 $method->getDeclaringClass()->name !== $reflection->name
@@ -86,7 +87,22 @@ final class Verify
             if (!$method->isStatic()) {
                 throw new \InvalidArgumentException("$class::{$method->name}: expected a static model method");
             }
-            self::checkModel($method->getClosure());
+            try {
+                self::checkModel($method->getClosure());
+            } catch (LeanBlockStale $error) {
+                throw $error;
+            } catch (RuntimeException $error) {
+                $failures[] = $error;
+            }
+        }
+        if (count($failures) === 1) {
+            throw $failures[0];
+        }
+        if ($failures !== []) {
+            throw new RuntimeException(implode("\n", array_map(
+                static fn(RuntimeException $error) => $error->getMessage(),
+                $failures,
+            )));
         }
     }
 

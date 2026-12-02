@@ -11,7 +11,33 @@ import sys
 import pytest
 from conftest import CLI, ROOT
 
+from leanfran import verify
 from leanfran.verify import check_model, model
+
+
+def test_wide_shrink_limits_spec_on_intermediate_inputs(monkeypatch):
+    from hypothesis import strategies as st
+
+    wide = verify.EDGES[0]
+    monkeypatch.setattr(verify, "_fast", lambda _: True)
+    monkeypatch.setattr(verify, "strategy", lambda *_: st.just(wide))
+    monkeypatch.setattr(verify, "STEPS", 100)
+    visits = []
+
+    def spec(x):
+        if 0 < x < wide:
+            visits.append(x)
+            for _ in range(1000):
+                pass
+        return 0
+
+    @model(refines=spec)
+    def wrong(x: int) -> int:
+        return int(x != 0)
+
+    with pytest.raises(verify.PropertyFailure, match=rf"input: x={wide}\n"):
+        check_model(wrong, max_examples=1)
+    assert visits
 
 
 def execute(cmd, cwd):
@@ -390,6 +416,22 @@ def python(project, code, **env):
 def test_property_checks(project):
     r = python(project, "check_module(calc)\ncheck_model(calc.half, max_examples=50, seed=3)\n")
     assert (r.returncode, r.stdout) == (0, ""), r.stderr
+
+
+def test_module_reports_multiple_counterexamples(project):
+    r = python(
+        project,
+        """
+from types import SimpleNamespace
+try:
+    check_module(SimpleNamespace(bad_clamp=bad_clamp, first=first))
+except PropertyFailure as error:
+    print(error)
+""",
+    )
+    assert r.returncode == 0, r.stderr
+    assert "bad_clamp [refines]: mismatch (seed 1, run " in r.stdout
+    assert "first [refines]: mismatch (seed 1, run " in r.stdout
 
 
 @pytest.mark.parametrize(

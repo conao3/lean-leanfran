@@ -53,6 +53,15 @@ fn crate_dir(name: &str, source: &str) -> PathBuf {
 }
 
 #[test]
+fn a_build_scans_a_long_expression() {
+    let source = format!("pub fn sum(x: u32) -> u32 {{ {}x }}", "x + ".repeat(2999));
+    let dir = crate_dir("long-expression", &source);
+    Builder::with_dirs(&dir, dir.join("out"), "long-expression")
+        .compile()
+        .unwrap();
+}
+
+#[test]
 fn a_build_copies_the_cache_and_stops_without_an_entry() {
     let dir = crate_dir(
         "copies",

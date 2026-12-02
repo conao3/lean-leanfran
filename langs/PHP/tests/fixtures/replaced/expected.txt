@@ -32,6 +32,7 @@ Spec::sameTwice [7] = 7 <- same same
 Spec::otherTwice [8] = 8 <- other other
 Spec::namedTwice [9] = 9 <- App\named App\named
 Spec::lostTwice [5] = 5 <- lost lost
+Spec::floatTwice [0.5] = 0.5 <- keep_float keep_float
 Spec::ofOptionTwice [1] = 4
 Spec::ofOptionTwice [null] = 6
 Spec::nestedTwice [1] = [1, null]

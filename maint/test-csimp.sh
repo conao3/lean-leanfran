@@ -1038,8 +1038,6 @@ CLJ
 CLJ
             clojure -M models.clj
         }
-        # A generated function does not check its arguments: the spec compares the number with the text.
-        held_failure='holds does not hold'
         typed_failures='app.types/wrapped-of-int [refines]: mismatch
 app.types/unwrapped-of-int [refines]: the spec failed
 app.types/nested-of-option [refines]: the spec failed'
@@ -2216,6 +2214,27 @@ expect 0 check --require proved
 run "$base" 'after a check'
 mismatches '' 'after a check'
 stale 0 '' 'after a check'
+if [[ $lang == go ]]; then
+    mkdir standalone
+    for prefix in l_ L_; do
+        options=()
+        if [[ $prefix == L_ ]]; then options=(--internal-only); fi
+        "$leanfran" --lang go module generate --module-name "$namespace" \
+            --search-path .leanfran/go/workspace/.lake/build/lib/lean --import "LeanGoCsimp.$namespace" \
+            --roots "$namespace.succTwice" --go-package standalone --output-file standalone/generated.go \
+            "${options[@]}" >out 2>err || fail 'module generate --output-file with a Go replacement'
+        cat >standalone/generated_test.go <<GO
+package standalone
+import "testing"
+func TestLeanBody(t *testing.T) {
+	if got := ${prefix}${namespace//./_}_succTwice(40); got != 42 {
+		t.Fatalf("succTwice(40) = %v, want 42", got)
+	}
+}
+GO
+        go test -count=1 ./standalone >out 2>err || fail 'the stand-alone Go file must run the Lean body'
+    done
+fi
 expect 0 check --require proved
 [[ $(grep -c 'blocks checked and generated' err) == 1 ]] || fail 'a second check generated the blocks again'
 
