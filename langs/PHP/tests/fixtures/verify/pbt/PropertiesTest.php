@@ -5,7 +5,11 @@ declare(strict_types=1);
 use App\Calc;
 use App\Color;
 use App\Properties;
+use Conao3\Leanfran\Embed\Project;
+use Conao3\Leanfran\ValidationError;
 use Conao3\Leanfran\Verify;
+use Conao3\Leanfran\Verify\Inputs;
+use Conao3\Leanfran\Verify\Objects;
 use Conao3\Leanfran\Verify\PropertyFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -52,6 +56,23 @@ final class PropertiesTest extends TestCase
             self::assertStringContainsString('Properties\\offByOne [refines]: mismatch', $error->getMessage());
             self::assertStringContainsString('Properties\\throwsAbove [refines]: mismatch', $error->getMessage());
         }
+    }
+
+    public function testConstructorProgrammingErrorsAreNotRejectedInputs(): void
+    {
+        $objects = new Objects(Project::load(dirname(__DIR__), new stdClass()));
+        $type = $objects->type(RejectsInput::class);
+        $inputs = new Inputs($objects, 1);
+        try {
+            $inputs->build([$type], [['value' => 0]]);
+            self::fail('Expected a rejected input');
+        } catch (ValidationError $error) {
+            self::assertStringContainsString('value rejected', $error->getMessage());
+        }
+
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('constructor bug');
+        $inputs->build([$type], [['value' => 1]]);
     }
 
     public function testEnvironmentSetsTheDefaultsOfRunsAndSeed(): void
@@ -385,6 +406,20 @@ final class PropertiesTest extends TestCase
                 . '  input: x=-?\d+, lo=-?\d+, hi=-?\d+\n  result: failed: DomainException: example failure\z/',
                 $error->getMessage(),
             );
+        }
+    }
+}
+
+final readonly class RejectsInput
+{
+    public function __construct(
+        public int $value,
+    ) {
+        if ($value === 0) {
+            throw new DomainException('value rejected');
+        }
+        if ($value === 1) {
+            throw new TypeError('constructor bug');
         }
     }
 }
