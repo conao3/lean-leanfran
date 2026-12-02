@@ -10,7 +10,7 @@ Paths in this guide are relative to `langs/Python/`.
 - `LeanPython/EmitPy.lean`: the emitter. Collects IR decls from roots and emits Python functions
   (join points as a `while True` state machine, reference counting as in C).
 - `LeanPython/Marshal.lean`: Lean types → descriptors, pydantic models, decision procedures of
-  proof fields. `LeanPython/Generate.lean`: public functions. `LeanPython/Cli.lean`: the commands of `leanfran --lang python`.
+  proof fields, and the bridges of `py:` externs. `LeanPython/Generate.lean`: public functions. `LeanPython/Cli.lean`: the commands of `leanfran --lang python`.
 - `src/leanfran/runtime.py`, `io_externs.py`: runtime. `lean_*` functions are named after the C
   symbols of Lean externs; `LeanPython/RuntimeExterns.lean` lists them (`make gen-externs`), and the
   CLI refuses to emit code calling a symbol not in the list.
@@ -29,6 +29,13 @@ Paths in this guide are relative to `langs/Python/`.
   `*Main.lean` are the native oracles. `Public.lean`, `Json.lean`: the public API and JSON tests.
 - `tests/`: pytest. `test-out/` holds generated code (ignored by git).
 
+The emitter replaces the calls of a spec whose `@[csimp]` lemma names a `py:` extern (`plan` of `EmitPy.lean`). A bridge
+has the name of the extern and the parameters of the spec, with the ownership that the callers were compiled for; it
+converts with the descriptors `to_py` and `to_lean`, and calls the copy `<spec>._leanfran_spec` when `lean_py_extern` returns
+None. `ModelD` finds the user's model at the call, so a generated module imports no module of the user for a bridge. The
+deciders of proof fields and the attribute `spec` of a public function use the copies. `translation.replaces` says
+which functions replace a spec.
+
 ## Conventions
 
 - The root `../../lean-toolchain` matches nixpkgs-unstable's `lean4`.
@@ -39,6 +46,10 @@ Paths in this guide are relative to `langs/Python/`.
 - New runtime behaviour gets a case in `LeanPythonTest/Vectors.lean` or `Io.lean`; the diff test
   must match the C backend byte for byte. New public types get a test in `tests/test_public.py`, and
   a JSON case in `LeanPythonTest/Json.lean` when they derive `ToJson`.
+- `translate.py` translates an operation only for types whose Lean operation returns Python's value; it refuses the others.
+  An operation that the translation accepts gets a function in `tests/ops/ops/kept.py` (`test_operations` runs the Lean definition
+  as Python and compares it with the function on boundary values), one that it refuses gets a function in `refused.py` whose
+  docstring is the message, and a boundary value of the random tests gets a function in `wrong.py`.
 - Raise `generatorVersion` in `LeanPython/Cli.lean` and `GENERATOR_VERSION` in `src/leanfran/embed.py`
   together when the generated code changes.
 

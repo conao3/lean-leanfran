@@ -4,16 +4,24 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
-        "library": "",
+        "compiler": "8/4.35.0",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "6ea64d437f693fd6b3c43fcc7bf91c66c1f4810aea0f502e90f1eeddfd088cbd"
       },
+      "blocks": [
+        {
+          "name": "step_17_generics::spec::range",
+          "source": "src/lib.rs",
+          "hash": "90df3bc8f8f577dd63a4da6cbe64ab74c727b3bd36da5226bc01c7fb3e1a930e"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::clamp",
+          "id": "step_17_generics::clamp",
           "source": "src/lib.rs",
-          "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
+          "hash": "sha256:c86f32673e2f8725caf1759301731d81b437d945109e7295f9e89f8682d6ad77",
           "model": "step_17_generics.clamp",
           "dependencies": [],
           "obligations": [
@@ -29,18 +37,17 @@
             "instances": ["u32", "i64"],
             "items": [
               {
-                "hash": "sha256:7511cddfd3a7477aad63bb36787ba6ebd4dd84fc95551edb29eba5ef1b64e1b3",
-                "rust": "crate::clamp"
+                "hash": "sha256:7a63ec715b66c9b1be87aef0d4a8d228f15bccffd20fe2c6879c09df9614f4fb",
+                "rust": "step_17_generics::clamp"
               }
             ],
-            "proofs": "fe00102c20c25994bf0b16b08a7124bbcd6662d6b559d256f9e79373f21de75b",
             "specs": [
               {
-                "hash": "sha256:784ff490132bd68dbbf7eafd302dfd9ff1cebb959a4b1f6e14441da24d70544d",
+                "hash": "sha256:d154d4e3dc395be7d66ce46148e1a2f9c3e41b622131cea01b209162567384d3",
                 "label": "within",
                 "spec": "range.within",
-                "spec_block": "crate::spec::range",
-                "spec_hash": "sha256:275e4f85a99d383ff4077fc901a0af35af088cf9645044695a2d61e6bbcee135"
+                "spec_block": "step_17_generics::spec::range",
+                "spec_hash": "sha256:96a819167c88128518124aec279d927d689c670793e4831268a6a17616d77ac5"
               }
             ]
           }

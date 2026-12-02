@@ -4,16 +4,24 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
-        "library": "",
+        "compiler": "8/4.35.0",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "d5f2c74de219c68ac6484b2b22e221da06034de452cbc8a14e2d57ea34da3245"
       },
+      "blocks": [
+        {
+          "name": "inventory::spec::items",
+          "source": "src/spec.rs",
+          "hash": "bf1f2d7e3f3740c752ed16ad88478235701fd52287fad0fbc17f9e6efde1b064"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::item::apply",
+          "id": "inventory::item::apply",
           "source": "src/item.rs",
-          "hash": "sha256:5e8fd848abd5c4e0d1cfdc6cbde912a4e278c46711e06a4e21675226c86fc7ca",
+          "hash": "sha256:a7c2b7fae8015155bc64a63a4662012f4f0275c18d9a7b8d31b260d71e8d6389",
           "model": "inventory.item.apply",
           "dependencies": [],
           "obligations": [
@@ -32,49 +40,56 @@
               "line": 11
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "items.apply",
+              "module": "LeanRustGen.Embed.inventory.hcdda342bf128cef0.items",
+              "extern": "rs:crate::item::apply(_,&) in inventory"
+            }
+          ],
           "data": {
             "instances": [],
             "items": [
               {
                 "hash": "sha256:964ee063eb3936dffabd5a1ea1e3a1958a7f7b402440b9280e6525fd98323d82",
-                "rust": "crate::item::Event"
+                "rust": "inventory::item::Event"
               },
               {
                 "hash": "sha256:40ffcf3009198f98d08a2370b71128b0ae31bec22d9c52f0f1748ae2d444e794",
-                "rust": "crate::item::Item"
+                "rust": "inventory::item::Item"
               },
               {
                 "hash": "sha256:8f4fc8355fe8e321c17063db48bf7b164deddcb5885ded80da58716090bf8fb8",
-                "rust": "crate::item::Kind"
+                "rust": "inventory::item::Kind"
               },
               {
-                "hash": "sha256:5e8fd848abd5c4e0d1cfdc6cbde912a4e278c46711e06a4e21675226c86fc7ca",
-                "rust": "crate::item::apply"
+                "hash": "sha256:443a55ee3dacd7da92b925cd524366a671a4c22192e25d5215c64eaee10b6ed4",
+                "rust": "inventory::item::apply"
               }
             ],
-            "proofs": "3a344812ed68711f91a4379b2f76c416be5435f246e1cf867e158f3171c5af66",
             "specs": [
               {
-                "hash": "sha256:a99677600ebcc174dafb6fa316672ad7025ac4115d117d84f4f9f430cad29fbb",
+                "hash": "sha256:783bbca2f6fb9d38bec4835b92f1b4676daff294c7c23aaf5e4b6e9604b174e2",
                 "label": "refines",
                 "spec": "items.apply",
-                "spec_block": "crate::spec::items",
-                "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
+                "spec_block": "inventory::spec::items",
+                "spec_hash": "sha256:2ac5346e7a4c7af31cb3545c42294924b7658a93e0c5934cddd611b5aa6e9038"
               },
               {
-                "hash": "sha256:1efe64e4f4c0d7cf7ffa9a4b86ae94ea7cf9a8ef7862857113a31bcbc2e1cdfa",
+                "hash": "sha256:f91bc1a9e645782506ad8b92f4f10f7443256bdd1fb9e3aaa207c9aeb1eae355",
                 "label": "same_id",
                 "spec": "items.same_id",
-                "spec_block": "crate::spec::items",
-                "spec_hash": "sha256:3a353fae743906493d003520194d3902c8e4414bb03b06694d2e76a64cd7591d"
+                "spec_block": "inventory::spec::items",
+                "spec_hash": "sha256:2ac5346e7a4c7af31cb3545c42294924b7658a93e0c5934cddd611b5aa6e9038"
               }
             ]
           }
         },
         {
-          "id": "crate::stock::quantity",
+          "id": "inventory::stock::quantity",
           "source": "src/stock.rs",
-          "hash": "sha256:adc8ce7a624e4ec744afe1824eae82144301eafb4edf0836d33a2fcb137c4cfb",
+          "hash": "sha256:267983ce502f74b5c046c0aa12e900674eac67dd9b8f8d97f25a15ffee2ac7ef",
           "model": "inventory.stock.quantity",
           "dependencies": [],
           "obligations": [],
@@ -82,11 +97,10 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:adc8ce7a624e4ec744afe1824eae82144301eafb4edf0836d33a2fcb137c4cfb",
-                "rust": "crate::stock::quantity"
+                "hash": "sha256:2cf572372cc387f62725b6b34255dc3d72395e425b0269684850568dc7d4c6e1",
+                "rust": "inventory::stock::quantity"
               }
             ],
-            "proofs": "3a344812ed68711f91a4379b2f76c416be5435f246e1cf867e158f3171c5af66",
             "specs": []
           }
         }

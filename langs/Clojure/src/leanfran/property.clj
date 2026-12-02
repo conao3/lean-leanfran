@@ -1,0 +1,263 @@
+(ns leanfran.property
+  "The random test of a `leanfran.typed/defn` function against the Lean
+  specifications of its marks, which `leanfran.typed/check` runs."
+  (:require
+    [clojure.string :as str]
+    [clojure.test.check.generators :as gen]
+    [clojure.test.check.random :as random]
+    [clojure.test.check.rose-tree :as rose]
+    [leanfran.core :as core]
+    [leanfran.marks :as marks]
+    [leanfran.runtime :as runtime]
+    [leanfran.translate :as translate]
+    [leanfran.types :as types]))
+
+
+(set! *warn-on-reflection* true)
+
+
+(defn env
+  "The environment variable `name`."
+  ^String [name]
+  (System/getenv name))
+
+
+(defn setting
+  "The number `value`, or else that of the environment variable `variable`,
+  or `default`; from `least` to `most`."
+  [value option variable default least most]
+  (let [text (env variable)
+        [name shown n] (cond
+                         (some? value) [option (pr-str value) (when (int? value) value)]
+                         (or (nil? text) (= "" text)) [nil nil default]
+                         :else [variable (pr-str text) (when (re-matches #"[0-9]+" text) (parse-long text))])]
+    (if (and n (<= least n most))
+      n
+      (throw (ex-info (str "leanfran: " name " must be a decimal number between " least " and " most " (got " shown ")")
+                      {:name name :value (if (some? value) value text)})))))
+
+
+(defn runs
+  "The number of inputs, given the option `:num-tests`."
+  [value]
+  (setting value :num-tests "LEANFRAN_RUNS" 200 1 Integer/MAX_VALUE))
+
+
+(defn seed
+  "The seed, given the option `:seed`."
+  [value]
+  (setting value :seed "LEANFRAN_SEED" 1 0 Long/MAX_VALUE))
+
+
+(defn shown-input
+  "The line of a failure with the values `args` of the parameters `params`."
+  [params args]
+  (str "  input: " (str/join ", " (map (fn [p a] (str (pr-str p) "=" (pr-str a))) params args))))
+
+
+(defn sizes
+  "The sizes of the inputs that test.check generates."
+  [max-size]
+  (cycle (range 0 max-size)))
+
+
+;; Calls
+
+(def ^:private shrink-calls
+  "How often shrinking calls the function at most."
+  1000)
+
+
+(defn- attempt
+  "`[:value x]` for the result `x` of `(f)`, or `[:failed e]`."
+  [f]
+  (try
+    [:value (f)]
+    (catch Exception e [:failed e])
+    (catch AssertionError e [:failed e])
+    (catch StackOverflowError e [:failed e])))
+
+
+(defn- call-spec
+  "The result of the specification `spec` as `attempt` returns it, where a Lean
+  panic fails."
+  [{:keys [var]} args]
+  (attempt #(binding [runtime/*raise-panics* true] (apply (core/lean-function var) args))))
+
+
+(defn- shown-error
+  [e]
+  (if (::runtime/panic (ex-data e))
+    (str "panic: " (ex-message e))
+    (str e)))
+
+
+(defn- spec-failed
+  [label e]
+  {:label label :problem "the spec failed" :detail (str "error: " (shown-error e))
+   :kind [label :spec]})
+
+
+(defn- compared
+  "The failure of the result `[state actual]` of the function at `args`, or nil."
+  [{:keys [refines ensures valid?]} args [state actual]]
+  (let [failed? (= :failed state)
+        shown (if failed? (str "failed: " (shown-error actual)) (pr-str actual))
+        shape (if failed? :failed :value)
+        valid? (and (not failed?) (valid? actual))
+        refined (when refines
+                  (let [[state expected] (call-spec refines args)]
+                    (cond
+                      (= :failed state) (spec-failed "refines" expected)
+                      (not (and valid? (types/same? expected actual)))
+                      {:label "refines" :problem "mismatch" :detail (str "expected: " (pr-str expected) ", got: " shown)
+                       :expected expected :kind ["refines" shape]})))]
+    (or refined
+        (some (fn [[label {:keys [name] :as spec}]]
+                (let [[state holds?] (when valid? (call-spec spec (concat args [actual])))]
+                  (cond
+                    (= :failed state) (spec-failed label holds?)
+                    (not holds?) {:label label :problem (str name " does not hold") :detail (str "result: " shown)
+                                  :kind [label shape]})))
+              ensures)
+        (when (and (nil? refines) (empty? ensures) failed?)
+          {:label nil :problem "the function failed" :detail (str "error: " (shown-error actual)) :kind [nil :failed]}))))
+
+
+(defn- judge
+  "What the function does at `args`: `:rejected`, nil, or its failure."
+  [{:keys [call requires] :as test} args]
+  (let [[state accepted?] (if requires (call-spec requires args) [:value true])]
+    (cond
+      (= :failed state) (assoc (spec-failed "requires" accepted?) :args args)
+      (not accepted?) :rejected
+      :else (let [[_ actual :as result] (attempt #(let [x (call args) _ (hash x)] x))]
+              (some-> (compared test args result) (assoc :args args :actual actual))))))
+
+
+;; Inputs
+
+(defn- tree
+  "The value `x` of the Lean type `t` with the smaller values that shrinking
+  tries: `{:value x :smaller trees}`."
+  [t x]
+  {:value x :smaller (map #(tree t %) (types/smaller t x))})
+
+
+(defn- rose-tree
+  [r]
+  {:value (rose/root r) :smaller (map rose-tree (rose/children r))})
+
+
+(defn- input
+  "The trees of the arguments that `generators` make from `rng` at `size`, given
+  the types of the parameters, or nil for those whose generators the caller
+  gives. Some arguments are equal to the one before of their type."
+  [generators ts rng size]
+  (reduce (fn [trees [g t r]]
+            (let [[chance r] (random/split r)
+                  before (when t (last (keep (fn [[u x]] (when (= t u) x)) (map vector ts trees))))
+                  generated (gen/call-gen g r size)]
+              (conj trees (cond
+                            (and before (< (random/rand-double chance) 0.125)) before
+                            t (tree t (rose/root generated))
+                            :else (rose-tree generated)))))
+          []
+          (map vector generators ts (random/split-n rng (count generators)))))
+
+
+(defn- shrink
+  "The smallest failure found like `failure`, at the trees of arguments
+  `trees`: each step takes the first smaller input with the same label and kind."
+  [judge trees failure]
+  (loop [trees trees failure failure calls shrink-calls]
+    (let [candidates (for [i (range (count trees)) smaller (:smaller (trees i))] (assoc trees i smaller))
+          [calls found] (loop [candidates candidates calls calls]
+                          (if (or (zero? calls) (empty? candidates))
+                            [calls nil]
+                            (let [trees (first candidates)
+                                  result (judge (mapv :value trees))]
+                              (if (and (map? result) (= (:kind failure) (:kind result)))
+                                [(dec calls) [trees result]]
+                                (recur (rest candidates) (if (= :rejected result) calls (dec calls)))))))]
+      (if-let [[trees failure] found]
+        (recur trees failure calls)
+        failure))))
+
+
+;; Functions
+
+(defn- fail
+  [id text]
+  (throw (ex-info (str "leanfran: " id ": " text) {:function id})))
+
+
+(defn- spec
+  "The specification that the symbol `s` of a mark names: its var and its name
+  in its block. Loads the namespaces of the blocks that it uses, which stop when
+  one is out of date."
+  [id sig s]
+  (let [{:keys [var name module]} (try
+                                    (translate/spec sig s)
+                                    (catch clojure.lang.ExceptionInfo e (fail id (ex-message e))))]
+    (core/load-used! module)
+    {:var var :name (marks/local-name name module)}))
+
+
+(defn- property
+  "The test of the function `v`: its parameters, its generators and its
+  specifications."
+  [v {:keys [gens big-ints?]}]
+  (let [id (subs (str v) 2)
+        {:keys [marks arities] :as sig} (:lean/sig (meta v))
+        _ (when-not marks
+            (fail id "check needs :refines, :requires or :ensures; check-translation compares a function with its model"))
+        _ (when-let [problem (translate/marks-problem sig)] (fail id problem))
+        [{:keys [binders ret]}] arities
+        {:keys [params rest]} (types/binder-parts binders)
+        ps (cond-> params rest (conj rest))
+        spec #(spec id sig %)]
+    {:id id
+     :params (map first ps)
+     :types (mapv (fn [[p t]] (when-not (contains? gens p) t)) ps)
+     :generators (binding [types/*big-ints* (boolean big-ints?)]
+                   (mapv (fn [[p t]] (or (get gens p) (types/gen t))) ps))
+     :valid? #(types/valid? ret %)
+     :call (if rest #(apply @v (concat (butlast %) (last %))) #(apply @v %))
+     :refines (some-> (:refines marks) spec)
+     :requires (some-> (:requires marks) spec)
+     :ensures (vec (for [[label s] (:ensures marks)] [label (spec s)]))}))
+
+
+(defn- failed
+  [{:keys [id params]} seed run {:keys [label problem detail args] :as failure}]
+  (merge {:pass? false :num-tests (inc run) :seed seed
+          :counterexample (merge {:args args} (select-keys failure [:label :actual :expected]))
+          :message (str id (when label (str " [" label "]")) ": " problem " (seed " seed ", run " run ")\n"
+                        (shown-input params args) "\n  " detail)}))
+
+
+(defn check
+  "Run the random test of the function `v` with the options of
+  `leanfran.typed/check`."
+  [v {:keys [num-tests max-size] seed' :seed :or {max-size 200} :as opts}]
+  (let [runs (runs num-tests)
+        seed (seed seed')
+        {:keys [id types generators] :as test} (property v opts)
+        judge #(judge test %)]
+    (loop [accepted 0 rejected 0 rng (random/make-random seed) sizes (sizes max-size)]
+      (cond
+        (= accepted runs) {:pass? true :num-tests runs :seed seed}
+
+        (> rejected (* 100 runs))
+        {:pass? false :num-tests accepted :seed seed
+         :message (str id ": only " accepted " of " runs " inputs satisfied requires (seed " seed ")")}
+
+        :else
+        (let [[r next] (random/split rng)
+              trees (input generators types r (first sizes))
+              result (judge (mapv :value trees))]
+          (case result
+            nil (recur (inc accepted) rejected next (rest sizes))
+            :rejected (recur accepted (inc rejected) next (rest sizes))
+            (failed test seed accepted (shrink judge trees result))))))))

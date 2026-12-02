@@ -68,6 +68,13 @@ def failure (code : UInt32) (text : String) : Failure :=
   let first := (text.splitOn "\n").headD ""
   if (parse first).isSome then {code, output := text} else {code, message := text}
 
+def sourceFailure (root : FilePath) (error : SourceError) : IO Failure := do
+  if error.file.isEmpty then return failure 254 error.message
+  return .content "" s!"{← display root error.file}:{error.line}:{error.column}: error: {error.message}"
+
+def unextracted (root : FilePath) (id : String) (error : SourceError) : IO String :=
+  return s!"{← display root error.file}:{error.line}:{error.column}: error: unextracted {id}: {error.message}"
+
 private partial def normalize (workspace : FilePath) (path : String) : String :=
   if path.startsWith "./" then normalize workspace (path.drop 2).toString
   else match relativeTo workspace path with
@@ -93,6 +100,8 @@ def remapLine (root workspace : FilePath) (unit : ColumnUnit) (blocks : Array Bl
     let pos := locate unit block message.row message.column
     return s!"{← display root block.origin.file}:{pos.line}:{pos.column}: {message.severity}: " ++
       s!"(lean block {block.name}, Lean {pos.row}:{message.column}) {message.text}"
+  if path.startsWith "Proofs/" then
+    return {message with path := ← display root s!"lean/{path}"}.render
   if let some file := files.find? (·.path == path) then
     if let some origin := file.origin then
       return s!"{← display root origin.file}:{origin.line}:{origin.column}: {message.severity}: " ++

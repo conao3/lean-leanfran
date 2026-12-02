@@ -68,5 +68,6 @@ theorem discard.proof.shrinks : discard.obligation.shrinks := by
 theorem discard.proof.without : discard.obligation.without := by
   intro stock kind
   simp [LeanTsEmbed.stock.spec.without, discard]
+  exact fun x _ => Decidable.em _
 
 end LeanTsModel.stock

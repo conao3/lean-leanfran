@@ -1,0 +1,51 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
+        "host": "",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "generic.core/proofs",
+          "source": "src/generic/core.clj",
+          "hash": "dd7f622adf15235ad7386c05ddeac944475cc149654aeaadbb0259335dd3d29c"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "generic.core/clamp",
+          "source": "src/generic/core.clj",
+          "hash": "dc225a27a3889c08280216d39904bddd4954ab43ff70bdc2528b7e2f2ea28aea",
+          "model": "LeanCljModel.Generic.Core.clamp",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "generic.core/member?",
+          "source": "src/generic/core.clj",
+          "hash": "76daa8d69c91552a83eacd918d5dce410fa942fd0dd2af3e402d9f7a0043418e",
+          "model": "LeanCljModel.Generic.Core.member?",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "generic.core/total",
+          "source": "src/generic/core.clj",
+          "hash": "702306240fc7a2e3f3201fb799d8cdb5cebf521726c5cec905051410901892d4",
+          "model": "LeanCljModel.Generic.Core.total",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

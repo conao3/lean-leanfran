@@ -51,6 +51,9 @@ leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sy
 leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status	stderr	254	leanfran: no leanfran.toml in {any} or a directory above it; create one with an [embed.c] table
 leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
 leanfran	translate --help	stdout	0	usage: leanfran --lang c translate [options]
 leanfran	translate	stderr	252	leanfran: --block is required
 leanfran	translate --block b	stderr	252	leanfran: --out is required
@@ -66,3 +69,10 @@ leanfran	obligations check --help	stdout	0	usage: leanfran --lang c obligations 
 leanfran	obligations check	stderr	252	leanfran: --modules is required
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
 leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang c theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules Init.Prelude --output json	stdout	0	[]
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check

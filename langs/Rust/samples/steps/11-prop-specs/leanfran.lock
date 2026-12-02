@@ -4,16 +4,24 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
-        "library": "",
+        "compiler": "8/4.35.0",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "5d6de9dbce5c9dd62a22f8c026096f5723b6733776874d2cafa99c4fee0fdc7d"
       },
+      "blocks": [
+        {
+          "name": "step_11_prop_specs::spec::double",
+          "source": "src/lib.rs",
+          "hash": "18b537b8ef1df2d925773c96a24457b40f925fd7c044d70d8d2f53087f021699"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::saturating_double",
+          "id": "step_11_prop_specs::saturating_double",
           "source": "src/lib.rs",
-          "hash": "sha256:c5ae05f3cac95f4e79eff3992b4be6871593b94fa3b7b608071bcb9ec453f03e",
+          "hash": "sha256:eff2a8dc2f03aec202795aadfa09ddeedd5571b6be958f1ac38fb6450098ea9b",
           "model": "step_11_prop_specs.saturating_double",
           "dependencies": [],
           "obligations": [
@@ -30,13 +38,12 @@
             "items": [
               {
                 "hash": "sha256:c5ae05f3cac95f4e79eff3992b4be6871593b94fa3b7b608071bcb9ec453f03e",
-                "rust": "crate::saturating_double"
+                "rust": "step_11_prop_specs::saturating_double"
               }
             ],
-            "proofs": "b96ce1f88e9566945cdf3341cc4ff4e345df34677add6c559e86d3d0205a21ce",
             "specs": [
               {
-                "hash": "sha256:21e17167108daaa162cee320457d1a54c1702ee29aa7860a800c2197ec12d6bc",
+                "hash": "sha256:b3496fe6110735dfbec32cf1847a96092a7bf598ff3f32768b715847ef8740bd",
                 "label": "exact",
                 "spec": "IsSaturatingDouble",
                 "spec_block": "",

@@ -20,6 +20,23 @@ final class Files
         return $text;
     }
 
+    /** Finds the project of a file: the nearest leanfran.toml, else the nearest composer.json. */
+    public static function root(string $file): ?string
+    {
+        foreach (['leanfran.toml', 'composer.json'] as $name) {
+            for ($dir = dirname($file);; $dir = $parent) {
+                if (is_file("$dir/$name")) {
+                    return $dir;
+                }
+                $parent = dirname($dir);
+                if ($parent === $dir) {
+                    break;
+                }
+            }
+        }
+        return null;
+    }
+
     /** Parses a JSON file. */
     public static function json(string $path): mixed
     {

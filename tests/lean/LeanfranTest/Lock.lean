@@ -62,9 +62,50 @@ def read (text : String) : Option LockSection := (Json.parse text >>= fromJson?)
 
 #guard (read (toJson lock).compress).map (·.doc.render) == some lock.doc.render
 #guard (read (lock.doc.render)).map (·.doc.render) == some lock.doc.render
+def judged : LockSection := {lock with
+  blocks? := some #[{name := "a", source := "src/a", hash := "b"}]
+  theorems := #[{block := "a", name := "t", status := .sorry, axioms := #["sorryAx"], file := "src/a", line := 4},
+    {block := "a", name := "u", status := .failed, detail := "d", file := "src/a", line := 5}]}
+
+#guard (Doc.obj [("theorems", .arr (judged.theorems.map (·.doc)))]).render == "{
+  \"theorems\": [
+    {
+      \"block\": \"a\",
+      \"name\": \"t\",
+      \"status\": \"sorry\",
+      \"axioms\": [\"sorryAx\"],
+      \"file\": \"src/a\",
+      \"line\": 4
+    },
+    {
+      \"block\": \"a\",
+      \"name\": \"u\",
+      \"status\": \"failed\",
+      \"detail\": \"d\",
+      \"file\": \"src/a\",
+      \"line\": 5
+    }
+  ]
+}"
+#guard (judged.doc.render.splitOn "\n  \"theorems\": [").length == 2
+#guard (({lock with blocks? := some #[]} : LockSection).doc.render.splitOn "\n  \"blocks\": [],\n  \"theorems\": [],\n").length == 2
+#guard (read judged.doc.render).map (·.doc.render) == some judged.doc.render
+#guard (Verify.sectionDoc judged.doc.toJson).render == judged.doc.render
+#guard (Verify.sectionDoc lock.doc.toJson).render == lock.doc.render
+
+def judgedScan (scope : Array String) : Scan := {scope, blocks := #[{(default : Block) with name := "b"}]}
+def merged (scope : Array String) : Option LockSection :=
+  Verify.merge judged (judgedScan scope) none {} #[{name := "b", source := "src/b", hash := "c"}] #[]
+
+#guard (merged #["."]).map (fun s => (s.blocks?.map (·.map (·.name)), s.theorems.size, s.functions.size)) == some (some #["b"], 0, 0)
+#guard (merged #["other"]).map (fun s => (s.blocks?.map (·.map (·.name)), s.theorems.size, s.functions.size)) ==
+  some (some #["a", "b"], 2, 1)
+#guard (Verify.merge none {} none {} #[] #[]).isNone
+
 #guard (read ((toJson lock).compress.replace "\"source\"" "\"file\"")).map (·.functions.size) == some 0
 #guard (read ((toJson lock).compress.replace "\"missing\"" "\"unchecked\"")).map (·.functions.size) == some 0
 #guard (read ((toJson lock).compress.replace "\"inputs\"" "\"input\"")).isNone
+#guard (read ((toJson judged).compress.replace "\"sorry\"" "\"unchecked\"")).map (·.theorems.size) == some 1
 
 def located (text : String) : Bool := (Diagnostics.failure 254 text).message.isEmpty
 
@@ -74,22 +115,33 @@ def located (text : String) : Bool := (Diagnostics.failure 254 text).message.isE
 #guard !located "src/a.c: clang exited with 1\nsrc/a.c:3:1: error: no"
 
 def rust : LockFunction := {
-  id := "crate::bits::max_u32", source := "src/bits.rs", hash := "f", model := "LeanRustGen.max_u32"
+  id := "app::bits::max_u32", source := "src/bits.rs", hash := "f", model := "LeanRustGen.max_u32"
   obligations := #[{label := "refines", status := .proved, axioms := #["propext"], file := "lean/Proofs/Bits.lean", line := 14}]
+  csimp := #[{label := "refines", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}]
   data := toJson ({
-    instances := #["u32"], items := #[{rust := "crate::bits::max_u32", hash := "i"}], proofs := "p"
-    specs := #[{label := "refines", spec := "Bits.max", block := "crate::spec::bits", blockHash := "sha256:b", hash := "s"}]}
-    : Rust.Data)}
+    instances := #["u32"], items := #[{rust := "app::bits::max_u32", hash := "i"}]
+    specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]} : Rust.Data)}
 
-#guard rust.data.compress == "{\"instances\":[\"u32\"],\"items\":[{\"hash\":\"i\",\"rust\":\"crate::bits::max_u32\"}]," ++
-  "\"proofs\":\"p\",\"specs\":[{\"hash\":\"s\",\"label\":\"refines\",\"spec\":\"Bits.max\",\"spec_block\":\"crate::spec::bits\",\"spec_hash\":\"sha256:b\"}]}"
+#guard rust.data.compress == "{\"instances\":[\"u32\"],\"items\":[{\"hash\":\"i\",\"rust\":\"app::bits::max_u32\"}]," ++
+  "\"specs\":[{\"hash\":\"s\",\"label\":\"refines\",\"spec\":\"Bits.max\",\"spec_block\":\"app::spec::bits\",\"spec_hash\":\"sha256:b\"}]}"
 #guard (fromJson? (α := Rust.Data) rust.data).toOption == some {
-  instances := #["u32"], items := #[{rust := "crate::bits::max_u32", hash := "i"}], proofs := "p"
-  specs := #[{label := "refines", spec := "Bits.max", block := "crate::spec::bits", blockHash := "sha256:b", hash := "s"}]}
+  instances := #["u32"], items := #[{rust := "app::bits::max_u32", hash := "i"}]
+  specs := #[{label := "refines", spec := "Bits.max", block := "app::spec::bits", blockHash := "sha256:b", hash := "s"}]}
 
 def rustSection : LockSection := {inputs := {compiler := "6/4.35.0", host := "aeneas charon"}, functions := #[rust]}
 
 #guard (Verify.sectionDoc rustSection.doc.toJson).render == rustSection.doc.render
+#guard (rust.doc.render.splitOn "
+  \"csimp\": [
+    {
+      \"label\": \"refines\",
+      \"spec\": \"Bits.max\",
+      \"module\": \"Bits\",
+      \"extern\": \"rs:crate::bits::max_u32(_)\"
+    }
+  ],
+  \"data\": {").length == 2
+#guard (fromJson? (α := LockFunction) (toJson rust)).toOption.map (·.csimp) == some rust.csimp
 #guard (Verify.sectionDoc (Json.mkObj [("later", 1), ("inputs", 2)])).toJson == Json.mkObj [("inputs", 2), ("later", 1)]
 #guard (Verify.sectionDoc ((toJson rustSection).setObjVal! "later" 1)).toJson == (toJson rustSection).setObjVal! "later" 1
 #guard (Verify.sectionDoc ((Json.parse ((toJson rustSection).compress.replace "\"proved\"" "\"later\"")).toOption.getD .null)).toJson.compress ==

@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "arith", module: "src/arith.ts", fnv: "916849e1026daf6c", url: import.meta.url })
+L.registerBlock({ name: "arith", module: "src/arith.ts", fnv: "f1e95bdfcecf5837", url: import.meta.url })
 
 function l_LeanTsEmbed_arith_arith_double(x_1: Obj): Obj {
   const x_2: Obj = L.lean_nat_add(x_1, x_1)

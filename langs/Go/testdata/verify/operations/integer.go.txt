@@ -1,0 +1,97 @@
+package main
+
+//leanfran:model ensures=result:binary
+func Arith_INT(a, b INT) (INT, INT, INT, INT, INT, INT, INT) {
+	return a + b, a - b, a * b, -a, +a, min(a, b), max(b, a, 1)
+}
+
+//leanfran:model ensures=result:binary
+func Assign_INT(a, b INT) (INT, INT, INT, INT, INT) {
+	p, q, r, s, t := a, a, a, a, a
+	p += b
+	q -= b
+	r *= b
+	s++
+	t--
+	return p, q, r, s, t
+}
+
+//leanfran:model ensures=result:binary
+func Compare_INT(a, b INT) (bool, bool, bool, bool, bool, bool) {
+	return a == b, a != b, a < b, a <= b, a > b, a >= b
+}
+
+//leanfran:model ensures=result:binary
+func Divide_INT(a, b INT) INT { return a / b }
+
+//leanfran:model ensures=result:binary
+func Modulo_INT(a, b INT) INT { return a % b }
+
+//leanfran:model ensures=result:unary
+func Constant_INT(a INT) (INT, INT, INT, INT, INT) {
+	return a / 7, a % 7, a - 100, 5 - a, a * 'a'
+}
+
+//leanfran:model ensures=result:unary
+func Convert_INT(a INT) (int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64) {
+	return int(a), int8(a), int16(a), int32(a), int64(a), uint(a), uint8(a), uint16(a), uint32(a), uint64(a)
+}
+
+//leanfran:model ensures=result:binary
+func Index_INT(xs []string, i INT) string { return xs[i] }
+
+//leanfran:model ensures=result:binary
+func Update_INT(i, x INT) []INT {
+	xs := []INT{1, 2, 3}
+	xs[i] = x
+	return xs
+}
+
+//leanfran:model ensures=result:unary
+func Switch_INT(a INT) int {
+	switch a {
+	default:
+		return 9
+	case 0, 1.0:
+		return 1
+	case 'a', 1e2:
+		return 2
+	}
+}
+
+//leanfran:model ensures=result:unary
+func Range_INT(a INT) (int, INT) {
+	var count int
+	var last INT
+	for i := range a {
+		last = i
+		i += 5
+		count++
+		if count == 300 {
+			break
+		}
+	}
+	return count, last
+}
+
+func integer_INT() {
+	pairs(func(x, y int64) {
+		a, b := INT(x), INT(y)
+		show(Arith_INT(a, b))
+		show(Assign_INT(a, b))
+		show(Compare_INT(a, b))
+		panics(func() { show(Divide_INT(a, b)) })
+		panics(func() { show(Modulo_INT(a, b)) })
+		panics(func() { show(Update_INT(a, b)) })
+	})
+	singles(func(x int64) {
+		a := INT(x)
+		show(Constant_INT(a))
+		show(Convert_INT(a))
+		show(Switch_INT(a))
+		if a <= 100 {
+			show(Range_INT(a))
+		}
+		panics(func() { show(Index_INT([]string{"p", "q", "r"}, a)) })
+	})
+}

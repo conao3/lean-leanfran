@@ -14,3 +14,10 @@ theorem double.proof.refines : double.obligation.refines := by
 theorem succ.proof.pos : True := trivial
 
 end leanfran_verify_test.arith
+
+theorem leanfran_verify_test.arith.digit.proof.digit :
+    leanfran_verify_test.arith.digit.obligation.digit := by
+  intro x
+  unfold leanfran_verify_test.arith.digit
+  step
+  simp_all [specs.digit]

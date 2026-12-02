@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "8/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "step_06_imports::dedup",
+          "source": "src/lib.rs",
+          "hash": "51dafd04678a010a8b669c677f14136dfc7e2ae25cecc1d090b2215b953ad523",
+          "files": [".leanfran/rust/cache/51dafd04678a010a8b669c677f14136dfc7e2ae25cecc1d090b2215b953ad523.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

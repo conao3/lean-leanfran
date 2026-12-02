@@ -118,6 +118,7 @@ def run(command):
 
     out = sys.stdout
     sys.stdout = sys.stderr
+    sys.set_int_max_str_digits(0)
     try:
         request = read_input(command, sys.stdin)
         if command == "scan":

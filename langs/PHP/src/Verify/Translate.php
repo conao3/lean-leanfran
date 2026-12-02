@@ -16,6 +16,9 @@ final class Translate
 {
     public const BUILTINS = ['intdiv' => 2, 'min' => 2, 'max' => 2, 'abs' => 1, 'strlen' => 1, 'count' => 1];
 
+    private const INTEGERS = ['int', 'integer', 'nat'];
+    private const DECIMAL = '/^(?:[1-9][0-9_]*|[0-9][0-9_]*e[+-]?[0-9_]+|(?:[0-9][0-9_]*)?\.[0-9_]*(?:e[+-]?[0-9_]+)?)$/Di';
+
     /** @var array<string, Type> */
     private array $locals = [];
 
@@ -34,14 +37,13 @@ final class Translate
 
     /**
      * @param Closure(string): (Translated|null) $target
-     * @param array<string, true> $functions
      */
     public function __construct(
         private readonly string $root,
         private readonly Declaration $model,
         private readonly Objects $objects,
         private readonly Closure $target,
-        private readonly array $functions,
+        private readonly Discover $discovery,
     ) {}
 
     /** Quotes a Lean identifier while preserving its declaration name. */
@@ -77,8 +79,8 @@ final class Translate
         $name = self::leanName($this->model->lean());
         $return = $this->result->lean();
         $binder = $binders === [] ? '' : ' ' . implode(' ', $binders);
-        $entry = $this->fails ? 'do' : 'Id.run do';
-        $output = $this->fails ? "(Php.M $return)" : $return;
+        $entry = $this->fails ? 'do' : '_root_.Id.run do';
+        $output = $this->fails ? "(_root_.Php.M $return)" : $return;
         $source = "def $name$binder : $output := $entry\n";
         foreach ($args as $arg) {
             $source .= "  let mut $arg := $arg\n";
@@ -86,21 +88,23 @@ final class Translate
         $source .= $body;
         $block = $this->model->block ?? $this->fail($fn, 'missing spec block');
         $argsCode = $args === [] ? '' : ' ' . implode(' ', $args);
-        $call = "($name$argsCode)";
+        $call = "(_root_.$name$argsCode)";
         $forall = $binder === '' ? '' : "∀$binder, ";
         $requires = $this->model->requires;
-        $pre = $requires === null ? '' : "_root_.$block->module." . self::leanName($requires) . "$argsCode = true → ";
+        $pre = $requires === null
+            ? ''
+            : "_root_.$block->module." . self::leanName($requires) . "$argsCode = _root_.Bool.true → ";
         if ($this->model->refines !== null) {
             $spec = "(_root_.$block->module." . self::leanName($this->model->refines) . "$argsCode)";
-            $rhs = $this->fails ? "Except.ok $spec" : $spec;
+            $rhs = $this->fails ? "_root_.Except.ok $spec" : $spec;
             $source .= "\nabbrev $name.obligation.refines : Prop :=\n  $forall$pre$call = $rhs\n";
         }
         foreach ($this->model->ensures as $label => $spec) {
             $label = self::leanName($label);
             $spec = "_root_.$block->module." . self::leanName($spec) . $argsCode;
             $predicate = $this->fails
-                ? "∀ «%result», $call = .ok «%result» → $spec «%result» = true"
-                : "$spec $call = true";
+                ? "_root_.Php.Ensures $call fun «%result» => $spec «%result» = _root_.Bool.true"
+                : "$spec $call = _root_.Bool.true";
             $source .= "\nabbrev $name.obligation.$label : Prop :=\n  $forall$pre$predicate\n";
         }
         return new Translated(
@@ -115,9 +119,7 @@ final class Translate
 
     private function className(Node\Name $name): string
     {
-        return strtolower($name->toString()) === 'self'
-            ? $this->model->class ?? $this->fail($name, 'self outside a class')
-            : $name->toString();
+        return strtolower($name->toString()) === 'self' ? Signature::self($this->model, $name) : $name->toString();
     }
 
     private function fail(Node $node, string $message): never
@@ -179,7 +181,7 @@ final class Translate
     private function statement(Stmt $stmt, string $pad): string
     {
         if ($stmt instanceof Stmt\Return_ && $stmt->expr !== null) {
-            $value = $this->expect($stmt->expr, $this->result);
+            $value = $this->expect($stmt->expr, $this->result, widen: true);
             return "{$pad}return $value->code\n";
         }
         if ($stmt instanceof Stmt\Expression) {
@@ -280,6 +282,7 @@ final class Translate
 
     private function loop(Stmt\For_|Stmt\While_ $stmt, string $pad): string
     {
+        $this->fails = true;
         $prefix = $stmt instanceof Stmt\For_ ? $this->updates($stmt->init, $pad) : '';
         $inner = "$pad  ";
         $steps = $stmt instanceof Stmt\For_ ? $stmt->loop : [];
@@ -313,18 +316,17 @@ final class Translate
         $item = $this->fresh();
         $dest = Signature::variable($this->model, $stmt->valueVar);
         $key = $this->fresh();
-        $assign = '';
+        $assign = $this->assign($dest, new Value($item, $items->type->at(0)), $stmt, $inner);
         $head = "{$pad}for $item in $items->code do\n";
         if ($stmt->keyVar !== null) {
-            $head = "{$pad}for ($item, $key) in ($items->code).zipIdx do\n";
+            $head = "{$pad}for ($item, $key) in (_root_.List.zipIdx $items->code) do\n";
             $assign .= $this->assign(
                 Signature::variable($this->model, $stmt->keyVar),
-                new Value("(Int.ofNat $key)", new Type('int')),
+                new Value("(_root_.Int.ofNat $key)", new Type('int')),
                 $stmt,
                 $inner,
             );
         }
-        $assign .= $this->assign($dest, new Value($item, $items->type->at(0)), $stmt, $inner);
         $this->loops[] = [];
         $body = $this->statements($stmt->stmts, $inner);
         array_pop($this->loops);
@@ -410,7 +412,7 @@ final class Translate
             $name = Signature::variable($this->model, $expr->var);
             $value = $this->expect($expr->var, new Type('int'));
             $op = $expr instanceof Expr\PostInc || $expr instanceof Expr\PreInc ? 'add' : 'sub';
-            return $this->assign($name, $this->lift("Php.$op $value->code 1", $value->type), $expr, $pad);
+            return $this->assign($name, $this->lift("_root_.Php.$op $value->code 1", $value->type), $expr, $pad);
         }
         if ($expr instanceof Expr\Throw_) {
             return "{$pad}return " . $this->thrown($expr, $this->result)->code . "\n";
@@ -469,16 +471,20 @@ final class Translate
         }
         $this->locals[$name] = $value->type;
         $unknownList = $value->type->kind === 'list' && $value->type->at(0)->kind === 'unknown';
+        if (!$unknownList && !$value->type->known()) {
+            $this->fail($at, 'an empty list needs an element type');
+        }
         $annotation = $unknownList ? '' : ' : ' . $value->type->lean();
         return "{$pad}let mut $var$annotation := $value->code\n";
     }
 
-    private function expect(Expr $expr, Type $type): Value
+    private function expect(Expr $expr, Type $type, bool $widen = false): Value
     {
-        return $this->convert($this->value($expr, $type), $type, $expr);
+        return $this->convert($this->value($expr, $type, $widen), $type, $expr, $widen);
     }
 
-    private function convert(Value $value, Type $type, Node $at): Value
+    /** Converts a value to a type. PHP converts an int to a float at a declared type alone, where widen is true. */
+    private function convert(Value $value, Type $type, Node $at, bool $widen = false): Value
     {
         if ($type == $value->type) {
             return $value;
@@ -488,19 +494,38 @@ final class Translate
         }
         if ($type->kind === 'option') {
             if ($value->type->kind === 'null') {
-                return new Value('none', $type);
+                return new Value('_root_.Option.none', $type);
             }
             if ($type->at(0) == $value->type) {
-                return new Value("(some $value->code)", $type, $value->effect);
+                return new Value("(_root_.Option.some $value->code)", $type, $value->effect);
             }
         }
-        if ($type->kind === 'int' && $value->type->kind === 'nat') {
-            return new Value("(Int.ofNat $value->code)", $type, $value->effect);
+        if ($type->kind === 'int' && in_array($value->type->kind, ['integer', 'nat'], true)) {
+            return $this->lift("_root_.Php.int {$this->integer($value)->code}", $type);
         }
-        if ($type->kind === 'float' && $value->type->kind === 'int') {
-            return new Value("(Int.toFloat $value->code)", $type, $value->effect);
+        if ($type->kind === 'integer' && in_array($value->type->kind, ['int', 'nat'], true)) {
+            return $this->integer($value);
+        }
+        if ($widen && $type->kind === 'float' && $value->type->kind === 'int') {
+            return new Value("(_root_.Int.toFloat $value->code)", $type, $value->effect);
         }
         $this->fail($at, "expected $type->kind, got {$value->type->kind}");
+    }
+
+    /** Converts an integer that PHP holds as an int or a GMP to a Lean Int. */
+    private function integer(Value $value): Value
+    {
+        return $value->type->kind === 'nat'
+            ? new Value("(_root_.Int.ofNat $value->code)", new Type('integer'), $value->effect)
+            : new Value($value->code, new Type('integer'), $value->effect);
+    }
+
+    /** Takes the int of an integer of a generated class. */
+    private function native(Value $value, Node $at): Value
+    {
+        return in_array($value->type->kind, ['integer', 'nat'], true)
+            ? $this->convert($value, new Type('int'), $at)
+            : $value;
     }
 
     private function lift(string $term, Type $type): Value
@@ -509,7 +534,7 @@ final class Translate
         return new Value("(← $term)", $type, effect: true);
     }
 
-    private function value(Expr $expr, ?Type $expected = null): Value
+    private function value(Expr $expr, ?Type $expected = null, bool $widen = false): Value
     {
         if ($expr instanceof Expr\Variable) {
             $name = Signature::variable($this->model, $expr);
@@ -517,14 +542,17 @@ final class Translate
             return new Value(self::ident($name), $type);
         }
         if ($expr instanceof Node\Scalar\Int_) {
-            return new Value("($expr->value : Int)", new Type('int'));
+            return new Value("($expr->value : _root_.Int)", new Type('int'));
         }
         if ($expr instanceof Node\Scalar\Float_) {
             if (!is_finite($expr->value)) {
                 $this->fail($expr, 'nonfinite float literal');
             }
-            $literal = json_encode($expr->value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
-            return new Value("($literal : Float)", new Type('float'));
+            $raw = $expr->getAttribute('rawValue');
+            if (!is_string($raw) || preg_match(self::DECIMAL, $raw) !== 1) {
+                $this->fail($expr, 'a float literal must be decimal');
+            }
+            return new Value("({$this->float($expr->value)} : _root_.Float)", new Type('float'));
         }
         if ($expr instanceof Node\Scalar\String_) {
             return new Value($this->string($expr->value, $expr), new Type('string'));
@@ -533,14 +561,18 @@ final class Translate
             $constant = $expr->name->toString();
             $keyword = strtolower($constant);
             if ($keyword === 'true' || $keyword === 'false') {
-                return new Value($keyword, new Type('bool'));
+                return new Value("_root_.Bool.$keyword", new Type('bool'));
+            }
+            if ($keyword === 'null') {
+                return new Value('_root_.Option.none', new Type('null'));
+            }
+            if ($expr->name->isUnqualified() && $this->discovery->constant("{$this->model->namespace}\\$constant")) {
+                $this->fail($expr, "the namespace {$this->model->namespace} defines $constant");
             }
             return match ($constant) {
-                'PHP_INT_MIN' => new Value('(-9223372036854775808 : Int)', new Type('int')),
-                'PHP_INT_MAX' => new Value('(9223372036854775807 : Int)', new Type('int')),
-                default => $keyword === 'null'
-                    ? new Value('none', new Type('null'))
-                    : $this->fail($expr, 'unsupported constant'),
+                'PHP_INT_MIN' => new Value('(-9223372036854775808 : _root_.Int)', new Type('int')),
+                'PHP_INT_MAX' => new Value('(9223372036854775807 : _root_.Int)', new Type('int')),
+                default => $this->fail($expr, 'unsupported constant'),
             };
         }
         if ($expr instanceof Expr\Array_) {
@@ -561,21 +593,28 @@ final class Translate
             return new Value("(!$value->code)", $value->type, $value->effect);
         }
         if ($expr instanceof Expr\UnaryMinus) {
-            $value = $this->value($expr->expr);
+            $value = $this->native($this->value($expr->expr), $expr);
             return match ($value->type->kind) {
-                'int' => $this->lift("Php.neg $value->code", $value->type),
+                'int' => $this->lift("_root_.Php.neg $value->code", $value->type),
                 'float' => new Value("(-$value->code)", $value->type, $value->effect),
                 default => $this->fail($expr, 'unary minus expects an integer or float'),
             };
         }
         if ($expr instanceof Expr\Ternary) {
             $cond = $this->expect($expr->cond, new Type('bool'));
-            $yes = $expr->if === null ? new Value('true', $cond->type) : $this->value($expr->if, $expected);
-            $no = $this->expect($expr->else, $expected ?? $yes->type);
-            return $this->choose($cond, $this->convert($yes, $no->type, $expr), $no);
+            $widen = $widen && $expected !== null;
+            $yes = $expr->if === null
+                ? new Value('_root_.Bool.true', $cond->type)
+                : $this->value($expr->if, $expected, $widen);
+            $type = $expected ?? $yes->type;
+            if ($type->kind === 'null') {
+                $this->fail($expr, 'null needs a nullable type');
+            }
+            $no = $this->expect($expr->else, $type, $widen);
+            return $this->choose($cond, $this->convert($yes, $type, $expr, $widen), $no);
         }
         if ($expr instanceof Expr\Match_) {
-            return $this->match($expr, $expected);
+            return $this->match($expr, $expected, $widen);
         }
         if ($expr instanceof Expr\Throw_) {
             return $this->thrown($expr, $expected ?? $this->result);
@@ -586,9 +625,13 @@ final class Translate
         if ($expr instanceof Expr\PropertyFetch && $expr->name instanceof Node\Identifier) {
             $base = $this->value($expr->var);
             $name = $expr->name->toString();
-            $fields = $this->objects->fields($base->type);
-            $type = $fields[$name] ?? $this->fail($expr, "unsupported property $name");
-            return new Value("($base->code)." . self::ident($name), $type, $base->effect);
+            $properties = $this->objects->properties($base->type);
+            [$field, $type] = $properties[$name] ?? $this->fail($expr, "unsupported property $name");
+            return new Value(
+                '(' . $base->type->lean() . '.' . self::ident($field) . " $base->code)",
+                $type,
+                $base->effect,
+            );
         }
         if (
             $expr instanceof Expr\ClassConstFetch
@@ -597,15 +640,28 @@ final class Translate
         ) {
             $type = $this->object($expr->class);
             $case = $expr->name->toString();
-            if ($type->kind !== 'enum' || !in_array($case, $this->objects->cases($type), true)) {
+            $constructor = $type->kind === 'enum' ? $this->objects->cases($type)[$case] ?? null : null;
+            if ($constructor === null) {
                 $this->fail($expr, 'expected a backed enum case');
             }
-            return new Value($type->lean() . '.' . self::ident($case), $type);
+            return new Value($type->lean() . '.' . self::ident($constructor), $type);
         }
         if ($expr instanceof Expr\New_ && $expr->class instanceof Node\Name) {
             return $this->construct($expr);
         }
         $this->fail($expr, 'unsupported expression ' . $expr->getType());
+    }
+
+    private function float(float $value): string
+    {
+        $digits = ini_set('serialize_precision', '-1');
+        try {
+            return json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        } finally {
+            if ($digits !== false) {
+                ini_set('serialize_precision', $digits);
+            }
+        }
     }
 
     private function string(string $value, Node $at): string
@@ -660,6 +716,9 @@ final class Translate
             }
             $type = new Type('list', [$values[0]->type]);
         }
+        if (!$type->known()) {
+            $this->fail($expr, 'an empty list needs an element type');
+        }
         $parts = implode(', ', array_map(static fn(Value $value): string => $value->code, $values));
         $code = match ($type->kind) {
             'list' => "([$parts] : {$type->lean()})",
@@ -675,7 +734,7 @@ final class Translate
         $dim = $expr->dim;
         if ($dim !== null && $base->type->kind === 'list') {
             $index = $this->expect($dim, new Type('int'));
-            return $this->lift("Php.getItem $base->code $index->code", $base->type->at(0));
+            return $this->lift("_root_.Php.getItem $base->code $index->code", $base->type->at(0));
         }
         if (
             $base->type->kind === 'pair'
@@ -691,6 +750,11 @@ final class Translate
     {
         $effect = $a->effect || $b->effect;
         $bool = new Type('bool');
+        if ($op !== '&&' && $op !== '||' && !in_array($op, ['<', '<=', '>', '>='], true)) {
+            $a = $this->native($a, $at);
+            $b = $this->native($b, $at);
+            $effect = $a->effect || $b->effect;
+        }
         if ($op === '===' || $op === '!==') {
             $test = $this->equality($a, $b, $at);
             return new Value($op === '===' ? $test : "(!$test)", $bool, $effect);
@@ -700,28 +764,29 @@ final class Translate
                 $this->fail($at, "$op expects bool operands");
             }
             if ($b->effect) {
-                $constant = new Value($op === '&&' ? 'false' : 'true', $bool);
+                $constant = new Value($op === '&&' ? '_root_.Bool.false' : '_root_.Bool.true', $bool);
                 return $op === '&&' ? $this->choose($a, $b, $constant) : $this->choose($a, $constant, $b);
             }
             return new Value("($a->code $op $b->code)", $bool, $effect);
+        }
+        if (in_array($a->type->kind, self::INTEGERS, true) && in_array($b->type->kind, self::INTEGERS, true)) {
+            $a = $this->integer($a);
+            $b = $this->integer($b);
         }
         $kind = $a->type->kind;
         if ($a->type != $b->type) {
             $this->fail($at, "$op expects operands of the same type");
         }
         if ($op === '.' && $kind === 'string') {
-            return new Value("(Php.concat $a->code $b->code)", $a->type, $effect);
+            return new Value("(_root_.Php.concat $a->code $b->code)", $a->type, $effect);
         }
         if (in_array($op, ['<', '<=', '>', '>='], true)) {
-            if (in_array($kind, ['int', 'nat', 'bool'], true)) {
-                return new Value("(decide ($a->code $op $b->code))", $bool, $effect);
-            }
-            if ($kind === 'float') {
-                return new Value("(decide ($a->code $op $b->code))", $bool, $effect);
+            if (in_array($kind, ['integer', 'bool', 'float'], true)) {
+                return new Value("(_root_.Decidable.decide ($a->code $op $b->code))", $bool, $effect);
             }
             $this->fail($at, "unsupported operands for $op");
         }
-        if ($kind === 'int') {
+        if ($kind === 'integer') {
             $name = match ($op) {
                 '+' => 'add',
                 '-' => 'sub',
@@ -729,11 +794,11 @@ final class Translate
                 '%' => 'mod',
                 default => $this->fail($at, 'integer division / is outside the subset; use intdiv'),
             };
-            return $this->lift("Php.$name $a->code $b->code", $a->type);
+            return $this->lift("_root_.Php.$name $a->code $b->code", new Type('int'));
         }
         if ($kind === 'float') {
             if ($op === '/') {
-                return $this->lift("Php.fdiv $a->code $b->code", $a->type);
+                return $this->lift("_root_.Php.fdiv $a->code $b->code", $a->type);
             }
             if (in_array($op, ['+', '-', '*'], true)) {
                 return new Value("($a->code $op $b->code)", $a->type, $effect);
@@ -745,30 +810,30 @@ final class Translate
     private function equality(Value $a, Value $b, Node $at): string
     {
         if ($a->type->kind === 'null' && $b->type->kind === 'null') {
-            return 'true';
+            return '_root_.Bool.true';
         }
         if ($a->type->kind === 'null' && $b->type->kind === 'option') {
-            return "(Php.isNull $b->code)";
+            return "(_root_.Php.isNull $b->code)";
         }
         if ($b->type->kind === 'null' && $a->type->kind === 'option') {
-            return "(Php.isNull $a->code)";
+            return "(_root_.Php.isNull $a->code)";
         }
         if ($a->type == $b->type) {
             if ($a->type->kind === 'enum') {
                 $cases = $this->objects->cases($a->type);
                 $arms = array_map(
                     static fn(string $case): string => (
-                        '| .' . self::ident($case) . ', .' . self::ident($case) . ' => true'
+                        '| .' . self::ident($case) . ', .' . self::ident($case) . ' => _root_.Bool.true'
                     ),
-                    $cases,
+                    array_values($cases),
                 );
                 return (
                     "(match $a->code, $b->code with "
                     . implode(' ', $arms)
-                    . (count($cases) === 1 ? ')' : ' | _, _ => false)')
+                    . (count($cases) === 1 ? ')' : ' | _, _ => _root_.Bool.false)')
                 );
             }
-            if (in_array($a->type->kind, ['int', 'nat', 'float', 'bool', 'string'], true)) {
+            if (in_array($a->type->kind, ['int', 'float', 'bool', 'string'], true)) {
                 return "($a->code == $b->code)";
             }
         }
@@ -781,40 +846,47 @@ final class Translate
     private function choose(Value $cond, Value $yes, Value $no): Value
     {
         if ($yes->effect || $no->effect) {
-            return $this->lift("(if $cond->code then do pure $yes->code else do pure $no->code)", $yes->type);
+            return $this->lift(
+                "(if $cond->code then do _root_.Pure.pure $yes->code else do _root_.Pure.pure $no->code)",
+                $yes->type,
+            );
         }
         return new Value("(if $cond->code then $yes->code else $no->code)", $yes->type, $cond->effect);
     }
 
-    private function match(Expr\Match_ $expr, ?Type $expected): Value
+    private function match(Expr\Match_ $expr, ?Type $expected, bool $widen): Value
     {
-        $subject = $this->value($expr->cond);
+        $widen = $widen && $expected !== null;
+        $subject = $this->native($this->value($expr->cond), $expr->cond);
         $temp = $this->fresh();
         $read = new Value($temp, $subject->type);
         $default = null;
         $arms = [];
         foreach ($expr->arms as $arm) {
-            $value = $expected === null ? $this->value($arm->body) : $this->expect($arm->body, $expected);
+            $value = $expected === null ? $this->value($arm->body) : $this->expect($arm->body, $expected, $widen);
             $expected ??= $value->type;
+            if ($expected->kind === 'null') {
+                $this->fail($arm, 'null needs a nullable type');
+            }
             if ($arm->conds === null) {
                 $default = $value;
                 continue;
             }
-            $cond = new Value('false', new Type('bool'));
+            $cond = new Value('_root_.Bool.false', new Type('bool'));
             foreach (array_reverse($arm->conds) as $case) {
-                $candidate = $this->value($case);
+                $candidate = $this->native($this->value($case), $case);
                 $test = new Value($this->equality($read, $candidate, $case), new Type('bool'), $candidate->effect);
-                $cond = $this->choose($test, new Value('true', new Type('bool')), $cond);
+                $cond = $this->choose($test, new Value('_root_.Bool.true', new Type('bool')), $cond);
             }
             $arms[] = [$cond, $value];
         }
         $expected ??= $this->result;
-        $out = $default ?? $this->lift('throw Php.Exc.unhandledMatch', $expected);
+        $out = $default ?? $this->lift('_root_.Except.error _root_.Php.Exc.unhandledMatch', $expected);
         foreach (array_reverse($arms) as [$cond, $value]) {
             $out = $this->choose($cond, $value, $out);
         }
         if ($out->effect) {
-            return $this->lift("(do let $temp := $subject->code; pure $out->code)", $out->type);
+            return $this->lift("(do let $temp := $subject->code; _root_.Pure.pure $out->code)", $out->type);
         }
         return new Value("(let $temp := $subject->code; $out->code)", $out->type, $subject->effect);
     }
@@ -858,7 +930,7 @@ final class Translate
             }
         }
         $class = $this->string($exception->getName(), $expr->expr->class);
-        return $this->lift("(do {$let}throw (Php.Exc.thrown $class))", $type);
+        return $this->lift("(do {$let}_root_.Except.error (_root_.Php.Exc.thrown $class))", $type);
     }
 
     private function object(Node\Name $name): Type
@@ -882,7 +954,7 @@ final class Translate
         }
         $values = [];
         foreach ($this->arguments($expr->getArgs()) as $i => $arg) {
-            $values[] = $this->expect($arg, array_values($fields)[$i]);
+            $values[] = $this->expect($arg, array_values($fields)[$i], widen: true);
         }
         $checks = $this->objects->invariants($type);
         if ($checks === []) {
@@ -903,9 +975,9 @@ final class Translate
             $record[] = "$id := $id";
         }
         $fieldsCode = implode(', ', $record);
-        $term = "pure ({ $fieldsCode } : {$type->lean()})";
+        $term = "_root_.Pure.pure ({ $fieldsCode } : {$type->lean()})";
         $class = $this->string(\Conao3\Leanfran\ValidationError::class, $expr);
-        $error = "throw (Php.Exc.thrown $class)";
+        $error = "_root_.Except.error (_root_.Php.Exc.thrown $class)";
         foreach (array_reverse($checks) as $check) {
             $id = self::ident($check['field']);
             $predicate = $check['prop'];
@@ -950,22 +1022,39 @@ final class Translate
             }
             $resolved = strtolower($this->className($expr->class)) . "\\$name";
         } elseif ($expr->name instanceof Node\Name && $expr->name->isUnqualified() && $this->model->namespace !== '') {
-            $resolved = strtolower($this->model->namespace) . "\\$name";
-        }
-        if ($resolved !== $name && $expr instanceof Expr\FuncCall && !isset($this->functions[$resolved])) {
-            $resolved = $name;
+            $local = strtolower($this->model->namespace) . "\\$name";
+            $hidden = $this->discovery->function($local);
+            if ($hidden === $this->discovery->function($name) && $hidden) {
+                $this->fail($expr, "$local hides the global function $name where it is loaded; qualify the call");
+            }
+            if (!$hidden && isset($this->discovery->models[$name])) {
+                $this->fail($expr, "qualify the call to the global function $name");
+            }
+            $resolved = $hidden ? $local : $name;
         }
         try {
             $target = ($this->target)($resolved);
         } catch (TranslateError $error) {
-            $this->fail($expr, "cannot call $resolved: {$error->getMessage()}");
+            $this->fail($expr, $error->getMessage());
         }
         if ($target !== null) {
             if (count($args) !== count($target->parameters)) {
                 $this->fail($expr, 'modeled call must pass every parameter');
             }
+            $node = $target->model->node;
+            if (
+                $node instanceof Stmt\ClassMethod
+                && !$node->isPublic()
+                && $target->model->class !== $this->model->class
+            ) {
+                $this->fail($expr, 'a method of another class must be public');
+            }
             $this->dependencies[$resolved] = true;
-            $values = array_map($this->expect(...), $args, array_values($target->parameters));
+            $values = array_map(
+                fn(Expr $arg, Type $type): Value => $this->expect($arg, $type, widen: true),
+                $args,
+                array_values($target->parameters),
+            );
             $label = '_root_.' . self::leanName($target->model->lean());
             return $target->fails
                 ? $this->lift($label . $this->terms($values), $target->result)
@@ -974,7 +1063,7 @@ final class Translate
         if ($expr instanceof Expr\StaticCall) {
             $this->fail($expr, "call to unmodeled method $resolved");
         }
-        if (isset($this->functions[$resolved])) {
+        if (isset($this->discovery->functions[$resolved])) {
             $this->fail($expr, "call to unmodeled function $resolved");
         }
         return $this->builtin($name, $args, $expr);
@@ -989,27 +1078,34 @@ final class Translate
         }
         $a = $this->value($args[0]);
         $int = new Type('int');
+        if ($name === 'min' || $name === 'max') {
+            $b = $this->value($args[1]);
+            $values = array_map($this->integer(...), [$a, $b]);
+            foreach ([$a, $b] as $value) {
+                if (!in_array($value->type->kind, self::INTEGERS, true)) {
+                    $this->fail($at, "unsupported arguments to $name");
+                }
+            }
+            $type = $a->type->kind === 'int' && $b->type->kind === 'int' ? $int : new Type('integer');
+            return $this->application($name === 'min' ? '_root_.Min.min' : '_root_.Max.max', $values, $type);
+        }
+        $a = $this->native($a, $args[0]);
         if ($name === 'strlen' && $a->type->kind === 'string' || $name === 'count' && $a->type->kind === 'list') {
-            return $this->application("Php.$name", [$a], $int);
+            return $this->application("_root_.Php.$name", [$a], $int);
         }
         if ($name === 'count' && $a->type->kind === 'pair') {
-            return new Value("(let _ := $a->code; (2 : Int))", $int, $a->effect);
+            return new Value("(let _ := $a->code; (2 : _root_.Int))", $int, $a->effect);
         }
         if ($name === 'abs') {
             return match ($a->type->kind) {
-                'int' => $this->lift("Php.abs $a->code", $int),
-                'float' => $this->application('Float.abs', [$a], $a->type),
+                'int' => $this->lift("_root_.Php.abs $a->code", $int),
+                'float' => $this->application('_root_.Float.abs', [$a], $a->type),
                 default => $this->fail($at, 'abs expects int or float'),
             };
         }
         if ($name === 'intdiv' && $a->type->kind === 'int') {
             $b = $this->expect($args[1], $int);
-            return $this->lift("Php.intdiv $a->code $b->code", $int);
-        }
-        if (in_array($name, ['min', 'max'], true) && in_array($a->type->kind, ['int', 'float'], true)) {
-            $b = $this->expect($args[1], $a->type);
-            $operator = $a->type->kind === 'float' ? "Php.{$name}Float" : $name;
-            return $this->application($operator, [$a, $b], $a->type);
+            return $this->lift("_root_.Php.intdiv $a->code $b->code", $int);
         }
         $this->fail($at, "unsupported arguments to $name");
     }

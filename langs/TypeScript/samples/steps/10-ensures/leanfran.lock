@@ -5,15 +5,23 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
-        "proofs": "ba37deed0399a7dcfd0c034c482f4611446ed2421745b212dae0f01706ae6129"
+        "proofs": "23549bd902a0b986de3dabe33f9814db827017592e8e5896050760ac6a2c4df3"
       },
+      "blocks": [
+        {
+          "name": "src/dist.ts:spec",
+          "source": "src/dist.ts",
+          "hash": "34cbe888a775971a2425df53429b0d11fde87315cde9675ac17d51e7aeae8e05"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/dist.ts:distance",
           "source": "src/dist.ts",
-          "hash": "27896db10a3f3458e54db7ddb0b2b7b9a646fd3a5423565a2fe70fafcfaf1d06",
+          "hash": "ca043663e5697cc9b39e4d40088be5dad4ca7033e77d1ad42c6b0c8f6e771820",
           "model": "LeanTsModel.dist.distance",
           "dependencies": [],
           "obligations": [

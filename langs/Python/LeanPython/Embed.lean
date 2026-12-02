@@ -8,9 +8,10 @@ def pyLibSource : String := include_str "../src/leanfran/lean/LeanPythonLib/Py.l
 
 def lakefile : String :=
   "name = \"leanfran-python-workspace\"\n" ++
-  "defaultTargets = [\"LeanPythonEmbed\", \"LeanPythonModels\"]\n" ++
+  "defaultTargets = [\"LeanPythonEmbed\", \"LeanPythonModels\", \"LeanPythonCsimp\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanPythonEmbed\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanPythonModels\"\n" ++
+  "\n[[lean_lib]]\nname = \"LeanPythonCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanPythonLib\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanPythonModel\"\n" ++
   "\n[[lean_lib]]\nname = \"Proofs\"\nglobs = [\"Proofs.+\"]\n"
@@ -54,9 +55,10 @@ def backend (version generatorVersion : String) : Backend := {
   lakefile
   supportFiles := #[{path := "LeanPythonLib.lean", text := "import LeanPythonLib.Py\n"},
     {path := "LeanPythonLib/Py.lean", text := pyLibSource}]
+  csimp := "LeanPythonCsimp"
   ownedDirs := #["LeanPythonEmbed", "LeanPythonModels"], verificationDir := "."
   columnUnit := .codePoint, recognizes
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
-  supportModules := fun _ _ => #[], extraOutputs := fun _ _ _ _ => pure (.ok #[])}
+  extraOutputs := fun _ _ _ _ => pure (.ok #[])}
 
 end LeanPython.Embed

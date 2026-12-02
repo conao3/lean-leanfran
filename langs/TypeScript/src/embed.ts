@@ -1,5 +1,6 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "@standard-schema/spec"
 import { canonicalJson, fnv1a64, type Json, toJson } from "./key.ts"
+import { judged } from "./judged.ts"
 import { type BlockEntry, blockRegistry } from "./runtime/block.ts"
 
 export const GENERATOR_VERSION: string = "11"
@@ -53,8 +54,13 @@ function isRecord(v: unknown): v is Readonly<Record<string, unknown>> {
   return typeof v === "object" && v !== null && !Array.isArray(v)
 }
 
-export function modelSchema(name: string, model: unknown): Json {
-  const std: unknown = isRecord(model) ? model["~standard"] : undefined
+/** The JSON Schema of a model, and the Standard Schema that judges its values. */
+export function leanModel(
+  name: string,
+  model: unknown,
+): { readonly json: Json; readonly model: unknown } {
+  const std: unknown =
+    isRecord(model) || typeof model === "function" ? Reflect.get(model, "~standard") : undefined
   const converter: unknown = isRecord(std) ? std["jsonSchema"] : undefined
   const output: unknown = isRecord(converter) ? converter["output"] : undefined
   if (typeof output !== "function")
@@ -62,7 +68,16 @@ export function modelSchema(name: string, model: unknown): Json {
       `lean(): the model ${name} is not a Standard JSON Schema (no ~standard.jsonSchema.output)`,
     )
   const schema: unknown = Reflect.apply(output, converter, [{ target: "draft-2020-12" }])
-  return toJson(schema, `the JSON Schema of the model ${name}`)
+  const json = toJson(schema, `the JSON Schema of the model ${name}`)
+  return { json, model: judged(json, model, name) }
+}
+
+export function modelSchema(name: string, model: unknown): Json {
+  return leanModel(name, model).json
+}
+
+function isLeanModel(x: unknown): x is LeanModel {
+  return (typeof x === "object" && x !== null) || typeof x === "function" ? "~standard" in x : false
 }
 
 function outputOptions(v: unknown): OutputOptions {
@@ -112,7 +127,6 @@ export function blockContent(b: BlockInputs): Json {
       uses: b.uses,
       models: b.models,
       output: b.output,
-      generator: GENERATOR_VERSION,
     },
     "block",
   )
@@ -139,11 +153,7 @@ export function projectRoot(proc: NodeJS.Process, start: string): string | undef
   return undefined
 }
 
-function entriesRoot(proc: NodeJS.Process, entries: readonly BlockEntry[]): string {
-  const path = proc.getBuiltinModule("node:path")
-  const url = proc.getBuiltinModule("node:url")
-  const first = entries[0]
-  const dir = first === undefined ? proc.cwd() : path.dirname(url.fileURLToPath(first.url))
+function rootAbove(proc: NodeJS.Process, dir: string): string {
   const root = projectRoot(proc, dir)
   if (root === undefined)
     throw new LeanBlockStale(
@@ -169,9 +179,9 @@ function compiler(proc: NodeJS.Process): string | undefined {
   return undefined
 }
 
-function autoSync(proc: NodeJS.Process, name: string, entries: readonly BlockEntry[]): boolean {
+function autoSync(proc: NodeJS.Process, block: string, dir: string): boolean {
   if (proc.env["LEANFRAN_AUTO_SYNC"] !== "1") return false
-  const root = entriesRoot(proc, entries)
+  const root = rootAbove(proc, dir)
   const cli = compiler(proc)
   if (cli === undefined)
     throw new LeanBlockStale(
@@ -188,30 +198,120 @@ function autoSync(proc: NodeJS.Process, name: string, entries: readonly BlockEnt
       `leanfran: \`leanfran --lang typescript sync --dir ${root}\` failed (exit ${r.status})`,
     )
   proc.stderr.write(
-    `leanfran: regenerated the Lean block ${JSON.stringify(name)} of ${root}; the generated module takes effect when the program starts again\n`,
+    `leanfran: regenerated the Lean block ${block} of ${root}; the generated module takes effect when the program starts again\n`,
   )
   return true
 }
 
+/** The file of the code that called `callee`. */
+export function callerFile(callee: (...args: never[]) => unknown): string | undefined {
+  if (typeof Error.captureStackTrace !== "function") return undefined
+  const holder: { stack?: string } = {}
+  Error.captureStackTrace(holder, callee)
+  for (const line of (holder.stack ?? "").split("\n").slice(1)) {
+    const m = /\(?((?:file:\/\/)?\/[^():]+\.[cm]?[tj]sx?)(?:\?[^:]*)?:\d+:\d+\)?\s*$/u.exec(line)
+    const f = m?.[1]
+    if (f !== undefined)
+      return f.startsWith("file://") ? decodeURIComponent(new URL(f).pathname) : f
+  }
+  return undefined
+}
+
+function outOfDate(block: string): LeanBlockStale {
+  return new LeanBlockStale(
+    `leanfran: the Lean block ${block} is out of date; run 'leanfran --lang typescript sync'`,
+  )
+}
+
+function sourceFile(proc: NodeJS.Process, entry: BlockEntry): string | undefined {
+  if (!entry.url.startsWith("file:")) return undefined
+  const path = proc.getBuiltinModule("node:path")
+  const generated = proc.getBuiltinModule("node:url").fileURLToPath(entry.url)
+  return path.join(path.dirname(generated), "..", path.basename(entry.module))
+}
+
+/** Stop when the module of a block was not generated from the block of its source file. `read` hashes
+    the block of the file, or runs its `lean(...)` and answers with another value. */
+export async function requireCurrent(
+  entry: BlockEntry,
+  read: (file: string) => Promise<string | undefined>,
+): Promise<void> {
+  const { current } = blockRegistry()
+  if (current.has(entry.fnv)) return
+  const block = `${entry.module}:${entry.name}`
+  const proc = nodeProcess()
+  const file = proc === undefined ? undefined : sourceFile(proc, entry)
+  if (
+    proc === undefined ||
+    file === undefined ||
+    !proc.getBuiltinModule("node:fs").existsSync(file)
+  )
+    throw outOfDate(block)
+  if ((await read(file)) === entry.fnv || current.has(entry.fnv)) return
+  if (autoSync(proc, block, proc.getBuiltinModule("node:path").dirname(file)))
+    throw new LeanBlockStale(
+      `leanfran: the generated module of the Lean block ${block} takes effect when the program starts again`,
+    )
+  throw outOfDate(block)
+}
+
+interface Caller {
+  readonly file: string
+  readonly dir: string
+  readonly module: string
+}
+
+function callerModule(proc: NodeJS.Process): Caller | undefined {
+  const file = callerFile(lean)
+  if (file === undefined) return undefined
+  const path = proc.getBuiltinModule("node:path")
+  const dir = path.dirname(file)
+  const root = projectRoot(proc, dir)
+  if (root === undefined) return undefined
+  return { file, dir, module: path.relative(root, file).split(path.sep).join("/") }
+}
+
+/** The block has a generated module, which the module of its `lean(...)` does not import. */
+function notImported(proc: NodeJS.Process, caller: Caller, name: string): string | undefined {
+  const path = proc.getBuiltinModule("node:path")
+  const base = path.basename(caller.file, ".ts")
+  const registered = blockRegistry().blocks.get(name) ?? []
+  if (registered.some((e) => e.module === caller.module)) return undefined
+  return [`${base}.ts`, `${base}__${name}.ts`].find((f) =>
+    proc.getBuiltinModule("node:fs").existsSync(path.join(caller.dir, "_lean", f)),
+  )
+}
+
 export function lean(name: string, source: string, options?: LeanBlockOptions): LeanBlock {
   const registry = blockRegistry()
-  const models = options?.models ?? {}
   if (registry.recording !== null) {
     registry.recording.push({ name, source, options })
-    return { name, key: "", models }
+    return { name, key: "", models: options?.models ?? {} }
   }
   const inputs = blockInputs(name, source, options)
+  const models = Object.fromEntries(
+    Object.entries(options?.models ?? {}).map(([k, m]) => {
+      const { model } = leanModel(k, m)
+      return [k, isLeanModel(model) ? model : m]
+    }),
+  )
   const fnv = blockFnv(inputs)
   for (const [k, m] of Object.entries(models)) registry.models.set(`${fnv}:${k}`, m)
   const entries = registry.blocks.get(name) ?? []
-  if (entries.some((e) => e.fnv === fnv)) return { name, key: fnv, models }
+  if (entries.some((e) => e.fnv === fnv)) {
+    registry.current.add(fnv)
+    return { name, key: fnv, models }
+  }
   const proc = nodeProcess()
-  if (proc !== undefined && autoSync(proc, name, entries)) return { name, key: fnv, models }
-  const where =
-    entries.length === 0
-      ? "its generated module was not imported"
-      : "it has changed since `leanfran --lang typescript sync` generated it"
-  throw new LeanBlockStale(
-    `the Lean block ${JSON.stringify(name)} is stale (${where}); run \`leanfran --lang typescript sync\` (or set LEANFRAN_AUTO_SYNC=1)`,
-  )
+  const caller = proc === undefined ? undefined : callerModule(proc)
+  const module = caller?.module ?? entries[0]?.module
+  const block = module === undefined ? name : `${module}:${name}`
+  if (proc === undefined) throw outOfDate(block)
+  const unused = caller === undefined ? undefined : notImported(proc, caller, name)
+  if (unused !== undefined)
+    throw new LeanBlockStale(
+      `leanfran: the Lean block ${block} has a generated module that is not imported; import "./_lean/${unused}"`,
+    )
+  if (autoSync(proc, block, caller?.dir ?? proc.cwd())) return { name, key: fnv, models }
+  throw outOfDate(block)
 }

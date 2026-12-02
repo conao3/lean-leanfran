@@ -20,17 +20,23 @@ final readonly class Type
     public function lean(): string
     {
         return match ($this->kind) {
-            'int' => 'Int',
-            'nat' => 'Nat',
-            'float' => 'Float',
-            'bool' => 'Bool',
-            'string' => 'String',
-            'option' => '(Option ' . $this->at(0)->lean() . ')',
-            'list' => '(List ' . $this->at(0)->lean() . ')',
+            'int', 'integer' => '_root_.Int',
+            'nat' => '_root_.Nat',
+            'float' => '_root_.Float',
+            'bool' => '_root_.Bool',
+            'string' => '_root_.String',
+            'option' => '(_root_.Option ' . $this->at(0)->lean() . ')',
+            'list' => '(_root_.List ' . $this->at(0)->lean() . ')',
             'pair' => '(' . $this->at(0)->lean() . ' × ' . $this->at(1)->lean() . ')',
             'object', 'enum' => '_root_.' . $this->name,
             default => throw new \LogicException("No Lean type for $this->kind"),
         };
+    }
+
+    /** Tests whether the element types of all its lists are known. */
+    public function known(): bool
+    {
+        return $this->kind !== 'unknown' && array_all($this->args, static fn(self $type): bool => $type->known());
     }
 
     /** Returns an element type. */

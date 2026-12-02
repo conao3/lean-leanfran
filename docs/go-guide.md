@@ -72,6 +72,17 @@ Run `leanfran --lang go sync`. The Go package can then call `NewRange(big.NewInt
 
 [`samples/`](../langs/Go/samples/) holds embedded blocks, verified functions, a server that keeps Lean values, and programs generated from Lean modules.
 
+### Verify a Go function
+
+Add `//leanfran:model refines=nibbleSpec ensures=in_range:inRange` to a top-level Go function. Define the executable specifications in a Lean block and prove the generated obligations under `lean/Proofs/`. `check` writes the results to `leanfran.lock`, which you commit.
+
+```sh
+leanfran --lang go check --require proved
+go test ./...
+```
+
+The [nibble sample](../langs/Go/samples/verified-nibble) checks a bit mask against a remainder, and the [clamp sample](../langs/Go/samples/verified-clamp) checks a clamp against an independently written specification. See [Verifying functions](#verifying-functions) for the directive, proof states, and supported Go syntax.
+
 ## Lean blocks
 
 Each package has one block, identified by its Go import path. Use a raw or interpreted string literal with `Lean`, or place the source in the same package directory and pass its filename to `LeanFile`. `Imports("Std.Data.HashMap")` imports a Lean module. `Uses("example.com/app/orders")` opens another block's Lean namespace and shares the Go types generated for it. Pass the options after the source. The options return `leanfran.BlockOption`.
@@ -134,6 +145,8 @@ Generated functions can run concurrently. Each call copies input data into Lean'
 To reuse public types from a generated library, use `--type-module Library.Namespace=example.com/myapp/library` when generating the consumer. Generate both packages using the Lean namespace on the left as the library's naming prefix. The consumer imports the library's Go types and conversion functions.
 
 ### Keep Lean values with `Value[T]`
+
+Use generated methods such as `arithmetic.Value.NewNat`, `arithmetic.Handle.Twice`, and `arithmetic.Value.ReadNat` to pass an owned Lean value without converting it between calls. Inside a `leanfran.WithValues` callback, use `arithmetic.Handle.In(scope).Twice` and `arithmetic.Value.In(scope).ReadNat`.
 
 Use the ordinary wrappers for Go data such as input from JSON. Use handles when Go keeps a Lean value across calls, such as a server's snapshot. A `leanfran.Value[T]` owns one Lean reference. The generated `Value.NewT` converts Go data once and returns an `error` when T requires input validation. `Value.ReadT` copies the contents back to Go.
 
@@ -209,7 +222,7 @@ The region's mutex also serializes the callbacks of one tenant, so `t.snapshot` 
 
 Generated types implement `json.Marshaler`. Use `json.Unmarshal` for structs, enums, and a known constructor. For an interface, use `Unmarshal<Type>(data)` to select the constructor from JSON.
 
-Lean JSON conventions include decimal strings for `UInt64` and `USize`, numbers for unbounded integers, arrays for products and bytes, and externally tagged objects such as `{"percent":{"p":10}}` for constructors with fields. Constructors with no fields are strings. A named structure field such as `note?` is emitted as `note` when present and omitted otherwise. JSON uses `null` for both `none` and `some none` in nested options. The Go representation preserves both cases across calls into Lean.
+Lean JSON conventions include decimal strings for `UInt64` and `USize` (without leading zeros, within the range of the type and of its conditions, as the pattern of the JSON Schema says), numbers for unbounded integers (`1.0` and `1e2` are integers, as in JSON Schema), arrays for products and bytes, and externally tagged objects such as `{"percent":{"p":10}}` for constructors with fields. Constructors with no fields are strings. A named structure field such as `note?` is emitted as `note` when present and omitted otherwise. JSON uses `null` for both `none` and `some none` in nested options. The Go representation preserves both cases across calls into Lean.
 
 Call a generated value's `JSONSchema(target)` method with `draft-2020-12`, `draft-07`, or `openapi-3.0`. Some proof constraints appear as numeric or length bounds. Call `Validate` to evaluate arbitrary decidable invariants. `LeanfranDesc()` returns the shared type descriptor for read-only use.
 
@@ -225,7 +238,15 @@ The module name holds the import path in hexadecimal.
 
 Commit each block's `leanfran_types_gen.go`, `leanfran_funcs_gen.go`, and `leanfran_lean_gen.go`, the module's `leanfran.manifest.json`, and the `leanfran.lock` that `check` writes. The manifest records each block's hash and the files it generated. `sync` writes `.leanfran/.gitignore`, which ignores the workspace in `.leanfran/go/` and the file `.leanfran/lock` that keeps two commands from running at once. The application builds with the Go toolchain.
 
-When the Lean build or the generation fails, the previous generated files remain in place. `sync` replaces only files that it generated, and stops with status 254 before it would overwrite any other file.
+When a package with a block initializes, the generated `init` compares the arguments of `leanfran.Lean` with those that `sync` read: the Lean source, `Imports`, `Uses`, and the struct fields and `leanfran` tags of `Models`. For `leanfran.LeanFile`, the generated Go embeds the file with `go:embed` and compares its content. If they differ, the program or the test stops with a panic of the type `*leanfran.LeanBlockStale`.
+
+```text
+panic: leanfran: the Lean block example.com/app/pricing is out of date; run 'leanfran --lang go sync'
+```
+
+With `LEANFRAN_AUTO_SYNC=1`, it runs `leanfran --lang go sync` in the project of the block's source file instead, with the compiler of `LEANFRAN_CLI` or `leanfran` on PATH. The program continues with the Go that it was built with, and the new Go takes effect when the program is built again, as the next `go run` or `go test` does. The generated random test fails in the meantime. The program needs its source paths for this, so build it without `-trimpath`. A change of the string constants of an enum in `Models`, or of a setting, is reported by `leanfran --lang go status` only. If the generated files are missing, the Go code that calls them does not compile.
+
+When the Lean build or the generation fails, the previous generated files stay in place. `sync` replaces only files that it generated, and stops with status 254 before it would overwrite any other file.
 
 ### Check generated files in CI
 
@@ -280,6 +301,9 @@ Generated Lean code calls the runtime through one-line wrappers such as `l_Array
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 | Command | Effect |
 | --- | --- |
 | `leanfran --lang go sync` | Scans the module, builds the Lean blocks in `.leanfran/go/workspace`, generates the Go files of every block, installs them, and writes the `go` section of `leanfran.manifest.json`. |
@@ -288,7 +312,7 @@ Generated Lean code calls the runtime through one-line wrappers such as `l_Array
 
 Run the commands from the Go module where you registered the tool. `--dir <dir>` selects another directory. The project root is the nearest directory at or above it that contains `leanfran.toml`, or else the nearest one that contains `go.mod`. The manifest, the lock, `.leanfran/`, and `lean/Proofs/` are in the project root, and file names in the output are relative to it. `sync` prints `leanfran: <N> blocks checked and generated` on stderr, and `leanfran: removed <files>` when it deletes generated files that no block produces. Use `--verbose` on `sync` or `check` to include Lake trace lines in build diagnostics. `check` and `status` accept `--require proved`.
 
-`status` prints `<import path>: stale` for a block whose Lean or inputs changed, `<import path>: missing <file>` for a missing generated file, `go: missing <file>` for a missing `leanfran_model_test.go`, `<import path>: removed` for a block that is gone, and `<file>: removed` for a generated file that no block produces. It prints nothing for a current block. It then prints the saved state of each obligation, as described in [Obligations and proof status](#obligations-and-proof-status).
+`status` prints `<import path>: stale` for a block whose Lean or inputs changed, `<import path>: missing <file>` for a missing generated file, `go: missing <file>` for a missing `leanfran_model_test.go` or `leanfran_impl_gen.go`, `<import path>: removed` for a block that is gone, and `<file>: removed` for a generated file that no block produces. It prints nothing for a current block. It then prints the saved state of each obligation, as described in [Obligations and proof status](#obligations-and-proof-status).
 
 The `leanfran-go` module tool provides two commands, `scan` and `translate`, which read the Go sources and print JSON. The compiler runs them with `go tool` in the Go module and does the Lake build, the generation, and the installation itself. It passes its release, generator version, and Lean version to the tool. The tool exits with status 255 and names the version to install when they differ from its own, so install the compiler and the Go module from the same release. Before it runs the tool, the compiler reads `Version` of the module's `leanfran.go` and, for another release, exits with status 255 and `go get -tool github.com/conao3/leanfran-go/cmd/leanfran-go@v<version>` for its own release. The tool exits with status 255 and names the compiler release to install when an older compiler passes it `sync`, `check` or `status`. In a module without the registered tool, the commands print the `go get -tool` instruction and exit with status 255. Put `lean` and `lake` from Lean 4.35.0, the version the compiler was built with, on PATH. A `lean-toolchain` file at the project root is optional, and when present it must select `leanprover/lean4:v4.35.0`.
 
@@ -332,9 +356,11 @@ A directory above the module with a `leanfran.toml` is the project root, so give
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
+| `LEANFRAN_AUTO_SYNC=1` | A Lean block that is out of date runs `leanfran --lang go sync --dir <root>` instead of stopping the program. |
 
-## Verifying Go functions
+<a id="verifying-go-functions"></a>
+
+## Verifying functions
 
 Attach a `//leanfran:model` directive to a Go function. Put the specification in an embedded Lean block. This example checks a nibble mask against a remainder operation.
 
@@ -361,19 +387,23 @@ Specify at least one refinement or postcondition. Use Lean names relative to the
 
 #### Go subset and proof scope
 
-The translator accepts top-level, non-generic functions with ASCII names and local state. It uses fixed-width Lean integers, `Bool`, `String`, `Float`, and `Array` for slices. On 64-bit targets `int` and `uint` map to `Int64` and `UInt64`. Named strings use `String` unless they represent a Lean-generated enum. Supported structs have direct fields and a matching type in an embedded block. Untagged Go structs can be made available to the block with `Models`. For a Lean-generated type with validation constraints, use values that satisfy the generated validator. The translated signatures assume only the invariants of supported generated types. Tags on hand-written Go structs supply no proof assumptions. When a supported `Models` struct has tagged fields, use the block's `GoValues.<Name>` type in specs. Its Go wrapper accepts the original Go struct, and its Lean representation contains just the field values.
+The translator accepts top-level, non-generic functions with ASCII names and local state. It uses fixed-width Lean integers, `Bool`, `String`, `Float`, and `Array` for slices. On 64-bit targets `int` and `uint` map to `Int64` and `UInt64`. A function with an `int` or `uint` is translated in a package that has a block or imports the package of one, since such a package builds only for 64-bit targets. Named strings use `String` unless they represent a Lean-generated enum. Supported structs have direct fields and a matching type in an embedded block. Untagged Go structs can be made available to the block with `Models`. For a Lean-generated type with validation constraints, use values that satisfy the generated validator. The translated signatures assume only the invariants of supported generated types. Tags on hand-written Go structs supply no proof assumptions. When a supported `Models` struct has tagged fields, use the block's `GoValues.<Name>` type in specs. Its Go wrapper accepts the original Go struct, and its Lean representation contains just the field values.
 
 Supported statements include local declaration and assignment, parallel assignment, increment and decrement, `+=`, `-=`, `*=`, `if`, early returns, expression `switch`, `for` and integer or slice `range`. Slice writes and appends require a uniquely owned local slice of scalar elements. A return from `(T, error)` can use `nil`, `errors.New`, or `fmt.Errorf` with a single constant message. An error-returning model call can be forwarded in a direct return. Calls between models must be statically resolved and acyclic.
 
-Expressions cover fixed-width arithmetic, unsigned bitwise operators, comparisons, short-circuit booleans, `len`, `min`, `max`, integer conversions, string concatenation, indexing, field reads, and supported slice and struct literals. Integer division truncates toward zero. Division by zero, indexing outside a slice, negative shift counts, and `panic` produce modeled failures. Shifts by the integer width or more return zero. Strings must contain valid UTF-8, and `len` counts bytes. The slice model treats a nil slice as empty.
+Expressions cover fixed-width arithmetic, unsigned bitwise operators, comparisons, short-circuit booleans, `len`, `min`, `max`, integer conversions, `float64(x)` of a `float64`, string concatenation, indexing, field reads, and supported slice and struct literals. Integer division truncates toward zero. Division by zero, indexing outside a slice, negative shift counts, `panic`, and an endless loop are the failure `Go.Exc.failed`, because Go leaves open which of several comes first. A returned error is `Go.Exc.error`. Shifts by the integer width or more return zero. Strings must contain valid UTF-8, and `len` counts bytes. The slice model treats a nil slice as empty.
 
-Keep pointers, maps, channels, goroutines, I/O, globals, closures, methods, generics, `defer`, `recover`, slice expressions, string ranges, and writes through slice aliases outside modeled functions. Other unsupported forms include named error results, keyed slice literals, and cases that combine a switch break with a continue to an enclosing loop. Flattened generated structs and constructors requiring proofs need a spec over a supported value representation.
+Go may compute `x*y + z` with one rounding, across statements and inlined calls, as on arm64 and with `GOAMD64=v3`. A `float64` product or quotient is translated inside `float64(...)`, or as an operand of a comparison, a product, or a quotient. The operands of a `float64` sum or difference are constants, `float64(...)`, sums, `min` and `max` of these, and local variables that hold only these: write `total += float64(x)` for a parameter `x`. Go rounds at `float64(...)`.
 
-The trusted pieces outside each proof are the Go translator, [the operation model](../langs/Go/lean/LeanGoLib/Go.lean), the leanfran Go generator and runtime, the Go compiler, and the valid UTF-8 input contract. Translation tests compare handwritten Go with the generated model via Lean's C backend. Operation tests compare code generated from the Lean operation model with native Go, including boundary values and the correspondence between modeled failures and Go panics. These tests include valid multibyte strings and byte lengths. Random tests exercise the generated spec wrappers, the Go toolchain, and the user's implementation together on valid inputs.
+A field of the Lean type `Char`, `Fin`, `USize`, or `ISize` is read as the value of its Go type, and such a struct cannot be built in a model. A struct with a field of type `List` or `ByteArray` can be read in its other fields. A constant or a type outside the module is translated if it is one of the standard library that is the same in every build, so `runtime.GOARCH`, `os.PathSeparator`, and constants of other modules are not.
+
+Keep pointers, arrays, maps, channels, conversions between `float64` and integers, `float32`, signed bitwise operators and shifts, goroutines, I/O, globals, closures, methods, generics, `defer`, `recover`, slice expressions, string ranges, and writes through slice aliases outside modeled functions. Other unsupported forms include named error results, keyed slice literals, and cases that combine a switch break with a continue to an enclosing loop. Flattened generated structs and constructors requiring proofs need a spec over a supported value representation.
+
+The trusted pieces outside each proof are the Go translator, [the operation model](../langs/Go/lean/LeanGoLib/Go.lean), the leanfran Go generator and runtime, the Go compiler, and the valid UTF-8 input contract. Translation tests compare handwritten Go with the generated model via Lean's C backend. Operation tests compare code generated from the Lean operation model with native Go, including boundary values and the correspondence between modeled failures and Go panics. These tests include valid multibyte strings and byte lengths. The expressions and statements are also compared on the boundary values of every integer type, on infinities, NaN, and -0, and with the FMA instructions of `GOAMD64=v3`. Random tests exercise the generated spec wrappers, the Go toolchain, and the user's implementation together on valid inputs.
 
 ### Obligations and proof status
 
-Find the generated module `LeanGoModel.B<hex>` under `.leanfran/go/workspace/verification` after running `leanfran --lang go check`. The suffix is the Go package import path encoded as hexadecimal UTF-8 bytes. Write the proofs in `lean/Proofs/` at the project root and import that module. Each obligation is an abbreviation such as `Nibble.obligation.refines`. Prove it with a declaration named `Nibble.proof.refines` in the model's namespace. The [nibble proof](../langs/Go/samples/verified-nibble/lean/Proofs/Nibble.lean) establishes the equality and range bound for every input. The [clamp proof](../langs/Go/samples/verified-clamp/lean/Proofs/Clamp.lean) compares early returns with nested Lean `min` and `max` under an ordered-bounds precondition.
+Find the generated module `LeanGoModel.B<hex>` under `.leanfran/go/workspace` after running `leanfran --lang go check`. The suffix is the Go package import path encoded as hexadecimal UTF-8 bytes. Write the proofs in `lean/Proofs/` at the project root and import that module. Each obligation is an abbreviation such as `Nibble.obligation.refines`. Prove it with a declaration named `Nibble.proof.refines` in the model's namespace. The [nibble proof](../langs/Go/samples/verified-nibble/lean/Proofs/Nibble.lean) establishes the equality and range bound for every input. The [clamp proof](../langs/Go/samples/verified-clamp/lean/Proofs/Clamp.lean) compares early returns with nested Lean `min` and `max` under an ordered-bounds precondition.
 
 A refinement compares the translated return value with the specification for every input that satisfies `requires`. Where the model can fail, refinement requires `Except.ok` with the specified value. A postcondition for a fallible function constrains every successful return. General `for` loops use a partial fixed point. A diverging loop has no successful logical result.
 
@@ -392,21 +422,61 @@ leanfran --lang go status
 | `axioms` | The declaration depends on an axiom outside the allowed set. This includes tactics that add a native-computation axiom. |
 | `missing` | The expected proof declaration is absent. |
 | `mismatch` | The declaration's type differs from the obligation. |
-| `failed` | A proof file declaring the expected proof fails to build. |
-| `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location. |
-| `stale` | `status` needs a fresh lock after a change to the Go sources, specs, proofs, configuration, or model library. |
+| `failed` | The proof or a declaration it uses has an error, or the kernel rejects one of them. |
+| `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location and one of the [reasons](generate-guide.md#functions-that-a-tool-rejects). |
+| `stale` | `status` needs a fresh lock after a change to the function, a Go declaration that it names (also through other declarations), the block of its specs or a block that it uses, a proof, `go.mod`, `go.sum`, the configuration, or the model library. |
 
-`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof build fails. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
+`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
+
+#### Functions that replace their specs
+
+#### Replacing a proved specification
+
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+Within the same package the generated code calls the function directly. Across packages it
+uses `LeanfranImpl<Name>`, assigned in the implementation package's generated
+`leanfran_impl_gen.go`; commit that file. If the variable is nil, the code calls the Lean body.
+The random tests use that body through `lfSpec<Name>` in the same package or
+`LeanfranSpec<Name>` across packages.
+
+Build-constrained or cgo functions and functions that would introduce an import cycle are not
+eligible. A polymorphic spec is not replaced by a monomorphic function. The bridge converts
+arguments and results like public wrappers; `leanfran.MapSlice` converts slice elements. An
+error from a `(T, error)` implementation panics, and a panic reaches the caller.
 
 ### Random tests
 
-`sync` generates `leanfran_model_test.go` in each modeled Go package. Commit it alongside the embedded Go outputs and the lock. The generated `TestLeanfranModels` calls `leanfrantest.Check(t, model)`. It uses boundary values and seeded random values, discards inputs rejected by the precondition, and prints the obligation, the seed, the run, the input, and both results when the implementation and spec disagree. An error or a panic from the implementation is shown as the value `failed: <error>`, and one from a specification as `the spec failed` with `error: <error>`. The test fails when it discards more than 100 inputs per run. The defaults are 200 accepted inputs and seed 1. `LEANFRAN_RUNS` and `LEANFRAN_SEED` change them, and a value that is not a decimal number from 1 to 2147483647 (from 0 to 9223372036854775807 for the seed) fails the test. For manual tests, the options `leanfrantest.Runs(n)` and `leanfrantest.Seed(seed)` take precedence over the variables. With `go test -v`, a passing test prints `<id>: <n> inputs passed (seed <seed>)`. The sampler uses the generated enum constructors as inputs by decoding their JSON names. These tests use the generated Go specifications and run with Go alone. They accept specification wrappers with either a direct result or a trailing error, depending on the Lean signature.
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
+
+`sync` generates `leanfran_model_test.go` in each modeled Go package. Commit it alongside the embedded Go outputs and the lock. The generated `TestLeanfranModels` calls `leanfrantest.Check(t, model)`. It uses boundary values (the ends and powers of two of the integer types, 2^53 and its neighbors, NaN, infinities, -0, empty slices), seeded random values, and values that occur twice in an input, discards inputs rejected by the precondition, and prints the obligation, the seed, the run, the input, and both results when the implementation and spec disagree. An error or a panic from the implementation is shown as the value `failed: <error>`, and one from a specification as `the spec failed` with `error: <error>`. A Lean panic in a specification shows `error: panic: <message>`. The test fails when it discards more than 100 inputs per run. The defaults are 200 accepted inputs and seed 1. `LEANFRAN_RUNS` and `LEANFRAN_SEED` change them, and a value that is not a decimal number from 1 to 2147483647 (from 0 to 9223372036854775807 for the seed) fails the test. For manual tests, the options `leanfrantest.Runs(n)` and `leanfrantest.Seed(seed)` take precedence over the variables. With `go test -v`, a passing test prints `<id>: <n> inputs passed (seed <seed>)`. The sampler uses the generated enum constructors as inputs by decoding their JSON names. These tests use the generated Go specifications and run with Go alone. They accept specification wrappers with either a direct result or a trailing error, depending on the Lean signature.
+
+The example below has a function that is wrong for `x > 100`, and its `requires` accepts even numbers.
 
 ```text
-example.com/app/pricing.Nibble [refines]: mismatch (seed 1, run 1)
-  input: x=1
-  expected: 1, got: 0
+example.com/app/pricing.Succ [refines]: mismatch (seed 1, run 3)
+  input: x=102
+  expected: 103, got: 102
 ```
+
+The run is the number of the input that failed first, counted from 0 over the inputs that satisfy `requires`. The input is the simplest one found with the same label: numbers closer to 0, shorter slices and strings, `false`, earlier enum cases, and structs with such fields. Shrinking ends after 1,000 calls of the function. A test checks the refinement first and then the postconditions as the directive lists them. In a handwritten `leanfrantest.Model`, `Order` lists the labels of `Ensures`, and `Spec` is the import path of the block: the test fails when that block is out of date.
 
 For a postcondition, the first line says `<name in the block> does not hold`, and the last line is `result: <value>`.
 

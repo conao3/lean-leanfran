@@ -2,11 +2,31 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "spec", module: "src/mid.ts", fnv: "66d4524cb6bee670", url: import.meta.url })
+L.registerBlock({ name: "spec", module: "src/mid.ts", fnv: "854f9b3769020927", url: import.meta.url })
+
+function l_LeanTsEmbed_mid_spec_ordered__closed_0(): Obj {
+  const x_1: Obj = 9007199254740991n
+  const x_2: Obj = L.lean_int_of_nat(x_1)
+  return x_2
+}
 
 function l_LeanTsEmbed_mid_spec_ordered(x_1: Obj, x_2: Obj): number {
   const x_3: number = L.lean_int_dec_le(x_1, x_2)
-  return x_3
+  switch (x_3) {
+    case 0: {
+      return x_3
+    }
+    case 1: {
+      const x_4: Obj = L.lean_int_sub(x_2, x_1)
+      const x_5: Obj = l_LeanTsEmbed_mid_spec_ordered__closed_0()
+      const x_6: number = L.lean_int_dec_le(x_4, x_5)
+      L.lean_dec(x_4)
+      return x_6
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
 }
 
 function l_LeanTsEmbed_mid_spec_between(x_1: Obj, x_2: Obj, x_3: Obj): number {

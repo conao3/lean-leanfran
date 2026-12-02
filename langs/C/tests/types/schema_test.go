@@ -18,6 +18,7 @@ func TestSchemas(t *testing.T) {
 		{"schema", SchemaRecord{}},
 		{"range", CheckedRange{}},
 		{"mixed", TypedMixedNat{}},
+		{"limits", CheckedLimits{}},
 	}
 	decode := func(t *testing.T, data []byte) any {
 		t.Helper()

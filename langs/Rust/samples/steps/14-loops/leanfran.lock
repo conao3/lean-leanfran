@@ -4,16 +4,24 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
-        "library": "",
+        "compiler": "8/4.35.0",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "61b993b72dbdd7a91227062690bd400c72369a4c5c8eae22a9efe59f4b2bc728"
       },
+      "blocks": [
+        {
+          "name": "step_14_loops::spec::sums",
+          "source": "src/lib.rs",
+          "hash": "d246850204e8d73c2d5c2a3c8eb074fc955df1c808cc9d7d71d8d08ffeb16aee"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::sum_to",
+          "id": "step_14_loops::sum_to",
           "source": "src/lib.rs",
-          "hash": "sha256:0d49f4fc67ed31abcf4e64396fe35ce10a08b96fbb5a5ee470043be0487298ca",
+          "hash": "sha256:e7a38503205c004f4cfd04b9804adc5344b4612758ff0be17859f38513d91995",
           "model": "step_14_loops.sum_to",
           "dependencies": [],
           "obligations": [
@@ -25,22 +33,29 @@
               "line": 40
             }
           ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "sums.sum_to",
+              "module": "LeanRustGen.Embed.step_14_loops.hb1a35a68f14e6962.sums",
+              "extern": "rs:crate::sum_to(_) in step_14_loops"
+            }
+          ],
           "data": {
             "instances": [],
             "items": [
               {
-                "hash": "sha256:0d49f4fc67ed31abcf4e64396fe35ce10a08b96fbb5a5ee470043be0487298ca",
-                "rust": "crate::sum_to"
+                "hash": "sha256:55008e2edb939222af96244ba48daaa3d30a1b2c352e782020a7bc63bb94270b",
+                "rust": "step_14_loops::sum_to"
               }
             ],
-            "proofs": "f60181ddb90218adc21169a1f94d53274dcdc782494b05e5d0fd822fa0bd8b7a",
             "specs": [
               {
-                "hash": "sha256:b6e9ec17b9bf6c18630d4aa29e30e3186011f8421355d09d85be5c7bcadf5181",
+                "hash": "sha256:864a0d3d5f2362cc1b7e7c184c80f87ba0bac034faa613daab76d21e9f056fc0",
                 "label": "refines",
                 "spec": "sums.sum_to",
-                "spec_block": "crate::spec::sums",
-                "spec_hash": "sha256:5c198acf71f66eb35912dc6c1439be3867614f2052cb4585151f3d0ca63b3e3c"
+                "spec_block": "step_14_loops::spec::sums",
+                "spec_hash": "sha256:4b97a5c40c102fa6d611b7536c1815fc986328c42dbcb59dc562ea9b61bd3338"
               }
             ]
           }

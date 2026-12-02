@@ -6,18 +6,17 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "step09.code:report",
           "source": "step09/code.py",
-          "hash": "01b00324d53f34e399ac71407499cf7a0a9a5c1ddc9d805388931873e14c1542",
+          "hash": "3f0641bdcee69225a34e16d72a06f679751480b9cd4f4b6e3dd803fb1aa6a78f",
           "files": ["step09/_lean/step09__code__report.py"]
         },
         {
           "name": "step09.code:shapes",
           "source": "step09/code.py",
-          "hash": "4a1a7a2cacd4306a3e91b3cfc19d2077e669d761ec97b3b8c915a0238546da09",
+          "hash": "941a2029566c773aeae0994b861be2eae0f0744a5c8447ba5a132b22da48c475",
           "files": ["step09/_lean/step09__code__shapes.py"]
         }
       ],

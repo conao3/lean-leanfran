@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Verify;
 
+use Conao3\Leanfran\Runtime\LeanPanic;
 use Throwable;
 
 /** A sampled counterexample with the values needed to reproduce it. */
@@ -31,9 +32,11 @@ final class PropertyFailure extends \RuntimeException
         foreach ($input as $name => $value) {
             $args[] = "$name=" . self::display($value);
         }
-        $error = $cause === null
-            ? ''
-            : $cause::class . ($cause->getMessage() === '' ? '' : ': ' . $cause->getMessage());
+        $error = match (true) {
+            $cause === null => '',
+            $cause instanceof LeanPanic => 'panic: ' . $cause->getMessage(),
+            default => $cause::class . ($cause->getMessage() === '' ? '' : ': ' . $cause->getMessage()),
+        };
         $got = $cause === null ? self::display($actual) : "failed: $error";
         [$problem, $detail] = match (true) {
             $specFailed => ['the spec failed', "error: $error"],
@@ -54,7 +57,29 @@ final class PropertyFailure extends \RuntimeException
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
             ),
             $value instanceof \GMP => gmp_strval($value),
-            default => var_export($value, true),
+            default => self::export($value),
         };
+    }
+
+    private static function export(mixed $value): string
+    {
+        $integers = self::integers($value);
+        return (string) preg_replace_callback(
+            '/\s*\\\\GMP::__set_state\(array\(\s*\)\)/',
+            static function (array $match) use (&$integers): string {
+                return ' ' . (array_shift($integers) ?? ltrim($match[0]));
+            },
+            var_export($value, true),
+        );
+    }
+
+    /** @return list<string> */
+    private static function integers(mixed $value): array
+    {
+        if ($value instanceof \GMP) {
+            return [gmp_strval($value)];
+        }
+        $parts = is_object($value) && !$value instanceof \UnitEnum ? get_object_vars($value) : $value;
+        return is_array($parts) ? array_merge([], ...array_map(self::integers(...), array_values($parts))) : [];
     }
 }

@@ -12,6 +12,7 @@ source="$app/src/random.c"
 kinds="$app/src/kinds.c"
 mk="$app/leanfran/leanfran.mk"
 export NIX_HARDENING_ENABLE=""
+export LEANFRAN_CLI="$compiler"
 
 compilers=(clang)
 if [[ $(uname -s) == Linux ]]; then
@@ -93,7 +94,7 @@ sed 's/return x <= 10;/return x < 10;/' "$scratch/random.c" >"$source"
 check 0
 for cc in "${compilers[@]}"; do
     model_test 2 "$cc"
-    grep -Fxq 'random.at_most [refines]: mismatch (seed 1, run 105)' "$scratch/err"
+    grep -Fxq 'random.at_most [refines]: mismatch (seed 1, run 117)' "$scratch/err"
     grep -Fxq '  input: x=10' "$scratch/err"
     grep -Fxq '  expected: true, got: false' "$scratch/err"
     grep -Fxq 'random.clamp: 200 inputs passed (seed 1)' "$scratch/out"
@@ -115,22 +116,22 @@ kinds_mismatch() {
     "$compiler" --lang c sync --dir "$app" >/dev/null
     for cc in "${compilers[@]}"; do
         model_test 2 "$cc"
-        grep -Fxq "kinds.$fn [refines]: mismatch (seed 1, run $run)" "$scratch/err"
-        grep -Fxq "  input: $input" "$scratch/err"
-        grep -Fxq "  $results" "$scratch/err"
+        for line in "kinds.$fn [refines]: mismatch (seed 1, run $run)" "  input: $input" "  $results"; do
+            grep -Fxq "$line" "$scratch/err" || { cat "$scratch/err" >&2; echo "missing: $line" >&2; exit 1; }
+        done
         if grep -q 'runtime error' "$scratch/err"; then
             echo "an off-by-one implementation must not stop in UBSan" >&2
             exit 1
         fi
     done
 }
-kinds_mismatch 's/if (x < 10)/if (x <= 10)/' level_of 172 'x=10' \
+kinds_mismatch 's/if (x < 10)/if (x <= 10)/' level_of 184 'x=10' \
     'expected: kinds_level_mid, got: kinds_level_low'
 kinds_mismatch 's/    case kinds_level_mid:/    case kinds_level_high:/' weight 1 'l=kinds_level_mid' \
     'expected: 5, got: 9'
-kinds_mismatch 's/s.as.rect.w > s.as.rect.h/s.as.rect.w >= s.as.rect.h/' wide 9 \
+kinds_mismatch 's/s.as.rect.w > s.as.rect.h/s.as.rect.w >= s.as.rect.h/' wide 21 \
     's=kinds_shape_rect{w=0, h=0, level=kinds_level_low}' 'expected: false, got: true'
-kinds_mismatch 's/shape_size(b) > shape_size(a)/shape_size(b) >= shape_size(a)/' bigger 9 \
+kinds_mismatch 's/shape_size(b) > shape_size(a)/shape_size(b) >= shape_size(a)/' bigger 21 \
     'a=kinds_shape_rect{w=0, h=0, level=kinds_level_low}, b=kinds_shape_circle{r=0}' \
     'expected: kinds_shape_rect{w=0, h=0, level=kinds_level_low}, got: kinds_shape_circle{r=0}'
 kinds_mismatch 's/        return b;/        return a;/' bigger 2 \
@@ -143,11 +144,11 @@ check 1
 grep -Fxq 'random.add [refines]: failed' "$scratch/check"
 for cc in "${compilers[@]}"; do
     model_test 2 "$cc"
-    grep -Eq 'random\.c:[0-9]+:[0-9]+: runtime error: signed integer overflow' "$scratch/err"
-    if grep -q 'mismatch' "$scratch/err"; then
-        echo "a signed overflow must stop in UBSan before the comparison" >&2
-        exit 1
-    fi
+    grep -Eq '^  expected: -?[0-9]+, got: failed: .*random\.c:[0-9]+:[0-9]+: runtime error: signed integer overflow' "$scratch/err"
+    for fn in clamp at_most sum midpoint; do
+        grep -Fxq "random.$fn: 200 inputs passed (seed 1)" "$scratch/out"
+    done
+    grep -Fxq 'kinds.level_of: 200 inputs passed (seed 1)' "$scratch/out"
 done
 sed 's/^def negate (b : Bool) : Bool := !b$/&\ndef never (_x : Int32) : Bool := false\ndef same (x : Int32) : Int32 := x/' \
     "$scratch/random.c" >"$source"
@@ -178,6 +179,33 @@ for cc in "${compilers[@]}"; do
 done
 cp "$scratch/random.c" "$source"
 
+cp "$backend/tests/verify/fails.c" "$app/src/fails.c"
+"$compiler" --lang c sync --dir "$app" >/dev/null 2>"$scratch/sync.err" || { cat "$scratch/sync.err" >&2; exit 1; }
+failures() {
+    grep -E '^(fails\.|  )' "$scratch/err" |
+        sed 's#failed: /.*/fails\.c:[0-9]*:[0-9]*: #failed: fails.c: #' >"$scratch/failures"
+    diff "$backend/tests/verify/fails.txt" "$scratch/failures"
+    grep -Fxq 'fails.flag: 200 inputs passed (seed 1)' "$scratch/out"
+}
+for cc in "${compilers[@]}"; do
+    model_test 2 "$cc" CFLAGS="-Wall -Wextra -Werror -pedantic"
+    failures
+    model_test 2 "$cc" LEANFRAN_SEED=1 CFLAGS="-Wall -Wextra -Werror -pedantic"
+    failures
+done
+model_test 2 clang CFLAGS=-DDIVERGES
+grep -Eq '^  expected: [0-9]+, got: failed: no result after 10 seconds$' "$scratch/err"
+grep -Fxq 'fails.flag: 200 inputs passed (seed 1)' "$scratch/out"
+rm "$app/src/fails.c"
+
+cp "$backend/tests/verify/edges.c" "$app/src/edges.c"
+"$compiler" --lang c sync --dir "$app" >/dev/null 2>"$scratch/sync.err" || { cat "$scratch/sync.err" >&2; exit 1; }
+for cc in "${compilers[@]}"; do
+    model_test 2 "$cc"
+    grep -E '^(edges\.|  (input|expected): )' "$scratch/err" | diff "$backend/tests/verify/edges.txt" -
+done
+rm "$app/src/edges.c"
+
 if [[ $(uname -s) == Linux ]]; then
     cp "$app/leanfran.toml" "$scratch/leanfran.toml"
     printf '[embed.c]\nsources = ["src/*.c"]\n' >"$app/leanfran.toml"
@@ -198,4 +226,4 @@ C
     cp "$scratch/leanfran.toml" "$app/leanfran.toml"
     cp "$scratch/random.c" "$source"
 fi
-echo "random: model tests passed, off-by-one implementations, a signed overflow, an unsatisfiable requires and a contracted multiply-add failed"
+echo "random: model tests passed, off-by-one implementations, functions and specs that fail, functions that differ at boundary values, an unsatisfiable requires and a contracted multiply-add failed"

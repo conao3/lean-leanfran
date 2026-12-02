@@ -5,15 +5,23 @@
     "c": {
       "inputs": {
         "compiler": "3/4.35.0",
-        "library": "40a238d983bb3fbe8fa689e504b274d44545f035bed17e332d65409cc161101c",
+        "library": "61a2d53e6b98f5fafa67f8be4c004020f73ccce167f66d256b3d3ab335c95e56",
         "host": "7dc4f0859a51c1208fbcb9f50535e1287bc238713a5f61689ae857eeb6a8cc92",
         "proofs": "c2bf9f5c89b248fcdda552b765875bb2f1bce8bcf2088faf79871d66056cfb3e"
       },
+      "blocks": [
+        {
+          "name": "clamp",
+          "source": "src/clamp.c",
+          "hash": "3b0ff77c5642a363681bcc470caa25e0ec0d8b40d7ebfc95b2aaa24132fc8119"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "clamp.clamp",
           "source": "src/clamp.c",
-          "hash": "ffa037453d519d90d0c4ea20f9c86595bd87ba54f7fcee79e66555b8e26dfd96",
+          "hash": "3487887b2c9bb10e3e3ef6278422612d3d5a56289001690859829e0bfe27f582",
           "model": "LeanCModel.clamp.clamp",
           "dependencies": [],
           "obligations": [

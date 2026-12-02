@@ -13,16 +13,21 @@ use RuntimeException;
 /** Hashes the inputs that `leanfran --lang php status` compares with leanfran.lock. */
 final class Lock
 {
-    /** Hashes a model's declaration and the block that holds its specs. */
-    public static function digest(Project $project, Discover $discovery, string $key): string
+    /** Hashes a model's declaration, the value types and the functions that it names and the block that holds its specs. */
+    public static function digest(Project $project, Discover $discovery, ValueTypes $types, string $key): string
     {
         $model = $discovery->models[$key];
         $block = $model->block;
-        return hash('sha256', implode("\n", [$model->digest(), $block === null ? '' : $project->digest($block)]));
+        return hash('sha256', implode("\n", [
+            $model->digest(),
+            $types->digest($model),
+            serialize($discovery->fallbacks($model)),
+            $block === null ? '' : $project->digest($block),
+        ]));
     }
 
-    /** Hashes the translator sources and the project functions that shadow the modeled built-ins. */
-    public static function inputs(Discover $discovery): string
+    /** Hashes the translator sources. */
+    public static function inputs(): string
     {
         $inputs = [];
         foreach ([
@@ -41,16 +46,6 @@ final class Lock
             }
             $inputs[] = hash('sha256', Files::read($file));
         }
-        $shadowed = [];
-        foreach ($discovery->models as $model) {
-            foreach (Translate::BUILTINS as $name => $_) {
-                $local = strtolower($model->namespace) . '\\' . $name;
-                if (isset($discovery->functions[$local])) {
-                    $shadowed[$local] = true;
-                }
-            }
-        }
-        ksort($shadowed, SORT_STRING);
-        return hash('sha256', implode("\n", [...$inputs, ...array_keys($shadowed)]));
+        return hash('sha256', implode("\n", $inputs));
     }
 }

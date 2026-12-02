@@ -5,8 +5,8 @@ import "./stock__spec.block.ts"
 import * as $s0 from "../../src/stock.ts"
 
 function l_LeanTsEmbed_stock_spec_shrinks__redArg__tc(x_1: Obj, x_2: Obj): number | L.Bounce {
-  const x_3: Obj = l_LeanTsCsimp_stock_total(x_2)
-  const x_4: Obj = l_LeanTsCsimp_stock_total(x_1)
+  const x_3: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_2)
+  const x_4: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_1)
   const x_5: number = L.lean_int_dec_le(x_3, x_4)
   L.lean_dec(x_4)
   L.lean_dec(x_3)
@@ -88,8 +88,8 @@ function l_LeanTsEmbed_stock_spec_grows__redArg__tc(x_1: Obj, x_2: Obj, x_3: Obj
       return x_6
     }
     case 1: {
-      const x_7: Obj = l_LeanTsCsimp_stock_total(x_1)
-      const x_8: Obj = l_LeanTsCsimp_stock_total(x_3)
+      const x_7: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_1)
+      const x_8: Obj = l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(x_3)
       const x_9: number = L.lean_int_dec_le(x_7, x_8)
       L.lean_dec(x_8)
       L.lean_dec(x_7)
@@ -173,6 +173,345 @@ function l_LeanTsEmbed_stock_spec_without(x_1: Obj, x_2: number, x_3: Obj): numb
   return L.lean_unbox(L.lean_trampoline(l_LeanTsEmbed_stock_spec_without__tc(x_1, x_2, x_3)))
 }
 
+function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  for (;;) {
+    switch (L.lean_tag(x_1)) {
+      case 0: {
+        return x_2
+      }
+      case 1: {
+        const x_3: Obj = L.lean_ctor_get(x_1, 0)
+        const x_4: Obj = L.lean_ctor_get(x_1, 1)
+        const x_12: number = L.lean_is_shared(x_1)
+        switch (x_12) {
+          case 0: {
+            const x_6: Obj = x_1
+            const x_7: number = x_12
+            switch (x_7) {
+              case 0: {
+                L.lean_ctor_set(x_6, 1, x_2)
+                const x_9: Obj = x_6
+                const t_1: Obj = x_4
+                const t_2: Obj = x_9
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              case 1: {
+                const x_11: Obj = L.lean_ctor(1, 2, 0, 0, x_3, x_2)
+                const x_9: Obj = x_11
+                const t_1: Obj = x_4
+                const t_2: Obj = x_9
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          case 1: {
+            L.lean_inc(x_4)
+            L.lean_inc(x_3)
+            L.lean_dec(x_1)
+            const x_6: Obj = undefined
+            const x_7: number = x_12
+            switch (x_7) {
+              case 0: {
+                L.lean_ctor_set(x_6, 1, x_2)
+                const x_9: Obj = x_6
+                const t_1: Obj = x_4
+                const t_2: Obj = x_9
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              case 1: {
+                const x_11: Obj = L.lean_ctor(1, 2, 0, 0, x_3, x_2)
+                const x_9: Obj = x_11
+                const t_1: Obj = x_4
+                const t_2: Obj = x_9
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          default: {
+            throw new Error("no matching case")
+          }
+        }
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_List_reverse__redArg__tc(x_1: Obj): Obj | L.Bounce {
+  const x_2: Obj = 0
+  return { tc: 1, f: l_List_reverseAux__redArg__tc, a: [x_1, x_2] }
+}
+
+function l_List_mapTR_loop__at__List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  for (;;) {
+    switch (L.lean_tag(x_1)) {
+      case 0: {
+        return { tc: 1, f: l_List_reverse__redArg__tc, a: [x_2] }
+      }
+      case 1: {
+        const x_4: Obj = L.lean_ctor_get(x_1, 0)
+        const x_5: Obj = L.lean_ctor_get(x_1, 1)
+        const x_15: number = L.lean_is_shared(x_1)
+        switch (x_15) {
+          case 0: {
+            const x_7: Obj = x_1
+            const x_8: number = x_15
+            const x_9: Obj = L.lean_ctor_get(x_4, 1)
+            L.lean_inc(x_9)
+            L.lean_dec(x_4)
+            const x_10: Obj = L.lean_int_of_nat(x_9)
+            switch (x_8) {
+              case 0: {
+                L.lean_ctor_set(x_7, 1, x_2)
+                L.lean_ctor_set(x_7, 0, x_10)
+                const x_12: Obj = x_7
+                const t_1: Obj = x_5
+                const t_2: Obj = x_12
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              case 1: {
+                const x_14: Obj = L.lean_ctor(1, 2, 0, 0, x_10, x_2)
+                const x_12: Obj = x_14
+                const t_1: Obj = x_5
+                const t_2: Obj = x_12
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          case 1: {
+            L.lean_inc(x_5)
+            L.lean_inc(x_4)
+            L.lean_dec(x_1)
+            const x_7: Obj = undefined
+            const x_8: number = x_15
+            const x_9: Obj = L.lean_ctor_get(x_4, 1)
+            L.lean_inc(x_9)
+            L.lean_dec(x_4)
+            const x_10: Obj = L.lean_int_of_nat(x_9)
+            switch (x_8) {
+              case 0: {
+                L.lean_ctor_set(x_7, 1, x_2)
+                L.lean_ctor_set(x_7, 0, x_10)
+                const x_12: Obj = x_7
+                const t_1: Obj = x_5
+                const t_2: Obj = x_12
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              case 1: {
+                const x_14: Obj = L.lean_ctor(1, 2, 0, 0, x_10, x_2)
+                const x_12: Obj = x_14
+                const t_1: Obj = x_5
+                const t_2: Obj = x_12
+                x_1 = t_1
+                x_2 = t_2
+                continue
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          default: {
+            throw new Error("no matching case")
+          }
+        }
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  switch (L.lean_tag(x_1)) {
+    case 0: {
+      return { tc: 1, f: l_List_reverse__redArg__tc, a: [x_2] }
+    }
+    case 1: {
+      const x_4: Obj = L.lean_ctor_get(x_1, 0)
+      const x_5: Obj = L.lean_ctor_get(x_1, 1)
+      const x_15: number = L.lean_is_shared(x_1)
+      switch (x_15) {
+        case 0: {
+          const x_7: Obj = x_1
+          const x_8: number = x_15
+          const x_9: Obj = L.lean_ctor_get(x_4, 1)
+          L.lean_inc(x_9)
+          L.lean_dec(x_4)
+          const x_10: Obj = L.lean_int_of_nat(x_9)
+          switch (x_8) {
+            case 0: {
+              L.lean_ctor_set(x_7, 1, x_2)
+              L.lean_ctor_set(x_7, 0, x_10)
+              const x_12: Obj = x_7
+              return { tc: 1, f: l_List_mapTR_loop__at__List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0_spec_0__tc, a: [x_5, x_12] }
+            }
+            case 1: {
+              const x_14: Obj = L.lean_ctor(1, 2, 0, 0, x_10, x_2)
+              const x_12: Obj = x_14
+              return { tc: 1, f: l_List_mapTR_loop__at__List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0_spec_0__tc, a: [x_5, x_12] }
+            }
+            default: {
+              throw new Error("no matching case")
+            }
+          }
+        }
+        case 1: {
+          L.lean_inc(x_5)
+          L.lean_inc(x_4)
+          L.lean_dec(x_1)
+          const x_7: Obj = undefined
+          const x_8: number = x_15
+          const x_9: Obj = L.lean_ctor_get(x_4, 1)
+          L.lean_inc(x_9)
+          L.lean_dec(x_4)
+          const x_10: Obj = L.lean_int_of_nat(x_9)
+          switch (x_8) {
+            case 0: {
+              L.lean_ctor_set(x_7, 1, x_2)
+              L.lean_ctor_set(x_7, 0, x_10)
+              const x_12: Obj = x_7
+              return { tc: 1, f: l_List_mapTR_loop__at__List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0_spec_0__tc, a: [x_5, x_12] }
+            }
+            case 1: {
+              const x_14: Obj = L.lean_ctor(1, 2, 0, 0, x_10, x_2)
+              const x_12: Obj = x_14
+              return { tc: 1, f: l_List_mapTR_loop__at__List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0_spec_0__tc, a: [x_5, x_12] }
+            }
+            default: {
+              throw new Error("no matching case")
+            }
+          }
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0(x_1: Obj, x_2: Obj): Obj {
+  return L.lean_trampoline(l_List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0__tc(x_1, x_2))
+}
+
+function l_List_foldr__at__Lean_Omega_IntList_sum_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  switch (L.lean_tag(x_2)) {
+    case 0: {
+      L.lean_inc(x_1)
+      return x_1
+    }
+    case 1: {
+      const x_3: Obj = L.lean_ctor_get(x_2, 0)
+      const x_4: Obj = L.lean_ctor_get(x_2, 1)
+      const x_5: Obj = l_List_foldr__at__Lean_Omega_IntList_sum_spec_0(x_1, x_4)
+      const x_6: Obj = L.lean_int_add(x_3, x_5)
+      L.lean_dec(x_5)
+      return x_6
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_List_foldr__at__Lean_Omega_IntList_sum_spec_0(x_1: Obj, x_2: Obj): Obj {
+  return L.lean_trampoline(l_List_foldr__at__Lean_Omega_IntList_sum_spec_0__tc(x_1, x_2))
+}
+
+function l_List_sum__at__LeanTsEmbed_stock_spec_total_spec_1__tc(x_1: Obj): Obj | L.Bounce {
+  const x_2: Obj = l_List_sum__at__LeanTsEmbed_stock_spec_total_spec_1__closed_0()
+  return { tc: 1, f: l_List_foldr__at__Lean_Omega_IntList_sum_spec_0__tc, a: [x_2, x_1] }
+}
+
+function l_LeanTsEmbed_stock_spec_shrinks__redArg__leanfran_spec__tc(x_1: Obj, x_2: Obj): number | L.Bounce {
+  const x_3: Obj = l_LeanTsEmbed_stock_spec_total__leanfran_spec(x_2)
+  const x_4: Obj = l_LeanTsEmbed_stock_spec_total__leanfran_spec(x_1)
+  const x_5: number = L.lean_int_dec_le(x_3, x_4)
+  L.lean_dec(x_4)
+  L.lean_dec(x_3)
+  return x_5
+}
+
+function l_LeanTsEmbed_stock_spec_shrinks__leanfran_spec__tc(x_1: Obj, _x_2: number, x_3: Obj): number | L.Bounce {
+  return { tc: 1, f: l_LeanTsEmbed_stock_spec_shrinks__redArg__leanfran_spec__tc, a: [x_1, x_3] }
+}
+
+function l_LeanTsEmbed_stock_spec_shrinks__leanfran_spec(x_1: Obj, x_2: number, x_3: Obj): number {
+  return L.lean_unbox(L.lean_trampoline(l_LeanTsEmbed_stock_spec_shrinks__leanfran_spec__tc(x_1, x_2, x_3)))
+}
+
+function l_LeanTsEmbed_stock_spec_grows__redArg__leanfran_spec__tc(x_1: Obj, x_2: Obj, x_3: Obj): number | L.Bounce {
+  const x_4: Obj = l_List_sum__at__LeanTsEmbed_stock_spec_total_spec_1__closed_0()
+  const x_5: number = L.lean_int_dec_le(x_4, x_2)
+  switch (x_5) {
+    case 0: {
+      L.lean_dec(x_3)
+      L.lean_dec(x_1)
+      const x_6: number = 1
+      return x_6
+    }
+    case 1: {
+      const x_7: Obj = l_LeanTsEmbed_stock_spec_total__leanfran_spec(x_1)
+      const x_8: Obj = l_LeanTsEmbed_stock_spec_total__leanfran_spec(x_3)
+      const x_9: number = L.lean_int_dec_le(x_7, x_8)
+      L.lean_dec(x_8)
+      L.lean_dec(x_7)
+      return x_9
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_LeanTsEmbed_stock_spec_grows__leanfran_spec__tc(x_1: Obj, _x_2: Obj, x_3: Obj, x_4: Obj): number | L.Bounce {
+  return { tc: 1, f: l_LeanTsEmbed_stock_spec_grows__redArg__leanfran_spec__tc, a: [x_1, x_3, x_4] }
+}
+
+function l_LeanTsEmbed_stock_spec_grows__leanfran_spec(x_1: Obj, x_2: Obj, x_3: Obj, x_4: Obj): number {
+  return L.lean_unbox(L.lean_trampoline(l_LeanTsEmbed_stock_spec_grows__leanfran_spec__tc(x_1, x_2, x_3, x_4)))
+}
+
+function l_LeanTsEmbed_stock_spec_total__leanfran_spec__tc(x_1: Obj): Obj | L.Bounce {
+  const x_2: Obj = 0
+  const x_3: Obj = l_List_mapTR_loop__at__LeanTsEmbed_stock_spec_total_spec_0(x_1, x_2)
+  return { tc: 1, f: l_List_sum__at__LeanTsEmbed_stock_spec_total_spec_1__tc, a: [x_3] }
+}
+
+function l_LeanTsEmbed_stock_spec_total__leanfran_spec(x_1: Obj): Obj {
+  return L.lean_trampoline(l_LeanTsEmbed_stock_spec_total__leanfran_spec__tc(x_1))
+}
+
 
 /** Lean `LeanTsEmbed.stock.spec.Kind`. */
 export type Kind = "tool" | "food"
@@ -197,8 +536,8 @@ const $d2: L.TypeDesc<boolean> = L.boolDesc
 const $d3: L.TypeDesc<string> = L.stringDesc
 const $d4: L.TypeDesc<bigint> = L.intDesc
 
-function l_LeanTsCsimp_stock_total(a0: Obj): Obj {
-  return L.toLean($d4, $s0.total(L.toTs($d0, a0)), "total")
+function l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(a0: Obj): Obj {
+  return L.toLean($d4, $s0.total(L.toArgument($d0, a0)), "total")
 }
 
 /** Lean `LeanTsEmbed.stock.spec.shrinks : List LeanTsEmbed.stock.spec.Item → LeanTsEmbed.stock.spec.Kind → List LeanTsEmbed.stock.spec.Item → Bool`. */
@@ -206,6 +545,7 @@ export function shrinks(stock: readonly Item[], kind: Kind, r: readonly Item[]):
   return L.toTs($d2, l_LeanTsEmbed_stock_spec_shrinks(L.toLean($d0, stock, "stock"), L.lean_unbox(L.toLean($d1, kind, "kind")), L.toLean($d0, r, "r")))
 }
 L.leanName(shrinks, "LeanTsEmbed.stock.spec.shrinks")
+L.leanSpec(shrinks, (stock: readonly Item[], kind: Kind, r: readonly Item[]): boolean => L.toTs($d2, l_LeanTsEmbed_stock_spec_shrinks__leanfran_spec(L.toLean($d0, stock, "stock"), L.lean_unbox(L.toLean($d1, kind, "kind")), L.toLean($d0, r, "r"))))
 
 /** Lean `LeanTsEmbed.stock.spec.sameLength : List LeanTsEmbed.stock.spec.Item → String → Int → List LeanTsEmbed.stock.spec.Item → Bool`. */
 export function sameLength(stock: readonly Item[], name: string, n: bigint | number, r: readonly Item[]): boolean {
@@ -218,12 +558,14 @@ export function grows(stock: readonly Item[], name: string, n: bigint | number, 
   return L.toTs($d2, l_LeanTsEmbed_stock_spec_grows(L.toLean($d0, stock, "stock"), L.toLean($d3, name, "name"), L.toLean($d4, n, "n"), L.toLean($d0, r, "r")))
 }
 L.leanName(grows, "LeanTsEmbed.stock.spec.grows")
+L.leanSpec(grows, (stock: readonly Item[], name: string, n: bigint | number, r: readonly Item[]): boolean => L.toTs($d2, l_LeanTsEmbed_stock_spec_grows__leanfran_spec(L.toLean($d0, stock, "stock"), L.toLean($d3, name, "name"), L.toLean($d4, n, "n"), L.toLean($d0, r, "r"))))
 
 /** Lean `LeanTsEmbed.stock.spec.total : List LeanTsEmbed.stock.spec.Item → Int`. */
 export function total(stock: readonly Item[]): bigint {
-  return L.toTs($d4, l_LeanTsCsimp_stock_total(L.toLean($d0, stock, "stock")))
+  return L.toTs($d4, l_LeanTsCsimp_LeanTsEmbed_stock_spec_total(L.toLean($d0, stock, "stock")))
 }
 L.leanName(total, "LeanTsEmbed.stock.spec.total")
+L.leanSpec(total, (stock: readonly Item[]): bigint => L.toTs($d4, l_LeanTsEmbed_stock_spec_total__leanfran_spec(L.toLean($d0, stock, "stock"))))
 
 /** Lean `LeanTsEmbed.stock.spec.without : List LeanTsEmbed.stock.spec.Item → LeanTsEmbed.stock.spec.Kind → List LeanTsEmbed.stock.spec.Item → Bool`. */
 export function without(stock: readonly Item[], kind: Kind, r: readonly Item[]): boolean {

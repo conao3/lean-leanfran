@@ -463,6 +463,273 @@ int64_t largest_area(const shapes_geo_shape *ss LF_ARRAY(n), size_t n,
 }
 
 #pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wpedantic"
+#pragma GCC diagnostic ignored "-Wsign-compare"
+#pragma GCC diagnostic ignored "-Woverflow"
+#pragma GCC diagnostic ignored "-Wbool-operation"
+
+enum {
+    /** The first value. */
+    TEN = 10u,
+    /** The next value. */
+    ELEVEN,
+    LETTER = 'a',
+    TOP = 0x7fffffffu,
+    MINUS = -3L
+};
+
+enum wide_enum { WIDE_TOP = 0xffffffffu, WIDE_ONE = 1 };
+
+enum plain { PLAIN_A, PLAIN_B };
+
+int64_t enumerator(int32_t k) {
+    switch (k & 7) {
+    case 0:
+        return TEN;
+    case 1:
+        return ELEVEN;
+    case 2:
+        return LETTER;
+    case 3:
+        return TOP;
+    case 4:
+        return MINUS;
+    case 5:
+        return WIDE_TOP;
+    case 6:
+        return WIDE_ONE - 2 < 0;
+    default:
+        return -1;
+    }
+}
+
+uint32_t plain_enum(uint32_t x) {
+    enum plain p = x;
+    p += 1;
+    return p - PLAIN_B;
+}
+
+int64_t plain_wide(uint32_t x) {
+    enum plain p = x;
+    return p;
+}
+
+int32_t unsigned_labels(uint64_t x) {
+    switch (x) {
+    case -1u:
+        return 1;
+    case -1:
+        return 2;
+    case TEN:
+        return 3;
+    case 0xffffffff80000000:
+        return 4;
+    case 64:
+        return 5;
+    default:
+        return 6;
+    }
+}
+
+int32_t signed_labels(int64_t x) {
+    switch (x) {
+    case -1u:
+        return 1;
+    case -1:
+        return 2;
+    case -0x80000000:
+        return 3;
+    case MINUS:
+        return 4;
+    default:
+        return 5;
+    }
+}
+
+int32_t narrow_labels(int8_t x) {
+    switch (x) {
+    case -1:
+        return 1;
+    case 100:
+        return 2;
+    case (-2):
+        return 3;
+    default:
+        return 4;
+    }
+}
+
+bool decide(bool x) { return !x; }
+
+int32_t pure(int32_t x) { return x + 1; }
+
+int32_t some(int32_t x) { return x - 1; }
+
+int32_t named(int32_t C, int32_t Int32, bool Bool) {
+    int32_t Id = C > 0 ? pure(Int32) : some(C);
+    return decide(Id < C) && Bool ? Id / C : Int32;
+}
+
+lf_status named_out(int32_t none, int32_t *Option) {
+    if (!decide(none < 0))
+        return LF_INVALID;
+    *Option = some(none);
+    return LF_OK;
+}
+
+int32_t named_out_or(int32_t x) {
+    int32_t r = 5;
+    named_out(x, &r);
+    return r;
+}
+
+size_t length_of(const int32_t *xs LF_ARRAY(n), size_t n) {
+    return n + (n > 0 ? xs[n - 1] : 0);
+}
+
+size_t narrow_length(const int32_t *xs LF_ARRAY(n), uint8_t n) {
+    return length_of(xs, n);
+}
+
+size_t wide_length(const int32_t *xs LF_ARRAY(n), size_t n) {
+    return narrow_length(xs, n);
+}
+
+double smaller(double x, double y) {
+    double z = x < y ? x : y;
+    return -(0.0 - z);
+}
+
+uint64_t double_bits(double x, double y) {
+    return (uint64_t)(x == y) | (uint64_t)(x != y) << 1 |
+           (uint64_t)(x < y) << 2 | (uint64_t)(x >= y) << 3 |
+           (uint64_t)!x << 4 | (uint64_t)(bool)y << 5;
+}
+
+int32_t d2small(double x) { return (int8_t)x + (uint16_t)x; }
+
+uint64_t d2u(double x) { return (uint64_t)x; }
+
+int64_t round_trip(int64_t a) { return (int64_t)(double)a; }
+
+double quotient(double x, double y) { return x / y; }
+
+uint8_t mixed_update(uint8_t a, double x) {
+    a += x;
+    a *= a;
+    a <<= 1;
+    a -= 0.5;
+    return a;
+}
+
+int32_t two_variables(int32_t n) {
+    int32_t s = 0;
+    for (int32_t i = 0, j = n & 15; i < j; i++)
+        s += j - i;
+    return s;
+}
+
+int32_t parentheses(int32_t n) {
+    (n)++;
+    (n) += 2;
+    --(n);
+    return (n);
+}
+
+int64_t shift_mix(int32_t a, int64_t b) { return a << b; }
+
+int32_t shift_bytes(uint8_t a, uint8_t b) { return (a << b) - (b >> a); }
+
+int32_t flag_signs(bool a, bool b) { return -a * 4 + ~b; }
+
+bool flag_updates(int32_t a, bool b) {
+    bool c = a;
+    c += 1;
+    c |= a & 256;
+    c -= b;
+    c ^= a < 7;
+    return c + b;
+}
+
+double real_updates(double d, int64_t i) {
+    d += i;
+    d -= 1u;
+    d *= i > 0;
+    d++;
+    return d;
+}
+
+int32_t cast_chain(double d) { return (uint8_t)(int32_t)d; }
+
+int32_t empty_switch(int32_t a) {
+    switch (a) {}
+    return a;
+}
+
+int32_t only_default(int32_t a) {
+    switch (a) {
+    default:
+        a = 3;
+    }
+    return a;
+}
+
+int32_t endless(int32_t a) {
+    while (1) {
+        if (a > 10 || a < -10)
+            return a;
+        a++;
+    }
+}
+
+int32_t nested_continue(int32_t n) {
+    int32_t s = 0;
+    for (int32_t i = 0; i < (n & 7); i++) {
+        do {
+            s++;
+            if (s % 2)
+                continue;
+            s++;
+        } while (s < i);
+    }
+    return s;
+}
+
+void update_copy(int32_t a) {
+    if (a > 0)
+        a--;
+    if (a > 5)
+        return;
+}
+
+void update_copy_again(int32_t a) { return update_copy(a); }
+
+int32_t call_void(int32_t a) {
+    update_copy_again(a);
+    cast_chain(a);
+    return a;
+}
+
+int32_t narrow_choice(bool c, uint8_t a, int8_t b) { return c ? a : b; }
+
+int32_t same_type(int32_t a) {
+    __typeof__(a) b = a;
+    return b;
+}
+
+int32_t flag_index(const int32_t *xs LF_ARRAY(n), size_t n, bool b) {
+    return xs[b] + (int32_t)n;
+}
+
+int32_t words(uint16_t a, uint16_t b) { return a * b; }
+
+bool mixed_sign(int32_t a, uint32_t b, int64_t c) {
+    return (a < b) != (c < a) && b > c;
+}
+
+#pragma GCC diagnostic pop
+
+#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wreturn-type"
 int32_t sign_end(int32_t x) {
     if (x > 0)

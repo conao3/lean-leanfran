@@ -10,9 +10,10 @@ leanfran is used in three ways, and the samples follow them.
 
 ## 1. Write functions in Lean and call them from Clojure
 
-`deflean` holds Lean inside a Clojure file. Lean checks the definitions and
-their proofs when the namespace is compiled, and the functions become Clojure
-functions of the namespace.
+`deflean` holds Lean inside a Clojure file. `leanfran --lang clojure sync` checks
+the definitions and their proofs and writes the code to `_lean/`, which is
+committed, and the functions become Clojure functions of the namespace.
+`make sync` regenerates the code of every sample.
 
 | Sample | What it shows |
 |---|---|
@@ -30,17 +31,19 @@ namespace, which you commit and load without Lean.
 
 ## 3. Write functions in Clojure and verify them in Lean
 
-`leanfran.typed/defn` gives a Clojure function a Lean signature, and
-`(clojure f)` in a `deflean` block turns the function into a Lean model to
-prove theorems about. The ways of relating an implementation to its
-specification each have a sample:
+`leanfran.typed/defn` gives a Clojure function a Lean signature, and its marks
+`:refines`, `:requires` and `:ensures` name the functions of `deflean` blocks that
+specify it. The proofs are in `lean/Proofs/`. `(clojure f)` in a `deflean` block
+turns the function into a Lean model to prove theorems about. The ways of
+relating an implementation to its specification each have a sample:
 
 | How the implementation relates to the specification | Sample |
 |---|---|
 | The specification runs as it is | use 1: a `deflean` definition is the program |
-| A faster implementation equals the specification on every input, and `@[csimp]` runs the implementation in its place | [`verified-clojure`](verified-clojure) (`sum-to`) |
-| A faster implementation equals the specification under an assumption, and callers that meet it call the implementation | [`sorted-search`](sorted-search) |
-| The implementation satisfies a property of its result | [`verified-clojure`](verified-clojure) (insertion sort is sorted), [`inventory`](inventory) (how operations change a map) |
+| A faster implementation equals the specification on every input, and the code of the specification calls it: `:refines` | [`verified-clojure`](verified-clojure) (`sum-to-fast`) |
+| A faster implementation equals the specification under an assumption: `:refines` and `:requires` | [`sorted-search`](sorted-search) |
+| The implementation satisfies a property of its result: `:ensures` | [`verified-clojure`](verified-clojure) (insertion sort is sorted) |
+| Theorems about the model of the implementation | [`inventory`](inventory) (how operations change a map) |
 
 The samples also cover the Clojure that such functions are written in:
 

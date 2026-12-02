@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "8/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "leanfran_wasm_test::funcs",
+          "source": "src/lib.rs",
+          "hash": "08d3baa376532b9c6810ed6afd667498f67e854760f82ad6d5d09b5887d4494e",
+          "files": [".leanfran/rust/cache/08d3baa376532b9c6810ed6afd667498f67e854760f82ad6d5d09b5887d4494e.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
+        "host": "",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "todo.model/model",
+          "source": "src/todo/model.clj",
+          "hash": "7f911e8f907bf0684c97592b4fe3b965a9c10565de06efe60a5a52ae3ee68a10"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

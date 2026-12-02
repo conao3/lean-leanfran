@@ -15,6 +15,8 @@
   - other constructors: `Ctor`
   - closures: `Closure`"
   (:refer-clojure :exclude [apply trampoline])
+  (:require
+    [clojure.string :as str])
   (:import
     (clojure.lang
       BigInt)
@@ -347,9 +349,15 @@
   (norm (-' a)))
 
 
+(defn- int-quot
+  "`quot`, which returns `Long/MIN_VALUE` for that by -1."
+  [a b]
+  (if (= -1 b) (-' a) (quot a b)))
+
+
 (defn lean_int_div
   [a b]
-  (if (zero? b) 0 (norm (quot a b))))
+  (if (zero? b) 0 (norm (int-quot a b))))
 
 
 (defn lean_int_mod
@@ -364,7 +372,7 @@
 
 (defn lean_int_ediv
   [a b]
-  (if (zero? b) 0 (norm (quot (-' a (lean_int_emod a b)) b))))
+  (if (zero? b) 0 (norm (int-quot (-' a (lean_int_emod a b)) b))))
 
 
 (defn lean_int_dec_eq
@@ -550,7 +558,8 @@
     (cond
       (Double/isNaN a) "NaN"
       (Double/isInfinite a) (if (pos? a) "inf" "-inf")
-      :else (String/format java.util.Locale/ROOT "%f" (object-array [a])))))
+      :else (str (when (neg? (Math/copySign 1.0 a)) "-")
+                 (.toPlainString (.setScale (BigDecimal. (Math/abs a)) 6 java.math.RoundingMode/HALF_EVEN))))))
 
 
 (defn lean_float_of_scientific
@@ -575,7 +584,9 @@
 
 (defn round
   [a]
-  (Math/round (double a)))
+  (let [a (double a)
+        below (Math/floor (Math/abs a))]
+    (Math/copySign (if (<= 0.5 (- (Math/abs a) below)) (+ below 1.0) below) a)))
 
 
 (defn exp
@@ -786,6 +797,14 @@
     (bit-xor h (unsigned-bit-shift-right h r))))
 
 
+(defn lean_uint64_mix_hash
+  [h k]
+  (let [m -4132994306676758123
+        k (unchecked-multiply (long k) m)
+        k (bit-xor k (unsigned-bit-shift-right k 47) m)]
+    (unchecked-multiply (bit-xor (long h) k) m)))
+
+
 (defn lean_string_isempty
   [^String s]
   (bool (.isEmpty s)))
@@ -929,10 +948,19 @@
   (vec (repeat n v)))
 
 
+(def ^:dynamic *raise-panics*
+  "Whether a Lean panic throws an exception with `::panic` data instead of
+  printing its message and returning the default value, as in a specification
+  that `leanfran.typed/check` runs."
+  false)
+
+
 (defn lean_panic_fn
   [dflt msg]
-  (binding [*out* *err*]
-    (println msg))
+  (if *raise-panics*
+    (throw (ex-info (str/replace msg #"^PANIC at .*?:\d+:\d+: " "") {::panic true}))
+    (binding [*out* *err*]
+      (println msg)))
   dflt)
 
 
@@ -1301,6 +1329,13 @@
 (declare to-clj from-clj)
 
 
+(defn- required-field
+  [m k]
+  (if (and (map? m) (contains? m k))
+    (get m k)
+    (throw (IllegalArgumentException. (str "leanfran: missing field " k)))))
+
+
 (defn- struct->map
   [{:keys [fields]} v]
   (into {}
@@ -1312,7 +1347,7 @@
   [{:keys [tag size ssize fields]} m]
   (let [c (ctor tag size ssize)]
     (doseq [[k [where i] d] fields]
-      (let [x (from-clj d (get m k))]
+      (let [x (from-clj d (required-field m k))]
         (if (= where :obj) (set-obj! c i x) (sset! c i x))))
     c))
 
@@ -1334,7 +1369,7 @@
       tag
       (let [c (ctor tag size ssize)]
         (doseq [[k [where i] d] fields]
-          (let [x (from-clj d (get m k))]
+          (let [x (from-clj d (required-field m k))]
             (if (= where :obj) (set-obj! c i x) (sset! c i x))))
         c))))
 
@@ -1376,11 +1411,18 @@
   [d v]
   (if (keyword? d)
     (case d
-      :nat (norm (bigint v))
+      :nat (let [n (norm (bigint v))]
+             (when (neg? n) (throw (IllegalArgumentException. (str "leanfran: " n " is not a natural number"))))
+             n)
       :int (norm (bigint v))
-      :bool (if v 1 0)
-      :string v
-      :char (if (char? v) (long (int v)) (long v))
+      :bool (case v true 1 false 0
+                  (throw (IllegalArgumentException. "leanfran: expected a boolean")))
+      :string (if (string? v) v
+                  (throw (IllegalArgumentException. "leanfran: expected a string")))
+      :char (cond
+              (char? v) (long (int v))
+              (string? v) (long (.codePointAt ^String v 0))
+              :else (long v))
       :u64 (low64 (bigint v))
       :float (double v)
       :unit 0
@@ -1390,7 +1432,7 @@
       :array (mapv #(from-clj (second d) %) v)
       :option (if (nil? v) 0 (ctor 1 1 0 (from-clj (second d) v)))
       :prod (ctor 0 2 0 (from-clj (nth d 1) (nth v 0)) (from-clj (nth d 2) (nth v 1)))
-      :field1 (from-clj (nth d 2) (get v (nth d 1)))
+      :field1 (from-clj (nth d 2) (required-field v (nth d 1)))
       :map (reduce (fn [acc [k x]] (ctor 1 2 0 (ctor 0 2 0 (from-clj (nth d 1) k) (from-clj (nth d 2) x)) acc)) 0 (reverse (seq v)))
       :set (reduce (fn [acc x] (ctor 1 2 0 (from-clj (second d) x) acc)) 0 (reverse (seq v)))
       :ref (let [t (get @types (second d))]
@@ -1400,9 +1442,79 @@
                :sum (map->sum t v))))))
 
 
+;; Calls of Clojure functions
+
+(def ^:private failed-loads
+  "The namespaces that could not be loaded."
+  (atom #{}))
+
+
+(defn- load-namespace!
+  "Load the namespace `ns` of the var `sym`, unless that failed before or a
+  namespace is being loaded, which may be one that `ns` needs."
+  [ns sym]
+  (when-not (or (seq @#'clojure.core/*pending-paths*) (contains? (loaded-libs) ns) (contains? @failed-loads ns))
+    (let [undefined? (nil? (find-ns ns))
+          failed (fn []
+                   (swap! failed-loads conj ns)
+                   (when undefined? (remove-ns ns))
+                   (dosync (commute @#'clojure.core/*loaded-libs* disj ns)))]
+      (try
+        (requiring-resolve sym)
+        (catch Exception _ (failed))
+        (catch LinkageError _ (failed))))))
+
+
+(defn clj-var
+  "The var `name` of the namespace `ns`, which the first call outside the load of
+  a namespace loads. Nil when the namespace is not loaded, or when the var has no
+  value yet."
+  [ns name]
+  (let [find (fn []
+               (when-let [^clojure.lang.Var v (some-> ^clojure.lang.Namespace (find-ns ns) (.findInternedVar name))]
+                 (when (.isBound v) v)))]
+    (or (find)
+        (do (load-namespace! ns (symbol (str ns) (str name)))
+            (find)))))
+
+
+(defn clj-function
+  "The var `name` of the namespace `ns`, as `clj-var`."
+  [ns name]
+  (or (clj-var ns name)
+      (throw (ex-info (str "leanfran: cannot find the Clojure function " ns "/" name) {:function (symbol (str ns) (str name))}))))
+
+
+(defn clj-chars?
+  "Whether every `Char` of the Lean value `v` is a Clojure character."
+  [d v]
+  (if (keyword? d)
+    (or (not= :char d) (< (long v) 0x10000))
+    (let [fields (fn [fields]
+                   (every? (fn [[_ [where i] d]] (clj-chars? d (if (= where :obj) (proj v i) (sproj v i)))) fields))]
+      (case (first d)
+        (:list :set) (every? #(clj-chars? (second d) %) (lean-list->seq v))
+        :array (every? #(clj-chars? (second d) %) v)
+        :option (or (not (instance? Ctor v)) (clj-chars? (second d) (proj v 0)))
+        :prod (and (clj-chars? (nth d 1) (proj v 0)) (clj-chars? (nth d 2) (proj v 1)))
+        :field1 (clj-chars? (nth d 2) v)
+        :map (every? #(clj-chars? [:prod (nth d 1) (nth d 2)] %) (lean-list->seq v))
+        :ref (let [t (get @types (second d))]
+               (case (:kind t)
+                 :struct (fields (:fields t))
+                 :enum true
+                 :sum (let [tag (if (instance? Ctor v) (tag v) v)]
+                        (fields (:fields (first (filter #(= tag (:tag %)) (:ctors t))))))))))))
+
+
 (defn lean_panic_fn_borrowed
   [dflt msg]
   (lean_panic_fn dflt msg))
+
+
+(defn lean_sorry
+  [_synthetic]
+  (throw (ex-info "leanfran: executed 'sorry'" {})))
 
 
 (defn lean_array_propagate_mark

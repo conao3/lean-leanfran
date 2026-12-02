@@ -52,9 +52,9 @@ export function sumTo(n: Nat): Nat {
 
 model(sumTo, { refines: spec.sumTo })
 
-export function sumAbs(xs: readonly number[]): number {
-  let total = 0
-  for (const x of xs) total += Math.abs(x)
+export function sumAbs(xs: readonly bigint[]): bigint {
+  let total = 0n
+  for (const x of xs) total += x < 0n ? -x : x
   return total
 }
 

@@ -10,8 +10,30 @@ leanfran	module	stderr	252	leanfran: unknown command 'module'
 leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
 leanfran	project generate	stderr	252	leanfran: unknown command 'project'
 leanfran	module generate-namespace	stderr	252	leanfran: unknown command 'module generate-namespace'
-leanfran	obligations check	stderr	252	leanfran: unknown command 'obligations'
-leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+leanfran	obligations	stderr	252	leanfran: unknown command 'obligations'
+leanfran	settings	stderr	252	leanfran: unknown command 'settings'
+leanfran	sync --help	stdout	0	usage: leanfran --lang clojure sync [options]
+leanfran	sync --package p	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	check --help	stdout	0	usage: leanfran --lang clojure check [options]
+leanfran	check --package p	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --help	stdout	0	usage: leanfran --lang clojure status [options]
+leanfran	status --package p	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir . --dir .	stderr	252	leanfran: duplicate option '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	sync --dir . --require proved	stderr	252	leanfran: unknown option '--require' for sync
+leanfran	check --dir . --require maybe	stderr	252	leanfran: expected '--require proved', got '--require maybe'
+leanfran	status --dir . --verbose	stderr	252	leanfran: unknown option '--verbose' for status
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	sync	stderr	254	leanfran: no leanfran.toml or deps.edn in {any} or a directory above it
 leanfran	module generate --help	stdout	0	usage: leanfran --lang clojure module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang clojure module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
@@ -37,13 +59,39 @@ leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for M
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'path' is required	[{"module": "A", "output_file": "a"}]
 leanfran	module generate --batch /dev/stdin --output text	stderr	255	leanfran: Init.Data.Nat.Log2: {any}	[{"module": "Init.Data.Nat.Log2", "roots": ["Nat.log2"], "output_file": "/dev/null/out", "path": "app.core"}]
 leanfran	module generate --module-name Missing --clojure-namespace missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang clojure obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
 leanfran	theorems	stderr	252	leanfran: unknown command 'theorems'
 leanfran	theorems check --help	stdout	0	usage: leanfran --lang clojure theorems check [options]
-leanfran	theorems check	stderr	252	leanfran: --module-name is required
-leanfran	theorems check --module-name «	stderr	252	leanfran: '--module-name': '«' is not a Lean name
-leanfran	theorems check --module-name Missing	stderr	254	leanfran: no .olean for Missing in the search path
-leanfran	theorems check --module-name A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
-leanfran	settings --help	stdout	0	usage: leanfran --lang clojure settings [options]
-leanfran	settings --dir missing	stderr	254	leanfran: not a directory: missing
-leanfran	settings --bogus	stderr	252	leanfran: unknown option '--bogus' for settings
-leanfran	settings	stderr	254	leanfran: no leanfran.toml or deps.edn in {any} or a directory above it
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
+host		stderr	252	usage: clojure -M -m leanfran.cli <command> [options]
+host	--help	stdout	0	usage: clojure -M -m leanfran.cli <command> [options]
+host	-h	stdout	0	usage: clojure -M -m leanfran.cli <command> [options]
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	252	leanfran: unknown command 'sync'
+host	scan --help	stdout	0	usage: clojure -M -m leanfran.cli scan [options]
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the object "config"	{"root": "."}
+host	scan	stderr	252	leanfran: the input of scan must have an array of strings as "paths" of "config"	{"root": ".", "config": {"paths": "a"}}
+host	translate --help	stdout	0	usage: clojure -M -m leanfran.cli translate [options]
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang clojure sync, check or status in the Clojure project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must have the object "scan"	{"root": ".", "config": {}}

@@ -149,6 +149,7 @@
                   ./langs/TypeScript/src/lean/LeanTsLib
                   ./langs/Clojure/LeanClj.lean
                   ./langs/Clojure/LeanClj
+                  ./langs/Clojure/resources/leanfran/lean
                   ./langs/PHP/LeanPhp.lean
                   ./langs/PHP/LeanPhp
                   ./langs/PHP/src/lean/LeanPhpLib

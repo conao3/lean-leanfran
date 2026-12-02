@@ -24,10 +24,16 @@ case $command in
             cat "$fake/scan.err" >&2
             exit "$(cat "$fake/scan.exit")"
         fi
-        cat "$fake/scan.json"
+        if [[ -f $fake/ungenerated.json && ! -d gen ]]; then
+            cat "$fake/ungenerated.json"
+        else
+            cat "$fake/scan.json"
+        fi
         ;;
     translate)
         cat >"${LEANFRAN_FAKE_INPUT:-/dev/null}"
+        echo "translate$(find gen -type f 2>/dev/null | sort | sed 's/^/ /' | tr -d '\n')" >>"${LEANFRAN_FAKE_TRANSLATE_LOG:-/dev/null}"
+        if [[ -f $fake/translate.hook ]]; then bash "$fake/translate.hook"; fi
         cat "$fake/translate.json"
         ;;
     *)

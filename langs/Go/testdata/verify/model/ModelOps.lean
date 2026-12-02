@@ -4,10 +4,8 @@ namespace ModelOps
 
 private def checked (result : Go.M α) : Except String α :=
   result.mapError fun
-    | .divideByZero => "divideByZero"
-    | .indexOutOfRange => "indexOutOfRange"
-    | .negativeShift => "negativeShift"
-    | _ => "unexpected"
+    | .failed => "failed"
+    | .error _ => "unexpected"
 
 def signed (a b : Int64) : Except String (Int64 × Int64) := checked do
   let q ← Go.div a b
@@ -33,6 +31,9 @@ def update (values : Array Int64) (i v : Int64) : Except String (Array Int64) :=
 
 def text (a b : String) : String × Int64 × Bool × Bool :=
   (a ++ b, Go.strLen a, decide (a < b), a == b)
+
+def order (a b : String) : Bool × Bool × Bool × Bool :=
+  (decide (a <= b), decide (a > b), decide (a >= b), !(a == b))
 
 def stringBounds (a b : String) : String × String :=
   (Go.stringMin id a b, Go.stringMax id a b)

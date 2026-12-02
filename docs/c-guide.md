@@ -95,7 +95,8 @@ cc -std=c11 main.c $(pkg-config --cflags --libs out/pricing.pc) -o pricing-demo
 ./pricing-demo
 ```
 
-The program prints `3600`.
+The program prints `3600`. With no `--prefix`, the prefix is the last component of the module
+name in snake case. For `Pricing.Core`, use `core.h`, `core_init`, and `out/core.pc`.
 
 ### Samples
 
@@ -183,7 +184,7 @@ Call `<type>_valid(&value, &error)` to check a C value before passing it to an e
 
 The generated header declares `<type>_to_json(&value, &json, &error)` and `<type>_from_json(data, len, &value, &error)`. Free the encoded JSON with `lf_free(json.ptr)` and free decoded values using the same ownership rules as other outputs. The decoder takes a UTF-8 byte range and checks the same invariants when it constructs the Lean value. For example, when `Pricing.total` exposes `UInt64`, `pricing_uint64_to_json` encodes the result as a quoted decimal string.
 
-Records use Lean field names, enums use constructor names, and variants with payloads use objects with a single constructor key. A record field named `field?` is emitted as `field` when its option holds a value. `none` encodes as `null`, so nested options with the same JSON representation decode to the outer `none`. `Nat` and `Int` use decimal JSON numbers. `UInt64` and `USize` use quoted decimals. The generated JSON parser accepts up to 1024 nested levels. For integer fields, scientific notation can append up to 10000 decimal zeros. Decimal digits can be supplied directly for larger integers.
+Records use Lean field names, enums use constructor names, and variants with payloads use objects with a single constructor key. A record field named `field?` is emitted as `field` when its option holds a value. `none` encodes as `null`, so nested options with the same JSON representation decode to the outer `none`. `Nat` and `Int` use decimal JSON numbers, and the decoder also reads integral numbers such as `1.0` and `1e2`. `UInt64` and `USize` use quoted decimals without a sign or leading zeros, the strings that the `pattern` of the JSON Schema accepts. The generated JSON parser accepts up to 1024 nested levels. For integer fields, scientific notation can append up to 10000 decimal zeros. Decimal digits can be supplied directly for larger integers.
 
 Generation writes `<prefix>.schema.json` in draft 2020-12. A single API type appears at the document root. With multiple API types, select the type in `$defs` using the part of the function name before `_to_json`. The schema follows the Go backend's rules for field bounds and recursive references.
 
@@ -218,7 +219,23 @@ The generated headers and C sources start with the line
 
 The link settings have the line after `#`, and the generated Lean files after `--`. `from <Lean module>` is absent in files that belong to no module, such as `leanfran.h` and the link settings. JSON files, `.txt` files and libraries have no such line.
 
-The output directory contains `<name>.h` for each block, `leanfran.h`, `libleanfran.a`, `leanfran.pc`, `leanfran.mk`, and `leanfran-config.cmake`. `sync` writes `leanfran.manifest.json` in the project root with the hash of each block and the files it generated; commit it with the sources, together with the `leanfran.lock` that `check` writes. The link settings in the output directory hold absolute paths, so keep the output directory out of version control and run `sync` in each checkout. `sync` replaces only files that it generated, and stops with status 254 before it would overwrite any other file. `leanfran_init` initializes every block, and each `<name>_init` calls it. Link with the generated settings as described in [Link the library](#link-the-library), using `leanfran` as the package name.
+The output directory contains `<name>.h` for each block, `leanfran.h`, `libleanfran.a`, `leanfran.pc`, `leanfran.mk`, `leanfran-config.cmake`, and `leanfran-check.sh`, and with `LF_MODEL` functions `libleanfran_spec.a`, `leanfran-spec.pc`, and the [random test](#random-tests). `sync` writes `leanfran.manifest.json` in the project root with the hash of each block and the files it generated; commit it with the sources, together with the `leanfran.lock` that `check` writes. The link settings in the output directory hold absolute paths, so keep the output directory out of version control and run `sync` in each checkout. `sync` replaces only files that it generated, and stops with status 254 before it would overwrite any other file. `leanfran_init` initializes every block, and each `<name>_init` calls it. Link with the generated settings as described in [Link the library](#link-the-library), using `leanfran` as the package name.
+
+A Makefile that includes `leanfran.mk` compares the Lean blocks with the generated files before make builds anything, and so does each build of a CMake project that links `leanfran::leanfran`. Both run `leanfran-check.sh`, which reads the rows of `leanfran --lang c status`. If the content of a block or a struct of `LF_STRUCT` in it has changed, or a generated file is missing, the build stops.
+
+```text
+leanfran: the Lean block clamp is out of date; run 'leanfran --lang c sync'
+```
+
+With `LEANFRAN_AUTO_SYNC=1`, the build runs `leanfran --lang c sync` and continues with the new files. A change of a setting is reported by `status` only.
+
+A build needs neither the compiler nor Lean's commands. Without the compiler (`LEANFRAN_CLI`, or `leanfran` on PATH), or without clang when the sources contain `LF_STRUCT` or `LF_MODEL`, `leanfran-check.sh` compares the text of the Lean blocks, of the `lean-files`, and of the headers that the `LF_STRUCT` structs are read from with the text that the last `sync` read. The rest of a C source can change. When the text differs, or a file of the output directory is missing, the build stops and `LEANFRAN_AUTO_SYNC=1` has no effect. The comparison uses `find`, `sed`, `sort`, `awk`, and `sha256sum` or `shasum`. The program links Lean's runtime libraries from the toolchain directory that `sync` used.
+
+```text
+leanfran: the text of the Lean blocks is not that of the last sync, and comparing the blocks needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI); run 'leanfran --lang c sync'
+```
+
+The goals `clean`, `distclean`, `mostlyclean` and `maintainer-clean` do not compare. With pkg-config, run `sh leanfran/leanfran-check.sh` before the build.
 
 ### Call the generated API
 
@@ -252,11 +269,14 @@ On an Intel Core i5-8400 with the standard Nix C development shell and Lean 4.35
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 `leanfran --lang c --version` prints the release and the Lean version, as in `leanfran <version> (Lean 4.35.0)`. `leanfran --lang c --generator-version` prints the version of the generated code and the C translation; `sync`, `status`, and `check` record it with the Lean version, so outputs and proof results stay current across releases that keep it. `leanfran --lang c --help` lists the commands and the exit codes, and `leanfran --lang c <command> --help` lists the options of a command.
 
-- `leanfran --lang c sync` writes the headers, the library, and the link settings. It builds with warnings treated as errors, so a failed proof or a `sorry` stops the build. Lean diagnostics use the C file and line, as in `src/pricing.c:12:5: error: (lean block pricing, Lean 3:4) …`. A failure leaves the previous outputs unchanged.
+- `leanfran --lang c sync` writes the headers, the library, and the link settings. A failed proof stops the build, and a `sorry` gives a warning; [`check`](generate-guide.md#theorems-of-the-blocks) reports it. Lean diagnostics use the C file and line, as in `src/pricing.c:12:5: error: (lean block pricing, Lean 3:4) …`. A failure leaves the previous outputs unchanged.
 - `leanfran --lang c status` prints `<block>: stale` for each block whose Lean changed and for every block after a change of `[embed.c]`, `[[require]]`, or `[check]` in `leanfran.toml`, the `LF_STRUCT` inputs, or the compiler's generator version or Lean version, `<block>: missing <file>` for a missing block header, `c: missing <file>` for another missing output file, and `<block>: removed` for a block that is gone. It then prints the saved state of each `LF_MODEL` obligation, as described in [Obligations and proof status](#obligations-and-proof-status), and exits with status 1 when it prints a block row or a `stale`, `failed`, or `unextracted` obligation. Otherwise it exits with status 0. `status` runs neither Lean nor Lake.
-- `leanfran --lang c check` runs `sync` and checks the `LF_MODEL` obligations described in [Verifying C functions](#verifying-c-functions).
+- `leanfran --lang c check` runs `sync` and checks the [theorems of the blocks](generate-guide.md#theorems-of-the-blocks) and the `LF_MODEL` obligations described in [Verifying C functions](#verifying-c-functions).
 - `sync`, `status`, and `check` hash the blocks and inputs with `sha256sum`, or `shasum -a 256` on macOS, so put that command on PATH. Without it they exit with 255.
 
 ### `module generate` and `build`
@@ -283,7 +303,7 @@ The other commands exit with 0 on success, 252 for invalid parameters, 254 for i
 
 C needs the project file `leanfran.toml`. The [settings of `sync`, `check` and `status`](generate-guide.md#settings-of-sync-check-and-status) describe the project root, `[check]`, `[[require]]` and projects with several languages.
 
-Put `leanfran.toml` in the project root. The commands search for it from the working directory, or from `--dir <dir>`, upwards, and stop with status 254 when it or its `[embed.c]` table is missing. A table with only `sources` is enough.
+Put `leanfran.toml` in the project root. The commands search for it from the working directory, or from `--dir <dir>`, upwards, and stop with status 254 when it is missing. An empty file is enough.
 
 ```toml
 # leanfran.toml
@@ -291,7 +311,7 @@ Put `leanfran.toml` in the project root. The commands search for it from the wor
 sources = ["src/**/*.c", "src/**/*.h"]
 ```
 
-The other keys are optional. The following file uses every key. `sync` stops with status 254 when a `[[require]]` path does not contain a Lake package.
+Every key is optional. The following file uses every key. `sync` stops with status 254 when a `[[require]]` path does not contain a Lake package.
 
 ```toml
 [check]
@@ -310,7 +330,7 @@ cflags = ["-Isrc/include"]
 
 | Key of `[embed.c]` | Meaning |
 | --- | --- |
-| `sources` | Glob patterns for C files to scan. `**` matches any number of directories. |
+| `sources` | Glob patterns for C files to scan. `**` matches any number of directories. The default is `["**/*.c", "**/*.h"]`. The output directory and `.git`, `.lake` and `.leanfran` are left out. |
 | `lean-files` | Lean files added as blocks. The file name is the block name. |
 | `output-dir` | Output directory inside the project. The default is `leanfran`. |
 | `cflags` | Compiler flags clang uses to read files with `LF_STRUCT` or `LF_MODEL` that `compile_commands.json` does not cover. |
@@ -321,9 +341,11 @@ cflags = ["-Isrc/include"]
 | --- | --- |
 | `LEAN_SYSROOT` | The Lean toolchain of `module generate` and `build` (default: that of `lean` on PATH). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
+| `LEANFRAN_AUTO_SYNC=1` | A build with a Lean block that is out of date runs `leanfran --lang c sync --dir <root>` instead of stopping. |
 
-## Verifying C functions
+<a id="verifying-c-functions"></a>
+
+## Verifying functions
 
 Put `LF_MODEL(...)` from `leanfran.h` before a C function and write the specification in a Lean block. `leanfran --lang c check` translates the function from clang's JSON AST into a Lean definition and checks the proofs you write about it.
 
@@ -359,24 +381,26 @@ Give at least one `refines=` or `ensures=`. An `LF_MODEL` on a declaration in a 
 
 The translator accepts `static` and external functions with these parts.
 
-- Types: `int8_t` to `int64_t`, `uint8_t` to `uint64_t`, `signed char` and `unsigned char` (8 bits), `short` and `unsigned short` (16 bits), `int` and `unsigned` (32 bits), `long`, `unsigned long`, `long long`, and `unsigned long long` (64 bits), `size_t` (64 bits), `bool` and `_Bool`, `double`, `LF_STRUCT` structs and the generated record types passed by value, the generated enums and tagged unions passed by value, other C enums as their underlying integer type (`unsigned int`, or `int` when an enumerator is negative), and `LF_ARRAY` arrays. An `LF_ARRAY` element and the `out` pointee can be any of these value types, including generated enums and tagged unions. A function returns one value, or `lf_status` with a final `out` pointer. An `LF_ARRAY` parameter and the `out` pointer can be `restrict` (`const T *restrict xs LF_ARRAY(n)`, `T *restrict out`). A function whose `out` pointee may overlap the elements of an `LF_ARRAY` parameter must declare that parameter or `out` `restrict`. Following C's aliasing rule (C11 6.5p7), `check` reduces each type to its scalar leaves: an integer counts as its width regardless of sign, a generated enum as a 32-bit integer (it is compatible with `unsigned int`), and a struct or tagged union as the leaves of its fields, nested fields, and tag. The two types may overlap when either is a character type (`int8_t`, `uint8_t`, `signed char`, `unsigned char`) or when they share a leaf, because both may then access an object of that leaf type. Two different enums share the 32-bit leaf, and so do a struct and a tagged union that both have a 32-bit field. Integers of different widths, an integer and `double`, `bool` and an integer, and a struct whose fields are all of other widths do not overlap.
+- Types: `int8_t` to `int64_t`, `uint8_t` to `uint64_t`, `signed char` and `unsigned char` (8 bits), `short` and `unsigned short` (16 bits), `int` and `unsigned` (32 bits), `long`, `unsigned long`, `long long`, and `unsigned long long` (64 bits), `size_t` (64 bits), `bool` and `_Bool`, `double`, `LF_STRUCT` structs and the generated record types passed by value, the generated enums and tagged unions passed by value, other C enums as their underlying integer type (`unsigned int`, or `int` when an enumerator is negative; not enums with a fixed underlying type or `packed`), and `LF_ARRAY` arrays. A `typedef` is its definition, so a `typedef` of `size_t` is `USize`, also as the result, as an `LF_ARRAY` element, and as the `const T *` of an `LF_ARRAY` parameter. An `LF_ARRAY` element and the `out` pointee can be any of these value types, including generated enums and tagged unions. A function returns one value, or `lf_status` with a final `out` pointer. An `LF_ARRAY` parameter and the `out` pointer can be `restrict` (`const T *restrict xs LF_ARRAY(n)`, `T *restrict out`). A function whose `out` pointee may overlap the elements of an `LF_ARRAY` parameter must declare that parameter or `out` `restrict`. Following C's aliasing rule (C11 6.5p7), `check` reduces each type to its scalar leaves: an integer counts as its width regardless of sign, a generated enum as a 32-bit integer (it is compatible with `unsigned int`), and a struct or tagged union as the leaves of its fields, nested fields, and tag. The two types may overlap when a leaf of either is a character type (`int8_t`, `uint8_t`, `signed char`, `unsigned char`) or when they share a leaf, because both may then access an object of that leaf type. With `-fno-strict-aliasing`, any two types may overlap. Two different enums share the 32-bit leaf, and so do a struct and a tagged union that both have a 32-bit field. Integers of different widths, an integer and `double`, `bool` and an integer, and a struct whose fields are all of other widths do not overlap.
 - Generated enums: a value is the Lean constructor. Conversions to integers give the constructor number, so comparisons and `switch` on enumerators work. A conversion from an integer to a generated enum must be an enumerator or a constant that names a constructor.
 - Generated tagged unions: a value is the Lean value. `x.tag` is the constructor number. `x.as.<constructor>.<field>` reads a field of the active constructor; reading a member of another constructor fails the translated definition with `C.Exc.inactiveMember`, so a `refines` proof also shows that the translated definition reads only the active member. The tests do not compare this with the compiled C.
-- Statements: local declarations with initializers, assignment, compound assignment, `++`, `--`, `if`, `switch` with `break`-terminated cases, `for`, `while`, `do while`, `break`, `continue`, and `return`.
+- Statements: local declarations with initializers, assignment, compound assignment, `++`, `--`, `if`, `switch` with `break`-terminated cases whose labels are integer constants or enumerators, `for`, `while`, `do while`, `break`, `continue`, and `return`.
 - Expressions: integer and `double` arithmetic, comparisons, bitwise operators and shifts, `&&`, `||`, `!`, `?:`, array and field reads, integer conversions, and calls to other translated functions.
-- Calls with arrays: pass one of the caller's `LF_ARRAY` parameters as an array argument. If the length argument is that parameter's own length argument and the caller never assigns it, the callee receives the whole array. Any other length `n` passes the first `n` elements. A negative `n` or an `n` larger than the array is an out-of-range index.
+- Calls with arrays: pass one of the caller's `LF_ARRAY` parameters as an array argument. If the length argument is that parameter's own length argument, the caller never assigns it, and the callee's length has at most as many bits, the callee receives the whole array. Any other length `n` passes the first `n` elements. A negative `n` or an `n` larger than the array is an out-of-range index.
 - Calls with an `out` pointer: a call to a function that returns `lf_status` with an `out` pointer can be an expression statement or an `lf_status` local's initializer. It can also be assigned to an `lf_status` local, returned, or compared with an `LF_` constant as the whole condition of an `if` or a loop. The `out` argument is `&x` for a local variable or parameter `x` of the pointee type, or the caller's own `out` pointer. If the callee writes `*out`, the call stores the value in `x`. Otherwise `x` keeps its previous value. `lf_status` values support `==` and `!=`, and a status function can return them.
 
-Keep other pointers, array arguments other than `LF_ARRAY` parameters, `lf_status` calls inside other expressions, `lf_status` values used as integers, assignments, `++`, `--`, and the comma operator used as values, writes to fields and array elements (including `tag` and the `as` members of a tagged union), struct literals, payload structs (`<type>_<constructor>_fields`) used as values, pointer fields of recursive tagged unions, `malloc` and `free`, globals and `static` locals, I/O, `goto`, recursion, variadic functions, other unions, function pointers, `volatile`, uninitialized locals, `switch` fallthrough, string literals, the floating-point environment outside modeled functions, and an `out` pointer next to an `LF_ARRAY` parameter whose element type may overlap it, with neither declared `restrict`. `check` reports a function that uses any of them as `unextracted` with the C file, line, column, and reason. Implementation-defined behavior follows GCC and Clang: right shifts of negative values are arithmetic, and conversions to signed types wrap. `double` operations use Lean's `Float`, which rounds each operation.
+Keep other pointers, array arguments other than `LF_ARRAY` parameters, `lf_status` calls inside other expressions, `lf_status` values used as integers, assignments, `++`, `--`, and the comma operator used as values, writes to fields and array elements (including `tag` and the `as` members of a tagged union), struct literals, payload structs (`<type>_<constructor>_fields`) used as values, pointer fields of recursive tagged unions, `malloc` and `free`, globals and `static` locals, I/O, `goto`, recursion, variadic functions, other unions, function pointers, `volatile`, uninitialized locals, `switch` fallthrough, case ranges, string literals, character constants, calls without a prototype, array parameters with a `static` length (`xs[static 4]`), variables with a `cleanup` attribute, decimal constants above 9223372036854775807 without a `u` suffix (clang reads one as `unsigned long long` and GCC as `__int128`), the floating-point environment outside modeled functions, and an `out` pointer next to an `LF_ARRAY` parameter whose element type may overlap it, with neither declared `restrict`. Also keep these outside modeled functions and the functions that they call: functions that are `weak`, `overloadable`, or `noreturn`, or have another name in the object (`__asm__("name")`), another calling convention, or an attribute that the translator does not know; `inline` functions that are neither `static` nor `extern`, because a call may use the definition of another file; and functions with the name of a function that the compiler knows, such as `abs`, `fmax`, or `gamma`, unless they are `static`, because the compiler may replace a call. `check` reports a function that uses any of them as `unextracted` with the C file, line, column, and reason. Implementation-defined behavior follows GCC and Clang: right shifts of negative values are arithmetic, and conversions to signed types wrap. `double` operations use Lean's `Float`, which rounds each operation.
 
-The translation needs an LP64 target: `short` has 2 bytes, `int` 4, and `long`, `long long`, and `size_t` 8. clang reads the target's sizes with the file's compile flags, and on another target every function is `unextracted`. Compile the C functions that use `double` with `-ffp-contract=off` and without `-ffast-math`, because a compiler that fuses `a * b + c` into one FMA instruction rounds once and returns a different result. A function that uses `double` is `unextracted` when its flags contain `-ffast-math`, `-Ofast`, another unsafe floating-point flag, or `-ffp-contract=` with a value other than `off`, and when the target has FMA instructions (such as arm64, or x86-64 with `-mfma`) and the flags do not contain `-ffp-contract=off`. Put the flag in `cflags` of `[embed.c]` or in `compile_commands.json`, and build your program with the same flags.
+The translation needs an LP64 target: `short` has 2 bytes, `int` 4, and `long`, `long long`, and `size_t` 8. clang reads the target's sizes with the file's compile flags, and on another target every function is `unextracted`. Compile the C functions that use `double` with `-ffp-contract=off` and without `-ffast-math`, because a compiler that fuses `a * b + c` into one FMA instruction rounds once and returns a different result. A function that uses `double` is `unextracted` when its flags contain `-ffast-math`, `-Ofast`, `-ffp-model=`, `-fdenormal-fp-math=`, `-mllvm`, another flag that changes `double` results, or `-ffp-contract=` with a value other than `off`, and when the target may have FMA instructions (every target except x86-64 without `-mfma` and `-mfma4`) and the flags do not contain `-ffp-contract=off`. It is also `unextracted` when the function has a `target` attribute, or when the file or a header has `#pragma STDC FP_CONTRACT ON`, `#pragma STDC FENV_ROUND`, `#pragma clang fp`, `#pragma float_control`, `#pragma GCC optimize`, `#pragma GCC target`, or an `optimize("…")` attribute. Put the flag in `cflags` of `[embed.c]` or in `compile_commands.json`, and build your program with the same flags. With `-fshort-enums` or `-fpack-struct`, the functions that use enums, structs, or tagged unions are `unextracted`. A file that is compiled as C++ has no translated functions, and neither has a file with a sanitizer that stops defined operations, such as `-fsanitize=unsigned-integer-overflow -fno-sanitize-recover=all`.
 
 A `proved` obligation is a theorem about the translated definition. It applies to a call of the C function when the call keeps the following calling contract, which C does not check.
 
-- Each `LF_STRUCT` argument meets the `LF_FIELD` constraints of its fields, each argument of a generated type meets its proof fields, and each generated enum argument holds one of its enumerators. The translated definition takes the argument as a Lean value, which carries these facts, and a proof can use them. Check a value with the generated `<prefix>_<type>_valid` before the call. For the `order` struct in [Use C structs in Lean](#use-c-structs-in-lean), `pricing_order_valid(&o, &error)` after `pricing_init` returns `false` with `Invalid order.qty_le` when `qty` is above 1000. An enum's `_valid` returns `false` with `Invalid <prefix>_<enum> tag` for a value that is not an enumerator.
+- Each `LF_STRUCT` argument meets the `LF_FIELD` constraints of its fields, each argument of a generated type meets its proof fields, and each generated enum or `lf_status` argument holds one of its enumerators. The translated definition takes the argument as a Lean value, which carries these facts, and a proof can use them. Check a value with the generated `<prefix>_<type>_valid` before the call. For the `order` struct in [Use C structs in Lean](#use-c-structs-in-lean), `pricing_order_valid(&o, &error)` after `pricing_init` returns `false` with `Invalid order.qty_le` when `qty` is above 1000. An enum's `_valid` returns `false` with `Invalid <prefix>_<enum> tag` for a value that is not an enumerator.
 - Each `LF_ARRAY` length argument equals the number of elements that the array pointer can read. The translated definition derives the length from the array's size.
 - `out` points into no `LF_ARRAY` argument. The translated definition reads each array as an immutable Lean `Array`, so a write through `out` does not reach it. `check` reports a function as `unextracted` when C allows its `out` to overlap one of its `LF_ARRAY` parameters and neither of them is `restrict`. With `restrict`, a call that writes memory through `out` and reads it through the array is undefined behavior in C. For the other type pairs, any overlapping access is undefined behavior in C.
-- The program is compiled with the macros, target, and floating-point flags that clang read from `compile_commands.json` or `cflags`. `check` checks the target's sizes and the floating-point flags it reads, and your build must use the same flags.
+- The program is compiled with the macros, target, and flags that clang read from `compile_commands.json` or `cflags`. `check` checks the flags it reads, and your build must use the same flags. A function that reads a macro of the compiler or the build, such as `__clang__`, `__OPTIMIZE__`, or `NDEBUG`, is the one that clang preprocesses.
+- The function runs in the default floating-point environment: rounding to nearest and gradual underflow. `fesetround` and a program linked with `-ffast-math`, which sets the processor to flush subnormal numbers to zero, change `double` results of C functions and of the Lean code alike.
+- The linker and the loader keep the definitions of the file: another definition of a function from `LD_PRELOAD` or another shared library replaces it in the program.
 
 The trusted pieces outside each proof are the translator, clang's AST, [the operation model](../langs/C/lean/LeanCLib/C.lean), which gives each C operation its meaning, the Lean kernel, the C compiler, the Lean blocks, and the `refines`, `ensures`, and `requires` definitions you wrote, which must state what you intend. `check` checks each proof again with the kernel, so a proof file cannot skip it. The translated definition is elaborated with the block's module imported, so an instance that a block declares for its own types, such as `BEq` for an enum, gives the meaning of operators on those types. The repository tests the translator and the operation model on its own fixtures. The operation tests compare `LeanCLib.C` with GCC and Clang at `-O0` and `-O2` and match each modeled failure with the UBSan diagnostic. The translation tests compare translated functions with the compiled C. Inputs that make a translation fail must stop the C function under UBSan, and inputs that make it fail with a first out-of-range index at most 16 elements outside the array must stop the C function under ASan, which reads arrays allocated with their exact length. ASan does not detect a read that lands in another live allocation, and UBSan does not detect a read of an inactive tagged-union member, so the tests do not compare those reads with C. The [random test](#random-tests) below runs your implementation against the spec.
 
@@ -415,34 +439,81 @@ leanfran --lang c status
 | `axioms` | The declaration depends on another axiom. This includes tactics that add a native-computation axiom. |
 | `missing` | The proof declaration is absent. |
 | `mismatch` | The declaration's type differs from the obligation. |
-| `failed` | A proof file that declares the proof fails to build, or the kernel rejects the proof or a declaration it uses, such as one added with `debug.skipKernelTC`. |
-| `unextracted` | The function is outside the translated subset, its translation does not elaborate, its compile flags do not match the translation (below), or the translated definition uses an instance on types from the Lean toolchain or `LeanCLib` that a module outside them declares, such as a Lean block or a Lake dependency. The diagnostic gives the file, position, and reason. |
+| `failed` | The proof or a declaration it uses has an error, or the kernel rejects one of them, such as one added with `debug.skipKernelTC`. |
+| `unextracted` | The function is outside the translated subset, its translation does not elaborate, its compile flags do not match the translation (below), or the translated definition uses an instance on types from the Lean toolchain or `LeanCLib` that a module outside them declares, such as a Lean block or a Lake dependency. The diagnostic gives the file, position, and [reason](generate-guide.md#functions-that-a-tool-rejects). |
 | `stale` | `status` found a change to the function, a function it calls, a struct or enum it uses, the spec block, the proofs, `[embed.c]` or `[[require]]` in `leanfran.toml`, the compiler's generator version or Lean version, or the verdict on its compile flags since the lock was written. |
 
-`check --require proved` exits with status 1 unless every obligation is `proved`. Plain `check` exits with status 1 when a function is `unextracted` or a proof fails to build. `status` reads the lock, prints each obligation's saved state in the same form, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. When every `LF_MODEL` function of a Lean block is `unextracted`, there is no `LeanCModel.<block>` module, and `check` skips the proof files whose `LeanCModel` imports, direct or through other proof files, name only such blocks.
+`check --require proved` exits with status 1 unless every obligation is `proved`. Plain `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` reads the lock, prints each obligation's saved state in the same form, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. When every `LF_MODEL` function of a Lean block is `unextracted`, there is no `LeanCModel.<block>` module, and `check` skips the proof files whose `LeanCModel` imports, direct or through other proof files, name only such blocks.
+
+#### Replacing a proved specification
+
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+Generated calls use `libleanfran.a` and resolve the C implementation at link time. The
+unreplaced library `libleanfran_spec.a` is what the random test links. If the bridge cannot
+represent an array's length in the C length parameter, it calls the Lean body instead.
+
+A replacement needs a public block specification without `@[extern]` or `@[implemented_by]`.
+Functions with incompatible types, `static` or `inline` functions, duplicate names, functions
+returning `lf_status`, and functions without parameters are not eligible. Put the implementation's
+object files before `libleanfran.a` when linking; put a separate static library of them after it.
+Calls inlined by Lean keep the Lean body; use `@[noinline]` to keep a callable definition.
 
 ### Random tests
 
-When the sources contain `LF_MODEL`, `sync` also writes `leanfran_model_test.c` and `leanfran_model_test.h` to the output directory and a `leanfran-model-test` target to `leanfran.mk`. The test calls the spec through the block's public C function and compares it with your C function. It enumerates boundary values first and then uses seeded random inputs, and it discards inputs that `requires` rejects. The test fails when it discards more than 100 inputs per run. The test is generated by `sync`, so run `sync` or `check` after you add, change, or remove an `LF_MODEL` function. Until then the target runs the previous test, and `status` exits with status 1. Random `double` inputs include values from 1/16 to 32 with random mantissas. NaN results match each other, and other `double` results are compared bit for bit.
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
+
+When the sources contain `LF_MODEL`, `sync` also writes `leanfran_model_test.c` and `leanfran_model_test.h` to the output directory and a `leanfran-model-test` target to `leanfran.mk`. The test calls the Lean body of the spec through the block's public C function in `libleanfran_spec.a` and compares it with your C function. It enumerates boundary values first and then uses seeded random inputs, and it discards inputs that `requires` rejects. The boundary values of an integer are 0, ±1, ±2, the ends of its type, and the ends of the smaller types, and for 64 bits the integers around 2^53. Those of `double` are the zeros, the infinities, NaN, the smallest and largest numbers, ±0.5 and other ties, and the ends of the integer types. Array elements repeat. The test fails when it discards more than 100 inputs per run. The target first compares the Lean blocks ([Generated code](#generated-code)). The test is generated by `sync`, so run `sync` or `check` after you add or remove an `LF_MODEL` function or change its signature. Until then the target runs the previous test, and `status` exits with status 1. Random `double` inputs include values from 1/16 to 32 with random mantissas. NaN results match each other, and other `double` results are compared bit for bit.
 
 ```sh
 make -f leanfran/leanfran.mk leanfran-model-test
 LEANFRAN_RUNS=10000 LEANFRAN_SEED=7 make -f leanfran/leanfran.mk leanfran-model-test
 ```
 
-The `clamp` example prints `clamp.clamp: 200 inputs passed (seed 1)`. An implementation that returns `hi - 1` when `x >= hi` fails on the first boundary input.
+The `clamp` example prints `clamp.clamp: 200 inputs passed (seed 1)`. The example below has a function that is wrong for `x > 100`, and its `requires` accepts even numbers.
 
 ```text
-clamp.clamp [refines]: mismatch (seed 1, run 0)
-  input: lo=0, hi=0, x=0
-  expected: 0, got: -1
+fails.refines_wrong [refines]: mismatch (seed 1, run 4)
+  input: x=102
+  expected: 103, got: 102
 ```
 
-The target builds the test with your source files that contain the modeled functions, using `$(CC) -fno-wrapv -fsanitize=undefined,float-cast-overflow -fno-sanitize-recover=all` with `$(CFLAGS)` and `cflags` from `leanfran.toml`. UBSan stops the test at the first undefined behavior in your C code. A mismatch prints the seed, the run, the input, and both results. In both cases the test program exits with status 1 and `make` reports the failure. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) sets the number of inputs that satisfy `requires`, which the run counts, and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) sets the seed. Including `leanfran.mk` in a Makefile leaves its default goal unchanged.
+The run is the number of the input that failed first, counted from 0 over the inputs that satisfy `requires`. The input is the simplest one found with the same label: numbers closer to 0, shorter arrays, `false`, earlier enum constructors, and tagged unions with such fields. Shrinking ends after 1,000 calls of the function, or after three calls that time out. A test checks the refinement first and then the postconditions as `LF_MODEL` lists them. For a postcondition, the first line says `<name in the block> does not hold`, and the last line is `result: <value>`.
+
+The functions and the specs run in a child process. A function that gives no result has the value `failed: <reason>`, and the test continues with the next function.
+
+| Reason | Failure |
+| --- | --- |
+| `<file>:<line>:<column>: runtime error: <message>` | Undefined behavior that UBSan reports. |
+| `AddressSanitizer: <kind>` | A read or write outside an array, a stack overflow, or an invalid pointer. |
+| `SIGABRT` or another signal | A signal, such as that of `abort()`. The first line that the function wrote to standard error follows. |
+| `exit status <n>` | The function called `exit`. |
+| `no result after 10 seconds` | A call that does not end. |
+
+A specification that fails, panics, or uses `sorry` is shown as `the spec failed` with `error: <message>`.
+
+The target builds the test with your source files that contain the modeled functions, using `$(CC) -fno-wrapv -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all` with `$(CFLAGS)` and `cflags` from `leanfran.toml`, and `$(LDLIBS)` after them for other files and libraries that they need. An array argument is a copy of exactly its length on the heap. A failure makes the test program exit with status 1 and `make` reports it. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) sets the number of inputs that satisfy `requires`, which the run counts, and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) sets the seed. Including `leanfran.mk` in a Makefile leaves its default goal unchanged.
 
 Generated enums and tagged unions can be arguments and results. Every enum constructor is a boundary value. A tagged-union argument takes each constructor without proof fields, with boundary and random values for its fields. A function whose tagged-union argument has only constructors with proof fields is skipped. Results are compared by value: an enum by its constructor, and a tagged union by its tag and then by each field of the active constructor. A mismatch prints these values by their C names, such as `kinds_shape_rect{w=0, h=0, level=kinds_level_low}`. Payload fields can be the integer, `bool`, `double`, and generated enum types.
 
-The test does not cover `static` functions, `lf_status` results, `out` pointers, structs, generated enums or tagged unions as array elements, tagged unions with other field types, or specs whose public C function has a different signature. It prints a `skipped:` line with the reason for each. The source files the test links must not define `main`. Nix's C compiler wrapper adds `-fwrapv` through its hardening flags. The target's `-fno-wrapv` turns it off so UBSan reports signed overflow.
+The test also covers functions that the translator does not accept, such as recursive ones and those that call `abort()`. It does not cover `static` functions, `lf_status` results, `out` pointers, structs, generated enums or tagged unions as array elements, tagged unions with other field types, or specs without a public C function or with `IO`. It prints a `skipped:` line with the reason for each. A spec whose public C function has other types than the C function fails the test of that function: `the spec failed` with `error: argument 1 has type int32_t, the spec expects lf_str`, or `mismatch` with the two result types ([Functions of other types than their specs](generate-guide.md#functions-of-other-types-than-their-specs)). The source files the test links must not define `main`. Nix's C compiler wrapper adds `-fwrapv` through its hardening flags. The target's `-fno-wrapv` turns it off so UBSan reports signed overflow.
 
 ## Limits
 

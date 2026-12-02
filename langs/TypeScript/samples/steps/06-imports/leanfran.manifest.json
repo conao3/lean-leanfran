@@ -6,12 +6,11 @@
       "compiler": "11/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "7d1a678fd2dd13e5c9e1d0b4d79cd1a28fdd2b06d5087fa213f7c06a0167399b",
       "blocks": [
         {
           "name": "src/code.ts:m",
           "source": "src/code.ts",
-          "hash": "7f6776a1e21d8980ad2c0130505b8fab56c86fc42b8c196b9b4f50ef539e972d",
+          "hash": "4d33245c2267a32159e1bfe986f057ab423e1c64a7e7d4461bee9db915ef55b8",
           "files": ["src/_lean/code.ts", "src/_lean/code__m.ts"]
         }
       ],

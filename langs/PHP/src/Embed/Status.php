@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Conao3\Leanfran\Embed;
 
-use Conao3\Leanfran\Lean;
-
 /** Checks generated output without invoking the Lean toolchain. */
 final class Status
 {
@@ -51,45 +49,17 @@ final class Status
         return $stray;
     }
 
-    /**
-     * Reports stale blocks, removed blocks and missing generated files recorded in leanfran.manifest.json.
-     * `leanfran --lang php status` also compares the settings of leanfran.toml.
-     *
-     * @return list<string>
-     */
-    public static function changes(Project $project): array
+    /** Tests whether the generated files of a block came from its current content. */
+    public static function fresh(Project $project, Block $block): bool
     {
         $manifest = Manifest::read($project->root);
-        $fresh =
+        $entry = $manifest?->blocks[$block->name] ?? null;
+        return (
             $manifest !== null
-            && $manifest->compiler === Lean::GENERATOR_VERSION . '/' . Lean::LEAN_VERSION
-            && $manifest->support === '';
-        $changes = [];
-        $names = [];
-        foreach ($project->blocks as $block) {
-            $names[$block->name] = true;
-            $entry = $manifest?->blocks[$block->name] ?? null;
-            if ($entry === null || !$fresh || $entry['hash'] !== $project->digest($block)) {
-                $changes[] = "$block->name: stale";
-            }
-            foreach ($entry['files'] ?? [] as $file) {
-                if (!is_file("$project->root/$file")) {
-                    $changes[] = "$block->name: missing $file";
-                }
-            }
-        }
-        foreach ($manifest->files ?? [] as $file) {
-            if (!is_file("$project->root/$file")) {
-                $changes[] = "php: missing $file";
-            }
-        }
-        foreach (array_keys($manifest->blocks ?? []) as $name) {
-            if (!isset($names[$name])) {
-                $changes[] = "$name: removed";
-            }
-        }
-        sort($changes, SORT_STRING);
-        return $changes;
+            && $entry !== null
+            && $entry['hash'] === $project->digest($block)
+            && array_all($entry['files'], static fn(string $file): bool => is_file("$project->root/$file"))
+        );
     }
 
     /** @return iterable<string> */

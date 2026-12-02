@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "m", module: "src/code.ts", fnv: "479a986fb5b07874", url: import.meta.url })
+L.registerBlock({ name: "m", module: "src/code.ts", fnv: "991808fc7bf9e8e9", url: import.meta.url })
 
 function l_LeanTsEmbed_code_m_Suit_isRed(x_1: number): number {
   switch (x_1) {

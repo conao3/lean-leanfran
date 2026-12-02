@@ -18,6 +18,6 @@ only on sorted slices, so code calls `lower_bound` directly where the slice is s
 The tests draw sorted slices from `strategy = crate::search::sorted_input`.
 
 ```
-make test      # the tests, from the committed caches (no Lean)
-make verify    # cargo leanfran extract and check again (Charon, Aeneas, Mathlib)
+make test      # the tests, from the committed code (no Lean)
+make verify    # leanfran --lang rust check again (Charon, Aeneas, Mathlib)
 ```

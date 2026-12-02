@@ -76,6 +76,29 @@ def CType.ofName : Name → Option CType
   | `FloatArray => some .floats
   | _ => none
 
+/-- The Lean type of a primitive C type. -/
+def CType.leanName : CType → String
+  | .bool => "Bool"
+  | .uint8 => "UInt8"
+  | .uint16 => "UInt16"
+  | .uint32 => "UInt32"
+  | .uint64 => "UInt64"
+  | .int8 => "Int8"
+  | .int16 => "Int16"
+  | .int32 => "Int32"
+  | .int64 => "Int64"
+  | .usize => "USize"
+  | .float => "Float"
+  | .float32 => "Float32"
+  | .char => "Char"
+  | .string => "String"
+  | .unit => "Unit"
+  | .nat => "Nat"
+  | .int => "Int"
+  | .bytes => "ByteArray"
+  | .floats => "FloatArray"
+  | .named name => name
+
 def CType.cName : CType → String
   | .bool => "bool"
   | .uint8 => "uint8_t"
@@ -221,6 +244,16 @@ private def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × I
       | _ => false
   let (op, target, lit) := if isNumericView a || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
   let some c ← literalInt? lit | return none
+  let c := match (← inferType lit).constName? with
+    | some ``UInt8 => c.emod (2 ^ 8)
+    | some ``UInt16 => c.emod (2 ^ 16)
+    | some ``UInt32 => c.emod (2 ^ 32)
+    | some ``UInt64 => c.emod (2 ^ 64)
+    | some ``Int8 => c.bmod (2 ^ 8)
+    | some ``Int16 => c.bmod (2 ^ 16)
+    | some ``Int32 => c.bmod (2 ^ 32)
+    | some ``Int64 => c.bmod (2 ^ 64)
+    | _ => c
   if let some k := lenKind target then
     return some <| match op with
       | "lt" => (s!"max{k}", c - 1)

@@ -1,5 +1,5 @@
-[:map {:closed true} [:owner :string] [:balance [:and integer? [:>= 0]]] [:frozen :boolean]]
-[:=> [:cat [:map {:closed true} [:owner :string] [:balance [:and integer? [:>= 0]]] [:frozen :boolean]] [:and integer? [:>= 0]]] [:map {:closed true} [:owner :string] [:balance [:and integer? [:>= 0]]] [:frozen :boolean]]]
+[:map {:closed true} [:owner [:and :string [:re #"\A\P{Cs}*\z"]]] [:balance [:and integer? [:>= 0]]] [:frozen :boolean]]
+[:=> [:cat [:map {:closed true} [:owner [:and :string [:re #"\A\P{Cs}*\z"]]] [:balance [:and integer? [:>= 0]]] [:frozen :boolean]] [:and integer? [:>= 0]]] [:map {:closed true} [:owner [:and :string [:re #"\A\P{Cs}*\z"]]] [:balance [:and integer? [:>= 0]]] [:frozen :boolean]]]
 {:owner "", :balance 3, :frozen false}
 {:owner "ann", :balance 15, :frozen false}
 :malli.core/invalid-input

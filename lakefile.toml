@@ -11,6 +11,7 @@ srcDir = "tests/lean"
 [[lean_lib]]
 name = "LeanRust"
 srcDir = "langs/Rust"
+needs = ["rustInstances", "rustAeneasModel"]
 
 [[lean_lib]]
 name = "LeanPython"
@@ -25,6 +26,7 @@ needs = ["tsLib"]
 [[lean_lib]]
 name = "LeanClj"
 srcDir = "langs/Clojure"
+needs = ["cljLib"]
 
 [[lean_lib]]
 name = "LeanPhp"
@@ -51,6 +53,16 @@ name = "jsonSupport"
 path = "langs/C/lean/LeanfranC"
 text = true
 
+[[input_file]]
+name = "rustInstances"
+path = "langs/Rust/LeanRust/Instances.lean"
+text = true
+
+[[input_file]]
+name = "rustAeneasModel"
+path = "langs/Rust/LeanRust/AeneasModel.lean"
+text = true
+
 [[input_dir]]
 name = "pythonLib"
 path = "langs/Python/src/leanfran/lean/LeanPythonLib"
@@ -69,6 +81,11 @@ text = true
 [[input_dir]]
 name = "tsLib"
 path = "langs/TypeScript/src/lean/LeanTsLib"
+text = true
+
+[[input_dir]]
+name = "cljLib"
+path = "langs/Clojure/resources/leanfran/lean"
 text = true
 
 [[input_dir]]

@@ -1,0 +1,11 @@
+types.plain: 200 inputs passed (seed 1)
+types.again: 200 inputs passed (seed 1)
+types.count: 200 inputs passed (seed 1)
+types.counted: 200 inputs passed (seed 1)
+types.twice: 200 inputs passed (seed 1)
+types.negate: 200 inputs passed (seed 1)
+types.same: skipped: unsupported result type «Point»
+types.next: 200 inputs passed (seed 1)
+types.first_or: 200 inputs passed (seed 1)
+types.length_of: 200 inputs passed (seed 1)
+types.pointer: skipped: src/types.c:123:5: error: unextracted pointer: unsupported result type 'ids'

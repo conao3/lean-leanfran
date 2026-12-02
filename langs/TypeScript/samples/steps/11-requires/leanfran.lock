@@ -5,15 +5,23 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
-        "proofs": "d3a47994b6976c0ce822a8a6c1539ce45bbeabd2387717269f9c1a939cb85151"
+        "proofs": "2040c43b48976e6202ef24babe07c3608cc6a7c782e9ff51c65497fe06698e28"
       },
+      "blocks": [
+        {
+          "name": "src/mid.ts:spec",
+          "source": "src/mid.ts",
+          "hash": "12a23190c8015f15bdcef04a0a9f638442bc95ff279769039e204fbc1145a1e5"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/mid.ts:midpoint",
           "source": "src/mid.ts",
-          "hash": "03af48a9c0605a9ce1c7c47b36b702673bd92d13c7af9d6126b5667e82387ee7",
+          "hash": "d7cc19e39da52cc2d8346ecf468037dd263a6dafa49971a4f628519f1773e42a",
           "model": "LeanTsModel.mid.midpoint",
           "dependencies": [],
           "obligations": [

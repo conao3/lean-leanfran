@@ -5,15 +5,23 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
-        "proofs": "11c5e7d644fef9374cb172c5de981b3917745a54cdc46752ea64e1c1d2ac049d"
+        "proofs": "87d2f8372db60aeddf34045024ae73d3195055ccf5c847cd234d78e4fd522148"
       },
+      "blocks": [
+        {
+          "name": "src/sums.ts:spec",
+          "source": "src/sums.ts",
+          "hash": "1b3942c21045371b536dbcf07db4b6a5a72fac87c039a4c1a48b0964158de24b"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/sums.ts:sumAbs",
           "source": "src/sums.ts",
-          "hash": "fec4eeada254a62d1e643f8b60a4a194338ff8f80784b4bfb292bc017f859b53",
+          "hash": "9024beaef5830fd93649b3a776dc1fc82f5c9ab008033ac6ec9966ab8dd01863",
           "model": "LeanTsModel.sums.sumAbs",
           "dependencies": [],
           "obligations": [
@@ -22,7 +30,7 @@
               "status": "proved",
               "axioms": ["Quot.sound", "propext"],
               "file": "lean/Proofs/Sums.lean",
-              "line": 36
+              "line": 35
             }
           ],
           "data": {}
@@ -30,7 +38,7 @@
         {
           "id": "src/sums.ts:sumOdd",
           "source": "src/sums.ts",
-          "hash": "043a8e70e360d8e96e3bc8cad101d8886c0c943e52f4eadcef1674eeea981fe2",
+          "hash": "d81eb761dfaf25965c5b4bc01b1661769cc7577ca73958462e00c34672e1aff5",
           "model": "LeanTsModel.sums.sumOdd",
           "dependencies": [],
           "obligations": [
@@ -49,16 +57,15 @@
               "line": 21
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«sums».«spec»",
-              "name": "sumOdd",
-              "namespace": "LeanTsCsimp.«sums»",
-              "path": "LeanTsCsimp/sums.lean",
-              "spec": "LeanTsEmbed.sums.spec.square"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.sums.spec.square",
+              "module": "LeanTsEmbed.sums.spec",
+              "extern": "ts:src/sums.ts#sumOdd(_)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }

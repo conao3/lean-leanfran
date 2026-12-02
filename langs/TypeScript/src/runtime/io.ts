@@ -85,6 +85,23 @@ export function getPlatform(): Platform {
 // mirror the C globals.
 let panicMessages = true
 let exitOnPanic = false
+let raisePanics = false
+
+export function withLeanPanics<T>(run: () => T): T {
+  const saved = raisePanics
+  raisePanics = true
+  try {
+    return run()
+  } finally {
+    raisePanics = saved
+  }
+}
+
+function leanPanic(message: string): Error {
+  const error = new Error(message.replace(/^PANIC at .*?:\d+:\d+: /su, ""))
+  error.name = "panic"
+  return error
+}
 
 export function lean_set_panic_messages(b: number): void {
   panicMessages = b !== 0
@@ -95,6 +112,7 @@ export function lean_set_exit_on_panic(b: number): void {
 }
 
 export function lean_panic_fn<T>(defaultVal: T, msg: Obj): T {
+  if (raisePanics) throw leanPanic(asString(msg))
   if (panicMessages) platform.writeStderr(asString(msg) + "\n")
   if (exitOnPanic) platform.exit(1)
   return defaultVal
@@ -107,12 +125,17 @@ export function lean_panic_fn_borrowed<T>(defaultVal: T, msg: Obj): T {
 // FnBody.unreachable -> lean_internal_panic_unreachable: FATAL. Dead match arms
 // are never meant to run; print and terminate (never fall through).
 export function lean_internal_panic(msg: string): never {
+  if (raisePanics) throw leanPanic(msg)
   platform.writeStderr("INTERNAL PANIC: " + msg + "\n")
   return platform.exit(1)
 }
 
 export function lean_internal_panic_unreachable(): never {
   return lean_internal_panic("unreachable code has been reached")
+}
+
+export function lean_sorry(_synthetic: number): never {
+  return lean_internal_panic("executed 'sorry'")
 }
 
 // ---- io_result ----

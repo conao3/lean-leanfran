@@ -83,6 +83,9 @@ require = "proved"
 name = "mathlib"
 scope = "leanprover-community"
 
+[lake]
+packages-dir = "../lake-packages"
+
 [embed.python]
 paths = ["src/myapp"]
 
@@ -108,28 +111,117 @@ output-dir = "leanfran"
 
 | Key | Default | Meaning |
 |---|---|---|
-| `[check] require` | none | `"proved"` makes `check`, `status` and the Rust build script work as with `--require proved`, and [`deflean`](clojure-guide.md#configuration) of Clojure reject a block with an unproved theorem |
-| `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for the workspaces of Python, TypeScript, Clojure, PHP, Go and C. `name` is required, and a relative `path` starts at the project root. Rust uses `lean/lakefile.toml` |
+| `[check] require` | none | `"proved"` makes `check` and `status` work as with `--require proved` |
+| `[[require]]` | none | A Lake dependency with the keys of Lake's `[[require]]`, for each language's workspace. `name` is required, and a relative `path` starts at the project root |
+| `[lake] packages-dir` | none | The directory of the [Lake packages](#lake-packages) of the workspaces |
 | `paths` of [`[embed.python]`](python-guide.md#configuration) | The package `src/<name>` or `<name>` of the project name in `pyproject.toml` | The packages |
 | `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
 | `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
+| `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
-| `sources` of [`[embed.c]`](c-guide.md#configuration) | required | The patterns of the C files to scan |
+| `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
-| [`[embed.rust]`](rust-guide.md#configuration) | | Has no keys. `leanfran check` and `leanfran status` run `cargo leanfran` for it |
+| `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
 
-Every key is optional except `sources` of C, which needs the file and the table. An unknown key, a value of another type and a missing key are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`. `deflean` stops the expansion with the same message.
+Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
+
+### Lake packages
+
+`sync` runs `lake update` in the workspace when the `[[require]]` tables or `packages-dir` change. When a package is, or depends on, Mathlib, it then runs `lake exe cache get`, which downloads the build cache of Mathlib; this needs `curl`, a C compiler and the `leantar` of the toolchain that elan installs, and a failure exits with 255. With `MATHLIB_NO_CACHE_ON_UPDATE=1`, `sync` does not run it.
+
+The content of a package with a `path` is a part of the state of every block and function: after a change of one of its `.lean` files or of its `lakefile.toml`, `status` prints `stale`. This leaves out directories whose name starts with a dot and directories with a lakefile of their own, such as a package that the package requires with a `path`.
+
+The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each language. `packages-dir` of `[lake]` puts them in one directory, relative to the project root, that languages and projects share. Projects that share a directory must select the same revisions of the packages. `packages-dir` is not a part of the state of the blocks.
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254, except that `deflean` of Clojure uses the working directory. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; `.leanfran/rust/` and `lean/` of a Rust crate are in the crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 
 ### Several languages in one project
 
-`leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for each `[embed.<language>]` table in the order of the file. They run the next language after a failure and exit with the largest code. Without a `leanfran.toml` or an `[embed.<language>]` table they exit with 252. For `[embed.rust]`, `sync` does nothing. Every language has its own section in `leanfran.manifest.json` and `leanfran.lock`, and a command for one language keeps the bytes of the others.
+`leanfran sync`, `leanfran check` and `leanfran status` without `--lang` run the command for each `[embed.<language>]` table in the order of the file. They run the next language after a failure and exit with the largest code. Without a `leanfran.toml` or an `[embed.<language>]` table they exit with 252. Every language has its own section in `leanfran.manifest.json` and `leanfran.lock`, and a command for one language keeps the bytes of the others.
+
+### Theorems of the blocks
+
+A proof with `sorry` in a Lean block gives a warning of `sync`, and the code is generated. `check` judges the theorems of every block and the proofs inside its definitions, and prints a row for each declaration that is not proved, before the rows of the functions:
+
+```text
+app.facts:facts [assumed]: axioms
+app.facts:facts [unfinished]: sorry
+```
+
+| Status | Meaning |
+|---|---|
+| `sorry` | The declaration has a `sorry`, or is a theorem that rests on one |
+| `axioms` | It rests on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one) |
+| `failed` | The kernel rejects the theorem or a declaration that it uses |
+| `stale` | `status` only, as `<block> [theorems]: stale`: the block, a block that it uses, or a setting changed after the last `check` |
+
+A definition is listed when its own value has a `sorry` or an axiom, or a proof that rests on one; a definition that calls it is not. An `example` is not a declaration, so it only gives the warning.
+
+`check` writes the judged blocks and the rows to `blocks` and `theorems` of the language in `leanfran.lock`, and `status` prints them without running Lean. A `failed` or a `stale` row exits with 1, and with `--require proved` or `[check] require = "proved"` every row does. `status --require proved` also prints `stale` for the blocks of a project without a lock; without it, such a project has no rows.
+
+`leanfran --lang <language> theorems check --modules <Name> ...` judges Lean modules of the search path.
+
+### Functions that a tool rejects
+
+`check` judges each function apart from the others. A function is `unextracted` when the translation does not support its code, when its marks are wrong, when Lean rejects its translation (a wrong type, a recursion without a proof that it ends, a limit such as `maxHeartbeats`), or when a tool that the translation runs stops at it. A function that calls an `unextracted` function is `unextracted` too. The other functions keep their results, and `check` exits with 1. Each `unextracted` function has a line with its reason on standard error:
+
+```text
+src/calc.ts:24:10: error: unextracted src/calc.ts:power: the operator ** is outside the subset
+src/calc.ts:28:8: error: unextracted src/calc.ts:cube: calls src/calc.ts:power, which is unextracted
+src/calc.ts:33:8: error: unextracted src/calc.ts:label: Lean rejects the translation: Type mismatch
+```
+
+A function is also `unextracted` when a Lean block, or another module of the project that its translation imports, changes how Lean reads the translation:
+
+- an instance on standard types, such as `instance : HMul UInt32 UInt32 UInt32`, that the translation uses;
+- a macro or an elaborator for syntax of Lean, such as ``macro_rules | `($a - $b) => …``;
+- a syntax or a notation that starts with a token of a syntax of Lean (`notation:65 a " + " b => …`), with an identifier or a term, or with a token such as `[[` that starts with a bracket. A notation of your own starts with a token of its own, such as `⊞`;
+- an instance that replaces a coercion of Lean, such as `Coe Nat Int` or `Coe Bool Prop`.
+
+Macros for tactics change proofs only, so they count for none of this.
+
+In a proof file with errors, the proofs without errors count, and a proof with an error, or one that uses such a declaration, is `failed`. When Lean cannot read the imports of a file, or the file starts with `module`, all its proofs are `failed`.
+
+When the source itself does not parse, compile or load, `check` judges no function: it prints `<file>:<line>:<column>: error: <message>`, exits with 254 and leaves `leanfran.lock` as it is.
+
+### Functions of other types than their specs
+
+A function and its spec have the same types when the Lean types of the model are those of the spec, up to `abbrev`. Functions of other types build, and `check`, `status` and the random test report them:
+
+| Types | `check` and `status` | Random test |
+| --- | --- | --- |
+| Lean converts them with a coercion (a fixed-width integer for a spec of `Int`, `Option α` for `Option (Option α)`) | The state of the proof. A `proved` function does not replace its spec | Fails when the language cannot pass the argument to the spec, or when the result is not a value of the spec's type. In Python, TypeScript, PHP and Clojure, numbers that are equal are the same value |
+| Lean does not convert them (a number for a spec of `String`, another number of arguments) | `unextracted`, exit code 1 | Fails |
+
+The test of an argument that the spec does not take prints `<function> [<label>]: the spec failed` with the error, and that of a result of another type `<function> [refines]: mismatch`. The tests of other functions run:
+
+```text
+app::wrong::text [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type u32, the spec expects String
+app::wrong::words [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: "0", got: 0
+```
+
+A generated Clojure function does not check its arguments, so a spec that computes a value for an argument of another type returns it.
+
+### Status as JSON
+
+`status --output json` prints the rows as one JSON object on standard output, with the exit code of `--output text`, which is the default:
+
+```json
+{"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}],"theorems":[{"block":"app:arith","name":"unfinished","status":"sorry"}]}
+```
+
+A row of `blocks` has the status `stale` (with `"changed":true` when the content of the block differs, and without it when only a setting or a version does), `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`; a language whose command fails has none.
+
+### The proofs
 
 The proofs of all languages are in `lean/Proofs/`. The `check` of a language does not build these files:
 

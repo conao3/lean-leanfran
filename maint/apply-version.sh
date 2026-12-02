@@ -55,6 +55,7 @@ check_version langs/Python/pyproject.toml 's/^version = "([^"]*)"$/\1/p'
 check_version langs/Python/uv.lock '/^name = "leanfran"$/,/^\[\[package\]\]/s/^version = "([^"]*)"$/\1/p'
 check_version langs/TypeScript/package.json 's/^  "version": "([^"]*)",$/\1/p'
 check_version langs/Clojure/deps.edn 's/^[[:space:]]*:version "([^"]*)"$/\1/p'
+check_version langs/Clojure/src/leanfran/cli.clj '/^\(def version$/,/^$/s/^  "([0-9.]+)"\)$/\1/p'
 check_version langs/Clojure/README.md 's/.*\{:mvn\/version "([^"]*)"\}.*/\1/p'
 check_version langs/PHP/src/Lean.php "s/^    public const VERSION = '([^']*)';$/\1/p"
 check_version langs/Go/leanfran.go 's/^const Version = "([^"]*)"$/\1/p'

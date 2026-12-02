@@ -88,7 +88,6 @@ inductive Kind where
 structure Key where
   name : String
   kind : Kind
-  required : Bool := false
 
 structure Language where
   name : String
@@ -96,17 +95,18 @@ structure Language where
   modules : Array String := #[]
 
 def languages : Array Language := #[
-  {name := "rust", modules := #["LeanRustGen"]},
+  {name := "rust", keys := #[{name := "paths", kind := .paths}], modules := #["LeanRustGen", "LeanRustCsimp"]},
   {name := "python", keys := #[{name := "paths", kind := .paths}], modules := hosted "Python"},
   {name := "typescript", keys := #[{name := "paths", kind := .paths}, {name := "tag-key", kind := .string},
-    {name := "option", kind := .string}], modules := hosted "Ts" |>.push "LeanTsCsimp"},
+    {name := "option", kind := .string}], modules := hosted "Ts"},
+  {name := "clojure", keys := #[{name := "paths", kind := .paths}], modules := #["LeanCljEmbed", "LeanCljCsimp", "LeanCljModel", "Clj"]},
   {name := "php", keys := #[{name := "paths", kind := .paths}], modules := hosted "Php"},
   {name := "go", keys := #[{name := "paths", kind := .paths}], modules := hosted "Go"},
-  {name := "c", keys := #[{name := "sources", kind := .patterns, required := true}, {name := "lean-files", kind := .patterns},
+  {name := "c", keys := #[{name := "sources", kind := .patterns}, {name := "lean-files", kind := .patterns},
     {name := "cflags", kind := .strings}, {name := "output-dir", kind := .outputDir}]
-   modules := #["LeanfranBlocks", "LeanfranExport", "LeanfranModels", "LeanfranProject", "LeanfranC", "LeanCLib", "LeanCModel"]}]
+   modules := #["LeanfranBlocks", "LeanCCsimp", "LeanfranExport", "LeanfranModels", "LeanfranProject", "LeanfranC", "LeanCLib", "LeanCModel"]}]
 where
-  hosted (language : String) := #["Embed", "Models", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
+  hosted (language : String) := #["Embed", "Models", "Csimp", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
 
 structure Embed where
   lang : String
@@ -117,6 +117,7 @@ structure Config where
   source : Source := default
   proved : Bool := false
   require : Array Json := #[]
+  packagesDir? : Option String := none
   embed : Array Embed := #[]
   generate : Array (Syntax × Toml.Table) := #[]
   deriving Inhabited
@@ -159,12 +160,10 @@ private def embedTable (languages : Array Language) (table : Toml.Table) : Read 
     let some language := languages.find? (·.name == lang)
       | failKey lang value.ref
           s!"'{lang}' is not a language of [embed]; expected {", ".intercalate (languages.map (·.name)).toList}"
-    let .table ref table := value | failAt value.ref s!"'{lang}' must be a table ([embed.{lang}])"
+    let .table _ table := value | failAt value.ref s!"'{lang}' must be a table ([embed.{lang}])"
     known table (language.keys.map (·.name)).toList
     for key in language.keys do
-      match table.find? (.mkSimple key.name) with
-      | some value => checkKey key value
-      | none => if key.required then failAt ref s!"'{key.name}' is required"
+      if let some value := table.find? (.mkSimple key.name) then checkKey key value
     return {lang, config := json value}
 
 private def requireTables (table : Toml.Table) : Read (Array Json) := do
@@ -181,6 +180,14 @@ private def check (table : Toml.Table) : Read Bool := do
   | some (.string _ "proved") => return true
   | some value => failAt value.ref "'require' must be \"proved\""
 
+private def lake (table : Toml.Table) : Read (Option String) := do
+  let some (_, lake) ← table? table `lake | return none
+  known lake ["packages-dir"]
+  let some value := lake.find? `«packages-dir» | return none
+  let .string ref dir := value | failAt value.ref "'packages-dir' must be a string"
+  if dir.isEmpty then failAt ref "'packages-dir' is empty"
+  return some dir
+
 private def moved (table : Toml.Table) : Read Unit := do
   for (old, new) in [("sources", "sources"), ("lean-files", "lean-files"), ("cflags", "cflags"), ("out-dir", "output-dir")] do
     if let some value := table.find? (.mkSimple old) then
@@ -188,10 +195,10 @@ private def moved (table : Toml.Table) : Read Unit := do
 
 def read (languages : Array Language) (table : Toml.Table) : Read Config := do
   moved table
-  known table ["check", "require", "embed", "generate"]
+  known table ["check", "require", "lake", "embed", "generate"]
   return {
     source := ← ReaderT.read, proved := ← check table, require := ← requireTables table
-    embed := ← embedTable languages table, generate := ← tables table `generate}
+    packagesDir? := ← lake table, embed := ← embedTable languages table, generate := ← tables table `generate}
 
 def messages (source : Source) (log : MessageLog) : IO String := do
   let mut lines := #[]

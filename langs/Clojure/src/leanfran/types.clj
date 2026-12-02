@@ -177,20 +177,60 @@
 
 
 (def ^:private big-nat
-  (gen/fmap #(+ (bigint Long/MAX_VALUE) 1 %) gen/nat))
+  (gen/one-of [(gen/fmap #(+ (bigint Long/MAX_VALUE) 1 %) gen/nat)
+               (gen/elements [2147483647 2147483648 4294967295 4294967296 9007199254740991 9007199254740992 9007199254740993
+                              9223372036854775806 9223372036854775807 9223372036854775808N 18446744073709551616N])]))
 
 
 (def ^:private big-neg
-  (gen/fmap #(- (bigint Long/MIN_VALUE) 1 %) gen/nat))
+  (gen/one-of [(gen/fmap #(- (bigint Long/MIN_VALUE) 1 %) gen/nat)
+               (gen/elements [-2147483648 -2147483649 -4294967296 -9007199254740993 -9223372036854775807 -9223372036854775808
+                              -9223372036854775809N])]))
+
+
+(def ^:private gen-float
+  (gen/frequency [[4 (gen/double* {:NaN? false :infinite? false})]
+                  [1 (gen/elements [0.0 -0.0 1.0 -1.0 0.5 ##NaN ##Inf ##-Inf Double/MIN_VALUE Double/MAX_VALUE
+                                    9007199254740991.0 9007199254740992.0 -9007199254740992.0 9007199254740994.0])]]))
+
+
+(defn- gen-uint
+  [greatest]
+  (gen/frequency [[4 (gen/fmap bigint (gen/large-integer* {:min 0 :max (min Long/MAX_VALUE greatest)}))]
+                  [1 (gen/elements (map bigint [0 1 (quot greatest 2) (inc' (quot greatest 2)) (dec' greatest) greatest]))]]))
+
+
+(defn- gen-items
+  "Vectors of the values of `g`, some of which hold few values several times."
+  [g]
+  (gen/frequency [[3 (gen/vector g)]
+                  [1 (gen/bind (gen/vector g 1 3) #(gen/vector (gen/elements %)))]]))
 
 
 (def ^:dynamic *big-ints*
-  "Whether `gen` mixes in integers beyond `Long`."
+  "Whether `gen` mixes in integers on the bounds of `Long`, and beyond."
   true)
 
 
 (def ^:private uint-max
   '{UInt8 255 UInt16 65535 UInt32 4294967295 UInt64 18446744073709551615 USize 18446744073709551615})
+
+
+(def ^:private gen-char
+  "Characters that are one `char`: ASCII, and others of which a program may
+  treat each in its own way."
+  (gen/frequency [[9 gen/char-ascii]
+                  [1 (gen/elements [\u0000 \newline \formfeed \u00DF \u00E9 \u0130 \u0301 \u3042 \u3000 \uFF61])]
+                  [1 (gen/fmap char (gen/one-of [(gen/choose 0x80 0xD7FF) (gen/choose 0xE000 0xFFFF)]))]]))
+
+
+(def ^:private gen-string
+  "Strings of `gen-char` and of characters above U+FFFF, which are two `char`s."
+  (gen/fmap #(apply str %)
+            (gen/vector (gen/frequency [[9 gen-char]
+                                        [1 (gen/fmap #(String. (Character/toChars (int %)))
+                                                     (gen/one-of [(gen/elements [0x1F600 0x10400])
+                                                                  (gen/choose 0x10000 0x10FFFF)]))]]))))
 
 
 (defn- fin-bound
@@ -206,7 +246,7 @@
 
 (defn gen
   "test.check generator of the Clojure values of the Lean type `t`. Integers
-  include values beyond `Long` while `*big-ints*` is true."
+  include values on the bounds of `Long` and beyond while `*big-ints*` is true."
   [t]
   (cond
     (symbol? t)
@@ -214,11 +254,11 @@
       Nat (if *big-ints* (gen/frequency [[9 gen/nat] [1 big-nat]]) gen/nat)
       Int (if *big-ints* (gen/frequency [[9 gen/small-integer] [1 big-nat] [1 big-neg]]) gen/small-integer)
       Bool gen/boolean
-      String gen/string-ascii
-      Char gen/char-ascii
-      Float (gen/double* {:NaN? false :infinite? false})
+      String gen-string
+      Char gen-char
+      Float gen-float
       Unit (gen/return nil)
-      (UInt8 UInt16 UInt32 UInt64 USize) (gen/fmap bigint (gen/large-integer* {:min 0 :max (min Long/MAX_VALUE (uint-max t))}))
+      (UInt8 UInt16 UInt32 UInt64 USize) (gen-uint (uint-max t))
       (let [{:keys [kind fields ctors]} (lookup t)]
         (case kind
           :struct (apply gen/hash-map (mapcat (fn [[f ft]] [(field-key f) (gen ft)]) fields))
@@ -231,18 +271,114 @@
     (let [[head a b] t
           head (head-of head)]
       (case head
-        List (gen/fmap #(apply list %) (gen/vector (gen a)))
-        Array (gen/vector (gen a))
+        List (gen/fmap #(apply list %) (gen-items (gen a)))
+        Array (gen-items (gen a))
         Option (if (and (seq? a) (= 'Option (first a)))
                  (unsupported t)
                  (gen/one-of [(gen/return nil) (gen a)]))
         Prod (gen/tuple (gen a) (gen b))
         Map (gen/map (gen a) (gen b))
         Set (gen/set (gen a))
-        Fin (if-let [n (fin-bound t)] (gen/choose 0 (dec n)) (unsupported t))
+        Fin (if-let [n (fin-bound t)] (gen/one-of [(gen/choose 0 (dec n)) (gen/elements [0 (dec n)])]) (unsupported t))
         (unsupported t)))
 
     :else (unsupported t)))
+
+
+(defn- smaller-int
+  "The integers nearer to 0 than `x`, the nearest to 0 first, then the first
+  ones below it."
+  [x]
+  (when-not (zero? x)
+    (let [toward (if (neg? x) + -)
+          magnitude (if (neg? x) (- (bigint x)) (bigint x))
+          sign (if (neg? x) - identity)
+          normal (if (instance? Long x) long identity)]
+      (distinct
+        (map normal
+             (concat (map #(toward (bigint x) (sign (sign %)))
+                          (take-while pos? (iterate #(quot % 2) magnitude)))
+                     (map #(toward (bigint x) %) (filter #(< % magnitude) (range 2 17)))))))))
+
+
+(defn- shorter
+  "The vectors that `xs` without some of its items leaves, the shortest first."
+  [xs]
+  (let [n (count xs)]
+    (for [size (take-while pos? (iterate #(quot % 2) n))
+          i (range 0 n size)]
+      (into (subvec xs 0 i) (subvec xs (min n (+ i size)))))))
+
+
+(declare smaller)
+
+
+(defn- smaller-at
+  "The versions of the vector `xs` with one item replaced by a smaller one, given
+  the type of each item."
+  [ts xs]
+  (for [[i t] (map-indexed vector ts) x (smaller t (xs i))]
+    (assoc xs i x)))
+
+
+(defn- smaller-items
+  [t xs]
+  (concat (shorter xs) (smaller-at (repeat (count xs) t) xs)))
+
+
+(defn- smaller-fields
+  [fields m]
+  (for [[f ft] fields
+        :let [k (field-key f)]
+        x (smaller ft (get m k))]
+    (assoc m k x)))
+
+
+(defn smaller
+  "The Clojure values of the Lean type `t` that are simpler than its value `x`,
+  from which shrinking takes the first that fails: integers nearer to 0, shorter
+  collections and strings, `false`, earlier constructors, and values with such
+  parts."
+  [t x]
+  (cond
+    (symbol? t)
+    (case t
+      (Nat Int UInt8 UInt16 UInt32 UInt64 USize) (smaller-int x)
+      Bool (when x [false])
+      String (map #(apply str %)
+                  (smaller-items 'Char (mapv #(let [s (String. (Character/toChars (int %)))]
+                                                (if (= 1 (count s)) (first s) s))
+                                             (iterator-seq (.iterator (.codePoints ^String x))))))
+      Char (when-not (= \a x) (if (or (char? x) (= "😀" x)) [\a] [\a "😀"]))
+      Float (when (and (Double/isFinite x) (not (zero? (double x))))
+              (let [whole (bigint x)]
+                (map double (distinct (concat [0N] (when-not (== x whole) [whole]) (smaller-int whole))))))
+      Unit nil
+      (let [{:keys [kind fields ctors]} (lookup t)]
+        (case kind
+          :struct (smaller-fields fields x)
+          :enum (take-while #(not= x %) (map field-key ctors))
+          :sum (let [tags (map (comp tagged :name) ctors)]
+                 (concat (for [[tag ctor] (map vector tags ctors)
+                               :while (not= tag (:tag x))
+                               :when (empty? (:fields ctor))]
+                           {:tag tag})
+                         (smaller-fields (:fields (first (filter #(= (:tag x) (tagged (:name %))) ctors))) x))))))
+
+    (seq? t)
+    (let [[head a b] t]
+      (case (head-of head)
+        List (map #(apply list %) (smaller-items a (vec x)))
+        Array (smaller-items a x)
+        Option (when-not (nil? x) (cons nil (smaller a x)))
+        Prod (smaller-at [a b] x)
+        Map (map #(into {} %) (concat (shorter (vec x))
+                                      (for [[k v] x v (smaller b v)] (assoc x k v))))
+        Set (map set (shorter (vec x)))
+        Fin (smaller-int x)
+        nil))
+
+    :else nil))
 
 
 (defn valid?
@@ -255,8 +391,8 @@
       Nat (and (integer? x) (not (neg? x)))
       Int (integer? x)
       Bool (boolean? x)
-      String (string? x)
-      Char (char? x)
+      String (and (string? x) (dsl/unicode? x))
+      Char (and (char? x) (dsl/unicode? x))
       Float (double? x)
       Unit (nil? x)
       (UInt8 UInt16 UInt32 UInt64 USize) (and (integer? x) (<= 0 x (uint-max t)))
@@ -264,10 +400,12 @@
             valid-fields (fn [fields m] (every? (fn [[f ft]] (valid? ft (get m (field-key f)))) fields))]
         (case kind
           :struct (and (map? x)
+                       (not (record? x))
                        (= (set (map (comp field-key first) fields)) (set (keys x)))
                        (valid-fields fields x))
           :enum (contains? (set (map field-key ctors)) x)
           :sum (and (map? x)
+                    (not (record? x))
                     (some (fn [{:keys [name fields]}]
                             (and (= (tagged name) (:tag x))
                                  (= (set (cons :tag (map (comp field-key first) fields))) (set (keys x)))
@@ -291,6 +429,20 @@
     :else (unsupported t)))
 
 
+(defn same?
+  "Whether the Clojure values `a` and `b` stand for one Lean value: `=`, where
+  `##NaN` is itself and `0.0` is not `-0.0`."
+  [a b]
+  (cond
+    (and (double? a) (double? b)) (.equals ^Double a b)
+    (and (sequential? a) (sequential? b)) (and (= (count a) (count b)) (every? true? (map same? a b)))
+    (and (map? a) (map? b)) (or (and (= a b) (not-any? double? (tree-seq coll? seq a)))
+                                (and (= (count a) (count b))
+                                     (every? (fn [[k x]] (some (fn [[l y]] (and (same? k l) (same? x y))) b)) a)))
+    (and (set? a) (set? b)) (and (= (count a) (count b)) (every? (fn [x] (some #(same? x %) b)) a))
+    :else (= a b)))
+
+
 (defn malli-schema
   "malli schema of the Clojure values of the Lean type `t`, as data."
   [t]
@@ -302,8 +454,8 @@
       Nat [:and 'integer? [:>= 0]]
       Int 'integer?
       Bool :boolean
-      String :string
-      Char 'char?
+      String [:and :string [:re #"\A\P{Cs}*\z"]]
+      Char [:and 'char? [:fn dsl/unicode?]]
       Float :double
       Unit :nil
       (UInt8 UInt16 UInt32 UInt64 USize) [:and 'integer? [:>= 0] [:<= (uint-max t)]]
@@ -320,7 +472,7 @@
     (let [[head a b] t
           head (head-of head)]
       (case head
-        List [:sequential (malli-schema a)]
+        List [:and 'seq? [:sequential (malli-schema a)]]
         Array [:vector (malli-schema a)]
         Option (if (and (seq? a) (= 'Option (first a)))
                  (unsupported t)

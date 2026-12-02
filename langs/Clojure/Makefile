@@ -1,6 +1,6 @@
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test
+VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test leanfran.refused-test
 
 .PHONY: all
 all: build
@@ -23,28 +23,48 @@ format-check:
 lint:
 	clj-kondo --lint src test resources samples/todo-cli/src samples/word-count/src samples/verified-clojure/src samples/sorted-search/src samples/typed-schemas/src samples/inventory/src samples/generic-search/src
 
+# Regenerate the code of the Lean blocks of the tests and the lock.
+.PHONY: sync
+sync: build
+	$(LEANFRAN_CLI) --lang clojure check --dir test
+
 .PHONY: test
 test: build
+	$(LEANFRAN_CLI) --lang clojure status --dir test
 	../../maint/Clojure/test-diff.sh
 	clojure -M:test $(addprefix --skip ,$(VERIFY_TESTS))
 
 .PHONY: check-verify
 check-verify: build
 	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
+	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran clojure
+	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check-samples
 check-samples: build
+	$(MAKE) -C samples status verify
+	test -z "$$(git status --porcelain --untracked-files=all -- samples)"
 	$(MAKE) -C samples test
 
-.PHONY: check-cli gen-externs
-check-cli gen-externs:
+.PHONY: check-cli
+check-cli: build
+	../../maint/test-host.sh $(LEANFRAN_CLI) clojure
+
+.PHONY: gen-externs
+gen-externs:
 
 .PHONY: test-generate
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran clojure
 
 .PHONY: check
-check: format-check lint test check-verify test-generate check-samples check-cli
+check: check-core check-verify
+
+.PHONY: check-core
+check-core: format-check lint test test-generate check-samples check-cli
 
 .PHONY: jar
 jar:

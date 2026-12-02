@@ -57,6 +57,7 @@ blocks. `make check-samples` syncs each one, runs it, and compares the output wi
 | [word-count](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/word-count)         | strings and lists, a proof by induction                                                        |
 | [roman-numerals](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/roman-numerals) | a round-trip theorem checked for every number below 1000 (`decide +kernel`)                    |
 | [todo-cli](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/todo-cli)             | an invariant over a list kept by every operation, JSON storage, tampered JSON rejected         |
+| [verified-python](../langs/Python/samples/verified-python) | a proved `refines` and a property test of the original Lean specification |
 | [pricing-api](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/pricing-api)       | FastAPI with a pydantic model and a Lean inductive type as request body, 422 for invalid input |
 
 [`samples/steps/`](https://github.com/conao3/lean-leanfran/tree/master/langs/Python/samples/steps) introduces one
@@ -80,9 +81,15 @@ A Lean error points at the Python file:
 src/myapp/m.py:6:54: error: (lean block myapp.m:m, Lean 4:53) Tactic `rfl` failed: The left-hand side ...
 ```
 
-At run time `lean(...)` compares a hash of the block (its source, imports, uses, the Lean structures
-of its models and the generator version) with `blocks.json`. If the block changed since the last
-sync, it raises `LeanBlockStale`. With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang python sync` instead.
+At run time `lean(...)` compares a hash of the block (its source, imports, uses and the Lean structures
+of its models) with `blocks.json`. If the block changed since the last
+sync or its generated module is missing, it raises `LeanBlockStale`:
+
+```
+leanfran: the Lean block myapp.arith:arith is out of date; run 'leanfran --lang python sync'
+```
+
+With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang python sync` instead.
 
 ### Your pydantic models in Lean
 
@@ -107,7 +114,8 @@ become proof fields. Field types:
   as `val`
 
 Lean proofs cannot assume `multiple_of`, `pattern` or validators; the structure's docstring lists
-them. Generated functions take and return your classes. Values that skipped validation
+them. A length is the number of code points in pydantic and in Lean. A value that a validator or `str_to_lower` changes
+after pydantic has checked its length or bounds is rejected on the way to Lean when the new value breaks the constraint. Generated functions take and return your classes. Values that skipped validation
 (`model_construct`) go through validation again on the way to Lean.
 
 ## Types
@@ -252,6 +260,9 @@ Passing 10⁴ models to a Lean function takes 0.036 s (pydantic's `TypeAdapter(l
 
 ## Commands
 
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
+
 Every command is a command of the executable `leanfran`:
 
 ```
@@ -271,8 +282,9 @@ files. `sync` and `check` take `.leanfran/lock` for the whole run and `status` s
 and checks that the generated files exist, then compares the functions with the lock. It prints
 `<block>: stale`, `<block>: missing <path>` and `<block>: removed` for blocks
 (`calc.spec:spec: stale`), `python: missing <path>` for a missing `_lean/__init__.py` or
-`_lean/blocks.json`, and the function rows of `check`, with `stale` for a function whose source,
-blocks or proofs changed and `<id>: removed` for a locked function that the project no longer has. It prints no
+`_lean/blocks.json`, and the function rows of `check`, with `stale` for a function when its source, the
+pydantic models of its types, the blocks of its specifications (with the blocks they use), a `@model` function
+that it calls or a proof changed, and `<id>: removed` for a locked function that the project no longer has. It prints no
 row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
 `unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
 `sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
@@ -312,7 +324,9 @@ batch is the highest one of its jobs.
 
 `module generate` writes one Python module with the IR of the roots and of everything they call
 (Init and Std included), and public functions and types for the roots. It reports the definitions it
-cannot expose (polymorphic functions, functions over functions) as skipped. These commands use the
+cannot expose (polymorphic functions, functions over functions) as skipped. The `@[csimp]` lemmas of the modules, and of
+those that `--import` adds, apply to the roots; a lemma whose other side is an `@[extern "py:<module>#<qualname>"]`
+definition applies to every call. These commands use the
 exit codes 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors.
 
 ### Exit codes
@@ -349,11 +363,11 @@ Python imports it from the directory above: in `flat/`, `sync` generates the blo
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_AUTO_SYNC=1` | A stale `lean(...)` runs `leanfran --lang python sync` instead of raising `LeanBlockStale`. |
-| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on `PATH`). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on `PATH`). |
 
-## Verifying Python functions
+<a id="verifying-python-functions"></a>
+
+## Verifying functions
 
 `@model` binds a typed, pure Python function to specifications written in a Lean block. The function
 stays ordinary Python. `leanfran --lang python check` translates it to Lean and checks your proofs, and
@@ -388,11 +402,39 @@ def clamp(x: int, lo: int, hi: int) -> int:
 
 - The translation: `int` is `Int` (a `Nat` parameter is a `Nat` converted to `Int` on entry);
   statements become Lean `do` notation (`let mut`, `for`, `while`, `break`, `continue`, early
-  `return`); indexing, `//`, `%`, `assert` and `raise` make the function return
+  `return`); indexing, `//`, `%`, `raise` and `while` make the function return
   `Py.M α = Except Py.Exc α`, with Python's negative indices and floor division (`LeanPythonLib.Py`).
-  Supported: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, pydantic models (as the
-  Lean structures of `models=`), `len`, `abs`, `min`, `max`, `sum`, list comprehensions, `append` on
-  local lists, and calls of other `@model` functions of the module.
+  A `while` loop that does not end is the error `nonTermination`, so a `refines` of it includes that it
+  ends; `Py.Loop.forIn_eq` unfolds one round (`tests/ops/lean/Proofs/Ops.lean`).
+
+- Supported types: `int`, `bool`, `str`, `float`, `list`, `tuple`, `T | None`, and pydantic models (as the
+  Lean structures of `models=`). An operation is translated for the types for which Python returns the value of the
+  Lean operation, and a value of another type is not converted (`bool` to `int`, `int` to `float`):
+
+  | operation | types |
+  | --- | --- |
+  | `+`, `-`, `*`, unary `-` | `int`, `float`; `+` also `str`, `list` |
+  | `//`, `%` | `int` |
+  | `==`, `!=` | `int`, `bool`, `str`, `float` and their `T \| None`; lists and tuples of `int`, `bool`, `str` |
+  | `<`, `<=`, `>`, `>=` | `int`, `bool`, `str`, `float`; lists of `int`, `bool`, `str` |
+  | `in`, `not in` | `str` in `str`; a list of a type that has `==` in a list |
+  | `and`, `or`, `not`, conditions | `bool` |
+  | `x[i]` | lists; tuples with a literal index |
+  | `len` / `sum` / `abs` / `min`, `max` of two | `str`, `list` / `list[int]` / `int` / `int`, `bool`, `float` |
+  | fields, list comprehensions, calls of other `@model` functions of the module | |
+
+- Not translated: `==` and `in` on lists and tuples with a `float` (Python compares the elements by identity
+  first, so a NaN is equal to itself) and on models (`__eq__` of the class); `assert` (`python -O` removes it);
+  recursive calls; the `else` of a loop; a variable that is read in another block than the block of its first assignment;
+  `raise` of a value that is not an exception class or its call; a negative number for a `Nat` parameter;
+  `*args`, default values and keyword arguments in calls; a name that the module, an outer function or a local variable
+  defines in place of a builtin function; a function below a decorator other than `@model`.
+
+- `append` and `+=` update a list that the function created (a literal, a comprehension, `xs + ys`). They are not
+  translated while another name or value may refer to the list, and in a loop over it.
+
+- On `str`: literals without a surrogate, `+`, `len`, the comparisons and `in`, which are about code points as in
+  Lean.
 
 ### Obligations and proof status
 
@@ -406,9 +448,9 @@ import LeanPythonLib.Py
 
 /-- `calc.calc.clamp`, translated from Python. -/
 def LeanPythonModel.«calc».«calc».clamp (x : Int) (lo : Int) (hi : Int) : Int := Id.run do
-  if ((decide (x < lo))) then
+  if (decide (x < lo)) then
     return lo
-  if ((decide (x > hi))) then
+  if (decide (x > hi)) then
     return hi
   return x
 
@@ -437,9 +479,11 @@ It prints a row `<id> [<label>]: <state>` per obligation (`tests/verify`):
 calc.calc:clamp [in_range]: proved
 calc.calc:clamp [refines]: proved
 calc.calc:first_or [refines]: proved
+calc.calc:half [refines]: sorry
+calc.calc:half [returns_nat]: missing
 calc.calc:sum_abs [nonneg]: proved
-calc.calc:sum_to [refines]: sorry
-calc.calc:sum_to [returns_nat]: missing
+calc.calc:sum_to [refines]: proved
+calc.calc:sum_to [returns_nat]: proved
 ```
 
 Under `simp`, a `for` loop over a list becomes `List.foldl` (`forIn_pure_yield_eq_foldl`), so you
@@ -447,15 +491,15 @@ prove a loop by induction on the list (`tests/verify/lean/Proofs/Calc.lean` prov
 
 The states:
 
-| state         | meaning                                   |
-| ------------- | ----------------------------------------- |
-| `proved`      | the theorem holds                         |
-| `sorry`       | the proof uses `sorry`                    |
-| `axioms`      | the proof uses non-standard axioms        |
-| `failed`      | the proof file does not build             |
-| `missing`     | no theorem for the obligation             |
-| `mismatch`    | the theorem states something else         |
-| `unextracted` | the obligation's statement is not defined |
+| state         | meaning                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `proved`      | the theorem holds                                                                                    |
+| `sorry`       | the proof uses `sorry`                                                                               |
+| `axioms`      | the proof uses non-standard axioms                                                                   |
+| `failed`      | the proof has an error, or the kernel rejects it                                                     |
+| `missing`     | no theorem for the obligation                                                                        |
+| `mismatch`    | the theorem states something else                                                                    |
+| `unextracted` | the function has no obligation to prove ([reasons](generate-guide.md#functions-that-a-tool-rejects)) |
 
 A function that cannot be translated also prints
 `<file>:<line>:<column>: error: unextracted <id>: <message>` on stderr, for example
@@ -467,10 +511,50 @@ commit the lock with the manifest.
 The hash of a function covers its source and the blocks of the project. Import the model module of the function
 in its proof file (`import LeanPythonModel.<module>`).
 
+#### Replacing a proved specification
+
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+The bridge looks up the function on each call and imports its module if needed. If the
+module is unavailable or has not defined the function yet, it runs the Lean body. The
+original is available as `spec.sumTo.spec` for a function named `sumTo` and is what
+`check_model` compares against. Exceptions from the host function reach the caller.
+
+Values that do not round-trip, such as triples, unions with a subclass of another arm, and
+model fields of those types, make a function ineligible. Keyword-only parameters, nested
+functions, and decorators that prevent resolving the original modeled function also prevent
+replacement.
+
 ### Random tests
 
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
+
 - `check_model(f)` / `check_module(m)` generate arguments from the annotations (pydantic constraints
-  included), skip those failing `requires`, and compare with `refines` and `ensures`. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
+  included), skip those failing `requires`, and compare with `refines` and `ensures`. `check_module(m)` reports failures from all modeled functions together. A `float` can be a NaN, an infinity or `-0.0`, and a
+  list can have an element twice. An `int` with a lower and an upper bound (`Int64`) takes the bounds and the numbers around
+  powers of two such as 2⁵³; without both bounds it is between -1000 and 1000, and about one of three
+  is around ±2³¹, ±2⁵³, ±2⁶³ or ±2⁶⁴ when the function is fast for them: it has no loop, comprehension or recursion, calls only
+  such `@model` functions, `abs`, `min`, `max`, `len`, `int`, `float`, `round` and functions of `math`, and repeats no list or `str`. Such an argument is
+  left out when the specification takes more than 100,000 steps. Give the parameter bounds (`Int64`) to test a function with a loop on large numbers.
+  A result is the value of `refines` when its type
+  is the same too: `True` is not `1`, `0.0` is not `-0.0`, and a NaN is a NaN. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
   arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
   A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of
   the arguments that satisfy `requires`) of the run that failed first:
@@ -483,8 +567,8 @@ in its proof file (`import LeanPythonModel.<module>`).
 
   An `ensures` specification shows `<name in the block> does not hold` in place of `mismatch` and `result: <value>`
   in place of the last line. A function that raises shows `failed: <exception>` as its value, and a specification
-  that raises shows `the spec failed` and `error: <exception>`. `check_model` fails when fewer than one in 100
-  arguments satisfy `requires`.
+  that raises shows `the spec failed` and `error: <exception>`. Arguments can repeat, so a function of one `bool` also runs 200 times.
+  `check_model` fails when it discards more than 100 arguments per run because they do not satisfy `requires`.
 
 ## Limits
 
@@ -493,4 +577,7 @@ in its proof file (`import LeanPythonModel.<module>`).
 - `Task`s run synchronously.
 - Building a `String` with `String.push` copies the string each time (Python `bytes`), so it grows
   quadratically.
-- The translation of Python functions covers the subset above; the guarantee is partial correctness.
+- The translation of Python functions covers the subset above. A proof is about arguments of the annotated types, with
+  the names that the module has when `check` imports it: an `int` for a `float` parameter, a `bool` for an `int` parameter, and a
+  global name that another module replaces while the program runs are outside of it. `ensures` says nothing about a call that fails or
+  does not end.

@@ -1,0 +1,31 @@
+greet = hello, 42
+tableSum = 16, collatz = 111
+sumArr = 15, fib = 2880067194370816120
+area = 75 36
+withDefault = {3, 7}, samePoint = 0
+origin = {0, 7}
+sumTo = 6050, twice = 12100, thrice = 18150, sumTo(200) = 21100
+sums = 1006 1010 1055, lengthOf = 1003
+half = 1052, quarter = 1528, halfSum = 2057, halfIO = 1052, halfOr = 1052, useOps = 1052
+firstOr = 1004, useFirst = 2012
+first8 100 = 1042 1042
+first8 127 = 1042 1042
+first8 128 = 42 42
+first8 256 = 42 42
+pointSum = -2147482653, usePoint = 2022, pointSums = 1011 -2147482653
+pick = {-2147483648, -5}
+usePick = {-2147483648, -5} {2, 9}
+pickAll = {2, 9} {2, 9}
+same = {1002, 9} {-2147483648, -5}
+useSame = {2002, 9} {-2147483648, -5}
+useSameOr = {1002, 9} {-2147483648, -5}
+useBox = {-2147482648, -5} {2, 9}
+levelOf = 0, weight = 1001, levelWeight = 1001
+pickShape = 0, biggest = 1, wide = 0, anyWide = 1
+decay = 700, decayTwice = 999, negative = 0, anyNegative = 1 1
+mid = 1006, mid3 = 1.01656e+06, wrapSame = 8, wrapValue = 8
+price = 1250, pricePlus = 2500
+scale = 3305, scaleTwice = 12065
+useHidden = 305, ten = 10, useLowBits = 7, useOptOr = 3
+plusThree = 4, plusFive = 1006, ignores = 1007
+small = 1004, spotX = 1002, sizeUp = 1009, useWrapOf = 7, useHiddenUp = 4, useOwnX = 2

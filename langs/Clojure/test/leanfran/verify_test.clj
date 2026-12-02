@@ -22,6 +22,7 @@
 
 
 (lt/defn sum-to-fast
+  {:refines sum-to}
   [n Nat]
   Nat
   (quot (* n (inc n)) 2))
@@ -88,6 +89,14 @@
   (with-redefs [sum-to-fast (fn [_] 100)]
     (t/is (= 100 (sum-to 3)))
     (t/is (= 200 (sum-twice 3)))))
+
+
+(t/deftest check-compares-with-the-lean-code-of-a-function-that-clojure-replaces
+  (t/is (:pass? (lt/check #'sum-to-fast)))
+  (with-redefs [sum-to-fast (fn [n] (if (> n 100) 101 (quot (* n (inc n)) 2)))]
+    (t/is (= 101 (sum-to 200)))
+    (t/is (= "leanfran.verify-test/sum-to-fast [refines]: mismatch (seed 1, run 107)\n  input: n=101\n  expected: 5151, got: 101"
+             (:message (lt/check #'sum-to-fast))))))
 
 
 (t/deftest helpers-stay-private

@@ -5,15 +5,23 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "f50504f342a39258a9f11c9d6717efe79836c7c02177497207027d5a76558923"
       },
+      "blocks": [
+        {
+          "name": "src/search.ts:spec",
+          "source": "src/search.ts",
+          "hash": "f4016b33dc473bb4646545318348a2774b3f7d3f34b25b665d2e1a2c8a884b84"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/search.ts:sortedIncludes",
           "source": "src/search.ts",
-          "hash": "9c170cc3e6a8944bf6b1413b1a34c4dd62af6e39009ef7344e249ac0bf541842",
+          "hash": "06d65d1b8daee32a2e6b55be67d70dff9eaf073b9dbb90e74cf3bf7496d29fc9",
           "model": "LeanTsModel.search.sortedIncludes",
           "dependencies": [],
           "obligations": [

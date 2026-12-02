@@ -30,8 +30,9 @@ early, since `if-let` tests truthiness. The model of a polymorphic function take
 `[Clj.Truthy α]`, so its theorems hold at every element type; a theorem
 about one states `(inst (Clj.Truthy α))` among its binders.
 
-`generic.main` checks `member?` at `Int` and at `String` with
-`(lt/check #'member? {:at '{α String}})`, and each arity of `clamp`.
+`generic.main` compares `member?` with its model at `Int` and at `String` with
+`(lt/check-translation #'member? {:at '{α String}})`, which the `:at` metadata of
+`member?` lists, and each arity of `clamp`.
 
 ## Run
 

@@ -6,12 +6,11 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "step08.code:bank",
           "source": "step08/code.py",
-          "hash": "628591247a1947baa8aa446e9b4889bd43fd9312c29c278ac01428bf8b2afcee",
+          "hash": "e9c486b1f74115d6dae3fe8bc6f18d89f04b58bf4014a52725623c64f6bd08ed",
           "files": ["step08/_lean/step08__code__bank.py"]
         }
       ],

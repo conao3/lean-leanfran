@@ -1,9 +1,9 @@
-# `make test` builds from the committed caches and runs the tests: no Lean, Charon or Aeneas.
-# `make verify` extracts the models and checks the proofs again (inside the repository's
-# `nix develop`, with Mathlib in ../../.lake-aeneas/packages) and fails when the committed
-# model, obligations, csimp or lockfile are not up to date.
-export LEANFRAN_CLI := $(abspath ../../../../.lake/build/bin/leanfran)
-CARGO_LEANFRAN := $(abspath ../../target/debug/cargo-leanfran)
+# `make test` builds from the committed code and runs the tests: no Lean, Charon or Aeneas.
+# `make verify` translates the functions and checks the proofs again (inside the repository's
+# `nix develop`, with Mathlib in ../../.lake-aeneas/packages) and fails when the committed code, lock or
+# manifest is not up to date.
+LEANFRAN := $(abspath ../../../../.lake/build/bin/leanfran)
+export PATH := $(abspath ../../target/debug):$(PATH)
 
 .PHONY: all
 all: test
@@ -18,6 +18,5 @@ tools:
 
 .PHONY: verify
 verify: tools
-	$(CARGO_LEANFRAN) leanfran extract
-	$(CARGO_LEANFRAN) leanfran check
-	git diff --exit-code -- lean/LeanRustGen leanfran.lock
+	$(LEANFRAN) --lang rust check --require proved
+	git diff --exit-code -- .leanfran leanfran.lock leanfran.manifest.json

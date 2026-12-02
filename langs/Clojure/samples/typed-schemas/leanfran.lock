@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
+        "host": "",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "accounts.core/types",
+          "source": "src/accounts/core.clj",
+          "hash": "1b3e6be39e62de40ccedc9ba83dd93fac5b4a8d969838c9cf58c3924cffea77b"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

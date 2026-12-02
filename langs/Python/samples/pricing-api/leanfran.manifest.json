@@ -6,12 +6,11 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "8b9606258c4a5da1fbc5bd0bb783e9d97c1f325a6d0a3fe1bea3f6d99c926113",
-      "support": "",
       "blocks": [
         {
           "name": "pricing.api:pricing",
           "source": "pricing/api.py",
-          "hash": "a6291c7dab0337030e8e6db729952f3d30eeca20fcca4574ee0d7aadb0d4508f",
+          "hash": "2375a04d24c7fc5100f1c1fc56a68f67d5f008418e19a6c61032359663f675ec",
           "files": ["pricing/_lean/pricing__api__pricing.py"]
         }
       ],

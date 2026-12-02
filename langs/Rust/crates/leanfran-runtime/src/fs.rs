@@ -512,6 +512,8 @@ unsafe fn eprintln_stream(s: &str) {
 pub unsafe fn lean_io_timeit(msg: Obj, f: Obj) -> Obj {
     let start = crate::io::mono_elapsed();
     let r = crate::closure::lean_apply_1(f, lean_box(0));
+    let mut frame = crate::panic::PanicFrame::new();
+    frame.own(r, 1);
     let d = (crate::io::mono_elapsed() - start).as_secs_f64();
     let m = crate::string::lean_string_to_str(msg);
     let line = if d < 1.0 {
@@ -527,6 +529,8 @@ pub unsafe fn lean_io_timeit(msg: Obj, f: Obj) -> Obj {
 /// allocation profile, so it prints an empty line).
 pub unsafe fn lean_io_allocprof(_msg: Obj, f: Obj) -> Obj {
     let r = crate::closure::lean_apply_1(f, lean_box(0));
+    let mut frame = crate::panic::PanicFrame::new();
+    frame.own(r, 1);
     eprintln_stream("");
     r
 }

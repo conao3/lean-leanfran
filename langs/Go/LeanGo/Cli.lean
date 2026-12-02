@@ -17,6 +17,11 @@ structure Data where
   main? : Option Name := none
   models : Array ModelSpec := #[]
   internalOnly : Bool := false
+  block? : Option BlockCheck := none
+  hosts : Array String := #[]
+  shared : Bool := false
+  specs : Array String := #[]
+  exportedSpecs : Array String := #[]
 
 def modelMap (fields : Fields) (key : String) : Except String (Std.TreeMap String String) := do
   let some object ← fields.object? key | return {}
@@ -31,6 +36,13 @@ def readModel (fields : Fields) : Except String ModelSpec := do
     fields := ← modelMap fields "fields", cases := ← modelMap fields "cases"
     plain := (← fields.bool? "plain").getD false, restricted := (← fields.bool? "restricted").getD false }
 
+def readBlock (fields : Fields) : Except String (Option BlockCheck) := do
+  let file? ← fields.string? "block_file"
+  let some key ← fields.string? "block_key" | do
+    if file?.isSome then throw "'block_file' requires 'block_key'"
+    return none
+  return some {key, file?}
+
 def readData (parsed : Parsed) (fields : Fields) : Except String Data := do
   let main? ← (← fields.string? "main").mapM fun text => match Module.leanName text with
     | some name => pure name
@@ -38,7 +50,10 @@ def readData (parsed : Parsed) (fields : Fields) : Except String Data := do
   return {
     package? := ← fields.string? "package", main?
     models := ← ((← fields.objects "models").mapM readModel).mapError (s!"'models': {·}")
-    internalOnly := (← fields.bool? "internal_only").getD (parsed.flag "--internal-only") }
+    internalOnly := (← fields.bool? "internal_only").getD (parsed.flag "--internal-only")
+    block? := ← readBlock fields
+    hosts := ← fields.strings "hosts", shared := (← fields.bool? "shared").getD false
+    specs := ← fields.strings "specs", exportedSpecs := ← fields.strings "exported_specs" }
 
 def parseData (parsed : Parsed) : Except String Data := do
   return {
@@ -65,8 +80,10 @@ def checkJob (job : Job Data) : Except String Unit := do
     if job.data.main?.isSome then throw "an output directory cannot be used with a main function"
     if job.data.internalOnly then throw "an output directory cannot be used with internal-only generation"
     if job.typeGroup?.isSome && job.path?.isNone then throw "'type_group' requires 'path'"
+    if job.data.block?.isSome && job.path?.isNone then throw "'block_key' requires 'path'"
   | _ =>
     unless job.typeModules.isEmpty do throw "type modules require an output directory"
+    if job.data.block?.isSome then throw "'block_key' requires 'output_dir'"
     if job.typeGroup?.isSome then throw "'type_group' requires 'output_dir'"
 
 def defaultRoots (env : Environment) (job : Job Data) : Array Name := Id.run do
@@ -78,7 +95,7 @@ def defaultRoots (env : Environment) (job : Job Data) : Array Name := Id.run do
     if !job.namespace?.all (·.isPrefixOf c) then continue
     match env.find? c with
     | some (.defnInfo _) | some (.opaqueInfo _) =>
-      let target := csimpTarget env c
+      let target := leanTarget env c
       if IR.findEnvDecl env target |>.isSome then
         unless roots.contains target do roots := roots.push target
     | _ => pure ()
@@ -132,7 +149,10 @@ def publicData (pkg goPath : String) (m : PublicModule) : Json :=
   Json.mkObj [("package", toJson pkg), ("public", functions "" m.functions),
     ("valueFunctions", functions "Handle." m.handles),
     ("scopedValueFunctions", functions "Handle.In(scope)." m.handles),
-    ("valueConversions", Json.arr conversions), ("types", verificationTypes m.state goPath)]
+    ("valueConversions", Json.arr conversions), ("types", verificationTypes m.state goPath),
+    ("specs", toJson (rows (m.functions.filterMap fun f => if m.hasCopy f then some (f.source, f.ident) else none))),
+    ("implementations", Json.arr (m.bridges.filterMap fun b => if b.form == .variable then some (Json.mkObj
+      [("extern", toJson b.extern), ("name", toJson b.impl)]) else none))]
 
 def emitPublic (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) (dir : System.FilePath) :
     CoreM Summary := do
@@ -144,10 +164,12 @@ def emitPublic (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Dat
     | none => pure {}
   let cfg : MarshalCfg := {
     strip := job.namespace?.getD job.module, typeModules := job.typeModules.map fun t => (t.ns, t.target)
-    models := job.data.models, shared }
+    models := job.data.models, shared, module := job.module, goPath, hosts := job.data.hosts }
+  let tests : TestSpecs := {
+    shared := job.data.shared, specs := job.data.specs, exported := job.data.exportedSpecs }
   let result ← try
       let (m, env) ← inspectPublic cfg types roots
-      pure <| (publicSources env job.module pkg generatorVersion goPath m).map (m, ·)
+      pure <| (publicSources env job.module pkg generatorVersion goPath job.data.block? tests m).map (m, ·)
     catch e => pure (.error (← e.toMessageData.toString))
   match result with
   | .error message => return .failure job.module Leanfran.Cli.Exit.content message
@@ -165,7 +187,7 @@ def emitPublic (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Dat
 def emit (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : CoreM Summary := do
   if let some (.dir dir) := job.output? then return ← emitPublic groups job dir
   let env ← getEnv
-  let roots := if job.roots.isEmpty then defaultRoots env job else job.roots.map (csimpTarget env)
+  let roots := if job.roots.isEmpty then defaultRoots env job else job.roots.map (leanTarget env)
   match generate env job.module roots (goPackage job) job.data.main? generatorVersion job.data.internalOnly with
   | .error message => return .failure job.module Leanfran.Cli.Exit.content message
   | .ok out =>
@@ -191,8 +213,12 @@ def moduleGenerate : Language Data := {
   details := "--output-dir receives the public Go types and functions; --output-file receives the Lean functions.\n\n" ++
     "The keys of a --batch job are module, output_file or output_dir, roots, namespace, package, main,\n" ++
     "internal_only, type_modules ({\"namespace\", \"target\"}), path (the import path of the generated package),\n" ++
-    "type_group (jobs that share types), and models."
-  keys := #["package", "main", "internal_only", "models"]
+    "type_group (jobs that share types), models, block_key (the content of the leanfran.Lean block that the package\n" ++
+    "compares when it initializes), block_file (the file of leanfran.LeanFile), hosts (the functions <import path>#<name>\n" ++
+    "that the package can call instead of specs), shared (the packages of other jobs call them through this one), and\n" ++
+    "specs and exported_specs (the specs whose Lean bodies the tests of this package and of other packages call)."
+  keys := #["package", "main", "internal_only", "models", "block_key", "block_file", "hosts", "shared", "specs",
+    "exported_specs"]
   read := readData
   parse := parseData
   check := checkJob
@@ -206,7 +232,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanGo.Embed.backend Leanfran.version generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "go" policy]
+    #[Leanfran.Module.command moduleGenerate, Check.command "go" policy, Check.theoremsCommand "go" policy]
   notes := "Run sync, check and status in a Go project with the leanfran-go module tool." }
 
 unsafe def main (args : List String) : IO UInt32 := do

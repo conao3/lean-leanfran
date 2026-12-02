@@ -73,14 +73,29 @@
       (api/vector-node acc))))
 
 
+(defn- attributes
+  "The attribute map node without the verification marks, whose specifications
+  a later block may define, and with the specifications of other namespaces."
+  [attrs]
+  (let [entries (partition 2 (:children attrs))
+        mark? (fn [[k _]] (#{:refines :requires :ensures} (api/sexpr k)))
+        specs (->> (filter mark? entries)
+                   (mapcat #(tree-seq :children :children (second %)))
+                   (filter #(and (api/token-node? %) (qualified-symbol? (api/sexpr %)))))]
+    (api/map-node (concat (mapcat identity (remove mark? entries))
+                          (when (seq specs) [(api/keyword-node :leanfran/specs) (api/vector-node specs)])))))
+
+
 (defn typed-defn
   [{:keys [node]}]
   (let [[_ nm & more] (:children node)
         [doc more] (if (api/string-node? (first more)) [(first more) (rest more)] [nil more])
+        [attrs more] (if (api/map-node? (first more)) [(first more) (rest more)] [nil more])
         arities (if (api/vector-node? (first more)) [more] (map :children more))]
     {:node (api/list-node
              (concat [(api/token-node 'clojure.core/defn) (api/token-node (with-meta (api/sexpr nm) nil))]
                      (when doc [doc])
+                     (when attrs [(attributes attrs)])
                      (for [[bs _ret & body] arities]
                        (api/list-node (cons (clojure-args bs) body)))))}))
 

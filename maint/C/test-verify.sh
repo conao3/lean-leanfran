@@ -69,7 +69,7 @@ expect_state clamp refines proved
 expect_state sorry_case refines sorry
 run 1 check
 expect_state proved refines failed
-expect_state clamp refines failed
+expect_state clamp refines proved
 grep -Eq '^lean/Proofs/States\.lean:[0-9]+:[0-9]+: error: ' "$scratch/err"
 cp "$scratch/states.c" "$source"
 
@@ -90,7 +90,7 @@ sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "requires=no
     "$scratch/states.c" >"$source"
 run 1 check
 expect_state clamp refines unextracted
-grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: could not elaborate the translated definition or its obligations' \
+grep -Fq 'src/states.c:15:9: error: unextracted states.clamp: Lean rejects the translation: ' \
     "$scratch/err"
 expect_state missing_case refines missing
 sed 's/"refines=clampSpec", "requires=ordered"/"refines=clampSpec", "spec=missing"/' \
@@ -196,8 +196,8 @@ done
 grep -Fxq 'include/header.h:13:10: error: unextracted header.lost: LF_MODEL function has no definition in the configured sources' \
     "$scratch/err"
 model="$app/.leanfran/c/workspace/LeanCModel/header/File_src_simpl_dc/Fn_add.lean"
-grep -Fq '= true → «add» «a» «b» = Except.ok (_root_.«addSpec» «a» «b»)' "$model"
-grep -Fq '= true → ∃ r, «add» «a» «b» = Except.ok r ∧ _root_.«addOk» «a» «b» r = true' "$model"
+grep -Fq '= true → «add» «a» «b» = _root_.Except.ok (_root_.«addSpec» «a» «b»)' "$model"
+grep -Fq '= true → ∃ r, «add» «a» «b» = _root_.Except.ok r ∧ _root_.«addOk» «a» «b» r = true' "$model"
 
 app="$scratch/records"
 cp -R "$backend/tests/verify/records" "$app"
@@ -220,7 +220,7 @@ done
 for model in keep_point point_one keep_parcel parcel_one; do
     expect_model "shop.$model [refines]" proved
 done
-grep -Fq '∀ («xs» : Array Int32) («d» : Int32), «xs».size < 2 ^ 64 → «first_or» «xs» «d» = Except.ok' \
+grep -Fq '∀ («xs» : Array Int32) («d» : Int32), «xs».size < 2 ^ 64 → «first_or» «xs» «d» = _root_.Except.ok' \
     "$app/.leanfran/c/workspace/LeanCModel/grade/File_src_sgrade_dc/Fn_first_or.lean"
 run 0 status
 
@@ -251,6 +251,28 @@ expect_model 'div.safe_div [refines]' proved
 cp "$scratch/compile_commands.json" "$db"
 run 0 check --require proved
 
+only_stale() {
+    local prefix=$1
+    run 1 status
+    if ! grep -Eq "^$prefix\..*: stale$" "$scratch/out" ||
+        grep -E "^$prefix\.[a-z_]+ \[" "$scratch/out" | grep -v ': stale$' ||
+        grep -E '\[refines\]: stale$' "$scratch/out" | grep -Ev "^$prefix\."; then
+        echo "expected exactly the functions of $prefix to be stale" >&2
+        exit 1
+    fi
+}
+cp "$app/src/models.h" "$scratch/models.h"
+sed 's/le=1000"/le=999"/' "$scratch/models.h" >"$app/src/models.h"
+only_stale shop
+sed 's/^def sumSpec.*/& -- edited/' "$scratch/models.h" >"$app/src/models.h"
+only_stale shop
+cp "$scratch/models.h" "$app/src/models.h"
+cp "$app/src/grade.c" "$scratch/grade.c"
+sed 's/^def levelOf.*/& -- edited/' "$scratch/grade.c" >"$app/src/grade.c"
+only_stale grade
+cp "$scratch/grade.c" "$app/src/grade.c"
+run 0 status
+
 cp "$app/src/shop.c" "$scratch/shop.c"
 cp "$app/leanfran.lock" "$scratch/records.lock"
 cp "$app/leanfran/shop.h" "$scratch/shop.h"
@@ -263,7 +285,7 @@ for model in 'shop.line_total' 'shop.point_sum' 'shop.size_weight' 'shop.parcel_
     expect_model "$model [refines]" stale
 done
 grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
-grep -Eq '/src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
+grep -Eq '^src/shop\.c:[0-9]+:[0-9]+: error: expected expression' "$scratch/err"
 run 254 check
 grep -Fxq "leanfran: src/shop.c: clang exited with 1" "$scratch/err"
 cmp "$scratch/records.lock" "$app/leanfran.lock"

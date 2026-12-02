@@ -6,12 +6,11 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "step03.code:m",
           "source": "step03/code.py",
-          "hash": "c85ebd35dc99093830c9b5a8711e846aef47c4e29f9cb8b7a9eea7be2b858fbd",
+          "hash": "329c50c5d3b7187eb784090e48d00a0ee202bb279fde0d44967b9e0f13ad5923",
           "files": ["step03/_lean/step03__code__m.py"]
         }
       ],

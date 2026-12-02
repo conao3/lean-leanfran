@@ -24,14 +24,13 @@ theorem sumOdd.proof.returns_nat : sumOdd.obligation.returns_nat := by
   omega
 
 theorem foldl_abs_nonneg (xs : List Int) (init : Int) (h : 0 ≤ init) :
-    0 ≤ xs.foldl (fun acc x => acc + Ts.abs x) init := by
+    0 ≤ xs.foldl (fun acc x => acc + if x < 0 then -x else x) init := by
   induction xs generalizing init with
   | nil => simpa
   | cons x xs ih =>
     apply ih
-    show 0 ≤ init + Ts.abs x
-    have := Ts.abs_nonneg x
-    omega
+    show 0 ≤ init + if x < 0 then -x else x
+    split <;> omega
 
 theorem sumAbs.proof.nonneg : sumAbs.obligation.nonneg := by
   intro xs

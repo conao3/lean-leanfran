@@ -2,7 +2,7 @@
 import * as L from "leanfran/runtime"
 import type { Obj } from "leanfran/runtime"
 
-L.registerBlock({ name: "shapes", module: "src/shapes.ts", fnv: "81ef19e437a0039c", url: import.meta.url })
+L.registerBlock({ name: "shapes", module: "src/shapes.ts", fnv: "ece45a4496c888e5", url: import.meta.url })
 
 function l_LeanTsEmbed_shapes_shapes_Shape_area(x_1: Obj): Obj {
   switch (L.lean_tag(x_1)) {

@@ -1,0 +1,28 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "8/4.35.0",
+      "require": [
+        {
+          "git": "https://github.com/AeneasVerif/aeneas",
+          "name": "aeneas",
+          "rev": "c5eb4a28cef65e0aa27743105308243e535a2a2b",
+          "subDir": "backends/lean"
+        }
+      ],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "step_13_refines::spec::calendar",
+          "source": "src/lib.rs",
+          "hash": "9cf0ae0e50a8ab6da8b8043e84b59d908195572d45a637d592c916949e8ef7b3",
+          "support": "5cc34eb003953263985581280ac95ff13d19e95431a5b5c1fed56444ea0f0ed5",
+          "files": [".leanfran/rust/cache/9cf0ae0e50a8ab6da8b8043e84b59d908195572d45a637d592c916949e8ef7b3.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

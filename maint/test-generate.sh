@@ -4,6 +4,7 @@ set -euo pipefail
 leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c>}")
 lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c>}
 root=$(cd "$(dirname "$0")/.." && pwd)
+export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
 
 fail() {
@@ -56,7 +57,7 @@ expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath
 expect_error "$table"'path = "p"\nmodules = "A"\n' "leanfran.toml:6:11: error: 'modules' must be an array"
 expect_error "$table"'path = "p"\nmodules = [{ name = "A", like = "b" }]\n' "leanfran.toml:6:26: error: unknown key 'like'"
 expect_error "$table"'path = "p"\nmodules = ["A"]\n\n[embed.ruby]\n' \
-    "leanfran.toml:8:1: error: 'ruby' is not a language of [embed]; expected rust, python, typescript, php, go, c"
+    "leanfran.toml:8:1: error: 'ruby' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
     expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \

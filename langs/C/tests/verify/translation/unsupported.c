@@ -261,3 +261,152 @@ lf_status struct_pair(const shapes_geo_shape *ss LF_ARRAY(n), size_t n,
     *out = p;
     return LF_OK;
 }
+
+int32_t character_constant(int32_t a) { return a == 'a'; }
+
+int32_t character_parameter(char c) { return c; }
+
+int32_t characters(const char *s) { return s[0]; }
+
+bool is_empty(lf_str s) { return s.len == 0; }
+
+enum __attribute__((packed)) small { SMALL_A, SMALL_B };
+
+uint32_t packed_enum(uint32_t x) {
+    enum small s = x;
+    return s;
+}
+
+enum fixed : uint8_t { FIXED_A };
+
+uint32_t fixed_enum(uint32_t x) {
+    enum fixed f = x;
+    return f;
+}
+
+int32_t character_label(int32_t a) {
+    switch (a) {
+    case 'a':
+        return 1;
+    default:
+        return 2;
+    }
+}
+
+int32_t range_label(int32_t a) {
+    switch (a) {
+    case 1 ... 3:
+        return 1;
+    default:
+        return 2;
+    }
+}
+
+int32_t not_label(int32_t a) {
+    switch (a) {
+    case ~0:
+        return 1;
+    default:
+        return 2;
+    }
+}
+
+__attribute__((weak)) int32_t weak_function(int32_t a) { return a; }
+
+inline int32_t inline_function(int32_t a) { return a; }
+
+int32_t calls_inline(int32_t a) { return inline_function(a); }
+
+__attribute__((overloadable)) int32_t overloaded(int32_t a) { return a; }
+
+int32_t renamed(int32_t a) __asm__("other_name");
+
+int32_t renamed(int32_t a) { return a; }
+
+__attribute__((noreturn)) int32_t no_return(int32_t a) { return a; }
+
+static void clean(int32_t *p) { (void)p; }
+
+int32_t cleanup(int32_t a) {
+    int32_t b __attribute__((cleanup(clean))) = a;
+    return b;
+}
+
+int32_t abs(int32_t a) { return a + 7; }
+
+int32_t calls_abs(int32_t a) { return abs(a); }
+
+int32_t toascii(int32_t a) { return a + 7; }
+
+int32_t no_prototype();
+
+int32_t calls_no_prototype(int32_t a) { return no_prototype(a); }
+
+int32_t no_prototype(int32_t a) { return a; }
+
+int32_t huge_constant(void) { return -9223372036854775808 < 0; }
+
+int32_t huge_label(uint64_t a) {
+    switch (a) {
+    case 9223372036854775808:
+        return 1;
+    default:
+        return 2;
+    }
+}
+
+int32_t static_length(const int32_t xs[static 4] LF_ARRAY(n), size_t n) {
+    return n > 0 ? xs[0] : 0;
+}
+
+#define AT_LEAST static 4
+
+int32_t macro_length(const int32_t xs[AT_LEAST] LF_ARRAY(n), size_t n) {
+    return n > 0 ? xs[0] : 0;
+}
+
+typedef int32_t any_int __attribute__((may_alias));
+typedef any_int any_int2;
+
+lf_status any_out(const int64_t *xs LF_ARRAY(n), size_t n, any_int2 *out) {
+    *out = 1;
+    return LF_OK;
+}
+
+typedef shapes_geo_point any_point __attribute__((may_alias));
+
+lf_status any_struct(const int64_t *xs LF_ARRAY(n), size_t n,
+                     shapes_geo_point p, any_point *out) {
+    *out = p;
+    return LF_OK;
+}
+
+typedef const shapes_geo_point *point_pointer;
+
+bool same_point(point_pointer a, point_pointer b) { return a == b; }
+
+typedef volatile shapes_geo_point device;
+
+int32_t device_x(const device *ds LF_ARRAY(n), size_t n) {
+    return ds[0].x - ds[0].x;
+}
+
+lf_status byte_struct_out(const bytes *bs LF_ARRAY(n), size_t n, int32_t *out) {
+    *out = 0;
+    if (n > 0 && bs[0].a > 0)
+        *out = 1;
+    return LF_OK;
+}
+
+typedef const int32_t *numbers;
+
+numbers pointer_result(int32_t a) { return &counter + a; }
+
+typedef volatile int32_t unstable;
+
+unstable volatile_result(int32_t a) { return a; }
+
+#undef bool
+typedef int bool;
+
+bool int_bool(int32_t a) { return a; }

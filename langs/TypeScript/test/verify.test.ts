@@ -2,7 +2,9 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test"
 import * as calc from "./verify/app/src/calc.ts"
 import * as more from "./verify/app/src/more.ts"
 import * as orders from "./verify/app/src/orders.ts"
+import type { Point } from "./verify/app/src/_lean/more.ts"
 import * as spec from "./verify/app/src/_lean/calc.ts"
+import type { Nat } from "../src/schema/index.ts"
 import { leanName } from "../src/runtime/block.ts"
 import { checkModel, checkModule, model, PropertyFailure } from "../src/verify/index.ts"
 
@@ -62,6 +64,77 @@ model(never, {
   requires: leanName(() => false, "LeanTsEmbed.calc.spec.never"),
 })
 
+function over(x: number): number {
+  return x > 100 ? x + 2 : x + 1
+}
+
+model(over, { refines: spec.succ })
+
+const even = leanName((x: bigint | number) => BigInt(x) % 2n === 0n, "LeanTsEmbed.calc.spec.even")
+
+function overEven(x: number): number {
+  return over(x)
+}
+
+model(overEven, { refines: spec.succ, requires: even })
+
+function overThirds(x: Nat): bigint {
+  return x > 10n ** 12n ? x : x + 1n
+}
+
+model(overThirds, {
+  refines: spec.succ,
+  requires: leanName((x: bigint | number) => BigInt(x) % 3n === 0n, "LeanTsEmbed.calc.spec.third"),
+})
+
+function throwsEven(x: number): number {
+  if (x < -100) throw new RangeError("too small")
+  return x + 1
+}
+
+model(throwsEven, { refines: spec.succ, requires: even })
+
+function notes(xs: readonly number[], s: string, b: boolean): number {
+  return xs.length > 2 && Array.from(s).length > 1 && b ? -1 : 0
+}
+
+model(notes, {
+  requires: leanName(
+    (xs: readonly number[]) => xs.length % 2 === 0,
+    "LeanTsEmbed.calc.spec.evenLength",
+  ),
+  ensures: {
+    nonneg: leanName(
+      (_xs: readonly number[], _s: string, _b: boolean, r: number) => r >= 0,
+      "LeanTsEmbed.calc.spec.notesNonneg",
+    ),
+  },
+})
+
+function moved(p: Point, xs: readonly [number, number]): bigint {
+  return p.x > 20n && xs[1] > 5 ? p.x : 0n
+}
+
+model(moved, {
+  ensures: {
+    nonneg: leanName(
+      (_p: Point, _xs: readonly number[], r: bigint) => r === 0n,
+      "LeanTsEmbed.more.more.zero",
+    ),
+  },
+})
+
+function twoLabels(x: number): number {
+  return x > 100 ? -x : x > 10 ? -1 : 0
+}
+
+model(twoLabels, {
+  ensures: {
+    small: leanName((_x: number, r: number) => r > -50, "LeanTsEmbed.calc.spec.small"),
+    nonneg: leanName((_x: number, r: number) => r >= 0, "LeanTsEmbed.calc.spec.nonnegative"),
+  },
+})
+
 function identity(x: number): number {
   return x
 }
@@ -87,6 +160,12 @@ describe("checkModel", () => {
     await checkModule(orders, { range: { min: -2000n, max: 2000n }, numRuns: 100 })
   })
 
+  test("checkModule reports multiple counterexamples", async () => {
+    await expect(checkModule({ overEven, throwsEven })).rejects.toThrow(
+      /overEven \[refines\]: mismatch[^]*throwsEven \[refines\]: mismatch/u,
+    )
+  })
+
   test("a wrong implementation fails with a counterexample", async () => {
     const err: unknown = await checkModel(badClamp).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PropertyFailure)
@@ -95,6 +174,23 @@ describe("checkModel", () => {
       /^PropertyFailure: test\/verify\.test\.ts:badClamp \[refines\]: mismatch \(seed 1, run \d+\)\n {2}input: x=-?\d+, lo=-?\d+, _hi=-?\d+\n {2}expected: -?\d+n, got: -?\d+$/u,
     )
     expect(String(await checkModel(badClamp, { seed: 1 }).catch((e: unknown) => e))).toBe(message)
+  })
+
+  test.each<[Parameters<typeof checkModel>[0], Parameters<typeof checkModel>[1], string]>([
+    [over, {}, "x=101\n  expected: 102n, got: 103"],
+    [overEven, {}, "x=102\n  expected: 103n, got: 104"],
+    [overThirds, {}, "x=1000000000002n\n  expected: 1000000000003n, got: 1000000000002n"],
+    [throwsEven, {}, "x=-102\n  expected: -101n, got: failed: RangeError: too small"],
+    [over, { range: { min: 500n, max: 9000n } }, "x=500\n  expected: 501n, got: 502"],
+    [notes, {}, 'xs=[0, 0, 0, 0], s="aa", b=true\n  result: -1'],
+    [moved, {}, "p={ x: 21n, y: 0n }, xs=[0, 6]\n  result: 21n"],
+    [twoLabels, {}, "x=101\n  result: -101"],
+  ])("the input is the smallest one found (%o, %o)", async (fn, options, want) => {
+    const failure = async (): Promise<string> =>
+      String(await checkModel(fn, { numRuns: 2000, ...options }).catch((e: unknown) => e))
+    const message = await failure()
+    expect(message).toContain(`\n  input: ${want}`)
+    expect(await failure()).toBe(message)
   })
 
   test("a broken postcondition names its label", async () => {
@@ -127,7 +223,7 @@ describe("checkModel", () => {
     expect(calls).toBe(5)
     vi.stubEnv("LEANFRAN_RUNS", "")
     calls = 0
-    await checkModel(counted)
+    await checkModel(counted, { range: { min: -1000n, max: 1000n } })
     expect(calls).toBe(200)
   })
 

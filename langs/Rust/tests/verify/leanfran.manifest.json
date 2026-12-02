@@ -1,0 +1,84 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "8/4.35.0",
+      "require": [
+        {
+          "git": "https://github.com/AeneasVerif/aeneas",
+          "name": "aeneas",
+          "rev": "c5eb4a28cef65e0aa27743105308243e535a2a2b",
+          "subDir": "backends/lean"
+        }
+      ],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
+          "source": "src/effects.rs",
+          "hash": "ed66b0e47c464a1fef81da8a4a859739e40cfda06a7e64cfbfd38e9938402434",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/926eb0b43b2f6d35d0577a85e3fa5b126a3ff41721587f23ca7a66a7095cb04f.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::effects::check [opaque]",
+          "source": "src/effects.rs",
+          "hash": "46a1416af41ce7d3c221cc567837f922b064abd3347ecf82afbf06c1e53ef883",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/5a34b4ecef7ae642e87106dc206f5242978bd74afe23d94cfbc99914dcf8b1b1.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::effects::clamp [opaque]",
+          "source": "src/effects.rs",
+          "hash": "19ec1908476523908f7e323c56491e00bb66db9a2b05828e023910a187e2c4d6",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/8e2916f6b4b0aca2dc9dc4475ccd55c993dad585bc99799e9c42f90ce0810cd8.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::effects::trace [opaque]",
+          "source": "src/effects.rs",
+          "hash": "333014d3cc34943fb34f93fb3a41126bd0416fb3f5d0e91554888ffe020491ff",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/6f10e4fc88d12c1def0397d7a1b2ee9021eab5b6dfbfcd6bee1b29466d41e666.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::spec::calls",
+          "source": "src/spec.rs",
+          "hash": "8c682b420943fde6065ef3c0e7d41dcd65c13003b1f7df51730b226906f2be70",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/0211f4a3b3c821d6eda6215c8147e751af6b6ae57ef8791a7c247ac0b056eebf.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::spec::counters",
+          "source": "src/spec.rs",
+          "hash": "46ed1f495b7213f4f984809efca2d2d9b90c3ac5a5359081fb3eaf90c70438b8",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/9fb6a214af69d124c7e09f412700f8309f533626b59eeae8b4458c5b9d142ee3.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::spec::generic_specs",
+          "source": "src/spec.rs",
+          "hash": "e9cf711d75262d55b6f9ae608de9447589d81c1c747114960a3f3d91633eb80a",
+          "support": "94bd0508f9a143ddbcb68e4bf9a36371414cfc1a779e23aa530c24b9eb25b4d3",
+          "files": [".leanfran/rust/cache/e9cf711d75262d55b6f9ae608de9447589d81c1c747114960a3f3d91633eb80a.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::spec::pairs",
+          "source": "src/spec.rs",
+          "hash": "5361b226c1f3a0f9d8fda21a25ef238cf84f0be3b23566f9cce43e2a20e8f732",
+          "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
+          "files": [".leanfran/rust/cache/11baa26375c8090f01e5e7b2dffc37fe398ea2a6b91c2d3d944b2b70f1f463d0.rs"]
+        },
+        {
+          "name": "leanfran_verify_test::spec::specs",
+          "source": "src/spec.rs",
+          "hash": "e4994739b38d1d4dbbde4d0ac90f1e8efef8cd21ffb5e32988fbe70530a0730d",
+          "support": "15795b6afbe1856bca0474c098c6719433c55c90f76cdc97f523138b50f56d5b",
+          "files": [".leanfran/rust/cache/e4994739b38d1d4dbbde4d0ac90f1e8efef8cd21ffb5e32988fbe70530a0730d.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

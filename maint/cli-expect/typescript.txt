@@ -34,6 +34,9 @@ leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	sync --require proved	stderr	252	leanfran: unknown option '--require' for sync
 leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
 leanfran	status --verbose	stderr	252	leanfran: unknown option '--verbose' for status
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
 leanfran	module generate --help	stdout	0	usage: leanfran --lang typescript module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang typescript module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
@@ -67,6 +70,13 @@ leanfran	obligations check	stderr	252	leanfran: --modules is required
 leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
 leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang typescript theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules Init.Prelude --output json	stdout	0	[]
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
 host		stderr	252	usage: node node_modules/leanfran/dist/cli.js <command> [options]
 host	--help	stdout	0	usage: node node_modules/leanfran/dist/cli.js <command> [options]
 host	-h	stdout	0	usage: node node_modules/leanfran/dist/cli.js <command> [options]

@@ -1,19 +1,13 @@
-export LEANFRAN_CLI := $(abspath ../../../../.lake/build/bin/leanfran)
-
 .PHONY: all
 all: test
 
-.PHONY: leanfran
-leanfran:
-	$(MAKE) -C ../.. build
-
 # Regenerate .clj-kondo/leanfran/types/config.edn from the signatures.
 .PHONY: kondo-config
-kondo-config: leanfran
+kondo-config:
 	clojure -M -e "(require 'accounts.core 'leanfran.types) (leanfran.types/write-kondo-config! ['accounts.core])"
 
 .PHONY: run
-run: leanfran
+run:
 	clojure -M -m accounts.main
 
 .PHONY: test

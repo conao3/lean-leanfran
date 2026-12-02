@@ -1,7 +1,7 @@
 # 15-structs-enums
 
 Structs and enums of the crate derive `leanfran::Model`, and Aeneas translates them to Lean
-types (`lean/LeanRustGen/Model/step_15_structs_enums/Types.lean`) that specs use:
+types (the module `LeanRustGen.Model.step_15_structs_enums.Types`) that specs use:
 
 ```rust
 #[derive(Clone, Debug, PartialEq, Eq, leanfran::Model)]

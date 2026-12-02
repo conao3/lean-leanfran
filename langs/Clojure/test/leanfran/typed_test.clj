@@ -76,17 +76,22 @@
   (max lo (min hi x)))
 
 
-(lt/defn wrong-kind
-  [xs (List Int)]
-  (Array Int)
-  (map inc xs))
+(lean/deflean models (clojure clamp))
 
 
-(t/deftest check-compares-the-function-with-its-model
-  (t/is (:pass? (lt/check #'clamp {:seed 1})))
+(lt/defn without-a-model
+  [x Int]
+  Int
+  x)
+
+
+(t/deftest check-translation-compares-the-function-with-its-model
+  (t/is (:pass? (lt/check-translation #'clamp {:seed 1})))
   (with-redefs [clamp (fn [_ _ x] x)]
-    (t/is (not (:pass? (lt/check #'clamp {:seed 1})))))
-  (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"Lean rejected" (lt/check #'wrong-kind))))
+    (t/is (not (:pass? (lt/check-translation #'clamp {:seed 1})))))
+  (t/is (thrown-with-msg? clojure.lang.ExceptionInfo
+                          #"^leanfran: the Lean block leanfran\.typed-test/leanfran\.typed is out of date; run 'leanfran --lang clojure sync'$"
+          (lt/check-translation #'without-a-model))))
 
 
 (t/deftest malli-schemas-accept-the-generated-values
@@ -97,6 +102,11 @@
     (t/is (m/validate (types/malli-schema t) x) (pr-str t x))
     (t/is (types/valid? t x) (pr-str t x)))
   (t/is (not (m/validate (types/malli-schema 'Nat) -1)))
+  (t/is (not (m/validate (types/malli-schema 'String) "a\ud83d")))
+  (t/is (m/validate (types/malli-schema 'String) "a\n\ud83d\ude00"))
+  (t/is (not (m/validate (types/malli-schema 'Char) (char 0xD83D))))
+  (t/is (not (m/validate (types/malli-schema '(List Int)) [1])))
+  (t/is (every? #(m/validate (types/malli-schema 'Float) %) [##NaN ##Inf -0.0]))
   (t/is (not (m/validate (types/malli-schema 'LeanCljEmbed.Test.Types.Account) {:owner "a" :balance 1 :extra 2})))
   (t/is (= [:=> [:cat 'integer? 'integer? 'integer?] 'integer?] (types/fn-schema #'clamp))))
 
@@ -115,17 +125,22 @@
 
 
 (lean/deflean wallet
-              (structure Wallet [coins Nat]))
+              (structure Wallet [coins Nat])
+              (def richer [w Wallet r Wallet] Bool (== (.coins r) (+ (.coins w) 1))))
 
 
 (lt/defn add-coin
+  {:ensures {richer richer}}
   [w Wallet]
   Wallet
   (update w :coins inc))
 
 
+(lean/deflean coin-models (clojure add-coin))
+
+
 (t/deftest check-sees-structures-of-other-blocks
-  (t/is (:pass? (lt/check #'add-coin {:seed 1}))))
+  (t/is (:pass? (lt/check-translation #'add-coin {:seed 1}))))
 
 
 (lt/defn halve
@@ -145,77 +160,48 @@
 (lt/defcheck add-coin-agrees add-coin {:seed 1})
 
 
-(t/deftest check-reports-a-counterexample
+(t/deftest check-translation-says-how-a-failure-is-reproduced
   (with-redefs [clamp (fn [_ _ x] x)]
-    (let [r (lt/check #'clamp {:seed 1})]
-      (t/is (= 3 (get-in r [:counterexample :arity])))
-      (t/is (not= (get-in r [:counterexample :clojure]) (get-in r [:counterexample :model]))))))
-
-
-(defn- with-env
-  [vars f]
-  (with-redefs [lean/env (fn [name] (get vars name (System/getenv name)))] (f)))
-
-
-(t/deftest check-takes-the-runs-and-the-seed-from-the-environment
-  (let [unset {"LEANFRAN_RUNS" nil "LEANFRAN_SEED" nil}
-        check (fn [vars opts]
-                (select-keys (with-env (merge unset vars) #(lt/check #'clamp opts)) [:num-tests :seed]))]
-    (t/is (= {:num-tests 200 :seed 1} (check {} {})))
-    (t/is (= {:num-tests 200 :seed 1} (check {"LEANFRAN_RUNS" "" "LEANFRAN_SEED" ""} {})))
-    (t/is (= {:num-tests 7 :seed 3} (check {"LEANFRAN_RUNS" "7" "LEANFRAN_SEED" "3"} {})))
-    (t/is (= {:num-tests 5 :seed 4} (check {"LEANFRAN_RUNS" "7" "LEANFRAN_SEED" "3"} {:num-tests 5 :seed 4})))
-    (t/is (= {:num-tests 7 :seed Long/MAX_VALUE} (check {"LEANFRAN_RUNS" "007" "LEANFRAN_SEED" "9223372036854775807"} {})))
-    (doseq [[vars opts message] (concat
-                                  (for [v ["many" "-1" "+5" " 5" "0" "2147483648"]]
-                                    [{"LEANFRAN_RUNS" v} {}
-                                     (str "leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got " (pr-str v) ")")])
-                                  (for [v ["x" "-1" "1.5" "9223372036854775808"]]
-                                    [{"LEANFRAN_SEED" v} {}
-                                     (str "leanfran: LEANFRAN_SEED must be a decimal number between 0 and 9223372036854775807 (got " (pr-str v) ")")])
-                                  [[{} {:num-tests 0} "leanfran: :num-tests must be a decimal number between 1 and 2147483647 (got 0)"]
-                                   [{} {:seed -1} "leanfran: :seed must be a decimal number between 0 and 9223372036854775807 (got -1)"]])]
-      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo (re-pattern (java.util.regex.Pattern/quote message)) (check vars opts))))))
-
-
-(t/deftest check-says-how-a-failure-is-reproduced
-  (with-redefs [clamp (fn [_ _ x] x)]
-    (let [unset {"LEANFRAN_RUNS" nil "LEANFRAN_SEED" nil}
-          check (fn [vars] (with-env (merge unset vars) #(lt/check #'clamp)))
+    (let [check (fn [opts] (lt/check-translation #'clamp (merge {:num-tests 200 :seed 1} opts)))
           {:keys [message counterexample] :as r} (check {})
           {[lo hi x] :args} counterexample
           run (dec (:num-tests r))]
+      (t/is (= 3 (:arity counterexample)))
+      (t/is (not= (:clojure counterexample) (:model counterexample)))
       (t/is (= (str "leanfran.typed-test/clamp: mismatch (seed 1, run " run ")\n"
                     "  input: lo=" lo ", hi=" hi ", x=" x "\n"
                     "  expected: " (max lo (min hi x)) ", got: " x)
                message))
       (t/is (= message (:message (check {}))))
-      (t/is (= message (:message (check {"LEANFRAN_RUNS" (str (inc run))}))))
+      (t/is (= message (:message (check {:num-tests (inc run)}))))
       (t/is (pos? run))
-      (t/is (:pass? (check {"LEANFRAN_RUNS" (str run)}))))))
+      (t/is (:pass? (check {:num-tests run}))))))
 
 
-(lt/defn throws-on-zero
+(lt/defn add-greatest
   [n Int]
   Int
-  (quot 10 n))
+  (+ 9223372036854775807 n))
 
 
-(t/deftest throws-fail-counts-exceptions
-  (t/is (:pass? (lt/check #'throws-on-zero {:seed 1})))
-  (t/is (not (:pass? (lt/check #'throws-on-zero {:seed 1 :throws :fail :gens {'n (gen/return 0)}})))))
+(lean/deflean throwing-models (clojure add-greatest))
 
 
-(t/deftest a-call-that-throws-is-shown-in-the-message
-  (t/is (= (str "leanfran.typed-test/throws-on-zero: mismatch (seed 1, run 0)\n"
-                "  input: n=0\n"
-                "  expected: 0, got: failed: java.lang.ArithmeticException: Divide by zero")
-           (:message (lt/check #'throws-on-zero {:throws :fail :gens {'n (gen/return 0)}})))))
+(t/deftest an-overflow-is-outside-the-model
+  (t/is (:pass? (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return 1)}}))))
 
 
-(t/deftest a-model-that-throws-is-the-spec-that-failed
+(t/deftest another-exception-is-a-mismatch
+  (with-redefs [add-greatest (fn [n] (quot 1 n))]
+    (t/is (= (str "leanfran.typed-test/add-greatest: mismatch (seed 1, run 0)\n"
+                  "  input: n=0\n"
+                  "  expected: 9223372036854775807, got: failed: java.lang.ArithmeticException: Divide by zero")
+             (:message (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return 0)}}))))))
+
+
+(t/deftest a-model-that-throws-is-the-model-that-failed
   (with-redefs-fn {#'lt/model-fns (fn [_ _] [(fn [_] (throw (ex-info "no model" {})))])}
-    #(t/is (= (str "leanfran.typed-test/throws-on-zero: the spec failed (seed 1, run 0)\n"
-                   "  input: n=2\n"
+    #(t/is (= (str "leanfran.typed-test/add-greatest: the model failed (seed 1, run 0)\n"
+                   "  input: n=-2\n"
                    "  error: clojure.lang.ExceptionInfo: no model {}")
-              (:message (lt/check #'throws-on-zero {:gens {'n (gen/return 2)}}))))))
+              (:message (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return -2)}}))))))

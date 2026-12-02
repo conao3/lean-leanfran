@@ -13,6 +13,7 @@ trait Functions
      */
     public static function subtotal(\App\Orders\Order $order): int|\GMP
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "177da3090c3a30efd78ac7a28d99fd68");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("ref", get: static fn (): \Conao3\Leanfran\Schema\Desc => \App\Orders\Internal\LeanOrders::desc_Order()), $order, "order"]]);
         return \App\Orders\Internal\LeanOrders::result_subtotal(\App\Orders\Internal\LeanOrders::l_LeanPhpEmbed_B4170705c4f7264657273_subtotal($__leanArgs[0]));
     }

@@ -84,6 +84,20 @@ function l_LeanTsGen_LeanTsModels_Orders_Line_mk_qty_le_decide(x_1: Obj, x_2: Ob
   return L.lean_unbox(L.lean_trampoline(l_LeanTsGen_LeanTsModels_Orders_Line_mk_qty_le_decide__tc(x_1, x_2, x_3)))
 }
 
+function l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(x_1: Obj): Obj {
+  const x_2: Obj = L.lean_ctor_get(x_1, 1)
+  L.lean_inc(x_2)
+  const x_3: Obj = L.lean_ctor_get(x_1, 2)
+  L.lean_inc(x_3)
+  L.lean_dec(x_1)
+  const x_4: Obj = L.lean_int_of_nat(x_3)
+  const x_5: Obj = L.lean_int_of_nat(x_2)
+  const x_6: Obj = L.lean_int_mul(x_4, x_5)
+  L.lean_dec(x_5)
+  L.lean_dec(x_4)
+  return x_6
+}
+
 
 const $v0 = (a0: Obj, a1: Obj): boolean => l_LeanTsGen_LeanTsModels_Orders_Line_mk_price_le_decide(a0, a1) !== 0
 const $v1 = (a0: Obj, a1: Obj, a2: Obj): boolean => l_LeanTsGen_LeanTsModels_Orders_Line_mk_qty_ge_decide(a0, a1, a2) !== 0
@@ -91,19 +105,24 @@ const $v2 = (a0: Obj, a1: Obj, a2: Obj): boolean => l_LeanTsGen_LeanTsModels_Ord
 
 const $tLeanTsModels_Orders_Line: L.TypeDesc = L.typeDesc({ kind: "struct", name: "LeanTsModels_Orders_Line", trivial: null, variant: { name: "mk", cidx: 0, size: 3, usize: 0, ssize: 0, positional: false, fields: [{ key: "note", desc: L.optionDesc(L.stringDesc, "null"), slot: "obj", at: 0, omitNone: true, flat: false, bounds: {} }, { key: "price", desc: L.natDesc, slot: "obj", at: 1, omitNone: false, flat: false, bounds: { maximum: 100000 } }, { key: "qty", desc: L.natDesc, slot: "obj", at: 2, omitNone: false, flat: false, bounds: { minimum: 1, maximum: 1000 } }], invariants: [{ field: "price_le", prop: "price ≤ 100000", args: [0, 1], decide: $v0 }, { field: "qty_ge", prop: "1 ≤ qty", args: [0, 1, 2], decide: $v1 }, { field: "qty_le", prop: "qty ≤ 1000", args: [0, 1, 2], decide: $v2 }] } })
 
-const $d0: L.TypeDesc<L.InferOutput<typeof $m0>> = L.modelDesc<L.InferOutput<typeof $m0>>("b5087446d6a6d1d3:Line", "LeanTsModels_Orders_Line", $tLeanTsModels_Orders_Line)
+const $d0: L.TypeDesc<L.InferOutput<typeof $m0>> = L.modelDesc<L.InferOutput<typeof $m0>>("9e9d78d506525918:Line", "LeanTsModels_Orders_Line", $tLeanTsModels_Orders_Line)
 const $d1: L.TypeDesc<bigint> = L.intDesc
 const $d2: L.TypeDesc<boolean> = L.boolDesc
 
-function l_LeanTsCsimp_orders_lineTotal(a0: Obj): Obj {
-  return L.toLean($d1, $s0.lineTotal(L.tsNumbers(L.toTs($d0, a0))), "lineTotal")
+function l_LeanTsCsimp_LeanTsEmbed_orders_orders_lineTotal(a0: Obj): Obj {
+  const v0 = L.tsNumbers(L.toArgument($d0, a0))
+  if (!L.tsSafe($d0, v0)) return l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(a0)
+  const r = $s0.lineTotal(v0)
+  if (!L.tsSafe($d1, r)) return l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(a0)
+  return L.toLean($d1, r, "lineTotal")
 }
 
 /** Lean `LeanTsEmbed.orders.orders.lineTotal : LeanTsModels.orders.Line → Int`. */
 export function lineTotal(l: L.InferOutput<typeof $m0>): bigint {
-  return L.toTs($d1, l_LeanTsCsimp_orders_lineTotal(L.toLean($d0, l, "l")))
+  return L.toTs($d1, l_LeanTsCsimp_LeanTsEmbed_orders_orders_lineTotal(L.toLean($d0, l, "l")))
 }
 L.leanName(lineTotal, "LeanTsEmbed.orders.orders.lineTotal")
+L.leanSpec(lineTotal, (l: L.InferOutput<typeof $m0>): bigint => L.toTs($d1, l_LeanTsEmbed_orders_orders_lineTotal__leanfran_spec(L.toLean($d0, l, "l"))))
 
 /** Lean `LeanTsEmbed.orders.orders.positive : LeanTsModels.orders.Line → Int → Bool`. */
 export function positive(l: L.InferOutput<typeof $m0>, r: bigint | number): boolean {

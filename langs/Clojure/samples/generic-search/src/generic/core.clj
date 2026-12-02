@@ -6,7 +6,7 @@
     [leanfran.typed :as lt]))
 
 
-(lt/defn member?
+(lt/defn ^{:at [{α String}]} member?
   "Whether `x` is in `xs`, for any element type with equality."
   [(implicit α Type) (inst (BEq α)) x α xs (List α)]
   Bool
@@ -31,11 +31,11 @@
 (deflean proofs
   (clojure member? clamp total)
 
-  (theorem member-head [(implicit α Type) (inst (BEq α)) (inst (LawfulBEq α)) (inst (Clj.Truthy α)) x α xs (List α)]
+  (theorem member-head [(implicit α Type) (inst (BEq α)) (inst (LawfulBEq α)) (inst (Clj.Truthy α)) (inst (Clj.NonNil α)) x α xs (List α)]
            (= (member? x (cons x xs)) true)
            (by (rw [member?]) simp))
 
-  (theorem member-nil [(implicit α Type) (inst (BEq α)) (inst (Clj.Truthy α)) x α]
+  (theorem member-nil [(implicit α Type) (inst (BEq α)) (inst (Clj.Truthy α)) (inst (Clj.NonNil α)) (inst (Clj.Same α)) x α]
            (= (member? x []) false)
            (by (simp [member?])))
 

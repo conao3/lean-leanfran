@@ -1,9 +1,9 @@
 # 10-ensures
 
 From here on, the functions are written in Rust and verified in Lean. `#[leanfran::model]`
-names the specs; `cargo leanfran extract` translates the function to Lean with Charon and
-Aeneas and states one obligation per spec; the proofs in [`lean/Proofs/`](lean/Proofs) prove
-them; `cargo leanfran check` records the states in [`leanfran.lock`](leanfran.lock).
+names the specs; `leanfran --lang rust check` translates the function to Lean with Charon and
+Aeneas, states one obligation per spec, checks the proofs in [`lean/Proofs/`](lean/Proofs) and
+records the states in [`leanfran.lock`](leanfran.lock).
 
 ```rust
 #[leanfran::model(ensures(ge = double::ge))]
@@ -13,7 +13,7 @@ pub fn saturating_double(x: u32) -> u32 {
 ```
 
 The spec `double::ge` is a `Bool` function in a `lean!` block, written in the types of Aeneas's
-model (`Std.U32`). The obligation, in `lean/LeanRustGen/Obligation/step_10_ensures.lean`:
+model (`Std.U32`). The obligation, in the module `LeanRustGen.Obligation.step_10_ensures`:
 
 ```lean
 def step_10_ensures.saturating_double.obligation.ge : Prop :=
@@ -26,8 +26,8 @@ shows that `x * 2` does not overflow. The proof is three lines in
 tests the function against the spec with proptest.
 
 ```
-make test      # the tests, from the committed caches (no Lean, Charon or Aeneas)
-make verify    # cargo leanfran extract and check again (Charon, Aeneas, Mathlib)
+make test      # the tests, from the committed code (no Lean, Charon or Aeneas)
+make verify    # leanfran --lang rust check again (Charon, Aeneas, Mathlib)
 ```
 
 Next: [11-prop-specs](../11-prop-specs).

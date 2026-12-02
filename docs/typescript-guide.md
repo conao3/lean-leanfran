@@ -91,8 +91,18 @@ and the verification of TypeScript functions (10 to 14).
   object equal to another model that model; `minimum`, `maximum`, the exclusive
   bounds, `minLength`, `maxLength`, `minItems` and `maxItems` become proof fields
   (`qty_ge : 1 ≤ qty`) the Lean proofs can assume, and `pattern`, `format`,
-  `multipleOf` are listed in the structure's docstring as not assumed. Other JSON
-  Schema stops `sync` with 254 and the model and property. A model must be an
+  `multipleOf` are listed in the structure's docstring as not assumed. A property of a `number`
+  that is a constant `c` has the proof field `(x == c) = true`, the `===` of `number`. The length of
+  a string is the number of its characters (code points) as in JSON Schema, also with a validator that counts
+  UTF-16 code units (valibot, arktype): the generated functions, `checkModel` and the schema in `models`
+  of the value of `lean(...)` judge `minLength` and `maxLength` by the characters
+  (`block.models.LineItem["~standard"].validate(value)`). The `parse` of the library itself counts
+  UTF-16 code units, so validate the arguments of a verified function with the schema of the block.
+  With such a validator, `maxLength` next to `pattern` or `format`, or in a schema with a check or a
+  transformation, stops `sync` with 254: use a validator that counts characters (zod), or leave out `maxLength`. An integer that is not safe reaches Lean as it is, and a function that returns an
+  integer that no `number` holds throws a `RangeError`. Other JSON
+  Schema, a property that takes both `null` and `undefined`, and a validator that returns `null` or
+  `undefined` for a place that the JSON Schema does not have it at stop `sync` with 254 and the model and property. A model must be an
   exported variable, a named import or a property of a namespace import: the
   functions take and return `StandardSchemaV1.InferOutput<typeof LineItem>` (a
   type-only import), run the model's `~standard.validate` on the arguments and return
@@ -100,9 +110,11 @@ and the verification of TypeScript functions (10 to 14).
 - `output: { tagKey, option }` of a block replaces the `tag-key` and `option` of
   [`[embed.typescript]`](#configuration); a block and the blocks it uses must have the same settings.
 - A generated module registers its block when imported. `lean(...)` throws `LeanBlockStale` when no
-  registered module was generated from the same name, source, options, model JSON Schemas and
-  generator version. With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang typescript sync` instead, and
-  the regenerated module is used from the next start. `lean(...)` does not read `leanfran.toml`: after a
+  registered module was generated from the same name, source, options and model JSON
+  Schemas: `leanfran: the Lean block src/arith.ts:arith is out of date; run 'leanfran --lang typescript sync'`.
+  With `LEANFRAN_AUTO_SYNC=1` it runs `leanfran --lang typescript sync` instead, and
+  the regenerated module is used from the next start. When the generated module of the block exists and its module does not
+  import it, the error names the module to import. `lean(...)` does not read `leanfran.toml`: after a
   change of `[embed.typescript]`, `leanfran --lang typescript status` prints `stale`.
 
 ## Types
@@ -168,7 +180,9 @@ Discount["~standard"].validate({ percent: { p: 10 } }) // { value: { ctor: "perc
   `deriving ToJson`: a structure is an object (the fields of a parent flat, an `x?`
   field omitted when `none`), a constructor without arguments is `"none"`, named
   arguments are `{ "percent": { "p": 10 } }`, one unnamed argument `{ "tag": v }`, several
-  `{ "pair": [a, b] }`, `UInt64`/`USize` are strings. `validate` takes the JSON and the
+  `{ "pair": [a, b] }`, `UInt64`/`USize` are decimal strings without leading zeros
+  within the range of the type and of its conditions (the `pattern` of the JSON
+  Schema), and `parse` reads `1.0` and `1e2` as integers. `validate` takes the JSON and the
   TypeScript form and returns the TypeScript form; it is synchronous.
 - A proof field (`ok : lo ≤ hi`) or the property of a subtype is checked by the
   decision procedure Lean compiles from the proposition (`LeanTsGen.Range.mk.ok_decide`),
@@ -241,6 +255,9 @@ Passing 10⁴ structures to a Lean function takes 0.024 s (zod's
 `z.array(z.object(...)).parse` validates 10⁴ objects in 0.011 s).
 
 ## Commands
+
+Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
+`PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).
 
 ```text
 leanfran --lang typescript sync [--dir <dir>] [--verbose]
@@ -335,11 +352,11 @@ error with exit code 254 that names the `[embed.typescript]` table. The compiler
 | Variable | Effect |
 | --- | --- |
 | `LEANFRAN_AUTO_SYNC=1` | A stale `lean(...)` runs `leanfran --lang typescript sync --dir <root>` instead of throwing `LeanBlockStale`. |
-| `LEANFRAN_CLI` | The executable `leanfran` that the automatic sync runs (default: `leanfran` on PATH). |
 | `LEANFRAN_RUNS`, `LEANFRAN_SEED` | The number of inputs and the seed of the [random tests](#random-tests). |
-| `LAKE` | The `lake` of `sync` and `check` (default: `lake` on PATH). |
 
-## Verifying TypeScript functions
+<a id="verifying-typescript-functions"></a>
+
+## Verifying functions
 
 `model(...)` binds a TypeScript function to specifications in a Lean block. The function stays ordinary TypeScript.
 `leanfran --lang typescript check` translates it to Lean and checks your proofs, and `checkModel` runs the same
@@ -384,23 +401,44 @@ model(clamp, {
 - The subset: parameters and results annotated with `number`, `bigint`, `boolean`,
   `string`, `T[]`, `readonly T[]`, `[A, B]`, `T | null`, `T | undefined`, `Nat` and `Int`
   of `leanfran/schema`, the structures, inductive types and enums generated from a block
-  and `z.infer<typeof X>` (any type taking `typeof X`) of a model `X` of a block;
+  and `z.infer<typeof X>` (`infer`, `output` and `InferOutput` of any schema library, and `typeof X.infer`) of a model `X` of a block;
   `const`/`let` and reassignment, compound assignment, `++`, `if`, `switch` on a string,
   an enum or the tag of an inductive value, early `return`, `for ... of`,
   `for (let i = a; i < b; i++)`, `while`, `break`, `continue`, `throw new Error(...)`
-  (and the built-in errors), `push` to a local array, destructuring of tuples and
+  (and the built-in errors), `push` to an array that the function created and nothing else refers
+  to, destructuring of tuples and
   structures; `+ - * %`, `Math.floor(a / b)`, `Math.trunc(a / b)`, bigint `/`,
   comparisons, `===`, `!==`, `&&`, `||`, `!`, `??`, `?:`, `xs[i]`, `xs[i]!`, `.length`,
   tuple indices, properties, object and array literals, `map`, `filter`, `reduce`,
   `some`, `every`, `includes`, `startsWith`, `endsWith`, template literals,
   `Math.max`/`min`/`abs`, `BigInt`, `Number`, `String` and calls of the module's model
   functions. A `x === null` test on a parameter narrows it as in TypeScript.
+- Values: `===`, `!==` and `includes` of arrays, tuples, structures and inductive values compare
+  references, so `check` prints `unextracted`; of numbers, bigints, booleans, strings, enums
+  (`deriving DecidableEq`) and these or `null` they compare values. The type of a value is that of its
+  place: `null` and `undefined`, `number` and `bigint` do not stand for each other, the tuples of the
+  parameters and the result have two elements, and a function
+  with `T | undefined` replaces its specification and has random tests only under the `option` setting `"undefined"`.
+- Numbers: a `number` is an `Int` of the model. Where the result of `+`, `-`, `*`, `++`, `--` or `Number`
+  can be no safe integer, the model stops with `Ts.Exc.unsafeInteger` (`Ts.safe`), and the obligations
+  assume that the numbers in the arguments are safe integers (`Ts.Safe x`). The operation of a
+  returned value has the mathematical result, and an `ensures` assumes that it is a safe integer. A `bigint` has no such
+  condition, so use it for sums of any length.
+- Errors: the model stops where JavaScript goes on with a value that the model does not have, `xs[i]!` and `x!` without
+  a value (`Ts.Exc.undefinedValue`), `%` and `/` of numbers by 0 (`Ts.Exc.zeroDivision`), an unsafe integer, and
+  a negative `bigint` for a `Nat` (`Ts.Exc.negativeNat`). `refines` and `ensures` hold only if no
+  argument leads there. `throw` and `/` and `%` of bigints by 0 throw in JavaScript (`Ts.Exc.error`).
+- Strings: `.length` is the number of the UTF-16 code units (`Ts.strLength`), and `<`, `<=`, `>` and `>=`
+  compare them (`Ts.strLt`; `Ts.utf16_of_lt` states that they are the characters when none is above
+  U+FFFF), where Lean's `s.length` and `s < t` are about characters. A literal with a lone surrogate is
+  no Lean `String`, so `check` prints `unextracted`.
 - Loops: `for (const x of xs)` is `for x in xs` over the list, which `simp` turns into
   `List.foldl` when the body only updates variables; a body with an early `return` or a `push`
   under `if` is proved by induction on the list (the `forIn` equations of `List.cons`).
   `for (let i = a; i < b; i++)` iterates `Ts.range a b`, and `Ts.range_succ` splits off the
   last index for an induction on the bound (`sumTo` in `samples/verified-typescript`). A
-  `while` loop is Lean's partial `Loop` and cannot be unfolded in a proof.
+  `while` loop is Lean's partial `Loop` and cannot be unfolded in a proof; the model of a function with one is in
+  `Ts.M`, so a `refines` needs a proof that the loop ends.
 
 ### Obligations and proof status
 
@@ -423,17 +461,18 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   (`src/lean/LeanTsLib/Ts.lean`), states `<function>.obligation.refines`
   (`∀ x, requires x = true → f x = s x`, `= Except.ok (s x)` for a function that may
   throw), `.obligation.<label>` for each `ensures` (partial correctness for a function
-  that may throw) and `.obligation.returns_nat` for a function returning `Nat`, builds
+  that may throw, `Ts.Holds` for one whose model may stop with another error) and `.obligation.returns_nat` for a function returning `Nat`, builds
   the proofs of `lean/Proofs/` at the project root one file at a time and prints each obligation as
   `proved`, `sorry`, `axioms` (an axiom outside `propext`, `Quot.sound`,
-  `Classical.choice`), `failed` (its proof file does not build), `missing` or
+  `Classical.choice`), `failed` (its proof has an error), `missing` or
   `mismatch` (the theorem's type is not the obligation). It writes the `typescript` section
   of `leanfran.lock` at the project root, which records the obligations with a hash of each function's AST
   without positions and of the keys of its specification blocks, and prints one line per
   obligation on standard output, `<module>:<function> [<label>]: <status>`
   (`src/calc.ts:clamp [refines]: proved`). A construct outside the subset makes that
   function `unextracted` and prints `<file>:<line>:<column>: error: unextracted <module>:<function>:
-  <message>` on standard error, and the other functions are still checked. `check` exits
+  <message>` on standard error, and the other functions are still checked
+  ([Functions that a tool rejects](generate-guide.md#functions-that-a-tool-rejects)). `check` exits
   with 1 when a function is `unextracted` or `failed`, and `--require proved` exits with 1
   unless every obligation is proved. Commit `leanfran.lock` with `_lean/` and
   `leanfran.manifest.json`; `status` and the replaced specifications read it.
@@ -444,31 +483,59 @@ theorem clamp.proof.refines : clamp.obligation.refines := by
   It exits with 1 when it prints `stale`, `removed`, `unextracted` or `failed`, and with
   `--require proved` also when an obligation is not `proved`.
 
-- A proved `refines` without `requires` replaces the specification: the lock records
-  it, `sync` writes `LeanTsCsimp/<module>.lean` (`@[extern "ts:src/calc.ts#addOne(n)"]
-  def addOne := @spec.succ` and an `rfl` `@[csimp]` theorem), and the emitter makes the
-  public function of the specification and every Lean function of the block that calls
-  it call the TypeScript function (the arguments pass through `toTs`, and `tsNumbers`
-  for `number` parameters, the result through `toLean`). The generated module then
-  imports the user's module; it registers its block in `<module>__<name>.block.ts`
-  first so that either module can be imported first.
-- The proofs hold for the translation of the function and assume that `number`
-  arguments and intermediate values are safe integers (`bigint` needs no assumption),
-  that the arguments have their annotated types (`tsc --strict`, `validate` at the
-  boundary), and that the translation and `LeanTsLib.Ts` keep the meaning of
-  TypeScript, which `checkModel` and `test/verify/ts-model.test.ts` test.
+#### Replacing a proved specification
+
+Leanfran replaces a specification only when `status` reports a proved `refines` without
+`requires`, the generated code can call the implementation, and its values can round-trip.
+The model must not use a specification that is a candidate for replacement. If several
+functions qualify for one specification, the first by function id wins.
+
+The obligation must cover all of the specification's arguments in the same order, and the model
+and specification types must match after unfolding reducible definitions such as `abbrev`.
+The sole result exception is an `Int` model result for a `Nat` specification; that proof
+guarantees a nonnegative result. Arguments coerced or supplied by elaboration do not qualify.
+
+`check` writes the lock and applies the replacement. The next `sync` drops it if the function,
+its dependencies, the proofs, or other inputs changed so that `status` no longer reports it as
+`proved`. Until that sync, generated calls may still reach the changed implementation.
+Random tests always compare the host function against the Lean body with no replacements.
+
+The generated module imports the host function; its `<module>__<name>.block.ts` registers
+the block first. It uses the original Lean body for integer arguments or results that are
+unsafe as JavaScript `number` values. The generated module also keeps that body for
+`checkModel` to call. Host exceptions reach the caller.
+
+Types mixing `number` and `bigint` in a parameter are not eligible, nor are functions
+that their module does not export under their own name.
+
+- The proofs hold for the translation of the function and assume that the arguments have their
+  annotated types (`tsc --strict`, `validate` at the boundary) and that nothing replaces the
+  built-in objects. `checkModel`, `test/verify/values.mjs` and `test/verify/ts-model.test.ts` compare the
+  translation and `LeanTsLib.Ts` with TypeScript.
 
 ### Random tests
+
+Each accepted input calls the implementation once. The test checks `refines` first, then
+`ensures` in the written order, and reports the first failure for that function. `run` is the
+zero-based index of the original failure among accepted inputs; `input` shows the counterexample
+after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
+fails, the report says `the spec failed` and shows `error: <reason>`.
 
 - `checkModel(fn, { numRuns?, seed?, range? })` runs the specifications as a fast-check
   random test (fast-check is an optional peer dependency): it reads the parameter
   types from the source of the `model(...)` call, discards arguments that fail
-  `requires` and results that are not safe integers, and throws `PropertyFailure` with
-  the counterexample that fast-check shrank. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
-  the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module.
+  `requires` and results that are integers but not safe ones, and throws `PropertyFailure` with
+  the smallest failing arguments it found: integers near 0, short arrays and strings, each field of an object. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
+  the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module and reports failures together.
   `arbitrary(schema, fc)` of `leanfran/schema` generates the values of a descriptor.
 
-  `run` is the number (from 0, of the arguments that satisfy `requires`) of the arguments that failed first:
+  A specification runs the Lean definitions of its block, also when the generated code calls a proved TypeScript function
+  in their place. `checkModel` throws `LeanBlockStale` when the block of a specification is out of date.
+  Await it in a test or in a module of its own: `checkModel` loads the generated modules of the function, and at the
+  top level of a module that they import it throws a `TypeError` after 10 seconds.
+
+  `run` is the number (from 0, of the arguments that satisfy `requires`) of the arguments that failed first, and `input`
+  is what they shrank to with the same label, in up to 1000 calls of the function:
 
   ```
   src/calc.ts:clamp [refines]: mismatch (seed 1, run 0)

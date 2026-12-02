@@ -4,16 +4,24 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "7/4.35.0",
-        "library": "",
+        "compiler": "8/4.35.0",
+        "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
-        "proofs": ""
+        "proofs": "ddddefbe3327d0b33909e8ca8f08f876865cd72ee787b71aaf47b9a94326cec2"
       },
+      "blocks": [
+        {
+          "name": "step_10_ensures::spec::double",
+          "source": "src/lib.rs",
+          "hash": "f2279b1fa0a15fb691012900f2c46e7233f08c9e42cb3c352c6ac4e89c360efa"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
-          "id": "crate::saturating_double",
+          "id": "step_10_ensures::saturating_double",
           "source": "src/lib.rs",
-          "hash": "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855",
+          "hash": "sha256:ba2167f670d2c422d67b070e7ba51904013fad73ae301a7bcc918145f111ea21",
           "model": "step_10_ensures.saturating_double",
           "dependencies": [],
           "obligations": [
@@ -29,18 +37,17 @@
             "instances": [],
             "items": [
               {
-                "hash": "sha256:229d0e6f6d1c357040b2f0eed0d53a3b491a9ff9dd791d890dd34a4d691af855",
-                "rust": "crate::saturating_double"
+                "hash": "sha256:43a0994a74174872e72473ad84043e2b77bf7f3902ee62c983354c13eaca5c6b",
+                "rust": "step_10_ensures::saturating_double"
               }
             ],
-            "proofs": "1e481ee17cd357f710271f5fa83e07416f8f103a194477ae98aef03e13983b76",
             "specs": [
               {
-                "hash": "sha256:05815987852e03e21f779b27efd7f84292e5240b7e798261450645c3376f54b4",
+                "hash": "sha256:ae7c0c0e9181165e06704ab16fe3a9b84658dbc67e875683b203a8578f600cda",
                 "label": "ge",
                 "spec": "double.ge",
-                "spec_block": "crate::spec::double",
-                "spec_hash": "sha256:ce8f1dfdf354a8f716d96cedcf7bdebe60796e38b30c4b673c16e0146ca899da"
+                "spec_block": "step_10_ensures::spec::double",
+                "spec_hash": "sha256:db4eb765459db1a3ae1a13785106385aaaee50f77e317cc4fee6872f239771d3"
               }
             ]
           }

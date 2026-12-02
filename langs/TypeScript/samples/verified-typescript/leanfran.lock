@@ -5,15 +5,28 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "9219461f366a477764267e2a482adbc113f7ca843c6b80d0fc8cfa0885f01a6a"
       },
+      "blocks": [
+        {
+          "name": "src/sort.ts:spec",
+          "source": "src/sort.ts",
+          "hash": "dc846940a1cf556b6618cfec7e4f44d8e7049f98896e81501d430d61ec932790"
+        },
+        {
+          "name": "src/sum.ts:sums",
+          "source": "src/sum.ts",
+          "hash": "d492e27eb6b601b0154f811bb80a93f154095865833f07d8796b968caf4b52c0"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/sort.ts:insertSorted",
           "source": "src/sort.ts",
-          "hash": "cd2ba2425d92a7c19a182b278e4b2320df7339c3db6d23ec05e362701a6dc336",
+          "hash": "9fc39b28334bd52bbf5045080c1c796645c287fe48d9b7bfdde32f443537999c",
           "model": "LeanTsModel.sort.insertSorted",
           "dependencies": [],
           "obligations": [
@@ -37,7 +50,7 @@
         {
           "id": "src/sum.ts:sumTo",
           "source": "src/sum.ts",
-          "hash": "f74dca3e2000119f383424563fa2f836da1951855adea0a7599a4c2b76c359dc",
+          "hash": "17b5d1003ff45b3a4ff53fe419af4342140317f9dc440c4b08e72c1b51422c5a",
           "model": "LeanTsModel.sum.sumTo",
           "dependencies": [],
           "obligations": [
@@ -56,16 +69,15 @@
               "line": 24
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«sum».«sums»",
-              "name": "sumTo",
-              "namespace": "LeanTsCsimp.«sum»",
-              "path": "LeanTsCsimp/sum.lean",
-              "spec": "LeanTsEmbed.sum.sums.sumTo"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.sum.sums.sumTo",
+              "module": "LeanTsEmbed.sum.sums",
+              "extern": "ts:src/sum.ts#sumTo(_)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }

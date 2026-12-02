@@ -17,8 +17,6 @@ final readonly class Manifest
      * @param list<string> $files
      */
     private function __construct(
-        public string $compiler,
-        public string $support,
         public array $blocks,
         public array $files,
     ) {}
@@ -38,8 +36,6 @@ final readonly class Manifest
         }
         if (
             !$section instanceof stdClass
-            || !is_string($section->compiler ?? null)
-            || !is_string($section->support ?? null)
             || !is_array($section->blocks ?? null)
             || !is_array($section->files ?? null)
         ) {
@@ -61,7 +57,7 @@ final readonly class Manifest
                 'files' => self::paths($path, $entry->files ?? null),
             ];
         }
-        return new self($section->compiler, $section->support, $blocks, self::paths($path, $section->files));
+        return new self($blocks, self::paths($path, $section->files));
     }
 
     /**

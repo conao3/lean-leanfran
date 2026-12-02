@@ -1,0 +1,26 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "inventory.core/leanfran.typed",
+          "source": "src/inventory/core.clj",
+          "hash": "873a9b109bd87b6ff42252b02de83f0998501628848961fd87931f737100c081",
+          "files": ["src/inventory/core/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "inventory.core/proofs",
+          "source": "src/inventory/core.clj",
+          "hash": "d5f5c0b7d1902efc1d5d11216f3eb8c1415bdf5ca0c5b1135c3b712542fc4c5e",
+          "files": ["src/inventory/core/_lean/proofs.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

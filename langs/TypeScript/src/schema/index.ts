@@ -17,6 +17,7 @@ import {
   unitDesc,
   usizeDesc,
 } from "../runtime/marshal.ts"
+import { integerOf } from "./decimal.ts"
 import { jsonSchemaOf } from "./desc.ts"
 
 export { type Issue, LeanValidationError } from "../runtime/marshal.ts"
@@ -88,19 +89,18 @@ export function stringify<Output>(s: LeanSchema<unknown, Output>, value: Output)
   return write(jsonValue(s.desc, value, true))
 }
 
-const INTEGER = /^-?(?:0|[1-9][0-9]*)$/u
-
 function reviver(this: unknown, _key: string, value: unknown, ...rest: unknown[]): unknown {
   if (typeof value !== "number" || Number.isSafeInteger(value)) return value
   const ctx = rest[0]
   const source: unknown =
     typeof ctx === "object" && ctx !== null ? Reflect.get(ctx, "source") : undefined
-  return typeof source === "string" && INTEGER.test(source) ? BigInt(source) : value
+  return (typeof source === "string" ? integerOf(source) : null) ?? value
 }
 
 export function parse<Output>(s: LeanSchema<unknown, Output>, text: string): Output {
-  const json: unknown = JSON.parse(text, reviver)
-  return fromJSON(s, json)
+  const r = checkValue(s.desc, JSON.parse(text, reviver), true)
+  if ("issues" in r) throw new LeanValidationError(r.issues)
+  return r.value
 }
 
 function scalar<Input, Output>(desc: TypeDesc<Output>): LeanSchema<Input, Output> {

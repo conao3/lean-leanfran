@@ -18,6 +18,7 @@ structure Data where
   main? : Option Name := none
   facade? : Option String := none
   facadeKind : FacadeKind := .cls
+  blockKey? : Option String := none
   models : Array String := #[]
 
 def defaultRoots (env : Environment) (mod : Name) (includePrivate := false) : Array Name := Id.run do
@@ -177,11 +178,14 @@ def emitPublic (job : Job Data) (dir : System.FilePath) (ns : String) (roots : A
   let (pub, env) ← inspectPublic env cfg types roots facade
   if let some clash := pub.skipped.find? (·.reason.startsWith collisionLabel) then
     return failed clash.reason
-  let targets := pub.functions.map (·.target.name) ++ pub.state.deciders
-  let out ← match generate env job.module targets none with
+  let render : RenderCfg := { ns, internal, state := pub.state, env }
+  let bridges := pub.replaced.map (bridge render)
+  let out ← match generate env job.module (pub.functions.map (·.target.name)) none bridges pub.state.deciders with
     | .ok out => pure out
     | .error e => return failed e
-  let render : RenderCfg := { ns, internal, state := pub.state, methods := out.methods, env }
+  let render := { render with
+    methods := out.methods, specs := out.specs
+    bridges := bridges.foldl (fun m b => m.insert b.spec b.target) {} }
   let types ← match pub.state.types.mapM (emitType render) with
     | .ok types => pure types
     | .error e => return failed e
@@ -189,12 +193,16 @@ def emitPublic (job : Job Data) (dir : System.FilePath) (ns : String) (roots : A
   let descs := String.join (pub.state.types.toList.map (emitDescriptor render))
   let constructors := String.join (types.toList.map (·.2))
   let results := String.join (pub.functions.toList.map (emitResult render))
-  let methods := "\n".intercalate (pub.functions.toList.map (emitPublicFn render))
+  let forwarders := (pub.replaced.filter fun r => r.host.isPrivate && r.host.function == s!"{ns}::{r.host.method}").map
+    (emitForwarder render)
+  let methods := "\n".intercalate ((pub.functions.map (emitPublicFn render job.data.blockKey?)) ++ forwarders).toList
+  let specs := String.join ((pub.functions.filter fun f => out.specs.contains f.target.name).toList.map fun f =>
+    "\n" ++ emitPublicFn render none f (spec := true))
   let facadeFile := (facade ++ ".php", publicHeader job.module ns ++
     s!"{kind.declaration} {facade}\n\{\n{methods}}\n")
   let internalPath := "Internal/" ++ cls.name ++ ".php"
   let paths := (typeFiles.map (·.1)).push facadeFile.1 |>.push internalPath
-  let internalFile := (internalPath, header job.module cls (filesLine paths) ++ out.items ++ descs ++ constructors ++ results ++ "}\n")
+  let internalFile := (internalPath, header job.module cls (filesLine paths) ++ out.items ++ descs ++ constructors ++ results ++ specs ++ "}\n")
   let files := typeFiles ++ #[facadeFile, internalFile]
   writePublic dir job.module files
   if let some group := job.typeGroup? then
@@ -233,7 +241,7 @@ def checkOutput (label : String → String) (dir : Bool) (present : String → B
       if present name then throw s!"{label "output_dir"} cannot be used with {label name}"
     unless present "path" do throw s!"{label "output_dir"} requires {label "path"}"
   else
-    for name in ["path", "facade", "facade_kind", "models", "type_modules", "type_group"] do
+    for name in ["path", "facade", "facade_kind", "block_key", "models", "type_modules", "type_group"] do
       if present name then throw s!"{label name} requires {label "output_dir"}"
 
 def optionOf (name : String) : String :=
@@ -260,6 +268,7 @@ def keyData (fields : Fields) : Except String Data := do
     | .error _ => throw "'facade_kind' must be \"class\" or \"trait\""
   return {
     class? := ← fields.string? "class", main?, facade? := ← fields.string? "facade", facadeKind
+    blockKey? := ← fields.string? "block_key"
     models := ← fields.strings "models" }
 
 def moduleGenerate : Language Data := {
@@ -281,8 +290,9 @@ def moduleGenerate : Language Data := {
   details := "--output-dir writes public PSR-4 classes. Without it one runtime-facing class is generated.\n" ++
     "The keys of a --batch job are module, output_file or output_dir, roots, namespace, class and main (with\n" ++
     "output_file), and path (the PHP namespace), facade, facade_kind, type_modules ({\"namespace\", \"target\"}),\n" ++
-    "models (PHP classes), and type_group (jobs that share types) (with output_dir)."
-  keys := #["class", "main", "facade", "facade_kind", "models"]
+    "block_key (the content of the #[Lean] block that the first call compares), models (PHP classes),\n" ++
+    "and type_group (jobs that share types) (with output_dir)."
+  keys := #["class", "main", "facade", "facade_kind", "block_key", "models"]
   read := fun _ fields => keyData fields
   parse := optionData
   check := checkJob
@@ -296,7 +306,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanPhp.Embed.backend generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "php" policy] }
+    #[Leanfran.Module.command moduleGenerate, Check.command "php" policy, Check.theoremsCommand "php" policy] }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

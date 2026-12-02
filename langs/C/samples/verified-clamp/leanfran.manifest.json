@@ -6,16 +6,15 @@
       "compiler": "3/4.35.0",
       "require": [],
       "inputs": "43d22d2c0a39940f758e8de1b6b352dd1c13644b5661f9a774bc50a45311eb3d",
-      "support": "",
       "blocks": [
         {
           "name": "clamp",
           "source": "src/clamp.c",
-          "hash": "29b816bc106a396c54537939fb2eec6479b391c28c5bb81b41d49b5c8dd9ea86",
+          "hash": "b4489fef253375178ebe4e403642f2428af7d941202064f1cd9fdfd7ba98c4c8",
           "files": ["leanfran/clamp.h"]
         }
       ],
-      "files": ["leanfran/leanfran-config.cmake", "leanfran/leanfran.h", "leanfran/leanfran.mk", "leanfran/leanfran.pc", "leanfran/leanfran_model_test.c", "leanfran/leanfran_model_test.h", "leanfran/libleanfran.a"]
+      "files": ["leanfran/leanfran-check.sh", "leanfran/leanfran-config.cmake", "leanfran/leanfran-spec.pc", "leanfran/leanfran.h", "leanfran/leanfran.mk", "leanfran/leanfran.pc", "leanfran/leanfran_model_test.c", "leanfran/leanfran_model_test.h", "leanfran/libleanfran.a", "leanfran/libleanfran_spec.a"]
     }
   }
 }

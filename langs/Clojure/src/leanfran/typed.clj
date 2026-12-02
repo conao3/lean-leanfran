@@ -10,21 +10,23 @@
   about."
   (:refer-clojure :exclude [defn loop letfn])
   (:require
-    [clojure.string :as str]
     [clojure.test]
     [clojure.test.check :as tc]
     [clojure.test.check.generators :as gen]
     [clojure.test.check.properties :as prop]
     [clojure.walk]
     [leanfran.core :as core]
+    [leanfran.marks :as marks]
+    [leanfran.property :as property]
+    [leanfran.translate :as translate]
     [leanfran.types :as types]))
 
 
 (set! *warn-on-reflection* true)
 
 
-(def ^:private termination-keys
-  [:termination-by :decreasing-by])
+(def ^:private model-keys
+  [:termination-by :decreasing-by :at])
 
 
 (clojure.core/defn- arity
@@ -40,28 +42,50 @@
   {:binders bs :ret ret :body (first body)})
 
 
+(clojure.core/defn- vars-of
+  "The vars that the symbols in `forms` name in the namespace being loaded,
+  without the function `nm` itself."
+  [nm forms]
+  (into {}
+        (for [s (distinct (filter symbol? (tree-seq coll? seq forms)))
+              :when (not= s nm)
+              :let [v (try (ns-resolve *ns* s) (catch Exception _ nil))]
+              :when (var? v)]
+          [s (symbol v)])))
+
+
 (defmacro defn
   "Define a function with a Lean signature: `[x T y U] R` as in `deflean`.
 
-    (defn name docstring? [x T ...] R body)
-    (defn name docstring? ([x T] R body) ([x T y U] R body) ...)
+    (defn name docstring? attr-map? [x T ...] R body)
+    (defn name docstring? attr-map? ([x T] R body) ([x T y U] R body) ...)
 
   Binders take `(implicit α Type)` and `(inst (BEq α))` for a polymorphic
   function, and `& xs (List T)` last for the rest arguments.
-  `:termination-by` and `:decreasing-by` metadata on the name give Lean the
-  termination argument of a recursive function."
+
+  The attribute map, or the metadata of the name, takes the verification marks
+  `:refines spec`, `:requires spec` and `:ensures {label spec}`, where a spec
+  names a function of a `deflean` block, `:termination-by` and
+  `:decreasing-by`, which give Lean the termination argument of a recursive
+  function, and `:at`, the types, besides `Int`, at which `check-translation`
+  runs a polymorphic function: `[{α String}]`."
   [nm & more]
-  (let [[doc more] (if (string? (first more)) [(first more) (rest more)] [nil more])
+  (let [[attrs more] (marks/attributes (cons nm more))
         arities (if (vector? (first more)) [(arity nm more)] (mapv #(arity nm %) more))
+        marks (marks/of attrs)
         sig (merge {:arities arities
                     :ns (ns-name *ns*)
-                    :name nm
+                    :name (with-meta nm nil)
                     :file *file*
-                    :line (:line (meta &form))}
-                   (select-keys (meta nm) termination-keys))
-        nm' (vary-meta nm #(-> (apply dissoc % termination-keys)
-                               (assoc :lean/sig (list 'quote sig))))]
-    `(clojure.core/defn ~nm' ~@(when doc [doc])
+                    :line (:line (meta &form))
+                    :vars (vars-of nm arities)}
+                   (when-let [tag (translate/hint [nm arities])] {:hint tag})
+                   (when *unchecked-math* {:unchecked-math true})
+                   (when marks {:marks marks})
+                   (select-keys attrs model-keys))
+        nm' (with-meta nm (assoc (apply dissoc attrs (concat model-keys marks/names))
+                                 :lean/sig (list 'quote sig)))]
+    `(clojure.core/defn ~nm'
        ~@(for [{:keys [binders body]} arities]
            (list (:args (types/binder-parts binders)) body)))))
 
@@ -95,99 +119,140 @@
   (merge (zipmap (:type-vars (types/binder-parts (:binders a))) (repeat 'Int)) at))
 
 
+(clojure.core/defn- check-name
+  "The name of the model that `check-translation` calls for the arity of number `i` of a
+  function at the types `inst`, given the Lean source of its models: another
+  one when the function or a function that it calls changes."
+  [{:keys [ns name]} i inst source]
+  (symbol (str "c" (subs (core/sha256 (pr-str [ns name i (sort-by pr-str inst) source])) 0 16))))
+
+
+(clojure.core/defn- model-source
+  [v]
+  (translate/source (translate/components [v] false)))
+
+
+(clojure.core/defn check-commands
+  "The `leanfran.dsl` commands of the functions that `check-translation` calls
+  for the function `v`: its model at the types that a check may instantiate it
+  at."
+  [v]
+  (let [{:keys [ns arities at] :as sig} (:lean/sig (meta v))
+        source (model-source v)]
+    (for [[i a] (map-indexed vector arities)
+          inst (distinct (map #(instantiation a %) (cons {} at)))
+          :let [{:keys [params rest]} (types/binder-parts (:binders a))
+                s (partial substitute inst)
+                xs (map #(symbol (str "a" %)) (range (count params)))
+                r (when rest 'arest)]]
+      (list 'def (check-name sig i inst source)
+            (vec (concat (mapcat (fn [x [_ t]] [x (s t)]) xs params)
+                         (when rest [r (s (second rest))])))
+            (s (:ret a))
+            (list* (symbol (str (translate/lean-namespace "LeanCljCheck" ns) "." (translate/arity-name sig a)))
+                   (concat xs (when rest [r])))))))
+
+
+(clojure.core/defn- rejected-name
+  "The name that stands for the models of the function `v` when Lean rejects
+  them."
+  [v]
+  (let [{:keys [ns name]} (:lean/sig (meta v))]
+    (symbol (str "rejected" (subs (core/sha256 (pr-str [ns name (model-source v)])) 0 16)))))
+
+
+(clojure.core/defn rejected-commands
+  "The `leanfran.dsl` commands that stand for `check-commands` when Lean rejects
+  the models of the function `v`."
+  [v]
+  [(list 'def (rejected-name v) [] 'Bool true)])
+
+
+(def ^:private loaded-checks
+  (atom {}))
+
+
+(clojure.core/defn- check-namespace
+  "The namespace of the models that sync generated for the functions of the
+  Clojure namespace `ns`, loaded."
+  [ns]
+  (let [[options source] (core/check-source ns)
+        text (core/generated ns core/check-block options source)
+        nm (symbol (str "leanfran.check." ns))]
+    (when-not text (throw (core/out-of-date ns core/check-block)))
+    (locking loaded-checks
+      (when-not (= text (get @loaded-checks nm))
+        (remove-ns nm)
+        (binding [*ns* (create-ns nm)]
+          (refer-clojure)
+          (doseq [f (core/read-forms text)] (eval f)))
+        (swap! loaded-checks assoc nm text)))
+    (the-ns nm)))
+
+
 (clojure.core/defn- model-fns
-  "The Lean models of the arities of the function `v`, compiled to Clojure in
-  a namespace of their own, instantiated at the types `at`: one function per
-  arity, taking the arguments of that arity."
+  "The Lean models of the arities of the function `v` as Clojure functions,
+  instantiated at the types `at`: one function per arity, taking the arguments
+  of that arity."
   [v at]
-  (let [{:keys [ns name arities]} (:lean/sig (meta v))
-        model-ns (symbol (str "leanfran.check." ns "." name))
-        model-ns-obj (create-ns model-ns)
+  (let [{:keys [ns arities] :as sig} (:lean/sig (meta v))
         insts (mapv #(instantiation % at) arities)
-        wrappers (vec (for [[i a] (map-indexed vector arities)
-                            :let [{:keys [params rest]} (types/binder-parts (:binders a))
-                                  s (partial substitute (insts i))
-                                  model (if (= 1 (count arities)) name (symbol (str name ".arity" (count params))))
-                                  xs (map #(symbol (str "a" %)) (range (count params)))
-                                  r (when rest 'arest)]]
-                        (list 'def (symbol (str "check-arity" i))
-                              (vec (concat (mapcat (fn [x [_ t]] [x (s t)]) xs params)
-                                           (when rest [r (s (second rest))])))
-                              (s (:ret a))
-                              (list* model (concat xs (when rest [r]))))))
-        body [(list 'clojure (symbol (str ns) (str name)))]
-        modules (->> (tree-seq coll? seq (mapv (fn [a i] (substitute i [(:binders a) (:ret a)])) arities insts))
-                     (filter symbol?)
-                     (keep #(try (types/module-of %) (catch clojure.lang.ExceptionInfo _ nil)))
-                     distinct
-                     vec)
-        {:keys [source] :as r} (core/render (the-ns ns) 'model (concat body wrappers) false)
-        forms (core/expand model-ns 'model
-                           (update (core/options model-ns-obj {:imports modules :opens modules} body)
-                                   :imports #(vec (distinct (concat % (:modules r)))))
-                           source)]
-    (binding [*ns* model-ns-obj]
-      (refer-clojure)
-      (doseq [f forms] (eval f)))
-    (mapv #(deref (ns-resolve model-ns (symbol (str "check-arity" %)))) (range (count arities)))))
+        listed (set (for [a arities at (cons {} (:at sig))] (instantiation a at)))]
+    (doseq [inst insts :when (not (contains? listed inst))]
+      (throw (ex-info (str "leanfran.typed: " (subs (str v) 2) " has no model at " (pr-str inst)
+                           "; list the types in ^{:at [" (pr-str inst) "]} of the function")
+                      {:function v :at at})))
+    (let [source (model-source v)
+          checks (check-namespace ns)]
+      (mapv (fn [i inst]
+              (if-let [f (ns-resolve checks (check-name sig i inst source))]
+                (core/lean-function f)
+                (throw (if (ns-resolve checks (rejected-name v))
+                         (ex-info (str "leanfran: " (subs (str v) 2) ": Lean rejects the model; 'leanfran --lang clojure check' prints why")
+                                  {:function v})
+                         (core/out-of-date ns core/check-block)))))
+            (range) insts))))
 
 
-(declare check*)
+(declare check-translation*)
 
 
-(clojure.core/defn- setting
-  "The number `value`, or else that of the environment variable `variable`,
-  or `default`; from `least` to `most`."
-  [value option variable default least most]
-  (let [text (#'core/env variable)
-        [name shown n] (cond
-                         (some? value) [option (pr-str value) (when (int? value) value)]
-                         (or (nil? text) (= "" text)) [nil nil default]
-                         :else [variable (pr-str text) (when (re-matches #"[0-9]+" text) (parse-long text))])]
-    (if (and n (<= least n most))
-      n
-      (throw (ex-info (str "leanfran: " name " must be a decimal number between " least " and " most " (got " shown ")")
-                      {:name name :value (if (some? value) value text)})))))
+(clojure.core/defn- overflow?
+  "Whether `e` is the exception of `+`, `-`, `*`, `inc` and `dec` on a `Long`
+  overflow, which has no message when the JVM throws it often."
+  [e]
+  (and (instance? ArithmeticException e) (contains? #{"integer overflow" "long overflow" nil} (ex-message e))))
 
 
-(clojure.core/defn- failure-message
-  "What a failure of the test.check result `r` of the function `id` says. The
-  run is the number, from 0, of the first input that failed, before shrinking."
-  [id seed r params args problem detail]
-  (str id ": " problem " (seed " seed ", run " (dec (:num-tests r)) ")\n"
-       "  input: " (str/join ", " (map (fn [p a] (str (pr-str p) "=" (pr-str a))) params args)) "\n"
-       "  " detail))
-
-
-(clojure.core/defn check
+(clojure.core/defn check-translation
   "Compare the `leanfran.typed/defn` function `v` with its Lean model on
   inputs generated from the signature, as `clojure.test.check/quick-check`,
-  arity by arity. A call where the Clojure function throws is outside what the
-  model describes and passes; a result that is not a value of the return type
-  fails. The result is that of the first arity that fails, or of the last.
+  arity by arity. The model is the one that `leanfran --lang clojure sync`
+  generated, for a function with verification marks, one that a `deflean` block
+  names in `(clojure f ...)`, or one that such a function calls. A call where `Long`
+  arithmetic of the Clojure function overflows is outside what the model describes
+  and passes; one that throws another exception, and a result that is not a value of
+  the return type, fail. The result is that of the
+  first arity that fails, or of the last.
 
-  Options: `:num-tests` (`LEANFRAN_RUNS`, or 200), `:seed` (`LEANFRAN_SEED`,
-  or 1), `:gens`, a map from parameter names to generators that replace the
-  ones of their types, `:at`, the types of the type variables of a polymorphic
-  function (`{α Int}`, `Int` for the ones it leaves out), `:big-ints?`, to
-  generate integers beyond `Long` (which recursion on a `Nat` would take that
-  many steps to finish), `:max-size`, the largest size of generated
-  collections (200), and `:throws`, `:pass` (the default) or `:fail` to count
-  a call that throws as a failure.
+  Options: those of `check`, and `:at`, the types of the type variables of a
+  polymorphic function (`{α Int}`, `Int` for the ones it leaves out; the
+  function lists other ones in its `:at` metadata).
 
   A failure carries `:counterexample`: the arity, the shrunk arguments, and the
   values of the function and of the model on them, and `:message`, which says
   the same with the seed and the run."
-  ([v] (check v {}))
+  ([v] (check-translation v {}))
   ([v opts]
    (binding [types/*preferred-module-prefix* (module-prefix (:ns (:lean/sig (meta v))))]
-     (check* v opts))))
+     (check-translation* v opts))))
 
 
-(clojure.core/defn- check*
-  [v {:keys [num-tests seed gens big-ints? at max-size throws] :or {max-size 200 throws :pass}}]
-  (let [num-tests (setting num-tests :num-tests "LEANFRAN_RUNS" 200 1 Integer/MAX_VALUE)
-        seed (setting seed :seed "LEANFRAN_SEED" 1 0 Long/MAX_VALUE)
+(clojure.core/defn- check-translation*
+  [v {:keys [num-tests seed gens big-ints? at max-size] :or {max-size 200}}]
+  (let [num-tests (property/runs num-tests)
+        seed (property/seed seed)
+        id (subs (str v) 2)
         arities (:arities (:lean/sig (meta v)))
         models (model-fns v at)
         f @v]
@@ -202,30 +267,54 @@
                   (mapv (fn [[p t]] (or (get gens p) (types/gen (substitute inst t)))) ps))
               ret (substitute inst (:ret a))
               model (models i)
-              call (fn [h args] (if rest (apply h (concat (butlast args) (last args))) (apply h args)))
-              run (fn [args] (try (call f args) (catch Exception e [::threw e])))
+              call (fn [args] (if rest (apply f (concat (butlast args) (last args))) (apply f args)))
               agrees? (fn [args]
-                        (let [actual (run args)]
-                          (if (and (vector? actual) (= ::threw (first actual)))
-                            (= :pass throws)
-                            (and (types/valid? ret actual) (= (apply model args) actual)))))
+                        (let [[problem actual] (try [nil (call args)] (catch Exception e [e nil]))]
+                          (cond
+                            (nil? problem) (and (types/valid? ret actual) (types/same? (apply model args) actual))
+                            (overflow? problem) true
+                            :else (throw problem))))
               r (apply tc/quick-check num-tests
                        (prop/for-all [args (apply gen/tuple g)] (agrees? args))
                        [:max-size max-size :seed seed])]
           (if (:pass? r)
             (recur (inc i) r)
             (let [args (first (get-in r [:shrunk :smallest]))
-                  actual (run args)
-                  threw? (and (vector? actual) (= ::threw (first actual)))
-                  actual (if threw? (second actual) actual)
-                  expected (try (apply model args) (catch Exception e e))
+                  attempt #(try (%) (catch Exception e e))
+                  actual (attempt #(call args))
+                  expected (attempt #(apply model args))
                   [problem detail] (if (instance? Exception expected)
-                                     ["the spec failed" (str "error: " expected)]
-                                     ["mismatch" (str "expected: " (pr-str expected)
-                                                      ", got: " (if threw? (str "failed: " actual) (pr-str actual)))])]
+                                     ["the model failed" (str "error: " expected)]
+                                     ["mismatch" (str "expected: " (pr-str expected) ", got: "
+                                                      (if (instance? Exception actual) (str "failed: " actual) (pr-str actual)))])]
               (assoc r
                      :counterexample {:arity (count ps) :args args :clojure actual :model expected}
-                     :message (failure-message (subs (str v) 2) seed r (map first ps) args problem detail)))))))))
+                     :message (str id ": " problem " (seed " seed ", run " (dec (:num-tests r)) ")\n"
+                                   (property/shown-input (map first ps) args) "\n  " detail)))))))))
+
+
+(clojure.core/defn check
+  "Compare the `leanfran.typed/defn` function `v` with the Lean functions of
+  its verification marks on inputs generated from the signature: the results
+  equal those of `:refines`, and `:ensures` hold, in the order that they are
+  written in, on the inputs that satisfy `:requires`. A function that throws
+  fails. It runs the code that `leanfran --lang clojure sync` generated for the
+  blocks of the specifications.
+
+  Options: `:num-tests`, the number of inputs that satisfy `:requires`
+  (`LEANFRAN_RUNS`, or 200), `:seed` (`LEANFRAN_SEED`, or 1), `:gens`, a map from
+  parameter names to generators that replace the ones of their types,
+  `:big-ints?`, to generate integers on the bounds of `Long` and beyond (which recursion on a `Nat`
+  would take that many steps to finish), and `:max-size`, the largest size of
+  generated collections (200).
+
+  The result has `:pass?`, `:num-tests` and `:seed`. A failure carries
+  `:counterexample`, with the label and the shrunk arguments, and `:message`,
+  which says what failed with the seed and the number of the input."
+  ([v] (check v {}))
+  ([v opts]
+   (binding [types/*preferred-module-prefix* (module-prefix (:ns (:lean/sig (meta v))))]
+     (property/check v opts))))
 
 
 (defmacro defcheck

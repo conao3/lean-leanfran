@@ -16,12 +16,14 @@ Paths in this guide are relative to `langs/TypeScript/`. See the [backend README
 - `LeanTs/Cli.lean`: the CLI `leanfran --lang typescript` (the options of `module generate`, its jobs and the
   policy of `obligations check`, on the modules of `Leanfran/`); `LeanTs/Embed.lean`: the TypeScript
   `Backend` that `sync`, `check` and `status` of `Leanfran/Embed/` run (the launch of `dist/cli.js`,
-  the workspace's `lakefile.toml` and `LeanTsLib`, the `LeanTsCsimp` modules built from the lock).
-- `src/verify/`: `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) and the `model(...)` functions of `scan` and the `translate` command (`check.ts`); `src/lean/LeanTsLib/Ts.lean`: the meaning of the TypeScript operations; `src/schema/arbitrary.ts`: fast-check arbitraries of the descriptors.
+  the workspace's `lakefile.toml` and `LeanTsLib`). The emitter takes the replacements of `@[csimp]` lemmas whose
+  target is a `ts:` extern, and the copies that keep the Lean bodies, from `Leanfran/Csimp.lean`.
+- `src/verify/`: `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) the `model(...)` functions of `scan` and the `translate` command (`check.ts`) and the shrinking of failing arguments (`shrink.ts`; fast-check takes an argument that `requires` discards for one that passes, and stops there); `src/lean/LeanTsLib/Ts.lean`: the meaning of the TypeScript operations; `src/schema/arbitrary.ts`: fast-check arbitraries of the descriptors.
 - `src/index.ts`, `src/embed.ts`: `lean(...)`, `LeanBlockStale` and the block keys;
   `src/scan.ts`, `src/project.ts`, `src/cli.ts`: the commands `scan` and `translate` that the
   compiler runs (`dist/cli.js`); `src/runtime/block.ts`: the registry the generated modules register in;
-  `src/models.ts`: the Lean structures of the user's models (`lean(..., { models })`).
+  `src/models.ts`: the Lean structures of the user's models (`lean(..., { models })`);
+  `src/judged.ts`: the Standard Schema of a model, which judges the length of a string by its characters.
 - `src/schema/`: `leanfran/schema`: `LeanSchema` (Standard Schema and Standard JSON
   Schema), the scalar schemas, `toJSON`, `fromJSON`, `stringify`, `parse` and the JSON
   Schema of a descriptor (`desc.ts`).
@@ -135,7 +137,10 @@ typescript status` of the embedding and verification fixtures, `test/verify/test
 `test/verify/app/` to `test-out/verify/<scene>/` and checks the states proved, sorry,
 axioms, missing, mismatch, failed and stale, `--require proved`, the TypeScript functions
 called through their specifications, an untranslatable function and a wrong
-implementation that `checkModel` rejects with a counterexample), `make check-samples` (`leanfran --lang typescript status`
+implementation that `checkModel` rejects with a counterexample; `test/verify/values.mjs` writes a function
+for each operation, evaluates its model and runs it on the same boundary values, and lists the functions
+that have no model, and `test/verify/schemas.mjs` compares the conditions of the models of zod, valibot and
+arktype with their validators), `make check-samples` (`leanfran --lang typescript status`
 on every synced sample, which must exit with 0 and leave `git status` clean, `leanfran --lang typescript check
 --require proved` on the verified samples, `samples/run.sh` on every sample, and no difference in
 the committed generated modules), and `vp run check` (`vp check && vp test`, which

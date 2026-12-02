@@ -278,9 +278,16 @@ def nat (value : Nat) : Json := .num ⟨value, 0⟩
 
 def int (value : Int) : Json := .num ⟨value, 0⟩
 
+/-- The number of a decimal string without a sign and without leading zeros, which the JSON Schema pattern of a
+    `UInt64` accepts. -/
+def decimal? (text : String) : Option Nat :=
+  let digits := text.toList
+  if digits.isEmpty || !digits.all Char.isDigit || (digits.length > 1 && digits.head? == some '0') then none
+  else some (digits.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0)
+
 def boundedNat (value : Json) (bound : Nat) (quoted : Bool) : Except String Nat := do
   let n ← if quoted then do
-      let some n := (← value.getString).toNat? | throw "Expected a decimal string"
+      let some n := decimal? (← value.getString) | throw "Expected a decimal string"
       pure n
     else value.getNat
   if n >= bound then throw "Unsigned integer out of range"

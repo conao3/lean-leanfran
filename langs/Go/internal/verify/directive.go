@@ -21,11 +21,13 @@ type NamedType struct {
 	Path, Name, Lean string
 	Module           string
 	Fields           map[string]string
-	Cases            map[string]string
-	Constructors     map[string]string
-	ZeroCase         string
-	Invariants       bool
-	Plain            bool
+	// Types has the Lean type of each field, empty for a type that models cannot read.
+	Types        map[string]string
+	Cases        map[string]string
+	Constructors map[string]string
+	ZeroCase     string
+	Invariants   bool
+	Plain        bool
 }
 
 type Function struct {
@@ -46,6 +48,16 @@ func ModelModule(path string) string {
 
 func (f *Function) Name() string {
 	return ModelModule(f.Package) + "." + f.Decl.Name.Name
+}
+
+// Refines is the spec of the refines of the function, empty without one.
+func (f *Function) Refines() string {
+	for _, check := range f.Checks {
+		if check.Label == "refines" {
+			return check.Name
+		}
+	}
+	return ""
 }
 
 func (f *Function) problem(pos token.Pos, format string, args ...any) error {

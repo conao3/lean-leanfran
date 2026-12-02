@@ -67,21 +67,31 @@
   {'- "-", 'not "¬", '! "!", 'coe "↑"})
 
 
-(defn- lean-string
-  [^String s]
-  (str "\""
-       (str/escape s {\" "\\\"" \\ "\\\\" \newline "\\n" \tab "\\t" \return "\\r"})
-       "\""))
+(defn- escaped
+  "The character `c` in a Lean literal that ends with `end`."
+  [end c]
+  (cond
+    (or (= end c) (= \\ c)) (str "\\" c)
+    (= \newline c) "\\n"
+    (= \tab c) "\\t"
+    (= \return c) "\\r"
+    (or (< (int c) 32) (= 127 (int c))) (format "\\x%02x" (int c))
+    :else (str c)))
 
 
-(defn- lean-char
-  [c]
-  (case c
-    \' "'\\''"
-    \\ "'\\\\'"
-    \newline "'\\n'"
-    \tab "'\\t'"
-    (str "'" c "'")))
+(defn unicode?
+  "Whether the character or string `x` has a Lean value: no half of a character
+  above U+FFFF stands alone in it."
+  [x]
+  (not-any? #(<= 0xD800 % 0xDFFF) (iterator-seq (.iterator (.codePoints (str x))))))
+
+
+(defn- literal
+  "The character or string `x` as a Lean literal between two `end`s."
+  [end x]
+  (when-not (unicode? x)
+    (throw (ex-info "leanfran.dsl: half of a character above U+FFFF has no Lean value" {:value x})))
+  (str end (apply str (map #(escaped end %) (str x))) end))
 
 
 (defn- raw?
@@ -116,6 +126,17 @@
   (->> (partition 2 clauses)
        (map (fn [[p e]] (str " | " (pattern p) " => " (term e))))
        (apply str)))
+
+
+(def ^:private forms
+  "The heads of lists that are no applications, besides the operators."
+  '#{lean if let fn fun match match-eq let-rec the Subtype -> forall exists <> with array by})
+
+
+(defn special?
+  "Whether a list with the symbol `sym` as its head is no application of `sym`."
+  [sym]
+  (or (contains? unops sym) (contains? binops sym) (contains? forms sym) (str/starts-with? (name sym) ".")))
 
 
 (defn- list-term
@@ -181,11 +202,11 @@
     (map? x) (if (empty? x) "{}" (str "{ " (fields x) " }"))
     (symbol? x) (ident x)
     (keyword? x) (ident x)
-    (string? x) (lean-string x)
-    (char? x) (lean-char x)
+    (string? x) (literal \" x)
+    (char? x) (literal \' x)
     (boolean? x) (str x)
     (ratio? x) (throw (ex-info "leanfran.dsl: ratios have no Lean literal" {:value x}))
-    (number? x) (if (neg? x) (str "(" x ")") (str x))
+    (number? x) (if (str/starts-with? (str x) "-") (str "(" x ")") (str x))
     :else (throw (ex-info (str "leanfran.dsl: cannot render " (pr-str x)) {:value x}))))
 
 

@@ -7,6 +7,7 @@ checking that it was generated from the same source; Lean is not needed to run t
 
 import hashlib
 import importlib
+import importlib.util
 import json
 import os
 import shutil
@@ -63,7 +64,6 @@ def block_key(block):
         "imports": list(block.imports),
         "uses": list(block.uses),
         "models": model_sources,
-        "generator": GENERATOR_VERSION,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
@@ -73,11 +73,33 @@ _recorded_packages = frozenset()
 _registries = {}
 
 
+class _Name(typing.Any):
+    """A name of a recorded block: like `Any` in annotations, with the block in `__lean_block__`."""
+
+    def __new__(cls, *args, **kwargs):
+        if _Name in cls.__bases__:
+            raise TypeError(f"{cls.__name__} of a lean(...) block cannot be called while leanfran reads the package")
+        return super().__new__(cls)
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source, handler):
+        from pydantic_core import core_schema
+
+        return core_schema.any_schema() if _Name in cls.__bases__ else handler(source)
+
+
 class _Placeholder:
-    """What `lean(...)` returns while `leanfran sync` records the blocks: names are `Any`."""
+    """What `lean(...)` returns while `leanfran sync` records the blocks: names are like `Any`."""
+
+    def __init__(self, block):
+        self.__block = block
 
     def __getattr__(self, name):
-        return typing.Any
+        if name.startswith("__"):
+            return typing.Any
+        value = type(name, (_Name,), {"__lean_block__": self.__block})
+        setattr(self, name, value)
+        return value
 
 
 def find_cli():
@@ -102,6 +124,12 @@ def _registry(pkg):
     return reg
 
 
+def _fresh(pkg, block):
+    if _registry(pkg).get(block.qualname) != block.key:
+        return False
+    return importlib.util.find_spec(f"{pkg}._lean.{block.stem}") is not None
+
+
 def lean(name, source, *, imports=(), uses=(), models=()):
     """Defines the Lean block ``name`` of the calling module; returns its generated module."""
     frame = sys._getframe(1)
@@ -117,29 +145,30 @@ def lean(name, source, *, imports=(), uses=(), models=()):
     )
     if _recording is not None and block.top_package in _recorded_packages:
         _recording.append(block)
-        return _Placeholder()
+        return _Placeholder(block.qualname)
     block.key = block_key(block)
     pkg = block.top_package
-    if _registry(pkg).get(block.qualname) != block.key:
+    if not _fresh(pkg, block):
         if os.environ.get("LEANFRAN_AUTO_SYNC") == "1":
             cli = find_cli()
             if cli is None:
                 raise LeanBlockStale(
-                    f"the Lean block {name!r} of {block.module} has changed and the executable `leanfran` is not"
-                    " on PATH (set LEANFRAN_CLI)"
+                    "leanfran: LEANFRAN_AUTO_SYNC=1 needs the compiler `leanfran` on PATH (or set LEANFRAN_CLI)"
                 )
+            directory = sys.modules[pkg].__path__[0]
             r = subprocess.run(
-                [cli, "--lang", "python", "sync", "--dir", sys.modules[pkg].__path__[0]],
+                [cli, "--lang", "python", "sync", "--dir", directory],
                 check=False,
                 env={**os.environ, "LEANFRAN_AUTO_SYNC": "0"},
             )
             if r.returncode != 0:
-                raise LeanBlockStale(f"`leanfran sync` of {pkg} failed (exit {r.returncode})")
+                raise LeanBlockStale(
+                    f"leanfran: `leanfran --lang python sync --dir {directory}` failed (exit {r.returncode})"
+                )
             _registries.pop(pkg, None)
             importlib.invalidate_caches()
-        if _registry(pkg).get(block.qualname) != block.key:
+        if not _fresh(pkg, block):
             raise LeanBlockStale(
-                f"the Lean block {name!r} of {block.module} has changed since `leanfran sync` generated it;"
-                " run `leanfran --lang python sync` (or set LEANFRAN_AUTO_SYNC=1)"
+                f"leanfran: the Lean block {block.qualname} is out of date; run 'leanfran --lang python sync'"
             )
     return importlib.import_module(f"{pkg}._lean.{block.stem}")

@@ -58,15 +58,15 @@ private def moduleGenerate (generateArgs : Array String) (ctx : Context) (stage 
   let batch := stage / "batch.json"
   IO.FS.writeFile batch (Json.arr jobs).pretty
   let args := #["env", ctx.app.toString, "--lang", ctx.lang, "module", "generate", "--batch", batch.toString,
-    "--output", "json"] ++ generateArgs
+    "--output", "json", "--import", ctx.csimp] ++ generateArgs
   match ← (IO.Process.output {cmd := ctx.lake, args, cwd := some ctx.workspace}).toBaseIO with
   | .ok child => return .ok {
       stdout := child.stdout, stderr := child.stderr, exitCode := child.exitCode
       command := s!"{ctx.lake} env leanfran --lang {ctx.lang} module generate" }
   | .error error => return .error (.environment s!"could not run {ctx.lake}: {error}")
 
-def run (generateArgs : Array String) (ctx : Context) (blocks : Array Block) :
-    IO (Except Failure (Array Generated)) := do
+def run (generateArgs : Array String) (ctx : Context) (blocks : Array Block)
+    (reportsSkipped : Block → Bool := fun _ => true) : IO (Except Failure (Array Generated)) := do
   if blocks.isEmpty then return .ok #[]
   let stage ← stageDir ctx
   let blocks := order blocks
@@ -82,7 +82,8 @@ def run (generateArgs : Array String) (ctx : Context) (blocks : Array Block) :
     let some summary := summaries[i]? | return .error child.failed
     if let some error := summary.error then
       return .error {code := if error.code == 254 then 254 else 255, message := s!"{block.name}: {error.message}"}
-    for skipped in summary.skipped do Cli.Exit.message skipped.text
+    if reportsSkipped block then
+      for skipped in summary.skipped do Cli.Exit.message skipped.text
     let out := stage / toString i
     generated := generated.push {block := block.name, stage := out, files := ← filesUnder out, summary := summary.data}
   unless child.exitCode == 0 do return .error child.failed

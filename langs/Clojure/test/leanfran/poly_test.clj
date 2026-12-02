@@ -7,7 +7,7 @@
     [leanfran.types :as types]))
 
 
-(lt/defn member?
+(lt/defn ^{:at [{α String}]} member?
   [(implicit α Type) (inst (BEq α)) x α xs (List α)]
   Bool
   (if-let [y (first xs)]
@@ -35,7 +35,7 @@
 (lean/deflean proofs
               (clojure member? clamp total uses-member)
 
-              (theorem member-nil [(implicit α Type) (inst (BEq α)) (inst (Clj.Truthy α)) x α] (= (member? x []) false)
+              (theorem member-nil [(implicit α Type) (inst (BEq α)) (inst (Clj.Truthy α)) (inst (Clj.NonNil α)) (inst (Clj.Same α)) x α] (= (member? x []) false)
                        (by (simp [member?])))
 
               (theorem clamp-default [x Int] (= (clamp.arity1 x) (clamp.arity3 x 0 100))
@@ -63,11 +63,11 @@
 
 
 (t/deftest checks-per-arity-and-instantiation
-  (t/is (:pass? (lt/check #'member? {:seed 2})))
-  (t/is (:pass? (lt/check #'member? {:seed 2 :at '{α String}})))
-  (t/is (:pass? (lt/check #'clamp {:seed 2})))
-  (t/is (:pass? (lt/check #'total {:seed 2})))
-  (t/is (:pass? (lt/check #'uses-member {:seed 2}))))
+  (t/is (:pass? (lt/check-translation #'member? {:seed 2})))
+  (t/is (:pass? (lt/check-translation #'member? {:seed 2 :at '{α String}})))
+  (t/is (:pass? (lt/check-translation #'clamp {:seed 2})))
+  (t/is (:pass? (lt/check-translation #'total {:seed 2})))
+  (t/is (:pass? (lt/check-translation #'uses-member {:seed 2}))))
 
 
 (t/deftest exported-instances
@@ -80,7 +80,7 @@
   (t/is (= [:function [:=> [:cat 'integer?] 'integer?] [:=> [:cat 'integer? 'integer? 'integer?] 'integer?]]
            (types/fn-schema #'clamp)))
   (t/is (= [:=> [:cat 'integer? [:* 'integer?]] 'integer?] (types/fn-schema #'total)))
-  (t/is (= [:=> [:cat :any [:sequential :any]] :boolean] (types/fn-schema #'member?)))
+  (t/is (= [:=> [:cat :any [:and 'seq? [:sequential :any]]] :boolean] (types/fn-schema #'member?)))
   (let [cfg (get-in (types/kondo-config [(the-ns 'leanfran.poly-test)])
                     [:linters :type-mismatch :namespaces 'leanfran.poly-test])]
     (t/is (= #{1 3} (set (keys (:arities (get cfg 'clamp))))))

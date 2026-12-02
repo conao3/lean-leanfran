@@ -2,7 +2,7 @@
 
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-.PHONY: build leanfran gen-externs test test-generate check-samples check-cli format format-check lint wasm check aeneas-packages check-verify
+.PHONY: build leanfran gen-externs test test-generate check-samples check-cli format format-check lint wasm check check-verify
 
 build: leanfran
 	lake build oracle LeanRustTest
@@ -21,7 +21,11 @@ test: leanfran
 	cargo nextest run -p leanfran -p leanfran-runtime -p leanfran-build -p cargo-leanfran -p leanfran-embed-test -p leanfran-verify-test -p leanfran-wasm-test
 	cargo test -q --doc -p leanfran-runtime
 	tests/embed/test.sh
+	tests/embed/sync.sh
 	tests/project/test.sh
+	../../maint/test-theorems.sh "$(LEANFRAN_CLI)" rust
+	../../maint/test-freshness.sh "$(LEANFRAN_CLI)" rust
+	../../maint/test-property-parity.sh "$(LEANFRAN_CLI)" rust
 
 test-generate: leanfran
 	../../maint/test-generate.sh "$(LEANFRAN_CLI)" rust
@@ -29,7 +33,8 @@ test-generate: leanfran
 check-samples: leanfran
 	$(MAKE) -C samples test
 
-check-cli:
+check-cli: leanfran
+	../../maint/test-host.sh "$(LEANFRAN_CLI)" rust
 
 format:
 	treefmt
@@ -47,12 +52,11 @@ wasm: leanfran
 
 check: format-check lint wasm test test-generate check-samples check-cli
 
-# Lake's packages of the Lean packages of tests/verify and samples/ (Aeneas, Mathlib and its
-# build cache, 7.9 GB), shared through their `packagesDir`.
-aeneas-packages:
-	cd samples/verified-rust/lean && lake exe cache get
-
-# Extraction and proof checking with Charon, Aeneas and Mathlib. `check` leaves it out.
-check-verify: aeneas-packages leanfran
+# The translation and the proofs with Charon, Aeneas and Mathlib, whose Lake packages (7.9 GB) the
+# projects of tests/ and samples/ share (packages-dir of leanfran.toml). `check` leaves it out.
+check-verify: leanfran
 	tests/verify/test.sh
+	tests/embed/late.sh
+	../../maint/test-csimp.sh "$(LEANFRAN_CLI)" rust
+	../../maint/test-isolation.sh "$(LEANFRAN_CLI)" rust
 	$(MAKE) -C samples verify

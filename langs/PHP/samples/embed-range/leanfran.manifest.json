@@ -6,12 +6,11 @@
       "compiler": "8/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "App\\Pricing",
           "source": "src/Pricing.php",
-          "hash": "df345671890139598b4101067d35eccdaec18fb89bf022f705c69ac6ecf6371b",
+          "hash": "42f669357ffd24b386d368ed15e9ec4642af3e32d7c6240de419f17bebb9fcaa",
           "files": ["src/Pricing/Functions.php", "src/Pricing/Internal/LeanPricing.php", "src/Pricing/Range.php"]
         }
       ],

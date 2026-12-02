@@ -38,7 +38,7 @@ import { WORD_BITS } from "./uint.ts"
 
 export type Slot = "obj" | "usize" | "u8" | "u16" | "u32" | "u64" | "f64" | "f32" | "none"
 
-export type SchemaBounds = Readonly<Record<string, number>>
+export type SchemaBounds = Readonly<Record<string, number | bigint>>
 
 export interface FieldDesc {
   readonly key: string
@@ -230,6 +230,8 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 
 const DECIMAL = /^-?(?:0|[1-9][0-9]*)$/u
 
+const UNSIGNED = /^(?:0|[1-9][0-9]*)$/u
+
 function unreachable(d: never): never {
   throw new TypeError(`leanfran runtime: unknown type descriptor ${JSON.stringify(d)}`)
 }
@@ -299,13 +301,26 @@ function integer(v: unknown, json: boolean): bigint | null {
   return null
 }
 
+/** The integer of a `number`, also when it is not a safe integer. */
+function wholeNumber(v: unknown): bigint | null {
+  return typeof v === "number" && Number.isInteger(v) ? BigInt(v) : null
+}
+
 function inRange(
   v: unknown,
   bits: number,
   signed: boolean,
   big: boolean,
   json: boolean,
+  text = false,
 ): bigint | null {
+  if (
+    big &&
+    !signed &&
+    (text || typeof v === "string") &&
+    !(typeof v === "string" && UNSIGNED.test(v))
+  )
+    return null
   const i =
     big || json ? integer(v, json) : typeof v === "number" && Number.isInteger(v) ? BigInt(v) : null
   if (i === null || (big && !json && typeof v !== "bigint")) return null
@@ -354,6 +369,10 @@ function isAbsent(v: unknown, absent: Absent, json: boolean): boolean {
 
 interface Ctx {
   readonly json: boolean
+  /** The value is one of JSON text, which has a UInt64 as a decimal string. */
+  readonly text?: boolean
+  /** The value is what a user's schema returned. */
+  readonly model?: boolean
   readonly issues: Issue[]
 }
 
@@ -511,27 +530,33 @@ function segment(p: unknown): PropertyKey {
   return String(key)
 }
 
+export function read(v: unknown, key: string): unknown {
+  return (typeof v === "object" && v !== null) || typeof v === "function"
+    ? Reflect.get(v, key)
+    : undefined
+}
+
 export function standardValidate(schema: unknown, value: unknown): StandardResult {
-  const std = record(schema, "~standard").value
-  const validate = record(std, "validate").value
+  const std = read(schema, "~standard")
+  const validate = read(std, "validate")
   if (typeof validate !== "function")
     throw new TypeError("leanfran runtime: the model is not a Standard Schema")
   const r: unknown = Reflect.apply(validate, std, [value])
   if (r instanceof Promise)
     throw new TypeError("leanfran runtime: the model's ~standard.validate returned a Promise")
-  const issues = record(r, "issues").value
+  const issues = read(r, "issues")
   if (Array.isArray(issues)) {
     const items: unknown[] = issues
     return {
       value: undefined,
       issues: items.map((i) => {
-        const p = record(i, "path").value
+        const p = read(i, "path")
         const segments: unknown[] = Array.isArray(p) ? p : []
-        return { message: String(record(i, "message").value), path: segments.map(segment) }
+        return { message: String(read(i, "message")), path: segments.map(segment) }
       }),
     }
   }
-  return { value: record(r, "value").value, issues: null }
+  return { value: read(r, "value"), issues: null }
 }
 
 function modelSchema(d: { readonly key: string; readonly name: string }): unknown {
@@ -569,19 +594,19 @@ function encode(d: TypeDesc, v: unknown, path: readonly PropertyKey[], cx: Ctx):
   }
   switch (d.kind) {
     case "nat": {
-      const i = integer(v, cx.json)
+      const i = cx.model === true ? wholeNumber(v) : integer(v, cx.json)
       return i !== null && i >= 0n ? i : bad()
     }
     case "int":
-      return integer(v, cx.json) ?? bad()
+      return (cx.model === true ? wholeNumber(v) : integer(v, cx.json)) ?? bad()
     case "uint":
     case "sint": {
-      const i = inRange(v, d.bits, d.kind === "sint", d.bits === 64, cx.json)
+      const i = inRange(v, d.bits, d.kind === "sint", d.bits === 64, cx.json, cx.text)
       if (i === null) return bad()
       return d.bits === 64 ? i : Number(BigInt.asUintN(d.bits, i))
     }
     case "usize":
-      return inRange(v, WORD_BITS, false, true, cx.json) ?? bad()
+      return inRange(v, WORD_BITS, false, true, cx.json, cx.text) ?? bad()
     case "isize":
       return inRange(v, 64, true, true, cx.json) ?? bad()
     case "bool":
@@ -591,7 +616,7 @@ function encode(d: TypeDesc, v: unknown, path: readonly PropertyKey[], cx: Ctx):
     case "string":
       return typeof v === "string" && !LONE_SURROGATE.test(v) ? v : bad()
     case "float":
-      return floatValue(v, cx.json) ?? bad()
+      return floatValue(v, cx.json && cx.model !== true) ?? bad()
     case "float32": {
       const f = floatValue(v, cx.json)
       return f === null ? bad() : Math.fround(f)
@@ -666,7 +691,9 @@ function encode(d: TypeDesc, v: unknown, path: readonly PropertyKey[], cx: Ctx):
     }
     case "model": {
       const r = runModel(d, v, path, cx.issues)
-      return r.ok ? encode(d.struct, r.value, path, { json: true, issues: cx.issues }) : undefined
+      return r.ok
+        ? encode(d.struct, r.value, path, { json: true, model: true, issues: cx.issues })
+        : undefined
     }
     case "ref":
       return encode(d.get(), v, path, cx)
@@ -693,7 +720,13 @@ function encodeVariant(
   return build(variant, values)
 }
 
-function check(d: TypeDesc, v: unknown, path: readonly PropertyKey[], issues: Issue[]): unknown {
+function check(
+  d: TypeDesc,
+  v: unknown,
+  path: readonly PropertyKey[],
+  issues: Issue[],
+  text: boolean,
+): unknown {
   const bad = (): unknown => {
     issues.push({ message: `expected ${expected(d)}`, path })
     return undefined
@@ -705,14 +738,14 @@ function check(d: TypeDesc, v: unknown, path: readonly PropertyKey[], issues: Is
     case "isize":
     case "fin": {
       const before = issues.length
-      const x = encode(d, v, path, { json: true, issues })
+      const x = encode(d, v, path, { json: true, text, issues })
       if (issues.length !== before) return undefined
       if (d.kind === "fin" && d.bound <= 1n << 32n) return Number(asNat(x))
       return x
     }
     case "uint":
     case "sint": {
-      const i = inRange(v, d.bits, d.kind === "sint", d.bits === 64, true)
+      const i = inRange(v, d.bits, d.kind === "sint", d.bits === 64, true, text)
       if (i === null) return bad()
       return d.bits === 64 ? i : Number(i)
     }
@@ -734,17 +767,17 @@ function check(d: TypeDesc, v: unknown, path: readonly PropertyKey[], issues: Is
     case "array": {
       if (!Array.isArray(v)) return bad()
       const items: unknown[] = v
-      return items.map((x, i) => check(d.item, x, [...path, i], issues))
+      return items.map((x, i) => check(d.item, x, [...path, i], issues, text))
     }
     case "option":
       if (isAbsent(v, d.absent, true)) return d.absent === "null" ? null : undefined
-      return check(d.item, v, path, issues)
+      return check(d.item, v, path, issues, text)
     case "prod": {
       if (!Array.isArray(v) || v.length !== 2) return bad()
       const pair: unknown[] = v
       return [
-        check(d.fst, pair[0], [...path, 0], issues),
-        check(d.snd, pair[1], [...path, 1], issues),
+        check(d.fst, pair[0], [...path, 0], issues, text),
+        check(d.snd, pair[1], [...path, 1], issues, text),
       ]
     }
     case "except": {
@@ -752,30 +785,33 @@ function check(d: TypeDesc, v: unknown, path: readonly PropertyKey[], issues: Is
       const value = record(v, "value")
       const error = record(v, "error")
       if (ok.value === true && value.found)
-        return { ok: true, value: check(d.value, value.value, [...path, "value"], issues) }
+        return { ok: true, value: check(d.value, value.value, [...path, "value"], issues, text) }
       if (ok.value === false && error.found)
-        return { ok: false, error: check(d.error, error.value, [...path, "error"], issues) }
+        return { ok: false, error: check(d.error, error.value, [...path, "error"], issues, text) }
       if (isObject(v) && Object.keys(v).length === 1) {
-        if (ok.found) return { ok: true, value: check(d.value, ok.value, [...path, "ok"], issues) }
+        if (ok.found)
+          return { ok: true, value: check(d.value, ok.value, [...path, "ok"], issues, text) }
         if (error.found)
-          return { ok: false, error: check(d.error, error.value, [...path, "error"], issues) }
+          return { ok: false, error: check(d.error, error.value, [...path, "error"], issues, text) }
       }
       return bad()
     }
     case "struct": {
       if (!isObject(v)) return bad()
-      return checkVariant(d, d.variant, objectInputs(d.variant, v, path), path, issues, {})
+      return checkVariant(d, d.variant, objectInputs(d.variant, v, path), path, issues, text, {})
     }
     case "enum":
       return typeof v === "string" && d.ctors.includes(v) ? v : bad()
     case "inductive": {
       const p = pick(d, v, path, true)
       if (p === null) return bad()
-      return checkVariant(d, p.variant, p.inputs, path, issues, { [d.tagKey]: p.variant.name })
+      return checkVariant(d, p.variant, p.inputs, path, issues, text, {
+        [d.tagKey]: p.variant.name,
+      })
     }
     case "subtype": {
       const before = issues.length
-      const x = check(d.base, v, path, issues)
+      const x = check(d.base, v, path, issues, text)
       if (issues.length === before) {
         const lean = encode(d.base, x, path, { json: false, issues })
         if (issues.length === before && !d.invariant.decide(shared(lean)))
@@ -788,7 +824,7 @@ function check(d: TypeDesc, v: unknown, path: readonly PropertyKey[], issues: Is
       return r.value
     }
     case "ref":
-      return check(d.get(), v, path, issues)
+      return check(d.get(), v, path, issues, text)
   }
   return unreachable(d)
 }
@@ -799,12 +835,13 @@ function checkVariant(
   inputs: readonly FieldInput[],
   path: readonly PropertyKey[],
   issues: Issue[],
+  text: boolean,
   head: Readonly<Record<string, unknown>>,
 ): unknown {
   const before = issues.length
   const outputs = variant.fields.map((f, i) => {
     const input = inputs[i]
-    return check(f.desc, input?.value, input?.path ?? path, issues)
+    return check(f.desc, input?.value, input?.path ?? path, issues, text)
   })
   if (issues.length !== before) return undefined
   if (variant.invariants.length !== 0) {
@@ -836,14 +873,45 @@ function decodeVariant(
   x: Obj,
   trivial: number | null,
   head: Readonly<Record<string, unknown>>,
+  loose: boolean,
 ): Record<string, unknown> {
   const outputs = variant.fields.map((f, i) =>
-    decode(f.desc, trivial === null ? load(x, f) : i === trivial ? x : 0),
+    decode(f.desc, trivial === null ? load(x, f) : i === trivial ? x : 0, loose),
   )
   return assemble(variant, outputs, head)
 }
 
-function decode(d: TypeDesc, x: Obj): unknown {
+/** The value that a user's schema returns for a value of the structure of the model. An integer that no
+    `number` holds stays a `bigint` when `loose`. */
+function modelValue(d: TypeDesc, v: unknown, loose: boolean): unknown {
+  switch (d.kind) {
+    case "nat":
+    case "int": {
+      if (typeof v !== "bigint" || BigInt(Number(v)) === v) return Number(v)
+      if (loose) return v
+      throw new RangeError(`leanfran runtime: the integer ${v} of a model is not a number`)
+    }
+    case "list":
+      return Array.isArray(v) ? v.map((x: unknown) => modelValue(d.item, x, loose)) : v
+    case "option":
+      return v === null || v === undefined ? null : modelValue(d.item, v, loose)
+    case "struct":
+      return Object.fromEntries(
+        d.variant.fields.flatMap((f): [string, unknown][] => {
+          const x = record(v, f.key).value
+          return f.omitNone && (x === null || x === undefined)
+            ? []
+            : [[f.key, modelValue(f.desc, x, loose)]]
+        }),
+      )
+    case "ref":
+      return modelValue(d.get(), v, loose)
+    default:
+      return v
+  }
+}
+
+function decode(d: TypeDesc, x: Obj, loose = false): unknown {
   switch (d.kind) {
     case "nat":
     case "int":
@@ -873,30 +941,30 @@ function decode(d: TypeDesc, x: Obj): unknown {
       let cur = x
       while (lean_tag(cur) === 1) {
         const cell = asCtor(cur)
-        out.push(decode(d.item, cell.fields[0]))
+        out.push(decode(d.item, cell.fields[0], loose))
         cur = cell.fields[1]
       }
       return out
     }
     case "array":
-      return asArray(x).map((e) => decode(d.item, e))
+      return asArray(x).map((e) => decode(d.item, e, loose))
     case "option":
       if (lean_tag(x) === 0) return d.absent === "null" ? null : undefined
-      return decode(d.item, asCtor(x).fields[0])
+      return decode(d.item, asCtor(x).fields[0], loose)
     case "prod": {
       const c = asCtor(x)
-      return [decode(d.fst, c.fields[0]), decode(d.snd, c.fields[1])]
+      return [decode(d.fst, c.fields[0], loose), decode(d.snd, c.fields[1], loose)]
     }
     case "except": {
       const c = asCtor(x)
       return c.tag === 1
-        ? { ok: true, value: decode(d.value, c.fields[0]) }
-        : { ok: false, error: decode(d.error, c.fields[0]) }
+        ? { ok: true, value: decode(d.value, c.fields[0], loose) }
+        : { ok: false, error: decode(d.error, c.fields[0], loose) }
     }
     case "fin":
       return d.bound <= 1n << 32n ? Number(asNat(x)) : asNat(x)
     case "struct":
-      return decodeVariant(d.variant, x, d.trivial, {})
+      return decodeVariant(d.variant, x, d.trivial, {}, loose)
     case "enum": {
       const cidx = lean_unbox(x)
       const name = d.ctors[cidx]
@@ -909,14 +977,14 @@ function decode(d: TypeDesc, x: Obj): unknown {
       const variant = d.variants.find((v) => v.cidx === tag)
       if (variant === undefined)
         throw new TypeError(`leanfran runtime: ${d.name} has no constructor ${tag}`)
-      return decodeVariant(variant, x, null, { [d.tagKey]: variant.name })
+      return decodeVariant(variant, x, null, { [d.tagKey]: variant.name }, loose)
     }
     case "subtype":
-      return decode(d.base, x)
+      return decode(d.base, x, loose)
     case "model":
-      return jsonValue(d.struct, decode(d.struct, x), false)
+      return modelValue(d.struct, decode(d.struct, x, loose), loose)
     case "ref":
-      return decode(d.get(), x)
+      return decode(d.get(), x, loose)
   }
   return unreachable(d)
 }
@@ -1004,10 +1072,10 @@ export function jsonValue(d: TypeDesc, v: unknown, big: boolean): unknown {
 
 export type Checked<T> = { readonly value: T } | { readonly issues: readonly Issue[] }
 
-export function checkValue<T>(d: TypeDesc<T>, v: unknown): Checked<T>
-export function checkValue(d: TypeDesc, v: unknown): Checked<unknown> {
+export function checkValue<T>(d: TypeDesc<T>, v: unknown, text?: boolean): Checked<T>
+export function checkValue(d: TypeDesc, v: unknown, text = false): Checked<unknown> {
   const issues: Issue[] = []
-  const value = check(d, v, [], issues)
+  const value = check(d, v, [], issues, text)
   return issues.length === 0 ? { value } : { issues }
 }
 
@@ -1021,6 +1089,42 @@ export function toLean(d: TypeDesc, v: unknown, name: string): Obj {
 export function toTs<T>(d: TypeDesc<T>, x: Obj): T
 export function toTs(d: TypeDesc, x: Obj): unknown {
   return decode(d, x)
+}
+
+/** The argument of a proved TypeScript function, whose integers `tsSafe` checks. */
+export function toArgument<T>(d: TypeDesc<T>, x: Obj): T
+export function toArgument(d: TypeDesc, x: Obj): unknown {
+  return decode(d, x, true)
+}
+
+/** `false` when an integer of `v`, which `tsNumbers` converted or a function returned, is not a safe integer. */
+export function tsSafe(d: TypeDesc, v: unknown, model = false): boolean {
+  switch (d.kind) {
+    case "nat":
+    case "int":
+      return typeof v === "number" ? Math.abs(v) <= Number.MAX_SAFE_INTEGER : !model
+    case "list":
+    case "array":
+      return !Array.isArray(v) || v.every((x) => tsSafe(d.item, x, model))
+    case "option":
+      return v === null || v === undefined || tsSafe(d.item, v, model)
+    case "prod":
+      return !Array.isArray(v) || (tsSafe(d.fst, v[0], model) && tsSafe(d.snd, v[1], model))
+    case "struct":
+      return d.variant.fields.every((f) => {
+        if (f.flat) return tsSafe(f.desc, v, model)
+        const x: unknown = typeof v === "object" && v !== null ? Reflect.get(v, f.key) : undefined
+        return x === undefined || tsSafe(f.desc, x, model)
+      })
+    case "subtype":
+      return tsSafe(d.base, v, model)
+    case "model":
+      return tsSafe(d.struct, v, true)
+    case "ref":
+      return tsSafe(d.get(), v, model)
+    default:
+      return true
+  }
 }
 
 export function ioResult<T>(d: TypeDesc<T>, r: Obj): T

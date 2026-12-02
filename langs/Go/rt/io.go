@@ -33,6 +33,7 @@ func Lean_io_mk_world() V         { return V{} }
 func Lean_mk_io_user_error(v V) V { return ctor(18, v) }
 
 func Lean_panic_fn(v, message V) V {
+	raisePanic(message)
 	_, _ = fmt.Fprintln(os.Stderr, cString(message))
 	Lean_dec(message)
 	return v
@@ -52,6 +53,11 @@ func Lean_internal_panic(message string) {
 
 func Lean_internal_panic_unreachable() {
 	Lean_internal_panic("unreachable code has been reached")
+}
+
+func Lean_sorry(_ uint8) V {
+	Lean_internal_panic("executed 'sorry'")
+	return V{}
 }
 
 func RecoverInternalPanic() {

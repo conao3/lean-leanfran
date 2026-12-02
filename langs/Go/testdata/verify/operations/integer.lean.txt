@@ -1,0 +1,23 @@
+def integer_INT : IO Unit := do
+  pairs fun x y => do
+    let a := LEAN.ofInt x
+    let b := LEAN.ofInt y
+    let (r1, r2, r3, r4, r5, r6, r7) := Arith_INT a b
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}", s!"{r6}", s!"{r7}"]
+    let (r1, r2, r3, r4, r5) := Assign_INT a b
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}"]
+    let (r1, r2, r3, r4, r5, r6) := Compare_INT a b
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}", s!"{r6}"]
+    result (Divide_INT a b) fun r => [s!"{r}"]
+    result (Modulo_INT a b) fun r => [s!"{r}"]
+    result (Update_INT a b) fun r => [slice r]
+  singles fun x => do
+    let a := LEAN.ofInt x
+    result (Constant_INT a) fun (r1, r2, r3, r4, r5) => [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}"]
+    let (r1, r2, r3, r4, r5, r6, r7, r8, r9, r10) := Convert_INT a
+    line [s!"{r1}", s!"{r2}", s!"{r3}", s!"{r4}", s!"{r5}", s!"{r6}", s!"{r7}", s!"{r8}", s!"{r9}", s!"{r10}"]
+    line [s!"{Switch_INT a}"]
+    if a ≤ 100 then
+      let (r1, r2) := Range_INT a
+      line [s!"{r1}", s!"{r2}"]
+    result (Index_INT #["p", "q", "r"] a) fun r => [r]

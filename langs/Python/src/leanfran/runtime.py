@@ -17,8 +17,11 @@ Values:
 
 import importlib
 import math
+import re
 import struct
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 PERSISTENT = 1 << 62
 
@@ -216,7 +219,25 @@ def _eprint(msg):
     sys.stderr.flush()
 
 
+class LeanPanic(RuntimeError):
+    pass
+
+
+_raise_panics = ContextVar("leanfran_raise_panics", default=False)
+
+
+@contextmanager
+def raising_panics():
+    token = _raise_panics.set(True)
+    try:
+        yield
+    finally:
+        _raise_panics.reset(token)
+
+
 def _panic(msg):
+    if _raise_panics.get():
+        raise LeanPanic(re.sub(r"\APANIC at .*?:\d+:\d+: ", "", msg, flags=re.DOTALL))
     _eprint(msg)
 
 
@@ -226,18 +247,24 @@ def lean_panic_fn(default, msg):
 
 
 def lean_panic_fn_borrowed(default, msg):
-    lean_inc(default)
     _panic(_s(msg))
+    lean_inc(default)
     return default
 
 
 def lean_internal_panic(msg):
+    if _raise_panics.get():
+        raise LeanPanic(msg)
     _eprint(f"INTERNAL PANIC: {msg}")
     sys.exit(1)
 
 
 def lean_internal_panic_unreachable():
     lean_internal_panic("unreachable code has been reached")
+
+
+def lean_sorry(_synthetic):
+    lean_internal_panic("executed 'sorry'")
 
 
 def lean_dbg_trace(msg, fn):
@@ -271,8 +298,15 @@ def lean_apply(f, args):
         f = r
 
 
-def lean_py_extern(module, attr):
-    return getattr(importlib.import_module(module), attr)
+def lean_py_extern(module, qualname):
+    """The function of the module, or None when the module fails to import or does not define the function yet."""
+    try:
+        found = importlib.import_module(module)
+    except Exception:  # noqa: BLE001
+        return None
+    for name in qualname.split("."):
+        found = getattr(found, name, None)
+    return found
 
 
 # ---------------------------------------------------------------------------
@@ -1033,7 +1067,7 @@ def lean_uint64_mix_hash(a, b):
     r = 47
     b = (b * m) & _M64
     b ^= b >> r
-    b = (b * m) & _M64
+    b ^= m
     a ^= b
     a = (a * m) & _M64
     return a

@@ -6,12 +6,11 @@
       "compiler": "8/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "App\\Cart",
           "source": "src/Cart.php",
-          "hash": "1b984786d26e68d8894a5891bac8d94faa6f41c3c6a1ade85d9ea3743a492c4d",
+          "hash": "58a212b3a6b0385c8cf07e8f16e2a4ca4027983538ae4efa9faab67c944074be",
           "files": ["src/Cart/Functions.php", "src/Cart/Internal/LeanCart.php"]
         }
       ],

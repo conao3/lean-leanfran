@@ -13,6 +13,7 @@ trait Functions
      */
     public static function bounded(array $prices): bool
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "726eeea2a5c2182794620dbaeb12d9e9");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("list", a: new \Conao3\Leanfran\Schema\Desc("int")), $prices, "prices"]]);
         return \App\Cart\Internal\LeanCart::result_bounded(\App\Cart\Internal\LeanCart::l_LeanPhpEmbed_B4170705c43617274_bounded($__leanArgs[0]));
     }
@@ -23,6 +24,7 @@ trait Functions
      */
     public static function totalSpec(array $prices): int|\GMP
     {
+        \Conao3\Leanfran\Embed\Freshness::check(__NAMESPACE__, "726eeea2a5c2182794620dbaeb12d9e9");
         $__leanArgs = \Conao3\Leanfran\Marshal::arguments([[new \Conao3\Leanfran\Schema\Desc("list", a: new \Conao3\Leanfran\Schema\Desc("int")), $prices, "prices"]]);
         return \App\Cart\Internal\LeanCart::result_totalSpec(\App\Cart\Internal\LeanCart::l_LeanPhpEmbed_B4170705c43617274_totalSpec($__leanArgs[0]));
     }

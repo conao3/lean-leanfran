@@ -60,7 +60,7 @@ def emit (internalOnly : Bool) (groups : IO.Ref (Std.HashMap String SharedTypes)
     let missing := out.externs.filter (!runtimeExterns.contains ·)
     unless missing.isEmpty do
       return failed s!"externs not in the runtime: {", ".intercalate missing.toList}"
-    let files ← job.write (header job.module ++ moduleHeader out.externs ++ "\n" ++ out.items ++ out.publicItems)
+    let files ← job.write (header job.module ++ moduleHeader out.externs out.bridged ++ "\n" ++ out.items ++ out.publicItems)
     if let some group := job.typeGroup? then groups.modify (·.insert group out.shared)
     return {
       module := job.module.toString, files
@@ -106,7 +106,7 @@ def program : Leanfran.Cli.Program := {
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := Leanfran.Embed.commands (LeanPython.Embed.backend Leanfran.version generatorVersion) ++
-    #[Leanfran.Module.command moduleGenerate, Check.command "python" policy]
+    #[Leanfran.Module.command moduleGenerate, Check.command "python" policy, Check.theoremsCommand "python" policy]
   notes := "sync, check and status run `python3 -m leanfran.cli scan` and `translate` in the Python environment of the project." }
 
 unsafe def main (args : List String) : IO UInt32 := do

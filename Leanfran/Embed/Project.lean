@@ -44,14 +44,15 @@ def loadSettings (lang : String) (languages : Array Config.Language) (root : Fil
   | .error message => return .error (.content "" message)
   | .ok none => return .ok {}
   | .ok (some config) => return .ok {
-      config := (config.embed? lang).getD (Json.mkObj []), require := config.require, proved := config.proved}
+      config := (config.embed? lang).getD (Json.mkObj []), require := config.require, proved := config.proved
+      packagesDir? := config.packagesDir?.map (root / ·)}
 
 def settings (backend : Backend) (root : FilePath) : IO (Except Failure Settings) :=
   loadSettings backend.lang backend.languages root
 
 def stateDir (root : FilePath) : FilePath := root / ".leanfran"
 
-def prepare (ctx : Context) : IO (Except Failure Unit) := do
+def prepare (backend : Backend) (ctx : Context) : IO (Except Failure Unit) := do
   if let .error failure ← checkDirectory ctx.root ctx.workspace then return .error failure
   let dir := stateDir ctx.root
   IO.FS.createDirAll dir
@@ -60,7 +61,7 @@ def prepare (ctx : Context) : IO (Except Failure Unit) := do
     | .ok text => pure text
     | .error _ => pure ""
   let lines := current.splitOn "\n" |>.map (·.trimAscii.toString)
-  let missing := #["/lock", s!"/{ctx.lang}/"].filter (!lines.contains ·)
+  let missing := (#["/lock"] ++ backend.ignored).filter (!lines.contains ·)
   unless missing.isEmpty do
     let base := if current.isEmpty || current.endsWith "\n" then current else current ++ "\n"
     IO.FS.writeFile ignore (base ++ String.join (missing.toList.map (· ++ "\n")))

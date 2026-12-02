@@ -7,6 +7,7 @@ the Lean type (ranges, invariants) while they are converted; values coming back 
 """
 
 import enum
+import importlib
 import json
 from typing import Annotated, Any, ClassVar
 
@@ -59,17 +60,19 @@ class Desc:
         return (self.__class__,)
 
 
-def _is_int(v):
-    return isinstance(v, int) and not isinstance(v, bool)
+def _int(v, expected):
+    """The ``int`` of a value that is an ``int`` and not a ``bool``, also of a subclass."""
+    if not isinstance(v, int) or isinstance(v, bool):
+        _fail(f"expected {expected}", v)
+    return int.__pos__(v)
 
 
 class _Nat(Desc):
     def to_lean(self, v):
-        if not _is_int(v):
-            _fail("expected an int (Lean `Nat`)", v)
-        if v < 0:
+        n = _int(v, "an int (Lean `Nat`)")
+        if n < 0:
             _fail("expected a non-negative int (Lean `Nat`)", v)
-        return v
+        return n
 
     def to_py(self, x):
         return x
@@ -77,9 +80,7 @@ class _Nat(Desc):
 
 class _Int(Desc):
     def to_lean(self, v):
-        if not _is_int(v):
-            _fail("expected an int (Lean `Int`)", v)
-        return v
+        return _int(v, "an int (Lean `Int`)")
 
     def to_py(self, x):
         return x
@@ -94,9 +95,11 @@ class UIntD(Desc):
         return (UIntD, self.bits)
 
     def to_lean(self, v):
-        if not _is_int(v) or not 0 <= v < self.limit:
-            _fail(f"expected an int in [0, 2^{self.bits}) (Lean `UInt{self.bits}`)", v)
-        return v
+        expected = f"an int in [0, 2^{self.bits}) (Lean `UInt{self.bits}`)"
+        n = _int(v, expected)
+        if not 0 <= n < self.limit:
+            _fail(f"expected {expected}", v)
+        return n
 
     def to_py(self, x):
         return x
@@ -112,9 +115,11 @@ class SIntD(Desc):
         return (SIntD, self.bits)
 
     def to_lean(self, v):
-        if not _is_int(v) or not -self.half <= v < self.half:
-            _fail(f"expected an int in [-2^{self.bits - 1}, 2^{self.bits - 1}) (Lean `Int{self.bits}`)", v)
-        return v & self.mask
+        expected = f"an int in [-2^{self.bits - 1}, 2^{self.bits - 1}) (Lean `Int{self.bits}`)"
+        n = _int(v, expected)
+        if not -self.half <= n < self.half:
+            _fail(f"expected {expected}", v)
+        return n & self.mask
 
     def to_py(self, x):
         return x - (1 << self.bits) if x >= self.half else x
@@ -128,9 +133,11 @@ class FinD(Desc):
         return (FinD, self.n)
 
     def to_lean(self, v):
-        if not _is_int(v) or not 0 <= v < self.n:
-            _fail(f"expected an int in [0, {self.n}) (Lean `Fin {self.n}`)", v)
-        return v
+        expected = f"an int in [0, {self.n}) (Lean `Fin {self.n}`)"
+        n = _int(v, expected)
+        if not 0 <= n < self.n:
+            _fail(f"expected {expected}", v)
+        return n
 
     def to_py(self, x):
         return x
@@ -148,9 +155,9 @@ class _Bool(Desc):
 
 class _Char(Desc):
     def to_lean(self, v):
-        if not isinstance(v, str) or len(v) != 1:
+        if not isinstance(v, str) or str.__len__(v) != 1:
             _fail("expected a str of one character (Lean `Char`)", v)
-        c = ord(v)
+        c = ord(str.__str__(v))
         if 0xD800 <= c <= 0xDFFF:
             _fail("a surrogate is not a Lean `Char`", v)
         return c
@@ -164,7 +171,7 @@ class _String(Desc):
         if not isinstance(v, str):
             _fail("expected a str", v)
         try:
-            return v.encode("utf-8")
+            return str.encode(v, "utf-8")
         except UnicodeEncodeError:
             _fail("a str with a surrogate is not a Lean `String`", v)
 
@@ -176,7 +183,10 @@ class _Float(Desc):
     def to_lean(self, v):
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             _fail("expected a float", v)
-        return float(v)
+        try:
+            return float.__pos__(v) if isinstance(v, float) else float(int.__pos__(v))
+        except OverflowError:
+            _fail("expected a float (the int is too large)", v)
 
     def to_py(self, x):
         return x
@@ -296,6 +306,30 @@ class NamedD(Desc):
             infos = [m for m in meta if isinstance(m, SubtypeInfo)]
             self._info = infos[0] if infos else t.__lean__
         return self._info
+
+    def key(self):
+        return (NamedD, id(self.info()))
+
+    def to_lean(self, v):
+        return self.info().to_lean(v)
+
+    def to_py(self, x):
+        return self.info().to_py(x)
+
+
+class ModelD(Desc):
+    """A user's pydantic model, found when a value crosses: a replaced specification may be called while
+    the module of the model is imported."""
+
+    def __init__(self, module, qualname):
+        self.module = module
+        self.qualname = qualname
+
+    def info(self):
+        cls = importlib.import_module(self.module)
+        for name in self.qualname.split("."):
+            cls = getattr(cls, name)
+        return cls.__lean__
 
     def key(self):
         return (NamedD, id(self.info()))
@@ -730,9 +764,10 @@ class ModelUnion:
         self.__lean__ = self
 
     def to_lean(self, v):
-        for cidx, d in self.alternatives:
-            if isinstance(v, d.info().cls):
-                return Ctor(cidx, [d.to_lean(v)])
+        for matches in (lambda cls: type(v) is cls, lambda cls: isinstance(v, cls)):
+            for cidx, d in self.alternatives:
+                if matches(d.info().cls):
+                    return Ctor(cidx, [d.to_lean(v)])
         _fail("expected one of " + ", ".join(d.info().cls.__name__ for _, d in self.alternatives), v)
 
     def to_py(self, x):
@@ -976,7 +1011,7 @@ def register_inductive(base, pairs):
 # Module assembly
 
 
-def attach(g, path, fn, lean_name=None, lean=None, params=None, result=None, local=None):
+def attach(g, path, fn, lean_name=None, lean=None, params=None, result=None, local=None, spec=None):
     fn.__name__ = path[-1]
     fn.__qualname__ = ".".join(path)
     fn.__lean_name__ = lean_name
@@ -993,6 +1028,10 @@ def attach(g, path, fn, lean_name=None, lean=None, params=None, result=None, loc
         local.params = params
         local.result = result
         fn.local = local
+    if spec is not None:
+        spec.__name__ = path[-1]
+        spec.__qualname__ = ".".join([*path, "spec"])
+    fn.spec = fn.__lean_spec__ = spec or fn
     if len(path) == 1:
         g[path[0]] = fn
         return

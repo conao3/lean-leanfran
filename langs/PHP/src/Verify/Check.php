@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Conao3\Leanfran\Verify;
 
 use Conao3\Leanfran\Embed\Project;
+use PhpParser\Node\Stmt;
 use stdClass;
+use Throwable;
 
 /** Translates the #[Model] functions to the Lean modules that `leanfran --lang php check` builds. */
 final class Check
@@ -23,12 +25,11 @@ final class Check
 
     /**
      * @param array<string, Declaration> $models
-     * @param array<string, true> $functions
      */
     private function __construct(
         private readonly Project $project,
         private readonly array $models,
-        private readonly array $functions,
+        private readonly Discover $discovery,
     ) {
         $this->objects = new Objects($project);
     }
@@ -42,7 +43,7 @@ final class Check
     {
         $project = Project::load($root, $config);
         $discovery = Discover::project($project);
-        $check = new self($project, $discovery->models, $discovery->functions);
+        $check = new self($project, $discovery->models, $discovery);
         foreach (array_keys($discovery->models) as $key) {
             try {
                 $check->translate($key);
@@ -60,6 +61,7 @@ final class Check
                     fn(string $child): string => $discovery->models[$child]->name,
                     $check->definitions[$key]->dependencies ?? [],
                 );
+                $function['csimp'] = $check->csimp($key);
             } else {
                 $function['error'] = self::error($model, $error);
             }
@@ -93,7 +95,7 @@ final class Check
             throw new TranslateError($this->errors[$key]);
         }
         if (isset($this->active[$key])) {
-            throw new TranslateError($model->where() . ': recursive model calls are outside the subset');
+            throw new TranslateError('recursive model calls are outside the subset');
         }
         $this->active[$key] = true;
         try {
@@ -101,15 +103,83 @@ final class Check
                 $this->project->root,
                 $model,
                 $this->objects,
-                $this->translate(...),
-                $this->functions,
+                $this->called(...),
+                $this->discovery,
             )->definition();
-        } catch (TranslateError $error) {
-            $this->errors[$key] = $error->getMessage();
-            throw $error;
+        } catch (Throwable $error) {
+            $this->errors[$key] = $error instanceof TranslateError
+                ? $error->getMessage()
+                : $error::class . ": {$error->getMessage()}";
+            throw new TranslateError($this->errors[$key], previous: $error);
         } finally {
             unset($this->active[$key]);
         }
+    }
+
+    private function called(string $key): ?Translated
+    {
+        try {
+            return $this->translate($key);
+        } catch (TranslateError $error) {
+            throw isset($this->active[$key])
+                ? $error
+                : new TranslateError("calls {$this->models[$key]->name}, which is unextracted", previous: $error);
+        }
+    }
+
+    /**
+     * Returns the replacement of the spec of `refines` by the function, if the generated PHP can call it.
+     *
+     * @return list<array{label: string, spec: string, extern: string}>
+     */
+    private function csimp(string $key): array
+    {
+        $definition = $this->definitions[$key] ?? null;
+        $model = $definition?->model;
+        if (
+            $definition === null
+            || $model?->block === null
+            || $model->refines === null
+            || $model->requires !== null
+            || !array_all($definition->parameters, fn(Type $type): bool => $this->convertible($type, []))
+        ) {
+            return [];
+        }
+        $private =
+            $model->node instanceof Stmt\ClassMethod
+            && !$model->node->isPublic()
+            && $model->class === $model->block->name;
+        return [[
+            'label' => 'refines',
+            'spec' => Translate::leanName("{$model->block->module}.$model->refines"),
+            'extern' => sprintf(
+                'php:%s%s',
+                $private ? 'private ' : '',
+                $model->class === null ? $model->name : "$model->class::{$model->node->name}",
+            ),
+        ]];
+    }
+
+    /**
+     * Tests whether every Lean value of a type is a PHP value: the constructor of a class can reject one.
+     *
+     * @param array<string, true> $seen
+     */
+    private function convertible(Type $type, array $seen): bool
+    {
+        if ($type->kind === 'object') {
+            if (isset($seen[$type->name])) {
+                return true;
+            }
+            $seen[$type->name] = true;
+            if ($this->objects->publicDescriptor($type) === null && !$this->objects->constructible($type)) {
+                return false;
+            }
+        }
+        return array_all(
+            [...$type->args, ...$this->objects->fields($type)],
+            fn(Type $inner): bool => $this->convertible($inner, $seen),
+        );
     }
 
     private function module(string $key): string
@@ -220,7 +290,7 @@ final class Check
     {
         return [
             'module' => Translate::leanName($name),
-            'path' => 'verification/' . str_replace('.', '/', $name) . '.lean',
+            'path' => str_replace('.', '/', $name) . '.lean',
             'text' => $text,
         ];
     }

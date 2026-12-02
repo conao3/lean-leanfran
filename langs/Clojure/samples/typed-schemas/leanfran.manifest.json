@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "accounts.core/types",
+          "source": "src/accounts/core.clj",
+          "hash": "2e1cf00749bff785e0ffdd5c9e65cb53394e251e8a6412bd6da1fb0296381a8a",
+          "files": ["src/accounts/core/_lean/types.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

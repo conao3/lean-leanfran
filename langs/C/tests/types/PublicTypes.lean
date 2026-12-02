@@ -225,6 +225,28 @@ def echo (value : Range) : Range := value
 
 def batch (values : Array Range) : Array Range := values
 
+structure Limits where
+  small : UInt8
+  small_le : small.toNat ≤ 1000
+  wrapped : UInt8
+  wrapped_le : wrapped ≤ 300
+  exact : Int64
+  exact_le : exact.toInt ≤ 9007199254740993
+  below : Nat
+  below_lt : below < 9007199254740995
+  twice : Nat
+  twice_ge : twice ≥ 5
+  twice_ge' : twice ≥ 1
+  signed : Nat
+  signed_ge : Int.ofNat signed ≥ -5
+  count : UInt64
+  count_le : count.toNat ≤ 1250
+  count_gt : 7 < count.toNat
+  never : UInt64
+  never_lt : never.toNat < 0
+
+def limits (value : Limits) : Limits := value
+
 opaque secret : Prop := True
 
 structure Undecidable where

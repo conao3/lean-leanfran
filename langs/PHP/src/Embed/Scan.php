@@ -7,6 +7,7 @@ namespace Conao3\Leanfran\Embed;
 use Conao3\Leanfran\Lean;
 use Conao3\Leanfran\Verify\Discover;
 use Conao3\Leanfran\Verify\Lock;
+use Conao3\Leanfran\Verify\ValueTypes;
 use stdClass;
 
 /** Reads the Lean blocks, models and functions of a Composer project for `leanfran --lang php`. */
@@ -26,12 +27,13 @@ final class Scan
             $models += $project->models[strtolower($block->name)];
         }
         $discovery = Discover::project($project);
+        $types = new ValueTypes($project);
         $functions = [];
         foreach ($discovery->models as $key => $model) {
             $functions[] = [
                 'id' => $model->name,
                 'labels' => $model->labels(),
-                'hash' => Lock::digest($project, $discovery, $key),
+                'hash' => Lock::digest($project, $discovery, $types, $key),
                 'origin' => ['file' => $model->file, 'line' => $model->node->getStartLine(), 'column' => 1],
                 'data' => new stdClass(),
             ];
@@ -49,7 +51,7 @@ final class Scan
             'files' => [],
             'stray' => Status::stray($project),
             'functions' => $functions,
-            'proof_inputs' => Lock::inputs($discovery),
+            'proof_inputs' => Lock::inputs(),
         ];
     }
 
@@ -110,6 +112,7 @@ final class Scan
                 'path' => $block->name,
                 'facade' => 'Functions',
                 'facade_kind' => 'trait',
+                'block_key' => $project->key($block),
                 'type_modules' => array_values(array_map(static fn(Block $dep): array => [
                     'namespace' => $dep->module,
                     'target' => $dep->name,

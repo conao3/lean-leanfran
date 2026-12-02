@@ -32,6 +32,13 @@ leanfran	obligations check	stderr	252	leanfran: --modules is required
 leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
 leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
 leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang go theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules Init.Prelude --output json	stdout	0	[]
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
 leanfran	--lean-version	stderr	252	leanfran: unknown command '--lean-version'
 leanfran	module generate --package p	stderr	252	leanfran: unknown option '--package' for module generate
 leanfran	module generate --module-name A --go-package switch	stderr	252	leanfran: invalid Go package name: switch
@@ -54,6 +61,9 @@ leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for 
 leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
 leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
 host		stderr	252	usage: leanfran-go <command>
 host	--help	stdout	0	usage: leanfran-go <command>
 host	-h	stdout	0	usage: leanfran-go <command>

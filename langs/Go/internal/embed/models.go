@@ -14,6 +14,8 @@ import (
 	"reflect"
 	"strings"
 	"unicode/utf8"
+
+	content "github.com/conao3/leanfran-go/internal/block"
 )
 
 type model struct {
@@ -35,6 +37,7 @@ type modelImporter struct {
 	binary types.Importer
 	strict bool
 	errors map[string]error
+	std    map[string]bool
 }
 
 func (i *modelImporter) Import(path string) (*types.Package, error) {
@@ -63,7 +66,7 @@ func (i *modelImporter) check(pkg *goPackage) (*types.Package, *types.Info, erro
 		Uses:       make(map[*ast.Ident]types.Object),
 		Selections: make(map[*ast.SelectorExpr]*types.Selection),
 	}
-	conf := types.Config{Importer: i, Sizes: types.SizesFor("gc", "amd64"), Error: func(error) {}}
+	conf := types.Config{Importer: i, Sizes: types.SizesFor("gc", "amd64"), FakeImportC: true, Error: func(error) {}}
 	out, err := conf.Check(pkg.path, pkg.fset, pkg.files, info)
 	if out != nil {
 		i.cache[pkg.path] = out
@@ -140,6 +143,7 @@ func (p *project) loadModels() error {
 			if _, err := builder.add(named); err != nil {
 				return b.errorf("Models: %v", err)
 			}
+			b.content.Models = append(b.content.Models, modelShape(b.pkg.path, named))
 			if tagged, supported := needsPlainModel(named, make(map[types.Type]bool)); tagged && supported {
 				if _, err := values.add(named); err != nil {
 					return b.errorf("Models: %v", err)
@@ -149,6 +153,36 @@ func (p *project) loadModels() error {
 		b.models = append(builder.ordered, values.ordered...)
 	}
 	return nil
+}
+
+// modelShape writes a type of Models as the runtime does with reflect.
+func modelShape(pkg string, typ types.Type) string {
+	switch t := types.Unalias(typ).(type) {
+	case *types.Named:
+		path := ""
+		if t.Obj().Pkg() != nil {
+			path = t.Obj().Pkg().Path()
+		}
+		name := content.TypeName(pkg, path, t.Obj().Name())
+		st, ok := t.Underlying().(*types.Struct)
+		if !ok || name == "math/big.Int" {
+			return name
+		}
+		fields := make([]string, st.NumFields())
+		for i := range fields {
+			field := st.Field(i)
+			fields[i] = content.Field(field.Name(), modelShape(pkg, field.Type()), st.Tag(i))
+		}
+		return content.Struct(name, fields)
+	case *types.Slice:
+		return "[]" + modelShape(pkg, t.Elem())
+	case *types.Pointer:
+		return "*" + modelShape(pkg, t.Elem())
+	case *types.Basic:
+		return types.Typ[t.Kind()].Name()
+	default:
+		return t.String()
+	}
 }
 
 func needsPlainModel(typ types.Type, active map[types.Type]bool) (tagged, supported bool) {

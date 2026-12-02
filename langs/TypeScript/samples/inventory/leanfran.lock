@@ -5,15 +5,23 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
-        "proofs": "f6a040db524474a122531a064311d29a5bd7a5993f270b211d18d4740d0832b0"
+        "proofs": "ecee69f8c80a2895bd21a3bce808f7fe49fd0bc9d8fd5f1ec5d5a1a789f7a51c"
       },
+      "blocks": [
+        {
+          "name": "src/stock.ts:spec",
+          "source": "src/stock.ts",
+          "hash": "67d63a2adb7ddf5a1538323d9f92737b918d8364751992f20c15a5cc25fc46b8"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/stock.ts:discard",
           "source": "src/stock.ts",
-          "hash": "fbcd3c670fb0a88ea87e65d39f528ab95ab3a4e02f6a6feb6b5621a0a637e632",
+          "hash": "0979473df447a8d730c1b57aa81e810d25423c8f40b9d41c83012a2b23e1c0a5",
           "model": "LeanTsModel.stock.discard",
           "dependencies": [],
           "obligations": [
@@ -37,7 +45,7 @@
         {
           "id": "src/stock.ts:restock",
           "source": "src/stock.ts",
-          "hash": "47bc062bc2ee03bf8cfa762bfed4fdfb479fd128acb002fa36fcee9ec5122a90",
+          "hash": "95964f7d5e2a4764b25e957c5eadb4950e820e05a8f4b6018a813de0e99cfe2b",
           "model": "LeanTsModel.stock.restock",
           "dependencies": [],
           "obligations": [
@@ -61,7 +69,7 @@
         {
           "id": "src/stock.ts:total",
           "source": "src/stock.ts",
-          "hash": "22d02a10ef485696e114525879b61a8e9249b1b952578b82dff8ab777d0b4753",
+          "hash": "af2e1b043aed24f5f24200dc376381be1cccd128b40fbbd76d0a68baddc4a9e7",
           "model": "LeanTsModel.stock.total",
           "dependencies": [],
           "obligations": [
@@ -73,16 +81,15 @@
               "line": 13
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["_"],
-              "module": "LeanTsEmbed.«stock».«spec»",
-              "name": "total",
-              "namespace": "LeanTsCsimp.«stock»",
-              "path": "LeanTsCsimp/stock.lean",
-              "spec": "LeanTsEmbed.stock.spec.total"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.stock.spec.total",
+              "module": "LeanTsEmbed.stock.spec",
+              "extern": "ts:src/stock.ts#total(_)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }

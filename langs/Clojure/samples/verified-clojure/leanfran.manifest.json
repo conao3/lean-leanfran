@@ -1,0 +1,48 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "verified.sort/leanfran.typed",
+          "source": "src/verified/sort.clj",
+          "hash": "789befdc2111d5e5a61d16686aed9ea085a0f3485950a02b09f21f0b03ef1ac4",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
+          "files": ["src/verified/sort/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "verified.sort/proofs",
+          "source": "src/verified/sort.clj",
+          "hash": "c15b7aeea9a706c63a079fc289279ee73aaa4b743d997101e6f121758e5747a9",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
+          "files": ["src/verified/sort/_lean/proofs.clj"]
+        },
+        {
+          "name": "verified.sort/spec",
+          "source": "src/verified/sort.clj",
+          "hash": "5427b7a387cb8f0306f87fedcb7bb9901bb82556d22bb90aa89aa1bc7d4dce90",
+          "files": ["src/verified/sort/_lean/spec.clj"]
+        },
+        {
+          "name": "verified.sum/leanfran.typed",
+          "source": "src/verified/sum.clj",
+          "hash": "8cb5791aaa155ef3eb081205d1b8e1d45643ebbe5d911ad32e873ec692d4c957",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
+          "files": ["src/verified/sum/_lean/leanfran.typed.clj"]
+        },
+        {
+          "name": "verified.sum/spec",
+          "source": "src/verified/sum.clj",
+          "hash": "83ddf0f80a921631932b62805299a8c278a3dd798ceb3e147dafb84f8836c40e",
+          "support": "ed5e6ac2da346d69928b3dbc4aa49bef8accfacd629313e4cbc92da0f5f0a16d",
+          "files": ["src/verified/sum/_lean/spec.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

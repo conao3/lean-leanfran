@@ -3,6 +3,7 @@ set -euo pipefail
 
 backend="$(cd "$(dirname "$0")/../../langs/C" && pwd)"
 compiler="$backend/../../.lake/build/bin/leanfran"
+export LEANFRAN_CLI="$compiler"
 mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/embed.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -25,12 +26,19 @@ printf 'sources = ["src/*.c"]\n' >"$app/leanfran.toml"
 expect_status 254 status
 grep -Fx "leanfran.toml:1:1: error: move the leanfran settings to leanfran.toml ([embed.c]): 'sources' is 'sources' of [embed.c]" \
     "$scratch/diagnostics"
-printf '[embed.go]\n' >"$app/leanfran.toml"
-for command in sync check status; do
-    expect_status 254 "$command"
-    grep -Fx "leanfran: no [embed.c] table in $app/leanfran.toml; add one with at least \`sources = [\"src/**/*.c\"]\`" "$scratch/diagnostics"
-done
 test ! -e "$app/.leanfran"
+defaults="$scratch/defaults"
+mkdir -p "$defaults/nested" "$defaults/leanfran" "$defaults/.lake" "$defaults/.git"
+for file in main.c nested/lib.h other.txt leanfran/out.c .lake/build.c .git/hook.c; do
+    name=${file##*/}
+    printf '/* leanfran:lean %s\ndef x : Nat := 1\n*/\n' "${name%.*}" >"$defaults/$file"
+done
+for table in '' '[embed.c]\n' '[embed.c]\ncflags = []\n'; do
+    printf "$table" >"$defaults/leanfran.toml"
+    app="$defaults" expect_status 1 status
+    test "$(cat "$scratch/diagnostics")" = $'lib: stale\nmain: stale'
+done
+test ! -e "$defaults/.leanfran"
 mv "$scratch/leanfran.toml.saved" "$app/leanfran.toml"
 expect_status 1 status
 status=0
@@ -91,13 +99,16 @@ grep -E '^src/nested/catalog\.h:5:50: error:' "$scratch/diagnostics"
 diff -r "$scratch/previous" "$out"
 
 sed 's/by decide/by sorry/' "$scratch/catalog.h" >"$header"
-expect_status 254 sync
-grep -Ei 'src/nested/catalog\.h:5:[0-9]+: error:.*sorry' "$scratch/diagnostics"
-diff -r "$scratch/previous" "$out"
-
-sed 's/theorem basePrice_checked/set_option warningAsError false in theorem basePrice_checked/; s/by decide/by sorry/'     "$scratch/catalog.h" >"$header"
-expect_status 254 sync
-grep -F "'basePrice_checked' uses sorryAx" "$scratch/diagnostics"
+expect_status 0 sync
+grep -Ei '^src/nested/catalog\.h:5:[0-9]+: warning:.*sorry' "$scratch/diagnostics"
+if [[ $(grep -ic 'declaration uses .sorry' "$scratch/diagnostics") != 1 ]]; then
+    cat "$scratch/diagnostics" >&2
+    exit 1
+fi
+expect_status 1 check --require proved
+grep -Fx 'catalog [basePrice_checked]: sorry' "$scratch/diagnostics"
+cp "$scratch/catalog.h" "$header"
+expect_status 0 check --require proved
 diff -r "$scratch/previous" "$out"
 
 printf '/* leanfran:lean catalog\ndef broken : String := "before */ after"\n' >"$header"
@@ -162,6 +173,9 @@ grep -E "^src/models\.h:17:9: error: LF_STRUCT refers to unknown Lean block 'mis
 perl -pe 's/^    bool express;/    char *note;\n    bool express;/' "$scratch/models.h" >"$models"
 expect_status 254 sync
 grep -E "^src/models\.h:19:11: error: unsupported LF_STRUCT field type 'char \*'" "$scratch/diagnostics"
+perl -pe 's/^#include "leanfran.h"/#include "leanfran.h"\n#undef bool\ntypedef int bool;/' "$scratch/models.h" >"$models"
+expect_status 254 sync
+grep -E "^src/models\.h:[0-9]+:[0-9]+: error: unsupported LF_STRUCT field type 'bool'" "$scratch/diagnostics"
 diff -r "$scratch/models-previous" "$out"
 
 mkdir -p "$app/src/config"
@@ -248,16 +262,16 @@ done
 for file in leanfran.h leanfran_model_test.h leanfran_model_test.c; do
     first_line "/* $marker. DO NOT EDIT. */" "$native/generated/$file"
 done
-for file in leanfran.mk leanfran.pc leanfran-config.cmake; do
+for file in leanfran.mk leanfran-check.sh leanfran.pc leanfran-spec.pc leanfran-config.cmake; do
     first_line "# $marker. DO NOT EDIT." "$native/generated/$file"
 done
 cp -R "$native/generated" "$scratch/nested-generated"
-rm "$nested/leanfran.manifest.json" "$native/generated/libleanfran.a"
+rm "$nested/leanfran.manifest.json" "$native/generated/"libleanfran*.a
 for file in "$native/generated"/*; do printf '\n' >>"$file"; done
 nested_run 0 "$native" sync
-diff -r --exclude=libleanfran.a "$scratch/nested-generated" "$native/generated"
+diff -r --exclude="libleanfran*.a" "$scratch/nested-generated" "$native/generated"
 for file in clamp.h leanfran.pc; do
-    rm "$nested/leanfran.manifest.json" "$native/generated/libleanfran.a"
+    rm "$nested/leanfran.manifest.json" "$native/generated/"libleanfran*.a
     printf 'handwritten\n' >"$native/generated/$file"
     nested_run 254 "$native" sync
     grep -F "refusing to overwrite native/clamp/generated/$file, which leanfran did not generate" "$scratch/diagnostics"

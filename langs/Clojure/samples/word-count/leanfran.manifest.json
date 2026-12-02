@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "clojure": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "words.count/count",
+          "source": "src/words/count.clj",
+          "hash": "a8d7bba0af01e0ec4b482cde045a4a0675dc2e42299ec9fcde20e119c07518de",
+          "files": ["src/words/count/_lean/count.clj"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

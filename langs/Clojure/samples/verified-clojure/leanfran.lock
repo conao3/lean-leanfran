@@ -1,0 +1,85 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "c85760d30df5fcab1b258d5f327ac8565cc24384c5a5cf0e9f8548f2922cc65f",
+        "host": "",
+        "proofs": "4e8ddfb858d8fc788649827f83df4d29264ebe64d1ba43bdefd089b14e80ec9b"
+      },
+      "blocks": [
+        {
+          "name": "verified.sort/proofs",
+          "source": "src/verified/sort.clj",
+          "hash": "8811e664992f5f243edd8887222316083ac2fe4cf23f156aba5f867faced9128"
+        },
+        {
+          "name": "verified.sort/spec",
+          "source": "src/verified/sort.clj",
+          "hash": "771b96fc52883458abf418cfe98bb647389a5ca5bab83ef901cad6896614903f"
+        },
+        {
+          "name": "verified.sum/spec",
+          "source": "src/verified/sum.clj",
+          "hash": "3b3dd9a917236f7b8c81717fcb5e93cdbaac7fb757e300fd56c9cdf0137af307"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "verified.sort/insert-sorted",
+          "source": "src/verified/sort.clj",
+          "hash": "226fa5f4688528940951265c4b0747aed39427a78820d573a6610f978b33e540",
+          "model": "LeanCljModel.Verified.Sort.insertSorted",
+          "dependencies": [],
+          "obligations": [],
+          "data": {}
+        },
+        {
+          "id": "verified.sort/sort-ints",
+          "source": "src/verified/sort.clj",
+          "hash": "6851230fb446efe1e1f0ac8be510997099d0720cf67f25a7629f3a86006a910b",
+          "model": "LeanCljModel.Verified.Sort.sortInts",
+          "dependencies": ["verified.sort/insert-sorted"],
+          "obligations": [
+            {
+              "label": "ascending",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Sort.lean",
+              "line": 8
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "verified.sum/sum-to-fast",
+          "source": "src/verified/sum.clj",
+          "hash": "bb919ed81becf5f4564b4513ed837e209ed8cd0abeae76683f5b822f255fe6af",
+          "model": "LeanCljModel.Verified.Sum.sumToFast",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Quot.sound", "propext"],
+              "file": "lean/Proofs/Sum.lean",
+              "line": 12
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Verified.Sum.Spec.sumTo",
+              "module": "LeanCljEmbed.Verified.Sum.Spec",
+              "extern": "clj:verified.sum/sum-to-fast"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

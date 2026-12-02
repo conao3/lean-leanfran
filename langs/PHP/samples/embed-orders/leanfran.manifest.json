@@ -6,18 +6,17 @@
       "compiler": "8/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "App\\Checkout",
           "source": "src/Checkout.php",
-          "hash": "f990e58d18858186e855dce386205d9828317164d0aa1ed0bd89e5da05cf70ad",
+          "hash": "300710e9a6efad3522283efb83be9381348566927e10c8d6a8f8a55dbeb6b31f",
           "files": ["src/Checkout/Functions.php", "src/Checkout/Internal/LeanCheckout.php"]
         },
         {
           "name": "App\\Orders",
           "source": "src/Orders.php",
-          "hash": "47fde5329b6985236171c3797ce4885126ebabed80909511581902dc4f6d59bc",
+          "hash": "ccbfa6759dbcd77e0cd3056f9b8b6b19873a9fca70ac143a5b766e31f46778c4",
           "files": ["src/Orders/Functions.php", "src/Orders/Internal/LeanOrders.php", "src/Orders/Order.php"]
         }
       ],

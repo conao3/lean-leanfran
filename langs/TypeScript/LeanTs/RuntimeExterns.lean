@@ -340,6 +340,7 @@ def runtimeExterns : Array String := #[
   "lean_sarray_size",
   "lean_set_exit_on_panic",
   "lean_set_panic_messages",
+  "lean_sorry",
   "lean_st_mk_ref",
   "lean_st_ref_get",
   "lean_st_ref_ptr_eq",

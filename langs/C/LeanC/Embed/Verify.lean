@@ -17,6 +17,7 @@ structure ModelError where
   line : Nat
   column : Nat
   message : String
+  callee? : Option String := none
 
 def ModelError.report (e : ModelError) (name : String) : String :=
   s!"{e.file}:{e.line}:{e.column}: error: unextracted {name}: {e.message}"
@@ -35,10 +36,12 @@ structure ModelFunction where
   checks : Array ModelCheck := #[]
   hash : String := ""
   error : Option ModelError := none
+  signature : Option Verify.Signature := none
   closure : Array Verify.Function := #[]
   callees : Std.HashMap String (Array String) := {}
   declaration : Bool := false
   isStatic : Bool := false
+  isInline : Bool := false
   scope : String := ""
   home : String := ""
   fileScoped : Array String := #[]
@@ -57,6 +60,10 @@ def ModelFunction.model (m : ModelFunction) : String :=
   if m.block.isEmpty then s!"LeanCModel.{m.name}"
   else if m.scope.isEmpty then s!"LeanCModel.{m.block}.{m.name}"
   else s!"LeanCModel.{m.block}.{m.scope}.{m.name}"
+
+/-- Whether the object of the file defines the symbol of the function. -/
+def ModelFunction.external (m : ModelFunction) : Bool :=
+  !m.declaration && !m.isStatic && !m.isInline
 
 def ModelFunction.labels (m : ModelFunction) : Array String :=
   if m.checks.isEmpty then #["model"] else m.checks.map (·.label)
@@ -77,11 +84,29 @@ private def annotations (node : Node) (kind : String) : Array (Array String) :=
     guard (args[0]? == some kind)
     return args.extract 1 args.size
 
+/-- The text without the places of the types that have no name, which clang writes as `(unnamed at <file>:<line>:<column>)`
+    and `(unnamed union at <file>:<line>:<column>)`. -/
+private def withoutPlaces (text : String) : String :=
+  let parts := text.splitOn "(unnamed"
+  "(unnamed".intercalate (parts.take 1 ++ (parts.drop 1).map place)
+where
+  place (part : String) : String :=
+    match part.splitOn " at " with
+    | kind :: file :: more => kind ++ dropPlace ((" at ".intercalate (file :: more)).splitOn ")")
+    | _ => part
+  dropPlace : List String → String
+    | [] => ""
+    | file :: rest =>
+      match (file.splitOn ":").reverse with
+      | column :: line :: _ :: _ =>
+        if column.isNat && line.isNat then ")" ++ ")".intercalate rest else dropPlace rest
+      | _ => dropPlace rest
+
 private partial def normalize : Json → Json
   | .obj fields => .obj <| fields.foldl (init := {}) fun acc key value =>
     if ["loc", "range", "isUsed", "isReferenced", "mangledName"].contains key then acc
     else match value with
-      | .str text => if text.startsWith "0x" then acc else acc.insert key value
+      | .str text => if text.startsWith "0x" then acc else acc.insert key (.str (withoutPlaces text))
       | value => acc.insert key (normalize value)
   | .arr items => .arr (items.map normalize)
   | json => json
@@ -163,8 +188,25 @@ private partial def calleeClosure (byName : Std.HashMap String Node) (name : Str
     | some node => (Verify.callees node).foldl (init := seen) fun seen callee =>
       if byName.contains callee then calleeClosure byName callee seen else seen
 
+private def typeNames (node : Node) : Array String :=
+  node.walk.flatMap fun n => #[n.typeName, n.typeName "desugaredQualType"].flatMap fun type =>
+    (type.splitToList fun c => !(c.isAlphanum || c == '_')).toArray.filter (!·.isEmpty)
+
+private def usedRecords (records roots : Array Node) : Array Node := Id.run do
+  let mut pending := roots
+  let mut used : Std.HashSet Nat := {}
+  while let some node := pending.back? do
+    pending := pending.pop
+    let names : Std.HashSet String := .ofArray (typeNames node)
+    for (record, i) in records.zipIdx do
+      let name := record.string "name"
+      if used.contains i || !(name.isEmpty || names.contains name) then continue
+      used := used.insert i
+      pending := pending.push record
+  return records.zipIdx.filterMap fun (record, i) => if used.contains i then some record else none
+
 private def discoverFile (root : FilePath) (command : CompileCommand) (extra : Array String)
-    (blocks : Array Block) (modelSource : String) : IO (Array ModelFunction) := do
+    (blocks : Array Block) (modelSource : String) (modelBlocks : Array String) : IO (Array ModelFunction) := do
   let file := command.file
   let ast ← dump command extra
   let source ← IO.FS.readBinFile file
@@ -173,16 +215,14 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     n.kind == "FunctionDecl" && n.children.any (·.kind == "CompoundStmt") &&
       absolute command.directory n.location.file == file
   let byName : Std.HashMap String Node := defs.foldl (init := {}) fun m n => m.insert (n.string "name") n
-  let macros ← predefined command extra
-  let target := Verify.targetProblem macros
-  let float := Verify.floatProblem command.flags macros
-  let output := Verify.translate ast file command.directory target float
+  let flags ← Verify.Flags.read command extra
+  let output := Verify.translate ast file command.directory flags
   let translated : Std.HashMap String Verify.Function :=
     output.functions.foldl (init := {}) fun m fn => m.insert fn.name fn
+  let sizes := Verify.sizeTypes ast
   let records := ast.walk.filter fun n =>
     (n.kind == "RecordDecl" || n.kind == "EnumDecl") &&
       (!(annotations n "lean").isEmpty || !(annotations n "struct").isEmpty)
-  let recordJson := records.map (normalize ·.json)
   let relativeTo := fun (path : FilePath) =>
     FilePath.mk ((path.toString.drop (root.toString.length + 1)).toString)
   let localBlocks := blocks.filter (·.file == relative)
@@ -197,7 +237,8 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let line := lineOf source node.location.offset
     let column := node.location.column
     let base : ModelFunction := {
-      name, block := "", file := relative, line, column, isStatic := node.string "storageClass" == "static"}
+      name, block := "", file := relative, line, column, isStatic := node.string "storageClass" == "static"
+      isInline := node.get? "inline" == some (.bool true) && node.string "storageClass" != "extern"}
     let parsed : Except String _ := do
       if attrs.size != 1 then throw "expected one LF_MODEL on the function definition"
       let (spec, requires, checks) ← parseModel attrs[0]!
@@ -216,7 +257,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
           | _ => ""
         pure {base with home, error := some {file := relative, line, column, message}}
       | .ok (block, requires, checks) =>
-        let model := {base with block, requires, checks}
+        let model := {base with block, requires, checks, signature := output.signatures[name]?}
         match translated[name]? with
         | some _ =>
           let names := calleeClosure byName name {}
@@ -227,7 +268,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
         | none =>
           let reason := (output.unextracted.find? (·.1 == name)).map fun (_, problem) =>
             ({file := relative, line := lineOf source problem.location.offset
-              column := problem.location.column, message := problem.reason} : ModelError)
+              column := problem.location.column, message := problem.reason, callee? := problem.callee?} : ModelError)
           pure {model with error := some (reason.getD {file := relative, line, column, message := "not translated"})}
     let names := calleeClosure byName name {}
     let closureDefs := defs.filter (names.contains <| ·.string "name")
@@ -243,10 +284,17 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
       |>.map (normalize ·.json)
     let asts := asts ++ enumJson
     let specBlocks := if model.block.isEmpty then #[] else blockClosure blocks model.block
-    let hash ← sha256 (Json.compress (Lean.toJson #[
+    let recordJson := (usedRecords records closureDefs).map (normalize ·.json)
+    let usedTypes : Std.HashSet String := .ofArray ((closureDefs ++ usedRecords records closureDefs).flatMap typeNames)
+    let usedSizes := (sizes.filter usedTypes.contains).qsort (· < ·)
+    let modelSource := if specBlocks.any (modelBlocks.contains ·.name) then modelSource else ""
+    let hash ← sha256 (Json.compress (Lean.toJson (#[
       Json.str (Json.compress (Lean.toJson (attrs.map Lean.toJson))), Json.arr asts, Json.arr recordJson,
       Lean.toJson (specBlocks.map fun b => (b.name, b.uses, b.source)), Json.str modelSource,
-      Lean.toJson target, Lean.toJson (float.filter fun _ => closureDefs.any Verify.usesDouble)]))
+      Lean.toJson flags.target, Lean.toJson (flags.float.filter fun _ => closureDefs.any Verify.usesDouble),
+      Lean.toJson (output.unextracted.filterMap fun (fn, problem) =>
+        if names.contains fn then some problem.reason else none)] ++
+      if usedSizes.isEmpty then #[] else #[Lean.toJson usedSizes])))
     result := result.push {model with hash}
   for node in ast.children do
     unless node.kind == "FunctionDecl" && !node.children.any (·.kind == "CompoundStmt") &&
@@ -273,7 +321,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
   return result
 
 def discoverModels (root : FilePath) (config : Config) (blocks : Array Block) (sources : Array FilePath)
-    (modelSource : String) (headers : FilePath) : IO (Array ModelFunction) := do
+    (modelSource : String) (modelBlocks : Array String) (headers : FilePath) : IO (Array ModelFunction) := do
   if sources.isEmpty then return #[]
   let clang ← (IO.Process.output {cmd := "clang", args := #["--version"]}).toBaseIO
   unless clang.toOption.any (·.exitCode == 0) do
@@ -289,7 +337,7 @@ def discoverModels (root : FilePath) (config : Config) (blocks : Array Block) (s
     let mut models := #[]
     for path in paths do
       let command ← commandFor db config root path extra
-      models := models ++ (← discoverFile root command (extra ++ #["-x", "c"]) blocks modelSource)
+      models := models ++ (← discoverFile root command (extra ++ #["-x", "c"]) blocks modelSource modelBlocks)
     let defined := models.filter (!·.declaration) |>.map (·.name)
     let mut seen : Std.HashSet String := {}
     let mut result := #[]
@@ -337,8 +385,8 @@ private def obligations (m : ModelFunction) (fn : Verify.Function) : String := I
     let predicate := qualified check.predicate
     let prop :=
       if check.label == "refines" then
-        if fn.fallible then s!"{call} = Except.ok ({predicate}{args})" else s!"{call} = {predicate}{args}"
-      else if fn.fallible then s!"∃ r, {call} = Except.ok r ∧ {predicate}{args} r = true"
+        if fn.fallible then s!"{call} = _root_.Except.ok ({predicate}{args})" else s!"{call} = {predicate}{args}"
+      else if fn.fallible then s!"∃ r, {call} = _root_.Except.ok r ∧ {predicate}{args} r = true"
       else s!"{predicate}{args} ({call}) = true"
     out := out ++ s!"abbrev {fn.lean}.obligation.{leanIdent check.label} : Prop :=\n  {quantified}{requires}{prop}\n"
   return out
@@ -349,7 +397,9 @@ private def modulePath (name : String) : String :=
 private def functionModule (m : ModelFunction) (name : String) : String :=
   s!"LeanCModel.{m.block}.{fileIdent m.file}.Fn_{name}"
 
-def translation (models : Array ModelFunction) (hasModels : Bool) : Leanfran.Embed.Translation := Id.run do
+/-- The translation of `models`, where `replaced` gives the spec that a proved function replaces. -/
+def translation (models : Array ModelFunction) (hasModels : Bool) (replaced : ModelFunction → Array Leanfran.Embed.Csimp) :
+    Leanfran.Embed.Translation := Id.run do
   let mut modules : Array Leanfran.Embed.ModelModule := #[]
   let mut byBlock : Array (String × Array String) := #[]
   let addBlock := fun (byBlock : Array (String × Array String)) (block : String) (mod : Option String) =>
@@ -362,9 +412,13 @@ def translation (models : Array ModelFunction) (hasModels : Bool) : Leanfran.Emb
       | none => byBlock.push (block, match mod with | some mod => #[mod] | none => #[])
   let mut functions := #[]
   for m in models do
+    let called := models.filter fun c => c.name != m.name && c.block == m.block && m.closure.any (·.name == c.name)
     functions := functions.push ({
-      id := m.id, model := m.model
-      error := m.error.map fun e => {file := e.file.toString, line := e.line, column := e.column, message := e.message}
+      id := m.id, model := m.model, dependencies := called.map (·.id), csimp := replaced m
+      error := m.error.map fun e =>
+        let callee? := e.callee?.bind fun name => models.find? fun c => c.name == name && c.block == m.block
+        let message := (callee?.map fun c => s!"calls {c.id}, which is unextracted").getD e.message
+        {file := e.file.toString, line := e.line, column := e.column, message}
       } : Leanfran.Embed.TranslatedFunction)
     if m.error.isSome then
       byBlock := addBlock byBlock (if m.block.isEmpty then m.home else m.block) none

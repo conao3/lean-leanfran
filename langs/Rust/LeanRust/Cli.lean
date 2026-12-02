@@ -1,5 +1,6 @@
 import Leanfran.Header
 import LeanRust
+import LeanRust.Embed
 import Leanfran.Check
 import Leanfran.Module
 import Leanfran.Version
@@ -10,9 +11,9 @@ open Leanfran.Module (Job Language Summary)
 
 namespace LeanRust.Cli
 
-/-- Version of the generated code. Raise it when the emitted code changes; the build script of
-    leanfran-build checks it and puts it into its cache keys. -/
-def generatorVersion : String := "7"
+/-- Version of the generated code. Raise it when the emitted code changes; `cargo leanfran`
+    checks it, and the build script of leanfran-build puts it into the cache keys. -/
+def generatorVersion : String := "8"
 
 structure Options where
   runtimePath : String
@@ -127,53 +128,15 @@ def modRs (names : Array String) : String :=
     String.join ((names.qsort (· < ·)).toList.map fun name =>
       s!"#[allow(dead_code, non_snake_case, non_camel_case_types, unused_imports, unused_parens, unused_qualifications, unsafe_op_in_unsafe_fn, clippy::all)]\npub mod {name};\n")
 
-def policy : Check.Policy := {library := #[`Aeneas, `Mathlib], models := #[`LeanRustGen]}
-
-def lakeEnv (lake : String) (lakeDir : System.FilePath) (name : String) : IO String := do
-  let out ← IO.Process.output {cmd := lake, args := #["env", "printenv", name], cwd := lakeDir}
-  if out.exitCode != 0 then
-    IO.eprint out.stderr
-    throw (IO.userError s!"{lake} env printenv {name} failed in {lakeDir} ({out.exitCode})")
-  return out.stdout.trimAscii.toString
-
-def checkPackage (parsed : Parsed) (lakeDir : System.FilePath) : IO UInt32 := do
-  let modules ← match Check.moduleNames parsed with
-    | .ok modules => pure modules
-    | .error message => return ← Leanfran.Cli.Exit.usageError s!"{moduleGenerate.place} obligations check" message
-  unless ← lakeDir.isDir do return ← Leanfran.Cli.Exit.fail Leanfran.Cli.Exit.content s!"not a directory: {lakeDir}"
-  let lake := (← IO.getEnv "LAKE").getD "lake"
-  let leanPath ← lakeEnv lake lakeDir "LEAN_PATH"
-  let paths := (leanPath.splitOn ":").filter (!·.isEmpty) |>.toArray.map System.FilePath.mk
-  let sysroot ← lakeEnv lake lakeDir "LEAN_SYSROOT"
-  let lib := lakeDir / ".lake" / "build" / "lib" / "lean"
-  let modules ← if !modules.isEmpty then pure modules
-    else if ← lib.isDir then oleanModules lib lib .anonymous
-    else pure #[]
-  if modules.isEmpty then return ← Leanfran.Cli.Exit.fail Leanfran.Cli.Exit.content s!"no modules built in {lakeDir}"
-  let modules := modules.filter (fun m => !m.toString.endsWith "_Template") |>.qsort (·.toString < ·.toString)
-  Check.check policy (parsed.getD "--obligations" "") modules
-    ((parsed.many "--search-path").map System.FilePath.mk ++ paths) (some sysroot)
-
-def obligationsCheck : Leanfran.Cli.Command :=
-  let shared := Check.command "rust" policy
-  { shared with
-    options := #[{name := "--lake-dir", metavar := "<dir>"
-                  description := "The built Lean package of a crate, whose search path and toolchain are used."}] ++
-      shared.options.map fun opt => if opt.name == "--modules" then
-        {opt with
-          required := false
-          description := "Modules with the obligations and their proofs (default: every module of --lake-dir)."} else opt
-    run := fun parsed => match parsed.get? "--lake-dir" with
-      | some dir => checkPackage parsed dir
-      | none =>
-        if parsed.flag "--modules" then shared.run parsed
-        else Leanfran.Cli.Exit.usageError s!"{moduleGenerate.place} obligations check" "--modules is required" }
+def policy : Check.Policy := {library := #[`Aeneas, `Mathlib], models := #[`LeanRustGen], ok := #[`Aeneas.Std.Result.ok]}
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Leanfran.Module.command moduleGenerate, obligationsCheck] }
+  commands := Leanfran.Embed.commands (LeanRust.Embed.backend generatorVersion) ++
+    #[Leanfran.Module.command moduleGenerate, Check.command "rust" policy, Check.theoremsCommand "rust" policy]
+  notes := "sync, check and status run `cargo leanfran` in the project." }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

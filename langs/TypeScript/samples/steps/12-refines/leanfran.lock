@@ -5,15 +5,23 @@
     "typescript": {
       "inputs": {
         "compiler": "11/4.35.0",
-        "library": "527b379bb13b7cb7c7cb60333adeb1280bc6e804161bf8247d00e1f0590f881e",
+        "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "5611bd6eeeb536b60d7d5135bcd642bbe34f58e8aacaedbdfd5d627785a21422"
       },
+      "blocks": [
+        {
+          "name": "src/calendar.ts:calendar",
+          "source": "src/calendar.ts",
+          "hash": "648519b97b2e023c33c9aa0904b3c67631559a81b184d41f8b9c36addc96e6f1"
+        }
+      ],
+      "theorems": [],
       "functions": [
         {
           "id": "src/calendar.ts:isLeap",
           "source": "src/calendar.ts",
-          "hash": "7675a584314e6e4a45c13f7612c5a4747c4ecae14a9d061d4af11d050272e46d",
+          "hash": "7a46f30a3f9dd97eb92f00e7f1a6f9e461f9a779bb781c8415790bcc6b9c3f08",
           "model": "LeanTsModel.calendar.isLeap",
           "dependencies": [],
           "obligations": [
@@ -25,16 +33,15 @@
               "line": 12
             }
           ],
-          "data": {
-            "csimp": {
-              "modes": ["n"],
-              "module": "LeanTsEmbed.«calendar».«calendar»",
-              "name": "isLeap",
-              "namespace": "LeanTsCsimp.«calendar»",
-              "path": "LeanTsCsimp/calendar.lean",
-              "spec": "LeanTsEmbed.calendar.calendar.leap"
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanTsEmbed.calendar.calendar.leap",
+              "module": "LeanTsEmbed.calendar.calendar",
+              "extern": "ts:src/calendar.ts#isLeap(n)"
             }
-          }
+          ],
+          "data": {}
         }
       ]
     }

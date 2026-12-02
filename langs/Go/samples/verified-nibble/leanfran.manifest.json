@@ -6,12 +6,12 @@
       "compiler": "15/4.35.0",
       "require": [],
       "inputs": "",
-      "support": "",
       "blocks": [
         {
           "name": "example.com/verified-nibble",
           "source": "nibble.go",
           "hash": "bfe8a8bbf92d55d29a1dab6a598c55909584cd73d6dccbc60c0c759c69631d7b",
+          "support": "0246fd504e45927947930b384aaf96f86e942d9743e28761ea8a554449a39015",
           "files": ["leanfran_funcs_gen.go", "leanfran_lean_gen.go", "leanfran_types_gen.go"]
         }
       ],

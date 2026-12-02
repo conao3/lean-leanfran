@@ -14,23 +14,26 @@ def expectError (text expected : String) : CoreM Unit := do
 run_meta do
   let text := "[check]\nrequire = \"proved\"\n\n[[require]]\nname = \"mathlib\"\nscope = \"leanprover-community\"\n\n" ++
     "[embed.python]\npaths = [\"src/app\"]\n\n[embed.typescript]\npaths = [\".\"]\ntag-key = \"kind\"\noption = \"undefined\"\n\n" ++
-    "[embed.c]\nsources = [\"src/**/*.c\"]\noutput-dir = \"./gen\"\n\n[embed.rust]\n\n[[generate]]\nlang = \"go\"\n\n[[generate]]\nlang = \"ruby\"\n"
+    "[embed.c]\nsources = [\"src/**/*.c\"]\noutput-dir = \"./gen\"\n\n[embed.rust]\npaths = [\"crates/a\"]\n\n[embed.clojure]\npaths = [\"src\"]\n\n[lake]\npackages-dir = \"../packages\"\n\n[[generate]]\nlang = \"go\"\n\n[[generate]]\nlang = \"ruby\"\n"
   match ← parseText text with
   | .error message => throwError message
   | .ok config =>
     unless config.proved do throwError "check"
     unless config.require == #[Json.mkObj [("name", "mathlib"), ("scope", "leanprover-community")]] do throwError "require"
-    unless config.embed.map (·.lang) == #["python", "typescript", "c", "rust"] do throwError "order"
+    unless config.embed.map (·.lang) == #["python", "typescript", "c", "rust", "clojure"] do throwError "order"
     unless config.embed? "python" == some (Json.mkObj [("paths", toJson #["src/app"])]) do throwError "python"
     unless config.embed? "typescript" ==
         some (Json.mkObj [("paths", toJson #["."]), ("tag-key", "kind"), ("option", "undefined")]) do throwError "typescript"
     unless config.embed? "c" ==
         some (Json.mkObj [("sources", toJson #["src/**/*.c"]), ("output-dir", "./gen")]) do throwError "c"
-    unless config.embed? "rust" == some (Json.mkObj []) && (config.embed? "go").isNone do throwError "rust, go"
+    unless config.embed? "rust" == some (Json.mkObj [("paths", toJson #["crates/a"])]) && (config.embed? "go").isNone do
+      throwError "rust, go"
+    unless config.embed? "clojure" == some (Json.mkObj [("paths", toJson #["src"])]) do throwError "clojure"
+    unless config.packagesDir? == some "../packages" do throwError "lake"
     unless config.generate.size == 2 do throwError "generate"
 
 run_meta do
-  for text in ["", "# nothing\n", "[check]\n", "[embed]\n", "[[generate]]\n"] do
+  for text in ["", "# nothing\n", "[check]\n", "[lake]\n", "[embed]\n", "[embed.c]\ncflags = []\n", "[[generate]]\n"] do
     if let .error message ← parseText text then throwError message
 
 run_meta do
@@ -43,17 +46,21 @@ run_meta do
   expectError "require = \"proved\"\n" "leanfran.toml:1:11: error: 'require' must be an array of tables ([[require]])"
   expectError "[[require]]\nscope = \"s\"\n" "leanfran.toml:1:1: error: 'name' is required"
   expectError "[[require]]\nname = \"a\"\npath = 1\n" "leanfran.toml:3:8: error: 'path' must be a string"
+  expectError "lake = 1\n" "leanfran.toml:1:8: error: 'lake' must be a table ([lake])"
+  expectError "[lake]\npackagesDir = \"a\"\n" "leanfran.toml:2:1: error: unknown key 'packagesDir'"
+  expectError "[lake]\npackages-dir = [\"a\"]\n" "leanfran.toml:2:16: error: 'packages-dir' must be a string"
+  expectError "[lake]\npackages-dir = \"\"\n" "leanfran.toml:2:16: error: 'packages-dir' is empty"
   expectError "[generate]\nlang = \"c\"\n" "leanfran.toml:1:1: error: 'generate' must be an array of tables ([[generate]])"
 
 run_meta do
   expectError "embed = 1\n" "leanfran.toml:1:9: error: 'embed' must be a table ([embed])"
   expectError "[embed]\ngo = 1\n" "leanfran.toml:2:6: error: 'go' must be a table ([embed.go])"
-  for lang in ["ruby", "clojure"] do
-    expectError s!"\n[embed.{lang}]\n"
-      s!"leanfran.toml:2:1: error: '{lang}' is not a language of [embed]; expected rust, python, typescript, php, go, c"
+  expectError "\n[embed.ruby]\n"
+    "leanfran.toml:2:1: error: 'ruby' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c"
   expectError "[embed.go]\npath = [\"a\"]\n" "leanfran.toml:2:1: error: unknown key 'path'"
   expectError "[embed.go]\ntag-key = \"a\"\n" "leanfran.toml:2:1: error: unknown key 'tag-key'"
-  expectError "[embed.rust]\npaths = [\"src\"]\n" "leanfran.toml:2:1: error: unknown key 'paths'"
+  expectError "[embed.rust]\npath = [\"src\"]\n" "leanfran.toml:2:1: error: unknown key 'path'"
+  expectError "[embed.clojure]\npaths = [\"../src\"]\n" "leanfran.toml:2:10: error: expected a path inside the project, got '../src'"
   expectError "[embed]\ngo = { paths = [\".\"], path = 1 }\n" "leanfran.toml:2:23: error: unknown key 'path'"
   expectError "[embed.go]\npaths = \"a\"\n" "leanfran.toml:2:9: error: 'paths' must be an array of strings"
   expectError "[embed.go]\npaths = [\"a\", 1]\n" "leanfran.toml:2:15: error: 'paths' must be an array of strings"
@@ -62,7 +69,6 @@ run_meta do
     expectError s!"[embed.php]\npaths = [\".\", \"{path}\"]\n"
       s!"leanfran.toml:2:15: error: expected a path inside the project, got '{path}'"
   expectError "[embed.typescript]\noption = [\"null\"]\n" "leanfran.toml:2:10: error: 'option' must be a string"
-  expectError "[embed.c]\ncflags = []\n" "leanfran.toml:1:1: error: 'sources' is required"
   expectError "[embed.c]\nsources = [\".\"]\n" "leanfran.toml:2:12: error: expected a path inside the project, got '.'"
   expectError "[embed.c]\nsources = []\ncflags = [1]\n" "leanfran.toml:3:11: error: 'cflags' must be an array of strings"
   expectError "[embed.c]\nsources = []\noutput-dir = [\"a\"]\n" "leanfran.toml:3:14: error: 'output-dir' must be a string"

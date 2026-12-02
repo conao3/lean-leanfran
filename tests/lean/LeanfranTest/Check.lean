@@ -1,6 +1,8 @@
 import Leanfran.Check
 import LeanfranTest.Check.Proofs
+import LeanfranTest.Check.Replaced
 import LeanfranTest.Check.Theorems
+import LeanfranTest.Check.Values
 
 open Lean Meta Leanfran Leanfran.Check
 open Leanfran.Embed (Status LockObligation LockFunction LockInputs LockSection)
@@ -56,6 +58,50 @@ run_meta do
   expect "without the library" (← status {policy with library := #[]} "minus" "refines") #[.unextracted]
   expect "without the models" (← status {policy with models := #[]} "times" "refines") #[.proved]
 
+run_meta do
+  let spec := fun (name : String) => Name.str `LeanfranTest.Check.Specs name
+  let ref := fun (model : String) (specs : List String) =>
+    ({model := .str `LeanfranTest.Check.Replaced model, label := "refines", specs := (specs.map spec).toArray} : ObligationRef)
+  let found := fun (model : String) => do
+    return (replaceable (← getEnv) #[ref "own" ["sumTo"], ref model ["free"]]).map (·.map fun (s, m) =>
+      (s.replacePrefix `LeanfranTest.Check.Specs .anonymous, m))
+  let free := (`free, `LeanfranTest.Check.Specs)
+  for model in ["own", "proof", "recursive"] do
+    expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[free]]
+  for model in ["calls", "through", "loops", "implemented", "opaqued", "proves", "absent"] do
+    expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[]]
+  expect "a spec that the model runs" ((replaceable (← getEnv) #[ref "opaqued" ["free"]]).map (·.size)) #[0]
+  expect "an absent spec" ((replaceable (← getEnv) #[ref "own" ["absent", "free"], ref "own" []]).map (·.size)) #[1, 0]
+
+run_meta do
+  let module := `LeanfranTest.Check.Values
+  let ok := #[``Except.ok, module ++ `Result.ok]
+  for (model, label, spec, replaced) in [
+      (`succ, `refines, `succ, true), (`two, `refines, `two, true), (`one, `refines, `one, true),
+      (`fails, `refines, `succ, true), (`result, `refines, `succ, true), (`failsLength, `refines, `length, true),
+      (`length, `refines, `length, true), (`length, `elaborated, `length, true), (`double, `refines, `double, true),
+      (`natural, `refines, `double, true), (`succ, `small, `small, true), (`ofSmall, `refines, `succ, true),
+      (`succ, `sized, `succ, true), (`fails, `unwrapped, `nested, true),
+      (`larger, `refines, `larger.inst_Int, true), (`larger, `generic, `larger.inst_Int, true),
+      (`succ, `refines, `double, false), (`succ, `refines, `absent, false), (`succ, `absent, `succ, false),
+      (`two, `swapped, `two, false), (`two, `diagonal, `two, false), (`two, `constant, `two, false),
+      (`double, `int, `succ, false), (`natural, `raised, `succ, false), (`option, `refines, `succ, false),
+      (`isSome, `refines, `isSome, false), (`fails, `wrapped, `wrap, false), (`succ, `wrap, `wrap, false),
+      (`succ, `unwrap, `unwrap, false), (`succ, `hidden, `hidden, false), (`succ, `scaled, `scaled, false),
+      (`succ, `implicit, `implicit, false), (`succ, `same, `same, false), (`succ, `checked, `checked, false),
+      (`succ, `other, `succ, false), (`succ, `ensures, `succ, false), (`larger, `generic, `larger, true),
+      (`larger, `generic, `largerInt, false)] do
+    let model := module ++ `Models ++ model
+    let found ← try sameValues ok (model ++ `obligation ++ label) model (module ++ `Specs ++ spec) catch _ => pure false
+    expect s!"{model} [{label}] of {spec}" found replaced
+  let model := module ++ `Models.result
+  expect "another wrapper" (← sameValues #[``Except.ok] (model ++ `obligation.refines) model (module ++ `Specs.succ)) false
+
+#guard (toJson ({model := `A, obligation := {label := "l", status := .proved}, specs := #[(`«b-c».d, `B)]} : Judgement)).compress ==
+  "{\"label\":\"l\",\"model\":\"A\",\"specs\":[{\"module\":\"B\",\"spec\":\"«b-c».d\"}],\"status\":\"proved\"}"
+#guard (fromJson? (α := ObligationRef) (Json.mkObj [("model", "A"), ("label", "l"), ("specs", toJson #["«b-c».d"])])).toOption.map
+  (·.specs) == some #[`«b-c».d]
+
 #guard (toJson ({model := `A.«b-c», obligation := {label := "l", status := .missing}} : Judgement)).compress ==
   "{\"label\":\"l\",\"model\":\"A.«b-c»\",\"status\":\"missing\"}"
 
@@ -91,16 +137,25 @@ run_meta do
 run_meta do
   let module := `LeanfranTest.Check.Theorems
   let judge ← Judge.new {library := #[], models := #[]} (← findSysroot) (← getEnv)
-  let lines ← unprovedTheorems judge module
   let path := "LeanfranTest/Check/Theorems.lean"
-  expect "theorems" lines #[
+  expect "theorems" ((← unprovedTheorems judge module).map (·.text)) #[
     s!"{path}:9:8: error: assumed: axioms: {module}.assumption",
     s!"{path}:12:16: error: hidden: sorry",
     s!"{path}:14:8: error: rests: sorry",
-    s!"{path}:16:4: error: inside: axioms: {module}.assumption"]
-  let calls ← checkTheorem judge {name := `LeanfranTest.Check.Model.double.proof.calls, declaration := .anonymous, position := ⟨0, 0⟩}
-  unless calls.any (contains · "failed: the kernel rejected LeanfranTest.Check.Model.double.proof.calls") do
-    throwError "kernel: {calls}"
+    s!"{path}:16:4: error: inside: axioms: {module}.assumption",
+    s!"{path}:25:4: error: value: sorry",
+    s!"{path}:28:4: error: index: sorry",
+    s!"{path}:30:4: error: held: axioms: {module}.assumption",
+    s!"{path}:32:4: error: loops: sorry",
+    s!"{path}:36:12: error: search: sorry",
+    s!"{path}:38:4: error: carries: sorry",
+    s!"{path}:41:0: error: instInhabitedPair: sorry"]
+  let name := `LeanfranTest.Check.Model.double.proof.calls
+  let calls ← checkDeclaration judge `LeanfranTest.Check.Proofs {name, position := ⟨3, 8⟩, theorems := #[name]}
+  let some calls := calls | throwError "kernel: proved"
+  expect "kernel" (calls.name, calls.status) (name, .failed)
+  unless contains calls.text s!"LeanfranTest/Check/Proofs.lean:3:8: error: {name}: failed: the kernel rejected {name}" do
+    throwError "kernel: {calls.text}"
 
 run_meta do
   let searchPath ← searchPathRef.get
@@ -111,9 +166,18 @@ run_meta do
       Cli.runCommand "leanfran --lang toy" (theoremsCommand "toy" policy) args
     return (code, String.fromUTF8! (← out.get).data, String.fromUTF8! (← err.get).data)
   let dirs := searchPath.map (·.toString)
-  expect "proved" (← run (["--module-name", "LeanfranTest.Check.Library", "--search-path"] ++ dirs)) (0, "", "")
-  let (code, out, err) ← run (["--module-name", "LeanfranTest.Check.Theorems", "--search-path"] ++ dirs)
-  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 5, "")
+  expect "proved" (← run (["--modules", "LeanfranTest.Check.Library", "--search-path"] ++ dirs)) (0, "", "")
+  let modules := ["--modules", "LeanfranTest.Check.Library", "LeanfranTest.Check.Theorems"]
+  let (code, out, err) ← run (modules ++ ["--search-path"] ++ dirs)
+  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 12, "")
+  let (code, out, err) ← run (modules ++ ["--output", "json", "--search-path"] ++ dirs)
+  let rows := (Json.parse out >>= fromJson? (α := Array Json)).toOption.getD #[]
+  expect "json" (code, rows.size, err) (1, 11, "")
+  expect "row" (rows[0]?.map (·.compress)) (some ("{\"axioms\":[\"LeanfranTest.Check.Theorems.assumption\"],\"column\":8," ++
+    "\"line\":9,\"module\":\"LeanfranTest.Check.Theorems\",\"name\":\"assumed\",\"status\":\"axioms\"}"))
+  expect "json without rows" (← run (["--modules", "LeanfranTest.Check.Library", "--output", "json", "--search-path"] ++ dirs)) (0, "[]\n", "")
+  let (code, _, err) ← run (["--modules", "LeanfranTest.Check.Library", "LeanfranTest.Check.Missing", "--search-path"] ++ dirs)
+  expect "missing module" (code, err) (254, "leanfran: no .olean for LeanfranTest.Check.Missing in the search path\n")
   searchPathRef.set searchPath
 
 end LeanfranTest.Check

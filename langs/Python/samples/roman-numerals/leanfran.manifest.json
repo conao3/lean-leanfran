@@ -6,12 +6,11 @@
       "compiler": "7/4.35.0",
       "require": [],
       "inputs": "a27c312b9144ff6a58b80999039eed8eec724ee963255511a6f4693b8fc90f53",
-      "support": "",
       "blocks": [
         {
           "name": "roman.numerals:roman",
           "source": "roman/numerals.py",
-          "hash": "4bf1cc419b205474bcfd5f211aca999cf793e86e8125922e8d0536638b6079fa",
+          "hash": "f2dd6be77534fbe57444f1c4c1ce60cd17ef3eb8a7c7e09f80b658c7976d214e",
           "files": ["roman/_lean/roman__numerals__roman.py"]
         }
       ],

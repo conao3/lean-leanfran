@@ -64,8 +64,7 @@ private def run (place : String) (operands : Operands) (parsed : Parsed) : IO UI
       let command : CompileCommand := {directory := cwd, file, flags := operands.clangArgs}
       let extra := #["-I", tmp.toString, "-x", "c"]
       let root ← dump command extra
-      let macros ← predefined command extra
-      let output := translate root file cwd (targetProblem macros) (floatProblem operands.clangArgs macros)
+      let output := translate root file cwd (← Flags.read command extra)
       let bytes ← IO.FS.readBinFile file
       for (name, problem) in output.unextracted do
         let line := lineOf bytes problem.location.offset

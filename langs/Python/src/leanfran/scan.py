@@ -322,13 +322,57 @@ def function_labels(spec, hints):
     labels.extend(spec.ensures)
     if translate.is_nat(hints.get("return")):
         labels.append("returns_nat")
-    return labels
+    return labels or ["model"] if spec.problem is not None else labels
 
 
-def source_hash(fn, registry):
-    src = textwrap.dedent(inspect.getsource(fn))
-    text = json.dumps({"blocks": registry, "source": ast.dump(ast.parse(src))}, sort_keys=True)
-    return hashlib.sha256(text.encode()).hexdigest()
+def spec_blocks(root, spec, by_name):
+    """The blocks of the specifications of a ``@model`` function and the blocks they use."""
+    by_module = {".".join(b.lean_module): b for b in by_name.values()}
+    todo = []
+    for mark in (spec.refines, spec.requires, *spec.ensures.values()):
+        module = getattr(mark, "__lean_module__", None) or ""
+        block = by_name.get(getattr(mark, "__lean_block__", None)) or by_module.get(
+            module.replace("«", "").replace("»", "")
+        )
+        if block is not None:
+            todo.append(block)
+    found = {}
+    while todo:
+        b = todo.pop()
+        if b.qualname not in found:
+            found[b.qualname] = b
+            todo.extend(resolve_use(root, b, use, by_name) for use in b.uses)
+    return found
+
+
+def function_hash(root, spec, by_name, registry):
+    """The hash of what one function depends on: its source, its global names, the models of its types and its blocks."""
+    classes = function_classes(spec)
+    sources, problem = models_text(classes)
+    data = {
+        "blocks": {q: registry[q] for q in spec_blocks(root, spec, by_name)},
+        "models": sources if problem is None else problem,
+        "names": translate.global_names(spec.fn),
+        "hidden": sorted(f"{c.__qualname__}.{n}" for c in classes for n in translate.hidden_fields(c)),
+        "source": ast.dump(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
+    }
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def function_classes(spec):
+    """The models of the types of a ``@model`` function."""
+    classes = set()
+    for ann in hints_of(spec.fn).values():
+        collect_models(ann, classes)
+    return classes
+
+
+def models_text(classes):
+    """The Lean source of models by Python module, and why there is none."""
+    try:
+        return (models.modules_source(list(classes)) if classes else {}), None
+    except models.ModelError as e:
+        return {}, str(e)
 
 
 def hints_of(fn):
@@ -406,8 +450,9 @@ def scan(root, config):
     specs = model_specs(packages)
     function_models = set()
     for s in specs:
-        for ann in hints_of(s.fn).values():
-            collect_models(ann, function_models)
+        classes = function_classes(s)
+        if models_text(classes)[1] is None:
+            function_models |= classes
     if function_models:
         for module, src in models.modules_source(list(function_models)).items():
             model_modules.setdefault(module, src)
@@ -484,7 +529,7 @@ def scan(root, config):
             {
                 "id": s.qualname,
                 "labels": function_labels(s, hints_of(fn)),
-                "hash": source_hash(fn, registry),
+                "hash": function_hash(root, s, by_name, registry),
                 "origin": {
                     "file": relative(root, fn.__code__.co_filename),
                     "line": fn.__code__.co_firstlineno,

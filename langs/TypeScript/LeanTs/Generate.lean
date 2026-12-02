@@ -97,7 +97,7 @@ def DescTable.get (s : Settings) (t : DescTable) (d : Desc) : String × DescTabl
 def docComment (text : String) : String :=
   s!"/** {text.replace "*/" "*\\/"} */\n"
 
-def emitPublicFn (s : Settings) (subst : Std.HashMap Name Name) (f : PublicFn) (tbl : DescTable) (lazyIdx : Nat) : String × DescTable × Nat := Id.run do
+def emitPublicFn (s : Settings) (subst : Std.HashMap Name Name) (specs : Std.HashSet Name) (f : PublicFn) (tbl : DescTable) (lazyIdx : Nat) : String × DescTable × Nat := Id.run do
   let mut tbl := tbl
   let mut sigParams := #[]
   let mut args := #[]
@@ -113,17 +113,21 @@ def emitPublicFn (s : Settings) (subst : Std.HashMap Name Name) (f : PublicFn) (
       if live then args := args.push (coerce ty s!"L.toLean({dn}, {nm}, {quoteString nm})")
   let (rn, t) := tbl.get s f.sig.result
   tbl := t
-  let target := funRef (subst.getD f.lean f.lean)
-  let (pre, call, lazyIdx) :=
-    if f.decl.params.isEmpty then
-      let slot := s!"$c{lazyIdx}"
-      (s!"const {slot}: () => Obj = L.lazy({target})\n", s!"{slot}()", lazyIdx + 1)
-    else ("", s!"{target}({", ".intercalate args.toList})", lazyIdx)
-  let ret := if f.sig.io then s!"L.ioResult({rn}, {call})" else s!"L.toTs({rn}, {call})"
+  let expr (target : String) (lazyIdx : Nat) : String × String × Nat :=
+    let (pre, call, lazyIdx) :=
+      if f.decl.params.isEmpty then
+        let slot := s!"$c{lazyIdx}"
+        (s!"const {slot}: () => Obj = L.lazy({target})\n", s!"{slot}()", lazyIdx + 1)
+      else ("", s!"{target}({", ".intercalate args.toList})", lazyIdx)
+    (pre, if f.sig.io then s!"L.ioResult({rn}, {call})" else s!"L.toTs({rn}, {call})", lazyIdx)
+  let (pre, ret, lazyIdx) := expr (funRef (subst.getD f.lean f.lean)) lazyIdx
+  let head := s!"({", ".intercalate sigParams.toList}): {f.sig.result.resultType s}"
   let exported := if f.path.size == 1 then "export " else ""
   let src := pre ++ docComment s!"Lean `{f.lean} : {f.sig.type}`." ++
-    s!"{exported}function {f.ident}({", ".intercalate sigParams.toList}): {f.sig.result.resultType s} \{\n  return {ret}\n}\nL.leanName({f.ident}, {quoteString f.lean.toString})\n\n"
-  return (src, tbl, lazyIdx)
+    s!"{exported}function {f.ident}{head} \{\n  return {ret}\n}\nL.leanName({f.ident}, {quoteString f.lean.toString})\n"
+  if !specs.contains f.lean then return (src ++ "\n", tbl, lazyIdx)
+  let (pre, ret, lazyIdx) := expr (funRef (Leanfran.Csimp.specName f.lean)) lazyIdx
+  return (src ++ pre ++ s!"L.leanSpec({f.ident}, {head} => {ret})\n\n", tbl, lazyIdx)
 
 partial def nsObject (entries : List (List String × String)) (indent : Nat) : String × String :=
   let pad := String.ofList (List.replicate (indent * 2) ' ')
@@ -214,7 +218,8 @@ def TypeDef.inType (s : Settings) (td : TypeDef) : String :=
   | .subtype base _ _ => base.jsonType s
 
 def boundsLit (bs : Array (String × Int)) : String :=
-  if bs.isEmpty then "{}" else "{ " ++ ", ".intercalate (bs.toList.map fun (k, v) => s!"{k}: {v}") ++ " }"
+  if bs.isEmpty then "{}" else
+    "{ " ++ ", ".intercalate (bs.toList.map fun (k, v) => s!"{k}: {v}{if v.natAbs > 2 ^ 53 then "n" else ""}") ++ " }"
 
 def boolLit (b : Bool) : String := if b then "true" else "false"
 
@@ -247,34 +252,22 @@ def emitDecider (d : IR.Decl) (n : Name) (ident : String) : String :=
   let args := d.params.mapIdx (fun i p => (p, s!"a{i}")) |>.filter (isLive ·.1) |>.map fun (p, a) => coerce p.ty a
   s!"const {ident} = ({", ".intercalate ps.toList}): boolean => {funRef n}({", ".intercalate args.toList}) !== 0\n"
 
-structure TsTarget where
-  path : String
-  exportName : String
-  modes : Array String
-
-def parseTsTarget (s : String) : Option TsTarget :=
-  match s.splitOn "ts:" with
-  | ["", rest] =>
-    match rest.splitOn "#" with
-    | [path, call] =>
-      match call.splitOn "(" with
-      | [exportName] => some { path, exportName, modes := #[] }
-      | [exportName, modes] =>
-        let ms := ((modes.replace ")" "").splitOn ",").filter (!·.isEmpty)
-        some { path, exportName, modes := ms.toArray }
-      | _ => none
-    | _ => none
-  | _ => none
-
 structure Bridge where
   decl : IR.Decl
   sig : PublicSig
   target : TsTarget
+  /-- The function that keeps the Lean body of the replaced definition. -/
+  spec? : Option Name := none
 
-def emitBridge (s : Settings) (alias : String) (b : Bridge) (tbl : DescTable) : Except String (String × DescTable) := do
+/-- The bridge of `b`. It returns the value of the Lean body when an integer of the arguments or of the
+    result is not a safe integer. -/
+def emitBridge (s : Settings) (alias : String) (exported : Bool) (b : Bridge) (tbl : DescTable) :
+    Except String (String × DescTable) := do
   let mut tbl := tbl
   let mut ps := #[]
   let mut args := #[]
+  let mut values' := ""
+  let mut safe := #[]
   let live := b.decl.params.filter isLive
   let values := b.sig.params.filterMap fun | .value _ d => some d | .world => none
   unless values.size == live.size do throw s!"{b.decl.name}: the TypeScript function takes {values.size} values but the IR has {live.size} parameters"
@@ -283,13 +276,26 @@ def emitBridge (s : Settings) (alias : String) (b : Bridge) (tbl : DescTable) : 
     let (dn, t) := tbl.get s values[i]!
     tbl := t
     ps := ps.push s!"a{i}: {tsType p.ty}"
-    let v := s!"L.toTs({dn}, a{i})"
-    args := args.push (if b.target.modes[i]? == some "n" then s!"L.tsNumbers({v})" else v)
+    let v := s!"L.toArgument({dn}, a{i})"
+    if b.target.modes[i]? == some "n" then
+      args := args.push s!"v{i}"
+      values' := values' ++ s!"  const v{i} = L.tsNumbers({v})\n"
+      safe := safe.push s!"L.tsSafe({dn}, v{i})"
+    else args := args.push v
   let (rn, t) := tbl.get s b.sig.result
   tbl := t
   let call := s!"{alias}.{b.target.exportName}({", ".intercalate args.toList})"
-  let body := coerce b.decl.resultType s!"L.toLean({rn}, {call}, {quoteString b.target.exportName})"
-  return (s!"function {funRef b.decl.name}({", ".intercalate ps.toList}): {tsType b.decl.resultType} \{\n  return {body}\n}\n\n", tbl)
+  let body (call : String) := coerce b.decl.resultType s!"L.toLean({rn}, {call}, {quoteString b.target.exportName})"
+  let mut src := values'
+  let fallback? := b.spec?.map fun spec =>
+    s!"return {funRef spec}({", ".intercalate (live.mapIdx fun i _ => s!"a{i}").toList})\n"
+  if let some fallback := fallback? then
+    unless safe.isEmpty do src := src ++ s!"  if ({" || ".intercalate (safe.toList.map ("!" ++ ·))}) {fallback}"
+  if let (some fallback, true) := (fallback?, b.target.numbers) then
+    src := src ++ s!"  const r = {call}\n  if (!L.tsSafe({rn}, r)) {fallback}  return {body "r"}\n"
+  else src := src ++ s!"  return {body call}\n"
+  let export' := if exported then "export " else ""
+  return (s!"{export'}function {funRef b.decl.name}({", ".intercalate ps.toList}): {tsType b.decl.resultType} \{\n{src}}\n\n", tbl)
 
 structure PublicOut where
   imports : String
@@ -304,8 +310,8 @@ def invariantsOf (td : TypeDef) : Array InvInfo :=
   | .enum _ => #[]
 
 def renderPublic (env : Environment) (s : Settings) (fns : Array PublicFn) (st : MarshalState)
-    (bridges : Array Bridge := #[]) (tsRoot : String := "./") (subst : Std.HashMap Name Name := {}) :
-    Except String PublicOut := do
+    (bridges : Array Bridge := #[]) (tsRoot : String := "./") (subst : Std.HashMap Name Name := {})
+    (specs : Std.HashSet Name := {}) (exported : Array Name := #[]) : Except String PublicOut := do
   let mut tsModules : Array String := #[]
   for b in bridges do
     unless tsModules.contains b.target.path do tsModules := tsModules.push b.target.path
@@ -319,7 +325,7 @@ def renderPublic (env : Environment) (s : Settings) (fns : Array PublicFn) (st :
       let some d := IR.findEnvDecl env n | throw s!"{n}: the decider has no IR"
       let ident := s!"$v{deciders.size}"
       deciders := deciders.insert n ident
-      deciderSrc := deciderSrc ++ emitDecider d n ident
+      deciderSrc := deciderSrc ++ emitDecider d (if specs.contains n then Leanfran.Csimp.specName n else n) ident
   for td in st.types do
     for inv in invariantsOf td do
       unless deciders.contains inv.decider do throw s!"{inv.decider}: the decider of {td.lean} was not compiled"
@@ -340,14 +346,14 @@ def renderPublic (env : Environment) (s : Settings) (fns : Array PublicFn) (st :
   let mut lazyIdx := 0
   let mut src := ""
   for f in fns do
-    let (out, t, k) := emitPublicFn s subst f tbl lazyIdx
+    let (out, t, k) := emitPublicFn s subst specs f tbl lazyIdx
     src := src ++ out
     tbl := t
     lazyIdx := k
   let mut bridgeSrc := ""
   for b in bridges do
     let i := (tsModules.findIdx? (· == b.target.path)).getD 0
-    let (out, t) ← emitBridge s s!"$s{i}" b tbl
+    let (out, t) ← emitBridge s s!"$s{i}" (exported.contains b.decl.name) b tbl
     bridgeSrc := bridgeSrc ++ out
     tbl := t
   let (nsSrc, merged) := emitNamespaces fns schemas

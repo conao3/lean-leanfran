@@ -1,6 +1,6 @@
 import LeanPythonModel.calc.calc
 
-open LeanPythonEmbed.calc.spec.spec
+open LeanPythonEmbed.calc.spec.spec LeanPythonEmbed.calc.spec.lists
 
 namespace LeanPythonModel.«calc».«calc»
 
@@ -24,8 +24,31 @@ theorem first_or.proof.refines : first_or.obligation.refines := by
     simp [first_or, Py.getItem, Py.len, firstOr]
     rfl
 
-theorem sum_to.proof.refines : sum_to.obligation.refines := by
+theorem half.proof.refines : half.obligation.refines := by
   sorry
+
+theorem two_mul_loop (n : Nat) :
+    2 * (List.map (fun k : Nat => (k : Int)) (List.range (n + 1))).foldl (fun b x => b + x) 0 = (n : Int) * (n + 1) := by
+  induction n with
+  | zero => decide
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, List.foldl_append]
+    simp only [List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil]
+    rw [Int.mul_add, ih]
+    push_cast
+    grind
+
+theorem sum_to.proof.refines : sum_to.obligation.refines := by
+  intro n
+  simp only [sum_to, Py.range, sumTo, LeanPythonEmbed.calc.spec.arith.half]
+  simp
+  have := two_mul_loop n
+  omega
+
+theorem sum_to.proof.returns_nat : sum_to.obligation.returns_nat := by
+  intro n
+  rw [sum_to.proof.refines n]
+  omega
 
 theorem foldl_abs_nonneg (xs : List Int) (init : Int) (h : 0 ≤ init) :
     0 ≤ xs.foldl (fun acc x => acc + Py.abs x) init := by
@@ -39,7 +62,7 @@ theorem foldl_abs_nonneg (xs : List Int) (init : Int) (h : 0 ≤ init) :
 /-- The `for` loop is a `List.foldl` (`simp` rewrites it with `forIn_pure_yield_eq_foldl`). -/
 theorem sum_abs.proof.nonneg : sum_abs.obligation.nonneg := by
   intro xs
-  simp [LeanPythonEmbed.calc.spec.spec.nonneg, sum_abs]
+  simp [LeanPythonEmbed.calc.spec.lists.nonneg, sum_abs]
   exact foldl_abs_nonneg xs 0 (Int.le_refl 0)
 
 end LeanPythonModel.«calc».«calc»

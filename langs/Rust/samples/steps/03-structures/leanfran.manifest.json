@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "8/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "step_03_structures::geometry",
+          "source": "src/lib.rs",
+          "hash": "5bf959f3120f2bde7dfc3715168f4141950068a05355c9d9084c345e56751dde",
+          "files": [".leanfran/rust/cache/5bf959f3120f2bde7dfc3715168f4141950068a05355c9d9084c345e56751dde.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}
