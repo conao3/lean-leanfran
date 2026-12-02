@@ -652,8 +652,9 @@ pub fn captured(decls: &[AeneasDecl], d: &AeneasDecl) -> Option<String> {
         if library && known.contains(name.as_str()) {
             return Some(name.clone());
         }
-        let inner = spaces.iter().map(|s| format!("{s}.{name}"));
-        if let Some(inner) = inner.into_iter().find(|n| known.contains(n.as_str())) {
+        let inner = spaces.iter().rev().map(|s| format!("{s}.{name}"));
+        let mut inner = inner.take_while(|n| *n != d.lean);
+        if let Some(inner) = inner.find(|n| known.contains(n.as_str())) {
             if library || known.contains(name.as_str()) {
                 return Some(inner);
             }
