@@ -2,7 +2,7 @@
 /.lake/
 /.claude-dev/
 /langs/Rust/result
-/langs/Rust/.lake/
+/langs/Rust/**/.lake/
 /langs/Rust/target/
 /langs/Rust/test-out/
 /langs/Rust/**/.leanfran/workspace/
