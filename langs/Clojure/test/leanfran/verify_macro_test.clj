@@ -85,7 +85,7 @@
     (let [{:strs [id labels hash]} (scan! before)]
       (t/is (= "verify-fixture/f" id))
       (t/is (= ["ok"] labels))
-      (t/is (= hash (get (scan! (str before "(m/=> f :irrelevant-in-phase-one)")) "hash")))
+      (t/is (not= hash (get (scan! (str before "(m/=> f [:=> [:cat :boolean] :boolean])")) "hash")))
       (t/is (not= hash (get (scan! (str "(defn helper [_] false)\n" definition declaration)) "hash")))
       (t/is (not= hash (get (scan! (str helper "(defn f [x] x)\n" declaration)) "hash")))
       (t/is (not= hash (get (scan! (str helper definition "(lt/verify f {:sig [[Bool] Bool] :ensures {changed contract}})")) "hash"))))))

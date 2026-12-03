@@ -114,6 +114,48 @@
       "theorems": [],
       "functions": [
         {
+          "id": "leanfran.inline-contract-test/destructured",
+          "source": "leanfran/inline_contract_test.clj",
+          "hash": "4169a641da9a016194a750f77d12b4f2319e026dee40e5a5d9b981388aee9afa",
+          "model": "LeanCljModel.Leanfran.InlineContractTest.destructured",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "matches",
+              "status": "missing"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "leanfran.inline-contract-test/identical-bool",
+          "source": "leanfran/inline_contract_test.clj",
+          "hash": "322d0f91203846b6a052ee4c37c08662b4581c21bb9f0ef58bc3c45c5c10927e",
+          "model": "LeanCljModel.Leanfran.InlineContractTest.identicalBool",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "same",
+              "status": "missing"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "leanfran.inline-contract-test/not-identical",
+          "source": "leanfran/inline_contract_test.clj",
+          "hash": "37fffedf60a6e9aca243fbe9402552e4962a023a45b53da1bec728000e928727",
+          "model": "LeanCljModel.Leanfran.InlineContractTest.notIdentical",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "same",
+              "status": "missing"
+            }
+          ],
+          "data": {}
+        },
+        {
           "id": "leanfran.poly-test/clamp",
           "source": "leanfran/poly_test.clj",
           "hash": "55168c545540c1816273819b7760f5b460983aacf1da6b5e5a3907fa0380e253",

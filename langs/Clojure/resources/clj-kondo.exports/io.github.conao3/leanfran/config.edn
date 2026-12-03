@@ -1,4 +1,5 @@
 {:hooks {:analyze-call {leanfran.core/deflean hooks.leanfran/deflean
+                        clojure.core/defn hooks.leanfran/ordinary-defn
                         leanfran.typed/defn hooks.leanfran/typed-defn
                         leanfran.typed/verify hooks.leanfran/verify
                         leanfran.typed/loop hooks.leanfran/typed-loop

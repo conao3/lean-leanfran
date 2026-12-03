@@ -5,6 +5,7 @@
     [clojure.java.io :as io]
     [clojure.string :as str]
     [leanfran.core :as core]
+    [leanfran.malli :as malli]
     [leanfran.models :as models]
     [leanfran.scan :as scan]
     [leanfran.typed :as typed])
@@ -75,13 +76,19 @@
     (binding [core/*translating* state
               *ns* (create-ns 'user)]
       (load! files (filter some? namespaces)))
-    (doseq [{id "id"} functions
-            :let [sym (symbol id)
-                  {:keys [file form]} (verifications sym)
-                  v (when file (find-var sym))]
-            :when (and v (:lean/sig (meta v)) (not (typed/verified-root? v)))]
-      (let [{:keys [line column]} (meta form)]
-        (scan/fail file line column (str "leanfran.typed/verify: the root of " id " is replaced"))))
+    (let [stopped-namespaces (into #{} (keep #(when (contains? @(:stopped state) (:name %)) (:ns %))) blocks)]
+      (doseq [{id "id"} functions
+              :let [sym (symbol id)
+                    ns (symbol (namespace sym))
+                    {:keys [file form]} (verifications sym)
+                    v (when (find-ns ns) (find-var sym))]
+              :when (and v (:lean/sig (meta v)))]
+        (when (and file (not (typed/verified-root? v)))
+          (let [{:keys [line column]} (meta form)]
+            (scan/fail file line column (str "leanfran.typed/verify: the root of " id " is replaced"))))
+        (when-not (contains? stopped-namespaces ns)
+          (let [{:keys [malli origin]} (definitions sym)]
+            (malli/check-compatibility! v malli (update-keys origin keyword) scan/fail)))))
     (models/translation functions blocks
                         (map first (scan/check-namespaces project functions))
                         {:expanded @(:expanded state) :stopped @(:stopped state)}

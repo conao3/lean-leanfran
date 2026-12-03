@@ -38,6 +38,12 @@
           "files": ["leanfran/core_test/_lean/uses_shared.clj"]
         },
         {
+          "name": "leanfran.inline-contract-test/leanfran.typed",
+          "source": "leanfran/inline_contract_test.clj",
+          "hash": "c3e5d25e6483d08f045327da158e5ec1e0cafe0d978c4fad97eda2ee879b85a2",
+          "files": ["leanfran/inline_contract_test/_lean/leanfran.typed.clj"]
+        },
+        {
           "name": "leanfran.io-test/actions",
           "source": "leanfran/io_test.clj",
           "hash": "84fc5713bc6bdd72446c0dd3e98847919b98e11c74fe9feaf74f16328fe638e1",

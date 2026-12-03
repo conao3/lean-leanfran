@@ -11,7 +11,10 @@
   (t/is (= '{:ensures [["b" q] ["a" r]]} (marks/of '{:ensures [b q :a r]})))
   (t/is (= ["refines" "b" "a"] (marks/labels (marks/of '{:refines f :requires p :ensures [b q a r]}))))
   (t/is (= [] (marks/labels (marks/of '{:requires p}))))
-  (t/is (= '[f p q] (marks/specs (marks/of '{:refines f :requires p :ensures {x q}})))))
+  (t/is (= '[f p q] (marks/specs (marks/of '{:refines f :requires p :ensures {x q}}))))
+  (let [m (marks/of '{:requires p :ensures {a (= x %)}})]
+    (t/is (= ["a" '(= x %)] (marks/inline m)))
+    (t/is (= '[p] (marks/specs m)))))
 
 
 (t/deftest mistakes-in-marks
@@ -21,9 +24,10 @@
     (t/is (= ["the ensures label 'refines' is reserved" ["refines" "ok"]] (mistake '{:refines f :ensures [refines q ok r]})))
     (t/is (= ["duplicate ensures label 'a'" ["a"]] (mistake '{:ensures [a q a r]})))
     (t/is (= [":refines takes the name of a function of a deflean block, not \"f\"" ["model"]] (mistake '{:refines "f"})))
-    (t/is (= [":ensures a takes the name of a function of a deflean block, not (fn [x] x)" ["model"]]
-             (mistake '{:ensures {a (fn [x] x)}})))
-    (t/is (= [":ensures takes a map from labels to functions of deflean blocks" ["model"]] (mistake '{:ensures q})))))
+    (t/is (= ["an inline :ensures needs exactly one label" ["b"]]
+             (mistake '{:ensures [a (= x %) b q]})))
+    (t/is (= [":ensures takes labels paired with specification names or an inline Bool expression" ["model"]]
+             (mistake '{:ensures q})))))
 
 
 (t/deftest attributes-and-arities

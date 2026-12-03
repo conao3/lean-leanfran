@@ -328,7 +328,7 @@ instance : Clj.Arith UInt8 where
           args (map #(if (seq? %) (apply list %) %) args)
           real (apply @v (if (= f 'rest-arguments) (apply list* args) args))
           model (try (binding [leanfran.types/*preferred-module-prefix* \"LeanCljEmbed.App.Core.\"]
-                       (apply (first (#'lt/model-fns v nil)) args))
+                       (apply (:model (first (#'lt/model-fns v nil))) args))
                      (catch Exception e e))]
       (when-not (leanfran.types/same? real model) (println f args real model))))
   (shutdown-agents))

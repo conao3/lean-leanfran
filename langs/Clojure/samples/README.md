@@ -45,6 +45,11 @@ relating an implementation to its specification each have a sample:
 | An ordinary `defn` satisfies a property of its result: `lt/verify` with `:ensures` | [`verified-clojure`](verified-clojure) (insertion sort is sorted) |
 | Theorems about the model of the implementation | [`inventory`](inventory) (how operations change a map) |
 
+For a single inline Bool postcondition that can refer to the result as `%`,
+see the [inline postconditions example](../../../docs/clojure-guide.md#inline-postconditions).
+Run `clojure -X leanfran.tools/check :require-proved true` from a sample
+project to check its saved sources.
+
 The samples also cover the Clojure that such functions are written in:
 
 | Sample | What it shows |

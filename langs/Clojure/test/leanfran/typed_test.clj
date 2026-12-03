@@ -200,7 +200,7 @@
 
 
 (t/deftest a-model-that-throws-is-the-model-that-failed
-  (with-redefs-fn {#'lt/model-fns (fn [_ _] [(fn [_] (throw (ex-info "no model" {})))])}
+  (with-redefs-fn {#'lt/model-fns (fn [_ _] [{:model (fn [_] (throw (ex-info "no model" {})))}])}
     #(t/is (= (str "leanfran.typed-test/add-greatest: the model failed (seed 1, run 0)\n"
                    "  input: n=-2\n"
                    "  error: clojure.lang.ExceptionInfo: no model {}")

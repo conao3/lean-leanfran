@@ -4,6 +4,7 @@
   (:require
     [clojure.java.io :as io]
     [clojure.string :as str]
+    [clojure.walk :as walk]
     [leanfran.core :as core]
     [leanfran.dsl :as dsl]
     [leanfran.marks :as marks]
@@ -110,7 +111,8 @@
                   (let [original (or (some (fn [[k v]] (when (= v head) k)) rename) head)]
                     (when-not (or (contains? exclude original) (and (contains? rename head) (= original head)))
                       (when (or (= lib 'leanfran.core)
-                                (and (= lib 'leanfran.typed) (#{'defn 'verify} original)))
+                                (and (= lib 'leanfran.typed) (#{'defn 'verify} original))
+                                (and (= lib 'malli.core) (= '=> original)))
                         (symbol (str lib) (name original))))))
                 (:all env))
           (when-let [core-name (or (get (:core-rename env) head)
@@ -557,7 +559,7 @@
 (defn- verified-definition
   [entry {:keys [env def-env target form marks attrs]}]
   (let [defs (delay (references def-env (drop 2 target)))
-        contract (delay (references env (concat (:sig attrs) (marks/specs marks))))]
+        contract (delay (references env (concat (:sig attrs) (marks/specs marks) [(second (marks/inline marks))])))]
     (assoc entry
            :typed? true
            :marks marks
@@ -565,6 +567,23 @@
            :form (delay [(canonical target) (canonical form)])
            :references (delay (into @defs @contract))
            :types (delay (into #{} (map short-type) (symbols [target (:sig attrs)]))))))
+
+
+(defn- malli-declarations
+  [file forms]
+  (group-by :id
+            (for [[env form] forms
+                  :when (and (seq? form) (= 'malli.core/=> (resolve-head env (first form))))
+                  :let [[_ nm schema] form]
+                  :when (and (symbol? nm) (or (nil? (namespace nm)) (= (str (:ns env)) (namespace nm))))]
+              {:id (symbol (str (:ns env)) (name nm)) :file file :form form
+               :schema (walk/postwalk
+                         (fn [x]
+                           (if (symbol? x)
+                             (let [q (resolve-head env x)]
+                               (if (= "clojure.core" (some-> q namespace)) (symbol (name q)) x))
+                             x))
+                         schema)})))
 
 
 (defn- reached
@@ -771,14 +790,19 @@
                                            out (verifications file forms)))
                               {} files)
         definitions (into {} (for [{:keys [dir file forms]} files
+                                   :let [malli (malli-declarations file forms)]
                                    [env form] forms
                                    :let [d (definition file env form)]
                                    :when d]
                                (let [verified (verifications (:name d))]
                                  (when (and verified (not= file (:file verified)))
                                    (at file form (str "leanfran.typed/verify: " (:name d) " is redefined")))
-                                 [(:name d) (cond-> (assoc d :dir dir)
-                                              verified (verified-definition verified))])))]
+                                 (let [d (cond-> (assoc d :dir dir) verified (verified-definition verified))
+                                       schemas (malli (:name d))]
+                                   [(:name d) (cond-> d
+                                                (and (:typed? d) (seq schemas))
+                                                (assoc :malli schemas
+                                                       :form (delay [@(:form d) (mapv (comp canonical :form) schemas)])))]))))]
     {:root root
      :files files
      :definitions definitions

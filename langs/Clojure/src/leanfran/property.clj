@@ -81,8 +81,10 @@
 (defn- call-spec
   "The result of the specification `spec` as `attempt` returns it, where a Lean
   panic fails."
-  [{:keys [var]} args]
-  (attempt #(binding [runtime/*raise-panics* true] (apply (core/lean-function var) args))))
+  [{:keys [var pred]} args]
+  (attempt #(binding [runtime/*raise-panics* true]
+              (let [value (apply (or pred (core/lean-function var)) args)]
+                (if pred (true? value) value)))))
 
 
 (defn- shown-error
@@ -226,7 +228,10 @@
      :call (if rest #(apply @v (concat (butlast %) (last %))) #(apply @v %))
      :refines (some-> (:refines marks) spec)
      :requires (some-> (:requires marks) spec)
-     :ensures (vec (for [[label s] (:ensures marks)] [label (spec s)]))}))
+     :ensures (vec (for [[label s] (:ensures marks)]
+                     [label (if (seq? s)
+                              {:name label :pred (get-in (meta v) [:lean/inline-preds label])}
+                              (spec s))]))}))
 
 
 (defn- failed
