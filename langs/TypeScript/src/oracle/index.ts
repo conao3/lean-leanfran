@@ -417,7 +417,11 @@ async function calibrate<Cmd, Actual, Fixture>(
   const selector = calibration.history
   const candidates = histories.filter((h) => h.source === selector.source)
   const selected =
-    selector.index === undefined ? candidates : candidates.slice(selector.index, selector.index + 1)
+    selector.index === undefined
+      ? candidates
+      : Number.isSafeInteger(selector.index) && selector.index >= 0
+        ? candidates.slice(selector.index, selector.index + 1)
+        : []
   const matching = selected.filter((h) => selector.name === undefined || h.name === selector.name)
   const history = matching[0]
   function reject(message: string, result?: RunResult): never {
@@ -472,31 +476,37 @@ async function shrinkHistory<Cmd>(
     original.teardownErrors.length !== 0
   )
     return { history, result }
-  let width = history.commands.length
-  while (width > 0 && budget > 0) {
+  const expectedIssue = target
+  async function tryCandidate(commands: readonly Cmd[]): Promise<boolean> {
+    if (budget <= 0) return false
+    budget--
+    const candidate = { ...history, commands }
+    const trial = await run(candidate)
+    if (
+      trial.issue?.kind !== expectedIssue.kind ||
+      trial.issue.lawId !== expectedIssue.lawId ||
+      trial.issue.checkpoint !== expectedIssue.checkpoint ||
+      trial.teardownErrors.length !== 0
+    )
+      return false
+    history = candidate
+    result = trial
+    return true
+  }
+  if (history.commands.length > 0 && (await tryCandidate([]))) return { history, result }
+  let chunk = Math.max(1, Math.floor(history.commands.length / 2))
+  while (chunk > 0 && history.commands.length > 1 && budget > 0) {
     let reduced = false
-    for (let start = 0; start + width <= history.commands.length && budget > 0; start++) {
-      budget--
-      const commands = [
-        ...history.commands.slice(0, start),
-        ...history.commands.slice(start + width),
-      ]
-      const candidate = { ...history, commands }
-      const trial = await run(candidate)
-      if (
-        trial.issue?.kind !== target.kind ||
-        trial.issue.lawId !== target.lawId ||
-        trial.issue.checkpoint !== target.checkpoint ||
-        trial.teardownErrors.length !== 0
-      )
-        continue
-      history = candidate
-      result = trial
-      width = commands.length
-      reduced = true
-      break
+    for (let start = 0; start < history.commands.length && budget > 0; start += chunk) {
+      const end = Math.min(start + chunk, history.commands.length)
+      const commands = [...history.commands.slice(0, start), ...history.commands.slice(end)]
+      if (await tryCandidate(commands)) {
+        chunk = Math.min(chunk, Math.max(1, Math.floor(commands.length / 2)))
+        reduced = true
+        break
+      }
     }
-    if (!reduced) width--
+    if (!reduced) chunk = chunk === 1 ? 0 : Math.max(1, Math.floor(chunk / 2))
   }
   return { history, result }
 }
@@ -562,7 +572,16 @@ export async function checkOracle<State, Cmd, Expected, Actual, Fixture>(
       { source: "replay", commands: replay.commands },
     )
   const oracle = { ...definition, model: independentModel(definition.model) }
-  const states = new Map((oracle.reach?.states ?? []).map((state) => [state.id, state]))
+  const lawIds = new Set<string>()
+  for (const law of oracle.laws) {
+    if (lawIds.has(law.id)) throw new TypeError(`leanfran: duplicate law id ${law.id}`)
+    lawIds.add(law.id)
+  }
+  const states = new Map<string, OracleState>()
+  for (const state of oracle.reach?.states ?? []) {
+    if (states.has(state.id)) throw new TypeError(`leanfran: duplicate reach state id ${state.id}`)
+    states.set(state.id, state)
+  }
   const stateIds = new Set(states.keys())
   const run = (
     h: History<Cmd>,

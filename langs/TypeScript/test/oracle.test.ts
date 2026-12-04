@@ -558,3 +558,71 @@ test("formats copyable data literals, including special numbers and unsafe keys"
   cyclic.push(cyclic)
   expect(() => formatCommands(cyclic)).toThrow(/acyclic/u)
 })
+
+test("shrinks a 32-command generated failure down to its 3-command trigger within the default budget", async () => {
+  const longHistory = Array.from({ length: 32 }, (_, index) =>
+    index === 5 || index === 17 || index === 29 ? 10 : 1,
+  )
+  const config = defineOracle({
+    id: "ddmin-shrink",
+    model,
+    driver,
+    histories: { fixed: [], generated: { arbitrary: (fc) => fc.constant(longHistory) } },
+    laws: [
+      law("three-tens", (_step, history) =>
+        history.filter((entry) => entry.command === 10).length >= 3
+          ? { checkpoint: "trigger", message: "three tens observed" }
+          : undefined,
+      ),
+    ],
+  })
+  await expect(checkOracle(config, { numRuns: 1 })).rejects.toMatchObject({
+    kind: "law",
+    lawId: "three-tens",
+    checkpoint: "trigger",
+    commands: [10, 10, 10],
+  })
+})
+
+test("rejects negative calibration indices and duplicate law or state ids", async () => {
+  const negativeIndex = defineOracle({
+    id: "neg-index",
+    model,
+    driver,
+    histories: {
+      fixed: [
+        { name: "a", commands: [1] },
+        { name: "b", commands: [2] },
+      ],
+    },
+    laws: [law("ok", () => undefined)],
+    calibrations: [
+      {
+        name: "negative selector",
+        law: "ok",
+        history: { source: "fixed", index: -2 },
+        corrupt: (actual) => actual + 1,
+      },
+    ],
+  })
+  await expect(checkOracle(negativeIndex)).rejects.toMatchObject({ kind: "calibration" })
+
+  const dupLaw = defineOracle({
+    id: "dup-law",
+    model,
+    driver,
+    histories: { fixed: [] },
+    laws: [law("same", () => undefined), law("same", () => undefined)],
+  })
+  await expect(checkOracle(dupLaw)).rejects.toThrow(/duplicate law id same/u)
+
+  const dupState = defineOracle({
+    id: "dup-state",
+    model,
+    driver,
+    histories: { fixed: [] },
+    laws: [law("ok", () => undefined)],
+    reach: { states: [{ id: "s" }, { id: "s" }] },
+  })
+  await expect(checkOracle(dupState)).rejects.toThrow(/duplicate reach state id s/u)
+})
