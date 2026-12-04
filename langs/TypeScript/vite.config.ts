@@ -32,6 +32,7 @@ const config: ViteUserConfig = defineConfig({
         "runtime/node": "src/runtime/node.ts",
         schema: "src/schema/index.ts",
         verify: "src/verify/index.ts",
+        oracle: "src/oracle/index.ts",
         cli: "src/cli.ts",
       },
       platform: "neutral",

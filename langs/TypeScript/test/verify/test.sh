@@ -482,7 +482,7 @@ src/edges.ts:rounded [refines]: mismatch (seed 1, run R)' ]] || fail "checkModel
 scene wrong-proved "$out/base"
 sed -i 's/^  return x + 1$/  return x > 100 ? x + 2 : x + 1/' "$out/wrong-proved/src/calc.ts"
 cat >"$out/wrong-proved/wrong.ts" <<'EOF'
-import { checkModel, model } from "leanfran/verify"
+import { checkModel, independentSpec, model } from "leanfran/verify"
 import { addOne } from "./src/calc.ts"
 import * as spec from "./src/_lean/calc.ts"
 
@@ -491,6 +491,7 @@ const addTwo = (x: number): number => x + 2
 model(addTwo, { refines: spec.succTwice })
 
 console.log(String(spec.succ(101)), String(spec.succTwice(101)))
+console.log(String(independentSpec(spec.succ)(101)), String(independentSpec(spec.succTwice)(101)))
 for (const fn of [addOne, addTwo])
   console.log(
     await checkModel(fn).then(
@@ -501,6 +502,7 @@ for (const fn of [addOne, addTwo])
 EOF
 got="$(cd "$out/wrong-proved" && node wrong.ts)"
 want='103 105
+102 103
 PropertyFailure: src/calc.ts:addOne [refines]: mismatch (seed 1, run R)
   input: x=101
   expected: 102n, got: 103

@@ -232,10 +232,15 @@ function sourceFile(proc: NodeJS.Process, entry: BlockEntry): string | undefined
 
 /** Stop when the module of a block was not generated from the block of its source file. `read` hashes
     the block of the file, or runs its `lean(...)` and answers with another value. */
-export async function requireCurrent(
+export function requireCurrent(entry: BlockEntry, read: (file: string) => string | undefined): void
+export function requireCurrent(
   entry: BlockEntry,
   read: (file: string) => Promise<string | undefined>,
-): Promise<void> {
+): Promise<void> | void
+export function requireCurrent(
+  entry: BlockEntry,
+  read: (file: string) => string | undefined | Promise<string | undefined>,
+): Promise<void> | void {
   const { current } = blockRegistry()
   if (current.has(entry.fnv)) return
   const block = `${entry.module}:${entry.name}`
@@ -247,12 +252,16 @@ export async function requireCurrent(
     !proc.getBuiltinModule("node:fs").existsSync(file)
   )
     throw outOfDate(block)
-  if ((await read(file)) === entry.fnv || current.has(entry.fnv)) return
-  if (autoSync(proc, block, proc.getBuiltinModule("node:path").dirname(file)))
-    throw new LeanBlockStale(
-      `leanfran: the generated module of the Lean block ${block} takes effect when the program starts again`,
-    )
-  throw outOfDate(block)
+  const verify = (fnv: string | undefined): void => {
+    if (fnv === entry.fnv || current.has(entry.fnv)) return
+    if (autoSync(proc, block, proc.getBuiltinModule("node:path").dirname(file)))
+      throw new LeanBlockStale(
+        `leanfran: the generated module of the Lean block ${block} takes effect when the program starts again`,
+      )
+    throw outOfDate(block)
+  }
+  const fnv = read(file)
+  return typeof fnv === "string" || fnv === undefined ? verify(fnv) : fnv.then(verify)
 }
 
 interface Caller {

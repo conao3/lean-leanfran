@@ -5,8 +5,14 @@ import * as orders from "./verify/app/src/orders.ts"
 import type { Point } from "./verify/app/src/_lean/more.ts"
 import * as spec from "./verify/app/src/_lean/calc.ts"
 import type { Nat } from "../src/schema/index.ts"
-import { leanName } from "../src/runtime/block.ts"
-import { checkModel, checkModule, model, PropertyFailure } from "../src/verify/index.ts"
+import { blockRegistry, leanName, leanSpec } from "../src/runtime/block.ts"
+import {
+  checkModel,
+  checkModule,
+  independentSpec,
+  model,
+  PropertyFailure,
+} from "../src/verify/index.ts"
 
 function badClamp(x: number, lo: number, _hi: number): number {
   return Math.max(lo, x)
@@ -280,5 +286,35 @@ describe("checkModel", () => {
 
   test("a function without model(...) is rejected", async () => {
     await expect(checkModel((x: number) => x)).rejects.toThrow(/has no model/u)
+  })
+})
+
+describe("independentSpec", () => {
+  test("retains the generated function's signature and behavior", () => {
+    expect(independentSpec(spec.succ)(41n)).toBe(42n)
+    expect(() => independentSpec(calc.addOne)).toThrow(TypeError)
+  })
+
+  test("uses the Lean body when the public entry has a replacement", () => {
+    const publicEntry = leanName(() => {
+      throw new Error("production replacement")
+    }, "LeanTsEmbed.calc.spec.succ")
+    const wrapper = leanSpec(publicEntry, () => spec.succ(41n))
+    expect(() => wrapper()).toThrow("production replacement")
+    expect(independentSpec(wrapper)()).toBe(42n)
+    expect(independentSpec(spec.firstOr)([42n], 0n)).toBe(42n)
+  })
+
+  test("rejects mismatched generated block metadata", () => {
+    const entries = blockRegistry().blocks.get("spec")
+    const index = entries?.findIndex(({ module }) => module === "src/calc.ts") ?? -1
+    const entry = entries?.[index]
+    if (entries === undefined || entry === undefined) throw new Error("missing calc fixture")
+    entries[index] = { ...entry, fnv: "stale-calc" }
+    try {
+      expect(() => independentSpec(spec.succ)).toThrow(/out of date.*leanfran.*sync/u)
+    } finally {
+      entries[index] = entry
+    }
   })
 })
