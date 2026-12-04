@@ -13,7 +13,7 @@
         {
           "name": "src/stock.ts:spec",
           "source": "src/stock.ts",
-          "hash": "67d63a2adb7ddf5a1538323d9f92737b918d8364751992f20c15a5cc25fc46b8"
+          "hash": "2cd86fbd9108ecd104b436c4405a4c8052058ebe88e4e7dc80f31fa1610c68b4"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/stock.ts:discard",
           "source": "src/stock.ts",
-          "hash": "0979473df447a8d730c1b57aa81e810d25423c8f40b9d41c83012a2b23e1c0a5",
+          "hash": "b342fbdb45fad04b7bc9fea968efbc5bd6653f38ece2ec32d30cacbfb21ef78c",
           "model": "LeanTsModel.stock.discard",
           "dependencies": [],
           "obligations": [
@@ -45,7 +45,7 @@
         {
           "id": "src/stock.ts:restock",
           "source": "src/stock.ts",
-          "hash": "95964f7d5e2a4764b25e957c5eadb4950e820e05a8f4b6018a813de0e99cfe2b",
+          "hash": "6b2f4b1a05538e085c55a2fe54f4b46a573536ae2372dfbe419e3db064d004d0",
           "model": "LeanTsModel.stock.restock",
           "dependencies": [],
           "obligations": [
@@ -69,7 +69,7 @@
         {
           "id": "src/stock.ts:total",
           "source": "src/stock.ts",
-          "hash": "af2e1b043aed24f5f24200dc376381be1cccd128b40fbbd76d0a68baddc4a9e7",
+          "hash": "6dfb2e419624d7eb1f77cabc6d1486975d2997faadfe93c5cc2b0bd15d3728ca",
           "model": "LeanTsModel.stock.total",
           "dependencies": [],
           "obligations": [

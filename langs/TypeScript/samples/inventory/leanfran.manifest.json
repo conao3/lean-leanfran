@@ -10,7 +10,7 @@
         {
           "name": "src/stock.ts:spec",
           "source": "src/stock.ts",
-          "hash": "c0b19bf34a521f0fc7375b93a17b356b876494513c907349700b562e0ba58735",
+          "hash": "addfbc88d85a12a916022b243920a92b1e4521747c8a6c7198d399efa6654bb9",
           "support": "ea6a09f87cf0923ad7f5e30f914cd78e648428f72a648ee77da9a1b3744de926",
           "files": ["src/_lean/stock.ts", "src/_lean/stock__spec.block.ts", "src/_lean/stock__spec.ts"]
         }
