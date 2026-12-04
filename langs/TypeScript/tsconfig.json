@@ -19,6 +19,7 @@
       "leanfran": ["./src/index.ts"],
       "leanfran/runtime": ["./src/runtime/index.ts"],
       "leanfran/schema": ["./src/schema/index.ts"],
+      "leanfran/oracle": ["./src/oracle/index.ts"],
       "leanfran/verify": ["./src/verify/index.ts"]
     }
   },

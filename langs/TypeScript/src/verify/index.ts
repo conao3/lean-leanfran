@@ -9,6 +9,7 @@ import { isRecord, moduleParts, scannedFnv } from "../project.ts"
 import { posixRelative } from "../scan.ts"
 import { arbitrary, type FC, stringArb } from "../schema/arbitrary.ts"
 import { modelStruct, readSource } from "./check.ts"
+import { loadFastCheck, randomSettings, seed32 } from "./random.ts"
 import { shrink } from "./shrink.ts"
 import { astHash, BIG, Fn, same, type TsType, type TypeResolver } from "./translate.ts"
 
@@ -109,16 +110,6 @@ function isTypeDesc(d: unknown): d is TypeDesc {
   return typeof d === "object" && d !== null && typeof Reflect.get(d, "kind") === "string"
 }
 
-async function loadFastCheck(): Promise<FC> {
-  try {
-    return await import("fast-check")
-  } catch (e) {
-    throw new TypeError("leanfran: checkModel needs the optional peer dependency fast-check", {
-      cause: e,
-    })
-  }
-}
-
 interface Tables {
   readonly descs: Map<string, TypeDesc>
   readonly models: Map<string, unknown>
@@ -174,40 +165,6 @@ function edgesOf(schema: unknown): bigint[] {
   )
 }
 
-const MAX_RUNS = 2n ** 31n - 1n
-const MAX_SEED = 2n ** 63n - 1n
-
-function setting(
-  value: number | undefined,
-  argument: string,
-  variable: string,
-  fallback: bigint,
-  least: bigint,
-  most: bigint,
-): bigint {
-  const text = process.env[variable]
-  if (value === undefined && (text === undefined || text === "")) return fallback
-  const given = value === undefined ? text : String(value)
-  const number = given !== undefined && /^[0-9]+$/u.test(given) ? BigInt(given) : undefined
-  if (
-    number !== undefined &&
-    least <= number &&
-    number <= most &&
-    (value === undefined || Number.isSafeInteger(value))
-  )
-    return number
-  const [name, shown] =
-    value === undefined ? [variable, JSON.stringify(text)] : [argument, String(value)]
-  throw new TypeError(
-    `leanfran: ${name} must be a decimal number between ${least} and ${most} (got ${shown})`,
-  )
-}
-
-/** The 32 bits that fast-check takes. */
-function seed32(seed: bigint): number {
-  return Number(BigInt.asIntN(32, seed ^ (seed >> 32n)))
-}
-
 /** The block that defines a spec, and the Lean name of the spec in it. */
 function specBlock(spec: Spec): { readonly entry: BlockEntry | undefined; readonly name: string } {
   const name = leanNameOf(spec) ?? spec.name
@@ -255,6 +212,18 @@ async function checkBlocks(name: string, specs: readonly Spec[]): Promise<void> 
       return fnv
     })
   }
+}
+
+export function independentSpec<F extends (...args: never[]) => unknown>(fn: F): F
+export function independentSpec(fn: Spec): Spec {
+  if (leanNameOf(fn) === undefined)
+    throw new TypeError("leanfran: independentSpec needs a function of a lean(...) block")
+  const { entry } = specBlock(fn)
+  if (entry === undefined)
+    throw new TypeError("leanfran: independentSpec could not find the defining Lean block")
+  requireCurrent(entry, (file) => scannedFnv(file, entry.name))
+  const spec = leanSpecOf(fn)
+  return (...args) => withLeanPanics(() => spec(...args))
 }
 
 function errorText(e: unknown): string {
@@ -462,9 +431,8 @@ function fits(t: TsType, nat: boolean, tables: Tables, options: CheckOptions, v:
 export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<void> {
   const entry = modelRegistry().get(fn)
   if (entry === undefined) throw new TypeError(`leanfran: ${fn.name} has no model(...) call`)
-  const seed = setting(options.seed, "seed", "LEANFRAN_SEED", 1n, 0n, MAX_SEED)
-  const numRuns = setting(options.numRuns, "numRuns", "LEANFRAN_RUNS", 200n, 1n, MAX_RUNS)
-  const fc: FC = await loadFastCheck()
+  const { seed, numRuns } = randomSettings(options)
+  const fc: FC = await loadFastCheck("checkModel")
   const { fn: sig, tables, file } = await paramTypes(entry)
   const arbs = sig.params.map((p) => arbOf(fc, p.type, p.nat, tables, options))
   const { refines, requires } = entry.options

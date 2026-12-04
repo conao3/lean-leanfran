@@ -548,6 +548,39 @@ fails, the report says `the spec failed` and shows `error: <reason>`.
   throws shows `the spec failed` and `error: <error>`. `checkModel` fails when it discards more than 100 arguments
   per run.
 
+### Stateful oracle tests
+
+Use `independentSpec(fn)` from `leanfran/verify` to call the generated Lean body of
+a block function. It checks the block's freshness, bypasses replacements installed
+by `csimp`, and throws if the Lean body panics. For blocks with schema models,
+import the module containing the original `lean(...)` call before taking the
+independent reference.
+
+Use `defineOracle` and `await checkOracle(oracle)` from `leanfran/oracle` in any
+Node.js test runner. The runner wraps the Lean model functions (`init`, `step`,
+and optional `precondition` and `invariant`) through `independentSpec`. It
+evaluates laws in registration order on each step, with the expected observation
+from the model and the actual observation from the driver. The first violation
+identifies the law and its checkpoint. Drivers can use synchronous or
+asynchronous `setup`, `execute`, and `teardown` methods. Register cleanup with
+`ctx.defer` during setup, including for partially initialized fixtures. Each
+step should return an observation that remains valid after the next command.
+
+Fixed, constructed, and enumerated histories run without `fast-check`.
+Generated histories use the optional `fast-check` peer and honor `LEANFRAN_SEED`
+and `LEANFRAN_RUNS`. Required reach states must be observed in a non-random
+history. A calibration runs a clean history and then tests that a mutant driver
+or corrupted observation fails at the intended law first.
+
+An `OracleFailure` carries the execution source, the first violation, and the
+command sequence after shrinking. Paste its `formattedCommands` into a fixed
+regression or replay it with `{ replay: { commands, expected: { lawId, checkpoint } } }`.
+The `expected` field makes replay pass only when it reproduces that violation.
+For JSON-compatible commands, set `LEANFRAN_ORACLE_REPLAY` to a JSON object with
+the same replay fields. See the [inventory sample](../langs/TypeScript/samples/inventory/)
+for a Lean state machine, a typed proof witness, calibration drivers, and the
+bounded trace comparison.
+
 ## Limits
 
 ### Differences from the C backend

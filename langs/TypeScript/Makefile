@@ -96,4 +96,5 @@ format-check: install
 	vp fmt --check
 
 check: format-check externs-check test test-public test-generate check-cli fuzz typecheck-generated status build pack verify-links check-verify check-samples
+	node --test test/oracle-node.test.mjs
 	vp run check

@@ -10,6 +10,7 @@ SYNCED := $(filter-out roman-numerals,$(SAMPLES)) $(STEPS)
 
 test:
 	for s in $(STEPS) $(SAMPLES); do ./run.sh $$s || exit 1; done
+	cd inventory && node test.ts
 
 verify:
 	for s in $(VERIFY); do (cd $$s && "$$LEANFRAN_CLI" --lang typescript check --require proved) || exit 1; done
