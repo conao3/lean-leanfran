@@ -57,7 +57,7 @@
     "arktype": "2.2.10",
     "hono": "4.13.23",
     "valibot": "1.5.0",
-    "vite-plus": "1.8.0",
+    "vite-plus": "1.9.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {
@@ -70,6 +70,6 @@
   },
   "dependencies": {
     "@standard-schema/spec": "1.1.0",
-    "oxc-parser": "0.160.0"
+    "oxc-parser": "0.161.0"
   }
 }
