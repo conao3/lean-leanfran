@@ -39,13 +39,13 @@ The name `leanfran` comes from *lingua franca* (a common language), shortened fr
 
 ## Quick look
 
-Install the compiler `leanfran` and Lean 4.35.0, and start a project. The two install lines take the compiler and the Python package from `master`:
+Install the compiler `leanfran` and Lean 4.35.0, and start a project (with `<version>` matching the installed host package):
 
 ```console
-$ nix profile install 'github:conao3/lean-leanfran#leanfran'
+$ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 $ elan default leanprover/lean4:v4.35.0
 $ uv init --lib myapp && cd myapp
-$ uv add 'leanfran @ git+https://github.com/conao3/lean-leanfran#subdirectory=langs/Python'
+$ uv add leanfran
 ```
 
 Put a Lean function and its proof in a Python file:
@@ -67,10 +67,11 @@ Generate the module and call it as Python:
 ```console
 $ uv run leanfran --lang python sync
 info: leanfran-python-workspace: no previous manifest, creating one from scratch
-✔ [2/6] Built LeanPythonEmbed.myapp.arith.arith (402ms)
-✔ [3/6] Built LeanPythonModels (471ms)
-✔ [5/6] Built LeanPythonEmbed (359ms)
-Build completed successfully (6 jobs).
+✔ [2/8] Built LeanPythonEmbed.myapp.arith.arith (1.3s)
+✔ [3/8] Built LeanPythonModels (1.2s)
+✔ [5/8] Built LeanPythonCsimp (1.2s)
+✔ [7/8] Built LeanPythonEmbed (318ms)
+Build completed successfully (8 jobs).
 leanfran: 1 blocks checked and generated
 $ uv run python -c 'from myapp.arith import arith; print(arith.double(21))'
 42
@@ -80,7 +81,7 @@ Change the theorem to `double n = 3 * n` and generation stops at the proof:
 
 ```console
 $ uv run leanfran --lang python sync
-✖ [4/6] Building LeanPythonEmbed.myapp.arith.arith (296ms)
+✖ [6/8] Building LeanPythonEmbed.myapp.arith.arith (323ms)
 src/myapp/arith.py:8:18: error: (lean block myapp.arith:arith, Lean 5:17) omega could not prove the goal:
 a possible counterexample may satisfy the constraints
   a ≥ 1
@@ -92,7 +93,7 @@ error: build failed
 leanfran: lake build exited with 1
 ```
 
-Every supported language embeds Lean the same way (see the table below). The output above is from the compiler and the Python package built from this repository with Lean 4.35.0.
+Every supported language embeds Lean the same way (see the table below). The output above is from release `v0.16.0` (the compiler and the PyPI package) with Lean 4.35.0.
 
 ## Lean at the core
 
@@ -127,7 +128,7 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 leanfran --lang python module generate --module-name MyModule --search-path .lake/build/lib/lean --output-file my_module.py
 ```
 
-`--lang` takes `rust`, `python`, `typescript`, `clojure`, `php`, `go` or `c`. Take the compiler and the host package from the same release, or both from the same commit of `master`. The pages on `master` describe the commands of `master`: for a release, read the pages of its tag, such as [v0.15.0](https://github.com/conao3/lean-leanfran/tree/v0.15.0), and put the tag in the URL. Without `/v<version>`, the URL installs the compiler of `master`. The package also holds the Lean library of the Go backend and the C support files. The `#rust` package adds the Cargo CLI and the Aeneas verification tools to the compiler. Without Nix, build the compiler from a checkout of a release tag with `lake build leanfran`.
+`--lang` takes `rust`, `python`, `typescript`, `clojure`, `php`, `go` or `c`. Take the compiler and the host package from the same release, or both from the same commit of `master`. The pages on `master` describe the commands of `master`: for a release, read the pages of its tag, such as [v0.16.0](https://github.com/conao3/lean-leanfran/tree/v0.16.0), and put the tag in the URL. Without `/v<version>`, the URL installs the compiler of `master`. The package also holds the Lean library of the Go backend and the C support files. The `#rust` package adds the Cargo CLI and the Aeneas verification tools to the compiler. Without Nix, build the compiler from a checkout of a release tag with `lake build leanfran`.
 
 The Rust crates require Rust 1.88, and the Cargo CLI `cargo-leanfran` requires Rust 1.89.
 
