@@ -14,10 +14,10 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 
 ```toml
 [dependencies]
-leanfran = "0.15.0"
+leanfran = "0.16.0"
 
 [build-dependencies]
-leanfran-build = "0.15.0"
+leanfran-build = "0.16.0"
 ```
 
 ## First Lean block
