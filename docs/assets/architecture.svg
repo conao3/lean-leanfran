@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">leanfran bidirectional architecture</title>
+  <desc id="arch-desc">Forward path compiles Lean 4 definitions and proof fields into 7 target languages with boundary schemas. Reverse path translates host functions to Lean models, checks proofs, and calls proved host implementations via csimp.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171d43"/>
+      <stop offset="100%" stop-color="#0c1028"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a223b"/>
+      <stop offset="100%" stop-color="#11172a"/>
+    </linearGradient>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#7ea8ff"/>
+    </marker>
+    <marker id="arrow-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#6ee7b7"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="440" rx="18" fill="url(#bg)"/>
+
+  <!-- Header -->
+  <text x="40" y="42" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700">Bidirectional Lean 4 Workflow</text>
+  <text x="40" y="65" fill="#9fb0db" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="13">Lean checks proofs at build time and erases them. Generated code and verified host functions run natively without Lean.</text>
+
+  <!-- Row 1: Forward Path -->
+  <rect x="28" y="88" width="1144" height="148" rx="14" fill="#131932" stroke="#2c3c66" stroke-width="1.5"/>
+  <rect x="44" y="102" width="208" height="26" rx="6" fill="#21386b"/>
+  <text x="56" y="119" fill="#92b9ff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">1. FORWARD: LEAN TO HOST</text>
+
+  <!-- Box F1 -->
+  <rect x="44" y="138" width="320" height="82" rx="10" fill="url(#card)" stroke="#3b528a" stroke-width="1.5"/>
+  <text x="62" y="162" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Embedded Lean Blocks / Lake</text>
+  <text x="62" y="184" fill="#b7c6eb" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5">lean!  lean(...)  deflean  #[Lean]</text>
+  <text x="62" y="203" fill="#8fa3d4" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11.5">Definitions, theorems &amp; proof fields</text>
+
+  <!-- Arrow F1 -> F2 -->
+  <line x1="364" y1="179" x2="412" y2="179" stroke="#7ea8ff" stroke-width="2.2" marker-end="url(#arrow-blue)"/>
+  <text x="388" y="170" text-anchor="middle" fill="#92b9ff" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11">sync</text>
+
+  <!-- Box F2 -->
+  <rect x="420" y="138" width="310" height="82" rx="10" fill="url(#card)" stroke="#3b528a" stroke-width="1.5"/>
+  <text x="438" y="162" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Lean 4.35.0 Kernel + IR</text>
+  <text x="438" y="184" fill="#b7c6eb" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">Proofs verified &amp; erased at codegen</text>
+  <text x="438" y="203" fill="#8fa3d4" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11.5">Single compiler binary: leanfran --lang</text>
+
+  <!-- Arrow F2 -> F3 -->
+  <line x1="730" y1="179" x2="778" y2="179" stroke="#7ea8ff" stroke-width="2.2" marker-end="url(#arrow-blue)"/>
+  <text x="754" y="170" text-anchor="middle" fill="#92b9ff" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11">emit</text>
+
+  <!-- Box F3 -->
+  <rect x="786" y="138" width="370" height="82" rx="10" fill="url(#card)" stroke="#4f74ba" stroke-width="1.5"/>
+  <text x="804" y="162" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Native Code + Boundary Validators</text>
+  <text x="804" y="184" fill="#b7c6eb" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">Rust, Python (Pydantic), TS (Zod/Standard Schema),</text>
+  <text x="804" y="203" fill="#8fa3d4" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">Go (0-alloc rt.V), C, Clojure (Malli), PHP (Valinor)</text>
+
+  <!-- Row 2: Reverse Path -->
+  <rect x="28" y="256" width="1144" height="156" rx="14" fill="#111d2d" stroke="#225259" stroke-width="1.5"/>
+  <rect x="44" y="270" width="236" height="26" rx="6" fill="#153f42"/>
+  <text x="56" y="287" fill="#7de2bd" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">2. REVERSE: VERIFY HOST CODE</text>
+
+  <!-- Box R1 -->
+  <rect x="44" y="306" width="320" height="88" rx="10" fill="url(#card)" stroke="#2c6b6a" stroke-width="1.5"/>
+  <text x="62" y="330" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Host Function + Spec Binding</text>
+  <text x="62" y="352" fill="#b7e8d8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5">#[model]  @model  model(fn)  LF_MODEL</text>
+  <text x="62" y="372" fill="#8dc4b7" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11.5">requires / ensures / refines contracts</text>
+
+  <!-- Arrow R1 -> R2 -->
+  <line x1="364" y1="350" x2="412" y2="350" stroke="#6ee7b7" stroke-width="2.2" marker-end="url(#arrow-mint)"/>
+  <text x="388" y="341" text-anchor="middle" fill="#7de2bd" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11">check</text>
+
+  <!-- Box R2 -->
+  <rect x="420" y="306" width="310" height="88" rx="10" fill="url(#card)" stroke="#2c6b6a" stroke-width="1.5"/>
+  <text x="438" y="330" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Translate + Counterexamples</text>
+  <text x="438" y="352" fill="#b7e8d8" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">Charon/Aeneas (Rust) &amp; AST translators</text>
+  <text x="438" y="372" fill="#8dc4b7" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11.5">Seeded random model tests with shrinking</text>
+
+  <!-- Arrow R2 -> R3 -->
+  <line x1="730" y1="350" x2="778" y2="350" stroke="#6ee7b7" stroke-width="2.2" marker-end="url(#arrow-mint)"/>
+  <text x="754" y="341" text-anchor="middle" fill="#7de2bd" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11">prove</text>
+
+  <!-- Box R3 -->
+  <rect x="786" y="306" width="370" height="88" rx="10" fill="url(#card)" stroke="#3a8f81" stroke-width="1.5"/>
+  <text x="804" y="330" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Proof Lock + Native Replacement</text>
+  <text x="804" y="352" fill="#b7e8d8" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">Recorded in leanfran.lock (CI checks via status)</text>
+  <text x="804" y="372" fill="#8dc4b7" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11.5">Proved refines replaces spec with fast host code</text>
+
+  <!-- Feedback arrow from R3 up to F3 (csimp) -->
+  <path d="M 971 306 L 971 228" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#arrow-mint)"/>
+  <rect x="980" y="253" width="154" height="22" rx="5" fill="#153f42" stroke="#2c6b6a" stroke-width="1"/>
+  <text x="1057" y="268" text-anchor="middle" fill="#7de2bd" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11">csimp: call host fn</text>
+</svg>
