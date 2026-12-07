@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
         if: env.RUN_BACKEND == 'true'
       - if: env.RUN_BACKEND == 'true' && matrix.nix-shells
         id: nix-cache
@@ -110,7 +110,7 @@ jobs:
         os: [ubuntu-latest, macos-15]
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix build .#leanfran
       - run: maint/test-cli.sh result/bin/leanfran
       - run: nix develop .#go -c maint/test-generate.sh result/bin/leanfran go
@@ -125,7 +125,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix develop .#c -c make -C langs/C check-models
       - run: nix develop .#c -c maint/C/test-publish.sh
   check-c-linux-verification:
@@ -136,7 +136,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix develop .#c -c make -C langs/C check-verify
   check-c-linux-integration:
     name: C Linux (integration)
@@ -146,7 +146,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix develop .#c -c make -C langs/C check-integration
   check-c-linux:
     name: make check (C)
@@ -168,7 +168,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix develop .#go -c make -k -C langs/Go check
   check-c-macos-checks:
     name: C macOS arm64 (checks)
@@ -178,7 +178,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix develop .#c -c make -C langs/C check VERIFY_TARGET=
   check-c-macos-verification:
     name: C macOS arm64 (verification)
@@ -188,7 +188,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v32.0.0
+      - uses: cachix/install-nix-action@v32.1.0
       - run: nix develop .#c -c make -C langs/C check-verify
   check-c-macos:
     name: make check (C, macOS arm64)

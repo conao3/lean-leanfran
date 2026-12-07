@@ -1,4 +1,4 @@
 {:paths ["."]
- :deps {org.clojure/clojure {:mvn/version "1.12.7"}
+ :deps {org.clojure/clojure {:mvn/version "1.12.8"}
         io.github.conao3/leanfran {:local/root ".."}
-        metosin/malli {:mvn/version "0.20.3"}}}
+        metosin/malli {:mvn/version "0.20.4"}}}
