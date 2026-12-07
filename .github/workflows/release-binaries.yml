@@ -21,6 +21,7 @@ jobs:
   build:
     name: Build binary (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional || false }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -29,15 +30,19 @@ jobs:
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-22.04
             os: linux
+            optional: false
           - target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
             os: linux
+            optional: false
           - target: aarch64-apple-darwin
-            runner: macos-14
+            runner: macos-15
             os: macos
+            optional: false
           - target: x86_64-apple-darwin
             runner: macos-15-intel
             os: macos
+            optional: true
     env:
       TAG: ${{ inputs.tag }}
       TARGET: ${{ matrix.target }}

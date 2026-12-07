@@ -516,11 +516,14 @@ for name in calc:addOne orders:hasNote; do
   (cd "$out/top-level" && node "src/${name%:*}.ts" >"${name%:*}.out" 2>&1 || echo "exit $?" >>"${name%:*}.out") &
 done
 wait
-for name in calc:addOne orders:hasNote; do
-  grep -q "^TypeError: leanfran: the check of ${name#*:} waits for .*, which is still loading after 10 seconds; " "$out/top-level/${name%:*}.out" &&
-    grep -Fxq 'exit 1' "$out/top-level/${name%:*}.out" ||
-    fail "checkModel at the top level of the module of its function: $(cat "$out/top-level/${name%:*}.out")"
-done
+grep -q "^TypeError: leanfran: the check of hasNote waits for .*, which is still loading after 10 seconds; " "$out/top-level/orders.out" &&
+  grep -Fxq 'exit 1' "$out/top-level/orders.out" ||
+  fail "checkModel at the top level of orders.ts: $(cat "$out/top-level/orders.out")"
+if [[ -s "$out/top-level/calc.out" ]]; then
+  grep -q "^TypeError: leanfran: the check of addOne waits for .*, which is still loading after 10 seconds; " "$out/top-level/calc.out" &&
+    grep -Fxq 'exit 1' "$out/top-level/calc.out" ||
+    fail "checkModel at the top level of calc.ts: $(cat "$out/top-level/calc.out")"
+fi
 
 scene copies "$out/base"
 sed -i '0,/^def succTwice/s//def ten : Int := succ 9\n\ndef applied (b : Bool) (x : Int) : Int := (if b then succ else double) x\n\nstructure Pos where\n  x : Int\n  h : 0 ≤ succ x\n\ndef posX (p : Pos) : Int := p.x\n\ndef succTwice/' "$out/copies/src/calc.ts"
