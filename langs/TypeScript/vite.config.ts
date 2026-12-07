@@ -34,6 +34,7 @@ const config: ViteUserConfig = defineConfig({
         verify: "src/verify/index.ts",
         oracle: "src/oracle/index.ts",
         cli: "src/cli.ts",
+        bootstrap: "src/bootstrap.ts",
       },
       platform: "neutral",
       format: "esm",

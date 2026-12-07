@@ -3,7 +3,7 @@
   "version": "0.16.0",
   "description": "Write and prove functions in Lean 4, run them as TypeScript: Lean blocks in TypeScript modules, Standard Schema for Lean types, TypeScript functions verified in Lean",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/conao3/lean-leanfran/tree/master/langs/TypeScript#readme",
+  "homepage": "https://github.com/conao3/lean-leanfran",
   "bugs": "https://github.com/conao3/lean-leanfran/issues",
   "repository": {
     "type": "git",
@@ -13,9 +13,17 @@
   "keywords": [
     "lean4",
     "typescript",
-    "compiler"
+    "compiler",
+    "formal-verification",
+    "standard-schema",
+    "zod",
+    "property-based-testing",
+    "mcp"
   ],
   "type": "module",
+  "bin": {
+    "leanfran": "./bin/leanfran.mjs"
+  },
   "packageManager": "pnpm@12.9.0",
   "engines": {
     "node": ">=22.18.0"
@@ -47,6 +55,7 @@
     }
   },
   "files": [
+    "bin",
     "dist",
     "src/lean"
   ],
