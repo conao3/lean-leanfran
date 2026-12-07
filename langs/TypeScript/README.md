@@ -1,47 +1,68 @@
 # TypeScript
 
-[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for TypeScript: write Lean blocks with `lean(...)`, use generated TypeScript types and Standard Schema values, and verify supported TypeScript functions against Lean specifications.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for TypeScript: embed Lean 4 blocks with `lean(...)`, turn Zod and Standard Schema constraints into Lean proof assumptions, verify TypeScript functions and state machines against Lean specifications, and run generated code in Node, Bun, or browsers.
 
 ## Install
 
 ```sh
 pnpm add leanfran
-nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
-`<version>` is the release of the npm package. The npm package provides the runtime and the `scan` and `translate` commands that the compiler `leanfran` runs; install both from the same release. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated modules run in Node 22.18 or later, Bun and browsers with the npm package.
+The npm package ships a `leanfran` CLI wrapper that resolves a matching compiler on `PATH` or downloads the verified prebuilt binary on first run (or run `pnpm exec leanfran setup` / `pnpm exec leanfran doctor`; set `LEANFRAN_NO_AUTO_INSTALL=1` to disable automatic downloads). It also exposes an MCP server via `npx -y leanfran mcp`.
+
+You can also install the compiler directly (Linux and macOS):
+
+```sh
+curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
+```
+
+Or with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated code runs in Node 22.18+, Bun, and browsers with only the npm package, without Lean.
 
 ## First Lean block
 
-Put this in `src/arith.ts`:
+Put this in `src/pricing.ts`:
 
 ```ts
 import { lean } from "leanfran"
-import * as arith from "./_lean/arith.ts"
+import { model } from "leanfran/verify"
+import * as pricing from "./_lean/pricing.ts"
 
-export const arithBlock = lean(
-  "arith",
+export const pricingBlock = lean(
+  "pricing",
   String.raw`
-def double (n : Nat) : Nat := n + n
+structure Discount where
+  percent : Nat
+  ok : percent ≤ 100
 
-theorem double_eq (n : Nat) : double n = 2 * n := by
-  unfold double; omega
+def applyDiscount (price : Nat) (d : Discount) : Nat :=
+  price - price * d.percent / 100
+
+theorem applyDiscount_le (price : Nat) (d : Discount) :
+    applyDiscount price d ≤ price := by
+  unfold applyDiscount; omega
 `,
 )
 
-arith.double(21n) // 42n
+export function fastApplyDiscount(price: bigint, d: pricing.Discount): bigint {
+  return price - (price * d.percent) / 100n
+}
+
+model(fastApplyDiscount, { refines: pricing.applyDiscount })
 ```
 
-Generate modules from the package root:
+Generate the TypeScript module and Standard Schema validator, then verify the model:
 
 ```sh
-leanfran --lang typescript sync
+pnpm exec leanfran --lang typescript sync
+pnpm exec leanfran --lang typescript check --require proved
 ```
 
-Commit `src/_lean/` and `leanfran.manifest.json`; `sync` writes `.leanfran/.gitignore`, which ignores `.leanfran/typescript/` and `.leanfran/lock`. Run sync again when you change a block; `leanfran --lang typescript status` checks whether generated code is current without Lean, prints `src/arith.ts:arith: stale` for a changed block and exits with 1.
+Once `refines` is proved in `lean/Proofs/`, generated code calls `fastApplyDiscount` directly (`csimp`). The proof field `ok : percent ≤ 100` compiles into a Standard Schema validator that rejects `percent > 100` at your API boundary (for example with Hono and Zod).
+
+Commit `src/_lean/`, `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore` (the workspace lives in `.leanfran/typescript/workspace`). Configure options in the project file `leanfran.toml`, and run `pnpm exec leanfran --lang typescript status` in CI without Lean.
 
 ## Next steps
 
-- [Full TypeScript guide](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-guide.md): schemas, host models, verification, commands, configuration and limits.
-- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/TypeScript/samples/README.md), including a pricing API and step-by-step examples.
+- [Full TypeScript guide](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-guide.md): Standard Schema, Zod models, stateful Lean oracles, verification, commands, configuration and limits.
+- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/TypeScript/samples/README.md), including Hono pricing API, inventory state machine and step-by-step examples.
 - [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-development.md).

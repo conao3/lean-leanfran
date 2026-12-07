@@ -1,0 +1,16 @@
+name: Feature request
+description: Propose a new feature, language integration, or developer experience improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the workflow or problem you want leanfran to support.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Share example syntax, CLI usage, or expected generated output.

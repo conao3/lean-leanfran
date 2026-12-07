@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a bug in the compiler, a language backend, runtime, or verification workflow.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend / Area
+      options:
+        - Core CLI / leanfran.toml / Embed
+        - Rust
+        - Python
+        - TypeScript
+        - Clojure
+        - PHP
+        - Go
+        - C
+        - Agent Skills / MCP
+        - Packaging / Installer
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and include the exact command and exit code.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Include the smallest Lean block, host function, or `leanfran.toml` that reproduces the issue.
+      render: text
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `leanfran --version` (or `leanfran doctor`), OS, and host language version.
+      render: shell

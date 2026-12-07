@@ -1,0 +1,22 @@
+name: New language backend
+description: Propose or coordinate adding a new target language backend to leanfran.
+labels: ["new-language"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See [`docs/add-language.md`](https://github.com/conao3/lean-leanfran/blob/master/docs/add-language.md) for the compiler interface, differential tests, verification contract, and documentation layout required for new backends.
+  - type: input
+    id: language
+    attributes:
+      label: Target language
+      placeholder: e.g. Zig, Swift, Elixir, Kotlin
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Scope and ecosystem integration
+      description: Target runtime/package registry, boundary schema integration, and host-function verification approach.
+    validations:
+      required: true

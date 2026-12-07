@@ -1,59 +1,56 @@
 # C
 
-[leanfran](../../README.md) for C: write Lean blocks in C comments, generate a C API for Lean 4 definitions, and verify supported C functions against Lean specifications. The library links with Lean's runtime through pkg-config, Make, or CMake.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for C: embed Lean 4 blocks in C comments, generate a C11 API backed by Lean's C emitter, link via pkg-config, Make, or CMake, and verify C functions against Lean specifications.
 
 ## Install
 
+Install the prebuilt `leanfran` compiler (Linux and macOS):
+
 ```sh
-nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
+curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-`<version>` is a [release](https://github.com/conao3/lean-leanfran/releases). To build from a clone, run `lake build leanfran` at the repository root and add `.lake/build/bin` to your PATH. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, a C compiler, and `sha256sum` (`shasum` on macOS). Projects that use `LF_STRUCT` or `LF_MODEL` need clang on `PATH`.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`), or build from a release tag clone with `lake build leanfran`. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, a C11 compiler, and `sha256sum` (`shasum` on macOS). Projects using `LF_STRUCT` or `LF_MODEL` also require `clang` on `PATH`.
 
 ## First Lean block
 
-Put this in `main.c`:
+Put a Lean block and a verified C function in `src/clamp.c`:
 
 ```c
-/* leanfran:lean arith
-def twice (n : UInt64) : UInt64 := n + n
-
-theorem twice_eq (n : UInt64) : twice n = n + n := rfl
+/* leanfran:lean clamp
+def spec (lo hi x : Int32) : Int32 :=
+  if x < lo then lo else if x > hi then hi else x
+def ordered (lo hi _x : Int32) : Bool := lo ≤ hi
 */
-#include "arith.h"
-#include <inttypes.h>
-#include <stdio.h>
+#include "leanfran.h"
 
-int main(void) {
-    uint64_t out;
-    if (arith_init(NULL) != LF_OK || arith_twice(21, &out, NULL) != LF_OK)
-        return 1;
-    printf("%" PRIu64 "\n", out);
-    return 0;
+LF_MODEL("refines=spec", "requires=ordered")
+int32_t clamp(int32_t lo, int32_t hi, int32_t x) {
+    if (x < lo) return lo;
+    if (x > hi) return hi;
+    return x;
 }
 ```
 
-and the sources in `leanfran.toml`:
+List the sources in the project file `leanfran.toml`:
 
 ```toml
 [embed.c]
-sources = ["*.c"]
+sources = ["src/*.c"]
 ```
 
-Generate, build, and run:
+Generate the C library, run model tests, and check proof obligations:
 
 ```console
 $ leanfran --lang c sync
-leanfran: 1 blocks checked and generated
-$ cc -std=c11 main.c $(pkg-config --cflags --libs leanfran/leanfran.pc) -o demo
-$ ./demo
-42
+$ leanfran --lang c check --require proved
+$ cc -std=c11 src/clamp.c src/main.c $(pkg-config --cflags --libs leanfran/leanfran.pc) -o demo
 ```
 
-Commit the `leanfran.manifest.json` that `sync` writes and the `leanfran.lock` that `check` writes in the project root. `leanfran --lang c status` reports changed blocks and stale proofs, and `leanfran --lang c check` also translates the C functions marked with `LF_MODEL` to Lean and checks your proofs about the translated definitions.
+Commit `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore` at the project root (keep the generated C output directory and `.leanfran/c/workspace` out of git because link settings hold absolute paths). Run `leanfran --lang c status` in CI without Lean.
 
 ## Next steps
 
-- [Full C guide](../../docs/c-guide.md): Lean blocks, public types, ownership, linking, verification, commands, configuration and limits. The [proof scope](../../docs/c-guide.md#c-subset-and-proof-scope) lists the calling contract that the proofs assume and what they trust.
-- [Samples](samples/).
-- [Development](../../CONTRIBUTING.md) and [implementation notes](../../docs/c-development.md). Run the C checks from the repository root with `make check BACKENDS=C`.
+- [Full C guide](https://github.com/conao3/lean-leanfran/blob/master/docs/c-guide.md): Lean blocks, public types, ownership, linking, verification, commands, configuration and limits, including the [C proof scope](https://github.com/conao3/lean-leanfran/blob/master/docs/c-guide.md#c-subset-and-proof-scope).
+- [Samples](https://github.com/conao3/lean-leanfran/tree/master/langs/C/samples), including [verified-clamp](https://github.com/conao3/lean-leanfran/tree/master/langs/C/samples/verified-clamp) and [pricing](https://github.com/conao3/lean-leanfran/tree/master/langs/C/samples/pricing).
+- [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/c-development.md).

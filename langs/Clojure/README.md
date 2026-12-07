@@ -1,6 +1,6 @@
 # Clojure
 
-[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for Clojure: write Lean with `deflean`, call it through Clojure values, and verify supported Clojure functions using Lean signatures and specifications.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for Clojure: embed Lean 4 blocks with `deflean`, run generated JVM code as native Clojure values, integrate with Malli schemas, and verify Clojure functions against Lean specifications.
 
 ## Install
 
@@ -10,48 +10,49 @@ Add the dependency to `deps.edn`:
 {:deps {io.github.conao3/leanfran {:mvn/version "0.16.0"}}}
 ```
 
-Install the compiler:
+Install the prebuilt `leanfran` compiler (Linux and macOS):
 
 ```sh
-nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
+curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-`<version>` is the release of the library. `leanfran --lang clojure sync` requires Lean 4.35.0 (`lean` and `lake`) and runs `clojure`. Clojure 1.12 and JDK 21 or later are required. The generated code runs without Lean and without the compiler.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.35.0 (`lean` and `lake`), Clojure 1.12, and JDK 21 or later. Generated code runs on the JVM without Lean.
 
 ## First Lean block
 
+Put a Lean block in `src/demo/core.clj`:
+
 ```clojure
 (ns demo.core
-  (:refer-clojure :exclude [double])
-  (:require [leanfran.core :refer [deflean]]))
+  (:require [leanfran.core :refer [deflean]]
+            [leanfran.typed :as lt]))
 
-(deflean arith
-  (def double [n Nat] Nat
-    (+ n n))
+(deflean pricing
+  (structure Discount
+    [percent Nat]
+    [ok (<= percent 100)])
 
-  (theorem double_eq [n Nat] (= (double n) (* 2 n))
-    (by (unfold double) omega)))
+  (def apply-discount [price Nat d Discount] Nat
+    (- price (/ (* price (.percent d)) 100)))
 
-(double 21) ;=> 42
+  (theorem apply-discount-le [price Nat d Discount] (<= (apply-discount price d) price)
+    (by (unfold apply-discount) omega)))
+
+(apply-discount 100 (->Discount 20)) ;=> 80
 ```
 
-Generate the code of the block in `src/demo/core/_lean/`, and commit it:
+Generate the code in `src/demo/core/_lean/` and commit it along with `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore` (the workspace lives in `.leanfran/clojure/workspace`):
 
 ```sh
 leanfran --lang clojure sync
 ```
 
-A failed proof stops `sync`, and `deflean` stops compilation while the code is missing or that of another block. You can also write blocks as Lean source strings.
+### Verifying Clojure functions
 
-Use `leanfran.typed/verify` to add a Lean signature and verification marks
-after an ordinary `defn`. `leanfran.repl/check!` checks the saved project
-without reloading the REPL. See [verifying functions](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-guide.md#verifying-clojure-functions).
-Use `clojure -X leanfran.tools/check :require-proved true` to check from
-the Clojure CLI. A single `:ensures` expression can use the arguments and
-the return value `%`.
+Attach Lean signatures, inline postconditions (`:ensures` using `%`), or `:refines` marks to ordinary `defn` declarations with `leanfran.typed/verify`, check obligations from the CLI with `leanfran --lang clojure check --require proved` (or `clojure -X leanfran.tools/check :require-proved true`), and verify from a running REPL with `leanfran.repl/check!`. Configure paths and dependencies in the project file `leanfran.toml`, and run `leanfran --lang clojure status` in CI without Lean.
 
 ## Next steps
 
-- [Full Clojure guide](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-guide.md): value conversions, Lean blocks, typed functions, malli, clj-kondo, verification, commands and limits.
-- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/Clojure/samples/README.md), including typed schemas and step-by-step examples.
+- [Full Clojure guide](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-guide.md): value conversions, Lean blocks, typed functions, Malli, clj-kondo, verification, commands and limits.
+- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/Clojure/samples/README.md), including `verified-clojure`, `typed-schemas`, and step-by-step examples.
 - [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/clojure-development.md).

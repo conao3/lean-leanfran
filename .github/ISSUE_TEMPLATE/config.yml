@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation & Language Guides
+    url: https://github.com/conao3/lean-leanfran#documentation
+    about: Setup instructions, type mappings, verification guides, and examples for all 7 languages.
