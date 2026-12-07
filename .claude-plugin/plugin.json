@@ -1,0 +1,15 @@
+{
+  "name": "leanfran",
+  "version": "0.16.0",
+  "description": "Official leanfran skills for embedding Lean 4 proofs and formally verifying host-language functions.",
+  "author": {
+    "name": "conao3",
+    "email": "conao3@gmail.com"
+  },
+  "license": "Apache-2.0",
+  "repository": "https://github.com/conao3/lean-leanfran",
+  "skills": [
+    "./skills/leanfran-verify",
+    "./skills/leanfran-embed"
+  ]
+}

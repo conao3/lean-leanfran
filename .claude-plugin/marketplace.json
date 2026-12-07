@@ -1,0 +1,23 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "conao3-lean-leanfran",
+  "version": "0.16.0",
+  "description": "Official leanfran skills for embedding Lean 4 proofs and formally verifying Rust, Python, TypeScript, Clojure, PHP, Go, and C code.",
+  "owner": {
+    "name": "conao3",
+    "email": "conao3@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "leanfran",
+      "description": "Bidirectional Lean 4 verification and code generation workflow skills (with lean-leanassay mutation auditing) for 7 languages.",
+      "author": {
+        "name": "conao3",
+        "email": "conao3@gmail.com"
+      },
+      "category": "development",
+      "source": "./",
+      "homepage": "https://github.com/conao3/lean-leanfran"
+    }
+  ]
+}

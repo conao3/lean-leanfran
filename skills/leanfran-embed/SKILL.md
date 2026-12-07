@@ -1,0 +1,52 @@
+---
+name: leanfran-embed
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, or C code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+---
+
+# Embedding Proved Lean 4 Modules with leanfran
+
+Use this skill when authoring Lean 4 functions and types that compile into host-language source code.
+
+## Core Pattern
+
+1. Put pure business rules, parsers, state transitions, and invariants in Lean 4.
+2. Encode domain invariants as proof fields on structures or inductive constructors (for example `structure Range where lo : Nat; hi : Nat; ok : lo ≤ hi`).
+3. Prove theorems next to the definitions (`omega`, `decide`, induction, or Mathlib via `[[require]]`).
+4. Run `leanfran --lang <language> sync` (or `leanfran generate` for standalone Lake packages) to check proofs and generate native source files.
+5. Call the generated module directly from the host application. Lean is not needed at runtime.
+
+## Project Setup Checklist
+
+- Place `leanfran.toml` at the project root when using multiple languages, shared Lake dependencies (`[[require]]`), Mathlib cache (`[lake] packages-dir`), or custom `[embed.<language>]` options.
+- Commit generated host files, `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore`.
+- Keep `.leanfran/<language>/workspace/` out of git.
+- In CI, run `leanfran status` (no Lean or Lake required) to confirm committed generated code and proof locks match the source files.
+
+## Multi-Language Shared Core (`leanfran generate`)
+
+When sharing one Lean specification across multiple services (for example Rust backend + TypeScript frontend + Python worker), define a standard Lake package and declare `[[generate]]` targets in `leanfran.toml`:
+
+```toml
+[[generate]]
+language = "rust"
+module = "MyCore"
+output-dir = "backend/src/generated"
+
+[[generate]]
+language = "typescript"
+module = "MyCore"
+output-dir = "frontend/src/generated"
+
+[[generate]]
+language = "python"
+module = "MyCore"
+output-dir = "worker/generated"
+```
+
+Run `leanfran generate` from the project root to build once and emit native modules for every target language.
+
+## Troubleshooting
+
+- Exit `255` with version mismatch: align the `leanfran` compiler binary release with the host package version (`leanfran doctor` prints both versions).
+- Exit `254` with `<file>:<line>:<column>: error:`: fix the Lean error at the reported line in the host source file.
+- Unproved theorems (`sorry`) in a block are reported as warnings during `sync` and rejected by `leanfran check --require proved` (exit `1`).

@@ -1,0 +1,42 @@
+# Host Model and Verification Syntax Reference
+
+Quick reference for all 7 languages supported by `leanfran`.
+
+| Language | Embedded Lean block | Host function verification | Boundary schema | Random model test command |
+| --- | --- | --- | --- | --- |
+| Rust | `leanfran::lean! { pub mod m; r#"..."# }` | `#[leanfran::model(refines = ...)]` (Charon + Aeneas) | Native Rust structs / enums + validation | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 cargo test` |
+| Python | `lean("name", r"""...""")` | `@model(refines=..., requires=..., ensures={...})` | Pydantic v2 models + proof-field validators | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 uv run pytest` |
+| TypeScript | `lean("name", String.raw`...`, { models })` | `model(fn, { refines, requires, ensures })` | Standard Schema / Zod / JSON Schema + stateful oracle | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 pnpm test` |
+| Clojure | `(deflean name ...)` | `(leanfran.typed/verify fn ...)` + inline postconditions | Malli schemas | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 clojure -X leanfran.tools/check` |
+| PHP | `#[Lean(<<<'LEAN' ... LEAN)]` | `#[Model(refines: ..., requires: ..., ensures: [...])]` | Generated PHP classes + Valinor + JSON Schema | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 vendor/bin/phpunit` |
+| Go | `var _ = leanfran.Lean(\`...\`)` | `//leanfran:model refines=...` | Generated Go structs / sealed interfaces | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 go test ./...` |
+| C | `/* leanfran:lean name ... */` | `LF_MODEL(...)` | C11 structs + generated headers + ASan model test | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 make test` |
+
+## Shared `leanfran.toml` Layout
+
+```toml
+[check]
+require = "proved"
+
+[lake]
+packages-dir = ".lake-packages"
+
+[[require]]
+name = "assay"
+git = "https://github.com/conao3/lean-leanassay"
+rev = "master"
+
+[embed.typescript]
+tag-key = "ctor"
+
+[embed.python]
+paths = ["src/myapp"]
+```
+
+## Shared CLI Commands
+
+- `leanfran --lang <lang> sync`: build blocks with Lake, generate host files, update `leanfran.manifest.json`.
+- `leanfran --lang <lang> check --require proved`: run `sync`, translate bound host functions, check proofs, emit `csimp` replacements, update `leanfran.lock`.
+- `leanfran --lang <lang> status --output json`: verify sources against manifest, generated files, and lock without Lean or Lake (ideal for CI).
+- `leanfran sync | check | status`: run across every `[embed.<lang>]` table in `leanfran.toml`.
+- `leanfran generate`: compile standalone Lake packages declared in `[[generate]]` tables to one or more languages.

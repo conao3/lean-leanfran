@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "leanfran": {
+      "command": "npx",
+      "args": ["-y", "leanfran", "mcp"]
+    }
+  }
+}
