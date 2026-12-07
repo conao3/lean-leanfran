@@ -12,7 +12,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-leanfran-build = { path = "../leanfran-build", version = "0.16.0" }
+leanfran-build = { path = "../leanfran-build", version = "0.17.0" }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 serde_json = { version = "1", features = ["unbounded_depth"] }
