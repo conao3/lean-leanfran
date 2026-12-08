@@ -95,6 +95,30 @@ def uints : List String :=
    toString (decide ((0xFFFFFFFFFFFFFFFF : UInt64) < 1)), toString (UInt64.toNat 0xFFFFFFFFFFFFFFFF),
    toString ((300 : Nat).toUInt8), toString ((5 : UInt8).toUInt64 + 1), toString (~~~(0 : UInt32))]
 
+def sints : List String :=
+  [toString ((100 : Int8) + 50), toString ((-100 : Int8) - 50), toString ((-7 : Int8) * 3),
+   toString (Int8.minValue / (-1 : Int8)), toString (Int8.minValue % (-1 : Int8)),
+   toString ((5 : Int8) / 0), toString ((-5 : Int8) % 0), toString Int8.minValue.abs,
+   toString ((-16 : Int8) >>> (2 : Int8)), toString ((-16 : Int8) >>> (-6 : Int8)),
+   toString ((1 : Int8) <<< (-7 : Int8)), toString (~~~(0 : Int8)),
+   toString (decide ((-5 : Int8) < (3 : Int8))), toString ((-1 : Int8).toInt32),
+   toString ((-1 : Int8).toInt64), toString ((-1 : Int8).toISize),
+   toString ((30000 : Int16) + 10000), toString (Int16.minValue / (-1 : Int16)),
+   toString ((-30000 : Int16).toInt), toString ((2147483647 : Int32) + 1),
+   toString (Int32.minValue / (-1 : Int32)), toString ((-7 : Int32) / 2), toString ((-7 : Int32) % 2),
+   toString ((-16 : Int32) >>> (-1 : Int32)), toString ((-42 : Int32).toFloat),
+   toString ((Int64.maxValue) + 1), toString (Int64.minValue / (-1 : Int64)),
+   toString (Int64.minValue % (-1 : Int64)), toString Int64.minValue.abs,
+   toString ((-16 : Int64) >>> (2 : Int64)), toString (Int64.ofInt (-9223372036854775808)).toInt,
+   toString ((ISize.ofInt (-42)) - 8).toInt, toString (ISize.minValue / (-1 : ISize)).toInt,
+   toString (true.toInt32), toString (false.toInt64),
+   toString ((0.0 / 0.0 : Float).toInt8), toString ((200.0 : Float).toInt8),
+   toString ((-200.0 : Float).toInt8), toString ((-2.9 : Float).toInt32),
+   toString ((1e20 : Float).toInt32), toString ((-1e20 : Float).toInt32),
+   toString ((0.0 / 0.0 : Float).toInt64), toString ((1.0 / 0.0 : Float).toInt64),
+   toString ((-1.0 / 0.0 : Float).toInt64), toString ((9223372036854775808.0 : Float).toInt64),
+   toString ((-1e30 : Float).toISize)]
+
 def floats : List String :=
   [toString (1.5 + 2.25), toString (10.0 / 4.0), toString (Float.sqrt 2.0), toString (2.5 : Float).floor,
    toString (Float.ofNat 3), toString ((0.1 : Float) + 0.2 == 0.3), toString (1.0 / 0.0 : Float),
@@ -186,7 +210,7 @@ def report (_ : Unit) : String :=
     ("partials", partials.map toString),
     ("words", (wordFreq "the cat and the hat and the bat").map toString),
     ("unicode", unicode), ("ints", ints.map toString), ("nats", nats.map toString),
-    ("uints", uints), ("floats", floats), ("chars", chars), ("lists", lists), ("arrays", arrays),
+    ("uints", uints), ("sints", sints), ("floats", floats), ("chars", chars), ("lists", lists), ("arrays", arrays),
     ("options", options), ("mixed", mixed), ("shapes", shapes), ("strings", strings),
     ("recursion", recursion), ("float32s", float32s), ("byteArrays", byteArrays), ("floatArrays", floatArrays),
     ("thunks", thunks), ("tasks", tasks), ("traced", traced)]

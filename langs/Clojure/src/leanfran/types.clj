@@ -93,7 +93,8 @@
   one without a Clojure value form here."
   [d]
   (if (keyword? d)
-    ({:nat 'Nat :int 'Int :bool 'Bool :string 'String :char 'Char :float 'Float} d)
+    ({:nat 'Nat :int 'Int :bool 'Bool :string 'String :char 'Char :float 'Float
+      :u64 'UInt64 :i8 'Int8 :i16 'Int16 :i32 'Int32 :i64 'Int64 :unit 'Unit} d)
     (let [[k a b] d
           ta (when (some? a) (if (string? a) (symbol a) (desc-type a)))]
       (case k
@@ -131,25 +132,32 @@
   nil)
 
 
+(defn- resolve-entry
+  "The `[full-name entry]` of the registered type named `t`, or nil."
+  [t]
+  (let [s (dsl/ident t)
+        all (merge (runtime-types) @types)]
+    (if-let [direct (get all s)]
+      [s direct]
+      (let [hits (distinct (keep (fn [[k v]] (when (str/ends-with? k (str "." s)) (assoc v :name k))) all))
+            preferred (when *preferred-module-prefix*
+                        (filter #(some-> (:module %) (str/starts-with? *preferred-module-prefix*)) hits))
+            [hits names] (if (= 1 (count (set (map :name preferred))))
+                           [preferred (set (map :name preferred))]
+                           [hits (set (map :name hits))])]
+        (case (count names)
+          0 nil
+          1 (let [hit (first hits)] [(:name hit) (dissoc hit :name)])
+          (throw (ex-info (str "leanfran.types: type " t " is ambiguous among " (str/join ", " (sort names)))
+                          {:type t :names names})))))))
+
+
 (defn- entry
   "The registered type named `t`: by full Lean name, or by the last components
   when they name one type, or one type in modules under
   `*preferred-module-prefix*`."
   [t]
-  (let [s (dsl/ident t)
-        all (merge (runtime-types) @types)]
-    (or (get all s)
-        (let [hits (distinct (keep (fn [[k v]] (when (str/ends-with? k (str "." s)) (assoc v :name k))) all))
-              preferred (when *preferred-module-prefix*
-                          (filter #(some-> (:module %) (str/starts-with? *preferred-module-prefix*)) hits))
-              [hits names] (if (= 1 (count (set (map :name preferred))))
-                             [preferred (set (map :name preferred))]
-                             [hits (set (map :name hits))])]
-          (case (count names)
-            0 nil
-            1 (dissoc (first hits) :name)
-            (throw (ex-info (str "leanfran.types: type " t " is ambiguous among " (str/join ", " (sort names)))
-                            {:type t :names names})))))))
+  (second (resolve-entry t)))
 
 
 (defn module-of
@@ -158,10 +166,15 @@
   (:module (entry t)))
 
 
+(defn- lookup-with-name
+  [t]
+  (or (resolve-entry t)
+      (throw (ex-info (str "leanfran.types: unknown type " t) {:type t}))))
+
+
 (defn- lookup
   [t]
-  (or (entry t)
-      (throw (ex-info (str "leanfran.types: unknown type " t) {:type t}))))
+  (second (lookup-with-name t)))
 
 
 (defn- head-of
@@ -216,6 +229,125 @@
   '{UInt8 255 UInt16 65535 UInt32 4294967295 UInt64 18446744073709551615 USize 18446744073709551615})
 
 
+(def ^:private sint-bounds
+  '{Int8 [-128 127]
+    Int16 [-32768 32767]
+    Int32 [-2147483648 2147483647]
+    Int64 [-9223372036854775808 9223372036854775807]
+    ISize [-9223372036854775808 9223372036854775807]})
+
+
+(defn- gen-sint
+  [[lo hi]]
+  (gen/frequency [[4 (gen/large-integer* {:min lo :max hi})]
+                  [1 (gen/elements [lo (inc lo) -1 0 1 (dec hi) hi])]]))
+
+
+(def ^:private builtin-types
+  '#{Nat Int Bool String Char Float Unit UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 ISize _})
+
+
+(defn- field-types
+  [{:keys [kind fields ctors]}]
+  (case kind
+    :struct (map second fields)
+    :sum (mapcat #(map second (:fields %)) ctors)
+    :enum nil))
+
+
+(defn- referenced-names
+  "Full names of registered types referenced directly by Lean type expression `t`."
+  [t]
+  (cond
+    (symbol? t)
+    (if (contains? builtin-types t)
+      #{}
+      (if-let [[nm _] (resolve-entry t)] #{nm} #{}))
+
+    (seq? t)
+    (let [[head a b] t]
+      (case (head-of head)
+        (List Array Option Set) (referenced-names a)
+        (Prod Map) (into (referenced-names a) (referenced-names b))
+        #{}))
+
+    :else #{}))
+
+
+(defn- children-of
+  [nm]
+  (when-let [[_ e] (resolve-entry (symbol nm))]
+    (into #{} (mapcat referenced-names) (field-types e))))
+
+
+(defn- self-reachable?
+  [start]
+  (loop [todo (vec (children-of start)) seen #{}]
+    (if-let [nm (peek todo)]
+      (cond
+        (= nm start) true
+        (contains? seen nm) (recur (pop todo) seen)
+        :else (recur (into (pop todo) (children-of nm)) (conj seen nm)))
+      false)))
+
+
+(defn- cyclic-names
+  "Set of full names of registered types reachable from `t` that participate in
+  a direct or mutual recursion cycle."
+  [t]
+  (let [reachable (loop [todo (vec (referenced-names t)) seen #{}]
+                    (if-let [nm (peek todo)]
+                      (if (contains? seen nm)
+                        (recur (pop todo) seen)
+                        (recur (into (pop todo) (children-of nm)) (conj seen nm)))
+                      seen))]
+    (into #{} (filter self-reachable?) reachable)))
+
+
+(defn- reaches-any?
+  "Whether Lean type `t` reaches any type in `targets` without stopping at containers."
+  [t targets]
+  (if (empty? targets)
+    false
+    (loop [todo (vec (referenced-names t)) seen #{}]
+      (if-let [nm (peek todo)]
+        (cond
+          (contains? targets nm) true
+          (contains? seen nm) (recur (pop todo) seen)
+          :else (let [nexts (when-let [[_ e] (resolve-entry (symbol nm))]
+                              (mapcat referenced-names (field-types e)))]
+                  (recur (into (pop todo) nexts) (conj seen nm))))
+        false))))
+
+
+(defn- direct-reaches-any?
+  "Whether Lean type `t` requires a value of any type in `targets` without
+  passing through an emptyable container (`List`, `Array`, `Option`, `Map`, `Set`)."
+  [t targets seen]
+  (cond
+    (symbol? t)
+    (if (contains? builtin-types t)
+      false
+      (if-let [[nm e] (resolve-entry t)]
+        (cond
+          (contains? targets nm) true
+          (contains? seen nm) false
+          :else (case (:kind e)
+                  :enum false
+                  :struct (some #(direct-reaches-any? (second %) targets (conj seen nm)) (:fields e))
+                  :sum (every? (fn [c] (some #(direct-reaches-any? (second %) targets (conj seen nm)) (:fields c)))
+                               (:ctors e))))
+        false))
+
+    (seq? t)
+    (let [[head a b] t]
+      (case (head-of head)
+        Prod (or (direct-reaches-any? a targets seen) (direct-reaches-any? b targets seen))
+        false))
+
+    :else false))
+
+
 (def ^:private gen-char
   "Characters that are one `char`: ASCII, and others of which a program may
   treat each in its own way."
@@ -244,45 +376,77 @@
   (field-key ctor))
 
 
+(defn- gen*
+  [t cyclic depth]
+  (let [rec-arg? (fn [x] (reaches-any? x cyclic))
+        bounded (fn [g] (gen/resize 3 g))]
+    (cond
+      (symbol? t)
+      (case t
+        Nat (if *big-ints* (gen/frequency [[9 gen/nat] [1 big-nat]]) gen/nat)
+        Int (if *big-ints* (gen/frequency [[9 gen/small-integer] [1 big-nat] [1 big-neg]]) gen/small-integer)
+        Bool gen/boolean
+        String gen-string
+        Char gen-char
+        Float gen-float
+        Unit (gen/return nil)
+        (UInt8 UInt16 UInt32 UInt64 USize) (gen-uint (uint-max t))
+        (Int8 Int16 Int32 Int64 ISize) (gen-sint (sint-bounds t))
+        (let [[nm {:keys [kind fields ctors]}] (lookup-with-name t)
+              in-cycle? (contains? cyclic nm)
+              next-depth (if in-cycle? (dec (long depth)) depth)
+              gen-fields (fn [fs]
+                           (apply gen/hash-map
+                                  (mapcat (fn [[f ft]] [(field-key f) (gen* ft cyclic next-depth)]) fs)))]
+          (case kind
+            :struct (gen-fields fields)
+            :enum (gen/elements (mapv field-key ctors))
+            :sum (let [base (when (and in-cycle? (<= (long depth) 0))
+                              (seq (remove (fn [c] (some #(direct-reaches-any? (second %) cyclic #{}) (:fields c))) ctors)))
+                       choices (or base ctors)]
+                   (gen/one-of (for [{:keys [name fields]} choices]
+                                 (gen/fmap #(assoc % :tag (tagged name)) (gen-fields fields))))))))
+
+      (seq? t)
+      (let [[head a b] t
+            head (head-of head)]
+        (case head
+          List (if (and (<= (long depth) 0) (rec-arg? a))
+                 (gen/return '())
+                 (let [g (gen* a cyclic depth)]
+                   (gen/fmap #(apply list %) (if (rec-arg? a) (bounded (gen/vector g)) (gen-items g)))))
+          Array (if (and (<= (long depth) 0) (rec-arg? a))
+                  (gen/return [])
+                  (let [g (gen* a cyclic depth)]
+                    (if (rec-arg? a) (bounded (gen/vector g)) (gen-items g))))
+          Option (if (and (seq? a) (= 'Option (first a)))
+                   (unsupported t)
+                   (if (and (<= (long depth) 0) (rec-arg? a))
+                     (gen/return nil)
+                     (gen/one-of [(gen/return nil) (gen* a cyclic depth)])))
+          Prod (gen/tuple (gen* a cyclic depth) (gen* b cyclic depth))
+          Map (if (and (<= (long depth) 0) (or (rec-arg? a) (rec-arg? b)))
+                (gen/return {})
+                (let [g (gen/map (gen* a cyclic depth) (gen* b cyclic depth))]
+                  (if (or (rec-arg? a) (rec-arg? b)) (bounded g) g)))
+          Set (if (and (<= (long depth) 0) (rec-arg? a))
+                (gen/return #{})
+                (let [g (gen/set (gen* a cyclic depth))]
+                  (if (rec-arg? a) (bounded g) g)))
+          Fin (if-let [n (fin-bound t)] (gen/one-of [(gen/choose 0 (dec n)) (gen/elements [0 (dec n)])]) (unsupported t))
+          (unsupported t)))
+
+      :else (unsupported t))))
+
+
 (defn gen
   "test.check generator of the Clojure values of the Lean type `t`. Integers
   include values on the bounds of `Long` and beyond while `*big-ints*` is true."
   [t]
-  (cond
-    (symbol? t)
-    (case t
-      Nat (if *big-ints* (gen/frequency [[9 gen/nat] [1 big-nat]]) gen/nat)
-      Int (if *big-ints* (gen/frequency [[9 gen/small-integer] [1 big-nat] [1 big-neg]]) gen/small-integer)
-      Bool gen/boolean
-      String gen-string
-      Char gen-char
-      Float gen-float
-      Unit (gen/return nil)
-      (UInt8 UInt16 UInt32 UInt64 USize) (gen-uint (uint-max t))
-      (let [{:keys [kind fields ctors]} (lookup t)]
-        (case kind
-          :struct (apply gen/hash-map (mapcat (fn [[f ft]] [(field-key f) (gen ft)]) fields))
-          :enum (gen/elements (mapv field-key ctors))
-          :sum (gen/one-of (for [{:keys [name fields]} ctors]
-                             (gen/fmap #(assoc % :tag (tagged name))
-                                       (apply gen/hash-map (mapcat (fn [[f ft]] [(field-key f) (gen ft)]) fields))))))))
-
-    (seq? t)
-    (let [[head a b] t
-          head (head-of head)]
-      (case head
-        List (gen/fmap #(apply list %) (gen-items (gen a)))
-        Array (gen-items (gen a))
-        Option (if (and (seq? a) (= 'Option (first a)))
-                 (unsupported t)
-                 (gen/one-of [(gen/return nil) (gen a)]))
-        Prod (gen/tuple (gen a) (gen b))
-        Map (gen/map (gen a) (gen b))
-        Set (gen/set (gen a))
-        Fin (if-let [n (fin-bound t)] (gen/one-of [(gen/choose 0 (dec n)) (gen/elements [0 (dec n)])]) (unsupported t))
-        (unsupported t)))
-
-    :else (unsupported t)))
+  (let [cyclic (cyclic-names t)]
+    (if (empty? cyclic)
+      (gen* t #{} 0)
+      (gen/sized (fn [size] (gen* t cyclic (min 3 (quot (+ (long size) 2) 2))))))))
 
 
 (defn- smaller-int
@@ -343,7 +507,7 @@
   (cond
     (symbol? t)
     (case t
-      (Nat Int UInt8 UInt16 UInt32 UInt64 USize) (smaller-int x)
+      (Nat Int UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 ISize) (smaller-int x)
       Bool (when x [false])
       String (map #(apply str %)
                   (smaller-items 'Char (mapv #(let [s (String. (Character/toChars (int %)))]
@@ -396,6 +560,7 @@
       Float (double? x)
       Unit (nil? x)
       (UInt8 UInt16 UInt32 UInt64 USize) (and (integer? x) (<= 0 x (uint-max t)))
+      (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] (and (integer? x) (<= lo x hi)))
       (let [{:keys [kind fields ctors]} (lookup t)
             valid-fields (fn [fields m] (every? (fn [[f ft]] (valid? ft (get m (field-key f)))) fields))]
         (case kind
@@ -443,9 +608,19 @@
     :else (= a b)))
 
 
-(defn malli-schema
-  "malli schema of the Clojure values of the Lean type `t`, as data."
-  [t]
+(defn- malli-entry-schema
+  [schema-of {:keys [kind fields ctors]}]
+  (let [entries (fn [fs] (map (fn [[f ft]] [(field-key f) (schema-of ft)]) fs))]
+    (case kind
+      :struct (into [:map {:closed true}] (entries fields))
+      :enum (into [:enum] (map field-key ctors))
+      :sum (into [:multi {:dispatch :tag}]
+                 (for [{:keys [name fields]} ctors]
+                   [(tagged name) (into [:map {:closed true} [:tag [:= (tagged name)]]] (entries fields))])))))
+
+
+(defn- malli-schema*
+  [t cyclic]
   (cond
     (= '_ t) :any
 
@@ -459,31 +634,41 @@
       Float :double
       Unit :nil
       (UInt8 UInt16 UInt32 UInt64 USize) [:and 'integer? [:>= 0] [:<= (uint-max t)]]
-      (let [{:keys [kind fields ctors]} (lookup t)
-            entries (fn [fields] (map (fn [[f ft]] [(field-key f) (malli-schema ft)]) fields))]
-        (case kind
-          :struct (into [:map {:closed true}] (entries fields))
-          :enum (into [:enum] (map field-key ctors))
-          :sum (into [:multi {:dispatch :tag}]
-                     (for [{:keys [name fields]} ctors]
-                       [(tagged name) (into [:map {:closed true} [:tag [:= (tagged name)]]] (entries fields))])))))
+      (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] [:and 'integer? [:>= lo] [:<= hi]])
+      (let [[nm e] (lookup-with-name t)]
+        (if (contains? cyclic nm)
+          [:ref nm]
+          (malli-entry-schema #(malli-schema* % cyclic) e))))
 
     (seq? t)
     (let [[head a b] t
           head (head-of head)]
       (case head
-        List [:and 'seq? [:sequential (malli-schema a)]]
-        Array [:vector (malli-schema a)]
+        List [:and 'seq? [:sequential (malli-schema* a cyclic)]]
+        Array [:vector (malli-schema* a cyclic)]
         Option (if (and (seq? a) (= 'Option (first a)))
                  (unsupported t)
-                 [:maybe (malli-schema a)])
-        Prod [:tuple (malli-schema a) (malli-schema b)]
-        Map [:map-of (malli-schema a) (malli-schema b)]
-        Set [:set (malli-schema a)]
+                 [:maybe (malli-schema* a cyclic)])
+        Prod [:tuple (malli-schema* a cyclic) (malli-schema* b cyclic)]
+        Map [:map-of (malli-schema* a cyclic) (malli-schema* b cyclic)]
+        Set [:set (malli-schema* a cyclic)]
         Fin (if-let [n (fin-bound t)] [:and 'integer? [:>= 0] [:< n]] (unsupported t))
         (unsupported t)))
 
     :else (unsupported t)))
+
+
+(defn malli-schema
+  "malli schema of the Clojure values of the Lean type `t`, as data."
+  [t]
+  (let [cyclic (cyclic-names t)]
+    (if (empty? cyclic)
+      (malli-schema* t #{})
+      (let [registry (into {}
+                           (for [nm cyclic
+                                 :let [[_ e] (lookup-with-name (symbol nm))]]
+                             [nm (malli-entry-schema #(malli-schema* % cyclic) e)]))]
+        [:schema {:registry registry} (malli-schema* t cyclic)]))))
 
 
 (defn binder-parts
@@ -547,6 +732,7 @@
       Float :double
       Unit :nil
       (UInt8 UInt16 UInt32 UInt64 USize) :nat-int
+      (Int8 Int16 Int32 Int64 ISize) :int
       (case (:kind (lookup t))
         (:struct :sum) :map
         :enum :keyword))

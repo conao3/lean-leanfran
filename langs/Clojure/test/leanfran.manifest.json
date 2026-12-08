@@ -80,6 +80,12 @@
           "files": ["leanfran/property_test/_lean/specs.clj"]
         },
         {
+          "name": "leanfran.recursive-test/gql",
+          "source": "leanfran/recursive_test.clj",
+          "hash": "8d063214ade02353f0cb87b745014975b0415dd66b05e2db3c9106c9bb7c1402",
+          "files": ["leanfran/recursive_test/_lean/gql.clj"]
+        },
+        {
           "name": "leanfran.translate-more-test/checks",
           "source": "leanfran/translate_more_test.clj",
           "hash": "800d03b2603c866acc9545f338ac668a28a6ced9b9641ae2829309bfd7f8d1ab",

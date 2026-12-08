@@ -64,6 +64,10 @@ inductive Tree where
   | node (l r : Tree)
 deriving DecidableEq
 
+inductive Indexed : Nat → Type where
+  | zero : Indexed 0
+deriving DecidableEq
+
 def Flag := Bool
 def Suit.best : Suit := .spades
 def Account.total (a : Account) : Nat := a.balance + 1
@@ -74,7 +78,7 @@ instance : OfNat Int 77 := ⟨78⟩
 def yes (n : Nat) : Bool := n == n
 def addK (x : Nat) (k : Nat := 10) : Nat := x + k
 def ten (k : Nat := 10) : Nat := k
-def uses (a : Loose) (_ : Filled) (_ : Point) (_ : Tree) (_ : Camel) (_ : Derived) : Int := a.x
+def uses (a : Loose) (_ : Filled) (_ : Point) (_ : Tree) (_ : Indexed 0) (_ : Camel) (_ : Derived) : Int := a.x
 instance : Clj.Arith UInt8 where
   add := (· + ·); mul := (· * ·); inc x := x + 1; lt a b := a < b; le a b := a <= b; numEq a b := a == b
   zero? x := x == 0; pos? x := x != 0; neg? _ := false\")
@@ -157,7 +161,7 @@ instance : Clj.Arith UInt8 where
    ["eq-zero" "a Float" "Bool" "(= a 0)" "Clj.Same Float"]
    ["eq-loose" "a Loose b Loose" "Bool" "(= a b)" "Clj.Same Loose"]
    ["frequencies-loose" "a (List Loose)" "Nat" "(count (frequencies a))" "Clj.Same Loose"]
-   ["eq-tree" "a Tree b Tree" "Bool" "(= a b)" "Unknown identifier `Tree`"]
+   ["eq-indexed" "a (Indexed 0) b (Indexed 0)" "Bool" "(= a b)" "Unknown identifier `Indexed`"]
    ["int-as-double" "_x Int" "Float" "0" "takes the integer 0 as a value of the type Float"]
    ["sum-as-double" "_x Int" "Float" "(+ 1 2)" "takes the integer 1 as a value of the type Float"]
    ["sum-of-doubles" "xs (List Float)" "Float" "(reduce + xs)" "takes the integer 0 as a value of the type Float"]
@@ -279,6 +283,7 @@ instance : Clj.Arith UInt8 where
    ["if-first" "xs (List Bool)" "Int" "(if-let [_x (first xs)] 1 2)" "[(false)]" "[(true)]"]
    ["get-default" "m (Map Int (Option Int)) k Int" "(Option Int)" "(get m k (first (list 5)))" "[{1 nil} 1]" "[{1 nil} 2]"]
    ["same-accounts" "a Account b Account" "Bool" "(= a b)" "[{:owner \"x\" :balance 1} {:owner \"x\" :balance 1}]" "[{:owner \"x\" :balance 1} {:owner \"x\" :balance 2}]"]
+   ["same-trees" "a Tree b Tree" "Bool" "(= a b)" "[{:tag :leaf} {:tag :leaf}]" "[{:tag :node :l {:tag :leaf} :r {:tag :leaf}} {:tag :leaf}]"]
    ["same-camels" "a Camel b Camel" "Bool" "(= a b)" "[{:owner-name 1 :age 1} {:owner-name 1 :age 2}]"]
    ["all-fields" "a Int" "Filled" "{:a a :b 2}" "[1]"]
    ["optional-suit" "b Bool" "(Option Suit)" "(when b :hearts)" "[true]" "[false]"]

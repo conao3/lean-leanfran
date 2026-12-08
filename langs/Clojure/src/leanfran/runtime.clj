@@ -505,6 +505,185 @@
   (bit-and (low64 a) 0xFFFFFFFF))
 
 
+;; Fixed-width signed integers: Int8/16/32 hold the unsigned two's complement
+;; bit pattern in a Long; Int64/ISize hold the signed 64-bit Long.
+
+(defn- f32
+  [x]
+  (.floatValue (Double/valueOf (double x))))
+
+
+(defn- s8
+  ^long [a]
+  (long (unchecked-byte (long a))))
+
+
+(defn- s16
+  ^long [a]
+  (long (unchecked-short (long a))))
+
+
+(defn- s32
+  ^long [a]
+  (long (unchecked-int (long a))))
+
+
+(defmacro ^:private def-sint
+  [n mask sext]
+  (let [s (fn [op] (symbol (str "lean_int" n "_" op)))
+        m (long mask)
+        sh (long (dec n))]
+    `(do
+       (defn ~(s "add") [a# b#] (bit-and (unchecked-add (long a#) (long b#)) ~m))
+       (defn ~(s "sub") [a# b#] (bit-and (unchecked-subtract (long a#) (long b#)) ~m))
+       (defn ~(s "mul") [a# b#] (bit-and (unchecked-multiply (~sext a#) (~sext b#)) ~m))
+       (defn ~(s "div") [a# b#] (let [b# (~sext b#)] (if (zero? b#) 0 (bit-and (quot (~sext a#) b#) ~m))))
+       (defn ~(s "mod") [a# b#] (let [a# (~sext a#) b# (~sext b#)] (if (zero? b#) (bit-and a# ~m) (bit-and (rem a# b#) ~m))))
+       (defn ~(s "neg") [a#] (bit-and (unchecked-negate (~sext a#)) ~m))
+       (defn ~(s "abs") [a#] (let [a# (~sext a#)] (bit-and (if (neg? a#) (unchecked-negate a#) a#) ~m)))
+       (defn ~(s "land") [a# b#] (bit-and (long a#) (long b#)))
+       (defn ~(s "lor") [a# b#] (bit-or (long a#) (long b#)))
+       (defn ~(s "xor") [a# b#] (bit-xor (long a#) (long b#)))
+       (defn ~(s "complement") [a#] (bit-and (bit-not (long a#)) ~m))
+       (defn ~(s "shift_left") [a# b#] (bit-and (bit-shift-left (long a#) (bit-and (long b#) ~sh)) ~m))
+       (defn ~(s "shift_right") [a# b#] (bit-and (bit-shift-right (~sext a#) (bit-and (long b#) ~sh)) ~m))
+       (defn ~(s "dec_eq") [a# b#] (bool (== (~sext a#) (~sext b#))))
+       (defn ~(s "dec_lt") [a# b#] (bool (< (~sext a#) (~sext b#))))
+       (defn ~(s "dec_le") [a# b#] (bool (<= (~sext a#) (~sext b#))))
+       (defn ~(s "of_nat") [a#] (bit-and (low64 a#) ~m))
+       (defn ~(s "of_int") [a#] (bit-and (low64 a#) ~m))
+       (defn ~(s "to_int") [a#] (~sext a#))
+       (defn ~(s "to_int8") [a#] (bit-and (~sext a#) 0xFF))
+       (defn ~(s "to_int16") [a#] (bit-and (~sext a#) 0xFFFF))
+       (defn ~(s "to_int32") [a#] (bit-and (~sext a#) 0xFFFFFFFF))
+       (defn ~(s "to_int64") [a#] (~sext a#))
+       (defn ~(s "to_isize") [a#] (~sext a#))
+       (defn ~(s "to_float") [a#] (double (~sext a#)))
+       (defn ~(s "to_float32") [a#] (f32 (double (~sext a#)))))))
+
+
+(def-sint 8 0xFF s8)
+(def-sint 16 0xFFFF s16)
+(def-sint 32 0xFFFFFFFF s32)
+
+
+(defmacro ^:private def-sint64
+  [prefix to-int-name]
+  (let [s (fn [op] (symbol (str prefix "_" op)))]
+    `(do
+       (defn ~(s "add") [a# b#] (unchecked-add (long a#) (long b#)))
+       (defn ~(s "sub") [a# b#] (unchecked-subtract (long a#) (long b#)))
+       (defn ~(s "mul") [a# b#] (unchecked-multiply (long a#) (long b#)))
+       (defn ~(s "div") [a# b#] (let [b# (long b#)] (if (zero? b#) 0 (quot (long a#) b#))))
+       (defn ~(s "mod") [a# b#] (let [b# (long b#)] (if (zero? b#) (long a#) (rem (long a#) b#))))
+       (defn ~(s "neg") [a#] (unchecked-negate (long a#)))
+       (defn ~(s "abs") [a#] (let [a# (long a#)] (if (neg? a#) (unchecked-negate a#) a#)))
+       (defn ~(s "land") [a# b#] (bit-and (long a#) (long b#)))
+       (defn ~(s "lor") [a# b#] (bit-or (long a#) (long b#)))
+       (defn ~(s "xor") [a# b#] (bit-xor (long a#) (long b#)))
+       (defn ~(s "complement") [a#] (bit-not (long a#)))
+       (defn ~(s "shift_left") [a# b#] (bit-shift-left (long a#) (bit-and (long b#) 63)))
+       (defn ~(s "shift_right") [a# b#] (bit-shift-right (long a#) (bit-and (long b#) 63)))
+       (defn ~(s "dec_eq") [a# b#] (bool (== (long a#) (long b#))))
+       (defn ~(s "dec_lt") [a# b#] (bool (< (long a#) (long b#))))
+       (defn ~(s "dec_le") [a# b#] (bool (<= (long a#) (long b#))))
+       (defn ~(s "of_nat") [a#] (low64 a#))
+       (defn ~(s "of_int") [a#] (low64 a#))
+       (defn ~(s to-int-name) [a#] (long a#))
+       (defn ~(s "to_int8") [a#] (bit-and (long a#) 0xFF))
+       (defn ~(s "to_int16") [a#] (bit-and (long a#) 0xFFFF))
+       (defn ~(s "to_int32") [a#] (bit-and (long a#) 0xFFFFFFFF))
+       (defn ~(s "to_int64") [a#] (long a#))
+       (defn ~(s "to_isize") [a#] (long a#))
+       (defn ~(s "to_float") [a#] (double (long a#)))
+       (defn ~(s "to_float32") [a#] (f32 (double (long a#)))))))
+
+
+(def-sint64 "lean_int64" "to_int_sint")
+(def-sint64 "lean_isize" "to_int")
+
+
+(defn lean_bool_to_int8
+  [a]
+  (long a))
+
+
+(defn lean_bool_to_int16
+  [a]
+  (long a))
+
+
+(defn lean_bool_to_int32
+  [a]
+  (long a))
+
+
+(defn lean_bool_to_int64
+  [a]
+  (long a))
+
+
+(defn lean_bool_to_isize
+  [a]
+  (long a))
+
+
+(defn- float->sint
+  ^long [^double a ^long lo ^long hi ^long mask]
+  (let [v (unchecked-long a)]
+    (bit-and (cond (< v lo) lo (> v hi) hi :else v) mask)))
+
+
+(defn lean_float_to_int8
+  [a]
+  (float->sint (double a) -128 127 0xFF))
+
+
+(defn lean_float_to_int16
+  [a]
+  (float->sint (double a) -32768 32767 0xFFFF))
+
+
+(defn lean_float_to_int32
+  [a]
+  (float->sint (double a) -2147483648 2147483647 0xFFFFFFFF))
+
+
+(defn lean_float_to_int64
+  [a]
+  (unchecked-long (double a)))
+
+
+(defn lean_float_to_isize
+  [a]
+  (unchecked-long (double a)))
+
+
+(defn lean_float32_to_int8
+  [a]
+  (float->sint (double (f32 a)) -128 127 0xFF))
+
+
+(defn lean_float32_to_int16
+  [a]
+  (float->sint (double (f32 a)) -32768 32767 0xFFFF))
+
+
+(defn lean_float32_to_int32
+  [a]
+  (float->sint (double (f32 a)) -2147483648 2147483647 0xFFFFFFFF))
+
+
+(defn lean_float32_to_int64
+  [a]
+  (unchecked-long (double (f32 a))))
+
+
+(defn lean_float32_to_isize
+  [a]
+  (unchecked-long (double (f32 a))))
+
+
 ;; Float
 
 (defn lean_float_add
@@ -997,11 +1176,6 @@
 ;; Float32: Java floats. An operation on two floats computed in double and
 ;; rounded to float is the correctly rounded float operation.
 
-(defn- f32
-  [x]
-  (.floatValue (Double/valueOf (double x))))
-
-
 (defn lean_float32_of_bits
   [u]
   (Float/intBitsToFloat (unchecked-int (long u))))
@@ -1326,14 +1500,40 @@
       (persistent! acc))))
 
 
-(declare to-clj from-clj)
+(declare to-clj from-clj*)
 
 
-(defn- required-field
-  [m k]
-  (if (and (map? m) (contains? m k))
-    (get m k)
-    (throw (IllegalArgumentException. (str "leanfran: missing field " k)))))
+(defn- bad-input
+  [msg path]
+  (IllegalArgumentException.
+    (if (seq path)
+      (str "leanfran: " msg " at " (pr-str path))
+      (str "leanfran: " msg))))
+
+
+(defn- option-desc?
+  [d]
+  (and (vector? d) (= :option (first d))))
+
+
+(defn- field-value
+  [m k d path]
+  (if-not (map? m)
+    (throw (bad-input "expected a map" path))
+    (if (contains? m k)
+      (get m k)
+      (if (option-desc? d)
+        nil
+        (throw (bad-input (str "missing field " k) path))))))
+
+
+(defn- from-sint
+  [v lo hi mask label path]
+  (when-not (integer? v)
+    (throw (bad-input (str "expected an " label) path)))
+  (when-not (<= lo v hi)
+    (throw (bad-input (str v " is outside " label " [" lo ", " hi "]") path)))
+  (if mask (bit-and (long v) (long mask)) (long v)))
 
 
 (defn- struct->map
@@ -1344,10 +1544,12 @@
 
 
 (defn- map->struct
-  [{:keys [tag size ssize fields]} m]
+  [{:keys [tag size ssize fields]} m path]
+  (when-not (map? m)
+    (throw (bad-input "expected a map" path)))
   (let [c (ctor tag size ssize)]
     (doseq [[k [where i] d] fields]
-      (let [x (from-clj d (required-field m k))]
+      (let [x (from-clj* d (field-value m k d path) (conj path k))]
         (if (= where :obj) (set-obj! c i x) (sset! c i x))))
     c))
 
@@ -1362,14 +1564,19 @@
 
 
 (defn- map->sum
-  [{:keys [ctors]} m]
-  (let [{:keys [tag size ssize fields]} (or (first (filter #(= (:tag m) (:name %)) ctors))
-                                            (throw (ex-info (str "leanfran: no constructor " (:tag m)) {:value m})))]
+  [{:keys [ctors]} m path]
+  (when-not (map? m)
+    (throw (bad-input "expected a map" path)))
+  (let [{:keys [tag size ssize fields]}
+        (or (first (filter #(= (:tag m) (:name %)) ctors))
+            (throw (bad-input (str "no constructor " (pr-str (:tag m))
+                                   "; expected one of " (mapv :name ctors))
+                              (conj path :tag))))]
     (if (and (zero? size) (zero? ssize))
       tag
       (let [c (ctor tag size ssize)]
         (doseq [[k [where i] d] fields]
-          (let [x (from-clj d (required-field m k))]
+          (let [x (from-clj* d (field-value m k d path) (conj path k))]
             (if (= where :obj) (set-obj! c i x) (sset! c i x))))
         c))))
 
@@ -1384,6 +1591,10 @@
       :string v
       :char (let [cp (long v)] (if (< cp 0x10000) (char cp) (String. (Character/toChars cp))))
       :u64 (u64->nat v)
+      :i8 (s8 v)
+      :i16 (s16 v)
+      :i32 (s32 v)
+      :i64 (long v)
       :float v
       :unit nil
       :raw v)
@@ -1407,39 +1618,71 @@
                :sum (sum->map t v))))))
 
 
-(defn from-clj
-  [d v]
+(defn- from-clj*
+  [d v path]
   (if (keyword? d)
     (case d
-      :nat (let [n (norm (bigint v))]
-             (when (neg? n) (throw (IllegalArgumentException. (str "leanfran: " n " is not a natural number"))))
-             n)
-      :int (norm (bigint v))
+      :nat (do
+             (when-not (integer? v) (throw (bad-input "expected a natural number" path)))
+             (let [n (norm (bigint v))]
+               (when (neg? n) (throw (bad-input (str n " is not a natural number") path)))
+               n))
+      :int (do
+             (when-not (integer? v) (throw (bad-input "expected an integer" path)))
+             (norm (bigint v)))
       :bool (case v true 1 false 0
-                  (throw (IllegalArgumentException. "leanfran: expected a boolean")))
+                  (throw (bad-input "expected a boolean" path)))
       :string (if (string? v) v
-                  (throw (IllegalArgumentException. "leanfran: expected a string")))
+                  (throw (bad-input "expected a string" path)))
       :char (cond
               (char? v) (long (int v))
               (string? v) (long (.codePointAt ^String v 0))
-              :else (long v))
-      :u64 (low64 (bigint v))
-      :float (double v)
+              (integer? v) (long v)
+              :else (throw (bad-input "expected a character" path)))
+      :u64 (do
+             (when-not (integer? v) (throw (bad-input "expected a UInt64" path)))
+             (low64 (bigint v)))
+      :i8 (from-sint v -128 127 0xFF "Int8" path)
+      :i16 (from-sint v -32768 32767 0xFFFF "Int16" path)
+      :i32 (from-sint v -2147483648 2147483647 0xFFFFFFFF "Int32" path)
+      :i64 (from-sint v Long/MIN_VALUE Long/MAX_VALUE nil "Int64" path)
+      :float (if (number? v) (double v) (throw (bad-input "expected a number" path)))
       :unit 0
       :raw v)
     (case (first d)
-      :list (reduce (fn [acc x] (ctor 1 2 0 (from-clj (second d) x) acc)) 0 (reverse v))
-      :array (mapv #(from-clj (second d) %) v)
-      :option (if (nil? v) 0 (ctor 1 1 0 (from-clj (second d) v)))
-      :prod (ctor 0 2 0 (from-clj (nth d 1) (nth v 0)) (from-clj (nth d 2) (nth v 1)))
-      :field1 (from-clj (nth d 2) (required-field v (nth d 1)))
-      :map (reduce (fn [acc [k x]] (ctor 1 2 0 (ctor 0 2 0 (from-clj (nth d 1) k) (from-clj (nth d 2) x)) acc)) 0 (reverse (seq v)))
-      :set (reduce (fn [acc x] (ctor 1 2 0 (from-clj (second d) x) acc)) 0 (reverse (seq v)))
+      :list (let [item-d (second d)
+                  xs (vec v)
+                  n (count xs)]
+              (loop [i (dec n) acc (identity 0)]
+                (if (neg? i)
+                  acc
+                  (recur (dec i) (ctor 1 2 0 (from-clj* item-d (nth xs i) (conj path i)) acc)))))
+      :array (let [item-d (second d)]
+               (vec (map-indexed (fn [i x] (from-clj* item-d x (conj path i))) v)))
+      :option (if (nil? v) 0 (ctor 1 1 0 (from-clj* (second d) v path)))
+      :prod (ctor 0 2 0 (from-clj* (nth d 1) (nth v 0) (conj path 0)) (from-clj* (nth d 2) (nth v 1) (conj path 1)))
+      :field1 (from-clj* (nth d 2) (field-value v (nth d 1) (nth d 2) path) (conj path (nth d 1)))
+      :map (let [kd (nth d 1) vd (nth d 2)]
+             (reduce (fn [acc [k x]]
+                       (ctor 1 2 0 (ctor 0 2 0 (from-clj* kd k (conj path k)) (from-clj* vd x (conj path k))) acc))
+                     0 (reverse (seq v))))
+      :set (let [item-d (second d)]
+             (reduce (fn [acc x] (ctor 1 2 0 (from-clj* item-d x path) acc)) 0 (reverse (seq v))))
       :ref (let [t (get @types (second d))]
              (case (:kind t)
-               :struct (map->struct t v)
-               :enum (long (.indexOf ^java.util.List (:ctors t) v))
-               :sum (map->sum t v))))))
+               :struct (map->struct t v path)
+               :enum (let [i (.indexOf ^java.util.List (:ctors t) v)]
+                       (if (neg? i)
+                         (throw (bad-input (str "no constructor " (pr-str v)
+                                                "; expected one of " (pr-str (:ctors t)))
+                                           path))
+                         (long i)))
+               :sum (map->sum t v path))))))
+
+
+(defn from-clj
+  [d v]
+  (from-clj* d v []))
 
 
 ;; Calls of Clojure functions

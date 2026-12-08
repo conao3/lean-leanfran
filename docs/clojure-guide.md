@@ -139,17 +139,17 @@ according to the Lean signature:
 
 | Lean                                              | Clojure                                                           |
 | ------------------------------------------------- | ----------------------------------------------------------------- |
-| `Nat`, `Int`, `UInt8`..`UInt64`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`)                                  |
+| `Nat`, `Int`, `UInt8`..`UInt64`, `Int8`..`Int64`, `ISize`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`; signed fixed-width ints checked in range) |
 | `Unit`                                            | `nil`                                                             |
 | `Bool`                                            | `true` / `false`                                                  |
 | `Char`                                            | `Character`, or a string for a character above U+FFFF             |
 | `String`                                          | string                                                            |
 | `List α` / `Array α`                              | list / vector                                                     |
-| `Option α`                                        | the value or `nil`                                                |
+| `Option α`                                        | the value or `nil` (optional fields may be omitted on input maps) |
 | `α × β`                                           | two-element vector                                                |
-| structures                                        | maps with keyword keys (a one-field structure too)                |
+| structures (including recursive)                  | maps with keyword keys (a one-field structure too)                |
 | enumerations                                      | keywords (`Suit.hearts` → `:hearts`)                              |
-| other inductives (`Except` too)                   | maps with a `:tag` (`{:tag :circle :r 1}`, `{:tag :ok :value 3}`) |
+| other inductives (`Except` and recursive types)   | maps with a `:tag` (`{:tag :circle :r 1}`, `{:tag :ok :value 3}`) |
 | `Clj.Map κ ν` / `Clj.Set α`                       | map / set                                                         |
 | `IO α`                                            | the value of running the action, or an exception                  |
 
@@ -182,8 +182,8 @@ redirects them.
 | `kondo-type`, `kondo-config`, `write-kondo-config!` | clj-kondo `:type-mismatch` types of `lt/defn` functions, written to `.clj-kondo/leanfran/types/config.edn` |
 
 It knows `Nat`, `Int`, `Bool`, `String`, `Char`, `Float`, `UInt8`..`UInt64`,
-`Unit`, `(Fin n)`, `List`, `Array`, `Option`, `Prod`, `(Map K V)`, `(Set α)`,
-and the structures, enumerations, and sum types (as `{:tag :circle :r 1}`)
+`Int8`..`Int64`, `ISize`, `Unit`, `(Fin n)`, `List`, `Array`, `Option`, `Prod`, `(Map K V)`, `(Set α)`,
+and the structures, enumerations, and sum types (including recursive and mutually recursive types, as `{:tag :circle :r 1}`)
 of `deflean` blocks and generated namespaces, by full Lean name or by a short
 name that one of them has. `leanfran.malli/instrument!` registers the malli
 function schemas of the `lt/defn` functions of namespaces and instruments them

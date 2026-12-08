@@ -485,6 +485,8 @@ structure MarshalState where
   /-- Registered named types (structures, enums) in registration order. -/
   types : Array (String × Sx) := #[]
   seen : Std.HashSet String := {}
+  /-- Recursive inductives currently being expanded (guards non-regular recursion). -/
+  active : Std.HashSet Name := {}
   /-- The fields of the structures and the constructors. -/
   fields : Array Desc := #[]
 
@@ -521,9 +523,13 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   | ``Char, #[] => return .kw "char"
   | ``UInt8, #[] | ``UInt16, #[] | ``UInt32, #[] => return .kw "nat"
   | ``UInt64, #[] | ``USize, #[] => return .kw "u64"
+  | ``Int8, #[] => return .kw "i8"
+  | ``Int16, #[] => return .kw "i16"
+  | ``Int32, #[] => return .kw "i32"
+  | ``Int64, #[] | ``ISize, #[] => return .kw "i64"
   | ``Float, #[] => return .kw "float"
   | ``Float32, #[] => return .kw "float"
-  | ``Unit, #[] | ``PUnit, #[_] => return .kw "unit"
+  | ``Unit, #[] | ``PUnit, #[] => return .kw "unit"
   | ``List, #[a] => return .list (← descOf a)
   | ``Array, #[a] => return .array (← descOf a)
   | ``Option, #[a] =>
@@ -539,85 +545,90 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   | _, _ =>
     let env ← getEnv
     let some (.inductInfo ind) := env.find? c | return .kw "raw"
-    if ind.isRec || ind.numIndices != 0 then return .kw "raw"
+    if ind.numIndices != 0 then return .kw "raw"
     let key := toString (← ppExpr t)
     if (← get).seen.contains key then return .ref key
+    if ind.isRec && (← get).active.contains c then return .kw "raw"
     unless ← distinctKeys ind do return .kw "raw"
-    modify fun s => { s with seen := s.seen.insert key }
-    -- enumerations: every constructor is nullary
-    let mut allNullary := true
-    for ctor in ind.ctors do
-      let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
-      if ci.numFields != 0 then allNullary := false
-    if allNullary then
-      let names := ind.ctors.map fun n => Sx.atom s!":{kebab n.getString!}"
-      modify fun s => { s with types := s.types.push (key, .map [.atom ":kind", .atom ":enum", .atom ":module", .atom (quoteString (moduleOf env c)), .atom ":ctors", .vec names]) }
-      return .ref key
-    if !isStructure env c then
-      let mut ctors : Array Sx := #[]
+    modify fun s => { s with seen := s.seen.insert key, active := if ind.isRec then s.active.insert c else s.active }
+    try
+      -- enumerations: every constructor is nullary
+      let mut allNullary := true
       for ctor in ind.ctors do
         let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
-        let layout ← Compiler.LCNF.getCtorLayout ctor
-        let ctorTy ← instantiateForall ci.type args[:ci.numParams]
-        let (names, descs) ← forallTelescopeReducing ctorTy fun fs _ => do
-          let mut ns : Array Name := #[]
-          let mut ds : Array Desc := #[]
-          for f in fs do
-            ns := ns.push (← f.fvarId!.getUserName)
-            ds := ds.push (← descOf (← f.fvarId!.getType))
-          return (ns, ds)
-        let mut fields : Array Sx := #[]
-        for h : i in [0:layout.fieldInfo.size] do
-          let n := names[i]!
-          let fname := if n.hasMacroScopes then (if names.size == 1 then "value" else s!"value{i}")
-            else kebab (n.toString (escape := false))
-          let name := Sx.atom s!":{fname}"
-          let d := descs[i]!.toSx
-          unless layout.fieldInfo[i] matches .erased | .void do
-            modify fun s => { s with fields := s.fields.push descs[i]! }
-          match layout.fieldInfo[i] with
-          | .object j _ => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
-          | .usize j => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
-          | .scalar _ off _ => fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
-          | .erased | .void => pure ()
-        let info := layout.ctorInfo
-        ctors := ctors.push (Sx.map [.atom ":name", .atom s!":{kebab ctor.getString!}", .atom ":tag", .atom (toString info.cidx),
-          .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
-          .atom ":fields", .vec fields.toList])
-      modify fun s => { s with types := s.types.push (key, .map [.atom ":kind", .atom ":sum", .atom ":module",
-        .atom (quoteString (moduleOf env c)), .atom ":ctors", .vec ctors.toList]) }
-      return .ref key
-    let [ctor] := ind.ctors | return .kw "raw"
-    let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
-    let layout ← Compiler.LCNF.getCtorLayout ctor
-    let fieldNames := getStructureFields env c
-    let ctorTy ← instantiateForall ci.type args[:ci.numParams]
-    let fieldDescs ← forallTelescopeReducing ctorTy fun fs _ => fs.mapM fun f => do descOf (← f.fvarId!.getType)
-    let mut relevant := 0
-    let mut fields : Array Sx := #[]
-    for h : i in [0:layout.fieldInfo.size] do
-      let name := Sx.atom s!":{kebab (fieldNames[i]!.toString (escape := false))}"
-      let d := fieldDescs[i]!.toSx
-      unless layout.fieldInfo[i] matches .erased | .void do
-        modify fun s => { s with fields := s.fields.push fieldDescs[i]! }
-      match layout.fieldInfo[i] with
-      | .object j _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
-      | .usize j => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
-      | .scalar _ off _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
-      | .erased | .void => pure ()
-    if relevant == 1 then
+        if ci.numFields != 0 then allNullary := false
+      if allNullary then
+        let names := ind.ctors.map fun n => Sx.atom s!":{kebab n.getString!}"
+        modify fun s => { s with types := s.types.push (key, .map [.atom ":kind", .atom ":enum", .atom ":module", .atom (quoteString (moduleOf env c)), .atom ":ctors", .vec names]) }
+        return .ref key
+      if !isStructure env c then
+        let mut ctors : Array Sx := #[]
+        for ctor in ind.ctors do
+          let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
+          let layout ← Compiler.LCNF.getCtorLayout ctor
+          let ctorTy ← instantiateForall ci.type args[:ci.numParams]
+          let (names, descs) ← forallTelescopeReducing ctorTy fun fs _ => do
+            let mut ns : Array Name := #[]
+            let mut ds : Array Desc := #[]
+            for f in fs do
+              ns := ns.push (← f.fvarId!.getUserName)
+              ds := ds.push (← descOf (← f.fvarId!.getType))
+            return (ns, ds)
+          let mut fields : Array Sx := #[]
+          for h : i in [0:layout.fieldInfo.size] do
+            let n := names[i]!
+            let fname := if n.hasMacroScopes then (if names.size == 1 then "value" else s!"value{i}")
+              else kebab (n.toString (escape := false))
+            let name := Sx.atom s!":{fname}"
+            let d := descs[i]!.toSx
+            unless layout.fieldInfo[i] matches .erased | .void do
+              modify fun s => { s with fields := s.fields.push descs[i]! }
+            match layout.fieldInfo[i] with
+            | .object j _ => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
+            | .usize j => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
+            | .scalar _ off _ => fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
+            | .erased | .void => pure ()
+          let info := layout.ctorInfo
+          ctors := ctors.push (Sx.map [.atom ":name", .atom s!":{kebab ctor.getString!}", .atom ":tag", .atom (toString info.cidx),
+            .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
+            .atom ":fields", .vec fields.toList])
+        modify fun s => { s with types := s.types.push (key, .map [.atom ":kind", .atom ":sum", .atom ":module",
+          .atom (quoteString (moduleOf env c)), .atom ":ctors", .vec ctors.toList]) }
+        return .ref key
+      let [ctor] := ind.ctors | return .kw "raw"
+      let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
+      let layout ← Compiler.LCNF.getCtorLayout ctor
+      let fieldNames := getStructureFields env c
+      let ctorTy ← instantiateForall ci.type args[:ci.numParams]
+      let fieldDescs ← forallTelescopeReducing ctorTy fun fs _ => fs.mapM fun f => do descOf (← f.fvarId!.getType)
+      let mut relevant := 0
+      let mut fields : Array Sx := #[]
       for h : i in [0:layout.fieldInfo.size] do
+        let name := Sx.atom s!":{kebab (fieldNames[i]!.toString (escape := false))}"
+        let d := fieldDescs[i]!.toSx
+        unless layout.fieldInfo[i] matches .erased | .void do
+          modify fun s => { s with fields := s.fields.push fieldDescs[i]! }
         match layout.fieldInfo[i] with
+        | .object j _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
+        | .usize j => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
+        | .scalar _ off _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
         | .erased | .void => pure ()
-        | _ =>
-          modify fun s => { s with seen := s.seen.erase key }
-          return .field1 s!":{kebab (fieldNames[i]!.toString (escape := false))}" fieldDescs[i]!
-    let info := layout.ctorInfo
-    let sx := Sx.map [.atom ":kind", .atom ":struct", .atom ":module", .atom (quoteString (moduleOf env c)), .atom ":tag", .atom (toString info.cidx),
-      .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
-      .atom ":fields", .vec fields.toList]
-    modify fun s => { s with types := s.types.push (key, sx) }
-    return .ref key
+      if relevant == 1 && !ind.isRec then
+        for h : i in [0:layout.fieldInfo.size] do
+          match layout.fieldInfo[i] with
+          | .erased | .void => pure ()
+          | _ =>
+            modify fun s => { s with seen := s.seen.erase key }
+            return .field1 s!":{kebab (fieldNames[i]!.toString (escape := false))}" fieldDescs[i]!
+      let info := layout.ctorInfo
+      let sx := Sx.map [.atom ":kind", .atom ":struct", .atom ":module", .atom (quoteString (moduleOf env c)), .atom ":tag", .atom (toString info.cidx),
+        .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
+        .atom ":fields", .vec fields.toList]
+      modify fun s => { s with types := s.types.push (key, sx) }
+      return .ref key
+    finally
+      if ind.isRec then
+        modify fun s => { s with active := s.active.erase c }
 
 structure PublicSig where
   /-- Per IR parameter: `some desc` for an argument of the public function,

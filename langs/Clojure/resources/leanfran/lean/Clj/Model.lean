@@ -14,7 +14,8 @@ open Lean Meta Elab Term
 
 /-- The types that `Clj` and Lean define and that have Clojure values. -/
 def builtin : List Name :=
-  [``Nat, ``Int, ``Bool, ``String, ``Char, ``Float, ``Unit, ``PUnit, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize, ``Fin,
+  [``Nat, ``Int, ``Bool, ``String, ``Char, ``Float, ``Unit, ``PUnit, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize,
+    ``Int8, ``Int16, ``Int32, ``Int64, ``ISize, ``Fin,
     ``List, ``Array, ``Option, ``Prod, ``Subtype, `Clj.Map, `Clj.Set, `Clj.Rest]
 
 def moduleOf (c : Name) : MetaM Name := do
@@ -32,7 +33,7 @@ def dataType? (t : Expr) : MetaM (Option InductiveVal) := do
   let .const c _ := (← whnfR (← instantiateMVars t)).consumeMData.getAppFn | return none
   if builtin.contains c then return none
   let some (.inductInfo info) := (← getEnv).find? c | return none
-  if info.isRec || info.numIndices != 0 then return none
+  if info.numIndices != 0 then return none
   if isLean (← moduleOf c) && ![``Ordering, ``Except, ``Sum].contains c then return none
   return some info
 

@@ -13,8 +13,6 @@
                                   "lean_uint32_dec_eq" "lean_string_get_byte_fast" "lean_uint8_land"
                                   "lean_uint8_dec_eq" "lean_string_utf8_extract_fast"])
 
-(leanfran.runtime/register-type! "PUnit" {:kind :enum :module "Init.Prelude" :ctors [:unit]})
-
 (declare lean--LeanCljEmbed-Leanfran-IoTest-Actions-elapsed
          lean--LeanCljEmbed-Leanfran-IoTest-Actions-counter
          lean--_private-Init-Data-Range-Basic-0-Std-Legacy-Range-forIn'-loop-_at_-LeanCljEmbed-Leanfran-IoTest-Actions-counter-spec_0-_redArg
@@ -654,7 +652,7 @@
 
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.IoTest.Actions.greet" :lean/module "LeanCljEmbed.Leanfran.IoTest.Actions"} greet
                    [a0]
-                   (leanfran.runtime/to-clj [:io [:ref "PUnit"]]
+                   (leanfran.runtime/to-clj [:io :unit]
                                             (lean--LeanCljEmbed-Leanfran-IoTest-Actions-greet (leanfran.runtime/from-clj :string
                                                                                                                          a0)
                                                                                               nil)))
