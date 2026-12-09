@@ -40,15 +40,15 @@ if mirror_git show-ref --verify --quiet "$tag_ref"; then
     exit 0
 fi
 
-mirror_git symbolic-ref HEAD refs/heads/main
-if mirror_git show-ref --verify --quiet refs/remotes/origin/main; then
-    mirror_git update-ref refs/heads/main refs/remotes/origin/main
+mirror_git symbolic-ref HEAD refs/heads/master
+if mirror_git show-ref --verify --quiet refs/remotes/origin/master; then
+    mirror_git update-ref refs/heads/master refs/remotes/origin/master
 fi
 mirror_git -c user.name='github-actions[bot]' \
     -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
     -c commit.gpgsign=false commit --allow-empty -m "leanfran $tag"
 mirror_git tag --no-sign "$tag"
-if ! mirror_git push --atomic origin refs/heads/main "$tag_ref"; then
+if ! mirror_git push --atomic origin refs/heads/master "$tag_ref"; then
     if mirror_git fetch --no-tags origin "+$tag_ref:$tag_ref"; then
         check_tag_tree
     else

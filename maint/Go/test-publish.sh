@@ -16,7 +16,7 @@ module=github.com/conao3/leanfran-go
 tag="v$(sed -n 's/^const Version = "\([0-9.]*\)"$/\1/p' "$source_dir/leanfran.go")"
 mirror="$temp/mirror.git"
 snapshot="$temp/snapshot"
-git init --bare --initial-branch=main "$mirror"
+git init --bare --initial-branch=master "$mirror"
 git config --global url."file://$mirror".insteadOf "https://$module"
 mirror_git() {
     git --git-dir="$mirror" "$@"
@@ -36,7 +36,7 @@ test "$status" = 1
 grep -F 'must match the Go release versions' "$temp/mismatch.log"
 test ! -e "$temp/wrong-version"
 push_snapshot "$snapshot"
-first_commit=$(mirror_git rev-parse refs/heads/main)
+first_commit=$(mirror_git rev-parse refs/heads/master)
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$tag")"
 
 (
@@ -57,7 +57,7 @@ test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$tag")"
 bash "$maint/mirror-snapshot.sh" "$tag" "$temp/retry"
 diff -r -- "$snapshot" "$temp/retry"
 push_snapshot "$temp/retry"
-test "$first_commit" = "$(mirror_git rev-parse refs/heads/main)"
+test "$first_commit" = "$(mirror_git rev-parse refs/heads/master)"
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$tag")"
 
 printf '\nPublish test conflict\n' >> "$temp/retry/README.md"
@@ -66,6 +66,6 @@ push_snapshot "$temp/retry" > "$temp/conflict.log" 2>&1 || status=$?
 cat "$temp/conflict.log"
 test "$status" = 1
 grep -Fqx "Mirror tag $tag differs from the snapshot" "$temp/conflict.log"
-test "$first_commit" = "$(mirror_git rev-parse refs/heads/main)"
+test "$first_commit" = "$(mirror_git rev-parse refs/heads/master)"
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$tag")"
 printf 'Go publish checks passed for %s\n' "$tag"

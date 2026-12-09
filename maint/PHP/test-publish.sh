@@ -11,7 +11,7 @@ mirror="$temp/mirror.git"
 snapshot="$temp/snapshot"
 first_tag=v0.1.0
 second_tag=v0.1.1
-git init --bare --initial-branch=main "$mirror"
+git init --bare --initial-branch=master "$mirror"
 mirror_git() {
     git --git-dir="$mirror" "$@"
 }
@@ -20,20 +20,20 @@ bash "$maint/mirror-snapshot.sh" "$first_tag" "$snapshot"
 test -x "$snapshot/bin/leanfran"
 cmp "$maint/../../langs/PHP/src/lean/LeanPhpLib/Php.lean" "$snapshot/src/lean/LeanPhpLib/Php.lean"
 bash "$maint/mirror-push.sh" "$first_tag" "$snapshot" "$mirror"
-first_commit=$(mirror_git rev-parse refs/heads/main)
+first_commit=$(mirror_git rev-parse refs/heads/master)
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$first_tag")"
-test "$(mirror_git log -1 --format='%an <%ae> %s' main)" = \
+test "$(mirror_git log -1 --format='%an <%ae> %s' master)" = \
     "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> leanfran $first_tag"
-printf '(a) Empty mirror: main and %s point to %s\n' "$first_tag" "$first_commit"
+printf '(a) Empty mirror: master and %s point to %s\n' "$first_tag" "$first_commit"
 
 bash "$maint/mirror-snapshot.sh" "$first_tag" "$temp/retry"
 diff -r -- "$snapshot" "$temp/retry"
 bash "$maint/mirror-push.sh" "$first_tag" "$temp/retry" "$mirror"
-test "$first_commit" = "$(mirror_git rev-parse refs/heads/main)"
+test "$first_commit" = "$(mirror_git rev-parse refs/heads/master)"
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$first_tag")"
-commit_count=$(mirror_git rev-list --count main)
+commit_count=$(mirror_git rev-list --count master)
 test "$commit_count" = 1
-printf '(b) Identical retry: main still has %s commit\n' "$commit_count"
+printf '(b) Identical retry: master still has %s commit\n' "$commit_count"
 
 printf '\nPublish test conflict\n' >> "$temp/retry/README.md"
 status=0
@@ -42,19 +42,19 @@ cat "$temp/conflict.log"
 test "$status" = 1
 grep -Fqx "Mirror tag $first_tag differs from the snapshot" "$temp/conflict.log"
 grep -Fqx '+Publish test conflict' "$temp/conflict.log"
-test "$first_commit" = "$(mirror_git rev-parse refs/heads/main)"
+test "$first_commit" = "$(mirror_git rev-parse refs/heads/master)"
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$first_tag")"
-printf '(c) Conflicting retry: exit %s, main and tag kept at %s\n' "$status" "$first_commit"
+printf '(c) Conflicting retry: exit %s, master and tag kept at %s\n' "$status" "$first_commit"
 
 bash "$maint/mirror-snapshot.sh" "$second_tag" "$temp/next"
 bash "$maint/mirror-push.sh" "$second_tag" "$temp/next" "$mirror"
-second_commit=$(mirror_git rev-parse refs/heads/main)
+second_commit=$(mirror_git rev-parse refs/heads/master)
 test "$second_commit" = "$(mirror_git rev-parse "refs/tags/$second_tag")"
-test "$first_commit" = "$(mirror_git rev-parse 'refs/heads/main^')"
+test "$first_commit" = "$(mirror_git rev-parse 'refs/heads/master^')"
 test "$first_commit" = "$(mirror_git rev-parse "refs/tags/$first_tag")"
-commit_count=$(mirror_git rev-list --count main)
+commit_count=$(mirror_git rev-list --count master)
 test "$commit_count" = 2
-printf '(d) Next tag %s: main advanced to %s (%s commits)\n' "$second_tag" "$second_commit" "$commit_count"
+printf '(d) Next tag %s: master advanced to %s (%s commits)\n' "$second_tag" "$second_commit" "$commit_count"
 
 git -c advice.detachedHead=false clone --branch "$second_tag" -- "$mirror" "$temp/package"
 diff -r -x .git -- "$temp/next" "$temp/package"
