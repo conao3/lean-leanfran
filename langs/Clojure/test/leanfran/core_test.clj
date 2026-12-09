@@ -151,7 +151,7 @@
 
 
 (t/deftest unknown-options-are-rejected
-  (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"unknown deflean option :use; the options are :imports, :uses and :opens"
+  (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"unknown deflean option :use; the options are :imports, :uses, :opens and :tag-key"
           (lean/options *ns* 'b '{:use [shared-types]} []))))
 
 

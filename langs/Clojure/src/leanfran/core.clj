@@ -34,7 +34,7 @@
 (def generator-version
   "The `leanfran --lang clojure --generator-version` that the library works
   with."
-  "2")
+  "3")
 
 
 (def lean-version
@@ -116,12 +116,33 @@
    (str "\n\nend " module "\n")])
 
 
+(defn valid-tag-key?
+  "Whether `s` is a valid simple Clojure keyword name for a sum-type tag key."
+  [s]
+  (boolean (and (string? s) (re-matches #"[A-Za-z_][A-Za-z0-9_?!-]*" s))))
+
+
+(defn normalize-tag-key
+  "Normalize `:tag-key` (simple keyword or string) to a string, or throw."
+  [v]
+  (let [s (cond
+            (simple-keyword? v) (name v)
+            (string? v) v
+            :else nil)]
+    (when-not (valid-tag-key? s)
+      (throw (ex-info (str "leanfran: :tag-key must be a simple keyword or string (ASCII letters, digits, '-', '_', '?', '!'), got " (pr-str v))
+                      {:tag-key v})))
+    s))
+
+
 (defn block-hash
   "The hash of a block: of its namespace and its Lean module with the options
   `opts`."
   [ns-name block opts src]
-  (let [[prelude postlude] (surroundings (module-name ns-name block) opts)]
-    (sha256 (pr-str [(str ns-name) (str prelude src postlude)]))))
+  (let [[prelude postlude] (surroundings (module-name ns-name block) opts)
+        tag-key (:tag-key opts)]
+    (sha256 (pr-str (cond-> [(str ns-name) (str prelude src postlude)]
+                      (and tag-key (not= "tag" tag-key)) (conj [:tag-key tag-key]))))))
 
 
 (defn generated-path
@@ -279,9 +300,10 @@
 
 
 (defn- render-body
-  [ns block body]
+  [ns block body tag-key]
   (types/register-commands! (module-name (ns-name ns) block)
-                            (remove #(or (string? %) (translate/clojure-command? %) (export-command? %)) body))
+                            (remove #(or (string? %) (translate/clojure-command? %) (export-command? %)) body)
+                            (when tag-key (keyword tag-key)))
   (mapv (fn [x]
           (merge {:text (cond
                           (string? x) (dedent x)
@@ -298,10 +320,11 @@
   (dedented), `(clojure f ...)` is a comment, since the models of the functions
   are in another module, and other forms are commands of `leanfran.dsl`, whose
   structures and enumerations are recorded in `leanfran.types/types`."
-  [ns block body]
-  (let [parts (render-body ns block body)]
-    {:source (str/join "\n\n" (map :text parts))
-     :parts parts}))
+  ([ns block body] (render ns block body nil))
+  ([ns block body tag-key]
+   (let [parts (render-body ns block body tag-key)]
+     {:source (str/join "\n\n" (map :text parts))
+      :parts parts})))
 
 
 (defn uses
@@ -320,15 +343,17 @@
   opens of their modules, and a body with `(clojure f ...)` imports `Clj` and
   the models of the functions."
   [ns block opts body]
-  (when-let [unknown (seq (remove #{:imports :uses :opens} (keys opts)))]
+  (when-let [unknown (seq (remove #{:imports :uses :opens :tag-key} (keys opts)))]
     (throw (ex-info (str "leanfran: unknown deflean option " (str/join ", " (map pr-str unknown))
-                         "; the options are :imports, :uses and :opens")
+                         "; the options are :imports, :uses, :opens and :tag-key")
                     {:options unknown})))
-  (let [used (map :module (uses ns opts))]
+  (let [used (map :module (uses ns opts))
+        tag-key (when (contains? opts :tag-key) (normalize-tag-key (:tag-key opts)))]
     (cond-> (-> opts
-                (dissoc :uses)
+                (dissoc :uses :tag-key)
                 (update :imports #(vec (distinct (concat % used))))
                 (update :opens #(vec (distinct (concat % used)))))
+      (and tag-key (not= "tag" tag-key)) (assoc :tag-key tag-key)
       (some translate/clojure-command? body)
       (-> (update :imports #(vec (distinct (concat ["Clj" (models-module (ns-name ns) block)] %))))
           (update :opens #(vec (distinct (concat [clj-opens (translate/lean-namespace "LeanCljModel" (ns-name ns))] %))))))))
@@ -366,8 +391,8 @@
   [block & args]
   (let [[opts body] (block-args args)
         used (uses *ns* opts)
-        {:keys [source]} (render *ns* block body)
         opts (options *ns* block opts body)
+        {:keys [source]} (render *ns* block body (:tag-key opts))
         text (current-code (ns-name *ns*) block opts source (some translate/clojure-command? body))]
     (swap! used-namespaces assoc (module-name (ns-name *ns*) block) used)
     (note-expansion! (str (ns-name *ns*) "/" block) text)

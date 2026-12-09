@@ -13,13 +13,14 @@ namespace LeanClj.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes, together with
     `leanfran.core/generator-version`, which the library checks and puts into its cache keys. -/
-def generatorVersion : String := "2"
+def generatorVersion : String := "3"
 
 structure Options where
   formsOnly : Bool
 
 structure Data where
   ns : String
+  tagKey : String := "tag"
 
 def header (mod : Name) : String :=
   s!";; {({lang := "clojure", generator := generatorVersion, module? := some mod.toString} : Leanfran.Header).text}\n"
@@ -49,13 +50,13 @@ def defaultRoots (env : Environment) (mod strip : Name) : Array Name := Id.run d
   return out
 
 /-- The definitions of `roots` that have a marshallable public signature, and the others. -/
-def exportable (roots : Array Name) : MetaM (Array Name × Array Leanfran.Module.Skipped) := do
+def exportable (roots : Array Name) (strip : Name) (tagKey : String := "tag") : MetaM (Array Name × Array Leanfran.Module.Skipped) := do
   let mut ok := #[]
   let mut skipped := #[]
   for r in roots do
     let some d := IR.findEnvDecl (← getEnv) r | continue
     try
-      discard <| (publicSig r d.params).run {}
+      discard <| (publicSig r d.params).run { strip, tagKey, compileDeciders := false }
       ok := ok.push r
     catch e =>
       skipped := skipped.push {name := r.toString, reason := ← e.toMessageData.toString}
@@ -64,9 +65,9 @@ def exportable (roots : Array Name) : MetaM (Array Name × Array Leanfran.Module
 def emit (o : Options) (job : Job Data) : CoreM Summary := do
   let strip := job.namespace?.getD job.module
   let generated : MetaM (Output × Array Leanfran.Module.Skipped) := do
-    let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip)
+    let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip) strip job.data.tagKey
       else pure (job.roots, #[])
-    return (← generate roots strip, skipped)
+    return (← generate roots strip job.data.tagKey, skipped)
   let result ← try Except.ok <$> generated.run' catch e => Except.error <$> e.toMessageData.toString
   match result with
   | .error e => return .failure job.module Leanfran.Cli.Exit.content e
@@ -86,20 +87,29 @@ def namespaceOption : Leanfran.Cli.Opt :=
   {name := "--clojure-namespace", metavar := "<ns>"
    description := "Clojure namespace of the generated code (required unless --batch)."}
 
+def parseTagKey (opt text : String) : Except String String :=
+  if validTagKey text then pure text
+  else throw s!"'{opt}' must be a Clojure keyword name (ASCII letters, digits, '-', '_', '?', '!'), got '{text}'"
+
 def moduleGenerate : Language Data := {
   lang := "clojure"
   summary := "Generate a Clojure namespace for functions of a Lean module."
   shape := {typeModules := false}
   pathOption? := some namespaceOption
+  jobOptions := #[
+    {name := "--tag-key", metavar := "<key>"
+     description := "Discriminant keyword of sum types (default: tag)."}]
   runOptions := #[
     {name := "--forms-only", arity := .flag, description := "Omit the `ns` form (used by deflean)."}]
   details := "The keys of a --batch job are module, output_file, path (the Clojure namespace), roots, namespace,\n" ++
-    "and type_group."
-  read := fun _ fields => return {ns := ← fields.string "path"}
+    "tag_key, and type_group."
+  keys := #["tag_key"]
+  read := fun _ fields => return {
+    ns := ← fields.string "path"
+    tagKey := ← parseTagKey "tag_key" ((← fields.string? "tag_key").getD "tag") }
   parse := fun parsed => match parsed.get? namespaceOption.name with
-    | some ns => pure {ns}
+    | some ns => return { ns, tagKey := ← parseTagKey "--tag-key" (parsed.getD "--tag-key" "tag") }
     | none => throw s!"{namespaceOption.name} is required"
-  loadExts := fun _ => false
   emit := fun parsed => return emit {formsOnly := parsed.flag "--forms-only"} }
 
 def namespacePath (ns : String) : System.FilePath :=

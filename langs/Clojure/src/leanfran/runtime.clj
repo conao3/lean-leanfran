@@ -1536,6 +1536,22 @@
   (if mask (bit-and (long v) (long mask)) (long v)))
 
 
+(defn- from-uint
+  [v hi label path]
+  (when-not (integer? v)
+    (throw (bad-input (str "expected a " label) path)))
+  (when-not (<= 0 v hi)
+    (throw (bad-input (str v " is outside " label " [0, " hi "]") path)))
+  (long v))
+
+
+(defn- check-invariants!
+  [invariants vals path]
+  (doseq [[decider idxs prop] invariants]
+    (when (zero? (long (clojure.core/apply decider (map vals idxs))))
+      (throw (bad-input (str "invariant violated: " prop) path)))))
+
+
 (defn- struct->map
   [{:keys [fields]} v]
   (into {}
@@ -1544,40 +1560,47 @@
 
 
 (defn- map->struct
-  [{:keys [tag size ssize fields]} m path]
+  [{:keys [tag size ssize fields invariants]} m path]
   (when-not (map? m)
     (throw (bad-input "expected a map" path)))
-  (let [c (ctor tag size ssize)]
+  (let [c (ctor tag size ssize)
+        vals (when (seq invariants) (transient []))]
     (doseq [[k [where i] d] fields]
       (let [x (from-clj* d (field-value m k d path) (conj path k))]
+        (when vals (conj! vals x))
         (if (= where :obj) (set-obj! c i x) (sset! c i x))))
+    (when vals (check-invariants! invariants (persistent! vals) path))
     c))
 
 
 (defn- sum->map
-  [{:keys [ctors]} v]
+  [{:keys [ctors tag-key] :or {tag-key :tag}} v]
   (let [t (if (instance? Ctor v) (tag v) v)
         {:keys [name fields]} (first (filter #(= t (:tag %)) ctors))]
-    (into {:tag name}
+    (into {tag-key name}
           (for [[k [where i] d] fields]
             [k (to-clj d (if (= where :obj) (proj v i) (sproj v i)))]))))
 
 
 (defn- map->sum
-  [{:keys [ctors]} m path]
+  [{:keys [ctors tag-key] :or {tag-key :tag}} m path]
   (when-not (map? m)
     (throw (bad-input "expected a map" path)))
-  (let [{:keys [tag size ssize fields]}
-        (or (first (filter #(= (:tag m) (:name %)) ctors))
-            (throw (bad-input (str "no constructor " (pr-str (:tag m))
+  (let [tag-val (get m tag-key)
+        {:keys [tag size ssize fields invariants]}
+        (or (first (filter #(= tag-val (:name %)) ctors))
+            (throw (bad-input (str "no constructor " (pr-str tag-val)
                                    "; expected one of " (mapv :name ctors))
-                              (conj path :tag))))]
+                              (conj path tag-key))))]
     (if (and (zero? size) (zero? ssize))
       tag
-      (let [c (ctor tag size ssize)]
+      (let [c (ctor tag size ssize)
+            vals (when (seq invariants) (transient []))]
         (doseq [[k [where i] d] fields]
           (let [x (from-clj* d (field-value m k d path) (conj path k))]
+            (when vals (conj! vals x))
             (if (= where :obj) (set-obj! c i x) (sset! c i x))))
+        (when vals (check-invariants! invariants (persistent! vals) path))
         c))))
 
 
@@ -1590,6 +1613,7 @@
       :bool (not (zero? (long v)))
       :string v
       :char (let [cp (long v)] (if (< cp 0x10000) (char cp) (String. (Character/toChars cp))))
+      (:u8 :u16 :u32) v
       :u64 (u64->nat v)
       :i8 (s8 v)
       :i16 (s16 v)
@@ -1604,6 +1628,8 @@
       :option (when (instance? Ctor v) (to-clj (second d) (proj v 0)))
       :prod [(to-clj (nth d 1) (proj v 0)) (to-clj (nth d 2) (proj v 1))]
       :field1 {(nth d 1) (to-clj (nth d 2) v)}
+      :fin v
+      :subtype (to-clj (nth d 1) v)
       :io (if (zero? (tag v))
             (to-clj (second d) (proj v 0))
             (let [e (proj v 0)
@@ -1639,9 +1665,15 @@
               (string? v) (long (.codePointAt ^String v 0))
               (integer? v) (long v)
               :else (throw (bad-input "expected a character" path)))
+      :u8 (from-uint v 255 "UInt8" path)
+      :u16 (from-uint v 65535 "UInt16" path)
+      :u32 (from-uint v 4294967295 "UInt32" path)
       :u64 (do
              (when-not (integer? v) (throw (bad-input "expected a UInt64" path)))
-             (low64 (bigint v)))
+             (let [n (bigint v)]
+               (when-not (<= 0N n 18446744073709551615N)
+                 (throw (bad-input (str v " is outside UInt64 [0, 18446744073709551615]") path)))
+               (low64 n)))
       :i8 (from-sint v -128 127 0xFF "Int8" path)
       :i16 (from-sint v -32768 32767 0xFFFF "Int16" path)
       :i32 (from-sint v -2147483648 2147483647 0xFFFFFFFF "Int32" path)
@@ -1662,6 +1694,17 @@
       :option (if (nil? v) 0 (ctor 1 1 0 (from-clj* (second d) v path)))
       :prod (ctor 0 2 0 (from-clj* (nth d 1) (nth v 0) (conj path 0)) (from-clj* (nth d 2) (nth v 1) (conj path 1)))
       :field1 (from-clj* (nth d 2) (field-value v (nth d 1) (nth d 2) path) (conj path (nth d 1)))
+      :fin (let [bound (second d)]
+             (when-not (integer? v)
+               (throw (bad-input (str "expected Fin " bound) path)))
+             (let [x (norm (bigint v))]
+               (when-not (and (<= 0 x) (< x bound))
+                 (throw (bad-input (str x " is outside Fin " bound) path)))
+               x))
+      :subtype (let [lv (from-clj* (nth d 1) v path)]
+                 (when (zero? (long ((nth d 2) lv)))
+                   (throw (bad-input (str "invariant violated: " (nth d 3)) path)))
+                 lv)
       :map (let [kd (nth d 1) vd (nth d 2)]
              (reduce (fn [acc [k x]]
                        (ctor 1 2 0 (ctor 0 2 0 (from-clj* kd k (conj path k)) (from-clj* vd x (conj path k))) acc))
@@ -1741,6 +1784,9 @@
         :option (or (not (instance? Ctor v)) (clj-chars? (second d) (proj v 0)))
         :prod (and (clj-chars? (nth d 1) (proj v 0)) (clj-chars? (nth d 2) (proj v 1)))
         :field1 (clj-chars? (nth d 2) v)
+        :fin true
+        :subtype (clj-chars? (nth d 1) v)
+        :io (clj-chars? (second d) v)
         :map (every? #(clj-chars? [:prod (nth d 1) (nth d 2)] %) (lean-list->seq v))
         :ref (let [t (get @types (second d))]
                (case (:kind t)

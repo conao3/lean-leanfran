@@ -340,9 +340,10 @@
 
 (defn- scanned
   "The block as `scan` returns it, without its functions."
-  [by-module {:keys [ns block name module options body file line column text starts positions] :as b}]
-  (let [rendered (try
-                   (core/render (create-ns ns) block body)
+  [default-tag-key by-module {:keys [ns block name module options body file line column text starts positions] :as b}]
+  (let [tag-key (or (:tag-key options) default-tag-key)
+        rendered (try
+                   (core/render (create-ns ns) block body tag-key)
                    (catch RuntimeException e (fail file line column (ex-message e))))
         source (:source rendered)
         parts (:parts rendered)
@@ -361,7 +362,7 @@
      "origin" {"file" file "line" line "column" column}
      "uses" (vec (distinct (keep #(:name (by-module %)) (:imports options))))
      "hash" (core/block-hash ns block options source)
-     "job" {"path" (str ns)}
+     "job" (cond-> {"path" (str ns)} (and tag-key (not= "tag" tag-key)) (assoc "tag_key" tag-key))
      "output" {"file" (output-file b)}}))
 
 
@@ -844,15 +845,20 @@
   "What `leanfran --lang clojure` reads of the project at `root` with the table
   `config` of `[embed.clojure]`."
   [root config]
-  (let [{:keys [root blocks definitions] :as project} (project root config)
-        own (into {} (map (fn [[m b]] [m (scanned blocks b)])) blocks)
+  (let [default-tag-key (when-let [tk (get config "tag-key")]
+                          (when-not (core/valid-tag-key? tk)
+                            (throw (ex-info (str "leanfran.toml [embed.clojure] tag-key: must be a Clojure keyword name (ASCII letters, digits, '-', '_', '?', '!'), got " (pr-str tk))
+                                            {::project true})))
+                          tk)
+        {:keys [root blocks definitions] :as project} (project root config)
+        own (into {} (map (fn [[m b]] [m (scanned default-tag-key blocks b)])) blocks)
         {:keys [edges] :as graph} (graph root project (update-vals own #(get % "hash")))
         functions (scanned-functions definitions graph)
         needed (fn [m] (vec (sort (map str (filter (:functions graph) (closure edges [m]))))))]
     {"format" 1
      "scope" ["."]
      "require" []
-     "inputs" ""
+     "inputs" (if (and default-tag-key (not= "tag" default-tag-key)) (str "tag-key=" default-tag-key) "")
      "blocks" (into (mapv #(assoc (own %) "functions" (needed %)) (keys blocks))
                     (map check-block)
                     (check-namespaces project functions))

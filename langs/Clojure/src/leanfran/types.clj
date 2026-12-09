@@ -50,7 +50,7 @@
 
 
 (defn- register-command!
-  [module prefix cmd]
+  [module prefix tag-key cmd]
   (when (seq? cmd)
     (let [[head & args] cmd]
       (case head
@@ -69,23 +69,25 @@
 
                       (and (seq ctors) (not (vector? (first more))))
                       (swap! types assoc (str module "." prefix (dsl/ident nm))
-                             {:kind :sum :module module
-                              :ctors (mapv (fn [c]
-                                             (if (symbol? c)
-                                               {:name c :fields []}
-                                               {:name (first c) :fields (mapv vec (partition 2 (second c)))}))
-                                           ctors)})))
+                             (cond-> {:kind :sum :module module
+                                      :ctors (mapv (fn [c]
+                                                     (if (symbol? c)
+                                                       {:name c :fields []}
+                                                       {:name (first c) :fields (mapv vec (partition 2 (second c)))}))
+                                                   ctors)}
+                               tag-key (assoc :tag-key tag-key)))))
         namespace (doseq [c (rest args)]
-                    (register-command! module (str prefix (dsl/ident (first args)) ".") c))
-        mutual (doseq [c args] (register-command! module prefix c))
+                    (register-command! module (str prefix (dsl/ident (first args)) ".") tag-key c))
+        mutual (doseq [c args] (register-command! module prefix tag-key c))
         nil))))
 
 
 (defn register-commands!
   "Record the monomorphic structures and enumerations among the
   `leanfran.dsl` commands of the Lean module `module`."
-  [module cmds]
-  (doseq [c cmds] (register-command! module "" c)))
+  ([module cmds] (register-commands! module cmds nil))
+  ([module cmds tag-key]
+   (doseq [c cmds] (register-command! module "" tag-key c))))
 
 
 (defn- desc-type
@@ -94,17 +96,21 @@
   [d]
   (if (keyword? d)
     ({:nat 'Nat :int 'Int :bool 'Bool :string 'String :char 'Char :float 'Float
-      :u64 'UInt64 :i8 'Int8 :i16 'Int16 :i32 'Int32 :i64 'Int64 :unit 'Unit} d)
-    (let [[k a b] d
-          ta (when (some? a) (if (string? a) (symbol a) (desc-type a)))]
+      :u8 'UInt8 :u16 'UInt16 :u32 'UInt32 :u64 'UInt64
+      :i8 'Int8 :i16 'Int16 :i32 'Int32 :i64 'Int64 :unit 'Unit :raw '_} d)
+    (let [[k a b] d]
       (case k
-        :list (when ta (list 'List ta))
-        :array (when ta (list 'Array ta))
-        :option (when ta (list 'Option ta))
-        :prod (when-let [tb (desc-type b)] (when ta (list 'Prod ta tb)))
-        :map (when-let [tb (desc-type b)] (when ta (list 'Map ta tb)))
-        :set (when ta (list 'Set ta))
-        :ref ta
+        :list (when-let [ta (desc-type a)] (list 'List ta))
+        :array (when-let [ta (desc-type a)] (list 'Array ta))
+        :option (when-let [ta (desc-type a)] (list 'Option ta))
+        :prod (when-let [ta (desc-type a)] (when-let [tb (desc-type b)] (list 'Prod ta tb)))
+        :map (when-let [ta (desc-type a)] (when-let [tb (desc-type b)] (list 'Map ta tb)))
+        :set (when-let [ta (desc-type a)] (list 'Set ta))
+        :ref (when (string? a) (symbol a))
+        :field1 (when-let [tb (desc-type b)] (list 'Field1 a tb))
+        :fin (when (integer? a) (list 'Fin a))
+        :subtype (list 'RuntimeSubtype a b (nth d 3 ""))
+        :io (desc-type a)
         nil))))
 
 
@@ -114,16 +120,17 @@
   namespaces."
   []
   (into {}
-        (for [[k {:keys [kind module fields ctors]}] (runtime/registered-types)]
+        (for [[k {:keys [kind module fields ctors tag-key]}] (runtime/registered-types)]
           [k (case kind
                :struct {:kind :struct :module module
                         :fields (mapv (fn [[f _ d]] [(symbol (name f)) (desc-type d)]) fields)}
                :enum {:kind :enum :module module :ctors (mapv #(symbol (name %)) ctors)}
-               :sum {:kind :sum :module module
-                     :ctors (mapv (fn [{:keys [name fields]}]
-                                    {:name (symbol (clojure.core/name name))
-                                     :fields (mapv (fn [[f _ d]] [(symbol (clojure.core/name f)) (desc-type d)]) fields)})
-                                  ctors)})])))
+               :sum (cond-> {:kind :sum :module module
+                             :ctors (mapv (fn [{:keys [name fields]}]
+                                            {:name (symbol (clojure.core/name name))
+                                             :fields (mapv (fn [[f _ d]] [(symbol (clojure.core/name f)) (desc-type d)]) fields)})
+                                          ctors)}
+                      tag-key (assoc :tag-key tag-key)))])))
 
 
 (def ^:dynamic *preferred-module-prefix*
@@ -136,7 +143,11 @@
   "The `[full-name entry]` of the registered type named `t`, or nil."
   [t]
   (let [s (dsl/ident t)
-        all (merge (runtime-types) @types)]
+        all (merge-with (fn [rt dsl]
+                          (if-let [tk (:tag-key rt)]
+                            (assoc dsl :tag-key tk)
+                            dsl))
+                        (runtime-types) @types)]
     (if-let [direct (get all s)]
       [s direct]
       (let [hits (distinct (keep (fn [[k v]] (when (str/ends-with? k (str "." s)) (assoc v :name k))) all))
@@ -269,6 +280,8 @@
       (case (head-of head)
         (List Array Option Set) (referenced-names a)
         (Prod Map) (into (referenced-names a) (referenced-names b))
+        Field1 (referenced-names b)
+        RuntimeSubtype (referenced-names (desc-type a))
         #{}))
 
     :else #{}))
@@ -343,6 +356,8 @@
     (let [[head a b] t]
       (case (head-of head)
         Prod (or (direct-reaches-any? a targets seen) (direct-reaches-any? b targets seen))
+        Field1 (direct-reaches-any? b targets seen)
+        RuntimeSubtype (direct-reaches-any? (desc-type a) targets seen)
         false))
 
     :else false))
@@ -376,6 +391,13 @@
   (field-key ctor))
 
 
+(defn- subtype-passes?
+  [base-desc decider v]
+  (try
+    (not (zero? (long (decider (runtime/from-clj base-desc v)))))
+    (catch IllegalArgumentException _ false)))
+
+
 (defn- gen*
   [t cyclic depth]
   (let [rec-arg? (fn [x] (reaches-any? x cyclic))
@@ -392,7 +414,7 @@
         Unit (gen/return nil)
         (UInt8 UInt16 UInt32 UInt64 USize) (gen-uint (uint-max t))
         (Int8 Int16 Int32 Int64 ISize) (gen-sint (sint-bounds t))
-        (let [[nm {:keys [kind fields ctors]}] (lookup-with-name t)
+        (let [[nm {:keys [kind fields ctors tag-key] :or {tag-key :tag}}] (lookup-with-name t)
               in-cycle? (contains? cyclic nm)
               next-depth (if in-cycle? (dec (long depth)) depth)
               gen-fields (fn [fs]
@@ -405,7 +427,7 @@
                               (seq (remove (fn [c] (some #(direct-reaches-any? (second %) cyclic #{}) (:fields c))) ctors)))
                        choices (or base ctors)]
                    (gen/one-of (for [{:keys [name fields]} choices]
-                                 (gen/fmap #(assoc % :tag (tagged name)) (gen-fields fields))))))))
+                                 (gen/fmap #(assoc % tag-key (tagged name)) (gen-fields fields))))))))
 
       (seq? t)
       (let [[head a b] t
@@ -434,6 +456,8 @@
                 (let [g (gen/set (gen* a cyclic depth))]
                   (if (rec-arg? a) (bounded g) g)))
           Fin (if-let [n (fin-bound t)] (gen/one-of [(gen/choose 0 (dec n)) (gen/elements [0 (dec n)])]) (unsupported t))
+          Field1 (gen/fmap (fn [v] {a v}) (gen* b cyclic depth))
+          RuntimeSubtype (gen/such-that #(subtype-passes? a b %) (gen* (desc-type a) cyclic depth) 100)
           (unsupported t)))
 
       :else (unsupported t))))
@@ -518,16 +542,17 @@
               (let [whole (bigint x)]
                 (map double (distinct (concat [0N] (when-not (== x whole) [whole]) (smaller-int whole))))))
       Unit nil
-      (let [{:keys [kind fields ctors]} (lookup t)]
+      (let [{:keys [kind fields ctors tag-key] :or {tag-key :tag}} (lookup t)]
         (case kind
           :struct (smaller-fields fields x)
           :enum (take-while #(not= x %) (map field-key ctors))
-          :sum (let [tags (map (comp tagged :name) ctors)]
+          :sum (let [tags (map (comp tagged :name) ctors)
+                     cur (get x tag-key)]
                  (concat (for [[tag ctor] (map vector tags ctors)
-                               :while (not= tag (:tag x))
+                               :while (not= tag cur)
                                :when (empty? (:fields ctor))]
-                           {:tag tag})
-                         (smaller-fields (:fields (first (filter #(= (:tag x) (tagged (:name %))) ctors))) x))))))
+                           {tag-key tag})
+                         (smaller-fields (:fields (first (filter #(= cur (tagged (:name %))) ctors))) x))))))
 
     (seq? t)
     (let [[head a b] t]
@@ -540,6 +565,8 @@
                                       (for [[k v] x v (smaller b v)] (assoc x k v))))
         Set (map set (shorter (vec x)))
         Fin (smaller-int x)
+        Field1 (map (fn [v] {a v}) (smaller b (get x a)))
+        RuntimeSubtype (filter #(subtype-passes? a b %) (smaller (desc-type a) x))
         nil))
 
     :else nil))
@@ -561,7 +588,7 @@
       Unit (nil? x)
       (UInt8 UInt16 UInt32 UInt64 USize) (and (integer? x) (<= 0 x (uint-max t)))
       (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] (and (integer? x) (<= lo x hi)))
-      (let [{:keys [kind fields ctors]} (lookup t)
+      (let [{:keys [kind fields ctors tag-key] :or {tag-key :tag}} (lookup t)
             valid-fields (fn [fields m] (every? (fn [[f ft]] (valid? ft (get m (field-key f)))) fields))]
         (case kind
           :struct (and (map? x)
@@ -572,8 +599,8 @@
           :sum (and (map? x)
                     (not (record? x))
                     (some (fn [{:keys [name fields]}]
-                            (and (= (tagged name) (:tag x))
-                                 (= (set (cons :tag (map (comp field-key first) fields))) (set (keys x)))
+                            (and (= (tagged name) (get x tag-key))
+                                 (= (set (cons tag-key (map (comp field-key first) fields))) (set (keys x)))
                                  (valid-fields fields x)))
                           ctors)
                     true))))
@@ -589,6 +616,8 @@
         Map (and (map? x) (every? (fn [[k v]] (and (valid? a k) (valid? b v))) x))
         Set (and (set? x) (every? #(valid? a %) x))
         Fin (if-let [n (fin-bound t)] (and (integer? x) (<= 0 x (dec n))) (unsupported t))
+        Field1 (and (map? x) (not (record? x)) (= #{a} (set (keys x))) (valid? b (get x a)))
+        RuntimeSubtype (and (valid? (desc-type a) x) (subtype-passes? a b x))
         (unsupported t)))
 
     :else (unsupported t)))
@@ -608,15 +637,27 @@
     :else (= a b)))
 
 
+(defn- option-type?
+  [t]
+  (and (seq? t) (= 'Option (head-of (first t)))))
+
+
+(defn- malli-field-entry
+  [schema-of k ft]
+  (if (option-type? ft)
+    [k {:optional true} (schema-of ft)]
+    [k (schema-of ft)]))
+
+
 (defn- malli-entry-schema
-  [schema-of {:keys [kind fields ctors]}]
-  (let [entries (fn [fs] (map (fn [[f ft]] [(field-key f) (schema-of ft)]) fs))]
+  [schema-of {:keys [kind fields ctors tag-key] :or {tag-key :tag}}]
+  (let [entries (fn [fs] (map (fn [[f ft]] (malli-field-entry schema-of (field-key f) ft)) fs))]
     (case kind
       :struct (into [:map {:closed true}] (entries fields))
       :enum (into [:enum] (map field-key ctors))
-      :sum (into [:multi {:dispatch :tag}]
+      :sum (into [:multi {:dispatch tag-key}]
                  (for [{:keys [name fields]} ctors]
-                   [(tagged name) (into [:map {:closed true} [:tag [:= (tagged name)]]] (entries fields))])))))
+                   [(tagged name) (into [:map {:closed true} [tag-key [:= (tagged name)]]] (entries fields))])))))
 
 
 (defn- malli-schema*
@@ -653,6 +694,10 @@
         Map [:map-of (malli-schema* a cyclic) (malli-schema* b cyclic)]
         Set [:set (malli-schema* a cyclic)]
         Fin (if-let [n (fin-bound t)] [:and 'integer? [:>= 0] [:< n]] (unsupported t))
+        Field1 [:map {:closed true} (malli-field-entry #(malli-schema* % cyclic) a b)]
+        RuntimeSubtype [:and (malli-schema* (desc-type a) cyclic)
+                        [:fn {:error/message (str "invariant violated: " (nth t 3 ""))}
+                         #(subtype-passes? a b %)]]
         (unsupported t)))
 
     :else (unsupported t)))
@@ -703,17 +748,23 @@
 
 
 (defn fn-schema
-  "malli function schema of a `leanfran.typed/defn` var, for
+  "malli function schema of a `leanfran.typed/defn` or generated Lean var, for
   `malli.core/=>`: `[:=> [:cat T ...] R]`, or `[:function ...]` of one per
   arity. Type variables become `:any`."
   [v]
-  (let [schemas (for [{:keys [binders ret]} (:arities (:lean/sig (meta v)))
-                      :let [{:keys [params rest type-vars]} (binder-parts binders)
-                            s (partial with-vars malli-schema type-vars :any)]]
-                  [:=> (cond-> (into [:cat] (map (comp s second) params))
-                         rest (conj [:* (s (second (second rest)))]))
-                   (s ret)])]
-    (if (= 1 (count schemas)) (first schemas) (into [:function] schemas))))
+  (let [m (meta v)]
+    (if-let [arities (:arities (:lean/sig m))]
+      (let [schemas (for [{:keys [binders ret]} arities
+                          :let [{:keys [params rest type-vars]} (binder-parts binders)
+                                s (partial with-vars malli-schema type-vars :any)]]
+                      [:=> (cond-> (into [:cat] (map (comp s second) params))
+                             rest (conj [:* (s (second (second rest)))]))
+                       (s ret)])]
+        (if (= 1 (count schemas)) (first schemas) (into [:function] schemas)))
+      (if (contains? m :lean/params)
+        [:=> (into [:cat] (map (comp malli-schema desc-type) (:lean/params m)))
+         (malli-schema (desc-type (:lean/result m)))]
+        [:function]))))
 
 
 (defn kondo-type
@@ -747,6 +798,8 @@
         Map :map
         Set :set
         Fin :nat-int
+        Field1 :map
+        RuntimeSubtype (kondo-type (desc-type a))
         Option (if (and (seq? a) (= 'Option (first a)))
                  (unsupported t)
                  (keyword "nilable" (name (kondo-type a))))
@@ -756,8 +809,8 @@
 
 
 (defn kondo-config
-  "clj-kondo `:type-mismatch` config of the `leanfran.typed/defn` functions
-  in the namespaces `nss`."
+  "clj-kondo `:type-mismatch` config of the `leanfran.typed/defn` and generated
+  Lean functions in the namespaces `nss`."
   [nss]
   {:linters
    {:type-mismatch
@@ -767,19 +820,25 @@
              [(ns-name ns)
               (into (sorted-map)
                     (for [[sym v] (ns-interns ns)
-                          :let [arities (:arities (:lean/sig (meta v)))]
-                          :when arities]
+                          :let [m (meta v)
+                                arities (:arities (:lean/sig m))
+                                gen-params (:lean/params m)]
+                          :when (or arities (some? gen-params))]
                       [sym {:arities
-                            (into {}
-                                  (for [{:keys [binders ret]} arities
-                                        :let [{:keys [params rest type-vars]} (binder-parts binders)
-                                              k (partial with-vars kondo-type type-vars :any)
-                                              args (mapv (comp k second) params)]]
-                                    (if rest
-                                      [:varargs {:args (conj args {:op :rest :spec (k (second (second rest)))})
-                                                 :min-arity (count params)
-                                                 :ret (k ret)}]
-                                      [(count params) {:args args :ret (k ret)}])))}]))]))}}})
+                            (if arities
+                              (into {}
+                                    (for [{:keys [binders ret]} arities
+                                          :let [{:keys [params rest type-vars]} (binder-parts binders)
+                                                k (partial with-vars kondo-type type-vars :any)
+                                                args (mapv (comp k second) params)]]
+                                      (if rest
+                                        [:varargs {:args (conj args {:op :rest :spec (k (second (second rest)))})
+                                                   :min-arity (count params)
+                                                   :ret (k ret)}]
+                                        [(count params) {:args args :ret (k ret)}])))
+                              {(count gen-params)
+                               {:args (mapv (comp kondo-type desc-type) gen-params)
+                                :ret (kondo-type (desc-type (:lean/result m)))}})}]))]))}}})
 
 
 (defn write-kondo-config!

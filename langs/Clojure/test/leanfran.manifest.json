@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "clojure": {
-      "compiler": "2/4.35.0",
+      "compiler": "3/4.35.0",
       "require": [],
       "inputs": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
       "blocks": [
@@ -80,9 +80,15 @@
           "files": ["leanfran/property_test/_lean/specs.clj"]
         },
         {
+          "name": "leanfran.recursive-test/custom-tag",
+          "source": "leanfran/recursive_test.clj",
+          "hash": "a43f216128091e15a62c63b22928447ab3e64e519da92d7da71159b430a24149",
+          "files": ["leanfran/recursive_test/_lean/custom_tag.clj"]
+        },
+        {
           "name": "leanfran.recursive-test/gql",
           "source": "leanfran/recursive_test.clj",
-          "hash": "8d063214ade02353f0cb87b745014975b0415dd66b05e2db3c9106c9bb7c1402",
+          "hash": "aaee27ed2b80bf9c3373c8f3798db2611e0a6ba3970e739608e80b2bc920f8a0",
           "files": ["leanfran/recursive_test/_lean/gql.clj"]
         },
         {

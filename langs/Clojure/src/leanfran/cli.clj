@@ -100,12 +100,16 @@
                   (catch Exception e (input-error (str "is not JSON: " (ex-message e)))))
         root (when (map? request) (get request "root"))
         config (when (map? request) (get request "config"))
-        paths (when (map? config) (get config "paths"))]
+        paths (when (map? config) (get config "paths"))
+        tag-key (when (map? config) (get config "tag-key"))]
     (when-not (and (string? root) (seq root)) (input-error "must be an object with the string \"root\""))
     (when-not (map? config) (input-error "must be an object with the object \"config\""))
     (when-not (or (not (contains? config "paths"))
                   (and (vector? paths) (seq paths) (every? string? paths)))
       (input-error "must have an array of strings as \"paths\" of \"config\""))
+    (when-not (or (not (contains? config "tag-key"))
+                  (string? tag-key))
+      (input-error "must have a string as \"tag-key\" of \"config\""))
     (when-not (or (= "scan" command) (map? (get request "scan")))
       (input-error "must have the object \"scan\""))
     request))

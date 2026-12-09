@@ -20,6 +20,7 @@ def details : String := "[[generate]]
   path = \"<Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
   modules = [\"<Module>\", \"<Module>.*\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
+  tag-key = \"<key>\"   (clojure or typescript)
 
 An invalid leanfran.toml exits with 254."
 
@@ -39,6 +40,7 @@ structure Entry where
   path : String
   modules : Array ModuleSpec
   bind : Array (Name × String)
+  tagKey? : Option String := none
 
 structure Module where
   name : Name
@@ -68,7 +70,7 @@ private def moduleSpec : Toml.Value → Read ModuleSpec
   | value => failAt value.ref "'modules' must contain module names or tables"
 
 private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table) : Read Entry := do
-  known t ["lang", "lake-dir", "output-dir", "path", "modules", "bind"]
+  known t ["lang", "lake-dir", "output-dir", "path", "modules", "bind", "tag-key"]
   let lang ← string ref t `lang
   unless languages.contains lang do
     failAt (((t.find? `lang).map (·.ref)).getD ref)
@@ -89,7 +91,10 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
       failAt bound "'bind' is not supported for clojure; generated namespaces pass values as maps"
     if lang == "c" then
       failAt bound "'bind' is not supported for c; each generated module defines its own C types"
-  return { index, ref, lang, lakeDir := root / lakeDir, outDir := root / outDir, path, modules, bind }
+  let tagKey? ← string? t `«tag-key»
+  if tagKey?.isSome && lang != "clojure" && lang != "typescript" then
+    failAt (((t.find? `«tag-key»).map (·.ref)).getD ref) s!"'tag-key' is not supported for {lang}"
+  return { index, ref, lang, lakeDir := root / lakeDir, outDir := root / outDir, path, modules, bind, tagKey? }
 
 def readConfig (root : FilePath) : IO (Except (UInt32 × String) (Config.Source × Array Entry)) := do
   let path := root / Config.fileName
@@ -154,6 +159,7 @@ def job (e : Entry) (m : Module) : Json :=
     | "php" => [("facade", toJson m.output)]
     | "go" => [("package", toJson m.output)]
     | "c" => [("prefix", toJson m.output)]
+    | "clojure" | "typescript" => match e.tagKey? with | some k => [("tag_key", toJson k)] | none => []
     | _ => []
 
 private def lakeOutput (lake : String) (args : Array String) (cwd : FilePath) : ExceptT (UInt32 × String) IO String := do

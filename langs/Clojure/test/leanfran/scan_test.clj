@@ -233,7 +233,7 @@
         mistake (fn [& text] (error {"src/a.clj" (str head (str/join text))}))]
     (t/is (= "src/a.clj:3:1: error: EOF while reading, starting at line 2" (mistake "(lean/deflean b\n")))
     (t/is (= "src/a.clj:2:10: error: EvalReader not allowed when *read-eval* is false." (mistake "(def x #=(+ 1 2))")))
-    (t/is (= "src/a.clj:2:3: error: leanfran: unknown deflean option :use; the options are :imports, :uses and :opens"
+    (t/is (= "src/a.clj:2:3: error: leanfran: unknown deflean option :use; the options are :imports, :uses, :opens and :tag-key"
              (mistake "  (lean/deflean b {:use [c]})")))
     (t/is (= "src/a.clj:2:1: error: lean block a/b uses the unknown block LeanCljEmbed.A.C" (mistake "(lean/deflean b {:uses [c]})")))
     (t/is (= "src/a.clj:3:1: error: lean block a/b is defined twice" (mistake "(lean/deflean b)\n(lean/deflean b)")))

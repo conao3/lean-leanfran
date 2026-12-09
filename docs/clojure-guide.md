@@ -60,7 +60,7 @@ where to start.
 ## Lean blocks
 
 ```clojure
-(deflean <block> [{:imports ["Std.Data.HashMap"], :uses [other-block], :opens ["Std"]}] <command> ...)
+(deflean <block> [{:imports ["Std.Data.HashMap"], :uses [other-block], :opens ["Std"], :tag-key :kind}] <command> ...)
 ```
 
 Each command is an S-expression of `leanfran.dsl` or a string of Lean source.
@@ -106,15 +106,16 @@ The block becomes the Lean module `LeanCljEmbed.<Namespace>.<Block>` (for `demo.
 
 - `:imports` are Lean modules to import, and `:opens` Lean namespaces to open.
 - `{:uses [other-block demo.types/types]}` imports and opens other blocks, of the same namespace or of another
-  one, so that a block uses their structures and functions. Another key of the map is an error.
+  one, so that a block uses their structures and functions.
+- `{:tag-key :kind}` sets the discriminant keyword used for sum types in the block (default `:tag`). Another key of the map is an error.
 
 - `(export f {:at {α Int} :as name})` adds a monomorphic definition that calls
   the polymorphic definition `f` of the block. Clojure calls it as `name`
   (by default `f-int`). A definition that cannot be a Clojure function (one
   with instance arguments, say) is reported on standard error by `sync`, as
   `leanfran: skipped <name>: <reason>`.
-- Each Clojure function that a block defines carries `:lean/name` and
-  `:lean/module` metadata.
+- Each Clojure function that a block defines carries `:lean/name`,
+  `:lean/params`, `:lean/result`, and `:lean/module` metadata.
 
 - An error from Lean is reported as
   `<file>:<line>:<column>: error: (lean block <ns>/<block>, Lean <line>:<column>) <message>`.
@@ -139,7 +140,8 @@ according to the Lean signature:
 
 | Lean                                              | Clojure                                                           |
 | ------------------------------------------------- | ----------------------------------------------------------------- |
-| `Nat`, `Int`, `UInt8`..`UInt64`, `Int8`..`Int64`, `ISize`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`; signed fixed-width ints checked in range) |
+| `Nat`, `Int`, `UInt8`..`UInt64`, `Int8`..`Int64`, `ISize`, `Fin n`, `Float` | numbers (`BigInt` beyond `Long`; fixed-width ints and literal `Fin n` checked in range) |
+| `{x : α // P x}` (`Subtype`)                      | value of `α` (decidable `P` compiled and checked at the boundary) |
 | `Unit`                                            | `nil`                                                             |
 | `Bool`                                            | `true` / `false`                                                  |
 | `Char`                                            | `Character`, or a string for a character above U+FFFF             |
@@ -147,9 +149,9 @@ according to the Lean signature:
 | `List α` / `Array α`                              | list / vector                                                     |
 | `Option α`                                        | the value or `nil` (optional fields may be omitted on input maps) |
 | `α × β`                                           | two-element vector                                                |
-| structures (including recursive)                  | maps with keyword keys (a one-field structure too)                |
+| structures (including recursive)                  | maps with keyword keys (a one-field structure too; decidable proof fields checked) |
 | enumerations                                      | keywords (`Suit.hearts` → `:hearts`)                              |
-| other inductives (`Except` and recursive types)   | maps with a `:tag` (`{:tag :circle :r 1}`, `{:tag :ok :value 3}`) |
+| other inductives (`Except` and recursive types)   | maps with a tag key (default `:tag`, configurable via `--tag-key` / `:tag-key`; decidable proof fields checked) |
 | `Clj.Map κ ν` / `Clj.Set α`                       | map / set                                                         |
 | `IO α`                                            | the value of running the action, or an exception                  |
 
@@ -178,15 +180,15 @@ redirects them.
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `gen`                                               | a test.check generator of the Clojure values of the type                                                   |
 | `valid?`                                            | whether a value has the type, telling lists from vectors                                                   |
-| `malli-schema`, `fn-schema`                         | a malli schema as data, and the function schema of a `lt/defn` var (`[:function ...]` for several arities) |
-| `kondo-type`, `kondo-config`, `write-kondo-config!` | clj-kondo `:type-mismatch` types of `lt/defn` functions, written to `.clj-kondo/leanfran/types/config.edn` |
+| `malli-schema`, `fn-schema`                         | a malli schema as data, and the function schema of a `lt/defn` or generated Lean var (`[:function ...]` for several arities) |
+| `kondo-type`, `kondo-config`, `write-kondo-config!` | clj-kondo `:type-mismatch` types of `lt/defn` and generated Lean functions, written to `.clj-kondo/leanfran/types/config.edn` |
 
 It knows `Nat`, `Int`, `Bool`, `String`, `Char`, `Float`, `UInt8`..`UInt64`,
 `Int8`..`Int64`, `ISize`, `Unit`, `(Fin n)`, `List`, `Array`, `Option`, `Prod`, `(Map K V)`, `(Set α)`,
-and the structures, enumerations, and sum types (including recursive and mutually recursive types, as `{:tag :circle :r 1}`)
+and the structures, enumerations, and sum types (including recursive and mutually recursive types, honoring `:tag-key`)
 of `deflean` blocks and generated namespaces, by full Lean name or by a short
 name that one of them has. `leanfran.malli/instrument!` registers the malli
-function schemas of the `lt/defn` functions of namespaces and instruments them
+function schemas of the `lt/defn` and generated Lean functions of namespaces and instruments them
 (malli is your dependency).
 
 ## Generated code
@@ -213,7 +215,7 @@ Comments and blank lines are not a part of the hash. Commit `.leanfran/.gitignor
 The files of `sync` and the namespaces of `module generate` start with
 
 ```clojure
-;; Code generated by leanfran --lang clojure (generator 2) from Roman. DO NOT EDIT.
+;; Code generated by leanfran --lang clojure (generator 3) from Roman. DO NOT EDIT.
 ```
 
 Public functions take the Lean name relative to the module (or
@@ -254,14 +256,14 @@ Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default
 leanfran --lang clojure --help | --version | --generator-version
 leanfran --lang clojure module generate (--module-name <Name> --clojure-namespace <ns> | --batch <file>)
          [--roots <Name> ...] [--namespace <Name>] [--import <Name> ...]
-         [--search-path <dir> ...] [--output-file <path>] [--forms-only]
-         [--output json|text]
+         [--tag-key <key>] [--search-path <dir> ...] [--output-file <path>]
+         [--forms-only] [--output json|text]
 ```
 
 `module generate` generates the Clojure namespace of one module, or with
 `--batch` the namespaces of the jobs of a JSON array. A job has the keys
 `module`, `output_file`, `path` (the Clojure namespace), `roots`, `namespace`,
-and `type_group`. Without `--roots`, the public definitions of the module that
+`tag_key`, and `type_group`. Without `--roots`, the public definitions of the module that
 have a supported signature are generated, and the others are listed in the
 summary as skipped. `--search-path` adds directories of `.olean` files (in a
 lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
@@ -307,9 +309,11 @@ scope = "leanprover-community"
 
 [embed.clojure]
 paths = ["src"]
+tag-key = "tag"
 ```
 
-`paths` are the directories of the classpath to scan (default: `["src"]`). `[[require]]` adds Lake packages to the
+`paths` are the directories of the classpath to scan (default: `["src"]`). `tag-key` sets the default discriminant
+keyword of sum types for blocks that do not override `:tag-key` (default: `"tag"`). `[[require]]` adds Lake packages to the
 workspace; a block imports their modules with `:imports`, and so do the models of the functions that the block names.
 
 | Variable | Effect |

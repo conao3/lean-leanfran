@@ -19,7 +19,8 @@
     (vec (for [ns nss
                :let [ns (the-ns ns)]
                [sym v] (ns-interns ns)
-               :when (and (:lean/sig (meta v)) (not (get-in schemas [(ns-name ns) sym])))]
+               :when (and (or (:lean/sig (meta v)) (contains? (meta v) :lean/params))
+                          (not (get-in schemas [(ns-name ns) sym])))]
            (do (register (ns-name ns) sym (types/fn-schema v) {})
                v)))))
 

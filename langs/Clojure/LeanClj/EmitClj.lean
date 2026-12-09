@@ -460,14 +460,19 @@ inductive Desc where
   | set (d : Desc)
   /-- The result of an `IO` action: the value, or an exception for an error. -/
   | io (d : Desc)
+  /-- `Fin n` with a known literal upper bound. -/
+  | fin (n : Nat)
+  /-- `Subtype` (or single-field invariant) with a compiled runtime decider function. -/
+  | subtype (base : Desc) (decider : Name) (prop : String)
   deriving Inhabited
 
 /-- Whether a value may hold a `Char`. -/
 def Desc.chars : Desc → Bool
   | .kw k => k == "char"
-  | .list d | .array d | .option d | .field1 _ d | .set d | .io d => d.chars
+  | .list d | .array d | .option d | .field1 _ d | .set d | .io d | .subtype d _ _ => d.chars
   | .prod a b | .map a b => a.chars || b.chars
   | .ref _ => true
+  | .fin _ => false
 
 partial def Desc.toSx : Desc → Sx
   | .kw k => .atom s!":{k}"
@@ -480,22 +485,67 @@ partial def Desc.toSx : Desc → Sx
   | .map k v => .vec [.atom ":map", k.toSx, v.toSx]
   | .set d => .vec [.atom ":set", d.toSx]
   | .io d => .vec [.atom ":io", d.toSx]
+  | .fin n => .vec [.atom ":fin", .atom (toString n)]
+  | .subtype base decider prop =>
+    .vec [.atom ":subtype", base.toSx, .atom s!"#'{internalName decider}", .atom (quoteString prop)]
+
+/-- Whether `s` is a valid simple Clojure keyword name for a sum-type tag key. -/
+def validTagKey (s : String) : Bool :=
+  match s.toList with
+  | c :: cs => (c.isAlpha || c == '_') && c.toNat < 128 && cs.all fun c =>
+      (c.isAlphanum && c.toNat < 128) || c == '-' || c == '_' || c == '?' || c == '!'
+  | [] => false
 
 structure MarshalState where
-  /-- Registered named types (structures, enums) in registration order. -/
+  /-- Registered named types (structures, enums, sums) in registration order. -/
   types : Array (String × Sx) := #[]
   seen : Std.HashSet String := {}
   /-- Recursive inductives currently being expanded (guards non-regular recursion). -/
   active : Std.HashSet Name := {}
   /-- The fields of the structures and the constructors. -/
   fields : Array Desc := #[]
+  /-- Compiled runtime deciders for `Subtype` and proof-field invariants. -/
+  deciders : Array Name := #[]
+  /-- Cached `Subtype` descriptors by Lean type expression. -/
+  subtypes : Std.HashMap Lean.Expr Desc := {}
+  /-- Module namespace prefix used to make decider names unique per module. -/
+  strip : Name := .anonymous
+  /-- Discriminant keyword name for sum types (default `"tag"`). -/
+  tagKey : String := "tag"
+  /-- Whether to compile runtime deciders into the environment. -/
+  compileDeciders : Bool := true
 
 abbrev MarshalM := StateRefT MarshalState MetaM
 
 open Meta in
-/-- Whether the keywords of the constructors and of the fields of `ind` differ from each other, and from `:tag` for a
+private def compileDecider (args : Array Lean.Expr) (prop : Lean.Expr) : MarshalM (Option (Name × String)) := do
+  if !(← get).compileDeciders || args.isEmpty || args.size > 20 then return none
+  try
+    let dec ← mkDecide prop
+    let value ← instantiateMVars (← mkLambdaFVars args dec)
+    if value.hasFVar || value.hasMVar then return none
+    let ty ← inferType value
+    let strip := (← get).strip
+    let mut k := (← get).deciders.size
+    let mkName (i : Nat) : Name := .str (.str strip "_leanfran_dec") s!"d{i}"
+    let mut name := mkName k
+    while (← getEnv).contains name do
+      k := k + 1
+      name := mkName k
+    addAndCompile (.defnDecl { name, levelParams := [], type := ty, value, hints := .opaque, safety := .safe })
+    let some (.fdecl (xs := ps) ..) := IR.findEnvDecl (← getEnv) name | return none
+    if ps.size != args.size then return none
+    let propStr := toString (← withOptions
+      (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr prop))
+    modify fun s => { s with deciders := s.deciders.push name }
+    return some (name, propStr)
+  catch _ =>
+    return none
+
+open Meta in
+/-- Whether the keywords of the constructors and of the fields of `ind` differ from each other, and from `tagKey` for a
     type of several constructors. -/
-def distinctKeys (ind : InductiveVal) : MetaM Bool := do
+def distinctKeys (tagKey : String) (ind : InductiveVal) : MetaM Bool := do
   let env ← getEnv
   let distinct (keys : List String) := keys.eraseDups.length == keys.length
   let mut ok := distinct (ind.ctors.map fun c => kebab c.getString!)
@@ -505,7 +555,7 @@ def distinctKeys (ind : InductiveVal) : MetaM Bool := do
       return (← (xs.toList.drop ind.numParams).mapM fun x => x.fvarId!.getUserName).filter (!·.hasMacroScopes)
     let keys := (if isStructure env ind.name then (getStructureFields env ind.name).toList else names).map
       fun n => kebab (n.toString (escape := false))
-    ok := ok && distinct keys && (isStructure env ind.name || !keys.contains "tag")
+    ok := ok && distinct keys && (isStructure env ind.name || !keys.contains tagKey)
   return ok
 
 open Meta in
@@ -521,7 +571,9 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   | ``Bool, #[] => return .kw "bool"
   | ``String, #[] => return .kw "string"
   | ``Char, #[] => return .kw "char"
-  | ``UInt8, #[] | ``UInt16, #[] | ``UInt32, #[] => return .kw "nat"
+  | ``UInt8, #[] => return .kw "u8"
+  | ``UInt16, #[] => return .kw "u16"
+  | ``UInt32, #[] => return .kw "u32"
   | ``UInt64, #[] | ``USize, #[] => return .kw "u64"
   | ``Int8, #[] => return .kw "i8"
   | ``Int16, #[] => return .kw "i16"
@@ -538,18 +590,48 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
     | .option _ => return .kw "raw"
     | _ => return .option inner
   | ``Prod, #[a, b] => return .prod (← descOf a) (← descOf b)
-  | ``Subtype, #[a, _] => descOf a
-  | ``Fin, #[_] => return .kw "nat"
+  | ``Subtype, #[a, p] =>
+    if let some cached := (← get).subtypes[t]? then return cached
+    let base ← descOf a
+    match base with
+    | .kw "raw" => return base
+    | _ =>
+      if !(← get).compileDeciders || a.hasFVar || p.hasFVar then return base
+      let binderName := match p with
+        | .lam n _ _ _ => if n.hasMacroScopes || n.isAnonymous then `x else n
+        | _ => `x
+      let res? ← withLocalDeclD binderName a fun x => do
+        let prop := (Expr.app p x).headBeta
+        compileDecider #[x] prop
+      match res? with
+      | some (decName, propStr) =>
+        let d := Desc.subtype base decName propStr
+        modify fun s => { s with subtypes := s.subtypes.insert t d }
+        return d
+      | none => return base
+  | ``Fin, #[n] =>
+    match ← (evalNat (← instantiateMVars n)).run with
+    | some k => return .fin k
+    | none => return .kw "nat"
   | `Clj.Map, #[k, v] => return .map (← descOf k) (← descOf v)
   | `Clj.Set, #[a] => return .set (← descOf a)
   | _, _ =>
     let env ← getEnv
+    if let some (.defnInfo _) := env.find? c then
+      if !(← get).active.contains c then
+        if let some u ← unfoldDefinition? t then
+          modify fun s => { s with active := s.active.insert c }
+          try
+            return ← descOf u
+          finally
+            modify fun s => { s with active := s.active.erase c }
     let some (.inductInfo ind) := env.find? c | return .kw "raw"
     if ind.numIndices != 0 then return .kw "raw"
     let key := toString (← ppExpr t)
     if (← get).seen.contains key then return .ref key
     if ind.isRec && (← get).active.contains c then return .kw "raw"
-    unless ← distinctKeys ind do return .kw "raw"
+    let tagKey := (← get).tagKey
+    unless ← distinctKeys tagKey ind do return .kw "raw"
     modify fun s => { s with seen := s.seen.insert key, active := if ind.isRec then s.active.insert c else s.active }
     try
       -- enumerations: every constructor is nullary
@@ -567,13 +649,31 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
           let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
           let layout ← Compiler.LCNF.getCtorLayout ctor
           let ctorTy ← instantiateForall ci.type args[:ci.numParams]
-          let (names, descs) ← forallTelescopeReducing ctorTy fun fs _ => do
+          let (names, descs, invs) ← forallTelescopeReducing ctorTy fun fs _ => do
             let mut ns : Array Name := #[]
             let mut ds : Array Desc := #[]
-            for f in fs do
+            let mut dataFields : Array (Nat × Lean.Expr) := #[]
+            let mut dataIdx : Nat := 0
+            for h : i in [0:fs.size] do
+              let f := fs[i]
               ns := ns.push (← f.fvarId!.getUserName)
-              ds := ds.push (← descOf (← f.fvarId!.getType))
-            return (ns, ds)
+              let fty ← f.fvarId!.getType
+              if layout.fieldInfo[i]! matches .erased | .void then
+                ds := ds.push (.kw "raw")
+              else
+                ds := ds.push (← descOf fty)
+                dataFields := dataFields.push (dataIdx, f)
+                dataIdx := dataIdx + 1
+            let mut invs : Array Sx := #[]
+            for h : i in [0:fs.size] do
+              if layout.fieldInfo[i]! matches .erased | .void then
+                let fty ← fs[i].fvarId!.getType
+                if ← isProp fty then
+                  let used := dataFields.filter fun (_, fv) => fty.containsFVar fv.fvarId!
+                  if let some (decName, propStr) ← compileDecider (used.map (·.2)) fty then
+                    let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
+                    invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
+            return (ns, ds, invs)
           let mut fields : Array Sx := #[]
           for h : i in [0:layout.fieldInfo.size] do
             let n := names[i]!
@@ -589,18 +689,46 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
             | .scalar _ off _ => fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
             | .erased | .void => pure ()
           let info := layout.ctorInfo
-          ctors := ctors.push (Sx.map [.atom ":name", .atom s!":{kebab ctor.getString!}", .atom ":tag", .atom (toString info.cidx),
+          let ctorMap := [.atom ":name", .atom s!":{kebab ctor.getString!}", .atom ":tag", .atom (toString info.cidx),
             .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
-            .atom ":fields", .vec fields.toList])
-        modify fun s => { s with types := s.types.push (key, .map [.atom ":kind", .atom ":sum", .atom ":module",
-          .atom (quoteString (moduleOf env c)), .atom ":ctors", .vec ctors.toList]) }
+            .atom ":fields", .vec fields.toList] ++
+            (if invs.isEmpty then [] else [.atom ":invariants", .vec invs.toList])
+          ctors := ctors.push (Sx.map ctorMap)
+        let sumMap := [.atom ":kind", .atom ":sum", .atom ":module", .atom (quoteString (moduleOf env c))] ++
+          (if tagKey == "tag" then [] else [.atom ":tag-key", .atom s!":{tagKey}"]) ++
+          [.atom ":ctors", .vec ctors.toList]
+        modify fun s => { s with types := s.types.push (key, .map sumMap) }
         return .ref key
       let [ctor] := ind.ctors | return .kw "raw"
       let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
       let layout ← Compiler.LCNF.getCtorLayout ctor
       let fieldNames := getStructureFields env c
       let ctorTy ← instantiateForall ci.type args[:ci.numParams]
-      let fieldDescs ← forallTelescopeReducing ctorTy fun fs _ => fs.mapM fun f => do descOf (← f.fvarId!.getType)
+      let (fieldDescs, invs, rawInvs) ← forallTelescopeReducing ctorTy fun fs _ => do
+        let mut ds : Array Desc := #[]
+        let mut dataFields : Array (Nat × Lean.Expr) := #[]
+        let mut dataIdx : Nat := 0
+        for h : i in [0:fs.size] do
+          let f := fs[i]
+          let fty ← f.fvarId!.getType
+          if layout.fieldInfo[i]! matches .erased | .void then
+            ds := ds.push (.kw "raw")
+          else
+            ds := ds.push (← descOf fty)
+            dataFields := dataFields.push (dataIdx, f)
+            dataIdx := dataIdx + 1
+        let mut invs : Array Sx := #[]
+        let mut rawInvs : Array (Name × String) := #[]
+        for h : i in [0:fs.size] do
+          if layout.fieldInfo[i]! matches .erased | .void then
+            let fty ← fs[i].fvarId!.getType
+            if ← isProp fty then
+              let used := dataFields.filter fun (_, fv) => fty.containsFVar fv.fvarId!
+              if let some (decName, propStr) ← compileDecider (used.map (·.2)) fty then
+                let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
+                invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
+                if used.size == 1 then rawInvs := rawInvs.push (decName, propStr)
+        return (ds, invs, rawInvs)
       let mut relevant := 0
       let mut fields : Array Sx := #[]
       for h : i in [0:layout.fieldInfo.size] do
@@ -619,12 +747,14 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
           | .erased | .void => pure ()
           | _ =>
             modify fun s => { s with seen := s.seen.erase key }
-            return .field1 s!":{kebab (fieldNames[i]!.toString (escape := false))}" fieldDescs[i]!
+            let d := rawInvs.foldl (fun acc (decName, propStr) => .subtype acc decName propStr) fieldDescs[i]!
+            return .field1 s!":{kebab (fieldNames[i]!.toString (escape := false))}" d
       let info := layout.ctorInfo
-      let sx := Sx.map [.atom ":kind", .atom ":struct", .atom ":module", .atom (quoteString (moduleOf env c)), .atom ":tag", .atom (toString info.cidx),
-        .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
-        .atom ":fields", .vec fields.toList]
-      modify fun s => { s with types := s.types.push (key, sx) }
+      let structMap := [.atom ":kind", .atom ":struct", .atom ":module", .atom (quoteString (moduleOf env c)),
+        .atom ":tag", .atom (toString info.cidx), .atom ":size", .atom (toString (info.size + info.usize)),
+        .atom ":ssize", .atom (toString info.ssize), .atom ":fields", .vec fields.toList] ++
+        (if invs.isEmpty then [] else [.atom ":invariants", .vec invs.toList])
+      modify fun s => { s with types := s.types.push (key, .map structMap) }
       return .ref key
     finally
       if ind.isRec then
@@ -702,15 +832,15 @@ def emitBridge (decls : Std.HashMap Name Decl) (f : Name) (ps : Array Param) (va
     Lean value, and other types have no Clojure values. The fields of a `ref` are those of `MarshalState`. -/
 def Desc.roundTrips : Desc → Bool
   | .kw k => k != "raw"
-  | .list d | .array d | .option d | .field1 _ d => d.roundTrips
+  | .list d | .array d | .option d | .field1 _ d | .subtype d _ _ => d.roundTrips
   | .prod a b => a.roundTrips && b.roundTrips
-  | .ref _ => true
+  | .ref _ | .fin _ => true
   | .map .. | .set _ | .io _ => false
 
 /-- Whether the arguments and the result of `spec` come back from Clojure as they are. -/
 def replaces (spec : Name) : MetaM Bool := do
   let some d := findEnvDecl (← getEnv) spec | return false
-  let (sig, st) ← (publicSig spec d.params).run {}
+  let (sig, st) ← (publicSig spec d.params).run { compileDeciders := false }
   return (sig.params.filterMap id).all (·.roundTrips) && sig.result.roundTrips && st.fields.all (·.roundTrips)
 
 /-! ## Rendering -/
@@ -734,7 +864,7 @@ def replacements (env : Environment) : Std.HashMap Name Name := Id.run do
         found := found.insert spec target
   return found
 
-def generate (roots : Array Name) (strip : Name) : MetaM Output := do
+def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : MetaM Output := do
   let env ← getEnv
   let subst := replacements env
   -- The Lean functions of the externs, which the compiler has put into the code that it compiled after a `@[csimp]` lemma.
@@ -746,33 +876,26 @@ def generate (roots : Array Name) (strip : Name) : MetaM Output := do
     let t := csimpTarget env r
     if (cljVarOf env t).isSome then r else t
   let targets := (roots.zip leanTargets).map fun (r, t) => subst.getD r (subst.getD t t)
-  let collected (roots : Array Name) (subst : Std.HashMap Name Name) : MetaM (Array Decl) :=
+  let collected (env : Environment) (roots : Array Name) (subst : Std.HashMap Name Name) : MetaM (Array Decl) :=
     match collect env roots subst with
     | .ok ds => pure ds
     | .error e => throwError e
-  let replaced ← collected targets subst
+  let replaced ← collected env targets subst
   let bridged := replaced.filterMap fun d => (bodies[d.name]?).map fun body => (d.name, body)
-  let original ← if bridged.isEmpty then pure #[] else collected (leanTargets ++ bridged.map (·.2)) bodies
+  let original ← if bridged.isEmpty then pure #[] else collected env (leanTargets ++ bridged.map (·.2)) bodies
   let specs := reaches original subst
   let known : Std.HashSet Name := replaced.foldl (fun s d => s.insert d.name) {}
-  let decls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
+  let baseDecls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
     specDecls original specs
-  let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
-  let tcSet := tailCycleMembers decls
-  let mut externs : Array String := #[]
-  for d in decls do
-    if let .extern f .. := d then
-      match externSymbol env f with
-      | some s => unless (cljVar s).isSome || externs.contains s do externs := externs.push s
-      | none => throwError "extern without a C symbol: {f}"
-  let (bridges, pubForms, types) ← (do
+  let baseDeclMap := baseDecls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
+  let (bridges, pubForms, types, deciders) ← (do
       let mut bridges : Std.HashMap Name Sx := {}
-      for d in decls do
+      for d in baseDecls do
         if let .extern f ps .. := d then
           if let some var := cljVarOf env f then
             let body? := (bridged.find? (·.1 == f)).map fun (_, body) =>
               if specs.contains body then specName body else body
-            match emitBridge declMap f ps var (← publicSig f ps) body? with
+            match emitBridge baseDeclMap f ps var (← publicSig f ps) body? with
             | .ok sx => bridges := bridges.insert f sx
             | .error e => throwError e
       let mut acc := #[]
@@ -782,11 +905,27 @@ def generate (roots : Array Name) (strip : Name) : MetaM Output := do
         let hasSpec := subst.contains r || specs.contains lean
         if hasSpec then
           let body := if specs.contains lean then specName lean else lean
-          acc := acc.push (emitPublic (.atom (specVar strip r)) declMap body sig "defn-")
+          acc := acc.push (emitPublic (.atom (specVar strip r)) baseDeclMap body sig "defn-")
         let spec := if hasSpec then s!" :lean/spec {specVar strip r}" else ""
-        acc := acc.push (emitPublic (.atom ("^{:lean/name " ++ quoteString (toString r) ++ spec ++ " :lean/module " ++
-          quoteString (moduleOf env r) ++ "} " ++ publicName strip r)) declMap t sig)
-      return (bridges, acc, (← get).types) : MarshalM _).run' {}
+        let paramsSx := Sx.vec (sig.params.toList.filterMap fun d => d.map Desc.toSx)
+        let metaStr := "^{:lean/name " ++ quoteString (toString r) ++ spec ++
+          " :lean/params " ++ paramsSx.flat ++
+          " :lean/result " ++ sig.result.toSx.flat ++
+          " :lean/module " ++ quoteString (moduleOf env r) ++ "} " ++ publicName strip r
+        acc := acc.push (emitPublic (.atom metaStr) baseDeclMap t sig)
+      let st ← get
+      return (bridges, acc, st.types, st.deciders) : MarshalM _).run' { strip, tagKey }
+  let env ← getEnv
+  let decDecls ← if deciders.isEmpty then pure #[] else collected env deciders {}
+  let decls := baseDecls ++ decDecls.filter fun d => !baseDeclMap.contains d.name
+  let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
+  let tcSet := tailCycleMembers decls
+  let mut externs : Array String := #[]
+  for d in decls do
+    if let .extern f .. := d then
+      match externSymbol env f with
+      | some s => unless (cljVar s).isSome || externs.contains s do externs := externs.push s
+      | none => throwError "extern without a C symbol: {f}"
   let mut body : Array Sx := #[]
   let mut names : Array Sx := #[]
   for d in decls do
@@ -802,8 +941,8 @@ def generate (roots : Array Name) (strip : Name) : MetaM Output := do
     | .error e => throwError e
   let header : Array Sx := #[
     rtCall "check-symbols!" [.vec (externs.toList.map fun s => .atom (quoteString s))]] ++
-    types.map (fun (k, sx) => rtCall "register-type!" [.atom (quoteString k), sx]) ++
-    (if names.isEmpty then #[] else #[.list (.atom "declare" :: names.toList)])
+    (if names.isEmpty then #[] else #[.list (.atom "declare" :: names.toList)]) ++
+    types.map (fun (k, sx) => rtCall "register-type!" [.atom (quoteString k), sx])
   return {
     forms := header ++ body ++ pubForms
     publics := roots.map fun r => (r, publicName strip r)
