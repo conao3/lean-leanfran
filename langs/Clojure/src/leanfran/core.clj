@@ -396,4 +396,4 @@
     (swap! used-namespaces assoc (module-name (ns-name *ns*) block) used)
     (note-expansion! (str (ns-name *ns*) "/" block) text)
     (when-not text (throw (out-of-date (ns-name *ns*) block)))
-    `(do ~@(read-forms text))))
+    `(do (clojure.core/require 'leanfran.runtime) ~@(read-forms text))))
