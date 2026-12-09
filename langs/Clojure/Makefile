@@ -34,14 +34,30 @@ test: build
 	../../maint/Clojure/test-diff.sh
 	clojure -M:test $(addprefix --skip ,$(VERIFY_TESTS))
 
-.PHONY: check-verify
-check-verify: build
+.PHONY: check-verify-tests
+check-verify-tests: build
 	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
-	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran clojure
-	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran clojure
-	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran clojure
-	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran clojure
-	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran clojure
+
+.PHONY: check-verify-scripts
+check-verify-scripts: build
+	@bash -euo pipefail -c '\
+	  dir=$$(mktemp -d); trap "rm -rf \"$$dir\"" EXIT; \
+	  scripts=(test-theorems.sh test-isolation.sh test-freshness.sh test-property-parity.sh test-csimp.sh); \
+	  pids=(); \
+	  for s in "$${scripts[@]}"; do \
+	    ../../maint/"$$s" ../../.lake/build/bin/leanfran clojure >"$$dir/$$s.log" 2>&1 & \
+	    pids+=("$$!"); \
+	  done; \
+	  status=0; \
+	  for i in "$${!scripts[@]}"; do \
+	    s="$${scripts[$$i]}"; \
+	    if ! wait "$${pids[$$i]}"; then status=1; fi; \
+	    cat "$$dir/$$s.log"; \
+	  done; \
+	  exit "$$status"'
+
+.PHONY: check-verify
+check-verify: check-verify-tests check-verify-scripts
 
 .PHONY: check-samples
 check-samples: build
@@ -63,8 +79,11 @@ test-generate: build
 .PHONY: check
 check: check-core check-verify
 
+.PHONY: check-core-tests
+check-core-tests: format-check lint test test-generate check-cli
+
 .PHONY: check-core
-check-core: format-check lint test test-generate check-samples check-cli
+check-core: check-core-tests check-samples
 
 .PHONY: jar
 jar:

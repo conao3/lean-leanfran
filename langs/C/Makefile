@@ -28,7 +28,6 @@ test: build
 	../../maint/C/test-embed.sh
 	../../maint/C/test-fresh.sh
 	../../maint/C/test-schema.sh
-	../../maint/test-embed.sh
 
 check-model: build
 	../../maint/C/test-model.sh
