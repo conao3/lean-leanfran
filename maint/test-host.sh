@@ -34,7 +34,7 @@ case "$lang" in
     clojure)
         class_path=$(cd "$root/langs/Clojure" && clojure -Spath)
         class_path=$(tr : '\n' <<<"$class_path" | sed "s|^[^/]|$root/langs/Clojure/&|" | paste -sd :)
-        command=(java -cp "$class_path" clojure.main -m leanfran.cli)
+        command=(java -XX:TieredStopAtLevel=1 -cp "$class_path" clojure.main -m leanfran.cli)
         ;;
     php)
         mkdir -p "$work/vendor/conao3"

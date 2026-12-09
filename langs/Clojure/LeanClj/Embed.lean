@@ -57,7 +57,7 @@ def launch : Host.Launch := fun ctx => do
         s!"cannot find the Clojure library {library}; add `{dependency}` to the :deps of {ctx.root / "deps.edn"}")
     | some found =>
       unless found == some version do return .error (Host.mismatch library version dependency found)
-      return .ok ("clojure", #["-M", "-m", "leanfran.cli"])
+      return .ok ("clojure", #["-J-XX:TieredStopAtLevel=1", "-M", "-m", "leanfran.cli"])
 
 /-- The generated text with the hash of its block on the second line. -/
 def withHash (hash text : String) : String :=

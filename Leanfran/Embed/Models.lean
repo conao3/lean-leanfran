@@ -65,14 +65,31 @@ private def reason (backend : Backend) (m : ModelModule) (output : String) : Str
     let line := (output.splitOn "\n").find? fun l => (l.splitOn "Stack overflow").length > 1
     s!"Lean cannot check the translation: {firstLine (line.getD "it stopped without an error")}"
 
+private def failedTargets (output : String) : Std.HashSet String := Id.run do
+  let mut out : Std.HashSet String := {}
+  let mut inList := false
+  for raw in output.splitOn "\n" do
+    let line := raw.trimAscii.toString
+    if line == "Some required targets logged failures:" then
+      inList := true
+    else if inList then
+      if line.startsWith "- " then
+        out := out.insert (line.drop 2).trimAscii.toString
+      else
+        inList := false
+  return out
+
 /-- Builds the modules of `translation`. A module that Lean rejects is built again without the parts that it
     rejects, and without those of the functions that Lean rejects in another module. -/
 def build (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
     IO Built := do
   Workspace.writeModels backend ctx translation modules
   if modules.isEmpty then return {}
-  let (code, _) ← lake ctx (#["build"] ++ modules.map (s!"+{·.module}"))
+  let (code, batchOut) ← lake ctx (#["build"] ++ modules.map (s!"+{·.module}"))
   if code == 0 then return {modules := .ofList (modules.toList.map (·.module))}
+  let batchFailed := failedTargets batchOut
+  let moduleSet : Std.HashSet String := .ofList (modules.toList.map (·.module))
+  let mut batchOk : Std.HashSet String := {}
   let mut built : Built := {}
   let mut failed : Std.HashMap String String := {}
   let check := fun (m : ModelModule) => do
@@ -82,6 +99,12 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
     let mut m := m
     let mut pending := true
     let mut problem? := (imports m.text).findSome? (failed[·]?)
+    let depBatchFailed := (imports m.text).any fun i => moduleSet.contains i && !batchOk.contains i
+    if problem?.isNone && !batchFailed.isEmpty && !batchFailed.contains m.module && !depBatchFailed &&
+        (without m built.rejected).parts.size == m.parts.size then
+      built := {built with modules := built.modules.insert m.module}
+      batchOk := batchOk.insert m.module
+      pending := false
     while pending && problem?.isNone do
       m := without m built.rejected
       let (code, output) ← check m

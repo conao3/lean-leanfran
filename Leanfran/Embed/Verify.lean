@@ -121,17 +121,30 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
         errors := errors.insert t.id {f.origin with message}
         grew := true
   let mut verified := #[]
+  let mut aggModules : Array String := #[]
   for a in translation.aggregates do
     let lines := (a.text.splitOn "\n").filter fun line =>
       !line.startsWith "import " || built.contains (line.drop "import ".length).trimAscii.toString
     unless lines.any (·.startsWith "import ") do continue
     discard <| writeChanged (ctx.workspace / a.path) ("\n".intercalate lines)
-    let (code, output) ← lake ctx #["build", s!"+{a.module}"]
-    if code != 0 then
+    aggModules := aggModules.push a.module
+  if !aggModules.isEmpty then
+    let (code, output) ← lake ctx (#["build"] ++ aggModules.map (s!"+{·}"))
+    if code == 0 then
+      for mod in aggModules do
+        built := built.insert mod
+        verified := verified.push mod
+    else if aggModules.size == 1 then
       IO.eprint (lakeOutput output)
-      throw (.content s!"could not build {a.module}")
-    built := built.insert a.module
-    verified := verified.push a.module
+      throw (.content s!"could not build {aggModules[0]!}")
+    else
+      for mod in aggModules do
+        let (code, output) ← lake ctx #["build", s!"+{mod}"]
+        if code != 0 then
+          IO.eprint (lakeOutput output)
+          throw (.content s!"could not build {mod}")
+        built := built.insert mod
+        verified := verified.push mod
   let outputs : Std.HashSet String := .ofList ((translation.modules ++ translation.aggregates).toList.map (·.module))
   let proofImports : Std.HashMap String (Array String) := .ofList (proofs.toList.map fun (m, _, t) => (m, imports t))
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
@@ -168,17 +181,31 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       !proofImports.contains m && !(m.splitOn ".").head?.any toolchainRoots.contains)
   let mut failedSources := #[]
   let mut rejected : Array String := #[]
+  let mut candidateProofs : Array (String × String) := #[]
   for ((mod, _, text), (_, targets, foreign, seen)) in proofs.zip reach do
     if ofOthersOnly mod seen || (partialScope && foreign) then continue
     if !targets.isEmpty && !targets.any built.contains then
       failedSources := failedSources.push text
       continue
-    let (code, output) ← lake ctx #["build", s!"+{mod}"]
-    if code != 0 then
+    candidateProofs := candidateProofs.push (mod, text)
+  if !candidateProofs.isEmpty then
+    let (code, output) ← lake ctx (#["build"] ++ candidateProofs.map (fun (mod, _) => s!"+{mod}"))
+    if code == 0 then
+      for (mod, _) in candidateProofs do
+        verified := verified.push mod
+    else if candidateProofs.size == 1 then
+      let (mod, text) := candidateProofs[0]!
       IO.eprint (proofOutput backend ctx output)
       failedSources := failedSources.push text
       rejected := rejected.push mod
-    else verified := verified.push mod
+    else
+      for (mod, text) in candidateProofs do
+        let (code, output) ← lake ctx #["build", s!"+{mod}"]
+        if code != 0 then
+          IO.eprint (proofOutput backend ctx output)
+          failedSources := failedSources.push text
+          rejected := rejected.push mod
+        else verified := verified.push mod
   rejected := inOrder proofImports rejected
   let mut results : Std.HashMap (String × String) LockObligation := {}
   let mut replaced : Std.HashMap (String × String) (Array Csimp) := {}

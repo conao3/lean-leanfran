@@ -12,6 +12,7 @@
     [clojure.walk :as walk]
     [leanfran.dsl :as dsl]
     [leanfran.marks :as marks]
+    [leanfran.registry :as registry]
     [leanfran.types :as types]))
 
 
@@ -33,19 +34,14 @@
 
 ;; Names
 
-(defn camel
+(def camel
   "The component of a Lean name for the component `s` of a Clojure name."
-  [s]
-  (->> (str/split (munge (str s)) #"[-_]")
-       (remove str/blank?)
-       (map #(str (str/upper-case (subs % 0 1)) (subs % 1)))
-       (apply str)))
+  registry/camel)
 
 
-(defn lean-namespace
+(def lean-namespace
   "The Lean name below `root` of the Clojure namespace `ns-name`."
-  [root ns-name]
-  (str/join "." (cons root (map camel (str/split (str ns-name) #"\.")))))
+  registry/lean-namespace)
 
 
 ;; clojure.core
@@ -183,16 +179,9 @@
 
 ;; Type hints
 
-(def ^:private primitives
-  '#{long double int float short byte char boolean void longs doubles ints floats shorts bytes chars booleans objects})
-
-
-(defn hint
+(def hint
   "A primitive type hint in `forms`, with which Clojure converts the numbers."
-  [forms]
-  (some #(let [tag (:tag (meta %))]
-           (primitives (cond (symbol? tag) tag (string? tag) (symbol tag) (class? tag) (symbol (.getName ^Class tag)))))
-        (tree-seq coll? seq forms)))
+  registry/hint)
 
 
 ;; Context
@@ -1243,13 +1232,11 @@
               (dsl/render (mapcat :commands group)))))
 
 
-(defn clojure-command?
+(def clojure-command?
   "Whether `x` is the deflean command `(clojure f ...)`."
-  [x]
-  (and (seq? x) (= 'clojure (first x))))
+  registry/clojure-command?)
 
 
-(defn named
+(def named
   "The symbols of the commands `(clojure f ...)` of the body of a block."
-  [body]
-  (distinct (mapcat rest (filter clojure-command? body))))
+  registry/named)

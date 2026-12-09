@@ -8,8 +8,7 @@
     [leanfran.core :as core]
     [leanfran.dsl :as dsl]
     [leanfran.marks :as marks]
-    [leanfran.translate :as translate]
-    [leanfran.types :as types])
+    [leanfran.registry :as registry])
   (:import
     (clojure.lang
       LineNumberingPushbackReader
@@ -313,7 +312,7 @@
 
 (defn- needs-models?
   [{:keys [body]}]
-  (some translate/clojure-command? body))
+  (some registry/clojure-command? body))
 
 
 (defn late-blocks
@@ -490,7 +489,7 @@
           (at file target "leanfran.typed/verify needs a fixed single arity, one body form, and no :pre or :post"))
         (when (or (contains? metadata :inline) (contains? metadata :inline-arities))
           (at file target "leanfran.typed/verify does not support :inline metadata"))
-        (when (translate/hint [(with-meta (second target) metadata) args])
+        (when (registry/hint [(with-meta (second target) metadata) args])
           (at file target "leanfran.typed/verify does not support primitive type hints"))
         (when (and setting (not (#{false nil} (first setting))))
           (at file target "leanfran.typed/verify does not support *unchecked-math*"))
@@ -603,7 +602,7 @@
 (defn- named-functions
   "The functions of `definitions` that the block names."
   [definitions {:keys [env body]}]
-  (for [n (references env (translate/named body)) :when (:typed? (definitions n))]
+  (for [n (references env (registry/named body)) :when (:typed? (definitions n))]
     n))
 
 
@@ -614,7 +613,7 @@
   (let [file (io/file root (output-file b))
         text (if (.isFile file) (slurp file) "")]
     {:names (for [[_ n] (re-seq #":lean/module \"[^\"]*\"\} (\S+)" text)] (symbol (str ns) n))
-     :types (distinct (concat (for [[n t] @types/types :when (= module (:module t))] (short-type n))
+     :types (distinct (concat (for [[n t] @registry/types :when (= module (:module t))] (short-type n))
                               (for [[_ n] (re-seq #"register-type! \"([^\"]+)\"" text)
                                     :when (str/starts-with? n (str module "."))]
                                 (short-type n))))}))

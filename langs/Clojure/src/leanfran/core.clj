@@ -9,9 +9,7 @@
     [clojure.string :as str]
     [clojure.walk :as walk]
     [leanfran.dsl :as dsl]
-    [leanfran.runtime]
-    [leanfran.translate :as translate]
-    [leanfran.types :as types])
+    [leanfran.registry :as registry])
   (:import
     (java.io
       File
@@ -45,28 +43,28 @@
 (defn module-name
   "Lean module of the block `block` in the Clojure namespace `ns-name`."
   [ns-name block]
-  (str (translate/lean-namespace "LeanCljEmbed" ns-name) "." (translate/camel block)))
+  (str (registry/lean-namespace "LeanCljEmbed" ns-name) "." (registry/camel block)))
 
 
 (defn models-module
   "The Lean module that the block `block` imports for the functions of its
   `(clojure f ...)`."
   [ns-name block]
-  (str (translate/lean-namespace "LeanCljModel" ns-name) ".b_" (munge (str block))))
+  (str (registry/lean-namespace "LeanCljModel" ns-name) ".b_" (munge (str block))))
 
 
 (defn check-module
   "The Lean module of the models that `leanfran.typed/check` runs for the
   functions of the Clojure namespace `ns-name`."
   [ns-name]
-  (str (translate/lean-namespace "LeanCljModel" ns-name) ".check_models"))
+  (str (registry/lean-namespace "LeanCljModel" ns-name) ".check_models"))
 
 
 (defn checks-namespace
   "The Lean namespace of the functions that `leanfran.typed/check` calls for the
   Clojure namespace `ns-name`."
   [ns-name]
-  (translate/lean-namespace "LeanCljChecks" ns-name))
+  (registry/lean-namespace "LeanCljChecks" ns-name))
 
 
 (def check-block
@@ -287,7 +285,7 @@
         [_ _ bs & more] d
         _ (when-not (= 2 (count more)) (throw (ex-info (str "leanfran: export needs the return type of " f) {:command cmd})))
         ret (first more)
-        {:keys [params type-vars]} (types/binder-parts bs)
+        {:keys [params type-vars]} (registry/binder-parts bs)
         at (merge (zipmap type-vars (repeat 'Int)) at)
         s (fn [t] (walk/postwalk #(if (and (symbol? %) (contains? at %)) (get at %) %) t))
         nm (or as (symbol (str f "-" (str/join "-" (map #(str/lower-case (str %)) (vals at))))))]
@@ -301,13 +299,13 @@
 
 (defn- render-body
   [ns block body tag-key]
-  (types/register-commands! (module-name (ns-name ns) block)
-                            (remove #(or (string? %) (translate/clojure-command? %) (export-command? %)) body)
-                            (when tag-key (keyword tag-key)))
+  (registry/register-commands! (module-name (ns-name ns) block)
+                               (remove #(or (string? %) (registry/clojure-command? %) (export-command? %)) body)
+                               (when tag-key (keyword tag-key)))
   (mapv (fn [x]
           (merge {:text (cond
                           (string? x) (dedent x)
-                          (translate/clojure-command? x) (str "-- (" (str/join " " x) ")")
+                          (registry/clojure-command? x) (str "-- (" (str/join " " x) ")")
                           (export-command? x) (dsl/command (export-command body x))
                           :else (dsl/command x))}
                  (select-keys (meta x) [:line :column])))
@@ -354,9 +352,9 @@
                 (update :imports #(vec (distinct (concat % used))))
                 (update :opens #(vec (distinct (concat % used)))))
       (and tag-key (not= "tag" tag-key)) (assoc :tag-key tag-key)
-      (some translate/clojure-command? body)
+      (some registry/clojure-command? body)
       (-> (update :imports #(vec (distinct (concat ["Clj" (models-module (ns-name ns) block)] %))))
-          (update :opens #(vec (distinct (concat [clj-opens (translate/lean-namespace "LeanCljModel" (ns-name ns))] %))))))))
+          (update :opens #(vec (distinct (concat [clj-opens (registry/lean-namespace "LeanCljModel" (ns-name ns))] %))))))))
 
 
 (defn block-args
@@ -389,11 +387,12 @@
   `LEANFRAN_AUTO_SYNC=1` runs `sync` for such code of a block without
   `(clojure f ...)`."
   [block & args]
+  (require 'leanfran.runtime)
   (let [[opts body] (block-args args)
         used (uses *ns* opts)
         opts (options *ns* block opts body)
         {:keys [source]} (render *ns* block body (:tag-key opts))
-        text (current-code (ns-name *ns*) block opts source (some translate/clojure-command? body))]
+        text (current-code (ns-name *ns*) block opts source (some registry/clojure-command? body))]
     (swap! used-namespaces assoc (module-name (ns-name *ns*) block) used)
     (note-expansion! (str (ns-name *ns*) "/" block) text)
     (when-not text (throw (out-of-date (ns-name *ns*) block)))

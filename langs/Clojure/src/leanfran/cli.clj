@@ -9,11 +9,7 @@
   no file. Errors of the project with a position are printed as
   `<file>:<line>:<column>: error: ...`, other errors as `leanfran: ...`."
   (:require
-    [clojure.data.json :as json]
-    [clojure.string :as str]
-    [leanfran.core :as core]
-    [leanfran.load :as load]
-    [leanfran.scan :as scan]))
+    [clojure.string :as str]))
 
 
 (set! *warn-on-reflection* true)
@@ -74,16 +70,18 @@
 (defn- check-versions
   "The message for a compiler that is not of the release of the library."
   []
-  (first
-    (for [[name variable expected] [["release version" "LEANFRAN_VERSION" version]
-                                    ["generator version" "LEANFRAN_GENERATOR_VERSION" core/generator-version]
-                                    ["Lean version" "LEANFRAN_LEAN_VERSION" core/lean-version]]
-          :let [got (System/getenv variable)]
-          :when (not= got expected)]
-      (if (nil? got)
-        "run leanfran --lang clojure sync, check or status in the Clojure project"
-        (str "compiler " name " \"" got "\", expected " expected
-             "; use the leanfran Clojure library and the leanfran compiler of the same release")))))
+  (let [generator-version @(requiring-resolve 'leanfran.core/generator-version)
+        lean-version @(requiring-resolve 'leanfran.core/lean-version)]
+    (first
+      (for [[name variable expected] [["release version" "LEANFRAN_VERSION" version]
+                                      ["generator version" "LEANFRAN_GENERATOR_VERSION" generator-version]
+                                      ["Lean version" "LEANFRAN_LEAN_VERSION" lean-version]]
+            :let [got (System/getenv variable)]
+            :when (not= got expected)]
+        (if (nil? got)
+          "run leanfran --lang clojure sync, check or status in the Clojure project"
+          (str "compiler " name " \"" got "\", expected " expected
+               "; use the leanfran Clojure library and the leanfran compiler of the same release"))))))
 
 
 (defn- input-error
@@ -95,8 +93,9 @@
   "The JSON object of the standard input, with the fields that the command
   reads checked."
   [command]
-  (let [request (try
-                  (json/read-str (slurp *in*))
+  (let [read-str (requiring-resolve 'clojure.data.json/read-str)
+        request (try
+                  (read-str (slurp *in*))
                   (catch Exception e (input-error (str "is not JSON: " (ex-message e)))))
         root (when (map? request) (get request "root"))
         config (when (map? request) (get request "config"))
@@ -119,19 +118,20 @@
   [command]
   (try
     (let [{:strs [root config] :as request} (read-input command)
+          write-json (requiring-resolve 'clojure.data.json/write)
           result (binding [*out* *err*]
                    (if (= "scan" command)
-                     (scan/scan root config)
-                     (load/translate root config (get request "scan"))))]
-      (json/write result *out* :escape-unicode false :escape-slash false)
+                     ((requiring-resolve 'leanfran.scan/scan) root config)
+                     ((requiring-resolve 'leanfran.load/translate) root config (get request "scan"))))]
+      (write-json result *out* :escape-unicode false :escape-slash false)
       (println)
       ok)
     (catch Exception e
       (let [data (ex-data e)]
         (cond
           (::input data) (do (message (str "the input of " command " " (ex-message e))) usage)
-          (::scan/position data) (do (binding [*out* *err*] (println (ex-message e))) content)
-          (::scan/project data) (do (message (ex-message e)) content)
+          (:leanfran.scan/position data) (do (binding [*out* *err*] (println (ex-message e))) content)
+          (:leanfran.scan/project data) (do (message (ex-message e)) content)
           :else (do (message (str (.getName (class e)) ": " (ex-message e))) environment))))))
 
 
