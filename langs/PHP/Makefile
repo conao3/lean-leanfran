@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build check format format-check test test-numeric test-runtime gen-externs externs-check check-samples
+.PHONY: build check check-secondary format format-check test test-numeric test-runtime gen-externs externs-check check-samples
 
 sample-sources := $(wildcard samples/embed-*/main.php samples/embed-*/src/*.php \
 	samples/verified-*/main.php samples/verified-*/src/*.php)
@@ -14,6 +14,8 @@ build:
 	lake --dir ../.. build leanfran
 
 check: format-check externs-check test test-numeric test-runtime $(CHECK_TARGETS) check-samples
+
+check-secondary: test test-numeric test-runtime test-public test-public-json test-public-names test-public-skipped test-public-diff test-io test-complexity test-depth test-ir-coverage fuzz test-embed-scan test-embed check-samples
 
 format:
 	mago format src tests samples/sum-to/main.php samples/pricing/main.php $(sample-sources) ../../maint/PHP ../../tests/generate/php/check.php

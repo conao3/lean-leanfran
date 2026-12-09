@@ -15,7 +15,7 @@ dir=$(realpath -m "$2")
 shift 2
 cd "$(dirname "$0")/.."
 system=$(nix eval --raw --impure --expr builtins.currentSystem)
-limit=500000000
+limit=2000000000
 
 import_dir() {
   local drv drvs=()

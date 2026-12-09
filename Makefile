@@ -10,8 +10,12 @@ build check format format-check:
 		if [ "$$backend:$@" = PHP:check ]; then shells="php php85"; fi; \
 		if [ "$$backend:$@" = Go:check ]; then shells="go go126"; fi; \
 		status=0; \
+		first=1; \
 		for shell in $$shells; do \
-			nix develop ".#$$shell" -c $(MAKE) -C "langs/$$backend" $@ || status=$$?; \
+			target="$@"; \
+			if [ "$$first" -eq 0 ] && { [ "$$backend" = PHP ] || [ "$$backend" = Go ]; }; then target="check-secondary"; fi; \
+			first=0; \
+			nix develop ".#$$shell" -c $(MAKE) -C "langs/$$backend" "$$target" || status=$$?; \
 		done; \
 		if [ "$$status" -ne 0 ]; then exit "$$status"; fi; \
 	done
