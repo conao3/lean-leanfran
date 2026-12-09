@@ -31,13 +31,25 @@ private unsafe def readReplacements (ws : Workspace) (dir : FilePath) : IO (Arra
 private def replacedObjects (ws : Workspace) (modules : Array (Lake.Module × FilePath)) (scratch : FilePath)
     (replacements : Array Csimp.Replacement) : ExceptT String IO (Array FilePath) := do
   if replacements.isEmpty then return modules.map (·.2)
-  modules.zipIdx.mapM fun ((mod, object), i) => do
-    let source ← moduleSource ws mod
+  let sources ← moduleSources ws (modules.map (·.1))
+  let mut tasks : Array (Task (Except IO.Error (Except String FilePath))) := #[]
+  for (((mod, object), source), i) in (modules.zip sources).zipIdx do
     let text? ← Csimp.rewrite replacements (← IO.FS.readFile source) |>.mapError (s!"{mod.name}: {·}")
-    let some text := text? | return object
-    let source := scratch / s!"replaced_{i}.c"
-    IO.FS.writeFile source text
-    compileModule ws mod source (scratch / s!"replaced_{i}.o")
+    match text? with
+    | none =>
+      tasks := tasks.push (Task.pure (.ok (.ok object)))
+    | some text =>
+      let rewritten := scratch / s!"replaced_{i}.c"
+      IO.FS.writeFile rewritten text
+      let obj := scratch / s!"replaced_{i}.o"
+      let task ← IO.asTask (prio := .dedicated) do
+        (compileModule ws mod rewritten obj).run
+      tasks := tasks.push task
+  tasks.mapM fun task => do
+    match task.get with
+    | .ok (.ok obj) => return obj
+    | .ok (.error err) => throw err
+    | .error err => throw (toString err)
 
 /-- Writes the libraries of the project to `stage`. With `verified`, the library `libleanfran_spec.a` has the Lean
     code of the specs that the functions of `functions` replace in `libleanfran.a`. -/
@@ -104,14 +116,24 @@ unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (block
     match ← (compileCObjects lean scratch sources (#["-iquote", scratch.toString] ++ models.flags)).toBaseIO with
     | .ok wrappers => pure wrappers
     | .error error => throw (Leanfran.Embed.Failure.content (toString error))
-  let native ← compileCObjects lean scratch #[(support, "support", true), (init, "init", true)]
-  let archive := fun (name : String) (sources : Array (FilePath × String × Bool)) (objects : Array FilePath) => do
-    let some () ← (Lake.compileStaticLib (scratch / name) ((← compile sources) ++ native ++ objects) lean.ar).toBaseIO
+  let replacing := sources.map fun source => (bridged.find? (·.2.1 == s!"{source.2.1}_bridges")).getD source
+  let toCompile := if verified then sources ++ bridged else replacing
+  let nativeTask ← IO.asTask (prio := .dedicated) do
+    compileCObjects lean scratch #[(support, "support", true), (init, "init", true)]
+  let compiled ← compile toCompile
+  let native ← match nativeTask.get with
+    | .ok objs => pure objs
+    | .error error => throw (Leanfran.Embed.Failure.environment (toString error))
+  let compiledByName : Std.HashMap String FilePath :=
+    .ofList ((toCompile.zip compiled).toList.map fun ((_, name, _), obj) => (name, obj))
+  let objectsFor := fun (entries : Array (FilePath × String × Bool)) =>
+    entries.map fun (_, name, _) => compiledByName[name]!
+  let archive := fun (name : String) (wrappers : Array FilePath) (objects : Array FilePath) => do
+    let some () ← (Lake.compileStaticLib (scratch / name) (wrappers ++ native ++ objects) lean.ar).toBaseIO
       | throw (Leanfran.Embed.Failure.environment s!"could not create {name}")
     IO.FS.rename (scratch / name) (stage / name)
-  let replacing := sources.map fun source => (bridged.find? (·.2.1 == s!"{source.2.1}_bridges")).getD source
-  archive "libleanfran.a" replacing objects
-  if verified then archive specLibrary sources (built.map (·.2))
+  archive "libleanfran.a" (objectsFor replacing) objects
+  if verified then archive specLibrary (objectsFor sources) (built.map (·.2))
   writeLinkFiles generatorVersion stage "leanfran" "libleanfran.a" Leanfran.version flags.staticFlags out
   if verified then writeSpecLinkFiles generatorVersion stage Leanfran.version flags.staticFlags out
   return (exports, types)

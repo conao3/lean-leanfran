@@ -65,6 +65,9 @@ private def reason (backend : Backend) (m : ModelModule) (output : String) : Str
     let line := (output.splitOn "\n").find? fun l => (l.splitOn "Stack overflow").length > 1
     s!"Lean cannot check the translation: {firstLine (line.getD "it stopped without an error")}"
 
+private def unquote (s : String) : String :=
+  (s.replace "«" "").replace "»" ""
+
 private def failedTargets (output : String) : Std.HashSet String := Id.run do
   let mut out : Std.HashSet String := {}
   let mut inList := false
@@ -74,7 +77,8 @@ private def failedTargets (output : String) : Std.HashSet String := Id.run do
       inList := true
     else if inList then
       if line.startsWith "- " then
-        out := out.insert (line.drop 2).trimAscii.toString
+        let target := ((line.drop 2).trimAscii.toString.splitOn ":").head!
+        out := out.insert (unquote target)
       else
         inList := false
   return out
@@ -88,7 +92,8 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
   let (code, batchOut) ← lake ctx (#["build"] ++ modules.map (s!"+{·.module}"))
   if code == 0 then return {modules := .ofList (modules.toList.map (·.module))}
   let batchFailed := failedTargets batchOut
-  let moduleSet : Std.HashSet String := .ofList (modules.toList.map (·.module))
+  let moduleSet : Std.HashSet String := .ofList (modules.toList.map (unquote ·.module))
+  let batchHasExternalFailure := batchFailed.toList.any (!moduleSet.contains ·)
   let mut batchOk : Std.HashSet String := {}
   let mut built : Built := {}
   let mut failed : Std.HashMap String String := {}
@@ -98,12 +103,15 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
   for m in modules do
     let mut m := m
     let mut pending := true
-    let mut problem? := (imports m.text).findSome? (failed[·]?)
-    let depBatchFailed := (imports m.text).any fun i => moduleSet.contains i && !batchOk.contains i
-    if problem?.isNone && !batchFailed.isEmpty && !batchFailed.contains m.module && !depBatchFailed &&
+    let mut problem? := (imports m.text).findSome? (fun i => failed[unquote i]?)
+    let depBatchFailed := (imports m.text).any fun i =>
+      let u := unquote i
+      moduleSet.contains u && !batchOk.contains u
+    if problem?.isNone && !batchFailed.isEmpty && !batchHasExternalFailure &&
+        !batchFailed.contains (unquote m.module) && !depBatchFailed &&
         (without m built.rejected).parts.size == m.parts.size then
       built := {built with modules := built.modules.insert m.module}
-      batchOk := batchOk.insert m.module
+      batchOk := batchOk.insert (unquote m.module)
       pending := false
     while pending && problem?.isNone do
       m := without m built.rejected
@@ -137,7 +145,8 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
           unless others do progress := false
         unless progress do problem? := some (reason backend m output)
     if let some problem := problem? then
-      failed := failed.insert m.module problem
+      Workspace.removeArtifacts ctx (Workspace.modelPath backend m.path)
+      failed := failed.insert (unquote m.module) problem
       for id in m.functions do
         unless built.rejected.contains id do built := {built with rejected := built.rejected.insert id problem}
   return built

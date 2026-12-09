@@ -88,7 +88,8 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let dir := ctx.workspace / backend.verificationDir
   let kept : Std.HashSet String := .ofList <| scan.blocks.toList.map (·.path) ++
     (scan.workspace ++ backend.supportFiles).toList.map (·.path) ++
-    (if synced.translation?.isSome then translation.modules.toList.map (Workspace.modelPath backend ·.path) else [])
+    (translation.modules ++ translation.aggregates).toList.map (Workspace.modelPath backend ·.path) ++
+    proofs.toList.map fun (mod, _, _) => (proofPath mod).toString
   let tops := (translation.modules ++ translation.aggregates).filterMap fun m =>
     ((Workspace.modelPath backend m.path).splitOn "/").head?
   for top in tops.toList.eraseDups ++ ["Proofs"] do
@@ -125,7 +126,10 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   for a in translation.aggregates do
     let lines := (a.text.splitOn "\n").filter fun line =>
       !line.startsWith "import " || built.contains (line.drop "import ".length).trimAscii.toString
-    unless lines.any (·.startsWith "import ") do continue
+    unless lines.any (·.startsWith "import ") do
+      if ← (ctx.workspace / a.path).pathExists then IO.FS.removeFile (ctx.workspace / a.path)
+      Workspace.removeArtifacts ctx (Workspace.modelPath backend a.path)
+      continue
     discard <| writeChanged (ctx.workspace / a.path) ("\n".intercalate lines)
     aggModules := aggModules.push a.module
   if !aggModules.isEmpty then

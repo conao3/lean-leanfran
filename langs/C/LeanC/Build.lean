@@ -171,7 +171,7 @@ def generateFiles (generatorVersion : String) (env : Environment) (lean : LeanIn
   let reachable := reachableRoots exports descs
   unless projectInit do checkSorry env checks reachable
   let calls ← foreignCalls env reachable
-  let externs ← missingExterns lean calls.externs
+  let externs ← if projectInit then pure #[] else missingExterns lean calls.externs
   let implementations := calls.implementations.map fun pair => s!"{pair.1} -> {pair.2}"
   let apis := exportJsonApis target.cPrefix exports descs
   let mod := target.moduleName.toName
@@ -205,7 +205,7 @@ def generateFiles (generatorVersion : String) (env : Environment) (lean : LeanIn
 unsafe def generate (generatorVersion : String) (ws : Workspace) (target : Target) (out : FilePath) (roots : Array Name)
     (projectInit : Bool) (externalTypes : ExternalTypes) : ExceptT String IO Generated := do
   let mod ← findModule ws target
-  discard <| runLake ws mod.olean.fetch target.moduleName projectInit
+  unless projectInit do discard <| runLake ws mod.olean.fetch target.moduleName false
   Lean.initSearchPath ws.lakeEnv.lean.sysroot ws.leanPath
   Lean.enableInitializersExecution
   let env ← Lean.importModules #[{module := mod.name}] {} (loadExts := true)
@@ -216,6 +216,10 @@ def moduleObjects (ws : Workspace) (mod : Lake.Module) (quiet : Bool := false) :
   let imports ← runLake ws mod.transImports.fetch mod.name.toString quiet
   let modules := imports.push mod
   return modules.zip (← runLake ws (Lake.Job.collectArray <$> modules.mapM (·.oExport.fetch)) mod.name.toString quiet)
+
+/-- The C files of Lean that the objects of `mods` are compiled from. -/
+def moduleSources (ws : Workspace) (mods : Array Lake.Module) : ExceptT String IO (Array FilePath) :=
+  runLake ws (Lake.Job.collectArray <$> mods.mapM (·.c.fetch)) "module sources" (quiet := true)
 
 /-- The C file of Lean that the object of a module is compiled from. -/
 def moduleSource (ws : Workspace) (mod : Lake.Module) : ExceptT String IO FilePath :=
@@ -243,12 +247,16 @@ private def cCompiler (lean : LeanInstall) : FilePath :=
 def compileCObjects (lean : LeanInstall) (tmp : FilePath)
     (sources : Array (FilePath × String × Bool)) (extra : Array String := #[]) : IO (Array FilePath) := do
   let cFlags := #["-I", lean.includeDir.toString] ++ lean.cFlags ++ #["-fPIC"] ++ extra
-  sources.mapM fun (source, name, publicSymbols) => do
+  let tasks ← sources.mapM fun (source, name, publicSymbols) => do
     let obj := tmp / s!"{name}.o"
     let args := if publicSymbols then cFlags.push "-fvisibility=default" else cFlags
-    let some () ← (Lake.compileO obj source args (cCompiler lean)).toBaseIO
-      | throw <| IO.userError s!"could not compile {source}"
-    return obj
+    IO.asTask (prio := .dedicated) do
+      let some () ← (Lake.compileO obj source args (cCompiler lean)).toBaseIO
+        | throw <| IO.userError s!"could not compile {source}"
+      return obj
+  tasks.mapM fun task => match task.get with
+    | .ok obj => return obj
+    | .error err => throw err
 
 def build (generatorVersion : String) (dir out : FilePath) (shared : Bool := false) : ExceptT String IO Unit := do
   unless ← out.isDir do throw s!"not a directory: {out}"
