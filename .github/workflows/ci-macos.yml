@@ -1,0 +1,129 @@
+name: CI (macOS)
+
+on:
+  schedule:
+    - cron: '0 18 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-compiler-macos:
+    name: Build leanfran (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.0
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          restore-keys: |
+            lake-build-${{ runner.os }}-
+      - run: nix develop .#c -c lake build leanfran leanfran-embed-test LeanfranTest
+
+  check-compiler-macos:
+    name: leanfran (all languages, macos-15)
+    needs: build-compiler-macos
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.0
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          log=$(mktemp -d)
+          trap 'rm -rf "$log"' EXIT
+          nix develop .#c -c maint/test-embed.sh >"$log/embed.log" 2>&1 &
+          embed_pid=$!
+          status=0
+          if nix build .#leanfran; then
+            maint/test-cli.sh result/bin/leanfran || status=1
+            nix develop .#go -c maint/test-generate.sh result/bin/leanfran go || status=1
+            nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer -c maint/test-status.sh result/bin/leanfran || status=1
+          else
+            status=1
+          fi
+          if ! wait "$embed_pid"; then status=1; fi
+          cat "$log/embed.log"
+          exit "$status"
+
+  check-go-macos:
+    name: make check (Go, macOS arm64)
+    needs: build-compiler-macos
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.0
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+      - run: nix develop .#go -c make -k -C langs/Go check
+
+  check-c-macos-models:
+    name: C macOS arm64 (models)
+    needs: build-compiler-macos
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.0
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+      - run: nix develop .#c -c make -C langs/C check-models
+
+  check-c-macos-integration:
+    name: C macOS arm64 (integration)
+    needs: build-compiler-macos
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.0
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+      - run: nix develop .#c -c make -C langs/C check-integration test-generate
+
+  check-c-macos-verification:
+    name: C macOS arm64 (verification)
+    needs: build-compiler-macos
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.0
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+      - run: nix develop .#c -c make -C langs/C check-verify
+
+  check-c-macos:
+    name: make check (C, macOS arm64)
+    needs: [check-c-macos-models, check-c-macos-integration, check-c-macos-verification]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$MODELS_RESULT" = success && test "$INTEGRATION_RESULT" = success && test "$VERIFICATION_RESULT" = success
+        env:
+          MODELS_RESULT: ${{ needs.check-c-macos-models.result }}
+          INTEGRATION_RESULT: ${{ needs.check-c-macos-integration.result }}
+          VERIFICATION_RESULT: ${{ needs.check-c-macos-verification.result }}
