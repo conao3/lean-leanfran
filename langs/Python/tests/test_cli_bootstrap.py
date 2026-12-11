@@ -134,3 +134,37 @@ def test_doctor_json_reports_explicit_compiler(tmp_path: Path, monkeypatch: pyte
     assert data["compiler"]["path"] == str(fake)
     assert rc in (0, bootstrap.EXIT_ENVIRONMENT)
     assert os.path.isabs(data["cache_path"])
+
+
+def test_find_external_skips_ts_wrapper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ver = bootstrap.package_version()
+    marker = tmp_path / "executed"
+    fake = tmp_path / "leanfran"
+    fake.write_text(
+        f'#!/bin/sh\n# import {{ runBin }} from "../dist/bootstrap.js"\n: > "{marker}"\necho "leanfran {ver}"\n'
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    assert bootstrap.find_external_on_path(ver) is None
+    assert not marker.exists()
+
+
+def test_probe_timeout_returns_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    slow = tmp_path / "slow-leanfran"
+    slow.write_text("#!/bin/sh\nsleep 2\n")
+    slow.chmod(0o755)
+    monkeypatch.setattr(bootstrap, "_PROBE_TIMEOUT", 0.05)
+
+    assert bootstrap._probe_compiler_version(slow) is None
+    assert bootstrap._probe_cmd([str(slow)]) is None
+
+
+def test_probe_env_guard_skips_resolution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LEANFRAN_CLI", raising=False)
+    monkeypatch.delenv("LEANFRAN_NO_AUTO_INSTALL", raising=False)
+    monkeypatch.setenv("LEANFRAN_CACHE_DIR", str(tmp_path / "empty-cache"))
+    monkeypatch.setenv("LEANFRAN_BOOTSTRAP_PROBE", "1")
+    monkeypatch.setenv("PATH", "")
+
+    assert bootstrap.main(["--version"]) == bootstrap.EXIT_ENVIRONMENT

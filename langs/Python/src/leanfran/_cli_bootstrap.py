@@ -33,6 +33,9 @@ REPO = "conao3/lean-leanfran"
 EXIT_OK = 0
 EXIT_USAGE = 252
 EXIT_ENVIRONMENT = 255
+_PROBE_TIMEOUT: float = 10
+_PROBE_ENV_VAR = "LEANFRAN_BOOTSTRAP_PROBE"
+_WRAPPER_MARKERS = (b"leanfran._cli_bootstrap", b"dist/bootstrap.js")
 
 
 def package_version() -> str:
@@ -76,15 +79,17 @@ def _same_executable(a: Path, b: Path) -> bool:
 
 
 def _probe_compiler_version(binary: Path) -> str | None:
+    env = {**os.environ, _PROBE_ENV_VAR: "1"}
     try:
         proc = subprocess.run(
             [str(binary), "--version"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=_PROBE_TIMEOUT,
             check=False,
+            env=env,
         )
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         return None
     if proc.returncode != 0:
         return None
@@ -117,10 +122,10 @@ def find_external_on_path(version: str, self_argv0: str | None = None) -> Path |
         seen.add(resolved)
         if self_path and _same_executable(candidate, self_path):
             continue
-        # Avoid recursing into another copy of this Python console script.
+        # Avoid recursing into Python or TypeScript bootstrap wrappers.
         try:
-            head = candidate.read_bytes()[:256]
-            if b"leanfran._cli_bootstrap" in head:
+            head = candidate.read_bytes()[:512]
+            if any(marker in head for marker in _WRAPPER_MARKERS):
                 continue
         except OSError:
             continue
@@ -234,8 +239,8 @@ def resolve_compiler(argv0: str | None = None, *, allow_download: bool = True) -
 
 def _probe_cmd(cmd: list[str]) -> str | None:
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)
-    except OSError:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=_PROBE_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
         return None
     if proc.returncode != 0:
         return None
@@ -330,6 +335,8 @@ def run_setup(args: list[str]) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else list(argv)
     argv0 = sys.argv[0] if argv is None else None
+    if os.environ.get(_PROBE_ENV_VAR) == "1" and args == ["--version"]:
+        return EXIT_ENVIRONMENT
     if args and args[0] == "doctor":
         return run_doctor(args[1:], argv0)
     if args and args[0] == "setup":

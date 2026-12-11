@@ -21,6 +21,12 @@ import { runMcpServer } from "./mcp.ts"
 
 const REPO = "conao3/lean-leanfran"
 const EXPECTED_LEAN_VERSION = "4.35.0"
+const PROBE_ENV_VAR = "LEANFRAN_BOOTSTRAP_PROBE"
+const WRAPPER_MARKERS = [
+  "leanfran/dist/bootstrap.js",
+  "dist/bootstrap.js",
+  "leanfran._cli_bootstrap",
+]
 export const EXIT_OK = 0
 export const EXIT_USAGE = 252
 export const EXIT_ENVIRONMENT = 255
@@ -82,7 +88,11 @@ function isExecutable(filePath: string): boolean {
 }
 
 function probeFirstLine(cmd: string, args: string[]): string | null {
-  const res = spawnSync(cmd, args, { encoding: "utf8", timeout: 10_000 })
+  const res = spawnSync(cmd, args, {
+    encoding: "utf8",
+    timeout: 10_000,
+    env: { ...process.env, [PROBE_ENV_VAR]: "1" },
+  })
   if (res.error || res.status !== 0) return null
   const line = (res.stdout ?? "")
     .split(/\r?\n/u)
@@ -129,8 +139,8 @@ export function findExternalOnPath(version: string, selfArgv1?: string): string 
     seen.add(resolved)
     if (selfReal && resolved === selfReal) continue
     try {
-      const head = readFileSync(candidate).subarray(0, 256).toString("utf8")
-      if (head.includes("leanfran/dist/bootstrap.js") || head.includes("dist/bootstrap.js")) {
+      const head = readFileSync(candidate).subarray(0, 512).toString("utf8")
+      if (WRAPPER_MARKERS.some((marker) => head.includes(marker))) {
         continue
       }
     } catch {
@@ -346,6 +356,9 @@ export async function runSetup(args: string[]): Promise<number> {
 }
 
 export async function runBin(args: string[], selfArgv1?: string): Promise<number> {
+  if (process.env[PROBE_ENV_VAR] === "1" && args.length === 1 && args[0] === "--version") {
+    return EXIT_ENVIRONMENT
+  }
   if (args[0] === "doctor") {
     return runDoctor(args.slice(1), selfArgv1)
   }
