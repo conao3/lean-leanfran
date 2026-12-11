@@ -10,6 +10,7 @@ import {
   EXIT_OK,
   cachedBinary,
   detectTarget,
+  findExternalOnPath,
   packageVersion,
   runBin,
 } from "../src/bootstrap.ts"
@@ -20,6 +21,8 @@ const envKeys = [
   "LEANFRAN_NO_AUTO_INSTALL",
   "LEANFRAN_CACHE_DIR",
   "LEANFRAN_RELEASE_BASE_URL",
+  "LEANFRAN_BOOTSTRAP_PROBE",
+  "PATH",
 ]
 
 function saveEnv(): void {
@@ -163,6 +166,44 @@ describe("leanfran CLI bootstrapper", () => {
       } finally {
         process.env["PATH"] = savedPath
       }
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  test("findExternalOnPath skips Python bootstrap wrapper", () => {
+    saveEnv()
+    const ver = packageVersion()
+    const workDir = mkdtempSync(join(tmpdir(), "leanfran-ts-skip-py-"))
+    try {
+      const marker = join(workDir, "executed")
+      const fake = join(workDir, "leanfran")
+      writeFileSync(
+        fake,
+        `#!/bin/sh\n# from leanfran._cli_bootstrap import main\n: > "${marker}"\necho "leanfran ${ver}"\n`,
+        "utf8",
+      )
+      chmodSync(fake, 0o755)
+      process.env["PATH"] = workDir
+
+      expect(findExternalOnPath(ver)).toBeNull()
+      expect(existsSync(marker)).toBe(false)
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  test("LEANFRAN_BOOTSTRAP_PROBE=1 short-circuits --version without resolving", async () => {
+    saveEnv()
+    const workDir = mkdtempSync(join(tmpdir(), "leanfran-ts-probe-guard-"))
+    try {
+      delete process.env["LEANFRAN_CLI"]
+      delete process.env["LEANFRAN_NO_AUTO_INSTALL"]
+      process.env["LEANFRAN_CACHE_DIR"] = join(workDir, "empty-cache")
+      process.env["LEANFRAN_BOOTSTRAP_PROBE"] = "1"
+      process.env["PATH"] = ""
+
+      expect(await runBin(["--version"])).toBe(EXIT_ENVIRONMENT)
     } finally {
       rmSync(workDir, { recursive: true, force: true })
     }
