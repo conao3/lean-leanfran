@@ -40,7 +40,7 @@ nix shell nixpkgs#gnumake -c make check BACKENDS=Go
 nix build .#leanfran
 ```
 
-CI runs both Go versions on Linux amd64 and Go 1.27 on macOS arm64. To reproduce the macOS checks, run `nix develop .#go -c make -k -C langs/Go check` from the repository root.
+Pull request and push CI builds `.#leanfran` and runs both Go versions on Linux amd64; `CI (macOS)` runs Go 1.27 on macOS arm64 weekly and on manual dispatch. To reproduce the macOS checks, run `nix develop .#go -c make -k -C langs/Go check` from the repository root.
 
 The I/O fixture compares relative executable lookup via the child's `PATH` with Lean C on both platforms. Linux also compares the `inheritEnv = false` case with Lean C. On macOS, the Go executable is checked against the expected output and exit status for that case because Lean 4.35's Darwin runtime clears `environ` to null and then calls `setenv`, which segfaults.
 
