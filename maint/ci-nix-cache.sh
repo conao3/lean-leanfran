@@ -2,7 +2,7 @@
 # Keep the dev shells' store paths that cache.nixos.org lacks in a directory for CI.
 #   ci-nix-cache.sh save DIR SHELL...     export the missing paths of the shells into DIR
 #   ci-nix-cache.sh restore DIR SHELL...  realise the shells, importing the paths in DIR
-# Paths over 500 MB (unpacked Rust toolchain parts) stay out of DIR: DIR/prebuild lists
+# Paths over 2 GB (unpacked Rust toolchain parts) stay out of DIR: DIR/prebuild lists
 # their derivations, and restore builds them, and substitutes DIR/substitute from
 # cache.nixos.org, before it imports the paths that refer to them.
 set -euo pipefail
