@@ -114,8 +114,8 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ runner.temp }}/nix-cache
-          key: nix-store-${{ runner.os }}-${{ matrix.dir }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-keys: nix-store-${{ runner.os }}-${{ matrix.dir }}-
+          key: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-keys: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-
       - if: matrix.nix-shells
         run: maint/ci-nix-cache.sh restore "$RUNNER_TEMP/nix-cache" $SHELLS
         env:
