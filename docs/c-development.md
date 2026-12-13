@@ -37,7 +37,8 @@ nix shell nixpkgs#gnumake -c make check BACKENDS=C
 nix build .#leanfran
 ```
 
-CI builds the Nix package and runs the C checks on Linux and macOS arm64. On Linux, CI runs
+Pull request and push CI builds `.#leanfran` and runs the C checks on Linux; `CI (macOS)`
+runs them on macOS arm64 weekly and on manual dispatch. On Linux, CI runs
 `check-models` and the packaging checks, `check-verify`, and `check-integration` in three
 parallel jobs. On macOS, CI runs `check-verify` in parallel with the rest of `check`. The
 combined check on each platform requires every job to pass. To run the full check locally in
