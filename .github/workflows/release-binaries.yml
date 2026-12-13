@@ -64,9 +64,21 @@ jobs:
       - name: Install elan and pinned Lean toolchain
         shell: bash
         run: |
+          elan_version=v4.5.0
           toolchain=$(tr -d '[:space:]' < lean-toolchain)
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain "$toolchain"
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64)  triple=x86_64-unknown-linux-gnu;  sum=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 ;;
+            Linux-aarch64) triple=aarch64-unknown-linux-gnu; sum=bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695 ;;
+            Darwin-arm64)  triple=aarch64-apple-darwin;      sum=168e74a381e01c4d6d322f04dc72ab08fec416cbfb3aaa7805f209231f61acf6 ;;
+            Darwin-x86_64) triple=x86_64-apple-darwin;       sum=bc2d0b6e303237480fe03080469f758748775a3f84d84c979e6ecce0517f425e ;;
+            *) echo "unsupported runner" >&2; exit 1 ;;
+          esac
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          curl -fsSL -o "$dir/elan.tar.gz" "https://github.com/leanprover/elan/releases/download/$elan_version/elan-$triple.tar.gz"
+          echo "$sum  $dir/elan.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$dir/elan.tar.gz" -C "$dir"
+          "$dir/elan-init" -y --default-toolchain "$toolchain"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Install Rust 1.89.0 for cargo-leanfran
