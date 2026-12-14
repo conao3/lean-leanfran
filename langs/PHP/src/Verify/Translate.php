@@ -1073,13 +1073,14 @@ final class Translate
     private function builtin(string $name, array $args, Node $at): Value
     {
         $arity = self::BUILTINS[$name] ?? $this->fail($at, "call to unmodeled function $name");
+        $arityError = "$name expects $arity arguments in the subset";
         if (count($args) !== $arity) {
-            $this->fail($at, "$name expects $arity arguments in the subset");
+            $this->fail($at, $arityError);
         }
         $a = $this->value($args[0]);
         $int = new Type('int');
         if ($name === 'min' || $name === 'max') {
-            $b = $this->value($args[1]);
+            $b = $this->value($args[1] ?? $this->fail($at, $arityError));
             $values = array_map($this->integer(...), [$a, $b]);
             foreach ([$a, $b] as $value) {
                 if (!in_array($value->type->kind, self::INTEGERS, true)) {
@@ -1104,7 +1105,7 @@ final class Translate
             };
         }
         if ($name === 'intdiv' && $a->type->kind === 'int') {
-            $b = $this->expect($args[1], $int);
+            $b = $this->expect($args[1] ?? $this->fail($at, $arityError), $int);
             return $this->lift("_root_.Php.intdiv $a->code $b->code", $int);
         }
         $this->fail($at, "unsupported arguments to $name");
