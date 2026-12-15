@@ -28,25 +28,30 @@ When sharing one Lean specification across multiple services (for example Rust b
 
 ```toml
 [[generate]]
-language = "rust"
-module = "MyCore"
+lang = "rust"
+lake-dir = "lean"
 output-dir = "backend/src/generated"
+path = "crate::generated"
+modules = ["MyCore"]
 
 [[generate]]
-language = "typescript"
-module = "MyCore"
+lang = "typescript"
+lake-dir = "lean"
 output-dir = "frontend/src/generated"
+modules = ["MyCore"]
 
 [[generate]]
-language = "python"
-module = "MyCore"
+lang = "python"
+lake-dir = "lean"
 output-dir = "worker/generated"
+path = "worker.generated"
+modules = ["MyCore"]
 ```
 
 Run `leanfran generate` from the project root to build once and emit native modules for every target language.
 
 ## Troubleshooting
 
-- Exit `255` with version mismatch: align the `leanfran` compiler binary release with the host package version (`leanfran doctor` prints both versions).
+- Exit `255` with version mismatch: align the `leanfran` compiler binary release with the host package version (`leanfran --version`, or `uv run leanfran doctor` / `pnpm exec leanfran doctor` for Python and TypeScript wrappers).
 - Exit `254` with `<file>:<line>:<column>: error:`: fix the Lean error at the reported line in the host source file.
 - Unproved theorems (`sorry`) in a block are reported as warnings during `sync` and rejected by `leanfran check --require proved` (exit `1`).

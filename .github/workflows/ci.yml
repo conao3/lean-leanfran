@@ -150,6 +150,7 @@ jobs:
           status=0
           if nix build .#leanfran; then
             maint/test-cli.sh result/bin/leanfran || status=1
+            python3 maint/check-skills.py result/bin/leanfran || status=1
             nix develop .#go -c maint/test-generate.sh result/bin/leanfran go || status=1
             nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer -c maint/test-status.sh result/bin/leanfran || status=1
           else

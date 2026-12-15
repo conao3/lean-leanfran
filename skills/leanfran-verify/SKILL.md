@@ -9,7 +9,7 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 ## Prerequisites
 
-- Check the local toolchain first: `leanfran doctor` (or `leanfran --version` and `lean --version`, expecting Lean 4.35.0).
+- Check the local toolchain first: `leanfran --version` and `lean --version` (expecting Lean 4.35.0; Python and TypeScript packages also provide `uv run leanfran doctor` / `pnpm exec leanfran doctor`).
 - Never use `sorry`, `admit`, or custom axioms to bypass proof obligations.
 - Never claim proofs guarantee zero bugs outside the proof scope: translators, runtimes, and host compilers remain in the trusted computing base (TCB).
 

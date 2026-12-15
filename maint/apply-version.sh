@@ -13,7 +13,7 @@ patches=(version-*.patch)
 applied=0
 for patch in "${patches[@]}"; do
   if [[ -s "$patch" ]]; then
-    git apply --exclude=Leanfran/Version.lean "$patch"
+    git apply --exclude=Leanfran/Version.lean --exclude=.claude-plugin/plugin.json --exclude=.claude-plugin/marketplace.json "$patch"
     applied=$((applied + 1))
   fi
   rm "$patch"
@@ -34,6 +34,8 @@ check_version() {
 }
 
 check_version Leanfran/Version.lean 's/^def version : String := "([^"]*)"$/\1/p'
+check_version .claude-plugin/plugin.json 's/^  "version": "([^"]*)",$/\1/p'
+check_version .claude-plugin/marketplace.json 's/^  "version": "([^"]*)",$/\1/p'
 
 check_version langs/Rust/Cargo.toml '/^\[workspace\.package\]/,/^\[/s/^version = "([^"]*)"$/\1/p'
 for manifest in langs/Rust/crates/*/Cargo.toml; do
