@@ -81,12 +81,18 @@ class HelpCache:
         self.binary = str(binary)
         self._top_commands: set[str] | None = None
         self._lang_commands: dict[str, set[str]] = {}
-        self._options: dict[tuple[str | None, tuple[str, ...]], dict[str, set[str] | None]] = {}
+        self._options: dict[
+            tuple[str | None, tuple[str, ...]], dict[str, set[str] | None]
+        ] = {}
 
     def _run(self, *args: str) -> str:
-        res = subprocess.run([self.binary, *args], capture_output=True, text=True, check=False)
+        res = subprocess.run(
+            [self.binary, *args], capture_output=True, text=True, check=False
+        )
         if res.returncode != 0:
-            raise RuntimeError(f"{self.binary} {' '.join(args)} exited {res.returncode}: {res.stderr.strip()}")
+            raise RuntimeError(
+                f"{self.binary} {' '.join(args)} exited {res.returncode}: {res.stderr.strip()}"
+            )
         return res.stdout
 
     def top_commands(self) -> set[str]:
@@ -96,10 +102,14 @@ class HelpCache:
 
     def lang_commands(self, lang: str) -> set[str]:
         if lang not in self._lang_commands:
-            self._lang_commands[lang] = parse_help_commands(self._run("--lang", lang, "--help"))
+            self._lang_commands[lang] = parse_help_commands(
+                self._run("--lang", lang, "--help")
+            )
         return self._lang_commands[lang]
 
-    def options(self, lang: str | None, cmd: tuple[str, ...]) -> dict[str, set[str] | None]:
+    def options(
+        self, lang: str | None, cmd: tuple[str, ...]
+    ) -> dict[str, set[str] | None]:
         key = (lang, cmd)
         if key not in self._options:
             args = (["--lang", lang] if lang else []) + list(cmd) + ["--help"]
@@ -178,16 +188,21 @@ class Checker:
             for entry in plugin_data.get("skills", []):
                 skill_dir = (self.repo / entry).resolve()
                 if not (skill_dir / "SKILL.md").is_file():
-                    self.fail(".claude-plugin/plugin.json", f"skill entry {entry!r} has no SKILL.md")
+                    self.fail(
+                        ".claude-plugin/plugin.json",
+                        f"skill entry {entry!r} has no SKILL.md",
+                    )
                 else:
                     listed.add(skill_dir)
             actual_dirs = {
-                p.parent.resolve()
-                for p in (self.repo / "skills").glob("*/SKILL.md")
+                p.parent.resolve() for p in (self.repo / "skills").glob("*/SKILL.md")
             }
             for missing in sorted(actual_dirs - listed):
                 rel = missing.relative_to(self.repo)
-                self.fail(".claude-plugin/plugin.json", f"skill directory {rel} is not listed in skills[]")
+                self.fail(
+                    ".claude-plugin/plugin.json",
+                    f"skill directory {rel} is not listed in skills[]",
+                )
 
     def check_frontmatter(self, path: Path, lines: list[str]) -> None:
         rel = str(path.relative_to(self.repo))
@@ -206,7 +221,10 @@ class Checker:
                 fields[k.strip()] = v.strip()
         expected_name = path.parent.name
         if fields.get("name") != expected_name:
-            self.fail(rel, f"frontmatter name {fields.get('name')!r} != directory name {expected_name!r}")
+            self.fail(
+                rel,
+                f"frontmatter name {fields.get('name')!r} != directory name {expected_name!r}",
+            )
         if not fields.get("description"):
             self.fail(rel, "frontmatter missing description")
 
@@ -233,7 +251,9 @@ class Checker:
             combined = status_res.stdout + "\n" + status_res.stderr
             for line in combined.splitlines():
                 if TOML_ERROR_RE.search(line):
-                    self.fail(where, f"leanfran status rejected leanfran.toml: {line.strip()}")
+                    self.fail(
+                        where, f"leanfran status rejected leanfran.toml: {line.strip()}"
+                    )
 
             # Validate [[generate]] tables via `leanfran generate`.
             if "generate" in data:
@@ -246,7 +266,10 @@ class Checker:
                 gen_combined = gen_res.stdout + "\n" + gen_res.stderr
                 for line in gen_combined.splitlines():
                     if TOML_ERROR_RE.search(line):
-                        self.fail(where, f"leanfran generate rejected leanfran.toml: {line.strip()}")
+                        self.fail(
+                            where,
+                            f"leanfran generate rejected leanfran.toml: {line.strip()}",
+                        )
 
     def _expand_command_variants(self, snippet: str) -> list[list[str]]:
         """Parse a leanfran command reference, expanding 'a | b | c' subcommand lists."""
@@ -269,7 +292,10 @@ class Checker:
 
         # Handle shorthand like `leanfran sync | check | status`
         if " | " in stripped:
-            m = re.match(r"^(leanfran(?:\s+--lang\s+\S+)?)\s+([a-z0-9-]+(?:\s+\|\s+[a-z0-9-]+)+)(.*)$", stripped)
+            m = re.match(
+                r"^(leanfran(?:\s+--lang\s+\S+)?)\s+([a-z0-9-]+(?:\s+\|\s+[a-z0-9-]+)+)(.*)$",
+                stripped,
+            )
             if m:
                 head, alts, tail = m.group(1), m.group(2), m.group(3)
                 variants: list[list[str]] = []
@@ -322,7 +348,9 @@ class Checker:
             return
 
         for lang in lang_values:
-            valid_cmds = self.help.lang_commands(lang) if lang else self.help.top_commands()
+            valid_cmds = (
+                self.help.lang_commands(lang) if lang else self.help.top_commands()
+            )
             cmd_tuple: tuple[str, ...] | None = None
             rest_idx = 0
             if len(filtered) >= 2 and f"{filtered[0]} {filtered[1]}" in valid_cmds:
@@ -354,10 +382,15 @@ class Checker:
                     allowed = opts[tok]
                     if allowed is not None:
                         if j + 1 >= len(filtered):
-                            self.fail(where, f"missing value for {tok!r} in `{snippet}`")
+                            self.fail(
+                                where, f"missing value for {tok!r} in `{snippet}`"
+                            )
                             return
                         val = filtered[j + 1]
-                        if not (val.startswith("<") and val.endswith(">")) and val not in allowed:
+                        if (
+                            not (val.startswith("<") and val.endswith(">"))
+                            and val not in allowed
+                        ):
                             self.fail(
                                 where,
                                 f"invalid value {val!r} for {tok!r} in `{snippet}` "
@@ -442,7 +475,9 @@ class Checker:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print("usage: python3 maint/check-skills.py <path to leanfran>", file=sys.stderr)
+        print(
+            "usage: python3 maint/check-skills.py <path to leanfran>", file=sys.stderr
+        )
         return 2
     binary = Path(argv[1])
     if not binary.is_file() or not os.access(binary, os.X_OK):
