@@ -1,0 +1,60 @@
+.NOTPARALLEL:
+.DEFAULT_GOAL := check
+.PHONY: build check check-secondary test test-generate check-samples check-verify check-cli \
+        format format-check gen-externs externs-check jar oracle
+
+JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
+JAR := test-out/leanfran-java.jar
+CLI := ../../.lake/build/bin/leanfran
+MAINT := ../../maint/Java
+
+build: jar
+	lake -d ../.. build leanfran
+	lake build LeanJava LeanJava.Cli
+
+jar:
+	mkdir -p test-out
+	rm -rf test-out/classes
+	mkdir -p test-out/classes/META-INF
+	cp ../../LICENSE test-out/classes/META-INF/LICENSE
+	printf 'Automatic-Module-Name: io.github.conao3.leanfran\n' > test-out/manifest
+	find src/main/java -name '*.java' | LC_ALL=C sort > test-out/sources
+	javac $(JFLAGS) -d test-out/classes @test-out/sources
+	jar --create --file $(JAR) --manifest test-out/manifest -C test-out/classes .
+
+oracle:
+	lake build LeanJavaTest java-oracle
+
+test: build oracle
+	$(MAINT)/test-diff.sh
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
+	$(MAINT)/test-determinism.sh
+	$(MAINT)/test-boundaries.sh
+	$(MAINT)/test-limits.sh
+
+test-generate: build
+	../../maint/test-generate.sh $(CLI) java
+
+check-samples: build
+	$(MAKE) -C samples test
+
+check-verify check-cli:
+
+check: format-check externs-check test test-generate check-samples check-verify check-cli
+
+check-secondary: test test-generate check-samples
+
+format:
+	treefmt
+
+format-check:
+	treefmt --ci
+
+gen-externs:
+	$(MAINT)/gen-externs > LeanJava/RuntimeExterns.lean
+
+externs-check:
+	mkdir -p test-out
+	$(MAINT)/gen-externs > test-out/RuntimeExterns.lean
+	diff -u LeanJava/RuntimeExterns.lean test-out/RuntimeExterns.lean

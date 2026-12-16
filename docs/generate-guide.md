@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, or `c` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, or `java` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, and Clojure | The Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix of `output-dir` |
+| `path` | Rust, Python, Go, PHP, Clojure, and Java | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, or Java package prefix |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -60,6 +60,7 @@ An entry of `modules` is one of:
 | PHP | The last component, `Shop.Cart` → `Cart` | PSR-4 classes in `<output-dir>/<name>/` | `<path>\<name>` |
 | Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` | None: values are maps |
 | C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<output-dir>/<name>/` | None: each module defines its own types |
+| Java | The last component in lower case, `Shop.Cart` → `cart` | Java sources in `<output-dir>/<full package as directories>/`, with a facade and one file per public type | `<path>.<name>` |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -68,6 +69,8 @@ For Clojure, `output-dir` is a source directory on the classpath, and each modul
 For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <output-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <output-dir>/<name>`, as described in the [C guide](c-guide.md#module-generate-and-build). `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
 
 A C module does not share types with the other modules of its table. Its header defines a C type with the module's prefix for each Lean type its functions use, so `Shapes.Point` is `area_shapes_point` in the `area` module and `report_shapes_point` in the `report` module. To pass a value from one module to another, encode it with the first module's `<type>_to_json` and decode it with the second module's `<type>_from_json`. A program can link the libraries of several modules of a package, as long as their prefixes differ and it links each Lean module once: two prefixes of the same Lean module define the same Lean initializer. Initialization of several libraries in one program follows [Call the generated API](c-guide.md#call-the-generated-api).
+
+For Java, with `path = "org.example"` and `output-dir = "gen"`, `Shop.Cart` generates package `org.example.cart` under `gen/org/example/cart/`. The facade defaults to `Cart`. An `as` value overrides the last package segment, and must be a single valid non-reserved Java package identifier. `tag-key` is not supported. Use the full Java package as the value of a `bind` entry. See the [Java guide](java-guide.md#configuration).
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
@@ -129,6 +132,8 @@ output-dir = "leanfran"
 | `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
+
+Java supports forward generation through `[[generate]]` only; there is no `[embed.java]` table.
 
 Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 

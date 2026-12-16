@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "$0")/test-common.sh"
+
+lake build LeanJavaTest.Boundaries
+"$compiler" --lang java module generate --module-name LeanJavaTest.Boundaries \
+    --search-path .lake/build/lib/lean --output-dir "$out/gen" \
+    --java-package boundary --facade Extra > "$out/boundaries.json"
+grep -Eq '"name":"LeanJavaTest.Boundaries.unsupportedIO","reason":"[^"]*IO' "$out/boundaries.json"
+grep -Eq '"name":"LeanJavaTest.Boundaries.bytes","reason":"[^"]*unsupported type' "$out/boundaries.json"
+compile_java "$out/gen" src/test/java/BoundaryCheck.java
+run_java BoundaryCheck

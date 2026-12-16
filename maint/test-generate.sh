@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c) ;;
+    rust|python|go|typescript|php|clojure|c|java) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/ruby}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, got 'ruby'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, got 'ruby'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -139,6 +139,10 @@ module_generate() {
         typescript) output=(--output-file "$path.ts") ;;
         clojure) output=(--output-file "$path.clj" --clojure-namespace "compare.$(basename "$path")") ;;
         php) output=(--output-dir "$path" --php-namespace "Compare") ;;
+        java)
+            output=(--output-dir "$path")
+            if [[ " $* " != *' --java-package '* ]]; then output+=(--java-package compare); fi
+            ;;
         *) output=(--output-dir "$path") ;;
     esac
     mkdir -p "$(dirname "$path")"
@@ -166,7 +170,7 @@ done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure) names='"name":"same" "name":"twice"' ;;
+    typescript|clojure|java) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
     c) names='"name":"same_same" "name":"same_twice"' ;;
@@ -196,6 +200,7 @@ fi
 
 case "$lang" in
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
+    java) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
     clojure) batch_output() { printf '"output_file": "%s", "path": "batch.%s"' "$1" "$(basename "$1")"; } ;;
     *) batch_output() { printf '"output_file": "%s"' "$1"; } ;;
@@ -236,6 +241,12 @@ MANIFEST
         ;;
     python)
         uv run --project "$root/langs/Python" python python/check.py
+        ;;
+    java)
+        java_sources=()
+        mapfile -d '' -t java_sources < <(find "$root/langs/Java/src/main/java" java/external java/generated -name '*.java' -print0 | sort -z)
+        javac --release 21 -encoding UTF-8 -Xlint:all -Werror -d java/classes "${java_sources[@]}" java/Shared.java
+        java -cp java/classes Shared
         ;;
     go)
         cd go

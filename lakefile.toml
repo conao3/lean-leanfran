@@ -102,3 +102,7 @@ supportInterpreter = true
 name = "leanfran-embed-test"
 srcDir = "tests/embed"
 root = "EmbedTest"
+
+[[lean_lib]]
+name = "LeanJava"
+srcDir = "langs/Java"

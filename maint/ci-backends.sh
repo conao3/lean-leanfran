@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java"]'
 if [[ ${1:-} == --all ]]; then
     printf '%s\n' "$all"
     exit
@@ -17,6 +17,7 @@ while IFS= read -r -d '' path; do
         docs/php-guide.md | docs/php-development.md) selected[PHP]=1 ;;
         docs/go-guide.md | docs/go-development.md) selected[Go]=1 ;;
         docs/c-guide.md | docs/c-development.md) selected[C]=1 ;;
+        docs/java-guide.md | docs/java-development.md) selected[Java]=1 ;;
         langs/Rust/Cargo.toml)
             # flake.nix reads the shared release version from this file.
             printf '%s\n' "$all"
@@ -26,7 +27,7 @@ while IFS= read -r -d '' path; do
             backend=${path#*/}
             backend=${backend%%/*}
             case "$backend" in
-                Rust|Python|TypeScript|Clojure|PHP|Go|C) selected[$backend]=1 ;;
+                Rust|Python|TypeScript|Clojure|PHP|Go|C|Java) selected[$backend]=1 ;;
                 *) printf '%s\n' "$all"; exit ;;
             esac
             ;;
@@ -41,7 +42,7 @@ done
 
 separator=
 printf '['
-for backend in Rust Python TypeScript Clojure PHP Go C; do
+for backend in Rust Python TypeScript Clojure PHP Go C Java; do
     if [[ ${selected[$backend]:-} ]]; then
         printf '%s"%s"' "$separator" "$backend"
         separator=,

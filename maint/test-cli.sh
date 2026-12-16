@@ -24,10 +24,10 @@ same() {
     fi
 }
 
-for lang in rust python typescript clojure php go c; do
+for lang in rust python typescript clojure php go c java; do
     same "$lang" --version
 done
-for lang in rust python typescript clojure php go c; do
+for lang in rust python typescript clojure php go c java; do
     printed=$("$leanfran" --lang "$lang" --generator-version)
     [[ $printed =~ ^[0-9]+$ ]] || cli_expect_fail "--lang $lang --generator-version printed '$printed'"
     same "$lang" --generator-version
@@ -59,13 +59,30 @@ lang = "typescript"
 lake-dir = "missing"
 output-dir = "out/ts"
 modules = [{ name = "Example", as = "public" }]
+[[generate]]
+lang = "java"
+lake-dir = "missing"
+output-dir = "out/java"
+path = "org.example"
+modules = [{ name = "Shop.Cart", as = "cart" }]
 EOF
     "$leanfran" config check --dir app/src --output json > success.out 2> errors || return 1
-    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript"]}' ]] || return 1
+    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript","java"]}' ]] || return 1
     [[ ! -s errors && ! -e app/out && ! -e app/.leanfran && ! -e app/.lake ]] || return 1
     "$leanfran" config check --dir app > success.out 2> errors || return 1
-    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 2 generate)' ]] || return 1
+    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 3 generate)' ]] || return 1
 
+    for invalid in 'modules = ["Shop.Cart"]' \
+        'modules = ["Shop.Cart"]\npath = "org.class"' \
+        'modules = [{ name = "Shop.Cart", as = "shop.cart" }]\npath = "org.example"' \
+        'modules = ["Shop.Cart"]\npath = "org.example"\nbind = { "Shop" = "invalid/pkg" }' \
+        'modules = ["Shop.Cart"]\npath = "org.example"\ntag-key = "type"'; do
+        status=0
+        printf '[[generate]]\nlang = "java"\nlake-dir = "missing"\noutput-dir = "out"\n%b\n' "$invalid" > "$config"
+        "$leanfran" config check --dir app > failed.out 2> errors || status=$?
+        [[ $status == 254 && ! -s failed.out && -s errors && ! -e app/out ]] || return 1
+    done
+    status=0
     printf '[embed.typescript]\noption = "maybe"\n' > "$config"
     "$leanfran" config check --dir app --output json > failed.out 2> errors || status=$?
     [[ $status == 254 && ! -s failed.out ]] || return 1
@@ -100,7 +117,7 @@ config_check || cli_expect_fail "config check: expected a read-only validation s
 
 cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
 skipped=()
-for lang in rust python typescript clojure php go c; do
+for lang in rust python typescript clojure php go c java; do
     if [[ -f $here/cli-expect/$lang.txt ]]; then
         cli_expect_run "$here/cli-expect/$lang.txt" leanfran "$leanfran" --lang "$lang"
     else

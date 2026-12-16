@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, and Go";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -121,6 +121,13 @@
             pkgs.gcc
             pkgs.clang
           ];
+          javaTools =
+            java:
+            [
+              java
+              pkgs.python3
+            ]
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           pythonEnv = {
             UV_PYTHON_DOWNLOADS = "never";
             UV_PYTHON = "${pkgs.python314}/bin/python3";
@@ -161,6 +168,8 @@
                   ./langs/C/support
                   ./langs/C/lean/LeanfranC
                   ./langs/C/lean/LeanCLib
+                  ./langs/Java/LeanJava.lean
+                  ./langs/Java/LeanJava
                 ];
               };
               nativeBuildInputs = [
@@ -241,6 +250,8 @@
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };
             go126 = pkgs.mkShell { packages = common ++ goTools pkgs.go_1_26; };
             c = pkgs.mkShell { packages = common ++ cTools; };
+            java = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk21; };
+            java25 = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk25; };
           };
           treefmt = {
             projectRootFile = "flake.nix";

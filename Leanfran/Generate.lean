@@ -3,6 +3,7 @@ import LeanRust.Cli
 import LeanPhp.Marshal
 import LeanClj.Cli
 import LeanC.Export
+import LeanJava.Generate
 import Leanfran.Cli
 import Leanfran.Embed.Workspace
 import Leanfran.Embed.Project
@@ -15,10 +16,10 @@ open Lean Lake System
 namespace Leanfran.Generate
 
 def details : String := "[[generate]]
-  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\"
+  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\"
   lake-dir = \"<Lake package>\"
   output-dir = \"<directory of the generated code>\"
-  path = \"<Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
+  path = \"<Rust module path, Python package, Go import path, Java package prefix, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
   modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
   tag-key = \"<key>\"   (clojure or typescript)
@@ -48,7 +49,7 @@ structure Module where
   output : String
   bind : Array (Name × String)
 
-def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c"]
+def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java"]
 
 open Leanfran.Config (Read failAt keyString known string string?)
 
@@ -91,6 +92,14 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
         failAt spec.ref "'as' must name an output inside 'output-dir'"
   if modules.isEmpty then failAt (((t.find? `modules).map (·.ref)).getD ref) "'modules' is empty"
   let bind ← bindings t `bind
+  if lang == "java" then
+    unless LeanJava.validPackage path do
+      failAt (((t.find? `path).map (·.ref)).getD ref) s!"invalid Java package name: {path}"
+    for spec in modules do
+      if let some segment := spec.as? then
+        unless LeanJava.validIdentifier segment do failAt spec.ref s!"invalid Java package segment: {segment}"
+    for (_, pkg) in bind ++ modules.flatMap (·.bind) do
+      unless LeanJava.validPackage pkg do failAt ref s!"invalid Java package in 'bind': {pkg}"
   let bound? := if bind.isEmpty then (modules.find? (!·.bind.isEmpty)).map (·.ref)
     else (t.find? `bind).map (·.ref)
   if let some bound := bound? then
@@ -118,7 +127,7 @@ def readConfig (root : FilePath) : IO (Except (UInt32 × String) (Config.Source 
 
 /-- Name of the generated code of a module in the language, unless the table names it with `as`. -/
 def defaultOutput (lang : String) (module : Name) : String :=
-  if lang == "go" then
+  if lang == "go" || lang == "java" then
     match module with
     | .str _ s => s.toLower
     | _ => module.toString
@@ -132,7 +141,7 @@ def defaultOutput (lang : String) (module : Name) : String :=
 def target (lang path output : String) : String :=
   match lang with
   | "rust" => s!"{path}::{output}"
-  | "python" => s!"{path}.{output}"
+  | "python" | "java" => s!"{path}.{output}"
   | "php" => s!"{path}\\{output}"
   | "clojure" => s!"{path}.{output}"
   | _ => s!"{path}/{output}"
@@ -156,6 +165,7 @@ def outputOf (e : Entry) (m : Module) : Leanfran.Module.Output :=
   | "python" => .file (e.outDir / s!"{m.output}.py")
   | "typescript" => .file (e.outDir / s!"{m.output}.ts")
   | "clojure" => .file (cljFile e m)
+  | "java" => .dir (e.outDir / (target e.lang e.path m.output).replace "." "/")
   | _ => .dir (e.outDir / m.output)
 
 def job (e : Entry) (m : Module) : Json :=
@@ -220,6 +230,8 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
     for name in names do
       if out.any (·.2.name == name) then failAt spec.ref s!"module '{name}' is listed twice"
       let output := spec.as?.getD (defaultOutput e.lang name)
+      if e.lang == "java" && !LeanJava.validIdentifier output then
+        failAt spec.ref s!"'{output}' is not a Java package segment; supply one with 'as' for module '{name}'"
       if e.lang == "php" && !LeanPhp.phpIdentifier output then
         failAt spec.ref s!"'{output}' is not a PHP identifier; supply a PHP identifier with 'as' for module '{name}'"
       if e.lang == "clojure" && !cljNamespace output then
@@ -230,7 +242,7 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
   let modules := out.map (·.2)
   for (ref, m) in out do
     let sameName (other : Module) :=
-      if e.lang == "php" || e.lang == "c" then other.output.toLower == m.output.toLower
+      if e.lang == "php" || e.lang == "c" || e.lang == "java" then other.output.toLower == m.output.toLower
       else if e.lang == "clojure" then cljFile e other == cljFile e m
       else other.output == m.output
     if (modules.filter sameName).size > 1 then
@@ -252,6 +264,7 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
       for path in paths do
         let key := path.components.foldl (init := []) fun parts p =>
           if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts
+        let key := if entry.lang == "java" then key.map String.toLower else key
         if let some owner := owners[key]? then
           failAt entry.ref s!"output '{path}' is already used by [[generate]] table {owner}"
         owners := owners.insert key entry.index

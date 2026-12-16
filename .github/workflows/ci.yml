@@ -85,6 +85,13 @@ jobs:
           - dir: PHP
             nix-shells: php php85
           - dir: Go
+          - dir: Java
+            target: check
+            nix-shell: java
+          - dir: Java
+            suffix: ' 25'
+            target: check-secondary
+            nix-shell: java25
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'
@@ -126,7 +133,11 @@ jobs:
       - if: env.RUN_BACKEND == 'true' && !matrix.target
         run: make check BACKENDS=${{ matrix.dir }}
       - if: env.RUN_BACKEND == 'true' && matrix.target
-        run: nix develop .#clojure -c make -C langs/Clojure ${{ matrix.target }}
+        run: nix develop ".#$NIX_SHELL" -c make -C "langs/$BACKEND" "$TARGET"
+        env:
+          BACKEND: ${{ matrix.dir }}
+          NIX_SHELL: ${{ matrix.nix-shell || 'clojure' }}
+          TARGET: ${{ matrix.target }}
 
   check-compiler-linux:
     name: leanfran (all languages, ubuntu-latest)

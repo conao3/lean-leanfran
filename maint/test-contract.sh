@@ -9,9 +9,10 @@ case $lang in
     go) path=go/contract; args=(--go-package contract) ;;
     clojure) path=clojure/src/compare/contract ;;
     c) path=c/contract; args=(--prefix contract) ;;
+    java) path=java/contract; args=(--java-package contract --facade Api) ;;
 esac
 
-if [[ $lang == python ]]; then roots+=(aliasResult patchValue optionalUnit); fi
+if [[ $lang == python || $lang == java ]]; then roots+=(aliasResult patchValue optionalUnit); fi
 if [[ $lang == c ]]; then
     for name in higher undecidable; do
         status=0
@@ -32,6 +33,8 @@ elif [[ $lang == clojure ]]; then
         [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
         grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
+elif [[ $lang == java ]]; then
+    roots+=(higher undecidable envelope evidence unbounded)
 else
     roots+=(higher undecidable)
 fi
@@ -45,7 +48,7 @@ for name in "${roots[@]}"; do
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
-        *:undecidable) reason=Decidable ;;
+        *:undecidable|java:envelope|java:evidence|java:unbounded) reason=Decidable ;;
         *) reason='' ;;
     esac
     if [[ -n $reason ]]; then
@@ -72,6 +75,13 @@ case $lang in
     go)
         expect_contract "$path/leanfran_funcs_gen.go" 'Containers(a0 [][]*uint8)' 'Nested(a0 ***big.Int)'
         expect_contract "$path/leanfran_types_gen.go" '"exclusiveMinimum": "0"' '"maximum": "7"' '"maxLength": "3"'
+        ;;
+    java)
+        java_contract_sources=()
+        mapfile -d '' -t java_contract_sources < <(find "$root/langs/Java/src/main/java" "$path" -type f -name '*.java' -print0 | sort -z)
+        "${JAVAC:-javac}" --release 21 -encoding UTF-8 -Xlint:all -Werror \
+            -d java/contract-classes "${java_contract_sources[@]}" java/Check.java
+        "${JAVA:-java}" -Dfile.encoding=UTF-8 -cp java/contract-classes Check
         ;;
     c)
         expect_contract "$path/contract.h" 'uint8_t a0, int8_t a1, uint64_t a2, int64_t a3' 'contract_fin_256'
