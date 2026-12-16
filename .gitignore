@@ -52,3 +52,7 @@
 /Rust/**/test-out/
 /langs/C/**/.lake/
 /langs/C/test-out/
+/langs/Java/**/.lake/
+/langs/Java/target/
+/langs/Java/test-out/
+/langs/Java/**/.leanfran/

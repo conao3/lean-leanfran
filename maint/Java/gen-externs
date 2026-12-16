@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Print the maintained runtime ABI as a Lean source file.
+set -euo pipefail
+export LC_ALL=C
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+runtime="$repo/langs/Java/src/main/java/io/github/conao3/leanfran/rt"
+
+externs() {
+  sed -nE 's/^[[:blank:]]+public static [[:alnum:]_]+[[:blank:]]+(lean_[[:alnum:]_]+)\(.*/\1/p' "$runtime"/Rt*.java
+  sed -nE 's/^[[:blank:]]+public static (double|float) ([a-z][a-z0-9]+)\(.*/\2/p' "$runtime/RtFloats.java"
+}
+
+printf 'namespace LeanJava\n\ndef runtimeExterns : Array String := #[\n'
+externs | sort -u | awk '
+  NR > 1 { printf ",\n" }
+  { printf "  \"%s\"", $0 }
+  END { if (NR > 0) printf "\n" }
+'
+printf ']\n\nend LeanJava\n'
