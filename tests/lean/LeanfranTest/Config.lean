@@ -69,6 +69,8 @@ run_meta do
     expectError s!"[embed.php]\npaths = [\".\", \"{path}\"]\n"
       s!"leanfran.toml:2:15: error: expected a path inside the project, got '{path}'"
   expectError "[embed.typescript]\noption = [\"null\"]\n" "leanfran.toml:2:10: error: 'option' must be a string"
+  expectError "[embed.typescript]\noption = \"maybe\"\n" "leanfran.toml:2:10: error: 'option' must be \"null\" or \"undefined\""
+  if let .error message ← parseText "[embed.typescript]\noption = \"null\"\n" then throwError message
   expectError "[embed.c]\nsources = [\".\"]\n" "leanfran.toml:2:12: error: expected a path inside the project, got '.'"
   expectError "[embed.c]\nsources = []\ncflags = [1]\n" "leanfran.toml:3:11: error: 'cflags' must be an array of strings"
   expectError "[embed.c]\nsources = []\noutput-dir = [\"a\"]\n" "leanfran.toml:3:14: error: 'output-dir' must be a string"

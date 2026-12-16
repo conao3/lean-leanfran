@@ -5,6 +5,7 @@ import LeanClj.Cli
 import LeanC.Export
 import Leanfran.Cli
 import Leanfran.Embed.Workspace
+import Leanfran.Embed.Project
 import Leanfran.Names
 import Leanfran.Module.Job
 import Leanfran.Module.Summary
@@ -102,6 +103,10 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
     failAt (((t.find? `«tag-key»).map (·.ref)).getD ref) s!"'tag-key' is not supported for {lang}"
   return { index, ref, lang, lakeDir := root / lakeDir, outDir := root / outDir, path, modules, bind, tagKey? }
 
+private def readEntries (root : FilePath) (config : Config.Config) : Except String (Array Entry) :=
+  let entries : Read (Array Entry) := config.generate.zipIdx.mapM fun ((ref, t), i) => entry root (i + 1) ref t
+  entries.run config.source
+
 def readConfig (root : FilePath) : IO (Except (UInt32 × String) (Config.Source × Array Entry)) := do
   let path := root / Config.fileName
   match ← Config.load root with
@@ -109,8 +114,7 @@ def readConfig (root : FilePath) : IO (Except (UInt32 × String) (Config.Source 
   | .ok none => return .error (Cli.Exit.usage, s!"{path} not found")
   | .ok (some config) =>
     if config.generate.isEmpty then return .error (Cli.Exit.usage, s!"{path} has no [[generate]] table")
-    let entries : Read (Array Entry) := config.generate.zipIdx.mapM fun ((ref, t), i) => entry root (i + 1) ref t
-    return ((config.source, ·) <$> entries.run config.source).mapError (Cli.Exit.content, ·)
+    return ((config.source, ·) <$> readEntries root config).mapError (Cli.Exit.content, ·)
 
 /-- Name of the generated code of a module in the language, unless the table names it with `as`. -/
 def defaultOutput (lang : String) (module : Name) : String :=
@@ -325,5 +329,34 @@ def command : Leanfran.Cli.Command := {
     {name := "--output", choices := #["json", "text"], default? := some "text", description := "Format of the summary."}]
   details
   run }
+
+private def runConfigCheck (parsed : Cli.Parsed) : IO UInt32 := do
+  let dir ← match ← Embed.Project.start (parsed.getD "--dir" ".") with
+    | .ok dir => pure dir
+    | .error failure => failure.report; return failure.code
+  let some root ← Embed.Project.findUp Config.fileName dir
+    | fail Cli.Exit.usage s!"no {Config.fileName} in {dir} or a directory above it"
+  let config ← match ← Config.load root with
+    | .ok (some config) => pure config
+    | .ok none => return ← fail Cli.Exit.usage s!"{root / Config.fileName} not found"
+    | .error message => IO.eprintln message; return Cli.Exit.content
+  let entries ← match readEntries root config with
+    | .ok entries => pure entries
+    | .error message => IO.eprintln message; return Cli.Exit.content
+  if parsed.getD "--output" "text" == "json" then
+    IO.println (Json.mkObj [("embed", toJson (config.embed.map (·.lang))),
+      ("generate", toJson (entries.map (·.lang)))]).compress
+  else
+    IO.println s!"leanfran: {config.source.file} is valid ({config.embed.size} embed, {entries.size} generate)"
+  return Cli.Exit.ok
+
+def configCheck : Cli.Command := {
+  name := "config check"
+  summary := "Validate leanfran.toml without running Lake or language tools."
+  options := #[
+    {name := "--dir", metavar := "<dir>", default? := some ".", description := "Start looking for leanfran.toml here."},
+    {name := "--output", choices := #["json", "text"], default? := some "text", description := "Format of the summary."}]
+  details := "Checks the shared project settings and [[generate]] table entries. Does not build or generate files."
+  run := runConfigCheck }
 
 end Leanfran.Generate

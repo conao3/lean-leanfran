@@ -33,6 +33,71 @@ for lang in rust python typescript clojure php go c; do
     same "$lang" --generator-version
 done
 
+config_check() (
+    local work config status=0
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    cd "$work"
+    mkdir -p app/src
+    config=app/leanfran.toml
+    # These paths intentionally do not exist. Config validation must not invoke Lake or host tools.
+    export LAKE="$work/no-lake"
+    cat > "$config" <<'EOF'
+[embed.typescript]
+paths = ["missing"]
+option = "undefined"
+[embed.python]
+[embed.c]
+[[generate]]
+lang = "go"
+lake-dir = "missing"
+output-dir = "out"
+path = "example.org/generated"
+modules = ["Example.*"]
+[[generate]]
+lang = "typescript"
+lake-dir = "missing"
+output-dir = "out/ts"
+modules = [{ name = "Example", as = "public" }]
+EOF
+    "$leanfran" config check --dir app/src --output json > success.out 2> errors || return 1
+    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript"]}' ]] || return 1
+    [[ ! -s errors && ! -e app/out && ! -e app/.leanfran && ! -e app/.lake ]] || return 1
+    "$leanfran" config check --dir app > success.out 2> errors || return 1
+    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 2 generate)' ]] || return 1
+
+    printf '[embed.typescript]\noption = "maybe"\n' > "$config"
+    "$leanfran" config check --dir app --output json > failed.out 2> errors || status=$?
+    [[ $status == 254 && ! -s failed.out ]] || return 1
+    [[ $(cat errors) == *"leanfran.toml:2:10: error: 'option' must be \"null\" or \"undefined\"" ]] || return 1
+    status=0
+    "$leanfran" status --dir app > failed.out 2> errors || status=$?
+    [[ $status == 254 && ! -s failed.out ]] || return 1
+    [[ $(cat errors) == *"leanfran.toml:2:10: error: 'option' must be \"null\" or \"undefined\"" ]] || return 1
+    status=0
+    "$leanfran" --lang typescript sync --dir app > failed.out 2> errors || status=$?
+    [[ $status == 254 && ! -s failed.out ]] || return 1
+    [[ $(cat errors) == *"leanfran.toml:2:10: error: 'option' must be \"null\" or \"undefined\"" ]] || return 1
+
+    printf '[[generate]]\nlang = "go"\n' > "$config"
+    status=0
+    "$leanfran" config check --dir app --output json > failed.out 2> errors || status=$?
+    [[ $status == 254 && ! -s failed.out ]] || return 1
+    [[ $(cat errors) == *"leanfran.toml:1:1: error: 'lake-dir' is required" ]] || return 1
+
+    printf '# empty project\n' > "$config"
+    "$leanfran" config check --dir app --output json > success.out 2> errors || return 1
+    [[ $(cat success.out) == '{"embed":[],"generate":[]}' && ! -s errors ]] || return 1
+
+    rm "$config"
+    status=0
+    "$leanfran" config check --dir app > failed.out 2> errors || status=$?
+    [[ $status == 252 && ! -s failed.out ]] || return 1
+    [[ $(cat errors) == "leanfran: no leanfran.toml in "*"/app or a directory above it" ]]
+)
+cli_expect_count=$((cli_expect_count + 1))
+config_check || cli_expect_fail "config check: expected a read-only validation summary or a file diagnostic"
+
 cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
 skipped=()
 for lang in rust python typescript clojure php go c; do

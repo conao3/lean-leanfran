@@ -83,6 +83,7 @@ inductive Kind where
   | paths
   | patterns
   | outputDir
+  | choices (values : Array String)
   deriving BEq, Inhabited
 
 structure Key where
@@ -98,7 +99,7 @@ def languages : Array Language := #[
   {name := "rust", keys := #[{name := "paths", kind := .paths}], modules := #["LeanRustGen", "LeanRustCsimp"]},
   {name := "python", keys := #[{name := "paths", kind := .paths}], modules := hosted "Python"},
   {name := "typescript", keys := #[{name := "paths", kind := .paths}, {name := "tag-key", kind := .string},
-    {name := "option", kind := .string}], modules := hosted "Ts"},
+    {name := "option", kind := .choices #["null", "undefined"]}], modules := hosted "Ts"},
   {name := "clojure", keys := #[{name := "paths", kind := .paths}, {name := "tag-key", kind := .string}],
    modules := #["LeanCljEmbed", "LeanCljCsimp", "LeanCljModel", "Clj"]},
   {name := "php", keys := #[{name := "paths", kind := .paths}], modules := hosted "Php"},
@@ -147,6 +148,11 @@ private def checkKey (key : Key) (value : Toml.Value) : Read Unit := do
     if paths.isEmpty then failAt value.ref s!"'{key.name}' is empty"
     for (ref, path) in paths do inProject ref path true
   | .patterns => for (ref, path) in ← strings value do inProject ref path false
+  | .choices choices =>
+    let .string ref text := value | failAt value.ref s!"'{key.name}' must be a string"
+    unless choices.contains text do
+      let expected := " or ".intercalate (choices.toList.map (fun choice => (Json.str choice).compress))
+      failAt ref s!"'{key.name}' must be {expected}"
   | kind =>
     let .string ref text := value | failAt value.ref s!"'{key.name}' must be a string"
     if kind == .outputDir then

@@ -71,6 +71,12 @@ A C module does not share types with the other modules of its table. Its header 
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
+## Validate the project file
+
+Run `leanfran config check [--dir <dir>] [--output json|text]` to check the shared settings, `[embed.<language>]` tables, and `[[generate]]` entries without running Lake, loading any host-language packages, or writing generated files. Like `status`, it searches from `--dir` (default: the working directory) upwards for the nearest `leanfran.toml`. A configuration with no embed or generate entries is valid.
+
+On success, JSON output includes the configured languages in file order, with one `generate` item per table: `{"embed":["python","typescript"],"generate":["go"]}`. A missing file exits with 252; an invalid file exits with 254 and prints a file, line, and column diagnostic on standard error. The normal `sync`, `check`, and `generate` commands still check that source paths and modules exist, that globs match, and that code can be generated.
+
 ## Settings of sync, check and status
 
 The project file `leanfran.toml` has the settings of every language in the project.

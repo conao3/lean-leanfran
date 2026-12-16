@@ -29,18 +29,22 @@ unsafe def program : Program := {
   name := "leanfran"
   synopsis := #[s!"leanfran --lang <{"|".intercalate languages}> <command> [options]",
     "leanfran <command> [options]", "leanfran --version"]
-  commands := #[Leanfran.Generate.command] ++ Leanfran.Embed.All.commands runLanguage
+  commands := #[Leanfran.Generate.command, Leanfran.Generate.configCheck] ++ Leanfran.Embed.All.commands runLanguage
   notes := "--lang selects the language to generate and may appear anywhere in the arguments.\n" ++
     "`leanfran --lang <language> --help` prints the commands of that language." }
 
 inductive Lang where
   | absent
   | missing
+  | duplicate
   | given (lang : String) (rest : List String)
 
 def takeLang : List String → Lang
   | [] => .absent
-  | "--lang" :: lang :: rest => if lang.isEmpty || lang.startsWith "--" then .missing else .given lang rest
+  | "--lang" :: lang :: rest =>
+    if lang.isEmpty || lang.startsWith "--" then .missing
+    else if rest.contains "--lang" then .duplicate
+    else .given lang rest
   | ["--lang"] => .missing
   | arg :: rest => match takeLang rest with
     | .given lang rest => .given lang (arg :: rest)
@@ -49,6 +53,7 @@ def takeLang : List String → Lang
 unsafe def main (args : List String) : IO UInt32 := do
   match takeLang args with
   | .missing => Exit.usageError "leanfran" "missing value for '--lang'"
+  | .duplicate => Exit.usageError "leanfran" "duplicate option '--lang'"
   | .absent =>
     if args == ["--version"] then
       IO.println Leanfran.versionLine

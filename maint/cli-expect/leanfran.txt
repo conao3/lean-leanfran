@@ -7,6 +7,10 @@ leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
 leanfran	module generate	stderr	252	leanfran: unknown command 'module'
 leanfran	--lang	stderr	252	leanfran: missing value for '--lang'
 leanfran	--lang --version	stderr	252	leanfran: missing value for '--lang'
+leanfran	--lang python --lang go --help	stderr	252	leanfran: duplicate option '--lang'
+leanfran	--lang python --version --lang python	stderr	252	leanfran: duplicate option '--lang'
+leanfran	config check --help	stdout	0	usage: leanfran config check [options]
+leanfran	config check --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	--lang ruby module generate	stderr	252	leanfran: expected '--lang rust|python|typescript|clojure|php|go|c', got '--lang ruby'
 leanfran	generate --help	stdout	0	usage: leanfran generate [options]
 leanfran	generate -h	stdout	0	usage: leanfran generate [options]

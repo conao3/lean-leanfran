@@ -204,6 +204,7 @@ Match the compiler release and the host package release.
 | `leanfran --lang <lang> check` | Runs `sync`, translates bound host functions, checks proofs, emits `csimp` replacements, and writes `leanfran.lock`. |
 | `leanfran --lang <lang> status` | Checks sources against `leanfran.manifest.json`, generated files, and `leanfran.lock` without Lean or Lake (`--output json` supported). |
 | `leanfran generate` | Compiles standalone Lake modules declared in `[[generate]]` tables of `leanfran.toml` across multiple languages. |
+| `leanfran config check` | Validates `leanfran.toml` without Lake or host-language tools (`--output json` supported). |
 
 Omit `--lang` on `sync`, `check`, or `status` to run across every `[embed.<language>]` table in `leanfran.toml` (see the [generate guide](docs/generate-guide.md#settings-of-sync-check-and-status)). Commit generated files, `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore` (C keeps its generated output directory out of git because link settings store absolute paths).
 

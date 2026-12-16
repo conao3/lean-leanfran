@@ -538,14 +538,29 @@ describe("leanfran.toml", () => {
     }
   })
 
-  test.each([
-    ['tag-key = "a-b"', 'tag-key must be a JavaScript identifier (got "a-b")'],
-    ['option = "none"', 'option must be "null" or "undefined" (got "none")'],
-  ])("%s stops with 254", (line, message) => {
-    const dir = nestedProject("bad-table")
-    writeFileSync(join(dir, "leanfran.toml"), `[embed.typescript]\npaths = ["web/lib"]\n${line}\n`)
+  test("an invalid tag key stops with 254", () => {
+    const dir = nestedProject("bad-tag-key")
+    writeFileSync(
+      join(dir, "leanfran.toml"),
+      '[embed.typescript]\npaths = ["web/lib"]\ntag-key = "a-b"\n',
+    )
     const r = sync(dir)
-    expect(r.stderr).toBe(`leanfran: leanfran.toml ([embed.typescript]): ${message}\n`)
+    expect(r.stderr).toBe(
+      'leanfran: leanfran.toml ([embed.typescript]): tag-key must be a JavaScript identifier (got "a-b")\n',
+    )
+    expect(r.status).toBe(254)
+  })
+
+  test("an invalid option reports its location and stops with 254", () => {
+    const dir = nestedProject("bad-option")
+    writeFileSync(
+      join(dir, "leanfran.toml"),
+      '[embed.typescript]\npaths = ["web/lib"]\noption = "none"\n',
+    )
+    const r = sync(dir)
+    expect(r.stderr).toBe(
+      `${relative(ROOT, join(dir, "leanfran.toml"))}:3:10: error: 'option' must be "null" or "undefined"\n`,
+    )
     expect(r.status).toBe(254)
   })
 
