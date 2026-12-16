@@ -19,7 +19,7 @@
   <a href="https://clojars.org/io.github.conao3/leanfran"><img src="https://img.shields.io/clojars/v/io.github.conao3/leanfran.svg?label=Clojure" alt="Clojure on Clojars"></a>
   <a href="https://packagist.org/packages/conao3/leanfran"><img src="https://img.shields.io/packagist/v/conao3/leanfran?label=PHP" alt="PHP on Packagist"></a>
   <a href="https://pkg.go.dev/github.com/conao3/leanfran-go"><img src="https://pkg.go.dev/badge/github.com/conao3/leanfran-go.svg" alt="Go on pkg.go.dev"></a>
-  <a href="langs/Java/README.md"><img src="https://img.shields.io/badge/Java-21-blue" alt="Java 21 from source"></a>
+  <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-java"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-java?label=Java" alt="Java on Maven Central"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
 </p>
 
@@ -150,7 +150,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | Go | [pkg.go.dev](https://pkg.go.dev/github.com/conao3/leanfran-go) \| [Quick start](langs/Go/README.md) | `leanfran.Lean`, `//leanfran:model` | 2-word `rt.V`, RC in-place arrays | [Guide](docs/go-guide.md) \| [Samples](langs/Go/samples/) |
 | C | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/C/README.md) | `/* leanfran:lean */`, `LF_MODEL` | Lean C emitter, pkg-config, Make, CMake | [Guide](docs/c-guide.md) \| [Samples](langs/C/samples/) |
 | Clojure | [Clojars](https://clojars.org/io.github.conao3/leanfran) \| [Quick start](langs/Clojure/README.md) | `deflean`, `leanfran.typed/verify` | JVM namespaces, Malli, REPL `check!` | [Guide](docs/clojure-guide.md) \| [Samples](langs/Clojure/samples/README.md) |
-| Java | [Local JAR](docs/java-guide.md#install) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
+| Java | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
 ## What you can build
@@ -195,7 +195,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **Python and TypeScript automatic bootstrap:** `uv add leanfran` or `pnpm add leanfran` provides a `leanfran` CLI wrapper (`leanfran setup`, `leanfran doctor`, and automatic verified binary caching on first run; set `LEANFRAN_NO_AUTO_INSTALL=1` to opt out).
 - **Nix:** `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'` (`#rust` bundles `cargo-leanfran` and Aeneas).
 - **From source:** check out a release tag and run `lake build leanfran` (Rust crates require Rust 1.88; `cargo-leanfran` requires Rust 1.89).
-- **Java 21:** From a checkout with the Java backend, run `make build BACKENDS=Java`. Set `LEANFRAN_JAVA_CLASSPATH` to the absolute path of `langs/Java/test-out/leanfran-java.jar`. No Maven repository is required.
+- **Java 21:** Use [Maven or Gradle](docs/java-guide.md#install) with `io.github.conao3:leanfran-java` from Maven Central at the compiler release version. To build from source, run `make build BACKENDS=Java` and set `LEANFRAN_JAVA_CLASSPATH` to the absolute path of `langs/Java/test-out/leanfran-java.jar`.
 
 Match the compiler release and the host package release.
 

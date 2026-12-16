@@ -7,19 +7,20 @@ if [[ $# != 1 || ! ${1-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 cd "$(dirname "$0")/../../langs/Java"
-pattern='^  <version>[0-9]+\.[0-9]+\.[0-9]+</version>$'
-if [[ $(grep -Ec "$pattern" pom.xml) != 1 ]]; then
-    echo 'bump-version.sh: expected one release version declaration in pom.xml' >&2
-    exit 1
-fi
-sed -E -i.bak "s@$pattern@  <version>$1</version>@" pom.xml
-rm -- pom.xml.bak
+version=$1
+bump() {
+    local file=$1 pattern="^($2)[0-9]+\.[0-9]+\.[0-9]+($3)$"
+    if [[ $(grep -Ec "$pattern" "$file") != 1 ]]; then
+        echo "bump-version.sh: expected one release version matching $pattern in $file" >&2
+        exit 1
+    fi
+    sed -E -i.bak "s@$pattern@\\1$version\\2@" "$file"
+    rm -- "$file.bak"
+}
 
-api=src/main/java/io/github/conao3/leanfran/Lean.java
-pattern='^    public static final String VERSION = "[0-9]+\.[0-9]+\.[0-9]+";$'
-if [[ $(grep -Ec "$pattern" "$api") != 1 ]]; then
-    echo 'bump-version.sh: expected one release version declaration in Lean.java' >&2
-    exit 1
-fi
-sed -E -i.bak "s@$pattern@    public static final String VERSION = \"$1\";@" "$api"
-rm -- "$api.bak"
+bump pom.xml '  <version>' '</version>'
+bump src/main/java/io/github/conao3/leanfran/Lean.java '    public static final String VERSION = "' '";'
+for doc in README.md ../../docs/java-guide.md; do
+    bump "$doc" '  <version>' '</version>'
+    bump "$doc" '    implementation\("io\.github\.conao3:leanfran-java:' '"\)'
+done

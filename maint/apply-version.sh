@@ -69,3 +69,7 @@ check_version langs/C/lakefile.toml 's/^version = "([^"]*)"$/\1/p'
 check_version langs/C/support/leanfran.h 's/^#define LEANFRAN_VERSION "([^"]*)"$/\1/p'
 check_version langs/Java/pom.xml 's@^  <version>([^<]*)</version>$@\1@p'
 check_version langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java 's/^    public static final String VERSION = "([^"]*)";$/\1/p'
+for doc in langs/Java/README.md docs/java-guide.md; do
+  check_version "$doc" 's@^  <version>([^<]*)</version>$@\1@p'
+  check_version "$doc" 's/^    implementation\("io\.github\.conao3:leanfran-java:([^"]*)"\)$/\1/p'
+done

@@ -4,9 +4,30 @@ leanfran generates Java 21 source from Lean modules. The generated code calls a 
 
 ## Install
 
-From the repository root, run `make build BACKENDS=Java` to build the compiler and JAR. With the matching Lean toolchain and JDK 21 already on `PATH`, use `make -C langs/Java build` instead. The compiler is `.lake/build/bin/leanfran` and the JAR is `langs/Java/test-out/leanfran-java.jar`. Put the JAR on both the compile and runtime classpaths.
+For a published compiler release, use `io.github.conao3:leanfran-java` from [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) at the same version as `leanfran --version`.
 
-For Maven projects, run `mvn -f langs/Java/pom.xml install` from the repository root to install `io.github.conao3:leanfran-java` in your local Maven repository. Set the dependency version to the project version from that POM. No Maven Central release is available.
+Maven (`pom.xml`):
+
+```xml
+<dependency>
+  <groupId>io.github.conao3</groupId>
+  <artifactId>leanfran-java</artifactId>
+  <version>0.18.0</version>
+</dependency>
+```
+
+Gradle (`build.gradle.kts`):
+
+```kotlin
+repositories { mavenCentral() }
+dependencies {
+    implementation("io.github.conao3:leanfran-java:0.18.0")
+}
+```
+
+To build from source without Maven, run `make build BACKENDS=Java` at the repository root. With the matching Lean toolchain and JDK 21 on `PATH`, use `make -C langs/Java build` instead. Add the repository’s `.lake/build/bin` directory to `PATH` and `langs/Java/test-out/leanfran-java.jar` to the compile and runtime classpaths. For an unpublished version, you can also install it locally with `nix develop .#java -c mvn -f langs/Java/pom.xml install`.
+
+The [Publish workflow](../../docs/java-development.md#publishing) signs the runtime, sources, Javadoc and POM after the release checks pass.
 
 ## First Lean block
 

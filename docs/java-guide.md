@@ -4,9 +4,30 @@ leanfran compiles Lean 4 modules to Java 21. The generated code uses a runtime t
 
 ## Install
 
-Use a checkout that includes the Java backend and the Lean toolchain selected by its `lean-toolchain`. From the repository root, run `make build BACKENDS=Java` to build `.lake/build/bin/leanfran` and `langs/Java/test-out/leanfran-java.jar`. For individual commands, `nix develop .#java` provides Lean and JDK 21.
+Install the `leanfran` compiler, the Lean toolchain selected by its `lean-toolchain` file and a full JDK 21 or later. In a checkout, `nix develop .#java` provides Lean and JDK 21. For a published compiler release, use `io.github.conao3:leanfran-java` from [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) at the same version as `leanfran --version`.
 
-Add the runtime JAR to your project's classpath, or install `io.github.conao3:leanfran-java` in your local Maven repository with `mvn -f langs/Java/pom.xml install`. The project version in the POM matches the compiler release. The artifact is not published to Maven Central.
+Maven (`pom.xml`):
+
+```xml
+<dependency>
+  <groupId>io.github.conao3</groupId>
+  <artifactId>leanfran-java</artifactId>
+  <version>0.18.0</version>
+</dependency>
+```
+
+Gradle (`build.gradle.kts`):
+
+```kotlin
+repositories { mavenCentral() }
+dependencies {
+    implementation("io.github.conao3:leanfran-java:0.18.0")
+}
+```
+
+For a source checkout, `make build BACKENDS=Java` at the repository root builds `.lake/build/bin/leanfran` and `langs/Java/test-out/leanfran-java.jar` without Maven. Add the JAR to your classpath, or run `nix develop .#java -c mvn -f langs/Java/pom.xml install` to install the checkout's version locally.
+
+For Lean blocks the compiler can find a matching JAR in the default local Maven repository. For Gradle or a JAR built from source, set `LEANFRAN_JAVA_CLASSPATH` to its absolute path. See [Configuration](#configuration) for the lookup order and [Publishing](java-development.md#publishing) for how releases reach Central.
 
 ## Quick start
 

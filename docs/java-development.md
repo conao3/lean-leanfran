@@ -32,4 +32,16 @@ The root Makefile runs the primary check on JDK 21 and `check-secondary` on JDK 
 
 `make build BACKENDS=Java` builds `langs/Java/test-out/leanfran-java.jar`. The JAR contains the root license under `META-INF/LICENSE` and declares `Automatic-Module-Name: io.github.conao3.leanfran`. To install it into a local Maven repository, run `mvn -f langs/Java/pom.xml install` with JDK 21 or later. The artifact is `io.github.conao3:leanfran-java`; `io.github.conao3:leanfran` belongs to the separate Clojure runtime on Clojars.
 
-The Release workflow updates and verifies the Java POM and `Lean.VERSION` through `maint/set-version.sh` and `maint/apply-version.sh`, then checks Java on the release tag. There is no Maven Central upload job.
+Use the [Maven or Gradle dependency](java-guide.md#install) that matches the compiler release. `Release` updates the POM, `Lean.VERSION` and the dependency examples in the Java README and guide through `maint/set-version.sh` and `maint/apply-version.sh`, then checks Java on the tag.
+
+To inspect a release bundle locally without signing or uploading, run from the repository root:
+
+```sh
+nix develop .#java -c mvn -B -f langs/Java/pom.xml -P release \
+  -Dgpg.skip -DskipTests -DskipUpload=true deploy
+nix develop .#java -c jar tf langs/Java/target/central-publishing/central-bundle.zip
+```
+
+Keep `-DskipUpload=true` for local checks. The bundle contains the runtime, sources, public Javadoc and POM, each with MD5, SHA-1, SHA-256 and SHA-512 checksums. The Javadoc excludes `rt` and `cli`. Maven is only needed for packaging and local repository installation, not for `make check`.
+
+After the release checks pass, the `java` job in [Publish](../.github/workflows/publish.yml) checks that the tag matches the POM and `Lean.VERSION`. It skips a version whose POM is already on Maven Central. Only a 404 allows publishing; other lookup failures stop the job. The `maven-central` environment supplies the Central token pair (`MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD`) and the signing key and passphrase (`MAVEN_GPG_KEY` and `MAVEN_GPG_PASSPHRASE`). The `release` profile signs with Bouncy Castle and waits for Central to publish before the GitHub Release can proceed.
