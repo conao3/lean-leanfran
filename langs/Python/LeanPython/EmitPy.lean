@@ -17,7 +17,7 @@ open Lean Lean.IR
 
 namespace LeanPython
 
-open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars bodySelfTail isSelfTailCall externsOf collect)
+open Leanfran.IRAnalysis (externSymbol exportedFns analyzeBody isSelfTailCall externsOf collect)
 
 /-! ## Names -/
 
@@ -267,20 +267,18 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
   match d with
   | .extern f .. => return bridges.getD f ""
   | .fdecl f ps _ body _ =>
-  let jps := joinPoints body {}
+  let info := analyzeBody body f
   let mut inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
   let mut stateOf : Std.HashMap Nat (Nat × Array Param) := {}
   let mut states : Array (Nat × FnBody) := #[]
-  for (i, (xs, v, n)) in jps.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+  for (i, (xs, v, n)) in info.joins.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     if n == 1 then inlineJps := inlineJps.insert i (xs, v)
     else
       let st := states.size + 1
       stateOf := stateOf.insert i (st, xs)
       states := states.push (st, v)
-  let selfTail := bodySelfTail f body
-  let machine := !states.isEmpty || selfTail
-  let vars := bodyVars body {}
-  let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) vars
+  let machine := !states.isEmpty || info.selfTail
+  let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) info.vars
   let ctx : Ctx := { env, decls, exports, self := f, selfParams := ps, inlineJps, stateOf, varTypes }
   let body' : Nat → Except String String := fun ind => do
     if machine then

@@ -21,7 +21,7 @@ open Leanfran.Csimp (reaches specDecls specName substDecl)
 
 namespace LeanClj
 
-open Leanfran.IRAnalysis (externSymbol joinPoints collect)
+open Leanfran.IRAnalysis (externSymbol analyzeBody collect)
 
 def rtNs : String := "leanfran.runtime"
 
@@ -364,8 +364,9 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.Ha
     Except String (List Sx) := do
   let .fdecl f ps _ body _ := d | return []
   if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
-  let loopMode := (tailTargets body).contains f
-  let jps := joinPoints body {}
+  let info := analyzeBody body f skipRc (locals := false)
+  let loopMode := info.selfTail
+  let jps := info.joins
   let inlineSet := jps.fold (fun s i (_, _, n) => if n == 1 then s.insert i else s) {}
   let inlBodies := jps.fold (fun m i (_, v, n) => if n == 1 then m.insert i v else m) {}
   let restartMode := loopMode &&

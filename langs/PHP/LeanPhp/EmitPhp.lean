@@ -10,7 +10,7 @@ open Leanfran.Csimp (calls reaches specDecls specName substDecl)
 
 namespace LeanPhp
 
-open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars TailEdges tailEdges collectWith)
+open Leanfran.IRAnalysis (externSymbol exportedFns analyzeBody TailEdges tailEdges collectWith)
 
 def hex2 (n : Nat) (width : Nat) : String :=
   let s := String.ofList (Nat.toDigits 16 n)
@@ -358,17 +358,17 @@ def emitDecl (env : Environment) (bridges : Std.HashMap Name Bridge) (decls : St
   | .fdecl f ps _ body _ =>
     if initGlobals.contains f then
       return header ++ s!"        return self::$_initValues[{quoteBytes methods[f]!}] ?? throw new \\LogicException('Lean initializer has not run.');\n    }\n"
-    let jps := joinPoints body {}
+    let info := analyzeBody body
     let mut inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
     let mut labelParams : Std.HashMap Nat (Array Param) := {}
     let mut blocks := #[]
-    for (i, (xs, v, n)) in jps.toList.mergeSort (fun a b => a.1 ≤ b.1) do
-      if n == 1 && !(joinPoints v {}).contains i then
+    for (i, (xs, v, n)) in info.joins.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+      if n == 1 && !info.recursive.contains i then
         inlineJps := inlineJps.insert i (xs, v)
       else if n > 0 then
         labelParams := labelParams.insert i xs
         blocks := blocks.push (i, v)
-    let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) (bodyVars body {})
+    let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) info.vars
     let ctx : Ctx := {
       decls, methods, directExterns, tailTargets, cores
       self := f, selfParams := ps, inlineJps, labelParams, varTypes

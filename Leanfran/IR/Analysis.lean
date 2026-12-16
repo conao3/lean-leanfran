@@ -15,51 +15,60 @@ def exportedFns (env : Environment) : Std.HashMap String Name := Id.run do
       m := m.insert sym.toString n
   return m
 
-/-- Join point parameters, body and number of incoming jumps. -/
-partial def joinPoints (b : FnBody) (acc : Std.HashMap Nat (Array Param × FnBody × Nat)) :
-    Std.HashMap Nat (Array Param × FnBody × Nat) :=
-  match b with
-  | .jdecl j xs v k =>
-    let acc := acc.alter j.idx fun
-      | some (_, _, n) => some (xs, v, n)
-      | none => some (xs, v, 0)
-    joinPoints k (joinPoints v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => joinPoints a.body acc) acc
-  | .jmp j _ => acc.alter j.idx fun
-    | some (xs, v, n) => some (xs, v, n + 1)
-    | none => some (#[], .unreachable, 1)
-  | .ret _ | .unreachable => acc
-  | b => joinPoints b.body acc
+def isSelfTailCall (self : Name) (b : FnBody) (skip : FnBody → FnBody := id) : Option (Array Arg) := do
+  let .vdecl x _ (.fap c ys) k := b | none
+  guard (c == self)
+  let .ret (.var r) := skip k | none
+  guard (r == x)
+  return ys
 
-partial def bodyVars (b : FnBody) (acc : Std.HashMap Nat IRType) : Std.HashMap Nat IRType :=
-  match b with
-  | .vdecl x t _ k => bodyVars k (acc.insert x.idx t)
-  | .jdecl _ xs v k =>
-    let acc := xs.foldl (fun a p => a.insert p.x.idx p.ty) acc
-    bodyVars k (bodyVars v acc)
-  | .case _ _ _ alts => alts.foldl (fun a alt => bodyVars alt.body a) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyVars b.body acc
+structure BodyInfo where
+  joins : Std.HashMap Nat (Array Param × FnBody × Nat) := {}
+  recursive : Std.HashSet Nat := {}
+  vars : Std.HashMap Nat IRType := {}
+  selfTail : Bool := false
+  deriving Inhabited
 
-def isSelfTailCall (self : Name) : FnBody → Option (Array Arg)
-  | .vdecl x _ (.fap c ys) (.ret (.var r)) => if c == self && r == x then some ys else none
-  | _ => none
-
-partial def bodySelfTail (f : Name) (b : FnBody) : Bool :=
-  match b with
-  | .vdecl x _ (.fap c _) (.ret (.var r)) => (c == f && r == x)
-  | .jdecl _ _ v k => bodySelfTail f v || bodySelfTail f k
-  | .case _ _ _ alts => alts.any fun a => bodySelfTail f a.body
-  | .ret _ | .jmp .. | .unreachable => false
-  | b => bodySelfTail f b.body
+/-- A join is recursive when its own body jumps to it, including through a
+    nested join. Its continuation contributes only to the total jump count. -/
+partial def analyzeBody (b : FnBody) (self : Name := .anonymous) (skip : FnBody → FnBody := id)
+    (locals := true) : BodyInfo :=
+  go b {} {} {} false
+where
+  go (b : FnBody) (joins : Std.HashMap Nat (Array Param × FnBody × Nat))
+      (recursive : Std.HashSet Nat) (vars : Std.HashMap Nat IRType) (selfTail : Bool) : BodyInfo :=
+    match b with
+    | .vdecl x t _ k =>
+      let vars := if locals then vars.insert x.idx t else vars
+      go k joins recursive vars (selfTail || (isSelfTailCall self b skip).isSome)
+    | .jdecl j xs v k =>
+      let vars := if locals then xs.foldl (fun a p => a.insert p.x.idx p.ty) vars else vars
+      let ⟨joins, recursive, vars, selfTail⟩ := go v joins recursive vars selfTail
+      let n : Nat := joins[j.idx]?.map (·.2.2) |>.getD 0
+      let recursive := if n > 0 then recursive.insert j.idx else recursive
+      go k (joins.insert j.idx (xs, v, n)) recursive vars selfTail
+    | .case _ _ _ alts =>
+      alts.foldl (fun a alt => go alt.body a.joins a.recursive a.vars a.selfTail)
+        ⟨joins, recursive, vars, selfTail⟩
+    | .jmp j _ =>
+      let joins := joins.alter j.idx fun
+        | some (xs, v, n) => some (xs, v, n + 1)
+        | none => some (#[], .unreachable, 1)
+      ⟨joins, recursive, vars, selfTail⟩
+    | .ret _ | .unreachable => ⟨joins, recursive, vars, selfTail⟩
+    | b => go b.body joins recursive vars selfTail
 
 structure TailEdges where
   direct : Std.HashSet Name := {}
   apply : Bool := false
+  closures : Std.HashSet Name := {}
 
 partial def tailEdges (eligible : IRType → VarId → FnBody → Bool) (b : FnBody) (edges : TailEdges) : TailEdges :=
   match b with
   | .vdecl x ty e k =>
+    let edges := match e with
+      | .pap c _ => { edges with closures := edges.closures.insert c }
+      | _ => edges
     let edges := if eligible ty x k then
       match e with
       | .fap c _ => { edges with direct := edges.direct.insert c }

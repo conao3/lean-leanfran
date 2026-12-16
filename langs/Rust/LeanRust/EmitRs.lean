@@ -19,7 +19,7 @@ open Leanfran.Csimp (calls reaches specDecls specName substDecl)
 
 namespace LeanRust
 
-open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars bodySelfTail isSelfTailCall externsOf collect)
+open Leanfran.IRAnalysis (externSymbol exportedFns analyzeBody isSelfTailCall externsOf collect)
 
 /-! ## Names -/
 
@@ -76,7 +76,7 @@ structure Ctx where
   /-- Join points with a single `jmp`, expanded at that site. -/
   inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
   /-- Join points emitted as states of the state machine, by index. -/
-  stateOf : Std.HashMap Nat Nat := {}
+  stateOf : Std.HashMap Nat (Nat × Array Param) := {}
   /-- Types of the local variables. -/
   varTypes : Std.HashMap Nat IRType := {}
   /-- Path of the runtime module. -/
@@ -297,8 +297,6 @@ def assignAll (targets : Array String) (vals : Array String) : String := Id.run 
     b := b ++ s!"{targets[i]} = t_{i}; "
   return "{ " ++ a ++ b ++ "}"
 
-mutual
-
 partial def emitBody (b : FnBody) : EmitM Unit := do
   let ctx ← read
   if let some ys := isSelfTailCall ctx.self b then
@@ -362,20 +360,10 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
       emitLn (assignAll (xs.map (varName ·.x)) (ys.map argStr))
       emitBody v
     | none =>
-      let some st := ctx.stateOf[j.idx]? | throw s!"unknown join point {j.idx}"
-      let some (xs, _) := (joinPoints (← currentBody) {})[j.idx]?.map (fun (a, b, _) => (a, b))
-        | throw s!"unknown join point {j.idx}"
+      let some (st, xs) := ctx.stateOf[j.idx]? | throw s!"unknown join point {j.idx}"
       emitLn (assignAll (xs.map (varName ·.x)) (ys.map argStr))
       emitLn s!"__blk = {st}; continue 'body;"
   | .unreachable => emitLn "rt::lean_internal_panic_unreachable();"
-
-partial def currentBody : EmitM FnBody := do
-  let ctx ← read
-  match ctx.decls[ctx.self]? with
-  | some (.fdecl _ _ _ b _) => return b
-  | _ => throw s!"no body for {ctx.self}"
-
-end
 
 /-! ## Declarations -/
 
@@ -397,20 +385,18 @@ def constantFn (f : Name) (ty : IRType) : String :=
 
 def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.HashMap String Name) (d : Decl) : Except String String := do
   let .fdecl f ps ty body _ := d | return ""
-  let jps := joinPoints body {}
+  let info := analyzeBody body f
   let mut inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
-  let mut stateOf : Std.HashMap Nat Nat := {}
+  let mut stateOf : Std.HashMap Nat (Nat × Array Param) := {}
   let mut states : Array (Nat × FnBody) := #[]
-  for (i, (xs, v, n)) in jps.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+  for (i, (xs, v, n)) in info.joins.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     if n == 1 then inlineJps := inlineJps.insert i (xs, v)
     else
       let st := states.size + 1
-      stateOf := stateOf.insert i st
+      stateOf := stateOf.insert i (st, xs)
       states := states.push (st, v)
-  let selfTail := (bodySelfTail f body)
-  let machine := !states.isEmpty || selfTail
-  let vars := bodyVars body {}
-  let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) vars
+  let machine := !states.isEmpty || info.selfTail
+  let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) info.vars
   let ctx : Ctx := { env, decls, exports, self := f, selfParams := ps, inlineJps, stateOf, varTypes }
   let run (b : FnBody) : Except String String := do
     let ((), s) ← ((emitBody b).run ctx).run ""
@@ -421,7 +407,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
     let inner ← run body
     out := out ++ s!"#[allow(dead_code, non_snake_case, unused_mut, unused_assignments, unused_variables, unreachable_code, clippy::all)]\nunsafe fn {fnName f}_init() -> {rsType ty} \{\n"
     out := out ++ frame
-    for (i, t) in vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+    for (i, t) in info.vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
       out := out ++ s!"let mut x_{i}: {rsType t} = {defaultValue t};\n"
     if machine then
       out := out ++ "let mut __blk: u32 = 0;\n'body: loop { match __blk {\n0 => {\n" ++ inner ++ "}\n"
@@ -432,7 +418,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
     return out ++ constantFn f ty
   out := out ++ fnHeader d f ps ty
   out := out ++ frame
-  for (i, t) in vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+  for (i, t) in info.vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     out := out ++ s!"let mut x_{i}: {rsType t} = {defaultValue t};\n"
   let inner ← run body
   if machine then

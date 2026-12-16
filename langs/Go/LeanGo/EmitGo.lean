@@ -10,7 +10,7 @@ open Leanfran (csimpTarget)
 
 namespace LeanGo
 
-open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars TailEdges tailEdges)
+open Leanfran.IRAnalysis (externSymbol exportedFns analyzeBody TailEdges tailEdges)
 
 def generatedLine (generator : String) (module? : Option Name := none) : String :=
   let module? := module?.map fun module => (toString module).replace "\n" "\\n" |>.replace "\r" "\\r"
@@ -396,14 +396,6 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
       emitLn s!"goto _jp_{j.idx}"
   | .unreachable => emitUnreachable
 
-partial def closures (b : FnBody) (acc : Std.HashSet Name) : Std.HashSet Name :=
-  match b with
-  | .vdecl _ _ (.pap c _) k => closures k (acc.insert c)
-  | .jdecl _ _ v k => closures k (closures v acc)
-  | .case _ _ _ alts => alts.foldl (fun a alt => closures alt.body a) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => closures b.body acc
-
 def functionHeader (name : String) (params : Array String) (ty : IRType) : String :=
   let result := if ty.isVoid then "" else " " ++ goType ty
   s!"func {name}({joinArgs params}){result} \{\n"
@@ -481,19 +473,19 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl)
       pieces := pieces.push (globalName n, s!"var {globalName n} {goType ty}\n")
       pieces := pieces.push (name, header ++ s!"\treturn {globalName n}\n}\n")
     unless initGlobals.contains n do
-      let jps := joinPoints body {}
-      let reachable := reachableJps body jps
+      let info := analyzeBody body
+      let reachable := reachableJps body info.joins
       let mut inlineJps : Std.HashMap Nat (Array Param × FnBody) := {}
       let mut labelParams : Std.HashMap Nat (Array Param) := {}
       let mut blocks := #[]
-      for (i, (xs, v, count)) in jps.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+      for (i, (xs, v, count)) in info.joins.toList.mergeSort (fun a b => a.1 ≤ b.1) do
         if reachable.contains i then
-          if count == 1 && !(joinPoints v {}).contains i then
+          if count == 1 && !info.recursive.contains i then
             inlineJps := inlineJps.insert i (xs, v)
           else
             labelParams := labelParams.insert i xs
             blocks := blocks.push (i, v)
-      let locals := bodyVars body {}
+      let locals := info.vars
       let varTypes := ps.foldl (fun m p => m.insert p.x.idx p.ty) locals
       unless locals.toList.all (supportedType ∘ Prod.snd) do
         throw s!"unsupported aggregate IR type in {n}"
@@ -670,9 +662,10 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (pkg : String
   for d in decls do
     if let .fdecl f ps ty body _ := d then
       unless inits.globals.contains f do
-        papTargets := closures body papTargets
+        let calls := tailEdges (fun ty x k => !ty.isVoid && tailReturns x k) body {}
+        for target in calls.closures do papTargets := papTargets.insert target
         unless ps.isEmpty || ty.isVoid do
-          edges := edges.insert f (tailEdges (fun ty x k => !ty.isVoid && tailReturns x k) body {})
+          edges := edges.insert f calls
   let (tailTargets, cores) := Leanfran.IRAnalysis.tailPlan edges (wrapTargets := false)
   let definitions ← decls.mapM (emitDecl env declMap exports tailTargets cores papTargets inits.globals internalOnly)
   let mut items := definitions.flatten
