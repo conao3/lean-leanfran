@@ -10,7 +10,7 @@ leanfran generate [--dir <dir>] [--output json|text]
 
 ## The file
 
-Each `[[generate]]` table compiles modules of one Lake package to one language and one directory.
+Each `[[generate]]` table compiles modules of one Lake package to one language and one directory. After building the packages and expanding globs, leanfran checks all tables for duplicate output paths before generating any files. Each Rust table needs its own directory for `mod.rs`.
 
 ```toml
 [[generate]]
@@ -47,7 +47,7 @@ An entry of `modules` is one of:
 
 - a module name, `"Shop.Cart"`;
 - a glob in Lake's notation: `"Shop.*"` is `Shop` and every module below it, `"Shop.+"` is every module below it. A glob matches the modules that `lake build` built in the package;
-- a table `{ name = "Shop.Cart", as = "cart", bind = { ... } }`. `as` names the generated code, and `bind` applies to this module only.
+- a table `{ name = "Shop.Cart", as = "cart", bind = { ... } }`. `as` names the generated code within `output-dir`. Use a relative name with no empty, `.`, or `..` components. `bind` applies to this module only.
 
 ## Names and files
 

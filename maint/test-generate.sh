@@ -48,6 +48,9 @@ expect_error() {
 printf '[check]\nrequire = "proved"\n' > leanfran.toml
 expect_status 252 "$leanfran" generate
 table='[[generate]]\nlang = "rust"\nlake-dir = "."\noutput-dir = "out"\n'
+expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: expected a nonempty module name"
+expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
+    "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/ruby}"'path = "p"\nmodules = ["A"]\n' \
     "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, got 'ruby'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
@@ -81,6 +84,23 @@ fi
 
 cp "$lang/leanfran.toml" leanfran.toml
 LAKE="$work/no-lake" expect_status 255 "$leanfran" generate
+if [[ $lang == python ]]; then
+    python_table=${table/rust/python}
+    first="$python_table"'path = "p"\nmodules = ["Choice"]\n'
+    second="${python_table/\"out\"/\".\/out\"}"'path = "p"\nmodules = [{name = "Settings", as = "choice"}]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/./out/choice.py' is already used by [[generate]] table 1"
+    test ! -e out || fail 'generate created outputs before checking all tables'
+fi
+if [[ $lang == rust ]]; then
+    expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "mod"}]\n' \
+        "leanfran.toml:1:1: error: output '$(pwd -P)/out/mod.rs' is already used by [[generate]] table 1"
+    mkdir -p out/choice.rs
+    printf 'original\n' >out/mod.rs
+    printf '%b' "$table"'path = "p"\nmodules = ["Choice"]\n' >leanfran.toml
+    expect_status 255 "$leanfran" generate
+    [[ $(cat out/mod.rs) == original ]] || fail 'a failed batch rewrote mod.rs'
+fi
 sed 's|^lake-dir = .*|lake-dir = "missing"|' "$lang/leanfran.toml" > leanfran.toml
 expect_status 254 "$leanfran" generate
 sed 's|^modules = \["Choice", .*|modules = ["NoSuchModule"]|' "$lang/leanfran.toml" > leanfran.toml

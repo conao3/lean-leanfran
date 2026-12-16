@@ -18,7 +18,7 @@ def details : String := "[[generate]]
   lake-dir = \"<Lake package>\"
   output-dir = \"<directory of the generated code>\"
   path = \"<Rust module path, Python package, Go import path, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
-  modules = [\"<Module>\", \"<Module>.*\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
+  modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
   tag-key = \"<key>\"   (clojure or typescript)
 
@@ -82,6 +82,12 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
     | some (.array _ values) => values.mapM moduleSpec
     | some value => failAt value.ref "'modules' must be an array"
     | none => failAt ref "'modules' is required"
+  for spec in modules do
+    if spec.name.isAnonymous then failAt spec.ref "expected a nonempty module name"
+    if let some output := spec.as? then
+      if (FilePath.mk output).isAbsolute || (output.splitOn "/").any (fun p => p.isEmpty || p == "." || p == "..") ||
+          output.contains (Char.ofNat 0) then
+        failAt spec.ref "'as' must name an output inside 'output-dir'"
   if modules.isEmpty then failAt (((t.find? `modules).map (·.ref)).getD ref) "'modules' is empty"
   let bind ← bindings t `bind
   let bound? := if bind.isEmpty then (modules.find? (!·.bind.isEmpty)).map (·.ref)
@@ -227,6 +233,25 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
       failAt ref s!"two modules are generated as '{m.output}'; name one of them with 'as'"
   return modules
 
+private structure Batch where
+  pkg : Package
+  lang : String
+  tables : Array (Entry × Array Module)
+
+/-- Compare destinations across all packages and languages before running any emitter. -/
+private def validateOutputs (batches : Array Batch) : Read Unit := do
+  let mut owners : Std.HashMap (List String) Nat := {}
+  for batch in batches do
+    for (entry, modules) in batch.tables do
+      let mut paths := modules.map fun m => (outputOf entry m).path
+      if entry.lang == "rust" then paths := paths.push (entry.outDir / "mod.rs")
+      for path in paths do
+        let key := path.components.foldl (init := []) fun parts p =>
+          if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts
+        if let some owner := owners[key]? then
+          failAt entry.ref s!"output '{path}' is already used by [[generate]] table {owner}"
+        owners := owners.insert key entry.index
+
 private def fail (code : UInt32) (message : String) : IO UInt32 :=
   Leanfran.Cli.Exit.fail code message
 
@@ -245,6 +270,7 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
   let self ← IO.appPath
   let mut code : UInt32 := 0
   let mut summaries : Array Leanfran.Module.Summary := #[]
+  let mut batches := #[]
   let lakeDirs := (entries.map (·.lakeDir)).toList.eraseDups
   for lakeDir in lakeDirs do
     let mine := entries.filter (·.lakeDir == lakeDir)
@@ -252,36 +278,42 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
       | .ok pkg => pure pkg
       | .error (status, message) => return ← fail status message
     for lang in languages do
-      let mut jobs : Array Json := #[]
-      let mut rustDirs : Array (FilePath × Array Module) := #[]
+      let mut tables := #[]
       for e in mine.filter (·.lang == lang) do
         let modules ← match (expand e pkg.built).run source with
           | .ok modules => pure modules
           | .error message => IO.eprintln message; return Cli.Exit.content
-        IO.FS.createDirAll e.outDir
-        jobs := jobs ++ modules.map (job e)
-        if lang == "rust" then rustDirs := rustDirs.push (e.outDir, modules)
-      if jobs.isEmpty then continue
-      let child ← IO.FS.withTempDir fun tmp => do
-        let batch := tmp / "batch.json"
-        IO.FS.writeFile batch (Json.arr jobs).pretty
-        IO.Process.output {
-          cmd := self.toString
-          args := #["--lang", lang, "module", "generate", "--batch", batch.toString, "--output", output,
-            "--search-path"] ++ pkg.searchPath
-          cwd := root
-          env := #[("LEAN_SYSROOT", some pkg.sysroot)] }
-      IO.eprint child.stderr
-      code := max code child.exitCode
-      if output == "text" then IO.print child.stdout
-      else match Leanfran.Module.readSummaries child.stdout with
-        | .ok read => summaries := summaries ++ read
-        | .error _ =>
-          let failed := if child.exitCode == 0 then Leanfran.Cli.Exit.environment else child.exitCode
-          code := max code failed
-          discard <| fail failed s!"leanfran --lang {lang} module generate exited with {child.exitCode}"
-      for (dir, modules) in rustDirs do
-        IO.FS.writeFile (dir / "mod.rs") (LeanRust.Cli.modRs (modules.map (·.output)))
+        tables := tables.push (e, modules)
+      unless tables.isEmpty do batches := batches.push ({pkg, lang, tables} : Batch)
+  if let .error message := (validateOutputs batches).run source then
+    IO.eprintln message
+    return Cli.Exit.content
+  for {pkg, lang, tables} in batches do
+    let mut jobs := #[]
+    for (e, modules) in tables do
+      IO.FS.createDirAll e.outDir
+      jobs := jobs ++ modules.map (job e)
+    let child ← IO.FS.withTempDir fun tmp => do
+      let batch := tmp / "batch.json"
+      IO.FS.writeFile batch (Json.arr jobs).pretty
+      IO.Process.output {
+        cmd := self.toString
+        args := #["--lang", lang, "module", "generate", "--batch", batch.toString, "--output", output,
+          "--search-path"] ++ pkg.searchPath
+        cwd := root
+        env := #[("LEAN_SYSROOT", some pkg.sysroot)] }
+    IO.eprint child.stderr
+    code := max code child.exitCode
+    if output == "text" then IO.print child.stdout
+    else match Leanfran.Module.readSummaries child.stdout with
+      | .ok read => summaries := summaries ++ read
+      | .error _ =>
+        let failed := if child.exitCode == 0 then Leanfran.Cli.Exit.environment else child.exitCode
+        code := max code failed
+        discard <| fail failed s!"leanfran --lang {lang} module generate exited with {child.exitCode}"
+    if lang == "rust" && child.exitCode == 0 then
+      for (e, modules) in tables do
+        IO.FS.writeFile (e.outDir / "mod.rs") (LeanRust.Cli.modRs (modules.map (·.output)))
   if output == "json" then IO.println (toJson summaries).compress
   return code
 
