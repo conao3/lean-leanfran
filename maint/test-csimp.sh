@@ -306,8 +306,8 @@ PY
             python3 models.py
         }
         typed() {
-            local d='' equal='!='
-            [[ $1 != offset ]] || d=' + 1000' equal='=='
+            local d=''
+            [[ $1 != offset ]] || d=' + 1000'
             [[ $1 != negative ]] || d=' - 1000'
             block types '' "$typed" >src/app/types.py
             cat >>src/app/types.py <<PY
@@ -331,11 +331,6 @@ def unwrapped(x: int) -> int:
 @model(refines=types.optional)
 def optional(x: int) -> int | None:
     return x$d
-
-
-@model(refines=types.nested)
-def nested(x: int | None) -> bool:
-    return x ${equal} None
 
 
 @model(refines=types.counted)
@@ -362,9 +357,6 @@ theorem whole.proof.refines : whole.obligation.refines := by
 theorem wrapped.proof.refines : wrapped.obligation.refines := fun _ => rfl
 theorem unwrapped.proof.refines : unwrapped.obligation.refines := fun _ => rfl
 theorem optional.proof.refines : optional.obligation.refines := fun _ => rfl
-theorem nested.proof.refines : nested.obligation.refines := by
-  intro x
-  cases x <;> rfl
 theorem counted.proof.refines : counted.obligation.refines := fun _ => rfl
 theorem small.proof.refines : small.obligation.refines := fun _ => rfl
 
@@ -379,6 +371,7 @@ print("whole", types.whole(5))
 print("wrapped", types.wrappedOf(5))
 print("unwrapped", types.unwrappedOf(5))
 print("optional", types.optional(5))
+assert not hasattr(types, "nested")
 print("nested", str(types.nestedOf(False)).lower())
 print("counted", types.counted([7, 8]))
 print("small", types.small(5))
