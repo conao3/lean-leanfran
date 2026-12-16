@@ -1,3 +1,4 @@
+import LeanJava.EmitJava
 import Leanfran.Marshal.Signature
 import Leanfran.Marshal.Types
 import Leanfran.Marshal.Invariant
@@ -34,7 +35,7 @@ private def reservedNames : List String :=
     "SuppressWarnings System Thread ThreadDeath ThreadGroup ThreadLocal Throwable TypeNotPresentException " ++
     "UnknownError UnsatisfiedLinkError UnsupportedClassVersionError UnsupportedOperationException VerifyError " ++
     "VirtualMachineError Void WrongThreadException ArrayList BigInteger List Optional Pair Except LeanUnit Nat UInt8 UInt16 UInt32 " ++
-    "UInt64 USize ISize Fin LeanChar Lean Leanfran ValidationException Rt Ctor").splitOn " "
+    "UInt64 USize ISize Fin LeanChar Lean Leanfran LeanSpec Model Ensure ModelTester ValidationException Rt Ctor").splitOn " "
 
 private def recordAccessors : List String :=
   ["clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"]
@@ -95,6 +96,7 @@ structure Proof where
   deriving Inhabited
 
 structure Variant where
+  ctor : Name
   ident : String
   tag : Nat
   objCount : Nat
@@ -111,6 +113,7 @@ inductive TypeKind where
   deriving Inhabited
 
 structure TypeDef where
+  lean : Name
   pkg : String
   ident : String
   kind : TypeKind
@@ -198,7 +201,7 @@ private def readVariant (t : Lean.Expr) (args : Array Lean.Expr) (ctor : Name)
         valueFvars := valueFvars.push f
     let info := layout.ctorInfo
     return {
-      ident := variant, tag := info.cidx, objCount := info.size
+      ctor, ident := variant, tag := info.cidx, objCount := info.size
       scalarSize := info.usize * 8 + info.ssize, trivial?, fields, proofs }
 
 mutual
@@ -274,7 +277,7 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
   for v in vs do
     if v.fields.foldl (fun n f => n + f.desc.slots) 0 > 254 then
       throwError "Java record constructor parameter slot limit (254)"
-  modify fun s => { s with types := s.types.push { pkg := package, ident, kind, external } }
+  modify fun s => { s with types := s.types.push { lean := source, pkg := package, ident, kind, external } }
   return d
 
 end
@@ -327,7 +330,7 @@ private def readPublic (types roots : Array Name) (facade : String) : MarshalM P
     let env ← getEnv
     try
       if isPrivateName source then throwError "private definition `{source}`"
-      let targetName := Leanfran.csimpTarget env source
+      let targetName := leanTarget env source
       let some target := IR.findEnvDecl env targetName | throwError "no IR"
       let sig ← publicSig source target
       let ident := choose (publicMethod cfg.strip source)

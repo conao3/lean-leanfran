@@ -46,7 +46,7 @@ private partial def Desc.codecInputs (d : Desc) : Array Desc :=
     | _ => #[]
   rest.push d
 
-private def TypeDef.cases (d : TypeDef) : Array Variant :=
+def TypeDef.cases (d : TypeDef) : Array Variant :=
   match d.kind with
   | .record v => #[v]
   | .enumeration vs | .sum vs => vs
@@ -358,7 +358,40 @@ private def source (mod : Name) (pkg version body : String) : String :=
     "import io.github.conao3.leanfran.rt.Rt;\n"
   s!"{generatedLine version (some mod)}package {pkg};\n\n{imports}\n{body}"
 
-def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (method : Name → String) :
+private def emitBridge (r : Render) (ir : Emit.Output) (narrow : Array String) (f : PublicFn)
+    (bridge : Emit.Bridge) : Except String String := do
+  let some copy := ir.original f.target.name | throw s!"missing original spec {f.source}"
+  let mut args := #[]
+  let mut raw := #[]
+  let mut params := #[]
+  let mut checks := #[]
+  let mut cleanup := ""
+  for (kind, i) in f.sig.params.zipIdx do
+    let .value _ d := kind | throw "unsupported Java bridge argument"
+    let some p := f.target.params[i]? | throw s!"incompatible Java bridge {f.source}"
+    unless liveParam p do throw "unsupported erased Java bridge argument"
+    let x := s!"x{i}"
+    params := params.push s!"{javaType p.ty} {x}"
+    raw := raw.push x
+    let value := r.fromLean d (box p.ty x)
+    let key := s!"{bridge.host}:{i}:"
+    let width := if narrow.contains (key ++ "int") then 31 else if narrow.contains (key ++ "long") then 63 else 0
+    if width > 0 then
+      unless d == .nat do throw s!"narrow parameter must be a Nat: {bridge.host}"
+      checks := checks.push s!"{value}.bitLength() > {width}"
+      args := args.push (value ++ (if width == 31 then ".intValueExact()" else ".longValueExact()"))
+    else args := args.push value
+    if !p.borrow && p.ty.isPossibleRef then cleanup := cleanup ++ s!"Rt.dec({x});\n"
+  let fallback := if checks.isEmpty then "" else
+    block s!"if ({" || ".intercalate checks.toList})" (output s!"{copy}({joinArgs raw})")
+  let invoke := s!"{bridge.host.replace "#" "."}({joinArgs args})"
+  let result := r.toLean f.sig.result (r.check f.sig.result invoke "\"result\"")
+  let body := output (unbox f.target.resultType result)
+  return block s!"static {javaType f.target.resultType} {bridge.ident}({joinArgs params})" <|
+    fallback ++ (if cleanup.isEmpty then body else block "try" body ++ block "finally" cleanup)
+
+def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (ir : Emit.Output)
+    (hidden : Array Name) (narrow : Array String) :
     Except String (Array (String × String)) := do
   let ty t := Desc.named t.pkg t.ident
   let named := m.state.types.map ty
@@ -369,12 +402,24 @@ def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (m
   let proofs := m.state.proofBodies.flatMap (·.args)
   let ds := named ++ fields ++ params ++ result ++ proofs
   let codecs := (ds.flatMap Desc.codecInputs).toList.eraseDups.toArray
-  let r := { facade := m.facade, types := m.state.types, codecs, method : Render }
+  let r := { facade := m.facade, types := m.state.types, codecs, method := ir.method : Render }
   let mut out := #[]
   for t in m.state.types do
     unless t.external do
       out := out.push (t.ident ++ ".java", source mod pkg version (typeSource r t))
-  let funcs ← m.functions.mapM (emitPublic gate r)
+  let mut funcs := #[]
+  for f in m.functions do
+    if hidden.contains f.source then continue
+    let normal ← emitPublic gate r f
+    let tag := if gate.isEmpty then "" else s!"@LeanSpec({quoteJava f.source.toString})\n"
+    if let some copy := ir.original f.target.name then
+      funcs := funcs.push normal
+      let original ← emitPublic gate { r with method := fun _ => copy } { f with ident := "_spec_" ++ f.ident }
+      funcs := funcs.push (tag ++ original)
+    else funcs := funcs.push (tag ++ normal)
+  for b in ir.bridges do
+    let some f := m.functions.find? (·.target.name == b.spec) | throw s!"no Java signature for {b.spec}"
+    funcs := funcs.push (← emitBridge r ir narrow f b)
   let conversions := codecs.mapIdx (fun i d => emitCodec r d i)
   let invs := m.state.proofBodies.mapIdx (fun i d => emitDecider r d i)
   let body :=

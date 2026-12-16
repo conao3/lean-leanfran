@@ -8,7 +8,7 @@ open Leanfran.Module (Job Language)
 
 namespace LeanJava.Cli
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 def checkJob (job : Job LeanJava.Options) : Except String Unit := do
   let some pkg := job.path? | throw "--java-package is required"
@@ -36,18 +36,25 @@ def moduleGenerate : Language LeanJava.Options := {
   details := "--output-dir receives one .java file per public type, the facade and package-private IR classes.\n\n" ++
     "A --batch job has module, output_dir and path (the Java package), and optionally roots, namespace,\n" ++
     "facade, type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["facade", "owner_class", "block_hash"]
+  keys := #["facade", "owner_class", "block_hash", "narrow"]
   read := fun _ fields => do
     let block? ← match ← fields.string? "owner_class", ← fields.string? "block_hash" with
       | some owner, some hash => pure (some (owner, hash))
       | none, none => pure none
       | _, _ => throw "'owner_class' and 'block_hash' must be supplied together"
-    return {facade := (← fields.string? "facade").getD "", block?}
+    return {facade := (← fields.string? "facade").getD "", block?, narrow := ← fields.strings "narrow"}
   parse := fun parsed => pure {facade := parsed.getD "--facade" ""}
   check := checkJob
   emit := fun _ => return generate (← IO.mkRef {}) generatorVersion }
 
-def policy : Check.Policy := {library := #[], models := #[], replaces := fun _ => pure false}
+def policy : Check.Policy := {
+  library := #[`LeanJavaLib], models := #[`LeanJavaModel], ok := #[``Except.ok]
+  replaces := fun spec => do
+    let env ← getEnv
+    let some idx := env.getModuleIdxFor? spec | return false
+    let mod := env.header.moduleNames[idx.toNat]!
+    let api ← collectPublic mod mod #[] #[spec] "app" "Api"
+    return api.functions.size == 1 && api.state.proofBodies.isEmpty }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

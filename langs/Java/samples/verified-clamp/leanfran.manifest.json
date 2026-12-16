@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "java": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "app.Facts",
+          "source": "src/app/Facts.java",
+          "hash": "34b9632022abe0e89bed38c65a2630e480d963b295069196bf33ae0bf66fb59b",
+          "support": "3f686fbaa0c51dbae5e67a6fb01ee4764b0404bf2c6b777f52355e04c5f9b65a",
+          "files": ["src/app/facts/Facts.java", "src/app/facts/Internal.java", "src/app/facts/Internal_0.java"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

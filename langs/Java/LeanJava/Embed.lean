@@ -7,8 +7,8 @@ namespace LeanJava.Embed
 
 def lakefile : String :=
   "name = \"leanfran-java-workspace\"\n" ++
-  "defaultTargets = [\"LeanJavaEmbed\", \"LeanJavaModels\", \"LeanJavaCsimp\"]\n" ++
-  "\n[[lean_lib]]\nname = \"LeanJavaEmbed\"\n" ++
+  "defaultTargets = [\"LeanJavaEmbed\", \"LeanJavaCsimp\"]\n" ++
+  "\n[[lean_lib]]\nname = \"LeanJavaEmbed\"\nglobs = [\"LeanJavaEmbed.+\"]\n" ++
   "\n[[lean_lib]]\nname = \"LeanJavaModels\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanJavaCsimp\"\n" ++
   "\n[[lean_lib]]\nname = \"LeanJavaLib\"\n" ++
@@ -47,7 +47,8 @@ def backend (generatorVersion : String) : Backend := {
   projectFile? := some "pom.xml"
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
-  lakefile, supportFiles := #[{path := "LeanJavaLib/Java.lean", text := include_str "../lean/LeanJavaLib/Java.lean"}]
+  lakefile
+  supportFiles := #[{path := "LeanJavaLib/Java.lean", text := include_str "../lean/LeanJavaLib/Java.lean"}]
   csimp := "LeanJavaCsimp"
   ownedDirs := #["LeanJavaEmbed"], verificationDir := "."
   columnUnit := .codePoint

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -112,6 +112,21 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         define() { printf '\n//leanfran:model refines=%s\nfunc %s(x int64) int64 {\n\treturn %s\n}\n' "$2" "$1" "$3"; }
         marked() { printf '\n//leanfran:model ensures=Bad:same\nfunc marked(x int64) int64 {\n\treturn x\n}\n'; }
         unsupported='*(&x)'
+        ;;
+    java)
+        export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
+        mkdir -p src/app
+        file=src/app/Calc.java prefix=app.Calc# model=LeanJavaModel.app.Calc module=LeanJavaModels
+        spec='namespace spec
+def same (x : Int32) : Int32 := x
+def text (s : String) : String := s
+end spec'
+        head() { printf 'package app;\nimport io.github.conao3.leanfran.*;\n@LeanBlock("""\n%s\n""")\npublic final class Calc {\n' "$spec"; }
+        define() { printf '@Model(refines = "spec.%s") public static int %s(int x) { return %s; }\n' "$2" "$1" "$3"; }
+        marked() { printf '@Model(ensures = @Ensure(name = "Bad", value = "spec.same")) public static int marked(int x) { return x; }\n'; }
+        tail() { printf '}\n'; }
+        unsupported='Integer.bitCount(x)'
+        sum=$(printf 'x + %.0s' {1..1350})x
         ;;
     c)
         mkdir src
@@ -234,6 +249,7 @@ case $lang in
     clojure) broken='(defn broken [' ;;
     php) broken='public static function broken(' ;;
     go) broken='func broken(x int64) int64 { return x + "a" }' ;;
+    java) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
 esac
 { head; functions; printf '\n%s\n' "$broken"; tail; } >"$file"

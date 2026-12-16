@@ -45,6 +45,7 @@ def writeSources (dir : System.FilePath) (sources : Array (String × String)) :
 
 structure Options where
   facade : String := ""
+  narrow : Array String := #[]
   block? : Option (String × String) := none
   deriving Inhabited
 
@@ -53,12 +54,25 @@ def Options.gate (options : Options) : String :=
   | none => ""
   | some (owner, hash) => s!"Lean.ensureFresh({owner}.class, {quoteJava owner}, {quoteJava hash});\n"
 
-def sources (env : Environment) (mod : Name) (pkg version gate : String) (m : PublicModule) :
+def sources (env : Environment) (mod : Name) (pkg version gate : String) (m : PublicModule)
+    (hidden : Array Name) (narrow : Array String) :
     Except String (Array (String × String) × Emit.Output) := do
   let roots := m.functions.map (·.target.name) ++ m.state.deciders
-  let ir ← Emit.generate env mod pkg version roots runtimeExterns
-  let api ← publicSources mod pkg version gate m ir.method
+  let ir ← Emit.generate env mod pkg version roots runtimeExterns m.facade
+  for b in ir.bridges do
+    let [owner, method] := b.host.splitOn "#" | throw s!"invalid Java target: {b.host}"
+    unless validPackage owner && validIdentifier method do throw s!"invalid Java target: {b.host}"
+  let api ← publicSources mod pkg version gate m ir hidden narrow
   return (api ++ ir.sources, ir)
+
+private def typeInfo (t : TypeDef) : Json :=
+  let kind := match t.kind with
+    | .record _ => "record" | .enumeration _ => "enum" | .sum _ => "sum"
+  let variants := t.cases.map fun v =>
+    Json.mkObj [("name", toJson v.ident), ("ctor", toJson v.ctor.toString),
+      ("proofs", toJson (!v.proofs.isEmpty)), ("order", toJson (v.fields.map (·.ident))), ("fields", Json.mkObj (v.fields.toList.map fun f => (f.ident, toJson f.path)))]
+  Json.mkObj [("name", toJson (t.pkg ++ "." ++ t.ident)), ("lean", toJson t.lean.toString),
+    ("kind", toJson kind), ("variants", toJson variants)]
 
 def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (version : String) (job : Job Options) :
     CoreM Summary := do
@@ -70,8 +84,19 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (version : Strin
     | none => pure {}
   let imported := job.typeModules.map fun t => (t.ns, t.target)
   let result ← try
-    let m ← (collectPublic job.module (job.namespace?.getD job.module) types roots pkg job.data.facade imported shared).run'
-    pure <| (sources (← getEnv) job.module pkg version job.data.gate m).map (m, ·)
+    let env ← getEnv
+    let collect := fun rs =>
+      (collectPublic job.module (job.namespace?.getD job.module) types rs pkg job.data.facade imported shared).run'
+    let m ← collect roots
+    let replacements := Leanfran.Csimp.replacements env "java"
+    let mut hidden := #[]
+    if !replacements.isEmpty then
+      let rs := m.functions.map (·.target.name) ++ m.state.deciders
+      if let .ok ds := Leanfran.IRAnalysis.collect env (Leanfran.IRAnalysis.exportedFns env) rs then
+        hidden := ds.filterMap fun d => if replacements.contains d.name && !roots.contains d.name then some d.name else none
+    let m ← if hidden.isEmpty then pure m else collect (roots ++ hidden)
+    pure <| (sources (← getEnv) job.module pkg version job.data.gate m hidden job.data.narrow).map
+      ({m with functions := m.functions.filter (!hidden.contains ·.source)}, ·)
   catch e => pure (.error (← e.toMessageData.toString))
   match result with
   | .error message => return .failure job.module 254 message
@@ -87,6 +112,6 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (version : Strin
         functions := ir.functions.map fun (n, name) => {lean := n.toString, name}
         externs := ir.externs
         skipped := m.skipped.map fun (name, reason) => {name := name.toString, reason}
-        data := Json.mkObj [("package", toJson pkg), ("facade", toJson m.facade), ("public", toJson api)] }
+        data := Json.mkObj [("package", toJson pkg), ("facade", toJson m.facade), ("types", toJson (m.state.types.map typeInfo)), ("public", toJson api)] }
 
 end LeanJava

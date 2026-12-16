@@ -8,7 +8,9 @@ open Leanfran.IRAnalysis
 
 namespace LeanJava
 
-def leanTarget (env : Environment) (c : Name) : Name := Leanfran.csimpTarget env c
+def leanTarget (env : Environment) (c : Name) : Name :=
+  let target := Leanfran.csimpTarget env c
+  if (Leanfran.Csimp.target? env "java" target).isSome then c else target
 
 def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
@@ -106,6 +108,7 @@ structure Plan where
   targets : Std.HashSet Name
   cores : Std.HashSet Name
   closures : Std.HashSet Name
+  host : Std.HashMap Name String
 
 def owner (i : Nat) : String := s!"Internal_{i / 200}"
 
@@ -347,6 +350,9 @@ def adapter (p : Plan) (d : Decl) (i : Nat) (tail : Bool) : String := Id.run do
 def externCode (env : Environment) (exports : Std.HashMap String Name) (plan : Plan) (d : Decl) :
     Except String String := do
   let some sym := externSymbol env d.name | throw s!"extern without C symbol: {d.name}"
+  if let some bridge := plan.host[d.name]? then
+    return line 2 s!"return {bridge}({arguments d.params});"
+  if sym.startsWith "java:" then throw s!"no verified Java bridge for {sym}"
   let mut callee := s!"Rt.{sym}"
   let mut acquire := ""
   let mut release := ""
@@ -421,17 +427,42 @@ partial def schedule (env : Environment) (exports : Std.HashMap String Name) (p 
 def classSource (header name code : String) : String × String :=
   (name ++ ".java", header ++ "final class " ++ name ++ " {\n" ++ code ++ "}\n")
 
+structure Bridge where
+  spec : Name
+  ident : String
+  host : String
+
 structure Output where
+  bridges : Array Bridge
+  original : Name → Option String
   sources : Array (String × String)
   functions : Array (Name × String)
   externs : Array String
   method : Name → String
 
 def generate (env : Environment) (mod : Name) (pkg version : String) (roots : Array Name)
-    (runtimeExterns : Array String) : Except String Output := do
+    (runtimeExterns : Array String) (facade : String) : Except String Output := do
   let exports := exportedFns env
-  let decls := (← collect env exports roots).qsort (fun a b => Name.lt a.name b.name)
-  let externs := (← externsOf (fun _ => false) env exports decls).qsort (· < ·)
+  let base ← collect env exports roots
+  let candidates := Leanfran.Csimp.replacements env "java"
+  let mut subst : Std.HashMap Name Name := {}
+  let mut bridges := #[]
+  let mut host : Std.HashMap Name String := {}
+  let mut extra : Array Decl := #[]
+  for d in base do
+    let some target := candidates[d.name]? | continue
+    let some (.extern _ _ _ data) := findEnvDecl env target | throw s!"no Java extern for {d.name}"
+    let some sym := Leanfran.Csimp.target? env "java" target | throw s!"invalid Java extern {target}"
+    let ident := s!"_host{bridges.size}"
+    bridges := bridges.push ({spec := d.name, ident, host := (sym.drop 5).toString} : Bridge)
+    host := host.insert target s!"{facade}.{ident}"
+    subst := subst.insert d.name target
+    -- Preserve the caller's IR ownership convention, not the extern's default convention.
+    extra := extra.push (.extern target d.params d.resultType data)
+  let reached := Leanfran.Csimp.reaches base subst
+  let copies := Leanfran.Csimp.specDecls base reached
+  let decls := ((base.map (Leanfran.Csimp.substDecl subst)) ++ extra ++ copies).qsort (fun a b => Name.lt a.name b.name)
+  let externs := (← externsOf (·.startsWith "java:") env exports decls).qsort (· < ·)
   let missing := externs.filter (!runtimeExterns.contains ·)
   unless missing.isEmpty do throw s!"externs not in the runtime: {joinArgs missing}"
   let mut edges : Std.HashMap Name TailEdges := {}
@@ -446,7 +477,7 @@ def generate (env : Environment) (mod : Name) (pkg version : String) (roots : Ar
       for target in calls.closures do closures := closures.insert target
       unless ps.isEmpty || t.isVoid || t.isErased do edges := edges.insert n calls
   let (targets, cores) := tailPlan edges false
-  let plan : Plan := { index, decls := declMap, targets, cores, closures }
+  let plan : Plan := { index, decls := declMap, targets, cores, closures, host }
   let header := generatedLine version mod ++ s!"\npackage {pkg};\n\nimport io.github.conao3.leanfran.rt.Rt;\n\n"
   let mut fields := ""
   let mut st : Init := {}
@@ -474,7 +505,9 @@ def generate (env : Environment) (mod : Name) (pkg version : String) (roots : Ar
   let functions := decls.filterMap fun
     | .fdecl n .. => some (n, plan.method n)
     | _ => none
-  return { sources, functions, externs, method := plan.method }
+  return { sources, functions, externs, bridges
+           method := fun n => plan.method (subst.getD n n)
+           original := fun n => if reached.contains n then some (plan.method (Leanfran.Csimp.specName n)) else none }
 
 end Emit
 

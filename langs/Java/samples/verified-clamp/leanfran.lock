@@ -1,0 +1,49 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "java": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "c4129453233b16c8d290b11307053871543839535659c2bbb782c3af6f07af95",
+        "host": "986f9d7fbd26cc09b789981d7ba5ce290ffd9ab4c6e9682f017caaa2f3b9a370",
+        "proofs": "081b4dd024ee829e9e6e42c7810f1557e72b592466694ccc599070df3ab35f5d"
+      },
+      "blocks": [
+        {
+          "name": "app.Facts",
+          "source": "src/app/Facts.java",
+          "hash": "026ae0a59cad5de6efdec90883476ec70c18c7876e7c2b621af8b31e230d62ee"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "app.Calc#clamp",
+          "source": "src/app/Calc.java",
+          "hash": "25a14e6ec93b98f6feacc0d5ab603a16386aa9c8fcad3b74d1f760cef39883fe",
+          "model": "LeanJavaModel.app.Calc.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Clamp.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "facts.clamp",
+              "module": "LeanJavaEmbed.app.Facts",
+              "extern": "java:app.Calc#clamp"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

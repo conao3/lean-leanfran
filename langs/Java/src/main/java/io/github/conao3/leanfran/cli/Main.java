@@ -89,8 +89,8 @@ public final class Main {
                 if (!(input.get("scan") instanceof Map) || !(input.get("blocks") instanceof Map)) {
                     return error(252, "the input of translate must contain scan and blocks objects");
                 }
-                System.out.println(Json.write(Map.of("format", 1, "modules", List.of(), "aggregates", List.of(),
-                        "functions", List.of(), "errors", List.of(), "csimp", List.of())));
+                System.out.println(Json.write(Translation.translate(root, (Map<?, ?>) input.get("scan"),
+                        (Map<?, ?>) input.get("blocks"))));
             }
             return 0;
         } catch (InvalidPathException | IOException e) {
