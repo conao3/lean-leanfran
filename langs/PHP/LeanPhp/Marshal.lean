@@ -1,9 +1,15 @@
+import Leanfran.Marshal.Signature
+import Leanfran.Marshal.Types
+import Leanfran.Marshal.Bounds
+import Leanfran.Marshal.Invariant
 import LeanPhp.EmitPhp
 
 open Lean Meta Lean.IR
 open Leanfran (camelJoin camelParts capitalizeIdent componentString sanitize stripName)
 
 namespace LeanPhp
+
+open Leanfran.Marshal
 
 def phpIdentifier (s : String) : Bool :=
   let start := fun (c : Char) => c.isAlpha || c == '_' || c.toNat >= 128
@@ -70,13 +76,6 @@ structure FieldInfo where
   bounds : Array (String × Int) := #[]
   deriving Inhabited
 
-structure InvInfo where
-  field : String
-  prop : String
-  decider : Name
-  args : Array Nat
-  deriving Inhabited
-
 structure VariantInfo where
   name : String
   ident : String
@@ -86,14 +85,14 @@ structure VariantInfo where
   ssize : Nat
   positional : Bool
   fields : Array FieldInfo
-  invariants : Array InvInfo
+  invariants : Array Invariant
   deriving Inhabited
 
 inductive TypeKind where
   | struct (v : VariantInfo) (trivial : Option Nat)
   | enum (ctors : Array String)
   | sum (vs : Array VariantInfo) (trivial : Option Nat)
-  | subtype (base : Desc) (inv : InvInfo) (bounds : Array (String × Int))
+  | subtype (base : Desc) (inv : Invariant) (bounds : Array (String × Int))
   deriving Inhabited
 
 structure TypeDef where
@@ -136,28 +135,6 @@ def freshIdent (base : String) : MarshalM String := do
   modify fun s => { s with idents := claims }
   return nm
 
-def deciderName (ident ctor field : String) : MetaM Name := do
-  let n := Name.str (.str (.str (.str .anonymous "LeanPhpGen") ident) ctor) (field ++ "_decide")
-  let env ← getEnv
-  if !env.contains n then return n
-  let mut i := 2
-  while env.contains (.num n i) do i := i + 1
-  return .num n i
-
-def compileDecider (name : Name) (args : Array Lean.Expr) (prop : Lean.Expr) : MetaM Unit := do
-  let dec ← try mkDecide prop
-    catch _ => throwError "no `Decidable` instance for the proposition `{prop}`"
-  let value ← instantiateMVars (← mkLambdaFVars args dec)
-  if value.hasFVar || value.hasMVar then throwError "the proposition `{prop}` depends on a proof field"
-  let type ← inferType value
-  addAndCompile (.defnDecl { name, levelParams := [], type, value, hints := .opaque, safety := .safe })
-
-def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
-  let e ← instantiateMVars e
-  if let some i := e.int? then return some i
-  if let some n ← (evalNat e).run then return some (Int.ofNat n)
-  return none
-
 /-- Whether the literal `n` of the type has the value `n`: the literals of a bounded type wrap, and those of
     a float round. -/
 def exactLiteral (type : Lean.Expr) (n : Int) : MetaM Bool := do
@@ -181,63 +158,10 @@ def exactLiteral (type : Lean.Expr) (n : Int) : MetaM Bool := do
   | (``Float32, #[]) => return n.natAbs < 2 ^ 24
   | _ => return false
 
-def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := do
-  let p := p.consumeMData
-  let (op, a, b) ← match p.getAppFnArgs with
-    | (``LT.lt, #[_, _, a, b]) => pure ("lt", a, b)
-    | (``LE.le, #[_, _, a, b]) => pure ("le", a, b)
-    | (``GT.gt, #[_, _, a, b]) => pure ("gt", a, b)
-    | (``GE.ge, #[_, _, a, b]) => pure ("ge", a, b)
-    | _ => return none
-  let lenKind (e : Lean.Expr) : Option String := match e.getAppFnArgs with
-    | (``String.length, #[x]) => if x == v then some "Length" else none
-    | (``List.length, #[_, x]) => if x == v then some "Items" else none
-    | (``Array.size, #[_, x]) => if x == v then some "Items" else none
-    | _ => none
-  let flip : String → String
-    | "lt" => "gt" | "le" => "ge" | "gt" => "lt" | _ => "le"
-  let (op, target, lit) := if a == v || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
-  let some c ← literalInt? lit | return none
-  if let some k := lenKind target then
-    return some <| match op with
-      | "lt" => (s!"max{k}", c - 1)
-      | "le" => (s!"max{k}", c)
-      | "gt" => (s!"min{k}", c + 1)
-      | _ => (s!"min{k}", c)
-  unless target == v && (← exactLiteral (← inferType v) c) do return none
-  return some <| match op with
-    | "lt" => ("exclusiveMaximum", c)
-    | "le" => ("maximum", c)
-    | "gt" => ("exclusiveMinimum", c)
-    | _ => ("minimum", c)
-
-def slotOf : Compiler.LCNF.CtorFieldInfo → String × Nat
-  | .object i _ => ("obj", i)
-  | .usize i => ("usize", i)
-  | .scalar sz off ty =>
-    let s := match ty.constName?, sz with
-      | some ``Float, _ => "f64"
-      | some ``Float32, _ => "f32"
-      | _, 1 => "u8"
-      | _, 2 => "u16"
-      | _, 4 => "u32"
-      | _, _ => "u64"
-    (s, off)
-  | _ => ("none", 0)
-
-def ppProp (strip : Name) (e : Lean.Expr) : MetaM String := do
-  let f ← withTheReader Core.Context (fun c => { c with currNamespace := strip, openDecls := [] }) <|
-    withOptions (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr e)
-  return toString f
-
-def ppType (e : Lean.Expr) : MetaM String := do
-  return toString (← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr e))
-
-def unsupportedTypes : List Name :=
-  [``ByteArray, ``FloatArray, ``Thunk, ``Task, ``IO.Ref, ``Decidable, ``String.Pos.Raw, ``Substring,
-   ``String.Slice]
-
-def unsupportedRoots : List Name := [`Std, `Lean, `IO, `EStateM, `ST, `System]
+def exactBounds : Bounds := {
+  adjust := fun target _ n => do
+    return if ← exactLiteral (← inferType target) n then some n else none
+}
 
 partial def nullable (st : MarshalState) : Desc → Bool
   | .option _ | .unit => true
@@ -247,65 +171,33 @@ partial def nullable (st : MarshalState) : Desc → Bool
     | _ => false
   | _ => false
 
+private def constructors : Constructors Desc := {
+  nat := .nat, int := .int, bool := .bool, string := .string, char := .char
+  uint := .uint, sint := .sint, usize := .usize, isize := .isize
+  float := .float, float32 := .float32, unit := .unit
+  list := .list, array := .array, prod := .prod, except := .except, fin := .fin
+}
+
 mutual
 
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
-  let t ← instantiateMVars t
-  let orig := t.consumeMData
-  let t ← whnfR t
-  let t := t.consumeMData
-  if t.isForall then throwError "function type `{t}`"
-  if t.isSort then throwError "type argument `{t}`"
+  let orig := (← instantiateMVars t).consumeMData
+  let t ← reduceType t
   let args := t.getAppArgs
   let .const c _ := t.getAppFn | throwError "type variable `{t}`"
   if ← isProp t then throwError "proposition `{t}`"
   if isPrivateName c || (orig.getAppFn.constName?.any isPrivateName) then
     throwError "private type `{orig}`"
-  match c, args with
-  | ``Nat, #[] => return .nat
-  | ``Int, #[] => return .int
-  | ``Bool, #[] => return .bool
-  | ``String, #[] => return .string
-  | ``Char, #[] => return .char
-  | ``UInt8, #[] => return .uint 8
-  | ``UInt16, #[] => return .uint 16
-  | ``UInt32, #[] => return .uint 32
-  | ``UInt64, #[] => return .uint 64
-  | ``USize, #[] => return .usize
-  | ``Int8, #[] => return .sint 8
-  | ``Int16, #[] => return .sint 16
-  | ``Int32, #[] => return .sint 32
-  | ``Int64, #[] => return .sint 64
-  | ``ISize, #[] => return .isize
-  | ``Float, #[] => return .float
-  | ``Float32, #[] => return .float32
-  | ``Unit, #[] | ``PUnit, #[] => return .unit
-  | ``List, #[a] => return .list (← descOf a)
-  | ``Array, #[a] => return .array (← descOf a)
-  | ``Option, #[a] =>
-    let d ← descOf a
+  let option (d : Desc) : MarshalM Desc := do
     if nullable (← get) d then
       throwError "ambiguous `Option` `{t}` (`none` and `some` can both be null)"
     return .option d
-  | ``Prod, #[a, b] => return .prod (← descOf a) (← descOf b)
-  | ``Except, #[e, a] => return .except (← descOf e) (← descOf a)
-  | ``Fin, #[n] =>
-    let some v ← (evalNat (← instantiateMVars n)).run
-      | throwError "`Fin` with a bound that is not a literal: `{n}`"
-    return .fin v
-  | _, _ =>
-    if c == ``Subtype && orig.getAppFn.constName? != some ``Subtype then
-      return ← namedDesc c t args orig.getAppFn.constName?
-    if t.hasFVar then throwError "type `{t}` of a type parameter"
-    if unsupportedTypes.contains c || unsupportedRoots.contains c.getRoot then throwError "unsupported type `{t}`"
-    match (← getEnv).find? c with
-    | some (.defnInfo _) =>
-      let some u ← unfoldDefinition? t | throwError "unsupported type `{t}`"
-      let u ← whnfR u
-      if u.getAppFn.constName? == some ``Subtype then namedDesc ``Subtype u u.getAppArgs (some c)
-      else descOf u
-    | some (.inductInfo _) => namedDesc c t args none
-    | _ => throwError "unsupported type `{t}`"
+  if let some d ← builtin? constructors descOf option c args then return d
+  if c == ``Subtype && orig.getAppFn.constName? != some ``Subtype then
+    return ← namedDesc c t args orig.getAppFn.constName?
+  match ← resolveNamed c t with
+  | .named name type alias? => namedDesc name type type.getAppArgs alias?
+  | .unfold type => descOf type
 
 partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (alias? : Option Name) :
     MarshalM Desc := do
@@ -356,17 +248,14 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
   let mut variants : Array VariantInfo := #[]
   let mut trivial := none
   for ctor in ind.ctors do
-    let some (.ctorInfo ci) := env.find? ctor | throwError "unknown constructor {ctor}"
-    let layout ← Compiler.LCNF.getCtorLayout ctor
-    let levels := t.getAppFn.constLevels!
-    let ctorTy ← instantiateForall (ci.type.instantiateLevelParams ci.levelParams levels) args[:ci.numParams]
+    let (layout, ctorTy) ← constructor ctor args (some t.getAppFn.constLevels!)
     let ctorName := componentString ctor
     let v ← forallTelescopeReducing ctorTy fun fs _ => do
       let names ← fs.mapM (·.fvarId!.getUserName)
       let named := names.all (!·.hasMacroScopes)
       let mut fields : Array FieldInfo := #[]
       let mut props : NameClaims := {}
-      let mut invs : Array InvInfo := #[]
+      let mut invs : Array Invariant := #[]
       let mut valueFvars : Array Lean.Expr := #[]
       let mut origIdx : Array Nat := #[]
       for h : i in [0:fs.size] do
@@ -374,17 +263,14 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let ty ← inferType f
         let raw := componentString names[i]!.eraseMacroScopes
         if ← isProp ty then
-          let ty := ty.headBeta
-          for h : j in [0:valueFvars.size] do
-            if let some b ← boundOf valueFvars[j] ty then
-              fields := fields.modify j fun fi => { fi with bounds := fi.bounds.push b }
           let fname := if named then raw else s!"h{i}"
-          let dn ← deciderName ident ctorName (sanitize fname)
+          let (inv, bounds) ← readProof { root := `LeanPhpGen, bounds := exactBounds }
+            cfg.strip ident ctorName fname valueFvars ty external
+          for (j, b) in bounds do
+            fields := fields.modify j fun fi => { fi with bounds := fi.bounds.push b }
           unless external do
-            compileDecider dn valueFvars ty
-            modify fun s => { s with deciders := s.deciders.push dn }
-          let prop ← ppProp cfg.strip ty
-          invs := invs.push { field := fname, prop, decider := dn, args := (List.range valueFvars.size).toArray }
+            modify fun s => { s with deciders := s.deciders.push inv.decider }
+          invs := invs.push inv
           continue
         if (← whnf ty).isSort then throwError "the constructor `{ctor}` has a type field `{raw}`"
         let d ← descOf ty
@@ -423,48 +309,16 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
 
 end
 
-inductive ParamKind where
-  | value (name : String) (d : Desc)
-  | world
-  deriving Inhabited
-
 structure PublicSig where
-  params : Array ParamKind
+  params : Array (Parameter Desc)
   result : Desc
   io : Bool
   type : String
 
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
-  let some ci := (← getEnv).find? name | throwError "unknown constant {name}"
-  let type := toString (← ppExpr ci.type)
-  forallBoundedTelescope ci.type ps.size fun xs body => do
-    if xs.size != ps.size then
-      throwError "the IR has {ps.size} parameters but the type has {xs.size} binders"
-    let body ← whnfR body
-    let io := body.getAppFn.constName? == some `EST.Out
-    if io then
-      let errTy := body.getAppArgs[0]!.constName?
-      unless errTy == some ``IO.Error do throwError "`EIO` with an error type other than `IO.Error`"
-    let mut params := #[]
-    let mut used : Std.HashSet String := {}
-    for h : i in [0:xs.size] do
-      let x := xs[i]
-      let ldecl ← x.fvarId!.getDecl
-      if io && i + 1 == xs.size then params := params.push .world; continue
-      if ← isProp ldecl.type then throwError "takes a proof argument `{ldecl.userName}`"
-      if (← whnf ldecl.type).isSort then throwError "polymorphic (takes the type `{ldecl.userName}`)"
-      if ldecl.binderInfo.isInstImplicit then throwError "takes an instance argument `{ldecl.type}`"
-      let d ← descOf ldecl.type
-      let base := if ldecl.userName.hasMacroScopes then s!"arg{i}"
-        else phpIdent (camelJoin (componentString ldecl.userName.eraseMacroScopes))
-      let base := if base == "_" then s!"arg{i}" else base
-      let mut nm := base
-      let mut k := 1
-      while used.contains nm do
-        nm := s!"{base}{k}"; k := k + 1
-      used := used.insert nm
-      params := params.push (.value nm d)
-    let result ← if io then descOf body.getAppArgs[2]! else descOf body
-    return { params, result, io, type }
+  let type ← signatureText name
+  let (params, result, io) ← valueSignature name ps.size
+    { ident := phpIdent ∘ camelJoin } descOf
+  return { params, result, io, type }
 
 end LeanPhp

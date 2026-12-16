@@ -17,6 +17,22 @@ the expected command-line output of the language in `maint/cli-expect/<language>
 `maint/cli-expect/lib.sh`). Add host-language tests, runnable examples
 and documentation covering setup, usage and supported features.
 
+Use the shared compiler modules for the parts of generation that depend on Lean.
+
+- `Leanfran.Module.Declarations` selects source definitions, public IR roots and declared types.
+  Use imported instance entries when the loader skips environment extensions.
+- `Leanfran.IR.Analysis` collects reachable declarations, counts jumps and plans tail calls.
+  Supply the backend's rules for resolving externs and recognizing tail positions.
+- `Leanfran.Marshal.Types` interprets built-in types in the backend's descriptor type.
+  The backend supplies the constructors and checks whether its representation of
+  `Option` can distinguish every value. `Leanfran.Marshal.Signature` opens the function
+  type with the arity of the IR declaration and identifies the IO world argument.
+- `Leanfran.Marshal.Invariant` compiles decisions over preceding value fields.
+  `Leanfran.Marshal.Bounds` extracts bounds for the schema. Keep the decision even
+  when a bound can be expressed in the host language.
+- `Leanfran.Names` provides casing and escaping. Apply the host's reserved words and
+  collision rules when assigning names.
+
 To embed Lean blocks in host-language sources, join `leanfran --lang <language> sync`,
 `check` and `status`. `Leanfran.Embed` (`Leanfran/Embed/`) runs them for every language: it
 writes the Lake workspace in `.leanfran/<language>/workspace`, builds the blocks, maps Lean

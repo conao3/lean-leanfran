@@ -1,3 +1,5 @@
+import Leanfran.Marshal.Signature
+import Leanfran.Marshal.Types
 import Lean
 import LeanRust.EmitRs
 
@@ -14,6 +16,8 @@ open Lean Lean.IR Meta
 open Leanfran (componentString csimpTarget sanitize snakeCase stripName)
 
 namespace LeanRust
+
+open Leanfran.Marshal
 
 /-! ## Rust names -/
 
@@ -234,46 +238,26 @@ def aeneasScalars : List (Name × String) :=
 def modelRustPath (ns c : Name) : String :=
   "::".intercalate ("crate" :: (c.replacePrefix ns .anonymous).components.map componentString)
 
+private def constructors : Constructors Desc := {
+  nat := .prim "rt::Nat", int := .prim "rt::Int", bool := .prim "bool", string := .prim "String", char := .prim "char"
+  uint := fun bits => .prim s!"u{bits}"
+  sint := fun bits => .prim s!"i{bits}"
+  usize := .prim "usize", isize := .prim "isize", float := .prim "f64", float32 := .prim "f32", unit := .prim "()"
+  list := .list, array := .array, prod := .prod, except := .except
+  fin := fun n => if n ≥ 2 ^ 64 then .prim "rt::Nat" else .fin n
+}
+
 mutual
 
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
-  let t ← whnfR (← instantiateMVars t)
-  let t := t.consumeMData
-  if t.isForall then throwError "function type `{t}`"
-  if t.isSort then throwError "type argument `{t}`"
+  let t ← reduceType t
   let args := t.getAppArgs
   if let .fvar id := t then
     if let some i := (← read).typeVars.idxOf? id then return .tyVar i
   let .const c _ := t.getAppFn | throwError "type variable `{t}`"
+  if let some d ← builtin? constructors descOf (pure ∘ Desc.option) c args (reduceFin := true) then return d
   match c, args with
-  | ``Nat, #[] => return .prim "rt::Nat"
-  | ``Int, #[] => return .prim "rt::Int"
-  | ``Bool, #[] => return .prim "bool"
   | ``Decidable, #[_] => return .prim "bool"
-  | ``String, #[] => return .prim "String"
-  | ``Char, #[] => return .prim "char"
-  | ``UInt8, #[] => return .prim "u8"
-  | ``UInt16, #[] => return .prim "u16"
-  | ``UInt32, #[] => return .prim "u32"
-  | ``UInt64, #[] => return .prim "u64"
-  | ``USize, #[] => return .prim "usize"
-  | ``Int8, #[] => return .prim "i8"
-  | ``Int16, #[] => return .prim "i16"
-  | ``Int32, #[] => return .prim "i32"
-  | ``Int64, #[] => return .prim "i64"
-  | ``ISize, #[] => return .prim "isize"
-  | ``Float, #[] => return .prim "f64"
-  | ``Float32, #[] => return .prim "f32"
-  | ``Unit, #[] | ``PUnit, #[] => return .prim "()"
-  | ``List, #[a] => return .list (← descOf a)
-  | ``Array, #[a] => return .array (← descOf a)
-  | ``Option, #[a] => return .option (← descOf a)
-  | ``Except, #[e, a] => return .except (← descOf e) (← descOf a)
-  | ``Prod, #[a, b] => return .prod (← descOf a) (← descOf b)
-  | ``Fin, #[n] =>
-    let some v ← (evalNat (← reduce (← instantiateMVars n))).run | throwError "`Fin` with a bound that is not a literal: `{n}`"
-    if v ≥ 2 ^ 64 then return .prim "rt::Nat"
-    return .fin v
   | `Aeneas.Std.UScalar, #[ty] | `Aeneas.Std.IScalar, #[ty] =>
     let some k := ty.constName? | throwError "scalar type `{t}`"
     match aeneasScalars.lookup k with
@@ -325,9 +309,7 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
   let mut variants : Array Variant := #[]
   let mut hasProof := false
   for ctor in ind.ctors do
-    let some (.ctorInfo ci) := env.find? ctor | throwError "unknown constructor {ctor}"
-    let layout ← Compiler.LCNF.getCtorLayout ctor
-    let ctorTy ← instantiateForall ci.type args[:ci.numParams]
+    let (layout, ctorTy) ← constructor ctor args
     let fieldsOf ← forallTelescopeReducing ctorTy fun fs _ => do
       let mut out : Array (Name × Option Lean.Expr × Bool) := #[]
       for f in fs do
@@ -592,11 +574,9 @@ partial def instCode (e : Lean.Expr) : MarshalM (InstCode × Array Name) := do
   return (.call c out, fns)
 
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
-  let some ci := (← getEnv).find? name | throwError "unknown constant {name}"
-  forallBoundedTelescope ci.type ps.size fun xs body => do
-    if xs.size != ps.size then
-      throwError "the IR has {ps.size} parameters but the type has {xs.size} binders"
-    let body ← whnfR body
+  Leanfran.Marshal.withSignature name ps.size fun sig => do
+    let xs := sig.binders
+    let body := sig.reduced
     let est := body.getAppFn.constName? == some `EST.Out
     let errTy := if est then body.getAppArgs[0]!.constName? else none
     if est && errTy != some ``IO.Error && errTy != some ``Empty then

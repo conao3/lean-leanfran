@@ -4,6 +4,7 @@ import LeanfranTest.Config
 import LeanfranTest.Header
 import LeanfranTest.IR
 import LeanfranTest.Lock
+import LeanfranTest.Marshal
 import LeanfranTest.Module
 import LeanfranTest.Names
 import LeanfranTest.Syntax

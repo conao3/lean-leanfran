@@ -1,3 +1,4 @@
+import Leanfran.Marshal.Bounds
 import Leanfran.Names
 import Lean.Compiler.LCNF.ToImpureType
 import Lean.Compiler.NoncomputableAttr
@@ -204,39 +205,10 @@ def leanTypeSource (type : Expr) : MetaM String :=
       |>.setBool `pp.explicit true) do
     return (← ppExpr type).pretty (width := 10000)
 
-private def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
-  let e ← instantiateMVars e
-  if let some i := e.int? then return some i
-  if let some n ← (evalNat e).run then return some (Int.ofNat n)
-  return none
-
-private def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × Int)) := do
-  let p := p.consumeMData
-  let (op, a, b) ← match p.getAppFnArgs with
-    | (``LT.lt, #[_, _, a, b]) => pure ("lt", a, b)
-    | (``LE.le, #[_, _, a, b]) => pure ("le", a, b)
-    | (``GT.gt, #[_, _, a, b]) => pure ("gt", a, b)
-    | (``GE.ge, #[_, _, a, b]) => pure ("ge", a, b)
-    | _ => return none
-  let lenKind (e : Lean.Expr) : Option String := match e.getAppFnArgs with
-    | (``String.length, #[x]) => if x == v then some "Length" else none
-    | (``List.length, #[_, x]) => if x == v then some "Items" else none
-    | (``ByteArray.size, #[x]) => if x == v then some "Items" else none
-    | (``FloatArray.size, #[x]) => if x == v then some "Items" else none
-    | (``Array.size, #[_, x]) => if x == v then some "Items" else none
-    | _ => none
-  let flip : String → String
-    | "lt" => "gt" | "le" => "ge" | "gt" => "lt" | _ => "le"
-  let isNumericView (e : Lean.Expr) : Bool :=
-    let e := match e.getAppFnArgs with | (``Int.ofNat, #[x]) => x | _ => e
-    e == v || match e.getAppFnArgs with
-      | (n, #[x]) =>
-        ([``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat, ``UInt64.toNat,
-          ``Int8.toInt, ``Int16.toInt, ``Int32.toInt, ``Int64.toInt].contains n) && x == v
-      | _ => false
-  let (op, target, lit) := if isNumericView a || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
-  let some c ← literalInt? lit | return none
-  let c := match (← inferType lit).constName? with
+private def cBounds : Leanfran.Marshal.Bounds := {
+  views := true, bytes := true, floats := true
+  adjust := fun _ lit c => do
+    return some <| match (← inferType lit).constName? with
     | some ``UInt8 => c.emod (2 ^ 8)
     | some ``UInt16 => c.emod (2 ^ 16)
     | some ``UInt32 => c.emod (2 ^ 32)
@@ -246,18 +218,7 @@ private def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option (String × I
     | some ``Int32 => c.bmod (2 ^ 32)
     | some ``Int64 => c.bmod (2 ^ 64)
     | _ => c
-  if let some k := lenKind target then
-    return some <| match op with
-      | "lt" => (s!"max{k}", c - 1)
-      | "le" => (s!"max{k}", c)
-      | "gt" => (s!"min{k}", c + 1)
-      | _ => (s!"min{k}", c)
-  unless isNumericView target do return none
-  return some <| match op with
-    | "lt" => ("exclusiveMaximum", c)
-    | "le" => ("maximum", c)
-    | "gt" => ("exclusiveMinimum", c)
-    | _ => ("minimum", c)
+}
 
 private def describeInvariant (typeName : Name) (field : String) (fields : Array Expr)
     (index : Nat) : MetaM Invariant := do
@@ -357,7 +318,7 @@ partial def readType (cPrefix : String) (renames : Renames) (type : Expr)
               invariants := invariants.push (← describeInvariant sourceName field fields i)
               let prop := (← inferType fields[i]!).headBeta
               for j in [:result.size] do
-                if let some bound ← boundOf fields[result[j]!.index]! prop then
+                if let some bound ← Leanfran.Marshal.schemaBound cBounds fields[result[j]!.index]! prop then
                   result := result.modify j fun f => { f with bounds := f.bounds.push bound }
             | _ =>
               let localDecl ← fields[i]!.fvarId!.getDecl

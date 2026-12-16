@@ -1,3 +1,7 @@
+import Leanfran.Marshal.Signature
+import Leanfran.Marshal.Types
+import Leanfran.Marshal.Bounds
+import Leanfran.Marshal.Invariant
 import Leanfran.Names
 import Lean
 import LeanPython.EmitPy
@@ -14,6 +18,8 @@ compiled from the proposition (`decide`). -/
 open Lean Meta Lean.IR
 
 namespace LeanPython
+
+open Leanfran.Marshal
 
 def pythonKeywords : List String :=
   ["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
@@ -109,15 +115,6 @@ structure Field where
   annotations : Array String := #[]
   deriving Inhabited
 
-/-- A proof field: checked by the compiled decision procedure `decider` applied to the earlier
-    fields `args` (by index into the fields). -/
-structure Invariant where
-  field : String
-  prop : String
-  decider : Name
-  args : Array Nat
-  deriving Inhabited
-
 structure Variant where
   /-- Constructor name (last component). -/
   name : String
@@ -191,58 +188,21 @@ abbrev MarshalM := StateRefT MarshalState (ReaderT MarshalCfg MetaM)
 
 def unsupportedTypes : List Name := [``ByteArray, ``FloatArray, ``Thunk, ``Task, ``IO.Ref]
 
-def deciderName (py ctor field : String) : Name :=
-  .str (.str (.str (.str .anonymous "LeanPythonGen") py) ctor) (field ++ "_decide")
-
-/-- Compiles `fun args => decide prop` and returns its name. -/
-def compileDecider (name : Name) (args : Array Lean.Expr) (prop : Lean.Expr) : MetaM Unit := do
-  if (← getEnv).contains name then return
-  let dec ← try mkDecide prop
-    catch _ => throwError "no `Decidable` instance for the proof field `{prop}`"
-  let value ← mkLambdaFVars args dec
-  let value ← instantiateMVars value
-  if value.hasFVar || value.hasMVar then throwError "the proposition `{prop}` depends on a proof field"
-  let type ← inferType value
-  addAndCompile (.defnDecl { name, levelParams := [], type, value, hints := .opaque, safety := .safe })
-
-/-- A literal natural number or integer. -/
-def literalInt? (e : Lean.Expr) : MetaM (Option Int) := do
-  let e ← instantiateMVars e
-  if let some i := e.int? then return some i
-  if let some n ← (evalNat e).run then return some (Int.ofNat n)
-  return none
-
 /-- The annotated-types constraint a proposition `x < c`, `c ≤ x`, `x.length ≤ c`, … puts on the
     field `x` (`v`), as Python source. -/
-def boundOf (v : Lean.Expr) (p : Lean.Expr) : MetaM (Option String) := do
-  let p := p.consumeMData
-  let (op, a, b) ← match p.getAppFnArgs with
-    | (``LT.lt, #[_, _, a, b]) => pure ("lt", a, b)
-    | (``LE.le, #[_, _, a, b]) => pure ("le", a, b)
-    | (``GT.gt, #[_, _, a, b]) => pure ("gt", a, b)
-    | (``GE.ge, #[_, _, a, b]) => pure ("ge", a, b)
-    | _ => return none
-  let isLen (e : Lean.Expr) : Bool := match e.getAppFnArgs with
-    | (``String.length, #[x]) => x == v
-    | (``List.length, #[_, x]) => x == v
-    | (``Array.size, #[_, x]) => x == v
-    | _ => false
-  let flip : String → String
-    | "lt" => "gt" | "le" => "ge" | "gt" => "lt" | _ => "le"
-  let (op, target, lit) :=
-    if a == v || isLen a then (op, a, b) else (flip op, b, a)
-  unless target == v || isLen target do return none
-  let some c ← literalInt? lit | return none
-  if isLen target then
-    match op with
-    | "lt" => return some s!"MaxLen({c - 1})"
-    | "le" => return some s!"MaxLen({c})"
-    | "gt" => return some s!"MinLen({c + 1})"
+def annotationOf (v p : Lean.Expr) : MetaM (Option String) := do
+  let some b ← boundOf {} v p | return none
+  let c := b.value
+  if b.lengthKind.isSome then
+    match b.op with
+    | .lt => return some s!"MaxLen({c - 1})"
+    | .le => return some s!"MaxLen({c})"
+    | .gt => return some s!"MinLen({c + 1})"
     | _ => return some s!"MinLen({c})"
-  match op with
-  | "lt" => return some s!"Lt({c})"
-  | "le" => return some s!"Le({c})"
-  | "gt" => return some s!"Gt({c})"
+  match b.op with
+  | .lt => return some s!"Lt({c})"
+  | .le => return some s!"Le({c})"
+  | .gt => return some s!"Gt({c})"
   | _ => return some s!"Ge({c})"
 
 private def importAlias (pymod : String) : MarshalM String := do
@@ -251,43 +211,22 @@ private def importAlias (pymod : String) : MarshalM String := do
   modify fun s => { s with extImports := s.extImports.push (alias, pymod) }
   return alias
 
+private def constructors : Constructors Desc := {
+  nat := .nat, int := .int, bool := .bool, string := .string, char := .char
+  uint := .uint, sint := .sint, usize := .uint 64, isize := .sint 64
+  float := .float, float32 := .float32, unit := .unit
+  list := .list, array := .array, prod := .prod, except := .except, fin := .fin
+}
+
 mutual
 
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
-  let t ← whnfR (← instantiateMVars t)
-  let t := t.consumeMData
-  if t.isForall then throwError "function type `{t}`"
-  if t.isSort then throwError "type argument `{t}`"
+  let t ← reduceType t
   let args := t.getAppArgs
   let .const c _ := t.getAppFn | throwError "type variable `{t}`"
+  if let some d ← builtin? constructors descOf (pure ∘ Desc.option) c args then return d
   match c, args with
-  | ``Nat, #[] => return .nat
-  | ``Int, #[] => return .int
-  | ``Bool, #[] => return .bool
   | ``Decidable, #[_] => return .bool
-  | ``String, #[] => return .string
-  | ``Char, #[] => return .char
-  | ``UInt8, #[] => return .uint 8
-  | ``UInt16, #[] => return .uint 16
-  | ``UInt32, #[] => return .uint 32
-  | ``UInt64, #[] => return .uint 64
-  | ``USize, #[] => return .uint 64
-  | ``Int8, #[] => return .sint 8
-  | ``Int16, #[] => return .sint 16
-  | ``Int32, #[] => return .sint 32
-  | ``Int64, #[] => return .sint 64
-  | ``ISize, #[] => return .sint 64
-  | ``Float, #[] => return .float
-  | ``Float32, #[] => return .float32
-  | ``Unit, #[] | ``PUnit, #[] => return .unit
-  | ``List, #[a] => return .list (← descOf a)
-  | ``Array, #[a] => return .array (← descOf a)
-  | ``Option, #[a] => return .option (← descOf a)
-  | ``Prod, #[a, b] => return .prod (← descOf a) (← descOf b)
-  | ``Except, #[e, a] => return .except (← descOf e) (← descOf a)
-  | ``Fin, #[n] =>
-    let some v ← (evalNat (← instantiateMVars n)).run | throwError "`Fin` with a bound that is not a literal: `{n}`"
-    return .fin v
   | _, _ =>
     if unsupportedTypes.contains c then throwError "unsupported type `{c}`"
     if (← read).bridge then
@@ -331,9 +270,7 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
   let leanStr := toString (← ppExpr t)
   let mut variants : Array Variant := #[]
   for ctor in ind.ctors do
-    let some (.ctorInfo ci) := env.find? ctor | throwError "unknown constructor {ctor}"
-    let layout ← Compiler.LCNF.getCtorLayout ctor
-    let ctorTy ← instantiateForall ci.type args[:ci.numParams]
+    let (layout, ctorTy) ← constructor ctor args
     let v ← forallTelescopeReducing ctorTy fun fs _ => do
       let names ← fs.mapM (·.fvarId!.getUserName)
       let named := names.all (!·.hasMacroScopes)
@@ -352,15 +289,14 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
         if ← isProp ty then
           let ty := ty.headBeta
           for h : j in [0:valueFvars.size] do
-            if let some ann ← boundOf valueFvars[j] ty then
+            if let some ann ← annotationOf valueFvars[j] ty then
               let k := valueIdx[j]!
               fields := fields.modify k fun f => { f with annotations := f.annotations.push ann }
-          let dn := deciderName py (componentString ctor) fname
-          compileDecider dn valueFvars ty
+          let dn := deciderName `LeanPythonGen py (componentString ctor) fname
+          unless (← getEnv).contains dn do compileDecider dn valueFvars ty "proof field"
           modify fun s => { s with deciders := s.deciders.push dn }
-          let prop ← withTheReader Core.Context (fun c => { c with currNamespace := strip, openDecls := [] }) <|
-            withOptions (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr ty)
-          invs := invs.push { field := fname, prop := toString prop, decider := dn, args := valueIdx }
+          let prop ← ppProp strip ty
+          invs := invs.push { field := fname, prop, decider := dn, args := valueIdx }
           continue
         if (← whnf ty).isSort then throwError "constructor `{ctor}` has a type field"
         let loc := match layout.fieldInfo[i]? with
@@ -401,47 +337,16 @@ end
 
 /-! ## Signatures -/
 
-inductive ParamKind where
-  | value (name : String) (d : Desc)
-  | erased
-  | world
-  deriving Inhabited
-
 structure PublicSig where
-  params : Array ParamKind
+  params : Array (Parameter Desc)
   result : Desc
   /-- Returns `EST.Out` (an `IO`/`EIO` action). -/
   est : Bool
 
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
-  let some ci := (← getEnv).find? name | throwError "unknown constant {name}"
-  forallBoundedTelescope ci.type ps.size fun xs body => do
-    if xs.size != ps.size then
-      throwError "the IR has {ps.size} parameters but the type has {xs.size} binders"
-    let body ← whnfR body
-    let est := body.getAppFn.constName? == some `EST.Out
-    let errTy := if est then body.getAppArgs[0]!.constName? else none
-    if est && errTy != some ``IO.Error then throwError "`EIO` with an error type other than `IO.Error`"
-    let mut params := #[]
-    let mut used : Std.HashSet String := {}
-    for h : i in [0:xs.size] do
-      let x := xs[i]
-      let ldecl ← x.fvarId!.getDecl
-      if est && i + 1 == xs.size then params := params.push .world; continue
-      if ← isProp ldecl.type then throwError "takes a proof argument `{ldecl.userName}`"
-      if (← whnf ldecl.type).isSort then throwError "polymorphic (takes the type `{ldecl.userName}`)"
-      if ldecl.binderInfo.isInstImplicit then throwError "takes an instance argument `{ldecl.type}`"
-      let d ← descOf ldecl.type
-      let base := if ldecl.userName.hasMacroScopes then s!"arg{i}" else sanitize (componentString ldecl.userName.eraseMacroScopes)
-      let base := if base == "_" then s!"arg{i}" else base
-      let mut nm := base
-      let mut k := 1
-      while used.contains nm do
-        nm := s!"{base}_{k}"; k := k + 1
-      used := used.insert nm
-      params := params.push (.value nm d)
-    let result ← if est then descOf body.getAppArgs[2]! else descOf body
-    return { params, result, est }
+  let (params, result, io) ← valueSignature name ps.size
+    { ident := sanitize, separator := "_" } descOf
+  return { params, result, est := io }
 
 /-! ## Python code -/
 

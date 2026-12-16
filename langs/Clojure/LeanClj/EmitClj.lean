@@ -1,3 +1,5 @@
+import Leanfran.Marshal.Signature
+import Leanfran.Marshal.Invariant
 import Leanfran.IR.Analysis
 import Lean
 import LeanClj.Sx
@@ -476,10 +478,6 @@ open Meta in
 private def compileDecider (args : Array Lean.Expr) (prop : Lean.Expr) : MarshalM (Option (Name × String)) := do
   if !(← get).compileDeciders || args.isEmpty || args.size > 20 then return none
   try
-    let dec ← mkDecide prop
-    let value ← instantiateMVars (← mkLambdaFVars args dec)
-    if value.hasFVar || value.hasMVar then return none
-    let ty ← inferType value
     let strip := (← get).strip
     let mut k := (← get).deciders.size
     let mkName (i : Nat) : Name := .str (.str strip "_leanfran_dec") s!"d{i}"
@@ -487,7 +485,7 @@ private def compileDecider (args : Array Lean.Expr) (prop : Lean.Expr) : Marshal
     while (← getEnv).contains name do
       k := k + 1
       name := mkName k
-    addAndCompile (.defnDecl { name, levelParams := [], type := ty, value, hints := .opaque, safety := .safe })
+    Leanfran.Marshal.compileDecider name args prop
     let some (.fdecl (xs := ps) ..) := IR.findEnvDecl (← getEnv) name | return none
     if ps.size != args.size then return none
     let propStr := toString (← withOptions
@@ -723,11 +721,9 @@ structure PublicSig where
 
 open Meta in
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
-  let some ci := (← getEnv).find? name | throwError "unknown constant {name}"
-  forallBoundedTelescope ci.type ps.size fun xs body => do
-    if xs.size != ps.size then
-      throwError "{name}: the IR has {ps.size} parameters but the type has {xs.size} binders"
-    let body ← whnfR body
+  Leanfran.Marshal.withSignature name ps.size (qualifyError := true) fun sig => do
+    let xs := sig.binders
+    let body := sig.reduced
     let est? := body.getAppFn.constName? == some `EST.Out
     let io? := est? && body.getAppArgs[0]!.constName? != some ``Empty
     let mut params := #[]

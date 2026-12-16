@@ -52,7 +52,6 @@ def emitPublicFn (plan : Plan) (decls : Std.HashMap Name IR.Decl) (f : PublicFn)
   for h : i in [0:f.sig.params.size] do
     match f.sig.params[i] with
     | .world => args := args.push "0"
-    | .erased => args := args.push "0"
     | .value nm desc =>
       let (dn, t) := tbl.get desc.pyDesc
       let (tn, t) := t.get (leanTypeCode dn desc)

@@ -465,7 +465,7 @@ def valueMethods (ty root : String) (unmarshal : Bool) : String :=
     s!"func (v *{ty}) UnmarshalJSON(data []byte) error \{\n\t_lfCodecsOnce.Do(_lfBuildCodecs)\n\tout, err := leanfran.UnmarshalJSON(_lfCodec{root}, data, {quoteGo root})\n\tif err != nil \{ return err }\n\t{body}\n\treturn nil\n}\n\n"
     else ""
 
-def callDecider (cfg : RenderCfg) (inv : InvInfo) (fields : Array (Desc × String)) : Except String String := do
+def callDecider (cfg : RenderCfg) (inv : Leanfran.Marshal.Invariant) (fields : Array (Desc × String)) : Except String String := do
   let decider := if cfg.repl.specs.contains inv.decider then Leanfran.Csimp.specName inv.decider else inv.decider
   let some d := cfg.repl.find cfg.env decider | throw s!"missing decider {inv.decider}"
   let mut before := ""
@@ -479,7 +479,7 @@ def callDecider (cfg : RenderCfg) (inv : InvInfo) (fields : Array (Desc × Strin
     args := args.push (unbox p.ty value)
   return before ++ s!"\t\treturn {methodName false d.name}({joinArgs args}) != 0\n"
 
-def invariantCheck (cfg : RenderCfg) (invs : Array InvInfo) (fields : Array (Desc × String))
+def invariantCheck (cfg : RenderCfg) (invs : Array Leanfran.Marshal.Invariant) (fields : Array (Desc × String))
     (path : String) : Except String String := do
   if invs.isEmpty then return ""
   let mut lines := ""
@@ -598,7 +598,7 @@ def emitEnum (name ty label : String) (cases : Array (String × String)) (model 
     s!"func from{name}(v rt.V) {ty} \{\n\treturn {ty}(desc{name}().Cases[rt.Lean_unbox(v)])\n}\n\n" ++
     s!"func check{name}(e *leanfran.ValidationError, v {ty}) \{\n\tfor _, c := range desc{name}().Cases \{\n\t\tif string(v) == c \{ return }\n\t}\n\te.Add(\"expected {label}\")\n}\n\n"
 
-def emitSubtype (cfg : RenderCfg) (t : TypeDef) (base : Desc) (inv : InvInfo) : Except String String := do
+def emitSubtype (cfg : RenderCfg) (t : TypeDef) (base : Desc) (inv : Leanfran.Marshal.Invariant) : Except String String := do
   let name := t.ident
   let ty := if t.anonymous then base.go cfg else name
   let codec := base.codec cfg

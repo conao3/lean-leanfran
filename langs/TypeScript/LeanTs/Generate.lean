@@ -226,7 +226,7 @@ def boolLit (b : Bool) : String := if b then "true" else "false"
 def fieldLit (s : Settings) (f : FieldInfo) : String :=
   s!"\{ key: {quoteString f.key}, desc: {f.desc.code s true}, slot: {quoteString f.slot}, at: {f.pos}, omitNone: {boolLit f.omitNone}, flat: {boolLit f.flat}, bounds: {boundsLit f.bounds} }"
 
-def invLit (deciders : Std.HashMap Name String) (inv : InvInfo) : String :=
+def invLit (deciders : Std.HashMap Name String) (inv : Leanfran.Marshal.Invariant) : String :=
   let args := ", ".intercalate (inv.args.toList.map toString)
   s!"\{ field: {quoteString inv.field}, prop: {quoteString inv.prop}, args: [{args}], decide: {deciders.getD inv.decider "undefined"} }"
 
@@ -302,7 +302,7 @@ structure PublicOut where
   body : String
   types : Array TypeDef
 
-def invariantsOf (td : TypeDef) : Array InvInfo :=
+def invariantsOf (td : TypeDef) : Array Leanfran.Marshal.Invariant :=
   match td.kind with
   | .struct v _ => v.invariants
   | .sum vs => vs.flatMap (·.invariants)

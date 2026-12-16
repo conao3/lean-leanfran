@@ -321,7 +321,7 @@ def asScalar (ty : IR.IRType) (expr : String) : String :=
   | "float" => s!"{runtime "Runtime\\requireRuntimeFloat"}({expr})"
   | _ => expr
 
-def invariantCode (c : RenderCfg) (inv : InvInfo) : String := Id.run do
+def invariantCode (c : RenderCfg) (inv : Leanfran.Marshal.Invariant) : String := Id.run do
   let decl := (IR.findEnvDecl c.env inv.decider).get!
   let args := decl.params.mapIdx (fun i p => (i, p)) |>.filter (liveParam ∘ Prod.snd)
   let args := args.map fun (i, p) =>
@@ -337,7 +337,7 @@ def variantCode (c : RenderCfg) (v : VariantInfo) (cls : String) (model : Bool :
     ("positional", toString v.positional), ("fields", phpArray (v.fields.map (fieldCode c model))),
     ("invariants", phpArray (v.invariants.map (invariantCode c)))]
 
-def subtypeVariant (base : Desc) (inv : InvInfo) (bounds : Array (String × Int)) : VariantInfo :=
+def subtypeVariant (base : Desc) (inv : Leanfran.Marshal.Invariant) (bounds : Array (String × Int)) : VariantInfo :=
   { name := "mk", ident := "", cidx := 0, size := 0, usize := 0, ssize := 0, positional := false,
     fields := #[{ key := "val", property := "val", slot := "none", pos := 0, desc := base, bounds }],
     invariants := #[inv] }
