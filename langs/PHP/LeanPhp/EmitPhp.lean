@@ -1,3 +1,4 @@
+import Leanfran.IR.Analysis
 import Lean
 import Leanfran.Csimp
 import Leanfran.Names
@@ -9,46 +10,11 @@ open Leanfran.Csimp (calls reaches specDecls specName substDecl)
 
 namespace LeanPhp
 
+open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars TailEdges tailEdges collectWith)
+
 def hex2 (n : Nat) (width : Nat) : String :=
   let s := String.ofList (Nat.toDigits 16 n)
   String.ofList (List.replicate (width - s.length) '0') ++ s
-
-def exportedFns (env : Environment) : Std.HashMap String Name := Id.run do
-  let mut m : Std.HashMap String Name := {}
-  for idx in [0:env.header.moduleNames.size] do
-    for (n, sym) in exportAttr.ext.getModuleEntries env idx do
-      m := m.insert sym.toString n
-  return m
-
-partial def joinPoints (b : FnBody) (acc : Std.HashMap Nat (Array Param × FnBody × Nat)) :
-    Std.HashMap Nat (Array Param × FnBody × Nat) :=
-  match b with
-  | .jdecl j xs v k =>
-    let acc := acc.alter j.idx fun
-      | some (_, _, n) => some (xs, v, n)
-      | none => some (xs, v, 0)
-    joinPoints k (joinPoints v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => joinPoints a.body acc) acc
-  | .jmp j _ => acc.alter j.idx fun
-    | some (xs, v, n) => some (xs, v, n + 1)
-    | none => some (#[], .unreachable, 1)
-  | .ret _ | .unreachable => acc
-  | b => joinPoints b.body acc
-
-/-- Variables declared in a body with their types (vdecls and join point
-    parameters). -/
-partial def bodyVars (b : FnBody) (acc : Std.HashMap Nat IRType) : Std.HashMap Nat IRType :=
-  match b with
-  | .vdecl x t _ k => bodyVars k (acc.insert x.idx t)
-  | .jdecl _ xs v k =>
-    let acc := xs.foldl (fun a p => a.insert p.x.idx p.ty) acc
-    bodyVars k (bodyVars v acc)
-  | .case _ _ _ alts => alts.foldl (fun a alt => bodyVars alt.body a) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyVars b.body acc
-
-def externSymbol (env : Environment) (c : Name) : Option String :=
-  getExternNameFor env `c c
 
 /-- A spec whose calls the generated code replaces by calls of a PHP function: the parameters and the
     result are the descriptors of the function. -/
@@ -69,28 +35,15 @@ def leanTarget (env : Environment) (name : Name) : Name :=
 def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name)
     (subst : Std.HashMap Name Name := {}) : Except String (Array Decl) := do
   let specs := subst.fold (fun m spec target => m.insert target spec) ({} : Std.HashMap Name Name)
-  let mut seen : Std.HashSet Name := {}
-  let mut out : Array Decl := #[]
-  let mut stack := roots.reverse
-  while !stack.isEmpty do
-    let n := stack.back!
-    stack := stack.pop
-    if seen.contains n then continue
-    seen := seen.insert n
-    let some d := findEnvDecl env n | throw s!"no IR for {n} (is it noncomputable?)"
+  let resolve (n : Name) : Option Decl := do
+    let d ← findEnvDecl env n
     if let some spec := specs[n]? then
       if let (.extern f _ _ data, some s) := (d, findEnvDecl env spec) then
-        out := out.push (.extern f s.params s.resultType data)
-        continue
-    let d := substDecl subst d
-    out := out.push d
-    if let .extern f .. := d then
-      if let some t := (externSymbol env f).bind (exports[·]?) then
-        unless seen.contains t do stack := stack.push t
-    if let .fdecl _ _ _ b _ := d then
-      for c in (calls b).reverse do
-        unless seen.contains c do stack := stack.push c
-  return out
+        return .extern f s.params s.resultType data
+    return substDecl subst d
+  collectWith roots resolve fun f =>
+    if specs.contains f && (specs[f]?.bind (findEnvDecl env ·)).isSome then none
+    else (externSymbol env f).bind (exports[·]?)
 
 def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
@@ -352,25 +305,6 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
       emitLn s!"goto _jp_{j.idx};"
   | .unreachable => emitLn "L\\lean_internal_panic_unreachable();"
 
-structure TailEdges where
-  direct : Std.HashSet Name := {}
-  apply : Bool := false
-
-partial def tailEdges (b : FnBody) (edges : TailEdges) : TailEdges :=
-  match b with
-  | .vdecl x _ e k =>
-    let edges := if tailReturns x k then
-      match e with
-      | .fap c _ => { edges with direct := edges.direct.insert c }
-      | .ap .. => { edges with apply := true }
-      | _ => edges
-      else edges
-    tailEdges k edges
-  | .jdecl _ _ v k => tailEdges k (tailEdges v edges)
-  | .case _ _ _ alts => alts.foldl (fun acc a => tailEdges a.body acc) edges
-  | .ret _ | .jmp .. | .unreachable => edges
-  | b => tailEdges b.body edges
-
 def declarationHeader (method : String) (ps : Array Param) (ty : IRType) (isPublic := true) : String :=
   let args := joinArgs ((ps.filter liveParam).map fun p => s!"{phpType p.ty} {varName p.x}")
   let access := if isPublic then "public" else "private"
@@ -553,16 +487,8 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Opti
   for d in decls do
     if let .fdecl f ps _ body _ := d then
       unless ps.isEmpty || inits.globals.contains f do
-        edges := edges.insert f (tailEdges body {})
-  let mut tailTargets : Std.HashSet Name := {}
-  for (f, calls) in edges.toList do
-    for c in calls.direct do
-      if c != f && edges.contains c then
-        tailTargets := tailTargets.insert c
-  let mut cores := tailTargets
-  for (f, calls) in edges.toList do
-    if calls.apply || calls.direct.toList.any (fun c => c != f && tailTargets.contains c) then
-      cores := cores.insert f
+        edges := edges.insert f (tailEdges (fun _ => tailReturns) body {})
+  let (tailTargets, cores) := Leanfran.IRAnalysis.tailPlan edges (wrapTargets := true)
   let mut items ← decls.mapM (emitDecl env bridgeOf declMap methods exports directExterns edges tailTargets cores inits.globals)
   if let some m := main? then
     items := items.push (← emitMain env methods inits declMap[m]!)

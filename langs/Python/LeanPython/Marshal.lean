@@ -461,7 +461,7 @@ def DescTable.get (t : DescTable) (code : String) : String × DescTable :=
 /-- The bridge of the `py:` extern `d`: it calls the Python function on converted values, or the copy of
     the replaced spec when there is no such function. -/
 def bridge (p : Plan) (d : Decl) (tbl : DescTable) : MarshalM (String × DescTable) := do
-  let sym := (externSymbol (← getEnv) d.name).getD ""
+  let sym := (Leanfran.IRAnalysis.externSymbol (← getEnv) d.name).getD ""
   let some (module, qualname) := parsePyExtern sym | throwError "{d.name}: malformed Python extern {sym}"
   let spec? := p.replaced? d.name
   let sig ← publicSig (spec?.getD d.name) d.params

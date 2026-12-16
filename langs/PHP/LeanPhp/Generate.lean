@@ -58,7 +58,7 @@ def collectReplaced (roots : Array Name) : MarshalM (Array Replaced) := do
   let env ← getEnv
   let subst := Leanfran.Csimp.replacements env "php"
   if subst.isEmpty then return #[]
-  let .ok reached := collect env (exportedFns env) (roots ++ roots.map (leanTarget env)) | return #[]
+  let .ok reached := collect env (Leanfran.IRAnalysis.exportedFns env) (roots ++ roots.map (leanTarget env)) | return #[]
   let mut found := #[]
   for spec in reached.qsort (·.name.quickLt ·.name) do
     let some target := subst[spec.name]? | continue

@@ -180,7 +180,7 @@ def replace (m : PublicModule) (roots : Array Name) : MarshalM PublicModule := d
   let env ← getEnv
   let plain := Replacements.ofEnv env
   if plain.origins.isEmpty then return m
-  let exports := exportedFns env
+  let exports := Leanfran.IRAnalysis.exportedFns env
   let module := (← read).module
   let inits := initializers env module {}
   let targets := m.functions.map (·.target.name) ++ m.handles.map (·.target.name) ++ inits.roots
@@ -261,7 +261,7 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
         | some f => pure f.sig
         | none =>
           let sig ← publicSig r target.params handleDescOf
-          let exports := exportedFns env
+          let exports := Leanfran.IRAnalysis.exportedFns env
           discard <| ofExcept (collect env (.ofEnv env) exports #[target.name] >>= checkExterns env exports)
           pure sig
       let base := reserveNames ["In"] (publicMethod cfg.strip r)

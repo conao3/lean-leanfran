@@ -906,7 +906,7 @@ def rustReplacements (modelNs : Option Name) : MarshalM (Std.HashMap Name Name) 
   let mut found := {}
   for (spec, target) in Leanfran.Csimp.replacements env "rs" do
     let some d := findEnvDecl env spec | continue
-    let some sym := externSymbol env target | continue
+    let some sym := Leanfran.IRAnalysis.externSymbol env target | continue
     let c ← ofExcept (parseRustExtern sym)
     if c.crate?.any fun crate => modelNs.all (·.toString (escape := false) != crate) then continue
     let saved ← get
@@ -1232,7 +1232,7 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
     let mut rustFns : Array (Name × Array Param × IRType × RustCallee) := #[]
     for d in o.decls do
       if let .extern f ps ty _ := d then
-        if let some sym := externSymbol env f then
+        if let some sym := Leanfran.IRAnalysis.externSymbol env f then
           if isRustExtern sym then
             match parseRustExtern sym with
             | .ok c => rustFns := rustFns.push (f, ps, ty, c)

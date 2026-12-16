@@ -1,3 +1,4 @@
+import Leanfran.IR.Analysis
 import Lean
 import Leanfran.Header
 import Leanfran.Names
@@ -9,56 +10,11 @@ open Leanfran (csimpTarget)
 
 namespace LeanGo
 
+open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars TailEdges tailEdges)
+
 def generatedLine (generator : String) (module? : Option Name := none) : String :=
   let module? := module?.map fun module => (toString module).replace "\n" "\\n" |>.replace "\r" "\\r"
   s!"// {({lang := "go", generator, module?} : Leanfran.Header).text}\n"
-
-def exportedFns (env : Environment) : Std.HashMap String Name := Id.run do
-  let mut m : Std.HashMap String Name := {}
-  for idx in [0:env.header.moduleNames.size] do
-    for (n, sym) in exportAttr.ext.getModuleEntries env idx do
-      m := m.insert sym.toString n
-  return m
-
-partial def joinPoints (b : FnBody) (acc : Std.HashMap Nat (Array Param × FnBody × Nat)) :
-    Std.HashMap Nat (Array Param × FnBody × Nat) :=
-  match b with
-  | .jdecl j xs v k =>
-    let acc := acc.alter j.idx fun
-      | some (_, _, n) => some (xs, v, n)
-      | none => some (xs, v, 0)
-    joinPoints k (joinPoints v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => joinPoints a.body acc) acc
-  | .jmp j _ => acc.alter j.idx fun
-    | some (xs, v, n) => some (xs, v, n + 1)
-    | none => some (#[], .unreachable, 1)
-  | .ret _ | .unreachable => acc
-  | b => joinPoints b.body acc
-
-partial def bodyVars (b : FnBody) (acc : Std.HashMap Nat IRType) : Std.HashMap Nat IRType :=
-  match b with
-  | .vdecl x t _ k => bodyVars k (acc.insert x.idx t)
-  | .jdecl _ xs v k =>
-    let acc := xs.foldl (fun a p => a.insert p.x.idx p.ty) acc
-    bodyVars k (bodyVars v acc)
-  | .case _ _ _ alts => alts.foldl (fun a alt => bodyVars alt.body a) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyVars b.body acc
-
-partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
-  match b with
-  | .vdecl _ _ e k =>
-    let acc := match e with
-      | .fap c _ | .pap c _ => acc.push c
-      | _ => acc
-    bodyCallees k acc
-  | .jdecl _ _ v k => bodyCallees k (bodyCallees v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => bodyCallees a.body acc) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyCallees b.body acc
-
-def externSymbol (env : Environment) (c : Name) : Option String :=
-  getExternNameFor env `c c
 
 /-- Whether `c` stands for a Go function, in a module of the csimp lemmas. -/
 def isHost (env : Environment) (c : Name) : Bool := (Leanfran.Csimp.target? env "go" c).isSome
@@ -107,26 +63,9 @@ def Replacements.find (repl : Replacements) (env : Environment) (n : Name) : Opt
   return Leanfran.Csimp.substDecl repl.subst d
 
 def collect (env : Environment) (repl : Replacements) (exports : Std.HashMap String Name) (roots : Array Name) :
-    Except String (Array Decl) := do
-  let mut seen : Std.HashSet Name := {}
-  let mut out : Array Decl := #[]
-  let mut stack := roots.reverse
-  while !stack.isEmpty do
-    let n := stack.back!
-    stack := stack.pop
-    if seen.contains n then continue
-    seen := seen.insert n
-    let some d := repl.find env n | throw s!"no IR for {n} (is it noncomputable?)"
-    out := out.push d
-    if let some copy := repl.fallbacks[n]? then
-      unless seen.contains copy do stack := stack.push copy
-    if let .extern f .. := d then
-      if let some t := (externSymbol env f).bind (exports[·]?) then
-        unless seen.contains t do stack := stack.push t
-    if let .fdecl _ _ _ b _ := d then
-      for c in (bodyCallees b #[]).reverse do
-        unless seen.contains c do stack := stack.push c
-  return out
+    Except String (Array Decl) :=
+  Leanfran.IRAnalysis.collectWith roots (repl.find env)
+    (fun f => (externSymbol env f).bind (exports[·]?)) (repl.fallbacks[·]?)
 
 def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
@@ -457,25 +396,6 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
       emitLn s!"goto _jp_{j.idx}"
   | .unreachable => emitUnreachable
 
-structure TailEdges where
-  direct : Std.HashSet Name := {}
-  apply : Bool := false
-
-partial def tailEdges (b : FnBody) (edges : TailEdges) : TailEdges :=
-  match b with
-  | .vdecl x ty e k =>
-    let edges := if !ty.isVoid && tailReturns x k then
-      match e with
-      | .fap c _ => { edges with direct := edges.direct.insert c }
-      | .ap .. => { edges with apply := true }
-      | _ => edges
-      else edges
-    tailEdges k edges
-  | .jdecl _ _ v k => tailEdges k (tailEdges v edges)
-  | .case _ _ _ alts => alts.foldl (fun a alt => tailEdges alt.body a) edges
-  | .ret _ | .jmp .. | .unreachable => edges
-  | b => tailEdges b.body edges
-
 partial def closures (b : FnBody) (acc : Std.HashSet Name) : Std.HashSet Name :=
   match b with
   | .vdecl _ _ (.pap c _) k => closures k (acc.insert c)
@@ -654,7 +574,7 @@ partial def scheduleValue (env : Environment) (decls : Std.HashMap Name Decl)
   if initializers.globals.contains name then return st
   match decls[name]? with
   | some (.fdecl _ ps ty body _) =>
-    for c in bodyCallees body #[] do
+    for c in Leanfran.Csimp.calls body do
       st := scheduleValue env decls exports fallbacks initializers c st
     if ps.isEmpty then
       let call := s!"{computeName name}()"
@@ -752,16 +672,8 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (pkg : String
       unless inits.globals.contains f do
         papTargets := closures body papTargets
         unless ps.isEmpty || ty.isVoid do
-          edges := edges.insert f (tailEdges body {})
-  let mut tailTargets : Std.HashSet Name := {}
-  for (f, calls) in edges.toList do
-    for c in calls.direct do
-      if c != f && edges.contains c then
-        tailTargets := tailTargets.insert c
-  let mut cores : Std.HashSet Name := {}
-  for (f, calls) in edges.toList do
-    if calls.apply || calls.direct.toList.any (fun c => c != f && tailTargets.contains c) then
-      cores := cores.insert f
+          edges := edges.insert f (tailEdges (fun ty x k => !ty.isVoid && tailReturns x k) body {})
+  let (tailTargets, cores) := Leanfran.IRAnalysis.tailPlan edges (wrapTargets := false)
   let definitions ← decls.mapM (emitDecl env declMap exports tailTargets cores papTargets inits.globals internalOnly)
   let mut items := definitions.flatten
   let initializerName := if main?.isSome then "initializeLean" else "init"

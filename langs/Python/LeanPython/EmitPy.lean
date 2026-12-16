@@ -1,3 +1,4 @@
+import Leanfran.IR.Analysis
 import Leanfran.Csimp
 import Leanfran.Names
 import Lean
@@ -15,6 +16,8 @@ is replaced by a state machine over the join points. -/
 open Lean Lean.IR
 
 namespace LeanPython
+
+open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars bodySelfTail isSelfTailCall externsOf collect)
 
 /-! ## Names -/
 
@@ -65,16 +68,6 @@ def isObjType (t : IRType) : Bool := !t.isScalar
 
 /-! ## Emission context -/
 
-/-- Lean functions exported under a C name (`@[export sym]`), by that name. An extern whose
-    C name is one of them is implemented by Lean code, so it is called like a Lean function
-    (the C backend links the extern to that function). -/
-def exportedFns (env : Environment) : Std.HashMap String Name := Id.run do
-  let mut m : Std.HashMap String Name := {}
-  for idx in [0:env.header.moduleNames.size] do
-    for (n, sym) in exportAttr.ext.getModuleEntries env idx do
-      m := m.insert sym.toString n
-  return m
-
 structure Ctx where
   env : Environment
   decls : Std.HashMap Name Decl
@@ -106,9 +99,6 @@ def indented (k : EmitM Unit) : EmitM Unit := do
 def argStr : Arg → String
   | .var x => varName x
   | .erased => "0"
-
-def externSymbol (env : Environment) (c : Name) : Option String :=
-  getExternNameFor env `c c
 
 /-- An extern implemented by a Python function (`@[extern "py:<module>#<qualname>"]`). -/
 def isPyExtern (sym : String) : Bool := sym.startsWith "py:"
@@ -196,38 +186,6 @@ def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
 
 /-! ## Join points -/
 
-/-- Join point declarations of a body, with the number of `jmp`s to each. -/
-partial def joinPoints (b : FnBody) (acc : Std.HashMap Nat (Array Param × FnBody × Nat)) :
-    Std.HashMap Nat (Array Param × FnBody × Nat) :=
-  match b with
-  | .jdecl j xs v k =>
-    let acc := acc.alter j.idx fun
-      | some (_, _, n) => some (xs, v, n)
-      | none => some (xs, v, 0)
-    joinPoints k (joinPoints v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => joinPoints a.body acc) acc
-  | .jmp j _ => acc.alter j.idx fun
-    | some (xs, v, n) => some (xs, v, n + 1)
-    | none => some (#[], .unreachable, 1)
-  | .ret _ | .unreachable => acc
-  | b => joinPoints b.body acc
-
-/-- Variables declared in a body with their types (vdecls and join point
-    parameters). -/
-partial def bodyVars (b : FnBody) (acc : Std.HashMap Nat IRType) : Std.HashMap Nat IRType :=
-  match b with
-  | .vdecl x t _ k => bodyVars k (acc.insert x.idx t)
-  | .jdecl _ xs v k =>
-    let acc := xs.foldl (fun a p => a.insert p.x.idx p.ty) acc
-    bodyVars k (bodyVars v acc)
-  | .case _ _ _ alts => alts.foldl (fun a alt => bodyVars alt.body a) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyVars b.body acc
-
-def isSelfTailCall (self : Name) : FnBody → Option (Array Arg)
-  | .vdecl x _ (.fap c ys) (.ret (.var r)) => if c == self && r == x then some ys else none
-  | _ => none
-
 /-- Parallel assignment (a Python tuple assignment). -/
 def assignAll (targets : Array String) (vals : Array String) : EmitM Unit := do
   if targets.isEmpty then return
@@ -299,14 +257,6 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
 def paramList (ps : Array Param) : String :=
   joinArgs (ps.filter (!·.ty.isVoid) |>.map (fun p => varName p.x))
 
-partial def bodySelfTail (f : Name) (b : FnBody) : Bool :=
-  match b with
-  | .vdecl x _ (.fap c _) (.ret (.var r)) => (c == f && r == x)
-  | .jdecl _ _ v k => bodySelfTail f v || bodySelfTail f k
-  | .case _ _ _ alts => alts.any fun a => bodySelfTail f a.body
-  | .ret _ | .jmp .. | .unreachable => false
-  | b => bodySelfTail f b.body
-
 def runEmit (ctx : Ctx) (indent : Nat) (k : EmitM Unit) : Except String String := do
   let ((), s) ← (k.run ctx).run { indent }
   return s.out
@@ -354,49 +304,6 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
 /-! ## Collection -/
 
 open Leanfran
-
-partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
-  match b with
-  | .vdecl _ _ e k =>
-    let acc := match e with
-      | .fap c _ | .pap c _ => acc.push c
-      | _ => acc
-    bodyCallees k acc
-  | .jdecl _ _ v k => bodyCallees k (bodyCallees v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => bodyCallees a.body acc) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyCallees b.body acc
-
-def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name)
-    (subst : Std.HashMap Name Name := {}) : Except String (Array Decl) := do
-  let mut seen : Std.HashSet Name := {}
-  let mut out : Array Decl := #[]
-  let mut stack := roots.reverse
-  while !stack.isEmpty do
-    let n := stack.back!
-    stack := stack.pop
-    if seen.contains n then continue
-    seen := seen.insert n
-    let some d := (findEnvDecl env n).map (Csimp.substDecl subst) | throw s!"no IR for {n} (is it noncomputable?)"
-    out := out.push d
-    if let .extern f .. := d then
-      if let some t := (externSymbol env f).bind (exports[·]?) then
-        unless seen.contains t do stack := stack.push t
-    if let .fdecl _ _ _ b _ := d then
-      for c in (bodyCallees b #[]).reverse do
-        unless seen.contains c do stack := stack.push c
-  return out
-
-
-/-- C names of the externs the collected functions call. -/
-def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Except String (Array String) := do
-  let mut out : Array String := #[]
-  for d in decls do
-    if let .extern f .. := d then
-      match externSymbol env f with
-      | some s => unless out.contains s || exports.contains s || isPyExtern s do out := out.push s
-      | none => throw s!"extern without a C symbol: {f}"
-  return out
 
 /-- The functions to emit. -/
 structure Plan where
@@ -453,7 +360,7 @@ structure Output where
 
 def emitPlan (env : Environment) (p : Plan) (bridges : Std.HashMap Name String) : Except String Output := do
   let declMap := p.decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
-  let externs ← externsOf env p.exports p.decls
+  let externs ← externsOf isPyExtern env p.exports p.decls
   let mut items := ""
   for d in p.decls do
     let s ← emitDecl env declMap p.exports bridges d

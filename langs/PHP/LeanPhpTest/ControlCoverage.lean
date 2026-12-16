@@ -57,7 +57,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules #[{ module := `Lean }, { module }] {} (trustLevel := 1024)
   let roots := roots.toArray.map String.toName
   let inits := LeanPhp.initializers env module
-  let .ok decls := LeanPhp.collect env (LeanPhp.exportedFns env)
+  let .ok decls := LeanPhp.collect env (Leanfran.IRAnalysis.exportedFns env)
     (roots ++ roots.map (Leanfran.csimpTarget env) ++ inits.roots) |
       throw (IO.userError "Could not collect fixture IR.")
   let mut covered : Std.HashMap Name (Std.HashSet String) := {}

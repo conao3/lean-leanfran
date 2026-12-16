@@ -1,3 +1,4 @@
+import Leanfran.IR.Analysis
 import Lean
 import LeanClj.Sx
 import Leanfran.Csimp
@@ -17,6 +18,8 @@ open Leanfran (csimpTarget)
 open Leanfran.Csimp (reaches specDecls specName substDecl)
 
 namespace LeanClj
+
+open Leanfran.IRAnalysis (externSymbol joinPoints collect)
 
 def rtNs : String := "leanfran.runtime"
 
@@ -116,9 +119,6 @@ def argSx : Arg → Sx
   | .erased => .atom "nil"
 
 def isRelevant (p : Param) : Bool := !p.ty.isErased && !p.ty.isVoid
-
-def externSymbol (env : Environment) (c : Name) : Option String :=
-  getExternNameFor env `c c
 
 /-- The var of an extern `clj:<ns>/<name>`, or of an extern `clj&:<ns>/<name>`, which is applied to its last
     argument, the rest arguments. -/
@@ -243,22 +243,6 @@ partial def hasRecur (self : Name) (inl : Std.HashMap Nat FnBody) (b : FnBody) :
     | .ret _ | .unreachable => false
     | b => hasRecur self inl b.body
 
-/-- Join point declarations of a body, with the number of `jmp`s to each. -/
-partial def joinPoints (b : FnBody) (acc : Std.HashMap Nat (FnBody × Nat)) :
-    Std.HashMap Nat (FnBody × Nat) :=
-  match b with
-  | .jdecl j _ v k =>
-    let acc := acc.alter j.idx fun
-      | some (_, n) => some (v, n)
-      | none => some (v, 0)
-    joinPoints k (joinPoints v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => joinPoints a.body acc) acc
-  | .jmp j _ => acc.alter j.idx fun
-    | some (v, n) => some (v, n + 1)
-    | none => some (.unreachable, 1)
-  | .ret _ | .unreachable => acc
-  | b => joinPoints b.body acc
-
 /-- Names on a tail-call cycle of length ≥ 2. -/
 def tailCycleMembers (decls : Array Decl) : Std.HashSet Name := Id.run do
   let mut edges : Std.HashMap Name (Array Name) := {}
@@ -380,10 +364,10 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.Ha
   if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
   let loopMode := (tailTargets body).contains f
   let jps := joinPoints body {}
-  let inlineSet := jps.fold (fun s i (_, n) => if n == 1 then s.insert i else s) {}
-  let inlBodies := jps.fold (fun m i (v, n) => if n == 1 then m.insert i v else m) {}
+  let inlineSet := jps.fold (fun s i (_, _, n) => if n == 1 then s.insert i else s) {}
+  let inlBodies := jps.fold (fun m i (_, v, n) => if n == 1 then m.insert i v else m) {}
   let restartMode := loopMode &&
-    jps.toList.any fun (i, (v, _)) => !inlineSet.contains i && hasRecur f inlBodies v
+    jps.toList.any fun (i, (_, v, _)) => !inlineSet.contains i && hasRecur f inlBodies v
   let ctx : Ctx := { env, decls, tcSet, self := f, selfParams := ps, loopMode, restartMode, inlineSet }
   let b ← (emitBody body).run ctx
   let loopVec := Sx.vec (ps.toList.flatMap fun p => [.atom (varName p.x), .atom (varName p.x)])
@@ -405,35 +389,6 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.Ha
   return [.list [.atom "clojure.core/defn-", .atom (internalName f), paramVec ps, b]]
 
 /-! ## Collection -/
-
-partial def bodyCallees (b : FnBody) (acc : Array Name) : Array Name :=
-  match b with
-  | .vdecl _ _ e k =>
-    let acc := match e with
-      | .fap c _ | .pap c _ => acc.push c
-      | _ => acc
-    bodyCallees k acc
-  | .jdecl _ _ v k => bodyCallees k (bodyCallees v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => bodyCallees a.body acc) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyCallees b.body acc
-
-def collect (env : Environment) (roots : Array Name) (subst : Std.HashMap Name Name := {}) :
-    Except String (Array Decl) := do
-  let mut seen : Std.HashSet Name := {}
-  let mut out : Array Decl := #[]
-  let mut stack := roots.reverse
-  while !stack.isEmpty do
-    let n := stack.back!
-    stack := stack.pop
-    if seen.contains n then continue
-    seen := seen.insert n
-    let some d := (findEnvDecl env n).map (substDecl subst) | throw s!"no IR for {n} (is it noncomputable?)"
-    out := out.push d
-    if let .fdecl _ _ _ b _ := d then
-      for c in (bodyCallees b #[]).reverse do
-        unless seen.contains c do stack := stack.push c
-  return out
 
 /-- The module that declares `c`, or the empty string for a declaration of the
     current module. -/
@@ -877,7 +832,7 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : Me
     if (cljVarOf env t).isSome then r else t
   let targets := (roots.zip leanTargets).map fun (r, t) => subst.getD r (subst.getD t t)
   let collected (env : Environment) (roots : Array Name) (subst : Std.HashMap Name Name) : MetaM (Array Decl) :=
-    match collect env roots subst with
+    match collect env {} roots subst with
     | .ok ds => pure ds
     | .error e => throwError e
   let replaced ← collected env targets subst

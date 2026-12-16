@@ -1,3 +1,4 @@
+import Leanfran.IR.Analysis
 import Leanfran.Csimp
 
 /-! # leanfran: a Lean IR -> TypeScript backend, mirroring EmitC.
@@ -13,6 +14,8 @@ open Lean Lean.IR
 open Leanfran
 
 namespace LeanTs
+
+open Leanfran.IRAnalysis (externSymbol)
 
 /-- How a known Lean function is emitted: a call to a runtime function, or a JS literal. -/
 inductive Known where
@@ -144,9 +147,6 @@ is keyed on that same C symbol, so all aliases route for free.
 `externSymbol env c` returns the C symbol for an extern decl `c` (the `standard`
 entry's literal string for backend `c`/`all`), or `none` for a non-extern decl
 or an extern with no usable C entry (adhoc/inline/opaque). -/
-def externSymbol (env : Environment) (c : Name) : Option String :=
-  getExternNameFor env `c c
-
 def tsExternTarget (env : Environment) (c : Name) : Option String := Leanfran.Csimp.target? env "ts" c
 
 /-- The target `ts:<path>#<export>(<mode>,…)` of an extern, with `->n` for a result with `number`s: the
@@ -1107,9 +1107,9 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
     callee-before-caller order. `none` from `findEnvDecl` (builtins like
     Nat.rec) is the boundary; externs are included (their names map to the
     runtime). -/
-partial def collectTransitive (env : Environment) (roots : Array Name) (subst : Std.HashMap Name Name := {}) : Array Decl := Id.run do
+def collectTransitive (env : Environment) (roots : Array Name) (subst : Std.HashMap Name Name := {}) : Array Decl := Id.run do
   let mut visited : Std.HashSet Name := {}
-  let mut order : Array Name := #[]
+  let mut order : Array Decl := #[]
   let mut stack : Array Name := roots
   repeat
     match stack.back? with
@@ -1121,19 +1121,13 @@ partial def collectTransitive (env : Environment) (roots : Array Name) (subst : 
       | none => visited := visited.insert n
       | some d =>
         visited := visited.insert n
-        order := order.push n
+        order := order.push d
         match d with
         | .fdecl (body := b) .. =>
             for dep in Csimp.calls b do
               unless visited.contains dep do stack := stack.push dep
         | .extern .. => pure ()
-  -- order is roots-first (caller-before-callee); reverse for callee-first.
-  let mut decls : Array Decl := #[]
-  for n in order.reverse do
-    match (findEnvDecl env n).map (Csimp.substDecl subst) with
-    | some d => decls := decls.push d
-    | none   => pure ()
-  return decls
+  return order.reverse
 
 /-! ## Program entry (analogue of EmitC `emitMainFnIfNeeded` / `emitMainFn`)
 

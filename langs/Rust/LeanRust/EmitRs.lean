@@ -1,3 +1,4 @@
+import Leanfran.IR.Analysis
 import Lean
 import Leanfran.Csimp
 import Leanfran.Names
@@ -17,6 +18,8 @@ open Leanfran (csimpTarget)
 open Leanfran.Csimp (calls reaches specDecls specName substDecl)
 
 namespace LeanRust
+
+open Leanfran.IRAnalysis (externSymbol exportedFns joinPoints bodyVars bodySelfTail isSelfTailCall externsOf collect)
 
 /-! ## Names -/
 
@@ -63,16 +66,6 @@ def isObjType (t : IRType) : Bool := !t.isScalar
 
 /-! ## Emission context -/
 
-/-- Lean functions exported under a C name (`@[export sym]`), by that name. An extern whose
-    C name is one of them is implemented by Lean code, so it is called like a Lean function
-    (the C backend links the extern to that function). -/
-def exportedFns (env : Environment) : Std.HashMap String Name := Id.run do
-  let mut m : Std.HashMap String Name := {}
-  for idx in [0:env.header.moduleNames.size] do
-    for (n, sym) in exportAttr.ext.getModuleEntries env idx do
-      m := m.insert sym.toString n
-  return m
-
 structure Ctx where
   env : Environment
   decls : Std.HashMap Name Decl
@@ -98,9 +91,6 @@ def emitLn (s : String) : EmitM Unit := emit (s ++ "\n")
 def argStr : Arg → String
   | .var x => varName x
   | .erased => "rt::lean_box(0)"
-
-def externSymbol (env : Environment) (c : Name) : Option String :=
-  getExternNameFor env `c c
 
 /-- An extern implemented by a Rust function of the crate (`@[extern "rs:crate::f(_)"]`). -/
 def isRustExtern (sym : String) : Bool := sym.startsWith "rs:"
@@ -298,38 +288,6 @@ def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
 
 /-! ## Join points -/
 
-/-- Join point declarations of a body, with the number of `jmp`s to each. -/
-partial def joinPoints (b : FnBody) (acc : Std.HashMap Nat (Array Param × FnBody × Nat)) :
-    Std.HashMap Nat (Array Param × FnBody × Nat) :=
-  match b with
-  | .jdecl j xs v k =>
-    let acc := acc.alter j.idx fun
-      | some (_, _, n) => some (xs, v, n)
-      | none => some (xs, v, 0)
-    joinPoints k (joinPoints v acc)
-  | .case _ _ _ alts => alts.foldl (fun acc a => joinPoints a.body acc) acc
-  | .jmp j _ => acc.alter j.idx fun
-    | some (xs, v, n) => some (xs, v, n + 1)
-    | none => some (#[], .unreachable, 1)
-  | .ret _ | .unreachable => acc
-  | b => joinPoints b.body acc
-
-/-- Variables declared in a body with their types (vdecls and join point
-    parameters). -/
-partial def bodyVars (b : FnBody) (acc : Std.HashMap Nat IRType) : Std.HashMap Nat IRType :=
-  match b with
-  | .vdecl x t _ k => bodyVars k (acc.insert x.idx t)
-  | .jdecl _ xs v k =>
-    let acc := xs.foldl (fun a p => a.insert p.x.idx p.ty) acc
-    bodyVars k (bodyVars v acc)
-  | .case _ _ _ alts => alts.foldl (fun a alt => bodyVars alt.body a) acc
-  | .ret _ | .jmp .. | .unreachable => acc
-  | b => bodyVars b.body acc
-
-def isSelfTailCall (self : Name) : FnBody → Option (Array Arg)
-  | .vdecl x _ (.fap c ys) (.ret (.var r)) => if c == self && r == x then some ys else none
-  | _ => none
-
 /-- Parallel assignment through temporaries. -/
 def assignAll (targets : Array String) (vals : Array String) : String := Id.run do
   let mut a := ""
@@ -431,14 +389,6 @@ def fnHeader (d : Decl) (f : Name) (ps : Array Param) (ty : IRType) : String :=
   else
     s!"#[allow(dead_code, non_snake_case, unused_mut, unused_assignments, unused_variables, unreachable_code, unused_unsafe, clippy::all)]\npub(crate) unsafe fn {fnName f}({paramList ps}) -> {rsType ty} \{\n"
 
-partial def bodySelfTail (f : Name) (b : FnBody) : Bool :=
-  match b with
-  | .vdecl x _ (.fap c _) (.ret (.var r)) => (c == f && r == x)
-  | .jdecl _ _ v k => bodySelfTail f v || bodySelfTail f k
-  | .case _ _ _ alts => alts.any fun a => bodySelfTail f a.body
-  | .ret _ | .jmp .. | .unreachable => false
-  | b => bodySelfTail f b.body
-
 /-- The function of the constant `f`: the value of `_init`, evaluated once on first use and marked persistent. -/
 def constantFn (f : Name) (ty : IRType) : String :=
   let cell := if isObjType ty then "Obj" else rsType ty
@@ -495,37 +445,6 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (exports : Std.
 
 /-! ## Collection -/
 
-/-- The declarations that `roots` reach after the replacement of the calls by `subst`. -/
-def collect (env : Environment) (exports : Std.HashMap String Name) (subst : Std.HashMap Name Name) (roots : Array Name) :
-    Except String (Array Decl) := do
-  let mut seen : Std.HashSet Name := {}
-  let mut out : Array Decl := #[]
-  let mut stack := roots.reverse
-  while !stack.isEmpty do
-    let n := stack.back!
-    stack := stack.pop
-    if seen.contains n then continue
-    seen := seen.insert n
-    let some d := (findEnvDecl env n).map (substDecl subst) | throw s!"no IR for {n} (is it noncomputable?)"
-    out := out.push d
-    if let .extern f .. := d then
-      if let some t := (externSymbol env f).bind (exports[·]?) then
-        unless seen.contains t do stack := stack.push t
-    if let .fdecl _ _ _ b _ := d then
-      for c in (calls b).reverse do
-        unless seen.contains c do stack := stack.push c
-  return out
-
-/-- C names of the externs the collected functions call. -/
-def externsOf (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Except String (Array String) := do
-  let mut out : Array String := #[]
-  for d in decls do
-    if let .extern f .. := d then
-      match externSymbol env f with
-      | some s => unless out.contains s || exports.contains s || isRustExtern s do out := out.push s
-      | none => throw s!"extern without a C symbol: {f}"
-  return out
-
 structure Output where
   /-- The emitted items (a Rust module body without `use` of the runtime). -/
   items : String
@@ -545,9 +464,9 @@ def generateInternal (env : Environment) (subst : Std.HashMap Name Name) (roots 
   let targets := roots.map (replacement env subst)
   let exports := exportedFns env
   let back : Std.HashMap Name Name := subst.fold (fun m n target => m.insert target n) {}
-  let original ← if subst.isEmpty then pure #[] else collect env exports back roots
+  let original ← if subst.isEmpty then pure #[] else collect env exports roots back
   let specs := reaches original subst
-  let replaced ← collect env exports subst (roots.filter (!subst.contains ·) ++ targets)
+  let replaced ← collect env exports (roots.filter (!subst.contains ·) ++ targets) subst
   let known : Std.HashSet Name := .ofArray (replaced.map (·.name))
   let bridges := replaced.map fun
     | d@(.extern f _ _ data) => match (back[f]?).bind (findEnvDecl env) with
@@ -557,7 +476,7 @@ def generateInternal (env : Environment) (subst : Std.HashMap Name Name) (roots 
   let decls := bridges ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
     specDecls original specs
   let declMap := decls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
-  let externs ← externsOf env exports decls
+  let externs ← externsOf isRustExtern env exports decls
   let mut items := ""
   for d in decls do
     items := items ++ (← emitDecl env declMap exports d) ++ "\n"
