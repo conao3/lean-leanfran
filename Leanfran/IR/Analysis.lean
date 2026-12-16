@@ -15,7 +15,7 @@ def exportedFns (env : Environment) : Std.HashMap String Name := Id.run do
       m := m.insert sym.toString n
   return m
 
-def isSelfTailCall (self : Name) (b : FnBody) (skip : FnBody → FnBody := id) : Option (Array Arg) := do
+def isSelfTailCall (self : Name) (b : @& FnBody) (skip : @& (FnBody → FnBody) := id) : Option (Array Arg) := do
   let .vdecl x _ (.fap c ys) k := b | none
   guard (c == self)
   let .ret (.var r) := skip k | none
@@ -35,7 +35,7 @@ partial def analyzeBody (b : FnBody) (self : Name := .anonymous) (skip : FnBody 
     (locals := true) : BodyInfo :=
   go b {} {} {} false
 where
-  go (b : FnBody) (joins : Std.HashMap Nat (Array Param × FnBody × Nat))
+  go (b : @& FnBody) (joins : Std.HashMap Nat (Array Param × FnBody × Nat))
       (recursive : Std.HashSet Nat) (vars : Std.HashMap Nat IRType) (selfTail : Bool) : BodyInfo :=
     match b with
     | .vdecl x t _ k =>
