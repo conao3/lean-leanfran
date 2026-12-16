@@ -245,7 +245,7 @@ instance : FromJson Scan where
   fromJson? j := do
     unless (← j.getObjValAs? Nat "format") == 1 do throw "expected format 1"
     return {
-      scope := ← j.getObjValAs? (Array String) "scope", require := ← j.getObjValAs? (Array Json) "require"
+      scope := ← j.getObjValAs? (Array String) "scope", require := ← fieldD j "require" #[]
       inputs := ← j.getObjValAs? String "inputs", blocks := ← j.getObjValAs? (Array Block) "blocks"
       workspace := ← j.getObjValAs? (Array WorkspaceFile) "workspace"
       files := ← j.getObjValAs? (Array ProjectFile) "files", stray := ← j.getObjValAs? (Array String) "stray"

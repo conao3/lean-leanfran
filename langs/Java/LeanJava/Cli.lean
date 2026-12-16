@@ -1,4 +1,5 @@
 import LeanJava
+import LeanJava.Embed
 import Leanfran.Check
 import Leanfran.Version
 
@@ -9,14 +10,19 @@ namespace LeanJava.Cli
 
 def generatorVersion : String := "1"
 
-def checkJob (job : Job String) : Except String Unit := do
+def checkJob (job : Job LeanJava.Options) : Except String Unit := do
   let some pkg := job.path? | throw "--java-package is required"
   unless validPackage pkg do throw s!"invalid Java package name: {pkg}"
-  if !job.data.isEmpty && !validIdentifier job.data then throw s!"invalid Java facade name: {job.data}"
+  if !job.data.facade.isEmpty && !validIdentifier job.data.facade then
+    throw s!"invalid Java facade name: {job.data.facade}"
+  if let some (owner, hash) := job.data.block? then
+    unless validPackage owner && owner.contains '.' do throw s!"invalid Java owner class: {owner}"
+    unless hash.length == 64 && hash.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
+      throw "invalid Java block hash"
   for t in job.typeModules do
     unless validPackage t.target do throw s!"invalid Java package name: {t.target}"
 
-def moduleGenerate : Language String := {
+def moduleGenerate : Language LeanJava.Options := {
   lang := "java"
   summary := "Generate a Java 21 package for functions of a Lean module."
   shape := {outputDir := true, outputFile := false}
@@ -30,9 +36,14 @@ def moduleGenerate : Language String := {
   details := "--output-dir receives one .java file per public type, the facade and package-private IR classes.\n\n" ++
     "A --batch job has module, output_dir and path (the Java package), and optionally roots, namespace,\n" ++
     "facade, type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["facade"]
-  read := fun _ fields => return (← fields.string? "facade").getD ""
-  parse := fun parsed => pure (parsed.getD "--facade" "")
+  keys := #["facade", "owner_class", "block_hash"]
+  read := fun _ fields => do
+    let block? ← match ← fields.string? "owner_class", ← fields.string? "block_hash" with
+      | some owner, some hash => pure (some (owner, hash))
+      | none, none => pure none
+      | _, _ => throw "'owner_class' and 'block_hash' must be supplied together"
+    return {facade := (← fields.string? "facade").getD "", block?}
+  parse := fun parsed => pure {facade := parsed.getD "--facade" ""}
   check := checkJob
   emit := fun _ => return generate (← IO.mkRef {}) generatorVersion }
 
@@ -42,7 +53,8 @@ def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Module.command moduleGenerate, Check.command "java" policy, Check.theoremsCommand "java" policy] }
+  commands := #[Module.command moduleGenerate, Check.command "java" policy, Check.theoremsCommand "java" policy] ++
+    Leanfran.Embed.commands (LeanJava.Embed.backend generatorVersion) }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

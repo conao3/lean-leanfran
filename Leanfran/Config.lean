@@ -106,7 +106,9 @@ def languages : Array Language := #[
   {name := "go", keys := #[{name := "paths", kind := .paths}], modules := hosted "Go"},
   {name := "c", keys := #[{name := "sources", kind := .patterns}, {name := "lean-files", kind := .patterns},
     {name := "cflags", kind := .strings}, {name := "output-dir", kind := .outputDir}]
-   modules := #["LeanfranBlocks", "LeanCCsimp", "LeanfranExport", "LeanfranModels", "LeanfranProject", "LeanfranC", "LeanCLib", "LeanCModel"]}]
+   modules := #["LeanfranBlocks", "LeanCCsimp", "LeanfranExport", "LeanfranModels", "LeanfranProject", "LeanfranC", "LeanCLib", "LeanCModel"]},
+  {name := "java", keys := #[{name := "paths", kind := .paths}, {name := "classpath", kind := .string}],
+   modules := hosted "Java"}]
 where
   hosted (language : String) := #["Embed", "Models", "Csimp", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
 

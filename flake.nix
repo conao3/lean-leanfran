@@ -170,6 +170,7 @@
                   ./langs/C/lean/LeanCLib
                   ./langs/Java/LeanJava.lean
                   ./langs/Java/LeanJava
+                  ./langs/Java/lean/LeanJavaLib
                 ];
               };
               nativeBuildInputs = [
@@ -236,6 +237,23 @@
                 ++ goTools pkgs.go
                 ++ cTools
               );
+              env = pythonEnv;
+            };
+            integration = pkgs.mkShell {
+              packages =
+                common
+                ++ pythonTools
+                ++ typescriptTools
+                ++ [
+                  pkgs.cargo
+                  pkgs.rustc
+                  pkgs.go
+                  jdk
+                  clojure
+                  pkgs.php84
+                  pkgs.php84Packages.composer
+                  pkgs.pkg-config
+                ];
               env = pythonEnv;
             };
             rust = pkgs.mkShell { packages = common ++ rustTools; };

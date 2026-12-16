@@ -333,7 +333,7 @@ private def emitDecider (r : Render) (d : Decider) (i : Nat) : String := Id.run 
   return block s!"static void {assertName i}({joinArgs parameters})" <|
     args.run (block s!"if ({invoke} == 0)" s!"throw new ValidationException(path, {message});\n")
 
-private def emitPublic (r : Render) (f : PublicFn) : Except String String := do
+private def emitPublic (gate : String) (r : Render) (f : PublicFn) : Except String String := do
   let mut args : CallArgs := {}
   let mut parameters := #[]
   let mut checks := ""
@@ -350,7 +350,7 @@ private def emitPublic (r : Render) (f : PublicFn) : Except String String := do
     else
       s!"Object result = {box f.target.resultType invoke};\n" ++
       block "try" (output (r.fromLean f.sig.result "result")) ++ block "finally" "Rt.dec(result);\n"
-  return block s!"public static {f.sig.result.javaType} {f.ident}({joinArgs parameters})" (checks ++ args.run body)
+  return block s!"public static {f.sig.result.javaType} {f.ident}({joinArgs parameters})" (gate ++ checks ++ args.run body)
 
 private def source (mod : Name) (pkg version body : String) : String :=
   let imports := "import java.math.BigInteger;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\n" ++
@@ -358,7 +358,7 @@ private def source (mod : Name) (pkg version body : String) : String :=
     "import io.github.conao3.leanfran.rt.Rt;\n"
   s!"{generatedLine version (some mod)}package {pkg};\n\n{imports}\n{body}"
 
-def publicSources (mod : Name) (pkg version : String) (m : PublicModule) (method : Name → String) :
+def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (method : Name → String) :
     Except String (Array (String × String)) := do
   let ty t := Desc.named t.pkg t.ident
   let named := m.state.types.map ty
@@ -374,7 +374,7 @@ def publicSources (mod : Name) (pkg version : String) (m : PublicModule) (method
   for t in m.state.types do
     unless t.external do
       out := out.push (t.ident ++ ".java", source mod pkg version (typeSource r t))
-  let funcs ← m.functions.mapM (emitPublic r)
+  let funcs ← m.functions.mapM (emitPublic gate r)
   let conversions := codecs.mapIdx (fun i d => emitCodec r d i)
   let invs := m.state.proofBodies.mapIdx (fun i d => emitDecider r d i)
   let body :=

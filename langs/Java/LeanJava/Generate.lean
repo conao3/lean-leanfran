@@ -43,14 +43,24 @@ def writeSources (dir : System.FilePath) (sources : Array (String × String)) :
     IO.FS.writeFile (dir / name) text
   return .ok (sources.map fun (name, _) => (dir / name).toString)
 
-def sources (env : Environment) (mod : Name) (pkg version : String) (m : PublicModule) :
+structure Options where
+  facade : String := ""
+  block? : Option (String × String) := none
+  deriving Inhabited
+
+def Options.gate (options : Options) : String :=
+  match options.block? with
+  | none => ""
+  | some (owner, hash) => s!"Lean.ensureFresh({owner}.class, {quoteJava owner}, {quoteJava hash});\n"
+
+def sources (env : Environment) (mod : Name) (pkg version gate : String) (m : PublicModule) :
     Except String (Array (String × String) × Emit.Output) := do
   let roots := m.functions.map (·.target.name) ++ m.state.deciders
   let ir ← Emit.generate env mod pkg version roots runtimeExterns
-  let api ← publicSources mod pkg version m ir.method
+  let api ← publicSources mod pkg version gate m ir.method
   return (api ++ ir.sources, ir)
 
-def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (version : String) (job : Job String) :
+def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (version : String) (job : Job Options) :
     CoreM Summary := do
   let some (.dir dir) := job.output? | return .failure job.module 252 "--output-dir is required"
   let pkg := job.path?.getD ""
@@ -60,8 +70,8 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (version : Strin
     | none => pure {}
   let imported := job.typeModules.map fun t => (t.ns, t.target)
   let result ← try
-    let m ← (collectPublic job.module (job.namespace?.getD job.module) types roots pkg job.data imported shared).run'
-    pure <| (sources (← getEnv) job.module pkg version m).map (m, ·)
+    let m ← (collectPublic job.module (job.namespace?.getD job.module) types roots pkg job.data.facade imported shared).run'
+    pure <| (sources (← getEnv) job.module pkg version job.data.gate m).map (m, ·)
   catch e => pure (.error (← e.toMessageData.toString))
   match result with
   | .error message => return .failure job.module 254 message
