@@ -32,3 +32,7 @@ echo 'sum-to: summed 1 through 1000000'
 compile_java samples/embed-range/src/app/facts samples/embed-range/src/app/{Facts,Main}.java
 run_java app.Main | diff -u <(printf '0: false\n1: true\n100: true\n101: false\n') -
 echo 'embed-range: checked both endpoints and their neighbors'
+
+compile_java samples/verified-clamp/src
+run_java app.Main | diff -u <(printf '0\n0\n0\n2\n198\n200\n200\n200\n') -
+echo 'verified-clamp: checked the replacement at both bounds and integer extrema'

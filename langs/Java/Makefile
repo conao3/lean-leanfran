@@ -40,6 +40,11 @@ check-samples: build
 	$(MAKE) -C samples test
 
 check-verify: build
+	$(MAINT)/test-model.sh
+	$(MAINT)/test-contracts.sh
+	../../maint/test-isolation.sh $(CLI) java
+	../../maint/test-csimp.sh $(CLI) java
+	../../maint/test-property-parity.sh $(CLI) java
 	../../maint/test-theorems.sh $(CLI) java
 	../../maint/test-freshness.sh $(CLI) java
 	$(MAKE) -C samples verify

@@ -16,4 +16,7 @@ fresh() {
     fresh "$compiler" --lang php status)
 export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
 (cd "$root/langs/Java/samples/embed-range" && fresh "$compiler" --lang java status)
+(cd "$root/langs/Java/samples/verified-clamp" &&
+    "$compiler" --lang java status --require proved --output json |
+        grep -Fx '{"blocks":[],"functions":[{"id":"app.Calc#clamp","label":"refines","status":"proved"}],"theorems":[]}')
 echo "test-status.sh: status of the Python, TypeScript, PHP and Java samples passed"

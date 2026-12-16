@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ unset LEANFRAN_AUTO_SYNC
 case $lang in
     rust) type=UInt32 ;;
     go) type=Int64 ;;
-    c) type=Int32 ;;
+    c|java) type=Int32 ;;
     *) type=Int ;;
 esac
 specs="def next (x : $type) : $type := if x > 100 then 103 else x + 1
@@ -238,6 +238,37 @@ func counted(x bool) bool {
 }
 GO
         test_models() { go test -count=1 ./...; }
+        ;;
+    java)
+        cat >src/app/Calc.java <<'JAVA'
+package app;
+import io.github.conao3.leanfran.*;
+import java.nio.file.*;
+
+public final class Calc {
+    @Model(refines = "next", requires = "even")
+    public static int wrong(int x) { return x > 100 ? 102 : x + 1; }
+
+    @Model(refines = "next", requires = "even")
+    public static int hostPanic(int x) {
+        if (x > 100) throw new IllegalStateException("bad function");
+        return x + 1;
+    }
+
+    @Model(refines = "fails", requires = "even")
+    public static int specPanic(int x) { return x > 100 ? 103 : x + 1; }
+
+    @Model(ensures = {@Ensure(name = "z_last", value = "zLast"), @Ensure(name = "a_first", value = "aFirst")})
+    public static int ordered(int x) { return x; }
+
+    @Model(refines = "sameBool")
+    public static boolean counted(boolean x) throws java.io.IOException {
+        Files.writeString(Path.of("calls"), x + "\n", StandardOpenOption.APPEND);
+        return x;
+    }
+}
+JAVA
+        test_models() { java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester; }
         ;;
     c)
         cat >>"$file" <<'C'
