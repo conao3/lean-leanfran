@@ -35,12 +35,12 @@
 
 # leanfran
 
-leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All backends except Java can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
+leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All eight backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 7 languages and reverse host verification with csimp replacement" width="100%">
+  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 8 languages and reverse host verification with csimp replacement" width="100%">
 </p>
 
 ## Quick look
@@ -150,7 +150,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | Go | [pkg.go.dev](https://pkg.go.dev/github.com/conao3/leanfran-go) \| [Quick start](langs/Go/README.md) | `leanfran.Lean`, `//leanfran:model` | 2-word `rt.V`, RC in-place arrays | [Guide](docs/go-guide.md) \| [Samples](langs/Go/samples/) |
 | C | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/C/README.md) | `/* leanfran:lean */`, `LF_MODEL` | Lean C emitter, pkg-config, Make, CMake | [Guide](docs/c-guide.md) \| [Samples](langs/C/samples/) |
 | Clojure | [Clojars](https://clojars.org/io.github.conao3/leanfran) \| [Quick start](langs/Clojure/README.md) | `deflean`, `leanfran.typed/verify` | JVM namespaces, Malli, REPL `check!` | [Guide](docs/clojure-guide.md) \| [Samples](langs/Clojure/samples/README.md) |
-| Java | [Local JAR](docs/java-guide.md#install) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, Lean theorem checks only | JDK 21, records, sealed interfaces | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
+| Java | [Local JAR](docs/java-guide.md#install) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
 ## What you can build

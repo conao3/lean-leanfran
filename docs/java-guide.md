@@ -144,19 +144,85 @@ Modules in one table share generated public types. To reuse types across tables,
 
 ## Verifying functions
 
-Proof checks cover the Lean code in a Java source file, not the surrounding Java methods.
-
 ### Marking a function
 
-There is no Java directive that marks a method for translation to a Lean model.
+Put a specification in a Lean block and the implementation in a public top-level type in a named package. Use Lean names, not the Java facade's camel-cased method names. For example, add this block in `src/app/Rules.java`:
+
+```java
+package app;
+import io.github.conao3.leanfran.LeanBlock;
+
+@LeanBlock("""
+    namespace rules
+    def next (x : Int32) : Int32 := x + 1
+    def positive (x : Int32) : Bool := decide (x > 0)
+    def changed (x y : Int32) : Bool := x != y
+    end rules
+    """)
+public final class Rules {}
+```
+
+Write `src/app/Calc.java`:
+
+```java
+package app;
+import io.github.conao3.leanfran.Ensure;
+import io.github.conao3.leanfran.Model;
+
+public final class Calc {
+    @Model(refines = "rules.next", requires = "rules.positive",
+           ensures = {@Ensure(name = "changed", value = "rules.changed")})
+    public static int next(int x) { return x + 1; }
+}
+```
+
+Use `refines`, one or more `ensures`, or both. A precondition takes the method arguments and returns a Lean `Bool`; each postcondition takes the arguments followed by the result and returns a `Bool`. Use distinct lowercase labels (letters, digits and underscores), excluding `refines` and `requires`. Use literal names. The method ID is `app.Calc#next`. Overloaded methods are not model targets.
 
 ### Obligations and proof status
 
-Use `check --require proved` or `status --require proved` to reject incomplete proofs or extra axioms. `sync` can still generate code for a block containing `sorry`; evaluating it fails at runtime. A Java method cannot create an obligation, replace a Lean definition, or be recorded in a proof lock. Generation can use replacements defined in Lean, and Java boundaries can check decidable Lean invariants; neither verifies a user-written Java method.
+Run `leanfran --lang java check` to generate the model in the workspace and see obligation labels. In `lean/Proofs/Next.lean`, import `LeanJavaModels` and prove the generated propositions. For example:
+
+```lean
+import LeanJavaModels
+
+open LeanJavaModel.app.Calc
+
+theorem LeanJavaModel.app.Calc.next.proof.refines : next.obligation.refines := by
+  intro x _
+  rfl
+
+theorem LeanJavaModel.app.Calc.next.proof.changed : next.obligation.changed := by
+  intro x _
+  simp [next, rules.changed]
+```
+
+The model is a pure definition or an exception-returning `Java.M`. Refinement of a fallible method requires successful return of the spec value, not agreement only when the method succeeds. `Java.Ensures` likewise requires success. A precondition restricts both obligations. A block importing `LeanJavaModels` is built after translation and depends on the model hashes. Keep specs in the earlier blocks.
+
+Use `check --require proved` for a proof gate. `sync` alone regenerates code, not proofs. `status` compares the current sources, helpers, blocks and proofs with the saved manifest and lock. `missing`, `sorry` and extra `axioms` are not proofs. Unsupported code or a rejected model yields `unextracted` for the method and its callers, without dropping independent proofs. Malformed source syntax stops scanning.
+
+A proved, unconditional `refines` can replace a Lean definition via `@[csimp]` when all arguments and the result round-trip through the public Java API. The checker rejects coerced or partial signatures and dependencies on candidate replacements. Preconditions, inaccessible or overloaded methods, zero-argument constants, and types requiring invariant deciders do not qualify. The first eligible method by ID wins. The generated bridge decodes arguments, calls the static method, validates its result and re-encodes it. A parameter annotated `@Nat int` or `@Nat long` has a Lean `Nat` domain; the model converts the input to the corresponding signed word and the bridge falls back to the original Lean body above the positive signed maximum. Ordinary `int` and `long` always mean `Int32` and `Int64`. Check the [verified-clamp project](../langs/Java/samples/verified-clamp) for a complete example.
+
+Changing a method does not rewrite existing generated calls. Run `sync` to drop stale replacements and recompile. Run `check` again to enable newly proved replacements. Commit the generated sources, proofs, manifest and lock together.
 
 ### Random tests
 
-There are no generated tests comparing user-written Java methods to Lean specifications.
+After `sync`, run this in the project root with only the runtime JAR and any required dependencies on the classpath:
+
+```sh
+java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester
+```
+
+The tester compiles current source into a temporary directory under `.leanfran/java`; pass explicit source directories as arguments if they differ from the default. It rejects missing or changed blocks before calling the models. Set `LEANFRAN_AUTO_SYNC=1` to run the compiler and recompile first when necessary. This executes the project's Java methods, unlike source analysis. Use only trusted projects.
+
+`LEANFRAN_RUNS` (default 200) counts accepted inputs per method. `LEANFRAN_SEED` defaults to 1. Inputs include boundary values. Failed preconditions discard inputs; the discard limit is 100 times the requested runs. Tests compare the host result with the original, unreplaced Lean body, then evaluate postconditions in declaration order. A failure retains its initial zero-based run number, label and reason while the tester shrinks the input. A host exception appears as `failed: …`; an incompatible argument gives `the spec failed` and a different result gives `mismatch`. The runner continues with the other methods and exits nonzero on any failure.
+
+### Java subset and proof scope
+
+- Model public static methods and their non-overloaded static helpers. Use primitive signed integers, booleans, floats, doubles, `BigInteger`, normalized strings, `List`, `Optional`, `Pair`, `Except`, `LeanUnit`, and generated record, enum, sealed and named subtype values. Use boxed types inside generics. Inputs are non-null, immutable values, not arbitrary mutable implementations or subclasses. Proof fields are erased at the boundary; read named subtypes through their value, but do not construct a proof-bearing value in a model.
+- Signed arithmetic wraps. Binary numeric promotion, masked shifts, logical right shift, truncating integer division and remainder are explicit. Division by zero is an exception. Use `BigInteger` constants ZERO, ONE, TWO, TEN and `valueOf`, `add`, `subtract`, `multiply`, `divide`, `remainder`, `negate`, `abs`, `compareTo`, `signum` and `equals`. Floating arithmetic uses Lean's machine floats; floating remainder and narrowing conversions from floats are outside the subset.
+- String `length` and `substring` use UTF-16 offsets, unlike Lean's scalar length. A split surrogate pair is outside the public domain and produces `invalidString`. Concatenation uses `concat` or `+`; compare with `equals`, not object identity. Lists support `of`, `size`, `isEmpty`, `get`. Options support `of`, `empty`, `isPresent`, `isEmpty`, `get`, `orElse`. Invalid indices and absent values are exceptional.
+- Use initialized locals, local updates, if/else, ternaries, return, explicit throws of simple Java exceptions, arrow switch rules, binding patterns, generated constructors, accessors and generated spec calls. Single-level for/while loops with changing locals and guarded direct recursion use 100,000 units of fuel; exhaustion is an error, not a successful result. Mutual recursion, arbitrary fallthrough, I/O, reflection, synchronization, shared mutation, and unrecognized calls are rejected. Keep helpers free of class initialization effects.
+- The proof concerns the translated, normalized value semantics. It does not establish JVM resource availability, stack depth, behavior of mutable aliases or malformed inputs. The translator, JDK compiler, generator, runtime and boundary conversions are trusted. Differential tests check these assumptions; random tests do not replace proofs.
 
 ## Limits
 
