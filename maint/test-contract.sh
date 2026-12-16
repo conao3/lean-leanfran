@@ -11,6 +11,7 @@ case $lang in
     c) path=c/contract; args=(--prefix contract) ;;
 esac
 
+if [[ $lang == python ]]; then roots+=(aliasResult patchValue optionalUnit); fi
 if [[ $lang == c ]]; then
     for name in higher undecidable; do
         status=0
@@ -30,7 +31,7 @@ for name in "${roots[@]}"; do
     case "$lang:$name" in
         rust:refined) reason=Subtype ;;
         rust:checked|rust:undecidable) reason='proof fields' ;;
-        typescript:nested|php:nested) reason=Option ;;
+        python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
         *:undecidable) reason=Decidable ;;
@@ -53,7 +54,7 @@ expect_contract() {
 }
 case $lang in
     rust) expect_contract "$path.rs" 'Vec<Vec<Option<u8>>>' 'Option<Option<rt::Nat>>' 'fin_to_lean(x, 256)' ;;
-    python) expect_contract "$path.py" 'list[list[UInt8 | None]]' 'OptionD(_m.OptionD(' 'Gt(0), Le(7)' 'MaxLen(3)' ;;
+    python) expect_contract "$path.py" 'list[list[UInt8 | None]]' 'Gt(0), Le(7)' 'MaxLen(3)' ;;
     typescript) expect_contract "$path.ts" 'readonly (number | null)[]' 'L.finDesc(256n)' 'exclusiveMinimum: 0, maximum: 7' 'maxLength: 3' ;;
     clojure) expect_contract "$path.clj" '[:list [:array [:option :u8]]]' '[:fin 256]' '[:subtype :nat' ':lean/params [:raw] :lean/result :raw' ':lean/params [:raw] :lean/result :nat' '[:field1 :n :nat]' ;;
     php) expect_contract "$path/Internal/LeanContract.php" '"exclusiveMinimum" => "0"' '"maximum" => "7"' '"maxLength" => "3"' ;;

@@ -27,6 +27,13 @@ def record (x : Row) := x
 def variant (x : Choice) := x
 def containers (x : List (Array (Option UInt8))) := x
 def nested (x : Option (Option Nat)) := x
+abbrev MaybeNat := Option Nat
+structure Patch where
+  value : Option MaybeNat
+
+def aliasResult (n : Nat) : Option MaybeNat := some (some n)
+def patchValue (p : Patch) := p
+def optionalUnit (x : Option Unit) := x
 def finite (x : Fin 256) := x
 def widths (x : UInt8) (y : Int8) (z : UInt64) (w : Int64) := (x, y, z, w)
 def refined (x : { n : Nat // n < 5 }) := x

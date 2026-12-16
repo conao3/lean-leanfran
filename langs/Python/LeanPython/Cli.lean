@@ -13,7 +13,7 @@ namespace LeanPython.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes; `leanfran --lang python sync`
     checks it and puts it into its cache keys. -/
-def generatorVersion : String := "7"
+def generatorVersion : String := "8"
 
 structure Data where
   modelModules : Array TypeModule

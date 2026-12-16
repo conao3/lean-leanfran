@@ -16,7 +16,7 @@ import sys
 import typing
 from dataclasses import dataclass, field
 
-GENERATOR_VERSION = "7"
+GENERATOR_VERSION = "8"
 LEAN_VERSION = "4.35.0"
 
 

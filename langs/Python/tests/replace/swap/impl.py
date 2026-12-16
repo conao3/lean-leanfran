@@ -36,16 +36,6 @@ def small(s: Small) -> Small:
     return s
 
 
-@model(refines=spec.ofUnit)
-def of_unit(x: None) -> bool:
-    return True
-
-
-@model(refines=spec.ofOption)
-def of_option(x: int | None) -> int:
-    return 1
-
-
 @model(refines=spec.ofInt)
 def of_nat(n: Nat) -> int:
     return n

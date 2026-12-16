@@ -17,10 +17,6 @@ theorem same.proof.refines : same.obligation.refines := fun _ => rfl
 
 theorem small.proof.refines : small.obligation.refines := fun _ => rfl
 
-theorem of_unit.proof.refines : of_unit.obligation.refines := fun _ => rfl
-
-theorem of_option.proof.refines : of_option.obligation.refines := fun _ => rfl
-
 theorem of_nat.proof.refines : of_nat.obligation.refines := fun _ => rfl
 
 theorem of_tuple.proof.refines : of_tuple.obligation.refines := fun _ => rfl

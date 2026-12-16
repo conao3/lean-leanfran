@@ -31,6 +31,9 @@ assert type(nested.into(deep.Point(x=1))) is deep_inner.Point
 assert nested.out(deep_inner.Point(y=1)) == deep.Point(x=2)
 
 
+assert contract.containers([[None, 0, 255]]) == [[None, 0, 255]]
+for name in ("nested", "aliasResult", "patchValue", "optionalUnit", "Patch"):
+    assert not hasattr(contract, name)
 assert contract.finite(0) == 0
 assert contract.finite(255) == 255
 assert contract.widths(255, -128, 2**64 - 1, -(2**63)) == (

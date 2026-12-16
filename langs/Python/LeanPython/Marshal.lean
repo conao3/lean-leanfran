@@ -218,12 +218,23 @@ private def constructors : Constructors Desc := {
   list := .list, array := .array, prod := .prod, except := .except, fin := .fin
 }
 
+/-- Subtype validators preserve the Python representation of the underlying value. -/
+private partial def admitsNone (t : Lean.Expr) : MetaM Bool := do
+  let t ← reduceType t
+  match t.getAppFn.constName?, t.getAppArgs with
+  | some ``Subtype, #[base, _] => admitsNone base
+  | some ``Option, _ | some ``Unit, _ | some ``PUnit, _ => return true
+  | _, _ => return false
+
 mutual
 
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   let t ← reduceType t
   let args := t.getAppArgs
   let .const c _ := t.getAppFn | throwError "type variable `{t}`"
+  if c == ``Option then
+    if ← admitsNone args[0]! then
+      throwError "ambiguous `Option` type `{t}`: Python `None` can also represent the payload"
   if let some d ← builtin? constructors descOf (pure ∘ Desc.option) c args then return d
   match c, args with
   | ``Decidable, #[_] => return .bool

@@ -40,7 +40,7 @@ Each backend's `test-generate` target runs [the contract matrix](maint/test-cont
 | Backend | Nested options | Subtypes and proof fields | Function arguments and undecidable proofs |
 | --- | --- | --- | --- |
 | Rust | Nested `Option` | Skips subtypes and proof-bearing inputs | Skips both |
-| Python | Both absent cases map to `None` | Model validators | Skips both |
+| Python | Skips ambiguous nullable types | Model validators | Skips both |
 | TypeScript, PHP | Skips ambiguous nullable inputs | Runtime deciders | Skips both |
 | Clojure | Raw Lean value | Decidable fields checked | Raw function, unchecked undecidable field |
 | Go | Nested pointers | Returns errors | Skips both |

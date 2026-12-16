@@ -141,6 +141,12 @@ after pydantic has checked its length or bounds is rejected on the way to Lean w
 | other inductive type                           | a model per constructor, subclasses of the type's class      |
 | `IO α`                                         | `α`; an `IO.Error` is raised as `LeanIOError` (an `OSError`) |
 
+An `Option` payload must have a Python representation distinct from `None`.
+The generator lists functions using `Option (Option α)` or `Option Unit` in
+`skipped`, including through abbreviations, subtype validators and model fields.
+Use a tagged inductive type to distinguish an absent update from an explicit
+clear. A collection such as `List (Option Nat)` is a list of optional values.
+
 The generated functions check arguments while they convert them: `pub.double(-1)` raises
 `ValidationError` with the location of the bad value. Constants are functions without arguments
 (`answer()`).

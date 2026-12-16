@@ -228,6 +228,10 @@ assert spec.succ.spec(1) == 1 and spec.succ.__lean_spec__(1) == 2
     program(swap, code)
 
 
+def test_ambiguous_options_have_no_public_spec(swap):
+    program(swap, "from swap.spec import spec\nassert not hasattr(spec, 'ofUnit') and not hasattr(spec, 'ofOption')")
+
+
 def test_functions_that_replace_no_spec(swap):
     lock = json.loads((swap / "leanfran.lock").read_text())
     replacing = {c["extern"] for f in lock["languages"]["python"]["functions"] for c in f.get("csimp", [])}

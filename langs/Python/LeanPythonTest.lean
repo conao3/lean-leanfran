@@ -4,3 +4,4 @@ import LeanPythonTest.Io
 import LeanPythonTest.Public
 import LeanPythonTest.Json
 import LeanPythonTest.Bench
+import LeanPythonTest.Marshal
