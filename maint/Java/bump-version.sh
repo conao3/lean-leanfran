@@ -14,3 +14,12 @@ if [[ $(grep -Ec "$pattern" pom.xml) != 1 ]]; then
 fi
 sed -E -i.bak "s@$pattern@  <version>$1</version>@" pom.xml
 rm -- pom.xml.bak
+
+api=src/main/java/io/github/conao3/leanfran/Lean.java
+pattern='^    public static final String VERSION = "[0-9]+\.[0-9]+\.[0-9]+";$'
+if [[ $(grep -Ec "$pattern" "$api") != 1 ]]; then
+    echo 'bump-version.sh: expected one release version declaration in Lean.java' >&2
+    exit 1
+fi
+sed -E -i.bak "s@$pattern@    public static final String VERSION = \"$1\";@" "$api"
+rm -- "$api.bak"

@@ -36,3 +36,39 @@ leanfran	module generate --module-name A --output-dir d --java-package p.class	s
 leanfran	module generate --module-name A --output-dir d --java-package demo --facade record	stderr	252	leanfran: invalid Java facade name: record
 leanfran	module generate --batch a.json --java-package p	stderr	252	leanfran: '--java-package' cannot be used with '--batch'
 leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+host		stderr	252	usage: leanfran-java <command>
+host	--help	stdout	0	usage: leanfran-java <command>
+host	-h	stdout	0	usage: leanfran-java <command>
+host	scan --help	stdout	0	usage: leanfran-java scan
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang java sync, check or status in the Java project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang java sync, check or status in the Java project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang java sync, check or status in the Java project
+host	scan	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	translate --help	stdout	0	usage: leanfran-java translate
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang java sync, check or status in the Java project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang java sync, check or status in the Java project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang java sync, check or status in the Java project
+host	translate	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-java {version}; {any}
+host	check	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-java {version}; {any}
+host	status	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-java {version}; {any}
+host	--version	stdout	0	{version}
+host	LEANFRAN_LEAN_VERSION=0 scan	stderr	255	leanfran: compiler Lean version "0", expected {lean}; {any}
+host	LEANFRAN_GENERATOR_VERSION=0 translate	stderr	255	leanfran: compiler generator version "0", expected {int}; {any}

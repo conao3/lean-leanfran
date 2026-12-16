@@ -39,7 +39,12 @@ test-generate: build
 check-samples: build
 	$(MAKE) -C samples test
 
-check-verify check-cli:
+check-verify:
+
+check-cli: build
+	../../maint/test-host.sh $(CLI) java
+	python3 $(MAINT)/test-scan.py $(CLI)
+	cd test-out/classes && jdeps --print-module-deps io/github/conao3/leanfran/*.class io/github/conao3/leanfran/rt | grep -Fx java.base
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 

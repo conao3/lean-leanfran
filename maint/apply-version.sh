@@ -68,3 +68,4 @@ git ls-files -z -- 'langs/Go/samples/*/go.mod' 'langs/Go/testdata/*/go.mod' |
 check_version langs/C/lakefile.toml 's/^version = "([^"]*)"$/\1/p'
 check_version langs/C/support/leanfran.h 's/^#define LEANFRAN_VERSION "([^"]*)"$/\1/p'
 check_version langs/Java/pom.xml 's@^  <version>([^<]*)</version>$@\1@p'
+check_version langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java 's/^    public static final String VERSION = "([^"]*)";$/\1/p'

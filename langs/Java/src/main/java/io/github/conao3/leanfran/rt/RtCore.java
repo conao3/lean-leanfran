@@ -334,7 +334,7 @@ abstract class RtCore {
         return ZERO;
     }
     public static Object lean_system_platform_nbits(Object unit) { return box(64); }
-    public static Object lean_sorry(int synthetic) { throw new InternalPanic("Evaluated Lean sorry"); }
+    public static Object lean_sorry(int synthetic) { throw new InternalPanic("executed 'sorry'"); }
     public static Object lean_panic_fn(Object fallback, Object message) {
         throw new InternalPanic(message.toString());
     }
