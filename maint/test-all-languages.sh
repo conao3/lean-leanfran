@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-all-languages.sh <path to leanfran> (in the default Nix shell, with the language packages built)'
+usage='usage: maint/test-all-languages.sh <path to leanfran> (in the integration or default Nix shell, with the language packages built)'
 leanfran=$(realpath "${1:?$usage}")
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 
-languages=(rust python typescript clojure php go c)
-reverse=(c go php clojure typescript python rust)
+languages=(rust python typescript clojure php go c java)
+reverse=(java c go php clojure typescript python rust)
 export LEANFRAN_CLI=$leanfran
+export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
 export PATH="$root/langs/Rust/target/debug:$PATH"
 export PYTHONPATH="$root/langs/Python/src:src"
 unset LEANFRAN_AUTO_SYNC
@@ -101,4 +102,4 @@ check_order() {
 
 check_order "${languages[@]}"
 check_order "${reverse[@]}"
-printf 'test-all-languages.sh: 7 languages passed in one root\n'
+printf 'test-all-languages.sh: 8 languages passed in one root\n'

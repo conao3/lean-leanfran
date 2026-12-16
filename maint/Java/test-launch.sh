@@ -46,4 +46,24 @@ public class Main {
 JAVA
 javac --release 21 -encoding UTF-8 -Xlint:all -Werror -d build Main.java
 LEANFRAN_JAVA_CLASSPATH="$PWD/build" reject 'leanfran-java 0.0.0 is installed'
-echo 'test-launch.sh: Java host discovery and release checks passed'
+
+# Compiling a new owner without its annotation must not poison the facade class.
+printf 'package app;\npublic final class Facts {}\n' >src/app/Facts.java
+cat > Missing.java <<'JAVA'
+public class Missing {
+    public static void main(String[] args) {
+        for (int i = 0; i < 2; i++) {
+            try {
+                app.facts.Facts.inRange(1);
+                throw new AssertionError("stale method ran");
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().contains("app.Facts is out of date")) throw expected;
+            }
+        }
+    }
+}
+JAVA
+javac --release 21 -encoding UTF-8 -Xlint:all -Werror -cp "$runtime" \
+    -d classes src/app/Facts.java src/app/facts/*.java Missing.java
+LEANFRAN_AUTO_SYNC=0 java -cp "$runtime:classes" Missing
+echo 'test-launch.sh: Java host discovery, release and missing annotation checks passed'

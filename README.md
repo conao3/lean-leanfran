@@ -19,6 +19,7 @@
   <a href="https://clojars.org/io.github.conao3/leanfran"><img src="https://img.shields.io/clojars/v/io.github.conao3/leanfran.svg?label=Clojure" alt="Clojure on Clojars"></a>
   <a href="https://packagist.org/packages/conao3/leanfran"><img src="https://img.shields.io/packagist/v/conao3/leanfran?label=PHP" alt="PHP on Packagist"></a>
   <a href="https://pkg.go.dev/github.com/conao3/leanfran-go"><img src="https://pkg.go.dev/badge/github.com/conao3/leanfran-go.svg" alt="Go on pkg.go.dev"></a>
+  <a href="langs/Java/README.md"><img src="https://img.shields.io/badge/Java-21-blue" alt="Java 21 from source"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
 </p>
 
@@ -34,7 +35,7 @@
 
 # leanfran
 
-leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, and C. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files, compile them to native code, and verify host-language implementations back against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
+leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All backends except Java can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
@@ -149,6 +150,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | Go | [pkg.go.dev](https://pkg.go.dev/github.com/conao3/leanfran-go) \| [Quick start](langs/Go/README.md) | `leanfran.Lean`, `//leanfran:model` | 2-word `rt.V`, RC in-place arrays | [Guide](docs/go-guide.md) \| [Samples](langs/Go/samples/) |
 | C | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/C/README.md) | `/* leanfran:lean */`, `LF_MODEL` | Lean C emitter, pkg-config, Make, CMake | [Guide](docs/c-guide.md) \| [Samples](langs/C/samples/) |
 | Clojure | [Clojars](https://clojars.org/io.github.conao3/leanfran) \| [Quick start](langs/Clojure/README.md) | `deflean`, `leanfran.typed/verify` | JVM namespaces, Malli, REPL `check!` | [Guide](docs/clojure-guide.md) \| [Samples](langs/Clojure/samples/README.md) |
+| Java | [Local JAR](docs/java-guide.md#install) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, Lean theorem checks only | JDK 21, records, sealed interfaces | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
 ## What you can build
@@ -178,7 +180,7 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 | Layer | Status | How leanfran checks it |
 | --- | --- | --- |
 | Lean 4 definitions & theorems | **Kernel-checked** | Verified by Lean 4.35.0 during `sync` and `check`; `sorry` rejected under `--require proved`. |
-| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across all 7 languages. |
+| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java. |
 | Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C and Charon/Aeneas in Rust). |
 | Calling contract & subset limits | **Documented** | Listed per backend in each language guide (for example [C proof scope](docs/c-guide.md#c-subset-and-proof-scope) and [Go proof scope](docs/go-guide.md#go-subset-and-proof-scope)). |
 
@@ -193,6 +195,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **Python and TypeScript automatic bootstrap:** `uv add leanfran` or `pnpm add leanfran` provides a `leanfran` CLI wrapper (`leanfran setup`, `leanfran doctor`, and automatic verified binary caching on first run; set `LEANFRAN_NO_AUTO_INSTALL=1` to opt out).
 - **Nix:** `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'` (`#rust` bundles `cargo-leanfran` and Aeneas).
 - **From source:** check out a release tag and run `lake build leanfran` (Rust crates require Rust 1.88; `cargo-leanfran` requires Rust 1.89).
+- **Java 21:** From a checkout with the Java backend, run `make build BACKENDS=Java`. Set `LEANFRAN_JAVA_CLASSPATH` to the absolute path of `langs/Java/test-out/leanfran-java.jar`. No Maven repository is required.
 
 Match the compiler release and the host package release.
 

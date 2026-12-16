@@ -20,12 +20,13 @@ generate_java() {
 }
 
 compile_java() {
-    local generated=$1 check=$2
+    local generated=$1
+    shift
     local -a sources=()
     mapfile -d '' -t sources < <(find "$generated" -type f -name '*.java' -print0 | sort -z)
     (("${#sources[@]}" > 0))
     "$javac_bin" --release 21 -encoding UTF-8 -Xlint:all -Werror \
-        -cp "$runtime" -d "$out/classes" "${sources[@]}" "$check"
+        -cp "$runtime" -d "$out/classes" "${sources[@]}" "$@"
 }
 
 run_java() {

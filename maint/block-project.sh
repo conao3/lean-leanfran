@@ -8,6 +8,7 @@ depend() {
             printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nleanfran = { path = "%s/crates/leanfran", default-features = false }\n\n[build-dependencies]\nleanfran-build = { path = "%s/crates/leanfran-build" }\n' \
                 "$1" "$1" >Cargo.toml
             ;;
+        java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
         typescript)
             mkdir -p node_modules
@@ -75,6 +76,13 @@ case $lang in
         file=facts.go block=example.com/facts
         before=$'package facts\n\nimport "github.com/conao3/leanfran-go"\n\nvar _ = leanfran.Lean(`' after=$'\n`)'
         ;;
+    java)
+        depend "$root/langs/Java"
+        mkdir -p src/app
+        file=src/app/Facts.java block=app.Facts
+        before=$'package app;\n\nimport io.github.conao3.leanfran.LeanBlock;\n\n@LeanBlock("""'
+        after=$'\n    """)\npublic final class Facts {}'
+        ;;
     c)
         mkdir -p src
         printf 'sources = ["src/**/*.c"]\n' >>leanfran.toml
@@ -88,7 +96,11 @@ case $lang in
 esac
 
 write() {
-    { printf '%s\n' "$before"; printf '%s' "$1"; printf '%s\n' "$after"; } >"$file"
+    if [[ $lang == java ]]; then
+        { printf '%s\n' "$before"; printf '%s\n' "$1" | sed 's/^/    /'; printf '%s\n' "$after"; } >"$file"
+    else
+        { printf '%s\n' "$before"; printf '%s' "$1"; printf '%s\n' "$after"; } >"$file"
+    fi
 }
 
 call() {
@@ -105,6 +117,21 @@ call() {
             mkdir -p cmd
             printf 'package main\n\nimport (\n\t"fmt"\n\n\t"example.com/facts"\n)\n\nfunc main() {\n\tfmt.Println(facts.Twice(3))\n\tfacts.Unwritten(%s)\n}\n' "$1" >cmd/main.go
             go run ./cmd
+            ;;
+        java)
+            cat > Main.java <<'JAVA'
+import app.facts.Facts;
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(Facts.twice(3));
+        Facts.unwritten(Long.parseLong(args[0]));
+    }
+}
+JAVA
+            javac --release 21 -encoding UTF-8 -Xlint:all -Werror -cp "$LEANFRAN_JAVA_CLASSPATH" \
+                -d build "$file" src/app/facts/*.java Main.java || return
+            java -cp "build:$LEANFRAN_JAVA_CLASSPATH" Main "$1"
             ;;
         c)
             printf '#include "facts.h"\n#include <stdio.h>\n\nint main(void) {\n    uint32_t r;\n    lf_error e = {0};\n    if (leanfran_init(&e) != LF_OK || facts_twice(3, &r, &e) != LF_OK) return 2;\n    printf("%%u\\n", r);\n    fflush(stdout);\n    return facts_unwritten(%s, &r, &e) != LF_OK;\n}\n' "$1" >main.c

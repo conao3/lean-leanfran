@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run status on a committed sample of Python, TypeScript and PHP: test-status.sh <leanfran>
+# Run status on a committed sample of Python, TypeScript, PHP and Java: test-status.sh <leanfran>
 set -euo pipefail
 compiler=$(realpath "$1")
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,4 +14,6 @@ fresh() {
 (cd "$root/langs/TypeScript/samples/word-count" && fresh "$compiler" --lang typescript status)
 (cd "$root/langs/PHP/samples/embed-range" && COMPOSER_DISABLE_NETWORK=1 composer install --no-interaction &&
     fresh "$compiler" --lang php status)
-echo "test-status.sh: status of the Python, TypeScript and PHP samples passed"
+export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
+(cd "$root/langs/Java/samples/embed-range" && fresh "$compiler" --lang java status)
+echo "test-status.sh: status of the Python, TypeScript, PHP and Java samples passed"

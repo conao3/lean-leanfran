@@ -28,3 +28,7 @@ echo 'pricing: accepted valid discounts and rejected 101 percent'
 build_sample sum-to SumTo SumTo.sumTo sample.sumto Arithmetic SumToMain
 run_java SumToMain 1000000 | diff -u <(printf '500000500000\n') -
 echo 'sum-to: summed 1 through 1000000'
+
+compile_java samples/embed-range/src/app/facts samples/embed-range/src/app/{Facts,Main}.java
+run_java app.Main | diff -u <(printf '0: false\n1: true\n100: true\n101: false\n') -
+echo 'embed-range: checked both endpoints and their neighbors'

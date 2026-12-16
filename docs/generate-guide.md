@@ -109,6 +109,10 @@ paths = ["src"]
 [embed.go]
 paths = ["."]
 
+[embed.java]
+paths = ["src/main/java"]
+classpath = "lib/leanfran-java.jar"
+
 [embed.c]
 sources = ["src/*.c"]
 lean-files = []
@@ -127,13 +131,15 @@ output-dir = "leanfran"
 | `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
 | `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
+| `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
+| `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
 | `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
 
-Java supports forward generation through `[[generate]]` only; there is no `[embed.java]` table.
+For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR. `check` verifies their Lean theorems, not the Java methods around them.
 
 Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 

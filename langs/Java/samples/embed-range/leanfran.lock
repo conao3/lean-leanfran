@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "java": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "ad3950d84c775b76e7fafd9af1f58c2f039f80b6a56a032e393c4af4802a7880",
+        "host": "a7463fe2d60117821a6b2cebe06529d792dbb302bf6eb3344a5f928a4a1ae6ef",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "app.Facts",
+          "source": "src/app/Facts.java",
+          "hash": "e931c1cecce9315dce3e8da2f4870346ed22be70fdd698498da4e661b220660f"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

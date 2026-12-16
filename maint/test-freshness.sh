@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c>
+# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java>
 set -euo pipefail
 
-usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c>'
+usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -68,6 +68,13 @@ case $lang in
         cp -R "$root/langs/PHP/vendor" "$package/"
         ;;
     go) other Go 's/\(GeneratorVersion = \)[0-9]*/\10/' leanfran.go ;;
+    java)
+        other Java 's/\(GENERATOR_VERSION = "\)[0-9]*/\1none/' src/main/java/io/github/conao3/leanfran/Lean.java
+        mkdir -p "$package/test-out/classes"
+        find "$package/src/main/java" -name '*.java' > "$package/test-out/sources"
+        javac --release 21 -encoding UTF-8 -Xlint:all -Werror -d "$package/test-out/classes" @"$package/test-out/sources"
+        jar --create --file "$package/test-out/leanfran-java.jar" -C "$package/test-out/classes" .
+        ;;
     c) ;;
 esac
 
@@ -106,7 +113,7 @@ cmp leanfran.manifest.json manifest.json || fail 'a failed sync changed the mani
 write "${text/n + n/n * 3}"
 LEANFRAN_AUTO_SYNC=1 call 0 >out 2>err || fail 'automatic sync of a valid block'
 case $lang in
-    typescript|php|go) first=6 ;;
+    typescript|php|go|java) first=6 ;;
     *) first=9 ;;
 esac
 [[ $(head -1 out) == "$first" ]] || fail 'unexpected result during automatic sync'

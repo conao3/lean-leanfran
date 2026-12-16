@@ -10,9 +10,21 @@ For Maven projects, run `mvn -f langs/Java/pom.xml install` from the repository 
 
 ## First Lean block
 
-Java does not embed a Lean block. Instead, put the definitions in a Lake project's `.lean` file and add a Java `[[generate]]` table to the project file `leanfran.toml`. Run `leanfran generate`, then compile all sources in the generated Java package against the runtime JAR. The [quick start](../../docs/java-guide.md#quick-start) walks through a complete example.
+Set `LEANFRAN_JAVA_CLASSPATH` to the absolute JAR path. Add `[embed.java]` to the project file `leanfran.toml` and save a Lean block in `src/app/Facts.java`:
 
-There is no `.leanfran/java/workspace` or Java-to-Lean model or obligation workflow.
+```java
+package app;
+
+import io.github.conao3.leanfran.LeanBlock;
+
+@LeanBlock("""
+    def twice (n : UInt32) : UInt32 := n + n
+    theorem twice_two : twice 2 = 4 := by decide
+    """)
+public final class Facts {}
+```
+
+Run `leanfran --lang java sync` to build the workspace `.leanfran/java/workspace`. Compile the owner and generated code under `src/app/facts/` and call `app.facts.Facts.twice(3)`. Run `leanfran --lang java check --require proved` to verify the Lean theorems and `leanfran --lang java status` to check freshness. This does not turn a Java method into a Lean model or a proof obligation. See the [runnable example](samples/embed-range).
 
 ## Next steps
 

@@ -9,7 +9,7 @@ This repository contains Lean 4 compiler backends released together as leanfran.
 - `maint/`: repository maintenance, version management, differential tests and extern-list generators.
 - `.github/`: CI and release automation.
 - `lakefile.toml`, `Main.lean`: the Lake package of the compiler. It links the library of every backend into the one executable `leanfran`, and `Main.lean` passes the arguments to the backend that `--lang` names.
-- `Leanfran/`: the compiler's shared Lean library. `Leanfran/Embed/` runs `sync`, `check` and `status` for the seven backends that support embedding, and `Leanfran/Generate.lean` runs `leanfran generate` for all backends. Java supports forward generation only.
+- `Leanfran/`: the compiler's shared Lean library. `Leanfran/Embed/` runs `sync`, `check` and `status` for all eight backends, and `Leanfran/Generate.lean` runs `leanfran generate` for all backends.
 - `flake.nix`, `flake.lock`, `lean-toolchain`: shared development dependencies, the compiler package and Lean version.
 - `LICENSE`: the Apache-2.0 text for the entire repository. Package builds include this file in their artifacts.
 
@@ -31,7 +31,7 @@ For PHP models, maintain proof and translation fixtures alongside the native-ora
 
 `make check BACKENDS=C` tests the C API, initialization, ownership, and static and shared linking. Its `check-model`, `check-translate`, `check-fuzz`, `check-verify`, `check-random`, and `check-samples` targets compare the C operation model, the translation, and the translation of generated functions with compiled C, check the obligation states, the lock and the functions that replace their specs, run the model tests, and run the samples.
 
-`make check BACKENDS=Java` runs the Java checks on JDK 21 and the secondary checks on JDK 25, without Maven. The Java Release job sets the POM version and validates the tagged code without publishing the runtime.
+`make check BACKENDS=Java` runs the Java checks on JDK 21 and the secondary checks on JDK 25, without Maven. Java embeds literal Lean blocks with the JDK compiler API, without translating Java methods. The Java Release job sets the POM and runtime versions and validates the tagged code without publishing the runtime.
 
 Run `make check` from the repository root, or `make check BACKENDS=Python` for selected backends. Run `make format` before committing.
 
