@@ -17,6 +17,9 @@ the expected command-line output of the language in `maint/cli-expect/<language>
 `maint/cli-expect/lib.sh`). Add host-language tests, runnable examples
 and documentation covering setup, usage and supported features.
 
+Declare a `Leanfran` library with `srcDir = "../.."` in the backend's `lakefile.toml`.
+Build `Lean<X>.Cli` from that project as well as the compiler from the repository root.
+
 Use the shared compiler modules for the parts of generation that depend on Lean.
 
 - `Leanfran.Module.Declarations` selects source definitions, public IR roots and declared types.

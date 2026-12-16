@@ -19,6 +19,7 @@ build:
 check: check-models $(VERIFY_TARGET) check-integration test-generate check-cli
 
 check-models: build format-check check-model check-translate check-fuzz
+	lake build LeanC LeanC.Cli
 
 check-integration: test check-random check-samples
 

@@ -3,6 +3,10 @@ version = "0.17.0"
 defaultTargets = ["LeanCLib"]
 
 [[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
 name = "LeanC"
 needs = ["support", "jsonSupport", "cLib"]
 
