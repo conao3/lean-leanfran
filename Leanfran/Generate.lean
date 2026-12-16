@@ -121,7 +121,7 @@ def defaultOutput (lang : String) (module : Name) : String :=
   else if lang == "typescript" then "/".intercalate (module.components.map componentString)
   else if lang == "php" then componentString module
   else if lang == "clojure" then ".".intercalate (module.components.map fun c => LeanClj.kebab (c.toString (escape := false)))
-  else if lang == "c" then LeanC.snakeCase (LeanC.lastComponent module)
+  else if lang == "c" then LeanC.cSnakeCase (LeanC.lastComponent module)
   else LeanRust.Cli.rustModName module
 
 /-- How the language names the generated code of a module of a table. -/

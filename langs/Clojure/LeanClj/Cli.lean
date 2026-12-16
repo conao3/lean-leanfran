@@ -28,9 +28,7 @@ def header (mod : Name) : String :=
 /-- Definitions of `mod` worth exporting by default. -/
 def defaultRoots (env : Environment) (mod strip : Name) : Array Name := Id.run do
   let some idx := env.getModuleIdx? mod | return #[]
-  let insts : Std.HashSet Name := (Meta.instanceExtension.ext.getModuleEntries env idx).foldl
-    (fun s e => match e with
-      | .global i | .scoped _ i => match i.globalName? with | some n => s.insert n | none => s) {}
+  let insts := Module.instanceNames env #[idx.toNat]
   let underInstance (n : Name) : Bool := Id.run do
     let mut p := n
     while !p.isAnonymous do

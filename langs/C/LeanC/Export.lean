@@ -1,3 +1,4 @@
+import Leanfran.Module.Declarations
 import Lean
 import LeanC.Json
 
@@ -22,15 +23,11 @@ def validPrefix (cPrefix : String) : Bool :=
 def exportModule (mod : Name) : Name :=
   `LeanfranExport ++ mod
 
-def defaultRoots (env : Environment) (mod : Name) : Array Name := Id.run do
-  let some idx := env.getModuleIdx? mod | return #[]
-  return env.header.moduleData[idx.toNat]!.constNames.filter fun name =>
-    !name.isInternalDetail && !isPrivateName name &&
-      (declRangeExt.find? (level := .exported) env name).isSome &&
-      (match env.find? name with
-       | some (.defnInfo info) => !info.type.isSort
-       | some (.opaqueInfo _) => true
-       | _ => false)
+def defaultRoots (env : Environment) (mod : Name) : Array Name :=
+  (Leanfran.Module.sourceDefinitions env mod).filter fun c =>
+    match env.find? c with
+    | some (.defnInfo info) => !info.type.isSort
+    | _ => true
 
 def readExport (cPrefix : String) (renames : Renames) (name : Name)
     (externalTypes : ExternalTypes := {}) : DescribeM Export := do

@@ -20,6 +20,31 @@ def sanitize (s : String) : String :=
     | '\'' => "_prime"
     | c => if c.isAlphanum || c == '_' then c.toString else "_") ""
 
+def camelParts (s : String) : List String :=
+  ((sanitize s).splitOn "_").filter (!·.isEmpty)
+
+def camelJoin (s : String) : String :=
+  match camelParts s with
+    | [] => ""
+    | p :: ps => p.decapitalize ++ String.join (ps.map String.capitalize)
+
+def capitalizeIdent (s : String) : String :=
+  let parts := camelParts s
+  String.join (parts.map String.capitalize)
+
+def snakeCase (s : String) : String := Id.run do
+  let cs := s.toList.toArray
+  let mut acc := ""
+  for h : i in [0:cs.size] do
+    let c := cs[i]
+    if c.isUpper then
+      let prev := if i > 0 then cs[i - 1]! else ' '
+      let next := cs[i + 1]?.getD ' '
+      if i > 0 && (prev.isLower || prev.isDigit || (prev.isUpper && next.isLower)) then acc := acc.push '_'
+      acc := acc.push c.toLower
+    else acc := acc.push c
+  return acc
+
 def csimpTarget (env : Environment) (name : Name) : Name := Id.run do
   let own := (env.getModuleIdxFor? name).map (·.toNat)
   let idxs := own.toList ++ ((List.range env.header.moduleNames.size).filter (some · != own))

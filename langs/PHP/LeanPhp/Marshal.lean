@@ -1,17 +1,9 @@
 import LeanPhp.EmitPhp
 
 open Lean Meta Lean.IR
-open Leanfran (componentString sanitize stripName)
+open Leanfran (camelJoin camelParts capitalizeIdent componentString sanitize stripName)
 
 namespace LeanPhp
-
-def camelParts (s : String) : List String :=
-  ((sanitize s).splitOn "_").filter (!·.isEmpty)
-
-def camelJoin (s : String) : String :=
-  match camelParts s with
-    | [] => ""
-    | p :: ps => p.decapitalize ++ String.join (ps.map String.capitalize)
 
 def phpIdentifier (s : String) : Bool :=
   let start := fun (c : Char) => c.isAlpha || c == '_' || c.toNat >= 128
@@ -131,10 +123,6 @@ structure MarshalState where
   subtypes : Nat := 0
 
 abbrev MarshalM := StateRefT MarshalState (ReaderT MarshalCfg MetaM)
-
-def capitalizeIdent (s : String) : String :=
-  let parts := camelParts s
-  String.join (parts.map String.capitalize)
 
 def typeIdentOf (strip c : Name) (args : Array String) : String :=
   let comps := (stripName strip c).components.map fun n => (sanitize (componentString n)).capitalize

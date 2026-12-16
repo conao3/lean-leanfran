@@ -1,3 +1,4 @@
+import LeanfranTest.RootFixture
 import Lean.AddDecl
 import Leanfran.Module
 import Leanfran.Names
@@ -255,3 +256,18 @@ def expect [BEq α] [Repr α] (what : String) (found expected : α) : IO Unit :=
   searchPathRef.set searchPath
 
 end LeanfranTest.Module
+
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let mod := `LeanfranTest.RootFixture
+  let some idx := env.getModuleIdx? mod | throwError "missing fixture"
+  let registered := Leanfran.Module.instanceNames env #[idx.toNat]
+  let roots := Leanfran.Module.defaultRoots env mod
+  let all := Leanfran.Module.defaultRoots env mod true registered.contains
+  unless roots.contains `RootFixture.read && roots.contains `RootFixture.count &&
+      roots == Leanfran.Module.defaultRoots env mod false registered.contains &&
+      roots.all (fun n => !isPrivateName n && !isAuxRecursor env n) &&
+      registered.contains `RootFixture.ticketDefault &&
+      all.all (fun n => !Name.isPrefixOf `RootFixture.ticketDefault n) &&
+      all.any (fun n => privateToUserName n == `RootFixture.hidden) do
+    throwError "unexpected public roots {roots} or private roots {all}"

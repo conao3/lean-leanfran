@@ -11,7 +11,7 @@ are safe Rust functions that convert their arguments with `ToLean`, call the int
 and convert the result with `FromLean`. -/
 
 open Lean Lean.IR Meta
-open Leanfran (componentString csimpTarget sanitize stripName)
+open Leanfran (componentString csimpTarget sanitize snakeCase stripName)
 
 namespace LeanRust
 
@@ -30,19 +30,6 @@ def rustIdent (s : String) : String :=
   else if rustKeywords.contains s then "r#" ++ s
   else if s.front.isDigit then "_" ++ s
   else s
-
-def snakeCase (s : String) : String := Id.run do
-  let cs := s.toList.toArray
-  let mut acc := ""
-  for h : i in [0:cs.size] do
-    let c := cs[i]
-    if c.isUpper then
-      let prev := if i > 0 then cs[i - 1]! else ' '
-      let next := cs[i + 1]?.getD ' '
-      if i > 0 && (prev.isLower || prev.isDigit || (prev.isUpper && next.isLower)) then acc := acc.push '_'
-      acc := acc.push c.toLower
-    else acc := acc.push c
-  return acc
 
 def camelCase (s : String) : String :=
   String.join ((sanitize s).splitOn "_" |>.map String.capitalize)

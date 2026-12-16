@@ -21,26 +21,6 @@ structure Data where
   blockKey? : Option String := none
   models : Array String := #[]
 
-def defaultRoots (env : Environment) (mod : Name) (includePrivate := false) : Array Name := Id.run do
-  let some idx := env.getModuleIdx? mod | return #[]
-  let mut instances : Std.HashSet Name := {}
-  for i in [0:env.header.moduleNames.size] do
-    for e in Meta.instanceExtension.ext.getModuleEntries env i do
-      let entry := match e with
-        | .global entry | .scoped _ entry => entry
-      if let some n := entry.globalName? then
-        instances := instances.insert n
-  let mut out := #[]
-  for c in env.header.moduleData[idx.toNat]!.constNames do
-    if !includePrivate && isPrivateName c then continue
-    if (privateToUserName c).isInternalDetail || isAuxRecursor env c then continue
-    if instances.contains c || instances.contains c.getPrefix then continue
-    let defined := (declRangeExt.find? (level := .exported) env c).isSome ||
-      (includePrivate && (declRangeExt.find? (level := .server) env c).isSome)
-    if !defined then continue
-    if (IR.findEnvDecl env c).isSome then out := out.push c
-  return out
-
 structure PhpClass where
   ns : String
   name : String
@@ -220,7 +200,10 @@ def emit (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Data) : C
   let env ← getEnv
   let dir? := outputDir? job
   let failed (message : String) : Summary := .failure job.module Leanfran.Cli.Exit.content message
-  let roots := if job.roots.isEmpty then defaultRoots env job.module dir?.isSome else job.roots
+  let roots := if job.roots.isEmpty then
+      let instances := Module.instanceNames env (Array.range env.header.moduleNames.size)
+      Module.defaultRoots env job.module dir?.isSome instances.contains
+    else job.roots
   if let some dir := dir? then return ← emitPublic job dir (job.path?.getD "") roots groups
   let cls ← ofExcept (phpClass job.module job.data.class?)
   match generate env job.module roots job.data.main? with

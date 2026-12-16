@@ -20,7 +20,7 @@ structure Data where
 
 def targetOf (job : Job Data) : Target := {
   moduleName := job.module.toString
-  cPrefix := job.data.prefix?.getD (snakeCase (lastComponent job.module)) }
+  cPrefix := job.data.prefix?.getD (cSnakeCase (lastComponent job.module)) }
 
 def renamesOf (entries : Array (String × String)) : Except String Renames :=
   entries.foldlM (init := {}) fun renames (leanName, cName) => do

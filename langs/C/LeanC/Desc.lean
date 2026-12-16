@@ -1,3 +1,4 @@
+import Leanfran.Names
 import Lean.Compiler.LCNF.ToImpureType
 import Lean.Compiler.NoncomputableAttr
 import Lean.Meta.SynthInstance
@@ -7,17 +8,8 @@ open Lean Lean.Meta Lean.Compiler.LCNF
 
 namespace LeanC
 
-def snakeCase (name : String) : String := Id.run do
-  let chars := name.toList.toArray
-  let mut result := ""
-  for i in [:chars.size] do
-    let c := chars[i]!
-    if c.isUpper && i > 0 then
-      let prev := chars[i - 1]!
-      if prev.isLower || prev.isDigit || (prev.isUpper && chars[i + 1]?.any Char.isLower) then
-        result := result.push '_'
-    result := result.push (if c.isAlphanum then c.toLower else '_')
-  return result
+def cSnakeCase (s : String) : String :=
+  (Leanfran.snakeCase s).map fun c => if c.isAlphanum then c else '_'
 
 def lastComponent : Name → String
   | .str _ s => s
@@ -46,7 +38,7 @@ def escapeIdentifier (s : String) : String :=
 abbrev Renames := Std.HashMap Name String
 
 def publicName (renames : Renames) (name : Name) (fallback : String) : String :=
-  escapeIdentifier (renames[name]?.getD (snakeCase fallback))
+  escapeIdentifier (renames[name]?.getD (cSnakeCase fallback))
 
 inductive CType where
   | bool | uint8 | uint16 | uint32 | uint64 | int8 | int16 | int32 | int64

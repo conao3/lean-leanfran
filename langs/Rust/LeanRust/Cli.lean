@@ -23,18 +23,6 @@ structure Options where
 structure Data where
   modelNs? : Option Name
 
-/-- The definitions of `mod` exported by default: public, written in the source (with a declaration
-    range), not instances or their auxiliary definitions, with IR. -/
-def defaultRoots (env : Environment) (mod : Name) : Array Name := Id.run do
-  let some idx := env.getModuleIdx? mod | return #[]
-  let mut out := #[]
-  for c in env.header.moduleData[idx.toNat]!.constNames do
-    if isPrivateName c || c.isInternalDetail || isAuxRecursor env c then continue
-    if Meta.isInstanceCore env c || Meta.isInstanceCore env c.getPrefix then continue
-    if (declRangeExt.find? (level := .exported) env c).isNone then continue
-    if (IR.findEnvDecl env c).isSome then out := out.push c
-  return out
-
 /-- The first line of the generated files. -/
 def firstLine (module? : Option String) : String :=
   s!"// {({lang := "rust", generator := generatorVersion, module?} : Leanfran.Header).text}\n"
@@ -47,11 +35,8 @@ def emit (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (job :
   let env ← getEnv
   let failed (message : String) : Summary := .failure job.module Leanfran.Cli.Exit.content message
   let some idx := env.getModuleIdx? job.module | return failed s!"module not imported: {job.module}"
-  let roots := if job.roots.isEmpty then defaultRoots env job.module else job.roots
-  let declaredTypes := if job.path?.isNone then #[] else env.header.moduleData[idx.toNat]!.constNames.filter fun c =>
-    !isPrivateName c && !c.isInternalDetail && match env.find? c with
-      | some (.inductInfo i) => i.numParams == 0
-      | _ => false
+  let roots := if job.roots.isEmpty then Module.defaultRoots env job.module else job.roots
+  let declaredTypes := if job.path?.isNone then #[] else Module.declaredTypes env idx
   let shared ← match job.typeGroup? with
     | some group => pure ((← groups.get).getD group {})
     | none => pure {}

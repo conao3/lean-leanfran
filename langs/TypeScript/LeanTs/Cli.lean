@@ -30,19 +30,6 @@ structure Data where
   settings : Settings
   block? : Option BlockInfo := none
 
-/-- The definitions of `mod` exported by default: public, written in the source (with a declaration
-    range), not instances or their auxiliary definitions, with IR. -/
-def defaultRoots (env : Environment) (mod : Name) : Array Name := Id.run do
-  let some idx := env.getModuleIdx? mod | return #[]
-  let mut out := #[]
-  for c in env.header.moduleData[idx.toNat]!.constNames do
-    if isPrivateName c || c.isInternalDetail || isAuxRecursor env c then continue
-    if Meta.isInstanceCore env c || Meta.isInstanceCore env c.getPrefix then continue
-    if (tsExternTarget env c).isSome then continue
-    if (declRangeExt.find? (level := .exported) env c).isNone then continue
-    if (IR.findEnvDecl env c).isSome then out := out.push c
-  return out
-
 def moduleTypes (env : Environment) (mod : Name) : Array Name := Id.run do
   let some idx := env.getModuleIdx? mod | return #[]
   let mut out := #[]
@@ -80,7 +67,7 @@ def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (j
     | some (.file path) => some path
     | _ => none
   let defaults := job.roots.isEmpty && job.data.main?.isNone
-  let roots := if defaults then defaultRoots env job.module else job.roots
+  let roots := if defaults then (Module.defaultRoots env job.module).filter (fun c => (tsExternTarget env c).isNone) else job.roots
   let group? := job.typeGroup?.bind fun group => file?.map (group, ·)
   let shared ← group?.mapM fun (group, file) => do pure (file, (← groups.get).getD group {})
   let cfg : MarshalCfg := {

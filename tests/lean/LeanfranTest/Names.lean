@@ -27,3 +27,8 @@ open Lean Leanfran
   let targets := [(``List.map, ``List.mapTR), (``Nat.add, ``Nat.add)]
   for (name, target) in targets do
     unless csimpTarget env name == target do throwError "{name}: expected {target}, got {csimpTarget env name}"
+
+#guard camelJoin "__HTTP_server__id" == "hTTPServerId"
+#guard capitalizeIdent "set_value!" == "SetValueBang"
+#guard snakeCase "HTTPServer2ID" == "http_server2_id"
+#guard snakeCase "isReady?" == "is_ready?"

@@ -1,17 +1,9 @@
 import LeanGo.EmitGo
 
 open Lean Meta Lean.IR
-open Leanfran (componentString sanitize stripName)
+open Leanfran (camelJoin camelParts capitalizeIdent componentString sanitize stripName)
 
 namespace LeanGo
-
-def camelParts (s : String) : List String :=
-  ((sanitize s).splitOn "_").filter (!·.isEmpty)
-
-def camelJoin (s : String) : String :=
-  match camelParts s with
-    | [] => ""
-    | p :: ps => p.decapitalize ++ String.join (ps.map String.capitalize)
 
 def goReserved : List String :=
   ("break default func interface select case defer go map struct chan else goto package switch " ++
@@ -148,10 +140,6 @@ structure MarshalState where
   opaqueByType : Std.HashMap Lean.Expr Desc := {}
 
 abbrev MarshalM := StateRefT MarshalState (ReaderT MarshalCfg MetaM)
-
-def capitalizeIdent (s : String) : String :=
-  let parts := camelParts s
-  String.join (parts.map String.capitalize)
 
 def typeIdentOf (strip c : Name) (args : Array String) : String :=
   let comps := (stripName strip c).components.map componentString

@@ -87,18 +87,12 @@ def checkJob (job : Job Data) : Except String Unit := do
     if job.typeGroup?.isSome then throw "'type_group' requires 'output_dir'"
 
 def defaultRoots (env : Environment) (job : Job Data) : Array Name := Id.run do
-  let some idx := env.getModuleIdx? job.module | return #[]
   let mut roots := #[]
-  for c in env.header.moduleData[idx.toNat]!.constNames do
-    if c.isInternalDetail || isPrivateName c then continue
-    if (declRangeExt.find? (level := .exported) env c).isNone then continue
+  for c in Module.sourceDefinitions env job.module do
     if !job.namespace?.all (·.isPrefixOf c) then continue
-    match env.find? c with
-    | some (.defnInfo _) | some (.opaqueInfo _) =>
-      let target := leanTarget env c
-      if IR.findEnvDecl env target |>.isSome then
-        unless roots.contains target do roots := roots.push target
-    | _ => pure ()
+    let target := leanTarget env c
+    if (IR.findEnvDecl env target).isSome && !roots.contains target then
+      roots := roots.push target
   return roots
 
 def publicDecls (env : Environment) (job : Job Data) : Array Name × Array Name := Id.run do
