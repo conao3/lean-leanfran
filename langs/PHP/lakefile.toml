@@ -10,6 +10,7 @@ name = "LeanPhp"
 
 [[lean_lib]]
 name = "LeanPhpTest"
+globs = ["LeanPhpTest.+"]
 
 [[lean_exe]]
 name = "oracle"

@@ -40,6 +40,7 @@ externs-check: vendor/autoload.php
 	diff -u LeanPhp/RuntimeExterns.lean test-out/RuntimeExterns.check.lean
 
 test: vendor/autoload.php build
+	lake build LeanPhp LeanPhpTest
 	$(show-php-version)
 	bash ../../maint/PHP/test-diff.sh
 	cd samples/sum-to/lean && lake build
