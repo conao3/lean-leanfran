@@ -124,7 +124,7 @@ elif [[ $lang != clojure ]]; then
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
 
-lake build Slow Quick Far Broken > /dev/null
+lake build Slow Quick Far Broken Contract > /dev/null
 lean_path=$(lake env printenv LEAN_PATH)
 IFS=: read -ra search_path <<< "$lean_path"
 
@@ -144,6 +144,8 @@ module_generate() {
     mkdir -p "$(dirname "$path")"
     "$leanfran" --lang "$lang" module generate --module-name "$module" --search-path "${search_path[@]}" "${output[@]}" "$@" > "$path.json"
 }
+
+source "$root/maint/test-contract.sh"
 
 mkdir old
 cp .lake/build/lib/lean/Same.olean old/
@@ -230,7 +232,7 @@ edition = "2024"
 [dependencies]
 leanfran = { path = "$root/langs/Rust/crates/leanfran" }
 MANIFEST
-        cargo check --manifest-path rust/Cargo.toml --target-dir "$root/langs/Rust/target"
+        cargo test --lib --manifest-path rust/Cargo.toml --target-dir "$root/langs/Rust/target"
         ;;
     python)
         uv run --project "$root/langs/Python" python python/check.py
@@ -240,6 +242,7 @@ MANIFEST
         go mod init example.com/shapes
         go mod edit -require=github.com/conao3/leanfran-go@v0.0.0 -replace="github.com/conao3/leanfran-go=$root/langs/Go"
         go build ./...
+        go run .
         ;;
     typescript)
         cd typescript
@@ -280,7 +283,7 @@ DEPS
             fail 'report.h does not define its Shapes.Packet Shapes.Status'
         module_generate Shapes.Area compare/area --prefix area
         diff -r compare/area c/generated/area || fail 'c/generated/area differs from module generate'
-        for dir in c/external/* c/generated/*; do
+        for dir in c/contract c/external/* c/generated/*; do
             "$leanfran" --lang c build --output-dir "$dir" > /dev/null
         done
         "$leanfran" --lang c sync > /dev/null
@@ -288,6 +291,7 @@ DEPS
         "$leanfran" generate > /dev/null
         "$leanfran" --lang c status
         make -C c > /dev/null
+        c/bounds
         [[ $(c/main) == 'total=12 status=ready enabled=1 level=3' ]] || fail "c/main printed '$(c/main)'"
         [[ $(c/flags) == 'flags enabled=1' ]] || fail "c/flags printed '$(c/flags)'"
         [[ $(c/app) == 'area=12 doubled=24' ]] || fail "c/app printed '$(c/app)'"

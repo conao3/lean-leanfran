@@ -67,3 +67,26 @@ foreach ([
 ] as $type) {
     check(!class_exists("GenerateTest\\Generated\\Report\\{$type}"), "Report generated an extra {$type} class");
 }
+
+$loader->addPsr4('Compare\\', __DIR__ . '/contract');
+foreach ([0, 255] as $n) {
+    check(Compare\Api::finite($n) === $n, 'Fin 256');
+}
+foreach ([1, 7] as $n) {
+    $ticket = new Compare\Ticket($n, '猫猫猫');
+    check(Compare\Api::checked($ticket) == $ticket, 'Ticket');
+}
+foreach ([
+    fn() => Compare\Api::finite(256),
+    fn() => new Compare\Ticket(0, ''),
+    fn() => new Compare\Ticket(4, ''),
+    fn() => new Compare\Ticket(8, ''),
+    fn() => new Compare\Ticket(1, 'abcd'),
+] as $reject) {
+    try {
+        $reject();
+    } catch (Exception) {
+        continue;
+    }
+    throw new RuntimeException('Invalid input accepted');
+}

@@ -1,3 +1,4 @@
+import contract
 from external import choice as external_choice
 from external import deep, deep_inner, settings
 from generated import area, choice, nested, report, same, shapes
@@ -28,3 +29,26 @@ assert same.Same(1) == 2
 assert same.twice(1) == 3
 assert type(nested.into(deep.Point(x=1))) is deep_inner.Point
 assert nested.out(deep_inner.Point(y=1)) == deep.Point(x=2)
+
+
+assert contract.finite(0) == 0
+assert contract.finite(255) == 255
+assert contract.widths(255, -128, 2**64 - 1, -(2**63)) == (
+    255,
+    (-128, (2**64 - 1, -(2**63))),
+)
+for n, label in [(1, ""), (7, "猫猫猫")]:
+    ticket = contract.Ticket(count=n, label=label)
+    assert contract.checked(ticket) == ticket
+for reject in [
+    lambda: contract.finite(256),
+    lambda: contract.Ticket(count=0, label=""),
+    lambda: contract.Ticket(count=4, label=""),
+    lambda: contract.Ticket(count=8, label=""),
+    lambda: contract.Ticket(count=1, label="abcd"),
+]:
+    try:
+        reject()
+    except ValueError:
+        continue
+    raise AssertionError("invalid input accepted")

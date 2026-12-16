@@ -1,3 +1,4 @@
+include contract/contract.mk
 include external/choice/choice.mk
 include external/settings/settings.mk
 include generated/report/report.mk
@@ -8,7 +9,10 @@ include embed/leanfran.mk
 
 CFLAGS := -std=c11 -Wall -Wextra -Werror -pedantic
 
-all: main flags app
+all: main flags app bounds
+
+bounds: bounds.c
+	$(CC) $(CFLAGS) $(CONTRACT_CFLAGS) $< -o $@ $(CONTRACT_LDLIBS)
 
 main: main.c
 	$(CC) $(CFLAGS) $(CHOICE_CFLAGS) $(SETTINGS_CFLAGS) $(REPORT_CFLAGS) $(AREA_CFLAGS) $(SHAPES_CFLAGS) $< -o $@ \

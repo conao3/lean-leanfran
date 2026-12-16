@@ -36,3 +36,6 @@ name = "Far"
 
 [[lean_lib]]
 name = "Broken"
+
+[[lean_lib]]
+name = "Contract"

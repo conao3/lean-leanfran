@@ -1,0 +1,68 @@
+# Sourced by test-generate.sh in the fixture's Lake project.
+roots=(record variant containers finite widths nested refined checked)
+args=()
+case $lang in
+    rust) path=rust/src/contract ;;
+    python) path=python/contract ;;
+    typescript) path=typescript/contract ;;
+    php) path=php/contract; args=(--facade Api) ;;
+    go) path=go/contract; args=(--go-package contract) ;;
+    clojure) path=clojure/src/compare/contract ;;
+    c) path=c/contract; args=(--prefix contract) ;;
+esac
+
+if [[ $lang == c ]]; then
+    for name in higher undecidable; do
+        status=0
+        module_generate Contract compare/rejected --roots "Contract.$name" || status=$?
+        [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
+        reason='unsupported type'
+        if [[ $name == undecidable ]]; then reason='no Decidable instance'; fi
+        grep -Fq "$reason" compare/rejected.json || fail "$(cat compare/rejected.json)"
+    done
+else
+    roots+=(higher undecidable)
+fi
+module_generate Contract "$path" "${args[@]}" --roots "${roots[@]/#/Contract.}"
+exports=public
+if [[ $lang == c ]]; then exports=functions; fi
+for name in "${roots[@]}"; do
+    case "$lang:$name" in
+        rust:refined) reason=Subtype ;;
+        rust:checked|rust:undecidable) reason='proof fields' ;;
+        typescript:nested|php:nested) reason=Option ;;
+        clojure:*) reason='' ;;
+        *:higher) reason='function type' ;;
+        *:undecidable) reason=Decidable ;;
+        *) reason='' ;;
+    esac
+    if [[ -n $reason ]]; then
+        grep -Eq "\"name\":\"Contract\.$name\",\"reason\":\"[^\"]*$reason" "$path.json" ||
+            fail "Contract.$name: expected $reason in $(cat "$path.json")"
+    else
+        grep -Eq "\"$exports\":\\[[^]]*\"lean\":\"Contract\\.$name\"" "$path.json" || fail "missing Contract.$name"
+    fi
+done
+
+expect_contract() {
+    local file=$1
+    shift
+    for token in "$@"; do
+        grep -Fq "$token" "$file" || fail "$file lacks $token"
+    done
+}
+case $lang in
+    rust) expect_contract "$path.rs" 'Vec<Vec<Option<u8>>>' 'Option<Option<rt::Nat>>' 'fin_to_lean(x, 256)' ;;
+    python) expect_contract "$path.py" 'list[list[UInt8 | None]]' 'OptionD(_m.OptionD(' 'Gt(0), Le(7)' 'MaxLen(3)' ;;
+    typescript) expect_contract "$path.ts" 'readonly (number | null)[]' 'L.finDesc(256n)' 'exclusiveMinimum: 0, maximum: 7' 'maxLength: 3' ;;
+    clojure) expect_contract "$path.clj" '[:list [:array [:option :u8]]]' '[:fin 256]' '[:subtype :nat' ':lean/params [:raw] :lean/result :raw' ':lean/params [:raw] :lean/result :nat' '[:field1 :n :nat]' ;;
+    php) expect_contract "$path/Internal/LeanContract.php" '"exclusiveMinimum" => "0"' '"maximum" => "7"' '"maxLength" => "3"' ;;
+    go)
+        expect_contract "$path/leanfran_funcs_gen.go" 'Containers(a0 [][]*uint8)' 'Nested(a0 ***big.Int)'
+        expect_contract "$path/leanfran_types_gen.go" '"exclusiveMinimum": "0"' '"maximum": "7"' '"maxLength": "3"'
+        ;;
+    c)
+        expect_contract "$path/contract.h" 'uint8_t a0, int8_t a1, uint64_t a2, int64_t a3' 'contract_fin_256'
+        expect_contract "$path/contract.schema.json" '"exclusiveMaximum":256' '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3' '"maximum":127,"minimum":-128'
+        ;;
+esac

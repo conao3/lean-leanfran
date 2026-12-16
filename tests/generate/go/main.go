@@ -3,6 +3,7 @@ package main
 import (
 	"math/big"
 
+	"example.com/shapes/contract"
 	external "example.com/shapes/external/choice"
 	"example.com/shapes/external/deep"
 	"example.com/shapes/external/inner"
@@ -16,6 +17,20 @@ import (
 )
 
 func main() {
+	for _, n := range []uint64{0, 255, 256} {
+		value, err := contract.Finite(n)
+		if (err == nil) != (n < 256) || (err == nil && value != n) {
+			panic("Fin 256")
+		}
+	}
+	for _, n := range []int64{0, 1, 4, 7, 8} {
+		for _, label := range []string{"猫猫猫", "abcd"} {
+			_, err := contract.Checked(contract.Ticket{Count: big.NewInt(n), Label: label})
+			if (err == nil) != (n > 0 && n <= 7 && n != 4 && label != "abcd") {
+				panic("Ticket invariant")
+			}
+		}
+	}
 	point := shapes.Point{X: big.NewInt(1), Y: big.NewInt(2)}
 	template := shapes.Template{Seed: shapes.AreaSeed{Point: point}}
 	rect, _ := area.Place(template.Seed)

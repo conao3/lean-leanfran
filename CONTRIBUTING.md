@@ -33,6 +33,19 @@ Pull requests run the checks for affected backends, including cross-backend test
 
 `maint/test-all-languages.sh .lake/build/bin/leanfran` runs `sync`, `check`, and `status` in one project with all seven backends and compares the manifest and lock byte for byte across command orders. Run it in the default development shell after building the compiler and preparing the Python environment, TypeScript distribution, and PHP dependencies. `maint/test-property-parity.sh .lake/build/bin/leanfran <language>` uses the same counterexample and boolean inputs in each backend's development shell. It prints the first failing run and the shrunk input so their values can be compared across languages.
 
+### Public type conformance
+
+Each backend's `test-generate` target runs [the contract matrix](maint/test-contract.sh) on [Contract.lean](tests/generate/Contract.lean). The Linux CI backend jobs run it through `make check`. Run one row with `nix develop .#go -c make -C langs/Go test-generate`. The matrix checks public exports, reasons for skipping roots and generated types or schemas. Host programs exercise the bounds of `Fin 256` and, where supported, a record with numeric bounds, a Unicode length limit and a decider excluding 4.
+
+| Backend | Nested options | Subtypes and proof fields | Function arguments and undecidable proofs |
+| --- | --- | --- | --- |
+| Rust | Nested `Option` | Skips subtypes and proof-bearing inputs | Skips both |
+| Python | Both absent cases map to `None` | Model validators | Skips both |
+| TypeScript, PHP | Skips ambiguous nullable inputs | Runtime deciders | Skips both |
+| Clojure | Raw Lean value | Decidable fields checked | Raw function, unchecked undecidable field |
+| Go | Nested pointers | Returns errors | Skips both |
+| C | Nested tags | Returns `LF_INVALID` | Explicit roots fail with status 254 |
+
 ## Packaging
 
 [LICENSE](LICENSE) applies to all backends. Cargo inherits its path from the Rust workspace. Hatch includes it in Python wheels and source distributions. The TypeScript `make pack` target copies it into `dist/LICENSE`, and the Clojure JAR builder includes it as `META-INF/LICENSE`. The PHP runtime declares the repository's Apache-2.0 license in its Composer manifest.

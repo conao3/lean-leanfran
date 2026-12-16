@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import * as contract from "./contract.ts"
 import * as externalChoice from "./external/Choice.ts"
 import * as deep from "./external/Deep.ts"
 import * as deepInner from "./external/Deep/Inner.ts"
@@ -46,3 +47,14 @@ assert.equal(deep.Point.desc.kind, "struct")
 assert.equal(deepInner.Point.desc.kind, "struct")
 assert.ok(!("Deep_Point" in nested))
 assert.ok(!("Deep_Inner_Point" in nested))
+
+assert.equal(contract.finite(0), 0)
+assert.equal(contract.finite(255), 255)
+assert.throws(() => contract.finite(256))
+assert.deepEqual(contract.widths(255, -128, 2n ** 64n - 1n, -(2n ** 63n)), [255, [-128, [2n ** 64n - 1n, -(2n ** 63n)]]])
+for (const count of [1n, 7n]) {
+  const ticket = { count, label: "猫猫猫" }
+  assert.deepEqual(contract.checked(ticket), ticket)
+}
+for (const count of [0n, 4n, 8n]) assert.throws(() => contract.checked({ count, label: "" }))
+assert.throws(() => contract.checked({ count: 1n, label: "abcd" }))

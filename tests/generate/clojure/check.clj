@@ -1,5 +1,6 @@
 (ns check
   (:require
+    [compare.contract :as contract]
     [external.choice]
     [external.deep]
     [external.deep.inner]
@@ -46,3 +47,15 @@
 (check! 3 (same/twice 1))
 (check! {:y 2} (nested/into {:x 1}))
 (check! {:x 3} (nested/out {:y 2}))
+
+(assert (= 0 (contract/finite 0)))
+(assert (= 255 (contract/finite 255)))
+(doseq [n [1 7]]
+  (let [ticket {:count n :label "猫猫猫"}]
+    (assert (= ticket (contract/checked ticket)))))
+(doseq [reject [#(contract/finite 256)
+                #(contract/checked {:count 0 :label ""})
+                #(contract/checked {:count 4 :label ""})
+                #(contract/checked {:count 8 :label ""})
+                #(contract/checked {:count 1 :label "abcd"})]]
+  (assert (try (reject) false (catch Exception _ true))))

@@ -33,3 +33,18 @@ pub fn check(point: shapes::Point) -> bool {
         && report::grams(shapes_area::weigh(7)) == 7
         && shapes_area::shape_count(shapes::Shapes { count: 6 }) == 6
 }
+
+#[cfg(test)]
+mod contract;
+
+#[test]
+fn boundaries() {
+    assert_eq!(contract::finite(0), 0);
+    assert_eq!(contract::finite(255), 255);
+    assert!(std::panic::catch_unwind(|| contract::finite(256)).is_err());
+    assert_eq!(contract::nested(Some(None)), Some(None));
+    assert_eq!(
+        contract::widths(255, -128, u64::MAX, i64::MIN),
+        (255, (-128, (u64::MAX, i64::MIN)))
+    );
+}
