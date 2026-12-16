@@ -269,7 +269,10 @@
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };
             go126 = pkgs.mkShell { packages = common ++ goTools pkgs.go_1_26; };
             c = pkgs.mkShell { packages = common ++ cTools; };
-            java = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk21; };
+            java = pkgs.mkShell {
+              packages =
+                common ++ javaTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
+            };
             java25 = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk25; };
           };
           treefmt = {

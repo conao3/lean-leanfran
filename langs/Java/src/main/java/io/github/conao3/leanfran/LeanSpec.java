@@ -11,5 +11,6 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface LeanSpec {
+    /** {@return the qualified name of the original Lean definition} */
     String value();
 }

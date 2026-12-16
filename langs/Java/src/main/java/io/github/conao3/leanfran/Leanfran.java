@@ -12,6 +12,13 @@ public final class Leanfran {
     /**
      * Runs an operation in a new platform thread with the requested stack-size hint.
      * The JVM may round or ignore the hint.
+     *
+     * @param <T> result type
+     * @param bytes positive stack size in bytes
+     * @param operation operation to run on the new thread
+     * @return the result of the operation
+     * @throws IllegalArgumentException if the size is not positive
+     * @throws IllegalStateException if interrupted while waiting for the result
      */
     public static <T> T withStack(long bytes, Supplier<T> operation) {
         if (bytes <= 0) {

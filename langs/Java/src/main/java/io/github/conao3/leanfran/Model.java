@@ -11,7 +11,12 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface Model {
+    /** {@return the Lean definition to refine, or an empty string for no refinement} */
     String refines() default "";
+
+    /** {@return the Lean precondition on the arguments, or an empty string for no restriction} */
     String requires() default "";
+
+    /** {@return the postconditions in declaration order} */
     Ensure[] ensures() default {};
 }

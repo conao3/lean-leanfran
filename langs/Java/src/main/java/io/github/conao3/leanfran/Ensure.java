@@ -10,6 +10,9 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target({})
 public @interface Ensure {
+    /** {@return the unique label for this obligation within the model} */
     String name();
+
+    /** {@return the Lean predicate on the arguments and result} */
     String value();
 }
