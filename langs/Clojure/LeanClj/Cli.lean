@@ -54,7 +54,7 @@ def exportable (roots : Array Name) (strip : Name) (tagKey : String := "tag") : 
   for r in roots do
     let some d := IR.findEnvDecl (← getEnv) r | continue
     try
-      discard <| (publicSig r d.params).run { strip, tagKey, compileDeciders := false }
+      discard <| withoutModifyingEnv <| (publicSig r d.params).run { strip, tagKey }
       ok := ok.push r
     catch e =>
       skipped := skipped.push {name := r.toString, reason := ← e.toMessageData.toString}

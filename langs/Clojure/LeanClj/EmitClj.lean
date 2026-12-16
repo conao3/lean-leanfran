@@ -470,31 +470,28 @@ structure MarshalState where
   strip : Name := .anonymous
   /-- Discriminant keyword name for sum types (default `"tag"`). -/
   tagKey : String := "tag"
-  /-- Whether to compile runtime deciders into the environment. -/
-  compileDeciders : Bool := true
 
 abbrev MarshalM := StateRefT MarshalState MetaM
 
 open Meta in
-private def compileDecider (args : Array Lean.Expr) (prop : Lean.Expr) : MarshalM (Option (Name × String)) := do
-  if !(← get).compileDeciders || args.isEmpty || args.size > 20 then return none
-  try
-    let strip := (← get).strip
-    let mut k := (← get).deciders.size
-    let mkName (i : Nat) : Name := .str (.str strip "_leanfran_dec") s!"d{i}"
-    let mut name := mkName k
-    while (← getEnv).contains name do
-      k := k + 1
-      name := mkName k
-    Leanfran.Marshal.compileDecider name args prop
-    let some (.fdecl (xs := ps) ..) := IR.findEnvDecl (← getEnv) name | return none
-    if ps.size != args.size then return none
-    let propStr := toString (← withOptions
-      (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr prop))
-    modify fun s => { s with deciders := s.deciders.push name }
-    return some (name, propStr)
-  catch _ =>
-    return none
+private def compileDecider (args : Array Lean.Expr) (prop : Lean.Expr) : MarshalM (Name × String) := do
+  if args.isEmpty || args.size > 20 then
+    throwError "a Clojure invariant requires 1 to 20 value arguments: {prop}"
+  let strip := (← get).strip
+  let mut k := (← get).deciders.size
+  let mkName (i : Nat) : Name := .str (.str strip "_leanfran_dec") s!"d{i}"
+  let mut name := mkName k
+  while (← getEnv).contains name do
+    k := k + 1
+    name := mkName k
+  Leanfran.Marshal.compileDecider name args prop
+  let some (.fdecl (xs := ps) ..) := IR.findEnvDecl (← getEnv) name
+    | throwError "no compiled decision procedure for `{prop}`"
+  unless ps.size == args.size do throwError "unexpected decision procedure arity for `{prop}`"
+  let propStr := toString (← withOptions
+    (fun o => o.setBool `pp.piBinderTypes false |>.setBool `pp.funBinderTypes false) (ppExpr prop))
+  modify fun s => { s with deciders := s.deciders.push name }
+  return (name, propStr)
 
 open Meta in
 /-- Whether the keywords of the constructors and of the fields of `ind` differ from each other, and from `tagKey` for a
@@ -547,22 +544,14 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   | ``Subtype, #[a, p] =>
     if let some cached := (← get).subtypes[t]? then return cached
     let base ← descOf a
-    match base with
-    | .kw "raw" => return base
-    | _ =>
-      if !(← get).compileDeciders || a.hasFVar || p.hasFVar then return base
-      let binderName := match p with
-        | .lam n _ _ _ => if n.hasMacroScopes || n.isAnonymous then `x else n
-        | _ => `x
-      let res? ← withLocalDeclD binderName a fun x => do
-        let prop := (Expr.app p x).headBeta
-        compileDecider #[x] prop
-      match res? with
-      | some (decName, propStr) =>
-        let d := Desc.subtype base decName propStr
-        modify fun s => { s with subtypes := s.subtypes.insert t d }
-        return d
-      | none => return base
+    let binderName := match p with
+      | .lam n _ _ _ => if n.hasMacroScopes || n.isAnonymous then `x else n
+      | _ => `x
+    let (decName, propStr) ← withLocalDeclD binderName a fun x =>
+      compileDecider #[x] (Expr.app p x).headBeta
+    let d := Desc.subtype base decName propStr
+    modify fun s => { s with subtypes := s.subtypes.insert t d }
+    return d
   | ``Fin, #[n] =>
     match ← (evalNat (← instantiateMVars n)).run with
     | some k => return .fin k
@@ -624,9 +613,9 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
                 let fty ← fs[i].fvarId!.getType
                 if ← isProp fty then
                   let used := dataFields.filter fun (_, fv) => fty.containsFVar fv.fvarId!
-                  if let some (decName, propStr) ← compileDecider (used.map (·.2)) fty then
-                    let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
-                    invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
+                  let (decName, propStr) ← compileDecider (used.map (·.2)) fty
+                  let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
+                  invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
             return (ns, ds, invs)
           let mut fields : Array Sx := #[]
           for h : i in [0:layout.fieldInfo.size] do
@@ -678,10 +667,10 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
             let fty ← fs[i].fvarId!.getType
             if ← isProp fty then
               let used := dataFields.filter fun (_, fv) => fty.containsFVar fv.fvarId!
-              if let some (decName, propStr) ← compileDecider (used.map (·.2)) fty then
-                let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
-                invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
-                if used.size == 1 then rawInvs := rawInvs.push (decName, propStr)
+              let (decName, propStr) ← compileDecider (used.map (·.2)) fty
+              let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
+              invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
+              if used.size == 1 then rawInvs := rawInvs.push (decName, propStr)
         return (ds, invs, rawInvs)
       let mut relevant := 0
       let mut fields : Array Sx := #[]
@@ -792,7 +781,7 @@ def Desc.roundTrips : Desc → Bool
 /-- Whether the arguments and the result of `spec` come back from Clojure as they are. -/
 def replaces (spec : Name) : MetaM Bool := do
   let some d := findEnvDecl (← getEnv) spec | return false
-  let (sig, st) ← (publicSig spec d.params).run { compileDeciders := false }
+  let (sig, st) ← withoutModifyingEnv <| (publicSig spec d.params).run {}
   return (sig.params.filterMap id).all (·.roundTrips) && sig.result.roundTrips && st.fields.all (·.roundTrips)
 
 /-! ## Rendering -/

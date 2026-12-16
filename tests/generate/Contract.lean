@@ -23,6 +23,17 @@ structure Impossible where
   n : Nat
   valid : ∀ m : Nat, m ≤ n
 
+structure Envelope where
+  payload : List Impossible
+
+inductive Evidence where
+  | accepted (n : Nat) (valid : ∀ m : Nat, m ≤ n)
+
+abbrev Unbounded := { n : Nat // ∀ m : Nat, m ≤ n }
+
+def envelope (x : Envelope) := x
+def evidence (x : Evidence) := x
+def unbounded (x : Option Unbounded) := x
 def record (x : Row) := x
 def variant (x : Choice) := x
 def containers (x : List (Array (Option UInt8))) := x

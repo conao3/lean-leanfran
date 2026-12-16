@@ -155,6 +155,13 @@ according to the Lean signature:
 | `Clj.Map κ ν` / `Clj.Set α`                       | map / set                                                         |
 | `IO α`                                            | the value of running the action, or an exception                  |
 
+A public signature requires a compiled decision procedure for every subtype
+predicate and proof field in its arguments and result, including nested
+structures and constructors. Each check must depend on 1 to 20 value fields.
+If Lean cannot compile a check, for example because it lacks a `Decidable`
+instance, `module generate` lists the definition in `skipped`. Naming it in
+`--roots` fails generation with exit status 254.
+
 Other types pass through in the runtime representation (`Ctor` objects, and
 `Closure` objects that also implement `IFn`).
 

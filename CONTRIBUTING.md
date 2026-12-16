@@ -42,7 +42,7 @@ Each backend's `test-generate` target runs [the contract matrix](maint/test-cont
 | Rust | Nested `Option` | Skips subtypes and proof-bearing inputs | Skips both |
 | Python | Skips ambiguous nullable types | Model validators | Skips both |
 | TypeScript, PHP | Skips ambiguous nullable inputs | Runtime deciders | Skips both |
-| Clojure | Raw Lean value | Decidable fields checked | Raw function, unchecked undecidable field |
+| Clojure | Raw Lean value | Decidable fields checked | Raw function, skips undecidable proofs or fails explicit roots with status 254 |
 | Go | Nested pointers | Returns errors | Skips both |
 | C | Nested tags | Returns `LF_INVALID` | Explicit roots fail with status 254 |
 
