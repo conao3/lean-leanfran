@@ -35,7 +35,7 @@ Pull requests run the checks for affected backends, including cross-backend test
 
 ### Public type conformance
 
-Each backend's `test-generate` target runs [the contract matrix](maint/test-contract.sh) on [Contract.lean](tests/generate/Contract.lean). The Linux CI backend jobs run it through `make check`. Run one row with `nix develop .#go -c make -C langs/Go test-generate`. The matrix checks public exports, reasons for skipping roots and generated types or schemas. Host programs exercise the bounds of `Fin 256` and, where supported, a record with numeric bounds, a Unicode length limit and a decider excluding 4.
+Each backend's `test-generate` target runs [the contract matrix](maint/test-contract.sh) on [Contract.lean](tests/generate/Contract.lean). Linux CI runs it through `make check`, Clojure’s `check-core` and the C integration job. Run one row with `nix develop .#go -c make -C langs/Go test-generate`. The matrix checks public exports, reasons for skipping roots and generated types or schemas. Host programs exercise the bounds of `Fin 256` and, where supported, a record with numeric bounds, a Unicode length limit and a decider excluding 4.
 
 | Backend | Nested options | Subtypes and proof fields | Function arguments and undecidable proofs |
 | --- | --- | --- | --- |
