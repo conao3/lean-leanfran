@@ -1,4 +1,4 @@
-import Leanfran.Embed.Backend
+import Leanfran.Embed.Project
 import Leanfran.Embed.Manifest
 
 open Lean System
@@ -37,15 +37,13 @@ def owned (backend : Backend) (root : FilePath) (known : Std.HashSet String) (pa
 
 private inductive Action where
   | created (dest : FilePath)
-  | replaced (dest backup : FilePath)
-  | removed (dest backup : FilePath)
+  | saved (dest backup : FilePath)
+  | directory (dir : FilePath)
 
 private def undo : Action → IO Unit
-  | .created dest => do if ← dest.pathExists then IO.FS.removeFile dest
-  | .replaced dest backup => do
-    if ← dest.pathExists then IO.FS.removeFile dest
-    IO.FS.rename backup dest
-  | .removed dest backup => IO.FS.rename backup dest
+  | .created dest => IO.FS.removeFile dest
+  | .saved dest backup => IO.FS.rename backup dest
+  | .directory dir => IO.FS.removeDir dir
 
 private partial def prune (root dir : FilePath) : IO Unit := do
   if dir == root || dir.toString.length ≤ root.toString.length then return
@@ -60,64 +58,43 @@ def changed (root : FilePath) (placement : Placement) : IO Bool := do
   | .ok current => return current != (← placement.content.bytes)
   | .error _ => return true
 
-private partial def missingDirs (root dir : FilePath) : IO (List FilePath) := do
-  if dir == root || dir.toString.length ≤ root.toString.length || (← dir.pathExists) then return []
-  return dir :: (← missingDirs root (dir.parent.getD root))
+private partial def ensureDir (actions : IO.Ref (Array Action)) (dir : FilePath) : IO Unit := do
+  if ← dir.isDir then return
+  if let some parent := dir.parent then ensureDir actions parent
+  IO.FS.createDir dir
+  actions.modify (·.push (.directory dir))
 
-private def place (root : FilePath) (pid counter : Nat) (placement : Placement) :
-    IO (List FilePath × Action) := do
-  let dest := root / placement.path
-  let dir := dest.parent.getD root
-  let created ← missingDirs root dir
-  IO.FS.createDirAll dir
-  let temp := dir / s!".leanfran-{pid}-{counter}"
-  try IO.FS.writeBinFile temp (← placement.content.bytes)
-  catch error =>
-    for d in created do try IO.FS.removeDir d catch _ => pure ()
-    throw error
-  let action ← if ← dest.pathExists then
-      let backup := dir / s!".leanfran-{pid}-{counter}.previous"
-      IO.FS.rename dest backup
-      pure (Action.replaced dest backup)
-    else pure (Action.created dest)
-  try IO.FS.rename temp dest
-  catch error =>
-    try IO.FS.removeFile temp catch _ => pure ()
-    undo action
-    for d in created do try IO.FS.removeDir d catch _ => pure ()
-    throw error
-  return (created, action)
-
-def install (root : FilePath) (placements : Array Placement) (removals : Array String) (manifest : Placement) :
-    IO Unit := do
-  let pid := (← IO.Process.getPID).toNat
+/-- Record each filesystem change before attempting the next one. The manifest commits the batch. -/
+def install (root : FilePath) (placements : Array Placement) (removals : Array String)
+    (manifest : Option Placement) : IO Unit := do
+  let pid ← IO.Process.getPID
   let actions ← IO.mkRef (#[] : Array Action)
-  let created ← IO.mkRef (#[] : Array FilePath)
-  let counter ← IO.mkRef 0
-  let next := counter.modifyGet fun n => (n + 1, n + 1)
-  let record := fun (result : List FilePath × Action) => do
-    created.modify (· ++ result.1.toArray)
-    actions.modify (·.push result.2)
+  let save := fun (dest : FilePath) => do
+    let backup := (dest.parent.getD root) / s!".leanfran-{pid}-{(← actions.get).size}.previous"
+    match ← backup.symlinkMetadata.toBaseIO with
+    | .error (.noFileOrDirectory ..) => pure ()
+    | .error error => throw error
+    | .ok _ => throw (IO.userError s!"backup already exists at {backup}")
+    IO.FS.rename dest backup
+    actions.modify (·.push (.saved dest backup))
   try
     for placement in placements do
-      record (← place root pid (← next) placement)
+      let dest := root / placement.path
+      ensureDir actions (dest.parent.getD root)
+      if ← dest.pathExists then save dest
+      else actions.modify (·.push (.created dest))
+      Project.replaceFile dest (← placement.content.bytes)
     for path in removals do
       let dest := root / path
-      unless ← dest.pathExists do continue
-      let backup := (dest.parent.getD root) / s!".leanfran-{pid}-{← next}.previous"
-      IO.FS.rename dest backup
-      actions.modify (·.push (.removed dest backup))
-    record (← place root pid (← next) manifest)
+      if ← dest.pathExists then save dest
+    if let some file := manifest then Project.replaceFile (root / file.path) (← file.content.bytes)
   catch error =>
     for action in (← actions.get).reverse do
       try undo action catch _ => pure ()
-    for dir in ← created.get do
-      try IO.FS.removeDir dir catch _ => pure ()
     throw error
   for action in ← actions.get do
-    match action with
-    | .replaced _ backup | .removed _ backup => try IO.FS.removeFile backup catch _ => pure ()
-    | .created _ => pure ()
+    if let .saved _ backup := action then
+      try IO.FS.removeFile backup catch _ => pure ()
   for path in removals do
     prune root ((root / path).parent.getD root)
 

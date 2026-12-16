@@ -1,10 +1,12 @@
-import Leanfran.Embed.Types
+import Leanfran.Embed.Project
 
 open Lean System
 
 namespace Leanfran.Embed.Manifest
 
-def fileName := "leanfran.manifest.json"
+private def stateFile : Project.StateFile := ⟨"leanfran.manifest.json", "leanfran-manifest", 1⟩
+
+def fileName := stateFile.name
 
 structure BlockEntry where
   name : String
@@ -46,14 +48,8 @@ def Manifest.files (manifest : Manifest) (lang : String) : Array String :=
   | some s => s.files ++ s.blocks.flatMap (·.files)
   | none => #[]
 
-def read (root : FilePath) : IO Manifest := do
-  let .ok text ← (IO.FS.readFile (root / fileName)).toBaseIO | return {}
-  let parsed : Except String Manifest := do
-    let json ← Json.parse text
-    unless (json.getObjValAs? String "format").toOption == some "leanfran-manifest" do return {}
-    let languages ← json.getObjVal? "languages"
-    return {languages := objFields languages}
-  return parsed.toOption.getD {}
+def read (root : FilePath) : IO (Except Failure Manifest) := do
+  return (← stateFile.read root s!"invalid manifest in {fileName}").map Manifest.mk
 
 def sectionDoc (s : Section) : Doc :=
   .obj [("compiler", .json (toJson s.compiler)), ("require", .json (toJson s.require)),
@@ -61,16 +57,7 @@ def sectionDoc (s : Section) : Doc :=
     ("files", .json (toJson s.files))]
 
 def render (manifest : Manifest) (lang : String) (s : Option Section) : String :=
-  let others := manifest.languages.filter (·.1 != lang) |>.map fun (k, v) =>
-    match fromJson? (α := Section) v with
-    | .ok s => (k, if (sectionDoc s).toJson == v then sectionDoc s else .ofJson v)
-    | .error _ => (k, .ofJson v)
-  let mine := match s with
-    | some s => #[(lang, sectionDoc s)]
-    | none => #[]
-  let languages := (others ++ mine).qsort (·.1 < ·.1)
-  Doc.render (.obj [("format", .json (toJson "leanfran-manifest")), ("version", .json (toJson (1 : Nat))),
-    ("languages", .obj languages.toList)]) ++ "\n"
+  stateFile.render manifest.languages lang (s.map sectionDoc) (Project.sectionDoc sectionDoc)
 
 def recordedHash (scan : Scan) (late : Array Block) (block : Block) : IO String := do
   unless late.any (·.name == block.name) do return block.hash

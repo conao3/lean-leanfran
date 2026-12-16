@@ -1,11 +1,13 @@
-import Leanfran.Embed.Backend
+import Leanfran.Embed.Project
 import Leanfran.Embed.Diagnostics
 
 open Lean System
 
 namespace Leanfran.Embed.Verify
 
-def lockName := "leanfran.lock"
+private def stateFile : Project.StateFile := ⟨"leanfran.lock", "leanfran-lock", 2⟩
+
+def lockName := stateFile.name
 
 structure Lock where
   languages : Array (String × Json) := #[]
@@ -15,28 +17,15 @@ def Lock.section? (lock : Lock) (lang : String) : Option LockSection :=
   (lock.languages.find? (·.1 == lang)).bind fun (_, j) => (fromJson? j).toOption
 
 def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
-  let .ok text ← (IO.FS.readFile (root / lockName)).toBaseIO | return .ok {}
-  let .ok json := Json.parse text
-    | return .error (.content s!"{lockName} is not a lock of leanfran --lang {lang}")
-  unless (json.getObjValAs? String "format").toOption == some "leanfran-lock" do return .ok {}
-  let .ok languages := json.getObjVal? "languages" | return .ok {}
-  return .ok {languages := objFields languages}
+  return (← stateFile.read root s!"{lockName} is not a lock of leanfran --lang {lang}").map Lock.mk
 
-def sectionDoc (j : Json) : Doc :=
-  match fromJson? (α := LockSection) j with
-  | .ok s => if s.doc.toJson == j then s.doc else .ofJson j
-  | .error _ => .ofJson j
+def sectionDoc := Project.sectionDoc LockSection.doc
 
 def writeLock (root : FilePath) (lock : Lock) (lang : String) (s : Option LockSection) : IO Unit := do
-  let others := lock.languages.filter (·.1 != lang) |>.map fun (k, v) => (k, sectionDoc v)
-  let mine := match s with
-    | some s => #[(lang, s.doc)]
-    | none => #[]
-  let languages := (others ++ mine).qsort (·.1 < ·.1)
-  let temp := root / s!".{lockName}-{← IO.Process.getPID}"
-  IO.FS.writeFile temp (Doc.render (.obj [("format", .json (toJson "leanfran-lock")),
-    ("version", .json (toJson (2 : Nat))), ("languages", .obj languages.toList)]) ++ "\n")
-  IO.FS.rename temp (root / lockName)
+  let text := stateFile.render lock.languages lang (s.map LockSection.doc) sectionDoc
+  let path := root / lockName
+  unless (← (IO.FS.readFile path).toBaseIO).toOption == some text do
+    Project.replaceFile path text.toUTF8
 
 def proofSources (root : FilePath) : IO (Except Failure (Array (String × String × String))) := do
   let dir := root / "lean" / "Proofs"

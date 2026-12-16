@@ -4,6 +4,40 @@ open Lean System
 
 namespace Leanfran.Embed.Project
 
+structure StateFile where
+  name : String
+  format : String
+  version : Nat
+
+abbrev Sections := Array (String × Json)
+
+def StateFile.read (file : StateFile) (root : FilePath) (invalid : String) : IO (Except Failure Sections) := do
+  let text ← match ← (IO.FS.readFile (root / file.name)).toBaseIO with
+    | .ok text => pure text
+    | .error (.noFileOrDirectory ..) => return .ok #[]
+    | .error error => return .error (.environment (toString error))
+  let .ok json := Json.parse text | return .error (.content invalid)
+  unless (json.getObjValAs? String "format").toOption == some file.format do return .ok #[]
+  unless (json.getObjValAs? Nat "version").toOption == some file.version do
+    return .error (.content s!"unsupported version of {file.name}; expected {file.version}")
+  let .ok (.obj fields) := json.getObjVal? "languages" | return .error (.content invalid)
+  return .ok fields.toArray
+
+/-- Preserve fields from other language packages even when their schema differs from ours. -/
+def sectionDoc [FromJson α] (encode : α → Doc) (value : Json) : Doc :=
+  match fromJson? value with
+  | .ok sectionValue =>
+    let doc := encode sectionValue
+    if doc.toJson == value then doc else .ofJson value
+  | .error _ => .ofJson value
+
+def StateFile.render (file : StateFile) (sections : Sections) (lang : String) (mine : Option Doc)
+    (decode : Json → Doc) : String :=
+  let others := sections.filter (·.1 != lang) |>.map fun (k, v) => (k, decode v)
+  let languages := (others ++ (mine.map fun doc => (lang, doc)).toArray).qsort (·.1 < ·.1)
+  Doc.render (.obj [("format", .json (toJson file.format)), ("version", .json (toJson file.version)),
+    ("languages", .obj languages.toList)]) ++ "\n"
+
 def checkDirectory (root path : FilePath) : IO (Except Failure Unit) := do
   let mut parent := path
   while parent != root && parent.toString.length > root.toString.length do
@@ -16,6 +50,33 @@ def checkDirectory (root path : FilePath) : IO (Except Failure Unit) := do
     let some next := parent.parent | break
     parent := next
   return .ok ()
+
+/-- Check each component without following links, including dangling links at the destination. -/
+def checkFile (root : FilePath) (name : String) : IO (Except Failure Unit) := do
+  let path := FilePath.mk name
+  if path.isAbsolute || name.contains (Char.ofNat 0) || (name.splitOn "/").any (fun p => p == ".." || p.isEmpty) ||
+      path.fileName.isNone || name.endsWith "/." || name == "." then
+    return .error (.content s!"expected a project-relative file path, got '{name}'")
+  let dest := root / path
+  if let .error failure ← checkDirectory root (dest.parent.getD root) then return .error failure
+  match ← dest.symlinkMetadata.toBaseIO with
+  | .ok info =>
+    unless info.type == .file do return .error (.content s!"expected a regular file at {dest}")
+  | .error (.noFileOrDirectory ..) => pure ()
+  | .error error => return .error (.environment (toString error))
+  return .ok ()
+
+/-- Publish a complete file with a single rename on its destination filesystem. -/
+def replaceFile (dest : FilePath) (bytes : ByteArray) : IO Unit := do
+  let temp := (dest.parent.getD ".") / s!".leanfran-{← IO.Process.getPID}.tmp"
+  let handle ← IO.FS.Handle.mk temp .writeNew
+  try
+    handle.write bytes
+    handle.flush
+    IO.FS.rename temp dest
+  catch error =>
+    try IO.FS.removeFile temp catch _ => pure ()
+    throw error
 
 partial def findUp (file : String) (dir : FilePath) : IO (Option FilePath) := do
   if ← (dir / file).pathExists then return some dir
@@ -56,6 +117,7 @@ def prepare (backend : Backend) (ctx : Context) : IO (Except Failure Unit) := do
   if let .error failure ← checkDirectory ctx.root ctx.workspace then return .error failure
   let dir := stateDir ctx.root
   IO.FS.createDirAll dir
+  if let .error failure ← checkFile ctx.root ".leanfran/.gitignore" then return .error failure
   let ignore := dir / ".gitignore"
   let current ← match ← (IO.FS.readFile ignore).toBaseIO with
     | .ok text => pure text

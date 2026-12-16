@@ -15,7 +15,8 @@ private def join (base : String) (file : String) : String :=
 def removeStages (ctx : Context) : IO Unit := do
   unless ← ctx.state.isDir do return
   for entry in ← ctx.state.readDir do
-    if entry.fileName.startsWith "stage-" then IO.FS.removeDirAll entry.path
+    if entry.fileName.startsWith "stage-" && (entry.fileName.drop 6).toString.toNat?.isSome &&
+        (← entry.path.symlinkMetadata).type == .dir then IO.FS.removeDirAll entry.path
 
 structure Result where
   generated : Array Generated := #[]
@@ -71,7 +72,7 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
       let files := blockFiles.getD name #[]
       unless files.contains file.path do blockFiles := blockFiles.insert name (files.push file.path)
     | none => languageFiles := languageFiles.push file.path
-  let manifest ← Manifest.read ctx.root
+  let manifest ← ofIO (Manifest.read ctx.root)
   let previous := manifest.section? backend.lang
   let mut current : Std.HashSet String := .ofList (placements.toList.map (·.path) ++ done.languageFiles.toList ++
     (done.blockFiles.flatMap (·.2)).toList)
@@ -85,6 +86,8 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
       removals := removals ++ s.files.filter fun f => inScope scan.scope f && !current.contains f
   if later.isEmpty then removals := removals ++ scan.stray.filter (!current.contains ·)
   removals := sorted removals
+  for path in placements.map (·.path) ++ removals do
+    ofIO (Project.checkFile ctx.root path)
   let changedPlacements ← (placements.filterM (Install.changed ctx.root) : IO (Array Install.Placement))
   let known : Std.HashSet String := .ofList (manifest.files backend.lang).toList
   for path in changedPlacements.map (·.path) ++ removals do
@@ -112,7 +115,7 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
   let text := Manifest.render manifest backend.lang (some s)
   let manifestPlacement : Install.Placement := {path := Manifest.fileName, content := .text text}
   let manifestChanged ← Install.changed ctx.root manifestPlacement
-  if let .error error ← (Install.install ctx.root changedPlacements removals manifestPlacement).toBaseIO then
+  if let .error error ← (Install.install ctx.root changedPlacements removals (if manifestChanged then some manifestPlacement else none)).toBaseIO then
     throw (.environment s!"could not install the generated files: {error}")
   return {
     generated := all, changed := done.changed || !changedPlacements.isEmpty || !removals.isEmpty || manifestChanged
