@@ -59,6 +59,7 @@ leankeel --output text source check-source --config leankeel.toml --paths lean
 Configure `leankeel.toml` to deny all six proof-hygiene rules in CI:
 
 ```toml
+# leankeel.toml
 [rules]
 hasSorry = "deny"
 "leankeel.customAxiom" = "deny"
@@ -81,6 +82,7 @@ Confirm:
 A passing proof proves nothing if the specification is vacuous or trivially satisfied by broken implementations. Add a pinned `conao3/lean-leanassay` commit to `audit/lakefile.toml` and run `#assay` on key definitions (`lake -d audit build --wfail`):
 
 ```toml
+# lakefile.toml
 [[require]]
 name = "assay"
 git = "https://github.com/conao3/lean-leanassay"

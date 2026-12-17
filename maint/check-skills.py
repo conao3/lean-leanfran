@@ -237,6 +237,10 @@ class Checker:
             self.fail(where, f"invalid TOML: {exc}")
             return
 
+        # Examples for other tools share TOML syntax but have their own schemas.
+        if body and body[0].strip() in {"# leankeel.toml", "# lakefile.toml"}:
+            return
+
         with tempfile.TemporaryDirectory(prefix="leanfran-skill-") as tmpdir:
             toml_path = Path(tmpdir) / "leanfran.toml"
             toml_path.write_text(text, encoding="utf-8")
