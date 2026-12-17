@@ -114,6 +114,9 @@ On the first public call the facade compares the SHA-256 of the compiled annotat
 | `Char`, `String` | `@LeanChar int` (Unicode scalar), `String` |
 | `Bool`, `Float`, `Float32` | `boolean`, `double`, `float` |
 | `Unit`, `PUnit` | `LeanUnit.INSTANCE` |
+| `ByteArray` | Immutable `LeanBytes` |
+| `IO α` | Return type of `α`, with `throws java.io.IOException` |
+| `BaseIO α`, `EIO Empty α` | Return type of `α`, without a checked exception |
 | `Option α` | `Optional<T>`, including nested options |
 | `List α`, `Array α` | `List<T>` |
 | `α × β`, `Except ε α` | `Pair<A, B>`, `Except<E, A>` |
@@ -123,6 +126,30 @@ On the first public call the facade compares the SHA-256 of the compiled annotat
 | Anonymous subtypes | The Java representation of the base type |
 
 Primitive values are boxed in generic types. `ISize` and `USize` are 64-bit. A `Fin` bound must be a numeral; `Fin 0` accepts no values. Public methods and generated record constructors validate ranges and decidable invariants and erase proof fields. A `ValidationException` is an `IllegalArgumentException` whose `path()` identifies the invalid argument or field. Validation rejects `null` recursively, rejects lone UTF-16 surrogates, and measures string length in Unicode scalars. Inputs with a `BigInteger` subclass are normalized, and lists at the boundary are copied into immutable lists. Use `Optional.empty()` for `none` and `Optional.of(value)` for `some`.
+
+Use `LeanBytes.copyOf(byteArray)` to take a snapshot. Its `toByteArray()` returns a fresh copy. Equality and hashing use byte contents, including in records and collections. The string representation is standard Base64.
+
+An IO call runs the action once. Lean errors become `IOException` with the message from `IO.Error.toString`. Argument validation runs before the action. `IO Unit` returns `LeanUnit.INSTANCE`. The runtime supports environment lookup, monotonic milliseconds, references, stdout and stderr, and file reads and writes including UTF-8 text. Use pure specs for model testing and replacement.
+
+### JSON
+
+Call `value.toJson()` and `Type.fromJson(json)` on generated records, enums and sealed interfaces. For a variant, decode through its sealed interface. For example, a record with a `ByteArray` field named `data` and an `Option Unit` field named `flag` can encode as `{"data":"AP8=","flag":{"value":null}}`.
+
+| Lean value | JSON |
+| --- | --- |
+| Record | Object with the Lean field names, omitting proofs |
+| Enum | Generated Java constant name as a string |
+| Sum | `{"ctor":"Variant","fields":{...}}` with the generated variant name |
+| Integer types, `Fin`, `Char` | Integer literal, with the Unicode scalar number for `Char` |
+| `Float`, `Float32` | Number preserving signed zero, or `"NaN"`, `"Infinity"`, `"-Infinity"` |
+| `Bool`, `String`, `Unit` | Boolean, Unicode string, `null` respectively |
+| `ByteArray` | Canonical standard Base64 string with padding when required |
+| `List`, `Array` | Array |
+| `none`, `some x` | `{}`, `{"value":x}` |
+| Pair | `{"fst":x,"snd":y}` |
+| `Except.error e`, `Except.ok x` | `{"error":e}`, `{"value":x}` |
+
+Decoding rejects malformed JSON, trailing input, duplicate, extra or missing fields, invalid Unicode and noncanonical Base64. Integer fields reject decimal points and exponents. Constructors enforce all bounds and run Lean proof deciders. `ValidationException.path()` starts at `$` and includes field names, array indices and failed proof names, for example `$.items[1].positive`. Recursive codecs use the JVM stack.
 
 ## Generated code
 
@@ -249,6 +276,6 @@ The tester compiles current source into a temporary directory under `.leanfran/j
 
 Use one literal string or text block on a public top-level type in a named package. Choose ASCII package and type names whose lowercased class name forms a valid, distinct package segment. Java constant references and nested owners are not supported. Blocks are Lean modules; avoid conflicting declarations across modules.
 
-Public function types, `IO`, `ByteArray` and undecidable proof obligations in public types are not exported. The generator reports skipped definitions and their reasons. Some operations are supported internally without a public type mapping. A reachable unknown extern is a generation error. The backend does not emit JSON codecs or JSON Schema. The compiler refuses to overwrite files without its generated-code header.
+The generator skips function types, unsupported `EIO` error types and undecidable proof obligations in public types. The generator reports skipped definitions and their reasons. Some operations are supported internally without a public type mapping. A reachable unknown extern is a generation error. The backend does not emit JSON Schema. The compiler refuses to overwrite files without its generated-code header.
 
 Non-tail recursion uses the JVM stack. For a bounded computation needing a larger stack, call `Leanfran.withStack(bytes, () -> Cart.subtotal(price, quantity))`; the stack size is a JVM hint. Java methods have a limit of 255 parameter slots (254 for record constructors); `long` and `double` take two slots. Large IR bodies use helper methods, but extreme inputs can still exceed JVM class or method limits.

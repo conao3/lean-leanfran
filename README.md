@@ -150,7 +150,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | Go | [pkg.go.dev](https://pkg.go.dev/github.com/conao3/leanfran-go) \| [Quick start](langs/Go/README.md) | `leanfran.Lean`, `//leanfran:model` | 2-word `rt.V`, RC in-place arrays | [Guide](docs/go-guide.md) \| [Samples](langs/Go/samples/) |
 | C | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/C/README.md) | `/* leanfran:lean */`, `LF_MODEL` | Lean C emitter, pkg-config, Make, CMake | [Guide](docs/c-guide.md) \| [Samples](langs/C/samples/) |
 | Clojure | [Clojars](https://clojars.org/io.github.conao3/leanfran) \| [Quick start](langs/Clojure/README.md) | `deflean`, `leanfran.typed/verify` | JVM namespaces, Malli, REPL `check!` | [Guide](docs/clojure-guide.md) \| [Samples](langs/Clojure/samples/README.md) |
-| Java | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
+| Java | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, validated JSON, immutable bytes, IO, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
 ## What you can build

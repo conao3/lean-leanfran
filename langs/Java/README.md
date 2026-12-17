@@ -49,6 +49,12 @@ Run `leanfran --lang java sync` to build the workspace `.leanfran/java/workspace
 
 Use `@Model(refines = "facts.clamp")` on a public static method to generate a Lean model and a refinement obligation. Test against the original Lean body with `java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester`. An unconditional proof can replace the spec in generated code. The [verified-clamp sample](samples/verified-clamp) includes a proof and the generated Java bridge.
 
+## Boundary values
+
+Generated records, enums and sealed interfaces support `value.toJson()` and `Type.fromJson(json)`. Decoding runs the same range and proof checks as construction. Inspect `ValidationException.path()` for the failing field. Use `LeanBytes.copyOf(bytes)` and `value.toByteArray()` for immutable `ByteArray` values. JSON uses standard padded Base64.
+
+An `IO α` method returns the mapped value and declares `throws java.io.IOException`. A `BaseIO α` method returns its value without a checked exception. Use pure specifications for `@Model`.
+
 ## Next steps
 
 - [Java guide](../../docs/java-guide.md) for public types, validation and generation.
