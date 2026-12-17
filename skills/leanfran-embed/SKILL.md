@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, or C code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, or Java code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -55,3 +55,13 @@ Run `leanfran generate` from the project root to build once and emit native modu
 - Exit `255` with version mismatch: align the `leanfran` compiler binary release with the host package version (`leanfran --version`, or `uv run leanfran doctor` / `pnpm exec leanfran doctor` for Python and TypeScript wrappers).
 - Exit `254` with `<file>:<line>:<column>: error:`: fix the Lean error at the reported line in the host source file.
 - Unproved theorems (`sorry`) in a block are reported as warnings during `sync` and rejected by `leanfran check --require proved` (exit `1`).
+
+## Java 21
+
+Use `[embed.java]` and a literal `@LeanBlock("""…""")` on a class. Set `LEANFRAN_JAVA_CLASSPATH` to the absolute runtime JAR path. Generated records, enums and sealed interfaces expose `toJson()` and static `fromJson(String)`. Catch `ValidationException` and inspect `path()` for boundary or proof failures. Use immutable `LeanBytes` for Lean `ByteArray`.
+
+Apply `@Model(refines = "rules.next", requires = "rules.positive", ensures = {@Ensure(name = "changed", value = "rules.changed")})` to a pure static method. Keep IO outside replacement specs. Run `leanfran --lang java check`, then run seeded tests from the project root.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester
+```
