@@ -18,6 +18,7 @@ private partial def Desc.javaType (d : Desc) (boxed := false) : String :=
   | .float => ty "double" "Double"
   | .float32 => ty "float" "Float"
   | .unit => "LeanUnit"
+  | .bytes => "LeanBytes"
   | .uint 8 => "@UInt8 " ++ ty "int" "Integer"
   | .uint 16 => "@UInt16 " ++ ty "int" "Integer"
   | .uint 32 => "@UInt32 " ++ ty "long" "Long"
@@ -52,6 +53,7 @@ def TypeDef.cases (d : TypeDef) : Array Variant :=
   | .enumeration vs | .sum vs => vs
 
 private structure Render where
+  borrowsError : Bool
   facade : String
   types : Array TypeDef
   codecs : Array Desc
@@ -191,6 +193,7 @@ private def encode (r : Render) (d : Desc) : String :=
   | .fin n => output (if n <= 2^63 then "Rt.box(value)" else "Rt.integer(value)")
   | .float => output "Rt.boxFloat(value)"
   | .float32 => output "Rt.boxFloat32(value)"
+  | .bytes => output "Rt.bytes(value)"
   | .string => output "Rt.string(value)"
   | .unit => output "Rt.box(0)"
   | .option a =>
@@ -245,6 +248,7 @@ private def decode (r : Render) (d : Desc) : String :=
       else if n <= 2^63 then "Rt.unbox(value)" else "Rt.asBigInteger(value)")
   | .float => output "Rt.unboxFloat(value)"
   | .float32 => output "Rt.unboxFloat32(value)"
+  | .bytes => output "Rt.asBytes(value)"
   | .string => output "Rt.asString(value)"
   | .unit => output "LeanUnit.INSTANCE"
   | .option a =>
@@ -281,28 +285,78 @@ private def emitCodec (r : Render) (d : Desc) (i : Nat) : String :=
     block s!"private static Object _to{i}({d.javaType} value)" (encode r d) ++ "\n" ++
     block s!"private static {d.javaType} _from{i}(Object value)" (decode r d) ++ "\n"
 
-private def emitRecord (r : Render) (path header : String) (v : Variant) : String := Id.run do
+private partial def jsonRead (d : Desc) (x : String) (depth := 0) : String :=
+  let arg := s!"_item{depth}"
+  let reader (a : Desc) := s!"{arg} -> {jsonRead a arg (depth + 1)}"
+  match d with
+  | .bool => x ++ ".bool()"
+  | .string => x ++ ".text()"
+  | .unit => x ++ ".unit()"
+  | .bytes => x ++ ".bytes()"
+  | .float => x ++ ".float64()"
+  | .float32 => x ++ ".float32()"
+  | .sint 8 => s!"(byte) {x}.signed(8)"
+  | .sint 16 => s!"(short) {x}.signed(16)"
+  | .sint 32 | .char | .uint 8 | .uint 16 => s!"(int) {x}.signed(32)"
+  | .sint _ | .isize | .uint 32 => x ++ ".signed(64)"
+  | .fin n => if n <= 2^31 then s!"(int) {x}.signed(32)"
+      else if n <= 2^63 then x ++ ".signed(64)" else x ++ ".integer()"
+  | .uint _ | .usize | .nat | .int => x ++ ".integer()"
+  | .option a => s!"{x}.option({reader a})"
+  | .list a | .array a => s!"{x}.list({reader a})"
+  | .prod a b => s!"{x}.pair({reader a}, {reader b})"
+  | .except e a => s!"{x}.except({reader e}, {reader a})"
+  | .refined a _ => jsonRead a x depth
+  | .named pkg ident => s!"{pkg}.{ident}._readJson({x})"
+
+private def jsonMethods (t : TypeDef) : String :=
+  let read (v : Variant) (ctor path node : String) :=
+    let keys := v.fields.map fun f => quoteJava f.path
+    let args := v.fields.map fun f => jsonRead f.desc s!"{node}.field({quoteJava f.path})"
+    s!"{node}.fields({joinArgs keys});\n" ++
+    output s!"{node}.construct({quoteJava path}, () -> new {ctor}({joinArgs args}))"
+  let body := match t.kind with
+    | .record v => read v t.ident t.ident "input"
+    | .enumeration vs =>
+      "return switch (input.text()) {\n" ++
+      joinLines (vs.map fun v => s!"    case {quoteJava v.ident} -> {v.ident};\n") ++
+      "    default -> throw input.error(\"unknown enum constant\");\n};\n"
+    | .sum vs =>
+      "input.fields(\"ctor\", \"fields\");\nvar tag = input.field(\"ctor\");\nvar data = input.field(\"fields\");\n" ++
+      block "switch (tag.text())" (joinLines (vs.map fun v =>
+        block s!"case {quoteJava v.ident} ->" (read v v.ident (t.ident ++ "." ++ v.ident) "data")) ++
+        "default -> throw tag.error(\"unknown constructor\");\n")
+  block s!"public static {t.ident} fromJson(String json)" (output "_readJson(JsonInput.parse(json))") ++
+  block s!"public static {t.ident} _readJson(JsonInput input)" body
+
+private def emitRecord (r : Render) (path header : String) (v : Variant) (methods : String) : String := Id.run do
   let checks := v.fields.map fun f => s!"{f.ident} = {r.facade}.{r.check f.desc f.ident (quoteJava s!"{path}.{f.path}")};\n"
   let invs := v.proofs.filterMap fun p => p.id?.map fun i =>
     let args := #[quoteJava s!"{path}.{p.invariant.field}"] ++ p.invariant.args.map (v.fields[·]!.ident)
     s!"{r.facade}.{assertName i}({joinArgs args});\n"
   let body := if checks.isEmpty && invs.isEmpty then "" else
     block s!"public {v.ident}" (joinLines (checks ++ invs))
-  return block header body
+  let fields := joinArgs (v.fields.flatMap fun f => #[quoteJava f.path, "this." ++ f.ident ++ "()"])
+  let obj := s!"Json.object({fields})"
+  let json := if methods.isEmpty then
+      s!"Json.variant({quoteJava v.ident}, {obj})"
+    else obj
+  return block header (body ++ block "public String toJson()" (output json) ++ methods)
 
 private def typeSource (r : Render) (t : TypeDef) : String :=
   let params (v : Variant) := joinArgs (v.fields.map fun f => s!"{f.desc.javaType} {f.ident}")
   match t.kind with
   | .record v =>
-    emitRecord r t.ident s!"public record {t.ident}({params v})" { v with ident := t.ident }
+    emitRecord r t.ident s!"public record {t.ident}({params v}) implements Json.Value" { v with ident := t.ident } (jsonMethods t)
   | .enumeration vs =>
-    block s!"public enum {t.ident}" (joinArgs (vs.map (·.ident)) ++ "\n")
+    block s!"public enum {t.ident} implements Json.Value" (joinArgs (vs.map (·.ident)) ++ ";\n" ++
+      block "public String toJson()" (output "Json.write(name())") ++ jsonMethods t)
   | .sum vs =>
     let permits := joinArgs (vs.map (fun v => s!"{t.ident}.{v.ident}"))
     let variants := vs.map fun v =>
       emitRecord r s!"{t.ident}.{v.ident}"
-        s!"public record {v.ident}({params v}) implements {t.pkg}.{t.ident}" v
-    block s!"public sealed interface {t.ident} permits {permits}" (joinLines variants)
+        s!"public record {v.ident}({params v}) implements {t.pkg}.{t.ident}" v ""
+    block s!"public sealed interface {t.ident} extends Json.Value permits {permits}" (joinLines variants ++ jsonMethods t)
 
 private structure CallArgs where
   prepare : String := ""
@@ -338,23 +392,35 @@ private def emitPublic (gate : String) (r : Render) (f : PublicFn) : Except Stri
   let mut parameters := #[]
   let mut checks := ""
   for (kind, i) in f.sig.params.zipIdx do
-    let .value name d := kind | throw "IO"
     let some p := f.target.params[i]? | throw s!"incompatible IR parameters for {f.source}"
+    let .value name d := kind | do
+      if liveParam p then args := { args with args := args.args.push "Rt.box(0)" }
+      continue
     let v := s!"_value{i}"
     parameters := parameters.push s!"{d.javaType} {name}"
     checks := checks ++ s!"{d.javaType} {v} = {r.check d name (quoteJava name)};\n"
     args := args.add r p d v i
   let invoke := s!"{r.method f.target.name}({joinArgs args.args})"
+  let failure := if !f.sig.io then "" else
+    block "if (Rt.tag(result) != 0)" (
+      "Object error = Rt.getObj(result, 0);\n" ++
+      (if r.borrowsError then "" else "Rt.inc(error);\n") ++
+      s!"Object message = {r.method ``IO.Error.toString}(error);\n" ++
+      block "try" "throw new java.io.IOException(Rt.asString(message));\n" ++
+      block "finally" "Rt.dec(message);\n")
+  let payload := if f.sig.est then "Rt.getObj(result, 0)" else "result"
+  let throws := if f.sig.io then " throws java.io.IOException" else ""
   let body := if f.target.resultType.isVoid || f.target.resultType.isErased then
       s!"{invoke};\n" ++ output (r.fromLean f.sig.result "Rt.box(0)")
     else
       s!"Object result = {box f.target.resultType invoke};\n" ++
-      block "try" (output (r.fromLean f.sig.result "result")) ++ block "finally" "Rt.dec(result);\n"
-  return block s!"public static {f.sig.result.javaType} {f.ident}({joinArgs parameters})" (gate ++ checks ++ args.run body)
+      block "try" (failure ++ output (r.fromLean f.sig.result payload)) ++ block "finally" "Rt.dec(result);\n"
+  return block s!"public static {f.sig.result.javaType} {f.ident}({joinArgs parameters}){throws}" (gate ++ checks ++ args.run body)
 
 private def source (mod : Name) (pkg version body : String) : String :=
   let imports := "import java.math.BigInteger;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\n" ++
     "import io.github.conao3.leanfran.*;\nimport io.github.conao3.leanfran.rt.InternalPanic;\n" ++
+    "import io.github.conao3.leanfran.rt.Json;\nimport io.github.conao3.leanfran.rt.JsonInput;\n" ++
     "import io.github.conao3.leanfran.rt.Rt;\n"
   s!"{generatedLine version (some mod)}package {pkg};\n\n{imports}\n{body}"
 
@@ -402,7 +468,7 @@ def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (i
   let proofs := m.state.proofBodies.flatMap (·.args)
   let ds := named ++ fields ++ params ++ result ++ proofs
   let codecs := (ds.flatMap Desc.codecInputs).toList.eraseDups.toArray
-  let r := { facade := m.facade, types := m.state.types, codecs, method := ir.method : Render }
+  let r := { borrowsError := ir.borrowsError, facade := m.facade, types := m.state.types, codecs, method := ir.method : Render }
   let mut out := #[]
   for t in m.state.types do
     unless t.external do
@@ -411,10 +477,10 @@ def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (i
   for f in m.functions do
     if hidden.contains f.source then continue
     let normal ← emitPublic gate r f
-    let tag := if gate.isEmpty then "" else s!"@LeanSpec({quoteJava f.source.toString})\n"
+    let tag := if gate.isEmpty || f.sig.effectful then "" else s!"@LeanSpec({quoteJava f.source.toString})\n"
     if let some copy := ir.original f.target.name then
       funcs := funcs.push normal
-      let original ← emitPublic gate { r with method := fun _ => copy } { f with ident := "_spec_" ++ f.ident }
+      let original ← emitPublic gate { r with method := fun n => if n == f.target.name then copy else r.method n } { f with ident := "_spec_" ++ f.ident }
       funcs := funcs.push (tag ++ original)
     else funcs := funcs.push (tag ++ normal)
   for b in ir.bridges do

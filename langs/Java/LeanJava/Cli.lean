@@ -8,7 +8,7 @@ open Leanfran.Module (Job Language)
 
 namespace LeanJava.Cli
 
-def generatorVersion : String := "2"
+def generatorVersion : String := "3"
 
 def checkJob (job : Job LeanJava.Options) : Except String Unit := do
   let some pkg := job.path? | throw "--java-package is required"
@@ -54,7 +54,7 @@ def policy : Check.Policy := {
     let some idx := env.getModuleIdxFor? spec | return false
     let mod := env.header.moduleNames[idx.toNat]!
     let api ← collectPublic mod mod #[] #[spec] "app" "Api"
-    return api.functions.size == 1 && api.state.proofBodies.isEmpty }
+    return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

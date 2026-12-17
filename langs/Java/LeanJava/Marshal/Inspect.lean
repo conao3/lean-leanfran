@@ -34,11 +34,11 @@ private def reservedNames : List String :=
     "StackTraceElement StackWalker StrictMath String StringBuffer StringBuilder StringIndexOutOfBoundsException " ++
     "SuppressWarnings System Thread ThreadDeath ThreadGroup ThreadLocal Throwable TypeNotPresentException " ++
     "UnknownError UnsatisfiedLinkError UnsupportedClassVersionError UnsupportedOperationException VerifyError " ++
-    "VirtualMachineError Void WrongThreadException ArrayList BigInteger List Optional Pair Except LeanUnit Nat UInt8 UInt16 UInt32 " ++
+    "VirtualMachineError Void WrongThreadException ArrayList BigInteger List Optional Pair Except LeanBytes Json JsonInput LeanUnit Nat UInt8 UInt16 UInt32 " ++
     "UInt64 USize ISize Fin LeanChar Lean Leanfran LeanSpec Model Ensure ModelTester ValidationException Rt Ctor").splitOn " "
 
 private def recordAccessors : List String :=
-  ["clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"]
+  ["clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "toJson", "wait"]
 
 private def legalStem (s : String) : String :=
   let s := String.ofList (s.toList.map fun c => if c.isAlphanum || c == '_' then c else '_')
@@ -62,7 +62,7 @@ private def choose (base : String) (used : String → Bool) : String := Id.run d
   return base ++ toString i
 
 inductive Desc where
-  | nat | int | bool | string | char | float | float32 | unit
+  | nat | int | bool | string | char | float | float32 | unit | bytes
   | uint (width : Nat)
   | sint (width : Nat)
   | usize | isize
@@ -214,6 +214,7 @@ partial def descOf (ty : Lean.Expr) : MarshalM Desc := do
   if ← isProp t then throwError "proposition `{t}`"
   if isPrivateName c || orig.getAppFn.constName?.any isPrivateName then
     throwError "private type `{orig}`"
+  if c == ``ByteArray then return .bytes
   if let some d ← builtin? constructors descOf (pure ∘ Desc.option) c args then return d
   if c == ``Subtype && orig.getAppFn.constName? != some ``Subtype then
     return ← namedDesc c t orig.getAppFn.constName?
@@ -285,6 +286,11 @@ end
 structure PublicSig where
   params : Array (Parameter Desc)
   result : Desc
+  est : Bool
+  io : Bool
+
+def PublicSig.effectful (sig : PublicSig) : Bool :=
+  sig.params.any fun | .world => true | _ => false
 
 structure PublicFn where
   source : Name
@@ -299,14 +305,15 @@ structure PublicModule where
   state : MarshalState
 
 private def publicSig (source : Name) (decl : Decl) : MarshalM PublicSig := do
-  withSignature source decl.params.size (m := MetaM) fun sig => do
-    if sig.reduced.getAppFn.constName? == some `EST.Out then throwError "IO"
-  let (params, result, _) ← valueSignature source decl.params.size
+  let io ← withSignature source decl.params.size (m := MetaM) fun sig => do
+    return sig.reduced.getAppFn.constName? == some `EST.Out &&
+      sig.reduced.getAppArgs[0]!.constName? == some ``IO.Error
+  let (params, result, est) ← valueSignature source decl.params.size
     { ident := fun s => legalStem (camelJoin s), separator := "",
-      reserved := reservedNames ++ recordAccessors, anonymous := "_" } descOf true
+      reserved := reservedNames ++ recordAccessors, anonymous := "_" } descOf (keepAliases := true) (allowBaseIO := true)
   let slots := params.foldl (fun count p => match p with | .value _ d => count + d.slots | _ => count) 0
   if slots > 255 then throwError "Java parameter slot limit (255)"
-  return { params, result }
+  return { params, result, est, io }
 
 private def readPublic (types roots : Array Name) (facade : String) : MarshalM PublicModule := do
   let cfg ← read

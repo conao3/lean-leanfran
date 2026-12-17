@@ -5,6 +5,7 @@ import io.github.conao3.leanfran.LeanSpec;
 import io.github.conao3.leanfran.Model;
 import io.github.conao3.leanfran.Nat;
 import io.github.conao3.leanfran.rt.InternalPanic;
+import io.github.conao3.leanfran.rt.Json;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;

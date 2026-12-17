@@ -34,7 +34,7 @@ elif [[ $lang == clojure ]]; then
         grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
 elif [[ $lang == java ]]; then
-    roots+=(higher undecidable envelope evidence unbounded)
+    roots+=(higher undecidable envelope evidence unbounded binary basic)
 else
     roots+=(higher undecidable)
 fi

@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/test-common.sh"
 
 lake build java-oracle
-generate_java LeanJavaTest.Vectors io.github.conao3.leanfran.test.vectors "$out/gen" probe render > "$out/summary.json"
+generate_java LeanJavaTest.Vectors io.github.conao3.leanfran.test.vectors "$out/gen" probe render byteProbe > "$out/summary.json"
 compile_java "$out/gen" src/test/java/DifferentialCheck.java
 .lake/build/bin/java-oracle probe > "$out/native.out" 2> "$out/native.err"
 run_java DifferentialCheck > "$out/java.out" 2> "$out/java.err"

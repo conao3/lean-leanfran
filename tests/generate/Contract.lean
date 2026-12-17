@@ -51,4 +51,6 @@ def refined (x : { n : Nat // n < 5 }) := x
 def checked (x : Ticket) := x
 def undecidable (x : Impossible) := x
 def higher (x : Nat → Nat) := x 3
+def binary (payload : ByteArray) : IO ByteArray := pure payload
+def basic (value : Nat) : BaseIO Nat := pure value
 end Contract

@@ -1,5 +1,6 @@
 package io.github.conao3.leanfran.rt;
 
+import io.github.conao3.leanfran.LeanBytes;
 import java.util.Arrays;
 
 abstract class RtArrays extends RtFloats {
@@ -204,6 +205,16 @@ abstract class RtArrays extends RtFloats {
             }
         }
         return 1;
+    }
+
+    public static Object bytes(LeanBytes value) {
+        byte[] data = value.toByteArray();
+        return new LByteArray(data, data.length);
+    }
+
+    public static LeanBytes asBytes(Object value) {
+        LByteArray a = (LByteArray) value;
+        return LeanBytes.copyOf(a.data, a.size);
     }
 
     public static Object lean_mk_empty_byte_array(Object n) {

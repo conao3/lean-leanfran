@@ -1,4 +1,5 @@
 import contract.Api;
+import io.github.conao3.leanfran.LeanBytes;
 import contract.Choice;
 import contract.Patch;
 import contract.Row;
@@ -70,7 +71,14 @@ public final class Check {
         }
     }
 
-    public static void main(String[] args) throws ReflectiveOperationException {
+    public static void main(String[] args) throws ReflectiveOperationException, java.io.IOException {
+        var bytes = LeanBytes.copyOf(new byte[]{0, -1});
+        equal(bytes, Api.binary(bytes));
+        equal(n(2), Api.basic(n(2)));
+        var ticket = new Ticket(n(2), THREE_SCALARS);
+        equal(ticket, Ticket.fromJson(ticket.toJson()));
+        invalid("$.allowed", () -> Ticket.fromJson("{\"count\":4,\"label\":\"ab\"}"));
+        invalid("$.label", () -> Ticket.fromJson("{\"count\":1,\"label\":\"\\ud800\"}"));
         invalid("x", () -> Api.finite(-1));
         equal(0, Api.finite(0));
         equal(255, Api.finite(255));
@@ -108,6 +116,7 @@ public final class Check {
         Optional<Optional<BigInteger>> present = Optional.of(Optional.of(n(42)));
         for (var value : List.of(absent, presentAbsent, present)) {
             equal(value, Api.nested(value));
+            equal(new Patch(value), Patch.fromJson(new Patch(value).toJson()));
             equal(new Patch(value), Api.patchValue(new Patch(value)));
         }
         equal(present, Api.aliasResult(n(42)));

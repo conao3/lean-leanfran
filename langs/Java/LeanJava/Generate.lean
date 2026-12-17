@@ -58,6 +58,7 @@ def sources (env : Environment) (mod : Name) (pkg version gate : String) (m : Pu
     (hidden : Array Name) (narrow : Array String) :
     Except String (Array (String × String) × Emit.Output) := do
   let roots := m.functions.map (·.target.name) ++ m.state.deciders
+  let roots := if m.functions.any (·.sig.io) then roots.push ``IO.Error.toString else roots
   let ir ← Emit.generate env mod pkg version roots runtimeExterns m.facade
   for b in ir.bridges do
     let [owner, method] := b.host.splitOn "#" | throw s!"invalid Java target: {b.host}"

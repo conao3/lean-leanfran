@@ -22,7 +22,55 @@ structure CASED where
   toString : Nat
 def cased1 (x : Cased) := x
 def cased2 (x : CASED) := x
-def unsupportedIO (x : Nat) : IO Nat := pure x
+def unsupportedIO (x : Nat) : EIO String Nat := pure x
+def effect (x : Nat) : IO Nat := pure x
+def base (x : Nat) : BaseIO Nat := pure x
+def failWith (s : String) : IO Unit := throw (IO.userError s)
+def writeBytes (path : String) (data : ByteArray) := IO.FS.writeBinFile path data
+def readBytes (path : String) := IO.FS.readBinFile path
+def readText (path : String) := IO.FS.readFile path
+def writeText (path content : String) := IO.FS.writeFile path content
+def env (key : String) := IO.getEnv key
+def clock : BaseIO Nat := IO.monoMsNow
+def say (s : String) := IO.println s
+def bump (n : Nat) : IO Nat := do
+  let ref ← IO.mkRef n
+  ref.modify (· + 1)
+  ref.get
 def bytes (x : ByteArray) : ByteArray := x
+
+inductive Color where
+  | red | green
+
+inductive Tree where
+  | leaf (data : ByteArray)
+  | branch (children : List Tree)
+
+structure Packet where
+  data : ByteArray
+  tree : Tree
+  color : Color
+  nested : Array (Option (Option ByteArray))
+  unit : Option Unit
+  pair : ByteArray × Except ByteArray ByteArray
+  small : Small
+  short : data.size ≤ 256
+
+structure Widths where
+  u8 : UInt8
+  u16 : UInt16
+  u32 : UInt32
+  u64 : UInt64
+  i8 : Int8
+  i16 : Int16
+  i32 : Int32
+  i64 : Int64
+  signed : Int
+  bound : Fin 5
+
+def packet (p : Packet) : IO (List Packet) := pure [p]
+def refined (x : { b : ByteArray // b.size ≤ 1 }) : IO ByteArray := pure x.val
+def infallible (x : Nat) : EIO Empty Nat := pure x
+def append (b : ByteArray) := b.push 255
 
 end LeanJavaTest.Boundaries

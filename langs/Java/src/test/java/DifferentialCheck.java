@@ -1,4 +1,5 @@
 import io.github.conao3.leanfran.test.vectors.Api;
+import io.github.conao3.leanfran.LeanBytes;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.concurrent.CyclicBarrier;
@@ -31,5 +32,8 @@ public final class DifferentialCheck {
             }
         }
         System.out.println(Api.probe(BigInteger.ZERO));
+        byte[] bytes = new byte[256];
+        for (int i = 0; i < bytes.length; i++) bytes[i] = (byte) i;
+        Api.byteProbe(LeanBytes.copyOf(bytes));
     }
 }

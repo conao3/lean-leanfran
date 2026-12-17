@@ -7,6 +7,6 @@ lake build LeanJavaTest.Boundaries
     --search-path .lake/build/lib/lean --output-dir "$out/gen" \
     --java-package boundary --facade Extra > "$out/boundaries.json"
 grep -Eq '"name":"LeanJavaTest.Boundaries.unsupportedIO","reason":"[^"]*IO' "$out/boundaries.json"
-grep -Eq '"name":"LeanJavaTest.Boundaries.bytes","reason":"[^"]*unsupported type' "$out/boundaries.json"
+grep -Fq '"lean":"LeanJavaTest.Boundaries.bytes","name":"bytes"' "$out/boundaries.json"
 compile_java "$out/gen" src/test/java/BoundaryCheck.java
-run_java BoundaryCheck
+run_java BoundaryCheck "$out" | diff -u <(printf 'hello 🌱\nJava extended boundary checks passed\n') -

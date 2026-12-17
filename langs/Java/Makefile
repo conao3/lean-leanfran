@@ -54,6 +54,7 @@ check-cli: build
 	python3 $(MAINT)/test-scan.py $(CLI)
 	$(MAINT)/test-launch.sh
 	cd test-out/classes && jdeps --print-module-deps io/github/conao3/leanfran/*.class io/github/conao3/leanfran/rt | grep -Fx java.base
+	cd test-out/classes && jdeps --print-module-deps --class-path . io/github/conao3/leanfran/cli | grep -Fx java.base,jdk.compiler
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 

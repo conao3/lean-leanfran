@@ -1,6 +1,7 @@
 package io.github.conao3.leanfran.cli;
 
 import io.github.conao3.leanfran.Lean;
+import io.github.conao3.leanfran.rt.Json;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

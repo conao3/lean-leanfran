@@ -433,6 +433,7 @@ structure Bridge where
   host : String
 
 structure Output where
+  borrowsError : Bool
   bridges : Array Bridge
   original : Name → Option String
   sources : Array (String × String)
@@ -505,7 +506,8 @@ def generate (env : Environment) (mod : Name) (pkg version : String) (roots : Ar
   let functions := decls.filterMap fun
     | .fdecl n .. => some (n, plan.method n)
     | _ => none
-  return { sources, functions, externs, bridges
+  let borrowsError := declMap[``IO.Error.toString]?.any (fun d => d.params[0]!.borrow)
+  return { sources, functions, externs, bridges, borrowsError
            method := fun n => plan.method (subst.getD n n)
            original := fun n => if reached.contains n then some (plan.method (Leanfran.Csimp.specName n)) else none }
 

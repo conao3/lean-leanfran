@@ -80,6 +80,7 @@ abstract class RtCore {
         RC next = root;
         while (next != null) {
             RC current = next;
+            current.release();
             next = null;
             for (int i = 0, n = current.childCount(); i < n; i++) {
                 if (current.child(i) instanceof RC child && child.rc != 0 && --child.rc == 0) {

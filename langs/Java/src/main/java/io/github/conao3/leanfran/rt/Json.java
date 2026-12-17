@@ -1,33 +1,53 @@
-package io.github.conao3.leanfran.cli;
+package io.github.conao3.leanfran.rt;
 
-import java.math.BigDecimal;
+import io.github.conao3.leanfran.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
-/** The host protocol carries JSON objects with string keys. */
-final class Json {
+/** JSON for generated values and the compiler protocol. */
+public final class Json {
+    public interface Value {
+        String toJson();
+    }
+
+    // Preserve integer syntax, the sign of zero and the original precision.
+    record Numeric(String token) {}
+    private String path = "$";
     private static final Pattern NUMBER = Pattern.compile("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
     private final String text;
+    private final int maxDepth;
     private int at;
 
-    private Json(String text) {
+    private Json(String text, int maxDepth) {
+        this.maxDepth = maxDepth;
         this.text = text;
     }
 
-    static Object parse(String text) {
-        Json p = new Json(text);
-        Object result = p.value(0);
+    public static Object parse(String text) {
+        return parse(text, 256);
+    }
+
+    static Object parse(String text, int maxDepth) {
+        Lean.require(text, "$");
+        Json p = new Json(text, maxDepth);
+        Object result;
+        try {
+            result = p.value(0);
+        } catch (StackOverflowError e) {
+            throw p.error("too many nested values");
+        }
         p.space();
         if (p.at != text.length()) throw p.error("unexpected trailing input");
         return result;
     }
 
-    private IllegalArgumentException error(String reason) {
-        return new IllegalArgumentException(reason + " at offset " + at);
+    private ValidationException error(String reason) {
+        return new ValidationException(path, reason + " at offset " + at);
     }
 
     private void space() {
@@ -41,7 +61,8 @@ final class Json {
     }
 
     private Object value(int depth) {
-        if (depth > 256) throw error("too many nested values");
+        String parent = path;
+        if (depth > maxDepth) throw error("too many nested values");
         space();
         if (take("{")) {
             var map = new LinkedHashMap<String, Object>();
@@ -50,10 +71,12 @@ final class Json {
             do {
                 space();
                 String key = string();
+                path = parent + "." + key;
                 space();
                 if (!take(":")) throw error("expected ':'");
                 if (map.containsKey(key)) throw error("duplicate key");
                 map.put(key, value(depth + 1));
+                path = parent;
                 space();
             } while (take(","));
             if (!take("}")) throw error("expected '}'");
@@ -64,7 +87,9 @@ final class Json {
             space();
             if (take("]")) return list;
             do {
+                path = parent + "[" + list.size() + "]";
                 list.add(value(depth + 1));
+                path = parent;
                 space();
             } while (take(","));
             if (!take("]")) throw error("expected ']'");
@@ -77,7 +102,7 @@ final class Json {
         var match = NUMBER.matcher(text).region(at, text.length());
         if (!match.lookingAt()) throw error("expected a value");
         at = match.end();
-        return new BigDecimal(match.group());
+        return new Numeric(match.group());
     }
 
     private String string() {
@@ -85,7 +110,7 @@ final class Json {
         var out = new StringBuilder();
         while (at < text.length()) {
             char c = text.charAt(at++);
-            if (c == '"') return out.toString();
+            if (c == '"') return Lean.string(out.toString(), path);
             if (c < 32) throw error("unexpected control character");
             if (c == '\\') {
                 if (at == text.length()) break;
@@ -108,7 +133,28 @@ final class Json {
         throw error("unterminated string");
     }
 
-    static String write(Object value) {
+    public static String variant(String ctor, String fields) {
+        return object("ctor", ctor, "fields", (Value) () -> fields);
+    }
+
+    public static String object(Object... fields) {
+        var items = new StringJoiner(",", "{", "}");
+        for (int i = 0; i < fields.length; i += 2)
+            items.add(write(fields[i]) + ":" + write(fields[i + 1]));
+        return items.toString();
+    }
+
+    public static String write(Object value) {
+        if (value instanceof Value v) return v.toJson();
+        if (value instanceof Numeric n) return n.token();
+        if (value instanceof LeanBytes b) return write(b.toString());
+        if (value == LeanUnit.INSTANCE) return "null";
+        if (value instanceof Float f && !Float.isFinite(f)) return write(f.toString());
+        if (value instanceof Double d && !Double.isFinite(d)) return write(d.toString());
+        if (value instanceof Optional<?> o) return o.isEmpty() ? "{}" : object("value", o.get());
+        if (value instanceof Pair<?, ?> p) return object("fst", p.fst(), "snd", p.snd());
+        if (value instanceof Except.Err<?, ?> e) return object("error", e.error());
+        if (value instanceof Except.Ok<?, ?> o) return object("value", o.value());
         if (value instanceof Map<?, ?> map) {
             var items = new StringJoiner(",", "{", "}");
             map.keySet().stream().map(String.class::cast).sorted()

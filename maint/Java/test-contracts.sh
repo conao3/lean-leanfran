@@ -11,6 +11,8 @@ package app;
 import io.github.conao3.leanfran.*;
 @LeanBlock("""
     def same (x : Int32) : Int32 := x
+    def runAction (x : Int32) : IO Int32 := pure x
+    def runBase (x : Int32) : BaseIO Int32 := pure x
     def even (x : Int32) : Bool := x % 2 == 0
     def correct (x r : Int32) : Bool := x == r
     """)
@@ -44,6 +46,10 @@ cli() { "$LEANFRAN_CLI" --lang java "$@"; }
 if models >out 2>&1; then exit 1; fi
 grep -Fq 'missing or stale Lean block' out
 cli check --require proved
+facade=src/app/source/Source.java
+grep -Fq 'runAction(int x) throws java.io.IOException' "$facade"
+grep -Fq 'runBase(int x) {' "$facade"
+if grep -E '@LeanSpec.*(runAction|runBase)' "$facade"; then exit 1; fi
 if grep -q '"csimp"' leanfran.lock; then exit 1; fi
 models
 sed -i.bak 's/return x;/return x + 1;/' src/app/Source.java

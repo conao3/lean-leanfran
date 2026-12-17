@@ -23,7 +23,9 @@ public final class Shared {
         var flag = new example.external.choice.Flag(true);
         var local = new example.generated.choice.Flag(false);
         var level = new Level(two);
-        if (!Report.total(List.of(line, line)).equals(BigInteger.valueOf(24))
+        if (!Line.fromJson(line.toJson()).equals(line)
+                || !Level.fromJson(level.toJson()).equals(level)
+                || !Report.total(List.of(line, line)).equals(BigInteger.valueOf(24))
                 || !Area.area(rect).equals(BigInteger.valueOf(12))
                 || Report.status(Area.packet(Status.Ready)) != Status.Ready
                 || !Report.boolean2(new ShapesPacketBool(true))

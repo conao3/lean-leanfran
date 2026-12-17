@@ -65,4 +65,8 @@ def render (name : String) : String :=
   let changed := shared.set! 0 name
   applyName formatter (withName[1]! ++ withName[2]! ++ "|" ++ changed[0]! ++ "|" ++ shared[0]!)
 
+def byteProbe (b : ByteArray) : IO Unit := do
+  let a := b.push 42
+  IO.println s!"{b.size}/{a.size}/{a[0]!}/{a[255]!}/{a[256]!}"
+
 end LeanJavaTest.Vectors
