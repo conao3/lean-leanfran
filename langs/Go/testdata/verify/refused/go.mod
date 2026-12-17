@@ -4,7 +4,7 @@ go 1.26
 
 require (
 	fixture.test/ext v0.0.0
-	github.com/conao3/leanfran-go v0.19.0
+	github.com/conao3/leanfran-go v0.20.0
 )
 
 replace fixture.test/ext => ./ext

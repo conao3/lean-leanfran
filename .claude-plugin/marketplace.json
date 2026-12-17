@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "conao3-lean-leanfran",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Official leanfran skills for embedding Lean 4 proofs and formally verifying Rust, Python, TypeScript, Clojure, PHP, Go, and C code.",
   "owner": {
     "name": "conao3",
