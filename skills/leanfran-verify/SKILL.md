@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, or Java) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, or Java) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -46,31 +46,45 @@ LEANFRAN_RUNS=500 LEANFRAN_SEED=1 <host test command>
 - A failing test prints `<id> [refines]: mismatch (seed <seed>, run <n>)` or `<id> [<label>]: <spec> does not hold` with the shrunk minimal `input:`.
 - Fix the host implementation or specification until random model tests pass cleanly.
 
-### 4. Write the proof, enforce `--require proved`, and verify lock freshness
+### 4. Write the proof, enforce `--require proved`, and check proof hygiene with `leankeel`
 
 Write proofs under `lean/Proofs/` and run:
 
 ```sh
 leanfran --lang <language> check --require proved
 leanfran --lang <language> status --output json
+leankeel --output text source check-source --config leankeel.toml --paths lean
+```
+
+Configure `leankeel.toml` to deny all six proof-hygiene rules in CI:
+
+```toml
+[rules]
+hasSorry = "deny"
+"leankeel.customAxiom" = "deny"
+"leankeel.nonStandardAxiom" = "deny"
+"leankeel.unsafeDecl" = "deny"
+"leankeel.externDecl" = "deny"
+"leankeel.implementedBy" = "deny"
 ```
 
 Confirm:
 
-- Exit code is `0`.
+- Exit code is `0` for both `leanfran` and `leankeel`.
 - Every obligation in the JSON status is `"proved"` (no `stale`, `missing`, `unextracted`, `failed`, or `sorry`).
+- No declaration in the elaborated Lean environment introduces `sorry`, custom axioms, dependencies on non-standard axioms, `unsafe`, `@[extern]`, or `@[implemented_by]`.
 - For eligible `refines` proofs, `check` records `csimp` replacement so generated code calls the proved host implementation directly at native speed.
 - Commit generated files, `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore` (except C generated output directories, which contain absolute link paths).
 
 ### 5. Audit theorem strength with `lean-leanassay` (prevent weak specs)
 
-A passing proof proves nothing if the specification is vacuous or trivially satisfied by broken implementations. Add `conao3/lean-leanassay` to `leanfran.toml` (or a standalone audit Lake file) and run `#assay` on key definitions:
+A passing proof proves nothing if the specification is vacuous or trivially satisfied by broken implementations. Add a pinned `conao3/lean-leanassay` commit to `audit/lakefile.toml` and run `#assay` on key definitions (`lake -d audit build --wfail`):
 
 ```toml
 [[require]]
 name = "assay"
 git = "https://github.com/conao3/lean-leanassay"
-rev = "master"
+rev = "<full-commit-sha>"
 ```
 
 ```lean
@@ -80,7 +94,7 @@ import Proofs.MySpec
 #assay MySpec.total
 ```
 
-Inspect any `HOLE` verdicts reported by `#assay`: a `HOLE` means a mutated implementation still satisfies every theorem while changing outputs on valid inputs. Strengthen the theorem statements before declaring verification complete.
+Define custom `Arbitrary` instances directly when inputs need constrained vocabularies or bounded recursion (including container overrides such as `Arbitrary (List T)`), and use `SampleableExt` only when a custom proxy type is needed. Inspect any `HOLE` verdicts reported by `#assay`: a `HOLE` means a mutated implementation still satisfies every theorem while changing outputs on valid inputs. Strengthen the theorem statements before declaring verification complete.
 
 ## Exit Codes
 

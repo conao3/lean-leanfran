@@ -171,7 +171,7 @@ npx skills add conao3/lean-leanfran
 npx -y leanfran mcp
 ```
 
-The `leanfran-verify` skill enforces a five-step verification loop: embed the specification, sync with host-file line diagnostics, shrink bugs via `LEANFRAN_RUNS` / `LEANFRAN_SEED`, discharge proofs under `leanfran check --require proved` (rejecting `sorry`), and audit theorem strength against broken implementations with [lean-leanassay](https://github.com/conao3/lean-leanassay).
+The `leanfran-verify` skill enforces a five-step verification loop: embed the specification, sync with host-file line diagnostics, shrink bugs via `LEANFRAN_RUNS` / `LEANFRAN_SEED`, discharge proofs under `leanfran check --require proved` with [leankeel](https://github.com/conao3/rust-leankeel) proof-hygiene checks in CI, and audit theorem strength against broken implementations with [lean-leanassay](https://github.com/conao3/lean-leanassay).
 
 ## What is proved vs. what is trusted
 
