@@ -15,6 +15,7 @@ body:
         - PHP
         - Go
         - C
+        - Java
         - Agent Skills / MCP
         - Packaging / Installer
     validations:
