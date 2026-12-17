@@ -298,7 +298,7 @@ jobs:
   java:
     name: Publish io.github.conao3:leanfran-java to Maven Central
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 105
     environment:
       name: maven-central
       url: https://central.sonatype.com/artifact/io.github.conao3/leanfran-java
