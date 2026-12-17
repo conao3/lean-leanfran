@@ -10,10 +10,22 @@ import example.generated.shapes.Counter;
 import example.generated.shapes.Point;
 import example.generated.shapes.Shapes;
 import example.generated.shapes.Status;
+import io.github.conao3.leanfran.rt.Json;
 import java.math.BigInteger;
 import java.util.List;
+import java.util.Map;
 
 public final class Shared {
+    private static Map<?, ?> standalone(String json) {
+        var schema = (Map<?, ?>) Json.parse(json);
+        schema.remove("$schema");
+        return schema;
+    }
+
+    private static Map<?, ?> properties(Object schema) {
+        return (Map<?, ?>) ((Map<?, ?>) schema).get("properties");
+    }
+
     public static void main(String[] args) {
         var one = BigInteger.ONE;
         var two = BigInteger.TWO;
@@ -23,6 +35,17 @@ public final class Shared {
         var flag = new example.external.choice.Flag(true);
         var local = new example.generated.choice.Flag(false);
         var level = new Level(two);
+        for (var target : List.of("draft-2020-12", "draft-07", "openapi-3.0")) {
+            var fields = properties(Json.parse(Line.jsonSchema(target)));
+            var pointSchema = standalone(Point.jsonSchema(target));
+            var rectSchema = standalone(example.generated.area.Rect.jsonSchema(target));
+            if (!pointSchema.equals(fields.get("origin"))
+                    || !rectSchema.equals(fields.get("size"))
+                    || !pointSchema.equals(properties(rectSchema).get("origin"))
+                    || !properties(Json.parse(Level.jsonSchema(target))).containsKey("value")) {
+                throw new AssertionError("inconsistent schemas across packages");
+            }
+        }
         if (!Line.fromJson(line.toJson()).equals(line)
                 || !Level.fromJson(level.toJson()).equals(level)
                 || !Report.total(List.of(line, line)).equals(BigInteger.valueOf(24))

@@ -151,6 +151,20 @@ Call `value.toJson()` and `Type.fromJson(json)` on generated records, enums and 
 
 Decoding rejects malformed JSON, trailing input, duplicate, extra or missing fields, invalid Unicode and noncanonical Base64. Integer fields reject decimal points and exponents. Constructors enforce all bounds and run Lean proof deciders. `ValidationException.path()` starts at `$` and includes field names, array indices and failed proof names, for example `$.items[1].positive`. Recursive codecs use the JVM stack.
 
+### JSON Schema
+
+Generated records, enums and sealed interfaces export a schema for their JSON values. A variant record exports its own tagged object. The sealed interface covers every constructor.
+
+```java
+String schema = Ticket.jsonSchema();                  // draft-2020-12
+String legacy = Ticket.jsonSchema("draft-07");
+String openApi = Ticket.jsonSchema("openapi-3.0");
+```
+
+`jsonSchema(String target)` also accepts `"draft-2020-12"`. Other targets throw `IllegalArgumentException`. Recursive types use package-qualified references under `$defs` for Draft 2020-12 and `definitions` for Draft 7 and OpenAPI 3.0. The OpenAPI output is a standalone schema with boolean exclusive bounds and a nullable single-value enum for `Unit`. When embedding recursive schemas in an OpenAPI document, move the definitions into `components.schemas` and adjust the references.
+
+Every record field is required, including options. For `Option (Option Nat)`, the three shapes are `{}`, `{"value":{}}` and `{"value":{"value":n}}`. The schema includes integer ranges, canonical Base64, and numeric, string length and item count bounds from supported Lean comparisons. Use a validator that preserves large integers. Always call `fromJson` for token syntax, duplicate keys and Lean predicates such as `count ≠ 4` that the schema cannot enforce.
+
 ## Generated code
 
 Each output package holds a public facade with static methods and a separate source file for each public type. Internal classes are package-private. Compile the entire package together, not just the facade. The runtime exposes public types and annotations under `io.github.conao3.leanfran`; `io.github.conao3.leanfran.rt` supports the generated code and is not the application API. The runtime's automatic module name is `io.github.conao3.leanfran`.
@@ -276,6 +290,6 @@ The tester compiles current source into a temporary directory under `.leanfran/j
 
 Use one literal string or text block on a public top-level type in a named package. Choose ASCII package and type names whose lowercased class name forms a valid, distinct package segment. Java constant references and nested owners are not supported. Blocks are Lean modules; avoid conflicting declarations across modules.
 
-The generator skips function types, unsupported `EIO` error types and undecidable proof obligations in public types. The generator reports skipped definitions and their reasons. Some operations are supported internally without a public type mapping. A reachable unknown extern is a generation error. The backend does not emit JSON Schema. The compiler refuses to overwrite files without its generated-code header.
+The generator skips function types, unsupported `EIO` error types and undecidable proof obligations in public types. The generator reports skipped definitions and their reasons. Some operations are supported internally without a public type mapping. A reachable unknown extern is a generation error. The compiler refuses to overwrite files without its generated-code header.
 
 Non-tail recursion uses the JVM stack. For a bounded computation needing a larger stack, call `Leanfran.withStack(bytes, () -> Cart.subtotal(price, quantity))`; the stack size is a JVM hint. Java methods have a limit of 255 parameter slots (254 for record constructors); `long` and `double` take two slots. Large IR bodies use helper methods, but extreme inputs can still exceed JVM class or method limits.

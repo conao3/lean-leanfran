@@ -10,7 +10,7 @@ lang = "java"
 lake-dir = "."
 output-dir = "java/generated"
 path = "example.generated"
-modules = [{ name = "Report", bind = { "Choice" = "example.external.choice" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
+modules = [{ name = "Report", bind = { "Choice" = "example.external.choice", "Shapes.Area" = "example.generated.area" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
 
 [generate.bind]
 "Settings" = "example.external.settings"

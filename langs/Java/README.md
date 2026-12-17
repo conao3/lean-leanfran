@@ -53,6 +53,8 @@ Use `@Model(refines = "facts.clamp")` on a public static method to generate a Le
 
 Generated records, enums and sealed interfaces support `value.toJson()` and `Type.fromJson(json)`. Decoding runs the same range and proof checks as construction. Inspect `ValidationException.path()` for the failing field. Use `LeanBytes.copyOf(bytes)` and `value.toByteArray()` for immutable `ByteArray` values. JSON uses standard padded Base64.
 
+`Type.jsonSchema()` returns a Draft 2020-12 schema string for the same JSON format. `Type.jsonSchema(target)` accepts `"draft-2020-12"`, `"draft-07"` and `"openapi-3.0"`. Schemas include recursive references, integer ranges and supported proof-derived bounds. Use `fromJson` to check all Lean predicates. See the [JSON Schema guide](../../docs/java-guide.md#json-schema).
+
 An `IO α` method returns the mapped value and declares `throws java.io.IOException`. A `BaseIO α` method returns its value without a checked exception. Use pure specifications for `@Model`.
 
 ## Next steps

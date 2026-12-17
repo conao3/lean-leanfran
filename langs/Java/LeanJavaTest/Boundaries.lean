@@ -73,4 +73,29 @@ def refined (x : { b : ByteArray // b.size ≤ 1 }) : IO ByteArray := pure x.val
 def infallible (x : Nat) : EIO Empty Nat := pure x
 def append (b : ByteArray) := b.push 255
 
+structure Limits where
+  jsonSchema : UInt8
+  lower : 2 < jsonSchema.toNat
+  upper : jsonSchema.toNat ≤ 300
+  toJson : String
+  nonempty : 0 < toJson.length
+  short : toJson.length < 4
+  fromJson : Array Nat
+  few : fromJson.size ≤ 2
+  xs : List Bool
+  someItems : 1 ≤ xs.length
+  big : Fin 18446744073709551617
+  inlineValue : Option { n : Nat // n < 4 }
+
+mutual
+  inductive Forest where
+    | empty
+    | more (jsonSchema : Grove)
+  inductive Grove where
+    | toJson (fromJson : Forest)
+end
+
+inductive Names where
+  | jsonSchema | toJson | fromJson
+
 end LeanJavaTest.Boundaries

@@ -125,7 +125,7 @@
             java:
             [
               java
-              pkgs.python3
+              (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           pythonEnv = {

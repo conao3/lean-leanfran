@@ -38,11 +38,11 @@ private partial def Desc.javaType (d : Desc) (boxed := false) : String :=
       else if n <= 2^63 then ty "long" "Long" else "BigInteger"
     s!"@Fin({quoteJava (toString n)}) {base}"
   | .named pkg ident => s!"{pkg}.{ident}"
-  | .refined base _ => base.javaType boxed
+  | .refined base _ _ => base.javaType boxed
 
 private partial def Desc.codecInputs (d : Desc) : Array Desc :=
   let rest := match d with
-    | .list a | .array a | .option a | .refined a _ => a.codecInputs
+    | .list a | .array a | .option a | .refined a _ _ => a.codecInputs
     | .prod a b | .except a b => a.codecInputs ++ b.codecInputs
     | _ => #[]
   rest.push d
@@ -122,7 +122,7 @@ private def emitCheck (r : Render) (d : Desc) (i : Nat) : String :=
         (output s!"new Except.Err<>({r.check e "invalid.error()" "path + \".error\""})") ++
       s!"var valid = (Except.Ok<{e.javaType true}, {a.javaType true}>) value;\n" ++
       output s!"new Except.Ok<>({r.check a "valid.value()" "path + \".value\""})"
-    | .refined base id =>
+    | .refined base id _ =>
       s!"value = {r.check base "value" "path"};\n{assertName id}(path, value);\n" ++ output "value"
     | _ => output "Lean.require(value, path)"
   block s!"static {d.javaType true} _check{i}({d.javaType true} value, String path)" body
@@ -222,7 +222,7 @@ private def encode (r : Render) (d : Desc) : String :=
     s!"var valid = (Except.Ok<{e.javaType true}, {a.javaType true}>) value;\n" ++
     "var result = Rt.ctor(1, 1, 0);\n" ++
     s!"Rt.setObj(result, 0, {r.toLean a "valid.value()"});\n" ++ output "result"
-  | .refined base _ => output (r.toLean base "value")
+  | .refined base _ _ => output (r.toLean base "value")
   | .named pkg ident =>
     match (findType r pkg ident).kind with
     | .record v => variantTo r v "value"
@@ -266,7 +266,7 @@ private def decode (r : Render) (d : Desc) : String :=
     output s!"new Pair<>({r.fromLean a "Rt.getObj(value, 0)"}, {r.fromLean b "Rt.getObj(value, 1)"})"
   | .except e a =>
     output s!"Rt.tag(value) == 0 ? new Except.Err<>({r.fromLean e "Rt.getObj(value, 0)"}) : new Except.Ok<>({r.fromLean a "Rt.getObj(value, 0)"})"
-  | .refined base _ => output (r.fromLean base "value")
+  | .refined base _ _ => output (r.fromLean base "value")
   | .named pkg ident =>
     let typ := s!"{pkg}.{ident}"
     let cases (vs : Array Variant) (branch : Variant → String) :=
@@ -306,8 +306,46 @@ private partial def jsonRead (d : Desc) (x : String) (depth := 0) : String :=
   | .list a | .array a => s!"{x}.list({reader a})"
   | .prod a b => s!"{x}.pair({reader a}, {reader b})"
   | .except e a => s!"{x}.except({reader e}, {reader a})"
-  | .refined a _ => jsonRead a x depth
+  | .refined a _ _ => jsonRead a x depth
   | .named pkg ident => s!"{pkg}.{ident}._readJson({x})"
+
+private def boundedSchema (base : String) (bounds : Array (String × Int)) : String :=
+  bounds.foldl (fun schema (key, value) =>
+    s!"s.bound({schema}, {quoteJava key}, {quoteJava (toString value)})") base
+
+private partial def jsonSchemaExpr : Desc → String
+  | .nat => boundedSchema "s.type(\"integer\")" #[("minimum", 0)]
+  | .int => "s.type(\"integer\")"
+  | .uint bits => s!"s.integer(false, {bits})"
+  | .sint bits => s!"s.integer(true, {bits})"
+  | .usize => "s.integer(false, 64)"
+  | .isize => "s.integer(true, 64)"
+  | .fin n => boundedSchema (jsonSchemaExpr .nat) #[("exclusiveMaximum", n)]
+  | .bool => "s.type(\"boolean\")"
+  | .string => "s.type(\"string\")"
+  | .char => "s.scalar()"
+  | .float => "s.floating(64)"
+  | .float32 => "s.floating(32)"
+  | .unit => "s.unit()"
+  | .bytes => "s.bytes()"
+  | .list a | .array a => s!"s.array({jsonSchemaExpr a})"
+  | .option a => s!"s.option({jsonSchemaExpr a})"
+  | .prod a b => s!"s.pair({jsonSchemaExpr a}, {jsonSchemaExpr b})"
+  | .except e a => s!"s.except({jsonSchemaExpr e}, {jsonSchemaExpr a})"
+  | .refined a _ bounds => boundedSchema (jsonSchemaExpr a) bounds
+  | .named pkg ident => s!"s.named({pkg}.{ident}.class, {pkg}.{ident}::_schema)"
+
+private def fieldsSchema (v : Variant) : String :=
+  let fields := v.fields.map fun f =>
+    let schema := boundedSchema (jsonSchemaExpr f.desc) f.bounds
+    s!"new JsonSchema.Field({quoteJava f.path}, {schema})"
+  s!"s.object({joinArgs fields})"
+
+private def schemaMethods (ident expr : String) : String :=
+  block "public static String jsonSchema()" (output "jsonSchema(\"draft-2020-12\")") ++
+  block "public static String jsonSchema(String target)"
+    (output s!"JsonSchema.of(target, {ident}.class, {ident}::_schema)") ++
+  block "public static java.util.Map<String, Object> _schema(JsonSchema s)" (output expr)
 
 private def jsonMethods (t : TypeDef) : String :=
   let read (v : Variant) (ctor path node : String) :=
@@ -326,6 +364,11 @@ private def jsonMethods (t : TypeDef) : String :=
       block "switch (tag.text())" (joinLines (vs.map fun v =>
         block s!"case {quoteJava v.ident} ->" (read v v.ident (t.ident ++ "." ++ v.ident) "data")) ++
         "default -> throw tag.error(\"unknown constructor\");\n")
+  let schema := match t.kind with
+    | .record v => fieldsSchema v
+    | .enumeration vs => s!"s.enumeration({joinArgs (vs.map fun v => quoteJava v.ident)})"
+    | .sum vs => s!"s.choice({joinArgs (vs.map fun v => v.ident ++ "._schema(s)")})"
+  schemaMethods t.ident schema ++
   block s!"public static {t.ident} fromJson(String json)" (output "_readJson(JsonInput.parse(json))") ++
   block s!"public static {t.ident} _readJson(JsonInput input)" body
 
@@ -341,6 +384,9 @@ private def emitRecord (r : Render) (path header : String) (v : Variant) (method
   let json := if methods.isEmpty then
       s!"Json.variant({quoteJava v.ident}, {obj})"
     else obj
+  let methods := if methods.isEmpty then
+      schemaMethods v.ident s!"s.variant({quoteJava v.ident}, {fieldsSchema v})"
+    else methods
   return block header (body ++ block "public String toJson()" (output json) ++ methods)
 
 private def typeSource (r : Render) (t : TypeDef) : String :=
@@ -417,10 +463,11 @@ private def emitPublic (gate : String) (r : Render) (f : PublicFn) : Except Stri
       block "try" (failure ++ output (r.fromLean f.sig.result payload)) ++ block "finally" "Rt.dec(result);\n"
   return block s!"public static {f.sig.result.javaType} {f.ident}({joinArgs parameters}){throws}" (gate ++ checks ++ args.run body)
 
-private def source (mod : Name) (pkg version body : String) : String :=
+private def source (mod : Name) (pkg version body : String) (isType := false) : String :=
   let imports := "import java.math.BigInteger;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\n" ++
     "import io.github.conao3.leanfran.*;\nimport io.github.conao3.leanfran.rt.InternalPanic;\n" ++
     "import io.github.conao3.leanfran.rt.Json;\nimport io.github.conao3.leanfran.rt.JsonInput;\n" ++
+    (if isType then "import io.github.conao3.leanfran.rt.JsonSchema;\n" else "") ++
     "import io.github.conao3.leanfran.rt.Rt;\n"
   s!"{generatedLine version (some mod)}package {pkg};\n\n{imports}\n{body}"
 
@@ -472,7 +519,7 @@ def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (i
   let mut out := #[]
   for t in m.state.types do
     unless t.external do
-      out := out.push (t.ident ++ ".java", source mod pkg version (typeSource r t))
+      out := out.push (t.ident ++ ".java", source mod pkg version (typeSource r t) true)
   let mut funcs := #[]
   for f in m.functions do
     if hidden.contains f.source then continue

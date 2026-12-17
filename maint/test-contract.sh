@@ -81,7 +81,8 @@ case $lang in
         mapfile -d '' -t java_contract_sources < <(find "$root/langs/Java/src/main/java" "$path" -type f -name '*.java' -print0 | sort -z)
         "${JAVAC:-javac}" --release 21 -encoding UTF-8 -Xlint:all -Werror \
             -d java/contract-classes "${java_contract_sources[@]}" java/Check.java
-        "${JAVA:-java}" -Dfile.encoding=UTF-8 -cp java/contract-classes Check
+        "${JAVA:-java}" -Dfile.encoding=UTF-8 -cp java/contract-classes Check | tee java/contract.out
+        expect_contract java/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
         ;;
     c)
         expect_contract "$path/contract.h" 'uint8_t a0, int8_t a1, uint64_t a2, int64_t a3' 'contract_fin_256'

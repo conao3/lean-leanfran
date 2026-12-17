@@ -77,6 +77,7 @@ public final class Check {
         equal(n(2), Api.basic(n(2)));
         var ticket = new Ticket(n(2), THREE_SCALARS);
         equal(ticket, Ticket.fromJson(ticket.toJson()));
+        System.out.println(Ticket.jsonSchema());
         invalid("$.allowed", () -> Ticket.fromJson("{\"count\":4,\"label\":\"ab\"}"));
         invalid("$.label", () -> Ticket.fromJson("{\"count\":1,\"label\":\"\\ud800\"}"));
         invalid("x", () -> Api.finite(-1));

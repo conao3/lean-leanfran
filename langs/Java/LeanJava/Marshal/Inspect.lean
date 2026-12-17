@@ -34,11 +34,11 @@ private def reservedNames : List String :=
     "StackTraceElement StackWalker StrictMath String StringBuffer StringBuilder StringIndexOutOfBoundsException " ++
     "SuppressWarnings System Thread ThreadDeath ThreadGroup ThreadLocal Throwable TypeNotPresentException " ++
     "UnknownError UnsatisfiedLinkError UnsupportedClassVersionError UnsupportedOperationException VerifyError " ++
-    "VirtualMachineError Void WrongThreadException ArrayList BigInteger List Optional Pair Except LeanBytes Json JsonInput LeanUnit Nat UInt8 UInt16 UInt32 " ++
+    "VirtualMachineError Void WrongThreadException ArrayList BigInteger List Optional Pair Except LeanBytes Json JsonInput JsonSchema LeanUnit Nat UInt8 UInt16 UInt32 " ++
     "UInt64 USize ISize Fin LeanChar Lean Leanfran LeanSpec Model Ensure ModelTester ValidationException Rt Ctor").splitOn " "
 
 private def recordAccessors : List String :=
-  ["clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "toJson", "wait"]
+  ["clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "toJson", "fromJson", "jsonSchema", "_readJson", "_schema", "wait"]
 
 private def legalStem (s : String) : String :=
   let s := String.ofList (s.toList.map fun c => if c.isAlphanum || c == '_' then c else '_')
@@ -73,19 +73,20 @@ inductive Desc where
   | except (e a : Desc)
   | fin (n : Nat)
   | named (pkg ident : String)
-  | refined (base : Desc) (id : Nat)
+  | refined (base : Desc) (id : Nat) (bounds : Array (String × Int))
   deriving Inhabited, BEq
 
 private def Desc.slots : Desc → Nat
   | .isize | .float | .uint 32 | .sint 64 => 2
   | .fin n => if n > 2^31 && n <= 2^63 then 2 else 1
-  | .refined base _ => base.slots
+  | .refined base _ _ => base.slots
   | _ => 1
 
 structure Field where
   ident : String
   path : String
   desc : Desc
+  bounds : Array (String × Int) := #[]
   slot : String
   pos : Nat
   deriving Inhabited
@@ -173,7 +174,7 @@ private def readVariant (t : Lean.Expr) (args : Array Lean.Expr) (ctor : Name)
   let (layout, ctorTy) ← constructor ctor args (some t.getAppFn.constLevels!)
   let trivial ← Compiler.LCNF.hasTrivialStructure? t.getAppFn.constName!
   forallTelescopeReducing ctorTy fun fs _ => do
-    let mut fields := #[]
+    let mut fields : Array Field := #[]
     let mut valueFvars := #[]
     let mut proofs := #[]
     let mut trivial? := none
@@ -184,8 +185,10 @@ private def readVariant (t : Lean.Expr) (args : Array Lean.Expr) (ctor : Name)
       let raw := if n.hasMacroScopes then s!"a{i}" else componentString n.eraseMacroScopes
       if ← isProp ty then
         let proofName := if subtype then "value" else raw
-        let (inv, _) ← readProof { root := .str `LeanJavaGen cfg.module.toString, bounds := fixedBounds }
+        let (inv, bounds) ← readProof { root := .str `LeanJavaGen cfg.module.toString, bounds := fixedBounds }
           cfg.strip owner leanCtor proofName valueFvars ty external
+        for (index, bound) in bounds do
+          fields := fields.modify index fun field => { field with bounds := field.bounds.push bound }
         proofs := proofs.push (← addProof inv fields external)
       else
         if (← whnf ty).isSort then throwError "constructor `{ctor}` has a type field"
@@ -237,7 +240,7 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
     let v ← readVariant t args ind.ctors.head! s!"Anonymous{(← get).proofBodies.size}" "mk" "" false true descOf
     let some f := v.fields[0]? | throwError "subtype without a value: `{t}`"
     let some id := v.proofs[0]?.bind (·.id?) | throwError "subtype without a decider: `{t}`"
-    let d := Desc.refined f.desc id
+    let d := Desc.refined f.desc id f.bounds
     modify fun s => { s with byType := s.byType.insert key d }
     return d
   let source := alias?.getD c
@@ -269,7 +272,7 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
     let raw := componentString ctor
     let name := choose (publicClass .anonymous (Name.mkSimple raw)) (fun n =>
       !safeClass n || used.contains n.toLower || n.toLower == ident.toLower ||
-        ["values", "valueOf"].contains n)
+        (["values", "valueOf"] ++ recordAccessors).contains n)
     used := used.insert name.toLower
     vs := vs.push (← readVariant t args ctor ident raw name external (c == ``Subtype) descOf)
   let kind := if isStructure env c || c == ``Subtype then .record vs[0]!
