@@ -7,6 +7,7 @@ work=$(mktemp -d "$scratch/test.XXXXXXXX")
 bin="$root/.lake/build/bin/leanfran"
 cp -R -- "$root/maint/C/wasm-fixture/." "$work/"
 cp -- "$root/lean-toolchain" "$work/lean-toolchain"
+PYTHONPATH="$root/langs/C/support/wasm" python3 -B "$root/maint/C/test-wasm-link.py"
 cd -- "$work"
 echo "Wasm test workspace: $work"
 "$bin" --help | grep -- 'wasm'
@@ -28,20 +29,27 @@ fails() {
   fi
 }
 fails --roots fixture --output-dir rejected
-fails 'exactly one Lean name' fixture --roots 'Fixture.Entry.wrong,Fixture.Entry.inIO' --output-dir rejected
+fails 'space-separated Lean names' fixture --roots 'Fixture.Entry.wrong,Fixture.Entry.inIO' --output-dir rejected
 fails "Lake cannot find module 'Missing.Fixture'" command_wasm --module-name Missing.Fixture --roots missing --output-dir rejected
 fails 'safe definition of type String' fixture --roots Fixture.Entry.wrong --output-dir rejected
 fails 'safe definition of type String' fixture --roots Fixture.Entry.inIO --output-dir rejected
-fails 'custom C extern' fixture --roots Fixture.Entry.withExtern --output-dir rejected
+fails 'unknown declaration' fixture --roots Fixture.Entry.listRoundtrip Missing.root --output-dir rejected
+fails 'duplicate root' fixture --roots Fixture.Entry.listRoundtrip Fixture.Entry.listRoundtrip --output-dir rejected
+fails 'custom C extern' fixture --roots Fixture.Entry.listRoundtrip Fixture.Entry.withExtern --output-dir rejected
 fails 'Lean compiler import' command_wasm --module-name Fixture.Other --roots checkDocument --output-dir rejected
+test ! -e rejected
+# A second failing root must reject the entire module.
+printf 'import Fixture.Bridge\ndef placeholder (_ : String) : String := by sorry\n' > Fixture/Incomplete.lean
+fails 'depends on sorryAx' command_wasm --module-name Fixture.Incomplete \
+  --roots Fixture.Entry.listRoundtrip placeholder --output-dir rejected
 test ! -e rejected
 
 # A syntactically invalid, unrelated C artifact is not a Lake input.
 mkdir -p .lake/build/ir
 printf '%s\n' 'this file must not be compiled' >.lake/build/ir/Unrelated.c
-fixture --roots Fixture.Entry.listRoundtrip --output-dir first
+fixture --roots Fixture.Entry.listRoundtrip Fixture.Alternate.listRoundtrip Fixture.Extra.label --output-dir first
 command_wasm --module-name Fixture.Other --roots checkDocument --output-dir other --allow-lean-import
-fails 'reachable IO initializer' fixture --roots Fixture.Entry.withInitializer --output-dir rejected
+fails 'reachable IO initializer' fixture --roots Fixture.Entry.listRoundtrip Fixture.Entry.withInitializer --output-dir rejected
 test ! -e rejected
 
 # Fail after Lake and Lean generation, but before publishing.

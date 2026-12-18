@@ -103,7 +103,7 @@ private def missingExterns (lean : LeanInstall) (externs : Std.HashSet String) :
         missing := missing.erase ((name.dropWhile (· == '*')).toString)
   return missing.toArray.qsort (· < ·)
 
-private def selectExports (env : Environment) (moduleName : Name) (cPrefix : String)
+def selectExports (env : Environment) (moduleName : Name) (cPrefix : String)
     (roots : Array Name) (checks : Checks) (renames : Renames) (externalTypes : ExternalTypes) :
     ExceptT String IO (Array Export × Array Desc × Array Leanfran.Module.Skipped) := do
   if let some chain := leanImportChain env moduleName then
@@ -153,14 +153,15 @@ private def reachableRoots (exports : Array Export) (descs : Array Desc) : Array
   (deciders.foldl (init := ({} : Std.HashSet Name)) (·.insert ·)).toArray.qsort Name.lt ++
     exports.map (·.name)
 
-private def checkSorry (env : Environment) (checks : Checks) (roots : Array Name) :
+def checkSorry (env : Environment) (checks : Checks) (roots : Array Name) (suggestFlag : Bool := true) :
     ExceptT String IO Unit := do
   let sorryRoots ← roots.filterM (fun name => ExceptT.lift (usesSorry env name))
   if !sorryRoots.isEmpty then
     let names := ", ".intercalate (sorryRoots.toList.map fun name => s!"'{name}'")
     let message := s!"{names} depends on sorryAx"
     if checks.allowSorry then Leanfran.Cli.Exit.message s!"warning: {message}"
-    else throw s!"{message} (use --allow-sorry to allow)"
+    else if suggestFlag then throw s!"{message} (use --allow-sorry to allow)"
+    else throw message
 
 def jsonSupportSource : String := include_str "../lean/LeanfranC/Json.lean"
 

@@ -55,7 +55,7 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
           restore-keys: |
             lake-build-${{ runner.os }}-
       - run: nix develop .#c -c lake build leanfran leanfran-embed-test LeanfranTest
@@ -101,7 +101,7 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
       - if: env.RUN_BACKEND == 'true' && matrix.nix-shells
         id: nix-cache
         uses: actions/cache/restore@v6.1.0
@@ -150,7 +150,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
       - shell: bash
         run: |
           set -euo pipefail
@@ -188,7 +188,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
       - run: nix develop .#c -c make -C langs/C check-models
       - run: nix develop .#c -c maint/C/test-publish.sh
 
@@ -204,7 +204,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
       - run: nix develop .#c -c make -C langs/C check-verify
 
   check-c-linux-integration:
@@ -219,8 +219,9 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
       - run: nix develop .#c -c make -C langs/C check-integration test-generate
+      - run: nix develop .#wasm -c make test-wasm
 
   check-c-linux:
     name: make check (C)

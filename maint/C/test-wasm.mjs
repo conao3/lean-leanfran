@@ -23,6 +23,26 @@ for (const kind of ["first", "other"]) {
   const createEngine = (await import(url)).default;
   const one = await createEngine();
   const two = await createEngine();
+  assert.ok(Object.isFrozen(one.exports));
+  assert.equal(Object.getPrototypeOf(one.exports), null);
+  if (kind === "first") {
+    const roots = ["Fixture.Entry.listRoundtrip", "Fixture.Alternate.listRoundtrip", "Fixture.Extra.label"];
+    assert.deepEqual(Object.keys(one.exports), roots);
+    assert.equal(one.run, one.exports[roots[0]]);
+    const identity = one.exports[roots[1]];
+    const label = one.exports[roots[2]];
+    for (const text of cases) {
+      assert.equal(identity(text), text);
+      assert.equal(label(text), "extra:" + text);
+    }
+    // Force growth beyond the initial 16 MiB and read the new memory view.
+    const large = "🦋".repeat(2 ** 21);
+    assert.equal(identity(large), large);
+    assert.equal(label("ok"), "extra:ok");
+  } else {
+    assert.deepEqual(Object.keys(one.exports), ["checkDocument"]);
+    assert.equal(one.run, one.exports.checkDocument);
+  }
   for (const bad of [null, 3, {}, new String("boxed"), "\ud800", "\udc00"]) {
     assert.throws(() => one.run(bad), TypeError);
   }
@@ -71,7 +91,9 @@ if (mode === "--browser") {
     'let engine;',
     'self.onmessage = async ({ data }) => {',
     '  try {',
-    '    const { run } = await (engine ??= create());',
+    '    const { run, exports } = await (engine ??= create());',
+    '    const identity = exports["Fixture.Alternate.listRoundtrip"];',
+    '    if (data.some(text => identity(text) !== text)) throw new Error("identity mismatch");',
     '    self.postMessage({ output: data.map(text => run(text)) });',
     '  } catch (error) {',
     '    self.postMessage({ error: String(error?.stack ?? error) });',

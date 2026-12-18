@@ -37,6 +37,8 @@
 
 leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All eight backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
+The experimental [WebAssembly target](docs/wasm-guide.md) builds pure Lean `String → String` functions for Node and browser Workers. Run `nix run github:conao3/lean-leanfran#wasm -- build --help` for the options.
+
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">

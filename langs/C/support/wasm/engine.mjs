@@ -6,6 +6,7 @@ const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export default async function createEngine() {
   const wasm = await instantiate();
+  wasm._lfw_init();
   let broken = false;
 
   function decode(pointer, length) {
@@ -16,21 +17,25 @@ export default async function createEngine() {
     return decoder.decode(bytes.subarray(pointer, pointer + length));
   }
 
-  function invoke(call, input = null) {
+  function invoke(index, text) {
     if (broken) throw new Error("Lean Wasm instance is unusable after a trap");
+    if (typeof text !== "string" || !text.isWellFormed()) {
+      throw new TypeError("Expected a string with valid Unicode");
+    }
+    const input = encoder.encode(text);
     let result = 0;
     let pointer = 0;
     try {
       result = wasm._lfw_new();
       if (!result) throw new Error("Could not allocate Lean Wasm result");
-      if (input !== null && input.length !== 0) {
+      if (input.length !== 0) {
         pointer = wasm._malloc(input.length);
         if (!pointer) throw new Error("Could not allocate Lean Wasm input");
         wasm.HEAPU8.set(input, pointer);
       }
       let status;
       try {
-        status = call(pointer, input?.length ?? 0, result);
+        status = wasm._lfw_run(index, pointer, input.length, result);
       } catch (error) {
         broken = true;
         throw new Error("Lean Wasm execution trapped", { cause: error });
@@ -41,22 +46,20 @@ export default async function createEngine() {
       }
       return decode(wasm._lfw_out_ptr(result), wasm._lfw_out_len(result));
     } finally {
-      // Keep both releases independent, including on marshalling or decoding errors.
-      try {
-        if (pointer) wasm._free(pointer);
-      } finally {
-        if (result) wasm._lfw_delete(result);
+      // A trapped runtime may have corrupted its stack or allocator.
+      if (!broken) {
+        try {
+          if (pointer) wasm._free(pointer);
+        } finally {
+          if (result) wasm._lfw_delete(result);
+        }
       }
     }
   }
 
-  invoke((_pointer, _length, result) => wasm._lfw_init(result));
-  return {
-    run(text) {
-      if (typeof text !== "string" || !text.isWellFormed()) {
-        throw new TypeError("run(text) expects a string with valid Unicode");
-      }
-      return invoke(wasm._lfw_run, encoder.encode(text));
-    },
-  };
+  const exports = Object.create(null);
+  names.forEach((name, index) => {
+    exports[name] = text => invoke(index, text);
+  });
+  return Object.freeze({ run: exports[names[0]], exports: Object.freeze(exports) });
 }

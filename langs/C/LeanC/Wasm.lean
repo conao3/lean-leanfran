@@ -1,111 +1,127 @@
-import LeanC.Cli
+import LeanC.Build
+import Leanfran.Cli
+import Leanfran.Module
+import Leanfran.Version
 
 open Lean System
 open Leanfran.Cli
 
 namespace LeanC.Wasm
 
-private def linker : String := include_str "../support/wasm/link.py"
-private def bridge : String := include_str "../support/wasm/bridge.c"
-private def engine : String := include_str "../support/wasm/engine.mjs"
 private def version : String := "4.35.0"
 private def wasmPrefix : String := "wasm_export"
+
+private def support : Array (String × String) := #[
+  ("lean_c.py", include_str "../support/wasm/lean_c.py"),
+  ("runtime.py", include_str "../support/wasm/runtime.py"),
+  ("link.py", include_str "../support/wasm/link.py"),
+  ("bridge.c", include_str "../support/wasm/bridge.c"),
+  ("engine.mjs", include_str "../support/wasm/engine.mjs"),
+  ("leanfran.c", include_str "../support/leanfran.c"),
+  ("leanfran.h", include_str "../support/leanfran.h")]
 
 private def stdlibDecl (ws : Lake.Workspace) (env : Environment) (name : Name) : Bool :=
   (env.getModuleIdxFor? name).any fun idx =>
     let mod := env.allImportedModuleNames[idx.toNat]!
     (ws.findModule? mod).isNone && [`Init, `Std, `Lean].any (·.isPrefixOf mod)
 
-private def compileLean (ws : Lake.Workspace) (src out file : FilePath) (obj : Option FilePath := none)
-    (search : Option FilePath := none) : IO Unit := do
-  let mut env := ws.augmentedEnvVars
-  if let some path := search then
-    env := env.filter (·.1 != "LEAN_PATH") |>.push
-      ("LEAN_PATH", some (SearchPath.toString (path :: ws.augmentedLeanPath)))
-  let args := #["-R", src.toString, "-c", out.toString, file.toString]
-  let args := match obj with
-    | none => args
-    | some path => #["-o", path.toString] ++ args
-  discard <| LeanC.run {cmd := ws.lakeEnv.lean.lean.toString, env, args}
+private def checkRoot (env : Environment) (root : Name) : Except String Unit := do
+  let badType := s!"'{root}' must be a safe definition of type String → String"
+  let some info := env.find? root | throw s!"unknown declaration '{root}'"
+  let .defnInfo info := info | throw badType
+  let .safe := info.safety | throw badType
+  let .forallE _ arg result .default := info.type.consumeMData | throw badType
+  unless arg.consumeMData.isConstOf ``String && result.consumeMData.isConstOf ``String do
+    throw badType
 
-private unsafe def build (target : Target) (root : Name) (out : FilePath) (checks : Checks) :
+/-- Both the dispatch table and the JS names use the order of --roots.
+    Private ABI names also allow functions with the same last component. -/
+private def select (ws : Lake.Workspace) (env : Environment) (mod : Name)
+    (roots : Array Name) (checks : Checks) : ExceptT String IO (Array Export) := do
+  let mut renames : Renames := {}
+  for root in roots, i in [:roots.size] do
+    if let .error e := checkRoot env root then throw e
+    renames := renames.insert root s!"entry_{i}"
+  let (exports, _, _) ← selectExports env mod wasmPrefix roots checks renames {}
+  checkSorry env checks roots (suggestFlag := false)
+  if let .error e := foreignCalls env roots (stdlibDecl ws env) then throw e
+  let byName := Std.HashMap.ofList (exports.toList.map fun e => (e.name, e))
+  roots.mapM fun name => do
+    let some entry := byName[name]? | throw s!"missing C export for '{name}'"
+    return entry
+
+private def writeBridge (tmp : FilePath) (exports : Array Export) (sources : Array FilePath) : IO Unit := do
+  for (file, code) in support do IO.FS.writeFile (tmp / file) code
+  let wrappers := String.join (exports.toList.map emitScalarWrapper)
+  let table := String.intercalate ", " (exports.toList.map (·.symbol))
+  IO.FS.writeFile (tmp / "exports.inc") (wrappers ++ "static const lfw_entry entries[] = {" ++ table ++ "};\n")
+  let plan := Json.mkObj [
+    ("sources", toJson (sources.map FilePath.toString)),
+    ("exports", toJson (exports.map fun e => (e.name.toString, e.symbol)))]
+  IO.FS.writeFile (tmp / "inputs.json") plan.compress
+
+private unsafe def build (moduleName : String) (roots : Array Name) (out : FilePath) (checks : Checks) :
     ExceptT String IO Unit := do
   unless Lean.versionString == version do
     throw s!"Wasm requires Lean {version}; this compiler uses {Lean.versionString}"
-  let cwd ← IO.currentDir
-  let ws ← loadWorkspace cwd
+  if ← out.pathExists then throw s!"output directory already exists: {out}"
+  let ws ← loadWorkspace (← IO.currentDir)
+  let target := {moduleName, cPrefix := wasmPrefix : Target}
   let mod ← findModule ws target
   let sources ← moduleCInputs ws mod
   Lean.initSearchPath ws.lakeEnv.lean.sysroot ws.leanPath
   Lean.enableInitializersExecution
   let env ← Lean.importModules #[{module := mod.name}] {} (loadExts := true)
-  let badType := s!"'{root}' must be a safe definition of type String → String"
-  let some (.defnInfo info) := env.find? root | throw badType
-  let .forallE _ arg result .default := info.type.consumeMData | throw badType
-  let .safe := info.safety | throw badType
-  unless arg.consumeMData.isConstOf ``String &&
-      result.consumeMData.isConstOf ``String do
-    throw badType
-  match foreignCalls env #[root] (stdlibDecl ws env) with
-  | .ok _ => pure ()
-  | .error message => throw message
+  let exports ← select ws env mod.name roots checks
   let tmp ← IO.FS.createTempDir
   try
-    let src := tmp / "api"
-    let generated ← generateFiles Cli.generatorVersion env ws.lakeEnv.lean target src #[root] checks
-    let #[entry] := generated.exports | throw "Wasm expected one C export"
-    let json := src / "LeanfranC" / "Json.lean"
-    let mut sources := sources
-    if ← json.pathExists then
-      let obj := tmp / "LeanfranC" / "Json.olean"
-      IO.FS.createDirAll obj.parent.get!
-      let c := tmp / "json.c"
-      compileLean ws src c json (some obj)
-      sources := sources.push c
+    let file := exportPath target tmp
+    IO.FS.createDirAll file.parent.get!
+    IO.FS.writeFile file (emitExportModule mod.name wasmPrefix exports #[] #[])
     let exportC := tmp / "export.c"
-    compileLean ws src exportC (exportPath target src) (search := some tmp)
-    sources := sources.push exportC
-    IO.FS.writeFile (tmp / "link.py") linker
-    IO.FS.writeFile (tmp / "bridge.c") bridge
-    IO.FS.writeFile (tmp / "engine.mjs") engine
-    IO.FS.writeFile (tmp / "inputs.json") (Lean.toJson (sources.map FilePath.toString)).compress
-    let init := Lean.mkModuleInitializationFunctionName (exportModule mod.name)
-    let output ← IO.Process.output {
+    discard <| LeanC.run {
+      cmd := ws.lakeEnv.lean.lean.toString, env := ws.augmentedEnvVars
+      args := #["-R", tmp.toString, "-c", exportC.toString, file.toString]}
+    writeBridge tmp exports (sources.push exportC)
+    let child ← IO.Process.spawn {
       cmd := "python3"
-      args := #[(tmp / "link.py").toString, out.toString, src.toString, ws.lakeEnv.lean.includeDir.toString,
-        entry.symbol, init] }
-    unless output.stdout.isEmpty do IO.print output.stdout
-    unless output.stderr.isEmpty do IO.eprint output.stderr
-    unless output.exitCode == 0 do throw "Wasm build failed"
+      args := #["-B", (tmp / "link.py").toString, out.toString, ws.lakeEnv.lean.includeDir.toString]}
+    unless (← child.wait) == 0 do throw "Wasm build failed"
   finally
     IO.FS.removeDirAll tmp
 
+private def parseRoots (values : Array String) : Except String (Array Name) := do
+  let mut roots := #[]
+  for value in values do
+    if value.toList.any fun c => c == ',' || c.isWhitespace then
+      throw "--roots expects space-separated Lean names"
+    let some root := Leanfran.Module.leanName value | throw s!"invalid Lean name '{value}'"
+    if roots.contains root then throw s!"duplicate root '{value}'"
+    roots := roots.push root
+  return roots
+
 private unsafe def buildCommand : Leanfran.Cli.Command := {
   name := "build"
-  summary := "Build an experimental Wasm module from a pure Lean String → String definition."
+  summary := "Build a Wasm module from pure Lean String → String functions."
   options := #[
     {name := "--module-name", required := true, metavar := "<module>", description := "Lake module to build."},
-    {name := "--roots", required := true, metavar := "<name>", description := "Exactly one public Lean definition."},
+    {name := "--roots", arity := .many, required := true, metavar := "<name> ...",
+      description := "Public Lean definitions. The first is the default run function."},
     {name := "--output-dir", required := true, metavar := "<dir>", description := "New directory for engine.mjs and Wasm."},
     {name := "--allow-lean-import", arity := .flag, description := "Allow importing Lean; only pure code can run."}]
   run := fun parsed => do
     let moduleName := parsed.getD "--module-name" ""
     unless validModule moduleName do
       return ← Exit.usageError "leanfran --lang wasm build" s!"invalid module name '{moduleName}'"
-    let rootText := parsed.getD "--roots" ""
-    if rootText.isEmpty || (rootText.toList.any fun c => c == ',' || c.isWhitespace) then
-      return ← Exit.usageError "leanfran --lang wasm build" "--roots requires exactly one Lean name"
-    let some root := Leanfran.Module.leanName rootText
-      | Exit.usageError "leanfran --lang wasm build" "--roots requires exactly one Lean name"
-    let out := parsed.getD "--output-dir" ""
-    if out.isEmpty then
-      return ← Exit.usageError "leanfran --lang wasm build" "--output-dir must not be empty"
-    match ← (build {moduleName, cPrefix := wasmPrefix} root ⟨out⟩
+    let roots ← match parseRoots (parsed.many "--roots") with
+      | .ok roots => pure roots
+      | .error message => return ← Exit.usageError "leanfran --lang wasm build" message
+    match ← (build moduleName roots ⟨parsed.getD "--output-dir" ""⟩
         {allowLeanImport := parsed.flag "--allow-lean-import"}).run with
     | .ok () => return Exit.ok
     | .error error => Exit.fail Exit.content error }
 
-unsafe def main (args : List String) : IO UInt32 := do
+unsafe def main (args : List String) : IO UInt32 := Exit.guard do
   if args == ["--version"] then
     IO.println Leanfran.versionLine
     return Exit.ok
@@ -113,7 +129,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     name := "leanfran --lang wasm"
     synopsis := #["leanfran --lang wasm <command> [options]", "leanfran --lang wasm --version"]
     commands := #[buildCommand]
-    notes := "Wasm is an experimental build target of LeanC, not an embedding backend."
+    notes := "Experimental Wasm build target of LeanC for Node and browser Workers."
   } args
 
 end LeanC.Wasm

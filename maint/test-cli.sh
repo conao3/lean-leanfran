@@ -24,7 +24,7 @@ same() {
     fi
 }
 
-for lang in rust python typescript clojure php go c java; do
+for lang in rust python typescript clojure php go c java wasm; do
     same "$lang" --version
 done
 for lang in rust python typescript clojure php go c java; do
@@ -117,7 +117,7 @@ config_check || cli_expect_fail "config check: expected a read-only validation s
 
 cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
 skipped=()
-for lang in rust python typescript clojure php go c java; do
+for lang in rust python typescript clojure php go c java wasm; do
     if [[ -f $here/cli-expect/$lang.txt ]]; then
         cli_expect_run "$here/cli-expect/$lang.txt" leanfran "$leanfran" --lang "$lang"
     else

@@ -57,6 +57,26 @@
               exec ${nodejs}/bin/node "$vp_cli" "$@"
             '';
           };
+          wasmRuntime =
+            pkgs.runCommand "leanfran-wasm-runtime"
+              {
+                nativeBuildInputs = [
+                  pkgs.emscripten
+                  pkgs.python3
+                ];
+                UV_INCLUDE = "${pkgs.libuv.dev}/include";
+                LEANFRAN_WASM_LEAN_TARBALL = pkgs.fetchurl {
+                  url = "https://codeload.github.com/leanprover/lean4/tar.gz/refs/tags/v4.35.0";
+                  sha256 = "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b";
+                };
+              }
+              ''
+                export EM_CACHE="$TMPDIR/em-cache"
+                mkdir "$out"
+                cp ${./langs/C/support/wasm/lean_c.py} lean_c.py
+                cp ${./langs/C/support/wasm/runtime.py} runtime.py
+                python3 -B runtime.py "$out" ${pkgs.lean4}/include
+              '';
           common = [
             pkgs.lean4
             config.treefmt.build.wrapper
@@ -192,6 +212,21 @@
               '';
               meta.mainProgram = "leanfran";
             };
+            wasm = pkgs.writeShellApplication {
+              name = "leanfran-wasm";
+              runtimeInputs = [
+                config.packages.leanfran
+                pkgs.lean4
+                pkgs.emscripten
+                pkgs.python3
+                pkgs.git
+              ];
+              text = ''
+                export LEANFRAN_WASM_RUNTIME=${wasmRuntime}
+                export UV_INCLUDE=${pkgs.libuv.dev}/include
+                exec leanfran --lang wasm "$@"
+              '';
+            };
             cargo-leanfran = pkgs.rustPlatform.buildRustPackage {
               pname = "cargo-leanfran";
               inherit version;
@@ -274,15 +309,10 @@
                 nodejs
                 pkgs.emscripten
                 pkgs.python3
-                pkgs.curl
                 pkgs.gnumake
-                pkgs.binutils
               ];
+              LEANFRAN_WASM_RUNTIME = wasmRuntime;
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
-              LEANFRAN_WASM_LEAN_TARBALL = pkgs.fetchurl {
-                url = "https://codeload.github.com/leanprover/lean4/tar.gz/refs/tags/v4.35.0";
-                sha256 = "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b";
-              };
             };
             java = pkgs.mkShell {
               packages =
