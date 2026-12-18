@@ -2,6 +2,7 @@
 leanfran		stderr	252	usage: leanfran --lang wasm <command> [options]
 leanfran	--help	stdout	0	usage: leanfran --lang wasm <command> [options]
 leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
 leanfran	build --help	stdout	0	usage: leanfran --lang wasm build [options]
 leanfran	build --module-name Example --output-dir dist	stderr	252	leanfran: --roots is required
 leanfran	build --module-name Example --roots a a --output-dir dist	stderr	252	leanfran: duplicate root 'a'

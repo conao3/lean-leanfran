@@ -110,11 +110,15 @@ jobs:
           key: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-${{ hashFiles('flake.nix', 'flake.lock') }}
           restore-keys: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-
       - if: env.RUN_BACKEND == 'true' && matrix.nix-shells
-        run: maint/ci-nix-cache.sh restore "$RUNNER_TEMP/nix-cache" $SHELLS
+        run: |
+          read -r -a shells <<< "$SHELLS"
+          maint/ci-nix-cache.sh restore "$RUNNER_TEMP/nix-cache" "${shells[@]}"
         env:
           SHELLS: ${{ matrix.nix-shells }}
       - if: env.RUN_BACKEND == 'true' && matrix.nix-shells && steps.nix-cache.outputs.cache-hit != 'true'
-        run: maint/ci-nix-cache.sh save "$RUNNER_TEMP/nix-cache" $SHELLS
+        run: |
+          read -r -a shells <<< "$SHELLS"
+          maint/ci-nix-cache.sh save "$RUNNER_TEMP/nix-cache" "${shells[@]}"
         env:
           SHELLS: ${{ matrix.nix-shells }}
       - if: env.RUN_BACKEND == 'true' && matrix.nix-shells && steps.nix-cache.outputs.cache-hit != 'true'
@@ -221,7 +225,7 @@ jobs:
           path: .lake/build
           key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
       - run: nix develop .#c -c make -C langs/C check-integration test-generate
-      - run: nix develop .#wasm -c make test-wasm
+      - run: nix develop .#wasm -c make test-wasm-browser CHROMIUM=google-chrome
 
   check-c-linux:
     name: make check (C)

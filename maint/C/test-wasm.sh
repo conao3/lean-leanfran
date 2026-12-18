@@ -31,8 +31,9 @@ fails() {
 fails --roots fixture --output-dir rejected
 fails 'space-separated Lean names' fixture --roots 'Fixture.Entry.wrong,Fixture.Entry.inIO' --output-dir rejected
 fails "Lake cannot find module 'Missing.Fixture'" command_wasm --module-name Missing.Fixture --roots missing --output-dir rejected
-fails 'safe definition of type String' fixture --roots Fixture.Entry.wrong --output-dir rejected
-fails 'safe definition of type String' fixture --roots Fixture.Entry.inIO --output-dir rejected
+fails 'unsupported Wasm type' fixture --roots Fixture.Entry.wrong --output-dir rejected
+fails 'requires explicit parameters' fixture --roots Fixture.Entry.implicitArg --output-dir rejected
+fails 'must return a pure Wasm value' fixture --roots Fixture.Entry.inIO --output-dir rejected
 fails 'unknown declaration' fixture --roots Fixture.Entry.listRoundtrip Missing.root --output-dir rejected
 fails 'duplicate root' fixture --roots Fixture.Entry.listRoundtrip Fixture.Entry.listRoundtrip --output-dir rejected
 fails 'custom C extern' fixture --roots Fixture.Entry.listRoundtrip Fixture.Entry.withExtern --output-dir rejected
@@ -47,8 +48,14 @@ test ! -e rejected
 # A syntactically invalid, unrelated C artifact is not a Lake input.
 mkdir -p .lake/build/ir
 printf '%s\n' 'this file must not be compiled' >.lake/build/ir/Unrelated.c
-fixture --roots Fixture.Entry.listRoundtrip Fixture.Alternate.listRoundtrip Fixture.Extra.label --output-dir first
-command_wasm --module-name Fixture.Other --roots checkDocument --output-dir other --allow-lean-import
+fixture --roots Fixture.Entry.listRoundtrip Fixture.Alternate.listRoundtrip Fixture.Extra.label \
+  Fixture.Entry.{add,difference,mix,constant,bytes,floats,flag,character,signed,fixed,rounded} --output-dir first
+# Sandboxed launchers can inherit a temporary directory outside their namespace.
+TMPDIR="$work/missing" command_wasm --module-name Fixture.Other --roots checkDocument --output-dir other --allow-lean-import
+for file in first/engine.mjs first/engine.d.mts; do
+  head -n 1 "$file" | grep -F "leanfran --lang wasm (generator $("$bin" --lang wasm --generator-version)) from Fixture.Bridge."
+done
+fails 'output parent is not a directory' fixture --roots Fixture.Entry.add --output-dir missing/rejected
 fails 'reachable IO initializer' fixture --roots Fixture.Entry.listRoundtrip Fixture.Entry.withInitializer --output-dir rejected
 test ! -e rejected
 
@@ -58,9 +65,22 @@ fails 'SHA-256' env LEANFRAN_WASM_LEAN_TARBALL="$work/bad.tar.gz" \
   bash -c 'lake env "$1" --lang wasm build --module-name Fixture.Bridge \
     --roots Fixture.Entry.listRoundtrip --output-dir rejected' sh "$bin"
 test ! -e rejected
+test -z "$(find . -maxdepth 1 -name '.leanfran-*' -print -quit)"
 cp first/runtime.wasm before.wasm
 fails 'already exists' fixture --roots Fixture.Entry.listRoundtrip --output-dir first
 cmp before.wasm first/runtime.wasm
 
+cat >consumer.mts <<'TS'
+import create from "./first/engine.mjs";
+const engine = await create();
+const text: string = engine.run("test");
+const n: bigint = engine.exports["Fixture.Entry.add"](1n, 2n);
+const bytes: Uint8Array = engine.exports["Fixture.Entry.bytes"](new Uint8Array(), 255);
+// @ts-expect-error Nat is arbitrary precision.
+engine.exports["Fixture.Entry.add"](1, 2);
+// @ts-expect-error Only the selected definitions are callable.
+engine.exports.missing();
+TS
+tsc --strict --noEmit --module nodenext --target es2022 consumer.mts
 lake build Fixture.Bridge Fixture.Other
 node "$root/maint/C/test-wasm.mjs" "$work" "${1:-}"

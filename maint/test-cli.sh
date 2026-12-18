@@ -27,7 +27,7 @@ same() {
 for lang in rust python typescript clojure php go c java wasm; do
     same "$lang" --version
 done
-for lang in rust python typescript clojure php go c java; do
+for lang in rust python typescript clojure php go c java wasm; do
     printed=$("$leanfran" --lang "$lang" --generator-version)
     [[ $printed =~ ^[0-9]+$ ]] || cli_expect_fail "--lang $lang --generator-version printed '$printed'"
     same "$lang" --generator-version

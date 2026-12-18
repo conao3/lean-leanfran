@@ -166,19 +166,80 @@ class Closure:
         return paths
 
 
+def declarations(signatures):
+    types = {
+        "String": "string",
+        "Char": "string",
+        "Bool": "boolean",
+        "Nat": "bigint",
+        "Int": "bigint",
+        "UInt64": "bigint",
+        "Int64": "bigint",
+        "ByteArray": "Uint8Array",
+        "FloatArray": "Float64Array",
+    }
+
+    def js_type(name):
+        if name in {
+            "UInt8",
+            "UInt16",
+            "UInt32",
+            "Int8",
+            "Int16",
+            "Int32",
+            "USize",
+            "Float",
+            "Float32",
+        }:
+            return "number"
+        if name not in types:
+            raise BuildError(f"unsupported Wasm type {name}")
+        return types[name]
+
+    lines = ["export interface Exports {"]
+    for name, args, result in signatures:
+        params = ", ".join(f"a{i}: {js_type(t)}" for i, t in enumerate(args))
+        lines.append(f"  readonly {json.dumps(name)}: ({params}) => {js_type(result)};")
+    lines.extend(
+        [
+            "}",
+            "export interface Engine {",
+            f"  readonly run: Exports[{json.dumps(signatures[0][0])}];",
+            "  readonly exports: Exports;",
+            "}",
+            "export default function createEngine(): Promise<Engine>;",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def link(work, output, native_include, tools_dir):
     for tool in ("emcc", "em++"):
         if not shutil.which(tool):
             raise BuildError(f"{tool} is required (see nix develop .#wasm)")
+    if sys.version_info < (3, 12):
+        raise BuildError("Python 3.12 or later is required")
     prepared = runtime(work, native_include)
     plan = json.loads((tools_dir / "inputs.json").read_text(encoding="utf-8"))
     closure = Closure(map(Path, plan["sources"]), prepared)
     roots = []
-    for name, symbol in plan["exports"]:
+    signatures = []
+    for name, symbol, arguments, result in plan["exports"]:
+        signatures.append((name, arguments, result))
         entry = closure.resolve(None, "lf_" + symbol)
         if entry is None or entry[0].path != tools_dir / "export.c":
             raise BuildError(f"{name}: missing generated export lf_{symbol}")
         roots.append(entry)
+    # The C converters call Lean directly for results wider than 64 bits.
+    for kind in ("Nat", "Int"):
+        if any(result == kind for _, _, result in signatures):
+            decimal = closure.resolve(
+                None, "lf_wasm_export_" + kind.lower() + "_decimal"
+            )
+            if decimal is None or decimal[0].path != tools_dir / "export.c":
+                raise BuildError(f"missing {kind} decimal converter")
+            roots.append(decimal)
     closure.collect(roots)
     support = [closure.resolve(None, name) for name in SUPPORT_ROOTS]
     if any(item is None for item in support):
@@ -214,16 +275,11 @@ def link(work, output, native_include, tools_dir):
     stage = work / "dist"
     stage.mkdir()
     exports = [
-        "_malloc",
-        "_free",
         "_lfw_new",
         "_lfw_delete",
         "_lfw_init",
         "_lfw_run",
-        "_lfw_out_ptr",
-        "_lfw_out_len",
         "_lfw_err_ptr",
-        "_lfw_err_len",
     ]
     run(
         "em++",
@@ -232,7 +288,7 @@ def link(work, output, native_include, tools_dir):
         "--no-entry",
         "-sMODULARIZE=1",
         "-sEXPORT_ES6=1",
-        "-sENVIRONMENT=worker,node",
+        "-sENVIRONMENT=web,worker,node",
         "-sFILESYSTEM=0",
         "-sALLOW_MEMORY_GROWTH=1",
         "-sABORTING_MALLOC=0",
@@ -246,12 +302,16 @@ def link(work, output, native_include, tools_dir):
         "-o",
         stage / "runtime.mjs",
     )
-    names = [name for name, _ in plan["exports"]]
+    header = "// " + plan["header"] + "\n"
+    (stage / "engine.d.mts").write_text(
+        header + declarations(signatures), encoding="utf-8"
+    )
     engine = (tools_dir / "engine.mjs").read_text(encoding="utf-8")
     (stage / "engine.mjs").write_text(
-        f"const names = {json.dumps(names)};\n{engine}", encoding="utf-8"
+        header + f"const signatures = {json.dumps(signatures)};\n{engine}",
+        encoding="utf-8",
     )
-    for name in ("runtime.wasm", "runtime.mjs", "engine.mjs"):
+    for name in ("runtime.wasm", "runtime.mjs", "engine.mjs", "engine.d.mts"):
         if not (stage / name).stat().st_size:
             raise BuildError(f"missing or empty linker output {name}")
     if os.path.lexists(output):

@@ -3,6 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Emscripten 6.0.9 targets the Binaryen 132 pass pipeline.
+    wasm-tools.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
     flake-parts.url = "github:hercules-ci/flake-parts";
     treefmt-nix.url = "github:numtide/treefmt-nix";
     aeneas.url = "github:AeneasVerif/aeneas/c5eb4a28cef65e0aa27743105308243e535a2a2b";
@@ -57,6 +59,7 @@
               exec ${nodejs}/bin/node "$vp_cli" "$@"
             '';
           };
+          wasmBinaryen = inputs.wasm-tools.legacyPackages.${system}.binaryen;
           wasmRuntime =
             pkgs.runCommand "leanfran-wasm-runtime"
               {
@@ -222,6 +225,7 @@
                 pkgs.git
               ];
               text = ''
+                export EM_BINARYEN_ROOT=${wasmBinaryen}
                 export LEANFRAN_WASM_RUNTIME=${wasmRuntime}
                 export UV_INCLUDE=${pkgs.libuv.dev}/include
                 exec leanfran --lang wasm "$@"
@@ -307,10 +311,12 @@
             wasm = pkgs.mkShell {
               packages = common ++ [
                 nodejs
+                pkgs.typescript
                 pkgs.emscripten
                 pkgs.python3
                 pkgs.gnumake
               ];
+              EM_BINARYEN_ROOT = wasmBinaryen;
               LEANFRAN_WASM_RUNTIME = wasmRuntime;
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
             };

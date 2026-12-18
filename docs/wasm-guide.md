@@ -1,11 +1,11 @@
-# Experimental WebAssembly target
+# WebAssembly target
 
 [leanfran](../README.md) | [C guide](c-guide.md)
 
-Build one or more pure Lean functions into a single WebAssembly module for
-Node or a browser Worker. Each function accepts a `String` and returns a
-`String`. The JavaScript interface preserves UTF-8 text, including embedded
-NULs, without converting decimal strings to JavaScript numbers.
+Compile one or more public Lean definitions into a WebAssembly module.
+Call the functions directly from JavaScript or TypeScript in Node, a
+browser, or a module Worker. The generated bindings validate the arguments
+and copy the results out of Wasm before returning.
 
 ## Build
 
@@ -24,6 +24,10 @@ def render (text : String) : String := "Lean: " ++ text
 
 def mirror (text : String) : String := String.ofList text.toList.reverse
 
+def add (a b : Nat) : Nat := a + b
+
+def append (data : ByteArray) (byte : UInt8) : ByteArray := data.push byte
+
 end Example
 ```
 
@@ -32,7 +36,7 @@ Run this from the project root. No `@[export]` annotation or separate
 
 ```sh
 nix run github:conao3/lean-leanfran#wasm -- build --module-name Foo.Bar \
-  --roots Example.render Example.mirror --output-dir dist
+  --roots Example.render Example.mirror Example.add Example.append --output-dir dist
 ```
 
 To use a local checkout, replace `github:conao3/lean-leanfran` with
@@ -41,14 +45,20 @@ already on PATH, the equivalent command is
 
 ```sh
 lake env leanfran --lang wasm build --module-name Foo.Bar \
-  --roots Example.render Example.mirror --output-dir dist
+  --roots Example.render Example.mirror Example.add Example.append --output-dir dist
 ```
 
 The parent of the output directory must exist. The output directory itself
 must be new. Pick a new directory for a rebuild. A failed build does not
-publish a partial directory or overwrite existing outputs. Serve or copy
-all three generated files together: `engine.mjs`, `runtime.mjs` and
-`runtime.wasm`. The latter two files are internal.
+publish a partial directory or overwrite existing outputs. Keep the runtime files
+`engine.mjs`, `runtime.mjs` and `runtime.wasm` together. TypeScript also
+uses the generated `engine.d.mts` alongside `engine.mjs`. Import only
+`engine.mjs`. The runtime files and the in-memory ABI are private.
+
+Use a matching compiler and Lean installation for each project. If you
+switch between Nix and an official Lean toolchain, rebuild Lake artifacts
+with the selected toolchain. They may use different `.olean` formats even
+at the same version.
 
 For development, run `nix develop .#wasm` in the leanfran checkout,
 run `lake build leanfran`, and add `$PWD/.lake/build/bin` to PATH
@@ -64,7 +74,7 @@ A build from an archive prepares the runtime in a temporary directory.
 An explicit `LEANFRAN_WASM_LEAN_TARBALL` takes precedence over the Nix
 runtime. Ordinary compiler and C builds need no Wasm tools.
 
-## Node and browser Worker
+## Using the bindings
 
 Run this as a Node 24+ ES module in the project root:
 
@@ -74,12 +84,33 @@ import createEngine from "./dist/engine.mjs";
 const engine = await createEngine();
 console.log(engine.run("青葉\u0000🦋"));
 console.log(engine.exports["Example.mirror"]("abc")); // cba
+console.log(engine.exports["Example.add"](9007199254740993n, 1n)); // 9007199254740994n
+console.log(engine.exports["Example.append"](Uint8Array.of(0, 42), 255));
 ```
 
 The first name in `--roots` selects `engine.run`. The read-only
 `engine.exports` object exposes every selected function by its full Lean
 name, including the first. Functions share their instance's runtime and
-initialized constants. With a single root, `engine.run(text)` works as usual.
+initialized constants. Use `engine.run(...args)` with the first definition's
+signature, or call `engine.run()` for a constant. Calls are synchronous.
+
+| Lean parameter or result | JavaScript / TypeScript | Contract |
+| --- | --- | --- |
+| `Bool` | `boolean` | Only `true` and `false` |
+| `String`, `Char` | `string` | Well-formed Unicode, exactly one scalar for `Char` |
+| `Nat`, `Int` | `bigint` | Arbitrary precision within available memory, nonnegative for `Nat` |
+| `UInt64`, `Int64` | `bigint` | Unsigned or signed 64-bit range |
+| `UInt8`, `UInt16`, `UInt32`, `USize`, `Int8`, `Int16`, `Int32` | `number` | Integer in range, `USize` is unsigned 32-bit |
+| `Float`, `Float32` | `number` | IEEE 754 double or single precision |
+| `ByteArray`, `FloatArray` | `Uint8Array`, `Float64Array` | Copied on input and output |
+
+Pass the exact argument count. Wrong types, unpaired UTF-16 surrogates,
+and wrong arity throw `TypeError`. Out-of-range integers throw `RangeError`.
+A rejected argument leaves the instance usable. Strings preserve embedded
+NULs and leading U+FEFF. The bindings never parse JSON or convert `bigint`
+through a JavaScript `number`.
+
+## Browser Worker
 
 For a modern browser that supports Wasm exceptions, use a module Worker.
 Register the handler before awaiting instantiation so the first message
@@ -110,18 +141,18 @@ worker.postMessage("青葉\u0000🦋");
 ```
 
 Serve the directory over HTTP, with `application/wasm` for the `.wasm` file.
-Each call to the async factory initializes a separate instance. Reuse the
-returned `run(text)` to make synchronous calls. The JS API accepts only
-well-formed strings and never parses, serializes, or coerces JSON or numbers.
-The bridge uses explicit byte lengths in both directions. Invalid input,
-including unpaired UTF-16 surrogates, raises a `TypeError` before the call.
-After a Wasm trap, discard the instance and create a new one.
+Each call to the async factory initializes a separate instance. The same
+module also runs on the browser main thread. Use a Worker for expensive
+computations to keep the page responsive. After a Wasm trap the instance
+rejects further calls. Create a new instance to continue.
 
-## Limitations
+## Supported builds
 
 - Pass unique, space-separated public names to `--roots`. Each must be a
-  safe definition of type `String → String`. An unsupported root fails
-  the whole build.
+  safe, pure definition with explicit parameters and a result from the
+  table above. A single unsupported root fails the entire build. For data
+  structures outside the table, expose a Lean function that accepts and
+  returns strings or byte arrays.
 - Wasm is a build target of LeanC. It has no `leanfran.toml`, `sync`,
   `check`, or `status` commands.
 - C's normal `sorry` and Lean compiler import checks still apply.
@@ -145,9 +176,9 @@ After a Wasm trap, discard the instance and create a new one.
 ## How it links
 
 Lake provides the C files for the requested module and its imports.
-LeanC validates the exports, checks dependencies and emits the scalar
-wrappers for the C string ABI. The Wasm linker starts at all selected
-exports and the runtime support functions. It resolves file-local names
+LeanC validates the exports, checks dependencies and emits wrappers for
+the same scalar and array ABI used by native C clients. The Wasm linker
+starts at all selected exports and the runtime support functions. It resolves file-local names
 within their own C files and uses the standard library index to load
 additional providers on demand. It follows calls to find the eager values
 needed by each initializer and sorts those values in dependency order.
@@ -165,9 +196,12 @@ make format BACKENDS=C
 nix fmt
 ```
 
-The Linux C integration job runs `test-wasm`. It checks the linker,
-compares Node and Node Worker output against Lean, and exercises multiple
-exports, memory growth and rejected builds.
+The Linux C integration and release jobs run `test-wasm-browser`. It checks
+the linker, type-checks a consumer with `tsc`, and compares Node, Node
+Worker and browser Worker output against Lean. It also exercises a browser
+main thread, multiple instances, memory growth and rejected builds.
+The Nix toolchain pairs Emscripten 6.0.9 with Binaryen 132. Verify the
+pair when updating nixpkgs.
 
 The browser target needs a Chromium binary on PATH or `CHROMIUM`. The
 sample target reads DemoBridge sources, manifests, and oracle harnesses

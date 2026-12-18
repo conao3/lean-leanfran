@@ -117,11 +117,15 @@ jobs:
           key: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-${{ hashFiles('flake.nix', 'flake.lock') }}
           restore-keys: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-
       - if: matrix.nix-shells
-        run: maint/ci-nix-cache.sh restore "$RUNNER_TEMP/nix-cache" $SHELLS
+        run: |
+          read -r -a shells <<< "$SHELLS"
+          maint/ci-nix-cache.sh restore "$RUNNER_TEMP/nix-cache" "${shells[@]}"
         env:
           SHELLS: ${{ matrix.nix-shells }}
       - if: matrix.nix-shells && steps.nix-cache.outputs.cache-hit != 'true'
-        run: maint/ci-nix-cache.sh save "$RUNNER_TEMP/nix-cache" $SHELLS
+        run: |
+          read -r -a shells <<< "$SHELLS"
+          maint/ci-nix-cache.sh save "$RUNNER_TEMP/nix-cache" "${shells[@]}"
         env:
           SHELLS: ${{ matrix.nix-shells }}
       - if: matrix.nix-shells && steps.nix-cache.outputs.cache-hit != 'true'
@@ -130,6 +134,9 @@ jobs:
           path: ${{ runner.temp }}/nix-cache
           key: ${{ steps.nix-cache.outputs.cache-primary-key }}
       - run: make check BACKENDS=${{ matrix.dir }}
+      - name: Check Wasm bindings in Node and Chrome
+        if: matrix.dir == 'C'
+        run: nix develop .#wasm -c make test-wasm-browser CHROMIUM=google-chrome
 
   publish:
     name: Start the publish
