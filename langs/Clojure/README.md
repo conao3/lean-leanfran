@@ -7,7 +7,7 @@
 Add the dependency to `deps.edn`:
 
 ```clojure
-{:deps {io.github.conao3/leanfran {:mvn/version "0.20.0"}}}
+{:deps {io.github.conao3/leanfran {:mvn/version "0.21.0"}}}
 ```
 
 Install the prebuilt `leanfran` compiler (Linux and macOS):
