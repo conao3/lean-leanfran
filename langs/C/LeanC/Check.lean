@@ -43,7 +43,8 @@ structure ForeignCalls where
   implementations : Array (Name × Name) := #[]
   deriving Inhabited
 
-def foreignCalls (env : Environment) (roots : Array Name) : Except String ForeignCalls := do
+def foreignCalls (env : Environment) (roots : Array Name) (allowExtern : Name → Bool := fun _ => true) :
+    Except String ForeignCalls := do
   let mut pending := roots
   let mut seen : Std.HashSet Name := {}
   let mut calls : ForeignCalls := {}
@@ -55,6 +56,9 @@ def foreignCalls (env : Environment) (roots : Array Name) : Except String Foreig
       calls := {calls with implementations := calls.implementations.push (name, impl)}
       pending := pending.push impl
       continue
+    unless allowExtern name do
+      if (getExternAttrData? env name).any (fun data => (getExternEntryFor data `c).isSome) then
+        throw s!"'{name}' uses a custom C extern, which Wasm does not support"
     if let some symbol := getExternNameFor env `c name then
       if ["rs:", "py:", "ts:", "clj:", "php:", "go:"].any (symbol.startsWith ·) then
         throw s!"'{name}' uses an extern for another backend: '{symbol}'"

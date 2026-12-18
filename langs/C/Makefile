@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := check
 .PHONY: build gen-externs test check check-cli check-models check-model check-translate check-fuzz check-verify check-integration check-random check-samples test-generate format format-check
 
-c_sources := $(wildcard support/*.c support/*.h tests/*.c tests/link/*.c tests/types/*.c \
+c_sources := $(wildcard support/*.c support/*.h support/wasm/*.c tests/*.c tests/link/*.c tests/types/*.c \
 	tests/embed/app/src/*.c tests/embed/app/src/*.h tests/embed/app/src/nested/*.h \
 	tests/verify/*.c tests/verify/translation/*.c tests/verify/translation/*.h \
 	tests/verify/states/src/*.c tests/verify/random/src/*.c tests/verify/trust/src/*.c \

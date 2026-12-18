@@ -1,6 +1,6 @@
 # C guide
 
-[leanfran](../README.md) | [C quick start](../langs/C/README.md)
+[leanfran](../README.md) | [C quick start](../langs/C/README.md) | [Experimental Wasm target](wasm-guide.md)
 
 `leanfran --lang c` builds Lean blocks in C sources and generates a C11 API for definitions in a Lean 4.35.0 Lake library. The generated header also works with C++.
 

@@ -20,3 +20,18 @@ build check format format-check:
 		done; \
 		if [ "$$status" -ne 0 ]; then exit "$$status"; fi; \
 	done
+
+.PHONY: build-wasm-compiler test-wasm test-wasm-browser test-wasm-sample
+SAMPLE ?= ../sample
+
+build-wasm-compiler:
+	lake build leanfran
+
+test-wasm: build-wasm-compiler
+	bash maint/C/test-wasm.sh
+
+test-wasm-browser: build-wasm-compiler
+	CHROMIUM="$(CHROMIUM)" bash maint/C/test-wasm.sh --browser
+
+test-wasm-sample: build-wasm-compiler
+	bash maint/C/test-wasm-sample.sh "$(SAMPLE)"

@@ -221,6 +221,11 @@ def moduleObjects (ws : Workspace) (mod : Lake.Module) (quiet : Bool := false) :
 def moduleSources (ws : Workspace) (mods : Array Lake.Module) : ExceptT String IO (Array FilePath) :=
   runLake ws (Lake.Job.collectArray <$> mods.mapM (·.c.fetch)) "module sources" (quiet := true)
 
+/-- Fresh Lake C facets for the module and its source dependencies, not a scan of the build tree. -/
+def moduleCInputs (ws : Workspace) (mod : Lake.Module) : ExceptT String IO (Array FilePath) := do
+  let imports ← runLake ws mod.transImports.fetch mod.name.toString (quiet := true)
+  moduleSources ws (imports.push mod)
+
 /-- The C file of Lean that the object of a module is compiled from. -/
 def moduleSource (ws : Workspace) (mod : Lake.Module) : ExceptT String IO FilePath :=
   runLake ws mod.c.fetch mod.name.toString (quiet := true)

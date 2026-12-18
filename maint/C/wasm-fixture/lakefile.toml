@@ -1,0 +1,4 @@
+name = "wasm_fixture"
+
+[[lean_lib]]
+name = "Fixture"

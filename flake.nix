@@ -269,6 +269,21 @@
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };
             go126 = pkgs.mkShell { packages = common ++ goTools pkgs.go_1_26; };
             c = pkgs.mkShell { packages = common ++ cTools; };
+            wasm = pkgs.mkShell {
+              packages = common ++ [
+                nodejs
+                pkgs.emscripten
+                pkgs.python3
+                pkgs.curl
+                pkgs.gnumake
+                pkgs.binutils
+              ];
+              UV_INCLUDE = "${pkgs.libuv.dev}/include";
+              LEANFRAN_WASM_LEAN_TARBALL = pkgs.fetchurl {
+                url = "https://codeload.github.com/leanprover/lean4/tar.gz/refs/tags/v4.35.0";
+                sha256 = "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b";
+              };
+            };
             java = pkgs.mkShell {
               packages =
                 common ++ javaTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
