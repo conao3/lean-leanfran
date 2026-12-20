@@ -2,11 +2,11 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 sample=$(cd -- "${1:-$root/../sample}" && pwd)
-revision=07bbaa6079cfdf640c5997a22e8248afd415908c
+revision=508b53fa6708603e7565424db19edcba9c267ee5
 mkdir -p -- "$root/.claude-dev/wasm"
 work=$(mktemp -d "$root/.claude-dev/wasm/sample.XXXXXXXX")
 paths=(wasm/Reference.lean wasm/check.mjs)
-for demo in leandantic schemafits; do
+for demo in leandantic leanpact; do
   for file in DemoBridge.lean lakefile.toml lake-manifest.json lean-toolchain; do
     paths+=("demos/$demo/$file")
   done
@@ -27,7 +27,7 @@ if source.count(old) != 1:
 path.write_text(source.replace(old, new))
 PY
 
-for demo in leandantic schemafits; do
+for demo in leandantic leanpact; do
   (
     cd "$work/demos/$demo"
     lake env "$root/.lake/build/bin/leanfran" --lang wasm build \

@@ -205,7 +205,7 @@ pair when updating nixpkgs.
 
 The browser target needs a Chromium binary on PATH or `CHROMIUM`. The
 sample target reads DemoBridge sources, manifests, and oracle harnesses
-from `sample` at `07bbaa6079cfdf640c5997a22e8248afd415908c` without
-using its prebuilt engines. It expects 72 leandantic and 169 schemafits
+from `sample` at `508b53fa6708603e7565424db19edcba9c267ee5` without
+using its prebuilt engines. It expects 72 leandantic and 169 leanpact
 cases. The test scripts leave working copies under `.claude-dev/wasm/`
 for inspection and never change the sample checkout.
