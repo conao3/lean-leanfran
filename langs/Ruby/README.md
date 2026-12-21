@@ -1,0 +1,65 @@
+# Ruby
+
+Compile a Lean block to Ruby and call it like a module. The generated code uses the leanfran gem at runtime. Lean and Lake are build tools.
+
+## Install
+
+Use Ruby 3.4 or later, Lean 4.35.0 and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Match the gem version to `leanfran --version`. For a published version, add this to your Gemfile and run `bundle install`.
+
+```ruby
+gem "leanfran", "0.22.0"
+```
+
+Run both the compiler and Ruby under `bundle exec` when using Bundler. For a direct install, use the gem command.
+
+```sh
+gem install leanfran -v 0.22.0
+```
+
+For development or an unpublished version, run these commands from the leanfran checkout before entering your project.
+
+```sh
+lake build leanfran
+export PATH="$PWD/.lake/build/bin:$PATH"
+export LEANFRAN_RUBY_LIB="$PWD/langs/Ruby/lib"
+export RUBYLIB="$LEANFRAN_RUBY_LIB${RUBYLIB:+:$RUBYLIB}"
+```
+
+## First Lean block
+
+In an empty directory, create the project file `leanfran.toml`.
+
+```toml
+[embed.ruby]
+```
+
+Save this as `main.rb`.
+
+```ruby
+require 'leanfran'
+
+RangeCheck = Leanfran.lean('range_check', <<~'LEAN')
+  def inside (x lo hi : Int) : Bool := lo ≤ x && x ≤ hi
+  theorem lower (lo hi : Int) (h : lo ≤ hi) : inside lo lo hi = true := by
+    simp [inside, h]
+LEAN
+
+raise unless RangeCheck.inside(2, 2, 5)
+raise if RangeCheck.inside(6, 2, 5)
+```
+
+Run the compiler before loading the file.
+
+```sh
+leanfran --lang ruby sync
+ruby main.rb
+leanfran --lang ruby check --require proved
+```
+
+Ruby exits silently when both checks pass. The compiler builds a Lake workspace in `.leanfran/ruby/workspace` and writes `_lean/range_check.rb` beside `main.rb`.
+
+## Next steps
+
+- Follow the [Ruby guide](https://github.com/conao3/lean-leanfran/blob/master/docs/ruby-guide.md) to validate JSON and generate Ruby from a Lake package.
+- In [verified-clamp](https://github.com/conao3/lean-leanfran/tree/master/langs/Ruby/samples/verified-clamp), the compiler translates a Ruby method into a Lean model. Prove its refinement obligation to let generated code call the Ruby method.
+- See [Ruby development](https://github.com/conao3/lean-leanfran/blob/master/docs/ruby-development.md) to test the backend.

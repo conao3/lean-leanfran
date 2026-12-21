@@ -19,6 +19,7 @@
   <a href="https://clojars.org/io.github.conao3/leanfran"><img src="https://img.shields.io/clojars/v/io.github.conao3/leanfran.svg?label=Clojure" alt="Clojure on Clojars"></a>
   <a href="https://packagist.org/packages/conao3/leanfran"><img src="https://img.shields.io/packagist/v/conao3/leanfran?label=PHP" alt="PHP on Packagist"></a>
   <a href="https://pkg.go.dev/github.com/conao3/leanfran-go"><img src="https://pkg.go.dev/badge/github.com/conao3/leanfran-go.svg" alt="Go on pkg.go.dev"></a>
+  <a href="https://rubygems.org/gems/leanfran"><img src="https://img.shields.io/gem/v/leanfran?label=Ruby" alt="Ruby on RubyGems"></a>
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-java"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-java?label=Java" alt="Java on Maven Central"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
 </p>
@@ -35,7 +36,7 @@
 
 # leanfran
 
-leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All eight backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
+leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, and Ruby. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All nine backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
 The [WebAssembly target](docs/wasm-guide.md) builds pure Lean functions for Node, browsers, and module Workers. It generates an ES module and TypeScript declarations with exact integers, Unicode strings, and typed arrays. Run `nix run github:conao3/lean-leanfran#wasm -- build --help` for the options.
 
@@ -56,7 +57,7 @@ $ npx skills add conao3/lean-leanfran
 
 ### 1. Embed a Lean specification and bind a host implementation
 
-In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, and C), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
+In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, Java, and Ruby), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
 
 ```ts
 // src/pricing.ts
@@ -153,13 +154,22 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | C | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/C/README.md) | `/* leanfran:lean */`, `LF_MODEL` | Lean C emitter, pkg-config, Make, CMake | [Guide](docs/c-guide.md) \| [Samples](langs/C/samples/) |
 | Clojure | [Clojars](https://clojars.org/io.github.conao3/leanfran) \| [Quick start](langs/Clojure/README.md) | `deflean`, `leanfran.typed/verify` | JVM namespaces, Malli, REPL `check!` | [Guide](docs/clojure-guide.md) \| [Samples](langs/Clojure/samples/README.md) |
 | Java | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, validated JSON, immutable bytes, IO, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
+| Ruby | [RubyGems](https://rubygems.org/gems/leanfran) \| [Quick start](langs/Ruby/README.md) | `Leanfran.lean`, `model` | Ruby 3.4+, immutable values, JSON Schema, IO, Prism models | [Guide](docs/ruby-guide.md) \| [Samples](langs/Ruby/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
+
+## Documentation
+
+| Task | Guide |
+| --- | --- |
+| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md) |
+| Share Lake modules across languages | [Generate from the project file](docs/generate-guide.md) |
+| Develop a backend | [Backend development guides](CONTRIBUTING.md#backend-development), [Adding a language](docs/add-language.md) |
 
 ## What you can build
 
 - **Proved Lean modules in your application.** Write pure core logic and correctness theorems once in Lean 4, compile them to native source files, and call them with zero Lean dependency at runtime.
 - **Validated data at the boundary.** Lean structures, inductive types, and proof fields compile into runtime validators so invariants assumed by proofs are enforced on untrusted inputs.
-- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, or C functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
+- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, or Ruby functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
 
 ## Use with AI coding agents
 
@@ -198,6 +208,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **Nix:** `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'` (`#rust` bundles `cargo-leanfran` and Aeneas).
 - **From source:** check out a release tag and run `lake build leanfran` (Rust crates require Rust 1.88; `cargo-leanfran` requires Rust 1.89).
 - **Java 21:** Use [Maven or Gradle](docs/java-guide.md#install) with `io.github.conao3:leanfran-java` from Maven Central at the compiler release version. To build from source, run `make build BACKENDS=Java` and set `LEANFRAN_JAVA_CLASSPATH` to the absolute path of `langs/Java/test-out/leanfran-java.jar`.
+- **Ruby 3.4+:** Install the matching runtime with `gem install leanfran -v <version>`. See [Ruby installation](docs/ruby-guide.md#install) for Bundler and local builds.
 
 Match the compiler release and the host package release.
 

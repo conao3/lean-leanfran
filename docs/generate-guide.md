@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, or `java` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, or `ruby` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, and Java | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, or Java package prefix |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, and Ruby | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, or Ruby module prefix |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -61,6 +61,7 @@ An entry of `modules` is one of:
 | Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` | None: values are maps |
 | C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<output-dir>/<name>/` | None: each module defines its own types |
 | Java | The last component in lower case, `Shop.Cart` → `cart` | Java sources in `<output-dir>/<full package as directories>/`, with a facade and one file per public type | `<path>.<name>` |
+| Ruby | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.rb` | `<path>::LineItem` |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -73,6 +74,19 @@ A C module does not share types with the other modules of its table. Its header 
 For Java, with `path = "org.example"` and `output-dir = "gen"`, `Shop.Cart` generates package `org.example.cart` under `gen/org/example/cart/`. The facade defaults to `Cart`. An `as` value overrides the last package segment, and must be a single valid non-reserved Java package identifier. `tag-key` is not supported. Use the full Java package as the value of a `bind` entry. See the [Java guide](java-guide.md#configuration).
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
+
+For Ruby, use ASCII constant paths separated by `::` for `path` and `bind` values. A single snake_case `as` changes both the filename and the final constant. This example writes `lib/generated/cart_item.rb` and defines `Shop::Generated::CartItem`.
+
+```toml
+[[generate]]
+lang = "ruby"
+lake-dir = "lean"
+output-dir = "lib/generated"
+path = "Shop::Generated"
+modules = [{ name = "Shop.LineItem", as = "cart_item" }]
+```
+
+Generated files use `require_relative` for dependencies in the same table. Load external bindings before using the module. See [Ruby configuration](ruby-guide.md#configuration).
 
 ## Validate the project file
 
@@ -113,6 +127,9 @@ paths = ["."]
 paths = ["src/main/java"]
 classpath = "lib/leanfran-java.jar"
 
+[embed.ruby]
+paths = ["lib"]
+
 [embed.c]
 sources = ["src/*.c"]
 lean-files = []
@@ -131,6 +148,7 @@ output-dir = "leanfran"
 | `paths` of [`[embed.typescript]`](typescript-guide.md#configuration) | `["src"]` | The directories to scan |
 | `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
+| `paths` of [`[embed.ruby]`](ruby-guide.md#configuration) | `["."]` | Project directories to scan recursively for Ruby Lean blocks and models |
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |

@@ -10,6 +10,7 @@ Quick reference for all 8 languages supported by `leanfran`.
 | Clojure | `(deflean name ...)` | `(leanfran.typed/verify fn ...)` + inline postconditions | Malli schemas | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 clojure -X leanfran.tools/check` |
 | PHP | `#[Lean(<<<'LEAN' ... LEAN)]` | `#[Model(refines: ..., requires: ..., ensures: [...])]` | Generated PHP classes + Valinor + JSON Schema | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 vendor/bin/phpunit` |
 | Go | `var _ = leanfran.Lean(\`...\`)` | `//leanfran:model refines=...` | Generated Go structs / sealed interfaces | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 go test ./...` |
+| Ruby | `Leanfran.lean('rules', <<~'LEAN')` | `extend ::Leanfran::Verify`, `model :step, refines: 'rules.step', params: { x: :int }, returns: :int` | Immutable values, JSON Schema, `Leanfran::ValidationError#path` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 ruby -r ./main.rb -e 'abort unless Counter.check_model(:step)'` |
 | Java | `@LeanBlock("""…""")` | `@Model(refines = ..., requires = ..., ensures = {@Ensure(...)})` | Records / enums / sealed interfaces with JSON Schema (`jsonSchema`), `toJson`, `fromJson` and `ValidationException.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester` |
 | C | `/* leanfran:lean name ... */` | `LF_MODEL(...)` | C11 structs + generated headers + ASan model test | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 make test` |
 
@@ -29,6 +30,9 @@ rev = "da091b2d76c449ecb2894de1e7f9650c5a2edb0f"
 
 [embed.typescript]
 tag-key = "ctor"
+
+[embed.ruby]
+paths = ["lib"]
 
 [embed.python]
 paths = ["src/myapp"]

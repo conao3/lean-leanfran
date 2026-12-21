@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, or Java code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, or Ruby code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -46,6 +46,13 @@ lake-dir = "lean"
 output-dir = "worker/generated"
 path = "worker.generated"
 modules = ["MyCore"]
+
+[[generate]]
+lang = "ruby"
+lake-dir = "lean"
+output-dir = "lib/generated"
+path = "App::Generated"
+modules = ["MyCore"]
 ```
 
 Run `leanfran generate` from the project root to build once and emit native modules for every target language.
@@ -65,3 +72,26 @@ Apply `@Model(refines = "rules.next", requires = "rules.positive", ensures = {@E
 ```sh
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester
 ```
+
+## Ruby 3.4+
+
+Install the matching `leanfran` gem. For a local checkout set `LEANFRAN_RUBY_LIB` and `RUBYLIB` to its absolute `langs/Ruby/lib` directory. Scan the project root with this project file:
+
+```toml
+[embed.ruby]
+paths = ["."]
+```
+
+Save as `main.rb`. Keep the block name literal and the heredoc single-quoted.
+
+```ruby
+require 'leanfran'
+
+Rules = Leanfran.lean('rules', <<~'LEAN')
+  def nextValue (x : Int) : Int := x + 1
+LEAN
+
+raise unless Rules.next_value(2) == 3
+```
+
+Run `leanfran --lang ruby sync` before `ruby main.rb`. Keep `_lean/` out of Zeitwerk autoloading. Use `.from_json` and `#to_json` on generated records and inspect `Leanfran::ValidationError#path` on failure.
