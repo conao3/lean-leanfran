@@ -1,9 +1,9 @@
 // Keep the low word inline. A nonempty limb array is canonical and includes
 // the low word, so truncating machine conversions never need a division.
-struct LeanNat: Comparable, Sendable, CustomStringConvertible {
+public struct LeanNat: Hashable, Comparable, Sendable, CustomStringConvertible {
   let low: UInt64
   private let limbs: [UInt32]
-  init(_ n: UInt64) {
+  public init(_ n: UInt64) {
     low = n
     limbs = []
   }
@@ -17,7 +17,7 @@ struct LeanNat: Comparable, Sendable, CustomStringConvertible {
     if !limbs.isEmpty { return limbs }
     return [UInt32(truncatingIfNeeded: low), UInt32(low >> 32)]
   }
-  static func < (x: Self, y: Self) -> Bool {
+  public static func < (x: Self, y: Self) -> Bool {
     if x.limbs.count != y.limbs.count { return x.limbs.count < y.limbs.count }
     if x.limbs.isEmpty { return x.low < y.low }
     return x.limbs.reversed().lexicographicallyPrecedes(y.limbs.reversed())
@@ -84,23 +84,37 @@ struct LeanNat: Comparable, Sendable, CustomStringConvertible {
     }
     return (Self(words: q), r)
   }
-  var description: String {
+  public var description: String {
     if limbs.isEmpty { return String(low) }
-    let (q, r) = divMod(Self(10))
-    return q.description + String(r.low)
+    // Divide limbs by 10^9 per pass, avoiding a recursive call per digit.
+    var words = limbs
+    var chunks = [String]()
+    while !words.isEmpty {
+      var remainder: UInt64 = 0
+      for i in words.indices.reversed() {
+        let n = remainder << 32 | UInt64(words[i])
+        words[i] = UInt32(n / 1_000_000_000)
+        remainder = n % 1_000_000_000
+      }
+      while words.last == 0 { words.removeLast() }
+      let digits = String(remainder)
+      chunks.append(
+        words.isEmpty ? digits : String(repeating: "0", count: 9 - digits.count) + digits)
+    }
+    return chunks.reversed().joined()
   }
   var value: LeanVal { limbs.isEmpty ? LeanVal(low) : LeanInt(self).boxed }
 }
 
-struct LeanInt: Comparable, Sendable, CustomStringConvertible {
+public struct LeanInt: Hashable, Comparable, Sendable, CustomStringConvertible {
   let magnitude: LeanNat
   let negative: Bool
-  init(_ n: LeanNat, _ sign: Bool = false) {
+  public init(_ n: LeanNat, _ sign: Bool = false) {
     magnitude = n
     negative = sign && n != LeanNat(0)
   }
   static prefix func - (x: Self) -> Self { Self(x.magnitude, !x.negative) }
-  static func < (x: Self, y: Self) -> Bool {
+  public static func < (x: Self, y: Self) -> Bool {
     if x.negative != y.negative { return x.negative }
     return x.negative ? x.magnitude > y.magnitude : x.magnitude < y.magnitude
   }
@@ -120,7 +134,7 @@ struct LeanInt: Comparable, Sendable, CustomStringConvertible {
     }
     return (Self(q, negative != y.negative), Self(r, negative))
   }
-  var description: String { (negative ? "-" : "") + magnitude.description }
+  public var description: String { (negative ? "-" : "") + magnitude.description }
   var boxed: LeanVal {
     let o = LeanObj()
     o.integer = self

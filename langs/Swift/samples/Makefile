@@ -1,2 +1,17 @@
+LEANFRAN_CLI ?= $(abspath ../../../.lake/build/bin/leanfran)
+OUT := $(abspath ../test-out/samples)
+
 .PHONY: test verify
-test verify: ;
+test:
+	mkdir -p "$(OUT)"
+	swiftc -swift-version 6 -warnings-as-errors -emit-module -emit-library -static \
+		-module-name Leanfran -emit-module-path "$(OUT)/Leanfran.swiftmodule" \
+		../Sources/Leanfran/*.swift ../Sources/Leanfran/RT/*.swift -o "$(OUT)/libLeanfran.a"
+	set -e; for sample in pricing sum-to; do \
+		cp -R "$$sample" "$(OUT)/"; \
+		(cd "$(OUT)/$$sample" && "$(LEANFRAN_CLI)" generate && \
+			swiftc -swift-version 6 -warnings-as-errors -module-name Example -I .. -L .. -lLeanfran \
+			generated/*.swift main.swift -o sample && ./sample); \
+	done
+
+verify: ;

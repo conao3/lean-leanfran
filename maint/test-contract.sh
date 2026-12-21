@@ -9,11 +9,12 @@ case $lang in
     go) path=go/contract; args=(--go-package contract) ;;
     clojure) path=clojure/src/compare/contract ;;
     c) path=c/contract; args=(--prefix contract) ;;
+    swift) path=swift/contract ;;
     ruby) path=ruby/contract ;;
     java) path=java/contract; args=(--java-package contract --facade Api) ;;
 esac
 
-if [[ $lang == python || $lang == java || $lang == ruby ]]; then roots+=(aliasResult patchValue optionalUnit); fi
+if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift ]]; then roots+=(aliasResult patchValue optionalUnit); fi
 if [[ $lang == c ]]; then
     for name in higher undecidable; do
         status=0
@@ -34,7 +35,7 @@ elif [[ $lang == clojure ]]; then
         [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
         grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
-elif [[ $lang == java || $lang == ruby ]]; then
+elif [[ $lang == java || $lang == ruby || $lang == swift ]]; then
     roots+=(higher undecidable envelope evidence unbounded binary basic)
 else
     roots+=(higher undecidable)
@@ -49,7 +50,7 @@ for name in "${roots[@]}"; do
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
-        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded) reason=Decidable ;;
+        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded) reason=Decidable ;;
         *) reason='' ;;
     esac
     if [[ -n $reason ]]; then
@@ -76,6 +77,11 @@ case $lang in
     go)
         expect_contract "$path/leanfran_funcs_gen.go" 'Containers(a0 [][]*uint8)' 'Nested(a0 ***big.Int)'
         expect_contract "$path/leanfran_types_gen.go" '"exclusiveMinimum": "0"' '"maximum": "7"' '"maxLength": "3"'
+        ;;
+    swift)
+        swiftc "${swift_flags[@]}" "$path.swift" swift/Check.swift -lLeanfran -o swift/check
+        swift/check | tee swift/contract.out
+        expect_contract swift/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
         ;;
     ruby)
         ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/check.rb | tee ruby/contract.out
