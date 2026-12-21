@@ -1,0 +1,19 @@
+AllCops:
+  TargetRubyVersion: 3.4
+  NewCops: enable
+  Include:
+    - 'lib/**/*.rb'
+    - 'test/**/*.rb'
+    - '../../maint/Ruby/gen-externs'
+  Exclude:
+    - 'test-out/**/*'
+    - '.lake/**/*'
+Metrics:
+  Enabled: false
+Style/Documentation:
+  Enabled: false
+Naming/MethodParameterName:
+  MinNameLength: 1
+# Kernel#loop catches StopIteration raised by a Lean callback.
+Style/InfiniteLoop:
+  Enabled: false

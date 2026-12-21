@@ -92,6 +92,13 @@ jobs:
             suffix: ' 25'
             target: check-secondary
             nix-shell: java25
+          - dir: Ruby
+            target: check
+            nix-shell: ruby
+          - dir: Ruby
+            suffix: ' 4.0'
+            target: check-secondary
+            nix-shell: ruby40
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'
