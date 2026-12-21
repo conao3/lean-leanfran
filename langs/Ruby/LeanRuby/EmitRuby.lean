@@ -270,9 +270,10 @@ structure Output where
   externs : Array String
   method : Name → String
   original : Name → String
+  names : Array Name
 
 /-- Substitution is opt-in. Save unmodified copies of every caller for model tests. -/
-def generate (env : Environment) (mod : Name) (version : String) (roots : Array Name)
+def generate (env : Environment) (roots : Array Name)
     (runtimeExterns : Array String) (subst : Std.HashMap Name Name := {}) : Except String Output := do
   let exports := exportedFns env
   let base ← collect env exports roots
@@ -298,15 +299,14 @@ def generate (env : Environment) (mod : Name) (version : String) (roots : Array 
       unless ps.isEmpty || t.isVoid || t.isErased do edges := edges.insert n calls
   let (targets, cores) := tailPlan edges false
   let plan : Plan := { index, decls := declMap, targets, cores, closures }
-  let mut source := generatedLine version mod ++ "\nrequire 'leanfran/rt'\n\nmodule " ++
-    "M_" ++ mod.mangle ++ "\n  RT = ::Leanfran::RT\n"
+  let mut source := "module Internal\n  RT = ::Leanfran::RT\n"
   let mut st : Init := {}
   for d in decls do
     source := source ++ (← emitDecl env exports plan d)
     if let .fdecl n ps .. := d then
       if ps.isEmpty then st := schedule env exports plan n st
   source := source ++ String.join st.lines.toList ++ "end\n"
-  return {source, externs
+  return {source, externs, names := decls.map (·.name)
           method := fun n => plan.method (subst.getD n n)
           original := fun n => plan.method (if reached.contains n then Leanfran.Csimp.specName n else n)}
 

@@ -1,0 +1,6 @@
+[[generate]]
+lang = "ruby"
+lake-dir = "."
+output-dir = "generated"
+path = "Example"
+modules = ["SumTo"]

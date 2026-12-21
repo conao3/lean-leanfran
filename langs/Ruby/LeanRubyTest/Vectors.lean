@@ -62,4 +62,15 @@ def reverse (xs acc : List Nat) : List Nat :=
   | [] => acc
   | x :: rest => reverse rest (x :: acc)
 
+def fileRoundTrip (path text : String) : IO String := do
+  IO.FS.writeFile path text
+  IO.FS.readFile path
+
+def refRoundTrip (n : Nat) : IO Nat := do
+  let ref ← IO.mkRef n
+  ref.modify (· + 1)
+  ref.get
+
+def hello (text : String) : IO Unit := IO.println text
+
 end Vectors

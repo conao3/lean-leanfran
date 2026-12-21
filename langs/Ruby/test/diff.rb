@@ -53,3 +53,5 @@ while list.is_a?(RT::Ctor)
   list = list.fields.last
 end
 p items
+Vectors.hello(Vectors.file_round_trip('test-out/ruby.txt', 'hello 🌱'))
+puts Vectors.ref_round_trip(41)

@@ -6,3 +6,6 @@ leanfran	--generator-version	stdout	0	{int}
 leanfran	module generate --help	stdout	0	usage: leanfran --lang ruby module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang ruby module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo	stderr	252	leanfran: --ruby-module is required
+leanfran	module generate --module-name Demo --ruby-module bad	stderr	252	leanfran: invalid Ruby module: bad
+leanfran	module generate --module-name Demo --ruby-module MyApp::Demo --as Bad	stderr	252	leanfran: invalid Ruby output name: Bad
