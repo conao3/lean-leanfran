@@ -1,0 +1,18 @@
+[[generate]]
+lang = "ruby"
+lake-dir = "."
+output-dir = "ruby/external"
+path = "Example::External"
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
+
+[[generate]]
+lang = "ruby"
+lake-dir = "."
+output-dir = "ruby/generated"
+path = "Example::Generated"
+modules = [{ name = "Report", bind = { "Choice" = "Example::External::Choice", "Shapes.Area" = "Example::Generated::Area" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
+
+[generate.bind]
+"Settings" = "Example::External::Settings"
+"Deep" = "Example::External::Deep"
+"Deep.Inner" = "Example::External::Inner"

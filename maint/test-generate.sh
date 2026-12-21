@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -51,8 +51,8 @@ table='[[generate]]\nlang = "rust"\nlake-dir = "."\noutput-dir = "out"\n'
 expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: expected a nonempty module name"
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
-expect_error "${table/rust/ruby}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, got 'ruby'"
+expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -84,6 +84,19 @@ fi
 
 cp "$lang/leanfran.toml" leanfran.toml
 LAKE="$work/no-lake" expect_status 255 "$leanfran" generate
+if [[ $lang == ruby ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/Example::External/bad/' 's/Example::Generated::Area/X::/' 's/"Report", bind/"Report", as = "Bad", bind/'; do
+        sed "$invalid" ruby/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    ruby_table=${table/rust/ruby}
+    first="$ruby_table"'path = "Fixtures"\nmodules = ["Choice"]\n'
+    second="${ruby_table/\"out\"/\"OUT\"}"'path = "Other"\nmodules = ["Choice"]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/choice.rb' is already used by [[generate]] table 1"
+    expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate Ruby module: Fixtures::Choice"
+fi
 if [[ $lang == python ]]; then
     python_table=${table/rust/python}
     first="$python_table"'path = "p"\nmodules = ["Choice"]\n'
@@ -139,6 +152,7 @@ module_generate() {
         typescript) output=(--output-file "$path.ts") ;;
         clojure) output=(--output-file "$path.clj" --clojure-namespace "compare.$(basename "$path")") ;;
         php) output=(--output-dir "$path" --php-namespace "Compare") ;;
+        ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
         java)
             output=(--output-dir "$path")
             if [[ " $* " != *' --java-package '* ]]; then output+=(--java-package compare); fi
@@ -150,6 +164,16 @@ module_generate() {
 }
 
 source "$root/maint/test-contract.sh"
+
+if [[ $lang == ruby ]]; then
+    "$leanfran" --lang ruby module generate --module-name Same --search-path "${search_path[@]}" \
+        --ruby-module Example::Same --as renamed_api --output-dir compare > renamed.json
+    ruby --disable-gems -I"$root/langs/Ruby/lib" -r./compare/renamed_api -e 'raise unless Example::RenamedApi.twice(0) == 2'
+    grep -Fq 'require_relative "area"' ruby/generated/report.rb
+    if grep -Eq 'require_relative "(choice|settings)"' ruby/generated/report.rb; then
+        fail 'external bindings must not introduce relative requires'
+    fi
+fi
 
 mkdir old
 cp .lake/build/lib/lean/Same.olean old/
@@ -170,7 +194,7 @@ done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure|java) names='"name":"same" "name":"twice"' ;;
+    typescript|clojure|java|ruby) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
     c) names='"name":"same_same" "name":"same_twice"' ;;
@@ -180,8 +204,10 @@ for name in $names; do
 done
 
 if [[ $lang != clojure && $lang != c ]]; then
-    module_generate Nested compare/outer/nested --type-module Deep=outer Deep.Inner=inner
-    module_generate Nested compare/inner/nested --type-module Deep.Inner=inner Deep=outer
+    outer=outer inner=inner
+    if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
+    module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
+    module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
     diff -r compare/outer compare/inner || fail 'the order of nested --type-module entries changes the output'
 fi
@@ -199,6 +225,7 @@ if [[ $lang != typescript && $lang != c ]]; then
 fi
 
 case "$lang" in
+    ruby) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
     java) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
@@ -241,6 +268,9 @@ MANIFEST
         ;;
     python)
         uv run --project "$root/langs/Python" python python/check.py
+        ;;
+    ruby)
+        ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/shared.rb
         ;;
     java)
         java_sources=()

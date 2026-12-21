@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../langs/Ruby"
 mkdir -p test-out
 lake env ../../.lake/build/bin/leanfran --lang ruby module generate \
-    --module-name LeanRubyTest.Vectors --output-file test-out/vectors.rb > test-out/summary.json
+    --ruby-module Vectors --namespace Vectors --hidden-roots Vectors.effect --module-name LeanRubyTest.Vectors --output-file test-out/vectors.rb > test-out/summary.json
 python3 - <<'PY' > test-out/methods.rb
 import json
 from pathlib import Path
@@ -15,6 +15,8 @@ assert source.splitlines()[:2] == [
 ]
 print("METHODS = {")
 for fn in json.loads(Path("test-out/summary.json").read_text())[0]["functions"]:
+    if not fn["lean"].startswith("Vectors.") or fn["lean"].count(".") != 1:
+        continue
     print(f'  :{fn["lean"].split(".")[-1]} => :{fn["name"]},')
 print("}.freeze")
 PY

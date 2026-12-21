@@ -19,8 +19,16 @@ test: build oracle
 	$(MAINT)/test-depth.sh
 	$(MAINT)/test-complexity.sh
 	$(MAINT)/test-determinism.sh
+	$(MAINT)/test-boundaries.sh
+	$(MAINT)/test-limits.sh
 
-test-generate check-samples check-verify:
+test-generate: build
+	../../maint/test-generate.sh $(CLI) ruby
+
+check-samples: build
+	$(MAKE) -C samples test
+
+check-verify:
 
 check-cli: build
 	$(CLI) --lang ruby module generate --help
@@ -28,7 +36,7 @@ check-cli: build
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 
-check-secondary: externs-check test check-cli
+check-secondary: externs-check test test-generate check-samples check-cli
 
 format:
 	rubocop -a $(HANDWRITTEN)

@@ -12,6 +12,55 @@ module Leanfran
     end
 
     class << self
+      def lean_system_platform_nbits(_unit) = 64
+      def lean_uint64_to_usize(value) = value
+      def lean_string_of_usize(value) = string(value.to_s)
+
+      def lean_array_mk(list)
+        items = []
+        node = list
+        until tag(node).zero?
+          items << inc(node.fields.first)
+          node = node.fields.last
+        end
+        dec(list)
+        Ref.new(items)
+      end
+
+      def lean_string_mk(list)
+        chars = lean_array_mk(list)
+        string(chars.fields.pack('U*'))
+      ensure
+        dec(chars)
+      end
+
+      def lean_string_utf8_set(text, index, char)
+        return text if index >= text.data.bytesize || lean_string_is_valid_pos(text, index).zero?
+
+        result = writable(text)
+        result.data.bytesplice(index...lean_string_utf8_next(result, index), char.chr(Encoding::UTF_8))
+        result
+      end
+
+      def lean_string_validate_utf8(bytes)
+        bytes.data.dup.force_encoding(Encoding::UTF_8).valid_encoding? ? 1 : 0
+      end
+
+      def lean_string_from_utf8_unchecked(bytes)
+        result = writable(bytes)
+        result.data.force_encoding(Encoding::UTF_8)
+        result
+      end
+
+      def lean_byte_array_copy_slice(src, offset, dst, start, length, _exact)
+        return dst if offset >= src.data.bytesize || length.zero?
+
+        slice = src.data.byteslice(offset, [length, src.data.bytesize].min)
+        result = writable(dst)
+        result.data[[start, result.data.bytesize].min, slice.bytesize] = slice
+        result
+      end
+
       def writable(x)
         return x if x.rc == 1
 

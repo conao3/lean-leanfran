@@ -46,7 +46,10 @@ module Leanfran
           n = 1
           raise 'reference count underflow' if obj.rc.negative?
 
-          pending.concat(obj.fields) if obj.rc.zero?
+          next unless obj.rc.zero?
+
+          obj.release if obj.is_a?(Handle)
+          pending.concat(obj.fields)
         end
       end
 

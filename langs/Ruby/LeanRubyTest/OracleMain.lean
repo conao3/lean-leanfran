@@ -21,3 +21,5 @@ def main : IO Unit := do
   IO.println (joined 0)
   IO.println (joined 10)
   IO.println (reverse (buildList 5 []) [])
+  hello (← fileRoundTrip "test-out/native.txt" "hello 🌱")
+  IO.println (← refRoundTrip 41)
