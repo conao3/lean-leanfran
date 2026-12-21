@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, or Ruby code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, or Swift code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -53,6 +53,13 @@ lake-dir = "lean"
 output-dir = "lib/generated"
 path = "App::Generated"
 modules = ["MyCore"]
+
+[[generate]]
+lang = "swift"
+lake-dir = "lean"
+output-dir = "Sources/App/Generated"
+path = "App"
+modules = ["MyCore"]
 ```
 
 Run `leanfran generate` from the project root to build once and emit native modules for every target language.
@@ -95,3 +102,36 @@ raise unless Rules.next_value(2) == 3
 ```
 
 Run `leanfran --lang ruby sync` before `ruby main.rb`. Keep `_lean/` out of Zeitwerk autoloading. Use `.from_json` and `#to_json` on generated records and inspect `Leanfran::ValidationError#path` on failure.
+
+## Swift 6.0+
+
+Use the [SwiftPM setup](https://github.com/conao3/lean-leanfran/blob/master/docs/swift-guide.md#install) with the matching compiler version. Use only trusted projects.
+
+Save the project file `leanfran.toml` next to `Package.swift`.
+
+```toml
+[embed.swift]
+paths = ["Sources"]
+```
+
+Create `Sources/Example/main.swift`.
+
+```swift
+import Leanfran
+
+Leanfran.lean("range_check", #"""
+  def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+  theorem includesLower : inRange 10 = true := by decide
+  """#)
+
+let inside = try RangeCheck.inRange(10)
+print(inside)
+```
+
+Run these commands from the package root. The program prints `true`.
+
+```sh
+leanfran --lang swift sync
+swift run Example
+leanfran --lang swift check --require proved
+```

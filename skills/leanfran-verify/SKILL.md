@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, or Ruby) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, or Swift) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,7 +19,7 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 9 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 10 languages.
 
 ### 2. Bind the host function and run `sync`
 
@@ -160,3 +160,52 @@ theorem LeanRubyModel.Counter.step.proof.refines :
 ```
 
 Run `leanfran --lang ruby check --require proved`. Only unconditional refinements with compatible pure signatures qualify for replacement. Load the owner before calling generated code.
+
+## Swift 6.0+
+
+Use the [SwiftPM setup](https://github.com/conao3/lean-leanfran/blob/master/docs/swift-guide.md#install) with the matching compiler version. Use only trusted projects.
+
+Use `[embed.swift]` with `paths = ["Sources"]` and link both `Leanfran` and `LeanfranTesting` in the `Example` executable target. Save this as `Sources/Example/main.swift`.
+
+```swift
+import Leanfran
+
+Leanfran.lean("facts", #"""
+  @[noinline] def clamp (x lo hi : Int) : Int :=
+    if x < lo then lo else if x > hi then hi else x
+  def twice (x : Int) := 2 * clamp x 0 100
+  """#)
+
+public enum Pricing {
+  // leanfran:model refines=facts.clamp
+  public static func clamp(_ x: Int, _ lo: Int, _ hi: Int) -> Int {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+  }
+}
+
+let value = try Facts.twice(5)
+precondition(value == 10)
+precondition(LeanfranModelTests.run())
+print("verified clamp passed")
+```
+
+Run `leanfran --lang swift sync`, then `swift run Example` to test against the original Lean body. Run `leanfran --lang swift check` to inspect the obligation. Save `lean/Proofs/Pricing.lean`.
+
+```lean
+import LeanSwiftModels
+
+namespace LeanSwiftModel.Pricing
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp [clamp, _root_.clamp]
+  split
+  · rfl
+  · split <;> rfl
+
+end LeanSwiftModel.Pricing
+```
+
+Run `leanfran --lang swift check --require proved` and rebuild. Only proved unconditional refinements with compatible pure signatures and at least one argument qualify for replacement. Rerun `sync` after edits to drop stale replacements. Reproduce random tests with `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example`.
