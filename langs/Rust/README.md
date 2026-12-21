@@ -16,10 +16,10 @@ Add the crates to `Cargo.toml`:
 
 ```toml
 [dependencies]
-leanfran = "0.22.0"
+leanfran = "0.23.0"
 
 [build-dependencies]
-leanfran-build = "0.22.0"
+leanfran-build = "0.23.0"
 ```
 
 ## First Lean block
