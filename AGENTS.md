@@ -4,12 +4,12 @@ This repository contains Lean 4 compiler backends released together as leanfran.
 
 ## Repository layout
 
-- The backends in `langs/` each have a Lake project. Rust, Python, TypeScript, Clojure, PHP, Go, Java, and Ruby provide emitters, host runtimes, language packages, tests, and samples. `langs/C/` uses Lean's C emitter and runtime and provides C API generation, link configuration, and tests.
+- The backends in `langs/` each have a Lake project. Rust, Python, TypeScript, Clojure, PHP, Go, Java, Ruby, and Swift provide emitters, host runtimes, language packages, tests, and samples. `langs/C/` uses Lean's C emitter and runtime and provides C API generation, link configuration, and tests.
 - `docs/`: development documentation. Read `CONTRIBUTING.md` and the relevant backend guide before editing a backend.
 - `maint/`: repository maintenance, version management, differential tests and extern-list generators.
 - `.github/`: CI and release automation.
 - `lakefile.toml`, `Main.lean`: the Lake package of the compiler. It links the library of every backend into the one executable `leanfran`, and `Main.lean` passes the arguments to the backend that `--lang` names.
-- `Leanfran/`: the compiler's shared Lean library. `Leanfran/Embed/` runs `sync`, `check` and `status` for all nine backends, and `Leanfran/Generate.lean` runs `leanfran generate` for all backends.
+- `Leanfran/`: the compiler's shared Lean library. `Leanfran/Embed/` runs `sync`, `check` and `status` for all ten backends, and `Leanfran/Generate.lean` runs `leanfran generate` for all backends.
 - `flake.nix`, `flake.lock`, `lean-toolchain`: shared development dependencies, the compiler package and Lean version.
 - `LICENSE`: the Apache-2.0 text for the entire repository. Package builds include this file in their artifacts.
 
@@ -34,6 +34,8 @@ For PHP models, maintain proof and translation fixtures alongside the native-ora
 `make check BACKENDS=Java` runs the Java checks on JDK 21 and the secondary checks on JDK 25, without Maven. Java parses literal Lean blocks and translates pure static `@Model` methods with the JDK compiler API and annotation processing disabled. Keep operation comparisons, proof isolation, seeded model tests and csimp bridges in `check-verify`. Keep the POM, `Lean.VERSION` and Maven and Gradle examples in sync. `Release` checks the tagged code; the Java job in `Publish` signs and publishes `io.github.conao3:leanfran-java` to Maven Central. Use the [unsigned bundle dry run](docs/java-development.md#publishing) for local packaging checks.
 
 `make check BACKENDS=Ruby` runs Ruby 3.4 and 4.0. Keep Prism scanning and model translation independent of user code execution. Test boundary conversions, JSON Schema, IO, proof isolation and replacement against the original Lean body. See [Ruby development](docs/ruby-development.md) for local gem checks and publishing.
+
+`make check BACKENDS=Swift` checks Swift 6 compilation, native comparisons, boundary validation, model translation and proof isolation. Keep the scanner independent of user code execution and test replacements against the original Lean body. See [Swift development](docs/swift-development.md) for the local SwiftPM mirror check.
 
 Run `make check` from the repository root, or `make check BACKENDS=Python` for selected backends. Run `make format` before committing.
 

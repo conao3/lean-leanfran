@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, or `ruby` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, or `swift` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, and Ruby | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, or Ruby module prefix |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, and Swift | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, or Swift target module name |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -62,6 +62,7 @@ An entry of `modules` is one of:
 | C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<output-dir>/<name>/` | None: each module defines its own types |
 | Java | The last component in lower case, `Shop.Cart` → `cart` | Java sources in `<output-dir>/<full package as directories>/`, with a facade and one file per public type | `<path>.<name>` |
 | Ruby | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.rb` | `<path>::LineItem` |
+| Swift | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.swift` | `<path>.LineItem` |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -85,6 +86,20 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 ```
 
 Generated files use `require_relative` for dependencies in the same table. Load external bindings before using the module. See [Ruby configuration](ruby-guide.md#configuration).
+
+For Swift, `path` names the Swift module. Set `as` to change both the filename and the public enum. This example writes `Sources/Shop/Generated/CartItem.swift`. A `bind` value names a Swift module and namespace. When the module uses a type from `Shop.Money`, the generated code imports `Common` and omits imports of its own module. See [Swift configuration](swift-guide.md#configuration).
+
+```toml
+[[generate]]
+lang = "swift"
+lake-dir = "lean"
+output-dir = "Sources/Shop/Generated"
+path = "Shop"
+modules = [{ name = "Shop.LineItem", as = "CartItem" }]
+
+[generate.bind]
+"Shop.Money" = "Common.Money"
+```
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
@@ -130,6 +145,9 @@ classpath = "lib/leanfran-java.jar"
 [embed.ruby]
 paths = ["lib"]
 
+[embed.swift]
+paths = ["Sources"]
+
 [embed.c]
 sources = ["src/*.c"]
 lean-files = []
@@ -149,6 +167,7 @@ output-dir = "leanfran"
 | `paths` of [`[embed.php]`](php-guide.md#configuration) | The `autoload.psr-4` directories of `composer.json` | The directories to scan |
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
 | `paths` of [`[embed.ruby]`](ruby-guide.md#configuration) | `["."]` | Project directories to scan recursively for Ruby Lean blocks and models |
+| `paths` of [`[embed.swift]`](swift-guide.md#configuration) | `["."]` | Directories to scan recursively for Swift Lean blocks and models |
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
@@ -158,6 +177,8 @@ output-dir = "leanfran"
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
 
 For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR. `check` verifies their Lean theorems, not the Java methods around them.
+
+For Swift, `sync` builds `leanfran-swift` from the package containing the first scan path unless `LEANFRAN_SWIFT_CLI` points to a matching executable. Generated files go in `_Lean/` beside the Swift source.
 
 Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 
@@ -171,7 +192,7 @@ The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each lan
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json` or `go.mod`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod` or `Package.swift`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 
