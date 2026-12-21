@@ -5,7 +5,7 @@
     "ruby": {
       "inputs": {
         "compiler": "1/4.35.0",
-        "library": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "library": "9c5432e1a9d00c8bab75f918acf5ba92c884061097dbcb841c1fe651d38fe1c8",
         "host": "5d179ca84c3753677c15b6249f2ba809e1ee2dcfd7b41124ad52186cd836673f",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
@@ -13,7 +13,7 @@
         {
           "name": "range_check",
           "source": "main.rb",
-          "hash": "c35c43eaf204a48e24ca31289d58463cf3416b3f8bf96f3e2792674ec18b8652"
+          "hash": "a31dae77cdfe0cb67b036df4fa3430f0728084336aba28a9f0257656d65c0e9b"
         }
       ],
       "theorems": [],

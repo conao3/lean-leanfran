@@ -18,6 +18,9 @@ module Leanfran
     end
 
     class << self
+      def lean_panic_fn(_fallback, message) = raise("panic: #{message.data.sub(/\APANIC at .*?:\d+:\d+: /, '')}")
+      alias lean_panic_fn_borrowed lean_panic_fn
+
       def lean_io_mono_ms_now = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
       def lean_io_mono_nanos_now = Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)
 

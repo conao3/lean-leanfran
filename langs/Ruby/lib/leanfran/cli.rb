@@ -52,7 +52,8 @@ module Leanfran
         require_relative 'cli/scan'
         result = Scan.new(input).run
       else
-        result = { format: 1, modules: [], aggregates: [], functions: [] }
+        require_relative 'cli/translate'
+        result = Translate.new(input).run
       end
       puts RT::Json.write(result)
       0

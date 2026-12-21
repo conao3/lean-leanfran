@@ -16,6 +16,9 @@ fresh() {
     fresh "$compiler" --lang php status)
 export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
 (cd "$root/langs/Ruby/samples/embed-range" && fresh "$compiler" --lang ruby status)
+(cd "$root/langs/Ruby/samples/verified-clamp" &&
+    "$compiler" --lang ruby status --require proved --output json |
+        grep -Fx '{"blocks":[],"functions":[{"id":"Pricing.clamp","label":"refines","status":"proved"}],"theorems":[]}')
 export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
 (cd "$root/langs/Java/samples/embed-range" && fresh "$compiler" --lang java status)
 (cd "$root/langs/Java/samples/verified-clamp" &&

@@ -1,0 +1,49 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "ruby": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "9c5432e1a9d00c8bab75f918acf5ba92c884061097dbcb841c1fe651d38fe1c8",
+        "host": "b020e7f8f77605c3563cf82da058a4b527034d95d19307b080e62eb26bfb9ddc",
+        "proofs": "5c2754751e2d784bcc3a3189ec38782a8849f998ae3ed6f1124853de056b4934"
+      },
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "main.rb",
+          "hash": "815a6b5acccbe5b334a22404799fca085ae0f11c16ad9d527d2d2461fc539739"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "Pricing.clamp",
+          "source": "main.rb",
+          "hash": "f20519b8e5a5fe3d99c9e3b7235e41f042e8ec3f95d25fd7b846b4dd8cfae03c",
+          "model": "LeanRubyModel.Pricing.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "facts.clamp",
+              "module": "LeanRubyEmbed.facts",
+              "extern": "ruby:Pricing.clamp"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

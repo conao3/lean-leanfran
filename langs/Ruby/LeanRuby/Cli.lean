@@ -40,8 +40,13 @@ def moduleGenerate : Module.Language LeanRuby.Options := {
   emit := fun _ => return LeanRuby.generate (← IO.mkRef {}) }
 
 def policy : Check.Policy := {
-  library := #[`LeanRubyLib], models := #[`LeanRubyModel]
-  replaces := fun _ => pure false }
+  library := #[`LeanRubyLib], models := #[`LeanRubyModel], ok := #[``Except.ok]
+  replaces := fun spec => do
+    let env ← getEnv
+    let some idx := env.getModuleIdxFor? spec | return false
+    let mod := env.header.moduleNames[idx.toNat]!
+    let api ← collectPublic mod mod #[] #[spec] "App"
+    return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

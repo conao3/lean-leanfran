@@ -2,10 +2,13 @@
 
 require 'pathname'
 require 'prism'
+require_relative 'models'
 
 module Leanfran
   module CLI
     class Scan < Prism::Visitor
+      attr_reader :models
+
       SKIP = %w[.git .leanfran .lake vendor node_modules].freeze
       IMPORT = /^[ \t]*(?:public[ \t]+)?import[ \t]+LeanRubyEmbed\.([\w.]+)/
       MODELS = /^[ \t]*(?:public[ \t]+)?import[ \t]+LeanRubyModels?\b/
@@ -22,6 +25,7 @@ module Leanfran
           dir.relative_path_from(@root).to_s
         end.uniq.sort
         @blocks = {}
+        @models = Models.new
         @sources = []
         @generated = []
       end
@@ -53,13 +57,19 @@ module Leanfran
           end
 
           result.errors.each { |e| fail_at(e.location, e.message) }
-          visit(result.value)
+          @models.collect(result.value.statements, file)
+          stack = [result.value]
+          until stack.empty?
+            node = stack.pop
+            stack.concat(node.compact_child_nodes.reverse)
+            visit_call_node(node) if node.is_a?(Prism::CallNode)
+          end
         end
         blocks = @blocks.values
         blocks.each { |block| resolve(block) }
         inputs = blocks.reject { |b| b[:needs_models] }.map { |b| [b[:module], b[:hash]] }
         { format: 1, scope: @scope, inputs: '', proof_inputs: Digest::SHA256.hexdigest(RT::Json.write(inputs)),
-          blocks: blocks, workspace: [], files: [], functions: [],
+          blocks: blocks, workspace: [], files: [], functions: @models.functions(inputs),
           stray: @generated.uniq.sort - blocks.map { |b| b[:output][:file] } }
       end
 
@@ -123,7 +133,7 @@ module Leanfran
       end
 
       def visit_call_node(node)
-        return super unless node.name == :lean && %w[Leanfran ::Leanfran].include?(node.receiver&.slice)
+        return unless node.name == :lean && %w[Leanfran ::Leanfran].include?(node.receiver&.slice)
 
         args = node.arguments&.arguments || []
         name, source = args

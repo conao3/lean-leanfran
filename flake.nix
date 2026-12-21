@@ -196,6 +196,7 @@
                   ./langs/Java/lean/LeanJavaLib
                   ./langs/Ruby/LeanRuby.lean
                   ./langs/Ruby/LeanRuby
+                  ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
                 ];
               };
               nativeBuildInputs = [

@@ -110,3 +110,8 @@ srcDir = "langs/Java"
 [[lean_lib]]
 name = "LeanRuby"
 srcDir = "langs/Ruby"
+
+[[input_dir]]
+name = "rubyLib"
+path = "langs/Ruby/lib/leanfran/lean/LeanRubyLib"
+text = true

@@ -25,6 +25,7 @@ module Internal
     RT.lean_int_dec_le(x1, x2)
   end
 end
+RT.define_spec(self, "inside", Internal.method(:f0), [["x", [:int], :borrow], ["lo", [:int], :borrow], ["hi", [:int], :borrow]], [:bool])
 RT.define_function(self, :inside, Internal.method(:f0), [["x", [:int], :borrow], ["lo", [:int], :borrow], ["hi", [:int], :borrow]], [:bool], false, nil)
 end
 end
