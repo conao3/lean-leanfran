@@ -68,7 +68,7 @@ case $lang in
         cp -R "$root/langs/PHP/vendor" "$package/"
         ;;
     go) other Go 's/\(GeneratorVersion = \)[0-9]*/\10/' leanfran.go ;;
-    swift) other Swift 's/generator = "1"/generator = "none"/' Sources/Leanfran/Version.swift ;;
+    swift) other Swift 's/generator = "[0-9]*"/generator = "none"/' Sources/Leanfran/Version.swift ;;
     ruby) other Ruby "s/GENERATOR_VERSION = '[0-9]*/GENERATOR_VERSION = 'none/" lib/leanfran/version.rb ;;
     java)
         other Java 's/\(GENERATOR_VERSION = "\)[0-9]*/\1none/' src/main/java/io/github/conao3/leanfran/Lean.java

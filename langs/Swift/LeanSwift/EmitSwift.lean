@@ -246,6 +246,14 @@ structure Output where
   original : Name → String
   names : Array Name
 
+/-- Resolve unqualified functions outside the generated enum, whose public methods
+    commonly have the same name as the host function. -/
+def Output.hostAliases (ir : Output) : String :=
+  let aliases := ir.bridges.filterMap fun (_, i, host) =>
+    if host.contains '.' then none else some s!"  static let target{i} = {host}\n"
+  if aliases.isEmpty then "" else
+    "\nprivate enum _LeanfranHosts {\n" ++ String.join aliases.toList ++ "}\n"
+
 /-- Substitution is opt-in. Save unmodified copies of every caller for model tests. -/
 def generate (env : Environment) (roots : Array Name)
     (runtimeExterns : Array String) : Except String Output := do

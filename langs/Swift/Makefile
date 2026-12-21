@@ -35,6 +35,11 @@ check-samples:
 	$(MAKE) -C samples test
 
 check-verify:
+	$(MAINT)/test-model.sh
+	$(MAINT)/test-contracts.sh
+	$(MAINT)/../test-isolation.sh $(CLI) swift
+	$(MAINT)/../test-property-parity.sh $(CLI) swift
+	$(MAINT)/../test-csimp.sh $(CLI) swift
 	$(MAKE) -C samples verify
 
 check-cli: build
@@ -44,7 +49,7 @@ check-cli: build
 	$(MAINT)/../test-theorems.sh $(CLI) swift
 	$(MAINT)/../test-freshness.sh $(CLI) swift
 	$(CLI) --lang swift module generate --help
-	$(CLI) --lang swift --generator-version | grep -Fx 1
+	$(CLI) --lang swift --generator-version | grep -Fx 2
 
 check: format-check externs-check test check-samples check-verify check-cli
 

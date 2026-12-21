@@ -11,7 +11,7 @@ private func module(_ id: String) -> String {
   return "LeanSwiftEmbed." + components.joined(separator: ".")
 }
 
-private func sources(_ root: URL, _ paths: [String]) throws -> [String] {
+func sources(_ root: URL, _ paths: [String]) throws -> [String] {
   let fs = FileManager.default
   var files = Set<String>()
   func visit(_ dir: URL) throws {
@@ -42,10 +42,12 @@ private func sources(_ root: URL, _ paths: [String]) throws -> [String] {
 func scan(root: URL, config: Object) throws -> Object {
   let paths = config["paths"] as? [String] ?? ["."]
   var blocks = [Object]()
+  var models = Models()
   var outputs = Set<String>()
   var ids = Set<String>()
   var refs = [(String, String)]()
   for file in try sources(root, paths) {
+    try models.read(SourceToken.read(root.appendingPathComponent(file), file: file), file: file)
     let components = file.split(separator: "/").dropLast().map(String.init)
     let prefix = components.isEmpty ? "" : components.joined(separator: "/") + "/"
     for b in try LiteralBlock.read(root.appendingPathComponent(file), file: file) {
@@ -98,6 +100,6 @@ func scan(root: URL, config: Object) throws -> Object {
   return [
     "format": 1, "scope": paths, "inputs": "", "proof_inputs": "", "blocks": blocks,
     "workspace": [], "files": [],
-    "stray": [], "functions": [],
+    "stray": [], "functions": try models.rows(blocks),
   ]
 }

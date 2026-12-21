@@ -218,6 +218,7 @@
                   ./langs/Ruby/LeanRuby
                   ./langs/Swift/LeanSwift.lean
                   ./langs/Swift/LeanSwift
+                  ./langs/Swift/Sources/Leanfran/lean/LeanSwiftLib
                   ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
                 ];
               };

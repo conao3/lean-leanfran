@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,6 +26,7 @@ def zLast (_x _r : $type) : Bool := false
 def aFirst (_x _r : $type) : Bool := false
 def sameBool (x : Bool) : Bool := x"
 if [[ $lang == clojure ]]; then specs=${specs//\"/\\\"}; fi
+if [[ $lang == swift ]]; then after=$'\n"""#)'; fi
 write "$specs"
 
 case $lang in
@@ -238,6 +239,39 @@ func counted(x bool) bool {
 }
 GO
         test_models() { go test -count=1 ./...; }
+        ;;
+    swift)
+        cat >>"$file" <<'SWIFT'
+// leanfran:model refines=facts.next requires=facts.even
+public func wrong(_ x: Int) -> Int { x > 100 ? 102 : x + 1 }
+// leanfran:model refines=facts.next requires=facts.even
+public func hostPanic(_ x: Int) -> Int {
+  if x > 100 { fatalError("bad function") }
+  return x + 1
+}
+// leanfran:model refines=facts.fails requires=facts.even
+public func specPanic(_ x: Int) -> Int { x > 100 ? 103 : x + 1 }
+// leanfran:model ensures=z_last:facts.zLast ensures=a_first:facts.aFirst
+public func ordered(_ x: Int) -> Int { x }
+// leanfran:model refines=facts.sameBool
+public func counted(_ x: Bool) -> Bool {
+  let log = FileHandle(forWritingAtPath: "calls")!
+  log.seekToEndOfFile()
+  log.write(Data("\(x)\n".utf8))
+  return x
+}
+exit(LeanfranModelTests.run() ? 0 : 1)
+SWIFT
+        test_models() {
+            if [[ ! -x app ]]; then
+                swiftc -swift-version 6 -I "$swift_lib" -emit-library -static -emit-module -module-name LeanfranTesting \
+                    -emit-module-path "$swift_lib/LeanfranTesting.swiftmodule" "$root"/langs/Swift/Sources/LeanfranTesting/*.swift \
+                    -o "$swift_lib/libLeanfranTesting.a" || return
+                swiftc -swift-version 6 -I "$swift_lib" -L "$swift_lib" -lLeanfranTesting -lLeanfran \
+                    "$PWD/main.swift" "$PWD"/_Lean/*.swift -o app || return
+            fi
+            SWIFT_BACKTRACE=disable ./app
+        }
         ;;
     ruby)
         cat >calc.rb <<'RUBY'

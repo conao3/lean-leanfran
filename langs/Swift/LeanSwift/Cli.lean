@@ -43,12 +43,21 @@ def moduleGenerate : Module.Language LeanSwift.Options := {
       unless validBinding t.target do throw s!"invalid Swift binding: {t.target}"
   emit := fun _ => return LeanSwift.generate (← IO.mkRef {}) }
 
+def policy : Check.Policy := {
+  library := #[`LeanSwiftLib], models := #[`LeanSwiftModel], ok := #[``Except.ok]
+  replaces := fun spec => do
+    let env ← getEnv
+    let some idx := env.getModuleIdxFor? spec | return false
+    let mod := env.header.moduleNames[idx.toNat]!
+    let api ← (collectPublic mod mod #[] #[spec] "App.Block").run'
+    return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
+
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := #[Module.command moduleGenerate,
-    Check.theoremsCommand "swift" {library := #[`LeanSwiftLib], models := #[`LeanSwiftModel]}] ++
+    Check.command "swift" policy, Check.theoremsCommand "swift" policy] ++
     Leanfran.Embed.commands (LeanSwift.Embed.backend generatorVersion) }
 
 unsafe def main (args : List String) : IO UInt32 := do

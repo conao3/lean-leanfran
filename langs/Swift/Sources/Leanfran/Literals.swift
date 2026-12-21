@@ -243,3 +243,52 @@ private final class Lexer {
     return blocks
   }
 }
+
+@_spi(Embed) public struct SourceToken {
+  public let text: String
+  public let line: Int
+  public let column: Int
+
+  public static func read(_ url: URL, file: String) throws -> [Self] {
+    let source = String(decoding: try Data(contentsOf: url), as: UTF8.self).replacingOccurrences(
+      of: "\r\n", with: "\n"
+    ).replacingOccurrences(of: "\r", with: "\n")
+    let lex = Lexer(file: file, chars: Array(source.unicodeScalars))
+    var tokens = [Self]()
+    let ops = [
+      "...", "..<", "->", "&+", "&-", "&*", "<=", ">=", "==", "!=", "&&", "||", "??", "+=", "-=",
+      "*=",
+    ]
+    while let c = lex.current {
+      if c.properties.isWhitespace { lex.advance(); continue }
+      let start = lex.i, line = lex.line, column = lex.column
+      if lex.take("//") {
+        while lex.current != nil && lex.current != "\n" { lex.advance() }
+      } else if lex.take("/*") {
+        var depth = 1
+        while depth > 0 {
+          if lex.take("/*") {
+            depth += 1
+          } else if lex.take("*/") {
+            depth -= 1
+          } else if lex.current != nil {
+            lex.advance()
+          } else {
+            throw lex.error("unterminated comment")
+          }
+        }
+      } else if lex.delimiter() != nil {
+        _ = try lex.literal(skip: true)
+      } else if c.properties.isIDContinue || c == "_" {
+        repeat {
+          lex.advance()
+        } while lex.current?.properties.isIDContinue == true || lex.current == "_"
+      } else if !ops.contains(where: { lex.take($0) }) {
+        lex.advance()
+      }
+      let text = String(String.UnicodeScalarView(lex.chars[start..<lex.i]))
+      tokens.append(Self(text: text, line: line, column: column))
+    }
+    return tokens
+  }
+}

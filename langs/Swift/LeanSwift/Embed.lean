@@ -1,3 +1,4 @@
+import Leanfran.Header
 import Leanfran.Embed
 import Leanfran.Version
 
@@ -43,17 +44,34 @@ def launch : Host.Launch := fun ctx => do
       return .error (Host.mismatch "leanfran-swift" Leanfran.version install (some found))
     return .ok (cmd, #[])
 
+private def extraOutputs (version : String) (_ : Context) (_ : Unit) (scan : Scan) (_ : Summaries) :
+    IO (Except Failure (Array ProjectFile)) := do
+  let mut groups : Array (String × String) := #[]
+  for f in scan.functions do
+    let .ok dir := f.data.getObjValAs? String "dir" | continue
+    let .ok test := f.data.getObjValAs? String "test" | continue
+    if test.isEmpty then continue
+    match groups.findIdx? (·.1 == dir) with
+    | some i => groups := groups.modify i fun (path, body) => (path, body ++ test)
+    | none => groups := groups.push (dir, test)
+  let header : Leanfran.Header := {lang := "swift", generator := version, module? := some "LeanSwiftModel.Project"}
+  return .ok (groups.map fun (dir, tests) =>
+    {path := dir ++ "_Lean/LeanfranModelTests.swift"
+     text := "// " ++ header.text ++ "\n#if canImport(LeanfranTesting)\nimport LeanfranTesting\n" ++
+       "public enum LeanfranModelTests {\n  public static func run() -> Bool {\n    var passed = true\n" ++
+       tests ++ "    return passed\n  }\n}\n#endif\n"})
+
 def backend (generatorVersion : String) : Backend := {
   lang := "swift", generatorVersion, State := Unit
   projectFile? := some "Package.swift"
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
   lakefile
-  supportFiles := #[]
+  supportFiles := #[{path := "LeanSwiftLib/Swift.lean", text := include_str "../Sources/Leanfran/lean/LeanSwiftLib/Swift.lean"}]
   csimp := "LeanSwiftCsimp"
   ownedDirs := #["LeanSwiftEmbed"], verificationDir := "."
   columnUnit := .codePoint
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
-  extraOutputs := fun _ _ _ _ => pure (.ok #[])}
+  extraOutputs := extraOutputs generatorVersion}
 
 end LeanSwift.Embed
