@@ -6,3 +6,6 @@ leanfran	--generator-version	stdout	0	{int}
 leanfran	module generate --help	stdout	0	usage: leanfran --lang swift module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang swift module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo --swift-module class	stderr	252	leanfran: invalid Swift module: class
+leanfran	module generate --module-name Demo --swift-module App --as Type	stderr	252	leanfran: invalid Swift namespace: Type
+leanfran	module generate --module-name Demo --type-module Foo=Bad	stderr	252	leanfran: invalid Swift binding: Bad

@@ -103,3 +103,40 @@ extension RT {
     LeanVal(a[0].obj!.utf8 == a[1].obj!.utf8 ? 1 : 0)
   }
 }
+
+extension RT {
+  public static func lean_array_get_size(_ a: [LeanVal]) -> LeanVal { lean_array_size(a) }
+  public static func lean_array_mk(_ a: [LeanVal]) -> LeanVal {
+    let fields = LeanShape.elements(a[0], true).map { inc($0) }
+    dec(a[0])
+    return ctor(0, fields)
+  }
+  public static func lean_string_mk(_ a: [LeanVal]) -> LeanVal {
+    defer { dec(a[0]) }
+    let chars = LeanShape.elements(a[0], true).map { Unicode.Scalar(UInt32($0.scalar))! }
+    return string(String(String.UnicodeScalarView(chars)))
+  }
+  public static func lean_string_of_usize(_ a: [LeanVal]) -> LeanVal { string(String(a[0].scalar)) }
+  public static func lean_string_validate_utf8(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(String(validating: a[0].obj!.bytes, as: UTF8.self) == nil ? 0 : 1)
+  }
+  public static func lean_string_utf8_set(_ a: [LeanVal]) -> LeanVal {
+    guard a[1].nat < LeanNat(UInt64(a[0].obj!.utf8.count)) else { return a[0] }
+    let start = Int(a[1].scalar)
+    if a[0].obj!.utf8[start] & 0xc0 == 0x80 { return a[0] }
+    let end = Int(lean_string_utf8_next(a).scalar)
+    let o = editable(a[0])
+    o.utf8.replaceSubrange(start..<end, with: Unicode.Scalar(UInt32(a[2].scalar))!.utf8)
+    return LeanVal(o)
+  }
+  public static func lean_byte_array_copy_slice(_ a: [LeanVal]) -> LeanVal {
+    let src = a[0].obj!.bytes
+    guard a[1].nat < LeanNat(UInt64(src.count)) else { return a[2] }
+    let slice = src.dropFirst(Int(a[1].scalar)).prefix(
+      Int(min(a[4].nat, LeanNat(UInt64(src.count))).low))
+    let o = editable(a[2])
+    let i = Int(min(a[3].nat, LeanNat(UInt64(o.bytes.count))).low)
+    o.bytes.replaceSubrange(i..<min(i + slice.count, o.bytes.count), with: slice)
+    return LeanVal(o)
+  }
+}

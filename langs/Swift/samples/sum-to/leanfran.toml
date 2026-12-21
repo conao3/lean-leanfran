@@ -1,0 +1,6 @@
+[[generate]]
+lang = "swift"
+lake-dir = "."
+output-dir = "generated"
+path = "Example"
+modules = ["SumTo"]

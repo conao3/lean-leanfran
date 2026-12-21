@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -84,6 +84,19 @@ fi
 
 cp "$lang/leanfran.toml" leanfran.toml
 LAKE="$work/no-lake" expect_status 255 "$leanfran" generate
+if [[ $lang == swift ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/path = "External"/path = "class"/' 's/Generated.Area/Area/' 's/"Report", bind/"Report", as = "Type", bind/'; do
+        sed "$invalid" swift/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    swift_table=${table/rust/swift}
+    first="$swift_table"'path = "Fixtures"\nmodules = ["Choice"]\n'
+    second="${swift_table/\"out\"/\"OUT\"}"'path = "Other"\nmodules = ["Choice"]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice.swift' is already used by [[generate]] table 1"
+    expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate Swift module: Fixtures.Choice"
+fi
 if [[ $lang == ruby ]]; then
     LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
     for invalid in 's/Example::External/bad/' 's/Example::Generated::Area/X::/' 's/"Report", bind/"Report", as = "Bad", bind/'; do
@@ -152,6 +165,7 @@ module_generate() {
         typescript) output=(--output-file "$path.ts") ;;
         clojure) output=(--output-file "$path.clj" --clojure-namespace "compare.$(basename "$path")") ;;
         php) output=(--output-dir "$path" --php-namespace "Compare") ;;
+        swift) output=(--output-file "$path.swift" --swift-module Generated) ;;
         ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
         java)
             output=(--output-dir "$path")
@@ -163,6 +177,11 @@ module_generate() {
     "$leanfran" --lang "$lang" module generate --module-name "$module" --search-path "${search_path[@]}" "${output[@]}" "$@" > "$path.json"
 }
 
+if [[ $lang == swift ]]; then
+    swift_flags=(-swift-version 6 -warnings-as-errors -I swift -L swift)
+    swiftc "${swift_flags[@]}" -emit-library -static -emit-module -module-name Leanfran \
+        -emit-module-path swift/Leanfran.swiftmodule "$root"/langs/Swift/Sources/Leanfran/{,RT/}*.swift -o swift/libLeanfran.a
+fi
 source "$root/maint/test-contract.sh"
 
 if [[ $lang == ruby ]]; then
@@ -194,7 +213,7 @@ done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure|java|ruby) names='"name":"same" "name":"twice"' ;;
+    typescript|clojure|java|ruby|swift) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
     c) names='"name":"same_same" "name":"same_twice"' ;;
@@ -206,6 +225,7 @@ done
 if [[ $lang != clojure && $lang != c ]]; then
     outer=outer inner=inner
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
+    if [[ $lang == swift ]]; then outer=External.Outer inner=External.Inner; fi
     module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
     module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
@@ -225,7 +245,7 @@ if [[ $lang != typescript && $lang != c ]]; then
 fi
 
 case "$lang" in
-    ruby) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
+    ruby|swift) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
     java) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
@@ -268,6 +288,18 @@ MANIFEST
         ;;
     python)
         uv run --project "$root/langs/Python" python python/check.py
+        ;;
+    swift)
+        "$leanfran" --lang swift module generate --module-name Same --search-path "${search_path[@]}" \
+            --swift-module Generated --as Renamed --output-dir compare > renamed.json
+        grep -Fq 'public enum Renamed' compare/Renamed.swift
+        grep -Fq 'import External' swift/generated/Report.swift
+        if grep -Eq '^import Generated$' swift/generated/*.swift; then fail 'Swift self import'; fi
+        swiftc "${swift_flags[@]}" -emit-library -static -emit-module -module-name External \
+            -emit-module-path swift/External.swiftmodule swift/external/*.swift -o swift/libExternal.a
+        swiftc "${swift_flags[@]}" -module-name Generated swift/generated/*.swift swift/Shared.swift \
+            -lExternal -lLeanfran -o swift/shared
+        swift/shared
         ;;
     ruby)
         ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/shared.rb

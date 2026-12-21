@@ -258,3 +258,29 @@ extension RT {
     return LeanVal((a[0].scalar ^ k ^ (k >> 47) ^ m) &* m)
   }
 }
+
+extension RT {
+  public static func lean_nat_pow(_ a: [LeanVal]) -> LeanVal {
+    var n = a[1].nat, x = a[0].nat, result: LeanNat = 1
+    while n > 0 {
+      if n.low & 1 == 1 { result = result * x }
+      n = n.divMod(2).0
+      if n > 0 { x = x * x }
+    }
+    return result.value
+  }
+  public static func lean_system_platform_nbits(_ a: [LeanVal]) -> LeanVal { LeanVal(64) }
+  public static func lean_uint32_add(_ a: [LeanVal]) -> LeanVal {
+    LeanVal((a[0].scalar &+ a[1].scalar) & 0xffff_ffff)
+  }
+  public static func lean_uint32_dec_le(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(a[0].scalar <= a[1].scalar ? 1 : 0)
+  }
+  public static func lean_uint64_to_usize(_ a: [LeanVal]) -> LeanVal { a[0] }
+}
+
+extension RT {
+  public static func lean_uint32_dec_eq(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(a[0].scalar == a[1].scalar ? 1 : 0)
+  }
+}

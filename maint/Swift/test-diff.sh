@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../langs/Swift"
 mkdir -p test-out
 lake env ../../.lake/build/bin/leanfran --lang swift module generate \
-    --module-name LeanSwiftTest.Vectors --output-file test-out/Vectors.swift > test-out/summary.json
+    --module-name LeanSwiftTest.Vectors --hidden-roots Vectors.effect Vectors.atByte Vectors.applyStep --output-file test-out/Vectors.swift > test-out/summary.json
 python3 - <<'PY' > test-out/Methods.swift
 import json
 from pathlib import Path

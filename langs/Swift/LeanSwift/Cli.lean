@@ -5,13 +5,38 @@ open Lean Leanfran
 
 namespace LeanSwift.Cli
 
-def moduleGenerate : Module.Language Unit := {
+def moduleGenerate : Module.Language LeanSwift.Options := {
   lang := "swift"
-  summary := "Generate Swift 6 functions from Lean IR."
-  shape := {outputDir := true, path := false, namespaces := false, typeModules := false}
-  read := fun _ _ => pure ()
-  parse := fun _ => pure ()
-  emit := fun _ => pure LeanSwift.generate }
+  summary := "Generate a Swift 6 namespace with typed public functions and JSON codecs."
+  shape := {outputDir := true}
+  pathOption? := some {name := "--swift-module", metavar := "<Module>"
+                       description := "Swift target module name."}
+  jobOptions := #[
+    {name := "--as", metavar := "<Output>"
+     description := "Override the file stem and Swift namespace."},
+    {name := "--hidden-roots", arity := .many, metavar := "<Name>"
+     description := "Additional IR roots without public wrappers."}]
+  keys := #["as", "hidden_roots"]
+  read := fun _ fields => do
+    let hidden ← (← fields.strings "hidden_roots").mapM (Module.optionName "hidden_roots")
+    return {alias? := ← fields.string? "as", hidden}
+  parse := fun args => do
+    let hidden ← (args.many "--hidden-roots").mapM (Module.optionName "--hidden-roots")
+    return {alias? := args.get? "--as", hidden}
+  check := fun job => do
+    if let some name := job.path? then
+      unless validIdentifier name do throw s!"invalid Swift module: {name}"
+    if let some ns := job.namespace? then
+      if ns.isAnonymous || ns.components.any (fun n =>
+          let s := componentString n
+          s.isEmpty || !(s.front.isAlpha || s.front == '_') ||
+            !s.toList.all (fun c => c.isAlphanum || c == '_' || c == '\'')) then
+        throw s!"invalid Lean namespace: {ns}"
+    let stem := job.data.alias?.getD (outputName job.module)
+    unless validIdentifier stem do throw s!"invalid Swift namespace: {stem}"
+    for t in job.typeModules do
+      unless validBinding t.target do throw s!"invalid Swift binding: {t.target}"
+  emit := fun _ => return LeanSwift.generate (← IO.mkRef {}) }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

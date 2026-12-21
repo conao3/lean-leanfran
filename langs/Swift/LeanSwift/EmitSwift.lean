@@ -179,7 +179,10 @@ def renderBody (ctx : Ctx) (b : FnBody) (info : BodyInfo) : Except String String
   for (p, i) in (ctx.self.params.filter liveParam).zipIdx do
     out := out ++ line 2 s!"{ctx.value p.x} = a[{i}]"
   if count == 0 then out := ""
-  if joins.isEmpty && !info.selfTail then return out ++ (← bodyCode ctx 2 b)
+  if joins.isEmpty && !info.selfTail then
+    let code ← bodyCode ctx 2 b
+    if !ctx.self.params.any liveParam && !code.contains "x[" then return code
+    return out ++ code
   out := out ++ line 2 "var pc = 0" ++ line 2 "while true {" ++ line 3 "switch pc {" ++ line 3 "case 0:"
   out := out ++ (← bodyCode ctx 4 b)
   for (j, _, body, _) in joins do

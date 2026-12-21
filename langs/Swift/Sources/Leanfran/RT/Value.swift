@@ -22,6 +22,7 @@ public final class LeanObj: @unchecked Sendable {
   public internal(set) var utf8: [UInt8] = []
   public internal(set) var bytes: [UInt8] = []
   var integer: LeanInt?
+  var resource: AnyObject?
   var target: Entry?
   var arity = 0
 
@@ -71,6 +72,7 @@ public enum RT {
         }
       }
       o.fields.removeAll()
+      o.resource = nil
     }
   }
 

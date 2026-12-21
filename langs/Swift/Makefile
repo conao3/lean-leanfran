@@ -17,6 +17,9 @@ oracle:
 test-generate: build oracle
 	$(MAINT)/test-diff.sh
 	$(MAINT)/test-determinism.sh
+	$(MAINT)/test-boundaries.sh
+	$(MAINT)/test-limits.sh
+	$(MAINT)/../test-generate.sh $(CLI) swift
 
 test: test-generate
 	$(MAINT)/test-depth.sh
