@@ -27,25 +27,13 @@ The suite compares generated Swift with the C oracle in `langs/Swift/LeanSwiftTe
 
 SwiftPM resolves `vX.Y.Z` as `X.Y.Z` from the read-only [conao3/leanfran-swift](https://github.com/conao3/leanfran-swift) mirror. Make changes in this repository. The mirror snapshot contains `langs/Swift/Package.swift`, `langs/Swift/Sources/` and `langs/Swift/README.md` at its root alongside `LICENSE`. Match the tag to the compiler and runtime versions.
 
-To test without publishing, enter `nix develop .#swift` at the repository root after `nix build .#leanfran`. Create a local bare repository and install the exact tag from a `file://` URL in a clean copy of the range sample.
+The Swift job in `Publish` uses the `swift-mirror` environment and its `SWIFT_MIRROR_DEPLOY_KEY` secret. It builds the snapshot, pushes `master` and the tag atomically, then verifies that SwiftPM resolves the exact version from GitHub. A retry accepts an existing tag only when its tree matches the snapshot.
+
+To test without publishing, run these commands from the repository root.
 
 ```sh
-export PATH="$PWD/result/bin:$PATH"
-version=$(leanfran --version | awk '{print $2}')
-work=$(mktemp -d)
-git init -q "$work/package"
-cp -R langs/Swift/{Package.swift,Sources,README.md} LICENSE "$work/package/"
-git -C "$work/package" add .
-git -C "$work/package" -c user.name=Test -c user.email=test@example.org commit -qm snapshot
-git -C "$work/package" tag "v$version"
-git clone -q --bare "$work/package" "$work/leanfran-swift.git"
-mkdir -p "$work/app/Sources/Example"
-sample=langs/Swift/samples/embed-range
-cp "$sample/Sources/Example/main.swift" "$work/app/Sources/Example/"
-cp "$sample/leanfran.toml" "$work/app/"
-sed "s|name: \"leanfran-swift\", path: \"../..\"|url: \"file://$work/leanfran-swift.git\", exact: \"$version\"|" \
-  "$sample/Package.swift" > "$work/app/Package.swift"
-(cd "$work/app" && swift package resolve && leanfran --lang swift sync && swift run Example)
+make build BACKENDS=Swift
+nix develop .#swift -c maint/Swift/test-publish.sh
 ```
 
-Expect `range passed`. Inspect `Package.resolved` in the temporary app to confirm the selected version.
+The test publishes to a local bare repository and checks both retry cases. It installs the exact tag in a clean copy of the verified clamp sample, builds the CLI through SwiftPM, checks the proof and runs the generated code and model tests. The same test runs in `check-cli`.

@@ -78,3 +78,8 @@ for doc in langs/Ruby/README.md docs/ruby-guide.md; do
   check_version "$doc" 's/^gem "leanfran", "([^"]*)"$/\1/p'
   check_version "$doc" 's/^gem install leanfran -v (.*)$/\1/p'
 done
+check_version langs/Swift/Sources/Leanfran/Version.swift 's/^  public static let version = "([^"]*)"$/\1/p'
+for doc in langs/Swift/README.md docs/swift-guide.md; do
+  check_version "$doc" 's/.*This example targets ([0-9.]+)\.$/\1/p'
+  check_version "$doc" 's@.*\.package\(url: "https://github.com/conao3/leanfran-swift", exact: "([^"]*)".*@\1@p'
+done
