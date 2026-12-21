@@ -104,6 +104,55 @@ public struct LeanNat: Hashable, Comparable, Sendable, CustomStringConvertible {
     return chunks.reversed().joined()
   }
   var value: LeanVal { limbs.isEmpty ? LeanVal(low) : LeanInt(self).boxed }
+  static func bitwise(_ x: Self, _ y: Self, _ f: (UInt32, UInt32) -> UInt32) -> Self {
+    let a = x.words
+    let b = y.words
+    return Self(
+      words: (0..<max(a.count, b.count)).map {
+        f($0 < a.count ? a[$0] : 0, $0 < b.count ? b[$0] : 0)
+      })
+  }
+  var bitWidth: Int {
+    let w = words
+    guard let i = w.lastIndex(where: { $0 != 0 }) else { return 0 }
+    return 32 * i + 32 - w[i].leadingZeroBitCount
+  }
+  func shiftedLeft(_ n: Int) -> Self {
+    if self == Self(0) { return self }
+    let w = words
+    var out = [UInt32](repeating: 0, count: n / 32 + w.count + 1)
+    for (i, x) in w.enumerated() {
+      let v = UInt64(x) << UInt64(n % 32)
+      out[n / 32 + i] |= UInt32(truncatingIfNeeded: v)
+      out[n / 32 + i + 1] |= UInt32(truncatingIfNeeded: v >> 32)
+    }
+    return Self(words: out)
+  }
+  func shiftedRight(_ n: Int) -> Self {
+    let w = words
+    guard n / 32 < w.count else { return Self(0) }
+    return Self(
+      words: (n / 32..<w.count).map { i in
+        let v = UInt64(w[i]) | (i + 1 < w.count ? UInt64(w[i + 1]) << 32 : 0)
+        return UInt32(truncatingIfNeeded: v >> UInt64(n % 32))
+      })
+  }
+  static func gcd(_ x: Self, _ y: Self) -> Self {
+    var (a, b) = (x, y)
+    while b != Self(0) { (a, b) = (b, a.divMod(b).1) }
+    return a
+  }
+  func power(_ exponent: Self) -> Self {
+    var n = exponent
+    var x = self
+    var result = Self(1)
+    while n > Self(0) {
+      if n.low & 1 == 1 { result = result * x }
+      n = n.shiftedRight(1)
+      if n > Self(0) { x = x * x }
+    }
+    return result
+  }
 }
 
 public struct LeanInt: Hashable, Comparable, Sendable, CustomStringConvertible {
@@ -135,6 +184,30 @@ public struct LeanInt: Hashable, Comparable, Sendable, CustomStringConvertible {
     return (Self(q, negative != y.negative), Self(r, negative))
   }
   public var description: String { (negative ? "-" : "") + magnitude.description }
+  // A negative x is ~m with m = |x| - 1, so each case reduces to Nat operations.
+  static func land(_ x: Self, _ y: Self) -> Self {
+    switch (x.negative, y.negative) {
+    case (false, false): return Self(LeanNat.bitwise(x.magnitude, y.magnitude, &))
+    case (false, true): return Self(LeanNat.bitwise(x.magnitude, y.complement) { $0 & ~$1 })
+    case (true, false): return land(y, x)
+    case (true, true): return Self(LeanNat.bitwise(x.complement, y.complement, |) + 1, true)
+    }
+  }
+  static func lor(_ x: Self, _ y: Self) -> Self {
+    switch (x.negative, y.negative) {
+    case (false, false): return Self(LeanNat.bitwise(x.magnitude, y.magnitude, |))
+    case (false, true):
+      return Self(LeanNat.bitwise(y.complement, x.magnitude) { $0 & ~$1 } + 1, true)
+    case (true, false): return lor(y, x)
+    case (true, true): return Self(LeanNat.bitwise(x.complement, y.complement, &) + 1, true)
+    }
+  }
+  static func xor(_ x: Self, _ y: Self) -> Self {
+    let n = LeanNat.bitwise(
+      x.negative ? x.complement : x.magnitude, y.negative ? y.complement : y.magnitude, ^)
+    return x.negative == y.negative ? Self(n) : Self(n + 1, true)
+  }
+  private var complement: LeanNat { magnitude - 1 }
   var boxed: LeanVal {
     let o = LeanObj()
     o.integer = self

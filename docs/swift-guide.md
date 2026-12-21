@@ -185,4 +185,4 @@ LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example
 
 Keep models pure. Use explicit parameter types, local bindings, conditionals and supported arithmetic. Checked integer overflow can fail a model, while `&+`, `&-` and `&*` wrap. Recursive helpers and unsupported calls can prevent translation. A proof covers the translated operations under the declared preconditions. It relies on the translator, compiler and runtime preserving their semantics.
 
-Standalone generation skips unsupported public signatures such as higher-order inputs and undecidable proof fields. A reachable unknown extern can stop generation. For example, Lean can compile multiplication of a `UInt32` by 2 to `lean_uint32_shift_left`, which the Swift runtime does not support.
+Standalone generation skips unsupported public signatures such as higher-order inputs and undecidable proof fields. The runtime implements Lean's externs for fixed-width integers, `Nat`, `Int`, `Float`, `Float32`, arrays, byte arrays and strings with the semantics of Lean's C runtime. Generation stops with the names of any reachable extern outside the list in `langs/Swift/LeanSwift/RuntimeExterns.lean`.

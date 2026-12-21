@@ -23,3 +23,11 @@ def main : IO Unit := do
   IO.println (growBytes 5 ByteArray.empty).data
   IO.println (repeatChar 5 "a")
   IO.println (reverse (buildList 5 []) [])
+  for words in [int8Words, int16Words, int32Words, int64Words, isizeWords, uint8Words, uint16Words,
+      uint32Words, uint64Words, usizeWords, natBits, arrays, strings] do
+    IO.println (words 0)
+  IO.println ([0, 1, 2147483648, 4294967295].map double)
+  for x in integers do
+    IO.println (" ".intercalate (integers.map fun y => s!"{intLand x y} {intLor x y} {intXor x y}"))
+    IO.println (" ".intercalate ([0, 1, 2, 3, 63, 64, 65].map fun n => toString (x ^ n)))
+  IO.println (#[4, 5, 6].size, #[4, 5, 6][1]!, #[4, 5, 6][2]!, (-1 : Int64).toInt)

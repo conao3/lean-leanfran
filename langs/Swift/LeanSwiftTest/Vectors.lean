@@ -71,4 +71,146 @@ def growBytes (n : Nat) (b : ByteArray) : ByteArray :=
 def big (n : Nat) := (n * n + 18446744073709551617) / 13
 def doubles (x y : Float) := ((x + y) - x).toBits
 def atByte (s : String) (p : String.Pos.Raw) := (p.get s).toNat
+
+def binary [ToString α] [Add α] [Sub α] [Mul α] [Div α] [Mod α] [AndOp α] [OrOp α] [XorOp α]
+    [ShiftLeft α] [ShiftRight α] [DecidableEq α] [LE α] [LT α]
+    [DecidableRel (· ≤ · : α → α → Prop)] [DecidableRel (· < · : α → α → Prop)]
+    (ofNat : Nat → α) (k : Nat) (xs : List α) : String :=
+  let xs := xs.map (· + ofNat k)
+  "\n".intercalate <| xs.flatMap fun x => xs.map fun y =>
+    s!"{x + y} {x - y} {x * y} {x / y} {x % y} {x &&& y} {x ||| y} {x ^^^ y} \
+      {x <<< y} {x >>> y} {decide (x = y)} {decide (x ≤ y)} {decide (x < y)}"
+
+def unary [ToString α] [Add α] [Neg α] [Complement α] (ofNat : Nat → α) (toFloat : α → Float)
+    (toFloat32 : α → Float32) (k : Nat) (xs : List α) : String :=
+  "\n".intercalate <| (xs.map (· + ofNat k)).map fun x =>
+    s!"{-x} {~~~x} {(toFloat x).toBits} {(toFloat32 x).toBits}"
+
+def wide : List Int :=
+  [-2^70 - 5, -2^64 - 1, -2^63 - 1, -2^63, -2^31 - 1, -32769, -129, -128, -1, 0, 1, 127, 128, 255,
+    256, 32768, 2^31, 2^63, 2^64 + 3, 2^70 + 9]
+
+def signedWord [ToString α] [Add α] (ofNat : Nat → α) (ofInt : Int → α) (abs : α → α)
+    (toInt : α → Int) (k : Nat) (xs : List α) : String :=
+  let casts := wide.map fun i => s!"{ofInt (i + k)} {ofNat (i.natAbs + k)} {toInt (ofInt i)}"
+  "\n".intercalate (casts ++ (xs.map (· + ofNat k)).map fun x => s!"{abs x} {toInt x}")
+
+def unsignedWord [ToString α] (ofNat : Nat → α) (k : Nat) : String :=
+  " ".intercalate (wide.map fun i => toString (ofNat (i.natAbs + k)))
+
+def int8s : List Int8 := [-128, -127, -9, -8, -7, -2, -1, 0, 1, 2, 7, 8, 9, 126, 127]
+def int16s : List Int16 := [-32768, -32767, -17, -16, -15, -1, 0, 1, 15, 16, 17, 32767]
+def int32s : List Int32 := [-2147483648, -2147483647, -33, -32, -31, -1, 0, 1, 31, 32, 33, 2147483647]
+def int64s : List Int64 :=
+  [-9223372036854775808, -9223372036854775807, -65, -64, -63, -1, 0, 1, 63, 64, 65,
+    9223372036854775807]
+def isizes : List ISize :=
+  [-9223372036854775808, -9223372036854775807, -65, -64, -63, -1, 0, 1, 63, 64, 65,
+    9223372036854775807]
+def uint8s : List UInt8 := [0, 1, 2, 7, 8, 9, 127, 128, 254, 255]
+def uint16s : List UInt16 := [0, 1, 15, 16, 17, 32768, 65534, 65535]
+def uint32s : List UInt32 := [0, 1, 2, 31, 32, 33, 2147483648, 4294967294, 4294967295]
+def uint64s : List UInt64 :=
+  [0, 1, 2, 63, 64, 65, 9223372036854775808, 18446744073709551614, 18446744073709551615]
+def usizes : List USize :=
+  [0, 1, 2, 63, 64, 65, 9223372036854775808, 18446744073709551614, 18446744073709551615]
+
+def int8Words (k : Nat) := binary Int8.ofNat k int8s ++ "\n" ++
+  unary Int8.ofNat Int8.toFloat Int8.toFloat32 k int8s ++ "\n" ++
+  signedWord Int8.ofNat Int8.ofInt Int8.abs Int8.toInt k int8s
+def int16Words (k : Nat) := binary Int16.ofNat k int16s ++ "\n" ++
+  unary Int16.ofNat Int16.toFloat Int16.toFloat32 k int16s ++ "\n" ++
+  signedWord Int16.ofNat Int16.ofInt Int16.abs Int16.toInt k int16s
+def int32Words (k : Nat) := binary Int32.ofNat k int32s ++ "\n" ++
+  unary Int32.ofNat Int32.toFloat Int32.toFloat32 k int32s ++ "\n" ++
+  signedWord Int32.ofNat Int32.ofInt Int32.abs Int32.toInt k int32s
+def int64Words (k : Nat) := binary Int64.ofNat k int64s ++ "\n" ++
+  unary Int64.ofNat Int64.toFloat Int64.toFloat32 k int64s ++ "\n" ++
+  signedWord Int64.ofNat Int64.ofInt Int64.abs Int64.toInt k int64s
+def isizeWords (k : Nat) := binary ISize.ofNat k isizes ++ "\n" ++
+  unary ISize.ofNat ISize.toFloat ISize.toFloat32 k isizes ++ "\n" ++
+  signedWord ISize.ofNat ISize.ofInt ISize.abs ISize.toInt k isizes
+def uint8Words (k : Nat) := binary UInt8.ofNat k uint8s ++ "\n" ++
+  unary UInt8.ofNat UInt8.toFloat UInt8.toFloat32 k uint8s ++ "\n" ++ unsignedWord UInt8.ofNat k
+def uint16Words (k : Nat) := binary UInt16.ofNat k uint16s ++ "\n" ++
+  unary UInt16.ofNat UInt16.toFloat UInt16.toFloat32 k uint16s ++ "\n" ++ unsignedWord UInt16.ofNat k
+def uint32Words (k : Nat) := binary UInt32.ofNat k uint32s ++ "\n" ++
+  unary UInt32.ofNat UInt32.toFloat UInt32.toFloat32 k uint32s ++ "\n" ++ unsignedWord UInt32.ofNat k
+def uint64Words (k : Nat) := binary UInt64.ofNat k uint64s ++ "\n" ++
+  unary UInt64.ofNat UInt64.toFloat UInt64.toFloat32 k uint64s ++ "\n" ++ unsignedWord UInt64.ofNat k
+def usizeWords (k : Nat) := binary USize.ofNat k usizes ++ "\n" ++
+  unary USize.ofNat USize.toFloat USize.toFloat32 k usizes ++ "\n" ++ unsignedWord USize.ofNat k
+
+def double (n : UInt32) := n * 2
+
+def naturals : List Nat :=
+  [0, 1, 2, 3, 12, 255, 256, 2^32 - 1, 2^32, 2^63, 2^64 - 1, 2^64, 2^64 + 1, 2^100 + 12345, 3^50]
+
+def natBits (k : Nat) : String :=
+  let xs := naturals.map (· + k)
+  let pairs := xs.flatMap fun x => xs.map fun y =>
+    s!"{x.gcd y} {x &&& y} {x ||| y} {x ^^^ y}"
+  let shifts := xs.flatMap fun x => [0, 1, 31, 32, 33, 63, 64, 65, 100, 200, 2^64 + 1].map fun s =>
+    s!"{x.log2} {if s < 2^64 then x <<< s else 0} {x >>> s}"
+  "\n".intercalate (pairs ++ shifts)
+
+def integers : List Int :=
+  [-2^100 - 7, -2^64, -2^64 + 1, -2^63, -2^32, -256, -255, -12, -3, -2, -1, 0, 1, 2, 3, 12, 255, 256,
+    2^32, 2^63 - 1, 2^64 - 1, 2^64, 2^100 + 5]
+
+-- Two's complement through Nat operations: a negative x is the complement of -x - 1.
+def intLand : Int → Int → Int
+  | .ofNat m, .ofNat n => m &&& n
+  | .ofNat m, .negSucc n => m ^^^ (m &&& n)
+  | .negSucc m, .ofNat n => n ^^^ (n &&& m)
+  | .negSucc m, .negSucc n => .negSucc (m ||| n)
+
+def intLor : Int → Int → Int
+  | .ofNat m, .ofNat n => m ||| n
+  | .ofNat m, .negSucc n => .negSucc (n ^^^ (n &&& m))
+  | .negSucc m, .ofNat n => .negSucc (m ^^^ (m &&& n))
+  | .negSucc m, .negSucc n => .negSucc (m &&& n)
+
+def intXor : Int → Int → Int
+  | .ofNat m, .ofNat n => m ^^^ n
+  | .ofNat m, .negSucc n => .negSucc (m ^^^ n)
+  | .negSucc m, .ofNat n => .negSucc (m ^^^ n)
+  | .negSucc m, .negSucc n => m ^^^ n
+
+def arrays (k : Nat) : String := Id.run do
+  let a := #[10 + k, 20 + k, 30 + k]
+  let mut out : List String := []
+  for i in [0, 1, 2] do
+    let i := (i + k).toUSize
+    if h : i.toNat < a.size then
+      out := out ++ [s!"{a.uget i h}{(a.uset i (99 + k) h).foldl (· ++ s!" {·}") ""}"]
+  let b := (ByteArray.empty.push 7).push (255 + k).toUInt8 |>.push 0
+  for i in [0, 1, 2] do
+    let i := (i + k).toUSize
+    if h : i.toNat < b.size then out := out ++ [s!"{b.uget i h}"]
+  return "\n".intercalate out
+
+def text := "a猫🍎é"
+
+def strings (k : Nat) : String := Id.run do
+  let s := text ++ toString k
+  let mut out : List String := []
+  for p in (List.range 14).map (· + 0) ++ [2^64 + 1] do
+    let p : String.Pos.Raw := ⟨p + k⟩
+    let byte := if h : p < s.rawEndPos then (s.getUTF8Byte p h).toNat else 256
+    out := out ++ [s!"{p.isValid s} {p.atEnd s} {(p.prev s).byteIdx} {byte}"]
+  for b in List.range 13 do
+    for e in List.range 13 ++ [2^64 + 3] do
+      out := out ++ [String.Pos.Raw.extract s ⟨b + k⟩ ⟨e + k⟩]
+      match s.pos? ⟨b + k⟩, s.pos? ⟨e + k⟩ with
+      | some b, some e => out := out ++ [s!"[{s.extract b e}]"]
+      | _, _ => pure ()
+  for i in List.range s.utf8ByteSize do
+    let i := (i + k).toUSize
+    if h : i.toNat < s.utf8ByteSize then
+      out := out ++ [s!"{(String.Internal.ugetUTF8Byte s i h).toNat}"]
+  let words := ["", "a", "ab", "b", "é", "猫", "🍎", "aé", "a\x00"]
+  for x in words do
+    out := out ++ [" ".intercalate (words.map fun y => toString (decide (x ++ toString k < y)))]
+  return "\n".intercalate out
 end Vectors
