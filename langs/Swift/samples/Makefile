@@ -15,6 +15,8 @@ test:
 	done
 
 	swift run --package-path embed-range Example
+	swift run --package-path verified-clamp Example
 
 verify:
 	LEANFRAN_SWIFT_CLI="$(abspath ../test-out/leanfran-swift)" "$(LEANFRAN_CLI)" --lang swift check --dir embed-range --require proved
+	LEANFRAN_SWIFT_CLI="$(abspath ../test-out/leanfran-swift)" "$(LEANFRAN_CLI)" --lang swift check --dir verified-clamp --require proved

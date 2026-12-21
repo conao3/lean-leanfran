@@ -159,3 +159,12 @@ public enum RT {
 
   public static func lean_sorry(_ a: [LeanVal]) -> LeanVal { fatalError("executed 'sorry'") }
 }
+
+extension RT {
+  public static func lean_panic_fn(_ a: [LeanVal]) -> LeanVal {
+    fatalError("panic: " + a.last!.text)
+  }
+  public static func lean_panic_fn_borrowed(_ a: [LeanVal]) -> LeanVal {
+    lean_panic_fn(a)
+  }
+}

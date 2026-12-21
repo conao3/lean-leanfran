@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -112,6 +112,15 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         define() { printf '\n//leanfran:model refines=%s\nfunc %s(x int64) int64 {\n\treturn %s\n}\n' "$2" "$1" "$3"; }
         marked() { printf '\n//leanfran:model ensures=Bad:same\nfunc marked(x int64) int64 {\n\treturn x\n}\n'; }
         unsupported='*(&x)'
+        ;;
+    swift)
+        export LEANFRAN_SWIFT_CLI="$root/langs/Swift/test-out/leanfran-swift"
+        file=Calc.swift prefix=Calc. model=LeanSwiftModel.Calc module=LeanSwiftModels
+        head() { printf 'Leanfran.lean("facts", #"""\n%s\n"""#)\npublic enum Calc {\n' "$spec"; }
+        define() { printf '// leanfran:model refines=facts.%s\npublic static func %s(_ x: Int) -> Int { return %s }\n' "$2" "$1" "$3"; }
+        marked() { printf '// leanfran:model ensures=Bad:facts.same\npublic static func marked(_ x: Int) -> Int { x }\n'; }
+        tail() { printf '}\n'; }
+        unsupported='x.bitWidth'
         ;;
     ruby)
         export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
@@ -258,6 +267,8 @@ case $lang in
     clojure) broken='(defn broken [' ;;
     php) broken='public static function broken(' ;;
     go) broken='func broken(x int64) int64 { return x + "a" }' ;;
+    swift) broken='// leanfran:model refines=facts.same
+public static func broken( {' ;;
     ruby) broken='def self.broken( {' ;;
     java) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;

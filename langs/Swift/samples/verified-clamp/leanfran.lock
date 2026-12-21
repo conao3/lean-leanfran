@@ -1,0 +1,49 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "swift": {
+      "inputs": {
+        "compiler": "2/4.35.0",
+        "library": "6c4dc8c97691e08894fce7dcbe54e052482bcc5b2fbf2f74c9a57f50b96d69d8",
+        "host": "774458898b27b7d6eb08ece6f546aa4e6b44073b67635af0b15ba378af5e3c8c",
+        "proofs": "365ff15fb19b9eda2071cfa52090b8c3f40bf379f8a495e2e098310883267dc1"
+      },
+      "blocks": [
+        {
+          "name": "Sources/Example/facts",
+          "source": "Sources/Example/main.swift",
+          "hash": "4bf6c4a396f95f70ee82ae879a9c683257cdc36bcea952043266020dd95eae4f"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "Pricing.clamp",
+          "source": "Sources/Example/main.swift",
+          "hash": "8d9c5ffcb96ca2435a31dd4c6a38e565e52e032c79fb97e8a7b49579c7952dfe",
+          "model": "LeanSwiftModel.Pricing.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "clamp",
+              "module": "LeanSwiftEmbed.B536f7572636573.B4578616d706c65.B6661637473",
+              "extern": "swift:Pricing.clamp"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

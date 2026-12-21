@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "swift": {
+      "compiler": "2/4.35.0",
+      "require": [],
+      "inputs": "774458898b27b7d6eb08ece6f546aa4e6b44073b67635af0b15ba378af5e3c8c",
+      "blocks": [
+        {
+          "name": "Sources/Example/facts",
+          "source": "Sources/Example/main.swift",
+          "hash": "2904549cd6825bb6cf04dd8af0eb0a2a07f83382fd4589e6f66f058cef63fb22",
+          "support": "2b8b917b2165c94109fca48333f2fea2c8a89cf3f222c198e16a4197bd032ca4",
+          "files": ["Sources/Example/_Lean/Facts.swift"]
+        }
+      ],
+      "files": ["Sources/Example/_Lean/LeanfranModelTests.swift"]
+    }
+  }
+}

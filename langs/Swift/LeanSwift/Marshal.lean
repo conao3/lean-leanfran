@@ -121,7 +121,7 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String := Id.run do
     ("LeanCodec(" ++ shape ++ ", { v in\n" ++ encode ++ "\n}, { v in\n" ++ decode ++ "\n})")
   return block s!"public {decl} {t.ident}: LeanJsonValue" body
 
-private def Context.function (r : Context) (embedded : Bool) (f : PublicFn) : String := Id.run do
+private def Context.function (r : Context) (embedded : Bool) (f : PublicFn) (original := false) : String := Id.run do
   let mut params := #[]
   let mut args := #[]
   let mut body := if embedded then "try _fresh.get()\n" else ""
@@ -138,20 +138,42 @@ private def Context.function (r : Context) (embedded : Bool) (f : PublicFn) : St
       body := body ++ s!"let _a{i} = {r.codec d}.box(_v{i})\n"
       if p.borrow && p.ty.isPossibleRef then body := body ++ "defer { RT.dec(_a" ++ toString i ++ ") }\n"
       args := args.push s!"_a{i}"
-  body := body ++ s!"let result = {r.ir.method f.target.name}({array args})\n" ++ "defer { RT.dec(result) }\n"
+  let method := if original then r.ir.original else r.ir.method
+  body := body ++ s!"let result = {method f.target.name}({array args})\n" ++ "defer { RT.dec(result) }\n"
   if f.sig.io then
     body := body ++ block "if RT.tag(result) != 0"
       (s!"let message = {r.ir.method ``IO.Error.toString}([RT.inc(result.obj!.fields[0])])\n" ++
         "defer { RT.dec(message) }\nthrow LeanIOError(message.text)")
   let value := if f.sig.est then "result.obj!.fields[0]" else "result"
   let effect := if checked then " throws" else ""
-  return block s!"public static func {f.ident}({joinArgs params}){effect} -> {f.sig.result.swift r.path}"
+  let ident := if original then "_spec_" ++ f.ident else f.ident
+  return block s!"public static func {ident}({joinArgs params}){effect} -> {f.sig.result.swift r.path}"
     (body ++ s!"return {r.codec f.sig.result}.read({value})")
 
-def publicSource (path stem : String) (m : PublicModule) (ir : Emit.Output) (embedded := false) : String :=
+private def Context.bridge (r : Context) (spec : Name) (index : Nat) (host : String) (f : PublicFn) : String := Id.run do
+  let target := if host.contains '.' then host else s!"_LeanfranHosts.target{index}"
+  let mut body := s!"let host = {target}\n"
+  let mut args := #[]
+  let mut release := ""
+  for (arg, p) in f.sig.params.zip f.target.params do
+    let .value _ d := arg | continue
+    let i := args.size
+    let value := s!"{r.codec d}.read(a[{i}])"
+    body := body ++ s!"let x{i} = try {value}.nativeValue()\n"
+    if !p.borrow && p.ty.isPossibleRef then release := release ++ s!"RT.dec(a[{i}])\n"
+    args := args.push s!"x{i}"
+  body := body ++ release ++ s!"let value = host({joinArgs args})\n"
+  let result := s!"{f.sig.result.swift r.path}.self.modelValue(value)"
+  let call := block "do" (body ++ s!"return {r.codec f.sig.result}.box({result})")
+  return block s!"private static func bridge{index}(_ a: [LeanVal]) -> LeanVal"
+    (call.trimAsciiEnd.toString ++ block " catch" s!"return {r.ir.original spec}(a)")
+
+def publicSource (path stem : String) (m : PublicModule) (ir : Emit.Output) (hosts : Array PublicFn) (embedded := false) : String :=
   let r : Context := { path, stem, state := m.state, ir }
   let types := (m.state.types.filter (!·.external)).map r.typeSource
-  let api := String.join (types ++ m.functions.map (r.function embedded)).toList
+  let bridges := (ir.bridges.zip hosts).map fun ((n,i,sym),f) => r.bridge n i sym f
+  let originals := if embedded then m.functions.map (fun f => r.function true f true) else #[]
+  let api := String.join (types ++ bridges ++ originals ++ m.functions.map (fun f => r.function embedded f)).toList
   String.join ((api.splitOn "\n").filter (!·.isEmpty) |>.map ("  " ++ · ++ "\n"))
 
 end LeanSwift

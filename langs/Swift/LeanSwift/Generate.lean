@@ -8,7 +8,7 @@ open Leanfran.Module
 
 namespace LeanSwift
 
-def generatorVersion := "1"
+def generatorVersion := "2"
 
 structure Options where
   alias? : Option String := none
@@ -45,8 +45,13 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let ir ← match Emit.generate env targets runtimeExterns with
     | .ok ir => pure ir
     | .error message => return .failure job.module 254 message
-  unless ir.bridges.isEmpty do
-    return .failure job.module 254 "Swift host replacements require bridge definitions"
+  let mut hosts := #[]
+  for (spec, _, sym) in ir.bridges do
+    unless (sym.splitOn ".").all validIdentifier do
+      return .failure job.module 254 s!"invalid Swift host {sym}"
+    let api ← (collectPublic job.module job.module #[] #[spec] pkg imported shared).run'
+    let some f := api.functions[0]? | return .failure job.module 254 s!"invalid Swift bridge for {spec}"
+    hosts := hosts.push f
   let mut imports := #["Leanfran"]
   for t in m.state.types do
     let dep := (t.pkg.splitOn ".").head!
@@ -59,7 +64,7 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
       s!"      sourceFile: (#filePath, {quoteSwift file}))\n  }\n"
   let source := generatedLine generatorVersion job.module ++ "\n" ++
     String.join ((imports.qsort (· < ·)).toList.map fun n => "import " ++ n ++ "\n") ++
-    "\npublic enum " ++ stem ++ " {\n" ++ freshness ++ ir.source ++ publicSource path stem m ir job.data.embed?.isSome ++ "}\n"
+    ir.hostAliases ++ "\npublic enum " ++ stem ++ " {\n" ++ freshness ++ ir.source ++ publicSource path stem m ir hosts job.data.embed?.isSome ++ "}\n"
   let files ← match job.output? with
     | some output => do
       let file := match output with

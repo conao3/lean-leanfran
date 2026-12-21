@@ -55,7 +55,7 @@ do {
   let result: Object =
     command == "scan"
     ? try scan(root: root, config: request["config"] as? Object ?? [:])
-    : ["format": 1, "modules": [], "aggregates": [], "functions": []]
+    : try translate(root: root, request: request)
   FileHandle.standardOutput.write(
     try JSONSerialization.data(withJSONObject: result, options: .sortedKeys))
 } catch let error as SourceError { fail(254, error.description) } catch {

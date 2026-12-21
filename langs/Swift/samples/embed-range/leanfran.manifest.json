@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "swift": {
-      "compiler": "1/4.35.0",
+      "compiler": "2/4.35.0",
       "require": [],
       "inputs": "774458898b27b7d6eb08ece6f546aa4e6b44073b67635af0b15ba378af5e3c8c",
       "blocks": [

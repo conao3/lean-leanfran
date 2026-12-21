@@ -97,6 +97,8 @@ def runtimeExterns : Array String := #[
   "lean_nat_sub",
   "lean_nat_succ",
   "lean_nat_to_int",
+  "lean_panic_fn",
+  "lean_panic_fn_borrowed",
   "lean_sorry",
   "lean_st_mk_ref",
   "lean_st_ref_get",
