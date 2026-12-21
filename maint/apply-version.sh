@@ -73,3 +73,8 @@ for doc in langs/Java/README.md docs/java-guide.md; do
   check_version "$doc" 's@^  <version>([^<]*)</version>$@\1@p'
   check_version "$doc" 's/^    implementation\("io\.github\.conao3:leanfran-java:([^"]*)"\)$/\1/p'
 done
+check_version langs/Ruby/lib/leanfran/version.rb "s/^  VERSION = '([^']*)'$/\1/p"
+for doc in langs/Ruby/README.md docs/ruby-guide.md; do
+  check_version "$doc" 's/^gem "leanfran", "([^"]*)"$/\1/p'
+  check_version "$doc" 's/^gem install leanfran -v (.*)$/\1/p'
+done

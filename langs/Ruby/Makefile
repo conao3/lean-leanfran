@@ -1,7 +1,7 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
 .PHONY: build test test-generate check-samples check-verify check-cli check check-secondary \
-        format format-check gen-externs externs-check oracle
+        format format-check gen-externs externs-check oracle gem
 
 MAINT := ../../maint/Ruby
 CLI := ../../.lake/build/bin/leanfran
@@ -44,6 +44,10 @@ check-verify:
 check-cli: build
 	$(CLI) --lang ruby module generate --help
 	$(CLI) --lang ruby --generator-version | grep -Fx 1
+	$(MAINT)/test-gem.sh $(CLI)
+
+gem:
+	$(MAINT)/build-gem.sh
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 

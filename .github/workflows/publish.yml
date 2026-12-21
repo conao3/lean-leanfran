@@ -360,9 +360,63 @@ jobs:
         run: |
           nix develop .#java -c mvn -B -f langs/Java/pom.xml -P release -DskipTests -s "$RUNNER_TEMP/settings.xml" deploy
 
+  ruby:
+    name: Publish leanfran to RubyGems
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: rubygems
+      url: https://rubygems.org/gems/leanfran
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1.343.0
+        with:
+          ruby-version: '3.4'
+      - name: Verify the release version
+        working-directory: langs/Ruby
+        run: |
+          ruby -r./lib/leanfran/version - <<'RB'
+          tag = ENV.fetch('TAG')
+          spec = Gem::Specification.load('leanfran.gemspec')
+          unless tag.match?(/\Av\d+\.\d+\.\d+\z/) && tag == "v#{Leanfran::VERSION}" && tag == "v#{spec.version}"
+            abort "Tag #{tag} must match Leanfran::VERSION and the gemspec"
+          end
+          RB
+      - name: Check RubyGems for the version
+        id: registry
+        run: |
+          file="$RUNNER_TEMP/versions.json"
+          code=$(curl -sS -o "$file" -w '%{http_code}' https://rubygems.org/api/v1/versions/leanfran.json)
+          case "$code" in
+            404) published=false ;;
+            200)
+              published=$(jq -r --arg version "${TAG#v}" '
+                if type == "array" and all(.[]; (.number | type) == "string")
+                then any(.[]; .number == $version)
+                else error("Invalid RubyGems response") end' "$file")
+              [[ "$published" == true || "$published" == false ]] || exit 1
+              ;;
+            *) echo "RubyGems lookup failed (HTTP $code)" >&2; exit 1 ;;
+          esac
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+      - if: steps.registry.outputs.published == 'false'
+        run: maint/Ruby/build-gem.sh "$RUNNER_TEMP"
+      - if: steps.registry.outputs.published == 'false'
+        uses: rubygems/configure-rubygems-credentials@v2.1.0
+      - if: steps.registry.outputs.published == 'false'
+        run: gem push "$RUNNER_TEMP/leanfran-${TAG#v}.gem"
+
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, java]
+    needs: [rust, python, typescript, clojure, php, go, c, java, ruby]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
