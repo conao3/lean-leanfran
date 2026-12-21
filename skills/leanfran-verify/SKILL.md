@@ -84,13 +84,13 @@ A passing proof proves nothing if the specification is vacuous or trivially sati
 ```toml
 # lakefile.toml
 [[require]]
-name = "assay"
+name = "leanassay"
 git = "https://github.com/conao3/lean-leanassay"
-rev = "<full-commit-sha>"
+rev = "da091b2d76c449ecb2894de1e7f9650c5a2edb0f"
 ```
 
 ```lean
-import Assay
+import Leanassay
 import Proofs.MySpec
 
 #assay MySpec.total

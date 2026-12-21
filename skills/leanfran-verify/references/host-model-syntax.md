@@ -23,9 +23,9 @@ require = "proved"
 packages-dir = ".lake-packages"
 
 [[require]]
-name = "assay"
+name = "leanassay"
 git = "https://github.com/conao3/lean-leanassay"
-rev = "master"
+rev = "da091b2d76c449ecb2894de1e7f9650c5a2edb0f"
 
 [embed.typescript]
 tag-key = "ctor"
