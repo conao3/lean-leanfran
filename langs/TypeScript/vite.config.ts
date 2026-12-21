@@ -44,7 +44,7 @@ const config: ViteUserConfig = defineConfig({
   ],
   run: {
     tasks: {
-      check: { command: "vp check && vp test" },
+      check: { command: "vp check && vp test", cache: { env: ["TSRS_BINARY"] } },
     },
   },
 })

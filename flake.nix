@@ -56,6 +56,19 @@
                 exit 1
               fi
               export PATH="${nodejs}/bin:$workspace_root/node_modules/.bin:$PATH"
+              ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+                # Keep tsrs beside its type libraries without modifying pnpm's hard-linked binary.
+                tsrs="$workspace_root/node_modules/.pnpm/node_modules/@tsrs/linux-x64-gnu/tsrs"
+                if [[ -f "$tsrs" && -z "''${TSRS_BINARY:-}" ]]; then
+                  export TSRS_BINARY="$tsrs-${builtins.baseNameOf pkgs.stdenv.cc.cc.lib.outPath}"
+                  if [[ ! -x "$TSRS_BINARY" || "$tsrs" -nt "$TSRS_BINARY" ]]; then
+                    ${pkgs.patchelf}/bin/patchelf --set-interpreter ${pkgs.stdenv.cc.bintools.dynamicLinker} \
+                      --set-rpath ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc ]} \
+                      --output "$TSRS_BINARY.$$" "$tsrs"
+                    mv "$TSRS_BINARY.$$" "$TSRS_BINARY"
+                  fi
+                fi
+              ''}
               exec ${nodejs}/bin/node "$vp_cli" "$@"
             '';
           };
