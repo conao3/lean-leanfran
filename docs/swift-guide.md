@@ -15,8 +15,8 @@ let package = Package(
   dependencies: [.package(url: "https://github.com/conao3/leanfran-swift", exact: "0.24.0")],
   targets: [
     .executableTarget(name: "Example", dependencies: [
-      .product(name: "LeanfranTesting", package: "leanfran-swift"),
-      .product(name: "Leanfran", package: "leanfran-swift")
+      .product(name: "Leanfran", package: "leanfran-swift"),
+      .product(name: "LeanfranTesting", package: "leanfran-swift")
     ])
   ])
 ```
@@ -173,7 +173,7 @@ After editing a function, helper or proof, run `sync` to remove stale replacemen
 
 ### Random tests
 
-Use only trusted projects. The generated `_Lean/LeanfranModelTests.swift` runs host code, including functions the translator can reject. After `sync` or `check`, run the example with a fixed seed.
+Use only trusted projects. The generated `_Lean/LeanfranModelTests.swift` runs host code, including functions the translator rejects. After `sync` or `check`, run the example with a fixed seed.
 
 ```sh
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example
@@ -185,4 +185,4 @@ LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example
 
 Keep models pure. Use explicit parameter types, local bindings, conditionals and supported arithmetic. Checked integer overflow can fail a model, while `&+`, `&-` and `&*` wrap. Recursive helpers and unsupported calls can prevent translation. A proof covers the translated operations under the declared preconditions. It relies on the translator, compiler and runtime preserving their semantics.
 
-Standalone generation skips unsupported public signatures such as higher-order inputs and undecidable proof fields. A reachable unknown extern can stop generation.
+Standalone generation skips unsupported public signatures such as higher-order inputs and undecidable proof fields. A reachable unknown extern can stop generation. For example, Lean can compile multiplication of a `UInt32` by 2 to `lean_uint32_shift_left`, which the Swift runtime does not support.

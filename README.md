@@ -21,7 +21,7 @@
   <a href="https://pkg.go.dev/github.com/conao3/leanfran-go"><img src="https://pkg.go.dev/badge/github.com/conao3/leanfran-go.svg" alt="Go on pkg.go.dev"></a>
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-java"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-java?label=Java" alt="Java on Maven Central"></a>
   <a href="https://rubygems.org/gems/leanfran"><img src="https://img.shields.io/gem/v/leanfran?label=Ruby" alt="Ruby on RubyGems"></a>
-  <a href="https://github.com/conao3/leanfran-swift"><img src="https://img.shields.io/badge/Swift-SwiftPM-F05138?logo=swift&logoColor=white" alt="Swift on SwiftPM"></a>
+  <a href="https://github.com/conao3/leanfran-swift"><img src="https://img.shields.io/badge/Swift-SwiftPM-F05138?logo=swift&amp;logoColor=white" alt="Swift on SwiftPM"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
 </p>
 
