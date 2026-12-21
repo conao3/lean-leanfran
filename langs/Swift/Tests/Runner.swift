@@ -48,6 +48,37 @@ func differential() throws {
     xs = o.fields[1]
   }
   print(values)
+  for name in [
+    "int8Words", "int16Words", "int32Words", "int64Words", "isizeWords", "uint8Words",
+    "uint16Words",
+    "uint32Words", "uint64Words", "usizeWords", "natBits", "arrays", "strings",
+  ] {
+    print(call(name, LeanVal(0)).text)
+  }
+  print([0, 1, 2_147_483_648, 4_294_967_295].map { call("double", LeanVal($0)).scalar })
+  let integers = [
+    "-1267650600228229401496703205383", "-18446744073709551616", "-18446744073709551615",
+    "-9223372036854775808", "-4294967296", "-256", "-255", "-12", "-3", "-2", "-1", "0", "1", "2",
+    "3", "12", "255", "256", "4294967296", "9223372036854775807", "18446744073709551615",
+    "18446744073709551616", "1267650600228229401496703205381",
+  ].map(RT.integer)
+  for x in integers {
+    print(
+      integers.map { y in
+        [RT.lean_int_land, RT.lean_int_lor, RT.lean_int_xor].map { $0([x, y]).signed }
+          .joined(separator: " ")
+      }.joined(separator: " "))
+    print(
+      [0, 1, 2, 3, 63, 64, 65].map { RT.lean_int_pow([x, LeanVal($0)]).signed }.joined(
+        separator: " "))
+  }
+  let array = RT.ctor(0, [LeanVal(4), LeanVal(5), LeanVal(6)])
+  let items = (
+    RT.lean_array_uget_borrowed([array, LeanVal(1)]).scalar,
+    RT.lean_array_uget([array, LeanVal(2)]).scalar
+  )
+  let minusOne = RT.lean_int64_to_int([LeanVal(.max)]).signed
+  print("(\(RT.lean_array_sz([array]).scalar), (\(items.0), (\(items.1), \(minusOne))))")
 }
 
 func concurrency(_ i: Int) {

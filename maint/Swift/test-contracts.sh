@@ -41,7 +41,8 @@ LEAN
 cli=("$root/.lake/build/bin/leanfran" --lang swift)
 "${cli[@]}" check --require proved
 if grep -q 'let host =' _Lean/Facts.swift; then exit 1; fi
-sed -i '/func identity/s/{ x }/{ x + 1 }/' main.swift
+sed '/func identity/s/{ x }/{ x + 1 }/' main.swift >main.swift.new
+mv main.swift.new main.swift
 if "${cli[@]}" status >rows; then exit 1; fi
 grep -Fx 'Calc.guarded [refines]: stale' rows
 grep -Fx 'post [result]: proved' rows

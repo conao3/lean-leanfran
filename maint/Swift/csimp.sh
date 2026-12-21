@@ -8,7 +8,8 @@ if grep -q 'Pricing.clamp' _Lean/Facts.swift; then fail 'unproved replacement'; 
 expect 0 check --require proved
 grep -Fq 'let host = Pricing.clamp' _Lean/Facts.swift || fail 'missing proved replacement'
 # Alter only the host after generation. Its caller changes, its original and out-of-range inputs do not.
-sed -i '/    return x$/s/return x/return x + 42/; /let value = try/,$d' main.swift
+sed '/    return x$/s/return x/return x + 42/; /let value = try/,$d' main.swift >main.swift.new
+mv main.swift.new main.swift
 cat >>main.swift <<'SWIFT'
 let replaced = try Facts.twice(5)
 let original = try Facts._spec_twice(5)

@@ -75,6 +75,20 @@ jobs:
           key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
       - run: nix develop .#go -c make -k -C langs/Go check
 
+  check-swift-macos:
+    name: make check (Swift, macOS arm64)
+    needs: build-compiler-macos
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/*') }}
+      - run: nix develop .#swift -c make -C langs/Swift check
+
   check-c-macos-models:
     name: C macOS arm64 (models)
     needs: build-compiler-macos

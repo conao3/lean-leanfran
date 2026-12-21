@@ -8,7 +8,7 @@ fi
 
 tag=$1
 tag_ref="refs/tags/$tag"
-snapshot=$(realpath -e -- "$2")
+snapshot=$(cd -- "$2" && pwd -P)
 if [[ ! -f $snapshot/$4 ]]; then
     echo "Snapshot is missing $4: $snapshot" >&2
     exit 2

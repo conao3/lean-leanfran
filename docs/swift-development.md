@@ -21,7 +21,7 @@ make format BACKENDS=Swift
 make check BACKENDS=Swift
 ```
 
-The suite compares generated Swift with the C oracle in `langs/Swift/LeanSwiftTest/`, checks stack use, complexity, deterministic output, JSON Schema and boundary errors, and runs `langs/Swift/samples/`. Extend `maint/Swift/test-model.sh` and `maint/Swift/test-contracts.sh` when changing translation or proofs. After building, rerun the verification checks with `nix develop .#swift -c make -C langs/Swift check-verify`.
+The suite compares generated Swift with the C oracle in `langs/Swift/LeanSwiftTest/`, checks stack use, complexity, deterministic output, JSON Schema and boundary errors, and runs `langs/Swift/samples/`. Extend `maint/Swift/test-model.sh` and `maint/Swift/test-contracts.sh` when changing translation or proofs. After building, rerun the verification checks with `nix develop .#swift -c make -C langs/Swift check-verify`. Pull request and push CI runs the Swift checks on Linux; `CI (macOS)` runs `nix develop .#swift -c make -C langs/Swift check` on macOS arm64 weekly and on manual dispatch. Keep the scripts in `maint/Swift/` to commands that GNU and BSD tools share.
 
 ## Publishing
 

@@ -158,3 +158,68 @@ extension RT {
     return LeanVal(o)
   }
 }
+
+extension RT {
+  public static func lean_array_sz(_ a: [LeanVal]) -> LeanVal {
+    defer { dec(a[0]) }
+    return lean_array_size(a)
+  }
+  public static func lean_array_uget(_ a: [LeanVal]) -> LeanVal { lean_array_fget(a) }
+  public static func lean_array_uget_borrowed(_ a: [LeanVal]) -> LeanVal {
+    lean_array_fget_borrowed(a)
+  }
+  public static func lean_array_uset(_ a: [LeanVal]) -> LeanVal { lean_array_fset(a) }
+  public static func lean_array_to_list(_ a: [LeanVal]) -> LeanVal {
+    defer { dec(a[0]) }
+    return a[0].obj!.fields.reversed().reduce(LeanVal()) { ctor(1, [inc($1), $0]) }
+  }
+  public static func lean_byte_array_uget(_ a: [LeanVal]) -> LeanVal { lean_byte_array_fget(a) }
+
+  static func boundary(_ data: [UInt8], _ i: LeanNat) -> Bool {
+    let size = LeanNat(UInt64(data.count))
+    return i == size || (i < size && data[Int(i.low)] & 0xc0 != 0x80)
+  }
+  public static func lean_string_get_byte_fast(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(a[0].obj!.utf8[Int(a[1].scalar)]))
+  }
+  public static func lean_string_uget_byte_fast(_ a: [LeanVal]) -> LeanVal {
+    lean_string_get_byte_fast(a)
+  }
+  public static func lean_string_utf8_at_end(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(a[1].nat >= LeanNat(UInt64(a[0].obj!.utf8.count)) ? 1 : 0)
+  }
+  public static func lean_string_is_valid_pos(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(boundary(a[0].obj!.utf8, a[1].nat) ? 1 : 0)
+  }
+  // A start inside a character gives "". An end inside a character or past the
+  // string extends the result to the end.
+  public static func lean_string_utf8_extract(_ a: [LeanVal]) -> LeanVal {
+    let data = a[0].obj!.utf8
+    let (b, e) = (a[1].nat, a[2].nat)
+    guard b < e, b < LeanNat(UInt64(data.count)), boundary(data, b) else { return string("") }
+    let end = boundary(data, e) ? Int(e.low) : data.count
+    let o = LeanObj()
+    o.utf8 = Array(data[Int(b.low)..<end])
+    return LeanVal(o)
+  }
+  public static func lean_string_utf8_extract_fast(_ a: [LeanVal]) -> LeanVal {
+    let data = a[0].obj!.utf8
+    let (b, e) = (Int(a[1].scalar), Int(a[2].scalar))
+    let o = LeanObj()
+    o.utf8 = b < e ? Array(data[b..<e]) : []
+    return LeanVal(o)
+  }
+  // Past the end steps back one byte; inside a character returns its start.
+  public static func lean_string_utf8_prev(_ a: [LeanVal]) -> LeanVal {
+    let data = a[0].obj!.utf8
+    let p = a[1].nat
+    if p == 0 { return LeanVal(0) }
+    if p > LeanNat(UInt64(data.count)) { return (p - 1).value }
+    var i = Int(p.low) - 1
+    while i > 0 && data[i] & 0xc0 == 0x80 { i -= 1 }
+    return LeanVal(UInt64(i))
+  }
+  public static func lean_string_dec_lt(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(a[0].obj!.utf8.lexicographicallyPrecedes(a[1].obj!.utf8) ? 1 : 0)
+  }
+}
