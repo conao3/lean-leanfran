@@ -46,6 +46,7 @@ check-cli: build
 	$(MAINT)/../test-host.sh $(CLI) swift
 	$(MAINT)/test-scan.sh
 	$(MAINT)/test-launch.sh
+	$(MAINT)/test-publish.sh
 	$(MAINT)/../test-theorems.sh $(CLI) swift
 	$(MAINT)/../test-freshness.sh $(CLI) swift
 	$(CLI) --lang swift module generate --help
