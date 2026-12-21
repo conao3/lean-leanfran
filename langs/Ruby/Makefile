@@ -29,6 +29,11 @@ check-samples: build
 	$(MAKE) -C samples test
 
 check-verify:
+	$(MAINT)/test-model.sh
+	$(MAINT)/test-contracts.sh
+	../../maint/test-isolation.sh $(CLI) ruby
+	../../maint/test-csimp.sh $(CLI) ruby
+	../../maint/test-property-parity.sh $(CLI) ruby
 	ruby -Ilib $(MAINT)/test-scan.rb
 	$(MAINT)/test-launch.sh $(CLI)
 	../../maint/test-host.sh $(CLI) ruby

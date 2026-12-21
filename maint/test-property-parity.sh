@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -238,6 +238,29 @@ func counted(x bool) bool {
 }
 GO
         test_models() { go test -count=1 ./...; }
+        ;;
+    ruby)
+        cat >calc.rb <<'RUBY'
+require_relative 'facts'
+module Calc
+  extend ::Leanfran::Verify
+  def self.wrong(x) = x > 100 ? 102 : x + 1
+  def self.host_panic(x) = x > 100 ? raise("bad function") : x + 1
+  def self.spec_panic(x) = x > 100 ? 103 : x + 1
+  def self.ordered(x) = x
+  def self.counted(x)
+    File.open('calls', 'a') { |file| file.puts(x) }
+    x
+  end
+  model :wrong, refines: "next", requires: "even", params: { x: :int }, returns: :int
+  model :host_panic, refines: "next", requires: "even", params: { x: :int }, returns: :int
+  model :spec_panic, refines: "fails", requires: "even", params: { x: :int }, returns: :int
+  model :ordered, ensures: { z_last: "zLast", a_first: "aFirst" }, params: { x: :int }, returns: :int
+  model :counted, refines: "sameBool", params: { x: :bool }, returns: :bool
+end
+exit Calc.check_model
+RUBY
+        test_models() { ruby -I "$LEANFRAN_RUBY_LIB" calc.rb; }
         ;;
     java)
         cat >src/app/Calc.java <<'JAVA'

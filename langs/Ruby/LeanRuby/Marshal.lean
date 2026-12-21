@@ -34,8 +34,16 @@ private def variant (v : Variant) : String :=
   let trivial := (v.trivial?.map toString).getD "nil"
   s!"RT::Variant.new({quoteRuby v.ident}, {v.tag}, {v.objCount}, {v.scalarSize}, {trivial}, {fields}, {proofs})"
 
-def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) : String := Id.run do
+def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) (hosts : Array PublicFn) : String := Id.run do
   let mut out := "RT = ::Leanfran::RT\n" ++ ir.source
+  for ((spec, i, sym), f) in ir.bridges.zip hosts do
+    let params := array ((f.sig.params.zip f.target.params).filterMap fun (arg, p) =>
+      match arg with
+      | .value _ d => if liveParam p then some s!"[{descriptor d}, {mode p}]" else none
+      | .world => none)
+    out := out ++ s!"  def self.bridge{i}(*raw)\n" ++
+      s!"    RT.bridge({quoteRuby sym}, method(:{ir.original spec}), {params}, {descriptor f.sig.result}, raw)\n  end\n"
+  out := out ++ ir.init
   for (d, i) in m.state.proofBodies.zipIdx do
     let inv := d.invariant
     let args := array (d.params.map mode)
@@ -56,6 +64,7 @@ def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) : Str
         let borrow := (IR.findEnvDecl env ``IO.Error.toString).any fun d => d.params[0]!.borrow
         s!"[Internal.method(:{ir.method ``IO.Error.toString}), {borrow}]"
       else "nil"
+    out := out ++ s!"RT.define_spec(self, {quoteRuby f.source.toString}, Internal.method(:{ir.original f.target.name}), {params}, {descriptor f.sig.result})\n"
     out := out ++ s!"RT.define_function(self, :{f.ident}, Internal.method(:{ir.method f.target.name}), {params}, {descriptor f.sig.result}, {f.sig.est}, {error})\n"
   return out
 

@@ -39,7 +39,7 @@ def backend (generatorVersion : String) : Backend := {
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
   lakefile
-  supportFiles := #[]
+  supportFiles := #[{path := "LeanRubyLib/Ruby.lean", text := include_str "../lib/leanfran/lean/LeanRubyLib/Ruby.lean"}]
   csimp := "LeanRubyCsimp"
   ownedDirs := #["LeanRubyEmbed"], verificationDir := "."
   columnUnit := .codePoint

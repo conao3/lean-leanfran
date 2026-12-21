@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -112,6 +112,15 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         define() { printf '\n//leanfran:model refines=%s\nfunc %s(x int64) int64 {\n\treturn %s\n}\n' "$2" "$1" "$3"; }
         marked() { printf '\n//leanfran:model ensures=Bad:same\nfunc marked(x int64) int64 {\n\treturn x\n}\n'; }
         unsupported='*(&x)'
+        ;;
+    ruby)
+        export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
+        file=calc.rb prefix=Calc. model=LeanRubyModel.Calc module=LeanRubyModels
+        head() { printf "module Calc\\n  extend ::Leanfran::Verify\\n  Facts = Leanfran.lean('facts', <<~'LEAN')\\n%s\\nLEAN\\n" "$spec"; }
+        define() { printf 'def self.%s(x) = %s\nmodel :%s, refines: "%s", params: { x: :int }, returns: :int\n' "$1" "$3" "$1" "$2"; }
+        marked() { printf 'def self.marked(x) = x\nmodel :marked, ensures: { Bad: "same" }, params: { x: :int }, returns: :int\n'; }
+        tail() { printf 'end\n'; }
+        unsupported='x.bit_length'
         ;;
     java)
         export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
@@ -249,6 +258,7 @@ case $lang in
     clojure) broken='(defn broken [' ;;
     php) broken='public static function broken(' ;;
     go) broken='func broken(x int64) int64 { return x + "a" }' ;;
+    ruby) broken='def self.broken( {' ;;
     java) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
 esac

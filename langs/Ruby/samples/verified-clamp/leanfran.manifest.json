@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "ruby": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "main.rb",
+          "hash": "d5ffa60faf07249a8eeb1d01c84a0f7fd8aca7f4890ef4074dab26ff91023dac",
+          "support": "aea0e54d4ddaf590a92aa6b05f16a761abc5618acab5dca8428191c68a8e8632",
+          "files": ["_lean/facts.rb"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

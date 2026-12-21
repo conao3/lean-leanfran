@@ -53,6 +53,11 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let ir ← match Emit.generate env targets runtimeExterns with
     | .ok ir => pure ir
     | .error message => return .failure job.module 254 message
+  let mut hosts := #[]
+  for (spec, _, _) in ir.bridges do
+    let api ← (collectPublic job.module job.module #[] #[spec] pkg imported shared).run'
+    let some f := api.functions[0]? | return .failure job.module 254 s!"invalid Ruby bridge for {spec}"
+    hosts := hosts.push f
   let mut source := generatedLine generatorVersion job.module
   if let some hash := job.data.blockHash? then
     source := source ++ s!"# leanfran block {hash} {pkg}\n"
@@ -66,7 +71,7 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
       source := source ++ s!"require_relative {quoteRuby file}\n"
   let parts := pkg.splitOn "::"
   for part in parts do source := source ++ s!"module {part}\n"
-  source := source ++ publicSource env m ir ++ String.join (parts.map fun _ => "end\n")
+  source := source ++ publicSource env m ir hosts ++ String.join (parts.map fun _ => "end\n")
   let files ← match job.output? with
     | some output => do
       let file := match output with

@@ -195,6 +195,8 @@ def arguments (ps : Array Param) : String :=
 def externCode (env : Environment) (exports : Std.HashMap String Name) (plan : Plan) (d : Decl) :
     Except String String := do
   let some sym := externSymbol env d.name | throw s!"extern without C symbol: {d.name}"
+  if sym.startsWith "ruby:" then
+    return line 2 s!"bridge{plan.index[d.name]!}({arguments d.params})"
   let mut callee := s!"RT.{sym}"
   let mut acquire := ""
   let mut release := ""
@@ -267,6 +269,8 @@ partial def schedule (env : Environment) (exports : Std.HashMap String Name) (p 
 
 structure Output where
   source : String
+  init : String
+  bridges : Array (Name × Nat × String)
   externs : Array String
   method : Name → String
   original : Name → String
@@ -274,16 +278,24 @@ structure Output where
 
 /-- Substitution is opt-in. Save unmodified copies of every caller for model tests. -/
 def generate (env : Environment) (roots : Array Name)
-    (runtimeExterns : Array String) (subst : Std.HashMap Name Name := {}) : Except String Output := do
+    (runtimeExterns : Array String) : Except String Output := do
   let exports := exportedFns env
   let base ← collect env exports roots
-  let normal ← if subst.isEmpty then pure base else collect env exports (roots.map fun n => subst.getD n n) subst
+  let candidates := Leanfran.Csimp.replacements env "ruby"
+  let mut subst : Std.HashMap Name Name := {}
+  let mut extra : Array Decl := #[]
+  let mut hosts := #[]
+  for d in base do
+    let some target := candidates[d.name]? | continue
+    let some (.extern _ _ _ data) := findEnvDecl env target | throw s!"no Ruby extern for {d.name}"
+    let some sym := Leanfran.Csimp.target? env "ruby" target | throw s!"invalid Ruby extern {target}"
+    hosts := hosts.push (d.name, target, (sym.drop 5).toString)
+    subst := subst.insert d.name target
+    extra := extra.push (.extern target d.params d.resultType data)
   let reached := Leanfran.Csimp.reaches base subst
   let copies := Leanfran.Csimp.specDecls base reached
-  let present := Std.HashSet.ofArray (normal.map (·.name))
-  let retained := base.filter fun d => !reached.contains d.name && !present.contains d.name
-  let decls := (normal ++ copies ++ retained).qsort (fun a b => Name.lt a.name b.name)
-  let externs := (← externsOf (fun _ => false) env exports decls).qsort (· < ·)
+  let decls := ((base.map (Leanfran.Csimp.substDecl subst)) ++ extra ++ copies).qsort (fun a b => Name.lt a.name b.name)
+  let externs := (← externsOf (·.startsWith "ruby:") env exports decls).qsort (· < ·)
   let missing := externs.filter (!runtimeExterns.contains ·)
   unless missing.isEmpty do throw s!"externs not in the runtime: {joinArgs missing}"
   let mut edges : Std.HashMap Name TailEdges := {}
@@ -305,8 +317,9 @@ def generate (env : Environment) (roots : Array Name)
     source := source ++ (← emitDecl env exports plan d)
     if let .fdecl n ps .. := d then
       if ps.isEmpty then st := schedule env exports plan n st
-  source := source ++ String.join st.lines.toList ++ "end\n"
-  return {source, externs, names := decls.map (·.name)
+  let init := String.join st.lines.toList ++ "end\n"
+  let bridges := hosts.map fun (n, target, sym) => (n, index[target]!, sym)
+  return {source, init, bridges, externs, names := decls.map (·.name)
           method := fun n => plan.method (subst.getD n n)
           original := fun n => plan.method (if reached.contains n then Leanfran.Csimp.specName n else n)}
 
