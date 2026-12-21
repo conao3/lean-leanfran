@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "swift": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "774458898b27b7d6eb08ece6f546aa4e6b44073b67635af0b15ba378af5e3c8c",
+      "blocks": [
+        {
+          "name": "Sources/Example/range_check",
+          "source": "Sources/Example/main.swift",
+          "hash": "c230220f968798cfa95d19a86095641ced27b35d00bd14b1a38e33028af031e4",
+          "files": ["Sources/Example/_Lean/RangeCheck.swift"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

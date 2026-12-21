@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "swift": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "host": "774458898b27b7d6eb08ece6f546aa4e6b44073b67635af0b15ba378af5e3c8c",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "Sources/Example/range_check",
+          "source": "Sources/Example/main.swift",
+          "hash": "c288b7b749153216d9790927898ff5206cbeb075a1fbd60ed242f55e8b4f0f3a"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

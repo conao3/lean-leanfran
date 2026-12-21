@@ -270,6 +270,9 @@ extension RT {
     return result.value
   }
   public static func lean_system_platform_nbits(_ a: [LeanVal]) -> LeanVal { LeanVal(64) }
+  public static func lean_uint32_mul(_ a: [LeanVal]) -> LeanVal {
+    LeanVal((a[0].scalar &* a[1].scalar) & 0xffff_ffff)
+  }
   public static func lean_uint32_add(_ a: [LeanVal]) -> LeanVal {
     LeanVal((a[0].scalar &+ a[1].scalar) & 0xffff_ffff)
   }

@@ -312,6 +312,8 @@
                 ++ typescriptTools
                 ++ [
                   pkgs.ruby_3_4
+                  pkgs.swift
+                  pkgs.swiftpm
                   pkgs.cargo
                   pkgs.rustc
                   pkgs.rustfmt

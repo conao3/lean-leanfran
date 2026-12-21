@@ -13,6 +13,7 @@ def generatorVersion := "1"
 structure Options where
   alias? : Option String := none
   hidden : Array Name := #[]
+  embed? : Option (String × String × String) := none
 
 def outputName (mod : Name) := Leanfran.capitalizeIdent (Leanfran.componentString mod)
 
@@ -50,9 +51,15 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   for t in m.state.types do
     let dep := (t.pkg.splitOn ".").head!
     if dep != path && !imports.contains dep then imports := imports.push dep
+  let freshness := match job.data.embed? with
+    | none => ""
+    | some (b, hash, file) =>
+      "  private static let _fresh = Result<Void, Error> {\n" ++
+      s!"    try Leanfran.ensureFresh(block: {quoteSwift b}, expectedHash: {quoteSwift hash},\n" ++
+      s!"      sourceFile: (#filePath, {quoteSwift file}))\n  }\n"
   let source := generatedLine generatorVersion job.module ++ "\n" ++
     String.join ((imports.qsort (· < ·)).toList.map fun n => "import " ++ n ++ "\n") ++
-    "\npublic enum " ++ stem ++ " {\n" ++ ir.source ++ publicSource path stem m ir ++ "}\n"
+    "\npublic enum " ++ stem ++ " {\n" ++ freshness ++ ir.source ++ publicSource path stem m ir job.data.embed?.isSome ++ "}\n"
   let files ← match job.output? with
     | some output => do
       let file := match output with

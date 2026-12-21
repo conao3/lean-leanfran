@@ -31,8 +31,12 @@ func differential() throws {
     "rounded", LeanVal(UInt64(Float(16_777_216).bitPattern)), LeanVal(UInt64(Float(1).bitPattern)))
   let large = call("doubles", LeanVal(Double(16_777_216).bitPattern), LeanVal(Double(1).bitPattern))
   print((small.scalar, large.scalar))
+  print(call("triple", LeanVal(4_294_967_295)).scalar)
   print(call("mix", LeanVal(123), LeanVal(.max)).scalar)
   print(call("atByte", RT.string("猫🍎"), LeanVal(3)).scalar)
+  for s in ["", "猫🍎", "abcdefgh", call("literal").text] {
+    print(call("stringHash", RT.string(s)).scalar)
+  }
   print("#\(call("literal").obj!.utf8)")
   print("#\(call("grow",LeanVal(5),RT.ctor(0,[])).obj!.fields.map(\.scalar))")
   print("#\(call("growBytes",LeanVal(5),RT.bytes([])).obj!.bytes)")
