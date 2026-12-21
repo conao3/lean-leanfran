@@ -15,6 +15,10 @@ module Leanfran
     TailCall = Struct.new(:target, :args, :release)
 
     class << self
+      def lean_sorry(_synthetic)
+        raise "executed 'sorry'"
+      end
+
       # A borrowed closure parameter stays alive through the entire tail chain.
       def run(value)
         pending = []

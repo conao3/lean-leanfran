@@ -277,6 +277,7 @@
                 ++ phpTools pkgs.php84
                 ++ goTools pkgs.go
                 ++ cTools
+                ++ [ pkgs.ruby_3_4 ]
               );
               env = pythonEnv;
             };
@@ -286,6 +287,7 @@
                 ++ pythonTools
                 ++ typescriptTools
                 ++ [
+                  pkgs.ruby_3_4
                   pkgs.cargo
                   pkgs.rustc
                   pkgs.rustfmt

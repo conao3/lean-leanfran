@@ -18,6 +18,8 @@ def validOutput (s : String) : Bool :=
     !part.isEmpty && part.toList.all (fun c => c.isLower || c.isDigit)
 
 structure Options where
+  blockHash? : Option String := none
+  blockRequires : Array String := #[]
   dependencies : Array String := #[]
   alias? : Option String := none
   hidden : Array Name := #[]
@@ -51,7 +53,12 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let ir ← match Emit.generate env targets runtimeExterns with
     | .ok ir => pure ir
     | .error message => return .failure job.module 254 message
-  let mut source := generatedLine generatorVersion job.module ++ "\nrequire 'leanfran'\n"
+  let mut source := generatedLine generatorVersion job.module
+  if let some hash := job.data.blockHash? then
+    source := source ++ s!"# leanfran block {hash} {pkg}\n"
+  source := source ++ "\nrequire 'leanfran'\n"
+  for file in job.data.blockRequires do
+    source := source ++ s!"require_relative {quoteRuby file}\n"
   let parent := "::".intercalate (pkg.splitOn "::").dropLast
   for file in job.data.dependencies do
     let dep := parent ++ "::" ++ Leanfran.capitalizeIdent file

@@ -58,5 +58,6 @@
 /langs/Java/**/.leanfran/
 
 /langs/Ruby/.lake/
+/langs/Ruby/**/.leanfran/
 /langs/Ruby/test-out/
 /langs/Ruby/*.gem

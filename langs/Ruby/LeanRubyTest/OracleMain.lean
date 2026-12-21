@@ -10,6 +10,7 @@ def main : IO Unit := do
     IO.println (unsigned x.natAbs)
   IO.println (rounded 16777216 1)
   IO.println literal
+  for s in ["", "12345678", "雪🍎", "a long string 日本"] do IO.println (hashText s)
   IO.println (← base 9)
   for x in [0, 1] do
     match ← (effect x).toBaseIO with

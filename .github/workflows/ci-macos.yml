@@ -52,7 +52,7 @@ jobs:
             maint/test-cli.sh result/bin/leanfran || status=1
             nix develop .#go -c maint/test-generate.sh result/bin/leanfran go || status=1
             nix develop .#java -c make -C langs/Java jar || status=1
-            nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer nixpkgs#jdk21 -c maint/test-status.sh result/bin/leanfran || status=1
+            nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer nixpkgs#jdk21 nixpkgs#ruby_3_4 -c maint/test-status.sh result/bin/leanfran || status=1
           else
             status=1
           fi

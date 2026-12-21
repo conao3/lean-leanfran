@@ -8,6 +8,7 @@ depend() {
             printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nleanfran = { path = "%s/crates/leanfran", default-features = false }\n\n[build-dependencies]\nleanfran-build = { path = "%s/crates/leanfran-build" }\n' \
                 "$1" "$1" >Cargo.toml
             ;;
+        ruby) export LEANFRAN_RUBY_LIB="$1/lib" ;;
         java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
         typescript)
@@ -76,6 +77,13 @@ case $lang in
         file=facts.go block=example.com/facts
         before=$'package facts\n\nimport "github.com/conao3/leanfran-go"\n\nvar _ = leanfran.Lean(`' after=$'\n`)'
         ;;
+    ruby)
+        depend "$root/langs/Ruby"
+        file=facts.rb block=facts
+        before="require 'leanfran'
+Facts = Leanfran.lean('facts', <<~'LEAN')"
+        after=$'\nLEAN'
+        ;;
     java)
         depend "$root/langs/Java"
         mkdir -p src/app
@@ -118,6 +126,7 @@ call() {
             printf 'package main\n\nimport (\n\t"fmt"\n\n\t"example.com/facts"\n)\n\nfunc main() {\n\tfmt.Println(facts.Twice(3))\n\tfacts.Unwritten(%s)\n}\n' "$1" >cmd/main.go
             go run ./cmd
             ;;
+        ruby) ruby -I "$LEANFRAN_RUBY_LIB" -r./facts -e "puts Facts.twice(3); Facts.unwritten($1)" ;;
         java)
             cat > Main.java <<'JAVA'
 import app.facts.Facts;

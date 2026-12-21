@@ -11,6 +11,7 @@ require_relative 'helper'
 end
 puts invoke(:rounded, 16_777_216.0, 1.0)
 puts invoke(:literal).data
+['', '12345678', '雪🍎', 'a long string 日本'].each { |s| puts invoke(:hashText, RT.string(s)) }
 puts invoke(:base, 9)
 [0, 1].each do |x|
   result = invoke(:effect, x)
