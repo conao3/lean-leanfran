@@ -1,6 +1,6 @@
 {
   "name": "leanfran",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Official leanfran skills for embedding Lean 4 proofs and formally verifying host-language functions.",
   "author": {
     "name": "conao3",
