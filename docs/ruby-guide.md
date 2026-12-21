@@ -122,7 +122,7 @@ require = "proved"
 
 The scanner skips symlinks, vendor directories and generated blocks. The compiler launches `ruby` on PATH and checks the gem version. Set `LEANFRAN_RUBY_LIB` to add a local library directory to that process. For standalone modules, see the [generate guide](generate-guide.md#names-and-files) for `path`, `as` and `bind`.
 
-## Verifying Ruby functions
+## Verifying functions
 
 ### Marking a function
 
@@ -181,7 +181,7 @@ After `sync`, run this from the project root.
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 ruby -r ./main.rb -e 'abort unless Pricing.check_model(:clamp)'
 ```
 
-The tester runs Ruby code, including methods that cannot be translated. Use trusted projects. It tries boundary values and defaults to 200 accepted cases per method with seed 1. Failed preconditions discard inputs, up to 100 times the requested count. Tests compare the result with the original Lean body even after replacement, then check postconditions in order. Shrinking preserves the failing label, reason and initial run number.
+The tester runs Ruby code, including methods that cannot be translated. Use only trusted projects. It tries boundary values and defaults to 200 accepted cases per method with seed 1. Failed preconditions discard inputs, up to 100 times the requested count. Tests compare the result with the original Lean body even after replacement, then check postconditions in order. Shrinking preserves the failing label, reason and initial run number.
 
 ## Limits
 

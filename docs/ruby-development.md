@@ -4,8 +4,8 @@
 
 - Under `langs/Ruby/LeanRuby/`, `Cli.lean` defines the commands and replacement policy. `Generate.lean` selects roots, `EmitRuby.lean` lowers Lean IR and `Marshal.lean` emits the public API. `Marshal/Inspect.lean` collects type information.
 - Under `langs/Ruby/lib/leanfran/`, `rt/` implements Lean operations. The public entry point loads the runtime without loading Prism. The tools under `cli/` scan Ruby source, translate methods and run model tests.
-- `LeanRuby/Embed.lean` launches Ruby and shares the operation model in `lib/leanfran/lean/LeanRubyLib/Ruby.lean` with the gem. The project file `leanfran.toml` controls scanning through `[embed.ruby]`. The compiler builds the workspace in `.leanfran/ruby/workspace`.
-- `LeanRubyTest/` supplies the native oracle. See `test/`, `samples/` and `maint/Ruby/` for consumers and comparisons.
+- `langs/Ruby/LeanRuby/Embed.lean` launches Ruby and shares the operation model in `langs/Ruby/lib/leanfran/lean/LeanRubyLib/Ruby.lean` with the gem. The project file `leanfran.toml` controls scanning through `[embed.ruby]`. The compiler builds the workspace in `.leanfran/ruby/workspace`.
+- `langs/Ruby/LeanRubyTest/` supplies the native oracle. See `langs/Ruby/test/`, `langs/Ruby/samples/` and `maint/Ruby/` for consumers and comparisons.
 
 ## Conventions
 
@@ -27,7 +27,7 @@ make check BACKENDS=Ruby
 
 The primary shell (`nix develop .#ruby`) uses Ruby 3.4 and runs RuboCop. The secondary shell (`nix develop .#ruby40`) runs `check-secondary` with Ruby 4.0. Both compare generated programs with Lean's C backend, check stack depth and complexity, exercise IO and JSON boundaries, validate schemas and run the samples. The verification suite checks operation semantics, contracts, proof isolation, replacement, freshness and seeded failures.
 
-After changing runtime externs, run `nix develop .#ruby -c make -C langs/Ruby gen-externs`. Update the generator version in `LeanRuby/Generate.lean` and `GENERATOR_VERSION` in `lib/leanfran/version.rb` together when generated code changes between releases.
+After changing runtime externs, run `nix develop .#ruby -c make -C langs/Ruby gen-externs`. Update the generator version in `langs/Ruby/LeanRuby/Generate.lean` and `GENERATOR_VERSION` in `langs/Ruby/lib/leanfran/version.rb` together when generated code changes between releases.
 
 ## Publishing
 
