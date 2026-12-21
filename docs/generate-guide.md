@@ -73,8 +73,6 @@ A C module does not share types with the other modules of its table. Its header 
 
 For Java, with `path = "org.example"` and `output-dir = "gen"`, `Shop.Cart` generates package `org.example.cart` under `gen/org/example/cart/`. The facade defaults to `Cart`. An `as` value overrides the last package segment, and must be a single valid non-reserved Java package identifier. `tag-key` is not supported. Use the full Java package as the value of a `bind` entry. See the [Java guide](java-guide.md#configuration).
 
-`leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
-
 For Ruby, use ASCII constant paths separated by `::` for `path` and `bind` values. A single snake_case `as` changes both the filename and the final constant. This example writes `lib/generated/cart_item.rb` and defines `Shop::Generated::CartItem`.
 
 ```toml
@@ -87,6 +85,8 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 ```
 
 Generated files use `require_relative` for dependencies in the same table. Load external bindings before using the module. See [Ruby configuration](ruby-guide.md#configuration).
+
+`leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
 ## Validate the project file
 
