@@ -55,9 +55,10 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
+          # Lake may reuse executables linked against a previous Nix store loader.
+          key: &lake-build-key lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', '**/*.lean', 'langs/C/support/**') }}
           restore-keys: |
-            lake-build-${{ runner.os }}-
+            lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-
       - run: nix develop .#c -c lake build leanfran leanfran-embed-test LeanfranTest
 
   check:
@@ -108,7 +109,7 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
+          key: *lake-build-key
       - if: env.RUN_BACKEND == 'true' && matrix.nix-shells
         id: nix-cache
         uses: actions/cache/restore@v6.1.0
@@ -161,7 +162,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
+          key: *lake-build-key
       - shell: bash
         run: |
           set -euo pipefail
@@ -199,7 +200,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
+          key: *lake-build-key
       - run: nix develop .#c -c make -C langs/C check-models
       - run: nix develop .#c -c maint/C/test-publish.sh
 
@@ -215,7 +216,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
+          key: *lake-build-key
       - run: nix develop .#c -c make -C langs/C check-verify
 
   check-c-linux-integration:
@@ -230,7 +231,7 @@ jobs:
       - uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain', '**/*.lean', 'langs/C/support/**') }}
+          key: *lake-build-key
       - run: nix develop .#c -c make -C langs/C check-integration test-generate
       - run: nix develop .#wasm -c make test-wasm-browser CHROMIUM=google-chrome
 
