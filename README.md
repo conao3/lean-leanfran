@@ -43,7 +43,7 @@ The [WebAssembly target](docs/wasm-guide.md) builds pure Lean functions for Node
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 8 languages and reverse host verification with csimp replacement" width="100%">
+  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 9 languages and reverse host verification with csimp replacement" width="100%">
 </p>
 
 ## Quick look
