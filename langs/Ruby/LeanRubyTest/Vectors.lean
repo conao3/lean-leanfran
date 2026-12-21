@@ -40,6 +40,7 @@ def modulus (x y : Int) := x % y
 def signed (x : Int) := (x.toISize + 1).toInt
 def unsigned (x : Nat) := (x.toUSize + 1).toNat
 def rounded (x y : Float32) := ((x + y) - x).toBits
+def hashText (s : String) := mixHash (hash s) 0xffffffffffffffff
 def literal := "#{raise} #@foo #$x \x00\"\\日本🍎"
 def base (x : Nat) : BaseIO Nat := pure (x + 1)
 def effect (x : Nat) : EIO Nat Nat := if x == 0 then throw 42 else pure (x + 1)

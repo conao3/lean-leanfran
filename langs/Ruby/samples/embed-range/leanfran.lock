@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "ruby": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "host": "5d179ca84c3753677c15b6249f2ba809e1ee2dcfd7b41124ad52186cd836673f",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "range_check",
+          "source": "main.rb",
+          "hash": "c35c43eaf204a48e24ca31289d58463cf3416b3f8bf96f3e2792674ec18b8652"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

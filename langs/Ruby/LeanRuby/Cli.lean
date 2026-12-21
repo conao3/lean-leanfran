@@ -1,4 +1,6 @@
 import LeanRuby
+import LeanRuby.Embed
+import Leanfran.Check
 import Leanfran.Version
 
 open Lean Leanfran
@@ -16,10 +18,11 @@ def moduleGenerate : Module.Language LeanRuby.Options := {
      description := "Override the file stem and the last Ruby module component."},
     {name := "--hidden-roots", arity := .many, metavar := "<Name>"
      description := "Additional IR roots without public wrappers."}]
-  keys := #["dependencies", "as", "hidden_roots"]
+  keys := #["dependencies", "as", "hidden_roots", "block_hash", "block_requires"]
   read := fun _ fields => do
     let hidden ← (← fields.strings "hidden_roots").mapM (Module.optionName "hidden_roots")
-    return {dependencies := ← fields.strings "dependencies", alias? := ← fields.string? "as", hidden}
+    return {blockHash? := ← fields.string? "block_hash", blockRequires := ← fields.strings "block_requires"
+            dependencies := ← fields.strings "dependencies", alias? := ← fields.string? "as", hidden}
   parse := fun args => do
     let hidden ← (args.many "--hidden-roots").mapM (Module.optionName "--hidden-roots")
     return {alias? := args.get? "--as", hidden}
@@ -29,15 +32,23 @@ def moduleGenerate : Module.Language LeanRuby.Options := {
       unless validPath name do throw s!"invalid Ruby module: {name}"
     if job.data.alias?.isSome && job.output?.any (fun o => o matches .file _) then
       throw "'--as' cannot be used with '--output-file'"
+    if let some hash := job.data.blockHash? then
+      unless hash.length == 64 && hash.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
+        throw "invalid Ruby block hash"
     for file in job.data.dependencies ++ job.data.alias?.toArray do
       unless validOutput file do throw s!"invalid Ruby output name: {file}"
   emit := fun _ => return LeanRuby.generate (← IO.mkRef {}) }
+
+def policy : Check.Policy := {
+  library := #[`LeanRubyLib], models := #[`LeanRubyModel]
+  replaces := fun _ => pure false }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Module.command moduleGenerate] }
+  commands := #[Module.command moduleGenerate, Check.command "ruby" policy, Check.theoremsCommand "ruby" policy] ++
+    Leanfran.Embed.commands (LeanRuby.Embed.backend generatorVersion) }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

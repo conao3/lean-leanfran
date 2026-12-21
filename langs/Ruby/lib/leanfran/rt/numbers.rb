@@ -2,7 +2,33 @@
 
 module Leanfran
   module RT
+    HASH_MULTIPLIER = 0xc6a4a7935bd1e995
+    MASK64 = (1 << 64) - 1
+
     class << self
+      def lean_uint64_mix_hash(h, k)
+        k = (k * HASH_MULTIPLIER) & MASK64
+        ((h ^ k ^ (k >> 47) ^ HASH_MULTIPLIER) * HASH_MULTIPLIER) & MASK64
+      end
+
+      # Lean hashes the UTF-8 bytes with MurmurHash64A, seed 11.
+      def lean_string_hash(value)
+        bytes = value.data
+        m = HASH_MULTIPLIER
+        h = (11 ^ (bytes.bytesize * m)) & MASK64
+        bytes.unpack('Q<*') do |word|
+          k = (word * m) & MASK64
+          h = ((h ^ ((k ^ (k >> 47)) * m)) * m) & MASK64
+        end
+        tail = bytes.bytesize % 8
+        unless tail.zero?
+          last = bytes.byteslice(-tail, tail).b.ljust(8, "\0").unpack1('Q<')
+          h = ((h ^ last) * m) & MASK64
+        end
+        h = ((h ^ (h >> 47)) * m) & MASK64
+        h ^ (h >> 47)
+      end
+
       def lean_int_div(x, y)
         return 0 if y.zero?
 

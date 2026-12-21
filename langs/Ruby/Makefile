@@ -29,6 +29,12 @@ check-samples: build
 	$(MAKE) -C samples test
 
 check-verify:
+	ruby -Ilib $(MAINT)/test-scan.rb
+	$(MAINT)/test-launch.sh $(CLI)
+	../../maint/test-host.sh $(CLI) ruby
+	../../maint/test-theorems.sh $(CLI) ruby
+	../../maint/test-freshness.sh $(CLI) ruby
+	$(MAKE) -C samples verify
 
 check-cli: build
 	$(CLI) --lang ruby module generate --help
@@ -36,7 +42,7 @@ check-cli: build
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 
-check-secondary: externs-check test test-generate check-samples check-cli
+check-secondary: externs-check test test-generate check-samples check-verify check-cli
 
 format:
 	rubocop -a $(HANDWRITTEN)

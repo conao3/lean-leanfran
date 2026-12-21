@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "ruby": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "range_check",
+          "source": "main.rb",
+          "hash": "ad7973fd2b466229e6c687a7f087c95adf7c152217990b8e92f7afc58a6bd0f3",
+          "files": ["_lean/range_check.rb"]
+        }
+      ],
+      "files": []
+    }
+  }
+}
