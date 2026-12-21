@@ -15,8 +15,8 @@ let package = Package(
   dependencies: [.package(url: "https://github.com/conao3/leanfran-swift", exact: "0.24.0")],
   targets: [
     .executableTarget(name: "Example", dependencies: [
-      .product(name: "LeanfranTesting", package: "leanfran-swift"),
-      .product(name: "Leanfran", package: "leanfran-swift")
+      .product(name: "Leanfran", package: "leanfran-swift"),
+      .product(name: "LeanfranTesting", package: "leanfran-swift")
     ])
   ])
 ```
