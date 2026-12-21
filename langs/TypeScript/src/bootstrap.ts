@@ -17,6 +17,7 @@ import {
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { runContentMapper } from "./content-mapper.ts"
 import { runMcpServer } from "./mcp.ts"
 
 const REPO = "conao3/lean-leanfran"
@@ -364,6 +365,9 @@ export async function runBin(args: string[], selfArgv1?: string): Promise<number
   }
   if (args[0] === "setup") {
     return runSetup(args.slice(1))
+  }
+  if (args[0] === "content-mapper") {
+    return runContentMapper(args.slice(1), selfArgv1)
   }
   if (args[0] === "mcp") {
     return runMcpServer()

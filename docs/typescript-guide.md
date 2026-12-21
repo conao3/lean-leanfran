@@ -64,6 +64,43 @@ and fails when a committed generated module is out of date.
 feature at a time, from functions on `Nat` (01) to types shared between blocks with `uses` (09)
 and the verification of TypeScript functions (10 to 14).
 
+## TypeScript 7.1 Content Mappers
+
+With TypeScript 7.1, import a Lean file directly while editing, for example
+`import { twice } from "./Domain.lean"`. Add the following settings to
+`tsconfig.json`, keeping `contentMappers` at the top level.
+
+```json
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
+    "rewriteRelativeImportExtensions": true
+  },
+  "contentMappers": [{ "package": "leanfran" }]
+}
+```
+
+Run `pnpm exec tsc --runExternalCode --noEmit`. For the TypeScript language
+server, pass `initializationOptions: { runExternalCode: true }` and have the
+client forward changes to `.lean` documents. Enable external code only in
+trusted projects. The mapper runs Lean and the installed leanfran compiler
+without downloading it. Run `pnpm exec leanfran setup` first or set
+`LEANFRAN_CLI` to the compiler executable. Build imported Lake dependencies
+before editing.
+
+The server type-checks callers against unsaved Lean edits. Hover and go to
+definition use the exported declaration names. Lean errors appear at their
+source locations as `Lean101`. TypeScript 7.1.2 treats all mapper diagnostics
+as errors, so check warnings such as `by sorry` in Lean itself.
+
+The mapper supplies virtual TypeScript for checking. TypeScript rewrites
+`./Domain.lean` to `./Domain.js` but does not build that file. Run
+`leanfran generate` for configured modules (or `leanfran --lang typescript sync`
+for embedded blocks), then compile the generated TypeScript and place the
+JavaScript at the rewritten import path. Rebuild it after Lean changes.
+
 ## Lean blocks
 
 - `leanfran --lang typescript sync` runs the `scan` command of the project's npm package

@@ -18,11 +18,27 @@
     "standard-schema",
     "zod",
     "property-based-testing",
+    "content-mapper",
     "mcp"
   ],
   "type": "module",
   "bin": {
     "leanfran": "./bin/leanfran.mjs"
+  },
+  "typescript": {
+    "contentMapper": {
+      "exec": [
+        "node",
+        "./bin/leanfran.mjs",
+        "content-mapper"
+      ],
+      "extensions": [
+        ".lean"
+      ],
+      "outputExtensions": {
+        ".lean": ".js"
+      }
+    }
   },
   "packageManager": "pnpm@12.9.0",
   "engines": {
