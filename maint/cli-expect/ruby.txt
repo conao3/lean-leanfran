@@ -1,0 +1,8 @@
+leanfran		stderr	252	usage: leanfran --lang ruby <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang ruby <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang ruby <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang ruby module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang ruby module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required

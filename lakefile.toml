@@ -106,3 +106,7 @@ root = "EmbedTest"
 [[lean_lib]]
 name = "LeanJava"
 srcDir = "langs/Java"
+
+[[lean_lib]]
+name = "LeanRuby"
+srcDir = "langs/Ruby"

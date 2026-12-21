@@ -7,6 +7,7 @@ import LeanGo.Cli
 import LeanC.Cli
 import LeanC.Wasm
 import LeanJava.Cli
+import LeanRuby.Cli
 import Leanfran.Cli
 import Leanfran.Version
 import Leanfran.Generate
@@ -14,7 +15,7 @@ import Leanfran.Embed.All
 
 open Leanfran.Cli
 
-def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c", "java", "wasm"]
+def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c", "java", "wasm", "ruby"]
 
 unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   match lang with
@@ -27,6 +28,7 @@ unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   | "c" => LeanC.Cli.main args
   | "java" => LeanJava.Cli.main args
   | "wasm" => LeanC.Wasm.main args
+  | "ruby" => LeanRuby.Cli.main args
   | _ => Exit.usageError "leanfran" s!"expected '--lang {"|".intercalate languages}', got '--lang {lang}'"
 
 unsafe def program : Program := {

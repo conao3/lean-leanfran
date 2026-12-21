@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, and Java";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, and Ruby";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -194,6 +194,8 @@
                   ./langs/Java/LeanJava.lean
                   ./langs/Java/LeanJava
                   ./langs/Java/lean/LeanJavaLib
+                  ./langs/Ruby/LeanRuby.lean
+                  ./langs/Ruby/LeanRuby
                 ];
               };
               nativeBuildInputs = [
@@ -319,6 +321,21 @@
               EM_BINARYEN_ROOT = wasmBinaryen;
               LEANFRAN_WASM_RUNTIME = wasmRuntime;
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
+            };
+            ruby = pkgs.mkShell {
+              packages = common ++ [
+                pkgs.ruby_3_4
+                pkgs.rubocop
+                (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+                pkgs.gcc
+              ];
+            };
+            ruby40 = pkgs.mkShell {
+              packages = common ++ [
+                pkgs.ruby_4_0
+                (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+                pkgs.gcc
+              ];
             };
             java = pkgs.mkShell {
               packages =

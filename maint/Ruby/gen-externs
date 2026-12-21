@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative '../../langs/Ruby/lib/leanfran/rt'
+
+puts "namespace LeanRuby\n\ndef runtimeExterns : Array String := #["
+puts Leanfran::RT.singleton_methods(false).grep(/^lean_/).sort.map { |name| "  \"#{name}\"" }.join(",\n")
+puts "]\n\nend LeanRuby"

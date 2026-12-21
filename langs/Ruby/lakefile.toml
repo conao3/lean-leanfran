@@ -1,0 +1,16 @@
+name = "leanfran-ruby"
+defaultTargets = ["LeanRuby"]
+
+[[lean_lib]]
+name = "LeanRuby"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanRubyTest"
+
+[[lean_exe]]
+name = "ruby-oracle"
+root = "LeanRubyTest.OracleMain"

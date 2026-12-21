@@ -12,7 +12,7 @@ check() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -26,6 +26,8 @@ check "$all" langs/Python/src/fixture.py flake.lock
 check "$all" langs/Rust/Cargo.toml
 check '["C"]' docs/c-guide.md
 check '["Java"]' docs/java-guide.md docs/java-development.md
+check '["Ruby"]' docs/ruby-guide.md docs/ruby-development.md
+check '["Ruby"]' langs/Ruby/lib/leanfran/rt.rb maint/Ruby/test-diff.sh
 check '["Java"]' langs/Java/pom.xml maint/Java/test-diff.sh
 check '["Clojure","Java"]' langs/Clojure/deps.edn langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java
 check '["Rust"]' docs/rust-guide.md langs/Rust/crates/example.rs

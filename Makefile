@@ -1,15 +1,16 @@
-BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java
+BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java Ruby
 
 .DEFAULT_GOAL := check
 .PHONY: build check format format-check
 
 build check format format-check:
 	@set -eu; for backend in $(BACKENDS); do \
-		case "$$backend" in Rust|Python|TypeScript|Clojure|PHP|Go|C|Java) ;; *) echo "Unknown backend: $$backend" >&2; exit 2 ;; esac; \
+		case "$$backend" in Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby) ;; *) echo "Unknown backend: $$backend" >&2; exit 2 ;; esac; \
 		shells=$$(printf '%s' "$$backend" | tr '[:upper:]' '[:lower:]'); \
 		if [ "$$backend:$@" = PHP:check ]; then shells="php php85"; fi; \
 		if [ "$$backend:$@" = Go:check ]; then shells="go go126"; fi; \
 		if [ "$$backend:$@" = Java:check ]; then shells="java java25"; fi; \
+		if [ "$$backend:$@" = Ruby:check ]; then shells="ruby ruby40"; fi; \
 		status=0; \
 		first=1; \
 		for shell in $$shells; do \

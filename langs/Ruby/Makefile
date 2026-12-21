@@ -1,0 +1,45 @@
+.NOTPARALLEL:
+.DEFAULT_GOAL := check
+.PHONY: build test test-generate check-samples check-verify check-cli check check-secondary \
+        format format-check gen-externs externs-check oracle
+
+MAINT := ../../maint/Ruby
+CLI := ../../.lake/build/bin/leanfran
+HANDWRITTEN := lib test $(MAINT)/gen-externs
+
+build:
+	lake -d ../.. build leanfran
+	lake build LeanRuby LeanRuby.Cli
+
+oracle:
+	lake build LeanRubyTest ruby-oracle
+
+test: build oracle
+	$(MAINT)/test-diff.sh
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
+	$(MAINT)/test-determinism.sh
+
+test-generate check-samples check-verify:
+
+check-cli: build
+	$(CLI) --lang ruby module generate --help
+	$(CLI) --lang ruby --generator-version | grep -Fx 1
+
+check: format-check externs-check test test-generate check-samples check-verify check-cli
+
+check-secondary: externs-check test check-cli
+
+format:
+	rubocop -a $(HANDWRITTEN)
+
+format-check:
+	rubocop $(HANDWRITTEN)
+
+gen-externs:
+	$(MAINT)/gen-externs > LeanRuby/RuntimeExterns.lean
+
+externs-check:
+	mkdir -p test-out
+	$(MAINT)/gen-externs > test-out/RuntimeExterns.lean
+	diff -u LeanRuby/RuntimeExterns.lean test-out/RuntimeExterns.lean
