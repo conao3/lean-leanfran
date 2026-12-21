@@ -31,25 +31,14 @@ After changing runtime externs, run `nix develop .#ruby -c make -C langs/Ruby ge
 
 ## Publishing
 
-Use the release checkout containing `langs/Ruby/leanfran.gemspec`. Stage the root license alongside the README and library. Build and install locally in a dedicated `GEM_HOME` without contacting RubyGems. From the repository root, enter `nix develop .#ruby` and run the following commands.
+From the repository root, build the gem in a temporary directory and save it under `langs/Ruby/`.
 
 ```sh
-(
-  set -eu
-  stage=$(mktemp -d)
-  cp -R langs/Ruby/lib langs/Ruby/README.md langs/Ruby/leanfran.gemspec LICENSE "$stage/"
-  cd "$stage"
-  unset RUBYLIB LEANFRAN_RUBY_LIB BUNDLE_GEMFILE RUBYOPT
-  export GEM_HOME="$stage/gems"
-  export GEM_PATH="$GEM_HOME"
-  gem build leanfran.gemspec
-  gem install --local --no-document leanfran-*.gem
-  cd "$GEM_HOME"
-  ruby -rleanfran -rleanfran/cli -e 'puts Leanfran::VERSION'
-  gem contents leanfran
-)
+nix develop .#ruby -c make -C langs/Ruby gem
 ```
 
-Compare the printed version with the compiler release. Check that the installed files include the license, README and Lean operation model. Repeat in the Ruby 4.0 shell.
+The build stages the library, README and root license together. It treats warnings as errors and checks the gem metadata and contents, including the Lean operation model.
+
+`make check BACKENDS=Ruby` also installs the gem locally in a fresh `GEM_HOME` on Ruby 3.4 and 4.0. The test copies the source of verified-clamp into a separate directory and runs sync, check and status without `LEANFRAN_RUBY_LIB`. It then runs the generated code and the model test.
 
 For RubyGems OIDC trusted publishing, register `conao3/lean-leanfran`, workflow `publish.yml` and GitHub environment `rubygems` for the gem. Use a pending trusted publisher before the first release. Grant the publish job `id-token: write` and use `rubygems/configure-rubygems-credentials` for short-lived credentials. Check the tag against the gem version and query RubyGems before upload. Skip an existing version and stop on lookup errors. Only the release workflow should start publication.

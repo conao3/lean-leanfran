@@ -14,6 +14,7 @@ current=$(
     sed -n "s/^    public const VERSION = '\([0-9.]*\)';$/\1/p" langs/PHP/src/Lean.php
     sed -n 's/^const Version = "\([0-9.]*\)"$/\1/p' langs/Go/leanfran.go
     sed -n 's/^version = "\([0-9.]*\)"$/\1/p' langs/C/lakefile.toml
+    sed -n "s/^  VERSION = '\([0-9.]*\)'$/\1/p" langs/Ruby/lib/leanfran/version.rb
   } | sort -V | tail -n 1
 )
 IFS='.' read -r major minor patch <<< "$current"
