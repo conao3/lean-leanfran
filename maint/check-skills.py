@@ -16,7 +16,17 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-LANGUAGES = ("rust", "python", "typescript", "clojure", "php", "go", "c", "java")
+LANGUAGES = (
+    "rust",
+    "python",
+    "typescript",
+    "clojure",
+    "php",
+    "go",
+    "c",
+    "java",
+    "ruby",
+)
 WRAPPER_PREFIXES = ("uv run", "pnpm exec", "npx -y", "npx")
 WRAPPER_COMMANDS = {"doctor", "setup", "mcp"}
 

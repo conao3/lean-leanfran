@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, or Java) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, or Ruby) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,7 +19,7 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 8 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 9 languages.
 
 ### 2. Bind the host function and run `sync`
 
@@ -117,3 +117,46 @@ Apply `@Model(refines = "rules.next", requires = "rules.positive", ensures = {@E
 ```sh
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester
 ```
+
+## Ruby 3.4+
+
+Add `[embed.ruby]` to the project file and install the matching gem. In `main.rb`, bind a public singleton method to a Lean name with literal types in argument order.
+
+```ruby
+require 'leanfran'
+
+module Counter
+  extend ::Leanfran::Verify
+
+  RULES = ::Leanfran.lean('rules', <<~'LEAN')
+    namespace rules
+    def step (x : Int) : Int := x + 1
+    end rules
+  LEAN
+
+  def self.step(x)
+    x + 1
+  end
+
+  model :step, refines: 'rules.step', params: { x: :int }, returns: :int
+end
+```
+
+Run `leanfran --lang ruby sync`, then test the original Lean body.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 ruby -r ./main.rb -e 'abort unless Counter.check_model(:step)'
+```
+
+Run `leanfran --lang ruby check` to see the missing obligation. Save this proof in `lean/Proofs/Counter.lean`.
+
+```lean
+import LeanRubyModels
+
+theorem LeanRubyModel.Counter.step.proof.refines :
+    LeanRubyModel.Counter.step.obligation.refines := by
+  intro x
+  rfl
+```
+
+Run `leanfran --lang ruby check --require proved`. Only unconditional refinements with compatible pure signatures qualify for replacement. Load the owner before calling generated code.

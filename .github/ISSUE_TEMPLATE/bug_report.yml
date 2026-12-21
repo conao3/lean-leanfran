@@ -16,6 +16,7 @@ body:
         - Go
         - C
         - Java
+        - Ruby
         - Agent Skills / MCP
         - Packaging / Installer
     validations:
