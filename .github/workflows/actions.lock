@@ -16,7 +16,7 @@ workflows:
         - 'cachix/install-nix-action@v32.1.0'
         - 'pypa/gh-action-pypi-publish@v1.14.3'
         - 'ruby/setup-ruby@v1.343.0'
-        - 'rubygems/configure-rubygems-credentials@v2.1.0'
+        - 'rubygems/configure-rubygems-credentials@v2.2.0'
         - 'rust-lang/crates-io-auth-action@v1.0.6'
     '.github/workflows/release-binaries.yml':
         - 'actions/checkout@v7.0.1'
@@ -71,9 +71,9 @@ dependencies:
         commit: 'sha1-be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18'
         owner_id: 210414
         repo_id: 231208785
-    'rubygems/configure-rubygems-credentials@v2.1.0':
-        ref: 'v2.1.0'
-        commit: 'sha1-dc5a8d8553e6ee01fc26761a49e99e733d17954a'
+    'rubygems/configure-rubygems-credentials@v2.2.0':
+        ref: 'v2.2.0'
+        commit: 'sha1-c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f'
         owner_id: 208761
         repo_id: 631633510
     'rust-lang/crates-io-auth-action@v1.0.6':

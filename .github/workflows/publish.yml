@@ -410,7 +410,9 @@ jobs:
       - if: steps.registry.outputs.published == 'false'
         run: maint/Ruby/build-gem.sh "$RUNNER_TEMP"
       - if: steps.registry.outputs.published == 'false'
-        uses: rubygems/configure-rubygems-credentials@v2.1.0
+        uses: rubygems/configure-rubygems-credentials@v2.2.0
+        with:
+          owner: '255185'
       - if: steps.registry.outputs.published == 'false'
         run: gem push "$RUNNER_TEMP/leanfran-${TAG#v}.gem"
 
