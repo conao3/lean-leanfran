@@ -12,7 +12,7 @@ check() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -33,4 +33,5 @@ check '["Clojure","Java"]' langs/Clojure/deps.edn langs/Java/src/main/java/io/gi
 check '["Rust"]' docs/rust-guide.md langs/Rust/crates/example.rs
 check "$all" docs/add-language.md
 check "$all" maint/new-backend/test.sh
+check '["Swift"]' langs/Swift/LeanSwift.lean maint/Swift/test-diff.sh docs/swift-development.md
 echo "ci-backends-test: selection, cross-backend inputs and full-check fallback passed"
