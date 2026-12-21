@@ -100,6 +100,7 @@ jobs:
             suffix: ' 4.0'
             target: check-secondary
             nix-shell: ruby40
+          - dir: Swift
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'

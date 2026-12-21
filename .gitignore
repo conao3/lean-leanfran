@@ -61,3 +61,8 @@
 /langs/Ruby/**/.leanfran/
 /langs/Ruby/test-out/
 /langs/Ruby/*.gem
+
+/langs/Swift/.lake/
+/langs/Swift/.build/
+/langs/Swift/.swiftpm/
+/langs/Swift/test-out/

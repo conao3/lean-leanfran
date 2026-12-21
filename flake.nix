@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, and Ruby";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, and Swift";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -157,6 +157,13 @@
             pkgs.gcc
             pkgs.clang
           ];
+          swiftTools = [
+            pkgs.swift
+            pkgs.swiftpm
+            pkgs.swift-format
+            (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           javaTools =
             java:
             [
@@ -209,6 +216,8 @@
                   ./langs/Java/lean/LeanJavaLib
                   ./langs/Ruby/LeanRuby.lean
                   ./langs/Ruby/LeanRuby
+                  ./langs/Swift/LeanSwift.lean
+                  ./langs/Swift/LeanSwift
                   ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
                 ];
               };
@@ -291,6 +300,7 @@
                 ++ phpTools pkgs.php84
                 ++ goTools pkgs.go
                 ++ cTools
+                ++ swiftTools
                 ++ [ pkgs.ruby_3_4 ]
               );
               env = pythonEnv;
@@ -338,6 +348,7 @@
               LEANFRAN_WASM_RUNTIME = wasmRuntime;
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
             };
+            swift = pkgs.mkShell { packages = common ++ swiftTools; };
             ruby = pkgs.mkShell {
               packages = common ++ [
                 pkgs.ruby_3_4

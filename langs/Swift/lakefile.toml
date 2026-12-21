@@ -1,0 +1,16 @@
+name = "leanfran-swift"
+defaultTargets = ["LeanSwift"]
+
+[[lean_lib]]
+name = "LeanSwift"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanSwiftTest"
+
+[[lean_exe]]
+name = "swift-oracle"
+root = "LeanSwiftTest.OracleMain"

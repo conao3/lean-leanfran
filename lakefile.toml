@@ -115,3 +115,7 @@ srcDir = "langs/Ruby"
 name = "rubyLib"
 path = "langs/Ruby/lib/leanfran/lean/LeanRubyLib"
 text = true
+
+[[lean_lib]]
+name = "LeanSwift"
+srcDir = "langs/Swift"

@@ -1,0 +1,49 @@
+.NOTPARALLEL:
+.DEFAULT_GOAL := check
+.PHONY: build test test-generate check-samples check-verify check-cli check \
+        format format-check gen-externs externs-check oracle
+
+MAINT := ../../maint/Swift
+CLI := ../../.lake/build/bin/leanfran
+
+build:
+	lake -d ../.. build leanfran
+	lake build LeanSwift LeanSwift.Cli
+	swift build -Xswiftc -warnings-as-errors
+
+oracle:
+	lake build LeanSwiftTest swift-oracle
+
+test-generate: build oracle
+	$(MAINT)/test-diff.sh
+	$(MAINT)/test-determinism.sh
+
+test: test-generate
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
+
+check-samples:
+	$(MAKE) -C samples test
+
+check-verify:
+	$(MAKE) -C samples verify
+
+check-cli: build
+	$(CLI) --lang swift module generate --help
+	$(CLI) --lang swift --generator-version | grep -Fx 1
+
+check: format-check externs-check test check-samples check-verify check-cli
+
+format:
+	swift-format format -i -r Sources Tests
+
+format-check:
+	swift-format lint --strict -r Sources Tests
+
+gen-externs:
+	$(MAINT)/gen-externs > LeanSwift/RuntimeExterns.lean
+
+externs-check:
+	mkdir -p test-out
+	$(MAINT)/gen-externs > test-out/RuntimeExterns.lean
+	diff -u LeanSwift/RuntimeExterns.lean test-out/RuntimeExterns.lean
