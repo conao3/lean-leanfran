@@ -38,9 +38,11 @@ def rem (x y : Int) := x.tmod y
 def euclid (x y : Int) := x / y
 def modulus (x y : Int) := x % y
 def signed (x : Int) := (x.toISize + 1).toInt
+def triple (n : UInt32) := n * 3
 def unsigned (x : Nat) := (x.toUSize + 1).toNat
 def rounded (x y : Float32) := ((x + y) - x).toBits
 def mix (x y : UInt64) := mixHash x y
+def stringHash (s : String) : UInt64 := hash s
 def literal := "\\(x) \x00\"\\日本🍎\n"
 def base (x : Nat) : BaseIO Nat := pure (x + 1)
 def effect (x : Nat) : EIO Nat Nat := if x == 0 then throw 42 else pure (x + 1)

@@ -3,6 +3,8 @@ import PackageDescription
 
 let package = Package(
     name: "leanfran-swift",
-    products: [.library(name: "Leanfran", targets: ["Leanfran"])],
-    targets: [.target(name: "Leanfran")]
+    products: [.library(name: "Leanfran", targets: ["Leanfran"]),
+               .executable(name: "leanfran-swift", targets: ["LeanfranCLI"])],
+    targets: [.target(name: "Leanfran"),
+              .executableTarget(name: "LeanfranCLI", dependencies: ["Leanfran"])]
 )

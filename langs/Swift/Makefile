@@ -6,7 +6,13 @@
 MAINT := ../../maint/Swift
 CLI := ../../.lake/build/bin/leanfran
 
-build:
+.PHONY: cli
+cli:
+	swift build --product leanfran-swift -Xswiftc -warnings-as-errors
+	mkdir -p test-out
+	cp "$$(swift build --show-bin-path)/leanfran-swift" test-out/
+
+build: cli
 	lake -d ../.. build leanfran
 	lake build LeanSwift LeanSwift.Cli
 	swift build -Xswiftc -warnings-as-errors
@@ -32,6 +38,11 @@ check-verify:
 	$(MAKE) -C samples verify
 
 check-cli: build
+	$(MAINT)/../test-host.sh $(CLI) swift
+	$(MAINT)/test-scan.sh
+	$(MAINT)/test-launch.sh
+	$(MAINT)/../test-theorems.sh $(CLI) swift
+	$(MAINT)/../test-freshness.sh $(CLI) swift
 	$(CLI) --lang swift module generate --help
 	$(CLI) --lang swift --generator-version | grep -Fx 1
 

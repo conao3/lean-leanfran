@@ -178,6 +178,7 @@ jobs:
             nix develop .#go -c maint/test-generate.sh result/bin/leanfran go || status=1
             nix develop .#integration -c bash -euc '
               make -C langs/Java jar
+              make -C langs/Swift cli
               maint/test-status.sh result/bin/leanfran
               (cd langs/PHP && composer install --no-interaction)
               maint/test-all-languages.sh result/bin/leanfran

@@ -1,4 +1,6 @@
 import LeanSwift
+import LeanSwift.Embed
+import Leanfran.Check
 import Leanfran.Version
 
 open Lean Leanfran
@@ -16,10 +18,13 @@ def moduleGenerate : Module.Language LeanSwift.Options := {
      description := "Override the file stem and Swift namespace."},
     {name := "--hidden-roots", arity := .many, metavar := "<Name>"
      description := "Additional IR roots without public wrappers."}]
-  keys := #["as", "hidden_roots"]
+  keys := #["as", "hidden_roots", "block", "block_hash", "source_file"]
   read := fun _ fields => do
     let hidden ← (← fields.strings "hidden_roots").mapM (Module.optionName "hidden_roots")
-    return {alias? := ← fields.string? "as", hidden}
+    let embed? ← match ← fields.string? "block" with
+      | none => pure none
+      | some b => pure (some (b, ← fields.string "block_hash", ← fields.string "source_file"))
+    return {alias? := ← fields.string? "as", hidden, embed?}
   parse := fun args => do
     let hidden ← (args.many "--hidden-roots").mapM (Module.optionName "--hidden-roots")
     return {alias? := args.get? "--as", hidden}
@@ -42,7 +47,9 @@ def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Module.command moduleGenerate] }
+  commands := #[Module.command moduleGenerate,
+    Check.theoremsCommand "swift" {library := #[`LeanSwiftLib], models := #[`LeanSwiftModel]}] ++
+    Leanfran.Embed.commands (LeanSwift.Embed.backend generatorVersion) }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

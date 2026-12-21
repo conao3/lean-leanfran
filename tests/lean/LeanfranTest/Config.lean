@@ -14,13 +14,14 @@ def expectError (text expected : String) : CoreM Unit := do
 run_meta do
   let text := "[check]\nrequire = \"proved\"\n\n[[require]]\nname = \"mathlib\"\nscope = \"leanprover-community\"\n\n" ++
     "[embed.python]\npaths = [\"src/app\"]\n\n[embed.typescript]\npaths = [\".\"]\ntag-key = \"kind\"\noption = \"undefined\"\n\n" ++
-    "[embed.c]\nsources = [\"src/**/*.c\"]\noutput-dir = \"./gen\"\n\n[embed.rust]\npaths = [\"crates/a\"]\n\n[embed.clojure]\npaths = [\"src\"]\n\n[embed.ruby]\npaths = [\"lib\"]\n\n[lake]\npackages-dir = \"../packages\"\n\n[[generate]]\nlang = \"go\"\n\n[[generate]]\nlang = \"ruby\"\n"
+    "[embed.c]\nsources = [\"src/**/*.c\"]\noutput-dir = \"./gen\"\n\n[embed.rust]\npaths = [\"crates/a\"]\n\n[embed.clojure]\npaths = [\"src\"]\n\n[embed.ruby]\npaths = [\"lib\"]\n\n[embed.swift]\npaths = [\"Sources\"]\n\n[lake]\npackages-dir = \"../packages\"\n\n[[generate]]\nlang = \"go\"\n\n[[generate]]\nlang = \"ruby\"\n"
   match ← parseText text with
   | .error message => throwError message
   | .ok config =>
     unless config.proved do throwError "check"
     unless config.require == #[Json.mkObj [("name", "mathlib"), ("scope", "leanprover-community")]] do throwError "require"
-    unless config.embed.map (·.lang) == #["python", "typescript", "c", "rust", "clojure", "ruby"] do throwError "order"
+    unless config.embed.map (·.lang) == #["python", "typescript", "c", "rust", "clojure", "ruby", "swift"] do throwError "order"
+    unless config.embed? "swift" == some (Json.mkObj [("paths", toJson #["Sources"])]) do throwError "swift"
     unless config.embed? "ruby" == some (Json.mkObj [("paths", toJson #["lib"])]) do throwError "ruby"
     unless config.embed? "python" == some (Json.mkObj [("paths", toJson #["src/app"])]) do throwError "python"
     unless config.embed? "typescript" ==
@@ -57,7 +58,7 @@ run_meta do
   expectError "embed = 1\n" "leanfran.toml:1:9: error: 'embed' must be a table ([embed])"
   expectError "[embed]\ngo = 1\n" "leanfran.toml:2:6: error: 'go' must be a table ([embed.go])"
   expectError "\n[embed.no_such_lang]\n"
-    "leanfran.toml:2:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby"
+    "leanfran.toml:2:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift"
   expectError "[embed.java]\nclasspath = 1\n" "leanfran.toml:2:13: error: 'classpath' must be a string"
   expectError "[embed.go]\npath = [\"a\"]\n" "leanfran.toml:2:1: error: unknown key 'path'"
   expectError "[embed.go]\ntag-key = \"a\"\n" "leanfran.toml:2:1: error: unknown key 'tag-key'"

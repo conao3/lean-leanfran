@@ -7,10 +7,11 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 
-languages=(rust python typescript clojure php go c java ruby)
-reverse=(ruby java c go php clojure typescript python rust)
+languages=(rust python typescript clojure php go c java ruby swift)
+reverse=(swift ruby java c go php clojure typescript python rust)
 export LEANFRAN_CLI=$leanfran
 export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
+export LEANFRAN_SWIFT_CLI="$root/langs/Swift/test-out/leanfran-swift"
 export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
 export PATH="$root/langs/Rust/target/debug:$PATH"
 export PYTHONPATH="$root/langs/Python/src:src"
@@ -103,4 +104,4 @@ check_order() {
 
 check_order "${languages[@]}"
 check_order "${reverse[@]}"
-printf 'test-all-languages.sh: 9 languages passed in one root\n'
+printf 'test-all-languages.sh: 10 languages passed in one root\n'

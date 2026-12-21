@@ -8,6 +8,15 @@ depend() {
             printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nleanfran = { path = "%s/crates/leanfran", default-features = false }\n\n[build-dependencies]\nleanfran-build = { path = "%s/crates/leanfran-build" }\n' \
                 "$1" "$1" >Cargo.toml
             ;;
+        swift)
+            swift_lib="$1/test-out/block"
+            mkdir -p "$swift_lib"
+            if [[ ! -f $swift_lib/libLeanfran.a ]] || find "$1/Sources" -newer "$swift_lib/libLeanfran.a" -print -quit | grep -q .; then
+                swiftc -swift-version 6 -emit-library -static -emit-module -module-name Leanfran \
+                    -emit-module-path "$swift_lib/Leanfran.swiftmodule" "$1"/Sources/Leanfran/{,RT/}*.swift \
+                    -o "$swift_lib/libLeanfran.a"
+            fi
+            ;;
         ruby) export LEANFRAN_RUBY_LIB="$1/lib" ;;
         java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
@@ -77,6 +86,13 @@ case $lang in
         file=facts.go block=example.com/facts
         before=$'package facts\n\nimport "github.com/conao3/leanfran-go"\n\nvar _ = leanfran.Lean(`' after=$'\n`)'
         ;;
+    swift)
+        export LEANFRAN_SWIFT_CLI="$root/langs/Swift/test-out/leanfran-swift"
+        depend "$root/langs/Swift"
+        file=main.swift block=facts
+        before=$'import Foundation\nimport Leanfran\nLeanfran.lean("facts", #"""'
+        after=$'\n"""#)\ndo {\n  let n = try Facts.twice(3)\n  FileHandle.standardOutput.write(Data("\\(n)\\n".utf8))\n  _ = try Facts.unwritten(UInt32(CommandLine.arguments[1])!)\n} catch {\n  FileHandle.standardError.write(Data("\\(error)\\n".utf8))\n  exit(1)\n}'
+        ;;
     ruby)
         depend "$root/langs/Ruby"
         file=facts.rb block=facts
@@ -125,6 +141,10 @@ call() {
             mkdir -p cmd
             printf 'package main\n\nimport (\n\t"fmt"\n\n\t"example.com/facts"\n)\n\nfunc main() {\n\tfmt.Println(facts.Twice(3))\n\tfacts.Unwritten(%s)\n}\n' "$1" >cmd/main.go
             go run ./cmd
+            ;;
+        swift)
+            swiftc -swift-version 6 -I "$swift_lib" -L "$swift_lib" -lLeanfran "$PWD/main.swift" "$PWD/_Lean/Facts.swift" -o app || return
+            ./app "$1"
             ;;
         ruby) ruby -I "$LEANFRAN_RUBY_LIB" -r./facts -e "puts Facts.twice(3); Facts.unwritten($1)" ;;
         java)

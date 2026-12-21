@@ -121,11 +121,11 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String := Id.run do
     ("LeanCodec(" ++ shape ++ ", { v in\n" ++ encode ++ "\n}, { v in\n" ++ decode ++ "\n})")
   return block s!"public {decl} {t.ident}: LeanJsonValue" body
 
-private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
+private def Context.function (r : Context) (embedded : Bool) (f : PublicFn) : String := Id.run do
   let mut params := #[]
   let mut args := #[]
-  let mut body := ""
-  let mut checked := f.sig.io
+  let mut body := if embedded then "try _fresh.get()\n" else ""
+  let mut checked := embedded || f.sig.io
   for ((arg,p),i) in (f.sig.params.zip f.target.params).zipIdx do
     let .value name d := arg | do
       if liveParam p then args := args.push "LeanVal()"
@@ -148,10 +148,10 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
   return block s!"public static func {f.ident}({joinArgs params}){effect} -> {f.sig.result.swift r.path}"
     (body ++ s!"return {r.codec f.sig.result}.read({value})")
 
-def publicSource (path stem : String) (m : PublicModule) (ir : Emit.Output) : String :=
+def publicSource (path stem : String) (m : PublicModule) (ir : Emit.Output) (embedded := false) : String :=
   let r : Context := { path, stem, state := m.state, ir }
   let types := (m.state.types.filter (!·.external)).map r.typeSource
-  let api := String.join (types ++ m.functions.map r.function).toList
+  let api := String.join (types ++ m.functions.map (r.function embedded)).toList
   String.join ((api.splitOn "\n").filter (!·.isEmpty) |>.map ("  " ++ · ++ "\n"))
 
 end LeanSwift

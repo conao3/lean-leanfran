@@ -14,4 +14,7 @@ test:
 			generated/*.swift main.swift -o sample && ./sample); \
 	done
 
-verify: ;
+	swift run --package-path embed-range Example
+
+verify:
+	LEANFRAN_SWIFT_CLI="$(abspath ../test-out/leanfran-swift)" "$(LEANFRAN_CLI)" --lang swift check --dir embed-range --require proved

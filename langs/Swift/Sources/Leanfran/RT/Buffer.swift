@@ -72,6 +72,24 @@ extension RT {
     o.utf8 += a[1].obj!.utf8
     return LeanVal(o)
   }
+  // Lean hashes the borrowed UTF-8 buffer with MurmurHash64A, seed 11.
+  public static func lean_string_hash(_ a: [LeanVal]) -> LeanVal {
+    let bytes = a[0].obj!.utf8
+    let m: UInt64 = 0xc6a4a7935bd1e995
+    var h = 11 ^ (UInt64(bytes.count) &* m)
+    for start in stride(from: 0, to: bytes.count, by: 8) {
+      let end = min(start + 8, bytes.count)
+      var k = bytes[start..<end].reversed().reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+      if end - start == 8 {
+        k = k &* m
+        k = (k ^ (k >> 47)) &* m
+      }
+      h = (h ^ k) &* m
+    }
+    h = (h ^ (h >> 47)) &* m
+    return LeanVal(h ^ (h >> 47))
+  }
+
   public static func lean_string_length(_ a: [LeanVal]) -> LeanVal {
     LeanVal(UInt64(a[0].obj!.utf8.count { $0 & 0xc0 != 0x80 }))
   }
