@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, or `csharp` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, or `elixir` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, and C# | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, or C# namespace |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, and Elixir | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, or C# namespace |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -64,6 +64,7 @@ An entry of `modules` is one of:
 | Ruby | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.rb` | `<path>::LineItem` |
 | Swift | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.swift` | `<path>.LineItem` |
 | C# | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.g.cs` | `<path>.LineItem` |
+| Elixir | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.ex` | `<path>.LineItem` |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -117,6 +118,22 @@ modules = [{ name = "Shop.LineItem", as = "CartItem" }]
 [generate.bind]
 "Shop.Money" = "Common.Money"
 ```
+
+For Elixir, `path` and the values of `bind` are module names, such as `Shop.Generated`. A single snake_case `as` changes both the filename and the last component of the module. This example writes `lib/generated/cart_item.ex` and defines `Shop.Generated.CartItem`:
+
+```toml
+[[generate]]
+lang = "elixir"
+lake-dir = "lean"
+output-dir = "lib/generated"
+path = "Shop.Generated"
+modules = [{ name = "Shop.LineItem", as = "cart_item" }]
+
+[generate.bind]
+"Shop.Money" = "Common.Money"
+```
+
+An Elixir module contains the functions in snake case, and each public type is a module below it. A structure and a constructor with values are structs, and a constructor without values is an atom. The functions of the Lean IR are in the module `Internal`. A name that Elixir reserves gets the suffix `_`. Compile the files of a table together, in any order.
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 

@@ -16,3 +16,11 @@ defmodule Leanfran.PanicError do
 
   @type t :: %__MODULE__{message: String.t()}
 end
+
+defmodule Leanfran.IOError do
+  @moduledoc "An `IO` function ended with an error of Lean, whose text is `message`."
+  @enforce_keys [:message]
+  defexception [:message]
+
+  @type t :: %__MODULE__{message: String.t()}
+end

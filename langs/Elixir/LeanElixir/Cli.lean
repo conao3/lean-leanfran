@@ -8,15 +8,15 @@ namespace LeanElixir.Cli
 
 def moduleGenerate : Module.Language LeanElixir.Options := {
   lang := "elixir"
-  summary := "Generate an Elixir 1.18+ module."
-  shape := {outputDir := true, namespaces := false, typeModules := false}
+  summary := "Generate an Elixir 1.18+ module with typed public functions and JSON codecs."
+  shape := {outputDir := true}
   pathOption? := some {name := "--elixir-module", metavar := "<Module.Path>"
                        description := "Fully qualified Elixir module (required)."}
   jobOptions := #[
     {name := "--as", metavar := "<snake_case>"
      description := "Override the file stem and the last Elixir module component."},
     {name := "--hidden-roots", arity := .many, metavar := "<Name>"
-     description := "Additional IR roots without public wrappers."}]
+     description := "Additional IR roots without public functions."}]
   keys := #["as", "hidden_roots", "block_hash"]
   read := fun _ fields => do
     let hidden ← (← fields.strings "hidden_roots").mapM (Module.optionName "hidden_roots")
@@ -26,7 +26,8 @@ def moduleGenerate : Module.Language LeanElixir.Options := {
     return {alias? := args.get? "--as", hidden}
   check := fun job => do
     let some path := job.path? | throw "--elixir-module is required"
-    unless validPath path do throw s!"invalid Elixir module: {path}"
+    for name in #[path] ++ job.typeModules.map (·.target) do
+      unless validPath name do throw s!"invalid Elixir module: {name}"
     if job.data.alias?.isSome && job.output?.any (fun o => o matches .file _) then
       throw "'--as' cannot be used with '--output-file'"
     if let some hash := job.data.blockHash? then
@@ -34,7 +35,7 @@ def moduleGenerate : Module.Language LeanElixir.Options := {
         throw "invalid Elixir block hash"
     if let some stem := job.data.alias? then
       unless validOutput stem do throw s!"invalid Elixir output name: {stem}"
-  emit := fun _ => return LeanElixir.generate }
+  emit := fun _ => return LeanElixir.generate (← IO.mkRef {}) }
 
 /-- No function of Elixir replaces its spec in the generated code. -/
 def policy : Check.Policy := {

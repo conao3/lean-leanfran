@@ -12,10 +12,11 @@ case $lang in
     swift) path=swift/contract ;;
     ruby) path=ruby/contract ;;
     csharp) path=csharp/contract ;;
+    elixir) path=elixir/contract ;;
     java) path=java/contract; args=(--java-package contract --facade Api) ;;
 esac
 
-if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift || $lang == csharp ]]; then roots+=(aliasResult patchValue optionalUnit); fi
+if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir ]]; then roots+=(aliasResult patchValue optionalUnit); fi
 if [[ $lang == c ]]; then
     for name in higher undecidable; do
         status=0
@@ -36,7 +37,7 @@ elif [[ $lang == clojure ]]; then
         [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
         grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
-elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp ]]; then
+elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir ]]; then
     roots+=(higher undecidable envelope evidence unbounded binary basic)
 else
     roots+=(higher undecidable)
@@ -51,7 +52,7 @@ for name in "${roots[@]}"; do
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
-        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded) reason=Decidable ;;
+        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded) reason=Decidable ;;
         *) reason='' ;;
     esac
     if [[ -n $reason ]]; then
@@ -87,6 +88,10 @@ case $lang in
     csharp)
         csharp_run Check | tee csharp/contract.out
         expect_contract csharp/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
+        ;;
+    elixir)
+        elixir_run check "$path.ex" | tee elixir/contract.out
+        expect_contract elixir/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
         ;;
     ruby)
         ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/check.rb | tee ruby/contract.out

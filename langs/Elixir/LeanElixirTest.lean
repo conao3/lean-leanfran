@@ -1,3 +1,4 @@
 import LeanElixirTest.Vectors
 import LeanElixirTest.Externs
+import LeanElixirTest.Boundaries
 import LeanElixirTest.Unsupported

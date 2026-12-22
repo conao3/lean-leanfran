@@ -55,6 +55,7 @@ Each backend's `test-generate` target runs [the contract matrix](maint/test-cont
 | Ruby | Nested `Option::Some` and `Option::NONE`, including JSON | Checks deciders, exports numeric and length bounds and reports `Leanfran::ValidationError#path` | Skips both |
 | Swift | Nested optionals (`T??`), including JSON | Checks deciders, exports numeric and length bounds and throws `ValidationError` with a path | Skips both |
 | C# | Nested `LeanOption`, including JSON | Checks deciders in constructors, function arguments and JSON, exports numeric and length bounds and throws `ValidationException` with a path | Skips both |
+| Elixir | Nested `{:some, value}` and `:none`, including JSON | Checks deciders in constructors, function arguments and JSON, exports numeric and length bounds and raises `Leanfran.ValidationError` with a path | Skips both |
 
 ## Packaging
 
