@@ -7,13 +7,13 @@ Compile a Lean block to Ruby and call it like a module. The generated code uses 
 Use Ruby 3.4 or later, Lean 4.35.0 and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Match the gem version to `leanfran --version`. For a published version, add this to your Gemfile and run `bundle install`.
 
 ```ruby
-gem "leanfran", "0.27.0"
+gem "leanfran", "0.27.1"
 ```
 
 Run both the compiler and Ruby under `bundle exec` when using Bundler. For a direct install, use the gem command.
 
 ```sh
-gem install leanfran -v 0.27.0
+gem install leanfran -v 0.27.1
 ```
 
 To run from a source checkout, run these commands from the leanfran checkout before entering your project.
