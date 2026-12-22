@@ -12,6 +12,16 @@ check() {
     fi
 }
 
+verilog() {
+    local expected=$1 actual
+    shift
+    actual=$(printf '%s\0' "$@" | bash maint/ci-backends.sh --verilog)
+    if [[ $actual != "$expected" ]]; then
+        printf 'Expected Verilog %s, got %s for [%s]\n' "$expected" "$actual" "$*" >&2
+        exit 1
+    fi
+}
+
 all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
@@ -34,4 +44,14 @@ check '["Rust"]' docs/rust-guide.md langs/Rust/crates/example.rs
 check "$all" docs/add-language.md
 check "$all" maint/new-backend/test.sh
 check '["Swift"]' langs/Swift/LeanSwift.lean maint/Swift/test-diff.sh docs/swift-development.md
+check '[]' langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-development.md
+check '["Python"]' langs/Verilog/LeanVerilog.lean langs/Python/src/fixture.py
+test "$(bash maint/ci-backends.sh --verilog </dev/null)" = false
+verilog true langs/Verilog/LeanVerilog.lean
+verilog true langs/Python/src/fixture.py maint/Verilog/test-diff.sh
+verilog true docs/verilog-development.md
+verilog true Leanfran/Header.lean
+verilog true langs/Python/src/fixture.py flake.lock
+verilog true langs/Rust/Cargo.toml
+verilog false langs/Python/src/fixture.py maint/Go/test-diff.sh docs/c-guide.md
 echo "ci-backends-test: selection, cross-backend inputs and full-check fallback passed"

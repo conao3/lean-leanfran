@@ -67,3 +67,7 @@
 /langs/Swift/test-out/
 /langs/Swift/**/.leanfran/
 /langs/Swift/**/.build/
+
+/langs/Verilog/.lake/
+/langs/Verilog/test-out/
+/langs/Verilog/samples/**/.lake/

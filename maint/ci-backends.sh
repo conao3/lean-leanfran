@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
+# Print the host backends that the NUL-terminated paths of the standard input affect: ci-backends.sh [--all]
+# With --verilog, print whether they affect the Verilog target.
 set -euo pipefail
 
+verilog=false
+if [[ ${1:-} == --verilog ]]; then verilog=true; fi
 all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift"]'
 if [[ ${1:-} == --all ]]; then
     printf '%s\n' "$all"
     exit
 fi
+
+everything() {
+    if $verilog; then echo true; else printf '%s\n' "$all"; fi
+    exit
+}
 
 declare -A selected=()
 while IFS= read -r -d '' path; do
@@ -20,20 +29,20 @@ while IFS= read -r -d '' path; do
         docs/java-guide.md | docs/java-development.md) selected[Java]=1 ;;
         docs/ruby-guide.md | docs/ruby-development.md) selected[Ruby]=1 ;;
         docs/swift-guide.md | docs/swift-development.md) selected[Swift]=1 ;;
+        docs/verilog-*.md | langs/Verilog/* | maint/Verilog/*) selected[Verilog]=1 ;;
         langs/Rust/Cargo.toml)
             # flake.nix reads the shared release version from this file.
-            printf '%s\n' "$all"
-            exit
+            everything
             ;;
         langs/*/* | maint/*/*)
             backend=${path#*/}
             backend=${backend%%/*}
             case "$backend" in
                 Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift) selected[$backend]=1 ;;
-                *) printf '%s\n' "$all"; exit ;;
+                *) everything ;;
             esac
             ;;
-        *) printf '%s\n' "$all"; exit ;;
+        *) everything ;;
     esac
     case "$path" in
         langs/Go/*) selected[C]=1 ;; # C compares schemas with Go.
@@ -41,6 +50,11 @@ while IFS= read -r -d '' path; do
         langs/Python/LeanPython/RuntimeExterns.lean) selected[PHP]=1 ;; # PHP checks Python extern coverage.
     esac
 done
+
+if $verilog; then
+    if [[ ${selected[Verilog]:-} ]]; then echo true; else echo false; fi
+    exit
+fi
 
 separator=
 printf '['
