@@ -1,0 +1,16 @@
+name = "leanfran-elixir"
+defaultTargets = ["LeanElixir"]
+
+[[lean_lib]]
+name = "LeanElixir"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanElixirTest"
+
+[[lean_exe]]
+name = "elixir-oracle"
+root = "LeanElixirTest.OracleMain"
