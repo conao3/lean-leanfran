@@ -72,6 +72,7 @@ define("counted", ["int", "int"], "int", """{
     foreach (int x in new int[] { a, b, 4 }) { if (x == 2) continue; if (x == 7) break; total ^= x; }
     switch (total & 3) { case 0: case 1: total++; break; case 2: return total; default: { total = -total; break; } }
     return total; }""")
+define("ending", ["int", "int"], "int", "{ switch (a) { case < 0: return b; case 7: { if (b > 1) return 5; throw new InvalidOperationException(); } default: while (true) { b++; if (b > 3 || b < 0) return b; } } }")
 STRINGS = ["", "a", "é😀", "\U0010ffff\"\\\n", "𝔸b"]
 define("length", ["string"], "int", "a.Length")
 define("join", ["string"], "string", 'a + "é\\0\\"\\\\\\n😀" + a')

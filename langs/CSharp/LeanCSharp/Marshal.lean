@@ -199,7 +199,7 @@ private partial def HostType.fromLean (h : HostType) (d : Desc) (x : String) (de
     if hostWords.contains h.type then return s!"checked(({h.type})({big})({x}))"
   if let some item := h.item? then
     let y := s!"y{depth}"
-    let lambda (a : Desc) := return s!"static {y} => {← item.fromLean a y (depth + 1)}"
+    let lambda (a : Desc) := return s!"static {y} => ({item.type})({← item.fromLean a y (depth + 1)})"
     match d with
     | .list a | .array a => return rt s!"RT.HostArray({x}, {← lambda a})"
     | .option a => return rt s!"RT.HostOption({x}, {← lambda a})"
@@ -216,8 +216,8 @@ private partial def HostType.toLean (h : HostType) (d : Desc) (x : String) (dept
     match d with
     | .list a | .array a =>
       if item.type == a.csharp then return x
-      return rt s!"RT.HostArray({x}, static {y} => {← item.toLean a y (depth + 1)})"
-    | .option a => return rt s!"RT.HostOption({x}, static {y} => {← item.toLean a y (depth + 1)})"
+      return rt s!"RT.HostArray({x}, static {y} => ({a.csharp})({← item.toLean a y (depth + 1)}))"
+    | .option a => return rt s!"RT.HostOption({x}, static {y} => ({a.csharp})({← item.toLean a y (depth + 1)}))"
     | _ => pure ()
   throw s!"no conversion from {h.type} to {d.csharp}"
 

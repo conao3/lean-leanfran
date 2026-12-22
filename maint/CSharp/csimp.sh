@@ -21,6 +21,8 @@ Lean.Block("facts", """
     def quarter (n : Nat) : Nat := half (half n)
     @[noinline] def label (s : String) : String := s
     def labels (s : String) : String := label s ++ label s
+    @[noinline] def nested (x : Option (Array Int32)) : Option (Array Int32) := x
+    def nestedTwice (x : Option (Array Int32)) : Option (Array Int32) := nested (nested x)
     """);
 
 var some = LeanOption.Some<LeanInt>(9);
@@ -28,6 +30,7 @@ Console.WriteLine($"next {Facts.NextTwice(5)} {Facts.NextTwice(int.MaxValue)} {F
 Console.WriteLine($"sumTo {Facts.Thrice(10)} {Facts.Thrice(4294967306)} {Facts.SumTo___leanfran__spec([10])}");
 Console.WriteLine($"first {Facts.FirstTwice([7], default)} {Facts.FirstTwice([], some)} {Facts.FirstTwice([], default)}");
 Console.WriteLine($"label {Facts.Labels("é😀")}");
+Console.WriteLine($"nested {Facts.NestedTwice(LeanOption.Some<IReadOnlyList<int>>([1, 2]))} {Facts.NestedTwice(default)}");
 try { Console.WriteLine($"half {Facts.Quarter(9)}"); }
 catch (ValidationException e) { Console.WriteLine($"half {e.Message}"); }
 CS
@@ -58,6 +61,9 @@ public static partial class Host
 
     [LeanModel(Refines = "facts.label")]
     public static string Label(string s) => s;
+
+    [LeanModel(Refines = "facts.nested")]
+    public static LeanOption<int[]> Nested(LeanOption<int[]> x) => x;
 }
 
 #if FAST
@@ -80,6 +86,7 @@ theorem Half.proof.refines : Half.obligation.refines := by
   intro n
   rfl
 theorem Label.proof.refines : Label.obligation.refines := by intro s; rfl
+theorem Nested.proof.refines : Nested.obligation.refines := by intro x; rfl
 end LeanCSharpModel.App.Host
 LEAN
 artifacts="$PWD/.artifacts"
@@ -94,6 +101,7 @@ lean_rows='next 7 -2147483647 6
 sumTo 165 165 55
 first 14 18 0
 label é😀é😀
+nested Some([1, 2]) None
 half 2'
 expect 0 sync
 if grep -q 'global::App.Host' _Lean/Facts.g.cs; then fail 'an unproved replacement'; fi
@@ -108,7 +116,7 @@ theorem LeanCSharpModel.App.Host.FirstOr.proof.refines : LeanCSharpModel.App.Hos
     simp [LeanCSharpModel.App.Host.FirstOr, firstOr, CSharp.value, CSharp.Fixed.read, pure, Except.pure, bind, Except.bind]
 LEAN
 expect 0 check --require proved
-for name in Next SumTo FirstOr Half Label; do
+for name in Next SumTo FirstOr Half Label Nested; do
     grep -Fq "method = global::App.Host.$name;" _Lean/Facts.g.cs || fail "no replacement by $name"
 done
 run
@@ -123,6 +131,7 @@ next 2007 -2147481647 6
 sumTo 3165 165 55
 first 2014 18 0
 label é😀é😀
+nested Some([1, 2]) None
 half expected a natural number
 ROWS
 
