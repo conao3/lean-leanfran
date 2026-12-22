@@ -108,6 +108,13 @@ jobs:
             nix-shell: ruby40
           - dir: Swift
           - dir: CSharp
+          - dir: Elixir
+            target: check
+            nix-shell: elixir
+          - dir: Elixir
+            suffix: ' 1.20'
+            target: check-secondary
+            nix-shell: elixir120
           - dir: Kotlin
             target: check
             nix-shell: kotlin

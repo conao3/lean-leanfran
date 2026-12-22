@@ -1,0 +1,58 @@
+.NOTPARALLEL:
+.DEFAULT_GOAL := check
+.PHONY: build test test-generate check-samples check-verify check-cli check check-secondary \
+        format format-check gen-externs externs-check oracle
+
+MAINT := ../../maint/Elixir
+CLI := ../../.lake/build/bin/leanfran
+
+build:
+	mix compile --warnings-as-errors
+	lake -d ../.. build leanfran
+	lake build LeanElixir LeanElixir.Cli
+	lake env lean lib/leanfran/lean/LeanElixirLib/Elixir.lean
+
+oracle:
+	lake build LeanElixirTest elixir-oracle
+
+test: build oracle
+	mix test --warnings-as-errors
+	$(MAINT)/test-diff.sh
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
+	$(MAINT)/test-determinism.sh
+	$(MAINT)/test-limits.sh
+
+test-generate: build
+
+check-samples: build
+	$(MAKE) -C samples test
+
+check-verify: build
+
+check-cli: build
+	$(CLI) --lang elixir module generate --help
+	$(CLI) --lang elixir --generator-version | grep -Fx 1
+
+check: format-check check-secondary
+
+check-secondary: externs-check test test-generate check-samples check-verify check-cli
+
+format:
+	mix format
+
+format-check:
+	mix format --check-formatted
+
+gen-externs: build
+	mkdir -p test-out
+	$(MAINT)/gen-externs > test-out/RuntimeExterns.lean
+	cp test-out/RuntimeExterns.lean LeanElixir/RuntimeExterns.lean
+
+externs-check: build
+	mkdir -p test-out
+	$(MAINT)/gen-externs > test-out/RuntimeExterns.lean
+	diff -u LeanElixir/RuntimeExterns.lean test-out/RuntimeExterns.lean
+
+# Each file adds prerequisites to the targets above for one part of the backend.
+-include mk/types.mk mk/embed.mk mk/model.mk mk/publish.mk

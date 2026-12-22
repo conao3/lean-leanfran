@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, and Kotlin";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -174,6 +174,22 @@
             DOTNET_CLI_TELEMETRY_OPTOUT = "1";
             DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1";
           };
+          elixirTools =
+            beam: elixir:
+            [
+              elixir
+              beam.hex
+              (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+            ]
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          elixirEnv = {
+            LC_ALL = "C.UTF-8";
+            HEX_OFFLINE = "1";
+          };
+          # Each pair of Elixir and OTP has its own build directory.
+          elixirBuild = {
+            MIX_BUILD_ROOT = "_build/e118";
+          };
           javaTools =
             java:
             [
@@ -253,6 +269,9 @@
                   ./langs/CSharp/LeanCSharp.lean
                   ./langs/CSharp/LeanCSharp
                   ./langs/CSharp/src/Leanfran/lean/LeanCSharpLib
+                  ./langs/Elixir/LeanElixir.lean
+                  ./langs/Elixir/LeanElixir
+                  ./langs/Elixir/lib/leanfran/lean/LeanElixirLib
                   ./langs/Kotlin/LeanKotlin.lean
                   ./langs/Kotlin/LeanKotlin
                   ./langs/Kotlin/lean/LeanKotlinLib
@@ -341,10 +360,12 @@
                 ++ csharpTools
                 ++ [
                   pkgs.ruby_3_4
+                  pkgs.beam27Packages.elixir_1_18
+                  pkgs.beam27Packages.hex
                   (pkgs.kotlin.override { jre = jdk; })
                 ]
               );
-              env = pythonEnv // dotnetEnv;
+              env = pythonEnv // dotnetEnv // elixirBuild;
             };
             integration = pkgs.mkShell {
               packages =
@@ -365,9 +386,11 @@
                   pkgs.php84
                   pkgs.php84Packages.composer
                   pkgs.dotnet-sdk_10
+                  pkgs.beam27Packages.elixir_1_18
+                  pkgs.beam27Packages.hex
                   pkgs.pkg-config
                 ];
-              env = pythonEnv // dotnetEnv;
+              env = pythonEnv // dotnetEnv // elixirBuild;
             };
             rust = pkgs.mkShell { packages = common ++ rustTools; };
             python = pkgs.mkShell {
@@ -397,6 +420,16 @@
             csharp = pkgs.mkShell {
               packages = common ++ csharpTools;
               env = dotnetEnv;
+            };
+            elixir = pkgs.mkShell {
+              packages = common ++ elixirTools pkgs.beam27Packages pkgs.beam27Packages.elixir_1_18;
+              env = elixirEnv // elixirBuild;
+            };
+            elixir120 = pkgs.mkShell {
+              packages = common ++ elixirTools pkgs.beam29Packages pkgs.beam29Packages.elixir_1_20;
+              env = elixirEnv // {
+                MIX_BUILD_ROOT = "_build/e120";
+              };
             };
             verilog = pkgs.mkShell { packages = common ++ verilogTools; };
             ruby = pkgs.mkShell {

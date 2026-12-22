@@ -1,0 +1,23 @@
+leanfran		stderr	252	usage: leanfran --lang elixir <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang elixir <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang elixir <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang elixir module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang elixir module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo	stderr	252	leanfran: --elixir-module is required
+leanfran	module generate --module-name Demo --elixir-module bad	stderr	252	leanfran: invalid Elixir module: bad
+leanfran	module generate --module-name Demo --elixir-module MyApp.Demo --as Bad	stderr	252	leanfran: invalid Elixir output name: Bad
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang elixir obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang elixir theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	theorems check --modules Init.Prelude --output json	stdout	0	[]
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
+leanfran	sync	stderr	252	leanfran: unknown command 'sync'

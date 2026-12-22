@@ -5,7 +5,7 @@ set -euo pipefail
 
 verilog=false
 if [[ ${1:-} == --verilog ]]; then verilog=true; fi
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Kotlin"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin"]'
 if [[ ${1:-} == --all ]]; then
     printf '%s\n' "$all"
     exit
@@ -30,6 +30,7 @@ while IFS= read -r -d '' path; do
         docs/ruby-guide.md | docs/ruby-development.md) selected[Ruby]=1 ;;
         docs/swift-guide.md | docs/swift-development.md) selected[Swift]=1 ;;
         docs/csharp-guide.md | docs/csharp-development.md) selected[CSharp]=1 ;;
+        docs/elixir-guide.md | docs/elixir-development.md) selected[Elixir]=1 ;;
         docs/kotlin-guide.md | docs/kotlin-development.md) selected[Kotlin]=1 ;;
         docs/verilog-*.md | langs/Verilog/* | maint/Verilog/*) selected[Verilog]=1 ;;
         langs/Rust/Cargo.toml)
@@ -40,7 +41,7 @@ while IFS= read -r -d '' path; do
             backend=${path#*/}
             backend=${backend%%/*}
             case "$backend" in
-                Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift|CSharp|Kotlin) selected[$backend]=1 ;;
+                Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift|CSharp|Elixir|Kotlin) selected[$backend]=1 ;;
                 *) everything ;;
             esac
             ;;
@@ -61,7 +62,7 @@ fi
 
 separator=
 printf '['
-for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Kotlin; do
+for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin; do
     if [[ ${selected[$backend]:-} ]]; then
         printf '%s"%s"' "$separator" "$backend"
         separator=,

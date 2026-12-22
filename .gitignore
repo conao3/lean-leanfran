@@ -82,3 +82,9 @@
 /langs/Verilog/.lake/
 /langs/Verilog/test-out/
 /langs/Verilog/samples/**/.lake/
+
+/langs/Elixir/**/.lake/
+/langs/Elixir/_build/
+/langs/Elixir/deps/
+/langs/Elixir/test-out/
+/langs/Elixir/**/.leanfran/
