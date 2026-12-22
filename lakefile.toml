@@ -125,3 +125,7 @@ needs = ["swiftLib"]
 name = "swiftLib"
 path = "langs/Swift/Sources/Leanfran/lean/LeanSwiftLib"
 text = true
+
+[[lean_lib]]
+name = "LeanCSharp"
+srcDir = "langs/CSharp"

@@ -67,3 +67,6 @@
 /langs/Swift/test-out/
 /langs/Swift/**/.leanfran/
 /langs/Swift/**/.build/
+
+/langs/CSharp/.lake/
+/langs/CSharp/test-out/

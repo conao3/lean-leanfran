@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, and Swift";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -164,6 +164,18 @@
             (pkgs.python3.withPackages (p: [ p.jsonschema ]))
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          csharpTools =
+            sdk:
+            [
+              sdk
+              (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+            ]
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          dotnetEnv = {
+            DOTNET_NOLOGO = "1";
+            DOTNET_CLI_TELEMETRY_OPTOUT = "1";
+            DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1";
+          };
           javaTools =
             java:
             [
@@ -220,6 +232,8 @@
                   ./langs/Swift/LeanSwift
                   ./langs/Swift/Sources/Leanfran/lean/LeanSwiftLib
                   ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
+                  ./langs/CSharp/LeanCSharp.lean
+                  ./langs/CSharp/LeanCSharp
                 ];
               };
               nativeBuildInputs = [
@@ -302,9 +316,10 @@
                 ++ goTools pkgs.go
                 ++ cTools
                 ++ swiftTools
+                ++ csharpTools pkgs.dotnet-sdk_8
                 ++ [ pkgs.ruby_3_4 ]
               );
-              env = pythonEnv;
+              env = pythonEnv // dotnetEnv;
             };
             integration = pkgs.mkShell {
               packages =
@@ -352,6 +367,14 @@
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
             };
             swift = pkgs.mkShell { packages = common ++ swiftTools; };
+            csharp = pkgs.mkShell {
+              packages = common ++ csharpTools pkgs.dotnet-sdk_8;
+              env = dotnetEnv;
+            };
+            csharp10 = pkgs.mkShell {
+              packages = common ++ csharpTools pkgs.dotnet-sdk_10;
+              env = dotnetEnv;
+            };
             ruby = pkgs.mkShell {
               packages = common ++ [
                 pkgs.ruby_3_4
