@@ -70,15 +70,34 @@ status=0
 LC_ALL=C launch scan <<<'{"format": 1, "root": "/nonexistent/猫"}' 2>err || status=$?
 [[ $status == 254 && $(tail -1 err) == 'leanfran: not a directory: /nonexistent/猫' ]] || { cat err >&2; exit 1; }
 
-# The minimal answer of `translate`. The compiler reads the first five fields.
+# Without Leanfran.CLI.Translate, `translate` answers with the fields that the compiler reads.
 input=$(printf '{"format": 1, "root": "%s", "workspace": "%s", "scan": {"functions": []}, "blocks": {}}' "$work" "$work")
-launch translate <<<"$input" >translated
-python3 - <<'PY'
-import json
+if [[ $(elixir -pa "$ebin" -e 'IO.puts(Code.ensure_loaded?(Leanfran.CLI.Translate))') == false ]]; then
+    launch translate <<<"$input" >out
+    [[ $(cat out) == '{"aggregates":[],"errors":[],"format":1,"functions":[],"modules":[]}' ]] || { cat out >&2; exit 1; }
+fi
 
-result = json.load(open("translated"))
-assert result["format"] == 1 and all(result[key] == [] for key in ("modules", "aggregates", "functions")), result
-PY
+# Modules on the code path extend both commands.
+mkdir -p hooks lib
+cat >hooks.ex <<'EX'
+defmodule Leanfran.CLI.Models do
+  def scan_module(info, {:defmodule, _, _}, source, path) do
+    [%{id: info.module, line: info.line, column: info.column, blocks: Enum.map(info.blocks, & &1.name),
+       lines: length(String.split(source, "\n")), path: path}]
+  end
+end
+
+defmodule Leanfran.CLI.Translate do
+  def run(%{"format" => {:int, "1"}, "scan" => %{"functions" => []}} = input), do: %{"root" => input["root"], modules: []}
+end
+EX
+elixirc -o hooks hooks.ex
+printf 'defmodule A do\n  Leanfran.lean(:one, ~S"a")\n  defmodule B, do: nil\nend\n' >lib/a.ex
+hooked() { elixir -pa "$ebin" -pa hooks -e 'Leanfran.CLI.main(System.argv())' -- "$1" <<<"$input"; }
+hooked scan >out
+grep -Fq '"functions":[{"blocks":["lib.one"],"column":1,"id":"A","line":1,"lines":5,"path":"lib/a.ex"},{"blocks":[],"column":3,"id":"A.B","line":3,"lines":5,"path":"lib/a.ex"}]' out ||
+    { cat out >&2; exit 1; }
+[[ $(hooked translate) == "{\"modules\":[],\"root\":\"$work\"}" ]]
 
 # A pipe with a slow reader gets the whole output of more than 1 MiB before the VM stops.
 python3 - "$ebin" <<'PY'
