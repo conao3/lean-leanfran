@@ -39,9 +39,10 @@
 
 leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, and Swift. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All ten backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
-The [Verilog target](langs/Verilog/README.md) turns pure Lean functions on fixed-width values into synthesizable combinational and clocked modules.
+Two more targets compile Lean without a host language package:
 
-The [WebAssembly target](docs/wasm-guide.md) builds pure Lean functions for Node, browsers, and module Workers. It generates an ES module and TypeScript declarations with exact integers, Unicode strings, and typed arrays. Run `nix run github:conao3/lean-leanfran#wasm -- build --help` for the options.
+- The [WebAssembly target](docs/wasm-guide.md) builds pure Lean functions for Node, browsers, and module Workers. It generates an ES module and TypeScript declarations with exact integers, Unicode strings, and typed arrays. Run `nix run github:conao3/lean-leanfran#wasm -- build --help` for the options.
+- The [Verilog target](docs/verilog-guide.md) is a hardware synthesis target. It turns pure Lean functions on fixed-width values into synthesizable Verilog-2001 modules, combinational or clocked. Prove a function with `bv_decide`, then compare the module with a C reference model from the same definition. See the [quick start](langs/Verilog/README.md).
 
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
@@ -167,6 +168,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | --- | --- |
 | Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md) |
 | Share Lake modules across languages | [Generate from the project file](docs/generate-guide.md) |
+| Build for Wasm or hardware | [WebAssembly target](docs/wasm-guide.md), [Verilog target](docs/verilog-guide.md) |
 | Develop a backend | [Backend development guides](CONTRIBUTING.md#backend-development), [Adding a language](docs/add-language.md) |
 
 ## What you can build
