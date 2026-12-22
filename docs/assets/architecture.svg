@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">leanfran bidirectional architecture</title>
-  <desc id="arch-desc">Forward path compiles Lean 4 definitions and proof fields into 10 target languages with boundary schemas. Reverse path translates host functions to Lean models, checks proofs, and calls proved host implementations via csimp.</desc>
+  <desc id="arch-desc">Forward path compiles Lean 4 definitions and proof fields into 11 target languages with boundary schemas. Reverse path translates host functions to Lean models, checks proofs, and calls proved host implementations via csimp.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#171d43"/>
@@ -53,7 +53,7 @@
   <rect x="786" y="138" width="370" height="82" rx="10" fill="url(#card)" stroke="#4f74ba" stroke-width="1.5"/>
   <text x="804" y="162" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650">Native Code + Boundary Validators</text>
   <text x="804" y="184" fill="#b7c6eb" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">Rust, Python (Pydantic), TS (Standard Schema), Go,</text>
-  <text x="804" y="203" fill="#8fa3d4" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">C, Clojure (Malli), PHP (Valinor), Java, Ruby, and Swift</text>
+  <text x="804" y="203" fill="#8fa3d4" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="12">C, Clojure (Malli), PHP (Valinor), Java, Ruby, Swift, C#</text>
 
   <!-- Row 2: Reverse Path -->
   <rect x="28" y="256" width="1144" height="156" rx="14" fill="#111d2d" stroke="#225259" stroke-width="1.5"/>
