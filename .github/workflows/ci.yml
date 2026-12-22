@@ -201,6 +201,7 @@ jobs:
             nix develop .#integration -c bash -euc '
               make -C langs/Java jar
               make -C langs/Swift cli
+              make -C langs/CSharp cli
               maint/test-status.sh result/bin/leanfran
               (cd langs/PHP && composer install --no-interaction)
               maint/test-all-languages.sh result/bin/leanfran

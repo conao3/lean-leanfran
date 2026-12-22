@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Text;
 using System.Threading;
 using Leanfran;
@@ -281,6 +283,31 @@ internal static class BoundaryTests
         }
     }
 
+    /// <summary>The freshness check reads IL with its own table of operand sizes.</summary>
+    private static void OperandSizes()
+    {
+        MethodInfo size = typeof(Leanfran.Lean).Assembly.GetType("Leanfran.CompiledBlocks", true)!
+            .GetMethod("OperandSize", BindingFlags.NonPublic | BindingFlags.Static)!;
+        int count = 0;
+        foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
+        {
+            OpCode code = (OpCode)field.GetValue(null)!;
+            // 0xF8 to 0xFF are reserved for prefixes.
+            if (code.OperandType == OperandType.InlineSwitch || code.OpCodeType == OpCodeType.Nternal) continue;
+            int expected = code.OperandType switch
+            {
+                OperandType.InlineNone => 0,
+                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+                OperandType.InlineVar => 2,
+                OperandType.InlineI8 or OperandType.InlineR => 8,
+                _ => 4,
+            };
+            Check((int)size.Invoke(null, [(int)(ushort)code.Value])! == expected, $"operand size of {code.Name}");
+            count++;
+        }
+        Check(count > 200, "opcodes");
+    }
+
     private static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false, throwOnInvalidBytes: true);
@@ -297,6 +324,7 @@ internal static class BoundaryTests
                 Json();
                 Effects(args[0]);
                 Schemas();
+                OperandSizes();
             }
             catch (Exception e)
             {

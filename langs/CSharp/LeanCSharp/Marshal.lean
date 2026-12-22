@@ -146,7 +146,7 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String :=
     -- Only the nested records can call the private constructor. The codec rejects a record derived through a copy.
     block s!"public abstract record {t.ident}" (s!"private {t.ident}() \{ }\n" ++ String.join classes.toList ++ shared)
 
-private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
+private def Context.function (r : Context) (embedded : Bool) (f : PublicFn) : String := Id.run do
   let mut params := #[]
   let mut args := #[]
   for (arg, p) in f.sig.params.zip f.target.params do
@@ -165,13 +165,13 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
   let value := if f.sig.io then s!"{rt "RT.Unwrap"}({call}, {r.method ``IO.Error.toString})"
     else if f.sig.est then call ++ ".Ctor.Fields[0]" else call
   return block s!"public static {f.sig.result.csharp} {f.ident}({joinArgs params})"
-    (String.join checks.toList ++ s!"return {r.codec f.sig.result}.Read({value});")
+    ((if embedded then "_ = fresh.Value;\n" else "") ++ String.join checks.toList ++ s!"return {r.codec f.sig.result}.Read({value});")
 
-/-- The public types and functions, for the body of the generated class. -/
-def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) : String :=
+/-- The public types and functions, for the body of the generated class. The functions of a Lean block check it first. -/
+def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (embedded := false) : String :=
   let r : Context := { owner, state := m.state, ir }
   let types := (m.state.types.filter (!·.external)).map r.typeSource
-  let api := String.join (types ++ m.functions.map r.function).toList
+  let api := String.join (types ++ m.functions.map (r.function embedded)).toList
   String.join ((api.splitOn "\n").filter (!·.isEmpty) |>.map ("    " ++ · ++ "\n"))
 
 end LeanCSharp

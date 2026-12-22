@@ -346,9 +346,10 @@
                   clojure
                   pkgs.php84
                   pkgs.php84Packages.composer
+                  pkgs.dotnet-sdk_10
                   pkgs.pkg-config
                 ];
-              env = pythonEnv;
+              env = pythonEnv // dotnetEnv;
             };
             rust = pkgs.mkShell { packages = common ++ rustTools; };
             python = pkgs.mkShell {
