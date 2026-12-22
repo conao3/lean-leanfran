@@ -4,7 +4,7 @@ Compile a Lean block into Swift and call it from a SwiftPM target. Lean and Lake
 
 ## Install
 
-Use Swift 6.0 or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Match the SwiftPM dependency to `leanfran --version`. For a published tag, omit the leading `v` in `Package.swift`. This example targets 0.24.0.
+Use Swift 6.0 or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). The package builds on Linux and on macOS 10.13 or later, so a consumer `Package.swift` needs no `platforms` setting. Match the SwiftPM dependency to `leanfran --version`. For a published tag, omit the leading `v` in `Package.swift`. This example targets 0.24.0.
 
 ```swift
 // swift-tools-version: 6.0

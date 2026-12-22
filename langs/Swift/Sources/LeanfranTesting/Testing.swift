@@ -1,6 +1,12 @@
 import Foundation
 import Leanfran
 
+#if os(Linux)
+  import Glibc
+#else
+  import Darwin
+#endif
+
 public struct Generator {
   var state: UInt64
   mutating func next() -> UInt64 {
@@ -116,6 +122,61 @@ private struct Failure: Codable {
   init(_ label: String, _ reason: String, _ detail: String) {
     self.label = label; self.reason = reason; self.detail = detail
   }
+  // The forked child must not touch Foundation, so it writes JSON by hand.
+  var json: String {
+    func quote(_ s: String) -> String {
+      var out = "\""
+      for c in s.unicodeScalars {
+        switch c {
+        case "\"": out += "\\\""
+        case "\\": out += "\\\\"
+        case "\n": out += "\\n"
+        case "\r": out += "\\r"
+        case "\t": out += "\\t"
+        case _ where c.value < 0x20:
+          let hex = String(c.value, radix: 16)
+          out += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+        default: out.unicodeScalars.append(c)
+        }
+      }
+      return out + "\""
+    }
+    return "{\"label\":\(quote(label)),\"reason\":\(quote(reason)),\"detail\":\(quote(detail))}"
+  }
+}
+
+// Darwin marks fork unavailable in Swift, so look it up at run time there.
+private func forkProcess() -> pid_t {
+  #if os(Linux)
+    return fork()
+  #else
+    typealias Fork = @convention(c) () -> pid_t
+    guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "fork") else { return -1 }
+    return unsafeBitCast(symbol, to: Fork.self)()
+  #endif
+}
+private func writeAll(_ fd: Int32, _ text: String) {
+  let bytes = Array(text.utf8)
+  var offset = 0
+  while offset < bytes.count {
+    let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + offset, bytes.count - offset) }
+    if n > 0 {
+      offset += n
+    } else if n < 0 && errno != EINTR {
+      return
+    }
+  }
+}
+private func readAll(_ fd: Int32) -> [UInt8] {
+  var output = [UInt8](), buffer = [UInt8](repeating: 0, count: 4096)
+  while true {
+    let n = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, 4096) }
+    if n > 0 {
+      output += buffer[..<n]
+    } else if n == 0 || errno != EINTR {
+      return output
+    }
+  }
 }
 
 extension LeanModelValue {
@@ -139,26 +200,30 @@ public enum ModelTester {
   // A Swift precondition failure terminates its process. Write the current stage
   // before entering user code, so a trap still has the correct label and expected value.
   private static func isolated(_ test: ((Failure) -> Void) throws -> Failure?) -> Failure? {
-    let pipe = Pipe()
-    let writer = pipe.fileHandleForWriting, reader = pipe.fileHandleForReading
-    let pid = fork()
-    if pid < 0 { return Failure("model", "fork failed", "error: \(errno)") }
+    var fds: [Int32] = [0, 0]
+    guard pipe(&fds) == 0 else { return Failure("model", "pipe failed", "error: \(errno)") }
+    let reader = fds[0], writer = fds[1]
+    let pid = forkProcess()
+    if pid < 0 {
+      _ = close(reader); _ = close(writer)
+      return Failure("model", "fork failed", "error: \(errno)")
+    }
+    // On macOS a forked child may abort in Objective-C runtime initialization,
+    // so it only uses the standard library and POSIX calls before _exit.
     if pid == 0 {
-      reader.closeFile()
-      _ = dup2(writer.fileDescriptor, STDERR_FILENO)
-      func stage(_ failure: Failure) {
-        writer.write(try! JSONEncoder().encode(failure))
-        writer.write(Data([10]))
-      }
+      _ = close(reader)
+      _ = dup2(writer, STDERR_FILENO)
+      func stage(_ failure: Failure) { writeAll(writer, failure.json + "\n") }
       do {
         if let failure = try test(stage) { stage(failure); _exit(2) }
         _exit(0)
       } catch {
-        writer.write(Data("Fatal error: \(error)\n".utf8)); _exit(1)
+        writeAll(writer, "Fatal error: \(error)\n"); _exit(1)
       }
     }
-    writer.closeFile()
-    let output = String(decoding: reader.readDataToEndOfFile(), as: UTF8.self)
+    _ = close(writer)
+    let output = String(decoding: readAll(reader), as: UTF8.self)
+    _ = close(reader)
     var status: Int32 = 0
     while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
     if status == 0 { return nil }

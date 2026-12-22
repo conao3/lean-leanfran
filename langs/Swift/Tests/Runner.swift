@@ -88,7 +88,7 @@ func concurrency(_ i: Int) {
   precondition(call("literal").obj!.rc == 0)
 }
 
-func depth() async {
+func depth() {
   let n = LeanVal(100000)
   for (name, expected) in ["self": 100000, "mutualCount": 250000, "cps": 100000, "chain": 300000] {
     precondition(call(name, n).scalar == UInt64(expected))
@@ -103,9 +103,9 @@ func depth() async {
     rest = node.fields[1]
   }
   DispatchQueue.concurrentPerform(iterations: 12, execute: concurrency)
-  await withTaskGroup(of: Void.self) { group in
-    for i in 0..<12 { group.addTask { concurrency(i) } }
-  }
+  let group = DispatchGroup()
+  for i in 0..<12 { DispatchQueue.global().async(group: group) { concurrency(i) } }
+  group.wait()
 }
 
 func complexity() {
@@ -145,10 +145,10 @@ func complexity() {
 }
 
 @main enum Runner {
-  static func main() async throws {
+  static func main() throws {
     switch CommandLine.arguments[1] {
     case "diff": try differential()
-    case "depth": await depth()
+    case "depth": depth()
     case "complexity": complexity()
     default: fatalError()
     }
