@@ -31,10 +31,15 @@ status
 export LEANFRAN_SWIFT_CLI="$root/langs/Swift/test-out/leanfran-swift"
 status
 
-# A binary with two calls into one block checks once even if its source disappears.
+# A deployed binary runs without its source file.
 swift build --package-path "$app" --product Example
 bin=$(swift build --package-path "$app" --show-bin-path)
 mv "$app/Sources/Example/main.swift" saved.swift
+"$bin/Example" >out 2>err
+grep -Fq "range passed" out
+
+# A binary with two calls into one block checks once when its source changes.
+sed 's/n <= 20/n <= 25/' saved.swift >"$app/Sources/Example/main.swift"
 if "$bin/Example" >out 2>err; then exit 1; fi
 grep -F "leanfran --lang swift sync" err
 cat >"test compiler" <<'SCRIPT'

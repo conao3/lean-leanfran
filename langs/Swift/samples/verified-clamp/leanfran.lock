@@ -5,7 +5,7 @@
     "swift": {
       "inputs": {
         "compiler": "2/4.35.0",
-        "library": "6c4dc8c97691e08894fce7dcbe54e052482bcc5b2fbf2f74c9a57f50b96d69d8",
+        "library": "9f8fe8a86dad22adf83befb2c5c2cea6c367319ef2c8d93d5a44efdd16883a74",
         "host": "774458898b27b7d6eb08ece6f546aa4e6b44073b67635af0b15ba378af5e3c8c",
         "proofs": "365ff15fb19b9eda2071cfa52090b8c3f40bf379f8a495e2e098310883267dc1"
       },
@@ -13,7 +13,7 @@
         {
           "name": "Sources/Example/facts",
           "source": "Sources/Example/main.swift",
-          "hash": "4bf6c4a396f95f70ee82ae879a9c683257cdc36bcea952043266020dd95eae4f"
+          "hash": "fa8f8fea5c55caff9f2e3464adf2c36e8e615c13f99afdd03b00d92ea9cce497"
         }
       ],
       "theorems": [],
