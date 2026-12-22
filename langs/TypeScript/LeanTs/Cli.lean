@@ -13,7 +13,7 @@ namespace LeanTs.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes, together with
     `GENERATOR_VERSION` of `src/embed.ts`; `sync` checks it and puts it into its keys. -/
-def generatorVersion : String := "11"
+def generatorVersion : String := "12"
 
 structure Options where
   runtimePath : String

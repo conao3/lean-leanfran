@@ -42,6 +42,16 @@ def openError (path : String) (mode : IO.FS.Mode) : IO String := do
   catch e =>
     pure s!"{ioErrorKind e}: {e}"
 
+/-- Closures of IO actions: a type parameter in front and the world at the end. -/
+@[noinline] def logged {α : Type} [ToString α] (tag : String) (x : α) : IO Unit :=
+  IO.println s!"{tag}: {x}"
+
+@[noinline] def runAll (acts : List (IO Unit)) : IO Unit := do
+  for act in acts do act
+
+@[noinline] def feedAll {α : Type} (sinks : List (α → IO Unit)) (x : α) : IO Unit := do
+  for sink in sinks do sink x
+
 def main : IO Unit := do
   IO.println "leanfran IO demo"
   IO.println s!"fib 10 = {fib 10}"
@@ -68,6 +78,8 @@ def main : IO Unit := do
   IO.println s!"trycatch = {caught}"
   IO.println s!"open missing = {← openError "/nonexistent/leanfran/missing.txt" .read}"
   IO.println s!"create in missing = {← openError "/nonexistent/leanfran/new.txt" .write}"
+  runAll [logged "nat" 1, logged "string" "x", logged "list" [1, 2]]
+  feedAll [logged "first", logged "second"] 3
   let h ← IO.FS.Handle.mk "test-out/io-exists.txt" .write
   h.putStr "x"
   IO.println s!"create existing = {← openError "test-out/io-exists.txt" .writeNew}"

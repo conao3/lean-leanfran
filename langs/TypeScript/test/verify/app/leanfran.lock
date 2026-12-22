@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "11/4.35.0",
+        "compiler": "12/4.35.0",
         "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "df9b6e294843a81987d388fbc225c7c6cc7e5d82a434d0965298102516add8c5"
@@ -13,17 +13,17 @@
         {
           "name": "src/calc.ts:spec",
           "source": "src/calc.ts",
-          "hash": "c55560c997dbd154755bfd924eb1d335b4d0f233101e7eab496d2afa9d476446"
+          "hash": "fc2e6a235f60eb7210cc1b8d74b7411de72291042228e1eff14843a3b28b9852"
         },
         {
           "name": "src/more.ts:more",
           "source": "src/more.ts",
-          "hash": "8c7e0fdcea71e9c08da603f8a4b65ecacddca31123f70e3fc5c6b4a2bb042beb"
+          "hash": "02c5a7940568211579093b0a823089a7ad55214e03d76ae425fdbf337b24b22b"
         },
         {
           "name": "src/orders.ts:orders",
           "source": "src/orders.ts",
-          "hash": "4e3ccc029cffd31fa5ad31016096f9de6cb1b4721ee8e0c413c2e2b80241f125"
+          "hash": "330f17c9703e6a94ebef8e0412fcad1eeed5ac87d3b690a3491592da8e7d7261"
         }
       ],
       "theorems": [],

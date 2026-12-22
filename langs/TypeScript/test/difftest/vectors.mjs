@@ -104,6 +104,20 @@ const {
   l_LeanTsTest_HigherOrder_hmDemo: hmDemo,
   l_LeanTsTest_HigherOrder_cpsCount: cpsCount,
   l_LeanTsTest_HigherOrder_cpsSum: cpsSum,
+  l_LeanTsTest_HigherOrder_erasedLeading: erasedLeading,
+  l_LeanTsTest_HigherOrder_erasedSteps: erasedSteps,
+  l_LeanTsTest_HigherOrder_erasedStepsShow: erasedStepsShow,
+  l_LeanTsTest_HigherOrder_erasedInner: erasedInner,
+  l_LeanTsTest_HigherOrder_erasedMiddle: erasedMiddle,
+  l_LeanTsTest_HigherOrder_erasedTrailing: erasedTrailing,
+  l_LeanTsTest_HigherOrder_erasedCore: erasedCore,
+  l_LeanTsTest_HigherOrder_externClosures: externClosures,
+  l_LeanTsTest_HigherOrder_gridUpdate: gridUpdate,
+  l_LeanTsTest_HigherOrder_gridRows: gridRows,
+  l_LeanTsTest_HigherOrder_cellUpdate: cellUpdate,
+  l_LeanTsTest_HigherOrder_constants: constants,
+  l_LeanTsTest_HigherOrder_grid: grid,
+  l_LeanTsTest_HigherOrder_cell: cell,
   l_LeanTsTest_Vectors_TodoList_add: add,
   l_LeanTsTest_Vectors_TodoList_toggle: toggle,
   l_LeanTsTest_Vectors_TodoList_remove: remove,
@@ -283,6 +297,37 @@ console.log(`safeDiv 10 0 = ${show(safeDivStr(10n, 0n))}`)
 console.log(`hmDemo = ${show(hmDemo())}`)
 console.log(`cpsCount = ${show(cpsCount(10000n))}`)
 console.log(`cpsSum = ${show(cpsSum(50000n))}`)
+// `toString` of the Lean values of the closure and constant tests.
+const items = (l) => {
+  const out = []
+  for (let cur = l; typeof cur !== "number"; cur = cur.fields[1]) out.push(cur.fields[0])
+  return out
+}
+const listOf = (f) => (l) => `[${items(l).map(f).join(", ")}]`
+const arrayOf = (f) => (a) => `#[${a.map(f).join(", ")}]`
+const optionOf = (f) => (o) => (o === 0 ? "none" : `(some ${f(o.fields[0])})`)
+const xy = lst2list(["x", "y"])
+console.log(`erasedLeading = ${listOf(optionOf(show))(erasedLeading("abc"))}`)
+console.log(`erasedSteps = ${listOf(show)(erasedSteps(xy, 5n))}`)
+console.log(`erasedStepsShow = ${listOf(show)(erasedStepsShow(xy, 5n))}`)
+const tripleOf = (p) =>
+  `(${show(p.fields[0])}, (${show(p.fields[1].fields[0])}, ${show(p.fields[1].fields[1])}))`
+console.log(`erasedInner = ${listOf(tripleOf)(erasedInner(xy, 5n))}`)
+console.log(`erasedMiddle = ${listOf(show)(erasedMiddle(lst2list([1n, 2n])))}`)
+console.log(`erasedTrailing = ${listOf(show)(erasedTrailing(10n))}`)
+console.log(`erasedCore = ${listOf(show)(erasedCore(5000n))}`)
+const closures = externClosures([1n, 2n])
+console.log(
+  `externClosures = (${listOf(arrayOf(show))(closures.fields[0])}, ${listOf(show)(closures.fields[1])})`,
+)
+for (const v of [4n, 6n]) {
+  console.log(`gridUpdate = ${listOf(arrayOf(arrayOf(show)))(gridUpdate(v))}`)
+  console.log(`gridRows = ${listOf(arrayOf(show))(gridRows(v))}`)
+  console.log(`cellUpdate = ${listOf(show)(cellUpdate(v))}`)
+  console.log(`constants = ${show(constants(v))}`)
+}
+if (grid() !== grid() || cell() !== cell())
+  throw new Error("a definition without parameters is evaluated once")
 console.log(`chainHead 10 = ${show(chainHead(10n))}`)
 console.log(`pingN 5 0 = ${show(pingN(5n, 0n))}`)
 console.log(`ftan = ${show(floatStr(ftan(1.0)))}`)

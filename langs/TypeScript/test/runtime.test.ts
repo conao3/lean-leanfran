@@ -118,6 +118,42 @@ describe("reference counts", () => {
     expect(outside).toEqual([1n])
   })
 
+  test("the parts of a persistent value are persistent", () => {
+    const row = L.lean_array_push([], 1n)
+    const held = L.lean_array_push([], 2n)
+    const thunk = L.lean_thunk_pure(L.lean_array_push([], 3n))
+    const closure = L.lean_closure((x: L.Obj) => x, 2, [held])
+    L.lean_mark_persistent(L.lean_ctor(0, 2, 0, 0, [row], L.lean_ctor(0, 2, 0, 0, closure, thunk)))
+    for (const part of [row, held, L.lean_thunk_get(thunk)]) {
+      expect(L.lean_is_exclusive(part)).toBe(false)
+      expect(L.lean_array_push(part, 9n)).not.toBe(part)
+    }
+    expect([Array.from(row), Array.from(held)]).toEqual([[1n], [2n]])
+  })
+
+  test("a cyclic value is marked once", () => {
+    const ref = L.asRef(L.lean_st_mk_ref(0))
+    const cell = L.lean_ctor(1, 1, 0, 0, ref)
+    ref.value = cell
+    expect(L.lean_mark_persistent(cell)).toBe(cell)
+    expect(L.lean_is_exclusive(cell)).toBe(false)
+  })
+
+  test("lazy evaluates once, and again after an exception", () => {
+    let runs = 0
+    const constant = L.lazy(() => {
+      runs++
+      if (runs === 1) throw new Error("first")
+      return L.lean_array_push([], 1n)
+    })
+    expect(constant).toThrow("first")
+    const a = constant()
+    expect(constant()).toBe(a)
+    expect(runs).toBe(2)
+    expect(L.lean_array_push(a, 2n)).not.toBe(a)
+    expect(Array.from(constant())).toEqual([1n])
+  })
+
   test("an exclusive ByteArray grows in place", () => {
     let b: L.Obj = L.lean_mk_empty_byte_array(0n)
     for (let i = 0; i < 100; i++) b = L.lean_byte_array_push(b, i)

@@ -32,19 +32,30 @@ function call(f: (...args: never[]) => unknown, ...args: unknown[]): unknown {
 describe("exports", () => {
   test("the public functions and namespaces, without the skipped definitions", () => {
     expect(Object.keys(P).toSorted()).toEqual([
+      "Both",
       "Calc",
       "Color",
+      "Count",
       "Discount",
+      "Filter",
       "Flags",
       "Labeled",
+      "Late",
+      "LocalEvent",
+      "LocalOp",
       "Names",
       "PairBoolNat",
       "PairNatBool",
+      "Percent",
+      "Place",
       "Point",
       "Pos",
       "Range",
+      "Session",
       "Small",
+      "Title",
       "Tree",
+      "WrapLeanTsTestPublicLocalOp",
       "answer",
       "applyDiscount",
       "big",
@@ -65,6 +76,7 @@ describe("exports", () => {
       "ioEcho",
       "ioUnit",
       "isEven",
+      "lastOp",
       "mix",
       "mkRange",
       "negI32",
@@ -72,6 +84,7 @@ describe("exports", () => {
       "negate",
       "nested",
       "nextChar",
+      "nextEvents",
       "openMissing",
       "orDefault",
       "range",
@@ -88,6 +101,7 @@ describe("exports", () => {
       "toSmall",
       "unit",
       "width",
+      "wrapNext",
       "wrapU8",
     ])
     expect(Object.keys(A).toSorted()).toEqual(Object.keys(P).toSorted())
@@ -133,7 +147,7 @@ describe("summary", () => {
         { lean: "LeanTsTest.Public.Small", name: "Small" },
       ]),
     )
-    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(12)
+    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(23)
   })
 })
 
@@ -418,6 +432,9 @@ describe("structures, inductive types and subtypes", () => {
       k: "red",
       ch: "b",
     })
+    expect(issuesOf(() => call(P.bump, { ...FLAGS, k: "pink" }))).toEqual([
+      { message: 'expected one of "red", "green", "blue"', path: ["f", "k"] },
+    ])
   })
 
   test("a subtype, a trivial structure and Fin check their property", () => {
@@ -452,6 +469,100 @@ describe("structures, inductive types and subtypes", () => {
     expect(P.Point.sum({ x: 2n, y: 3n })).toBe(5n)
     expect(P.Point.new(4)).toEqual({ x: 4n, y: 4n })
     expect(P.Point["~standard"].vendor).toBe("leanfran")
+  })
+})
+
+describe("inductive types with one constructor", () => {
+  test("a field that is an enum, a Nat, a String, a structure or a UInt64", () => {
+    expect(P.LocalOp.next({ ctor: "setFilter", filter: "active" })).toEqual({
+      ctor: "setFilter",
+      filter: "done",
+    })
+    expect(P.LocalOp.filter({ ctor: "setFilter", filter: "done" })).toBe("done")
+    expect(P.Count.succ({ ctor: "count", n: 2n ** 70n })).toEqual({
+      ctor: "count",
+      n: 2n ** 70n + 1n,
+    })
+    expect(P.Title.shout({ ctor: "text", a0: "hi" })).toEqual({ ctor: "text", a0: "hi!" })
+    expect(P.Place.flip({ ctor: "point", p: { x: 1n, y: 2n } })).toEqual({
+      ctor: "point",
+      p: { x: 2n, y: 1n },
+    })
+    expect(P.Late.succ({ ctor: "late", n: 2n ** 64n - 1n })).toEqual({ ctor: "late", n: 0n })
+  })
+
+  test("a proof field is checked", () => {
+    expect(P.Percent.halve({ ctor: "percent", n: 100n })).toEqual({ ctor: "percent", n: 50n })
+    expect(issuesOf(() => P.Percent.halve({ ctor: "percent", n: 101n }))).toEqual([
+      { message: "Percent.percent.h: n ≤ 100", path: ["arg0"] },
+    ])
+    expect(validate(P.Percent, { percent: { n: 101 } })).toEqual({
+      issues: [{ message: "Percent.percent.h: n ≤ 100", path: [] }],
+    })
+  })
+
+  test("two relevant fields stay a constructor object", () => {
+    expect(P.Both.succ({ ctor: "both", a: 1n, b: "active" })).toEqual({
+      ctor: "both",
+      a: 2n,
+      b: "active",
+    })
+  })
+
+  test("invalid values are rejected with their path", () => {
+    expect(issuesOf(() => call(P.LocalOp.next, { ctor: "setFilter", filter: "some" }))).toEqual([
+      { message: 'expected one of "all", "active", "done"', path: ["arg0", "filter"] },
+    ])
+    expect(issuesOf(() => call(P.LocalOp.next, "active"))).toHaveLength(1)
+    expect(issuesOf(() => call(P.Count.succ, { ctor: "count", n: -1n }))).toHaveLength(1)
+  })
+
+  test("inside a type instance, a collection, a structure and another inductive type", () => {
+    const op = { ctor: "setFilter", filter: "all" } as const
+    const next = { ctor: "setFilter", filter: "active" } as const
+    expect(P.wrapNext({ ctor: "wrap", value: op })).toEqual({ ctor: "wrap", value: next })
+    expect(P.lastOp([op, next])).toEqual(next)
+    expect(P.lastOp([])).toBeNull()
+    expect(
+      P.nextEvents([
+        { ctor: "tick" },
+        { ctor: "localOp", op },
+        { ctor: "count", c: { ctor: "count", n: 1n }, title: { ctor: "text", a0: "t" } },
+        { ctor: "place", p: { ctor: "point", p: { x: 1n, y: 2n } } },
+        {
+          ctor: "session",
+          s: { op, late: { ctor: "late", n: 1n }, count: { ctor: "count", n: 5n } },
+        },
+      ]),
+    ).toEqual([
+      { ctor: "localOp", op: { ctor: "setFilter", filter: "done" } },
+      { ctor: "localOp", op: next },
+      { ctor: "count", c: { ctor: "count", n: 2n }, title: { ctor: "text", a0: "t!" } },
+      { ctor: "place", p: { ctor: "point", p: { x: 2n, y: 1n } } },
+      {
+        ctor: "session",
+        s: { op: next, late: { ctor: "late", n: 2n }, count: { ctor: "count", n: 6n } },
+      },
+    ])
+    expect(
+      A.LocalEvent.next({ _tag: "localOp", op: { _tag: "setFilter", filter: "done" } }),
+    ).toEqual({ _tag: "localOp", op: { _tag: "setFilter", filter: "all" } })
+  })
+
+  test("the JSON form names the constructor", () => {
+    const event = { ctor: "localOp", op: { ctor: "setFilter", filter: "all" } } as const
+    const json = { localOp: { op: { setFilter: { filter: "all" } } } }
+    expect(S.toJSON(P.LocalEvent, event)).toEqual(json)
+    expect(S.fromJSON(P.LocalEvent, json)).toEqual(event)
+    expect(P.LocalOp["~standard"].jsonSchema.input({ target: "draft-07" })).toMatchObject({
+      oneOf: [
+        {
+          properties: {
+            setFilter: { properties: { filter: { enum: ["all", "active", "done"] } } },
+          },
+        },
+      ],
+    })
   })
 })
 

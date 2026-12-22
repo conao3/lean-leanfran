@@ -204,4 +204,90 @@ def swapPair (p : Pair Nat Bool) : Pair Bool Nat := ⟨p.snd, p.fst⟩
 def roundTrip (d : Discount) (l : Labeled) (t : Tree) (f : Flags) : Discount × Labeled × Tree × Flags :=
   (d, l, t, f)
 
+/-! Inductive types with one constructor. The IR represents one with a single relevant field by that
+field, as it does for a structure. -/
+
+inductive Filter where
+  | all
+  | active
+  | done
+
+inductive LocalOp where
+  | setFilter (filter : Filter)
+
+def LocalOp.next : LocalOp → LocalOp
+  | .setFilter .all => .setFilter .active
+  | .setFilter .active => .setFilter .done
+  | .setFilter .done => .setFilter .all
+
+def LocalOp.filter : LocalOp → Filter
+  | .setFilter f => f
+
+inductive Count where
+  | count (n : Nat)
+
+def Count.succ : Count → Count
+  | .count n => .count (n + 1)
+
+inductive Title where
+  | text : String → Title
+
+def Title.shout : Title → Title
+  | .text s => .text (s ++ "!")
+
+inductive Place where
+  | point (p : Point)
+
+def Place.flip : Place → Place
+  | .point p => .point ⟨p.y, p.x⟩
+
+inductive Percent where
+  | percent (n : Nat) (h : n ≤ 100)
+
+def Percent.halve : Percent → Percent
+  | .percent n h => .percent (n / 2) (by omega)
+
+/-- The relevant field is not the first one. -/
+inductive Late where
+  | late (h : 1 ≤ 2) (n : UInt64)
+
+def Late.succ : Late → Late
+  | .late h n => .late h (n + 1)
+
+inductive Wrap (α : Type) where
+  | wrap (value : α)
+
+def wrapNext : Wrap LocalOp → Wrap LocalOp
+  | .wrap op => .wrap op.next
+
+/-- Two relevant fields: a constructor object. -/
+inductive Both where
+  | both (a : Nat) (b : Filter)
+
+def Both.succ : Both → Both
+  | .both a b => .both (a + 1) b
+
+structure Session where
+  op : LocalOp
+  late : Late
+  count : Count
+
+inductive LocalEvent where
+  | tick
+  | localOp (op : LocalOp)
+  | count (c : Count) (title : Title)
+  | place (p : Place)
+  | session (s : Session)
+
+def LocalEvent.next : LocalEvent → LocalEvent
+  | .tick => .localOp (.setFilter .done)
+  | .localOp op => .localOp op.next
+  | .count c t => .count c.succ t.shout
+  | .place p => .place p.flip
+  | .session s => .session { op := s.op.next, late := s.late.succ, count := s.count.succ }
+
+def nextEvents (es : List LocalEvent) : List LocalEvent := es.map LocalEvent.next
+
+def lastOp (ops : Array LocalOp) : Option LocalOp := ops.back?
+
 end LeanTsTest.Public
