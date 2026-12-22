@@ -4,7 +4,7 @@ Generate synthesizable Verilog-2001 modules from Lean functions. The generated f
 
 ## Install
 
-Install Lean 4.35.0 with Lake and a [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started) newer than v0.26.0. Any Verilog-2001 tool reads the generated files. In a checkout of this repository, `nix develop .#verilog` provides Lean, Verilator, Icarus Verilog and Yosys, and `lake build leanfran` builds the compiler in `.lake/build/bin`.
+Install Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Any Verilog-2001 tool can read the generated files. In a checkout of this repository, `nix develop .#verilog` provides Lean, Verilator, Icarus Verilog, and Yosys, and `lake build leanfran` builds the compiler in `.lake/build/bin`.
 
 ## First Lean module
 
@@ -18,7 +18,7 @@ defaultTargets = ["Blinker"]
 name = "Blinker"
 ```
 
-Write the functions in `Blinker.lean`. `average` is a combinational circuit. `step` takes a state and an input, and returns the next state and an output, and `start` is the state after a reset.
+Write the functions in `Blinker.lean`. `average` is a combinational circuit. `step` takes a state and an input and returns the next state and an output; `start` is the reset state.
 
 ```lean
 namespace Blinker
@@ -51,7 +51,7 @@ lake env leanfran --lang verilog module generate --module-name Blinker \
   --roots Blinker.average --sequential Blinker.step --init Blinker.start --output-file blinker.v
 ```
 
-`--roots` names combinational modules. `--sequential` names clocked modules, and `--init` names their initial states in the same order. Without these options, every public definition of the Lean module becomes a combinational module. The namespace of the Lean module is removed from the names, and `--namespace` selects another one.
+`--roots` names combinational modules. `--sequential` names clocked modules, and `--init` names their initial states in the same order. Without these options, every public definition of the Lean module becomes a combinational module. The Lean module's namespace is stripped from the generated names, and `--namespace` strips a different namespace prefix.
 
 ## Next steps
 

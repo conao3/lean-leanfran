@@ -72,7 +72,7 @@ Save this `nuget.config` in the project. Set `NUGET_PACKAGES` to a temporary dir
 </configuration>
 ```
 
-Publish with NuGet Trusted Publishing, which needs no stored API key. On nuget.org, add a trusted publishing policy for GitHub Actions with these values before the first release:
+Publish with NuGet Trusted Publishing, which needs no stored API key. On nuget.org, add a trusted publishing policy for GitHub Actions with these values:
 
 | Field | Value |
 | --- | --- |

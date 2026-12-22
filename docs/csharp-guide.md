@@ -4,15 +4,15 @@ Compile a Lean block into C# and call it from a .NET project. Lean and Lake run 
 
 ## Install
 
-Use the .NET SDK 10 or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Target `net10.0` or later, and match the NuGet package to `leanfran --version`.
+Use the .NET 10 SDK or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Target `net10.0` or later, and match the NuGet package version to `leanfran --version`.
 
 ```sh
 dotnet add package Leanfran --version 0.26.0
 ```
 
-The package contains the runtime and `Leanfran.Cli`, which reads C# sources with the Roslyn of the installed SDK. It has no dependencies. `leanfran` finds `Leanfran.Cli` through `obj/project.assets.json`, so run `dotnet restore` before the first `sync` in a new checkout.
+The package contains the runtime and `Leanfran.Cli`, which reads C# sources using Roslyn from the installed SDK. It has no dependencies. `leanfran` finds `Leanfran.Cli` through `obj/project.assets.json`, so run `dotnet restore` before the first `sync` in a new checkout.
 
-For local development or an unpublished version, build the package from the checkout that built the compiler. Run this command in the root of the checkout, then add `/path/to/packages` as a NuGet source of your project.
+To build the package from source, run this command in the root of the checkout that built the compiler, then add `/path/to/packages` as a NuGet source for your project.
 
 ```sh
 nix develop .#csharp -c bash -c 'make -C langs/CSharp cli && maint/CSharp/pack.sh /path/to/packages'
@@ -20,7 +20,7 @@ nix develop .#csharp -c bash -c 'make -C langs/CSharp cli && maint/CSharp/pack.s
 
 ## Quick start
 
-Create a console project and add the package to it as above.
+Create a console project and add the `Leanfran` package as shown above.
 
 ```sh
 dotnet new console --name Example
@@ -48,7 +48,7 @@ Lean.Block("range_check", """
 Console.WriteLine(RangeCheck.InRange(10));
 ```
 
-Run these commands in the directory of the project. The program prints `True`.
+Run these commands in the project directory. The program prints `True`.
 
 ```sh
 leanfran --lang csharp sync
@@ -60,9 +60,9 @@ See [embed-range](../langs/CSharp/samples/embed-range) for this block and [verif
 
 ## Lean blocks
 
-Call `Lean.Block` with a name and the Lean source. Both are string literals: regular, verbatim (`@"..."`) or raw (`"""..."""`). `sync` rejects interpolated strings and computed arguments. The name has letters, digits and underscores, and the block `range_check` becomes the class `RangeCheck`.
+Call `Lean.Block` with a name and the Lean source. Both must be string literals: regular, verbatim (`@"..."`), or raw (`"""..."""`). `sync` rejects interpolated strings and computed arguments. The name can contain letters, digits, and underscores, and the Lean block `range_check` becomes the class `RangeCheck`.
 
-A third argument imports other blocks by their path relative to the directory of the file. This program prints `42`.
+An optional third argument (`uses`) imports other Lean blocks by path relative to the file's directory. This program prints `42`.
 
 ```csharp
 using System;
@@ -74,9 +74,9 @@ Lean.Block("answer", "def answer (n : UInt32) : UInt32 := twice n + 2", uses: ["
 Console.WriteLine(Answer.AnswerFn(20));
 ```
 
-The generated class is in the namespace of the `Lean.Block` call, or in the global namespace for top-level statements. A C# class cannot have a method with its own name, so the function `answer` of the class `Answer` is `AnswerFn`.
+The generated class is in the namespace of the `Lean.Block` call, or in the global namespace for top-level statements. A C# class cannot have a method with its own name, so the function `answer` on class `Answer` is generated as `AnswerFn`.
 
-`sync` builds the blocks in the Lake workspace `.leanfran/csharp/workspace`. It reads the sources with the conditional symbols of a release build for .NET 10, so it leaves out a block inside `#if DEBUG`. An unfinished theorem gives a warning and does not stop the generation. Run the proof gate separately.
+`sync` builds the blocks in the Lake workspace `.leanfran/csharp/workspace`. It reads the sources with the conditional symbols of a release build for .NET 10, so it leaves out a block inside `#if DEBUG`. An unfinished theorem emits a warning and does not stop code generation. Run the proof gate separately.
 
 ## Types
 
@@ -95,9 +95,9 @@ The generated class is in the namespace of the `Lean.Block` call, or in the glob
 | Structures | Sealed records with read-only properties |
 | Inductive types | Abstract records with one nested sealed record for each constructor |
 
-Constructors check the proof fields, and so does every function that receives a value. A rejected value throws `ValidationException`, whose `Path` starts at `$`. A `with` expression cannot set a property. Create a changed value with the constructor.
+Constructors check the proof fields, and so does every function that receives a value. A rejected value throws `ValidationException`, whose `Path` starts at `$`. Properties cannot be updated with a `with` expression; create a new value with the constructor instead.
 
-`IO α` returns the value or throws `LeanIOException`. `BaseIO α` and `EIO Empty α` have no Lean error. Input validation and the freshness check of a block can still throw.
+`IO α` returns the value or throws `LeanIOException`. `BaseIO α` and `EIO Empty α` cannot fail with a Lean error. Input validation and the freshness check of a block can still throw.
 
 ### JSON and JSON Schema
 
@@ -131,15 +131,15 @@ catch (ValidationException e)
 Console.WriteLine(Shop.LineItem.JsonSchema());
 ```
 
-`FromJson` rejects duplicate and unknown keys, unpaired surrogates and numbers out of range. A text can nest 128 levels, and a number in it can have 4096 characters. `NaN` and the infinities are arguments of Lean functions, but have no JSON. `LeanBytes` is Base64 with padding. `LeanOption<T>` is `{}` or `{"value":x}`, so nested options keep every level.
+`FromJson` rejects duplicate and unknown keys, unpaired surrogates and numbers out of range. JSON input can nest up to 128 levels, and a single number can be up to 4096 characters long. `NaN` and infinities are accepted by Lean functions, but have no JSON representation. `LeanBytes` is Base64 with padding. `LeanOption<T>` is `{}` or `{"value":x}`, so nested options keep every level.
 
-`JsonSchema()` returns Draft 2020-12. Pass `"draft-07"` for Draft 7 or `"openapi-3.0"` for OpenAPI 3.0. The schema has the bounds of numbers and lengths. Keep the check of `FromJson` for the other predicates.
+`JsonSchema()` returns Draft 2020-12. Pass `"draft-07"` for Draft 7 or `"openapi-3.0"` for OpenAPI 3.0. The schema encodes numeric and length bounds; rely on `FromJson` to enforce all other predicates.
 
 ## Generated code
 
-`sync` writes `_Lean/RangeCheck.g.cs` beside the source file. The project compiles it like its other sources, and its settings for nullable references, warnings and overflow do not change the behavior of the generated code. Commit the file, `leanfran.manifest.json` and `leanfran.lock`.
+`sync` writes `_Lean/RangeCheck.g.cs` beside the source file. The project compiles it like its other sources, and its settings for nullable references, warnings and overflow do not change the behavior of the generated code. Commit the generated file, `leanfran.manifest.json`, and `leanfran.lock`.
 
-At its first use, a generated class compares the hash of its block with the `Lean.Block` literals in the IL of the assembly. It throws `StaleException` if you edited the block and built the project without `sync`. The check does not need the source files. `LEANFRAN_AUTO_SYNC=1` runs `sync` once instead, with `LEANFRAN_CLI` or the `leanfran` on `PATH`. The running program keeps the code that it was built with, so build it again.
+At its first use, a generated class compares the hash of its block with the `Lean.Block` literals in the IL of the assembly. It throws `StaleException` if you edited the block and built the project without `sync`. The check does not need the source files. `LEANFRAN_AUTO_SYNC=1` runs `sync` once instead, with `LEANFRAN_CLI` or the `leanfran` on `PATH`. The running process still executes the previously compiled code, so rebuild the project.
 
 The runtime does not allocate for scalars, and it updates arrays, strings and byte arrays in place when nothing else refers to them. Self tail calls are loops, and mutual tail calls use a trampoline. Other deep recursion throws `InsufficientExecutionStackException` before the stack overflows.
 
@@ -150,7 +150,7 @@ The runtime does not allocate for scalars, and it updates arrays, strings and by
 - `leanfran --lang csharp status --output json` reports saved results and stale inputs without Lean or Lake. It needs the .NET SDK to read the sources.
 - `leanfran generate` builds standalone Lake modules from the project file.
 
-`leanfran` exits with 1 for a stale block or an obligation that is stale, failed or `unextracted`, and with `--require proved` also for a missing one. It exits with 254 for an error in the project and 255 for a missing tool or another package version.
+`leanfran` exits with 1 for a stale block or an obligation that is stale, failed or `unextracted`, and with `--require proved` also for a missing one. It exits with 254 for a project error and 255 for a missing tool or a package version mismatch.
 
 ## Configuration
 
@@ -163,13 +163,13 @@ cli = "tools/Leanfran.Cli.dll"
 ```
 
 - `paths` lists the directories to scan recursively, without `bin`, `obj` and `_Lean`. The default is `["."]`.
-- `cli` selects `Leanfran.Cli.dll`, relative to the project root. `LEANFRAN_CSHARP_CLI` takes precedence. Without both, `leanfran` uses the package that `obj/project.assets.json` records, in the directory of a scan path or the nearest one above it.
+- `cli` selects `Leanfran.Cli.dll`, relative to the project root. `LEANFRAN_CSHARP_CLI` takes precedence. When neither is set, `leanfran` uses the package recorded in `obj/project.assets.json` in a scan path directory or the nearest parent directory.
 
-A project that refers to `Leanfran.csproj` instead of the package needs one of these settings, such as `langs/CSharp/test-out/cli/Leanfran.Cli.dll` of a checkout.
+A project that refers to `Leanfran.csproj` instead of the package needs one of these settings, such as `langs/CSharp/test-out/cli/Leanfran.Cli.dll` in a repository checkout.
 
-Without a project file, the root is the directory with the `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`.
+Without a project file, the root is the directory with the `.csproj` file. Multiple `.csproj` files in that directory cause an error; add a `leanfran.toml` project file to disambiguate.
 
-To compile a standalone module, save a Lake package with `Pricing.lean` in the directory of the C# project and add this table. `leanfran generate` writes `Generated/Pricing.g.cs` with the class `Example.Pricing`.
+To compile a standalone module, save a Lake package with `Pricing.lean` in the C# project directory and add this table. `leanfran generate` writes `Generated/Pricing.g.cs` with the class `Example.Pricing`.
 
 ```toml
 [[generate]]
@@ -221,7 +221,7 @@ if (!LeanfranModelTests.Run()) throw new InvalidOperationException("a model test
 Console.WriteLine("verified clamp passed");
 ```
 
-Mark a `public static` method. A reference is `<block>.<definition>`, and the block is relative to the directory of the file.
+Mark a `public static` method. A reference is `<block>.<definition>`, and the Lean block path is relative to the file's directory.
 
 - `Refines` names the Lean function that the method computes.
 - `Requires = "facts.allowed"` names a Boolean predicate of the arguments, the precondition.
@@ -240,7 +240,7 @@ The parameter types select the types of the spec:
 
 ### Obligations and proof status
 
-Run `leanfran --lang csharp check`. It translates the method and the static methods that it calls to a model, which is the Lean translation of the method, and prints `Shop.Pricing.Clamp [refines]: missing`. The obligation states that the model returns the value of the spec without an exception. Prove it in `lean/Proofs/Pricing.lean`.
+Run `leanfran --lang csharp check`. It translates the method (and any static methods it calls) into a Lean model and prints `Shop.Pricing.Clamp [refines]: missing`. The obligation states that the model returns the value of the spec without an exception. Prove it in `lean/Proofs/Pricing.lean`.
 
 ```lean
 import LeanCSharpModels
@@ -257,17 +257,17 @@ theorem Clamp.proof.refines : Clamp.obligation.refines := by
 end LeanCSharpModel.Shop.Pricing
 ```
 
-Run `leanfran --lang csharp check --require proved` as the proof gate, for example in CI. It exits with 1 unless every theorem of the blocks and every obligation is proved. A missing proof, `sorry`, another axiom and an `unextracted` method fail the gate. A method is `unextracted` when the translation does not support its code, and so are the methods that call it. The other methods keep their results.
+Run `leanfran --lang csharp check --require proved` as the proof gate, for example in CI. It exits with 1 unless every theorem of the blocks and every obligation is proved. A missing proof, `sorry`, an unexpected axiom, or an `unextracted` method fails the gate. A method is `unextracted` when the translation does not support its code, and so are the methods that call it. Other methods are unaffected and keep their verification results.
 
-After a proof of `Refines`, `check` generates the block again and `Facts.Percent` calls `Pricing.Clamp` instead of the Lean body of `clamp`. The method replaces its spec only if:
+Once the `Refines` obligation is proved, `check` regenerates the Lean block and `Facts.Percent` calls `Pricing.Clamp` instead of the Lean body of `clamp`. The method replaces its spec only if:
 
-- it has a parameter, no overload and no `Requires`;
+- it has at least one parameter, no overloads, and no `Requires`;
 - it and its class are accessible to the generated code, and its `.csproj` project also contains every block;
 - its types and those of the spec are the same after `[LeanNatural]` and `[LeanInteger]`. Structures, inductive types, `Prod`, `Except`, `ByteArray`, function arguments, `IO` and types with proof fields cannot be replaced.
 
-The generated code keeps the original Lean body. It uses that body for an argument outside of the C# type, such as a `Nat` above `int.MaxValue` for `[LeanNatural] int`. It also uses the body in a build whose overflow setting or conditional symbols differ from those of the proof.
+The generated code keeps the original Lean body. It uses that body when an argument falls outside the range of the C# type, such as a `Nat` above `int.MaxValue` for `[LeanNatural] int`. It also uses the body in a build whose overflow setting or conditional symbols differ from those of the proof.
 
-After you edit a method, a helper or a proof, run `sync` to remove a stale replacement. A build alone does not notice the edit of a method. Then run `check` to enable the replacement again, and rebuild the project.
+After you edit a method, a helper or a proof, run `sync` to remove a stale replacement. A normal build does not detect edits to a verified method. Then run `check` to enable the replacement again, and rebuild the project.
 
 ### Random tests
 
@@ -277,7 +277,7 @@ After you edit a method, a helper or a proof, run `sync` to remove a stale repla
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dotnet run
 ```
 
-Without the variables, each method gets 200 accepted inputs with seed 1. The inputs include boundary values. An input that fails the precondition is discarded, and the test stops after 100 discarded inputs for each requested run. The result is compared with the original Lean body, also after a replacement, and then the postconditions are checked in their order. A counterexample is shrunk without changing its label and reason. Changing `return lo` to `return hi` above prints:
+Without the variables, each method gets 200 accepted inputs with seed 1. The inputs include boundary values. An input that fails the precondition is discarded, and the test stops after 100 discarded inputs for each requested run. The result is compared against the original Lean body, even after replacement is enabled, and then the postconditions are checked in order. A counterexample is shrunk without changing its label and reason. Changing `return lo` to `return hi` above prints:
 
 ```text
 Shop.Pricing.Clamp [refines]: mismatch (seed 1, run 0)
@@ -288,10 +288,10 @@ Shop.Pricing.Clamp [refines]: mismatch (seed 1, run 0)
 ## Limits
 
 - `sync`, `check` and `status` need the .NET 10 SDK. The .NET runtime alone has no Roslyn. The built program needs only the runtime.
-- Native AOT and trimming are not verified. Native AOT removes the IL that the freshness check reads, and trimming can remove a class whose only use is its `Lean.Block` call.
+- Native AOT and trimming are not supported. Native AOT removes the IL that the freshness check reads, and trimming can remove a class whose only use is its `Lean.Block` call.
 - A 64-bit process is assumed. `USize` and `ISize` have 64 bits, and a function with one of them throws `PlatformNotSupportedException` in a 32-bit process.
 - `String.Length` counts UTF-16 code units in C#, while Lean's `String.length` counts characters. `"😀".Length` is 2 and its Lean length is 1. A model translates `Length` as the number of UTF-16 code units. A `string` with an unpaired surrogate is rejected.
-- A model supports local variables, `if`, `switch`, `while`, `for`, `foreach`, `checked` and `unchecked` arithmetic, `Math.Min`, `Math.Max`, `Math.Abs`, and calls of static methods in the project. It has no fields, recursion, `try`, lambdas, generic or `async` methods, `decimal`, `char`, nullable types, array updates or assignments inside an expression.
+- A model supports local variables, `if`, `switch`, `while`, `for`, `foreach`, `checked` and `unchecked` arithmetic, `Math.Min`, `Math.Max`, `Math.Abs`, and calls to static methods in the project. It does not support fields, recursion, `try`, lambdas, generic or `async` methods, `decimal`, `char`, nullable types, array element updates, or assignments inside expressions.
 - The translation reads `CheckForOverflowUnderflow`, `DefineConstants`, `ImplicitUsings` and the `Compile` and `Using` items from the `.csproj` file, `Directory.Build.props` and `Directory.Build.targets`. It does not run MSBuild. When a condition, a property reference or an import leaves the overflow setting unknown, write `checked` or `unchecked` around the arithmetic.
-- A proof covers the translated operations under the declared precondition. It relies on the translator, the compiler and the runtime. The random tests run the code of the project, so use them only in trusted projects.
+- A proof covers the translated operations under the declared precondition. It relies on the translator, the compiler and the runtime. The random tests execute project code, so run them only on trusted projects.
 - Generation skips functions with unsupported public types, such as function arguments and undecidable proof fields. It stops with the names of the reachable externs that are not in [RuntimeExterns.lean](../langs/CSharp/LeanCSharp/RuntimeExterns.lean).
