@@ -1,0 +1,19 @@
+# leanfran --lang verilog
+leanfran		stderr	252	usage: leanfran --lang verilog <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang verilog <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang verilog <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang verilog module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang verilog module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo --output-dir out	stderr	252	leanfran: unknown option '--output-dir' for module generate
+leanfran	module generate --module-name Demo --roots	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name Demo --sequential	stderr	252	leanfran: missing value for '--sequential'
+leanfran	module generate --module-name Demo --roots Demo.f --sequential Demo.f	stderr	252	leanfran: duplicate root 'Demo.f'
+leanfran	module generate --module-name Demo --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name NoSuchModule	stderr	254	leanfran: no .olean for NoSuchModule in the search path
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+leanfran	check	stderr	252	leanfran: unknown command 'check'
+leanfran	status	stderr	252	leanfran: unknown command 'status'

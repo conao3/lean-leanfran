@@ -181,6 +181,14 @@
               (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          verilogTools = [
+            pkgs.verilator
+            pkgs.iverilog
+            pkgs.yosys
+            pkgs.python3
+            pkgs.gnumake
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           pythonEnv = {
             UV_PYTHON_DOWNLOADS = "never";
             UV_PYTHON = "${pkgs.python314}/bin/python3";
@@ -229,6 +237,8 @@
                   ./langs/Swift/LeanSwift.lean
                   ./langs/Swift/LeanSwift
                   ./langs/Swift/Sources/Leanfran/lean/LeanSwiftLib
+                  ./langs/Verilog/LeanVerilog.lean
+                  ./langs/Verilog/LeanVerilog
                   ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
                   ./langs/CSharp/LeanCSharp.lean
                   ./langs/CSharp/LeanCSharp
@@ -369,6 +379,7 @@
               packages = common ++ csharpTools;
               env = dotnetEnv;
             };
+            verilog = pkgs.mkShell { packages = common ++ verilogTools; };
             ruby = pkgs.mkShell {
               packages = common ++ [
                 pkgs.ruby_3_4

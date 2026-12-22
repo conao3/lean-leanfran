@@ -1,0 +1,5 @@
+name = "traffic"
+defaultTargets = ["Traffic"]
+
+[[lean_lib]]
+name = "Traffic"

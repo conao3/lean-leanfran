@@ -1,0 +1,5 @@
+name = "alu"
+defaultTargets = ["Alu"]
+
+[[lean_lib]]
+name = "Alu"
