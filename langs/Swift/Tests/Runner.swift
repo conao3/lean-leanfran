@@ -51,7 +51,8 @@ func differential() throws {
   for name in [
     "int8Words", "int16Words", "int32Words", "int64Words", "isizeWords", "uint8Words",
     "uint16Words",
-    "uint32Words", "uint64Words", "usizeWords", "natBits", "arrays", "strings",
+    "uint32Words", "uint64Words", "usizeWords", "natBits", "floatBits", "arrays",
+    "strings",
   ] {
     print(call(name, LeanVal(0)).text)
   }

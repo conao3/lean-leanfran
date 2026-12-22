@@ -89,7 +89,9 @@ extension RT {
   public static func lean_float_decLe(_ a: [LeanVal]) -> LeanVal {
     LeanVal(a[0].f64 <= a[1].f64 ? 1 : 0)
   }
-  public static func lean_float_to_bits(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_float_to_bits(_ a: [LeanVal]) -> LeanVal {
+    a[0].f64.isNaN ? LeanVal(0x7ff8_0000_0000_0000) : a[0]
+  }
   public static func lean_float_of_bits(_ a: [LeanVal]) -> LeanVal { a[0] }
   public static func lean_float32_add(_ a: [LeanVal]) -> LeanVal {
     LeanVal(UInt64((a[0].f32 + a[1].f32).bitPattern))
@@ -115,7 +117,9 @@ extension RT {
   public static func lean_float32_decLe(_ a: [LeanVal]) -> LeanVal {
     LeanVal(a[0].f32 <= a[1].f32 ? 1 : 0)
   }
-  public static func lean_float32_to_bits(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_float32_to_bits(_ a: [LeanVal]) -> LeanVal {
+    a[0].f32.isNaN ? LeanVal(0x7fc0_0000) : a[0]
+  }
   public static func lean_float32_of_bits(_ a: [LeanVal]) -> LeanVal { a[0] }
   public static func lean_float_to_float32(_ a: [LeanVal]) -> LeanVal {
     LeanVal(UInt64(Float(a[0].f64).bitPattern))
