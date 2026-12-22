@@ -1,7 +1,6 @@
-.NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build test test-generate check-samples check-verify check-cli check \
-        format format-check gen-externs
+.PHONY: build test test-generate test-diff test-xz test-determinism test-synth \
+        check-samples check-verify check-cli check format format-check gen-externs
 
 MAINT := ../../maint/Verilog
 CLI := ../../.lake/build/bin/leanfran
@@ -10,13 +9,12 @@ build:
 	lake -d ../.. build leanfran
 	lake build LeanVerilog LeanVerilog.Cli LeanVerilogTest verilog-oracle
 
-test-generate: build
-	$(MAINT)/test-diff.sh
-	$(MAINT)/test-xz.sh
-	$(MAINT)/test-determinism.sh
+test-diff test-xz test-determinism test-synth: build
+	$(MAINT)/$@.sh
 
-test: test-generate
-	$(MAINT)/test-synth.sh
+test-generate: test-diff test-xz test-determinism
+
+test: test-generate test-synth
 
 check-samples: build
 	$(MAKE) -C samples test

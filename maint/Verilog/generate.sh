@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
-# Generate the test definitions as test-out/{Vectors,Machines}.v with their summaries.
+# Generate the test definitions as <module>.v with their summaries <module>.json: generate.sh <output directory>
 set -euo pipefail
 cd "$(dirname "$0")/../../langs/Verilog"
-mkdir -p test-out
+out=${1:?usage: generate.sh <output directory>}
+rm -rf "$out"
+mkdir -p "$out"
 generate() {
-    lake env ../../.lake/build/bin/leanfran --lang verilog module generate "$@"
+    local module=$1
+    shift
+    lake env ../../.lake/build/bin/leanfran --lang verilog module generate --module-name "LeanVerilogTest.$module" \
+        --namespace "$module" --output-file "$out/$module.v" "$@" > "$out/$module.json" || {
+        cat "$out/$module.json" >&2
+        return 1
+    }
 }
-generate --module-name LeanVerilogTest.Vectors --namespace Vectors --output-file test-out/Vectors.v > test-out/Vectors.json
-generate --module-name LeanVerilogTest.Machines --namespace Machines --output-file test-out/Machines.v \
-    --sequential Machines.accumulate Machines.light Machines.lfsr Machines.multiplyAdd > test-out/Machines.json
+machines=(accumulate light lfsr multiplyAdd transfer saturate ticks registered silent)
+inits=("${machines[@]/#/Machines.}")
+inits=("${inits[@]/%/Init}")
+generate Vectors
+generate Dividers --allow-comb-div
+generate Machines --sequential "${machines[@]/#/Machines.}" --init "${inits[@]}"

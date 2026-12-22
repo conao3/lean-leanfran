@@ -1,7 +1,7 @@
 import Lean
 import Leanfran.Names
 import Leanfran.Marshal.Signature
-import LeanVerilog.Circuit
+import LeanVerilog.Netlist
 
 /-! The hardware types of Lean definitions and their ports. -/
 
@@ -9,32 +9,28 @@ open Lean Meta
 
 namespace LeanVerilog
 
-/-- Where the runtime object of a constructor keeps a field. -/
-inductive Slot where
-  | object (index : Nat)
-  | scalar (offset : Nat)
-  /-- The structure has one relevant field and is represented by it. -/
-  | whole
-  deriving BEq, Inhabited, Repr
-
 inductive HwType where
   | bits (width : Nat)
+  /-- Constructors without fields. -/
   | enum (count : Nat)
-  | option (payload : HwType)
-  | struct (fields : Array (String × HwType × Slot))
+  /-- One constructor, with the suffixes of the ports of its fields. -/
+  | struct (fields : Array (String × HwType))
+  /-- Several constructors: the suffix of the tag port, and the fields of each constructor. -/
+  | sum (tag : String) (ctors : Array (Array (String × HwType)))
   deriving Inhabited, Repr
 
 def enumWidth (count : Nat) : Nat := Build.bitsFor (count - 1)
 
-/-- The bits of the ports of a type, with the suffixes of their names. -/
+/-- The ports of a type: the suffixes of their names and their widths. A type without bits has no port. -/
 partial def HwType.leaves : HwType → Array (String × Nat)
   | .bits width => leaf width
   | .enum count => leaf (enumWidth count)
-  | .option payload => #[("_valid", 1)] ++ payload.leaves.map fun (s, w) => ("_payload" ++ s, w)
-  | .struct fields => fields.flatMap fun (name, type, _) =>
-    type.leaves.map fun (s, w) => ("_" ++ name ++ s, w)
+  | .struct fields => nested fields
+  | .sum tag ctors => #[(tag, enumWidth ctors.size)] ++ ctors.flatMap nested
 where
   leaf (width : Nat) := if width == 0 then #[] else #[("", width)]
+  nested (fields : Array (String × HwType)) := fields.flatMap fun (name, type) =>
+    type.leaves.map fun (suffix, width) => (name ++ suffix, width)
 
 /-- IEEE 1364-2001 keywords, and those of IEEE 1800-2017 that tools reserve in Verilog files. -/
 def keywords : Std.HashSet String := .ofList <| "always and assign automatic begin buf bufif0 bufif1 case casex
@@ -55,13 +51,12 @@ def keywords : Std.HashSet String := .ofList <| "always and assign automatic beg
   reject_on restrict return s_always s_eventually s_nexttime s_until s_until_with sequence shortint shortreal
   soft solve static string strong struct super sync_accept_on sync_reject_on tagged this throughout timeprecision
   timeunit type typedef union unique unique0 until until_with untyped var virtual void wait_order weak wildcard
-  with within".split Char.isWhitespace |>.toList.map (·.toString) |>.filter (!·.isEmpty)
+  with within".split Char.isWhitespace |>.toList.map (fun word => word.toString) |>.filter (fun word => !word.isEmpty)
 
-/-- A Verilog identifier for a Lean name; it is not a keyword. -/
+/-- A Lean name in the characters of a Verilog identifier. -/
 def identifier (text : String) : String :=
   let name := Leanfran.sanitize text
-  let name := if name.isEmpty || name.front.isDigit then "_" ++ name else name
-  if keywords.contains name then name ++ "_" else name
+  if name.isEmpty || name.front.isDigit then "_" ++ name else name
 
 private def arbitrary (name : Name) : MetaM α :=
   throwError "`{name}` has arbitrary precision; use a fixed-width type such as `UInt32` or `BitVec n`"
@@ -74,12 +69,6 @@ private def bitVecWidth (width : Expr) : MetaM Nat := do
   let some n := n? <|> (← whnfD width).rawNatLit? | throwError "the width of `BitVec {width}` is not constant"
   if n > maxWidth then throwError "`BitVec {n}` has more than {maxWidth} bits"
   return n
-
-private def slotOf : Compiler.LCNF.CtorLayout → Nat → Option Slot
-  | layout, i => match layout.fieldInfo[i]? with
-    | some (.object index _) => some (.object index)
-    | some (.scalar _ offset _) => some (.scalar offset)
-    | _ => none
 
 /-- The hardware type of a Lean type, or an error that says why it has none. -/
 partial def describe (type : Expr) : MetaM HwType := do
@@ -95,61 +84,65 @@ partial def describe (type : Expr) : MetaM HwType := do
   | ``UInt64 | ``Int64 => return .bits 64
   | ``USize | ``ISize => unsupported type "its width depends on the platform"
   | ``BitVec => return .bits (← bitVecWidth args[0]!)
-  | ``Option => return .option (← describe args[0]!)
   | ``Nat | ``Int => arbitrary name
   | ``Float | ``Float32 => unsupported type "floating point has no hardware translation"
   | ``String | ``Char | ``Substring.Raw => unsupported type "text has no hardware translation"
-  | ``Array | ``List | ``ByteArray | ``FloatArray => unsupported type "its length is dynamic"
+  | ``Array | ``List | ``Vector | ``ByteArray | ``FloatArray => unsupported type "its length is dynamic"
   | ``EST.Out | ``ST.Out => unsupported type "`IO` has side effects"
   | _ => pure ()
   let some (.inductInfo info) := (← getEnv).find? name | unsupported type "it is not an inductive type"
   if info.isRec || info.isNested then unsupported type "it is recursive and needs heap allocation"
   if info.numIndices != 0 then unsupported type "it is an indexed family"
   let ctors ← info.ctors.mapM getConstInfoCtor
-  if ctors.length ≥ 1 && ctors.all (·.numFields == 0) then return .enum ctors.length
-  let [ctor] := ctors | unsupported type "only enumerations and `Option` may have several constructors"
-  let layout ← Compiler.LCNF.getCtorLayout ctor.name
-  let trivial? ← Compiler.LCNF.hasTrivialImpureStructure? name
+  if ctors.isEmpty then unsupported type "it has no values"
+  if ctors.all fun ctor => ctor.numFields == 0 then return .enum ctors.length
   let us := type.getAppFn.constLevels!
-  let ctorType ← instantiateForall (ctor.type.instantiateLevelParams info.levelParams us) (args.extract 0 info.numParams)
-  forallBoundedTelescope ctorType ctor.numFields fun fields _ => do
-    for field in fields do
+  let fieldsOf (ctor : ConstructorVal) : MetaM (Array (String × HwType)) := do
+    let ctorType ← instantiateForall (ctor.type.instantiateLevelParams info.levelParams us)
+      (args.extract 0 info.numParams)
+    forallBoundedTelescope ctorType ctor.numFields fun fields _ => fields.zipIdx.mapM fun (field, i) => do
       let decl ← field.fvarId!.getDecl
       if ← isProp decl.type then unsupported type s!"the field `{decl.userName}` is a proof about its values"
-    let mut out := #[]
-    for h : i in [0:fields.size] do
-      let decl ← fields[i].fvarId!.getDecl
       if decl.type.hasFVar then unsupported type s!"the type of the field `{decl.userName}` depends on another field"
-      let fieldType ← describe decl.type
-      let some slot := if trivial?.isSome then some .whole else slotOf layout i
-        | unsupported type s!"the field `{decl.userName}` has no run-time value"
-      out := out.push (Leanfran.sanitize (Leanfran.componentString decl.userName.eraseMacroScopes), fieldType, slot)
-    return .struct out
+      -- A field without a name has its number.
+      let label := if decl.userName.hasMacroScopes then toString i
+        else Leanfran.sanitize (Leanfran.componentString decl.userName)
+      return ("_" ++ label, ← describe decl.type)
+  match name, ctors with
+  | ``Option, _ => return .sum "_valid" #[#[], #[("_payload", ← describe args[0]!)]]
+  | _, [ctor] => return .struct (← fieldsOf ctor)
+  | _, _ => return .sum "_tag" (← ctors.toArray.mapM fun ctor => do
+      let label := "_" ++ Leanfran.sanitize (Leanfran.componentString ctor.name)
+      return (← fieldsOf ctor).map fun (field, type) => (label ++ field, type))
 
 structure Signature where
   params : Array (String × HwType)
   result : HwType
   deriving Inhabited
 
-def signature (name : Name) (arity : Nat) : MetaM Signature := do
-  if let some type := (← getEnv).find? name |>.map (·.type) then
-    let effect ← forallTelescopeReducing type fun _ result => do
-      return (← whnfR result).getAppFn.constName?
-    if effect == some ``EST.Out || effect == some ``ST.Out then throwError "`IO` has side effects"
+def signature (name : Name) : MetaM Signature := do
+  let some info := (← getEnv).find? name | throwError "unknown definition"
+  let (arity, effect) ← forallTelescopeReducing info.type fun xs result => do
+    return (xs.size, (← whnfR result).getAppFn.constName?)
+  if effect == some ``EST.Out || effect == some ``ST.Out then throwError "`IO` has side effects"
   let names : Leanfran.Marshal.ParamNames := {ident := identifier, separator := "_"}
   let (params, result, _) ← Leanfran.Marshal.valueSignature name arity names describe
   let params := params.filterMap fun | .value name type => some (name, type) | .world => none
   return {params, result}
 
-/-- The next state and the output of a function `σ → ι → σ × ο`. -/
-def stepTypes (name : Name) : MetaM Unit := do
-  let some info := (← getEnv).find? name | throwError "unknown constant {name}"
+/-- Check that `name` is a step function `σ → ι → σ × ο` and `init` is a state. -/
+def checkStep (name init : Name) : MetaM Unit := do
+  let some info := (← getEnv).find? name | throwError "unknown definition"
+  let some initInfo := (← getEnv).find? init | throwError "unknown initial state `{init}`"
   let expected := "a sequential module needs a function `σ → ι → σ × ο`"
   forallBoundedTelescope info.type (some 2) fun xs result => do
     let #[state, _] := xs | throwError "{expected}"
     let result ← whnfD result
     unless result.isAppOfArity ``Prod 2 do throwError "{expected}"
-    unless ← isDefEq (← inferType state) result.appFn!.appArg! do
+    let state ← inferType state
+    unless ← isDefEq state result.appFn!.appArg! do
       throwError "{expected}, but the first component of the result is not the state type"
+    unless initInfo.levelParams.isEmpty && (← isDefEq state initInfo.type) do
+      throwError "the initial state `{init}` has the type `{initInfo.type}`, not the state type `{state}`"
 
 end LeanVerilog

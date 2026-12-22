@@ -37,7 +37,7 @@ For PHP models, maintain proof and translation fixtures alongside the native-ora
 
 `make check BACKENDS=Swift` checks Swift 6 compilation, native comparisons, boundary validation, model translation and proof isolation. Keep the scanner independent of user code execution and test replacements against the original Lean body. See [Swift development](docs/swift-development.md) for the local SwiftPM mirror check.
 
-`make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys and checks the reasons of rejected definitions. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. See [Verilog development](docs/verilog-development.md).
+`make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys for generic gates, iCE40 and Xilinx within cell and depth limits, proves the netlists equivalent and checks the reasons of rejected definitions. The generator evaluates kernel expressions, not the compiler's IR. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. See [Verilog development](docs/verilog-development.md).
 
 Run `make check` from the repository root, or `make check BACKENDS=Python` for selected backends. Run `make format` before committing.
 
