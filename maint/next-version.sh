@@ -16,6 +16,7 @@ current=$(
     sed -n 's/^version = "\([0-9.]*\)"$/\1/p' langs/C/lakefile.toml
     sed -n "s/^  VERSION = '\([0-9.]*\)'$/\1/p" langs/Ruby/lib/leanfran/version.rb
     sed -En 's/^  public static let version = "([0-9.]+)"$/\1/p' langs/Swift/Sources/Leanfran/Version.swift
+    sed -En 's@^    <Version>([0-9.]+)</Version>$@\1@p' langs/CSharp/src/Leanfran/Leanfran.csproj
     sed -En 's/^    public const string Version = "([0-9.]+)";$/\1/p' langs/CSharp/src/Leanfran/LeanfranVersion.cs
   } | sort -V | tail -n 1
 )
