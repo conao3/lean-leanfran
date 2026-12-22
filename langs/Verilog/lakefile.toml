@@ -1,0 +1,16 @@
+name = "leanfran-verilog"
+defaultTargets = ["LeanVerilog"]
+
+[[lean_lib]]
+name = "LeanVerilog"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanVerilogTest"
+
+[[lean_exe]]
+name = "verilog-oracle"
+root = "LeanVerilogTest.OracleMain"
