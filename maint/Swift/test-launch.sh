@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 compiler=$root/.lake/build/bin/leanfran
-work=$(mktemp -d)
+work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 app="$work/unsynced app"
 mkdir -p "$app/Sources/Example"
