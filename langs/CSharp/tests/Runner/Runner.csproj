@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework Condition="'$(LeanfranFramework)' != ''">$(LeanfranFramework)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <StartupObject>Runner</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../test-out/generated/*.cs" />
+    <ProjectReference Include="../../src/Leanfran/Leanfran.csproj" />
+  </ItemGroup>
+</Project>

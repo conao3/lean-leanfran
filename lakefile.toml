@@ -127,5 +127,9 @@ path = "langs/Swift/Sources/Leanfran/lean/LeanSwiftLib"
 text = true
 
 [[lean_lib]]
+name = "LeanCSharp"
+srcDir = "langs/CSharp"
+
+[[lean_lib]]
 name = "LeanVerilog"
 srcDir = "langs/Verilog"

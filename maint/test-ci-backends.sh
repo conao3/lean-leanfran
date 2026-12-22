@@ -22,7 +22,7 @@ verilog() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -44,6 +44,7 @@ check '["Rust"]' docs/rust-guide.md langs/Rust/crates/example.rs
 check "$all" docs/add-language.md
 check "$all" maint/new-backend/test.sh
 check '["Swift"]' langs/Swift/LeanSwift.lean maint/Swift/test-diff.sh docs/swift-development.md
+check '["CSharp"]' langs/CSharp/LeanCSharp.lean maint/CSharp/test-diff.sh docs/csharp-development.md
 check '[]' langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-development.md
 check '["Python"]' langs/Verilog/LeanVerilog.lean langs/Python/src/fixture.py
 test "$(bash maint/ci-backends.sh --verilog </dev/null)" = false
