@@ -8,8 +8,8 @@ namespace LeanCSharp
 
 def generatorVersion := "1"
 
-/-- Type names that generated code refers to without qualification. -/
-def reservedNames : Array String := #["LeanVal", "TailCall"]
+/-- Namespaces that generated code refers to. A class with the same name would hide them. -/
+def reservedNames : Array String := #["Leanfran", "System"]
 
 def generate (job : Job Unit) : CoreM Summary := do
   let env ← getEnv
@@ -26,7 +26,8 @@ def generate (job : Job Unit) : CoreM Summary := do
   if reservedNames.contains stem then
     return .failure job.module 254 s!"the C# class name {stem} is reserved"
   let source := generatedLine generatorVersion job.module ++
-    "#nullable enable\n#pragma warning disable CS0219 // Lean IR can bind a value that no branch reads.\n\nusing Leanfran;\n\npublic static class " ++ stem ++ " {\n" ++ ir.source ++ "}\n"
+    "#nullable enable\n#pragma warning disable CS0219 // Lean IR can bind a value that no branch reads.\n" ++
+    "#pragma warning disable CS1591 // The functions have no documentation comments.\n\npublic static class " ++ stem ++ " {\n" ++ ir.source ++ "}\n"
   let files ← match job.output? with
     | some output => do
       let file := match output with

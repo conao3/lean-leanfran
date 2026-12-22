@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject>Runner</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Runner/Runner.cs" />
+    <Compile Include="../../test-out/generated/Methods.cs" />
+    <ProjectReference Include="../Consumer/Consumer.csproj" />
+  </ItemGroup>
+</Project>

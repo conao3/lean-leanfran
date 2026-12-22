@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Leanfran;
 
@@ -24,7 +25,8 @@ public readonly struct LeanVal
 /// <summary>
 /// A heap object. The garbage collector owns the memory; <see cref="Rc"/> is Lean's reference
 /// count, which decides when an object can be updated in place. An object with count 0 is
-/// persistent: its graph is immutable, and only such graphs cross threads.
+/// persistent: its graph is immutable. Counts are not atomic, so an object with another count stays
+/// in the call that made it, and only persistent graphs cross calls and threads.
 /// </summary>
 public abstract class LeanObj
 {
@@ -233,6 +235,8 @@ public static partial class RT
 
     public static TailCall TailApply(LeanVal fn, LeanVal[] args)
     {
+        // Every recursion through closures and thunks passes here.
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         ReadOnlySpan<LeanVal> rest = args;
         while (true)
         {
