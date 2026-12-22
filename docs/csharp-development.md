@@ -44,7 +44,7 @@ Run the commands of the [C# guide](csharp-guide.md) again when the generated cod
 
 ## Publishing
 
-`maint/CSharp/pack.sh` writes `Leanfran.<version>.nupkg` with the runtime, `Leanfran.Cli` under `tools/net10.0/any/`, `lean/LeanCSharpLib/CSharp.lean`, `langs/CSharp/README.md` and the root license. `maint/CSharp/bump-version.sh` writes the release version to `LeanfranVersion.cs`, the README and the guide.
+`maint/CSharp/pack.sh` writes `Leanfran.<version>.nupkg` with the runtime, `Leanfran.Cli` under `tools/net10.0/any/`, `lean/LeanCSharpLib/CSharp.lean`, `langs/CSharp/README.md` and the root license. `maint/CSharp/bump-version.sh` writes the release version to `Leanfran.csproj`, `LeanfranVersion.cs`, the README and the guide.
 
 Test the package with a local NuGet feed. These commands do not publish anything.
 
@@ -81,4 +81,6 @@ Publish with NuGet Trusted Publishing, which needs no stored API key. On nuget.o
 | Workflow file | `publish.yml`, the file name without `.github/workflows/` |
 | Environment | `nuget` |
 
-`publish.yml` has no NuGet job yet. The job needs the GitHub environment `nuget` and the permission `id-token: write`. It exchanges the OIDC token for a short-lived API key with the action `NuGet/login`, whose `user` input is the nuget.org profile name, and passes the key to `dotnet nuget push`. Check the tag against `LeanfranVersion.Version` before the build. Skip a version that is already on nuget.org, and stop when the lookup fails. Only the `Publish` workflow should publish the package.
+Create the GitHub environment `nuget` with the secret `NUGET_USER`, the nuget.org profile name.
+
+The `nuget` job of `publish.yml` checks the tag against `Leanfran.csproj` and `LeanfranVersion.Version`. It skips a version that is already on nuget.org and stops when the lookup fails. It then packs with `pack.sh`, exchanges the OIDC token for a short-lived API key with the action `NuGet/login`, and runs `dotnet nuget push`. Only the `Publish` workflow should publish the package.

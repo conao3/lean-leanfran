@@ -467,9 +467,76 @@ jobs:
           echo "SwiftPM could not resolve leanfran-swift@$TAG" >&2
           exit 1
 
+  nuget:
+    name: Publish Leanfran to NuGet
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Leanfran
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Verify the release version
+        run: |
+          project=$(sed -n 's@^    <Version>\([0-9.]*\)</Version>$@\1@p' langs/CSharp/src/Leanfran/Leanfran.csproj)
+          runtime=$(sed -n 's/^    public const string Version = "\([0-9.]*\)";$/\1/p' langs/CSharp/src/Leanfran/LeanfranVersion.cs)
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || $TAG != "v$project" || $TAG != "v$runtime" ]]; then
+            echo "Tag $TAG must match Leanfran.csproj ($project) and LeanfranVersion.Version ($runtime)" >&2
+            exit 1
+          fi
+      - name: Check NuGet for the version
+        id: registry
+        run: |
+          file="$RUNNER_TEMP/versions.json"
+          code=$(curl -sS --retry 3 -o "$file" -w '%{http_code}' https://api.nuget.org/v3-flatcontainer/leanfran/index.json)
+          case "$code" in
+            404) published=false ;;
+            200)
+              published=$(jq -r --arg version "${TAG#v}" '
+                if (.versions | type) == "array"
+                then any(.versions[]; . == $version)
+                else error("Invalid NuGet response") end' "$file")
+              [[ "$published" == true || "$published" == false ]] || exit 1
+              ;;
+            *) echo "NuGet lookup failed (HTTP $code)" >&2; exit 1 ;;
+          esac
+          echo "Leanfran ${TAG#v} on NuGet: $published"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+      - uses: cachix/install-nix-action@v32.1.1
+        if: steps.registry.outputs.published == 'false'
+      - name: Pack the package
+        if: steps.registry.outputs.published == 'false'
+        run: |
+          nix develop .#csharp -c make -C langs/CSharp cli
+          nix develop .#csharp -c maint/CSharp/pack.sh "$RUNNER_TEMP/nupkg"
+          test -f "$RUNNER_TEMP/nupkg/Leanfran.${TAG#v}.nupkg"
+      - uses: NuGet/login@v1.2.0
+        if: steps.registry.outputs.published == 'false'
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push the package
+        if: steps.registry.outputs.published == 'false'
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          nix develop .#csharp -c dotnet nuget push "$RUNNER_TEMP/nupkg/Leanfran.${TAG#v}.nupkg" \
+            --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift]
+    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

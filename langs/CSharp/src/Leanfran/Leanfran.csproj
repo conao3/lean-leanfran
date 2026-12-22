@@ -6,8 +6,7 @@
 
   <PropertyGroup>
     <PackageId>Leanfran</PackageId>
-    <VersionSource>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)LeanfranVersion.cs'))</VersionSource>
-    <Version>$([System.Text.RegularExpressions.Regex]::Match($(VersionSource), ' Version = "([^"]*)"').Groups[1].Value)</Version>
+    <Version>0.26.0</Version>
     <Authors>conao3</Authors>
     <Description>Runtime and command line of leanfran for C#: Lean 4 blocks in C# sources.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
