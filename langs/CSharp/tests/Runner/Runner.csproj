@@ -1,7 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <TargetFramework Condition="'$(LeanfranFramework)' != ''">$(LeanfranFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
     <StartupObject>Runner</StartupObject>
   </PropertyGroup>

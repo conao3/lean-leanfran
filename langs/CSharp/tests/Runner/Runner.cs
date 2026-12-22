@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Leanfran;
 
@@ -25,7 +26,7 @@ public static class Runner
     {
         foreach (ulong i in new ulong[] { 0, 1, 17, 100 })
         {
-            string[] counters = ["self", "mutualCount", "cps", "chain", "joined"];
+            string[] counters = ["self", "mutualCount", "cps", "chain", "joined", "nested", "nestedClosure"];
             Console.WriteLine(List(counters.Select(name => Call(name, Word(i)))));
             // ST.Out is the value itself. EST.Out has the constructors ok and error.
             Console.WriteLine(Call("base", Word(i)).Scalar);
@@ -111,8 +112,26 @@ public static class Runner
         throw new InvalidOperationException($"expected the panic: {message}");
     }
 
+    private static void Throws<E>(string message, Action call) where E : Exception
+    {
+        try
+        {
+            call();
+        }
+        catch (E)
+        {
+            return;
+        }
+        throw new InvalidOperationException($"expected {typeof(E).Name}: {message}");
+    }
+
     private static void Failures()
     {
+        foreach (string s in new[] { "\ud800", "a\udc00b", "\udf4e\ud83c" })
+        {
+            Throws<EncoderFallbackException>("an unpaired surrogate", () => RT.String(s));
+        }
+        Throws<DecoderFallbackException>("invalid UTF-8", () => RT.Text(RT.String([0xff])));
         Panics("executed 'sorry'", () => RT.lean_sorry([default]));
         Panics("message", () => RT.lean_panic_fn([default, RT.String("message")]));
         Panics("index out of bounds", () => RT.lean_array_get([default, RT.Array(), Word(0)]));
@@ -128,8 +147,99 @@ public static class Runner
         Check(RT.Text(Call("shapes", Word(0))).Length > 0, "shapes");
     }
 
+    private static LeanVal[] Children(LeanObj o) => o switch
+    {
+        LeanCtor ctor => ctor.Fields,
+        LeanArray array => array.Items.ToArray(),
+        _ => [],
+    };
+
+    private static HashSet<LeanObj> Graph(params LeanVal[] roots)
+    {
+        HashSet<LeanObj> seen = new(ReferenceEqualityComparer.Instance);
+        Stack<LeanVal> pending = new(roots);
+        while (pending.TryPop(out LeanVal x))
+        {
+            if (x.Obj is null || !seen.Add(x.Obj)) continue;
+            foreach (LeanVal child in Children(x.Obj)) pending.Push(child);
+        }
+        return seen;
+    }
+
+    /// <summary>Calls that share persistent arguments leave them unchanged, and share no counted object.</summary>
+    private static void Isolation()
+    {
+        const ulong n = 200;
+        const int calls = 256;
+        LeanVal numbers = RT.Persistent(RT.Array(RT.Nat(BigInteger.Pow(2, 80)), Word(1)));
+        LeanVal bytes = RT.Persistent(RT.Bytes([1, 2, 3]));
+        LeanVal text = RT.Persistent(RT.String("abc"));
+        LeanVal list = RT.Persistent(Call("buildList", Word(n), default));
+        HashSet<LeanObj> shared = Graph(numbers, bytes, text, list);
+        LeanVal[][] results = new LeanVal[calls][];
+        Task.WaitAll(Enumerable.Range(0, calls).Select(i => Task.Run(() => results[i] = [
+            Call("grow", Word(n), numbers),
+            Call("growBytes", Word(n), bytes),
+            Call("repeatChar", Word(n), text),
+            Call("reverse", list, default),
+            Call("buildList", Word(n), list),
+            Call("aConstant"),
+            Call("literal"),
+        ])).ToArray());
+        Check(shared.All(o => o.Rc == 0), "shared arguments stay persistent");
+        Check(shared.SetEquals(Graph(numbers, bytes, text, list)), "shared graphs keep their objects");
+        Check(RT.Items(numbers).Length == 2 && RT.NatValue(RT.Items(numbers)[0]) == BigInteger.Pow(2, 80), "shared array");
+        Check(RT.ByteItems(bytes).SequenceEqual(new byte[] { 1, 2, 3 }) && RT.Text(text) == "abc", "shared buffers");
+        HashSet<LeanObj> counted = new(ReferenceEqualityComparer.Instance);
+        foreach (LeanVal[] result in results)
+        {
+            Check(RT.Items(result[0]).Length == (int)n + 2 && RT.ByteItems(result[1]).Length == (int)n + 3, "result sizes");
+            foreach (LeanObj o in Graph(result))
+            {
+                Check(o.Rc == 0 || counted.Add(o), "a counted object belongs to one call");
+            }
+        }
+        Check(counted.Count > calls, "the calls allocate counted objects");
+    }
+
+    private static void OnStack(int size, Action action)
+    {
+        Exception? error = null;
+        Thread thread = new(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                error = e;
+            }
+        }, size);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new InvalidOperationException("a call on a separate stack failed", error);
+    }
+
+    private static void StackLimit()
+    {
+        const int small = 1 << 20;
+        OnStack(small, () =>
+        {
+            foreach (string name in new[] { "nested", "nestedClosure" })
+            {
+                Throws<InsufficientExecutionStackException>(name, () => Call(name, Word(10_000_000)));
+                Check(Call(name, Word(10)).Scalar == (name == "nested" ? 55UL : 10UL), $"{name} after the exception");
+            }
+            Throws<InsufficientExecutionStackException>("nestedConstant", () => Call("nestedConstant"));
+        });
+        OnStack(256 * small, () => Check(Call("nestedConstant").Scalar == 50_005_000, "a constant is built after a failure"));
+    }
+
     private static void Depth()
     {
+        StackLimit();
+        Isolation();
         const ulong n = 100_000;
         foreach ((string name, ulong expected) in new[] { ("self", n), ("mutualCount", 5 * n / 2), ("cps", n), ("chain", 3 * n) })
         {
@@ -210,7 +320,7 @@ public static class Runner
 
     public static int Main(string[] args)
     {
-        Console.OutputEncoding = new UTF8Encoding(false);
+        Console.OutputEncoding = new UTF8Encoding(false, throwOnInvalidBytes: true);
         switch (args)
         {
             case ["diff"]: Differential(); Failures(); return 0;

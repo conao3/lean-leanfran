@@ -35,4 +35,22 @@ check "$all" docs/add-language.md
 check "$all" maint/new-backend/test.sh
 check '["Swift"]' langs/Swift/LeanSwift.lean maint/Swift/test-diff.sh docs/swift-development.md
 check '["CSharp"]' langs/CSharp/LeanCSharp.lean maint/CSharp/test-diff.sh docs/csharp-development.md
-echo "ci-backends-test: selection, cross-backend inputs and full-check fallback passed"
+
+# A backend that the selection or the job matrix omits would pass CI without running a check.
+for makefile in langs/*/Makefile; do
+    backend=$(basename "$(dirname "$makefile")")
+    if [[ $all != *"\"$backend\""* ]]; then
+        printf 'langs/%s is not a CI backend\n' "$backend" >&2
+        exit 1
+    fi
+    if [[ $(printf 'langs/%s/Makefile\0' "$backend" | bash maint/ci-backends.sh) != *"\"$backend\""* ]]; then
+        printf 'A change in langs/%s does not select its check\n' "$backend" >&2
+        exit 1
+    fi
+    # The C checks are separate jobs.
+    if [[ $backend != C ]] && ! grep -qx " *- dir: $backend" .github/workflows/ci.yml; then
+        printf 'ci.yml has no check of langs/%s\n' "$backend" >&2
+        exit 1
+    fi
+done
+echo "ci-backends-test: registration, selection, cross-backend inputs and full-check fallback passed"

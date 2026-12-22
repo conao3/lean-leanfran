@@ -27,9 +27,5 @@ if ! make -C "$root/langs/Ruby" -n check-secondary >/dev/null 2>&1; then
     printf 'test-make-targets.sh: langs/Ruby/Makefile has no target check-secondary\n' >&2
     failed=1
 fi
-if ! make -C "$root/langs/CSharp" -n check-secondary >/dev/null 2>&1; then
-    printf 'test-make-targets.sh: langs/CSharp/Makefile has no target check-secondary\n' >&2
-    failed=1
-fi
 if [[ $failed != 0 ]]; then exit 1; fi
 echo "test-make-targets.sh: ${#targets[@]} shared backend targets and 2 sample targets passed for every backend"

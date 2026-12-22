@@ -3,7 +3,7 @@ open Vectors
 
 def main : IO Unit := do
   for n in [0, 1, 17, 100] do
-    IO.println [self n, mutualCount n, cps n, chain n, joined n]
+    IO.println [self n, mutualCount n, cps n, chain n, joined n, nested n, nestedClosure n]
     IO.println (← base n)
     match ← (effect n).toBaseIO with
     | .ok v => IO.println s!"ok {v}"

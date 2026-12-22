@@ -20,7 +20,10 @@ for fn in json.loads(Path("test-out/summary.json").read_text("utf-8"))[0]["funct
         print(f'        ["{fn["lean"].split(".")[-1]}"] = Vectors.{fn["name"]},')
 print("    };\n}")
 PY
-csharp_build tests/Runner
 .lake/build/bin/csharp-oracle > test-out/expected
-csharp_runner diff > test-out/actual
-diff -u test-out/expected test-out/actual
+# ConsumerRunner calls the same code, compiled in a project with the settings of a user.
+for runner in Runner ConsumerRunner; do
+    csharp_build "tests/$runner"
+    csharp_runner "$runner" diff > "test-out/$runner.actual"
+    diff -u test-out/expected "test-out/$runner.actual"
+done

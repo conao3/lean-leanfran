@@ -102,12 +102,6 @@ jobs:
             nix-shell: ruby40
           - dir: Swift
           - dir: CSharp
-            target: check
-            nix-shell: csharp
-          - dir: CSharp
-            suffix: ' 10'
-            target: check-secondary
-            nix-shell: csharp10
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'

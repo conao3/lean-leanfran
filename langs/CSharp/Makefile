@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build test test-generate check-samples check-verify check-cli check check-secondary \
+.PHONY: build test test-generate check-samples check-verify check-cli check \
         format format-check gen-externs externs-check oracle
 
 export DOTNET_NOLOGO := 1
@@ -38,8 +38,6 @@ check-cli: build
 	$(CLI) --lang csharp --generator-version | grep -Fx 1
 
 check: format-check externs-check test check-samples check-verify check-cli
-
-check-secondary: test check-samples
 
 # Folder mode reads the handwritten files without a restore or a build.
 format:

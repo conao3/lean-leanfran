@@ -36,10 +36,10 @@ def generatedLine (generator : String) (mod : Name) : String :=
 
 namespace Emit
 
-def word (n : Nat) : String := s!"new LeanVal({n})"
+def word (n : Nat) : String := s!"new global::Leanfran.LeanVal({n})"
 
 def literal (ty : IRType) : LitVal → String
-  | .str s => s!"RT.String({quoteCSharp s}u8)"
+  | .str s => s!"global::Leanfran.RT.String({quoteCSharp s}u8)"
   | .num n =>
     match ty with
     | .uint8 => word (n % 2^8)
@@ -48,7 +48,7 @@ def literal (ty : IRType) : LitVal → String
     | .uint64 | .usize => word (n % 2^64)
     | .float => word (Float.ofNat n).toBits.toNat
     | .float32 => word (Float32.ofNat n).toBits.toNat
-    | _ => if n < 2^64 then word n else s!"RT.Nat(\"{n}\")"
+    | _ => if n < 2^64 then word n else s!"global::Leanfran.RT.Nat(\"{n}\")"
 
 /-- Bytes of a scalar constructor field. -/
 def scalarSize : IRType → Nat
@@ -61,6 +61,8 @@ structure Plan where
   index : Std.HashMap Name Nat
   decls : Std.HashMap Name Decl
   closures : Std.HashSet Name
+  /-- Externs that Lean code implements. -/
+  exported : Std.HashSet Name
 
 def Plan.method (p : Plan) (n : Name) : String :=
   let suffix := if Leanfran.componentString n == "_leanfran_spec" then "___leanfran__spec" else ""
@@ -91,19 +93,19 @@ def ctorArgs (info : CtorInfo) (fields : String) : String :=
 def Ctx.expression (ctx : Ctx) (ty : IRType) : IR.Expr → Except String String
   | .ctor info ys =>
     if ty.isScalar || info.isScalar then pure (word info.cidx)
-    else pure s!"RT.Ctor({ctorArgs info (joinArgs (ys.map ctx.arg))})"
-  | .reset n y => pure s!"RT.Reset({ctx.value y}, {n})"
-  | .reuse y info _ ys => pure s!"RT.Reuse({ctx.value y}, {ctorArgs info (joinArgs (ys.map ctx.arg))})"
+    else pure s!"global::Leanfran.RT.Ctor({ctorArgs info (joinArgs (ys.map ctx.arg))})"
+  | .reset n y => pure s!"global::Leanfran.RT.Reset({ctx.value y}, {n})"
+  | .reuse y info _ ys => pure s!"global::Leanfran.RT.Reuse({ctx.value y}, {ctorArgs info (joinArgs (ys.map ctx.arg))})"
   | .proj i y => pure s!"{ctx.value y}.Ctor.Fields[{i}]"
   | .uproj i y => pure s!"{ctx.value y}.Ctor.Load({8 * i}, 8)"
   | .sproj n off y => pure s!"{ctx.value y}.Ctor.Load({8 * n + off}, {scalarSize ty})"
   | .fap c ys => pure s!"{ctx.method c}([{ctx.arguments c ys}])"
   | .pap c ys =>
-    pure s!"RT.Closure(apply{ctx.index[c]!}, {ctx.decls[c]!.params.size}, [{joinArgs (ys.map ctx.arg)}])"
-  | .ap f ys => pure s!"RT.Apply({ctx.value f}, [{joinArgs (ys.map ctx.arg)}])"
+    pure s!"global::Leanfran.RT.Closure(apply{ctx.index[c]!}, {ctx.decls[c]!.params.size}, [{joinArgs (ys.map ctx.arg)}])"
+  | .ap f ys => pure s!"global::Leanfran.RT.Apply({ctx.value f}, [{joinArgs (ys.map ctx.arg)}])"
   | .box _ y | .unbox y => pure (ctx.value y)
   | .lit v => pure (literal ty v)
-  | .isShared y => pure s!"RT.Shared({ctx.value y})"
+  | .isShared y => pure s!"global::Leanfran.RT.Shared({ctx.value y})"
 
 partial def skipDel : FnBody → FnBody
   | .del _ k => skipDel k
@@ -138,15 +140,15 @@ partial def bodyCode (ctx : Ctx) (level : Nat) (body : FnBody) : Except String S
       if tailReturns ty x k then
         match e with
         | .fap c ys =>
-          return out ++ emit s!"return TailCall.Next(core{ctx.index[c]!}, [{ctx.arguments c ys}], []);"
+          return out ++ emit s!"return global::Leanfran.TailCall.Next(core{ctx.index[c]!}, [{ctx.arguments c ys}], []);"
         | .ap f ys =>
-          return out ++ emit s!"return RT.TailApply({ctx.value f}, [{joinArgs (ys.map ctx.arg)}]);"
+          return out ++ emit s!"return global::Leanfran.RT.TailApply({ctx.value f}, [{joinArgs (ys.map ctx.arg)}]);"
         | _ => pure ()
       let rhs ← ctx.expression ty e
       if ty.isVoid || ty.isErased then
         if e matches .fap .. | .ap .. then out := out ++ emit s!"{rhs};"
       else
-        out := out ++ emit s!"{if ctx.machine then "" else "LeanVal "}{ctx.value x} = {rhs};"
+        out := out ++ emit s!"{if ctx.machine then "" else "global::Leanfran.LeanVal "}{ctx.value x} = {rhs};"
       b := k
     | .jdecl _ _ _ k => b := k
     | .set x i y k =>
@@ -162,17 +164,17 @@ partial def bodyCode (ctx : Ctx) (level : Nat) (body : FnBody) : Except String S
       out := out ++ emit s!"{ctx.value x}.Ctor.Tag = {tag};"
       b := k
     | .inc x n _ persistent k =>
-      unless persistent do out := out ++ emit s!"RT.Inc({ctx.value x}, {n});"
+      unless persistent do out := out ++ emit s!"global::Leanfran.RT.Inc({ctx.value x}, {n});"
       b := k
     | .dec x n _ persistent k =>
-      unless persistent do out := out ++ emit s!"RT.Dec({ctx.value x}, {n});"
+      unless persistent do out := out ++ emit s!"global::Leanfran.RT.Dec({ctx.value x}, {n});"
       b := k
     | .del _ k => b := k
     | .case _ x t alts =>
       let arg := ctx.arg (.var x)
-      let scrut := if (ctx.vars.getD x.idx t).isScalar then arg ++ ".Scalar" else s!"RT.Tag({arg})"
+      let scrut := if (ctx.vars.getD x.idx t).isScalar then arg ++ ".Scalar" else s!"global::Leanfran.RT.Tag({arg})"
       let mut first := true
-      let mut fallback := line (level + 1) "throw RT.Unreachable;"
+      let mut fallback := line (level + 1) "throw global::Leanfran.RT.Unreachable;"
       for alt in alts do
         let code ← bodyCode ctx (level + 1) alt.body
         match alt with
@@ -183,35 +185,49 @@ partial def bodyCode (ctx : Ctx) (level : Nat) (body : FnBody) : Except String S
         | .default _ => fallback := code
       if first then return out ++ fallback
       return out ++ emit "default:" ++ fallback ++ emit "}"
-    | .ret a => return out ++ emit s!"return TailCall.Return({ctx.arg a});"
+    | .ret a => return out ++ emit s!"return global::Leanfran.TailCall.Return({ctx.arg a});"
     | .jmp j ys =>
       let some (ps, _, _) := ctx.joins[j.idx]? | throw s!"unknown join point {j.idx}"
       return out ++ ctx.jump level (j.idx + 1) ps ys
-    | .unreachable => return out ++ emit "throw RT.Unreachable;"
+    | .unreachable => return out ++ emit "throw global::Leanfran.RT.Unreachable;"
   return out
+
+/-- A call outside a tail position keeps the frame of its caller. `RT.TailApply` checks the stack for closures. -/
+partial def nestsCalls (plan : Plan) : FnBody → Bool
+  | .vdecl x ty (.fap c _) k =>
+    let calls := match plan.decls[c]! with
+      | .fdecl _ ps .. => !ps.isEmpty
+      | .extern .. => plan.exported.contains c
+    (calls && !tailReturns ty x k) || nestsCalls plan k
+  | .jdecl _ _ v k => nestsCalls plan v || nestsCalls plan k
+  | .case _ _ _ alts => alts.any (nestsCalls plan ·.body)
+  | b => !b.isTerminal && nestsCalls plan b.body
 
 def renderBody (ctx : Ctx) (b : FnBody) (info : BodyInfo) : Except String String := do
   let params := ctx.self.params.filter liveParam
   let mut out := ""
+  -- The exception can be caught, unlike a stack overflow, which ends the process.
+  if nestsCalls ctx.toPlan b then
+    out := line 2 "global::System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();"
   for (p, i) in params.zipIdx do
-    out := out ++ line 2 s!"LeanVal {ctx.value p.x} = a[{i}];"
+    out := out ++ line 2 s!"global::Leanfran.LeanVal {ctx.value p.x} = a[{i}];"
   unless ctx.machine do return out ++ (← bodyCode ctx 2 b)
   for (i, t) in ctx.vars.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     unless t.isErased || t.isVoid || params.any (·.x.idx == i) do
-      out := out ++ line 2 s!"LeanVal {ctx.value ⟨i⟩} = default;"
+      out := out ++ line 2 s!"global::Leanfran.LeanVal {ctx.value ⟨i⟩} = default;"
   let joins := info.joins.toList.mergeSort (fun a b => a.1 ≤ b.1)
   out := out ++ line 2 "int pc = 0;" ++ line 2 "while (true) {" ++ line 3 "switch (pc) {" ++ line 3 "case 0:"
   out := out ++ (← bodyCode ctx 4 b)
   for (j, _, body, _) in joins do
     out := out ++ line 3 s!"case {j + 1}:" ++ (← bodyCode ctx 4 body)
-  return out ++ line 3 "default:" ++ line 4 "throw RT.Unreachable;" ++ line 3 "}" ++ line 2 "}"
+  return out ++ line 3 "default:" ++ line 4 "throw global::Leanfran.RT.Unreachable;" ++ line 3 "}" ++ line 2 "}"
 
 def externCode (env : Environment) (exports : Std.HashMap String Name) (plan : Plan) (d : Decl) :
     Except String String := do
   let some sym := externSymbol env d.name | throw s!"extern without C symbol: {d.name}"
   if sym.startsWith "csharp:" then
-    return line 2 s!"return TailCall.Return(bridge{plan.index[d.name]!}(a));"
-  let some target := exports[sym]? | return line 2 s!"return TailCall.Return(RT.{sym}(a));"
+    return line 2 s!"return global::Leanfran.TailCall.Return(bridge{plan.index[d.name]!}(a));"
+  let some target := exports[sym]? | return line 2 s!"return global::Leanfran.TailCall.Return(global::Leanfran.RT.{sym}(a));"
   let ps := d.params.filter liveParam
   let qs := plan.decls[target]!.params.filter liveParam
   unless ps.size == qs.size do throw s!"incompatible arity for {sym}"
@@ -219,9 +235,9 @@ def externCode (env : Environment) (exports : Std.HashMap String Name) (plan : P
   let mut release := #[]
   for ((p, q), i) in (ps.zip qs).zipIdx do
     if p.ty.isPossibleRef && p.borrow != q.borrow then
-      if p.borrow then acquire := acquire ++ line 2 s!"RT.Inc(a[{i}], 1);"
+      if p.borrow then acquire := acquire ++ line 2 s!"global::Leanfran.RT.Inc(a[{i}], 1);"
       else release := release.push s!"a[{i}]"
-  return acquire ++ line 2 s!"return TailCall.Next(core{plan.index[target]!}, a, [{joinArgs release}]);"
+  return acquire ++ line 2 s!"return global::Leanfran.TailCall.Next(core{plan.index[target]!}, a, [{joinArgs release}]);"
 
 def emitDecl (env : Environment) (exports : Std.HashMap String Name) (plan : Plan) (d : Decl) :
     Except String String := do
@@ -229,13 +245,14 @@ def emitDecl (env : Environment) (exports : Std.HashMap String Name) (plan : Pla
   let constant := d matches .fdecl _ #[] ..
   let mut out := ""
   -- A constant may read another one that is declared later, so each is built on first use.
+  -- PublicationOnly retries after an exception, such as one of a caller with little stack left.
   if constant then
-    out := line 1 s!"private static readonly global::System.Lazy<LeanVal> v{i} = new(() => RT.Persistent(RT.Run(init{i}([]))));" ++
-      line 1 s!"private static TailCall core{i}(LeanVal[] a) => TailCall.Return(v{i}.Value);"
-  let call := if constant then s!"v{i}.Value" else s!"RT.Run(core{i}(a))"
-  out := out ++ line 1 s!"public static LeanVal {plan.method d.name}(LeanVal[] a) => {call};"
+    out := line 1 s!"private static readonly global::System.Lazy<global::Leanfran.LeanVal> v{i} = new(() => global::Leanfran.RT.Persistent(global::Leanfran.RT.Run(init{i}([]))), global::System.Threading.LazyThreadSafetyMode.PublicationOnly);" ++
+      line 1 s!"private static global::Leanfran.TailCall core{i}(global::Leanfran.LeanVal[] a) => global::Leanfran.TailCall.Return(v{i}.Value);"
+  let call := if constant then s!"v{i}.Value" else s!"global::Leanfran.RT.Run(core{i}(a))"
+  out := out ++ line 1 s!"public static global::Leanfran.LeanVal {plan.method d.name}(global::Leanfran.LeanVal[] a) => {call};"
   let entry := if constant then "init" else "core"
-  out := out ++ line 1 ("private static TailCall " ++ entry ++ toString i ++ "(LeanVal[] a) {")
+  out := out ++ line 1 ("private static global::Leanfran.TailCall " ++ entry ++ toString i ++ "(global::Leanfran.LeanVal[] a) { unchecked {")
   match d with
   | .extern .. => out := out ++ (← externCode env exports plan d)
   | .fdecl n ps _ b _ =>
@@ -244,7 +261,7 @@ def emitDecl (env : Environment) (exports : Std.HashMap String Name) (plan : Pla
     let machine := info.selfTail || !info.joins.isEmpty
     let ctx : Ctx := {plan with self := d, vars, joins := info.joins, machine}
     out := out ++ (← renderBody ctx b info)
-  out := out ++ line 1 "}"
+  out := out ++ line 1 "} }"
   if plan.closures.contains d.name then
     let mut live := #[]
     let mut borrowed := #[]
@@ -252,8 +269,8 @@ def emitDecl (env : Environment) (exports : Std.HashMap String Name) (plan : Pla
       if liveParam param then
         live := live.push s!"a[{j}]"
         if param.borrow && param.ty.isPossibleRef then borrowed := borrowed.push s!"a[{j}]"
-    out := out ++ line 1 s!"private static TailCall apply{i}(LeanVal[] a) =>" ++
-      line 2 s!"TailCall.Next(core{i}, [{joinArgs live}], [{joinArgs borrowed}]);"
+    out := out ++ line 1 s!"private static global::Leanfran.TailCall apply{i}(global::Leanfran.LeanVal[] a) =>" ++
+      line 2 s!"global::Leanfran.TailCall.Next(core{i}, [{joinArgs live}], [{joinArgs borrowed}]);"
   return out
 
 structure Output where
@@ -294,7 +311,9 @@ def generate (env : Environment) (roots : Array Name)
     declMap := declMap.insert d.name d
     if let .fdecl _ _ _ b _ := d then
       for target in (tailEdges tailReturns b {}).closures do closures := closures.insert target
-  let plan : Plan := { index, decls := declMap, closures }
+  let exported := decls.foldl (init := {}) fun (acc : Std.HashSet Name) d =>
+    if d matches .extern .. && ((externSymbol env d.name).bind (exports[·]?)).isSome then acc.insert d.name else acc
+  let plan : Plan := { index, decls := declMap, closures, exported }
   let mut source := ""
   for d in decls do source := source ++ (← emitDecl env exports plan d)
   let bridges := hosts.map fun (n, target, sym) => (n, index[target]!, sym)
