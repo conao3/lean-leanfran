@@ -1,12 +1,16 @@
 # Verilog development
 
+The [Verilog guide](verilog-guide.md) describes the types, ports, timing and limits for users.
+
 ## Layout
 
 - `langs/Verilog/LeanVerilog/Netlist.lean` is the netlist: operations on nodes of a fixed width and signedness. It shares equal nodes and folds constants.
 - `langs/Verilog/LeanVerilog/Analyze.lean` maps Lean types to hardware types and their ports, and gives the reasons for unsupported types.
 - `langs/Verilog/LeanVerilog/Eval.lean` evaluates the kernel expressions of definitions to a netlist.
 - `langs/Verilog/LeanVerilog/EmitVerilog.lean` prints combinational and clocked modules, and `langs/Verilog/LeanVerilog/Cli.lean` holds the command line.
-- `langs/Verilog/LeanVerilogTest/` has the test definitions (`Vectors.lean`, `Dividers.lean`, `Machines.lean`) with their helpers (`Operations.lean`), the rejected definitions (`Rejected.lean`), and the oracles (`Oracle.lean`, `OracleMain.lean`, `SamplesMain.lean`). The test scripts are in `maint/Verilog/`.
+- `langs/Verilog/LeanVerilogTest/` has the test definitions (`Vectors.lean`, `Dividers.lean`, `Machines.lean`) with their helpers (`Operations.lean`), the rejected definitions (`Rejected.lean`), and the oracles (`Oracle.lean`, `OracleMain.lean`, `SamplesMain.lean`).
+- `langs/Verilog/samples/` has a Lake package for each sample, with its testbench and the committed module in `generated/`.
+- `maint/Verilog/` has the test scripts. `testbench.py` writes the testbenches that `simulate.sh` runs, `synth.sh` runs Yosys, `limits/` has the limits of cells and levels, and `invalid/` has modules that the synthesis checks must reject.
 
 ## Conventions
 
@@ -47,6 +51,8 @@ The files in `maint/Verilog/limits/` have the most cells and levels of a module 
 Add a definition to `Vectors.lean`, `Dividers.lean` or `Machines.lean` and its line to `OracleMain.lean`; `simulate.sh` fails for a module without vectors. A clocked module also needs its name in `generate.sh` and an initial state with the suffix `Init`. Put a 64-bit division in a module of its own to keep the synthesis short.
 
 `make -C langs/Verilog check-samples` runs the testbenches of the samples, compares the modules with Lean's C backend in both simulators, and synthesizes them for each target within their limits. `check-verify` builds their theorems and compares the committed files in `generated/` with the generator's output.
+
+`docs/verilog-guide.md` shows generated code, simulator output and the report of `synth.sh`. No script compares them, so run its commands in a new directory when one of them changes. Its table of rejected definitions repeats the limits of the source.
 
 ## Publishing
 
