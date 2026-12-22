@@ -45,4 +45,12 @@ with tempfile.TemporaryDirectory() as tmp:
     a,b = scan()
     assert b["uses"] == ["x"] and b["needs_models"] and b["functions"] == []
     assert b["output"] == {"file":"sub/_Lean/X.swift"}
+    with tempfile.TemporaryDirectory() as alias_dir:
+        link = pathlib.Path(alias_dir) / "alias"
+        link.symlink_to(root)
+        p = subprocess.run([sys.argv[1], "scan"], input=json.dumps({"format":1,"root":str(link)}),
+                           text=True, capture_output=True)
+        assert p.returncode == 0, p
+        blocks = json.loads(p.stdout)["blocks"]
+        assert [x["output"]["file"] for x in blocks] == ["_Lean/X.swift", "sub/_Lean/X.swift"], blocks
 PY

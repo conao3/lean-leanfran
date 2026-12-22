@@ -44,7 +44,8 @@ do {
 guard let request = input as? Object, let path = request["root"] as? String else {
   fail(252, "leanfran: the input of \(command) must be an object with the string \"root\"")
 }
-let root = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+let root = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
+  .standardizedFileURL
 var directory: ObjCBool = false
 guard FileManager.default.fileExists(atPath: root.path, isDirectory: &directory),
   directory.boolValue

@@ -14,18 +14,20 @@ private func module(_ id: String) -> String {
 func sources(_ root: URL, _ paths: [String]) throws -> [String] {
   let fs = FileManager.default
   var files = Set<String>()
-  func visit(_ dir: URL) throws {
+  func visit(_ dir: URL, _ prefix: String) throws {
     for url in try fs.contentsOfDirectory(
       at: dir, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
       options: .skipsHiddenFiles)
     {
-      if ["node_modules", "vendor", "_Lean", "target"].contains(url.lastPathComponent) { continue }
+      let name = url.lastPathComponent
+      if ["node_modules", "vendor", "_Lean", "target"].contains(name) { continue }
       let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
       if values.isSymbolicLink == true { continue }
+      let rel = prefix.isEmpty ? name : "\(prefix)/\(name)"
       if values.isDirectory == true {
-        try visit(url)
+        try visit(url, rel)
       } else if url.pathExtension == "swift" {
-        files.insert(String(url.path.dropFirst(root.path.count + 1)))
+        files.insert(rel)
       }
     }
   }
@@ -34,7 +36,8 @@ func sources(_ root: URL, _ paths: [String]) throws -> [String] {
     guard dir.path == root.path || dir.path.hasPrefix(root.path + "/") else {
       throw SourceError("leanfran: invalid path \(path)")
     }
-    try visit(dir)
+    let prefix = dir.path == root.path ? "" : String(dir.path.dropFirst(root.path.count + 1))
+    try visit(dir, prefix)
   }
   return files.sorted()
 }
