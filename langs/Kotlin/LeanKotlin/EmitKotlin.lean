@@ -22,6 +22,11 @@ def line (level : Nat) (s : String) : String :=
 
 namespace Emit
 
+/-- The names that the IR code uses, and their aliases without the prefix `Lf_`. -/
+def imports : List (String × String) :=
+  [("io.github.conao3.leanfran.rt.Rt", "Rt"), ("kotlin.AssertionError", "AssertionError"), ("kotlin.Int", "Int"),
+    ("kotlin.jvm.JvmStatic", "JvmStatic")]
+
 /-- Small unsigned integers are zero-extended `Int` values and `UInt32` is its bit pattern, as in the shared runtime. -/
 def kotlinType : IRType → Except String String
   | .uint8 | .uint16 | .uint32 => pure "Lf_Int"

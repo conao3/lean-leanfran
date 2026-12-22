@@ -86,11 +86,13 @@ private def suppressed : List String :=
     "USELESS_IS_CHECK", "USELESS_CAST", "RETURN_VALUE_NOT_USED", "REDUNDANT_ELSE_IN_WHEN",
     "INTEGER_LITERAL_CAST_INSTEAD_OF_TO_CALL", "PLATFORM_CLASS_MAPPED_TO_KOTLIN", "PackageDirectoryMismatch"]
 
+/-- The names that the public functions use, as in `Emit.imports`. -/
+private def publicImports : List (String × String) :=
+  [("kotlin.Suppress", "Suppress"), ("kotlin.UInt", "UInt"), ("kotlin.toUInt", "toUInt")]
+
 /-- Kotlin has no `global::`, and a declaration of the package would shadow an unaliased name. -/
-private def imports : List (String × String) :=
-  [("io.github.conao3.leanfran.rt.Rt", "Rt"), ("kotlin.AssertionError", "AssertionError"), ("kotlin.Int", "Int"),
-    ("kotlin.Suppress", "Suppress"), ("kotlin.UInt", "UInt"), ("kotlin.jvm.JvmStatic", "JvmStatic"),
-    ("kotlin.toUInt", "toUInt")]
+private def importLines : List String :=
+  ((Emit.imports ++ publicImports).map fun (name, as) => s!"import {name} as Lf_{as}\n").eraseDups.mergeSort
 
 private def asciiName (n : Name) : String :=
   String.join <| n.toString.toList.map fun c =>
@@ -105,7 +107,7 @@ private def facadeSource (mod : Name) (pkg facade : String) (functions : Array P
       line 2 s!"{ir.method f.target.name}({joinArgs args}).Lf_toUInt()"
   s!"// {header.text}\n\n@file:Lf_Suppress(\n" ++
     String.join (suppressed.map fun s => line 1 s!"\"{s}\",") ++ s!")\n\npackage {pkg}\n\n" ++
-    String.join (imports.map fun (name, as) => s!"import {name} as Lf_{as}\n") ++
+    String.join importLines ++
     s!"\npublic object {facade} \{\n" ++ "\n".intercalate functions.toList ++ ir.code ++ "}\n"
 
 private def write (dir : System.FilePath) (name text : String) : IO (Except String String) := do
