@@ -7,18 +7,46 @@ import Dispatch
 #endif
 
 // A borrowed LeanVal can remain in a generated frame after the final Lean dec.
+// Handles own POSIX descriptors: FileHandle.close, read(upToCount:) and
+// write(contentsOf:) need macOS 10.15 or later.
 private final class Handle {
-  let file: FileHandle
-  init(_ file: FileHandle) { self.file = file }
-  deinit { try? file.close() }
+  let fd: Int32
+  init(_ fd: Int32) { self.fd = fd }
+  deinit { _ = close(fd) }
+}
+private func posixError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+private func readFd(_ fd: Int32, _ count: Int) throws -> [UInt8] {
+  var buffer = [UInt8](repeating: 0, count: count)
+  while true {
+    let n = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, count) }
+    if n >= 0 { return Array(buffer[..<n]) }
+    if errno != EINTR { throw posixError() }
+  }
+}
+private func writeFd(_ fd: Int32, _ bytes: [UInt8]) throws {
+  var offset = 0
+  while offset < bytes.count {
+    let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + offset, bytes.count - offset) }
+    if n >= 0 {
+      offset += n
+    } else if errno != EINTR {
+      throw posixError()
+    }
+  }
+}
+private func pipeFds() throws -> (read: Int32, write: Int32) {
+  var fds: [Int32] = [0, 0]
+  guard pipe(&fds) == 0 else { throw posixError() }
+  for fd in fds { _ = fcntl(fd, F_SETFD, FD_CLOEXEC) }
+  return (fds[0], fds[1])
 }
 extension RT {
-  private static func handle(_ file: FileHandle) -> LeanVal {
+  private static func handle(_ fd: Int32) -> LeanVal {
     let o = LeanObj()
-    o.resource = Handle(file)
+    o.resource = Handle(fd)
     return LeanVal(o)
   }
-  private static func file(_ x: LeanVal) -> FileHandle { (x.obj!.resource as! Handle).file }
+  private static func file(_ x: LeanVal) -> Int32 { (x.obj!.resource as! Handle).fd }
   private static func io(_ body: () throws -> LeanVal) -> LeanVal {
     do { return ctor(0, [try body()]) } catch {
       return ctor(1, [ctor(18, [string(error.localizedDescription)])])
@@ -55,32 +83,32 @@ extension RT {
     ]
     return io {
       let fd = open(a[0].text, flags[Int(a[1].scalar)] | O_CLOEXEC, 0o666)
-      guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-      return handle(FileHandle(fileDescriptor: fd, closeOnDealloc: true))
+      guard fd >= 0 else { throw posixError() }
+      return handle(fd)
     }
   }
   public static func lean_io_prim_handle_read(_ a: [LeanVal]) -> LeanVal {
-    io { bytes(Array(try file(a[0]).read(upToCount: Int(min(a[1].scalar, 1 << 20))) ?? Data())) }
+    io { bytes(try readFd(file(a[0]), Int(min(a[1].scalar, 1 << 20)))) }
   }
   public static func lean_io_prim_handle_write(_ a: [LeanVal]) -> LeanVal {
     io {
-      try file(a[0]).write(contentsOf: Data(a[1].obj!.bytes)); return LeanVal()
+      try writeFd(file(a[0]), a[1].obj!.bytes); return LeanVal()
     }
   }
   public static func lean_io_prim_handle_put_str(_ a: [LeanVal]) -> LeanVal {
     io {
-      try file(a[0]).write(contentsOf: Data(a[1].obj!.utf8)); return LeanVal()
+      try writeFd(file(a[0]), a[1].obj!.utf8); return LeanVal()
     }
   }
   public static func lean_io_prim_handle_flush(_ a: [LeanVal]) -> LeanVal {
-    // FileHandle writes directly to the descriptor without a userspace buffer.
+    // Writes go directly to the descriptor without a userspace buffer.
     io { LeanVal() }
   }
   public static func lean_io_prim_handle_get_line(_ a: [LeanVal]) -> LeanVal {
     io {
-      let f = file(a[0])
+      let fd = file(a[0])
       var line = [UInt8]()
-      while let byte = try f.read(upToCount: 1)?.first {
+      while let byte = try readFd(fd, 1).first {
         line.append(byte); if byte == 10 { break }
       }
       return string(String(decoding: line, as: UTF8.self))
@@ -90,7 +118,7 @@ extension RT {
     io {
       var info = stat()
       guard stat(a[0].text, &info) == 0 else {
-        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        throw posixError()
       }
       func time(_ ts: timespec) -> LeanVal {
         let result = ctor(0, [LeanVal(UInt64(bitPattern: Int64(ts.tv_sec)))])
@@ -117,8 +145,7 @@ extension RT {
       let o = args[0].obj!
       return .value(
         io {
-          try FileHandle(fileDescriptor: fd, closeOnDealloc: false).write(
-            contentsOf: Data(o.bytes.isEmpty ? o.utf8 : o.bytes))
+          try writeFd(fd, o.bytes.isEmpty ? o.utf8 : o.bytes)
           return LeanVal()
         })
     }
@@ -153,20 +180,33 @@ extension RT {
         env[p[0].text] = p[1].obj?.fields[0].text
       }
       process.environment = env
-      var handles = [LeanVal]()
-      for i in 0..<3 {
-        let mode = fields[0].obj!.scalars[i]!.scalar
-        if mode == 1 { handles.append(LeanVal()); continue }
-        let pipe = Pipe()
-        let endpoint: Any = mode == 0 ? pipe as Any : FileHandle.nullDevice as Any
-        if i == 0 { process.standardInput = endpoint }
-        if i == 1 { process.standardOutput = endpoint }
-        if i == 2 { process.standardError = endpoint }
-        handles.append(
-          mode == 0
-            ? handle(i == 0 ? pipe.fileHandleForWriting : pipe.fileHandleForReading) : LeanVal())
+      // The parent keeps its pipe ends as Handles and closes the child ends
+      // after the launch, so the child sees EOF when the parent closes stdin.
+      var parent = [Int32](), childEnds = [Int32]()
+      defer { for fd in childEnds { _ = close(fd) } }
+      do {
+        for i in 0..<3 {
+          let mode = fields[0].obj!.scalars[i]!.scalar
+          if mode == 1 { parent.append(-1); continue }
+          var endpoint: Any = FileHandle.nullDevice
+          if mode == 0 {
+            let fds = try pipeFds()
+            parent.append(i == 0 ? fds.write : fds.read)
+            childEnds.append(i == 0 ? fds.read : fds.write)
+            endpoint = FileHandle(fileDescriptor: childEnds.last!, closeOnDealloc: false)
+          } else {
+            parent.append(-1)
+          }
+          if i == 0 { process.standardInput = endpoint }
+          if i == 1 { process.standardOutput = endpoint }
+          if i == 2 { process.standardError = endpoint }
+        }
+        try process.run()
+      } catch {
+        for fd in parent where fd >= 0 { _ = close(fd) }
+        throw error
       }
-      try process.run()
+      let handles = parent.map { $0 >= 0 ? handle($0) : LeanVal() }
       let child = ctor(0, handles)
       child.obj!.resource = process
       child.obj!.scalars = [

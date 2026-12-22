@@ -194,7 +194,7 @@ private final class Lexer {
       for (c, l, col) in row.dropFirst(drop) {
         result.map.append([offset, l, col])
         result.text.unicodeScalars.append(c)
-        offset += c.utf8.count
+        offset += utf8Bytes(c.value).count
       }
     }
     result.map.append([offset] + limit)
