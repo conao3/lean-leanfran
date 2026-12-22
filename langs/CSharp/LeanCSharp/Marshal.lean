@@ -167,11 +167,111 @@ private def Context.function (r : Context) (embedded : Bool) (f : PublicFn) : St
   return block s!"public static {f.sig.result.csharp} {f.ident}({joinArgs params})"
     ((if embedded then "_ = fresh.Value;\n" else "") ++ String.join checks.toList ++ s!"return {r.codec f.sig.result}.Read({value});")
 
+private def indented (source : String) : String :=
+  String.join ((source.splitOn "\n").filter (!·.isEmpty) |>.map ("    " ++ · ++ "\n"))
+
+/-- A C# type of a method that replaces a definition. -/
+structure HostType where
+  type : String
+  item? : Option HostType := none
+  deriving Inhabited
+
+structure HostSignature where
+  parameters : Array HostType
+  result : HostType
+
+partial def HostType.ofDesc (d : Desc) : HostType :=
+  {type := d.csharp, item? := match d with | .list a | .array a | .option a => some (ofDesc a) | _ => none}
+
+private def isNumber : Desc → Bool
+  | .nat | .int | .fin _ => true
+  | _ => false
+
+private def hostWords : List String := ["sbyte", "short", "int", "long", "byte", "ushort", "uint", "ulong"]
+
+private def big := "global::System.Numerics.BigInteger"
+
+/-- Converts a value of generated code, and throws `OverflowException` for a number outside of the type. -/
+private partial def HostType.fromLean (h : HostType) (d : Desc) (x : String) (depth := 0) : Except String String := do
+  if d.csharp == h.type then return x
+  if isNumber d then
+    if h.type == big || h.type == rt "LeanInt" then return s!"({h.type})({big})({x})"
+    if hostWords.contains h.type then return s!"checked(({h.type})({big})({x}))"
+  if let some item := h.item? then
+    let y := s!"y{depth}"
+    let lambda (a : Desc) := return s!"static {y} => {← item.fromLean a y (depth + 1)}"
+    match d with
+    | .list a | .array a => return rt s!"RT.HostArray({x}, {← lambda a})"
+    | .option a => return rt s!"RT.HostOption({x}, {← lambda a})"
+    | _ => pure ()
+  throw s!"no conversion from {d.csharp} to {h.type}"
+
+/-- Converts a result. A negative number is not a `Nat`, and the constructor of `LeanNat` throws. -/
+private partial def HostType.toLean (h : HostType) (d : Desc) (x : String) (depth := 0) : Except String String := do
+  if d.csharp == h.type then return x
+  if isNumber d && (h.type == big || h.type == rt "LeanInt" || h.type == rt "LeanNat" || hostWords.contains h.type) then
+    return s!"new {d.csharp}(({big})({x}))"
+  if let some item := h.item? then
+    let y := s!"y{depth}"
+    match d with
+    | .list a | .array a =>
+      if item.type == a.csharp then return x
+      return rt s!"RT.HostArray({x}, static {y} => {← item.toLean a y (depth + 1)})"
+    | .option a => return rt s!"RT.HostOption({x}, static {y} => {← item.toLean a y (depth + 1)})"
+    | _ => pure ()
+  throw s!"no conversion from {h.type} to {d.csharp}"
+
+/-- The method `bridge<index>`, which calls `target` in place of `spec`. The Lean definition computes the result when
+    an argument is outside of the types of `target`, and in a build with other settings than those of the proof.
+    An exception of `target` is not caught. The type of the delegate selects the overload that was proved. -/
+def bridgeSource (owner : String) (state : MarshalState) (ir : Emit.Output) (spec : Name) (index : Nat) (target : String)
+    (f : PublicFn) (host? : Option HostSignature) : Except String String := do
+  let r : Context := {owner, state, ir}
+  let descs := f.sig.params.filterMap fun | .value _ d => some d | .world => none
+  if f.sig.effectful || descs.size != f.sig.params.size || descs.isEmpty then throw s!"{spec} is not a pure function that {target} can replace"
+  let host := host?.getD {parameters := descs.map .ofDesc, result := .ofDesc f.sig.result}
+  unless host.parameters.size == descs.size do throw s!"{target} has another number of parameters than {spec}"
+  let mut body := ""
+  let mut names := #[]
+  -- The IR drops an argument that the definition does not use, and the method cannot get it.
+  unless f.target.params.all liveParam do throw s!"{spec} has an argument without a runtime value"
+  for ((d, h), i) in (descs.zip host.parameters).zipIdx do
+    body := body ++ s!"x{i} = {← h.fromLean d s!"{r.codec d}.Read(a[{i}])"};\n"
+    names := names.push s!"x{i}"
+  let locals := String.join ((host.parameters.zip names).toList.map fun (h, x) => s!"{h.type} {x};\n")
+  let original := s!"return {ir.original spec}(a);"
+  let delegate := s!"global::System.Func<{joinArgs (host.parameters.push host.result |>.map (·.type))}>"
+  let result ← host.result.toLean f.sig.result s!"method({joinArgs names})"
+  return indented <| block s!"private static global::Leanfran.LeanVal bridge{index}(global::Leanfran.LeanVal[] a)" <|
+    s!"if (!hosts) {original}\n" ++ locals ++ (block "try" body).trimAsciiEnd.toString ++ "\n" ++
+    s!"catch (global::System.OverflowException) \{ {original} }\n" ++
+    s!"{delegate} method = global::{target};\n" ++
+    s!"return {r.codec f.sig.result}.Box({result}, \"$\");"
+
+/-- The method that the random tests call for `spec`. It runs the Lean definitions, also after replacements. -/
+def specSource (owner : String) (state : MarshalState) (ir : Emit.Output) (spec : Name) (method : String) (f? : Option PublicFn) : String :=
+  let head := s!"internal static object {method}(object?[] values)"
+  let r : Context := {owner, state, ir}
+  let missing := s!"    {head} =>\n        throw new global::System.MissingMethodException({quoteCSharp s!"{spec} has no public function"});\n"
+  match f? with
+  | none => missing
+  | some f => Id.run do
+    if f.sig.effectful || !ir.names.contains f.target.name then return missing
+    let mut args := #[]
+    let mut checks := ""
+    for ((arg, p), i) in (f.sig.params.zip f.target.params).zipIdx do
+      let .value name d := arg | return missing
+      let value := s!"{r.codec d}.Argument(values[{i}], {quoteCSharp ("$." ++ name)})"
+      if liveParam p then args := args.push value else checks := checks ++ s!"_ = {value};\n"
+    return indented <| block head <|
+      s!"if (values.Length != {f.sig.params.size}) throw new global::System.ArgumentException(\"wrong number of arguments\");\n" ++
+      checks ++ s!"return {r.codec f.sig.result}.Read({ir.original f.target.name}({array args}));"
+
 /-- The public types and functions, for the body of the generated class. The functions of a Lean block check it first. -/
 def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (embedded := false) : String :=
   let r : Context := { owner, state := m.state, ir }
   let types := (m.state.types.filter (!·.external)).map r.typeSource
   let api := String.join (types ++ m.functions.map (r.function embedded)).toList
-  String.join ((api.splitOn "\n").filter (!·.isEmpty) |>.map ("    " ++ · ++ "\n"))
+  indented api
 
 end LeanCSharp

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -150,6 +150,7 @@ counted 1002
 small 1006'
 case $lang in
     swift) source "$root/maint/Swift/csimp.sh" ;;
+    csharp) source "$root/maint/CSharp/csimp.sh" ;;
     ruby) source "$root/maint/Ruby/csimp.sh" ;;
     java) source "$root/maint/Java/csimp.sh" ;;
     python)

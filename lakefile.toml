@@ -129,6 +129,12 @@ text = true
 [[lean_lib]]
 name = "LeanCSharp"
 srcDir = "langs/CSharp"
+needs = ["csharpLib"]
+
+[[input_dir]]
+name = "csharpLib"
+path = "langs/CSharp/src/Leanfran/lean/LeanCSharpLib"
+text = true
 
 [[lean_lib]]
 name = "LeanVerilog"

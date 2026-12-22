@@ -16,6 +16,14 @@ structure Block where
   hash : String
   /-- The generated file, relative to the project root. -/
   output : String
+  /-- The definitions that the random tests run, with the names of their methods. -/
+  specs : Array (Name × String) := #[]
+
+/-- The settings of the project that the proofs are about. A build with others does not call C# methods. -/
+structure Context where
+  checked? : Option Bool := none
+  defined : Array String := #[]
+  undefined : Array String := #[]
 
 structure Options where
   /-- The name of the class and of its file. -/
@@ -23,6 +31,9 @@ structure Options where
   /-- Functions without a public signature whose IR is generated too. -/
   hidden : Array Name := #[]
   embed? : Option Block := none
+  /-- The signatures of the methods that can replace definitions. Others have the types of the generated code. -/
+  hosts : Array (String × HostSignature) := #[]
+  context : Context := {}
 
 /-- The name of the class of a module, unless `as` sets it. -/
 def outputName (mod : Name) := Leanfran.capitalizeIdent (Leanfran.componentString mod)
@@ -44,6 +55,16 @@ private def declarations (env : Environment) (mod : Name) (roots : Array Name) :
       (IR.findEnvDecl env (leanTarget env n)).isSome
   return ((declaredTypes env idx).qsort Name.lt, defs.qsort Name.lt)
 
+/-- The lambda is compiled with the settings of the project, unlike the code in `unchecked`. -/
+private def contextSource (c : Context) : String :=
+  let overflow := match c.checked? with
+    | none => "true"
+    | some checked => s!"global::Leanfran.RT.SameContext(static x => x + 1, {checked})"
+  let others := c.defined.map ("!" ++ ·) ++ c.undefined
+  let conditions := if others.isEmpty then "" else
+    s!"#if {" || ".intercalate others.toList}\n        && false\n#endif\n"
+  s!"    private static readonly bool hosts = {overflow}\n{conditions}        ;\n"
+
 def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Options) : CoreM Summary := do
   let stem := job.data.alias?.getD (outputName job.module)
   let owner ← match className job.path? stem with
@@ -61,8 +82,19 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let ir ← match Emit.generate env targets runtimeExterns with
     | .ok ir => pure ir
     | .error message => return .failure job.module 254 message
-  unless ir.bridges.isEmpty do
-    return .failure job.module 254 "C# host replacements require bridge definitions"
+  let one (name : Name) := do
+    return (← (collectPublic job.module job.module #[] #[name] owner imported shared).run').functions[0]?
+  let mut bridges := #[]
+  for (spec, index, target) in ir.bridges do
+    unless target.contains '.' && (target.splitOn ".").all validIdentifier do
+      return .failure job.module 254 s!"invalid C# method: {target}"
+    let some fn ← one spec | return .failure job.module 254 s!"no C# types for {spec}, which {target} replaces"
+    match bridgeSource owner m.state ir spec index target fn ((job.data.hosts.find? (·.1 == target)).map (·.2)) with
+    | .ok source => bridges := bridges.push source
+    | .error message => return .failure job.module 254 message
+  let mut specs := #[]
+  for (spec, method) in (job.data.embed?.map (·.specs)).getD #[] do
+    specs := specs.push (specSource owner m.state ir spec method (← one spec))
   let ns := (job.path?.map fun path => s!"namespace {path};\n\n").getD ""
   let freshness := match job.data.embed? with
     | none => ""
@@ -73,7 +105,8 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   -- CS1591: the declarations have no documentation comments.
   let source := generatedLine generatorVersion job.module ++
     "#nullable enable\n#pragma warning disable CS0108, CS0219, CS1591\n\n" ++ ns ++
-    s!"public static class {stem} \{\n" ++ freshness ++ ir.source ++ publicSource owner m ir job.data.embed?.isSome ++ "}\n"
+    s!"public static class {stem} \{\n" ++ freshness ++ (if bridges.isEmpty then "" else contextSource job.data.context) ++
+    ir.source ++ String.join (bridges ++ specs).toList ++ publicSource owner m ir job.data.embed?.isSome ++ "}\n"
   let files ← match job.output? with
     | some output => do
       let file := match output with

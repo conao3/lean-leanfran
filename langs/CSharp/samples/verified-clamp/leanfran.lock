@@ -1,0 +1,74 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "csharp": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "800593267fd865499b4b03ede01cc438a9725aa285409c28e4c855bc011bba6c",
+        "host": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
+        "proofs": "14a32641bd273550ab542b71f529c2200520417fad07cdff2f7f5e9c7f5caadd"
+      },
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "Program.cs",
+          "hash": "869469b006473ab481c845c7ac043ccb2d4f9e3415c5cdfc201c8bfd09c240c0"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "Shop.Pricing.Clamp",
+          "source": "Pricing.cs",
+          "hash": "96fdf116a06c29e45374f3994aa4333346c9aa17f747cefa0eb045c044ac43ef",
+          "model": "LeanCSharpModel.Shop.Pricing.Clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "clamp",
+              "module": "LeanCSharpEmbed.B6661637473",
+              "extern": "csharp:Shop.Pricing.Clamp"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "Shop.Pricing.SumTo",
+          "source": "Pricing.cs",
+          "hash": "67d1eb1115e592269f441c6da474464268f64e0f4e8cbfc03cac0e6ef9c63f00",
+          "model": "LeanCSharpModel.Shop.Pricing.SumTo",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 12
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "sumTo",
+              "module": "LeanCSharpEmbed.B6661637473",
+              "extern": "csharp:Shop.Pricing.SumTo"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

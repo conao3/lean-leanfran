@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Leanfran/LeanfranVersion.cs;../Leanfran/BlockHash.cs" LinkBase="Shared" />
+    <!-- The declarations that the models of a project use, in place of a reference to the package. -->
+    <EmbeddedResource Include="../Leanfran/ModelAttributes.cs;../Leanfran/Types.cs" LogicalName="%(Filename)%(Extension)" />
     <!-- Program.cs loads the assemblies from the SDK that runs the tool. -->
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.dll" Private="false" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />

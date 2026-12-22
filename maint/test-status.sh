@@ -31,4 +31,7 @@ export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
         grep -Fx '{"blocks":[],"functions":[{"id":"app.Calc#clamp","label":"refines","status":"proved"}],"theorems":[]}')
 export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
 (cd "$root/langs/CSharp/samples/embed-range" && fresh "$compiler" --lang csharp status)
+(cd "$root/langs/CSharp/samples/verified-clamp" &&
+    "$compiler" --lang csharp status --require proved --output json |
+        grep -Fx '{"blocks":[],"functions":[{"id":"Shop.Pricing.Clamp","label":"refines","status":"proved"},{"id":"Shop.Pricing.SumTo","label":"refines","status":"proved"}],"theorems":[]}')
 echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift and C# samples passed"

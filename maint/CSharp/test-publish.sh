@@ -9,15 +9,17 @@ trap 'rm -rf "$work"' EXIT
 "$root/maint/CSharp/pack.sh" "$work/feed" >"$work/log" || { cat "$work/log" >&2; exit 1; }
 "$root/maint/CSharp/pack.sh" "$work/feed" -p:PackageVersion=0.0.1 >"$work/log" || { cat "$work/log" >&2; exit 1; }
 source "$root/maint/CSharp/env.sh"
-python3 - "$work/feed/Leanfran.$version.nupkg" "$root/LICENSE" "$version" <<'PY'
+python3 - "$work/feed/Leanfran.$version.nupkg" "$root/LICENSE" "$version" "$root/langs/CSharp/src/Leanfran/lean/LeanCSharpLib/CSharp.lean" <<'PY'
 import re, sys, zipfile
 
-package, license, version = sys.argv[1:]
+package, license, version, library = sys.argv[1:]
 with zipfile.ZipFile(package) as z:
     names = sorted(n for n in z.namelist() if not re.match(r"_rels/|package/|\[Content_Types\]", n))
     tools = [f"tools/net10.0/any/Leanfran.Cli.{e}" for e in ("deps.json", "dll", "runtimeconfig.json")]
-    assert names == sorted(["LICENSE", "Leanfran.nuspec", "README.md", "lib/net10.0/Leanfran.dll", *tools]), names
+    assert names == sorted(["LICENSE", "Leanfran.nuspec", "README.md", "lib/net10.0/Leanfran.dll", "lean/LeanCSharpLib/CSharp.lean", *tools]), names
     assert z.read("LICENSE") == open(license, "rb").read()
+    # The compiler writes the same file to the workspace.
+    assert z.read("lean/LeanCSharpLib/CSharp.lean") == open(library, "rb").read()
     nuspec = z.read("Leanfran.nuspec").decode()
     assert f"<version>{version}</version>" in nuspec and "<dependency " not in nuspec, nuspec
 PY

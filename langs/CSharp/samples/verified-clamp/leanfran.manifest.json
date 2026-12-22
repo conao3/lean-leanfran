@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "csharp": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "Program.cs",
+          "hash": "1ce77098320dc8b3ab1b4d64122889d5857a62c358f97d1d6fb0ed3e3de85e5f",
+          "support": "efb8a1fab68b79b5d8f5a2dfd9010e6d2ebf7116eaa6f0159ae20bdd9c038f8e",
+          "files": ["_Lean/Facts.g.cs"]
+        }
+      ],
+      "files": ["_Lean/LeanfranModelTests.g.cs"]
+    }
+  }
+}

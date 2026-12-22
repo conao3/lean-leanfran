@@ -242,6 +242,7 @@
                   ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
                   ./langs/CSharp/LeanCSharp.lean
                   ./langs/CSharp/LeanCSharp
+                  ./langs/CSharp/src/Leanfran/lean/LeanCSharpLib
                 ];
               };
               nativeBuildInputs = [
