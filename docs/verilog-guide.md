@@ -378,9 +378,9 @@ mix              generic    48   15  ice40    39   10  equivalent  xilinx    24 
 ```
 
 The script stops with a nonzero exit code for a module over its limit or a
-netlist that is not equivalent. The equivalence proof of wide products and dividers does not end
-in reasonable time. For such a module, add a line like `mac equiv skip` and
-rely on the comparison with the reference model.
+netlist that is not equivalent. The equivalence proof of wide products and
+dividers does not end in reasonable time. For such a module, add a line like
+`mac equiv skip` and rely on the comparison with the reference model.
 
 ## Samples
 
