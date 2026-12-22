@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, or `swift` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, or `csharp` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, and Swift | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, or Swift target module name |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, and C# | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, or C# namespace |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -63,6 +63,7 @@ An entry of `modules` is one of:
 | Java | The last component in lower case, `Shop.Cart` → `cart` | Java sources in `<output-dir>/<full package as directories>/`, with a facade and one file per public type | `<path>.<name>` |
 | Ruby | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.rb` | `<path>::LineItem` |
 | Swift | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.swift` | `<path>.LineItem` |
+| C# | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.g.cs` | `<path>.LineItem` |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -100,6 +101,10 @@ modules = [{ name = "Shop.LineItem", as = "CartItem" }]
 [generate.bind]
 "Shop.Money" = "Common.Money"
 ```
+
+For C#, `path` is a namespace, and each module becomes a static class in it. Set `as` to change both the filename and the class. A `bind` value is the full name of a class, such as `Common.Money`. The first component of `path` and of a `bind` value cannot be `Leanfran` or `System`.
+
+A C# class contains the types of the module, its functions in PascalCase, and the functions of the Lean IR as `f0`, `f1`, and so on. A function whose name is taken by a type or by the class gets the suffix `Fn`. Structures and constructors of inductive types are sealed records with read-only properties, whose constructors check the invariants. A `with` expression cannot set a property, so create a changed value with the constructor. `ToJson`, `FromJson`, and `JsonSchema(target)` convert each type, and a value that Lean would reject throws `ValidationException` with its `Path`. A JSON text can nest 128 levels, and a number in it can have 4096 characters.
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 

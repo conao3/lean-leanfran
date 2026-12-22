@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -96,6 +96,20 @@ if [[ $lang == swift ]]; then
     expect_error "$first$second" \
         "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice.swift' is already used by [[generate]] table 1"
     expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate Swift module: Fixtures.Choice"
+fi
+if [[ $lang == csharp ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/path = "External"/path = "class"/' 's/path = "External"/path = "System.Text"/' \
+        's/Generated.Area/Area/' 's/"Report", bind/"Report", as = "string", bind/'; do
+        sed "$invalid" csharp/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    csharp_table=${table/rust/csharp}
+    first="$csharp_table"'path = "Fixtures"\nmodules = ["Choice"]\n'
+    second="${csharp_table/\"out\"/\"OUT\"}"'path = "Other"\nmodules = ["Choice"]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice.g.cs' is already used by [[generate]] table 1"
+    expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate C# class: Fixtures.Choice"
 fi
 if [[ $lang == ruby ]]; then
     LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
@@ -166,6 +180,7 @@ module_generate() {
         clojure) output=(--output-file "$path.clj" --clojure-namespace "compare.$(basename "$path")") ;;
         php) output=(--output-dir "$path" --php-namespace "Compare") ;;
         swift) output=(--output-file "$path.swift" --swift-module Generated) ;;
+        csharp) output=(--output-file "$path.g.cs" --csharp-namespace Generated --as "$(basename "$path" | sed 's/./\U&/')") ;;
         ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
         java)
             output=(--output-dir "$path")
@@ -181,6 +196,15 @@ if [[ $lang == swift ]]; then
     swift_flags=(-swift-version 6 -warnings-as-errors -I swift -L swift)
     swiftc "${swift_flags[@]}" -emit-library -static -emit-module -module-name Leanfran \
         -emit-module-path swift/Leanfran.swiftmodule "$root"/langs/Swift/Sources/Leanfran/{,RT/}*.swift -o swift/libLeanfran.a
+fi
+if [[ $lang == csharp ]]; then
+    cp "$root/langs/CSharp/NuGet.config" csharp/
+    # csharp_run <project>: the build output of the runtime stays in the work directory.
+    csharp_run() {
+        dotnet build "csharp/$1.csproj" -c Release --artifacts-path "$work/artifacts" --disable-build-servers -v quiet \
+            -p:LeanfranProject="$root/langs/CSharp/src/Leanfran/Leanfran.csproj"
+        dotnet "$work/artifacts/bin/$1/release/$1.dll"
+    }
 fi
 source "$root/maint/test-contract.sh"
 
@@ -215,6 +239,7 @@ case "$lang" in
     python) names='"name":"Same" "name":"twice"' ;;
     typescript|clojure|java|ruby|swift) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
+    csharp) names='"name":"SameFn" "name":"Twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
     c) names='"name":"same_same" "name":"same_twice"' ;;
 esac
@@ -225,7 +250,7 @@ done
 if [[ $lang != clojure && $lang != c ]]; then
     outer=outer inner=inner
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
-    if [[ $lang == swift ]]; then outer=External.Outer inner=External.Inner; fi
+    if [[ $lang == swift || $lang == csharp ]]; then outer=External.Outer inner=External.Inner; fi
     module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
     module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
@@ -245,7 +270,7 @@ if [[ $lang != typescript && $lang != c ]]; then
 fi
 
 case "$lang" in
-    ruby|swift) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
+    ruby|swift|csharp) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
     java) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
@@ -300,6 +325,13 @@ MANIFEST
         swiftc "${swift_flags[@]}" -module-name Generated swift/generated/*.swift swift/Shared.swift \
             -lExternal -lLeanfran -o swift/shared
         swift/shared
+        ;;
+    csharp)
+        "$leanfran" --lang csharp module generate --module-name Same --search-path "${search_path[@]}" \
+            --as Renamed --output-dir compare > renamed.json
+        grep -Fxq 'public static class Renamed {' compare/Renamed.g.cs
+        if grep -q '^namespace' compare/Renamed.g.cs; then fail 'a class without --csharp-namespace has a namespace'; fi
+        csharp_run Shared
         ;;
     ruby)
         ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/shared.rb

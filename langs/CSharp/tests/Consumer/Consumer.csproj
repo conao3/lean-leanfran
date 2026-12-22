@@ -12,9 +12,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NuGetAudit>false</NuGetAudit>
+    <!-- maint/CSharp/test-boundaries.sh passes other generated code. -->
+    <Generated Condition="'$(Generated)' == ''">$(MSBuildThisFileDirectory)../../test-out/generated/Vectors.g.cs</Generated>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../test-out/generated/Vectors.g.cs" />
+    <Compile Include="$(Generated)" />
     <ProjectReference Include="../../src/Leanfran/Leanfran.csproj" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
