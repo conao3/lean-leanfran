@@ -1,17 +1,21 @@
 import Std.Data.HashMap
 
-/-! Hash-consed bit-vector circuits. The value of a node is a natural number below `2 ^ width`. -/
+/-! A netlist of fixed-width operations. Every node has a width and a signedness, and equal nodes are shared.
+The value of an unsigned node is a natural number below `2 ^ width`; a signed node holds the same bits. -/
 
 namespace LeanVerilog
 
-/-- A reference to a node of the circuit. -/
+/-- A reference to a node of the netlist. -/
 structure Node where
   id : Nat
   width : Nat
+  signed : Bool := false
   deriving BEq, Hashable, Inhabited, Repr
 
 /-- The operands of a binary operation have the width of its result, except for shift amounts.
-    Comparisons have operands of one width and a result of one bit. -/
+    Comparisons have operands of one width and a result of one bit. The operands of `sdiv`, `srem`, `slt` and the
+    first one of `sar` are signed; both values of a `mux` have the signedness of its result, and every other operand
+    is unsigned. -/
 inductive Op where
   | const (value : Nat)
   | input (name : String)
@@ -20,6 +24,8 @@ inductive Op where
   | mul (a b : Node)
   | div (a b : Node)
   | mod (a b : Node)
+  | sdiv (a b : Node)
+  | srem (a b : Node)
   | and (a b : Node)
   | or (a b : Node)
   | xor (a b : Node)
@@ -34,49 +40,59 @@ inductive Op where
   | slice (a : Node) (low : Nat)
   | concat (high low : Node)
   | replicate (bit : Node)
+  | asSigned (a : Node)
+  | asUnsigned (a : Node)
   deriving BEq, Hashable, Inhabited
 
 def Op.operands : Op → List Node
   | .const _ | .input _ => []
-  | .not a | .slice a _ | .replicate a => [a]
-  | .add a b | .sub a b | .mul a b | .div a b | .mod a b | .and a b | .or a b | .xor a b
+  | .not a | .slice a _ | .replicate a | .asSigned a | .asUnsigned a => [a]
+  | .add a b | .sub a b | .mul a b | .div a b | .mod a b | .sdiv a b | .srem a b | .and a b | .or a b | .xor a b
   | .shl a b | .shr a b | .sar a b | .eq a b | .ult a b | .slt a b | .concat a b => [a, b]
   | .mux c a b => [c, a, b]
 
-structure Circuit where
-  nodes : Array (Op × Nat) := #[]
-  index : Std.HashMap (Op × Nat) Nat := {}
-  calls : Nat := 0
+structure Netlist where
+  /-- Accept dividers with a variable divisor of more than `maxDivider` bits. -/
+  allowDividers : Bool := false
+  nodes : Array Op := #[]
+  index : Std.HashMap (Op × Nat × Bool) Nat := {}
   deriving Inhabited
 
-def Circuit.op (circuit : Circuit) (n : Node) : Op := circuit.nodes[n.id]!.1
+def Netlist.op (netlist : Netlist) (n : Node) : Op := netlist.nodes[n.id]!
 
-abbrev Build := StateT Circuit (Except String)
+abbrev Build := StateT Netlist (Except String)
 
-def maxWidth : Nat := 16384
+/-- The widest node that is not a constant. -/
+def maxWidth : Nat := 64
 
-def maxNodes : Nat := 1000000
+/-- The widest constant, which only exists while the generator evaluates the definition. -/
+def maxConstant : Nat := 16384
+
+def maxNodes : Nat := 200000
+
+/-- The widest divider with a variable divisor that needs no permission. -/
+def maxDivider : Nat := 16
 
 namespace Build
 
-def node (op : Op) (width : Nat) : Build Node := do
-  let circuit ← get
-  if let some id := circuit.index[(op, width)]? then return {id, width}
-  if width > maxWidth then throw s!"needs a natural number of more than {maxWidth} bits"
-  let id := circuit.nodes.size
-  if id ≥ maxNodes then throw s!"needs more than {maxNodes} circuit nodes"
-  modify fun c => {c with nodes := c.nodes.push (op, width), index := c.index.insert (op, width) id}
-  return {id, width}
+def node (op : Op) (width : Nat) (signed := false) : Build Node := do
+  if let some id := (← get).index[(op, width, signed)]? then return {id, width, signed}
+  if width > (if op matches .const _ then maxConstant else maxWidth) then
+    throw s!"needs a number of {width} bits; the limit is {maxWidth}"
+  let id := (← get).nodes.size
+  if id ≥ maxNodes then throw s!"needs more than {maxNodes} netlist nodes"
+  modify fun c => {c with nodes := c.nodes.push op, index := c.index.insert (op, width, signed) id}
+  return {id, width, signed}
 
 def op (n : Node) : Build Op := return (← get).op n
 
-def const (width value : Nat) : Build Node := node (.const (value % 2 ^ width)) width
+def const (width value : Nat) (signed := false) : Build Node := node (.const (value % 2 ^ width)) width signed
 
 /-- The bits that a natural number needs; 0 needs none. -/
 def bitsFor (value : Nat) : Nat := if value == 0 then 0 else value.log2 + 1
 
 def nat (value : Nat) : Build Node := do
-  if bitsFor value > maxWidth then throw s!"needs a natural number of more than {maxWidth} bits"
+  if bitsFor value > maxConstant then throw s!"needs a constant of {bitsFor value} bits; the limit is {maxConstant}"
   const (bitsFor value) value
 
 def const? (n : Node) : Build (Option Nat) := do
@@ -140,7 +156,7 @@ def signExtend (a : Node) (width : Nat) : Build Node := do
   if a.width == 0 || width ≤ a.width then resize a width
   else concat (← replicate (← signBit a) (width - a.width)) a
 
-/-- The same number without the high bits that are zero in the structure of the circuit. -/
+/-- The same number without the high bits that are zero in the structure of the netlist. -/
 partial def trim (a : Node) : Build Node := do
   match ← op a with
   | .const v => nat v
@@ -192,20 +208,20 @@ def xor (a b : Node) : Build Node := do
   | none, some y => if y == 0 then return a else if y == all then not a else ordered .xor a b a.width
   | none, none => if ← opposite a b then ones a.width else ordered .xor a b a.width
 
-/-- Modular arithmetic on operands of one width. -/
+/-- Modular arithmetic on operands of one width. One bit needs no carry. -/
 def add (a b : Node) : Build Node := do
   match ← const? a, ← const? b with
   | some x, some y => const a.width (x + y)
   | some 0, none => return b
   | none, some 0 => return a
-  | _, _ => ordered .add a b a.width
+  | _, _ => if a.width == 1 then xor a b else ordered .add a b a.width
 
 def sub (a b : Node) : Build Node := do
   if a == b then return ← const a.width 0
   match ← const? a, ← const? b with
   | some x, some y => const a.width (x + 2 ^ a.width - y)
   | none, some 0 => return a
-  | _, _ => node (.sub a b) a.width
+  | _, _ => if a.width == 1 then xor a b else node (.sub a b) a.width
 
 def neg (a : Node) : Build Node := do sub (← const a.width 0) a
 
@@ -226,26 +242,54 @@ def mul (a b : Node) : Build Node := do
   | none, some 0 => return b
   | some x, none => if let some k := power? x then shlConst b k else ordered .mul a b a.width
   | none, some y => if let some k := power? y then shlConst a k else ordered .mul a b a.width
-  | none, none => ordered .mul a b a.width
+  | none, none => if a.width == 1 then and a b else ordered .mul a b a.width
 
-/-- The quotient, or 0 for the divisor 0. -/
+private def checkDivider (b : Node) : Build Unit := do
+  if b.width > maxDivider && !(← get).allowDividers && (← const? b).isNone then
+    throw <| s!"divides by a variable of {b.width} bits, and a combinational divider of more than {maxDivider} bits " ++
+      "is slow and large; `--allow-comb-div` accepts it"
+
+/-- The quotient, or 0 for the divisor 0. The operator never sees that divisor. -/
 def div (a b : Node) : Build Node := do
   match ← const? a, ← const? b with
-  | some x, some y => const a.width (x / y)
+  | some x, some y => return ← const a.width (x / y)
   | some 0, none => return a
   | none, some 0 => return b
-  | none, some y => if let some k := power? y then shrConst a k else node (.div a b) a.width
-  | _, none => node (.div a b) a.width
+  | none, some y => return ← if let some k := power? y then shrConst a k else node (.div a b) a.width
+  | _, none => pure ()
+  if a.width == 1 then return ← and a b
+  checkDivider b
+  let zero ← node (.eq b (← const b.width 0)) 1
+  let divisor ← node (.mux zero (← const b.width 1) b) b.width
+  node (.mux zero (← const a.width 0) (← node (.div a divisor) a.width)) a.width
 
 /-- The remainder, or the dividend for the divisor 0. -/
 def mod (a b : Node) : Build Node := do
   match ← const? a, ← const? b with
-  | some x, some y => const a.width (x % y)
+  | some x, some y => return ← const a.width (x % y)
   | some 0, none => return a
   | none, some 0 => return a
   | none, some y =>
-    if let some k := power? y then resize (← slice a 0 k) a.width else node (.mod a b) a.width
-  | _, none => node (.mod a b) a.width
+    return ← if let some k := power? y then do resize (← slice a 0 k) a.width else node (.mod a b) a.width
+  | _, none => pure ()
+  if a.width == 1 then return ← and a (← not b)
+  checkDivider b
+  let zero ← node (.eq b (← const b.width 0)) 1
+  let divisor ← node (.mux zero (← const b.width 1) b) b.width
+  node (.mux zero a (← node (.mod a divisor) a.width)) a.width
+
+/-- The same bits as a signed node. -/
+def asSigned (a : Node) : Build Node := do
+  match ← op a with
+  | .const v => const a.width v (signed := true)
+  | .asUnsigned b => return b
+  | _ => node (.asSigned a) a.width (signed := true)
+
+def asUnsigned (a : Node) : Build Node := do
+  match ← op a with
+  | .const v => const a.width v
+  | .asSigned b => return b
+  | _ => node (.asUnsigned a) a.width
 
 /-- Shifts by the value of the amount; a shift by the width or more leaves no bit of `a`. -/
 def shl (a amount : Node) : Build Node := do
@@ -267,7 +311,7 @@ def sar (a amount : Node) : Build Node := do
     let n := min n (a.width - 1)
     return ← signExtend (← slice a n (a.width - n)) a.width
   if (← const? a) == some 0 then return a
-  node (.sar a amount) a.width
+  asUnsigned (← node (.sar (← asSigned a) amount) a.width (signed := true))
 
 def eq (a b : Node) : Build Node := do
   let a ← trim a
@@ -308,7 +352,7 @@ def slt (a b : Node) : Build Node := do
     let signed (v : Nat) : Int := if v ≥ 2 ^ (a.width - 1) then v - 2 ^ a.width else v
     const 1 (if signed x < signed y then 1 else 0)
   | none, some 0 => signBit a
-  | _, _ => node (.slt a b) 1
+  | _, _ => node (.slt (← asSigned a) (← asSigned b)) 1
 
 /-- `if c then a else b`; the result has the width of the wider operand. -/
 def mux (c a b : Node) : Build Node := do
@@ -333,23 +377,47 @@ def mux (c a b : Node) : Build Node := do
   | .not d => node (.mux d b a) width
   | _ => node (.mux c a b) width
 
-/-- The absolute value, where that of the least number is its unsigned reading. -/
-def magnitude (a : Node) : Build Node := do
+/-- A signed quotient and remainder that round toward zero. The operator sees neither the divisor 0 nor the least
+    number divided by -1, for which its result is not defined: the divisor is 1 in both cases. -/
+private def signedDivision (make : Node → Node → Op) (a b : Node) (byZero : Node) (fold : Int → Int → Int) :
+    Build Node := do
   if a.width == 0 then return a
-  mux (← signBit a) (← neg a) a
+  let least := 2 ^ (a.width - 1)
+  let all := 2 ^ a.width - 1
+  let number (v : Nat) : Int := if v ≥ least then (v : Int) - (2 ^ a.width : Nat) else v
+  match ← const? a, ← const? b with
+  | some x, some y =>
+    if y == 0 then return byZero
+    return ← const a.width ((fold (number x) (number y)) % (2 ^ a.width : Nat)).toNat
+  | _, some 0 => return byZero
+  | none, some y =>
+    -- A constant divisor other than -1 needs no guard.
+    if y != all then return ← asUnsigned (← node (make (← asSigned a) (← asSigned b)) a.width (signed := true))
+  | _, none => pure ()
+  checkDivider b
+  let zero ← eq b (← const b.width 0)
+  let overflow ← and (← eq a (← const a.width least)) (← eq b (← const b.width all))
+  let guarded ← or zero overflow
+  let one ← const b.width 1 (signed := true)
+  let divisor ← match ← const? guarded with
+    | some 0 => asSigned b
+    | some _ => pure one
+    | none => node (.mux guarded one (← asSigned b)) b.width (signed := true)
+  let result ← node (make (← asSigned a) divisor) a.width (signed := true)
+  match ← const? zero with
+  | some 0 => asUnsigned result
+  | some _ => return byZero
+  | none => asUnsigned (← node (.mux zero (← asSigned byZero) result) a.width (signed := true))
 
-/-- Signed division that rounds toward zero, with the quotient 0 for the divisor 0. The quotient of the
-    least number and -1 wraps to the least number. -/
+/-- The signed quotient, or 0 for the divisor 0. The least number divided by -1 is itself. -/
 def sdiv (a b : Node) : Build Node := do
-  if a.width == 0 then return a
-  let q ← div (← magnitude a) (← magnitude b)
-  mux (← xor (← signBit a) (← signBit b)) (← neg q) q
+  if a.width == 1 then return ← and a b
+  signedDivision .sdiv a b (← const a.width 0) Int.tdiv
 
 /-- The remainder has the sign of the dividend, and is the dividend for the divisor 0. -/
 def srem (a b : Node) : Build Node := do
-  if a.width == 0 then return a
-  let r ← mod (← magnitude a) (← magnitude b)
-  mux (← signBit a) (← neg r) r
+  if a.width == 1 then return ← and a (← not b)
+  signedDivision .srem a b a Int.tmod
 
 /-- The position of the highest set bit, or 0. -/
 def log2 (a : Node) : Build Node := do

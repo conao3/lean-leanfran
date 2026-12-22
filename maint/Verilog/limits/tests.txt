@@ -1,0 +1,58 @@
+vectorDivide1 equiv miter
+aluU16 equiv skip
+aluI16 equiv skip
+aluU32 equiv skip
+aluI32 equiv skip
+aluU64 equiv skip
+aluI64 equiv skip
+absolute equiv skip
+divideU16 equiv skip
+divideI16 equiv skip
+isqrt equiv skip
+twoVariables equiv skip
+vector12 equiv skip
+vector64 equiv skip
+vectorDivide12 equiv skip
+highProduct equiv skip
+multiplyAdd equiv skip
+divideU32 equiv skip
+divideI32 equiv skip
+quotientU64 equiv skip
+remainderU64 equiv skip
+quotientI64 equiv skip
+remainderI64 equiv skip
+checkedDiv equiv skip
+aluU64 ice40 skip
+aluI64 ice40 skip
+vector64 ice40 skip
+divideU32 ice40 skip
+divideI32 ice40 skip
+quotientU64 ice40 skip
+remainderU64 ice40 skip
+quotientI64 ice40 skip
+remainderI64 ice40 skip
+checkedDiv ice40 skip
+accumulate generic 336 29
+accumulate ice40 330 38
+accumulate xilinx 236 13
+aluU8 generic 334 18
+aluU8 ice40 225 12
+aluU8 xilinx 163 8
+crc8 generic 22 6
+crc8 ice40 16 3
+crc8 xilinx 11 4
+divideI8 generic 376 99
+divideI8 ice40 228 83
+divideI8 xilinx 192 40
+light generic 63 7
+light ice40 47 8
+light xilinx 41 5
+route generic 527 33
+route ice40 250 17
+route xilinx 65 7
+slices generic 49 15
+slices ice40 20 7
+slices xilinx 15 5
+transfer generic 217 25
+transfer ice40 122 11
+transfer xilinx 116 6

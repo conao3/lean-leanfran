@@ -4,45 +4,65 @@
 module controller (
     input wire clk,
     input wire rst_n,
-    input wire [1:0] init_state_light,
-    input wire [7:0] init_state_timer,
-    input wire valid_in,
+    input wire en,
     input wire request,
-    output wire out_red,
-    output wire out_amber,
-    output wire out_green
+    output reg out_red,
+    output reg out_amber,
+    output reg out_green,
+    output reg valid_out
 );
-    reg [1:0] state_light;
-    reg [7:0] state_timer;
-    wire n1 = state_light == 2'h0;
-    wire [1:0] n2 = request ? 2'h1 : state_light;
-    wire [7:0] n3 = request ? 8'h3 : state_timer;
-    wire n4 = state_light == 2'h1;
-    wire n5 = state_timer == 8'h0;
-    wire [7:0] n6 = state_timer - 8'h1;
-    wire [1:0] n7 = n5 ? 2'h2 : state_light;
-    wire [7:0] n8 = n5 ? 8'h1 : n6;
-    wire [1:0] n9 = n5 ? 2'h0 : state_light;
-    wire [7:0] n10 = n5 ? 8'h0 : n6;
-    wire [1:0] n11 = n4 ? n7 : n9;
-    wire [7:0] n12 = n4 ? n8 : n10;
-    wire [1:0] n13 = n1 ? n2 : n11;
-    wire [7:0] n14 = n1 ? n3 : n12;
-    wire [1:0] n15 = n4 ? 2'h1 : 2'h2;
-    wire [1:0] n16 = n1 ? 2'h0 : n15;
-    wire n17 = n16 == 2'h0;
-    wire n18 = n16 == 2'h2;
-    wire n19 = n16 == 2'h1;
-    assign out_red = n17;
-    assign out_amber = n18;
-    assign out_green = n19;
+    reg [1:0] state_tag;
+    reg [1:0] state_green_rest;
+    reg state_amber_rest;
+    wire n1 = state_tag == 2'h0;
+    wire n2 = ~n1;
+    wire n3 = state_tag == 2'h1;
+    wire n4 = ~n3;
+    wire n5 = n2 & n4;
+    wire n6 = n2 & n3;
+    wire n7 = ~request;
+    wire n8 = n2 & n6;
+    wire n9 = n2 & n5;
+    wire n10 = state_green_rest == 2'h0;
+    wire n11 = ~n10;
+    wire n12 = ~n8;
+    wire n13 = n7 & n12;
+    wire n14 = n8 ? n11 : request;
+    wire n15 = n8 & n10;
+    wire n16 = n9 & n12;
+    wire n17 = ~state_amber_rest;
+    wire n18 = n16 ? n17 : n13;
+    wire n19 = ~n16;
+    wire n20 = n14 & n19;
+    wire n21 = n16 ? state_amber_rest : n15;
+    wire [1:0] n22 = n20 ? 2'h1 : 2'h2;
+    wire [1:0] n23 = n18 ? 2'h0 : n22;
+    wire [1:0] n24 = state_green_rest - 2'h1;
+    wire [1:0] n25 = n8 ? n24 : 2'h3;
+    wire [1:0] n26 = n20 ? n25 : 2'h0;
+    wire n27 = n17 | n19;
+    wire n28 = n21 & n27;
+    wire n29 = n12 & n19;
+    wire n30 = n8 & n19;
     always @(posedge clk) begin
         if (!rst_n) begin
-            state_light <= init_state_light;
-            state_timer <= init_state_timer;
-        end else if (valid_in) begin
-            state_light <= n13;
-            state_timer <= n14;
+            state_tag <= 2'h0;
+            state_green_rest <= 2'h0;
+            state_amber_rest <= 1'b0;
+            out_red <= 1'b0;
+            out_amber <= 1'b0;
+            out_green <= 1'b0;
+            valid_out <= 1'b0;
+        end else if (en) begin
+            state_tag <= n23;
+            state_green_rest <= n26;
+            state_amber_rest <= n28;
+            out_red <= n29;
+            out_amber <= n16;
+            out_green <= n30;
+            valid_out <= 1'b1;
+        end else begin
+            valid_out <= 1'b0;
         end
     end
 endmodule
