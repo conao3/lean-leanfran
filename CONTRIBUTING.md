@@ -68,7 +68,7 @@ Go applications install the module with `go get github.com/conao3/leanfran-go`. 
 
 C applications build the compiler and support files with `nix build .#leanfran`. See the [C guide](docs/c-guide.md) for generating an API and linking it with the Lean toolchain.
 
-Java applications use `io.github.conao3:leanfran-java` from Maven Central at the compiler release version. See the [Java guide](docs/java-guide.md#install) for Maven and Gradle examples. To test an unpublished version, build the local runtime JAR with `make build BACKENDS=Java` or install it with `nix develop .#java -c mvn -f langs/Java/pom.xml install`.
+Java applications use `io.github.conao3:leanfran-java` from Maven Central at the compiler release version. See the [Java guide](docs/java-guide.md#install) for Maven and Gradle examples. To test a local build, build the runtime JAR with `make build BACKENDS=Java` or install it with `nix develop .#java -c mvn -f langs/Java/pom.xml install`.
 
 Ruby applications use the `leanfran` gem at the compiler version. See [Ruby installation](docs/ruby-guide.md#install) for Bundler and local development. Package the runtime, Prism tools, Lean operation model, README and root license together.
 

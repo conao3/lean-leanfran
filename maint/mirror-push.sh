@@ -18,7 +18,7 @@ temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 git clone --origin origin --no-checkout -- "$3" "$temp/mirror"
 mirror_git() {
-    git -C "$snapshot" --git-dir="$temp/mirror/.git" --work-tree="$snapshot" "$@"
+    git -c core.hooksPath=/dev/null -C "$snapshot" --git-dir="$temp/mirror/.git" --work-tree="$snapshot" "$@"
 }
 
 mirror_git read-tree --empty

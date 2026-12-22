@@ -210,7 +210,7 @@ end LeanSwiftModel.Pricing
 
 Run `leanfran --lang swift check --require proved` and rebuild. Only proved unconditional refinements with compatible pure signatures and at least one argument qualify for replacement. Rerun `sync` after edits to drop stale replacements. Reproduce random tests with `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example`.
 
-## C# (.NET SDK 10+)
+## C# (.NET 10 SDK+)
 
 Add the [NuGet package](https://github.com/conao3/lean-leanfran/blob/master/docs/csharp-guide.md#install) `Leanfran` of the compiler version and run `dotnet restore`. Use `[embed.csharp]` with `paths = ["."]`. Mark a `public static` method in `Pricing.cs`.
 

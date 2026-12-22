@@ -16,7 +16,7 @@ Run both the compiler and Ruby under `bundle exec` when using Bundler. For a dir
 gem install leanfran -v 0.27.0
 ```
 
-For development or an unpublished version, run these commands from the leanfran checkout before entering your project.
+To run from a source checkout, run these commands from the leanfran checkout before entering your project.
 
 ```sh
 lake build leanfran

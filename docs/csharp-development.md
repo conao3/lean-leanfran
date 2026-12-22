@@ -5,7 +5,7 @@
 - `langs/CSharp/LeanCSharp/Cli.lean` defines the commands and the replacement policy. `Generate.lean` selects roots, `EmitCSharp.lean` lowers Lean IR and `Marshal.lean` emits the public API, the JSON codecs and the bridges of replaced specs. `Marshal/Inspect.lean` reads the Lean types, and `RuntimeExterns.lean` lists the runtime symbols.
 - `langs/CSharp/LeanCSharp/Embed.lean` connects the project file `leanfran.toml` to the shared compiler. It finds and runs `Leanfran.Cli`, builds the workspace at `.leanfran/csharp/workspace` and writes generated code under `_Lean/` beside the source.
 - `langs/CSharp/src/Leanfran/` is the library. `RT/` contains the runtime, the JSON parser and JSON Schema, `Embed.cs` the freshness check of Lean blocks and `Testing/` the seeded model tests. `lean/LeanCSharpLib/CSharp.lean` defines the operations of a model.
-- `langs/CSharp/src/Leanfran.Cli/` implements `scan` and `translate` with the Roslyn of the installed SDK. `Project.cs` reads the settings of a `.csproj`, `Translate.cs` translates a method and `Models.cs` computes the hashes of the proofs.
+- `langs/CSharp/src/Leanfran.Cli/` implements `scan` and `translate` using Roslyn from the installed SDK. `Project.cs` reads the settings of a `.csproj`, `Translate.cs` translates a method and `Models.cs` computes the hashes of the proofs.
 - `langs/CSharp/LeanCSharpTest/` supplies the native oracle. `langs/CSharp/tests/` has the C# consumers, `langs/CSharp/samples/` the runnable examples and `maint/CSharp/` the scripts.
 
 ## Conventions

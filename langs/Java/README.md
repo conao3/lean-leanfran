@@ -25,7 +25,7 @@ dependencies {
 }
 ```
 
-To build from source without Maven, run `make build BACKENDS=Java` at the repository root. With the matching Lean toolchain and JDK 21 on `PATH`, use `make -C langs/Java build` instead. Add the repository’s `.lake/build/bin` directory to `PATH` and `langs/Java/test-out/leanfran-java.jar` to the compile and runtime classpaths. For an unpublished version, you can also install it locally with `nix develop .#java -c mvn -f langs/Java/pom.xml install`.
+To build from source without Maven, run `make build BACKENDS=Java` at the repository root. With the matching Lean toolchain and JDK 21 on `PATH`, use `make -C langs/Java build` instead. Add the repository’s `.lake/build/bin` directory to `PATH` and `langs/Java/test-out/leanfran-java.jar` to the compile and runtime classpaths. To install a local build into your local Maven repository, run `nix develop .#java -c mvn -f langs/Java/pom.xml install`.
 
 The [Publish workflow](../../docs/java-development.md#publishing) signs the runtime, sources, Javadoc and POM after the release checks pass.
 
