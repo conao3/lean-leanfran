@@ -2,21 +2,27 @@
 
 ## Layout
 
-- `langs/Verilog/LeanVerilog/Analyze.lean` maps Lean types to hardware types, their ports and the fields of the run-time objects, and gives the reasons for unsupported types.
-- `langs/Verilog/LeanVerilog/Circuit.lean` builds the graph of bit-vector operations. It shares equal nodes and folds constants.
-- `langs/Verilog/LeanVerilog/Eval.lean` evaluates Lean IR on that graph. The operations of the fixed-width integers, `Nat` and `BitVec` are nodes; other functions are evaluated from their IR.
+- `langs/Verilog/LeanVerilog/Netlist.lean` is the netlist: operations on nodes of a fixed width and signedness. It shares equal nodes and folds constants.
+- `langs/Verilog/LeanVerilog/Analyze.lean` maps Lean types to hardware types and their ports, and gives the reasons for unsupported types.
+- `langs/Verilog/LeanVerilog/Eval.lean` evaluates the kernel expressions of definitions to a netlist.
 - `langs/Verilog/LeanVerilog/EmitVerilog.lean` prints combinational and clocked modules, and `langs/Verilog/LeanVerilog/Cli.lean` holds the command line.
-- `langs/Verilog/LeanVerilogTest/` has the test definitions (`Vectors.lean`, `Machines.lean`), the rejected definitions (`Rejected.lean`) and the oracle (`OracleMain.lean`). The test scripts are in `maint/Verilog/`.
+- `langs/Verilog/LeanVerilogTest/` has the test definitions (`Vectors.lean`, `Dividers.lean`, `Machines.lean`) with their helpers (`Operations.lean`), the rejected definitions (`Rejected.lean`), and the oracles (`Oracle.lean`, `OracleMain.lean`, `SamplesMain.lean`). The test scripts are in `maint/Verilog/`.
 
 ## Conventions
 
-A node is a natural number below `2 ^ width`, so an integer, a `BitVec`, an enumeration and a bounded `Nat` have one representation, boxed or not. `Nat` operations widen their result to hold every value. Pass operands of the documented width to the functions of `Build`, and give every wire and literal an explicit width in the output.
+The input is `ConstantInfo.type` and `ConstantInfo.value?`, not the compiler's IR. The IR has no width of a `BitVec n`, which is a `Nat` at run time, and it has the reference counting of structure updates. The evaluator is a lazy abstract machine on these expressions. It evaluates an argument when an operation or a match needs its value, so types and proofs are never evaluated. For a recursive function it uses the compiler's `_unsafe_rec` definition, whose calls are direct; it unfolds `WellFounded.fix` and recursors by their rules.
 
-A symbolic `case` evaluates every branch and joins the results with multiplexers. A join point and a self tail call are evaluated once for each iteration, with the joined arguments of all jumps, so the circuit grows linearly with the iterations. Constant folding ends loops with constant bounds; the limits in `Eval.lean` reject the others. `isShared` is true, so IR always takes the path that builds a new object.
+The value of a fixed-width integer, a `BitVec`, an enumeration, a `Decidable` and a bounded `Nat` is one node. A value of another inductive type has one alternative for each constructor that it may have, with a condition and the fields. `primitive?` lists the operations that become nodes: those of `Nat` and `BitVec`, the comparisons of the fixed-width integers, and the shifts of the signed ones. Every other function is evaluated from its definition, so `UInt16` shifts reach those of `BitVec 16` with an amount modulo 16. Add a primitive when the definition of a function needs a wider number than its result.
 
-The output has only `assign` and wire initializers outside the registers of a clocked module, so it has no latch. Guard an operator whose Verilog result can be `x`, such as division by 0. Read `lean.h` before adding an operation: the shift amounts of fixed-width integers are taken modulo the width, while those of `BitVec` are not.
+A match on an unknown constructor evaluates every branch and joins the results with multiplexers. The alternatives of a match and local functions are joins: a branch that calls one last records its condition and arguments, and the body is evaluated once with the joined arguments. A sequence of conditions therefore grows linearly. `Nat` operations widen their result to hold every value.
 
-The reset is synchronous because `init_state` is an input: an asynchronous reset would need registers with an asynchronous load. A definition outside the subset is an error with exit code 254, also when `--roots` is absent. Verilog is a hardware synthesis target like Wasm, not a host language: it is not one of the `BACKENDS` of the root Makefile, and it has no embedded blocks, `sync`, `check` and `status`, and `leanfran.toml` has no table for it.
+The limits are in the source: `maxWidth` (64 bits for a node that is not constant), `maxNodes`, `maxRecursion` (nested calls of one function, or iterations of a loop), `maxSteps`, and `maxDepth`. A definition that exceeds one is an error with exit code 254, as is any other definition outside the subset, also when `--roots` is absent. `maxDepth` bounds the stack, so raise it only with a test of a deep definition.
+
+The output binds one operation to each wire. Pass operands of the documented width to the functions of `Build`, and give every wire and literal an explicit width. The operands of `/`, `%`, `<` and `>>>` on signed numbers are `wire signed`, and a multiplexer has values of one signedness, because one unsigned operand makes a Verilog expression unsigned. `Build` replaces the divisor by 1 when the result of the operator is not defined: for 0, and for the least number divided by -1.
+
+The output has only `assign` and wire initializers outside the registers of a clocked module, so it has no latch. The registers have a synchronous reset to constants. The initial state is evaluated when the module is generated, because an initial state as an input would need registers with an asynchronous load for an asynchronous reset.
+
+Verilog is a hardware synthesis target like Wasm, not a host language: it is not one of the `BACKENDS` of the root Makefile, and it has no embedded blocks, `sync`, `check` and `status`, and `leanfran.toml` has no table for it.
 
 Raise `generatorVersion` in `Cli.lean` once between two releases when the generated code changes.
 
@@ -29,14 +35,18 @@ make test-verilog
 nix develop .#verilog -c make -C langs/Verilog test-generate
 ```
 
-- `test-diff.sh` runs the modules in Verilator and compares them with Lean's C backend on edge cases, all pairs of bytes for the 8-bit operations, random inputs and clocked runs with resets and idle cycles. `LEANFRAN_RUNS` sets the number of random inputs of each module. The vectors in `maint/Verilog/known.txt` are computed by hand, so they also check the oracle.
+- `test-diff.sh` runs the modules in Verilator and compares them with Lean's C backend on every input when there are at most 16 bits, and otherwise on edge cases and random inputs. Clocked modules run with resets and idle cycles. `LEANFRAN_RUNS` sets the number of random inputs of each module. The vectors in `maint/Verilog/known.txt` are computed by hand, so they also check the oracle.
 - `test-xz.sh` runs Icarus Verilog and requires outputs without `x` and `z` that equal the oracle's.
-- `test-synth.sh` synthesizes each module with Yosys, rejects latches and registers with an asynchronous load, and prints the cells and the longest topological path. It also requires that the modules in `maint/Verilog/invalid/` fail for these reasons.
+- `test-synth.sh` synthesizes each module with Yosys to generic gates and for iCE40, and rejects latches and registers with an asynchronous load. It proves that the generic netlist is equivalent to the module, and prints the cells and the longest topological path. It also requires that the modules in `maint/Verilog/invalid/` fail for these reasons.
 - `test-reject.sh` checks the exit code and the reason of each rejected definition, and `test-determinism.sh` compares two runs.
 
-Add a definition to `Vectors.lean` or `Machines.lean` and its line to `OracleMain.lean`; `test-diff.sh` fails for a module without vectors. Icarus Verilog 13.0 computes a wrong quotient for the divisor 1 above 64 bits, so `vectorDivide70` avoids it. Put a 64-bit division in a module of its own to keep the synthesis short.
+`make -j` runs these scripts at the same time; each one writes to its own directory in `langs/Verilog/test-out/`.
 
-`make -C langs/Verilog check-samples` simulates and synthesizes the samples. `check-verify` builds their theorems and compares the committed files in `generated/` with the generator's output.
+The files in `maint/Verilog/limits/` have the most cells and levels of a module for each synthesis target. A module with a line for `xilinx` is synthesized with `synth_xilinx` too. A line with `skip` leaves out a step that does not end in reasonable time: the equivalence of wide products, of dividers and of long chains of adders such as `isqrt`, and iCE40 netlists of wide dividers. The values of these modules are still compared with Lean by `test-diff.sh` and `test-xz.sh`. A line with `equiv miter` proves all outputs of a combinational module at once with a SAT solver, where Yosys does not prove them one by one. When the generated code or Yosys changes the numbers, check the reason before you change a limit.
+
+Add a definition to `Vectors.lean`, `Dividers.lean` or `Machines.lean` and its line to `OracleMain.lean`; `simulate.sh` fails for a module without vectors. A clocked module also needs its name in `generate.sh` and an initial state with the suffix `Init`. Put a 64-bit division in a module of its own to keep the synthesis short.
+
+`make -C langs/Verilog check-samples` runs the testbenches of the samples, compares the modules with Lean's C backend in both simulators, and synthesizes them for each target within their limits. `check-verify` builds their theorems and compares the committed files in `generated/` with the generator's output.
 
 ## Publishing
 

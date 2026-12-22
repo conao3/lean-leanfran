@@ -7,14 +7,22 @@ open Lean
 
 namespace LeanVerilog
 
+inductive PortKind where
+  | input
+  | output
+  /-- An output that is a register. -/
+  | register
+  deriving BEq, Inhabited
+
 structure Port where
   name : String
-  output : Bool
+  kind : PortKind
   width : Nat
   deriving Inhabited
 
 instance : ToJson Port where
-  toJson p := Json.mkObj [("name", p.name), ("direction", if p.output then "output" else "input"), ("width", p.width)]
+  toJson p := Json.mkObj [("name", p.name), ("direction", if p.kind == .input then "input" else "output"),
+    ("width", p.width)]
 
 structure VerilogModule where
   lean : Name
@@ -32,12 +40,14 @@ namespace Emit
 
 def range (width : Nat) : String := if width == 1 then "" else s!"[{width - 1}:0] "
 
-def literal (width value : Nat) : String :=
-  if width == 1 then s!"1'b{value}"
+def literal (width value : Nat) (signed := false) : String :=
+  if signed && value ≤ 1 && width > 1 then s!"{width}'sd{value}"
+  else if signed then s!"{width}'sh{String.ofList (Nat.toDigits 16 value)}"
+  else if width == 1 then s!"1'b{value}"
   else s!"{width}'h{String.ofList (Nat.toDigits 16 value)}"
 
 /-- The nodes that `roots` depend on, in the order of their creation. -/
-def reachable (circuit : Circuit) (roots : Array Node) : Array Node := Id.run do
+def reachable (netlist : Netlist) (roots : Array Node) : Array Node := Id.run do
   let mut seen : Std.HashSet Node := {}
   let mut stack := roots
   repeat
@@ -45,151 +55,161 @@ def reachable (circuit : Circuit) (roots : Array Node) : Array Node := Id.run do
     stack := stack.pop
     unless seen.contains n do
       seen := seen.insert n
-      stack := stack ++ (circuit.op n).operands
-  return seen.toArray.qsort (·.id < ·.id)
+      stack := stack ++ (netlist.op n).operands
+  return seen.toArray.qsort fun a b => a.id < b.id
 
-/-- Constants, ports and selected bits are operands; every other node is a wire. -/
-partial def operand (circuit : Circuit) (wires : Std.HashMap Nat String) (n : Node) : String :=
-  match circuit.op n with
-  | .const v => literal n.width v
+/-- Constants and ports are operands; every other node is a wire. -/
+def operand (netlist : Netlist) (wires : Std.HashMap Nat String) (n : Node) : String :=
+  match netlist.op n with
+  | .const v => literal n.width v n.signed
   | .input name => name
-  | .slice a low =>
-    let bits := if n.width == 1 then s!"{low}" else s!"{low + n.width - 1}:{low}"
-    s!"{operand circuit wires a}[{bits}]"
   | _ => wires[n.id]!
 
-/-- The operands of an expression have the width of the wire that it defines, so no width is implicit. -/
-def expression (circuit : Circuit) (wires : Std.HashMap Nat String) (n : Node) : String :=
-  let o := operand circuit wires
-  match circuit.op n with
+/-- One operation. Its operands have the width of the wire that it defines, so no width is implicit. The netlist
+    guards the divisors, so no operator has an undefined result. -/
+def expression (netlist : Netlist) (wires : Std.HashMap Nat String) (n : Node) : String :=
+  let o := operand netlist wires
+  match netlist.op n with
   | .add a b => s!"{o a} + {o b}"
   | .sub a b => s!"{o a} - {o b}"
   | .mul a b => s!"{o a} * {o b}"
-  | .div a b => s!"({o b} == {literal b.width 0}) ? {literal n.width 0} : {o a} / {o b}"
-  | .mod a b => s!"({o b} == {literal b.width 0}) ? {o a} : {o a} % {o b}"
+  | .div a b | .sdiv a b => s!"{o a} / {o b}"
+  | .mod a b | .srem a b => s!"{o a} % {o b}"
   | .and a b => s!"{o a} & {o b}"
   | .or a b => s!"{o a} | {o b}"
   | .xor a b => s!"{o a} ^ {o b}"
   | .not a => s!"~{o a}"
   | .shl a s => s!"{o a} << {o s}"
   | .shr a s => s!"{o a} >> {o s}"
-  | .sar a s => s!"$signed({o a}) >>> {o s}"
+  | .sar a s => s!"{o a} >>> {o s}"
   | .eq a b => s!"{o a} == {o b}"
-  | .ult a b => s!"{o a} < {o b}"
-  | .slt a b => s!"$signed({o a}) < $signed({o b})"
+  | .ult a b | .slt a b => s!"{o a} < {o b}"
   | .mux c a b => s!"{o c} ? {o a} : {o b}"
+  | .slice a low => s!"{o a}[{if n.width == 1 then s!"{low}" else s!"{low + n.width - 1}:{low}"}]"
   | .concat h l => "{" ++ o h ++ ", " ++ o l ++ "}"
   | .replicate a => "{" ++ toString n.width ++ "{" ++ o a ++ "}}"
-  | .const _ | .input _ | .slice .. => o n
+  | .asSigned a => s!"$signed({o a})"
+  | .asUnsigned a => s!"$unsigned({o a})"
+  | .const _ | .input _ => o n
 
 /-- The declarations of the wires, and the text of each root. -/
-def wires (circuit : Circuit) (used : Std.HashSet String) (roots : Array Node) : String × Array String := Id.run do
+def wires (netlist : Netlist) (used : Std.HashSet String) (roots : Array Node) : String × Array String := Id.run do
   let mut names := {}
   let mut out := ""
   let mut next := 1
-  for n in reachable circuit roots do
-    match circuit.op n with
-    | .const _ | .input _ | .slice .. => continue
-    | _ =>
-      while used.contains s!"n{next}" do next := next + 1
-      let name := s!"n{next}"
-      next := next + 1
-      out := out ++ s!"    wire {range n.width}{name} = {expression circuit names n};\n"
-      names := names.insert n.id name
-  return (out, roots.map (operand circuit names))
+  for n in reachable netlist roots do
+    if netlist.op n matches .const _ | .input _ then continue
+    while used.contains s!"n{next}" do next := next + 1
+    let name := s!"n{next}"
+    next := next + 1
+    let sign := if n.signed then "signed " else ""
+    out := out ++ s!"    wire {sign}{range n.width}{name} = {expression netlist names n};\n"
+    names := names.insert n.id name
+  return (out, roots.map (operand netlist names))
 
-def ports (name : String) (type : HwType) (output := false) : Array Port :=
-  type.leaves.map fun (suffix, width) => {name := name ++ suffix, output, width}
+def ports (name : String) (type : HwType) (kind : PortKind := .input) : Array Port :=
+  type.leaves.map fun (suffix, width) => {name := name ++ suffix, kind, width}
 
-private def claim (used : Std.HashSet String) (ports : Array Port) : Except String (Std.HashSet String) :=
-  ports.foldlM (init := used) fun used p =>
-    if used.contains p.name then throw s!"two ports have the name `{p.name}`" else pure (used.insert p.name)
-
-/-- The first of `name`, `name_2`, … whose ports are free. -/
-private partial def free (used : Std.HashSet String) (name : String) (type : HwType) (k := 1) : String :=
-  let candidate := if k == 1 then name else s!"{name}_{k}"
-  if (ports candidate type).any (used.contains ·.name) then free used name type (k + 1) else candidate
+/-- Reserve the names of ports. -/
+def claim (used : Std.HashSet String) (ports : Array Port) : Except String (Std.HashSet String) :=
+  ports.foldlM (init := used) fun used p => do
+    if keywords.contains p.name then throw s!"the port `{p.name}` is a reserved word of Verilog"
+    if used.contains p.name then throw s!"two ports have the name `{p.name}`"
+    return used.insert p.name
 
 def moduleText (lean : Name) (name : String) (ports : Array Port) (body : String) : String :=
-  let port (p : Port) := s!"    {if p.output then "output" else "input"} wire {range p.width}{p.name}"
+  let port (p : Port) :=
+    let kind := match p.kind with
+      | .input => "input wire"
+      | .output => "output wire"
+      | .register => "output reg"
+    s!"    {kind} {range p.width}{p.name}"
   s!"\n// Lean definition: {lean}\nmodule {name} (\n" ++ ",\n".intercalate (ports.toList.map port) ++ "\n);\n" ++
     body ++ "endmodule\n"
 
-private def assignments (ports : Array Port) (texts : Array String) : String :=
-  String.join ((ports.zip texts).toList.map fun (p, text) => s!"    assign {p.name} = {text};\n")
+def evaluate (env : Environment) (allowDividers : Bool) (x : Eval α) : Except String (α × Netlist) := do
+  let ((value, _), netlist) ← ((ReaderT.run x {env}).run {}).run {allowDividers}
+  return (value, netlist)
 
-def combinational (env : Environment) (lean : Name) (name : String) (sig : Signature) :
+def combinational (env : Environment) (allowDividers : Bool) (lean : Name) (name : String) (sig : Signature) :
     Except String VerilogModule := do
-  let outputs := ports "out" sig.result true
-  if outputs.isEmpty then throw "the result has no bits"
-  let mut used ← claim {} outputs
-  let mut inputs := #[]
-  let mut params := #[]
-  for (param, type) in sig.params do
-    let param := free used param type
-    params := params.push (param, type)
-    inputs := inputs ++ ports param type
-    used ← claim used (ports param type)
-  let build : Build (Array Node) := do
-    let args ← params.mapM fun (param, type) => Eval.input param type
-    Eval.output sig.result (← Eval.call {env, self := lean} lean args)
-  let (roots, circuit) ← build.run {}
-  let (body, texts) := wires circuit used roots
-  let ports := inputs ++ outputs
-  return {lean, name, sequential := false, ports
-          source := moduleText lean name ports (body ++ assignments outputs texts)}
+  let inputs := sig.params.flatMap fun (param, type) => ports param type
+  let outputs := ports "out" sig.result .output
+  let all := inputs ++ outputs
+  let used ← claim {} all
+  if outputs.isEmpty then throw "the result has no bits, so the module has no output"
+  let (roots, netlist) ← evaluate env allowDividers do
+    Eval.output sig.result (← Eval.call lean (← sig.params.mapM fun (param, type) => Eval.input param type))
+  let (body, texts) := wires netlist used roots
+  let assignments := (outputs.zip texts).map fun (p, text) => s!"    assign {p.name} = {text};\n"
+  return {lean, name, sequential := false, ports := all
+          source := moduleText lean name all (body ++ String.join assignments.toList)}
 
-/-- A synchronous module of a step function. While `rst_n` is low, a rising clock edge loads `init_state`;
-    otherwise it stores the next state when `valid_in` is high. The output is that of the current state and input. -/
-def sequential (env : Environment) (lean : Name) (name : String) (sig : Signature) :
+/-- The nodes of a constant initial state. -/
+private def initialState (type : HwType) (init : Name) : Eval (Array Nat) := do
+  (← Eval.output type (← Eval.call init #[])).mapM fun n => do
+    let some value ← Build.const? n | Eval.reject s!"the initial state `{init}` is not constant"
+    return value
+
+/-- The first of `state`, `state_2`, ... whose registers have free names. -/
+private partial def registerName (used : Std.HashSet String) (type : HwType) (k := 1) : String :=
+  let name := if k == 1 then "state" else s!"state_{k}"
+  if (ports name type).any fun p => used.contains p.name then registerName used type (k + 1) else name
+
+/-- A module of a step function with registered outputs. A rising edge of `clk` resets it while `rst_n` is low, and
+    otherwise takes a step when `en` is high. -/
+def sequential (env : Environment) (allowDividers : Bool) (lean init : Name) (name : String) (sig : Signature) :
     Except String VerilogModule := do
   let #[(_, stateType), (param, inputType)] := sig.params | throw "a sequential module needs two arguments"
-  let .struct #[_, (_, outputType, _)] := sig.result | throw "a sequential module needs a pair as its result"
-  let control := #["clk", "rst_n"].map fun name => ({name, output := false, width := 1} : Port)
-  let initial := ports "init_state" stateType
-  let valid : Port := {name := "valid_in", output := false, width := 1}
-  let state := ports "state" stateType
-  let outputs := ports "out" outputType true
-  if state.isEmpty then throw "the state has no bits"
-  if outputs.isEmpty then throw "the output has no bits"
-  let used ← claim {} (control ++ initial ++ #[valid] ++ state ++ outputs)
-  let param := free used param inputType
+  let .struct #[_, (_, outputType)] := sig.result | throw "a sequential module needs a pair as its result"
+  let control := #["clk", "rst_n", "en"].map fun name => ({name, kind := .input, width := 1} : Port)
+  let valid : Port := {name := "valid_out", kind := .register, width := 1}
   let inputs := ports param inputType
-  let used ← claim used inputs
-  let build : Build (Array Node) := do
-    let state ← Eval.input "state" stateType
-    let result ← Eval.call {env, self := lean} lean #[state, ← Eval.input param inputType]
-    Eval.output sig.result result
-  let (roots, circuit) ← build.run {}
-  let (body, texts) := wires circuit used roots
-  let lines (indent : String) (values : Array String) := String.join <|
-    (state.zip values).toList.map fun (p, value) => s!"{indent}{p.name} <= {value};\n"
-  let registers := String.join (state.toList.map fun p => s!"    reg {range p.width}{p.name};\n")
+  let outputs := ports "out" outputType .register
+  let all := control ++ inputs ++ outputs ++ #[valid]
+  let used ← claim {} all
+  let stateName := registerName used stateType
+  let state := ports stateName stateType .register
+  let used ← claim used state
+  let (initial, _) ← evaluate env allowDividers (initialState stateType init)
+  let (roots, netlist) ← evaluate env allowDividers do
+    Eval.output sig.result (← Eval.call lean #[← Eval.input stateName stateType, ← Eval.input param inputType])
+  let (body, texts) := wires netlist used roots
+  let assign (p : Port) (value : String) := s!"            {p.name} <= {value};\n"
+  let zero (p : Port) := assign p (literal p.width 0)
+  let lines (values : Array String) := String.join values.toList
+  let registers := lines (state.map fun p => s!"    reg {range p.width}{p.name};\n")
   let update := "    always @(posedge clk) begin\n        if (!rst_n) begin\n" ++
-    lines "            " (initial.map (·.name)) ++ "        end else if (valid_in) begin\n" ++
-    lines "            " (texts.extract 0 state.size) ++ "        end\n    end\n"
-  let ports := control ++ initial ++ #[valid] ++ inputs ++ outputs
-  return {lean, name, sequential := true, ports
-          source := moduleText lean name ports
-            (registers ++ body ++ assignments outputs (texts.extract state.size texts.size) ++ update)}
+    lines ((state.zip initial).map fun (p, value) => assign p (literal p.width value)) ++ lines (outputs.map zero) ++
+    zero valid ++ "        end else if (en) begin\n" ++
+    lines (((state ++ outputs).zip texts).map fun (p, text) => assign p text) ++ assign valid "1'b1" ++
+    "        end else begin\n" ++ zero valid ++ "        end\n    end\n"
+  return {lean, name, sequential := true, ports := all
+          source := moduleText lean name all (registers ++ body ++ update)}
 
 end Emit
 
 def moduleName (strip name : Name) : String :=
   identifier ("_".intercalate ((Leanfran.stripName strip name).components.map Leanfran.componentString))
 
-/-- The Verilog module of a definition, or the reason why it has none. -/
-def generateModule (strip lean : Name) (sequential : Bool) : CoreM (Except String VerilogModule) := do
+/-- The Verilog module of a definition, or the reason why it has none. A definition with an initial state is a step
+    function of a clocked module. -/
+def generateModule (strip lean : Name) (init? : Option Name) (allowDividers : Bool) :
+    CoreM (Except String VerilogModule) := do
   let env ← getEnv
-  let some decl := IR.findEnvDecl env lean
-    | return .error (if env.contains lean then "it has no compiled code" else "unknown definition")
+  let name := moduleName strip lean
   let types : MetaM Signature := do
-    if sequential then stepTypes lean
-    signature lean decl.params.size
+    if let some init := init? then checkStep lean init
+    signature lean
   try
     let sig ← types.run'
-    let emit := if sequential then Emit.sequential else Emit.combinational
-    return emit env lean (moduleName strip lean) sig
+    if keywords.contains name then return .error s!"the module name `{name}` is a reserved word of Verilog"
+    -- A `sorry` in a proof has no part in the evaluation.
+    for root in #[lean] ++ init?.toArray do
+      if (← collectAxioms root).contains ``sorryAx then return .error s!"`{root}` depends on `sorry`"
+    return match init? with
+      | some init => Emit.sequential env allowDividers lean init name sig
+      | none => Emit.combinational env allowDividers lean name sig
   catch error => return .error (← error.toMessageData.toString)
 
 end LeanVerilog

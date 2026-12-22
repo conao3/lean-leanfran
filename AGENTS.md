@@ -39,7 +39,7 @@ For PHP models, maintain proof and translation fixtures alongside the native-ora
 
 `make check BACKENDS=CSharp` checks native comparisons, public types, block scanning, the freshness of built programs and the NuGet package from a local feed on .NET 10. `Leanfran.Cli` reads sources with the Roslyn of the installed SDK and never runs user code. The runtime compares a block by its literals in the IL of the assembly, so that the check does not depend on source paths.
 
-`make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys and checks the reasons of rejected definitions. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. See [Verilog development](docs/verilog-development.md).
+`make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys for generic gates, iCE40 and Xilinx within cell and depth limits, proves the netlists equivalent and checks the reasons of rejected definitions. The generator evaluates kernel expressions, not the compiler's IR. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. See [Verilog development](docs/verilog-development.md).
 
 Run `make check` from the repository root, or `make check BACKENDS=Python` for selected backends. Run `make format` before committing.
 

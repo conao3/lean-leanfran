@@ -1,3 +1,4 @@
 import LeanVerilogTest.Vectors
+import LeanVerilogTest.Dividers
 import LeanVerilogTest.Machines
 import LeanVerilogTest.Rejected

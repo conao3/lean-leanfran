@@ -1,4 +1,4 @@
-/-! Operations on every type of a family, for the definitions of `Vectors`. -/
+/-! Helpers of the definitions of `Vectors`, which have no ports of their own. -/
 
 namespace Vectors
 
@@ -58,5 +58,23 @@ structure VectorDivisions (n : Nat) where
 
 @[inline] def vectorDivisions (a b : BitVec n) : VectorDivisions n := {
   udiv := a / b, umod := a % b, sdiv := a.sdiv b, srem := a.srem b, smod := a.smod b }
+
+/-- A helper on every width, which each call specializes. -/
+def foldHalves {n : Nat} (x : BitVec (2 * n)) : BitVec n := x.extractLsb' n n ^^^ x.extractLsb' 0 n
+
+def bytesSwapped {n : Nat} (x : BitVec n) (_ : n % 8 = 0) : BitVec n := Id.run do
+  let mut out : BitVec n := 0
+  for i in [0:n / 8] do
+    out := (out <<< 8) ||| ((x >>> (8 * i)) &&& 0xff#n)
+  return out
+
+def power (x : UInt16) : Nat → UInt16
+  | 0 => 1
+  | n + 1 => power x n * x
+
+def halve (x : UInt8) (n : Nat) : UInt8 := if n ≤ 1 then x else halve (x + n.toUInt8) (n / 2)
+termination_by n
+
+def twice (f : UInt8 → UInt8) (x : UInt8) : UInt8 := f (f x)
 
 end Vectors

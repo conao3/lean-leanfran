@@ -1,15 +1,10 @@
 namespace Traffic
 
-inductive Light where
+/-- The light, with the cycles that it stays. -/
+inductive Phase where
   | red
-  | green
-  | amber
-  deriving BEq, DecidableEq
-
-structure State where
-  light : Light
-  /-- Cycles that the light stays. -/
-  timer : UInt8
+  | green (rest : BitVec 2)
+  | amber (rest : BitVec 1)
 
 structure Lamps where
   red : Bool
@@ -17,24 +12,37 @@ structure Lamps where
   green : Bool
 
 /-- A pedestrian light: `request` asks a red light to become green for 4 cycles and then amber for 2. -/
-def next (s : State) (request : Bool) : State :=
-  match s.light with
-  | .red => if request then ⟨.green, 3⟩ else s
-  | .green => if s.timer == 0 then ⟨.amber, 1⟩ else {s with timer := s.timer - 1}
-  | .amber => if s.timer == 0 then ⟨.red, 0⟩ else {s with timer := s.timer - 1}
+def next (phase : Phase) (request : Bool) : Phase :=
+  match phase with
+  | .red => if request then .green 3 else .red
+  | .green rest => if rest == 0 then .amber 1 else .green (rest - 1)
+  | .amber rest => if rest == 0 then .red else .amber (rest - 1)
 
-def lamps (light : Light) : Lamps :=
-  {red := light == .red, amber := light == .amber, green := light == .green}
+def lamps : Phase → Lamps
+  | .red => {red := true, amber := false, green := false}
+  | .green _ => {red := false, amber := false, green := true}
+  | .amber _ => {red := false, amber := true, green := false}
 
-def controller (s : State) (request : Bool) : State × Lamps :=
-  (next s request, lamps s.light)
+def controller (phase : Phase) (request : Bool) : Phase × Lamps :=
+  (next phase request, lamps phase)
 
-theorem one_lamp (s : State) (request : Bool) :
-    let out := (controller s request).2
+def start : Phase := .red
+
+theorem one_lamp (phase : Phase) (request : Bool) :
+    let out := (controller phase request).2
     out.red.toNat + out.amber.toNat + out.green.toNat = 1 := by
-  cases h : s.light <;> simp [controller, lamps, h] <;> decide
+  cases phase <;> rfl
 
-theorem green_after_request (s : State) (h : s.light = .red) : (next s true).light = .green := by
-  simp [next, h]
+/-- The cycles before the light is red, when nobody asks for green. -/
+def remaining : Phase → Nat
+  | .red => 0
+  | .amber rest => rest.toNat + 1
+  | .green rest => rest.toNat + 3
+
+theorem remaining_decreases (phase : Phase) : remaining (next phase false) = remaining phase - 1 := by
+  match phase with
+  | .red => rfl
+  | .amber rest => revert rest; decide
+  | .green rest => revert rest; decide
 
 end Traffic

@@ -1,4 +1,6 @@
-"""Write a testbench that replays the lines of verilog-oracle on generated modules.
+"""Write a testbench that replays the lines of an oracle on generated modules.
+
+The outputs of a clocked module are read after the rising edge that takes the inputs.
 
 usage: testbench.py verilator|icarus <output directory> <summary>...
 """
@@ -114,10 +116,10 @@ int main() {
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream words(line);
-        std::string name, counts, word;
-        words >> name >> counts;
+        std::string name, word;
+        words >> name;
         const Module& module = modules.at(name);
-        std::cout << name << ' ' << counts;
+        std::cout << name;
         int offset = 0;
         for (int width : module.inputs) {
             words >> word;
@@ -126,15 +128,17 @@ int main() {
             std::cout << ' ' << word;
         }
         top.eval();
+        if (module.clocked) {
+            *module.clock = 1;
+            top.eval();
+        }
         offset = 0;
         for (int width : module.outputs) {
-            std::cout << ' ' << (counts == "1" ? load(module.out, offset, width) : "0");
+            std::cout << ' ' << load(module.out, offset, width);
             offset += width;
         }
         std::cout << '\\n';
         if (module.clocked) {
-            *module.clock = 1;
-            top.eval();
             *module.clock = 0;
             top.eval();
         }
@@ -149,7 +153,6 @@ def icarus(directory, entries):
     out = [
         "module testbench;",
         "    integer file, fields, vectors, unknown, wrong;",
-        "    reg counts;",
         "    initial begin vectors = 0; unknown = 0; wrong = 0; end",
     ]
     steps = []
@@ -171,29 +174,29 @@ def icarus(directory, entries):
         targets = [f"in{i}_{j}" for j in range(len(inputs))] + [
             f"expected{i}_{j}" for j in range(len(outputs))
         ]
-        form = " ".join(["%h"] * (1 + len(targets)))
+        form = " ".join(["%h"] * len(targets))
         steps += [
             f'        file = $fopen("{directory}/{module["name"]}.vectors", "r");',
-            f'        fields = $fscanf(file, "{form}\\n", counts, {", ".join(targets)});',
-            f"        while (fields == {1 + len(targets)}) begin",
+            f'        fields = $fscanf(file, "{form}\\n", {", ".join(targets)});',
+            f"        while (fields == {len(targets)}) begin",
             "            #1;",
-            "            if (counts) begin",
-            "                vectors = vectors + 1;",
         ]
+        if clocked:
+            steps.append(f"            clk{i} = 1; #1;")
+        steps.append("            vectors = vectors + 1;")
         for j, port in enumerate(outputs):
             where = f'"{module["name"]}.{port["name"]}"'
             steps += [
-                f"                if (^out{i}_{j} === 1'bx) begin",
+                f"            if (^out{i}_{j} === 1'bx) begin",
                 f'                    unknown = unknown + 1; $display("%s is %b", {where}, out{i}_{j});',
-                f"                end else if (out{i}_{j} !== expected{i}_{j}) begin",
+                f"            end else if (out{i}_{j} !== expected{i}_{j}) begin",
                 f'                    wrong = wrong + 1; $display("%s is %h, expected %h", {where}, out{i}_{j}, expected{i}_{j});',
-                "                end",
+                "            end",
             ]
-        steps.append("            end")
         if clocked:
-            steps.append(f"            clk{i} = 1; #1; clk{i} = 0; #1;")
+            steps.append(f"            clk{i} = 0; #1;")
         steps += [
-            f'            fields = $fscanf(file, "{form}\\n", counts, {", ".join(targets)});',
+            f'            fields = $fscanf(file, "{form}\\n", {", ".join(targets)});',
             "        end",
             "        $fclose(file);",
         ]

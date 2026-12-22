@@ -14,3 +14,19 @@ name = "LeanVerilogTest"
 [[lean_exe]]
 name = "verilog-oracle"
 root = "LeanVerilogTest.OracleMain"
+
+[[lean_lib]]
+name = "Alu"
+srcDir = "samples/alu"
+
+[[lean_lib]]
+name = "Traffic"
+srcDir = "samples/traffic"
+
+[[lean_lib]]
+name = "Counter"
+srcDir = "samples/counter"
+
+[[lean_exe]]
+name = "verilog-samples-oracle"
+root = "LeanVerilogTest.SamplesMain"
