@@ -137,5 +137,15 @@ path = "langs/CSharp/src/Leanfran/lean/LeanCSharpLib"
 text = true
 
 [[lean_lib]]
+name = "LeanKotlin"
+srcDir = "langs/Kotlin"
+needs = ["kotlinLib"]
+
+[[input_dir]]
+name = "kotlinLib"
+path = "langs/Kotlin/lean/LeanKotlinLib"
+text = true
+
+[[lean_lib]]
 name = "LeanVerilog"
 srcDir = "langs/Verilog"

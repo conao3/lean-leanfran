@@ -108,6 +108,13 @@ jobs:
             nix-shell: ruby40
           - dir: Swift
           - dir: CSharp
+          - dir: Kotlin
+            target: check
+            nix-shell: kotlin
+          - dir: Kotlin
+            suffix: ' 25'
+            target: check-secondary
+            nix-shell: kotlin25
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'

@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, and Kotlin";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -181,6 +181,16 @@
               (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          # The kotlinc wrapper puts its own JDK first on PATH.
+          kotlinTools =
+            java:
+            [
+              (pkgs.kotlin.override { jre = java; })
+              java
+              pkgs.ktfmt
+              (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
+            ]
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           verilogTools = [
             pkgs.verilator
             pkgs.iverilog
@@ -243,6 +253,9 @@
                   ./langs/CSharp/LeanCSharp.lean
                   ./langs/CSharp/LeanCSharp
                   ./langs/CSharp/src/Leanfran/lean/LeanCSharpLib
+                  ./langs/Kotlin/LeanKotlin.lean
+                  ./langs/Kotlin/LeanKotlin
+                  ./langs/Kotlin/lean/LeanKotlinLib
                 ];
               };
               nativeBuildInputs = [
@@ -326,7 +339,10 @@
                 ++ cTools
                 ++ swiftTools
                 ++ csharpTools
-                ++ [ pkgs.ruby_3_4 ]
+                ++ [
+                  pkgs.ruby_3_4
+                  (pkgs.kotlin.override { jre = jdk; })
+                ]
               );
               env = pythonEnv // dotnetEnv;
             };
@@ -344,6 +360,7 @@
                   pkgs.rustfmt
                   pkgs.go
                   jdk
+                  (pkgs.kotlin.override { jre = jdk; })
                   clojure
                   pkgs.php84
                   pkgs.php84Packages.composer
@@ -402,6 +419,11 @@
                 common ++ javaTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
             };
             java25 = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk25; };
+            kotlin = pkgs.mkShell {
+              packages =
+                common ++ kotlinTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
+            };
+            kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
           };
           treefmt = {
             projectRootFile = "flake.nix";
