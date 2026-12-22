@@ -12,7 +12,9 @@ public static partial class RT
     // Encoding.UTF8 would replace an unpaired surrogate with U+FFFD.
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
-    public static LeanVal String(string text) => String(StrictUtf8.GetBytes(text));
+    internal static byte[] EncodeUtf8(string text) => StrictUtf8.GetBytes(text);
+
+    public static LeanVal String(string text) => String(EncodeUtf8(text));
 
     public static Span<byte> Utf8(LeanVal text) => ((LeanString)text.Obj!).Items;
 

@@ -51,6 +51,7 @@ Each backend's `test-generate` target runs [the contract matrix](maint/test-cont
 | Java | Nested `Optional`, including JSON and JSON Schema | Exports numeric and length bounds and throws `ValidationException` with the invalid argument, field or JSON path | Skips both |
 | Ruby | Nested `Option::Some` and `Option::NONE`, including JSON | Checks deciders, exports numeric and length bounds and reports `Leanfran::ValidationError#path` | Skips both |
 | Swift | Nested optionals (`T??`), including JSON | Checks deciders, exports numeric and length bounds and throws `ValidationError` with a path | Skips both |
+| C# | Nested `LeanOption`, including JSON | Checks deciders in constructors, function arguments and JSON, exports numeric and length bounds and throws `ValidationException` with a path | Skips both |
 
 ## Packaging
 

@@ -1,0 +1,6 @@
+[[generate]]
+lang = "csharp"
+lake-dir = "."
+output-dir = "Generated"
+path = "Example"
+modules = ["SumTo"]

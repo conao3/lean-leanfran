@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Leanfran;
 
@@ -84,11 +85,65 @@ internal sealed class LeanClosure(Entry target, int arity, LeanVal[] captured) :
     internal override void Clear() => Captured = [];
 }
 
+/// <summary>A mutable cell. Tasks share a persistent cell, whose contents are persistent too.</summary>
 internal sealed class LeanRef(LeanVal value) : LeanObj
 {
-    internal LeanVal Value = value;
-    internal override ReadOnlySpan<LeanVal> Children => new(in Value);
-    internal override void Clear() => Value = default;
+    private LeanVal value = value;
+    private bool taken;
+
+    internal LeanVal Get()
+    {
+        lock (this)
+        {
+            Await();
+            return RT.Inc(value);
+        }
+    }
+
+    /// <summary>Leaves the cell empty until the next <see cref="Put"/>, for which other threads wait.</summary>
+    internal LeanVal Take()
+    {
+        lock (this)
+        {
+            Await();
+            taken = true;
+            return Exchange(default);
+        }
+    }
+
+    internal LeanVal Swap(LeanVal next)
+    {
+        lock (this)
+        {
+            Await();
+            return Exchange(next);
+        }
+    }
+
+    internal LeanVal Put(LeanVal next)
+    {
+        lock (this)
+        {
+            taken = false;
+            Monitor.PulseAll(this);
+            return Exchange(next);
+        }
+    }
+
+    private void Await()
+    {
+        while (taken && Rc == 0) Monitor.Wait(this);
+    }
+
+    private LeanVal Exchange(LeanVal next)
+    {
+        LeanVal old = value;
+        value = Rc == 0 ? RT.Persistent(next) : next;
+        return old;
+    }
+
+    internal override ReadOnlySpan<LeanVal> Children => new(in value);
+    internal override void Clear() => value = default;
 }
 
 /// <summary>A thunk holds its closure until the first read, and the result after it.</summary>
@@ -272,18 +327,12 @@ public static partial class RT
     public static LeanVal lean_panic_fn_borrowed(LeanVal[] a) => lean_panic_fn(a);
 
     public static LeanVal lean_st_mk_ref(LeanVal[] a) => new(new LeanRef(a[0]));
-    public static LeanVal lean_st_ref_get(LeanVal[] a) => Inc(((LeanRef)a[0].Obj!).Value);
-    public static LeanVal lean_st_ref_swap(LeanVal[] a)
-    {
-        var cell = (LeanRef)a[0].Obj!;
-        LeanVal old = cell.Value;
-        cell.Value = a[1];
-        return old;
-    }
-    public static LeanVal lean_st_ref_take(LeanVal[] a) => lean_st_ref_swap([a[0], default]);
+    public static LeanVal lean_st_ref_get(LeanVal[] a) => ((LeanRef)a[0].Obj!).Get();
+    public static LeanVal lean_st_ref_swap(LeanVal[] a) => ((LeanRef)a[0].Obj!).Swap(a[1]);
+    public static LeanVal lean_st_ref_take(LeanVal[] a) => ((LeanRef)a[0].Obj!).Take();
     public static LeanVal lean_st_ref_put(LeanVal[] a)
     {
-        Dec(lean_st_ref_swap(a));
+        Dec(((LeanRef)a[0].Obj!).Put(a[1]));
         return default;
     }
     public static LeanVal lean_st_ref_ptr_eq(LeanVal[] a) => LeanVal.Bool(ReferenceEquals(a[0].Obj, a[1].Obj));

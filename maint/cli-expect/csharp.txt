@@ -6,3 +6,6 @@ leanfran	--generator-version	stdout	0	{int}
 leanfran	module generate --help	stdout	0	usage: leanfran --lang csharp module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang csharp module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo --csharp-namespace class	stderr	252	leanfran: invalid C# namespace: class
+leanfran	module generate --module-name Demo --csharp-namespace App --as string	stderr	252	leanfran: invalid C# class name: string
+leanfran	module generate --module-name Demo --type-module Foo=Bad	stderr	252	leanfran: invalid C# binding: Bad

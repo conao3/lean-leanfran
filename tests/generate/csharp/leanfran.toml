@@ -1,0 +1,18 @@
+[[generate]]
+lang = "csharp"
+lake-dir = "."
+output-dir = "csharp/external"
+path = "External"
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
+
+[[generate]]
+lang = "csharp"
+lake-dir = "."
+output-dir = "csharp/generated"
+path = "Generated"
+modules = [{ name = "Report", bind = { "Choice" = "External.Choice", "Shapes.Area" = "Generated.Area" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
+
+[generate.bind]
+"Settings" = "External.Settings"
+"Deep" = "External.Deep"
+"Deep.Inner" = "External.Inner"
