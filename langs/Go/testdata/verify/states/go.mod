@@ -2,6 +2,6 @@ module fixture.test/states
 
 go 1.26
 
-require github.com/conao3/leanfran-go v0.25.0
+require github.com/conao3/leanfran-go v0.26.0
 
 tool github.com/conao3/leanfran-go/cmd/leanfran-go
