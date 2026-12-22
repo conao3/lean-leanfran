@@ -143,6 +143,7 @@ inductive Collision where
 def collision (x : Collision) : Collision := x
 def «def» (nil : Nat) (_y : Nat) (x' : Nat) (_ : Nat) : Nat := nil + x'
 def max (x0 x1 : Nat) : Nat := x0 - x1
+def elem (x y : Nat) : Nat := x + y
 def answer : Nat := 42
 
 /-- A constructor without values can have a proof. -/

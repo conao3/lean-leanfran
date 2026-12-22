@@ -147,7 +147,8 @@ private def Context.functionSource (c : Context) (f : PublicFn) : String := Id.r
     | .world => if liveParam p then args := args.push "0"
   let call := s!"{c.function f.target.name}({Emit.packedArgs args})"
   let value := if f.sig.io then s!"{codec}.unwrap({call}, &{c.function ``IO.Error.toString}/1)"
-    else if f.sig.est then s!"elem({call}, 1)" else call
+    -- A definition of the module can have the name of a function of `Kernel`.
+    else if f.sig.est then s!":erlang.element(2, {call})" else call
   return s!"  @doc \"The Lean definition {quoted f.source}.\"\n" ++
     s!"  @spec {f.ident}({joinArgs specs}) :: {f.sig.result.spec}\n  def {f.ident}({joinArgs params}) do\n" ++
     s!"    Leanfran.RT.scope(fn ->\n{checks}      {codec}.decode({c.desc f.sig.result}, {value})\n    end)\n  end\n"

@@ -191,7 +191,9 @@ defmodule BoundariesTest do
     assert text =~ ~s("fields":{"value":1,"end":2,"__struct__":3,"camelCase":4,"camel_case":5})
     assert Api.collision(row) == row and Api.Collision.from_json!(text) == row
     assert Api.collision(%Api.Collision.Row2{value: 1}) == %Api.Collision.Row2{value: 1}
-    assert Api.def_(1, 2, 3, 4) == 4 and Api.max(5, 3) == 2 and Api.answer() == 42
+
+    assert Api.def_(1, 2, 3, 4) == 4 and Api.max(5, 3) == 2 and Api.elem(5, 3) == 8 and
+             Api.answer() == 42
   end
 
   test "a constructor without values can have a proof" do
