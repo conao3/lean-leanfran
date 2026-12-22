@@ -90,6 +90,8 @@ export type DescNode =
       readonly kind: "inductive"
       readonly name: string
       readonly tagKey: string
+      /** The field that represents the value, when the type has one constructor with one relevant field. */
+      readonly trivial?: number
       readonly variants: readonly VariantDesc[]
     }
   | {
@@ -680,7 +682,7 @@ function encode(d: TypeDesc, v: unknown, path: readonly PropertyKey[], cx: Ctx):
     case "inductive": {
       const p = pick(d, v, path, cx.json)
       if (p === null) return bad()
-      return encodeVariant(d, p.variant, p.inputs, null, path, cx)
+      return encodeVariant(d, p.variant, p.inputs, d.trivial ?? null, path, cx)
     }
     case "subtype": {
       const before = cx.issues.length
@@ -714,8 +716,8 @@ function encodeVariant(
     const input = inputs[i]
     return encode(f.desc, input?.value, input?.path ?? path, cx)
   })
-  if (cx.issues.length === before)
-    checkInvariants(ownerName(d, variant), variant, values, path, cx.issues)
+  if (cx.issues.length !== before) return 0
+  checkInvariants(ownerName(d, variant), variant, values, path, cx.issues)
   if (trivial !== null) return values[trivial]
   return build(variant, values)
 }
@@ -973,11 +975,12 @@ function decode(d: TypeDesc, x: Obj, loose = false): unknown {
       return name
     }
     case "inductive": {
-      const tag = lean_tag(x)
+      const trivial = d.trivial ?? null
+      const tag = trivial === null ? lean_tag(x) : 0
       const variant = d.variants.find((v) => v.cidx === tag)
       if (variant === undefined)
         throw new TypeError(`leanfran runtime: ${d.name} has no constructor ${tag}`)
-      return decodeVariant(variant, x, null, { [d.tagKey]: variant.name }, loose)
+      return decodeVariant(variant, x, trivial, { [d.tagKey]: variant.name }, loose)
     }
     case "subtype":
       return decode(d.base, x, loose)
@@ -1133,14 +1136,11 @@ export function ioResult(d: TypeDesc, r: Obj): unknown {
   return decode(d, lean_io_result_get_value(r))
 }
 
-export function lazy(f: () => Obj): () => Obj {
-  let done = false
-  let value: Obj
+/** A definition without parameters: `f` runs once, and its value is persistent, so an update copies it. */
+export function lazy<T extends Obj>(f: () => T): () => T {
+  let cell: { readonly value: T } | null = null
   return () => {
-    if (!done) {
-      value = lean_mark_persistent(f())
-      done = true
-    }
-    return value
+    cell ??= { value: lean_mark_persistent(f()) }
+    return cell.value
   }
 }

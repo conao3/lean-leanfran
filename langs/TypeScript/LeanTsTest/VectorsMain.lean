@@ -258,6 +258,19 @@ def main : IO Unit := do
   -- there because it does not trampoline closure-boundary tail calls).
   IO.println s!"cpsCount = {cpsCount 10000}"
   IO.println s!"cpsSum = {cpsSum 50000}"
+  IO.println s!"erasedLeading = {erasedLeading "abc"}"
+  IO.println s!"erasedSteps = {erasedSteps ["x", "y"] 5}"
+  IO.println s!"erasedStepsShow = {erasedStepsShow ["x", "y"] 5}"
+  IO.println s!"erasedInner = {erasedInner ["x", "y"] 5}"
+  IO.println s!"erasedMiddle = {erasedMiddle [1, 2]}"
+  IO.println s!"erasedTrailing = {erasedTrailing 10}"
+  IO.println s!"erasedCore = {erasedCore 5000}"
+  IO.println s!"externClosures = {externClosures #[1, 2]}"
+  for v in [4, 6] do
+    IO.println s!"gridUpdate = {gridUpdate v}"
+    IO.println s!"gridRows = {gridRows v}"
+    IO.println s!"cellUpdate = {cellUpdate v}"
+    IO.println s!"constants = {constants v}"
   -- Acyclic cross-function tail chain (small-N value diff; deep no-overflow
   -- check lives node-side in test/difftest/tco.mjs).
   IO.println s!"chainHead 10 = {chainHead 10}"

@@ -28,6 +28,8 @@ function exact(text: string): unknown {
 
 const shapes = S.schema<J.ShapeInput[], J.Shape[]>(L.listDesc(J.Shape.desc))
 const colors = S.schema<J.ColorInput[], J.Color[]>(L.arrayDesc(J.Color.desc))
+const paints = S.schema<J.PaintInput[], J.Paint[]>(L.listDesc(J.Paint.desc))
+const events = S.schema<J.EventInput[], J.Event[]>(L.listDesc(J.Event.desc))
 
 const record2: J.Record = {
   inner: { n: 0n, s: "" },
@@ -61,6 +63,9 @@ const CASES: readonly [string, S.LeanSchema<unknown, unknown>, unknown][] = [
   ["shapes", shapes, J.shapes()],
   ["child", J.Child, J.child()],
   ["colors", colors, J.colors()],
+  ["paints", paints, J.paints()],
+  ["label", J.Label, J.label()],
+  ["events", events, J.events()],
 ]
 
 describe("the JSON of Lean's deriving ToJson", () => {
@@ -91,6 +96,14 @@ describe("the JSON of Lean's deriving ToJson", () => {
   test("values written in TypeScript are the values Lean builds", () => {
     expect(record2).toEqual(J.record2())
     expect(shapeValues).toEqual(J.shapes())
+    expect(J.events()).toEqual([
+      {
+        ctor: "painted",
+        p: { ctor: "paint", color: "green" },
+        l: { ctor: "label", a0: { n: 3n, s: "three" } },
+      },
+      { ctor: "cleared", p: { ctor: "paint", color: "red" } },
+    ])
     expect(S.stringify(shapes, shapeValues)).toBe(S.stringify(shapes, J.shapes()))
     expect(J.Child["~standard"].validate({ n: 2, s: "two", extra: true })).toEqual({
       value: J.child(),

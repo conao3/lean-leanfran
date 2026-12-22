@@ -172,8 +172,27 @@ export function lean_is_shared(x: Obj): number {
   return lean_is_exclusive(x) ? 0 : 1
 }
 
+function referents(o: Counted | Closure | Ref | Handle | Thunk): readonly Obj[] {
+  if (Array.isArray(o)) return o
+  if ("fields" in o) return o.fields
+  if ("args" in o) return o.args
+  if ("forced" in o) return [o.closure, o.result]
+  if ("value" in o) return [o.value]
+  return []
+}
+
+// Marks x and every value reachable from it, as lean_mark_persistent of the C
+// runtime does: an update of a part of a persistent value copies that part too.
 export function lean_mark_persistent<T extends Obj>(x: T): T {
-  if (counted(x)) x.rc = 0
+  const seen = new Set<object>()
+  const stack: Obj[] = [x]
+  while (stack.length > 0) {
+    const o = stack.pop()
+    if (typeof o !== "object" || o === null || seen.has(o)) continue
+    seen.add(o)
+    if (counted(o)) o.rc = 0
+    for (const c of referents(o)) stack.push(c)
+  }
   return x
 }
 
@@ -352,7 +371,8 @@ export function lean_trampoline(t: Obj | Bounce): Obj {
 // three-way dispatch (Lean's lean_apply_n): exact, under (accumulate into a new
 // closure), and over (saturate, then re-apply the result to the leftover args).
 // pap c ys -> lean_closure(<funRef c>, ARITY, [ys...]) where ARITY is c's full
-// IR arity (the param count emitted for funRef c), so apply can branch on
+// IR arity (erased and void params included: the IR passes an arg for each, and a
+// wrapper around funRef c drops them), so apply can branch on
 // (arity - args.length) vs the number of args supplied. An arity of -1 marks a
 // closure whose worker arity is unknown: it is applied by a single concat-and-call.
 export function lean_closure(fn: Fn, arity: number, args: Obj[]): Closure {

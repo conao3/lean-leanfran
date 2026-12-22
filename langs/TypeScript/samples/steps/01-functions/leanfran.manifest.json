@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "typescript": {
-      "compiler": "11/4.35.0",
+      "compiler": "12/4.35.0",
       "require": [],
       "inputs": "",
       "blocks": [
