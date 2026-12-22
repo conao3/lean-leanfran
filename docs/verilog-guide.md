@@ -15,10 +15,10 @@ compare the modules with Lean's C backend, and the
 
 ## Install
 
-You need Lean 4.35.0 with Lake and a leanfran compiler that has the Verilog
-target. Releases up to v0.26.0 do not have it. A checkout of the repository provides
-both, together with Verilator, Icarus Verilog, Yosys, a C++ compiler and GNU
-Make:
+You need Lean 4.35.0 with Lake and the [leanfran
+compiler](../README.md#get-started). Building from a repository checkout with
+Nix provides both, along with Verilator, Icarus Verilog, Yosys, a C++ compiler,
+and GNU Make:
 
 ```sh
 git clone https://github.com/conao3/lean-leanfran
@@ -26,7 +26,7 @@ cd lean-leanfran
 nix develop .#verilog
 ```
 
-In the shell that opens, build the compiler and put it on PATH:
+In the shell that opens, build the compiler and add it to `PATH`:
 
 ```sh
 lake build leanfran
@@ -36,8 +36,9 @@ leanfran --lang verilog --version
 ```
 
 Run the commands below in the same shell, in a new directory outside the
-checkout. Without Nix, install Lean with elan and the simulators and Yosys
-from your system. The generator itself only needs Lean.
+checkout. Without Nix, install Lean with elan and install the simulators and
+Yosys through your system package manager. The generator itself only needs
+Lean.
 
 ## Quick start
 
@@ -165,10 +166,10 @@ sim: mixer.v sim.cpp
 make sim
 ```
 
-The last line is `65536 inputs agree`. For wider inputs, run edge cases and
-random values instead of every input. The [C guide](c-guide.md) describes the
-C API, and any other [language](../README.md#supported-languages) can supply
-the reference model in the same way.
+The last line is `65536 inputs agree`. For wider inputs, test edge cases and
+random values instead of exhaustive inputs. The [C guide](c-guide.md) describes
+the C API, and any other [language](../README.md#supported-languages) can
+supply the reference model in the same way.
 
 ## Command
 
@@ -180,14 +181,15 @@ leanfran --lang verilog module generate --module-name <Name> [--roots <Name> ...
 
 - `--roots` names combinational modules. `--sequential` names step functions
   for clocked modules, and `--init` their initial states, one for each step
-  function in the same order. Without `--roots` and `--sequential`, every public definition of
-  the Lean module becomes a combinational module.
+  function in the same order. When neither `--roots` nor `--sequential` is
+  given, every public definition in the Lean module becomes a combinational
+  module.
 - A module has the name of its definition without the namespace of the Lean
-  module, with `_` between the remaining components. `--namespace` removes
-  another namespace.
-- Without `--output-file`, the Verilog goes to the standard output. With it,
-  the standard output has a JSON summary with the name, direction and width of
-  every port.
+  module, with `_` between the remaining components. `--namespace` strips a
+  different namespace prefix.
+- Without `--output-file`, the Verilog is written to standard output. With it,
+  standard output receives a JSON summary listing the name, direction, and
+  width of every port.
 - `--help` prints the remaining options.
 
 The exit code is 0 on success, 252 for invalid options, 254 for a definition
@@ -205,10 +207,10 @@ result is `out`.
 | `Bool` | 1 bit |
 | `UInt8` to `UInt64`, `Int8` to `Int64` | 8 to 64 bits, in two's complement for signed numbers |
 | `BitVec n` | `n` bits, for a constant `n` of at most 64 |
-| Enumeration | The number of the constructor, in the fewest bits |
-| Structure, product | The ports of each field after its name, `_fst` and `_snd` for a product |
-| `Option α` | `_valid`, and the ports of `α` after `_payload` |
-| Other inductive type without recursion | `_tag` with the number of the constructor, and the fields of every constructor after its name, such as `_error_0` and `_ok_0` for `Except` |
+| Enumeration | Constructor index in the minimum number of bits |
+| Structure, product | Ports for each field suffixed with its name (`_fst` and `_snd` for a product) |
+| `Option α` | `_valid`, plus the ports of `α` under `_payload` |
+| Other inductive type without recursion | `_tag` for the constructor index, plus each constructor's fields under its name (such as `_error_0` and `_ok_0` for `Except`) |
 | `Unit`, `BitVec 0`, structure without fields | None |
 
 A parameter `p : Point` with the fields `x` and `y` becomes `p_x` and `p_y`,
@@ -217,8 +219,9 @@ its number in the constructor. The ports are plain vectors, without the
 `signed` keyword.
 
 An input that holds a constructor number must be the number of an existing
-constructor. In an output, the fields of all other constructors are 0. The generator rejects two ports with one name, and a module or a
-port whose name is a reserved word of Verilog or SystemVerilog.
+constructor. In an output, the fields of all other constructors are 0. The
+generator rejects duplicate port names and any module or port name that is a
+Verilog or SystemVerilog reserved word.
 
 ## Supported definitions
 
@@ -239,9 +242,8 @@ circuit of fixed-width operations:
 
 ### Rejected definitions
 
-Any other definition stops the command with exit code 254 and a reason on the
-standard error, and the command writes no file. For example, in a module
-`Scale`:
+Any other definition stops the command with exit code 254, prints a reason to
+standard error, and writes no file. For example, in a module `Scale`:
 
 ```lean
 def Scale.double (n : Nat) : Nat := 2 * n
@@ -291,7 +293,7 @@ branch. Registers have no value before the first reset, so hold `rst_n` low
 for one rising edge at the start. The state is internal: return the parts that
 other modules need as the output.
 
-This `bench.v` drives the `meter` of the quick start:
+This `bench.v` drives the `meter` module from the quick start:
 
 ```verilog
 module bench;
@@ -332,8 +334,8 @@ rst_n=1 en=1 sample=40 out=240 valid_out=1
 rst_n=1 en=1 sample=40 out=255 valid_out=1
 ```
 
-Icarus Verilog simulates four values, so an unknown output would print as `x`.
-Verilator replaces unknown values by 0 or 1. Use both.
+Icarus Verilog uses four-state simulation, so an unknown output prints as `x`.
+Verilator replaces unknown values with 0 or 1. Use both.
 
 ## Synthesis checks
 
@@ -345,8 +347,8 @@ yosys -Q -p 'read_verilog mixer.v; synth_ice40 -top meter; check -assert; stat'
 yosys -Q -p 'read_verilog mixer.v; synth_xilinx -noiopad -top meter; check -assert; stat'
 ```
 
-`maint/Verilog/synth.sh` in the checkout runs the checks of leanfran's own
-tests on every module of a file:
+`maint/Verilog/synth.sh` in the checkout runs the same synthesis and
+equivalence checks used by leanfran's test suite on every module in a file:
 
 - The module has no latch and no register with an asynchronous load.
 - The generic netlist from Yosys is equivalent to the RTL (`equiv_make`,
@@ -354,8 +356,8 @@ tests on every module of a file:
 - The cells and the longest combinational path stay within the limits that you
   set.
 
-Write the most cells and levels for each module and target in `limits.txt`.
-A line for `xilinx` also turns on the synthesis for that target.
+Specify the maximum cell count and logic levels for each module and target in
+`limits.txt`. Adding a `xilinx` line also enables synthesis for that target.
 
 ```text
 mix ice40 40 15
@@ -378,8 +380,8 @@ mix              generic    48   15  ice40    39   10  equivalent  xilinx    24 
 ```
 
 The script stops with a nonzero exit code for a module over its limit or a
-netlist that is not equivalent. The equivalence proof of wide products and
-dividers does not end in reasonable time. For such a module, add a line like
+netlist that is not equivalent. Equivalence proofs for wide multipliers and
+dividers may not finish in reasonable time. For such a module, add a line like
 `mac equiv skip` and rely on the comparison with the reference model.
 
 ## Samples

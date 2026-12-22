@@ -70,6 +70,17 @@ def growBytes (n : Nat) (b : ByteArray) : ByteArray :=
 
 def big (n : Nat) := (n * n + 18446744073709551617) / 13
 def doubles (x y : Float) := ((x + y) - x).toBits
+
+-- Quiet and signaling NaNs with payloads and signs, next to infinities and ordinary values.
+def floatBits (k : Nat) : String :=
+  let doubles : List UInt64 := [0x7ff8000000000000, 0x7ff8000000000001, 0xfff8000000000000,
+    0x7ff0000000000001, 0xffffffffffffffff, 0x7ff0000000000000, 0xfff0000000000000,
+    0x8000000000000000, 0x3ff0000000000000]
+  let singles : List UInt32 := [0x7fc00000, 0x7fc00001, 0xffc00000, 0x7f800001, 0xffffffff,
+    0x7f800000, 0xff800000, 0x80000000, 0x3f800000]
+  " ".intercalate (doubles.map (fun x => toString (Float.ofBits (x + k.toUInt64)).toBits) ++
+    singles.map fun x => toString (Float32.ofBits (x + k.toUInt32)).toBits)
+
 def atByte (s : String) (p : String.Pos.Raw) := (p.get s).toNat
 
 def binary [ToString α] [Add α] [Sub α] [Mul α] [Div α] [Mod α] [AndOp α] [OrOp α] [XorOp α]
@@ -198,7 +209,7 @@ def strings (k : Nat) : String := Id.run do
   for p in (List.range 14).map (· + 0) ++ [2^64 + 1] do
     let p : String.Pos.Raw := ⟨p + k⟩
     let byte := if h : p < s.rawEndPos then (s.getUTF8Byte p h).toNat else 256
-    out := out ++ [s!"{p.isValid s} {p.atEnd s} {(p.prev s).byteIdx} {byte}"]
+    out := out ++ [s!"{p.isValid s} {p.atEnd s} {(p.prev s).byteIdx} {(p.next s).byteIdx} {byte}"]
   for b in List.range 13 do
     for e in List.range 13 ++ [2^64 + 3] do
       out := out ++ [String.Pos.Raw.extract s ⟨b + k⟩ ⟨e + k⟩]

@@ -110,7 +110,9 @@ extension RT {
   public static func lean_string_utf8_next(_ a: [LeanVal]) -> LeanVal {
     let data = a[0].obj!.utf8
     guard a[1].nat < LeanNat(UInt64(data.count)) else { return lean_nat_succ([a[1]]) }
-    var i = Int(a[1].scalar) + 1
+    let start = Int(a[1].scalar)
+    if data[start] & 0xc0 == 0x80 { return lean_nat_succ([a[1]]) }
+    var i = start + 1
     while i < data.count && data[i] & 0xc0 == 0x80 { i += 1 }
     return LeanVal(UInt64(i))
   }

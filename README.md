@@ -40,10 +40,10 @@
 
 leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All eleven backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
-Two more targets compile Lean without a host language package:
+Two more targets compile Lean without a host-language package:
 
 - The [WebAssembly target](docs/wasm-guide.md) builds pure Lean functions for Node, browsers, and module Workers. It generates an ES module and TypeScript declarations with exact integers, Unicode strings, and typed arrays. Run `nix run github:conao3/lean-leanfran#wasm -- build --help` for the options.
-- The [Verilog target](docs/verilog-guide.md) is a hardware synthesis target. It turns pure Lean functions on fixed-width values into synthesizable Verilog-2001 modules, combinational or clocked. Prove a function with `bv_decide`, then compare the module with a C reference model from the same definition. See the [quick start](langs/Verilog/README.md).
+- The [Verilog target](docs/verilog-guide.md) compiles pure Lean functions on fixed-width values into synthesizable combinational or clocked Verilog-2001 modules. Prove a function with `bv_decide`, then compare the module with a C reference model from the same definition. See the [quick start](langs/Verilog/README.md).
 
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
@@ -218,7 +218,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **Java 21:** Use [Maven or Gradle](docs/java-guide.md#install) with `io.github.conao3:leanfran-java` from Maven Central at the compiler release version. To build from source, run `make build BACKENDS=Java` and set `LEANFRAN_JAVA_CLASSPATH` to the absolute path of `langs/Java/test-out/leanfran-java.jar`.
 - **Ruby 3.4+:** Install the matching runtime with `gem install leanfran -v <version>`. See [Ruby installation](docs/ruby-guide.md#install) for Bundler and local builds.
 - **Swift 6.0+:** Add the `Leanfran` product from `leanfran-swift` to your SwiftPM target. See [Swift installation](docs/swift-guide.md#install) for the matching version and local path.
-- **C# (.NET SDK 10+):** Add the matching package with `dotnet add package Leanfran --version <version>`. See [C# installation](docs/csharp-guide.md#install) for local builds.
+- **C# (.NET 10 SDK+):** Add the matching package with `dotnet add package Leanfran --version <version>`. See [C# installation](docs/csharp-guide.md#install) for local builds.
 
 Match the compiler release and the host package release.
 
