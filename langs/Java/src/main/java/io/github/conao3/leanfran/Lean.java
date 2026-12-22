@@ -12,7 +12,7 @@ import java.util.HexFormat;
 /** Value checks shared by generated Lean APIs. */
 public final class Lean {
     /** Release shared with the leanfran compiler. */
-    public static final String VERSION = "0.27.0";
+    public static final String VERSION = "0.27.1";
     /** Java generator compatibility version. */
     public static final String GENERATOR_VERSION = "3";
     /** Lean toolchain version supported by this runtime. */
