@@ -8,7 +8,7 @@ shift
 [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "set-version.sh: not a version: $v" >&2; exit 2; }
 cd "$(dirname "$0")/.."
 maint/set-core-version.sh "$v"
-[[ $# -gt 0 ]] || set -- Rust Python TypeScript Clojure PHP Go C Java Ruby Swift
+[[ $# -gt 0 ]] || set -- Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp
 for backend in "$@"; do
   case "$backend" in
     Rust) (cd langs/Rust && nix shell --inputs-from ../.. nixpkgs#cargo -c ../../maint/Rust/bump-version.sh "$v") ;;
@@ -21,6 +21,7 @@ for backend in "$@"; do
     Java) maint/Java/bump-version.sh "$v" ;;
     Ruby) maint/Ruby/bump-version.sh "$v" ;;
     Swift) maint/Swift/bump-version.sh "$v" ;;
+    CSharp) maint/CSharp/bump-version.sh "$v" ;;
     *) echo "set-version.sh: unknown backend: $backend" >&2; exit 2 ;;
   esac
 done

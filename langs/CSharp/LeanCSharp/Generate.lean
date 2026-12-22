@@ -10,11 +10,19 @@ namespace LeanCSharp
 
 def generatorVersion := "1"
 
+/-- The Lean block that the code comes from. -/
+structure Block where
+  block : String
+  hash : String
+  /-- The generated file, relative to the project root. -/
+  output : String
+
 structure Options where
   /-- The name of the class and of its file. -/
   alias? : Option String := none
   /-- Functions without a public signature whose IR is generated too. -/
   hidden : Array Name := #[]
+  embed? : Option Block := none
 
 /-- The name of the class of a module, unless `as` sets it. -/
 def outputName (mod : Name) := Leanfran.capitalizeIdent (Leanfran.componentString mod)
@@ -56,11 +64,16 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   unless ir.bridges.isEmpty do
     return .failure job.module 254 "C# host replacements require bridge definitions"
   let ns := (job.path?.map fun path => s!"namespace {path};\n\n").getD ""
+  let freshness := match job.data.embed? with
+    | none => ""
+    | some b =>
+      s!"    private static readonly global::System.Lazy<bool> fresh = new(() => global::Leanfran.Lean.EnsureFresh(typeof(global::{owner}).Assembly, " ++
+      s!"{quoteCSharp b.block}, {quoteCSharp b.hash}, {quoteCSharp b.output}));\n"
   -- CS0108: a property can have the name of a sibling variant. CS0219: Lean IR can bind a value that no branch reads.
   -- CS1591: the declarations have no documentation comments.
   let source := generatedLine generatorVersion job.module ++
     "#nullable enable\n#pragma warning disable CS0108, CS0219, CS1591\n\n" ++ ns ++
-    s!"public static class {stem} \{\n" ++ ir.source ++ publicSource owner m ir ++ "}\n"
+    s!"public static class {stem} \{\n" ++ freshness ++ ir.source ++ publicSource owner m ir job.data.embed?.isSome ++ "}\n"
   let files ← match job.output? with
     | some output => do
       let file := match output with

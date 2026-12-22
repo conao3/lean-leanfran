@@ -110,7 +110,9 @@ def languages : Array Language := #[
   {name := "java", keys := #[{name := "paths", kind := .paths}, {name := "classpath", kind := .string}],
    modules := hosted "Java"},
   {name := "ruby", keys := #[{name := "paths", kind := .paths}], modules := hosted "Ruby"},
-  {name := "swift", keys := #[{name := "paths", kind := .paths}], modules := hosted "Swift"}]
+  {name := "swift", keys := #[{name := "paths", kind := .paths}], modules := hosted "Swift"},
+  {name := "csharp", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
+   modules := hosted "CSharp"}]
 where
   hosted (language : String) := #["Embed", "Models", "Csimp", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
 

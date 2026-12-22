@@ -153,6 +153,10 @@ paths = ["lib"]
 [embed.swift]
 paths = ["Sources"]
 
+[embed.csharp]
+paths = ["."]
+cli = "tools/Leanfran.Cli.dll"
+
 [embed.c]
 sources = ["src/*.c"]
 lean-files = []
@@ -173,6 +177,8 @@ output-dir = "leanfran"
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
 | `paths` of [`[embed.ruby]`](ruby-guide.md#configuration) | `["."]` | Project directories to scan recursively for Ruby Lean blocks and models |
 | `paths` of [`[embed.swift]`](swift-guide.md#configuration) | `["."]` | Directories to scan recursively for Swift Lean blocks and models |
+| `paths` of [`[embed.csharp]`](../langs/CSharp/README.md) | `["."]` | Directories to scan recursively for `Lean.Block` calls, without `bin`, `obj` and `_Lean` |
+| `cli` of `[embed.csharp]` | The CLI of the restored NuGet package | `Leanfran.Cli.dll`, relative to the project root unless absolute; `LEANFRAN_CSHARP_CLI` takes precedence |
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
@@ -184,6 +190,8 @@ output-dir = "leanfran"
 For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR. `check` verifies their Lean theorems, not the Java methods around them.
 
 For Swift, `sync` builds `leanfran-swift` from the package containing the first scan path unless `LEANFRAN_SWIFT_CLI` points to a matching executable. Generated files go in `_Lean/` beside the Swift source.
+
+For C#, `sync` runs `Leanfran.Cli` of the NuGet package that `obj/project.assets.json` records, in the directory of a scan path or the nearest one above it. It does not run a restore. Generated files go in `_Lean/` beside the C# source.
 
 Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 
@@ -197,7 +205,7 @@ The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each lan
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod` or `Package.swift`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 

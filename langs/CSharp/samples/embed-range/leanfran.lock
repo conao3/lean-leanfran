@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "csharp": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "host": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "range_check",
+          "source": "Program.cs",
+          "hash": "ebfa2cd014fd7aa23514a7eab05a6e2c7e9ad4722b634689134d52531b0c61f9"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

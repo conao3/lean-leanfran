@@ -83,3 +83,5 @@ for doc in langs/Swift/README.md docs/swift-guide.md; do
   check_version "$doc" 's/.*This example targets ([0-9.]+)\.$/\1/p'
   check_version "$doc" 's@.*\.package\(url: "https://github.com/conao3/leanfran-swift", exact: "([^"]*)".*@\1@p'
 done
+check_version langs/CSharp/src/Leanfran/LeanfranVersion.cs 's/^    public const string Version = "([^"]*)";$/\1/p'
+check_version langs/CSharp/README.md 's/^dotnet add package Leanfran --version (.*)$/\1/p'

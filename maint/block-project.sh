@@ -17,6 +17,12 @@ depend() {
                     -o "$swift_lib/libLeanfran.a"
             fi
             ;;
+        csharp)
+            csharp_package=$1
+            cp "$root/langs/CSharp/NuGet.config" .
+            printf '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="%s/src/Leanfran/Leanfran.csproj" />\n  </ItemGroup>\n</Project>\n' \
+                "$1" >app.csproj
+            ;;
         ruby) export LEANFRAN_RUBY_LIB="$1/lib" ;;
         java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
@@ -93,6 +99,13 @@ case $lang in
         before=$'import Foundation\nimport Leanfran\nLeanfran.lean("facts", #"""'
         after=$'\n"""#)\ndo {\n  let n = try Facts.twice(3)\n  FileHandle.standardOutput.write(Data("\\(n)\\n".utf8))\n  _ = try Facts.unwritten(UInt32(CommandLine.arguments[1])!)\n} catch {\n  FileHandle.standardError.write(Data("\\(error)\\n".utf8))\n  exit(1)\n}'
         ;;
+    csharp)
+        export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
+        depend "$root/langs/CSharp"
+        file=Program.cs block=facts
+        before=$'using System;\nusing Leanfran;\n\nLean.Block("facts", """'
+        after=$'\n""");\ntry\n{\n    Console.WriteLine(Facts.Twice(3));\n    Facts.Unwritten(uint.Parse(args[0]));\n    return 0;\n}\ncatch (Exception e)\n{\n    Console.Error.WriteLine(e.Message);\n    return 1;\n}'
+        ;;
     ruby)
         depend "$root/langs/Ruby"
         file=facts.rb block=facts
@@ -145,6 +158,13 @@ call() {
         swift)
             swiftc -swift-version 6 -I "$swift_lib" -L "$swift_lib" -lLeanfran "$PWD/main.swift" "$PWD/_Lean/Facts.swift" -o app || return
             ./app "$1"
+            ;;
+        csharp)
+            # The SDK does not compile the files of a directory whose name starts with a dot.
+            local artifacts
+            artifacts="$PWD/.artifacts/$(basename "$csharp_package")"
+            dotnet build app.csproj -c Release --artifacts-path "$artifacts" --disable-build-servers -v quiet >&2 || return
+            dotnet "$artifacts/bin/app/release/app.dll" "$1"
             ;;
         ruby) ruby -I "$LEANFRAN_RUBY_LIB" -r./facts -e "puts Facts.twice(3); Facts.unwritten($1)" ;;
         java)

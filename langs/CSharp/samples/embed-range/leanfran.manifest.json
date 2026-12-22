@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "csharp": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
+      "blocks": [
+        {
+          "name": "range_check",
+          "source": "Program.cs",
+          "hash": "561de74b27611163bb5f71dc18c12221edbf06d221ffe79df36fb0cea19ebebb",
+          "files": ["_Lean/RangeCheck.g.cs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

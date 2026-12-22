@@ -9,3 +9,55 @@ leanfran	module generate	stderr	252	leanfran: --module-name is required
 leanfran	module generate --module-name Demo --csharp-namespace class	stderr	252	leanfran: invalid C# namespace: class
 leanfran	module generate --module-name Demo --csharp-namespace App --as string	stderr	252	leanfran: invalid C# class name: string
 leanfran	module generate --module-name Demo --type-module Foo=Bad	stderr	252	leanfran: invalid C# binding: Bad
+host		stderr	252	usage: leanfran-csharp <command>
+host	--help	stdout	0	usage: leanfran-csharp <command>
+host	-h	stdout	0	usage: leanfran-csharp <command>
+host	scan --help	stdout	0	usage: leanfran-csharp scan
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang csharp sync, check or status in the C# project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang csharp sync, check or status in the C# project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang csharp sync, check or status in the C# project
+host	scan	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	translate --help	stdout	0	usage: leanfran-csharp translate
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang csharp sync, check or status in the C# project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang csharp sync, check or status in the C# project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang csharp sync, check or status in the C# project
+host	translate	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-csharp {version}; {any}
+host	check	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-csharp {version}; {any}
+host	status	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-csharp {version}; {any}
+host	--version	stdout	0	{version}
+host	LEANFRAN_LEAN_VERSION=0 scan	stderr	255	leanfran: compiler Lean version "0", expected {lean}; {any}
+host	LEANFRAN_GENERATOR_VERSION=0 translate	stderr	255	leanfran: compiler generator version "0", expected {int}; {any}
+leanfran	sync --help	stdout	0	usage: leanfran --lang csharp sync [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	check --help	stdout	0	usage: leanfran --lang csharp check [options]
+leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --help	stdout	0	usage: leanfran --lang csharp status [options]
+leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check

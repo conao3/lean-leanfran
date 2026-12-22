@@ -3,4 +3,24 @@
     <AssemblyName>Leanfran</AssemblyName>
     <RootNamespace>Leanfran</RootNamespace>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Leanfran</PackageId>
+    <VersionSource>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)LeanfranVersion.cs'))</VersionSource>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(VersionSource), ' Version = "([^"]*)"').Groups[1].Value)</Version>
+    <Authors>conao3</Authors>
+    <Description>Runtime and command line of leanfran for C#: Lean 4 blocks in C# sources.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/conao3/lean-leanfran</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/conao3/lean-leanfran</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <!-- maint/CSharp/pack.sh sets LeanfranCli to the directory of the built Leanfran.Cli. -->
+  <ItemGroup Condition="'$(LeanfranCli)' != ''">
+    <None Include="$(LeanfranCli)/*" Pack="true" PackagePath="tools/net10.0/any/" Visible="false" />
+    <None Include="../../README.md;../../../../LICENSE" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+  <Target Name="RequireLeanfranCli" BeforeTargets="GenerateNuspec" Condition="!Exists('$(LeanfranCli)/Leanfran.Cli.dll')">
+    <Error Text="The package needs Leanfran.Cli. Run maint/CSharp/pack.sh." />
+  </Target>
 </Project>

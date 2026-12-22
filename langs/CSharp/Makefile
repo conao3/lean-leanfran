@@ -11,7 +11,16 @@ MAINT := ../../maint/CSharp
 CLI := ../../.lake/build/bin/leanfran
 SOURCES := src tests
 
-build:
+# The files of the CLI, as the NuGet package has them.
+.PHONY: cli
+cli:
+	$(MAINT)/build.sh src/Leanfran.Cli
+	rm -rf test-out/cli
+	mkdir -p test-out/cli
+	cd test-out/artifacts/bin/Leanfran.Cli/release && \
+		cp Leanfran.Cli.dll Leanfran.Cli.deps.json Leanfran.Cli.runtimeconfig.json ../../../../cli/
+
+build: cli
 	lake -d ../.. build leanfran
 	lake build LeanCSharp LeanCSharp.Cli
 	$(MAINT)/build.sh src/Leanfran
@@ -37,6 +46,12 @@ check-verify:
 	$(MAKE) -C samples verify
 
 check-cli: build
+	$(MAINT)/../test-host.sh $(CLI) csharp
+	$(MAINT)/test-scan.sh
+	$(MAINT)/test-launch.sh
+	$(MAINT)/test-publish.sh
+	$(MAINT)/../test-theorems.sh $(CLI) csharp
+	$(MAINT)/../test-freshness.sh $(CLI) csharp
 	$(CLI) --lang csharp module generate --help
 	$(CLI) --lang csharp --generator-version | grep -Fx 1
 

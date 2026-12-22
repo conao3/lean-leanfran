@@ -36,7 +36,7 @@ The Rust and PHP environments contain store paths that cache.nixos.org lacks: Ae
 
 Pull requests run the checks for affected backends, including cross-backend test inputs listed in `maint/ci-backends.sh`. Shared or unrecognized paths trigger all checks. A new commit cancels the previous CI run for that pull request. Runs on `master` and release tags still check every backend.
 
-`maint/test-all-languages.sh .lake/build/bin/leanfran` runs `sync`, `check`, and `status` in one project with all ten embedding backends and compares the manifest and lock byte for byte across command orders. Run it in `nix develop .#integration` or the default development shell after building the compiler and preparing the Python environment, TypeScript distribution, PHP dependencies, Java JAR (`make -C langs/Java jar`), and Swift CLI (`make -C langs/Swift cli`). `maint/test-property-parity.sh .lake/build/bin/leanfran <language>` uses the same counterexample and boolean inputs in each backend's development shell. It prints the first failing run and the shrunk input so their values can be compared across languages.
+`maint/test-all-languages.sh .lake/build/bin/leanfran` runs `sync`, `check`, and `status` in one project with all eleven embedding backends and compares the manifest and lock byte for byte across command orders. Run it in `nix develop .#integration` or the default development shell after building the compiler and preparing the Python environment, TypeScript distribution, PHP dependencies, Java JAR (`make -C langs/Java jar`), Swift CLI (`make -C langs/Swift cli`), and C# CLI (`make -C langs/CSharp cli`). `maint/test-property-parity.sh .lake/build/bin/leanfran <language>` uses the same counterexample and boolean inputs in each backend's development shell. It prints the first failing run and the shrunk input so their values can be compared across languages.
 
 ### Public type conformance
 
@@ -72,6 +72,8 @@ Java applications use `io.github.conao3:leanfran-java` from Maven Central at the
 Ruby applications use the `leanfran` gem at the compiler version. See [Ruby installation](docs/ruby-guide.md#install) for Bundler and local development. Package the runtime, Prism tools, Lean operation model, README and root license together.
 
 Swift applications link `Leanfran` and optionally `LeanfranTesting` from the matching SwiftPM package. Package `langs/Swift/Package.swift`, `langs/Swift/Sources/` and `langs/Swift/README.md` with the root license. See [Swift installation](docs/swift-guide.md#install).
+
+C# applications use the NuGet package `Leanfran`, which contains the runtime, `Leanfran.Cli` under `tools/net10.0/any/`, `langs/CSharp/README.md` and the root license. Build it with `make -C langs/CSharp cli` and `maint/CSharp/pack.sh <directory>` in `nix develop .#csharp`. `maint/CSharp/test-publish.sh` installs it from a local feed. No workflow publishes it yet.
 
 ## Releases
 
