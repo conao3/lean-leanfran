@@ -86,7 +86,7 @@ Use `try Pricing.LineItem.fromJson(text)` to decode a record and `item.toJson()`
 
 ## Generated code
 
-SwiftPM compiles `Sources/Example/_Lean/RangeCheck.swift` in the same target as the block. At first use the wrapper checks the source hash and throws `StaleError` for missing or stale source. Keep the source available at runtime. `LEANFRAN_AUTO_SYNC=1` opts into one sync attempt using `LEANFRAN_CLI` or `leanfran`. Rebuild to pick up changed Swift code.
+SwiftPM compiles `Sources/Example/_Lean/RangeCheck.swift` in the same target as the block. At first use the wrapper checks the source hash when the source file is present and throws `StaleError` if the block changed. Deployed binaries run without the source tree. `LEANFRAN_AUTO_SYNC=1` opts into one sync attempt using `LEANFRAN_CLI` or `leanfran`. Rebuild to pick up changed Swift code.
 
 The runtime keeps scalars unboxed and reuses uniquely owned buffers. Self tail calls use loops and mutual tail calls use a trampoline. Ordinary recursion can still consume stack space.
 

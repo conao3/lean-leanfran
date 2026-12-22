@@ -37,6 +37,9 @@ public enum Leanfran {
     let dir = parentDir(parentDir(sourceFile.0))
     let file = joinPath(dir, sourceFile.1)
     let name = String(block.split(separator: "/").last ?? "")
+    if access(file, F_OK) != 0 && errno == ENOENT {
+      return
+    }
     if let blocks = try? LiteralBlock.readPath(file, file: file),
       let found = blocks.first(where: { $0.name == name }), found.hash == expectedHash
     {
