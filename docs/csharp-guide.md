@@ -262,7 +262,7 @@ Run `leanfran --lang csharp check --require proved` as the proof gate, for examp
 After a proof of `Refines`, `check` generates the block again and `Facts.Percent` calls `Pricing.Clamp` instead of the Lean body of `clamp`. The method replaces its spec only if:
 
 - it has a parameter, no overload and no `Requires`;
-- it and its class are accessible to the generated code, and its project file also contains every block;
+- it and its class are accessible to the generated code, and its `.csproj` project also contains every block;
 - its types and those of the spec are the same after `[LeanNatural]` and `[LeanInteger]`. Structures, inductive types, `Prod`, `Except`, `ByteArray`, function arguments, `IO` and types with proof fields cannot be replaced.
 
 The generated code keeps the original Lean body. It uses that body for an argument outside of the C# type, such as a `Nat` above `int.MaxValue` for `[LeanNatural] int`. It also uses the body in a build whose overflow setting or conditional symbols differ from those of the proof.
@@ -292,6 +292,6 @@ Shop.Pricing.Clamp [refines]: mismatch (seed 1, run 0)
 - A 64-bit process is assumed. `USize` and `ISize` have 64 bits, and a function with one of them throws `PlatformNotSupportedException` in a 32-bit process.
 - `String.Length` counts UTF-16 code units in C#, while Lean's `String.length` counts characters. `"😀".Length` is 2 and its Lean length is 1. A model translates `Length` as the number of UTF-16 code units. A `string` with an unpaired surrogate is rejected.
 - A model supports local variables, `if`, `switch`, `while`, `for`, `foreach`, `checked` and `unchecked` arithmetic, `Math.Min`, `Math.Max`, `Math.Abs`, and calls of static methods in the project. It has no fields, recursion, `try`, lambdas, generic or `async` methods, `decimal`, `char`, nullable types, array updates or assignments inside an expression.
-- The translation reads `CheckForOverflowUnderflow`, `DefineConstants`, `ImplicitUsings` and the `Compile` and `Using` items from the project file, `Directory.Build.props` and `Directory.Build.targets`. It does not run MSBuild. When a condition, a property reference or an import leaves the overflow setting unknown, write `checked` or `unchecked` around the arithmetic.
+- The translation reads `CheckForOverflowUnderflow`, `DefineConstants`, `ImplicitUsings` and the `Compile` and `Using` items from the `.csproj` file, `Directory.Build.props` and `Directory.Build.targets`. It does not run MSBuild. When a condition, a property reference or an import leaves the overflow setting unknown, write `checked` or `unchecked` around the arithmetic.
 - A proof covers the translated operations under the declared precondition. It relies on the translator, the compiler and the runtime. The random tests run the code of the project, so use them only in trusted projects.
 - Generation skips functions with unsupported public types, such as function arguments and undecidable proof fields. It stops with the names of the reachable externs that are not in [RuntimeExterns.lean](../langs/CSharp/LeanCSharp/RuntimeExterns.lean).
