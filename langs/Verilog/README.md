@@ -4,7 +4,7 @@ Generate synthesizable Verilog-2001 modules from Lean functions. The generated f
 
 ## Install
 
-Install Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Any Verilog-2001 tool reads the generated files. In a checkout of this repository, `nix develop .#verilog` provides Lean, Verilator, Icarus Verilog and Yosys.
+Install Lean 4.35.0 with Lake and a [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started) newer than v0.26.0. Any Verilog-2001 tool reads the generated files. In a checkout of this repository, `nix develop .#verilog` provides Lean, Verilator, Icarus Verilog and Yosys, and `lake build leanfran` builds the compiler in `.lake/build/bin`.
 
 ## First Lean module
 
@@ -55,31 +55,6 @@ lake env leanfran --lang verilog module generate --module-name Blinker \
 
 ## Next steps
 
-The arguments are input ports and the result is `out`. A structure has one port for each field, so `p : Point` with the fields `x` and `y` becomes `p_x` and `p_y`, and nested fields add their names in the same way.
+The [Verilog guide](https://github.com/conao3/lean-leanfran/blob/master/docs/verilog-guide.md) compares a module with a C reference model from the same Lean function, and describes the ports of each type, the timing of clocked modules, the definitions that stop with exit code 254, and the checks with Verilator, Icarus Verilog and Yosys.
 
-| Lean type | Ports |
-| --- | --- |
-| `Bool` | 1 bit |
-| `UInt8` to `UInt64`, `Int8` to `Int64` | 8 to 64 bits; signed numbers are in two's complement |
-| `BitVec n` | `n` bits, for a constant `n` of at most 64 |
-| Enumeration | The number of the constructor in the fewest bits; an input must be the number of a constructor |
-| `Option α` | `_valid` and the ports of `α` after `_payload` |
-| Other inductive type without recursion | `_tag` with the number of the constructor, and the fields of every constructor after its name, such as `_error_0` and `_ok_0` for `Except` |
-| Structure, product | The ports of each field after its name (`_fst` and `_snd` for a product) |
-| `Unit`, `BitVec 0`, structure without fields | None |
-
-A field without a name has its number in the constructor. The output ports of a constructor that the result does not have are 0. Two ports with one name, and a port or a module whose name is a reserved word of Verilog, stop the generator.
-
-A clocked module has the input ports `clk`, `rst_n`, `en` and those of the input, and the registers `out` and `valid_out`. All of them change at a rising edge of `clk` only:
-
-| `rst_n` | `en` | State | `out` | `valid_out` |
-| --- | --- | --- | --- | --- |
-| 0 | 0 or 1 | The constant of `--init` | 0 | 0 |
-| 1 | 0 | Unchanged | Unchanged | 0 |
-| 1 | 1 | The next state | The output of the step | 1 |
-
-Helper functions are inlined, and a helper on `BitVec n` is specialized to the width of each call. Loops and recursion with constant bounds are unrolled. Division by 0 and shifts give the results of Lean. A number of type `Nat` or `Int` may occur inside a function when its size follows from the widths of the inputs and is at most 64 bits, as in `average`.
-
-Other definitions stop with exit code 254 and a reason: unbounded recursion, a `BitVec` whose width is not constant, `Nat` and `Int` ports, arrays, lists and vectors, strings, functions as ports, floating point, `IO`, `sorry`, and structures with proofs. A variable divisor of more than 16 bits also stops the generator, because a combinational divider is slow and large; `--allow-comb-div` accepts it.
-
-See the [samples](https://github.com/conao3/lean-leanfran/tree/master/langs/Verilog/samples) for an ALU with theorems by `bv_decide`, a traffic light controller and a saturating counter with their testbenches, and [Verilog development](https://github.com/conao3/lean-leanfran/blob/master/docs/verilog-development.md) for the design of the backend.
+The [samples](https://github.com/conao3/lean-leanfran/tree/master/langs/Verilog/samples) are an ALU with theorems by `bv_decide`, a traffic light controller and a saturating counter, each with a testbench. [Verilog development](https://github.com/conao3/lean-leanfran/blob/master/docs/verilog-development.md) covers the design of the backend.

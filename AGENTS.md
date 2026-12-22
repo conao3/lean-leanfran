@@ -4,7 +4,7 @@ This repository contains Lean 4 compiler backends released together as leanfran.
 
 ## Repository layout
 
-- The backends in `langs/` each have a Lake project. Rust, Python, TypeScript, Clojure, PHP, Go, Java, Ruby, Swift, and C# provide emitters, host runtimes, language packages, tests, and samples. `langs/C/` uses Lean's C emitter and runtime and provides C API generation, link configuration, and tests. `langs/Verilog/` is a hardware synthesis target and has no host runtime, embedded blocks or package.
+- The backends in `langs/` each have a Lake project. Rust, Python, TypeScript, Clojure, PHP, Go, Java, Ruby, Swift, and C# provide emitters, host runtimes, language packages, tests, and samples. `langs/C/` uses Lean's C emitter and runtime and provides C API generation, link configuration, and tests. `langs/Verilog/` is a hardware synthesis target and has no host runtime, embedded blocks or package. The Wasm target is part of `langs/C/`.
 - `docs/`: development documentation. Read `CONTRIBUTING.md` and the relevant backend guide before editing a backend.
 - `maint/`: repository maintenance, version management, differential tests and extern-list generators.
 - `.github/`: CI and release automation.
@@ -39,7 +39,7 @@ For PHP models, maintain proof and translation fixtures alongside the native-ora
 
 `make check BACKENDS=CSharp` checks native comparisons, public types, block scanning, the freshness of built programs and the NuGet package from a local feed on .NET 10. `Leanfran.Cli` reads sources with the Roslyn of the installed SDK and never runs user code. The runtime compares a block by its literals in the IL of the assembly, so that the check does not depend on source paths.
 
-`make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys for generic gates, iCE40 and Xilinx within cell and depth limits, proves the netlists equivalent and checks the reasons of rejected definitions. The generator evaluates kernel expressions, not the compiler's IR. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. See [Verilog development](docs/verilog-development.md).
+`make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys for generic gates, iCE40 and Xilinx within cell and depth limits, proves the netlists equivalent and checks the reasons of rejected definitions. The generator evaluates kernel expressions, not the compiler's IR. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. Like [Wasm](docs/wasm-guide.md), it has a guide of its own instead of the sections in `docs/add-language.md`. Keep the [Verilog guide](docs/verilog-guide.md) in sync with the types, the limits and the options, and run its commands again when they change. See [Verilog development](docs/verilog-development.md).
 
 Run `make check` from the repository root, or `make check BACKENDS=Python` for selected backends. Run `make format` before committing.
 
