@@ -1,4 +1,55 @@
 import Foundation
+#if os(Linux)
+  import Glibc
+#else
+  import Darwin
+#endif
+
+private func readFileBytes(_ path: String) throws -> [UInt8] {
+  let fd = open(path, O_RDONLY)
+  guard fd >= 0 else { throw SourceError("could not open \(path)") }
+  defer { _ = close(fd) }
+  var out = [UInt8]()
+  var buf = [UInt8](repeating: 0, count: 4096)
+  while true {
+    let n = buf.withUnsafeMutableBytes { read(fd, $0.baseAddress, 4096) }
+    if n > 0 {
+      out += buf[..<n]
+    } else if n == 0 {
+      return out
+    } else if errno != EINTR {
+      throw SourceError("could not read \(path)")
+    }
+  }
+}
+
+private func normalizeScalars(_ source: String) -> [Unicode.Scalar] {
+  var out = [Unicode.Scalar]()
+  out.reserveCapacity(source.unicodeScalars.count)
+  var prevCR = false
+  for c in source.unicodeScalars {
+    if c == "\r" {
+      out.append("\n")
+      prevCR = true
+    } else if c == "\n" && prevCR {
+      prevCR = false
+    } else {
+      out.append(c)
+      prevCR = false
+    }
+  }
+  return out
+}
+
+private func isBlockName(_ name: String) -> Bool {
+  let bytes = Array(name.utf8)
+  guard let first = bytes.first,
+    (first >= 65 && first <= 90) || (first >= 97 && first <= 122)
+  else { return false }
+  return bytes.dropFirst().allSatisfy {
+    ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || ($0 >= 48 && $0 <= 57) || $0 == 95
+  }
+}
 
 @_spi(Embed) public struct SourceError: Error, CustomStringConvertible {
   public let description: String
@@ -13,9 +64,9 @@ import Foundation
   public let map: [[Int]]
   public var hash: String { contentHash(name, uses, text) }
 
-  public static func read(_ url: URL, file: String) throws -> [Self] {
-    let data = try Data(contentsOf: url)
-    guard let source = String(data: data, encoding: .utf8) else {
+  public static func readPath(_ path: String, file: String) throws -> [Self] {
+    let data = try readFileBytes(path)
+    guard isValidUTF8(data) else {
       var bytes = data.makeIterator()
       var decoder = UTF8()
       var line = 1, column = 1
@@ -24,9 +75,12 @@ import Foundation
       }
       throw SourceError("\(file):\(line):\(column): error: invalid UTF-8")
     }
-    let normalized = source.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(
-      of: "\r", with: "\n")
-    return try Lexer(file: file, chars: Array(normalized.unicodeScalars)).scan()
+    let source = String(decoding: data, as: UTF8.self)
+    return try Lexer(file: file, chars: normalizeScalars(source)).scan()
+  }
+
+  public static func read(_ url: URL, file: String) throws -> [Self] {
+    try readPath(url.path, file: file)
   }
 }
 
@@ -221,7 +275,7 @@ private final class Lexer {
       guard current == "(" else { continue }
       try expect("(")
       let name = try literal().text
-      guard name.range(of: "^[a-zA-Z][a-zA-Z0-9_]*$", options: .regularExpression) != nil else {
+      guard isBlockName(name) else {
         throw error("invalid block name")
       }
       try expect(",")
@@ -250,10 +304,8 @@ private final class Lexer {
   public let column: Int
 
   public static func read(_ url: URL, file: String) throws -> [Self] {
-    let source = String(decoding: try Data(contentsOf: url), as: UTF8.self).replacingOccurrences(
-      of: "\r\n", with: "\n"
-    ).replacingOccurrences(of: "\r", with: "\n")
-    let lex = Lexer(file: file, chars: Array(source.unicodeScalars))
+    let source = String(decoding: try readFileBytes(url.path), as: UTF8.self)
+    let lex = Lexer(file: file, chars: normalizeScalars(source))
     var tokens = [Self]()
     let ops = [
       "...", "..<", "->", "&+", "&-", "&*", "<=", ">=", "==", "!=", "&&", "||", "??", "+=", "-=",

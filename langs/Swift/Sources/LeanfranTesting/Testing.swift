@@ -1,4 +1,3 @@
-import Foundation
 import Leanfran
 
 #if os(Linux)
@@ -115,14 +114,14 @@ public struct Postcondition {
     self.label = label; self.name = name; self.test = test
   }
 }
-private struct Failure: Codable {
+private struct Failure {
   let label: String
   let reason: String
   let detail: String
   init(_ label: String, _ reason: String, _ detail: String) {
     self.label = label; self.reason = reason; self.detail = detail
   }
-  // The forked child must not touch Foundation, so it writes JSON by hand.
+  // Keep both sides free of Foundation so fork never collides with Objective-C threads on macOS.
   var json: String {
     func quote(_ s: String) -> String {
       var out = "\""
@@ -143,6 +142,121 @@ private struct Failure: Codable {
     }
     return "{\"label\":\(quote(label)),\"reason\":\(quote(reason)),\"detail\":\(quote(detail))}"
   }
+
+  static func parse(_ text: String) -> Failure? {
+    let chars = Array(text.unicodeScalars)
+    var i = 0
+    func skipSpace() {
+      while i < chars.count && (chars[i] == " " || chars[i] == "\t" || chars[i] == "\r") { i += 1 }
+    }
+    func parseString() -> String? {
+      skipSpace()
+      guard i < chars.count && chars[i] == "\"" else { return nil }
+      i += 1
+      var out = ""
+      while i < chars.count {
+        let c = chars[i]
+        i += 1
+        if c == "\"" { return out }
+        if c != "\\" {
+          out.unicodeScalars.append(c)
+          continue
+        }
+        guard i < chars.count else { return nil }
+        let e = chars[i]
+        i += 1
+        switch e {
+        case "\"": out.append("\"")
+        case "\\": out.append("\\")
+        case "/": out.append("/")
+        case "n": out.append("\n")
+        case "r": out.append("\r")
+        case "t": out.append("\t")
+        case "b": out.append("\u{08}")
+        case "f": out.append("\u{0C}")
+        case "u":
+          guard i + 4 <= chars.count else { return nil }
+          let hex = String(String.UnicodeScalarView(chars[i..<(i + 4)]))
+          i += 4
+          guard let code = UInt32(hex, radix: 16), let scalar = Unicode.Scalar(code) else {
+            return nil
+          }
+          out.unicodeScalars.append(scalar)
+        default: return nil
+        }
+      }
+      return nil
+    }
+    skipSpace()
+    guard i < chars.count && chars[i] == "{" else { return nil }
+    i += 1
+    var fields = [String: String]()
+    while true {
+      skipSpace()
+      if i < chars.count && chars[i] == "}" { i += 1; break }
+      guard let key = parseString() else { return nil }
+      skipSpace()
+      guard i < chars.count && chars[i] == ":" else { return nil }
+      i += 1
+      guard let val = parseString() else { return nil }
+      fields[key] = val
+      skipSpace()
+      if i < chars.count && chars[i] == "," { i += 1; continue }
+      guard i < chars.count && chars[i] == "}" else { return nil }
+      i += 1
+      break
+    }
+    skipSpace()
+    guard i == chars.count, let label = fields["label"], let reason = fields["reason"],
+      let detail = fields["detail"]
+    else { return nil }
+    return Failure(label, reason, detail)
+  }
+}
+
+private func envString(_ key: String) -> String? {
+  getenv(key).map { String(cString: $0) }
+}
+
+private func extractFatalReason(_ lines: [String]) -> String {
+  let marker = "Fatal error: "
+  for line in lines {
+    if let idx = findSubstring(line, marker) {
+      var tail = String(line[idx...].dropFirst(marker.count))
+      while let next = findSubstring(tail, marker) {
+        tail = String(tail[next...].dropFirst(marker.count))
+      }
+      return stripPanicLocation(tail)
+    }
+  }
+  return "trap"
+}
+
+private func findSubstring(_ haystack: String, _ needle: String) -> String.Index? {
+  let h = Array(haystack.indices)
+  let nCount = needle.count
+  guard nCount > 0, h.count >= nCount else { return nil }
+  for start in 0...(h.count - nCount) {
+    let idx = h[start]
+    if haystack[idx...].hasPrefix(needle) { return idx }
+  }
+  return nil
+}
+
+private func stripPanicLocation(_ text: String) -> String {
+  let prefix = "panic: PANIC at "
+  guard text.hasPrefix(prefix) else { return text }
+  let rest = text.dropFirst(prefix.count)
+  guard let colonSpace = findSubstring(String(rest), ": ") else { return text }
+  let head = String(rest)[..<colonSpace]
+  let parts = head.split(separator: ":", omittingEmptySubsequences: false)
+  guard parts.count >= 3,
+    parts[parts.count - 1].allSatisfy({ $0.isASCII && $0.isNumber }),
+    !parts[parts.count - 1].isEmpty,
+    parts[parts.count - 2].allSatisfy({ $0.isASCII && $0.isNumber }),
+    !parts[parts.count - 2].isEmpty
+  else { return text }
+  return "panic: " + String(rest)[colonSpace...].dropFirst(2)
 }
 
 // Darwin marks fork unavailable in Swift, so look it up at run time there.
@@ -227,16 +341,11 @@ public enum ModelTester {
     var status: Int32 = 0
     while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
     if status == 0 { return nil }
-    let lines = output.components(separatedBy: "\n")
-    guard
-      let last = lines.compactMap({ try? JSONDecoder().decode(Failure.self, from: Data($0.utf8)) })
-        .last
+    let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    guard let last = lines.compactMap({ Failure.parse($0) }).last
     else { return Failure("model", "process failed", "error: \(status)") }
     if status == 512 { return last }
-    let reason =
-      (lines.first { $0.contains("Fatal error: ") }?.components(separatedBy: "Fatal error: ").last
-      ?? "trap").replacingOccurrences(
-        of: "^panic: PANIC at .*?:[0-9]+:[0-9]+: ", with: "panic: ", options: .regularExpression)
+    let reason = extractFatalReason(lines)
     return Failure(last.label, last.reason, last.detail + reason)
   }
 
@@ -244,9 +353,8 @@ public enum ModelTester {
     _ id: String, _ inputs: [ModelInput], requires: (([Any]) throws -> Bool)? = nil,
     spec: (([Any]) throws -> Any)? = nil, ensures: [Postcondition] = [], host: ([Any]) throws -> Any
   ) -> Bool {
-    let env = ProcessInfo.processInfo.environment
-    let seed = UInt64(env["LEANFRAN_SEED"] ?? "") ?? 1
-    let runs = Int(env["LEANFRAN_RUNS"] ?? "") ?? 200
+    let seed = UInt64(envString("LEANFRAN_SEED") ?? "") ?? 1
+    let runs = Int(envString("LEANFRAN_RUNS") ?? "") ?? 200
     guard runs > 0, runs < Int.max / 100 else { return false }
     var generator = Generator(state: seed)
     func evaluate(_ xs: [Any]) -> Failure? {
