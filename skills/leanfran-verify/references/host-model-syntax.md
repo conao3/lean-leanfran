@@ -1,6 +1,6 @@
 # Host Model and Verification Syntax Reference
 
-Quick reference for all 10 languages supported by `leanfran`.
+Quick reference for all 11 languages supported by `leanfran`.
 
 | Language | Embedded Lean block | Host function verification | Boundary schema | Random model test command |
 | --- | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ Quick reference for all 10 languages supported by `leanfran`.
 | Go | `var _ = leanfran.Lean(\`...\`)` | `//leanfran:model refines=...` | Generated Go structs / sealed interfaces | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 go test ./...` |
 | Ruby | `Leanfran.lean('rules', <<~'LEAN')` | `extend ::Leanfran::Verify`, `model :step, refines: 'rules.step', params: { x: :int }, returns: :int` | Immutable values, JSON Schema, `Leanfran::ValidationError#path` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 ruby -r ./main.rb -e 'abort unless Counter.check_model(:step)'` |
 | Swift | `Leanfran.lean("facts", "def step (x : Int) := x")` | `// leanfran:model refines=facts.step` above a public static function | `Sendable` values, JSON Schema, `ValidationError.path` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example` with `LeanfranModelTests.run()` |
+| C# | `Lean.Block("facts", """...""")` | `[LeanModel(Refines = "facts.clamp", Requires = ...)]`, `[LeanEnsure("label", "facts.post")]` on a `public static` method | Sealed records, `JsonSchema()`, `ToJson`, `FromJson` and `ValidationException.Path` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dotnet run` with `LeanfranModelTests.Run()` |
 | Java | `@LeanBlock("""…""")` | `@Model(refines = ..., requires = ..., ensures = {@Ensure(...)})` | Records / enums / sealed interfaces with JSON Schema (`jsonSchema`), `toJson`, `fromJson` and `ValidationException.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester` |
 | C | `/* leanfran:lean name ... */` | `LF_MODEL(...)` | C11 structs + generated headers + ASan model test | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 make test` |
 
@@ -37,6 +38,9 @@ paths = ["lib"]
 
 [embed.swift]
 paths = ["Sources"]
+
+[embed.csharp]
+paths = ["."]
 
 [embed.python]
 paths = ["src/myapp"]

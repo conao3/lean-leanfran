@@ -22,6 +22,7 @@
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-java"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-java?label=Java" alt="Java on Maven Central"></a>
   <a href="https://rubygems.org/gems/leanfran"><img src="https://img.shields.io/gem/v/leanfran?label=Ruby" alt="Ruby on RubyGems"></a>
   <a href="https://github.com/conao3/leanfran-swift"><img src="https://img.shields.io/badge/Swift-SwiftPM-F05138?logo=swift&amp;logoColor=white" alt="Swift on SwiftPM"></a>
+  <a href="https://www.nuget.org/packages/Leanfran"><img src="https://img.shields.io/nuget/v/Leanfran?label=C%23" alt="C# on NuGet"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
 </p>
 
@@ -37,7 +38,7 @@
 
 # leanfran
 
-leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, and Swift. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All ten backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
+leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All eleven backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
 Two more targets compile Lean without a host language package:
 
@@ -47,7 +48,7 @@ Two more targets compile Lean without a host language package:
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 10 languages and reverse host verification with csimp replacement" width="100%">
+  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 11 languages and reverse host verification with csimp replacement" width="100%">
 </p>
 
 ## Quick look
@@ -61,7 +62,7 @@ $ npx skills add conao3/lean-leanfran
 
 ### 1. Embed a Lean specification and bind a host implementation
 
-In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, Java, Ruby, and Swift), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
+In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
 
 ```ts
 // src/pricing.ts
@@ -160,13 +161,14 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | Java | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, validated JSON, immutable bytes, IO, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
 | Ruby | [RubyGems](https://rubygems.org/gems/leanfran) \| [Quick start](langs/Ruby/README.md) | `Leanfran.lean`, `model` | Ruby 3.4+, immutable values, JSON Schema, IO, Prism models | [Guide](docs/ruby-guide.md) \| [Samples](langs/Ruby/samples/) |
 | Swift | [SwiftPM](https://github.com/conao3/leanfran-swift) \| [Quick start](langs/Swift/README.md) | `Leanfran.lean`, `// leanfran:model` | Swift 6+, `Sendable` values, JSON Schema, IO | [Guide](docs/swift-guide.md) \| [Samples](langs/Swift/samples/) |
+| C# | [NuGet](https://www.nuget.org/packages/Leanfran) \| [Quick start](langs/CSharp/README.md) | `Lean.Block`, `[LeanModel]` | .NET 10+, sealed records, JSON Schema, IO, Roslyn models | [Guide](docs/csharp-guide.md) \| [Samples](langs/CSharp/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
 ## Documentation
 
 | Task | Guide |
 | --- | --- |
-| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md) |
+| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md), [C#](docs/csharp-guide.md) |
 | Share Lake modules across languages | [Generate from the project file](docs/generate-guide.md) |
 | Build for Wasm or hardware | [WebAssembly target](docs/wasm-guide.md), [Verilog target](docs/verilog-guide.md) |
 | Develop a backend | [Backend development guides](CONTRIBUTING.md#backend-development), [Adding a language](docs/add-language.md) |
@@ -175,7 +177,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 
 - **Proved Lean modules in your application.** Write pure core logic and correctness theorems once in Lean 4, compile them to native source files, and call them with zero Lean dependency at runtime.
 - **Validated data at the boundary.** Lean structures, inductive types, and proof fields compile into runtime validators so invariants assumed by proofs are enforced on untrusted inputs.
-- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, or Swift functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
+- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, or C# functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
 
 ## Use with AI coding agents
 
@@ -198,7 +200,7 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 | Layer | Status | How leanfran checks it |
 | --- | --- | --- |
 | Lean 4 definitions & theorems | **Kernel-checked** | Verified by Lean 4.35.0 during `sync` and `check`; `sorry` rejected under `--require proved`. |
-| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, and Swift. |
+| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, Swift, and C#. |
 | Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C and Charon/Aeneas in Rust). |
 | Calling contract & subset limits | **Documented** | Listed per backend in each language guide (for example [C proof scope](docs/c-guide.md#c-subset-and-proof-scope) and [Go proof scope](docs/go-guide.md#go-subset-and-proof-scope)). |
 
@@ -216,6 +218,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **Java 21:** Use [Maven or Gradle](docs/java-guide.md#install) with `io.github.conao3:leanfran-java` from Maven Central at the compiler release version. To build from source, run `make build BACKENDS=Java` and set `LEANFRAN_JAVA_CLASSPATH` to the absolute path of `langs/Java/test-out/leanfran-java.jar`.
 - **Ruby 3.4+:** Install the matching runtime with `gem install leanfran -v <version>`. See [Ruby installation](docs/ruby-guide.md#install) for Bundler and local builds.
 - **Swift 6.0+:** Add the `Leanfran` product from `leanfran-swift` to your SwiftPM target. See [Swift installation](docs/swift-guide.md#install) for the matching version and local path.
+- **C# (.NET SDK 10+):** Add the matching package with `dotnet add package Leanfran --version <version>`. See [C# installation](docs/csharp-guide.md#install) for local builds.
 
 Match the compiler release and the host package release.
 

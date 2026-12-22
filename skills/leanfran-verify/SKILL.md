@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, or Swift) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, or C#) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,11 +19,11 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 10 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 11 languages.
 
 ### 2. Bind the host function and run `sync`
 
-Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `//leanfran:model`, or `LF_MODEL`).
+Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `//leanfran:model`, `[LeanModel]`, or `LF_MODEL`).
 
 Run:
 
@@ -209,3 +209,65 @@ end LeanSwiftModel.Pricing
 ```
 
 Run `leanfran --lang swift check --require proved` and rebuild. Only proved unconditional refinements with compatible pure signatures and at least one argument qualify for replacement. Rerun `sync` after edits to drop stale replacements. Reproduce random tests with `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example`.
+
+## C# (.NET SDK 10+)
+
+Add the [NuGet package](https://github.com/conao3/lean-leanfran/blob/master/docs/csharp-guide.md#install) `Leanfran` of the compiler version and run `dotnet restore`. Use `[embed.csharp]` with `paths = ["."]`. Mark a `public static` method in `Pricing.cs`.
+
+```csharp
+using Leanfran;
+
+namespace Shop;
+
+public static class Pricing
+{
+    [LeanModel(Refines = "facts.clamp")]
+    public static int Clamp(int x, int lo, int hi)
+    {
+        if (x < lo) return lo;
+        return x > hi ? hi : x;
+    }
+}
+```
+
+Save the specs and a caller as `Program.cs`.
+
+```csharp
+using System;
+using Leanfran;
+
+Lean.Block("facts", """
+    @[noinline] def clamp (x lo hi : Int32) : Int32 :=
+      if x < lo then lo else if x > hi then hi else x
+    def percent (x : Int32) : Int32 := clamp x 0 100
+    """);
+
+if (Facts.Percent(250) != 100) throw new InvalidOperationException("unexpected clamp");
+if (!LeanfranModelTests.Run()) throw new InvalidOperationException("a model test failed");
+Console.WriteLine("verified clamp passed");
+```
+
+Run `leanfran --lang csharp sync`, then test against the original Lean body.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dotnet run
+```
+
+Run `leanfran --lang csharp check` to see the missing obligation. Save `lean/Proofs/Pricing.lean`.
+
+```lean
+import LeanCSharpModels
+
+namespace LeanCSharpModel.Shop.Pricing
+
+theorem Clamp.proof.refines : Clamp.obligation.refines := by
+  intro x lo hi
+  simp only [Clamp, clamp, decide_eq_true_eq]
+  split
+  next => rfl
+  next => split <;> rfl
+
+end LeanCSharpModel.Shop.Pricing
+```
+
+Run `leanfran --lang csharp check --require proved` and rebuild. `Requires = "facts.allowed"` adds a precondition and `[LeanEnsure("bounded", "facts.bounded")]` a postcondition. Use `[LeanNatural]` or `[LeanInteger]` on an integer parameter for a spec of `Nat` or `Int`. Only a proved `Refines` without `Requires`, on a method with a parameter and no overload, replaces its spec. Rerun `sync` after each edit of a method, because a build does not notice a stale replacement.

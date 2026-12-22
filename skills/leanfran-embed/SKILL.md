@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, or Swift code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, or C# code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -59,6 +59,13 @@ lang = "swift"
 lake-dir = "lean"
 output-dir = "Sources/App/Generated"
 path = "App"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "csharp"
+lake-dir = "lean"
+output-dir = "service/Generated"
+path = "App.Generated"
 modules = ["MyCore"]
 ```
 
@@ -135,3 +142,36 @@ leanfran --lang swift sync
 swift run Example
 leanfran --lang swift check --require proved
 ```
+
+## C# (.NET SDK 10+)
+
+Add the [NuGet package](https://github.com/conao3/lean-leanfran/blob/master/docs/csharp-guide.md#install) `Leanfran` of the compiler version and run `dotnet restore`. Save the project file `leanfran.toml` next to the `.csproj` file.
+
+```toml
+[embed.csharp]
+paths = ["."]
+```
+
+Replace `Program.cs`. The name and the source of a block are string literals.
+
+```csharp
+using System;
+using Leanfran;
+
+Lean.Block("range_check", """
+    def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+    theorem includesLower : inRange 10 = true := by decide
+    """);
+
+Console.WriteLine(RangeCheck.InRange(10));
+```
+
+Run these commands in the directory of the project. The program prints `True`.
+
+```sh
+leanfran --lang csharp sync
+dotnet run
+leanfran --lang csharp check --require proved
+```
+
+Generated records have `ToJson()`, `FromJson(string)` and `JsonSchema()`. Catch `ValidationException` and inspect `Path`. Create a changed record with its constructor, since `with` cannot set a property. Do not publish with Native AOT or trimming, which are not verified.

@@ -21,4 +21,6 @@ bump() {
 
 # Leanfran.csproj reads the version of the package from the first file.
 bump src/Leanfran/LeanfranVersion.cs '    public const string Version = "' '";'
-bump README.md 'dotnet add package Leanfran --version ' ''
+for doc in README.md ../../docs/csharp-guide.md; do
+    bump "$doc" 'dotnet add package Leanfran --version ' ''
+done

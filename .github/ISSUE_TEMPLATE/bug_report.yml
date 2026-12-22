@@ -18,6 +18,7 @@ body:
         - Java
         - Ruby
         - Swift
+        - C#
         - Agent Skills / MCP
         - Packaging / Installer
     validations:

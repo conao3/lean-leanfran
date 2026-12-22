@@ -104,7 +104,19 @@ modules = [{ name = "Shop.LineItem", as = "CartItem" }]
 
 For C#, `path` is a namespace, and each module becomes a static class in it. Set `as` to change both the filename and the class. A `bind` value is the full name of a class, such as `Common.Money`. The first component of `path` and of a `bind` value cannot be `Leanfran` or `System`.
 
-A C# class contains the types of the module, its functions in PascalCase, and the functions of the Lean IR as `f0`, `f1`, and so on. A function whose name is taken by a type or by the class gets the suffix `Fn`. Structures and constructors of inductive types are sealed records with read-only properties, whose constructors check the invariants. A `with` expression cannot set a property, so create a changed value with the constructor. `ToJson`, `FromJson`, and `JsonSchema(target)` convert each type, and a value that Lean would reject throws `ValidationException` with its `Path`. A JSON text can nest 128 levels, and a number in it can have 4096 characters.
+A C# class contains the types of the module, its functions in PascalCase, and the functions of the Lean IR as `f0`, `f1`, and so on. A function whose name is taken by a type or by the class gets the suffix `Fn`. Structures and constructors of inductive types are sealed records with read-only properties, whose constructors check the invariants. A `with` expression cannot set a property, so create a changed value with the constructor. `ToJson`, `FromJson`, and `JsonSchema(target)` convert each type, and a value that Lean would reject throws `ValidationException` with its `Path`. A JSON text can nest 128 levels, and a number in it can have 4096 characters. This example writes `Generated/CartItem.g.cs` with the class `Shop.CartItem`. See [C# configuration](csharp-guide.md#configuration).
+
+```toml
+[[generate]]
+lang = "csharp"
+lake-dir = "lean"
+output-dir = "Generated"
+path = "Shop"
+modules = [{ name = "Shop.LineItem", as = "CartItem" }]
+
+[generate.bind]
+"Shop.Money" = "Common.Money"
+```
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
@@ -177,7 +189,7 @@ output-dir = "leanfran"
 | `paths` of [`[embed.go]`](go-guide.md#configuration) | `["."]` | The directories to scan |
 | `paths` of [`[embed.ruby]`](ruby-guide.md#configuration) | `["."]` | Project directories to scan recursively for Ruby Lean blocks and models |
 | `paths` of [`[embed.swift]`](swift-guide.md#configuration) | `["."]` | Directories to scan recursively for Swift Lean blocks and models |
-| `paths` of [`[embed.csharp]`](../langs/CSharp/README.md) | `["."]` | Directories to scan recursively for `Lean.Block` calls, without `bin`, `obj` and `_Lean` |
+| `paths` of [`[embed.csharp]`](csharp-guide.md#configuration) | `["."]` | Directories to scan recursively for `Lean.Block` calls, without `bin`, `obj` and `_Lean` |
 | `cli` of `[embed.csharp]` | The CLI of the restored NuGet package | `Leanfran.Cli.dll`, relative to the project root unless absolute; `LEANFRAN_CSHARP_CLI` takes precedence |
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |

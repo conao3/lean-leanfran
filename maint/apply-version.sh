@@ -84,4 +84,6 @@ for doc in langs/Swift/README.md docs/swift-guide.md; do
   check_version "$doc" 's@.*\.package\(url: "https://github.com/conao3/leanfran-swift", exact: "([^"]*)".*@\1@p'
 done
 check_version langs/CSharp/src/Leanfran/LeanfranVersion.cs 's/^    public const string Version = "([^"]*)";$/\1/p'
-check_version langs/CSharp/README.md 's/^dotnet add package Leanfran --version (.*)$/\1/p'
+for doc in langs/CSharp/README.md docs/csharp-guide.md; do
+  check_version "$doc" 's/^dotnet add package Leanfran --version (.*)$/\1/p'
+done
