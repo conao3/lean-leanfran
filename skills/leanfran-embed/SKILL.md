@@ -143,7 +143,7 @@ swift run Example
 leanfran --lang swift check --require proved
 ```
 
-## C# (.NET SDK 10+)
+## C# (.NET 10 SDK+)
 
 Add the [NuGet package](https://github.com/conao3/lean-leanfran/blob/master/docs/csharp-guide.md#install) `Leanfran` of the compiler version and run `dotnet restore`. Save the project file `leanfran.toml` next to the `.csproj` file.
 

@@ -17,7 +17,7 @@ theorem roundtrip : ∀ n, n < 1000 → fromRoman (toRoman n) = if n = 0 then no
 
 `leanfran --lang clojure` turns the module into the Clojure namespace
 [`src/roman/core.clj`](src/roman/core.clj), which is committed. Clojure code
-requires it like any namespace, and running it needs only the JVM — no Lean:
+requires it like any namespace, and running it needs only the JVM, without Lean:
 
 ```clojure
 (require '[roman.core :as roman])

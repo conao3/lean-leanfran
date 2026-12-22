@@ -21,7 +21,7 @@ let package = Package(
   ])
 ```
 
-For local development or an unpublished tag, replace the `.package(...)` expression with `.package(name: "leanfran-swift", path: "/absolute/path/to/lean-leanfran/langs/Swift")`. Build the compiler from the same checkout. Omit the `LeanfranTesting` product if you do not run model tests.
+To build from a source checkout, replace the `.package(...)` expression with `.package(name: "leanfran-swift", path: "/absolute/path/to/lean-leanfran/langs/Swift")`. Build the compiler from the same checkout. Omit the `LeanfranTesting` product if you do not run model tests.
 
 ## Quick start
 
