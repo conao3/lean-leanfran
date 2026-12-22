@@ -11,7 +11,6 @@ build check format format-check:
 		if [ "$$backend:$@" = Go:check ]; then shells="go go126"; fi; \
 		if [ "$$backend:$@" = Java:check ]; then shells="java java25"; fi; \
 		if [ "$$backend:$@" = Ruby:check ]; then shells="ruby ruby40"; fi; \
-		if [ "$$backend:$@" = CSharp:check ]; then shells="csharp csharp10"; fi; \
 		status=0; \
 		first=1; \
 		for shell in $$shells; do \

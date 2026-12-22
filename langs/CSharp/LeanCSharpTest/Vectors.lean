@@ -33,6 +33,13 @@ def mutualCount (n : Nat) : Nat := evenStep n.toUInt64 0
 def cps (n : Nat) : Nat := cpsStep n.toUInt64 0
 def chain (n : Nat) : Nat := (chainStart n.toUInt64 0).toNat
 
+@[noinline] def nested (n : Nat) : Nat := if n = 0 then 0 else nested (n - 1) + n
+
+@[noinline] def applyNat (f : Nat → Nat) (n : Nat) : Nat := f n + 1
+@[noinline] partial def nestedClosure (n : Nat) : Nat := if n = 0 then 0 else applyNat nestedClosure (n - 1)
+
+@[noinline] def nestedConstant : Nat := nested 10000
+
 def trunc (x y : Int) := x.tdiv y
 def rem (x y : Int) := x.tmod y
 def euclid (x y : Int) := x / y

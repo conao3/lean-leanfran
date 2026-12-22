@@ -9,11 +9,14 @@ public static partial class RT
 {
     public static LeanVal String(ReadOnlySpan<byte> utf8) => new(new LeanString(utf8));
 
-    public static LeanVal String(string text) => String(Encoding.UTF8.GetBytes(text));
+    // Encoding.UTF8 would replace an unpaired surrogate with U+FFFD.
+    private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
+
+    public static LeanVal String(string text) => String(StrictUtf8.GetBytes(text));
 
     public static Span<byte> Utf8(LeanVal text) => ((LeanString)text.Obj!).Items;
 
-    public static string Text(LeanVal text) => Encoding.UTF8.GetString(Utf8(text));
+    public static string Text(LeanVal text) => StrictUtf8.GetString(Utf8(text));
 
     private static bool IsContinuation(byte b) => (b & 0xc0) == 0x80;
 

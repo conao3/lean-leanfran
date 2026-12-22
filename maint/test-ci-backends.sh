@@ -55,4 +55,27 @@ verilog true Leanfran/Header.lean
 verilog true langs/Python/src/fixture.py flake.lock
 verilog true langs/Rust/Cargo.toml
 verilog false langs/Python/src/fixture.py maint/Go/test-diff.sh docs/c-guide.md
-echo "ci-backends-test: selection, cross-backend inputs and full-check fallback passed"
+
+# A backend that the selection or the job matrix omits would pass CI without running a check.
+for makefile in langs/*/Makefile; do
+    backend=$(basename "$(dirname "$makefile")")
+    if [[ $backend == Verilog ]]; then continue; fi # The synthesis target has its own job.
+    if [[ $all != *"\"$backend\""* ]]; then
+        printf 'langs/%s is not a CI backend\n' "$backend" >&2
+        exit 1
+    fi
+    if [[ $(printf 'langs/%s/Makefile\0' "$backend" | bash maint/ci-backends.sh) != *"\"$backend\""* ]]; then
+        printf 'A change in langs/%s does not select its check\n' "$backend" >&2
+        exit 1
+    fi
+    # The C checks are separate jobs.
+    if [[ $backend != C ]] && ! grep -qx " *- dir: $backend" .github/workflows/ci.yml; then
+        printf 'ci.yml has no check of langs/%s\n' "$backend" >&2
+        exit 1
+    fi
+done
+if ! grep -qx ' *- run: make test-verilog' .github/workflows/ci.yml; then
+    echo 'ci.yml has no check of langs/Verilog' >&2
+    exit 1
+fi
+echo "ci-backends-test: registration, selection, cross-backend inputs and full-check fallback passed"
