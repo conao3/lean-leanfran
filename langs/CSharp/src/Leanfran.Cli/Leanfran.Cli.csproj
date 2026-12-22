@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Leanfran.Cli</AssemblyName>
+    <RootNamespace>Leanfran.Cli</RootNamespace>
+    <!-- `dotnet Leanfran.Cli.dll` runs on every platform, with the newest runtime. -->
+    <UseAppHost>false</UseAppHost>
+    <RollForward>LatestMajor</RollForward>
+    <Roslyn>$(MSBuildToolsPath)/Roslyn/bincore</Roslyn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Leanfran/LeanfranVersion.cs;../Leanfran/BlockHash.cs" LinkBase="Shared" />
+    <!-- Program.cs loads the assemblies from the SDK that runs the tool. -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+  </ItemGroup>
+</Project>

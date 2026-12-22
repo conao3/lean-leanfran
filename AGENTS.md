@@ -4,12 +4,12 @@ This repository contains Lean 4 compiler backends released together as leanfran.
 
 ## Repository layout
 
-- The backends in `langs/` each have a Lake project. Rust, Python, TypeScript, Clojure, PHP, Go, Java, Ruby, and Swift provide emitters, host runtimes, language packages, tests, and samples. `langs/C/` uses Lean's C emitter and runtime and provides C API generation, link configuration, and tests. `langs/Verilog/` is a hardware synthesis target and has no host runtime, embedded blocks or package.
+- The backends in `langs/` each have a Lake project. Rust, Python, TypeScript, Clojure, PHP, Go, Java, Ruby, Swift, and C# provide emitters, host runtimes, language packages, tests, and samples. `langs/C/` uses Lean's C emitter and runtime and provides C API generation, link configuration, and tests. `langs/Verilog/` is a hardware synthesis target and has no host runtime, embedded blocks or package.
 - `docs/`: development documentation. Read `CONTRIBUTING.md` and the relevant backend guide before editing a backend.
 - `maint/`: repository maintenance, version management, differential tests and extern-list generators.
 - `.github/`: CI and release automation.
 - `lakefile.toml`, `Main.lean`: the Lake package of the compiler. It links the library of every backend into the one executable `leanfran`, and `Main.lean` passes the arguments to the backend that `--lang` names.
-- `Leanfran/`: the compiler's shared Lean library. `Leanfran/Embed/` runs `sync`, `check` and `status` for all ten backends, and `Leanfran/Generate.lean` runs `leanfran generate` for all backends.
+- `Leanfran/`: the compiler's shared Lean library. `Leanfran/Embed/` runs `sync`, `check` and `status` for all eleven backends, and `Leanfran/Generate.lean` runs `leanfran generate` for all backends.
 - `flake.nix`, `flake.lock`, `lean-toolchain`: shared development dependencies, the compiler package and Lean version.
 - `LICENSE`: the Apache-2.0 text for the entire repository. Package builds include this file in their artifacts.
 
@@ -36,6 +36,8 @@ For PHP models, maintain proof and translation fixtures alongside the native-ora
 `make check BACKENDS=Ruby` runs Ruby 3.4 and 4.0. Keep Prism scanning and model translation independent of user code execution. Test boundary conversions, JSON Schema, IO, proof isolation and replacement against the original Lean body. See [Ruby development](docs/ruby-development.md) for local gem checks and publishing.
 
 `make check BACKENDS=Swift` checks Swift 6 compilation, native comparisons, boundary validation, model translation and proof isolation. Keep the scanner independent of user code execution and test replacements against the original Lean body. See [Swift development](docs/swift-development.md) for the local SwiftPM mirror check.
+
+`make check BACKENDS=CSharp` checks native comparisons, public types, block scanning, the freshness of built programs and the NuGet package from a local feed on .NET 10. `Leanfran.Cli` reads sources with the Roslyn of the installed SDK and never runs user code. The runtime compares a block by its literals in the IL of the assembly, so that the check does not depend on source paths.
 
 `make test-verilog` checks the Verilog synthesis target, which is not one of the host-language `BACKENDS`. It compares the generated modules in Verilator and Icarus Verilog with Lean's C backend, synthesizes them with Yosys for generic gates, iCE40 and Xilinx within cell and depth limits, proves the netlists equivalent and checks the reasons of rejected definitions. The generator evaluates kernel expressions, not the compiler's IR. Keep the output free of latches and of `x`, and reject a definition outside the synthesizable subset with status 254. See [Verilog development](docs/verilog-development.md).
 

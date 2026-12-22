@@ -84,6 +84,26 @@ partial def findUp (file : String) (dir : FilePath) : IO (Option FilePath) := do
   | some parent => if parent == dir then return none else findUp file parent
   | none => return none
 
+/-- The files of `dir` that `file` names: a name, or `*.` and an extension. -/
+private def matching (file : String) (dir : FilePath) : IO (Array String) := do
+  let some extension := file.dropPrefix? "*." | return if ← (dir / file).pathExists then #[file] else #[]
+  -- A directory above the project can be unreadable.
+  let .ok entries ← dir.readDir.toBaseIO | return #[]
+  let files ← entries.filterM fun entry =>
+    return entry.path.extension == some extension.toString && !(← entry.path.isDir)
+  return files.map (·.fileName) |>.qsort (· < ·)
+
+/-- The nearest directory with a file that `file` names. It must be the only one. -/
+private partial def findProject (lang file : String) (dir : FilePath) : IO (Except Failure (Option FilePath)) := do
+  let files ← matching file dir
+  if files.size > 1 then
+    return .error (.content (s!"{dir} has several project files: {", ".intercalate files.toList}; " ++
+      s!"create {Config.fileName} with an [embed.{lang}] table in the project root"))
+  if files.size == 1 then return .ok (some dir)
+  match dir.parent with
+  | some parent => if parent == dir then return .ok none else findProject lang file parent
+  | none => return .ok none
+
 def start (dir : FilePath) : IO (Except Failure FilePath) := do
   match ← (IO.FS.realPath dir).toBaseIO with
   | .ok path => if ← path.isDir then return .ok path
@@ -93,7 +113,10 @@ def start (dir : FilePath) : IO (Except Failure FilePath) := do
 def root (lang : String) (projectFile? : Option String) (dir : FilePath) : IO (Except Failure FilePath) := do
   if let some root ← findUp Config.fileName dir then return .ok root
   if let some file := projectFile? then
-    if let some root ← findUp file dir then return .ok root
+    match ← findProject lang file dir with
+    | .ok (some root) => return .ok root
+    | .ok none => pure ()
+    | .error failure => return .error failure
   match projectFile? with
   | some file => return .error (.content s!"no {Config.fileName} or {file} in {dir} or a directory above it")
   | none => return .error (.content

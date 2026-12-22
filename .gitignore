@@ -70,6 +70,9 @@
 
 /langs/CSharp/.lake/
 /langs/CSharp/test-out/
+/langs/CSharp/**/.leanfran/
+/langs/CSharp/**/bin/
+/langs/CSharp/**/obj/
 
 /langs/Verilog/.lake/
 /langs/Verilog/test-out/

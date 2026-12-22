@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby and Swift: test-status.sh <leanfran>
+# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift and C#: test-status.sh <leanfran>
 set -euo pipefail
 compiler=$(realpath "$1")
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,4 +29,6 @@ export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
 (cd "$root/langs/Java/samples/verified-clamp" &&
     "$compiler" --lang java status --require proved --output json |
         grep -Fx '{"blocks":[],"functions":[{"id":"app.Calc#clamp","label":"refines","status":"proved"}],"theorems":[]}')
-echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby and Swift samples passed"
+export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
+(cd "$root/langs/CSharp/samples/embed-range" && fresh "$compiler" --lang csharp status)
+echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift and C# samples passed"

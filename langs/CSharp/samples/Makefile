@@ -8,13 +8,16 @@ test:
 	rm -rf "$(OUT)"
 	mkdir -p "$(OUT)"
 	cp ../NuGet.config "$(OUT)/"
-	set -e; for sample in pricing:Pricing sum-to:SumTo; do \
+	set -e; for sample in pricing:Pricing sum-to:SumTo embed-range:EmbedRange; do \
 		dir="$${sample%%:*}"; project="$${sample##*:}"; \
 		cp -R "$$dir" "$(OUT)/"; \
-		(cd "$(OUT)/$$dir" && "$(LEANFRAN_CLI)" generate && \
+		(cd "$(OUT)/$$dir" && \
+			if grep -Fq '[[generate]]' leanfran.toml; then "$(LEANFRAN_CLI)" generate; fi && \
 			dotnet build "$$project.csproj" -c Release --artifacts-path "$(OUT)/artifacts" --disable-build-servers \
 				-v quiet -warnaserror -p:NuGetAudit=false -p:LeanfranProject="$(RUNTIME)" && \
 			dotnet "$(OUT)/artifacts/bin/$$project/release/$$project.dll"); \
 	done
 
-verify: ;
+verify:
+	LEANFRAN_CSHARP_CLI="$(abspath ../test-out/cli/Leanfran.Cli.dll)" "$(LEANFRAN_CLI)" --lang csharp check --dir embed-range --require proved
+	git diff --exit-code -- embed-range
