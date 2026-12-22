@@ -182,6 +182,10 @@ defmodule Leanfran.ModelTranslateTest do
           {"def f(x) when x.y, do: 1", "unsupported guard"},
           {"def f(x), do: f(x - 1)", "recursion is not supported"},
           {"def f(x), do: g(x)\n defp g(x), do: f(x)", "recursion is not supported"},
+          {"def f(x), do: g(x, x)\n defp g(x, n), do: g([x], n - 1)",
+           "recursion is not supported"},
+          {"def f(__MODULE__), do: 1", "unsupported pattern __MODULE__"},
+          {"def f(x) do\n __DIR__ = x\n x\n end", "unsupported pattern __DIR__"},
           {"def f(x \\\\ 1), do: x", "default arguments"},
           {"def f(x) do\n x\n rescue\n _ -> 1\n end", "rescue"},
           {"def f(x), do: (y = x) + 1", "match inside an expression"},
@@ -236,6 +240,8 @@ defmodule Leanfran.ModelTranslateTest do
           "@doc false\n def f(x), do: x &&& 1" |> String.replace("x &&& 1", "Bitwise.band(x, 1)"),
           "alias Foo.{Bar, Baz}\n alias Foo.Bar, as: Other\n require Logger\n def f(x), do: x",
           "lean :facts, ~S\"def spec (x : Int) := x\"\n def f(x), do: x",
+          "def f(constructor), do: constructor + 1",
+          "def f(x) do\n {:literal, y} = {:literal, x}\n case {y, [y]} do\n {literal, [constructor | _]} -> literal + constructor\n end\n end",
           "def f(x)\n def f(x), do: x |> g(1)\n defp g(x, y), do: x - y\n defp g(x), do: x"
         ] do
       assert {body, error(module("  " <> body), dir)} == {body, nil}

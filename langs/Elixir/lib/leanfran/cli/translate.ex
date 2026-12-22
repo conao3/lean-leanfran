@@ -16,6 +16,7 @@ defmodule Leanfran.CLI.Translate do
   @max_cases 5000
 
   @comparisons ~w(< <= > >= == != === !==)a
+  @environment ~w(__MODULE__ __DIR__ __ENV__ __CALLER__ __STACKTRACE__)a
   @kernel [div: 2, rem: 2, abs: 1, min: 2, max: 2, length: 1, hd: 1, tl: 1, elem: 2] ++
             [is_integer: 1, is_boolean: 1]
   @forms [+: 2, -: 2, *: 2, -: 1, and: 2, or: 2, not: 1, if: 2, case: 2, cond: 1, |>: 2] ++
@@ -249,7 +250,7 @@ defmodule Leanfran.CLI.Translate do
       found = state(:done)[key] ->
         found
 
-      key in state(:active) ->
+      active?(key) ->
         %{error: {nil, nil, "recursion is not supported"}}
 
       true ->
@@ -259,6 +260,9 @@ defmodule Leanfran.CLI.Translate do
         result =
           try do
             definition(key)
+          rescue
+            # An error of the translation of one function leaves the others.
+            e -> %{error: {nil, nil, "the translation failed: #{Exception.message(e)}"}}
           catch
             {:unsupported, line, column, message} -> %{error: {line, column, message}}
           end
@@ -275,6 +279,10 @@ defmodule Leanfran.CLI.Translate do
         result
     end
   end
+
+  # Recursion can change the types of the arguments.
+  defp active?({name, arity, _}),
+    do: Enum.any?(state(:active), &match?({^name, ^arity, _}, &1))
 
   defp definition({name, arity, types} = key) do
     module = state(:module)
@@ -599,7 +607,8 @@ defmodule Leanfran.CLI.Translate do
     continue = fn env, bound -> if rest == [], do: bound, else: block(rest, env) end
 
     case pattern do
-      {name, _, context} when is_atom(name) and is_atom(context) and name != :_ ->
+      {name, _, context}
+      when is_atom(name) and is_atom(context) and name != :_ and name not in @environment ->
         right = expr(right, env)
         name_in_lean = fresh(variable(name) <> "'")
         bound = value(name_in_lean, right.type)
@@ -711,12 +720,12 @@ defmodule Leanfran.CLI.Translate do
     end
   end
 
-  defp split(occurrence, {:literal, code}, rows, failure, node) do
-    yes = rows |> Enum.flat_map(&select(&1, occurrence, {:literal, code}, [])) |> cases(failure)
+  defp split(occurrence, %{literal: code} = test, rows, failure, node) do
+    yes = rows |> Enum.flat_map(&select(&1, occurrence, test, [])) |> cases(failure)
 
     no =
       rows
-      |> Enum.reject(&({occurrence.code, {:literal, code}} in tests(&1)))
+      |> Enum.reject(&({occurrence.code, test} in tests(&1)))
       |> cases(failure)
 
     condition = "#{occurrence.code} = #{code}"
@@ -727,7 +736,7 @@ defmodule Leanfran.CLI.Translate do
     {arms, values} =
       for {constructor, lean, types} <- constructors(occurrence.type) do
         parts = Enum.map(types, &value(fresh("p"), &1))
-        rows = Enum.flat_map(rows, &select(&1, occurrence, {:constructor, constructor}, parts))
+        rows = Enum.flat_map(rows, &select(&1, occurrence, constructor, parts))
         {fill(lean, parts), cases(rows, failure)}
       end
       |> Enum.unzip()
@@ -749,6 +758,8 @@ defmodule Leanfran.CLI.Translate do
 
   defp constructors(:bool), do: [{true, "true", []}, {false, "false", []}]
 
+  defp constructor(name, patterns), do: %{constructor: name, patterns: patterns}
+
   defp tests(row) do
     for {occurrence, test} <- row.tests, do: {occurrence.code, test}
   end
@@ -764,8 +775,8 @@ defmodule Leanfran.CLI.Translate do
         test == known ->
           {:cont, tests}
 
-        match?({:constructor, _, _}, test) and {:constructor, elem(test, 1)} == known ->
-          {:cont, Enum.reverse(Enum.zip(parts, elem(test, 2))) ++ tests}
+        test[:constructor] == known and is_map_key(test, :constructor) ->
+          {:cont, Enum.reverse(Enum.zip(parts, test.patterns)) ++ tests}
 
         true ->
           {:halt, nil}
@@ -777,14 +788,14 @@ defmodule Leanfran.CLI.Translate do
     end
   end
 
-  # Leaves only the tests that can fail, as {:literal, code} or {:constructor, name, patterns}.
+  # Leaves only the tests that can fail, as maps, which no syntax tree contains.
   defp simplify(row) do
     {tests, row} = Enum.flat_map_reduce(row.tests, row, &test/2)
     %{row | tests: tests}
   end
 
-  defp test({_, {kind, _}} = test, row) when kind == :literal, do: {[test], row}
-  defp test({_, {:constructor, _, _}} = test, row), do: {[test], row}
+  defp test({_, %{}} = test, row), do: {[test], row}
+
   defp test({_, {:_, _, context}}, row) when is_atom(context), do: {[], row}
 
   defp test({occurrence, {:=, _, [left, right]}}, row) do
@@ -798,6 +809,10 @@ defmodule Leanfran.CLI.Translate do
 
   defp test({occurrence, {:@, _, _} = node}, row),
     do: test({occurrence, attribute(node, row.env)}, row)
+
+  defp test({occurrence, {name, _, context} = node}, row)
+       when name in @environment and is_atom(context),
+       do: mismatch(node, whole(occurrence), row)
 
   defp test({occurrence, {name, _, context} = node}, row)
        when is_atom(name) and is_atom(context) do
@@ -837,37 +852,37 @@ defmodule Leanfran.CLI.Translate do
     test =
       case {type, pattern} do
         {{:list, _}, []} ->
-          {:constructor, nil, []}
+          constructor(nil, [])
 
         {{:list, _}, [{:|, _, [head, tail]}]} ->
-          {:constructor, :cons, [head, tail]}
+          constructor(:cons, [head, tail])
 
         {{:list, _}, [head | tail]} ->
-          {:constructor, :cons, [head, tail]}
+          constructor(:cons, [head, tail])
 
         {{:option, _}, :none} ->
-          {:constructor, :none, []}
+          constructor(:none, [])
 
         {{:option, _}, {:some, x}} ->
-          {:constructor, :some, [x]}
+          constructor(:some, [x])
 
         {{:except, _, _}, {tag, x}} when tag in [:ok, :error] ->
-          {:constructor, tag, [x]}
+          constructor(tag, [x])
 
         {:bool, x} when is_boolean(x) ->
-          {:constructor, x, []}
+          constructor(x, [])
 
         {:int, {:-, _, [x]}} when is_integer(x) ->
-          {:literal, integer(-x)}
+          %{literal: integer(-x)}
 
         {:int, x} when is_integer(x) ->
-          {:literal, integer(x)}
+          %{literal: integer(x)}
 
         {:string, x} when is_binary(x) ->
-          {:literal, string(x, row.node)}
+          %{literal: string(x, row.node)}
 
         {:atom, x} when is_atom(x) and x not in [nil, true, false, :none, :unit] ->
-          {:literal, string("#{x}", nil)}
+          %{literal: string("#{x}", nil)}
 
         {:unit, :unit} ->
           nil
