@@ -8,7 +8,7 @@ test:
 	rm -rf "$(OUT)"
 	mkdir -p "$(OUT)"
 	cp ../NuGet.config "$(OUT)/"
-	set -e; for sample in pricing:Pricing sum-to:SumTo embed-range:EmbedRange; do \
+	set -e; for sample in pricing:Pricing sum-to:SumTo embed-range:EmbedRange verified-clamp:VerifiedClamp; do \
 		dir="$${sample%%:*}"; project="$${sample##*:}"; \
 		cp -R "$$dir" "$(OUT)/"; \
 		(cd "$(OUT)/$$dir" && \
@@ -19,5 +19,7 @@ test:
 	done
 
 verify:
-	LEANFRAN_CSHARP_CLI="$(abspath ../test-out/cli/Leanfran.Cli.dll)" "$(LEANFRAN_CLI)" --lang csharp check --dir embed-range --require proved
-	git diff --exit-code -- embed-range
+	set -e; for sample in embed-range verified-clamp; do \
+		LEANFRAN_CSHARP_CLI="$(abspath ../test-out/cli/Leanfran.Cli.dll)" "$(LEANFRAN_CLI)" --lang csharp check --dir "$$sample" --require proved; \
+	done
+	git diff --exit-code -- embed-range verified-clamp

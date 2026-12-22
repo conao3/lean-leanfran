@@ -74,6 +74,10 @@ public sealed class LeanCodec<T>(LeanShape shape, Func<T, LeanPath, LeanVal> box
 
     public T Read(LeanVal value) => read(value);
 
+    /// <summary>An argument of a random test, whose C# type can differ from <typeparamref name="T"/>.</summary>
+    /// <exception cref="ValidationException">Lean would reject the value.</exception>
+    public LeanVal Argument(object? value, string path) => Shape.Decode(Testing.ModelValue.Json(value), new LeanPath(path));
+
     /// <summary>Checks an object at the end of its constructor.</summary>
     public void Validate(T value) => Box(value, new LeanPath("$") { Shallow = true });
 

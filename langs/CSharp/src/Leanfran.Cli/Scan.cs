@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -15,7 +16,7 @@ namespace Leanfran.Cli;
 internal sealed class Scanner
 {
     /// <summary>The declaration that the calls refer to, in place of the package.</summary>
-    private const string Declaration = """
+    internal const string Declaration = """
         namespace Leanfran
         {
             public static class Lean
@@ -26,11 +27,8 @@ internal sealed class Scanner
         """;
 
     // The conditions of a release build for .NET 10. Another configuration can select other blocks, which are then stale.
-    private static readonly CSharpParseOptions Options = new(LanguageVersion.Preview, DocumentationMode.None,
-        preprocessorSymbols: [
-            "TRACE", "RELEASE", "NET", "NETCOREAPP", "NET10_0",
-            .. Enumerable.Range(5, 6).Select(n => $"NET{n}_0_OR_GREATER"),
-            .. ((string[])["1_0", "1_1", "2_0", "2_1", "2_2", "3_0", "3_1"]).Select(n => $"NETCOREAPP{n}_OR_GREATER")]);
+    private static readonly CSharpParseOptions Options =
+        new(LanguageVersion.Preview, DocumentationMode.None, preprocessorSymbols: Project.ReleaseSymbols);
 
     private readonly List<SourceFile> files = [];
     private readonly CSharpCompilation compilation;
@@ -41,12 +39,11 @@ internal sealed class Scanner
 
     internal static JsonObject Scan(string root, JsonObject input)
     {
-        string[] paths = input["config"]?["paths"] is JsonArray configured
-            ? [.. configured.Select(path => string.Join('/', Segments((string)path!)))] : [""];
-        Scanner scanner = new(root, paths);
+        Scanner scanner = Read(root, input["config"], out string[] paths);
         foreach (SourceFile file in scanner.files) scanner.ReadBlocks(file);
         foreach (var (id, file, position) in scanner.references)
             if (!scanner.ids.Contains(id)) throw file.Error(position, $"unknown Lean block {id}");
+        JsonArray functions = new ModelSet(root, scanner.files).Rows(scanner.blocks);
         return new()
         {
             ["format"] = 1,
@@ -57,9 +54,27 @@ internal sealed class Scanner
             ["workspace"] = new JsonArray(),
             ["files"] = new JsonArray(),
             ["stray"] = new JsonArray(),
-            ["functions"] = new JsonArray(),
+            ["functions"] = functions,
         };
     }
+
+    internal static JsonObject Translate(string root, JsonObject input)
+    {
+        Scanner scanner = Read(root, input["config"], out _);
+        JsonArray scanned = input["scan"]?["blocks"] as JsonArray ?? [];
+        return new ModelSet(root, scanner.files).Translate(input["blocks"] as JsonObject ?? [], [.. scanned.Select(b => (string)b!["origin"]!["file"]!)]);
+    }
+
+    private static Scanner Read(string root, JsonNode? config, out string[] paths)
+    {
+        paths = config?["paths"] is JsonArray configured
+            ? [.. configured.Select(path => string.Join('/', Segments((string)path!)))] : [""];
+        return new(root, paths);
+    }
+
+    /// <summary>Whether the text can have a marked method.</summary>
+    internal static bool HasModels(SourceFile file) =>
+        file.Text.ToString() is var text && (text.Contains("LeanModel", StringComparison.Ordinal) || text.Contains("LeanEnsure", StringComparison.Ordinal));
 
     private Scanner(string root, string[] paths)
     {
@@ -81,7 +96,7 @@ internal sealed class Scanner
     private static IEnumerable<string> Segments(string path) =>
         path.Split('/').Where(part => part.Length > 0 && part != ".");
 
-    private static void Find(DirectoryInfo directory, string prefix, SortedSet<string> found)
+    internal static void Find(DirectoryInfo directory, string prefix, SortedSet<string> found)
     {
         foreach (FileSystemInfo entry in directory.EnumerateFileSystemInfos())
         {
@@ -97,7 +112,7 @@ internal sealed class Scanner
         }
     }
 
-    private static SourceFile Read(string root, string path)
+    internal static SourceFile Read(string root, string path)
     {
         byte[] bytes = File.ReadAllBytes(Path.Combine(root, path));
         int start = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
@@ -211,6 +226,7 @@ internal sealed class Scanner
             ["module"] = module,
             ["path"] = module.Replace('.', '/') + ".lean",
             ["prelude"] = string.Concat(used.Select(use => $"import {Module(use)}\n")),
+            ["needs_models"] = Regex.IsMatch(source.Text, @"^\s*import\s+LeanCSharpModels?\b", RegexOptions.Multiline),
             ["text"] = source.Text,
             ["postlude"] = "",
             ["map"] = source.Map,
@@ -263,7 +279,7 @@ internal sealed class Scanner
             : [.. initializer.Expressions];
     }
 
-    private static string? Resolve(string directory, string path)
+    internal static string? Resolve(string directory, string path)
     {
         List<string> parts = [.. Segments(directory)];
         foreach (string part in Segments(path))

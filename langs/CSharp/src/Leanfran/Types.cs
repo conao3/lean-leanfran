@@ -85,11 +85,18 @@ public sealed class LeanBytes(ReadOnlySpan<byte> bytes) : IEquatable<LeanBytes>
     public override string ToString() => ToBase64();
 }
 
+/// <summary>An option of any type, for the random tests.</summary>
+internal interface ILeanOption
+{
+    /// <summary>The value, or <c>null</c> for <c>none</c>.</summary>
+    object? Boxed { get; }
+}
+
 /// <summary>
 /// Lean's <c>Option</c>. <c>default</c> is the only <c>none</c>, and options nest without losing a level.
 /// Its JSON is <c>{}</c> or <c>{"value":x}</c>.
 /// </summary>
-public readonly struct LeanOption<T> : IEquatable<LeanOption<T>> where T : notnull
+public readonly struct LeanOption<T> : IEquatable<LeanOption<T>>, ILeanOption where T : notnull
 {
     private readonly T value;
 
@@ -101,6 +108,8 @@ public readonly struct LeanOption<T> : IEquatable<LeanOption<T>> where T : notnu
 
     /// <exception cref="InvalidOperationException">The option is <c>none</c>.</exception>
     public T Value => HasValue ? value : throw new InvalidOperationException("the option has no value");
+
+    object? ILeanOption.Boxed => HasValue ? value : null;
 
     public bool TryGetValue(out T result)
     {

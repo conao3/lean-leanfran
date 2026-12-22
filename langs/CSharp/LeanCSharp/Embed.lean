@@ -1,4 +1,5 @@
 import Leanfran.Embed
+import Leanfran.Header
 import Leanfran.Version
 
 open Lean System Leanfran.Embed
@@ -78,16 +79,35 @@ def launch : Host.Launch := fun ctx => do
       return .error (Host.mismatch "Leanfran" Leanfran.version add (some found))
     return .ok ("dotnet", #[cli])
 
+/-- One class of random tests for each project. It is internal, since a library would publish it otherwise. -/
+private def extraOutputs (version : String) (_ : Context) (_ : Unit) (scan : Scan) (_ : Summaries) :
+    IO (Except Failure (Array ProjectFile)) := do
+  let mut projects : Array (String × String) := #[]
+  for f in scan.functions do
+    let .ok project := f.data.getObjValAs? String "project" | continue
+    let .ok test := f.data.getObjValAs? String "test" | continue
+    if test.isEmpty then continue
+    match projects.findIdx? (·.1 == project) with
+    | some i => projects := projects.modify i fun (path, tests) => (path, tests ++ test)
+    | none => projects := projects.push (project, test)
+  let header : Leanfran.Header := {lang := "csharp", generator := version, module? := some "LeanCSharpModel.Project"}
+  return .ok <| projects.map fun (project, tests) => {
+    path := project ++ "_Lean/LeanfranModelTests.g.cs"
+    text := s!"// {header.text}\n#nullable enable\n\ninternal static class LeanfranModelTests \{\n" ++
+      "    /// <summary>Runs the random tests of the models, and prints the counterexamples to standard error.</summary>\n" ++
+      "    public static bool Run() {\n        bool passed = true;\n" ++ tests ++ "        return passed;\n    }\n}\n"}
+
 def backend (generatorVersion : String) : Backend := {
   lang := "csharp", generatorVersion, State := Unit
   projectFile? := some "*.csproj"
   scan := Host.scan launch Leanfran.version generatorVersion
   translate := Host.translate launch Leanfran.version generatorVersion
-  lakefile, supportFiles := #[]
+  lakefile
+  supportFiles := #[{path := "LeanCSharpLib/CSharp.lean", text := include_str "../src/Leanfran/lean/LeanCSharpLib/CSharp.lean"}]
   csimp := "LeanCSharpCsimp"
   ownedDirs := #["LeanCSharpEmbed"], verificationDir := "."
   columnUnit := .codePoint
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
-  extraOutputs := fun _ _ _ _ => return .ok #[]}
+  extraOutputs := extraOutputs generatorVersion}
 
 end LeanCSharp.Embed

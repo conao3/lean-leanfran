@@ -4,10 +4,12 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 
 namespace Leanfran.Cli;
 
@@ -62,16 +64,27 @@ internal static class Program
         if (args.Length > 1)
             throw new ExitException(ExitException.Usage, $"leanfran: unknown option '{args[1]}' for {command}");
         JsonObject input = Input(command, out string root);
-        // The arrays of both results are empty without functions to translate.
-        if (command == "translate")
-            return """{"format":1,"modules":[],"aggregates":[],"functions":[]}""";
         LoadRoslyn();
-        return Scan(root, input);
+        return Execute(command, root, input);
     }
 
     // Roslyn is resolved when this method is compiled, so it must not be inlined into its caller.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static string Scan(string root, JsonObject input) => Scanner.Scan(root, input).ToJsonString();
+    private static string Execute(string command, string root, JsonObject input)
+    {
+        JsonObject? result = null;
+        ExceptionDispatchInfo? error = null;
+        // The trees of long expressions are deep.
+        Thread thread = new(() =>
+        {
+            try { result = command == "scan" ? Scanner.Scan(root, input) : Scanner.Translate(root, input); }
+            catch (Exception e) { error = ExceptionDispatchInfo.Capture(e); }
+        }, 256 << 20);
+        thread.Start();
+        thread.Join();
+        error?.Throw();
+        return result!.ToJsonString();
+    }
 
     private static void CheckCompiler()
     {

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -121,6 +121,17 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         marked() { printf '// leanfran:model ensures=Bad:facts.same\npublic static func marked(_ x: Int) -> Int { x }\n'; }
         tail() { printf '}\n'; }
         unsupported='x.bitWidth'
+        ;;
+    csharp)
+        export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
+        printf '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>\n</Project>\n' >app.csproj
+        file=Calc.cs prefix=Calc. model=LeanCSharpModel.Calc module=LeanCSharpModels
+        spec=${spec//Int/Int32}
+        head() { printf 'using Leanfran;\nLean.Block("facts", """\n%s\n""");\npublic static class Calc\n{\n' "$spec"; }
+        define() { printf '    [LeanModel(Refines = "facts.%s")]\n    public static int %s(int x) => %s;\n' "$2" "$1" "$3"; }
+        marked() { printf '    [LeanEnsure("Bad", "facts.same")]\n    public static int marked(int x) => x;\n'; }
+        tail() { printf '}\n'; }
+        unsupported='x.GetHashCode()'
         ;;
     ruby)
         export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
@@ -270,7 +281,7 @@ case $lang in
     swift) broken='// leanfran:model refines=facts.same
 public static func broken( {' ;;
     ruby) broken='def self.broken( {' ;;
-    java) broken='public static int broken( {' ;;
+    java|csharp) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
 esac
 { head; functions; printf '\n%s\n' "$broken"; tail; } >"$file"

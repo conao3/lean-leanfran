@@ -43,6 +43,11 @@ check-samples:
 	$(MAKE) -C samples test
 
 check-verify:
+	$(MAINT)/test-model.sh
+	$(MAINT)/test-contracts.sh
+	$(MAINT)/../test-isolation.sh $(CLI) csharp
+	$(MAINT)/../test-property-parity.sh $(CLI) csharp
+	$(MAINT)/../test-csimp.sh $(CLI) csharp
 	$(MAKE) -C samples verify
 
 check-cli: build

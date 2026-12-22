@@ -17,6 +17,7 @@
   </PropertyGroup>
   <!-- maint/CSharp/pack.sh sets LeanfranCli to the directory of the built Leanfran.Cli. -->
   <ItemGroup Condition="'$(LeanfranCli)' != ''">
+    <None Include="lean/LeanCSharpLib/CSharp.lean" Pack="true" PackagePath="lean/LeanCSharpLib/" Visible="false" />
     <None Include="$(LeanfranCli)/*" Pack="true" PackagePath="tools/net10.0/any/" Visible="false" />
     <None Include="../../README.md;../../../../LICENSE" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>

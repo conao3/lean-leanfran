@@ -73,7 +73,7 @@ Ruby applications use the `leanfran` gem at the compiler version. See [Ruby inst
 
 Swift applications link `Leanfran` and optionally `LeanfranTesting` from the matching SwiftPM package. Package `langs/Swift/Package.swift`, `langs/Swift/Sources/` and `langs/Swift/README.md` with the root license. See [Swift installation](docs/swift-guide.md#install).
 
-C# applications use the NuGet package `Leanfran`, which contains the runtime, `Leanfran.Cli` under `tools/net10.0/any/`, `langs/CSharp/README.md` and the root license. Build it with `make -C langs/CSharp cli` and `maint/CSharp/pack.sh <directory>` in `nix develop .#csharp`. `maint/CSharp/test-publish.sh` installs it from a local feed. No workflow publishes it yet.
+C# applications use the NuGet package `Leanfran`, which contains the runtime, `Leanfran.Cli` under `tools/net10.0/any/`, the operation model `lean/LeanCSharpLib/CSharp.lean`, `langs/CSharp/README.md` and the root license. Build it with `make -C langs/CSharp cli` and `maint/CSharp/pack.sh <directory>` in `nix develop .#csharp`. `maint/CSharp/test-publish.sh` installs it from a local feed. No workflow publishes it yet.
 
 ## Releases
 

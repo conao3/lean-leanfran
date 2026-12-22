@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ unset LEANFRAN_AUTO_SYNC
 case $lang in
     rust) type=UInt32 ;;
     go) type=Int64 ;;
-    c|java) type=Int32 ;;
+    c|java|csharp) type=Int32 ;;
     *) type=Int ;;
 esac
 specs="def next (x : $type) : $type := if x > 100 then 103 else x + 1
@@ -27,6 +27,7 @@ def aFirst (_x _r : $type) : Bool := false
 def sameBool (x : Bool) : Bool := x"
 if [[ $lang == clojure ]]; then specs=${specs//\"/\\\"}; fi
 if [[ $lang == swift ]]; then after=$'\n"""#)'; fi
+if [[ $lang == csharp ]]; then after=$'\n""");\nreturn LeanfranModelTests.Run() ? 0 : 1;'; fi
 write "$specs"
 
 case $lang in
@@ -271,6 +272,44 @@ SWIFT
                     "$PWD/main.swift" "$PWD"/_Lean/*.swift -o app || return
             fi
             SWIFT_BACKTRACE=disable ./app
+        }
+        ;;
+    csharp)
+        cat >Calc.cs <<'CS'
+using System;
+using System.IO;
+using Leanfran;
+
+public static class Calc
+{
+    [LeanModel(Refines = "facts.next", Requires = "facts.even")]
+    public static int wrong(int x) => x > 100 ? 102 : x + 1;
+
+    [LeanModel(Refines = "facts.next", Requires = "facts.even")]
+    public static int hostPanic(int x) => x > 100 ? throw new InvalidOperationException("bad function") : x + 1;
+
+    [LeanModel(Refines = "facts.fails", Requires = "facts.even")]
+    public static int specPanic(int x) => x > 100 ? 103 : x + 1;
+
+    [LeanModel]
+    [LeanEnsure("z_last", "facts.zLast")]
+    [LeanEnsure("a_first", "facts.aFirst")]
+    public static int ordered(int x) => x;
+
+    // The translation rejects this function, and the tests still run it.
+    [LeanModel(Refines = "facts.sameBool")]
+    public static bool counted(bool x)
+    {
+        File.AppendAllText("calls", $"{x}\n");
+        return x;
+    }
+}
+CS
+        test_models() {
+            if [[ ! -d .artifacts ]]; then
+                dotnet build app.csproj -c Release --artifacts-path "$PWD/.artifacts" --disable-build-servers -v quiet || return
+            fi
+            dotnet .artifacts/bin/app/release/app.dll
         }
         ;;
     ruby)
