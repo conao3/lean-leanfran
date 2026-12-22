@@ -112,7 +112,7 @@ defmodule Leanfran.RT.Codec do
   def encode({:named, type}, x, path) do
     {kind, variants} = type.__leanfran__()
 
-    {_, _, _, _, _, fields, _} =
+    {_, _, host, _, _, fields, _} =
       variant =
       Enum.find(variants, &host?(elem(&1, 2), x)) || fail(path, "expected #{inspect(type)}")
 
@@ -126,7 +126,7 @@ defmodule Leanfran.RT.Codec do
         end
       end
 
-    if is_map(x), do: check_size(x, fields, path)
+    if match?({:struct, _}, host), do: check_size(x, fields, path)
     pack(variant, values, path)
   end
 
