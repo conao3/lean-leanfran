@@ -8,3 +8,6 @@ def main : IO Unit := do
   IO.println (toJson shapes).compress
   IO.println (toJson child).compress
   IO.println (toJson colors).compress
+  IO.println (toJson paints).compress
+  IO.println (toJson label).compress
+  IO.println (toJson events).compress

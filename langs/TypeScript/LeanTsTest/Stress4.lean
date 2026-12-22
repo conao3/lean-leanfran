@@ -60,7 +60,18 @@ def thunkProg (n : Nat) : IO Unit := do
   let ts := (List.range 3).map fun i => tracedThunk (n + 10 + i)
   IO.println s!"thunk list = {ts.map (·.get)} {ts.map (·.get)}"
 
+/-! A definition without parameters is evaluated once, also when several callers read it. -/
+
+@[noinline] def tracedConst : Array Nat :=
+  dbgTrace "const: computing" fun _ => (List.range 3).toArray
+
+@[noinline] def readConst (i : Nat) : Nat := tracedConst[i]! + tracedConst.size
+
+def constProg : IO Unit := do
+  IO.println s!"const = {readConst 1} {readConst 2} {tracedConst.push 9} {tracedConst}"
+
 def stress4Main : IO Unit := do
+  constProg
   faProg; dbgProg
   thunkProg 6
 

@@ -201,14 +201,14 @@ def TypeDef.outType (s : Settings) (td : TypeDef) : String :=
   match td.kind with
   | .struct v _ => variantOut s v none
   | .enum cs => unionOf (cs.map quoteString)
-  | .sum vs => unionOf (vs.map fun v => variantOut s v (some v.name))
+  | .sum vs _ => unionOf (vs.map fun v => variantOut s v (some v.name))
   | .subtype base _ _ => base.outType s
 
 def TypeDef.inType (s : Settings) (td : TypeDef) : String :=
   match td.kind with
   | .struct v _ => variantIn s v
   | .enum cs => unionOf (cs.map quoteString)
-  | .sum vs => unionOf <| vs.map fun v =>
+  | .sum vs _ => unionOf <| vs.map fun v =>
     if v.fields.isEmpty then quoteString v.name
     else
       let payload := if !v.positional then variantIn s v
@@ -242,8 +242,9 @@ def typeLit (s : Settings) (deciders : Std.HashMap Name String) (td : TypeDef) :
     let tr := match tr with | some i => toString i | none => "null"
     s!"\{ kind: \"struct\", name: {name}, trivial: {tr}, variant: {variantLit s deciders v} }"
   | .enum cs => s!"\{ kind: \"enum\", name: {name}, ctors: [{", ".intercalate (cs.toList.map quoteString)}] }"
-  | .sum vs =>
-    s!"\{ kind: \"inductive\", name: {name}, tagKey: {quoteString s.tagKey}, variants: [{", ".intercalate (vs.toList.map (variantLit s deciders))}] }"
+  | .sum vs tr =>
+    let tr := match tr with | some i => s!"trivial: {i}, " | none => ""
+    s!"\{ kind: \"inductive\", name: {name}, tagKey: {quoteString s.tagKey}, {tr}variants: [{", ".intercalate (vs.toList.map (variantLit s deciders))}] }"
   | .subtype base inv bs =>
     s!"\{ kind: \"subtype\", name: {name}, base: {base.code s true}, invariant: {invLit deciders inv}, bounds: {boundsLit bs} }"
 
@@ -305,7 +306,7 @@ structure PublicOut where
 def invariantsOf (td : TypeDef) : Array Leanfran.Marshal.Invariant :=
   match td.kind with
   | .struct v _ => v.invariants
-  | .sum vs => vs.flatMap (·.invariants)
+  | .sum vs _ => vs.flatMap (·.invariants)
   | .subtype _ inv _ => #[inv]
   | .enum _ => #[]
 

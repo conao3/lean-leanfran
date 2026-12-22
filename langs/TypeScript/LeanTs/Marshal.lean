@@ -174,7 +174,7 @@ structure VariantInfo where
 inductive TypeKind where
   | struct (v : VariantInfo) (trivial : Option Nat)
   | enum (ctors : Array String)
-  | sum (vs : Array VariantInfo)
+  | sum (vs : Array VariantInfo) (trivial : Option Nat)
   | subtype (base : Desc) (inv : Invariant) (bounds : Array (String × Int))
   deriving Inhabited
 
@@ -348,6 +348,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
   let some (.inductInfo ind) := env.find? c | throwError "unsupported type `{t}`"
   let isStruct := isStructure env c
   let mut variants : Array VariantInfo := #[]
+  let mut trivial : Option Nat := none
   for ctor in ind.ctors do
     let (layout, ctorTy) ← constructor ctor args
     let ctorName := componentString ctor
@@ -389,18 +390,20 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
       return ({ name := ctorName, cidx := info.cidx, size := info.size, usize := info.usize, ssize := info.ssize,
                 positional := !named, fields, invariants := invs : VariantInfo }, origIdx)
     variants := variants.push v.1
+    -- The IR represents a type with one constructor and one relevant field by that field,
+    -- declared with `structure` or with `inductive`.
+    let info ← Compiler.LCNF.hasTrivialStructure? c
+    trivial := info.bind fun ti => v.2.findIdx? (· == ti.fieldIdx)
     if isStruct then
-      let trivial ← Compiler.LCNF.hasTrivialStructure? c
-      let tidx := trivial.bind fun ti => v.2.findIdx? (· == ti.fieldIdx)
       if c == ``Subtype then
         let some fi := v.1.fields[0]? | throwError "a subtype without a value: `{t}`"
         let some inv := v.1.invariants[0]? | throwError "a subtype without a property: `{t}`"
         return { ident, lean := alias?.getD c, pretty := ← ppType t, kind := .subtype fi.desc inv fi.bounds }
-      return { ident, lean := c, pretty := ← ppType t, kind := .struct v.1 tidx,
+      return { ident, lean := c, pretty := ← ppType t, kind := .struct v.1 trivial,
                exported := !(cfg.modelModules.any (·.ns == c)) }
   let kind := if variants.all (fun v => v.fields.isEmpty && v.invariants.isEmpty) then
       TypeKind.enum (variants.map (·.name))
-    else .sum variants
+    else .sum variants trivial
   return { ident, lean := c, pretty := ← ppType t, kind }
 
 end

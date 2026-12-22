@@ -30,14 +30,10 @@ structure EmitState where
   /-- Extern Lean-name → resolved C symbol map (the link table); read by the
       `.fap` emission path so extern aliases route to their runtime function. -/
   externMap : Std.HashMap Name String := {}
-  /-- Function name → full JS arity (count of non-erased/non-void params, the
-      same params `funRef` declares). Read by the `.pap` emission path so a
-      partial application records the worker's arity, letting `lean_apply` do the
-      C runtime's three-way exact/under/over dispatch. -/
-  arityMap : Std.HashMap Name Nat := {}
   /-- Collected decl → which params survive into the emitted signature (the
       non-erased, non-void ones). A direct call passes only the args at those
-      positions, exactly as the signature declares them. -/
+      positions, exactly as the signature declares them. A closure takes an arg
+      for every param (`closureFn`). -/
   masks : Std.HashMap Name (Array Bool) := {}
   /-- Collected `.fdecl` names (emitted as functions). -/
   fdecls : Std.HashSet Name := {}
@@ -519,6 +515,19 @@ def liveArgs (masks : Std.HashMap Name (Array Bool)) (c : FunId) (ys : Array Arg
   | some m => (ys.zip m).filterMap fun (y, keep) => if keep then some y else none
   | none => ys.filter fun y => match y with | .erased => false | _ => true
 
+/-- The function of a closure over `fn`, whose params have the mask `m`. A `.pap` and
+    the `.ap`s after it pass an arg for every IR param, also for the erased and void
+    ones, which the signature of `fn` leaves out: a wrapper drops those args. The
+    params are `Obj`: the target of a `.pap` with scalar params is its `_boxed`
+    version. The result of a `__tc` core, a bounce, passes through. -/
+def closureFn (m : Array Bool) (fn : String) : String :=
+  if m.all id then fn
+  else
+    let name (live : Bool) (i : Nat) := if live then s!"a{i}" else s!"_a{i}"
+    let params := m.mapIdx fun i live => s!"{name live i}: Obj"
+    let args := m.zipIdx.filterMap fun (live, i) => if live then some (name live i) else none
+    s!"({", ".intercalate params.toList}) => {fn}({", ".intercalate args.toList})"
+
 /-- A direct call of `c`. Explicit arms win, then an extern's runtime function,
     then a collected function; an init-backed value global is a mutable slot,
     referenced bare (no `()`), exactly as EmitC reads the C global directly. -/
@@ -558,22 +567,20 @@ def emitExpr (ty : IRType) : IR.Expr → EmitM String
   | .fap c ys       => emitFap ty c ys
   | .pap c ys       => do
     let st ← get
-    let args := argsToJs ys
     let closure ← sym "lean_closure"
-    -- Record the worker's FULL arity so `lean_apply` can branch exact/under/over.
-    match st.arityMap[c]? with
-    | some n =>
-      let fnRef ← ref (if st.cores.contains c then tcRef c else funRef c)
-      return s!"{closure}({fnRef}, {n}, [{args}])"
-    | none =>
-      let arity := match st.masks[c]? with
-        | some m => toString (m.filter id).size
-        | none => "-1"
-      match knownFap c, st.externMap[c]? with
-      | some (.call s), _ | none, some s => return s!"{closure}({← sym s}, {arity}, [{args}])"
-      | _, _ =>
-        addError s!"{c}: partial application of a function with no IR and no runtime function"
+    let fn? ← if st.fdecls.contains c then some <$> ref (if st.cores.contains c then tcRef c else funRef c)
+      else match knownFap c, st.externMap[c]? with
+        | some (.call s), _ | none, some s => some <$> sym s
+        | _, _ => pure none
+    let some fn := fn?
+      | addError s!"{c}: partial application of a function with no IR and no runtime function"
         return "undefined"
+    -- Record the full IR arity so `lean_apply` can branch exact/under/over.
+    match st.masks[c]? with
+    | some m =>
+      let args := (ys.zip m).map fun (y, live) => if live then argToJs y else "undefined"
+      return s!"{closure}({closureFn m fn}, {m.size}, [{", ".intercalate args.toList}])"
+    | none => return s!"{closure}({fn}, -1, [{argsToJs ys}])"
   | .ap x ys        => do
     -- Non-tail application: force the result. `lean_apply` returns a thunk for
     -- its final saturating call, so drive it through the trampoline here (the
@@ -699,7 +706,8 @@ inductive TailCall where
 
 partial def matchTailCall : FnBody → Option TailCall
   | .vdecl x _ (.fap c args) k =>
-      if retsVar x k then some (.fap c args) else none
+      -- A function without params is a constant: its value is read, not called.
+      if retsVar x k && !args.isEmpty then some (.fap c args) else none
   | .vdecl x _ (.ap fx args) k =>
       if retsVar x k then some (.ap fx args) else none
   | .vdecl _ _ _ b | .set _ _ _ b | .uset _ _ _ b | .sset _ _ _ _ _ b
@@ -774,7 +782,8 @@ def useArgs (used : Std.HashSet Nat) (ys : Array Arg) : Std.HashSet Nat :=
   ys.foldl useArg used
 
 def exprUses (ctx : UseCtx) (used : Std.HashSet Nat) : IR.Expr → Std.HashSet Nat
-  | .ctor _ ys | .pap _ ys => useArgs used ys
+  | .ctor _ ys => useArgs used ys
+  | .pap c ys => useArgs used (liveArgs ctx.st.masks c ys)
   | .reuse x _ _ ys => useArgs (used.insert x.idx) ys
   | .reset _ x | .isShared x => used.insert x.idx
   | .lit _ => used
@@ -1053,7 +1062,15 @@ def piece (name : String) (act : EmitM Unit) : EmitM Piece := do
   let (src, refs) ← capture act
   return { name, src, refs }
 
-/-- Emit a top-level `Decl` as TS functions. `cores` is the set of names that
+/-- Is the body only a literal, which a constant returns without a cell for its value? -/
+def isLiteral : FnBody → Bool
+  | .vdecl x _ (.lit _) (.ret (.var y)) => x == y
+  | .vdecl x _ (.ctor i _) (.ret (.var y)) => x == y && i.size == 0 && i.usize == 0 && i.ssize == 0
+  | _ => false
+
+/-- Emit a top-level `Decl` as TS functions. A function without params is a constant,
+    which `L.lazy` evaluates on its first use and marks persistent, as the C backend
+    does with its closed terms. `cores` is the set of names that
     have a `__tc` core (thunk targets); a tail call to a member returns a thunk
     and the wrapper drives the trampoline, so cyclic AND acyclic cross-function
     tail chains run in constant JS stack. -/
@@ -1071,6 +1088,7 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
     modify fun st => { st with used }
     let live := xs.filter isLive
     let retTs := tsType retTy
+    let constant := xs.isEmpty && !isLiteral body
     if core then
       -- trampolined core: tail edges to any core target return thunks; self
       -- edges loop (`continue`); the wrapper unrolls returned thunks.
@@ -1088,12 +1106,19 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
       let wrapperPiece ← piece (funRef f) do
         let names := ", ".intercalate (live.toList.map (varName ·.x))
         let decls := ", ".intercalate (live.toList.map fun p => s!"{varName p.x}: {tsType p.ty}")
-        line ("function " ++ funRef f ++ "(" ++ decls ++ "): " ++ retTs ++ " {")
-        withIndent do
-          let call := s!"{← sym "lean_trampoline"}({← ref (tcRef f)}({names}))"
-          line s!"return {coerce retTy call}"
-        line "}"
+        let call := coerce retTy s!"{← sym "lean_trampoline"}({← ref (tcRef f)}({names}))"
+        if constant then
+          line s!"const {funRef f}: () => {retTs} = L.lazy(() => {call})"
+        else
+          line ("function " ++ funRef f ++ "(" ++ decls ++ "): " ++ retTs ++ " {")
+          withIndent (line s!"return {call}")
+          line "}"
       return #[corePiece, wrapperPiece]
+    else if constant then
+      return #[← piece (funRef f) do
+        line s!"const {funRef f}: () => {retTs} = L.lazy((): {retTs} => \{"
+        withIndent (emitFnBody {} body)
+        line "})"]
     else
       return #[← piece (funRef f) do
         line ("function " ++ funRef f ++ "(" ++ ", ".intercalate (live.toList.map (paramDecl used)) ++ "): " ++ retTs ++ " {")
@@ -1252,19 +1277,15 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
     if (findEnvDecl env r).isNone then errors := errors.push s!"{r}: no IR (not a compiled definition)"
   let mut externMap : Std.HashMap Name String := {}
   let mut required : Std.HashSet String := {}
-  let mut arityMap : Std.HashMap Name Nat := {}
   let mut masks : Std.HashMap Name (Array Bool) := {}
   let mut fdecls : Std.HashSet Name := {}
   for d in decls do
     masks := masks.insert d.name (d.params.map isLive)
     match d with
-    | .fdecl f xs .. =>
-      fdecls := fdecls.insert f
-      arityMap := arityMap.insert f (xs.filter isLive).size
+    | .fdecl f .. => fdecls := fdecls.insert f
     | .extern f .. =>
       if (tsExternTarget env f).isSome then
         fdecls := fdecls.insert f
-        arityMap := arityMap.insert f (d.params.filter isLive).size
         tsExterns := tsExterns.push d
         continue
       match knownFap f, externSymbol env f with
@@ -1289,7 +1310,7 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
         entry := entry.push (← piece "" do line s!"{← sym "lean_run_main"}({← ref (funRef m)}, {hasArgs}, {retU32})")
     return (pieces, entry)
   let ((pieces, entry), st) := act.run
-    { externMap, arityMap, masks, fdecls, initGlobals, cores := computeEmittedCores decls }
+    { externMap, masks, fdecls, initGlobals, cores := computeEmittedCores decls }
   errors := errors ++ st.errors
   if !errors.isEmpty then
     return .error ("unresolved names:\n" ++ "\n".intercalate (errors.toList.map ("  " ++ ·)))

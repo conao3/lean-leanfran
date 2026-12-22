@@ -81,11 +81,20 @@ array or constructor is updated in place:
 - `Expr.box` -> identity; `Expr.unbox` -> `L.lean_unbox` (a checked narrowing)
 
 A value whose `rc` is not a positive integer counts as shared: a persistent value
-(`initialize` globals, cached constants of the public functions) and a value made
+(`initialize` globals and definitions without parameters, with every value they hold) and a value made
 outside the runtime are copied before they are updated. The runtime keeps `rc` at
 least the number of references: the externs that return a part of their argument
 (`Array.get`, `IO.Ref.get`, `Thunk.get`) inc it, a copy incs the elements, and
 `lean_apply` incs the arguments a closure holds.
+
+### Constants and closures
+
+- A function without IR parameters (a `def` without arguments, a `_closed_N` term) is a constant:
+  `L.lazy` evaluates it on its first use and marks its value persistent. A body that is one
+  literal stays a function. A constant in tail position is read, not bounced.
+- A closure has the arity of the IR signature. The IR passes an argument for each erased or void
+  parameter, which the emitted function leaves out, so `pap` wraps such a function in
+  `(_a0: Obj, a1: Obj) => f(a1)`; a function whose parameters are all live is stored as it is.
 
 ### Object and value model
 
@@ -149,7 +158,7 @@ arktype with their validators), `make check-samples` (`leanfran --lang typescrip
 on every synced sample, which must exit with 0 and leave `git status` clean, `leanfran --lang typescript check
 --require proved` on the verified samples, `samples/run.sh` on every sample, and no difference in
 the committed generated modules), and `vp run check` (`vp check && vp test`, which
-includes `test/embed.test.ts`). `../../maint/TypeScript/test-diff.sh` covers: 136 function-level
+includes `test/embed.test.ts`). `../../maint/TypeScript/test-diff.sh` covers: 152 function-level
 value assertions (numeric tower, UTF-8 `String` and its order, `Array`/`List`, packed ctors, a
 `TodoList` sequence, closures); deep TCO (incl. closure-boundary tail `.ap`) at
 N=1e6; a 32-bit `USize` profile; the fail-loud extern link check; runnable IO /

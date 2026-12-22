@@ -51,6 +51,20 @@ structure Child extends Inner where
   extra : Bool
   deriving ToJson, FromJson
 
+/-- One constructor with one field, which the IR represents by the field. -/
+inductive Paint where
+  | paint (color : Color)
+  deriving ToJson, FromJson
+
+inductive Label where
+  | label : Inner → Label
+  deriving ToJson, FromJson
+
+inductive Event where
+  | painted (p : Paint) (l : Label)
+  | cleared (p : Paint)
+  deriving ToJson, FromJson
+
 def record1 : Record :=
   { inner := ⟨1, "one"⟩, opt := some 3, note? := some "hi", xs := [-1, 0, 2 ^ 70], arr := #["a", "é"],
     pair := (7, "seven"), color := .green, shape := .rect 2 3,
@@ -67,5 +81,11 @@ def shapes : List Shape :=
 def child : Child := { n := 2, s := "two", extra := true }
 
 def colors : Array Color := #[.red, .green]
+
+def paints : List Paint := [.paint .red, .paint .green]
+
+def label : Label := .label ⟨3, "three"⟩
+
+def events : List Event := [.painted (.paint .green) label, .cleared (.paint .red)]
 
 end LeanTsTest.Json
