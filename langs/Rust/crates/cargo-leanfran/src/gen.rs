@@ -1365,14 +1365,75 @@ pub fn module_of(prefix: &str, crate_ident: &str, module: &[String]) -> String {
     s
 }
 
+fn valid_module_segment(seg: &str) -> Option<&str> {
+    if let Some(inner) = seg.strip_prefix('«').and_then(|s| s.strip_suffix('»')) {
+        if inner.is_empty()
+            || inner == "."
+            || inner == ".."
+            || inner
+                .chars()
+                .any(|c| matches!(c, '«' | '»' | '/' | '\\' | ':') || c.is_control())
+        {
+            return None;
+        }
+        return Some(inner);
+    }
+    let mut chars = seg.chars();
+    let first = chars.next()?;
+    if first.is_ascii_digit() || !(first.is_alphabetic() || first == '_') {
+        return None;
+    }
+    if !chars.all(|c| c.is_alphanumeric() || matches!(c, '_' | '\'' | '?' | '!')) {
+        return None;
+    }
+    Some(seg)
+}
+
+/// Validates a Lean module name and returns its path relative to the package.
+pub fn try_module_path(module: &str) -> Result<std::path::PathBuf, String> {
+    if module.is_empty() {
+        return Err("empty Lean module name".to_string());
+    }
+    let mut raw_parts: Vec<&str> = Vec::new();
+    let mut start = 0;
+    let mut in_quote = false;
+    for (i, ch) in module.char_indices() {
+        match ch {
+            '«' if !in_quote => in_quote = true,
+            '»' if in_quote => in_quote = false,
+            '«' | '»' => return Err(format!("invalid Lean module name '{module}'")),
+            '.' if !in_quote => {
+                raw_parts.push(&module[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if in_quote {
+        return Err(format!("invalid Lean module name '{module}'"));
+    }
+    raw_parts.push(&module[start..]);
+    let mut clean: Vec<&str> = Vec::with_capacity(raw_parts.len());
+    for part in raw_parts {
+        let Some(seg) = valid_module_segment(part) else {
+            return Err(format!("invalid Lean module name '{module}'"));
+        };
+        clean.push(seg);
+    }
+    let mut p = std::path::PathBuf::new();
+    let (last, parents) = clean
+        .split_last()
+        .ok_or_else(|| format!("invalid Lean module name '{module}'"))?;
+    for dir in parents {
+        p.push(dir);
+    }
+    p.push(format!("{last}.lean"));
+    Ok(p)
+}
+
 /// The path of the file of a Lean module relative to the package.
 pub fn module_path(module: &str) -> std::path::PathBuf {
-    let mut p = std::path::PathBuf::new();
-    for c in module.split('.') {
-        p.push(c.trim_start_matches('«').trim_end_matches('»'));
-    }
-    p.set_extension("lean");
-    p
+    try_module_path(module).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// The Rust expression of the `rs:` extern of `f`: `rs:crate::a::f(_,&)`, with `->()` when it
@@ -1443,15 +1504,121 @@ pub fn crate_instance(funs: &str, trait_struct: &str, rust: &str) -> Option<Stri
     None
 }
 
+fn strip_lean_comments(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    let mut block_depth = 0usize;
+    let mut in_line_comment = false;
+    let mut in_string = false;
+    let mut in_quote = false;
+    while let Some(c) = chars.next() {
+        if in_line_comment {
+            if c == '\n' {
+                in_line_comment = false;
+                out.push('\n');
+            }
+            continue;
+        }
+        if block_depth > 0 {
+            if c == '/' && chars.peek() == Some(&'-') {
+                chars.next();
+                block_depth += 1;
+            } else if c == '-' && chars.peek() == Some(&'/') {
+                chars.next();
+                block_depth -= 1;
+                if block_depth == 0 {
+                    out.push(' ');
+                }
+            } else if c == '\n' {
+                out.push('\n');
+            }
+            continue;
+        }
+        if in_string {
+            out.push(c);
+            if c == '\\' {
+                if let Some(escaped) = chars.next() {
+                    out.push(escaped);
+                }
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        if in_quote {
+            out.push(c);
+            if c == '»' {
+                in_quote = false;
+            }
+            continue;
+        }
+        if c == '-' && chars.peek() == Some(&'-') {
+            chars.next();
+            in_line_comment = true;
+            continue;
+        }
+        if c == '/' && chars.peek() == Some(&'-') {
+            chars.next();
+            block_depth = 1;
+            continue;
+        }
+        if c == '"' {
+            in_string = true;
+        } else if c == '«' {
+            in_quote = true;
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn split_lean_tokens(line: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut in_quote = false;
+    for c in line.chars() {
+        if in_quote {
+            cur.push(c);
+            if c == '»' {
+                in_quote = false;
+            }
+        } else if c.is_whitespace() {
+            if !cur.is_empty() {
+                tokens.push(std::mem::take(&mut cur));
+            }
+        } else {
+            if c == '«' {
+                in_quote = true;
+            }
+            cur.push(c);
+        }
+    }
+    if !cur.is_empty() {
+        tokens.push(cur);
+    }
+    tokens
+}
+
 /// The modules that the Lean source `text` imports.
 pub fn imports(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|l| {
-            let l = l.trim_start();
-            let l = l.strip_prefix("public ").unwrap_or(l);
-            l.strip_prefix("import ").map(|m| m.trim().to_string())
-        })
-        .collect()
+    let cleaned = strip_lean_comments(text);
+    let mut out = Vec::new();
+    for line in cleaned.lines() {
+        let tokens = split_lean_tokens(line);
+        let mut idx = 0;
+        while idx < tokens.len() && matches!(tokens[idx].as_str(), "public" | "private" | "meta") {
+            idx += 1;
+        }
+        if tokens.get(idx).map(String::as_str) != Some("import") {
+            continue;
+        }
+        idx += 1;
+        if tokens.get(idx).map(String::as_str) == Some("all") {
+            idx += 1;
+        }
+        out.extend(tokens[idx..].iter().cloned());
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1679,5 +1846,62 @@ mod tests {
             .collect();
         assert_eq!(reached, ["g", "f"]);
         assert!(untranslated(&decls[0]) && !untranslated(&decls[1]));
+    }
+
+    #[test]
+    fn imports_handle_comments_modifiers_and_multiple_modules() {
+        let src = "\
+module
+-- import Proofs.CommentedOut
+import Proofs.A -- trailing comment
+public import Proofs.B Proofs.C
+meta import Proofs.D
+public meta import all Proofs.E /- inline -/ Proofs.«My Helper»
+private import all Proofs.F
+/--
+import Proofs.InDocstring
+-/
+def body := \"\\nimport Proofs.InString\\n\"
+";
+        assert_eq!(
+            imports(src),
+            vec![
+                "Proofs.A",
+                "Proofs.B",
+                "Proofs.C",
+                "Proofs.D",
+                "Proofs.E",
+                "Proofs.«My Helper»",
+                "Proofs.F",
+            ]
+        );
+    }
+
+    #[test]
+    fn module_path_validates_lean_identifiers() {
+        assert_eq!(
+            try_module_path("Proofs.Helpers.Rust").unwrap(),
+            std::path::PathBuf::from("Proofs/Helpers/Rust.lean")
+        );
+        assert_eq!(
+            try_module_path("Proofs.«My.Helper»").unwrap(),
+            std::path::PathBuf::from("Proofs/My.Helper.lean")
+        );
+        for bad in [
+            "",
+            ".Proofs",
+            "Proofs.",
+            "Proofs..A",
+            "Proofs./abs/dir/x",
+            "Proofs.a/b",
+            "Proofs.«..»",
+            "Proofs.«.»",
+            "Proofs.«a/b»",
+            "Proofs.«unclosed",
+            "Proofs.1bad",
+            "Proofs.bad\nname",
+        ] {
+            assert!(try_module_path(bad).is_err(), "accepted {bad:?}");
+        }
     }
 }

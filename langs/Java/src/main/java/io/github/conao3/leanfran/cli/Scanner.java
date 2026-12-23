@@ -101,7 +101,9 @@ final class Scanner {
         Files.walkFileTree(dir, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path path, BasicFileAttributes attrs) {
-                return SKIP.contains(path.getFileName().toString())
+                return (!path.equals(dir)
+                                && path.getFileName() != null
+                                && SKIP.contains(path.getFileName().toString()))
                         ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
 

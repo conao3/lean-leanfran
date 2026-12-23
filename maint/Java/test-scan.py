@@ -34,7 +34,11 @@ def host(command, status=0, **data):
     )
     assert proc.returncode == status, proc
     if status:
-        return proc.stderr
+        return "".join(
+            line
+            for line in proc.stderr.splitlines(keepends=True)
+            if not line.startswith("Picked up JAVA_TOOL_OPTIONS:")
+        )
     return json.loads(proc.stdout)
 
 
@@ -79,5 +83,22 @@ with tempfile.TemporaryDirectory() as tmp:
     owner.write_text("package app;\npublic class Facts {")
     assert host("scan", 254).startswith("src/app/Facts.java:2:")
     assert not (root / ".leanfran").exists()
+
+    for dir_name in ["build", "target"]:
+        root = Path(tmp) / dir_name
+        pkg_dir = root / "app"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "Facts.java").write_text(
+            "package app;\n"
+            "import io.github.conao3.leanfran.*;\n"
+            '@LeanBlock("namespace spec\\ndef id32 (x : Int32) : Int32 := x\\nend spec")\n'
+            "public final class Facts {\n"
+            '  @Model(refines = "spec.id32") public static int id32(int x) { return x; }\n'
+            "}\n"
+        )
+        res = host("scan")
+        assert res["scope"] == ["."], res
+        assert len(res["blocks"]) == 1 and res["blocks"][0]["name"] == "app.Facts", res
+        assert [f["id"] for f in res["functions"]] == ["app.Facts#id32"], res
 
 print("test-scan.py: Java scan and translate passed")

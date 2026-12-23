@@ -71,9 +71,11 @@ def wordFreq (s : String) : List (String × Nat) :=
 
 def unicode : List String :=
   let s := "aé日本🎉z"
+  let bidi := "a\u202eb\u2066c\u2069\ufeff\u0085"
   [toString s.length, toString s.utf8ByteSize, s.toUpper, String.ofList s.toList.reverse,
    (s.drop 2).toString, (s.take 3).toString, toString (String.Pos.Raw.get s ⟨1⟩), toString (s.contains '🎉'),
-   toString ("a,b,,c".splitOn ","), "  trim me ".trimAscii.toString, toString (decide ("x" < "y")), toString ("abc".startsWith "ab")]
+   toString ("a,b,,c".splitOn ","), "  trim me ".trimAscii.toString, toString (decide ("x" < "y")), toString ("abc".startsWith "ab"),
+   toString bidi.length, toString bidi.utf8ByteSize, toString (bidi.toList.map Char.toNat)]
 
 def ints : List Int :=
   [(-7) / 2, (-7) % 2, 7 / (-2), 7 % (-2), Int.tdiv (-7) 2, Int.tmod (-7) 2, Int.fdiv (-7) 2,
