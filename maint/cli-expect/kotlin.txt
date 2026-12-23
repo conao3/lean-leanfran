@@ -37,3 +37,40 @@ leanfran	module generate --module-name A --output-dir d --kotlin-package demo --
 leanfran	module generate --batch a.json --kotlin-package p	stderr	252	leanfran: '--kotlin-package' cannot be used with '--batch'
 leanfran	module generate --module-name A --output-dir d --kotlin-package demo --type-module A=b	stderr	252	leanfran: unknown option '--type-module' for module generate
 leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+host		stderr	252	usage: leanfran-kotlin <command>
+host	--help	stdout	0	usage: leanfran-kotlin <command>
+host	-h	stdout	0	usage: leanfran-kotlin <command>
+host	scan --help	stdout	0	usage: leanfran-kotlin scan
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang kotlin sync, check or status in the Kotlin project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang kotlin sync, check or status in the Kotlin project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang kotlin sync, check or status in the Kotlin project
+host	scan	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	translate --help	stdout	0	usage: leanfran-kotlin translate
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang kotlin sync, check or status in the Kotlin project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang kotlin sync, check or status in the Kotlin project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang kotlin sync, check or status in the Kotlin project
+host	translate	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	--version	stdout	0	{version}
+host	LEANFRAN_LEAN_VERSION=0 scan	stderr	255	leanfran: compiler Lean version "0", expected {lean}; {any}
+host	LEANFRAN_GENERATOR_VERSION=0 translate	stderr	255	leanfran: compiler generator version "0", expected {int}; {any}
+host	sync	stderr	252	leanfran: unknown command 'sync'
+host	scan	stderr	254	leanfran: not a directory: src/main/kotlin	{"root":"."}
+host	translate	stderr	252	leanfran: the input of translate must contain scan and blocks objects	{"root":"."}
+host	translate	stdout	0	{"aggregates":[],"format":1,"functions":[],"modules":[]}	{"root":".","scan":{"functions":[]},"blocks":{}}
