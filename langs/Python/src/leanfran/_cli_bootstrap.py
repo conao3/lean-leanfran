@@ -151,10 +151,45 @@ def _parse_checksum(checksums_text: str, filename: str) -> str | None:
 def _safe_extract_tar(tar: tarfile.TarFile, dest: Path) -> None:
     dest_resolved = dest.resolve()
     for member in tar.getmembers():
+        parts = Path(member.name).parts
+        if not member.name or os.path.isabs(member.name) or ".." in parts:
+            raise RuntimeError(f"refusing unsafe tar path: {member.name}")
+        if member.issym() or member.islnk():
+            raise RuntimeError(f"refusing unsafe tar link: {member.name}")
+        if not (member.isfile() or member.isdir()):
+            raise RuntimeError(f"refusing non-regular tar entry: {member.name}")
         target = (dest / member.name).resolve()
         if not str(target).startswith(str(dest_resolved) + os.sep) and target != dest_resolved:
             raise RuntimeError(f"refusing unsafe tar path: {member.name}")
-    tar.extractall(dest)
+    tar.extractall(dest, filter="data")
+
+
+def _place_extracted_cache(extracted: Path, dest: Path, cached: Path, tmp: Path) -> Path:
+    if cached.is_file() and os.access(cached, os.X_OK):
+        return cached
+    try:
+        os.rename(extracted, dest)
+        return cached
+    except OSError:
+        if cached.is_file() and os.access(cached, os.X_OK):
+            return cached
+        if os.path.lexists(dest):
+            stale = tmp / f"stale-{os.getpid()}"
+            try:
+                os.rename(dest, stale)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                if cached.is_file() and os.access(cached, os.X_OK):
+                    return cached
+                raise
+        try:
+            os.rename(extracted, dest)
+        except OSError:
+            if cached.is_file() and os.access(cached, os.X_OK):
+                return cached
+            raise
+    return cached
 
 
 def install_prebuilt(version: str | None = None) -> Path:
@@ -205,14 +240,14 @@ def install_prebuilt(version: str | None = None) -> Path:
         extracted = tmp / f"leanfran-{tag}-{target}"
         if not (extracted / "bin" / "leanfran").is_file():
             raise RuntimeError(f"unexpected archive layout in {archive}: missing bin/leanfran")
-        for exe in (extracted / "bin" / "leanfran", extracted / "bin" / "leanfran-bin"):
+        for exe in (
+            extracted / "bin" / "leanfran",
+            extracted / "bin" / "leanfran-bin",
+            extracted / "bin" / "cargo-leanfran",
+        ):
             if exe.is_file():
                 exe.chmod(exe.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-        if dest.exists():
-            shutil.rmtree(dest)
-        shutil.move(str(extracted), str(dest))
-
-    return cached_binary(ver)
+        return _place_extracted_cache(extracted, dest, cached_binary(ver), tmp)
 
 
 def resolve_compiler(argv0: str | None = None, *, allow_download: bool = True) -> Path:

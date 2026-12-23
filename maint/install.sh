@@ -2,15 +2,11 @@
 # Install prebuilt leanfran and cargo-leanfran binaries from GitHub Releases.
 # Usage:
 #   curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
-#   sh maint/install.sh [--version v0.16.0] [--prefix ~/.local] [--no-elan-check]
+#   sh maint/install.sh [--version <version>] [--prefix ~/.local] [--no-elan-check]
 set -eu
 
-REPO="${LEANFRAN_REPO:-conao3/lean-leanfran}"
-BASE_URL="${LEANFRAN_RELEASE_BASE_URL:-}"
-PREFIX="${LEANFRAN_INSTALL_DIR:-$HOME/.local}"
-VERSION="${LEANFRAN_INSTALL_VERSION:-}"
-CHECK_ELAN=1
 LEAN_TOOLCHAIN="leanprover/lean4:v4.35.0"
+TMP_DIR=""
 
 usage() {
   cat <<'EOF'
@@ -19,7 +15,7 @@ usage: install.sh [options]
 Install prebuilt leanfran and cargo-leanfran binaries from GitHub Releases.
 
 options:
-  --version <ver>   Release tag to install (for example v0.16.0 or 0.16.0; default: latest)
+  --version <ver>   Release tag to install (vX.Y.Z or X.Y.Z; default: latest)
   --prefix <dir>    Install prefix (default: $HOME/.local; binaries go in <prefix>/bin)
   --no-elan-check   Skip the Lean 4 toolchain check after installation
   --help, -h        Print this help
@@ -31,39 +27,15 @@ die() {
   exit 1
 }
 
+cleanup() {
+  if [ -n "${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
+    rm -rf "$TMP_DIR"
+  fi
+}
+
 need_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"
 }
-
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --version)
-      [ $# -ge 2 ] || die "missing value for --version"
-      VERSION="$2"
-      shift 2
-      ;;
-    --prefix)
-      [ $# -ge 2 ] || die "missing value for --prefix"
-      PREFIX="$2"
-      shift 2
-      ;;
-    --no-elan-check)
-      CHECK_ELAN=0
-      shift
-      ;;
-    --help|-h)
-      usage
-      exit 0
-      ;;
-    *)
-      die "unknown option: $1 (see --help)"
-      ;;
-  esac
-done
-
-need_cmd curl
-need_cmd tar
-need_cmd uname
 
 detect_target() {
   os=$(uname -s)
@@ -81,21 +53,32 @@ detect_target() {
   printf '%s-%s\n' "$arch_part" "$os_part"
 }
 
+validate_tag() {
+  printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+    || die "invalid release tag '$1' (expected vMAJOR.MINOR.PATCH)"
+}
+
 resolve_version() {
-  if [ -n "$VERSION" ]; then
-    case "$VERSION" in
-      v*) printf '%s\n' "$VERSION" ;;
-      *) printf 'v%s\n' "$VERSION" ;;
+  version_arg="$1"
+  base_url="$2"
+  repo="$3"
+  if [ -n "$version_arg" ]; then
+    case "$version_arg" in
+      v*) tag="$version_arg" ;;
+      *) tag="v$version_arg" ;;
     esac
+    validate_tag "$tag"
+    printf '%s\n' "$tag"
     return
   fi
-  if [ -n "$BASE_URL" ]; then
+  if [ -n "$base_url" ]; then
     die "--version is required when LEANFRAN_RELEASE_BASE_URL is set"
   fi
-  final_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest") \
-    || die "failed to resolve latest release tag for ${REPO}"
-  tag=$(printf '%s\n' "$final_url" | sed -n 's#.*/tag/\(v[0-9][0-9.]*\)$#\1#p')
+  final_url=$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${repo}/releases/latest") \
+    || die "failed to resolve latest release tag for ${repo}"
+  tag=$(printf '%s\n' "$final_url" | sed -n 's#.*/tag/\([^/?#]*\)$#\1#p')
   [ -n "$tag" ] || die "could not parse release tag from ${final_url}"
+  validate_tag "$tag"
   printf '%s\n' "$tag"
 }
 
@@ -109,71 +92,147 @@ sha256_file() {
   fi
 }
 
-TARGET=$(detect_target)
-TAG=$(resolve_version)
-ARCHIVE="leanfran-${TAG}-${TARGET}.tar.gz"
+check_archive() {
+  archive_path="$1"
+  tar -tzf "$archive_path" > "${TMP_DIR}/tar-names.txt" || die "failed to list archive ${archive_path}"
+  while IFS= read -r entry; do
+    case "$entry" in
+      "") ;;
+      /*|*../*|../*|*/..|..)
+        die "refusing unsafe path in archive: ${entry}"
+        ;;
+    esac
+  done < "${TMP_DIR}/tar-names.txt"
 
-if [ -n "$BASE_URL" ]; then
-  DOWNLOAD_ROOT="${BASE_URL%/}"
-else
-  DOWNLOAD_ROOT="https://github.com/${REPO}/releases/download/${TAG}"
-fi
+  tar -tvzf "$archive_path" > "${TMP_DIR}/tar-verbose.txt" || die "failed to inspect archive ${archive_path}"
+  while IFS= read -r line; do
+    case "$line" in
+      ""|-*|d*) ;;
+      l*|h*) die "refusing link entry in archive: ${line}" ;;
+      *) die "refusing non-regular entry in archive: ${line}" ;;
+    esac
+  done < "${TMP_DIR}/tar-verbose.txt"
+}
 
-TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/leanfran-install.XXXXXX")
-trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
+install_file() {
+  src="$1"
+  dst="$2"
+  mode="$3"
+  dst_dir=$(dirname "$dst")
+  mkdir -p "$dst_dir"
+  tmp_dst=$(mktemp "${dst_dir}/.leanfran-install.XXXXXX")
+  cp "$src" "$tmp_dst"
+  chmod "$mode" "$tmp_dst"
+  mv -f "$tmp_dst" "$dst"
+}
 
-printf 'Downloading %s (%s)...\n' "$ARCHIVE" "$TAG" >&2
-curl -fsSL "${DOWNLOAD_ROOT}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}" \
-  || die "failed to download ${DOWNLOAD_ROOT}/${ARCHIVE}"
-curl -fsSL "${DOWNLOAD_ROOT}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" \
-  || die "failed to download ${DOWNLOAD_ROOT}/SHA256SUMS.txt"
+main() {
+  repo="${LEANFRAN_REPO:-conao3/lean-leanfran}"
+  base_url="${LEANFRAN_RELEASE_BASE_URL:-}"
+  prefix="${LEANFRAN_INSTALL_DIR:-$HOME/.local}"
+  version="${LEANFRAN_INSTALL_VERSION:-}"
+  check_elan=1
 
-expected=$(awk -v file="$ARCHIVE" '$2 == file || $2 == "*" file { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")
-[ -n "$expected" ] || die "checksum entry for ${ARCHIVE} not found in SHA256SUMS.txt"
-actual=$(sha256_file "${TMP_DIR}/${ARCHIVE}")
-if [ "$actual" != "$expected" ]; then
-  die "checksum mismatch for ${ARCHIVE}: expected ${expected}, got ${actual}"
-fi
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --version)
+        [ $# -ge 2 ] || die "missing value for --version"
+        version="$2"
+        shift 2
+        ;;
+      --prefix)
+        [ $# -ge 2 ] || die "missing value for --prefix"
+        prefix="$2"
+        shift 2
+        ;;
+      --no-elan-check)
+        check_elan=0
+        shift
+        ;;
+      --help|-h)
+        usage
+        exit 0
+        ;;
+      *)
+        die "unknown option: $1 (see --help)"
+        ;;
+    esac
+  done
 
-tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "${TMP_DIR}"
-SRC_DIR="${TMP_DIR}/leanfran-${TAG}-${TARGET}"
-[ -d "$SRC_DIR/bin" ] || die "unexpected archive layout: missing ${SRC_DIR}/bin"
+  need_cmd curl
+  need_cmd tar
+  need_cmd uname
 
-mkdir -p "${PREFIX}/bin" "${PREFIX}/share/leanfran-go/LeanGoLib" "${PREFIX}/share/leanfran-c"
-cp "${SRC_DIR}/bin/leanfran" "${PREFIX}/bin/leanfran"
-cp "${SRC_DIR}/bin/leanfran-bin" "${PREFIX}/bin/leanfran-bin"
-if [ -f "${SRC_DIR}/bin/cargo-leanfran" ]; then
-  cp "${SRC_DIR}/bin/cargo-leanfran" "${PREFIX}/bin/cargo-leanfran"
-  chmod +x "${PREFIX}/bin/cargo-leanfran"
-fi
-chmod +x "${PREFIX}/bin/leanfran" "${PREFIX}/bin/leanfran-bin"
+  target=$(detect_target)
+  tag=$(resolve_version "$version" "$base_url" "$repo")
+  archive="leanfran-${tag}-${target}.tar.gz"
 
-if [ -f "${SRC_DIR}/share/leanfran-go/LeanGoLib/Go.lean" ]; then
-  cp "${SRC_DIR}/share/leanfran-go/LeanGoLib/Go.lean" "${PREFIX}/share/leanfran-go/LeanGoLib/Go.lean"
-fi
-if [ -f "${SRC_DIR}/share/leanfran-c/leanfran.h" ]; then
-  cp "${SRC_DIR}/share/leanfran-c/leanfran.h" "${PREFIX}/share/leanfran-c/leanfran.h"
-fi
-if [ -f "${SRC_DIR}/share/leanfran-c/leanfran.c" ]; then
-  cp "${SRC_DIR}/share/leanfran-c/leanfran.c" "${PREFIX}/share/leanfran-c/leanfran.c"
-fi
-
-printf 'Installed leanfran %s to %s/bin/leanfran\n' "$TAG" "$PREFIX"
-
-case ":${PATH}:" in
-  *":${PREFIX}/bin:"*) ;;
-  *)
-    printf '\nAdd %s/bin to your PATH:\n  export PATH="%s/bin:$PATH"\n' "$PREFIX" "$PREFIX"
-    ;;
-esac
-
-if [ "$CHECK_ELAN" -eq 1 ]; then
-  if command -v lean >/dev/null 2>&1; then
-    lean_ver=$(lean --version 2>/dev/null | head -n 1 || true)
-    printf 'Detected Lean: %s\n' "$lean_ver"
+  if [ -n "$base_url" ]; then
+    download_root="${base_url%/}"
   else
-    printf '\nLean 4 is required for sync and check (not for running generated code).\n'
-    printf 'Install Lean %s with elan:\n' "$LEAN_TOOLCHAIN"
-    printf '  curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain %s\n' "$LEAN_TOOLCHAIN"
+    download_root="https://github.com/${repo}/releases/download/${tag}"
   fi
-fi
+
+  TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/leanfran-install.XXXXXX")
+  trap 'cleanup' EXIT
+  trap 'cleanup; trap - EXIT; exit 130' INT
+  trap 'cleanup; trap - EXIT; exit 143' TERM
+  trap 'cleanup; trap - EXIT; exit 129' HUP
+
+  printf 'Downloading %s (%s)...\n' "$archive" "$tag" >&2
+  curl --proto '=https' --tlsv1.2 -fsSL "${download_root}/${archive}" -o "${TMP_DIR}/${archive}" \
+    || die "failed to download ${download_root}/${archive}"
+  curl --proto '=https' --tlsv1.2 -fsSL "${download_root}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" \
+    || die "failed to download ${download_root}/SHA256SUMS.txt"
+
+  expected=$(awk -v file="$archive" '$2 == file || $2 == "*" file { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")
+  [ -n "$expected" ] || die "checksum entry for ${archive} not found in SHA256SUMS.txt"
+  actual=$(sha256_file "${TMP_DIR}/${archive}")
+  if [ "$actual" != "$expected" ]; then
+    die "checksum mismatch for ${archive}: expected ${expected}, got ${actual}"
+  fi
+
+  check_archive "${TMP_DIR}/${archive}"
+  tar -xzf "${TMP_DIR}/${archive}" -C "${TMP_DIR}"
+  src_dir="${TMP_DIR}/leanfran-${tag}-${target}"
+  [ -d "$src_dir/bin" ] || die "unexpected archive layout: missing ${src_dir}/bin"
+  [ -f "$src_dir/bin/leanfran" ] || die "unexpected archive layout: missing ${src_dir}/bin/leanfran"
+  [ -f "$src_dir/bin/leanfran-bin" ] || die "unexpected archive layout: missing ${src_dir}/bin/leanfran-bin"
+
+  install_file "${src_dir}/bin/leanfran-bin" "${prefix}/bin/leanfran-bin" 0755
+  if [ -f "${src_dir}/bin/cargo-leanfran" ]; then
+    install_file "${src_dir}/bin/cargo-leanfran" "${prefix}/bin/cargo-leanfran" 0755
+  fi
+  if [ -f "${src_dir}/share/leanfran-go/LeanGoLib/Go.lean" ]; then
+    install_file "${src_dir}/share/leanfran-go/LeanGoLib/Go.lean" "${prefix}/share/leanfran-go/LeanGoLib/Go.lean" 0644
+  fi
+  if [ -f "${src_dir}/share/leanfran-c/leanfran.h" ]; then
+    install_file "${src_dir}/share/leanfran-c/leanfran.h" "${prefix}/share/leanfran-c/leanfran.h" 0644
+  fi
+  if [ -f "${src_dir}/share/leanfran-c/leanfran.c" ]; then
+    install_file "${src_dir}/share/leanfran-c/leanfran.c" "${prefix}/share/leanfran-c/leanfran.c" 0644
+  fi
+  install_file "${src_dir}/bin/leanfran" "${prefix}/bin/leanfran" 0755
+
+  printf 'Installed leanfran %s to %s/bin/leanfran\n' "$tag" "$prefix"
+
+  case ":${PATH}:" in
+    *":${prefix}/bin:"*) ;;
+    *)
+      printf '\nAdd %s/bin to your PATH:\n  export PATH="%s/bin:$PATH"\n' "$prefix" "$prefix"
+      ;;
+  esac
+
+  if [ "$check_elan" -eq 1 ]; then
+    if command -v lean >/dev/null 2>&1; then
+      lean_ver=$(lean --version 2>/dev/null | head -n 1 || true)
+      printf 'Detected Lean: %s\n' "$lean_ver"
+    else
+      printf '\nLean 4 is required for sync and check (not for running generated code).\n'
+      printf 'Install Lean %s with elan:\n' "$LEAN_TOOLCHAIN"
+      printf '  curl --proto '\''=https'\'' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain %s\n' "$LEAN_TOOLCHAIN"
+    fi
+  fi
+}
+
+main "$@"

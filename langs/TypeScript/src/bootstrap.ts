@@ -5,8 +5,10 @@ import {
   chmodSync,
   constants,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -154,6 +156,92 @@ export function findExternalOnPath(version: string, selfArgv1?: string): string 
   return null
 }
 
+function verifyExtractedTree(dir: string, archive: string): void {
+  for (const entry of readdirSync(dir)) {
+    if (entry === archive) continue
+    const full = join(dir, entry)
+    const st = lstatSync(full)
+    if (st.isSymbolicLink() || (!st.isFile() && !st.isDirectory())) {
+      throw new Error(`refusing unsafe tar entry in ${archive}: ${entry}`)
+    }
+    if (st.isDirectory()) {
+      verifyExtractedTree(full, archive)
+    }
+  }
+}
+
+function extractArchiveSafely(tarPath: string, tmpDir: string, archive: string): void {
+  const namesRes = spawnSync("tar", ["-tzf", tarPath], { encoding: "utf8" })
+  if (namesRes.error || namesRes.status !== 0) {
+    throw new Error(`failed to list ${archive}: ${namesRes.stderr || namesRes.error?.message}`)
+  }
+  for (const rawName of (namesRes.stdout ?? "").split(/\r?\n/u)) {
+    if (rawName.length === 0) continue
+    const segments = rawName.split(/[\\/]+/u)
+    if (rawName.startsWith("/") || rawName.startsWith("\\") || segments.includes("..")) {
+      throw new Error(`refusing unsafe tar path in ${archive}: ${rawName}`)
+    }
+  }
+  const verboseRes = spawnSync("tar", ["-tvzf", tarPath], { encoding: "utf8" })
+  if (verboseRes.error || verboseRes.status !== 0) {
+    throw new Error(
+      `failed to inspect ${archive}: ${verboseRes.stderr || verboseRes.error?.message}`,
+    )
+  }
+  for (const line of (verboseRes.stdout ?? "").split(/\r?\n/u)) {
+    if (line.length === 0) continue
+    const typeChar = line[0]
+    if (typeChar === "l" || typeChar === "h") {
+      throw new Error(`refusing unsafe tar link in ${archive}: ${line}`)
+    }
+    if (typeChar !== "-" && typeChar !== "d") {
+      throw new Error(`refusing non-regular tar entry in ${archive}: ${line}`)
+    }
+  }
+  const extract = spawnSync("tar", ["-xzf", tarPath, "-C", tmpDir], { encoding: "utf8" })
+  if (extract.error || extract.status !== 0) {
+    throw new Error(`failed to extract ${archive}: ${extract.stderr || extract.error?.message}`)
+  }
+  verifyExtractedTree(tmpDir, archive)
+}
+
+function placeExtractedCache(
+  extracted: string,
+  dest: string,
+  cached: string,
+  tmpDir: string,
+): string {
+  if (isExecutable(cached)) return cached
+  try {
+    renameSync(extracted, dest)
+    return cached
+  } catch (err) {
+    if (isExecutable(cached)) return cached
+    let hasRemnant = false
+    try {
+      lstatSync(dest)
+      hasRemnant = true
+    } catch {
+      hasRemnant = false
+    }
+    if (hasRemnant) {
+      try {
+        renameSync(dest, join(tmpDir, `stale-${process.pid}`))
+      } catch {
+        if (isExecutable(cached)) return cached
+        throw err
+      }
+    }
+    try {
+      renameSync(extracted, dest)
+    } catch (retryErr) {
+      if (isExecutable(cached)) return cached
+      throw retryErr
+    }
+  }
+  return cached
+}
+
 export function parseChecksum(checksumsText: string, filename: string): string | null {
   for (const line of checksumsText.split(/\r?\n/u)) {
     const parts = line.trim().split(/\s+/u)
@@ -216,24 +304,21 @@ export async function installPrebuilt(version: string = packageVersion()): Promi
   try {
     const tarPath = join(tmpDir, archive)
     writeFileSync(tarPath, archiveBuf)
-    const extract = spawnSync("tar", ["-xzf", tarPath, "-C", tmpDir], { encoding: "utf8" })
-    if (extract.error || extract.status !== 0) {
-      throw new Error(`failed to extract ${archive}: ${extract.stderr || extract.error?.message}`)
-    }
+    extractArchiveSafely(tarPath, tmpDir, archive)
     const extracted = join(tmpDir, `leanfran-${tag}-${target}`)
     const binPath = join(extracted, "bin", "leanfran")
     if (!existsSync(binPath)) {
       throw new Error(`unexpected archive layout in ${archive}: missing bin/leanfran`)
     }
     chmodSync(binPath, 0o755)
-    const binReal = join(extracted, "bin", "leanfran-bin")
-    if (existsSync(binReal)) chmodSync(binReal, 0o755)
-    rmSync(dest, { recursive: true, force: true })
-    renameSync(extracted, dest)
+    for (const extraBin of ["leanfran-bin", "cargo-leanfran"]) {
+      const fullExtra = join(extracted, "bin", extraBin)
+      if (existsSync(fullExtra)) chmodSync(fullExtra, 0o755)
+    }
+    return placeExtractedCache(extracted, dest, cachedBinary(version), tmpDir)
   } finally {
     rmSync(tmpDir, { recursive: true, force: true })
   }
-  return cachedBinary(version)
 }
 
 export async function resolveCompiler(
