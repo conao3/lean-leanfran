@@ -214,6 +214,10 @@ paths = ["src"]
 tag-key = "ctor"
 option = "null"
 
+[embed.clojure]
+paths = ["src"]
+tag-key = "kind"
+
 [embed.php]
 paths = ["src"]
 
@@ -285,15 +289,16 @@ output-dir = "leanfran"
 | `cli` of `[embed.dart]` | `bin/leanfran.dart` of `leanfran` in `.dart_tool/package_config.json` | The CLI script `bin/leanfran.dart`, relative to the project root unless absolute; `LEANFRAN_DART_CLI` takes precedence |
 | `paths` of [`[embed.zig]`](zig-guide.md#configuration) | `["src"]` | Directories to scan recursively for `.zig` files with `leanfran.lean` calls and `leanfran:model` directives |
 | `cli` of `[embed.zig]` | `.leanfran/zig/bin/leanfran-zig`, built from the package when needed | The program `leanfran-zig`, relative to the project root unless absolute; `LEANFRAN_ZIG_CLI` takes precedence |
-| `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
+| `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock`, `@Model` and `@Ensure` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
+| `tag-key` of `[embed.clojure]` | `"tag"` | The discriminant keyword name for generated Clojure sum-type maps |
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
 | `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
 
-For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR. `check` verifies their Lean theorems, not the Java methods around them.
+For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR and emits Java sources under the block's package directory. `check` translates pure static `@Model` and `@Ensure` methods with the JDK compiler API, verifies their obligations and the blocks' Lean theorems, and records `@[csimp]` replacements for proved unconditional refinements.
 
 For Swift, `sync` builds `leanfran-swift` from the package containing the first scan path unless `LEANFRAN_SWIFT_CLI` points to a matching executable. Generated files go in `_Lean/` beside the Swift source.
 
@@ -313,7 +318,7 @@ Every key is optional. C needs the file. An unknown key, a value of another type
 
 `sync` runs `lake update` in the workspace when the `[[require]]` tables or `packages-dir` change. When a package is, or depends on, Mathlib, it then runs `lake exe cache get`, which downloads the build cache of Mathlib; this needs `curl`, a C compiler and the `leantar` of the toolchain that elan installs, and a failure exits with 255. With `MATHLIB_NO_CACHE_ON_UPDATE=1`, `sync` does not run it.
 
-The content of a package with a `path` is a part of the state of every block and function: after a change of one of its `.lean` files or of its `lakefile.toml`, `status` prints `stale`. This leaves out directories whose name starts with a dot and directories with a lakefile of their own, such as a package that the package requires with a `path`.
+The content of a package with a `path` is a part of the state of every block and function: after a change of one of its `.lean` files or of its `lakefile.toml`, `lakefile.lean` or `lake-manifest.json`, `status` prints `stale`. This leaves out directories whose name starts with a dot and directories with a lakefile of their own, such as a package that the package requires with a `path`.
 
 The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each language. `packages-dir` of `[lake]` puts them in one directory, relative to the project root, that languages and projects share. Projects that share a directory must select the same revisions of the packages. `packages-dir` is not a part of the state of the blocks.
 
@@ -331,7 +336,7 @@ Each entry belongs to one language, one version of its library and one Lean tool
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift`, `mix.exs`, `build.gradle.kts`, `pubspec.yaml`, `build.zig.zon` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `pom.xml`, `Gemfile`, `Package.swift`, `mix.exs`, `build.gradle.kts`, `pubspec.yaml`, `build.zig.zon` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 

@@ -64,7 +64,9 @@ and fails when a committed generated module is out of date.
 feature at a time, from functions on `Nat` (01) to types shared between blocks with `uses` (09)
 and the verification of TypeScript functions (10 to 14).
 
-## TypeScript 7.1 Content Mappers
+<a id="typescript-71-content-mappers"></a>
+
+### TypeScript 7.1 Content Mappers
 
 With TypeScript 7.1, import a Lean file directly while editing, for example
 `import { twice } from "./Domain.lean"`. Add the following settings to

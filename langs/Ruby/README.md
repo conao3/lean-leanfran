@@ -1,22 +1,28 @@
 # Ruby
 
-Compile a Lean block to Ruby and call it like a module. The generated code uses the leanfran gem at runtime. Lean and Lake are build tools.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for Ruby: compile embedded Lean 4 blocks to Ruby modules, validate boundary types and JSON Schema with `Leanfran::ValidationError#path`, and verify Ruby methods against Lean specifications. Lean and Lake run at build time; generated code uses only the `leanfran` gem at runtime.
 
 ## Install
 
-Use Ruby 3.4 or later, Lean 4.35.0 and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Match the gem version to `leanfran --version`. For a published version, add this to your Gemfile and run `bundle install`.
+Install the prebuilt `leanfran` compiler (Linux and macOS):
+
+```sh
+curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
+```
+
+Use Ruby 3.4 or later, Lean 4.35.0 (`lean` and `lake`) and the [leanfran compiler](https://github.com/conao3/lean-leanfran/blob/master/README.md#get-started). Match the gem version to `leanfran --version`. For a published version, add this to your `Gemfile` and run `bundle install`:
 
 ```ruby
 gem "leanfran", "0.28.1"
 ```
 
-Run both the compiler and Ruby under `bundle exec` when using Bundler. For a direct install, use the gem command.
+Run both the compiler and Ruby under `bundle exec` when using Bundler. For a direct install, use the `gem` command:
 
 ```sh
 gem install leanfran -v 0.28.1
 ```
 
-To run from a source checkout, run these commands from the leanfran checkout before entering your project.
+To run from a source checkout, run these commands from the leanfran checkout before entering your project:
 
 ```sh
 lake build leanfran

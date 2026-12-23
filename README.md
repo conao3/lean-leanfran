@@ -21,7 +21,7 @@
   <a href="https://pkg.go.dev/github.com/conao3/leanfran-go"><img src="https://pkg.go.dev/badge/github.com/conao3/leanfran-go.svg" alt="Go on pkg.go.dev"></a>
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-java"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-java?label=Java" alt="Java on Maven Central"></a>
   <a href="https://rubygems.org/gems/leanfran"><img src="https://img.shields.io/gem/v/leanfran?label=Ruby" alt="Ruby on RubyGems"></a>
-  <a href="https://github.com/conao3/leanfran-swift"><img src="https://img.shields.io/badge/Swift-SwiftPM-F05138?logo=swift&amp;logoColor=white" alt="Swift on SwiftPM"></a>
+  <a href="https://github.com/conao3/leanfran-swift"><img src="https://img.shields.io/github/v/tag/conao3/leanfran-swift?sort=semver&amp;label=Swift" alt="Swift on SwiftPM"></a>
   <a href="https://www.nuget.org/packages/Leanfran"><img src="https://img.shields.io/nuget/v/Leanfran?label=C%23" alt="C# on NuGet"></a>
   <a href="https://hex.pm/packages/leanfran"><img src="https://img.shields.io/hexpm/v/leanfran?label=Elixir" alt="Elixir on Hex.pm"></a>
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-kotlin"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-kotlin?label=Kotlin" alt="Kotlin on Maven Central"></a>
@@ -124,10 +124,10 @@ model(fastTotal, { refines: pricing.total })
 ```console
 $ leanfran --lang typescript sync
 info: leanfran-workspace: no previous manifest, creating one from scratch
-✔ [2/8] Built LeanTsModels (248ms)
-✔ [4/8] Built LeanTsCsimp (272ms)
-✔ [6/8] Built LeanTsEmbed.pricing.pricing (496ms)
-✔ [7/8] Built LeanTsEmbed (261ms)
+✔ [2/8] Built LeanTsModels (299ms)
+✔ [4/8] Built LeanTsEmbed.pricing.pricing (441ms)
+✔ [5/8] Built LeanTsCsimp (226ms)
+✔ [7/8] Built LeanTsEmbed (209ms)
 Build completed successfully (8 jobs).
 leanfran: 1 blocks checked and generated
 ```
@@ -144,14 +144,14 @@ Fix `fastTotal`, prove the refinement obligation in `lean/Proofs/`, and run `lea
 
 ### 3. Enforce proof assumptions at runtime boundaries
 
-The proof field `(h : p ≤ 100)` compiles into a runtime validator (Standard Schema in TypeScript, Pydantic in Python, Malli in Clojure, Valinor in PHP):
+The proof field `(h : p ≤ 100)` compiles into a runtime validator (Standard Schema in TypeScript, Pydantic in Python, Malli in Clojure, Valinor in PHP, and JSON Schema with checked constructors in Java, Ruby, Swift, C#, Elixir, Kotlin, and Dart, and JSON Schema with `leanfran.validate` in Zig):
 
 ```ts
 pricing.Discount["~standard"].validate({ ctor: "percent", p: 120n })
 // => {"issues":[{"message":"Discount.percent.h: p ≤ 100","path":[]}]}
 ```
 
-All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0.
+All outputs above were captured directly from release `v0.27.1` with Lean 4.35.0.
 
 ## Supported languages
 

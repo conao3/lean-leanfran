@@ -1,6 +1,6 @@
 # Host Model and Verification Syntax Reference
 
-Quick reference for all 14 languages supported by `leanfran`.
+Quick reference for all 15 languages supported by `leanfran`.
 
 | Language | Embedded Lean block | Host function verification | Boundary schema | Random model test command |
 | --- | --- | --- | --- | --- |

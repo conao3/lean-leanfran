@@ -1,10 +1,16 @@
 # Java
 
-leanfran generates Java 21 source from Lean modules. The generated code calls a dependency-free Java runtime JAR.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for Java: embed Lean 4 blocks with `@LeanBlock`, generate Java 21 source and validated boundary types backed by a dependency-free runtime JAR, and verify Java methods against Lean specifications with `@Model`.
 
 ## Install
 
-For a published compiler release, use `io.github.conao3:leanfran-java` from [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) at the same version as `leanfran --version`.
+Install the prebuilt `leanfran` compiler (Linux and macOS):
+
+```sh
+curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
+```
+
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). JDK 21 or later and Lean 4.35.0 (`lean` and `lake`) on `PATH` are required for generation. Add `io.github.conao3:leanfran-java` from [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) at the same version as `leanfran --version`.
 
 Maven (`pom.xml`):
 
@@ -25,13 +31,11 @@ dependencies {
 }
 ```
 
-To build from source without Maven, run `make build BACKENDS=Java` at the repository root. With the matching Lean toolchain and JDK 21 on `PATH`, use `make -C langs/Java build` instead. Add the repository’s `.lake/build/bin` directory to `PATH` and `langs/Java/test-out/leanfran-java.jar` to the compile and runtime classpaths. To install a local build into your local Maven repository, run `nix develop .#java -c mvn -f langs/Java/pom.xml install`.
-
-The [Publish workflow](../../docs/java-development.md#publishing) signs the runtime, sources, Javadoc and POM after the release checks pass.
+To build from source without Maven, run `make build BACKENDS=Java` at the repository root (or `make -C langs/Java build` with the matching Lean toolchain and JDK 21 on `PATH`). Add `.lake/build/bin` to `PATH` and `langs/Java/test-out/leanfran-java.jar` to the compile and runtime classpaths, or install into your local Maven repository with `nix develop .#java -c mvn -f langs/Java/pom.xml install`. See [Java publishing](https://github.com/conao3/lean-leanfran/blob/master/docs/java-development.md#publishing) for release signing details.
 
 ## First Lean block
 
-Set `LEANFRAN_JAVA_CLASSPATH` to the absolute JAR path. Add `[embed.java]` to the project file `leanfran.toml` and save a Lean block in `src/app/Facts.java`:
+Set `LEANFRAN_JAVA_CLASSPATH` to the absolute JAR path if it is outside `~/.m2/repository`. Add `[embed.java]` to the project file `leanfran.toml` and save a Lean block in `src/app/Facts.java`:
 
 ```java
 package app;
@@ -45,20 +49,12 @@ import io.github.conao3.leanfran.LeanBlock;
 public final class Facts {}
 ```
 
-Run `leanfran --lang java sync` to build the workspace `.leanfran/java/workspace`. Compile the owner and generated code under `src/app/facts/` and call `app.facts.Facts.twice(3)`. Run `leanfran --lang java check --require proved` to verify the Lean theorems and `leanfran --lang java status` to check freshness. See the [runnable example](samples/embed-range).
+Run `leanfran --lang java sync` to build the workspace `.leanfran/java/workspace`. Compile the owner and generated code under `src/app/facts/` and call `app.facts.Facts.twice(3)`. Run `leanfran --lang java check --require proved` to verify the Lean theorems and `leanfran --lang java status` to check freshness without Lean. See the [embed-range sample](https://github.com/conao3/lean-leanfran/tree/master/langs/Java/samples/embed-range).
 
-Use `@Model(refines = "facts.clamp")` on a public static method to generate a Lean model and a refinement obligation. Test against the original Lean body with `java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester`. An unconditional proof can replace the spec in generated code. The [verified-clamp sample](samples/verified-clamp) includes a proof and the generated Java bridge.
-
-## Boundary values
-
-Generated records, enums and sealed interfaces support `value.toJson()` and `Type.fromJson(json)`. Decoding runs the same range and proof checks as construction. Inspect `ValidationException.path()` for the failing field. Use `LeanBytes.copyOf(bytes)` and `value.toByteArray()` for immutable `ByteArray` values. JSON uses standard padded Base64.
-
-`Type.jsonSchema()` returns a Draft 2020-12 schema string for the same JSON format. `Type.jsonSchema(target)` accepts `"draft-2020-12"`, `"draft-07"` and `"openapi-3.0"`. Schemas include recursive references, integer ranges and supported proof-derived bounds. Use `fromJson` to check all Lean predicates. See the [JSON Schema guide](../../docs/java-guide.md#json-schema).
-
-An `IO α` method returns the mapped value and declares `throws java.io.IOException`. A `BaseIO α` method returns its value without a checked exception. Use pure specifications for `@Model`.
+Generated records, enums and sealed interfaces expose `value.toJson()`, `Type.fromJson(json)` (throwing `ValidationException` with `path()` on range or proof failures), and `Type.jsonSchema()` / `Type.jsonSchema(target)` for Draft 2020-12, Draft 7 and OpenAPI 3.0; `LeanBytes` wraps immutable `ByteArray` values, `IO` methods declare `throws java.io.IOException`, and `BaseIO` methods return directly. Use `@Model(refines = "facts.clamp")` on a pure public static method to translate it into a Lean model, test it with `java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester`, and replace the spec once proved, as shown in [verified-clamp](https://github.com/conao3/lean-leanfran/tree/master/langs/Java/samples/verified-clamp).
 
 ## Next steps
 
-- [Java guide](../../docs/java-guide.md) for public types, validation and generation.
-- [Pricing and sum-to samples](samples) for runnable examples.
-- [Java development](../../docs/java-development.md) for checks and packaging.
+- [Full Java guide](https://github.com/conao3/lean-leanfran/blob/master/docs/java-guide.md): Lean blocks, public types, [JSON Schema](https://github.com/conao3/lean-leanfran/blob/master/docs/java-guide.md#types), host-method verification, commands, configuration and limits.
+- [Samples](https://github.com/conao3/lean-leanfran/tree/master/langs/Java/samples), including `pricing`, `sum-to`, `embed-range` and `verified-clamp`.
+- [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [Java implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/java-development.md).
