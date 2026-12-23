@@ -80,11 +80,20 @@ const {
   l_LeanTsTest_Vectors_fofBits: fofBits,
   l_LeanTsTest_Vectors_ffrExpM: ffrExpM,
   l_LeanTsTest_Vectors_ffrExpE: ffrExpE,
+  l_LeanTsTest_Vectors_fscaleb: fscaleb,
+  l_LeanTsTest_Vectors_ftoU8: ftoU8,
+  l_LeanTsTest_Vectors_ftoU16: ftoU16,
+  l_LeanTsTest_Vectors_ftoU32: ftoU32,
+  l_LeanTsTest_Vectors_ftoU64: ftoU64,
+  l_LeanTsTest_Vectors_ftoUSize: ftoUSize,
   l_LeanTsTest_Vectors_f32tan: f32tan,
   l_LeanTsTest_Vectors_f32exp: f32exp,
   l_LeanTsTest_Vectors_f32log: f32log,
   l_LeanTsTest_Vectors_f32cbrt: f32cbrt,
   l_LeanTsTest_Vectors_f32toBits: f32toBits,
+  l_LeanTsTest_Vectors_f32ofBits: f32ofBits,
+  l_LeanTsTest_Vectors_f32scaleb: f32scaleb,
+  l_LeanTsTest_Vectors_f32toU64: f32toU64,
   l_LeanTsTest_Vectors_nbits: nbits,
   l_LeanTsTest_Vectors_uszOfU64: uszOfU64,
   l_LeanTsTest_Vectors_uszAdd: uszAdd,
@@ -259,8 +268,31 @@ console.log(`fstrBig = ${show(floatStr(123456789.12345679))}`)
 console.log(`fstr1e20 = ${show(floatStr(1e20))}`)
 console.log(`fstr1e21 = ${show(floatStr(1e21))}`)
 console.log(`fstrNeg = ${show(floatStr(-2.5))}`)
+console.log(`fstrTieEven0 = ${show(floatStr(1.0 / 128.0))}`)
+console.log(`fstrTieEven1 = ${show(floatStr(3.0 / 128.0))}`)
+console.log(`fstrTieNeg = ${show(floatStr(-1.0 / 128.0))}`)
+console.log(`fstrTinyNeg = ${show(floatStr(-1e-9))}`)
+console.log(`fstr1e23 = ${show(floatStr(1e23))}`)
 console.log(`f32str = ${show(float32Str(16777217.0))}`)
 console.log(`f32strPi = ${show(float32Str(3.14))}`)
+console.log(`fscalebZero = ${show(fscaleb(0.0, 2000n))}`)
+console.log(`fscalebNegZero = ${show(fscaleb(-0.0, 2000n))}`)
+console.log(`fscalebSubUp = ${show(fscaleb(fofBits(1n), 1074n))}`)
+console.log(`fscalebSubDown = ${show(fscaleb(1.5, -1074n))}`)
+console.log(`fscalebHuge = ${show(fscaleb(1.0, 100000000000000000000n))}`)
+console.log(`fscalebTiny = ${show(fscaleb(-1.0, -100000000000000000000n))}`)
+console.log(`f32scalebNegZero = ${show(f32scaleb(-0.0, 2000n))}`)
+console.log(`f32scalebSubUp = ${show(f32scaleb(f32ofBits(1), 149n))}`)
+console.log(`f32scalebSubDown = ${show(f32scaleb(1.5, -149n))}`)
+console.log(`ftoU8Inf = ${show(ftoU8(1.0 / 0.0))}`)
+console.log(`ftoU16Big = ${show(ftoU16(1e300))}`)
+console.log(`ftoU32Big = ${show(ftoU32(4294967296.0))}`)
+console.log(`ftoU64Inf = ${show(ftoU64(1.0 / 0.0))}`)
+console.log(`ftoU64Big = ${show(ftoU64(1e300))}`)
+console.log(`ftoU64NaN = ${show(ftoU64(0.0 / 0.0))}`)
+console.log(`ftoU64Neg = ${show(ftoU64(-1.0))}`)
+console.log(`ftoUSizeInf = ${show(uszToNat(ftoUSize(1.0 / 0.0)))}`)
+console.log(`f32toU64Inf = ${show(f32toU64(1.0 / 0.0))}`)
 
 // ---- Packed signed-scalar fields (Int8/16/32/64) + Float/Float32 in region S ----
 // Stored via the unsigned/float DataView setters (no signed IRType at 4.35.0);

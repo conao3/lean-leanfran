@@ -48,6 +48,8 @@ const checks = [
   ["uszAddWrap", uszToNat(uszAdd(4294967295n, 1n)), 0n],
   // complement of 0 is the all-ones 32-bit word.
   ["uszCompl(0)", uszToNat(uszCompl(0n)), 4294967295n],
+  // Float.toUSize saturates at 2^32 - 1 under WORD_BITS=32.
+  ["ftoUSize(1e300)", uszToNat(m.l_LeanTsTest_Vectors_ftoUSize(1e300)), 4294967295n],
 ]
 
 let ok = true

@@ -45,9 +45,48 @@ def moduleTypes (env : Environment) (mod : Name) : Array Name := Id.run do
 def firstLine (mod : Name) : String :=
   s!"// {({lang := "typescript", generator := generatorVersion, module? := some mod.toString} : Leanfran.Header).text}\n"
 
+private def isTsIdentChar (c : Char) : Bool :=
+  c.isAlphanum || c == '_' || c == '$'
+
+def usesObj (src : String) : Bool := Id.run do
+  let cs := src.toList.toArray
+  let n := cs.size
+  let mut i := 0
+  let mut afterDot := false
+  while i < n do
+    let c := cs[i]!
+    if c == '/' && i + 1 < n && cs[i + 1]! == '/' then
+      i := i + 2
+      while i < n && cs[i]! != '\n' do i := i + 1
+      afterDot := false
+    else if c == '/' && i + 1 < n && cs[i + 1]! == '*' then
+      i := i + 2
+      while i + 1 < n && !(cs[i]! == '*' && cs[i + 1]! == '/') do i := i + 1
+      i := i + 2
+      afterDot := false
+    else if c == '"' then
+      i := i + 1
+      while i < n && cs[i]! != '"' do
+        if cs[i]! == '\\' then i := i + 2 else i := i + 1
+      i := i + 1
+      afterDot := false
+    else if c.isWhitespace then
+      i := i + 1
+    else if isTsIdentChar c then
+      let start := i
+      while i < n && isTsIdentChar cs[i]! do i := i + 1
+      if !afterDot && i - start == 3 && cs[start]! == 'O' && cs[start + 1]! == 'b' && cs[start + 2]! == 'j' then
+        return true
+      afterDot := false
+    else
+      afterDot := c == '.'
+      i := i + 1
+  return false
+
 def header (runtimePath : String) (mod : Name) (imports body : String) : String :=
-  let types := if (body.splitOn "Obj").length > 1 then s!"import type \{ Obj } from \"{runtimePath}\"\n" else ""
-  firstLine mod ++ s!"import * as L from \"{runtimePath}\"\n{types}{imports}\n"
+  let quoted := quoteString runtimePath
+  let types := if usesObj body then s!"import type \{ Obj } from {quoted}\n" else ""
+  firstLine mod ++ s!"import * as L from {quoted}\n{types}{imports}\n"
 
 def registration (b : BlockInfo) : String :=
   s!"L.registerBlock(\{ name: {quoteString b.name}, module: {quoteString b.module}, fnv: {quoteString b.fnv}, url: import.meta.url })\n\n"
@@ -91,12 +130,12 @@ def generate (o : Options) (groups : IO.Ref (Std.HashMap String SharedTypes)) (j
   let reg := job.data.block?.map registration |>.getD ""
   let companion? := if bs.isEmpty || job.data.block?.isNone then none else file?.map (·.withExtension "block.ts")
   let (inline, imports) := match companion? with
-    | some c => ("", s!"import \"./{c.fileName.getD ""}\"\n" ++ pub.imports)
+    | some c => ("", s!"import {quoteString ("./" ++ c.fileName.getD "")}\n" ++ pub.imports)
     | none => (reg, pub.imports)
   return do
     let mut files ← job.write (header o.runtimePath job.module imports (inline ++ body) ++ inline ++ body)
     if let some c := companion? then
-      IO.FS.writeFile c (firstLine job.module ++ s!"import * as L from \"{o.runtimePath}\"\n\n{reg}")
+      IO.FS.writeFile c (firstLine job.module ++ s!"import * as L from {quoteString o.runtimePath}\n\n{reg}")
       files := files.push c.toString
     if let some (group, file) := group? then
       groups.modify fun all => all.insert group (state.byType.fold (fun types ty desc =>

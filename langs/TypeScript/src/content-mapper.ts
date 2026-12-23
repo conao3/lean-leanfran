@@ -111,11 +111,11 @@ function declarations(source: string): Declaration[] {
   const scopes: string[] = []
   const result: Declaration[] = []
   const command =
-    /^[ \t]*(?:@\[[^\n]*?\]\s*)?(?:(?:public|protected|noncomputable|partial|unsafe)\s+)*(namespace|section|end|def|opaque|abbrev|structure|inductive)\b(?:[ \t]+([\p{L}\p{N}_'.!?]+))?/gmu
+    /^[ \t]*(?:@\[[^\n]*?\]\s*)?(?:(?:public|protected|noncomputable|partial|unsafe)\s+)*(namespace|section|mutual|end|def|opaque|abbrev|structure|inductive)\b(?:[ \t]+([\p{L}\p{N}_'.!?]+))?/gmu
   for (const match of maskComments(source).matchAll(command)) {
     const [, kind, name] = match
     if (kind === "end") scopes.pop()
-    else if (kind === "namespace" || kind === "section")
+    else if (kind === "namespace" || kind === "section" || kind === "mutual")
       scopes.push(kind === "namespace" ? (name ?? "") : "")
     else if (kind && name) {
       const short = name.slice(name.lastIndexOf(".") + 1)

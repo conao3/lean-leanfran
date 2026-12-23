@@ -18,6 +18,12 @@ const rnd = mulberry32(SEED)
 const ri = (n) => Math.floor(rnd() * n)
 
 const esc = (s) => s.replace(/\\/g, "\\\\").replace(/\t/g, "\\t").replace(/\n/g, "\\n")
+const f64dv = new DataView(new ArrayBuffer(8))
+const fbits = (x) => {
+  f64dv.setFloat64(0, x)
+  return f64dv.getBigUint64(0)
+}
+const randU64 = () => (BigInt(ri(0x100000000)) << 32n) | BigInt(ri(0x100000000))
 
 const lines = []
 // --- fixed edge block (always emitted, seed-independent) ---
@@ -29,6 +35,38 @@ lines.push(
   "NAT\t123456789012345678901234567890",
 )
 lines.push("U32\t4294967295\t1", "U32\t0\t0", "U8\t0\t1", "U8\t255\t255", "U8\t200\t100")
+lines.push(
+  "U64\t0\t0",
+  "U64\t0\t1",
+  "U64\t18446744073709551615\t1",
+  "U64\t18446744073709551615\t18446744073709551615",
+  "U64\t9223372036854775808\t2",
+)
+lines.push(
+  `F64\t${fbits(0.0)}\t2000`,
+  `F64\t${fbits(-0.0)}\t2000`,
+  `F64\t${fbits(Infinity)}\t-5`,
+  `F64\t${fbits(-Infinity)}\t5`,
+  "F64\t9221120237041090560\t0",
+  "F64\t18444492273895866368\t0",
+  `F64\t${fbits(1e300)}\t100`,
+  `F64\t${fbits(-1.0)}\t-10`,
+  `F64\t${fbits(-1.0)}\t-2000`,
+  `F64\t${fbits(-1.0)}\t-2147483649`,
+  `F64\t${fbits(-1.0)}\t2147483648`,
+  `F64\t${fbits(2 ** 64)}\t0`,
+  `F64\t${fbits(2 ** 32)}\t0`,
+  `F64\t${fbits(1 / 128)}\t0`,
+  `F64\t${fbits(3 / 128)}\t0`,
+  `F64\t${fbits(-1 / 128)}\t0`,
+  `F64\t${fbits(-1e-9)}\t0`,
+  "F64\t1\t1074",
+  `F64\t${fbits(1.0)}\t-1074`,
+  `F64\t${fbits(1.5)}\t-1074`,
+  `F64\t${fbits(1.0)}\t-1075`,
+  `F64\t${fbits(1.0)}\t2000`,
+  `F64\t${fbits(1.0)}\t-2000`,
+)
 lines.push("INT\t-1\t1", "INT\t-7\t2", "INT\t7\t-2", "INT\t-7\t-2", "INT\t9223372036854775808\t-1")
 lines.push(
   "STR\t",
@@ -58,7 +96,7 @@ const randStr = () => {
 
 // --- seeded random block ---
 for (let i = 0; i < N; i++) {
-  const r = ri(7)
+  const r = ri(9)
   if (r === 0) {
     lines.push(`NAT\t${ri(1e9)}${ri(1e9)}${ri(1e9)}`)
   } else if (r === 1) {
@@ -79,11 +117,16 @@ for (let i = 0; i < N; i++) {
     const els = []
     for (let j = 0; j < k; j++) els.push(ri(100000))
     lines.push(["LNAT", ...els].join("\t"))
-  } else {
+  } else if (r === 6) {
     const k = ri(12)
     const els = []
     for (let j = 0; j < k; j++) els.push(ri(100000))
     lines.push(["ANAT", ...els].join("\t"))
+  } else if (r === 7) {
+    lines.push(`U64\t${randU64()}\t${randU64()}`)
+  } else {
+    const exp = ri(2400) - 1200
+    lines.push(`F64\t${randU64()}\t${exp}`)
   }
 }
 process.stdout.write(lines.join("\n") + "\n")

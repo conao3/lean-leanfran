@@ -194,11 +194,24 @@ def ftoBits (x : Float) : UInt64 := x.toBits
 def fofBits (b : UInt64) : Float := Float.ofBits b
 def ffrExpM (x : Float) : Float := x.frExp.1
 def ffrExpE (x : Float) : Int := x.frExp.2
+def fscaleb (x : Float) (i : Int) : UInt64 :=
+  let y := Float.scaleB x i
+  if y.isNaN then 0x7ff8000000000000 else y.toBits
+def ftoU8 (x : Float) : UInt8 := x.toUInt8
+def ftoU16 (x : Float) : UInt16 := x.toUInt16
+def ftoU32 (x : Float) : UInt32 := x.toUInt32
+def ftoU64 (x : Float) : UInt64 := x.toUInt64
+def ftoUSize (x : Float) : USize := x.toUSize
 def f32tan (x : Float32) : Float32 := x.tan
 def f32exp (x : Float32) : Float32 := x.exp
 def f32log (x : Float32) : Float32 := x.log
 def f32cbrt (x : Float32) : Float32 := x.cbrt
 def f32toBits (x : Float32) : UInt32 := x.toBits
+def f32ofBits (b : UInt32) : Float32 := Float32.ofBits b
+def f32scaleb (x : Float32) (i : Int) : UInt32 :=
+  let y := Float32.scaleB x i
+  if y.isNaN then 0x7fc00000 else y.toBits
+def f32toU64 (x : Float32) : UInt64 := x.toUInt64
 
 -- USize / platform-word width. On the host (64-bit) profile these match the
 -- native oracle; under a WORD_BITS=32 profile, getNumBits reports 32 and USize

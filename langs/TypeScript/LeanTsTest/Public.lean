@@ -290,4 +290,13 @@ def nextEvents (es : List LocalEvent) : List LocalEvent := es.map LocalEvent.nex
 
 def lastOp (ops : Array LocalOp) : Option LocalOp := ops.back?
 
+structure ClashingProofs where
+  val : Nat
+  «h-1» : val > 0
+  h_1 : val < 10
+
+def clashingVal (c : ClashingProofs) : Nat := c.val
+
+def parseObject (x : UInt32) : UInt32 := x + 1
+
 end LeanTsTest.Public

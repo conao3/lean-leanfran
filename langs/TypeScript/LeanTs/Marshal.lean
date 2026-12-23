@@ -365,7 +365,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let raw := componentString names[i]!.eraseMacroScopes
         if ← isProp ty then
           let fname := if named then raw else s!"h{i}"
-          let (inv, bounds) ← readProof { root := `LeanTsGen, bounds := fixedBounds, reuse := true }
+          let (inv, bounds) ← readProof { root := `LeanTsGen, bounds := fixedBounds }
             cfg.strip ident ctorName fname valueFvars ty external
           for (j, b) in bounds do
             fields := fields.modify j fun fi => { fi with bounds := fi.bounds.push b }
