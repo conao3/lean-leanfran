@@ -1,5 +1,6 @@
 import Leanfran.Embed.Backend
 import Leanfran.Embed.Diagnostics
+import Leanfran.Embed.Support
 
 open Lean System
 
@@ -84,6 +85,7 @@ def checkVersions (ctx : Context) : IO (Except Failure Unit) := do
 
 def runLake (ctx : Context) (unit : ColumnUnit) (scan : Scan) (args : Array String)
     (env : Array (String × Option String) := #[]) : IO (Except Failure Unit) := do
+  if args[0]? == some "build" then Support.seed ctx
   let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
   let spawn : IO.Process.SpawnArgs := {cmd := ctx.lake, cwd := some ctx.workspace, args := flags ++ args, env}
   let result ← match ← (IO.Process.output spawn).toBaseIO with

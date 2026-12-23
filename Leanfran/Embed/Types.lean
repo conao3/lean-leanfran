@@ -17,19 +17,6 @@ structure Settings where
   packagesDir? : Option FilePath := none
   proved : Bool := false
 
-structure Context where
-  lang : String
-  root : FilePath
-  dir : FilePath
-  state : FilePath
-  workspace : FilePath
-  app : FilePath
-  lake : String
-  verbose : Bool
-  settings : Settings := {}
-  csimp : String := ""
-  deriving Inhabited
-
 structure Failure where
   code : UInt32
   message : String := ""
@@ -183,6 +170,21 @@ instance : ToJson WorkspaceFile where
 instance : FromJson WorkspaceFile where
   fromJson? j := return {
     path := ← j.getObjValAs? String "path", text := ← j.getObjValAs? String "text", origin := ← field? j "origin"}
+
+structure Context where
+  lang : String
+  root : FilePath
+  dir : FilePath
+  state : FilePath
+  workspace : FilePath
+  app : FilePath
+  lake : String
+  verbose : Bool
+  settings : Settings := {}
+  csimp : String := ""
+  lakefile : String := ""
+  support : Array WorkspaceFile := #[]
+  deriving Inhabited
 
 def filesHash (files : Array WorkspaceFile) : IO String :=
   sha256 (Json.compress (toJson (files.map fun f => (f.path, f.text))))

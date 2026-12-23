@@ -270,6 +270,18 @@ The content of a package with a `path` is a part of the state of every block and
 
 The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each language. `packages-dir` of `[lake]` puts them in one directory, relative to the project root, that languages and projects share. Projects that share a directory must select the same revisions of the packages. `packages-dir` is not a part of the state of the blocks.
 
+### The cache of the support library
+
+Models and some blocks import a Lean library that belongs to leanfran, such as `Clj` for Clojure. The first `sync` or `check` that needs the library builds it in a cache directory, and the workspaces of all projects get a copy of the result. Lake checks the copy by its traces and builds the library in the workspace if they do not match. The directory is `support/` in the first of these that is set:
+
+| Variable | Directory |
+|---|---|
+| `LEANFRAN_CACHE_DIR` | `$LEANFRAN_CACHE_DIR` |
+| `XDG_CACHE_HOME` | `$XDG_CACHE_HOME/leanfran` |
+| `HOME` | `$HOME/.cache/leanfran` |
+
+Each entry belongs to one language, one version of its library and one Lean toolchain. Several processes can use the directory at the same time, and it can be removed when none runs. With `LEANFRAN_NO_CACHE=1`, or when the directory is not writable and has no entry, Lake builds the library in each workspace. `--verbose` prints why the cache is not available.
+
 ### The project root
 
 The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift`, `mix.exs`, `build.gradle.kts` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.

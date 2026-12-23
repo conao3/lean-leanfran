@@ -8,6 +8,8 @@ work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 export LEANFRAN_FAKE_PACKAGE="$root/tests/embed/fake.sh"
 export LEANFRAN_FAKE_LOG="$work/scan.log"
+export LEANFRAN_CACHE_DIR="$work/cache"
+unset LEANFRAN_NO_CACHE
 project="$work/project"
 mkdir -p "$project/fake" "$project/old" "$project/lean/Proofs"
 cd "$project"
@@ -1305,6 +1307,68 @@ calls coerced ''
 lacks csimp/leanfran.lock 'fake:src#cast'
 expect 0 --lang fake-byte status --require proved
 
+# Projects with a block that imports the support library: library <name>
+library() {
+    mkdir -p "$work/library/$1/fake"
+    cd "$work/library/$1"
+    touch leanfran.toml
+    printf '{"format": 1, "scope": ["."], "require": [], "inputs": "", "blocks": [%s], "workspace": [], "files": [],
+ "stray": [], "functions": [], "proof_inputs": ""}' \
+        "$(spec_block num Num k1 $'import FakeLib\n' '' $'def num : Nat := fakeLib\n')" >fake/scan.json
+}
+support=$LEANFRAN_CACHE_DIR/support
+entries() { find "$support" -mindepth 1 -maxdepth 1 "$@"; }
+artifact=.leanfran/fake-byte/workspace/.lake/build/lib/lean/FakeLib.olean
+test ! -e "$support" || fail 'a project without an import of the support library has built it'
+library none
+LEANFRAN_NO_CACHE=1 expect 0 --lang fake-byte sync --verbose
+contains err 'Built FakeLib'
+test ! -e "$support" || fail 'LEANFRAN_NO_CACHE=1 wrote the cache'
+library file
+touch "$work/no-directory"
+LEANFRAN_CACHE_DIR="$work/no-directory" expect 0 --lang fake-byte sync
+lacks err 'cache'
+rm -r .leanfran gen leanfran.manifest.json
+LEANFRAN_CACHE_DIR="$work/no-directory" expect 0 --lang fake-byte sync --verbose
+contains err 'leanfran: the cache of the support library is not available: '
+contains err 'Built FakeLib'
+pids=()
+for name in a b c d; do
+    library "$name"
+    "$driver" --lang fake-byte sync --verbose >out 2>err &
+    pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail 'a sync beside others failed'; done
+for name in a b c d; do
+    if grep -Fq 'Built FakeLib' "$work/library/$name/err"; then fail "the workspace of $name built the support library"; fi
+    cmp "$work/library/$name/$artifact" "$work/library/none/$artifact" || fail 'the cache has another library'
+done
+entry=$(entries -type d)
+[[ $entry == "$support/fake-byte-"* && $(wc -l <<<"$entry") == 1 ]] || fail "expected one entry in the cache, found $entry"
+[[ $(entries -type f) == "$entry.lock" ]] || fail 'the cache has other files than the entry and its lock'
+expect 0 --lang fake-byte sync --verbose
+lacks err 'Built FakeLib'
+library damaged
+printf 'damaged' >"$entry/lib/lean/FakeLib.olean"
+expect 0 --lang fake-byte sync --verbose
+lacks err 'Built FakeLib'
+cmp "$artifact" "$work/library/none/$artifact" || fail 'a damaged library is in the workspace'
+cmp "$entry/lib/lean/FakeLib.olean" "$artifact" || fail 'a damaged library is left in the cache'
+library locked
+chmod -R a-w "$support"
+expect 0 --lang fake-byte sync --verbose
+lacks err 'Built FakeLib'
+chmod -R u+w "$support"
+library required
+mkdir -p dep
+printf 'name = "dep"\n\n[[lean_lib]]\nname = "Dep"\n' >dep/lakefile.toml
+printf 'def dep : Nat := 1\n' >dep/Dep.lean
+printf '[[require]]\nname = "dep"\npath = "dep"\n' >leanfran.toml
+expect 0 --lang fake-byte sync --verbose
+lacks err 'Built FakeLib'
+[[ $(entries -type d) == "$entry" ]] || fail 'a package of the project changed the entry'
+cd "$work/csimp"
+
 tool=sha256sum
 [[ $(uname) == Darwin ]] && tool=shasum
 nosha="$work/nosha"
@@ -1343,4 +1407,4 @@ for command in sync check; do
 done
 rm lean-toolchain
 
-echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, parts of a model module that Lean rejects, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, replacements of proved functions, packages with a path, packages-dir, the cache of Mathlib, a missing sha256 tool and another Lean version passed"
+echo "test-embed.sh: placement, rollback, ownership, stray removal, locking, position maps, host commands, batch errors, summaries, positions of failed obligations, the lock, theorems of the blocks, parts of a model module that Lean rejects, two scopes in one root, leanfran.toml, the root, the commands without --lang, status as JSON, blocks that need the models, blocks that stop the translation, replacements of proved functions, packages with a path, packages-dir, the cache of Mathlib, the cache of the support library, a missing sha256 tool and another Lean version passed"

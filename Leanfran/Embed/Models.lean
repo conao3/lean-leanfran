@@ -10,6 +10,7 @@ def imports (text : String) : Array String :=
     if line.startsWith "import " then some (line.drop "import ".length).trimAscii.toString else none
 
 def lake (ctx : Context) (args : Array String) : IO (UInt32 × String) := do
+  if args[0]? == some "build" then Support.seed ctx
   let flags := if ctx.verbose then #["--no-ansi", "--verbose"] else #["--no-ansi"]
   let result ← IO.Process.output {cmd := ctx.lake, cwd := some ctx.workspace, args := flags ++ args}
   return (result.exitCode, result.stdout ++ result.stderr)

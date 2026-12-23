@@ -93,7 +93,8 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
   let state := root / ".leanfran" / backend.lang
   let ctx : Context := {
     lang := backend.lang, root, dir, state, workspace := state / "workspace", app := ← IO.appPath
-    lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings, csimp := backend.csimp}
+    lake := (← IO.getEnv "LAKE").getD "lake", verbose := parsed.flag "--verbose", settings, csimp := backend.csimp
+    lakefile := backend.lakefile, support := backend.supportFiles}
   for file in #[".leanfran/lock", Manifest.fileName, Verify.lockName] do
     if let .error failure ← Project.checkFile root file then return ← fail failure
   if let .error failure ← backend.ready ctx then return ← fail failure
