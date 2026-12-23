@@ -1,0 +1,18 @@
+[[generate]]
+lang = "cpp"
+lake-dir = "."
+output-dir = "cpp/external"
+path = "external"
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
+
+[[generate]]
+lang = "cpp"
+lake-dir = "."
+output-dir = "cpp/generated"
+path = "generated"
+modules = [{ name = "Report", bind = { "Choice" = "external/choice.hpp#external::choice", "Shapes.Area" = "area.hpp#generated::area" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
+
+[generate.bind]
+"Settings" = "external/settings.hpp#external::settings"
+"Deep" = "external/deep.hpp#external::deep"
+"Deep.Inner" = "external/inner.hpp#external::inner"

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|cpp>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|cpp>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|cpp) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, cpp, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -60,7 +60,7 @@ expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath
 expect_error "$table"'path = "p"\nmodules = "A"\n' "leanfran.toml:6:11: error: 'modules' must be an array"
 expect_error "$table"'path = "p"\nmodules = [{ name = "A", like = "b" }]\n' "leanfran.toml:6:26: error: unknown key 'like'"
 expect_error "$table"'path = "p"\nmodules = ["A"]\n\n[embed.no_such_lang]\n' \
-    "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin"
+    "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, cpp"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
     expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
@@ -110,6 +110,20 @@ if [[ $lang == csharp ]]; then
     expect_error "$first$second" \
         "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice.g.cs' is already used by [[generate]] table 1"
     expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate C# class: Fixtures.Choice"
+fi
+if [[ $lang == cpp ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/path = "external"/path = "class"/' 's/path = "external"/path = "std::text"/' \
+        's/area.hpp#generated::area/generated::area/' 's/area.hpp#/<area.hpp>#/' 's/"Report", bind/"Report", as = "int", bind/'; do
+        sed "$invalid" cpp/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    cpp_table=${table/rust/cpp}
+    first="$cpp_table"'path = "fixtures"\nmodules = ["Choice"]\n'
+    second="${cpp_table/\"out\"/\"OUT\"}"'path = "other"\nmodules = ["Choice"]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/choice.hpp' is already used by [[generate]] table 1"
+    expect_error "$first${second/other/fixtures}" "leanfran.toml:7:1: error: duplicate C++ namespace: fixtures::choice"
 fi
 if [[ $lang == ruby ]]; then
     LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
@@ -209,6 +223,7 @@ module_generate() {
         php) output=(--output-dir "$path" --php-namespace "Compare") ;;
         swift) output=(--output-file "$path.swift" --swift-module Generated) ;;
         csharp) output=(--output-file "$path.g.cs" --csharp-namespace Generated --as "$(basename "$path" | sed 's/./\U&/')") ;;
+        cpp) output=(--output-dir "$(dirname "$path")" --as "$(basename "$path")" --cpp-namespace "compare::$(basename "$path")") ;;
         ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
         elixir) output=(--output-file "$path.ex" --elixir-module Compare) ;;
         kotlin)
@@ -250,6 +265,19 @@ if [[ $lang == elixir ]]; then
         elixirc --warnings-as-errors -pa elixir/build/lib/leanfran/ebin -o "$beams" "$@"
         elixir -pa elixir/build/lib/leanfran/ebin -pa "$beams" "elixir/$script.exs"
     }
+fi
+if [[ $lang == cpp ]]; then
+    cpp_flags=(-std=c++20 -O1 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wsign-conversion
+        -I"$root/langs/Cpp/include" -Icpp)
+    # cpp_compile <directory> <file...> compiles the files into the directory.
+    cpp_compile() {
+        local dir=$1
+        shift
+        mkdir -p "$dir"
+        printf '%s\n' "$@" | xargs -P 4 -I{} sh -c 'source=$1; dir=$2; shift 2; exec "$@" -c "$source" -o "$dir/$(basename "$source" .cpp).o"' \
+            sh {} "$dir" "${CXX:-c++}" "${cpp_flags[@]}"
+    }
+    cpp_compile cpp/runtime "$root"/langs/Cpp/src/*.cpp
 fi
 if [[ $lang == kotlin ]]; then
     kotlin_runtime="$root/langs/Kotlin/test-out/leanfran-kotlin.jar:$root/langs/Kotlin/test-out/leanfran-java.jar"
@@ -300,7 +328,7 @@ done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure|java|ruby|swift|elixir|kotlin) names='"name":"same" "name":"twice"' ;;
+    typescript|clojure|java|ruby|swift|elixir|kotlin|cpp) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     csharp) names='"name":"SameFn" "name":"Twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
@@ -315,6 +343,7 @@ if [[ $lang != clojure && $lang != c ]]; then
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
     if [[ $lang == swift || $lang == csharp || $lang == elixir ]]; then outer=External.Outer inner=External.Inner; fi
     if [[ $lang == kotlin ]]; then outer=external.Outer inner=external.Inner; fi
+    if [[ $lang == cpp ]]; then outer=outer.hpp#external::outer inner=inner.hpp#external::inner; fi
     module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
     module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
@@ -336,7 +365,7 @@ fi
 case "$lang" in
     ruby|swift|csharp|elixir) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
-    java|kotlin) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
+    java|kotlin|cpp) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
     clojure) batch_output() { printf '"output_file": "%s", "path": "batch.%s"' "$1" "$(basename "$1")"; } ;;
     *) batch_output() { printf '"output_file": "%s"' "$1"; } ;;
@@ -389,6 +418,17 @@ MANIFEST
         swiftc "${swift_flags[@]}" -module-name Generated swift/generated/*.swift swift/Shared.swift \
             -lExternal -lLeanfran -o swift/shared
         swift/shared
+        ;;
+    cpp)
+        "$leanfran" --lang cpp module generate --module-name Same --search-path "${search_path[@]}" \
+            --cpp-namespace compare::text --as renamed --output-dir compare > renamed.json
+        grep -Fxq 'namespace compare::text {' compare/renamed.hpp
+        grep -Fxq '#include "external/settings.hpp"' cpp/generated/report.hpp
+        if grep -Fq 'leanfran/rt.hpp' cpp/{external,generated}/*.hpp; then fail 'a public C++ header includes the runtime'; fi
+        cpp_compile cpp/objects/external cpp/external/*.cpp
+        cpp_compile cpp/objects/generated cpp/generated/*.cpp cpp/shared.cpp
+        "${CXX:-c++}" cpp/objects/{external,generated}/*.o cpp/runtime/*.o -o cpp/shared
+        cpp/shared
         ;;
     csharp)
         "$leanfran" --lang csharp module generate --module-name Same --search-path "${search_path[@]}" \

@@ -12,12 +12,13 @@ case $lang in
     swift) path=swift/contract ;;
     ruby) path=ruby/contract ;;
     csharp) path=csharp/contract ;;
+    cpp) path=cpp/contract ;;
     elixir) path=elixir/contract ;;
     kotlin) path=kotlin/contract; args=(--kotlin-package contract --facade Api) ;;
     java) path=java/contract; args=(--java-package contract --facade Api) ;;
 esac
 
-if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin ]]; then roots+=(aliasResult patchValue optionalUnit); fi
+if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin || $lang == cpp ]]; then roots+=(aliasResult patchValue optionalUnit); fi
 if [[ $lang == c ]]; then
     for name in higher undecidable; do
         status=0
@@ -38,7 +39,7 @@ elif [[ $lang == clojure ]]; then
         [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
         grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
-elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin ]]; then
+elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin || $lang == cpp ]]; then
     roots+=(higher undecidable envelope evidence unbounded binary basic)
 else
     roots+=(higher undecidable)
@@ -53,7 +54,7 @@ for name in "${roots[@]}"; do
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
-        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded|kotlin:envelope|kotlin:evidence|kotlin:unbounded) reason=Decidable ;;
+        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded|kotlin:envelope|kotlin:evidence|kotlin:unbounded|cpp:envelope|cpp:evidence|cpp:unbounded) reason=Decidable ;;
         *) reason='' ;;
     esac
     if [[ -n $reason ]]; then
@@ -85,6 +86,15 @@ case $lang in
         swiftc "${swift_flags[@]}" "$path.swift" swift/Check.swift -lLeanfran -o swift/check
         swift/check | tee swift/contract.out
         expect_contract swift/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
+        ;;
+    cpp)
+        cpp_compile cpp/objects/contract "$path.cpp" cpp/check.cpp
+        "${CXX:-c++}" cpp/objects/contract/*.o cpp/runtime/*.o -o cpp/check
+        cpp/check | tee cpp/contract.out
+        python3 cpp/schemas.py < cpp/contract.out
+        expect_contract cpp/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
+        expect_contract "$path.hpp" '::std::vector<::std::vector<::std::optional<::std::uint8_t>>> containers(' \
+            '::std::optional<::std::optional<::leanfran::Nat>> nested('
         ;;
     csharp)
         csharp_run Check | tee csharp/contract.out

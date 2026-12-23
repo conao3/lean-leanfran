@@ -137,6 +137,10 @@ template <class E, class A> class Except {
     }
 
     [[nodiscard]] bool is_ok() const noexcept { return state_.index() == 1; }
+    // Whether an exception during an assignment left neither of the two.
+    [[nodiscard]] bool valueless_by_exception() const noexcept {
+        return state_.valueless_by_exception();
+    }
     [[nodiscard]] explicit operator bool() const noexcept { return is_ok(); }
 
     // The value and the error throw `::std::bad_variant_access` when the other
@@ -149,8 +153,8 @@ template <class E, class A> class Except {
     friend bool operator==(const Except &, const Except &) = default;
 
   private:
-    template <::std::size_t I, class T>
-    Except(::std::in_place_index_t<I> index, T &&value)
+    template <::std::size_t Index, class T>
+    Except(::std::in_place_index_t<Index> index, T &&value)
         : state_(index, ::std::forward<T>(value)) {}
 
     ::std::variant<E, A> state_;
@@ -447,13 +451,15 @@ template <class T> class Box {
     }
     ~Box() { detail::release(node_); }
 
+    // Whether the value was moved to another box.
+    [[nodiscard]] bool empty() const noexcept { return node_ == nullptr; }
     [[nodiscard]] const T &operator*() const noexcept {
         return static_cast<const Node *>(node_)->value;
     }
     [[nodiscard]] const T *operator->() const noexcept { return &**this; }
 
     friend bool operator==(const Box &a, const Box &b) {
-        return a.node_ == b.node_ || *a == *b;
+        return a.node_ == b.node_ || (!a.empty() && !b.empty() && *a == *b);
     }
 
   private:
