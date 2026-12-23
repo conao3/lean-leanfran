@@ -61,6 +61,32 @@ expect_error "$table"'path = "p"\nmodules = "A"\n' "leanfran.toml:6:11: error: '
 expect_error "$table"'path = "p"\nmodules = [{ name = "A", like = "b" }]\n' "leanfran.toml:6:26: error: unknown key 'like'"
 expect_error "$table"'path = "p"\nmodules = ["A"]\n\n[embed.no_such_lang]\n' \
     "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig"
+for bad_out in "../out" "/tmp/out"; do
+    expect_error "${table/\"out\"/\"$bad_out\"}"'path = "p"\nmodules = ["A"]\n' \
+        "leanfran.toml:4:14: error: expected a path inside the project, got '$bad_out'"
+done
+for bad_lake in "../lean" "/tmp/lean"; do
+    expect_error "${table/\".\"/\"$bad_lake\"}"'path = "p"\nmodules = ["A"]\n' \
+        "leanfran.toml:3:12: error: expected a path inside the project, got '$bad_lake'"
+done
+for reserved_out in ".git/out" ".leanfran/out" "leanfran.toml"; do
+    expect_error "${table/\"out\"/\"$reserved_out\"}"'path = "p"\nmodules = ["A"]\n' \
+        "leanfran.toml:4:14: error: reserved output path '$reserved_out'"
+done
+mkdir "$work/escape_target"
+ln -s "$work/escape_target" escape_link
+expect_error "${table/\"out\"/\"escape_link\"}"'path = "p"\nmodules = ["Choice"]\n' \
+    "leanfran: expected a project directory at $(pwd -P)/escape_link"
+rm -rf escape_link "$work/escape_target"
+php_t=${table/rust/php}
+expect_error "$php_t"'path = "App"\nmodules = ["Choice"]\n'"${php_t/\"out\"/\"OUT\"}"'path = "Other"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice' is already used by [[generate]] table 1"
+c_t=${table/rust/c}
+expect_error "$c_t"'modules = ["Choice"]\n'"${c_t/\"out\"/\"OUT\"}"'modules = ["Choice"]\n' \
+    "leanfran.toml:6:1: error: output '$(pwd -P)/OUT/choice' is already used by [[generate]] table 1"
+ruby_t=${table/rust/ruby}
+expect_error "$ruby_t"'path = "Fixtures"\nmodules = ["Choice", { name = "Settings", as = "choice" }]\n' \
+    "leanfran.toml:6:12: error: two modules are generated as 'choice'; name one of them with 'as'"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
     expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \

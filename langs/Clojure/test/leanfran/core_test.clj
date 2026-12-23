@@ -137,10 +137,13 @@
 
 
 (t/deftest the-cli-generates-a-lake-project
-  (let [out (io/file "test-out/project")]
-    (.mkdirs out)
+  (let [out (io/file "test-out/project")
+        lean-dir (io/file out "lean")]
+    (.mkdirs lean-dir)
+    (doseq [file ["Roman.lean" "lake-manifest.json" "lakefile.toml" "lean-toolchain"]]
+      (io/copy (io/file "samples/roman-numerals/lean" file) (io/file lean-dir file)))
     (spit (io/file out "leanfran.toml")
-          (str "[[generate]]\nlang = \"clojure\"\nlake-dir = \"../../samples/roman-numerals/lean\"\n"
+          (str "[[generate]]\nlang = \"clojure\"\nlake-dir = \"lean\"\n"
                "output-dir = \".\"\npath = \"gen\"\nmodules = [\"Roman\"]\n"))
     (let [{:keys [exit err]} (leanfran "generate" "--dir" (str out))]
       (t/is (zero? exit) err))
