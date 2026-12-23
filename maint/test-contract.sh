@@ -14,10 +14,11 @@ case $lang in
     csharp) path=csharp/contract ;;
     elixir) path=elixir/contract ;;
     kotlin) path=kotlin/contract; args=(--kotlin-package contract --facade Api) ;;
+    zig) path=zig/contract ;;
     java) path=java/contract; args=(--java-package contract --facade Api) ;;
 esac
 
-if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin ]]; then roots+=(aliasResult patchValue optionalUnit); fi
+if [[ $lang == python || $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin || $lang == zig ]]; then roots+=(aliasResult patchValue optionalUnit); fi
 if [[ $lang == c ]]; then
     for name in higher undecidable; do
         status=0
@@ -38,7 +39,7 @@ elif [[ $lang == clojure ]]; then
         [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
         grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
-elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin ]]; then
+elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin || $lang == zig ]]; then
     roots+=(higher undecidable envelope evidence unbounded binary basic)
 else
     roots+=(higher undecidable)
@@ -53,7 +54,7 @@ for name in "${roots[@]}"; do
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
-        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded|kotlin:envelope|kotlin:evidence|kotlin:unbounded) reason=Decidable ;;
+        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded|kotlin:envelope|kotlin:evidence|kotlin:unbounded|zig:envelope|zig:evidence|zig:unbounded) reason=Decidable ;;
         *) reason='' ;;
     esac
     if [[ -n $reason ]]; then
@@ -101,6 +102,11 @@ case $lang in
     kotlin)
         kotlin_run Check "$path" | tee kotlin/contract.out
         expect_contract kotlin/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
+        ;;
+    zig)
+        zig_build check zig/Check.zig
+        zig/check | tee zig/contract.out
+        expect_contract zig/contract.out '"exclusiveMinimum":0' '"maximum":7' '"maxLength":3'
         ;;
     java)
         java_contract_sources=()

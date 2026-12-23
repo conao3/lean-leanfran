@@ -9,6 +9,7 @@ import LeanSwift.Generate
 import LeanCSharp.Generate
 import LeanElixir.Generate
 import LeanKotlin.Generate
+import LeanZig.Cli
 import Leanfran.Cli
 import Leanfran.Embed.Workspace
 import Leanfran.Embed.Project
@@ -21,7 +22,7 @@ open Lean Lake System
 namespace Leanfran.Generate
 
 def details : String := "[[generate]]
-  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\" | \"elixir\" | \"kotlin\"
+  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\" | \"elixir\" | \"kotlin\" | \"zig\"
   lake-dir = \"<Lake package>\"
   output-dir = \"<directory of the generated code>\"
   path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, Elixir module prefix, C# namespace, PHP namespace, Kotlin package, or Clojure namespace prefix (required for these languages)>\"
@@ -54,7 +55,7 @@ structure Module where
   output : String
   bind : Array (Name × String)
 
-def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp", "elixir", "kotlin"]
+def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp", "elixir", "kotlin", "zig"]
 
 open Leanfran.Config (Read failAt keyString known string string?)
 
@@ -84,7 +85,7 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
       s!"'lang' must be one of {", ".intercalate languages.toList}, got '{lang}'"
   let lakeDir ← string ref t `«lake-dir»
   let outDir ← string ref t `«output-dir»
-  let path ← if lang == "typescript" || lang == "c" then pure ((← string? t `path).getD "") else string ref t `path
+  let path ← if lang == "typescript" || lang == "c" || lang == "zig" then pure ((← string? t `path).getD "") else string ref t `path
   let modules ← match t.find? `modules with
     | some (.array _ values) => values.mapM moduleSpec
     | some value => failAt value.ref "'modules' must be an array"
@@ -141,6 +142,12 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
         unless LeanKotlin.validIdentifier name do failAt spec.ref s!"invalid Kotlin object name: {name}"
     for (_, dst) in bind ++ modules.flatMap (·.bind) do
       unless LeanKotlin.validBinding dst do failAt ref s!"invalid Kotlin binding: {dst}"
+  if lang == "zig" then
+    for spec in modules do
+      if let some name := spec.as? then
+        unless LeanZig.Cli.validModule name do failAt spec.ref s!"invalid Zig module name: {name}"
+    for (_, target) in bind ++ modules.flatMap (·.bind) do
+      unless LeanZig.validImport target do failAt ref s!"invalid Zig import in 'bind': {target}"
   let bound? := if bind.isEmpty then (modules.find? (!·.bind.isEmpty)).map (·.ref)
     else (t.find? `bind).map (·.ref)
   if let some bound := bound? then
@@ -171,6 +178,7 @@ def defaultOutput (lang : String) (module : Name) : String :=
   if lang == "swift" then LeanSwift.outputName module
   else if lang == "csharp" then LeanCSharp.outputName module
   else if lang == "kotlin" then LeanKotlin.outputName module
+  else if lang == "zig" then LeanZig.Cli.outputName module
   else if lang == "go" || lang == "java" then
     match module with
     | .str _ s => s.toLower
@@ -191,6 +199,7 @@ def target (lang path output : String) : String :=
   | "swift" | "python" | "java" | "csharp" | "kotlin" => s!"{path}.{output}"
   | "php" => s!"{path}\\{output}"
   | "clojure" => s!"{path}.{output}"
+  | "zig" => s!"{output}.zig"
   | _ => s!"{path}/{output}"
 
 /-- Module bindings override table bindings. Longer namespaces come first. -/
@@ -215,6 +224,7 @@ def outputOf (e : Entry) (m : Module) : Leanfran.Module.Output :=
   | "rust" => .file (e.outDir / s!"{m.output}.rs")
   | "python" => .file (e.outDir / s!"{m.output}.py")
   | "typescript" => .file (e.outDir / s!"{m.output}.ts")
+  | "zig" => .file (e.outDir / s!"{m.output}.zig")
   | "clojure" => .file (cljFile e m)
   | "java" => .dir (e.outDir / (target e.lang e.path m.output).replace "." "/")
   | "kotlin" => .dir e.outDir
@@ -228,12 +238,12 @@ def job (e : Entry) (modules : Array Module) (m : Module) : Json :=
   let job : Leanfran.Module.Common := {
     module := m.name
     output? := some (outputOf e m)
-    path? := if e.lang == "typescript" || e.lang == "c" then none
+    path? := if e.lang == "typescript" || e.lang == "c" || e.lang == "zig" then none
       else if e.lang == "swift" || e.lang == "csharp" || e.lang == "kotlin" then some e.path else some (target e.lang e.path m.output)
     typeGroup? := some (toString e.index)
     typeModules := (bindingsOf e m).map fun (ns, target) => {ns, target} }
   job.json <| match e.lang with
-    | "swift" | "csharp" => [("as", toJson m.output)]
+    | "swift" | "csharp" | "zig" => [("as", toJson m.output)]
     | "ruby" => [("dependencies", toJson (modules.map (·.output)))]
     | "php" | "kotlin" => [("facade", toJson m.output)]
     | "go" => [("package", toJson m.output)]
@@ -296,6 +306,8 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
         failAt spec.ref s!"invalid Ruby output name: {output}; supply a snake_case name with 'as'"
       if e.lang == "elixir" && !LeanElixir.validOutput output then
         failAt spec.ref s!"invalid Elixir output name: {output}; supply a snake_case name with 'as'"
+      if e.lang == "zig" && !LeanZig.Cli.validModule output then
+        failAt spec.ref s!"invalid Zig module name: {output}; supply a snake_case name with 'as'"
       if e.lang == "java" && !LeanJava.validIdentifier output then
         failAt spec.ref s!"'{output}' is not a Java package segment; supply one with 'as' for module '{name}'"
       if e.lang == "php" && !LeanPhp.phpIdentifier output then
@@ -308,7 +320,7 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
   let modules := out.map (·.2)
   for (ref, m) in out do
     let sameName (other : Module) :=
-      if ["swift", "php", "c", "java", "csharp", "kotlin"].contains e.lang then other.output.toLower == m.output.toLower
+      if ["swift", "php", "c", "java", "csharp", "kotlin", "zig"].contains e.lang then other.output.toLower == m.output.toLower
       else if e.lang == "clojure" then cljFile e other == cljFile e m
       else other.output == m.output
     if (modules.filter sameName).size > 1 then
@@ -341,7 +353,7 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
       for path in paths do
         let key := path.components.foldl (init := []) fun parts p =>
           if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts
-        let key := if ["swift", "java", "ruby", "csharp", "elixir", "kotlin"].contains entry.lang then key.map String.toLower else key
+        let key := if ["swift", "java", "ruby", "csharp", "elixir", "kotlin", "zig"].contains entry.lang then key.map String.toLower else key
         if let some owner := owners[key]? then
           failAt entry.ref s!"output '{path}' is already used by [[generate]] table {owner}"
         owners := owners.insert key entry.index

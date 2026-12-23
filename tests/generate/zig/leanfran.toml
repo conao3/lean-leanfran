@@ -1,0 +1,16 @@
+[[generate]]
+lang = "zig"
+lake-dir = "."
+output-dir = "zig/external"
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
+
+[[generate]]
+lang = "zig"
+lake-dir = "."
+output-dir = "zig/generated"
+modules = [{ name = "Report", bind = { "Choice" = "../external/choice.zig" } }, "Shapes.+", { name = "Shapes", as = "shape_types" }, "Choice", "Same", "Nested"]
+
+[generate.bind]
+"Settings" = "../external/settings.zig"
+"Deep" = "../external/deep.zig"
+"Deep.Inner" = "../external/inner.zig"

@@ -74,7 +74,7 @@ def moduleExterns : Array (RuntimeExtern × String) := #[
     "fn lean_void_mk(h: *rt.Heap, x: V) V {\n    h.dec(x);\n    return rt.box(0);\n}\n"),
   -- The mark asks compiled Lean to report copies of the array. This runtime has no such report.
   (⟨"lean_array_propagate_mark", "", 2, false, false⟩,
-    "fn lean_array_propagate_mark(source: V, x: V) V {\n    _ = source;\n    return x;\n}\n"),
+    "fn lean_array_propagate_mark(source_: V, x: V) V {\n    _ = source_;\n    return x;\n}\n"),
   (⟨"lean_io_initializing", "", 0, false, false⟩, "fn lean_io_initializing() u8 {\n    return 0;\n}\n"),
   (⟨"lean_system_platform_linux", "", 1, false, false⟩, platform "linux" ".linux"),
   (⟨"lean_system_platform_windows", "", 1, false, false⟩, platform "windows" ".windows"),
@@ -82,7 +82,7 @@ def moduleExterns : Array (RuntimeExtern × String) := #[
   (⟨"lean_system_platform_emscripten", "", 1, false, false⟩, platform "emscripten" ".emscripten")]
 where
   platform (name os : String) :=
-    s!"fn lean_system_platform_{name}(unit: V) u8 \{\n    _ = unit;\n    return @intFromBool(@import(\"builtin\").os.tag == {os});\n}\n"
+    s!"fn lean_system_platform_{name}(unit_: V) u8 \{\n    _ = unit_;\n    return @intFromBool(@import(\"builtin\").os.tag == {os});\n}\n"
 
 /-- The module-level name of the extern `e`. -/
 def externFn (e : RuntimeExtern) : String := ident e.name
@@ -323,7 +323,7 @@ def stringLit (s : String) : EmitM String := do
   let i := st.strings.size
   set {st with
     strings := st.strings.insert s i
-    statics := st.statics.push s!"const str{i} = String({s.utf8ByteSize}).init({quoteZig s}, {s.length});\n"}
+    statics := st.statics.push s!"const str{i} = StringLit({s.utf8ByteSize}).init({quoteZig s}, {s.length});\n"}
   return s!"static(&str{i})"
 
 def limbs (n : Nat) : Array String := Id.run do
@@ -343,7 +343,7 @@ def natLit (n : Nat) : EmitM String := do
   let list := if words.size == 1 then "." ++ "{" ++ words[0]! ++ "}" else ".{ " ++ commas words ++ " }"
   set {st with
     bigs := st.bigs.insert n i
-    statics := st.statics.push s!"const nat{i} = Nat({words.size}).init({list});\n"}
+    statics := st.statics.push s!"const nat{i} = NatLit({words.size}).init({list});\n"}
   return s!"static(&nat{i})"
 
 def lit (ty : IRType) : LitVal → EmitM String
@@ -656,7 +656,7 @@ def adapter (d : Decl) : EmitM Unit := do
   let ctx ← read
   let i := ctx.index[d.name]!
   modify fun st => {st with
-    out := st.out.push s!"fn apply{i}(h: *rt.Heap, args: [*]const V) lf.Error!V \{\n", usesHeap := false}
+    out := st.out.push s!"fn apply{i}(h: *rt.Heap, args_: [*]const V) lf.Error!V \{\n", usesHeap := false}
   let slot := (← get).out.size
   line "_ = h;"
   let mut values := #[]
@@ -668,9 +668,9 @@ def adapter (d : Decl) : EmitM Unit := do
       continue
     reads := true
     if p.ty.isScalar then throw s!"{d.name}: a closure cannot pass the scalar parameter {j + 1}"
-    values := values.push s!"args[{j}]"
-    if p.borrow then drops := drops.push s!"args[{j}]"
-  unless reads do line "_ = args;"
+    values := values.push s!"args_[{j}]"
+    if p.borrow then drops := drops.push s!"args_[{j}]"
+  unless reads do line "_ = args_;"
   let sym? := if d matches .extern .. then externSymbol ctx.env d.name else none
   let runtime? := if sym?.any ctx.exports.contains then none else sym?.bind (ctx.runtime[·]?)
   if runtime?.all (·.heap) then values := #[← heap] ++ values
@@ -723,9 +723,9 @@ def decl (bridges : Std.HashMap Name String) (d : Decl) : EmitM Unit := do
         else line s!"return {value};"
     else if ctx.steps.contains d.name then
       withReader ({· with result := .step}) <| function s!"fn s{i}(h: *rt.Heap) lf.Error!rt.Step" do
-        if ps.any (isLive ·.ty) then line s!"const args = {← heap}.stepArgs();"
+        if ps.any (isLive ·.ty) then line s!"const args_ = {← heap}.stepArgs();"
         let bound := ps.zipIdx.filter (isLive ·.1.ty)
-        withParams (bound.map fun (p, j) => (p, some (unpackWord p.ty s!"args[{j}]"))).toList changed (loopBody b)
+        withParams (bound.map fun (p, j) => (p, some (unpackWord p.ty s!"args_[{j}]"))).toList changed (loopBody b)
       function s!"fn {functionName i}(h: *rt.Heap{params ps}) lf.Error!{zigType ty}" do
         for p in ps do
           if !p.ty.isVoid && !isLive p.ty then line s!"_ = {varName p.x};"
@@ -768,39 +768,39 @@ inline fn static(p: anytype) V {
 }
 
 /// A string literal of `n` bytes.
-fn String(comptime n: usize) type {
+fn StringLit(comptime n: usize) type {
     return extern struct {
         head: rt.object.String,
         text: [n + 1]u8,
 
-        fn init(comptime text: *const [n:0]u8, comptime chars: usize) @This() {
+        fn init(comptime text_: *const [n:0]u8, comptime chars_: usize) @This() {
             return .{
                 .head = .{
                     .header = .{ .rc = 0, .cs_sz = 0, .other = 0, .tag = rt.object.tag_string },
                     .size = n + 1,
                     .capacity = n + 1,
-                    .length = chars,
+                    .length = chars_,
                 },
-                .text = text.* ++ [1]u8{0},
+                .text = text_.* ++ [1]u8{0},
             };
         }
     };
 }
 
 /// A literal of `n` limbs.
-fn Nat(comptime n: usize) type {
+fn NatLit(comptime n: usize) type {
     return extern struct {
         head: rt.object.Mpz,
         limbs: [n]u64,
 
-        fn init(comptime limbs: [n]u64) @This() {
+        fn init(comptime limbs_: [n]u64) @This() {
             return .{
                 .head = .{
                     .header = .{ .rc = 0, .cs_sz = 0, .other = 0, .tag = rt.object.tag_mpz },
                     .len = n,
                     .capacity = n,
                 },
-                .limbs = limbs,
+                .limbs = limbs_,
             };
         }
     };
@@ -812,9 +812,9 @@ inline fn del(h: *rt.Heap, x: V) void {
 }
 
 /// `rt.closure.mkClosure` for a function that ends in tail calls.
-fn stepClosure(h: *rt.Heap, step: rt.StepFn, arity: u16, fixed: []const V) lf.Error!V {
-    const c = try rt.closure.allocStepClosure(h, step, arity, @intCast(fixed.len));
-    for (fixed, 0..) |x, i| rt.closure.lean_closure_set(c, i, x);
+fn stepClosure(h: *rt.Heap, step_: rt.StepFn, arity_: u16, fixed_: []const V) lf.Error!V {
+    const c = try rt.closure.allocStepClosure(h, step_, arity_, @intCast(fixed_.len));
+    for (fixed_, 0..) |x, i| rt.closure.lean_closure_set(c, i, x);
     return c;
 }
 "
@@ -838,38 +838,41 @@ where
     else none
 
 def runMain (fn : String) (d : Decl) (kind : Main) : String :=
-  let list := if !kind.takesArgs then "    _ = args;\n" else
-    "    var list = rt.box(0);
-    var i = args.len;
+  let list := if !kind.takesArgs then "    _ = args_;\n" else
+    "    var list_ = rt.box(0);
+    var i = args_.len;
     while (i > 0) {
         i -= 1;
-        list = try rt.object.ctor(&h, 1, &.{ try rt.string.mkLossy(&h, args[i]), list });
+        list_ = try rt.object.ctor(&h, 1, &.{ try rt.string.mkLossy(&h, args_[i]), list_ });
     }\n"
   let borrowed := kind.takesArgs && d.params.any fun p => isLive p.ty && p.borrow
   let live := d.params.any (isLive ·.ty)
   s!"
 /// Runs `main` and returns its exit code. An error that it does not catch goes to the standard error.
-pub fn runMain(cx: lf.IoCall, args: []const []const u8) lf.Error!u8 \{
+pub fn runMain(cx: lf.IoCall, args_: []const []const u8) lf.Error!u8 \{
     var h: rt.Heap = .initIo(cx);
     defer h.deinit();
-{list}    const r = try {fn}(&h{if kind.takesArgs then (if live then ", list" else ", rt.box(0)") else ""});
-{if borrowed || (kind.takesArgs && !live) then "    h.dec(list);\n" else ""}    const v = rt.object.lean_ctor_get(r, 0);
-    var code: u8 = {if kind.exitCode then "@truncate(rt.unbox(v))" else "0"};
+{list}    const r = try {fn}(&h{if kind.takesArgs then (if live then ", list_" else ", rt.box(0)") else ""});
+{if borrowed || (kind.takesArgs && !live) then "    h.dec(list_);\n" else ""}    const v = rt.object.lean_ctor_get(r, 0);
+    var code_: u8 = {if kind.exitCode then "@truncate(rt.unbox(v))" else "0"};
     if (rt.object.lean_obj_tag(r) != 0) \{
-        code = 1;
-        const text = try rt.io.errorToString(&h, v);
+        code_ = 1;
+        const text_ = try rt.io.errorToString(&h, v);
         std.Io.File.stderr().writeStreamingAll(cx.io, \"uncaught exception: \") catch \{};
-        std.Io.File.stderr().writeStreamingAll(cx.io, rt.string.bytes(text)) catch \{};
+        std.Io.File.stderr().writeStreamingAll(cx.io, rt.string.bytes(text_)) catch \{};
         std.Io.File.stderr().writeStreamingAll(cx.io, \"\\n\") catch \{};
-        h.dec(text);
+        h.dec(text_);
     }
     h.dec(r);
     h.checkLiveZero();
-    return code;
+    return code_;
 }\n"
 
 structure Output where
-  source : String
+  /-- The imports, before all other declarations. -/
+  head : String
+  /-- The rest of the module, which can follow other declarations. -/
+  body : String
   /-- The symbols of the runtime that the code uses. -/
   externs : Array String
   names : Array Name
@@ -877,6 +880,8 @@ structure Output where
   method : Name → String
   /-- `method`, without the functions of the host. -/
   original : Name → String
+  /-- Whether the function runs functions of the host, so that `original` is another function. -/
+  replaced : Name → Bool
   /-- The roots, each with its field of `raw`. -/
   entries : Array (Name × String)
   bridges : Array Bridge
@@ -884,6 +889,8 @@ structure Output where
 structure Options where
   /-- The Lean namespace that the names of `raw` leave out. -/
   ns : Name := .anonymous
+  /-- More functions to generate, which `raw` leaves out. -/
+  internal : Array Name := #[]
   generator : String
   bridge : BridgeCode := rawBridge
 
@@ -899,7 +906,7 @@ def initializer? (env : Environment) (decls : Array Decl) : Option Name := Id.ru
 def generate (env : Environment) (roots : Array Name) (options : Options) : Except String Output := do
   let exports := exportedFns env
   let targets := roots.map (leanTarget env)
-  let base ← collect env exports targets
+  let base ← collect env exports (targets ++ options.internal.map (leanTarget env))
   if let some n := initializer? env base then
     throw s!"initializer: {n} gets its value from an 'initialize' declaration, which has no counterpart in Zig"
   -- Replaced functions and all their callers keep a copy that runs only Lean code.
@@ -957,8 +964,7 @@ def generate (env : Environment) (roots : Array Name) (options : Options) : Exce
     let some kind := (env.find? root).bind (mainKind? ·.type) | return ""
     let some d := declMap[subst.getD root root]? | return ""
     return runMain (method root) d kind
-  let source := s!"{prologue}{options.generator};\n\n" ++
-    "/// The generated functions with their values as in the IR. They take the heap of the call first and\n" ++
+  let body := "/// The generated functions with their values as in the IR. They take the heap of the call first and\n" ++
     "/// own the arguments that the Lean function owns. `_spec_<name>` runs no function of the host.\n" ++
     "pub const raw = .{\n" ++ String.join table.toList ++ "};\n" ++ main ++ helpers ++
     "\n" ++ String.join ((externs.filter fun sym => !moduleExterns.any (·.1.name == sym)).toList.map fun sym =>
@@ -966,7 +972,8 @@ def generate (env : Environment) (roots : Array Name) (options : Options) : Exce
     String.join ((moduleExterns.filter (externs.contains ·.1.name)).toList.map ("\n" ++ ·.2)) ++
     (if st.statics.isEmpty then "" else "\n" ++ String.join st.statics.toList) ++ String.join st.out.toList
   return {
-    source, externs, entries, method, original, bridges := hosts, names := decls.map (·.name)}
+    head := s!"{prologue}{options.generator};\n\n", body, externs, entries, method, original
+    replaced := fun n => reached.contains (leanTarget env n), bridges := hosts, names := decls.map (·.name)}
 
 end Emit
 
