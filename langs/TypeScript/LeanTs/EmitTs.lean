@@ -22,6 +22,14 @@ inductive Known where
   | call (sym : String)
   | lit (js : String)
 
+/-- A join point of the function being emitted. -/
+structure Join where
+  params : Array Param
+  body   : FnBody
+  /-- The block of the dispatch loop that holds the body. A join point with a single
+      `jmp` has none: its body is emitted at that `jmp`. -/
+  block? : Option Nat := none
+
 /-- Emission state: the output buffer and indent level, the tables of the
     collected declarations, and what the emitted code references. -/
 structure EmitState where
@@ -57,6 +65,13 @@ structure EmitState where
   syms : Std.HashSet String := {}
   /-- Scalar variables switched on by an enclosing `case`. -/
   switched : Std.HashSet Nat := {}
+  /-- Join points of the decl being emitted, by index. -/
+  joins : Std.HashMap Nat Join := {}
+  /-- The decl being emitted has a dispatch loop. -/
+  dispatch : Bool := false
+  /-- Variables of the decl being emitted that are bound in one block of the dispatch
+      loop and read in another: declared before the loop, assigned where they are bound. -/
+  hoisted : Std.HashSet Nat := {}
   errors : Array String := #[]
 
 abbrev EmitM := StateM EmitState
@@ -598,12 +613,17 @@ def emitExpr (ty : IRType) : IR.Expr → EmitM String
   | .lit (.str v)   => pure (quoteString v)
   | .isShared x     => do return s!"{← sym "lean_is_shared"}({varName x})"
 
-/-- Emit a `vdecl`: a typed `const` when the variable is read, the bare
+/-- Bind `x`: an assignment when it is declared before the dispatch loop, a typed `const` otherwise. -/
+def emitBind (x : VarId) (ty : IRType) (value : String) : EmitM Unit := do
+  if (← get).hoisted.contains x.idx then line s!"{varName x} = {value}"
+  else line s!"const {varName x}: {tsType ty} = {value}"
+
+/-- Emit a `vdecl`: a binding when the variable is read, the bare
     expression when it is not but has an effect, nothing otherwise. -/
 def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
   let st ← get
   if st.used.contains x.idx then
-    line s!"const {varName x}: {tsType ty} = {← emitExpr ty e}"
+    emitBind x ty (← emitExpr ty e)
   else if isEffectful st e then
     line (← emitExpr ty e)
 
@@ -636,12 +656,31 @@ def emitSSet (x : VarId) (offset : Nat) (y : VarId) (ty : IRType) : EmitM Unit :
 def emitUnreachable : EmitM Unit := do
   line s!"return {← sym "lean_internal_panic_unreachable"}()"
 
-/-- Bind a join point's read params to the args of a `jmp` that inlines it. -/
-def emitJmpParams (xs : Array Param) (ys : Array Arg) : EmitM Unit := do
+/-- Assign new values to the read params among `xs` at once, through temporaries. -/
+def emitRebind (xs : Array (Param × Arg)) : EmitM Unit := do
   let used := (← get).used
-  for (p, a) in xs.zip ys do
-    if used.contains p.x.idx then
-      line s!"const {varName p.x}: {tsType p.ty} = {argToJs a}"
+  let xs := xs.filter (used.contains ·.1.x.idx)
+  for (p, a) in xs do
+    line s!"const t_{p.x.idx}: {tsType p.ty} = {argToJs a}"
+  for (p, _) in xs do
+    line s!"{varName p.x} = t_{p.x.idx}"
+
+/-- Jump to `j`: bind its read params to `ys`, then emit its body here when this is its only
+    `jmp`, or go to its block of the dispatch loop. Args that read the params they are
+    assigned to (a jump from the body of `j`) are assigned at once. -/
+def emitJmp (j : JoinPointId) (ys : Array Arg) (emitBody : FnBody → EmitM Unit) : EmitM Unit := do
+  let st ← get
+  let some join := st.joins[j.idx]? | addError s!"jump to an unknown join point {jpName j}"
+  let xs := join.params
+  if ys.any fun | .var y => xs.any (·.x == y) | .erased => false then emitRebind (xs.zip ys)
+  else
+    for (p, a) in xs.zip ys do
+      if st.used.contains p.x.idx then emitBind p.x p.ty (argToJs a)
+  match join.block? with
+  | none => emitBody join.body
+  | some n =>
+    line s!"__blk = {n}"
+    line "continue"
 
 /-- A `switch` over a ctor tag or a scalar. A scalar already switched on by an
     enclosing `case` is narrowed to that case's literal type, so it is rebound
@@ -675,11 +714,6 @@ def emitCase (x : VarId) (xType : IRType) (alts : Array Alt) (emitAlt : FnBody �
       line "}"
   line "}"
   modify fun st' => { st' with switched := st.switched }
-
-/-- Join-point environment: maps a join-point index to its parameters and body,
-    so a `jmp` can inline the body (keeping any `continue` lexically inside the
-    surrounding loop). -/
-abbrev JpEnv := Std.HashMap Nat (Array Param × FnBody)
 
 /-! ## Tail-call detection (strategies A + B)
 
@@ -772,7 +806,6 @@ structure UseCtx where
   loop : Bool
   self : FunId
   params : Array Param
-  jps : Std.HashMap Nat (Array Param)
 
 def useArg (used : Std.HashSet Nat) : Arg → Std.HashSet Nat
   | .var x => used.insert x.idx
@@ -806,9 +839,9 @@ partial def bodyUses (ctx : UseCtx) (used : Std.HashSet Nat) : FnBody → Std.Ha
       else if used.contains x.idx || isEffectful ctx.st e || retsVar x k then exprUses ctx used e
       else used
     bodyUses ctx used k
-  | .jdecl j xs v k =>
-    let ctx' := { ctx with jps := ctx.jps.insert j.idx xs }
-    bodyUses ctx' (bodyUses ctx' used v) k
+  | .jdecl j _ v k =>
+    -- a join point nothing jumps to is not emitted
+    bodyUses ctx (if ctx.st.joins.contains j.idx then bodyUses ctx used v else used) k
   | .set x _ y k => bodyUses ctx (useArg (used.insert x.idx) y) k
   | .setTag x _ k => bodyUses ctx (used.insert x.idx) k
   | .uset x _ y k | .sset x _ _ y _ k => bodyUses ctx ((used.insert x.idx).insert y.idx) k
@@ -817,8 +850,8 @@ partial def bodyUses (ctx : UseCtx) (used : Std.HashSet Nat) : FnBody → Std.Ha
   | .case _ x _ alts => alts.foldl (fun u alt => bodyUses ctx u alt.body) (used.insert x.idx)
   | .ret y => useArg used y
   | .jmp j ys =>
-    match ctx.jps[j.idx]? with
-    | some xs => (xs.zip ys).foldl (fun u (p, y) => if used.contains p.x.idx then useArg u y else u) used
+    match ctx.st.joins[j.idx]? with
+    | some join => (join.params.zip ys).foldl (fun u (p, y) => if used.contains p.x.idx then useArg u y else u) used
     | none => useArgs used ys
   | .unreachable => used
 
@@ -830,6 +863,129 @@ partial def usedVars (ctx : UseCtx) (b : FnBody) : Std.HashSet Nat := Id.run do
     used := next
   return used
 
+/-! ## Join points
+
+A join point with a single `jmp` is emitted at that `jmp`. A body with a join point that has
+more jumps becomes a dispatch loop over blocks, so each body is emitted once and the output
+stays linear in the size of the IR:
+
+```
+let x_3!: Obj
+let __blk: number = 0
+for (;;) {
+  switch (__blk) {
+    case 0: { …; x_3 = …; __blk = 1; continue }
+    case 1: { … }
+    …
+```
+
+A variable is declared before the loop when one block binds it and another reads it. The
+type checker cannot see that the binding block runs first, hence the `!`. -/
+
+/-- The join points of a body that something jumps to, and the bodies of the blocks 1, 2, …
+    of its dispatch loop, which a body without shared join points does not need. -/
+def planJoins (b : FnBody) : Std.HashMap Nat Join × Array FnBody := Id.run do
+  let all := (IRAnalysis.analyzeBody b (locals := false)).joins.toArray.qsort (·.1 < ·.1)
+  let mut joins := {}
+  let mut blocks := #[]
+  for (j, params, body, jumps) in all do
+    if jumps == 1 then joins := joins.insert j { params, body }
+    else if jumps > 1 then
+      blocks := blocks.push body
+      joins := joins.insert j { params, body, block? := some blocks.size }
+  return (joins, blocks)
+
+/-- The variables that the head of a body reads, without the bodies that follow it. -/
+def headReads : FnBody → Array Arg
+  | .vdecl _ _ e _ => match e with
+    | .ctor _ ys | .pap _ ys | .fap _ ys => ys
+    | .reuse x _ _ ys | .ap x ys => ys.push (.var x)
+    | .reset _ x | .isShared x | .box _ x | .unbox x
+    | .proj _ x | .uproj _ x | .sproj _ _ x => #[.var x]
+    | .lit _ => #[]
+  | .set x _ y _ => #[.var x, y]
+  | .uset x _ y _ | .sset x _ _ y _ _ => #[.var x, .var y]
+  | .setTag x .. | .inc x .. | .dec x .. | .case _ x .. => #[.var x]
+  | .ret y => #[y]
+  | .jmp _ ys => ys
+  | .jdecl .. | .del .. | .unreachable => #[]
+
+/-- Where the blocks bind and read variables. -/
+structure Scopes where
+  /-- The block that binds a variable, and the type of the variable. -/
+  bound : Std.HashMap Nat (Nat × IRType) := {}
+  /-- The pairs of a variable and a block that reads it. -/
+  reads : Std.HashSet (Nat × Nat) := {}
+
+def Scopes.bind (s : Scopes) (n : Nat) (x : VarId) (ty : IRType) : Scopes :=
+  { s with bound := s.bound.insert x.idx (n, ty) }
+
+/-- The scopes of `b`, emitted in the block `n` with the join points it inlines. -/
+partial def scopesOf (joins : Std.HashMap Nat Join) (n : Nat) (s : Scopes) (b : FnBody) : Scopes :=
+  let reads := (headReads b).foldl (init := s.reads) fun reads y =>
+    match y with
+    | .var x => reads.insert (x.idx, n)
+    | .erased => reads
+  let s := { s with reads }
+  match b with
+  | .vdecl x ty _ k => scopesOf joins n (s.bind n x ty) k
+  | .case _ _ _ alts => alts.foldl (fun s alt => scopesOf joins n s alt.body) s
+  | .jmp j _ =>
+    match joins[j.idx]? with
+    | some join =>
+      if join.block?.isSome then s
+      else scopesOf joins n (join.params.foldl (fun s p => s.bind n p.x p.ty) s) join.body
+    | none => s
+  | .ret _ | .unreachable => s
+  | b => scopesOf joins n s b.body
+
+/-- The read variables to declare before the dispatch loop, with their types: the params of the
+    join points with a block, and what a block reads that another one binds. -/
+def hoistedVars (used : Std.HashSet Nat) (joins : Std.HashMap Nat Join) (entry : FnBody)
+    (blocks : Array FnBody) : Array (Nat × IRType) := Id.run do
+  let mut scopes : Scopes := {}
+  for (b, i) in (#[entry] ++ blocks).zipIdx do
+    scopes := scopesOf joins i scopes b
+  let mut vars : Std.HashMap Nat IRType := {}
+  for (_, join) in joins do
+    if join.block?.isSome then
+      vars := join.params.foldl (fun vars p => vars.insert p.x.idx p.ty) vars
+  for (x, n) in scopes.reads do
+    if let some (m, ty) := scopes.bound[x]? then
+      if m != n then vars := vars.insert x ty
+  return (vars.toArray.filter (used.contains ·.1)).qsort (·.1 < ·.1)
+
+/-- Emit the body of a function with `emitBody`: as it is, in a loop when it has self-tail calls,
+    or as a dispatch loop when it has `blocks`. -/
+def emitBlocks (loop : Bool) (body : FnBody) (blocks : Array FnBody) (emitBody : FnBody → EmitM Unit) :
+    EmitM Unit := do
+  if blocks.isEmpty then
+    if loop then
+      line "for (;;) {"
+      withIndent (emitBody body)
+      line "}"
+    else emitBody body
+    return
+  let st ← get
+  let vars := hoistedVars st.used st.joins body blocks
+  let hoisted : Std.HashSet Nat := vars.foldl (fun s v => s.insert v.1) {}
+  set { st with hoisted }
+  for (x, ty) in vars do
+    line s!"let {varName ⟨x⟩}!: {tsType ty}"
+  line "let __blk: number = 0"
+  line "for (;;) {"
+  withIndent do
+    line "switch (__blk) {"
+    withIndent do
+      for (b, i) in (#[body] ++ blocks).zipIdx do
+        line (s!"case {i}: " ++ "{")
+        withIndent (emitBody b)
+        line "}"
+      line "default: {"
+      withIndent emitUnreachable
+      line "}"
+    line "}"
+  line "}"
 
 def paramDecl (used : Std.HashSet Nat) (p : Param) : String :=
   let n := if used.contains p.x.idx then varName p.x else "_" ++ varName p.x
@@ -842,71 +998,68 @@ mutual
     thunk target it returns a `{tc}` thunk; to anything else (extern, plain
     leaf) it is a normal returned call. -/
 partial def emitFnBodyLoop (self : FunId) (scc : Std.HashSet Name)
-    (params : Array Param) (jps : JpEnv) : FnBody → EmitM Unit
+    (params : Array Param) : FnBody → EmitM Unit
   | b => do
     match matchTailCall b with
     | some (.fap c _) =>
       if c == self || scc.contains c then
-        emitPrefixThenTail self scc params jps b
+        emitPrefixThenTail self scc params b
       else
-        emitNonTail self scc params jps b
-    | some (.ap ..) => emitPrefixThenTail self scc params jps b
-    | none => emitNonTail self scc params jps b
+        emitNonTail self scc params b
+    | some (.ap ..) => emitPrefixThenTail self scc params b
+    | none => emitNonTail self scc params b
 
 /-- Emit a body whose head is not a (loopable/thunkable) tail call. -/
 partial def emitNonTail (self : FunId) (scc : Std.HashSet Name)
-    (params : Array Param) (jps : JpEnv) : FnBody → EmitM Unit
+    (params : Array Param) : FnBody → EmitM Unit
   | .vdecl x ty e k => do
     emitVDecl x ty e
-    emitFnBodyLoop self scc params jps k
-  | .jdecl j xs v k =>
-    emitFnBodyLoop self scc params (jps.insert j.idx (xs, v)) k
+    emitFnBodyLoop self scc params k
+  | .jdecl _ _ _ k => emitFnBodyLoop self scc params k
   | .set x i y k => do
     emitSet x i y
-    emitFnBodyLoop self scc params jps k
+    emitFnBodyLoop self scc params k
   | .setTag x cidx k => do
     emitSetTag x cidx
-    emitFnBodyLoop self scc params jps k
+    emitFnBodyLoop self scc params k
   | .uset x i y k => do
     emitUSet x i y
-    emitFnBodyLoop self scc params jps k
+    emitFnBodyLoop self scc params k
   | .sset x _ offset y ty k => do
     emitSSet x offset y ty
-    emitFnBodyLoop self scc params jps k
+    emitFnBodyLoop self scc params k
   | .inc x n _ _ k => do
     emitInc x n
-    emitFnBodyLoop self scc params jps k
+    emitFnBodyLoop self scc params k
   | .dec x _ _ _ k => do
     emitDec x
-    emitFnBodyLoop self scc params jps k
-  | .del _ k       => emitFnBodyLoop self scc params jps k
+    emitFnBodyLoop self scc params k
+  | .del _ k       => emitFnBodyLoop self scc params k
   | .ret x => line s!"return {argToJs x}"
-  | .jmp j ys => do
-    match jps.get? j.idx with
-    | some (xs, body) => do
-      emitJmpParams xs ys
-      emitFnBodyLoop self scc params jps body
-    | none => addError s!"jump to an unknown join point {jpName j}"
+  | .jmp j ys => emitJmp j ys (emitFnBodyLoop self scc params)
   | .unreachable => emitUnreachable
-  | .case _ x xType alts => emitCase x xType alts (emitFnBodyLoop self scc params jps)
+  | .case _ x xType alts => emitCase x xType alts (emitFnBodyLoop self scc params)
 
 /-- Emit the straight-line prefix of a matched loopable/thunkable tail call,
     then either rebind params + `continue` (self) or return a trampoline thunk
     (other SCC member). -/
 partial def emitPrefixThenTail (self : FunId) (scc : Std.HashSet Name)
-    (params : Array Param) (jps : JpEnv) : FnBody → EmitM Unit
+    (params : Array Param) : FnBody → EmitM Unit
   | .vdecl x ty (.fap c cargs) k => do
     if retsVar x k then
       emitTrailingIncs k
       if c == self then
-        emitTailRebind params cargs
+        -- The signature drops the `void` World token and the erased (type/proof) params.
+        emitRebind ((params.zip cargs).filter (isLive ·.1))
+        if (← get).dispatch then line "__blk = 0"
+        line "continue"
       else
         let st ← get
         let core ← ref (tcRef c)
         line ("return { tc: 1, f: " ++ core ++ ", a: [" ++ argsToJs (liveArgs st.masks c cargs) ++ "] }")
     else
       emitVDecl x ty (.fap c cargs)
-      emitFnBodyLoop self scc params jps k
+      emitFnBodyLoop self scc params k
   | .vdecl x ty (.ap fx aargs) k => do
     if retsVar x k then
       -- Tail-position closure application: return a `tc:2` apply-thunk the
@@ -916,81 +1069,62 @@ partial def emitPrefixThenTail (self : FunId) (scc : Std.HashSet Name)
       line ("return { tc: 2, clo: " ++ varName fx ++ ", a: [" ++ argsToJs aargs ++ "] }")
     else
       emitVDecl x ty (.ap fx aargs)
-      emitFnBodyLoop self scc params jps k
+      emitFnBodyLoop self scc params k
   | .vdecl x ty e k => do
     emitVDecl x ty e
-    emitPrefixThenTail self scc params jps k
+    emitPrefixThenTail self scc params k
   | .set x i y k => do
     emitSet x i y
-    emitPrefixThenTail self scc params jps k
+    emitPrefixThenTail self scc params k
   | .setTag x cidx k => do
     emitSetTag x cidx
-    emitPrefixThenTail self scc params jps k
+    emitPrefixThenTail self scc params k
   | .uset x i y k => do
     emitUSet x i y
-    emitPrefixThenTail self scc params jps k
+    emitPrefixThenTail self scc params k
   | .sset x _ offset y ty k => do
     emitSSet x offset y ty
-    emitPrefixThenTail self scc params jps k
+    emitPrefixThenTail self scc params k
   | .inc x n _ _ k => do
     emitInc x n
-    emitPrefixThenTail self scc params jps k
+    emitPrefixThenTail self scc params k
   | .dec x _ _ _ k => do
     emitDec x
-    emitPrefixThenTail self scc params jps k
-  | .del _ k       => emitPrefixThenTail self scc params jps k
-  | b => emitNonTail self scc params jps b
-
-partial def emitTailRebind (params : Array Param) (args : Array Arg) : EmitM Unit := do
-  -- Only the params that survive as JS function parameters and are read are
-  -- rebound: the `void` World token and erased (type/proof) params are dropped
-  -- from the function signature, and a param nobody reads keeps no value.
-  let used := (← get).used
-  let live := (params.zip args).filter (fun (p, _) => isLive p && used.contains p.x.idx)
-  -- stage all new values into temporaries first (aliasing safety)
-  for (p, a) in live do
-    line s!"const t_{p.x.idx}: {tsType p.ty} = {argToJs a}"
-  for (p, _) in live do
-    line s!"{varName p.x} = t_{p.x.idx}"
-  line "continue"
+    emitPrefixThenTail self scc params k
+  | .del _ k       => emitPrefixThenTail self scc params k
+  | b => emitNonTail self scc params b
 
 end
 
-/-- Non-loop emitter (no tail call returns a thunk). Join points are inlined at
-    each `jmp`, binding their params as `const`s. -/
-partial def emitFnBody (jps : JpEnv) : FnBody → EmitM Unit
+/-- Non-loop emitter (no tail call returns a thunk). -/
+partial def emitFnBody : FnBody → EmitM Unit
   | .vdecl x ty e b => do
     emitVDecl x ty e
-    emitFnBody jps b
-  | .jdecl j xs v b => emitFnBody (jps.insert j.idx (xs, v)) b
+    emitFnBody b
+  | .jdecl _ _ _ b => emitFnBody b
   | .set x i y b => do
     emitSet x i y
-    emitFnBody jps b
+    emitFnBody b
   | .setTag x cidx b => do
     emitSetTag x cidx
-    emitFnBody jps b
+    emitFnBody b
   | .uset x i y b => do
     emitUSet x i y
-    emitFnBody jps b
+    emitFnBody b
   | .sset x _ offset y ty b => do
     emitSSet x offset y ty
-    emitFnBody jps b
+    emitFnBody b
   | .inc x n _ _ b => do
     emitInc x n
-    emitFnBody jps b
+    emitFnBody b
   | .dec x _ _ _ b => do
     emitDec x
-    emitFnBody jps b
-  | .del _ b       => emitFnBody jps b
+    emitFnBody b
+  | .del _ b       => emitFnBody b
   | .ret x => line s!"return {argToJs x}"
-  | .jmp j ys => do
-    match jps.get? j.idx with
-    | some (xs, body) => do
-      emitJmpParams xs ys
-      emitFnBody jps body
-    | none => addError s!"jump to an unknown join point {jpName j}"
+  | .jmp j ys => emitJmp j ys emitFnBody
   | .unreachable => emitUnreachable
-  | .case _ x xType alts => emitCase x xType alts (emitFnBody jps)
+  | .case _ x xType alts => emitCase x xType alts emitFnBody
 
 /-! ## Tail-call trampoline targets (strategy A)
 
@@ -1084,8 +1218,11 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
       return #[← piece (funRef f) (line s!"let {funRef f}: Obj = null")]
     let core := needsCore cores d
     let st ← get
-    let used := usedVars { st, loop := core && hasSelfTailCall f body, self := f, params := xs, jps := {} } body
-    modify fun st => { st with used }
+    let loop := core && hasSelfTailCall f body
+    let (joins, blocks) := planJoins body
+    let st := { st with joins, dispatch := !blocks.isEmpty, hoisted := {} }
+    let used := usedVars { st, loop, self := f, params := xs } body
+    set { st with used }
     let live := xs.filter isLive
     let retTs := tsType retTy
     let constant := xs.isEmpty && !isLiteral body
@@ -1094,13 +1231,7 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
       -- edges loop (`continue`); the wrapper unrolls returned thunks.
       let corePiece ← piece (tcRef f) do
         line ("function " ++ tcRef f ++ "(" ++ ", ".intercalate (live.toList.map (paramDecl used)) ++ "): " ++ retTs ++ " | L.Bounce {")
-        withIndent do
-          if hasSelfTailCall f body then
-            line "for (;;) {"
-            withIndent (emitFnBodyLoop f cores xs {} body)
-            line "}"
-          else
-            emitFnBodyLoop f cores xs {} body
+        withIndent (emitBlocks loop body blocks (emitFnBodyLoop f cores xs))
         line "}"
       -- the wrapper drives the trampoline
       let wrapperPiece ← piece (funRef f) do
@@ -1117,12 +1248,12 @@ def emitDeclWith (cores : Std.HashSet Name) (d : Decl) : EmitM (Array Piece) := 
     else if constant then
       return #[← piece (funRef f) do
         line s!"const {funRef f}: () => {retTs} = L.lazy((): {retTs} => \{"
-        withIndent (emitFnBody {} body)
+        withIndent (emitBlocks false body blocks emitFnBody)
         line "})"]
     else
       return #[← piece (funRef f) do
         line ("function " ++ funRef f ++ "(" ++ ", ".intercalate (live.toList.map (paramDecl used)) ++ "): " ++ retTs ++ " {")
-        withIndent (emitFnBody {} body)
+        withIndent (emitBlocks false body blocks emitFnBody)
         line "}"]
   | .extern .. => return #[]
 

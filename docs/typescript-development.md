@@ -41,7 +41,7 @@ Paths in this guide are relative to `langs/TypeScript/`. See the [backend README
   `index.ts` (re-exports; installs the Node platform when `process.getBuiltinModule`
   exists, otherwise OS operations return `IO.Error.unsupportedOperation`).
 - `LeanTsTest/`: the diff-test programs (`Vectors`, `HigherOrder`, `Io`, `Init`,
-  `Stress`..`Stress4`, `Verify`, `Fuzz`) and their native oracles (`*Main.lean`,
+  `Stress`..`Stress4`, `Verify`, `JoinPoints`, `Fuzz`) and their native oracles (`*Main.lean`,
   executables `oracle-*`), `Public` (called through the public functions) and `Json`
   (values with `deriving ToJson, FromJson`; `oracle-json` prints their JSON).
 - `test/difftest/`: node harnesses for the function-level diff, fuzz, deep TCO and
@@ -116,8 +116,16 @@ least the number of references: the externs that return a part of their argument
   `Uint8Array` and `FloatArray` -> `Float64Array`, whose `push` grows a view over a
   buffer with spare capacity.
 - `case` on scalar -> `switch (x)`; on object -> `switch (L.lean_tag(x))`.
-- self-tail-recursion -> `for (;;)` loop with staged param rebind + `continue`
-  (join points are inlined at each jump, so `continue` stays lexically inside the loop).
+- self-tail-recursion -> `for (;;)` loop with staged param rebind + `continue`.
+- join points: the body of one with a single `jmp` is emitted at that `jmp`. A function with a
+  join point that has more jumps becomes a dispatch loop,
+  `for (;;) { switch (__blk) { case 0: … } }`, with the function body as block 0 and a block for
+  each of these join points. Each body is emitted once, so the output is linear in the size of
+  the IR. A jump assigns the params, sets `__blk` and runs `continue`; a self-tail call rebinds
+  the params of the function and sets `__blk = 0`.
+- In a dispatch loop, the params of the blocks and the variables that one block binds and another
+  reads are declared before the loop as `let x_5!: Obj`. TypeScript cannot see that the binding
+  block runs first, hence the `!`. All other variables stay `const` in their block.
 
 ## Conventions
 
@@ -166,7 +174,9 @@ stdin / error / panic / module-init programs; four `stress` programs
 (parser/sort/HashMap/TreeMap/numeric/monadic; ByteArray+UTF-8 + derived `Repr` +
 `a[i]!`; HashMap/HashSet order; FloatArray + dbgTrace); and a verifier-authored
 `verify` program (JSON printer, RLE, matrix multiply exercising borrowed `a[i]!`
-indexing, HashMap Dijkstra). Every program must match the native binary in stdout,
+indexing, HashMap Dijkstra); and a `join-points` program (sequential join points with several
+jumps in plain functions, constants, self-tail calls and trampolined tail calls), for which the
+script also checks that twice as many join points give at most 2.5 times the lines. Every program must match the native binary in stdout,
 stderr and exit code.
 
 ### Comparison with the C backend
@@ -200,8 +210,8 @@ below is enforced by `../../maint/TypeScript/test-diff.sh` diffing node output a
   indexing/projection work **uniformly** (verified by the matrix-multiply inner loop
   in the `verify` diff-test, which lowers to `lean_array_get_borrowed`).
 - **Control flow**: self- and mutual-recursion plus non-cyclic tail chains are loop-ified
-  through a unified trampoline (`__tc` cores returning `tc` thunks); join points are inlined so
-  `continue` stays lexically valid.
+  through a unified trampoline (`__tc` cores returning `tc` thunks); join points with several
+  jumps are blocks of a dispatch loop.
 - **IO**: stdout/stderr/stdin (real fd, sync read), `IO.Error` formatting + entry-point
   `uncaught exception:` reporting, `@[init]`/`initialize` module-init chain, `panic!`
   semantics (print to stderr, return the `Inhabited` default, continue), `dbgTrace`/

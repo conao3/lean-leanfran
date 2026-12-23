@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../../langs/TypeScript"
 ulimit -s 65536
 export LEAN_BACKTRACE=0
 lake --dir ../.. build leanfran
-lake build LeanTsTest oracle-vectors oracle-io oracle-stdin oracle-err oracle-panic oracle-init oracle-stress oracle-stress2 oracle-stress3 oracle-stress4 oracle-verify
+lake build LeanTsTest oracle-vectors oracle-io oracle-stdin oracle-err oracle-panic oracle-init oracle-stress oracle-stress2 oracle-stress3 oracle-stress4 oracle-verify oracle-join-points
 mkdir -p test-out
 ORACLE=.lake/build/bin
 generate() {
@@ -32,6 +32,22 @@ generate stress2.ts --module-name LeanTsTest.Stress2 --main LeanTsTest.Stress2.s
 generate stress3.ts --module-name LeanTsTest.Stress3 --main LeanTsTest.Stress3.stress3Main
 generate stress4.ts --module-name LeanTsTest.Stress4 --main LeanTsTest.Stress4.stress4Main
 generate verify.ts --module-name LeanTsTest.Verify --main LeanTsTest.Verify.verifyMain
+# Join points that several branches jump to are emitted once: twice as many of them give at
+# most about twice the lines. Copies of their bodies would multiply the lines by 3^4.
+# Checked before the other join point functions are generated, which would take very long then.
+generate join-sizes.ts --module-name LeanTsTest.JoinPoints --roots LeanTsTest.JoinPoints.chain4 LeanTsTest.JoinPoints.chain8
+function_lines() {
+  awk -v start="export function l_LeanTsTest_JoinPoints_$1(" \
+    'index($0, start) == 1 { p = 1 } p { n++ } /^}/ { p = 0 } END { print n + 0 }' test-out/join-sizes.ts
+}
+chain4=$(function_lines chain4)
+chain8=$(function_lines chain8)
+if [ "$chain4" = 0 ] || [ "$chain8" -gt $((chain4 * 5 / 2)) ]; then
+  echo "join points: chain8 has $chain8 lines, chain4 has $chain4"
+  exit 1
+fi
+echo "join points: chain4 $chain4 lines, chain8 $chain8 lines"
+generate join-points.ts --module-name LeanTsTest.JoinPoints --main LeanTsTest.JoinPoints.main
 
 # compare <name> <oracle> <node args...>: stdout, stderr and the exit code must match.
 compare() {
@@ -68,6 +84,18 @@ compare stress2 oracle-stress2 test-out/stress2.ts
 compare stress3 oracle-stress3 test-out/stress3.ts
 compare stress4 oracle-stress4 test-out/stress4.ts
 compare verify oracle-verify test-out/verify.ts
+compare join-points oracle-join-points test-out/join-points.ts
+
+# The kinds of functions with a dispatch loop: plain, scalars, self-tail calls, tail calls of
+# functions and closures, and a constant.
+for f in 'update(' 'scalars(' 'loop__tc(' 'ping__tc(' 'cps__tc(' 'constant:'; do
+  if ! awk -v name="l_LeanTsTest_JoinPoints_$f" \
+    '/^[a-z]/ { p = index($0, "function " name) == 1 || index($0, "const " name) == 1 } p && /let __blk/ { ok = 1 } END { exit !ok }' \
+    test-out/join-points.ts; then
+    echo "join points: no dispatch loop in $f"
+    exit 1
+  fi
+done
 
 # Deep mutual/cross-function TCO: node-side no-stack-overflow check at large N
 # (the native backend overflows on closure-boundary tail calls at these N).
