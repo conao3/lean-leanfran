@@ -1,0 +1,9 @@
+name: leanfran
+version: 0.28.1
+description: Lean 4 blocks in Dart sources, with generated code, JSON codecs and verified functions.
+repository: https://github.com/conao3/lean-leanfran
+environment:
+  sdk: ^3.14.3
+platforms:
+  linux:
+  macos:
