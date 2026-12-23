@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../json/writer.dart';
 import '../utf8.dart';
 import '../version.dart';
+import 'models.dart';
 import 'protocol.dart';
 import 'scan.dart';
 
@@ -74,36 +75,5 @@ Future<String> _run(List<String> args) async {
   final input = BytesBuilder(copy: false);
   await stdin.forEach(input.add);
   final request = readRequest(command, input.takeBytes());
-  return writeJson(command == 'scan' ? scan(request) : _translate(request));
-}
-
-/// The translation of a project without functions to verify.
-Map<String, Object?> _translate(Request request) {
-  final scanned = request.fields['scan'];
-  final functions = scanned is Map<String, Object?>
-      ? scanned['functions']
-      : null;
-  if (functions is List<Object?> && functions.isNotEmpty) {
-    final place = switch (functions.first) {
-      {
-        'origin': {
-          'file': final String file,
-          'line': final Object line,
-          'column': final Object column,
-        },
-      } =>
-        '$file:$line:$column: error',
-      _ => 'leanfran',
-    };
-    throw CliException(
-      exitContent,
-      '$place: leanfran-dart $leanfranVersion cannot translate functions to Lean',
-    );
-  }
-  return {
-    'format': 1,
-    'modules': const <Object?>[],
-    'aggregates': const <Object?>[],
-    'functions': const <Object?>[],
-  };
+  return writeJson(command == 'scan' ? scan(request) : translate(request));
 }
