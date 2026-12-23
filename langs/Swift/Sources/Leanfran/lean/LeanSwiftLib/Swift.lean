@@ -51,6 +51,7 @@ def wrap (n : Int) : α := f.write ((n - f.lo) % f.size + f.lo)
 def add (x y : α) : M α := checked (f.read x + f.read y)
 def sub (x y : α) : M α := checked (f.read x - f.read y)
 def mul (x y : α) : M α := checked (f.read x * f.read y)
+def negFixed (x : α) : M α := checked (-f.read x)
 def wadd (x y : α) : α := wrap (f.read x + f.read y)
 def wsub (x y : α) : α := wrap (f.read x - f.read y)
 def wmul (x y : α) : α := wrap (f.read x * f.read y)
@@ -71,12 +72,17 @@ class Arithmetic (α : Type) where
   minus : α → α → M α
   times : α → α → M α
   divide : α → α → M α
+  neg : α → M α
 
-instance [Fixed α] : Arithmetic α := ⟨add, sub, mul, div⟩
+instance [Fixed α] : Arithmetic α := ⟨add, sub, mul, div, negFixed⟩
 instance : Arithmetic Float :=
-  ⟨fun x y => .ok (x + y), fun x y => .ok (x - y), fun x y => .ok (x * y), fun x y => .ok (x / y)⟩
+  ⟨fun x y => .ok (x + y), fun x y => .ok (x - y), fun x y => .ok (x * y), fun x y => .ok (x / y),
+   fun x => .ok (-x)⟩
 instance : Arithmetic Float32 :=
-  ⟨fun x y => .ok (x + y), fun x y => .ok (x - y), fun x y => .ok (x * y), fun x y => .ok (x / y)⟩
+  ⟨fun x y => .ok (x + y), fun x y => .ok (x - y), fun x y => .ok (x * y), fun x y => .ok (x / y),
+   fun x => .ok (-x)⟩
+
+abbrev neg [Arithmetic α] (x : α) : M α := Arithmetic.neg x
 
 def get (xs : Array α) (i : Int) : M α :=
   if i < 0 then .error .indexOutOfBounds
@@ -118,6 +124,11 @@ theorem minus_ok {x y : α} (h : f.lo ≤ f.read x - f.read y ∧ f.read x - f.r
 theorem times_ok {x y : α} (h : f.lo ≤ f.read x * f.read y ∧ f.read x * f.read y < f.lo + f.size) :
     Arithmetic.times x y = .ok (f.write (f.read x * f.read y)) := by
   dsimp only [Arithmetic.times, instArithmeticOfFixed, mul]
+  exact checked_ok h
+
+theorem neg_ok {x : α} (h : f.lo ≤ -f.read x ∧ -f.read x < f.lo + f.size) :
+    Arithmetic.neg x = .ok (f.write (-f.read x)) := by
+  dsimp only [Arithmetic.neg, instArithmeticOfFixed, negFixed]
   exact checked_ok h
 
 theorem divide_ok {x y : α} (hy : f.read y ≠ 0) (hmin : ¬(f.read y = -1 ∧ f.read x = f.lo))

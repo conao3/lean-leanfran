@@ -44,7 +44,7 @@ final class Parser {
     return token
   }
   static let precedence = [
-    "??": 1, "||": 2, "&&": 3, "==": 4, "!=": 4, "<": 4, ">": 4, "<=": 4, ">=": 4, "+": 5, "-": 5,
+    "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 3, ">": 3, "<=": 3, ">=": 3, "??": 4, "+": 5, "-": 5,
     "&+": 5, "&-": 5, "*": 6, "/": 6, "%": 6, "&*": 6,
   ]
   static let arithmetic = [
@@ -73,7 +73,7 @@ final class Parser {
     } else if take("!") {
       a = "(!\(try expression(7)))"
     } else if take("-") {
-      a = binary("-", "0", try expression(7))
+      a = "(← Swift.neg \(try expression(7)))"
     } else if take("nil") {
       a = "none"
     } else if UInt64(a) != nil, i + 2 < f.body.count, f.body[i + 1] == ".",
@@ -117,7 +117,7 @@ final class Parser {
         a = "(Swift.\(m) \(a))"
       } else if let prec = Self.precedence[token], prec >= min {
         let op = token; i += 1
-        a = binary(op, a, try expression(prec + 1))
+        a = binary(op, a, try expression(op == "??" ? prec : prec + 1))
       } else {
         break
       }
