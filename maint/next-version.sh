@@ -18,6 +18,8 @@ current=$(
     sed -En 's/^  public static let version = "([0-9.]+)"$/\1/p' langs/Swift/Sources/Leanfran/Version.swift
     sed -En 's@^    <Version>([0-9.]+)</Version>$@\1@p' langs/CSharp/src/Leanfran/Leanfran.csproj
     sed -En 's/^    public const string Version = "([0-9.]+)";$/\1/p' langs/CSharp/src/Leanfran/LeanfranVersion.cs
+    sed -n 's/^  @version "\([0-9.]*\)"$/\1/p' langs/Elixir/mix.exs
+    sed -n 's/^  def version, do: "\([0-9.]*\)"$/\1/p' langs/Elixir/lib/leanfran/version.ex
   } | sort -V | tail -n 1
 )
 IFS='.' read -r major minor patch <<< "$current"

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compare the scan and translate command of a language package with the `host` lines of
-# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp>
+# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir>
 # A language without a file is skipped. maint/cli-expect/lib.sh describes the lines. The command runs with the
 # environment that leanfran gives it: LEANFRAN_CLI, LEANFRAN_VERSION, LEANFRAN_GENERATOR_VERSION and
 # LEANFRAN_LEAN_VERSION. Run it in the development environment of the language, after `make build`.
 set -euo pipefail
 
-usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp>'
+usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir>'
 leanfran=${1:?$usage}
 lang=${2:?$usage}
 leanfran=$(cd "$(dirname "$leanfran")" && pwd)/$(basename "$leanfran")
@@ -45,6 +45,12 @@ case "$lang" in
     swift) command=("$root/langs/Swift/test-out/leanfran-swift") ;;
     csharp) command=(dotnet "$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll") ;;
     ruby) command=(ruby -I "$root/langs/Ruby/lib" -rleanfran/cli -e "exit Leanfran::CLI.run(ARGV)" --) ;;
+    elixir)
+        (cd "$root/langs/Elixir" && MIX_ENV=dev mix compile >&2)
+        build=${MIX_BUILD_ROOT:-_build}
+        [[ $build == /* ]] || build=$root/langs/Elixir/$build
+        command=(elixir -pa "$build/dev/lib/leanfran/ebin" -e "Leanfran.CLI.main(System.argv())" --)
+        ;;
     java) command=(java -cp "$root/langs/Java/test-out/leanfran-java.jar" io.github.conao3.leanfran.cli.Main) ;;
     go)
         (cd "$root/langs/Go" && go build -o "$work/leanfran-go" ./cmd/leanfran-go)
