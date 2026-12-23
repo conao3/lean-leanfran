@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift, C# and Elixir: test-status.sh <leanfran>
+# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift, C#, Elixir and Kotlin: test-status.sh <leanfran>
 set -euo pipefail
 compiler=$(realpath "$1")
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,4 +41,9 @@ export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"
 (cd "$root/langs/Elixir/samples/verified-clamp" &&
     "$compiler" --lang elixir status --require proved --output json |
         grep -Fx '{"blocks":[],"functions":[{"id":"Pricing.clamp","label":"refines","status":"proved"},{"id":"Pricing.sum_to","label":"refines","status":"proved"}],"theorems":[]}')
-echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift, C# and Elixir samples passed"
+export LEANFRAN_KOTLIN_CLASSPATH="$root/langs/Kotlin/test-out/leanfran-kotlin.jar:$root/langs/Kotlin/test-out/leanfran-java.jar"
+(cd "$root/langs/Kotlin/samples/embed-range" && fresh "$compiler" --lang kotlin status)
+(cd "$root/langs/Kotlin/samples/verified-clamp" &&
+    "$compiler" --lang kotlin status --require proved --output json |
+        grep -Fx '{"blocks":[],"functions":[{"id":"shop.clamp","label":"refines","status":"proved"},{"id":"shop.limit","label":"inside","status":"proved"},{"id":"shop.sumTo","label":"refines","status":"proved"}],"theorems":[]}')
+echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift, C#, Elixir and Kotlin samples passed"
