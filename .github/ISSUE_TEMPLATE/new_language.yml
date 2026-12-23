@@ -10,7 +10,7 @@ body:
     id: language
     attributes:
       label: Target language
-      placeholder: e.g. Zig, Elixir, Kotlin
+      placeholder: e.g. Zig, Kotlin
     validations:
       required: true
   - type: textarea
