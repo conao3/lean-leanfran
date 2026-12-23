@@ -113,6 +113,8 @@ def languages : Array Language := #[
   {name := "swift", keys := #[{name := "paths", kind := .paths}], modules := hosted "Swift"},
   {name := "csharp", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
    modules := hosted "CSharp"},
+  {name := "elixir", keys := #[{name := "paths", kind := .paths}, {name := "ebin", kind := .string}],
+   modules := hosted "Elixir"},
   {name := "kotlin", keys := #[{name := "paths", kind := .paths}, {name := "classpath", kind := .string},
     {name := "compiler", kind := .string}, {name := "libraries", kind := .strings},
     {name := "language-version", kind := .string}], modules := hosted "Kotlin"}]

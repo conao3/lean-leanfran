@@ -24,6 +24,21 @@ depend() {
                 "$1" >app.csproj
             ;;
         ruby) export LEANFRAN_RUBY_LIB="$1/lib" ;;
+        elixir)
+            (cd "$1" && MIX_ENV=dev mix compile >&2)
+            elixir_build=${MIX_BUILD_ROOT:-_build}
+            [[ $elixir_build == /* ]] || elixir_build=$1/$elixir_build
+            export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"
+            cat >mix.exs <<EX
+defmodule App.MixProject do
+  use Mix.Project
+
+  def project do
+    [app: :app, version: "0.1.0", compilers: [:leanfran] ++ Mix.compilers(), deps: [{:leanfran, path: "$1"}]]
+  end
+end
+EX
+            ;;
         java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
         typescript)
@@ -113,6 +128,13 @@ case $lang in
 Facts = Leanfran.lean('facts', <<~'LEAN')"
         after=$'\nLEAN'
         ;;
+    elixir)
+        depend "$root/langs/Elixir"
+        mkdir -p lib
+        file=lib/facts.ex block=lib.facts
+        before=$'defmodule App.Facts do\n  use Leanfran\n\n  lean :facts, ~S"""'
+        after=$'\n"""\n\n  def twice(n), do: Facts.twice(n)\n  def unwritten(n), do: Facts.unwritten(n)\nend'
+        ;;
     java)
         depend "$root/langs/Java"
         mkdir -p src/app
@@ -133,6 +155,8 @@ Facts = Leanfran.lean('facts', <<~'LEAN')"
 esac
 
 write() {
+    # Mix compares the times of files in seconds.
+    if [[ $lang == elixir ]]; then sleep 1.1; fi
     if [[ $lang == java ]]; then
         { printf '%s\n' "$before"; printf '%s\n' "$1" | sed 's/^/    /'; printf '%s\n' "$after"; } >"$file"
     else
@@ -167,6 +191,10 @@ call() {
             dotnet "$artifacts/bin/app/release/app.dll" "$1"
             ;;
         ruby) ruby -I "$LEANFRAN_RUBY_LIB" -r./facts -e "puts Facts.twice(3); Facts.unwritten($1)" ;;
+        elixir)
+            mix compile --warnings-as-errors >&2 || return
+            mix run --no-compile -e "IO.puts(App.Facts.twice(3)); App.Facts.unwritten($1)"
+            ;;
         java)
             cat > Main.java <<'JAVA'
 import app.facts.Facts;
