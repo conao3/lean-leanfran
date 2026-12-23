@@ -10,3 +10,7 @@ srcDir = "../.."
 
 [[lean_lib]]
 name = "LeanZigTest"
+
+[[lean_exe]]
+name = "zig-oracle"
+root = "LeanZigTest.OracleMain"
