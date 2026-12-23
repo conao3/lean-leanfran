@@ -93,3 +93,9 @@ check_version langs/Elixir/lib/leanfran/version.ex 's/^  def version, do: "([^"]
 for doc in langs/Elixir/README.md docs/elixir-guide.md; do
   check_version "$doc" 's/^    \{:leanfran, "([^"]*)"\}$/\1/p'
 done
+check_version langs/Kotlin/pom.xml 's@^  <version>([^<]*)</version>$@\1@p'
+check_version langs/Kotlin/src/main/kotlin/io/github/conao3/leanfran/kotlin/Lean.kt 's/^    public const val VERSION: String = "([^"]*)"$/\1/p'
+for doc in langs/Kotlin/README.md docs/kotlin-guide.md; do
+  check_version "$doc" 's@^  <version>([^<]*)</version>$@\1@p'
+  check_version "$doc" 's/^    implementation\("io\.github\.conao3:leanfran-kotlin:([^"]*)"\)$/\1/p'
+done
