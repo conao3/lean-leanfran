@@ -50,19 +50,39 @@ structure Message where
 def Message.render (m : Message) : String :=
   s!"{m.path}:{m.row}:{m.column}: {m.severity}: {m.text}"
 
-private def parseLocated (rest : String) : Option (String × Nat × Nat × String) := do
-  let path :: row :: column :: message := rest.splitOn ":" | none
-  let row ← row.toNat?
-  let column ← column.toNat?
-  return (path, row, column, (":".intercalate message).trimAscii.toString)
+private def parseWithSeverity (line : String) : Option Message := Id.run do
+  let parts := (line.splitOn ":").toArray
+  for i in [1:parts.size] do
+    if _ : i + 2 < parts.size then
+      let some row := parts[i]!.toNat? | continue
+      let some column := parts[i + 1]!.toNat? | continue
+      let path := ":".intercalate (parts.extract 0 i).toList
+      if path.isEmpty then continue
+      let tail := (":".intercalate (parts.extract (i + 2) parts.size).toList).trimAscii.toString
+      if let some severity := severities.find? (tail.startsWith s!"{·}: ") then
+        return some {path, row, column, severity, text := (tail.drop (severity.length + 2)).trimAscii.toString}
+  return none
+
+private def parseLocated (rest : String) : Option (String × Nat × Nat × String) := Id.run do
+  let parts := (rest.splitOn ":").toArray
+  for requireSpace in [true, false] do
+    for i in [1:parts.size] do
+      if _ : i + 2 < parts.size then
+        let some row := parts[i]!.toNat? | continue
+        let some column := parts[i + 1]!.toNat? | continue
+        let path := ":".intercalate (parts.extract 0 i).toList
+        if path.isEmpty then continue
+        let after := parts[i + 2]!
+        if requireSpace && !after.isEmpty && !after.startsWith " " then continue
+        let text := (":".intercalate (parts.extract (i + 2) parts.size).toList).trimAscii.toString
+        return some (path, row, column, text)
+  return none
 
 def parse (line : String) : Option Message := do
   if let some severity := severities.find? (line.startsWith s!"{·}: ") then
     let (path, row, column, text) ← parseLocated (line.drop (severity.length + 2)).toString
     return {path, row, column, severity, text}
-  let (path, row, column, text) ← parseLocated line
-  let some severity := severities.find? (text.startsWith s!"{·}: ") | none
-  return {path, row, column, severity, text := (text.drop (severity.length + 2)).trimAscii.toString}
+  parseWithSeverity line
 
 def failure (code : UInt32) (text : String) : Failure :=
   let first := (text.splitOn "\n").headD ""

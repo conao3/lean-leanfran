@@ -216,12 +216,28 @@ write_scan a2 "$alias" "${failing/\"fail\"/\"file\"}"
 expect 255 --lang fake-byte sync
 contains err "job 2: unknown key 'file'"
 contains err 'module generate exited with 252'
+cycle=', {"name": "cyc_a", "module": "FakeBlocks.CycA", "path": "FakeBlocks/CycA.lean", "prelude": "",
+   "text": "def cycA : Nat := 1\n", "postlude": "", "map": [[0, 2, 1]],
+   "origin": {"file": "src/cyc_a.fake", "line": 2, "column": 1}, "uses": ["cyc_b"], "hash": "ca",
+   "job": {"module": "FakeBlocks.CycA"}, "output": {"dir": "gen"}},
+  {"name": "cyc_b", "module": "FakeBlocks.CycB", "path": "FakeBlocks/CycB.lean", "prelude": "",
+   "text": "def cycB : Nat := 2\n", "postlude": "", "map": [[0, 6, 1]],
+   "origin": {"file": "src/cyc_b.fake", "line": 6, "column": 1}, "uses": ["cyc_a"], "hash": "cb",
+   "job": {"module": "FakeBlocks.CycB"}, "output": {"dir": "gen"}}'
+write_scan a2 "$alias" "$cycle"
+expect 254 --lang fake-byte sync
+line err "src/cyc_a.fake:2:1: error: Lean blocks have a 'uses' cycle: cyc_a (src/cyc_a.fake:2), cyc_b (src/cyc_b.fake:6)"
 
 printf '254\n' >fake/scan.exit
 printf 'src/alpha.fake:2:3: error: broken block\n' >fake/scan.err
 expect 254 --lang fake-byte sync
 line err 'src/alpha.fake:2:3: error: broken block'
 lacks err leanfran:
+printf 'src/dir:1/alpha.fake:2:3: error: broken block in colon dir\n' >fake/scan.err
+expect 254 --lang fake-byte sync
+line err 'src/dir:1/alpha.fake:2:3: error: broken block in colon dir'
+lacks err leanfran:
+printf 'src/alpha.fake:2:3: error: broken block\n' >fake/scan.err
 printf '3\n' >fake/scan.exit
 expect 255 --lang fake-byte status
 line err 'src/alpha.fake:2:3: error: broken block'
@@ -976,15 +992,18 @@ cp leanfran.manifest.json "$work/manifest.json"
 cp leanfran.lock "$work/leanfran.lock"
 printf 'def x : Nat := 1\n' | tee dep/.lake/X.lean dep/nested/X.lean >dep/notes.txt
 expect 0 --lang fake-byte status
-for file in dep/Dep/Value.lean dep/lakefile.toml dep/lakefile.lean; do
+for file in dep/Dep/Value.lean dep/lakefile.toml dep/lakefile.lean dep/lake-manifest.json; do
     [[ -f $file ]] && cp "$file" "$work/saved.file"
     printf '\n-- edited\n' >>"$file"
     expect 1 --lang fake-byte status
     [[ $(cat "$work/out") == $'alpha: stale\nbeta: stale\nfake.double [refines]: stale' ]] ||
         fail "status after a change of $file: $(cat "$work/out")"
-    if [[ $file == dep/lakefile.lean ]]; then rm "$file"; else cp "$work/saved.file" "$file"; fi
+    if [[ $file == dep/lakefile.lean || $file == dep/lake-manifest.json ]]; then rm "$file"; else cp "$work/saved.file" "$file"; fi
     expect 0 --lang fake-byte status
 done
+ln -s "$work/saved.file" dep/Dep/Symlinked.lean
+expect 0 --lang fake-byte status
+rm dep/Dep/Symlinked.lean
 printf 'def dep : Nat := 2\n' >dep/Dep/Value.lean
 expect 0 --lang fake-byte check
 expect 0 --lang fake-byte status

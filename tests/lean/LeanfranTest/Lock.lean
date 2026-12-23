@@ -208,4 +208,36 @@ def diamondScan (leafHash : String) : Array Function :=
 #guard (Verify.functionRows testBackend {functions := diamondScan "h"} diamondSaved true).all (·.status == .proved)
 #guard (Verify.functionRows testBackend {functions := diamondScan "changed"} diamondSaved true).all (·.status == .stale)
 
+-- Colon-containing paths in Diagnostics.parse and remapLine
+#guard (Diagnostics.parse "/tmp/work:dir:1/FakeModel/Parts.lean:7:4: error: unknown identifier").map
+    (fun m => (m.path, m.row, m.column, m.severity, m.text)) ==
+  some ("/tmp/work:dir:1/FakeModel/Parts.lean", 7, 4, "error", "unknown identifier")
+#guard (Diagnostics.parse "error: /tmp/work:dir:1/src/a.c:3:1: no: really").map
+    (fun m => (m.path, m.row, m.column, m.severity, m.text)) ==
+  some ("/tmp/work:dir:1/src/a.c", 3, 1, "error", "no: really")
+#guard located "/tmp/a:b/src/a.c:3:1: error: no"
+
+#eval show IO Unit from do
+  let root : System.FilePath := "/tmp/proj:1"
+  let ws : System.FilePath := "/tmp/proj:1/.leanfran/c/workspace"
+  let blk : Block := {(default : Block) with
+    name := "alpha", path := "Blocks/Alpha.lean", text := "def x := bad\n"
+    map := #[{offset := 0, line := 10, column := 5}]
+    origin := {file := "src/dir:2/a.c", line := 9, column := 1}}
+  let remapped ← Diagnostics.remapLine root ws .byte #[blk] #[]
+    "/tmp/proj:1/.leanfran/c/workspace/Blocks/Alpha.lean:1:9: error: unknown identifier 'bad'"
+  unless remapped == "/tmp/proj:1/src/dir:2/a.c:10:14: error: (lean block alpha, Lean 1:9) unknown identifier 'bad'" do
+    throw (IO.userError s!"unexpected remapped diagnostic: {remapped}")
+
+-- Batch.order cycle detection
+def testBlock (name file : String) (line : Nat) (uses : Array String) : Block :=
+  {(default : Block) with name, origin := {file, line, column := 1}, uses}
+
+#guard (Batch.order #[testBlock "b" "src/b" 6 #["a"], testBlock "a" "src/a" 2 #[]]).toOption.map (·.map (·.name)) ==
+  some #["a", "b"]
+#guard match Batch.order #[testBlock "c" "src/c" 9 #["a"], testBlock "b" "src/b" 6 #["a"], testBlock "a" "src/a" 2 #["b"]] with
+  | .error f => f.code == 254 && (f.output.splitOn "a (src/a:2), b (src/b:6)").length == 2 &&
+      (f.output.splitOn "c (").length == 1
+  | .ok _ => false
+
 end LeanfranTest.Lock

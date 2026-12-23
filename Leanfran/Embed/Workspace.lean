@@ -25,19 +25,24 @@ private def packagePath (root : FilePath) (path : String) : FilePath :=
 def packageDirs (root : FilePath) (require : Array Json) : Array FilePath :=
   require.filterMap fun table => (table.getObjValAs? String "path").toOption.map (packagePath root)
 
-private def skipped (entry : IO.FS.DirEntry) : IO Bool := do
-  return entry.fileName.startsWith "." || (← entry.path.symlinkMetadata).type == .symlink ||
+private def rootPackageFile (name : String) : Bool :=
+  name == "lakefile.toml" || name == "lakefile.lean" || name == "lake-manifest.json"
+
+private def skippedDir (entry : IO.FS.DirEntry) : IO Bool := do
+  return entry.fileName.startsWith "." ||
     (← (entry.path / "lakefile.toml").pathExists) || (← (entry.path / "lakefile.lean").pathExists)
 
 private partial def packageFiles (base dir : FilePath) : IO (Array (String × String)) := do
   unless ← dir.isDir do return #[]
   let mut files := #[]
   for entry in ← dir.readDir do
-    if ← entry.path.isDir then
-      unless ← skipped entry do files := files ++ (← packageFiles base entry.path)
-    else if entry.path.extension == some "lean" || (dir == base && entry.fileName == "lakefile.toml") then
-      if let .ok text ← (IO.FS.readFile entry.path).toBaseIO then
-        files := files.push ((relativeTo base entry.path).getD entry.fileName, text)
+    let .ok info ← entry.path.symlinkMetadata.toBaseIO | continue
+    if info.type == .dir then
+      unless ← skippedDir entry do files := files ++ (← packageFiles base entry.path)
+    else if info.type == .file then
+      if entry.path.extension == some "lean" || (dir == base && rootPackageFile entry.fileName) then
+        if let .ok text ← (IO.FS.readFile entry.path).toBaseIO then
+          files := files.push ((relativeTo base entry.path).getD entry.fileName, text)
   return files.qsort (·.1 < ·.1)
 
 def packages (root : FilePath) (require : Array Json) : IO Packages :=

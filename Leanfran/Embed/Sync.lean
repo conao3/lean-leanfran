@@ -213,6 +213,7 @@ def sync (backend : Backend) (ctx : Context) (state : backend.State) (scan : Sca
     (rescan : ExceptT Failure IO (Scan × backend.State)) (translation? : Option (Scan × Translation) := none) :
     ExceptT Failure IO Result := do
   ofIO (checkOutputs ctx scan)
+  discard <| ofExcept (Batch.order scan.blocks)
   ofIO (Workspace.checkVersions ctx)
   ofIO (Project.prepare backend ctx)
   let late := scan.late
