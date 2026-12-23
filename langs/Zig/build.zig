@@ -72,6 +72,19 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(rt_tests).step);
 
+    const rt_public_tests = b.addTest(.{
+        .name = "rt-test",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/rt/tests.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "leanfran", .module = leanfran_mod },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(rt_public_tests).step);
+
     const cli_tests = b.addTest(.{
         .root_module = cli_mod,
     });
