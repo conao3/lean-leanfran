@@ -29,6 +29,7 @@ jobs:
       - run: bash maint/test-make-targets.sh
       - run: bash maint/check-version.sh
       - run: bash maint/test-push-release.sh
+      - run: python3 maint/check-docs.py
       - id: select
         shell: bash
         env:

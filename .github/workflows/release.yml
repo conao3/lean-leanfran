@@ -107,6 +107,7 @@ jobs:
       - run: bash maint/check-version.sh "$VERSION"
         env:
           VERSION: ${{ needs.version.outputs.version }}
+      - run: python3 maint/check-docs.py
       - uses: cachix/install-nix-action@v32.1.1
       - uses: actions/cache@v6.1.0
         with:
