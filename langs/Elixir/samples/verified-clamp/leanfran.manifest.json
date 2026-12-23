@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "elixir": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "lib.facts",
+          "source": "lib/pricing.ex",
+          "hash": "65d5bfcb8d913a5003c610231e3e63291c918e94b2477703ca3b2e43e7a791f2",
+          "support": "b7d40119a2154d3c1771010363d5c17fece937f3cf089a0d22b42a9513dd5476",
+          "files": ["lib/_lean/facts.ex"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

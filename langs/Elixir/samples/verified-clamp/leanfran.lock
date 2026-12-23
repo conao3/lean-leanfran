@@ -1,0 +1,66 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "elixir": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "a4a569f460fe88d7092426eef00b3096814cae3416bac857bf3dc80c6edae764",
+        "host": "4d1b0cfadcad42cf1275f20452d94b87bef4a24ed7adfd252db39348e6390e5a",
+        "proofs": "5cc56c2b6308a5ba8168df1ff9f9a7ce655bfddfb96bee9bbbec1d61beecf1c1"
+      },
+      "blocks": [
+        {
+          "name": "lib.facts",
+          "source": "lib/pricing.ex",
+          "hash": "ac087cbca265b8e39b4329eb851ac06f83ac82b5570a93e0c4eb180982cb628c"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "Pricing.clamp",
+          "source": "lib/pricing.ex",
+          "hash": "8f3a0088e1bebeace8c06262a0af26f406467b8a8ea84dc1065b1b11b5da74bc",
+          "model": "LeanElixirModel.Pricing.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "facts.clamp",
+              "module": "LeanElixirEmbed.lib.facts",
+              "extern": "elixir:Pricing.clamp"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "Pricing.sum_to",
+          "source": "lib/pricing.ex",
+          "hash": "4d59915d6dd003d3ad392a4811a69e5a84df8e7022a9fe152932df175aff006c",
+          "model": "LeanElixirModel.Pricing.sum_to",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 21
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

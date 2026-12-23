@@ -55,6 +55,33 @@ expect() {
 }
 leanfran() { "$compiler" --lang elixir "$@"; }
 
+# The sample verified-clamp without its generated files, in a project that depends on the package.
+verified() {
+    local sample=$root/langs/Elixir/samples/verified-clamp
+    mkdir "$work/verified"
+    cp -R "$sample"/{lib,test,lean,leanfran.toml,mix.exs} "$work/verified/"
+    cd "$work/verified"
+    rm -rf lib/_lean
+    sed -i.bak "s|path: \"../..\"|path: \"$work/package\"|" mix.exs
+    grep -Fq "$work/package" mix.exs
+    MIX_ENV=test mix deps.compile leanfran
+    leanfran sync
+    if grep -q 'RT.Bridge' lib/_lean/facts.ex; then
+        echo 'an unproved replacement' >&2
+        return 1
+    fi
+    leanfran check --require proved
+    grep -q 'RT.Bridge.call' lib/_lean/facts.ex
+    leanfran status --require proved --output json
+    # The test calls Leanfran.Testing.check_models/1.
+    mix test --warnings-as-errors
+    diff -r "$sample/lib" lib
+    diff "$sample/leanfran.lock" leanfran.lock
+    diff "$sample/leanfran.manifest.json" leanfran.manifest.json
+}
+(set -e; verified) >"$work/verified.log" 2>&1 &
+verified=$!
+
 write 20
 expect 255 "run 'mix deps.get' and 'mix deps.compile leanfran'" leanfran sync
 install "$work/package"
@@ -102,4 +129,9 @@ done
 grep -Fq "{:leanfran, \"$version\"}" "$work/err" || fail 'the dependency of this release'
 # The search goes on after a package of another release.
 expect 0 '' env LEANFRAN_ELIXIR_EBIN="$PWD/_build/dev/lib/leanfran/ebin" MIX_BUILD_PATH="$work/build/kept/prod" "$compiler" --lang elixir status
+wait "$verified" || {
+    echo 'test-publish.sh: the package with the sample verified-clamp' >&2
+    cat "$work/verified.log" >&2
+    exit 1
+}
 echo 'test-publish.sh: passed'
