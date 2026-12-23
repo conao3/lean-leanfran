@@ -33,6 +33,11 @@ LANGUAGES = (
     "dart",
     "zig",
 )
+CLI_ONLY_LANGUAGES = (
+    "wasm",
+    "verilog",
+)
+ALL_CLI_LANGUAGES = LANGUAGES + CLI_ONLY_LANGUAGES
 WRAPPER_PREFIXES = ("uv run", "pnpm exec", "npx -y", "npx")
 WRAPPER_COMMANDS = {"doctor", "setup", "mcp"}
 
@@ -111,9 +116,12 @@ class HelpCache:
             )
         return res.stdout
 
+    def top_help_text(self) -> str:
+        return self._run("--help")
+
     def top_commands(self) -> set[str]:
         if self._top_commands is None:
-            self._top_commands = parse_help_commands(self._run("--help"))
+            self._top_commands = parse_help_commands(self.top_help_text())
         return self._top_commands
 
     def lang_commands(self, lang: str) -> set[str]:
@@ -190,12 +198,28 @@ class Checker:
             if not path.is_file():
                 self.fail(str(path.relative_to(self.repo)), "missing manifest file")
                 continue
-            data = json.loads(path.read_text(encoding="utf-8"))
+            raw_text = path.read_text(encoding="utf-8")
+            rel_path = str(path.relative_to(self.repo))
+            data = json.loads(raw_text)
             actual = data.get("version")
             if actual != core_version:
                 self.fail(
-                    str(path.relative_to(self.repo)),
+                    rel_path,
                     f"version {actual!r} does not match Leanfran/Version.lean ({core_version!r})",
+                )
+            for count_match in re.finditer(
+                r"\b(\d+)\s+languages\b", raw_text, re.IGNORECASE
+            ):
+                mentioned_count = int(count_match.group(1))
+                if mentioned_count != len(LANGUAGES):
+                    self.fail(
+                        rel_path,
+                        f"stale language count '{count_match.group(0)}' (expected {len(LANGUAGES)} languages or count-neutral wording)",
+                    )
+            if "Rust, Python, TypeScript, Clojure, PHP, Go, and C code" in raw_text:
+                self.fail(
+                    rel_path,
+                    "stale 7-language description list in plugin manifest",
                 )
 
         if plugin_path.is_file():
@@ -218,6 +242,88 @@ class Checker:
                 self.fail(
                     ".claude-plugin/plugin.json",
                     f"skill directory {rel} is not listed in skills[]",
+                )
+
+    def check_language_sync(self) -> None:
+        # 1. Verify ALL_CLI_LANGUAGES against `leanfran --help` synopsis (includes `wasm`).
+        help_text = self.help.top_help_text()
+        m_cli = re.search(r"leanfran\s+--lang\s+<([^>]+)>", help_text)
+        if not m_cli:
+            self.fail(
+                "Main.lean", "cannot parse --lang <...> synopsis from `leanfran --help`"
+            )
+        else:
+            binary_cli_langs = tuple(m_cli.group(1).split("|"))
+            if set(binary_cli_langs) != set(ALL_CLI_LANGUAGES):
+                self.fail(
+                    "maint/check-skills.py",
+                    f"ALL_CLI_LANGUAGES {sorted(ALL_CLI_LANGUAGES)} != binary --lang list {sorted(binary_cli_langs)}",
+                )
+            if "wasm" not in binary_cli_langs:
+                self.fail(
+                    "Main.lean", "'wasm' missing from `leanfran --help` --lang synopsis"
+                )
+
+        # 2. Verify LANGUAGES against `Leanfran/Config.lean` `def languages : Array Language`.
+        config_path = self.repo / "Leanfran" / "Config.lean"
+        config_text = config_path.read_text(encoding="utf-8")
+        m_cfg = re.search(
+            r"def languages : Array Language := #\[(.*?)\]\nwhere",
+            config_text,
+            re.DOTALL,
+        )
+        if not m_cfg:
+            self.fail(
+                "Leanfran/Config.lean", "cannot parse `def languages : Array Language`"
+            )
+        else:
+            config_langs = tuple(
+                re.findall(r'^  \{name := "([a-z0-9-]+)"', m_cfg.group(1), re.MULTILINE)
+            )
+            if config_langs != LANGUAGES:
+                self.fail(
+                    "maint/check-skills.py",
+                    f"LANGUAGES {LANGUAGES} != Leanfran/Config.lean {config_langs}",
+                )
+
+        # 3. Verify `langs/TypeScript/src/mcp.ts` language set & test runners match LANGUAGES.
+        mcp_path = self.repo / "langs" / "TypeScript" / "src" / "mcp.ts"
+        if not mcp_path.is_file():
+            self.fail("langs/TypeScript/src/mcp.ts", "missing MCP server source file")
+            return
+        mcp_text = mcp_path.read_text(encoding="utf-8")
+        m_mcp = re.search(
+            r"(?:SUPPORTED_LANGS|VALID_LANGS)[^=\n]*=\s*(?:new Set\(\s*)?\[(.*?)\]",
+            mcp_text,
+            re.DOTALL,
+        )
+        if not m_mcp:
+            self.fail(
+                "langs/TypeScript/src/mcp.ts",
+                "cannot parse SUPPORTED_LANGS / VALID_LANGS",
+            )
+        else:
+            mcp_langs = tuple(re.findall(r'"([a-z0-9-]+)"', m_mcp.group(1)))
+            if mcp_langs != LANGUAGES:
+                self.fail(
+                    "langs/TypeScript/src/mcp.ts",
+                    f"MCP languages {mcp_langs} != Leanfran/Config.lean {LANGUAGES}",
+                )
+        runner_block = re.search(
+            r"function testRunnerForLang\b.*?\n\}",
+            mcp_text,
+            re.DOTALL,
+        )
+        if not runner_block:
+            self.fail("langs/TypeScript/src/mcp.ts", "cannot locate testRunnerForLang")
+        else:
+            runner_cases = set(
+                re.findall(r'case\s+"([a-z0-9-]+)":', runner_block.group(0))
+            )
+            if runner_cases != set(LANGUAGES):
+                self.fail(
+                    "langs/TypeScript/src/mcp.ts",
+                    f"testRunnerForLang cases {sorted(runner_cases)} != {sorted(LANGUAGES)}",
                 )
 
     def check_frontmatter(self, path: Path, lines: list[str]) -> None:
@@ -352,7 +458,7 @@ class Checker:
                 val = args[i + 1]
                 if val.startswith("<") and val.endswith(">"):
                     lang_values = list(LANGUAGES)
-                elif val in LANGUAGES:
+                elif val in ALL_CLI_LANGUAGES:
                     lang_values = [val]
                 else:
                     self.fail(where, f"unknown language {val!r} in `{snippet}`")
@@ -468,6 +574,7 @@ class Checker:
         core_version = self.read_core_version()
         lean_version = self.read_lean_version()
         self.check_plugin_manifests(core_version)
+        self.check_language_sync()
 
         skills_dir = self.repo / "skills"
         md_files = sorted(skills_dir.rglob("*.md"))
