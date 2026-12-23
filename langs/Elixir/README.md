@@ -1,6 +1,6 @@
 # Elixir
 
-Compile a Lean block to an Elixir module and call its functions. The generated code uses the `leanfran` package at runtime. Lean and Lake are build tools.
+Compile a Lean block to an Elixir module and call its functions. [leanfran](https://github.com/conao3/lean-leanfran) does the same for other languages. The generated code uses the `leanfran` package at runtime. Lean and Lake are build tools.
 
 ## Install
 
@@ -45,7 +45,7 @@ defmodule MyApp.Facts do
 end
 ```
 
-Compile the package, then run the compiler of leanfran before the project is compiled.
+Compile the package, then run `sync` before you compile the project.
 
 ```sh
 mix deps.get
@@ -59,6 +59,7 @@ leanfran --lang elixir check --require proved
 
 ## Next steps
 
-- Set the directories to scan with `paths` and the compiled package with `ebin` in `[embed.elixir]`.
-- Add `import_deps: [:leanfran]` to `.formatter.exs` to keep `lean` calls without parentheses.
-- Follow the [guide for leanfran generate](https://github.com/conao3/lean-leanfran/blob/master/docs/generate-guide.md) to generate Elixir from a Lake package.
+- Follow the [Elixir guide](https://github.com/conao3/lean-leanfran/blob/master/docs/elixir-guide.md) for the types, JSON, the settings of the project file and the [limits](https://github.com/conao3/lean-leanfran/blob/master/docs/elixir-guide.md#limits).
+- In [verified-clamp](https://github.com/conao3/lean-leanfran/tree/master/langs/Elixir/samples/verified-clamp), the compiler translates Elixir functions into Lean models. A proof of the refinement obligation lets the generated code call the Elixir function.
+- The other [samples](https://github.com/conao3/lean-leanfran/tree/master/langs/Elixir/samples) generate Elixir from Lake packages with `leanfran generate`.
+- See [Elixir development](https://github.com/conao3/lean-leanfran/blob/master/docs/elixir-development.md) to test the backend.
