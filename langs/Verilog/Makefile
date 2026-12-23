@@ -25,7 +25,7 @@ check-verify: build
 check-cli: build
 	$(MAINT)/test-reject.sh
 	$(CLI) --lang verilog module generate --help
-	$(CLI) --lang verilog --generator-version | grep -Fx 1
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanVerilog/Cli.lean)" && test -n "$$expected" && $(CLI) --lang verilog --generator-version | grep -Fx "$$expected"
 
 check: format-check test check-samples check-verify check-cli
 

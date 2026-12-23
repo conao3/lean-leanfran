@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compare the command line of leanfran with maint/cli-expect: test-cli.sh <path to leanfran>
 # maint/cli-expect/leanfran.txt holds the lines without --lang and maint/cli-expect/<language>.txt the lines of
-# `leanfran --lang <language>`; a language without a file is skipped. maint/cli-expect/lib.sh describes the lines.
+# `leanfran --lang <language>`; every language supported by --lang must have an expectation file.
 set -euo pipefail
 
 leanfran=${1:?usage: maint/test-cli.sh <path to leanfran>}
@@ -116,19 +116,25 @@ cli_expect_count=$((cli_expect_count + 1))
 config_check || cli_expect_fail "config check: expected a read-only validation summary or a file diagnostic"
 
 cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
+help_langs=$("$leanfran" --help | sed -En '1s/^usage: leanfran --lang <([^>]+)>.*/\1/p' | tr '|' ' ')
+if [[ -z $help_langs ]]; then
+    cli_expect_fail "could not parse --lang list from 'leanfran --help'"
+    help_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig"
+fi
 skipped=()
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig; do
+for lang in $help_langs; do
     if [[ -f $here/cli-expect/$lang.txt ]]; then
         cli_expect_run "$here/cli-expect/$lang.txt" leanfran "$leanfran" --lang "$lang"
     else
         skipped+=("$lang")
     fi
 done
+if [[ ${#skipped[@]} -gt 0 ]]; then
+    cli_expect_fail "missing expectation file(s) in maint/cli-expect: ${skipped[*]}"
+fi
 
 if [[ $cli_expect_failures -gt 0 ]]; then
     echo "test-cli.sh: $cli_expect_failures of $cli_expect_count checks failed" >&2
     exit 1
 fi
-note=
-if [[ ${#skipped[@]} -gt 0 ]]; then note=" (no expectation file: ${skipped[*]})"; fi
-echo "test-cli.sh: $cli_expect_count checks passed$note"
+echo "test-cli.sh: $cli_expect_count checks passed"

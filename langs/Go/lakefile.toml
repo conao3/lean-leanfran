@@ -3,6 +3,12 @@ defaultTargets = ["LeanGo"]
 
 [[lean_lib]]
 name = "LeanGo"
+needs = ["goLib"]
+
+[[input_dir]]
+name = "goLib"
+path = "lean/LeanGoLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

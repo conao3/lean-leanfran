@@ -28,7 +28,7 @@ test-generate: build
 check-samples: build
 	$(MAKE) -C samples test
 
-check-verify:
+check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
 	../../maint/test-isolation.sh $(CLI) ruby
@@ -43,7 +43,7 @@ check-verify:
 
 check-cli: build
 	$(CLI) --lang ruby module generate --help
-	$(CLI) --lang ruby --generator-version | grep -Fx 1
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanRuby/Generate.lean)" && test -n "$$expected" && $(CLI) --lang ruby --generator-version | grep -Fx "$$expected"
 	$(MAINT)/test-gem.sh $(CLI)
 
 gem:
@@ -60,7 +60,8 @@ format-check:
 	rubocop $(HANDWRITTEN)
 
 gen-externs:
-	$(MAINT)/gen-externs > LeanRuby/RuntimeExterns.lean
+	$(MAINT)/gen-externs > LeanRuby/RuntimeExterns.lean.tmp
+	mv LeanRuby/RuntimeExterns.lean.tmp LeanRuby/RuntimeExterns.lean
 
 externs-check:
 	mkdir -p test-out

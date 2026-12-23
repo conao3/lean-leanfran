@@ -52,10 +52,10 @@ test: test-generate
 	$(MAINT)/test-depth.sh
 	$(MAINT)/test-complexity.sh
 
-check-samples:
+check-samples: build
 	$(MAKE) -C samples test
 
-check-verify:
+check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
 	$(MAINT)/../test-isolation.sh $(CLI) csharp
@@ -71,7 +71,7 @@ check-cli: build
 	$(MAINT)/../test-theorems.sh $(CLI) csharp
 	$(MAINT)/../test-freshness.sh $(CLI) csharp
 	$(CLI) --lang csharp module generate --help
-	$(CLI) --lang csharp --generator-version | grep -Fx 1
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanCSharp/Generate.lean)" && test -n "$$expected" && $(CLI) --lang csharp --generator-version | grep -Fx "$$expected"
 
 check: format-check externs-check test check-samples check-verify check-cli
 
@@ -83,7 +83,8 @@ format-check:
 	set -e; for dir in $(SOURCES); do dotnet format whitespace $$dir --folder --verify-no-changes; done
 
 gen-externs:
-	$(MAINT)/gen-externs > LeanCSharp/RuntimeExterns.lean
+	$(MAINT)/gen-externs > LeanCSharp/RuntimeExterns.lean.tmp
+	mv LeanCSharp/RuntimeExterns.lean.tmp LeanCSharp/RuntimeExterns.lean
 
 externs-check:
 	mkdir -p test-out

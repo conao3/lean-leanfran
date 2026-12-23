@@ -3,6 +3,12 @@ defaultTargets = ["LeanPython"]
 
 [[lean_lib]]
 name = "LeanPython"
+needs = ["pythonLib"]
+
+[[input_dir]]
+name = "pythonLib"
+path = "src/leanfran/lean/LeanPythonLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

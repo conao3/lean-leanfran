@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#python -c make check`.
 
-.PHONY: build gen-externs test test-generate check-samples check-verify check-cli format format-check bench check
+.PHONY: build gen-externs externs-check test test-generate check-samples check-verify check-cli format format-check bench check
 
 build:
 	lake --dir ../.. build leanfran
@@ -10,6 +10,11 @@ build:
 gen-externs:
 	uv run python ../../maint/Python/gen_externs.py > LeanPython/RuntimeExterns.lean.tmp
 	mv LeanPython/RuntimeExterns.lean.tmp LeanPython/RuntimeExterns.lean
+
+externs-check:
+	mkdir -p test-out
+	uv run python ../../maint/Python/gen_externs.py > test-out/RuntimeExterns.lean
+	diff -u LeanPython/RuntimeExterns.lean test-out/RuntimeExterns.lean
 
 test: build
 	../../maint/Python/test-diff.sh
@@ -42,4 +47,4 @@ format-check:
 bench: build
 	uv run python samples/bench/bench.py
 
-check: format-check test check-verify check-samples test-generate check-cli
+check: format-check externs-check test check-verify check-samples test-generate check-cli

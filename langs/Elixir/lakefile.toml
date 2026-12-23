@@ -3,6 +3,12 @@ defaultTargets = ["LeanElixir"]
 
 [[lean_lib]]
 name = "LeanElixir"
+needs = ["elixirLib"]
+
+[[input_dir]]
+name = "elixirLib"
+path = "lib/leanfran/lean/LeanElixirLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

@@ -32,7 +32,7 @@ check-verify: build
 
 check-cli: build
 	$(CLI) --lang elixir module generate --help
-	$(CLI) --lang elixir --generator-version | grep -Fx 1
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanElixir/Generate.lean)" && test -n "$$expected" && $(CLI) --lang elixir --generator-version | grep -Fx "$$expected"
 
 check: format-check check-secondary
 

@@ -3,6 +3,12 @@ defaultTargets = ["LeanClj"]
 
 [[lean_lib]]
 name = "LeanClj"
+needs = ["cljLib"]
+
+[[input_dir]]
+name = "cljLib"
+path = "resources/leanfran/lean"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

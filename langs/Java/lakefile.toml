@@ -3,6 +3,12 @@ defaultTargets = ["LeanJava"]
 
 [[lean_lib]]
 name = "LeanJava"
+needs = ["javaLib"]
+
+[[input_dir]]
+name = "javaLib"
+path = "lean/LeanJavaLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

@@ -7,6 +7,12 @@ srcDir = "../.."
 
 [[lean_lib]]
 name = "LeanPhp"
+needs = ["phpLib"]
+
+[[input_dir]]
+name = "phpLib"
+path = "src/lean/LeanPhpLib"
+text = true
 
 [[lean_lib]]
 name = "LeanPhpTest"

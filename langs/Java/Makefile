@@ -73,7 +73,8 @@ format-check:
 	treefmt --ci
 
 gen-externs:
-	$(MAINT)/gen-externs > LeanJava/RuntimeExterns.lean
+	$(MAINT)/gen-externs > LeanJava/RuntimeExterns.lean.tmp
+	mv LeanJava/RuntimeExterns.lean.tmp LeanJava/RuntimeExterns.lean
 
 externs-check:
 	mkdir -p test-out
