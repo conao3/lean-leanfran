@@ -1607,7 +1607,7 @@ defmodule Leanfran.CLI.Translate do
     model = model_of(key)
 
     if model do
-      if model.error, do: unsupported(node, "calls #{name}/#{arity}: #{model.error}")
+      if model.error, do: unsupported(node, unextracted(model))
       callee = defined({name, arity, :model}, key, node)
 
       converts =
@@ -1648,10 +1648,19 @@ defmodule Leanfran.CLI.Translate do
     end
   end
 
+  # The row of the other function has the reason.
+  defp unextracted(model), do: "calls #{model.id}, which is unextracted"
+
   defp lean_name(model), do: "#{@root}.#{model.id}"
 
   defp defined(key, {name, arity}, node) do
+    # A model in the middle of its translation reaches itself through this call.
+    other_model? = elem(key, 2) == :model and key not in state(:active)
+
     case define(key) do
+      %{error: _} when other_model? ->
+        unsupported(node, unextracted(model_of({name, arity})))
+
       %{error: {_, _, message}} ->
         unsupported(node, "calls #{name}/#{arity}: #{message}")
 

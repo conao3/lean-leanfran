@@ -206,15 +206,7 @@ defmodule Leanfran.Testing do
   end
 
   defp description(t, _) when t in @scalars, do: t
-  defp description(:isize, _), do: {:sint, 64}
-  defp description(:usize, _), do: {:uint, 64}
-
-  defp description(t, _) do
-    case to_string(t) do
-      "uint" <> width -> {:uint, String.to_integer(width)}
-      "int" <> width -> {:sint, String.to_integer(width)}
-    end
-  end
+  defp description(t, _), do: Codec.fixed(t)
 
   # The test of one function
 

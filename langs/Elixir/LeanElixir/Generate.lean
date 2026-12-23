@@ -50,15 +50,21 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let ir ← match Emit.generate env targets runtimeExterns with
     | .ok ir => pure ir
     | .error message => return .failure job.module 254 message
+  let mut m := m
+  let mut bridges := #[]
+  for b in ir.bridges do
+    let (next, f) ← (m.bridge b.spec).run'
+    m := next
+    bridges := bridges.push (b, f)
   let mut source := generatedLine generatorVersion job.module
   let mut block := ""
   if let some hash := job.data.blockHash? then
     let id := job.module.replacePrefix `LeanElixirEmbed .anonymous |>.toString (escape := false)
     source := source ++ s!"# leanfran block {hash} {pkg}\n"
-    block := s!"\n  @doc false\n  def __leanfran_block__, do: \{\"{id}\", \"{hash}\"}\n"
+    block := s!"\n  @doc false\n  def __leanfran_block__, do: \{\"{id}\", \"{hash}\"}\n" ++ specsSource pkg m ir
   source := source ++ "\n" ++ publicSource pkg job.module m ir block ++ s!"\ndefmodule {pkg}.Internal do\n  @moduledoc false\n" ++
     "  require Leanfran.Gen\n  alias Leanfran.RT, warn: false\n\n  Leanfran.Gen.body do\n" ++
-    ir.source ++ "  end\nend\n"
+    ir.source ++ bridgesSource pkg m ir bridges ++ "  end\nend\n"
   let output := job.output?.map fun
     | .file path => path
     | .dir path =>

@@ -42,6 +42,8 @@ private structure Context where
   pkg : String
   state : MarshalState
   ir : Emit.Output
+  /-- The prefix of the modules of types: `Elixir.` where an alias could change them. -/
+  root : String := ""
 
 private def Context.function (c : Context) (n : Name) : String := s!"{c.pkg}.Internal.{c.ir.method n}"
 
@@ -64,7 +66,7 @@ private partial def Context.desc (c : Context) : Desc → String
   | .option a => tuple #[":option", c.desc a]
   | .prod a b => tuple #[":prod", c.desc a, c.desc b]
   | .except e a => tuple #[":except", c.desc e, c.desc a]
-  | .named pkg ident => tuple #[":named", s!"{pkg}.{ident}"]
+  | .named pkg ident => tuple #[":named", s!"{c.root}{pkg}.{ident}"]
   | .refined a i bounds => tuple #[":refined", c.desc a, c.proof i none, limits bounds]
 
 private def Context.variant (c : Context) (host : String) (v : Variant) : String :=
@@ -152,6 +154,41 @@ private def Context.functionSource (c : Context) (f : PublicFn) : String := Id.r
   return s!"  @doc \"The Lean definition {quoted f.source}.\"\n" ++
     s!"  @spec {f.ident}({joinArgs specs}) :: {f.sig.result.spec}\n  def {f.ident}({joinArgs params}) do\n" ++
     s!"    Leanfran.RT.scope(fn ->\n{checks}      {codec}.decode({c.desc f.sig.result}, {value})\n    end)\n  end\n"
+
+/-- The parameters of values, with whether the function of the IR takes them. -/
+private def PublicFn.values (f : PublicFn) : Array (Desc × Bool) :=
+  (f.sig.params.zip f.target.params).filterMap fun (arg, p) =>
+    match arg with
+    | .value _ d => some (d, liveParam p)
+    | .world => none
+
+/-- `__leanfran_specs__/0`: the definitions for `Leanfran.Testing`, without replacements, which take and return
+    the values of generated code. -/
+def specsSource (pkg : String) (m : PublicModule) (ir : Emit.Output) : String :=
+  let c : Context := {pkg, state := m.state, ir}
+  let entries := (m.functions.filter (!·.sig.effectful)).toList.map fun f =>
+    let values := f.values
+    let function := s!"{pkg}.Internal.{ir.original f.target.name}"
+    let function := if values.all (·.2) then s!"&{function}/{values.size}" else
+      let params := values.mapIdx fun i (_, live) => if live then s!"x{i}" else "_"
+      s!"fn {joinArgs params} -> {function}({joinArgs (params.filter (· != "_"))}) end"
+    s!"      {quoteElixir (f.source.toString (escape := false))} =>\n        " ++
+      tuple #[function, list (values.map (c.desc ·.1)), c.desc f.sig.result]
+  "\n  @doc false\n  def __leanfran_specs__ do\n    %{\n" ++ ",\n".intercalate entries ++ "\n    }\n  end\n"
+
+/-- The functions of the module `Internal` that call the functions of Elixir. -/
+def bridgesSource (pkg : String) (m : PublicModule) (ir : Emit.Output) (bridges : Array (Emit.Bridge × PublicFn)) : String :=
+  let c : Context := {pkg, state := m.state, ir, root := "Elixir."}
+  String.join <| bridges.toList.map fun (b, f) =>
+    let values := f.values
+    let args := (values.mapIdx fun i (_, live) => if live then some s!"x{i}" else none)
+    let live := args.filterMap id
+    Emit.define (ir.method b.spec) live <|
+      Emit.line 3 "RT.Bridge.call(" ++
+      Emit.line 4 s!"Elixir.{b.module}," ++ Emit.line 4 s!":{b.function}," ++
+      Emit.line 4 s!"{list (values.map (c.desc ·.1))}," ++ Emit.line 4 s!"{c.desc f.sig.result}," ++
+      Emit.line 4 s!"{list (args.map (·.getD "0"))}," ++
+      Emit.line 4 s!"fn -> {ir.original b.spec}({joinArgs live}) end" ++ Emit.line 3 ")"
 
 /-- The modules of the types and the module with the public functions, which ends with `extra`. -/
 def publicSource (pkg : String) (mod : Name) (m : PublicModule) (ir : Emit.Output) (extra : String) : String :=

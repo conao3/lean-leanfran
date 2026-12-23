@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,7 +29,7 @@ expect() {
 sum=$(printf 'x + %.0s' {1..2999})x
 spec='def same (x : Int) : Int := x
 def text (s : String) : String := s'
-label=refines by='intro x; rfl' endless='x + 1' opens=''
+label=refines by='intro x; rfl' endless='x + 1' opens='' last=after
 printf '[embed.%s]\n' "$lang" >leanfran.toml
 # define <name> <spec> <expression>: a function of x.
 case $lang in
@@ -133,6 +133,20 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         tail() { printf '}\n'; }
         unsupported='x.GetHashCode()'
         ;;
+    elixir)
+        (cd "$root/langs/Elixir" && MIX_ENV=dev mix compile >&2)
+        elixir_build=${MIX_BUILD_ROOT:-_build}
+        [[ $elixir_build == /* ]] || elixir_build=$root/langs/Elixir/$elixir_build
+        export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"
+        mkdir lib
+        file=lib/calc.ex prefix=App.Calc. model=LeanElixirModel.App.Calc module=LeanElixirModels
+        head() { printf 'defmodule App.Calc do\n  use Leanfran\n  use Leanfran.Verify\n\n  lean :facts, ~S"""\n%s\n"""\n' "$spec"; }
+        define() { printf '\n  model :%s, params: [x: :int], returns: :int, refines: "%s"\n  def %s(x), do: %s\n' "$1" "$2" "$1" "$3"; }
+        marked() { printf '\n  model :marked, params: [x: :int], returns: :int, ensures: [Bad: "same"]\n  def marked(x), do: x\n'; }
+        tail() { printf 'end\n'; }
+        # "after" is a word of the syntax.
+        unsupported='Integer.pow(x, 2)' last=last
+        ;;
     ruby)
         export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
         file=calc.rb prefix=Calc. model=LeanRubyModel.Calc module=LeanRubyModels
@@ -220,8 +234,8 @@ failures() {
         rejected+=(deep endless)
     fi
     marked
-    define later same "$(call after)"
-    define after same x
+    define later same "$(call "$last")"
+    define "$last" same x
     define wrong same x
 }
 
@@ -238,7 +252,7 @@ rows "${base[@]}" | diff - <(LC_ALL=C sort out) || fail 'the rows of the functio
 
 { head; functions; failures; tail; } >"$file"
 { proofs; proof rejected; proof unsupported; proof wrong 'decide'; proof kept; } >lean/Proofs/Calc.lean
-failed=(after=missing later=missing wrong=failed)
+failed=("$last"=missing later=missing wrong=failed)
 [[ $lang != rust ]] || failed+=(endless=missing)
 expect 1 check
 rows "${base[@]}" "${failed[@]}" "${rejected[@]/%/=unextracted}" >rows
@@ -281,6 +295,7 @@ case $lang in
     swift) broken='// leanfran:model refines=facts.same
 public static func broken( {' ;;
     ruby) broken='def self.broken( {' ;;
+    elixir) broken='def broken(, do: 1' ;;
     java|csharp) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
 esac
