@@ -1,0 +1,23 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "elixir": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "a4a569f460fe88d7092426eef00b3096814cae3416bac857bf3dc80c6edae764",
+        "host": "8e27deb394c1e0dd00c4943122e487142a49678bfd2bafe52d5bdb5c8bf7dd65",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "lib.range_check",
+          "source": "lib/embed_range.ex",
+          "hash": "41ebd39191eaf15599aa976bd7fa1fcdc8ad5bdd2ece8cbdc91262fb4baf6e98"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

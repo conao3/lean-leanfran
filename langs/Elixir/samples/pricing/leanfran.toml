@@ -1,0 +1,6 @@
+[[generate]]
+lang = "elixir"
+lake-dir = "."
+output-dir = "lib/generated"
+path = "Example"
+modules = ["Pricing"]

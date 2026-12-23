@@ -90,4 +90,6 @@ for doc in langs/CSharp/README.md docs/csharp-guide.md; do
 done
 check_version langs/Elixir/mix.exs 's/^  @version "([^"]*)"$/\1/p'
 check_version langs/Elixir/lib/leanfran/version.ex 's/^  def version, do: "([^"]*)"$/\1/p'
-check_version langs/Elixir/README.md 's/^    \{:leanfran, "([^"]*)"\}$/\1/p'
+for doc in langs/Elixir/README.md docs/elixir-guide.md; do
+  check_version "$doc" 's/^    \{:leanfran, "([^"]*)"\}$/\1/p'
+done

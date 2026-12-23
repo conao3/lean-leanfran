@@ -22,5 +22,5 @@ bump() {
 bump mix.exs '  @version "' '"'
 bump lib/leanfran/version.ex '  def version, do: "' '"'
 for doc in README.md ../../docs/elixir-guide.md; do
-    if [[ -f $doc ]]; then bump "$doc" '    \{:leanfran, "' '"\}'; fi
+    bump "$doc" '    \{:leanfran, "' '"\}'
 done
