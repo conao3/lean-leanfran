@@ -29,6 +29,8 @@ final class Scanner {
     private static final Pattern MODELS = Pattern.compile("(?m)^\\h*(?:public\\h+)?import\\h+LeanKotlinModels?\\b");
     /** The longest string constant of a class file. */
     private static final int LIMIT = 65_535;
+    /** The object with the random tests of a package. */
+    private static final String TESTS = "LeanfranModelTests";
 
     /** A reference to a block at an offset of a file. */
     private record Use(String id, SourceFile file, int offset) {}
@@ -68,10 +70,19 @@ final class Scanner {
         for (SourceFile file : scan.files) sources.add(new Declarations(file));
         for (Declarations source : sources) {
             for (var block : source.blocks) scan.block(source, block);
-            scan.functions.collect(source);
         }
+        var signatures = new Signatures(sources, scan.blocks.values().stream().map(b -> (Map<?, ?>) b.get("job"))
+                .map(job -> job.get("path") + "." + job.get("facade")).toList());
+        for (Declarations source : sources) scan.functions.collect(source, signatures);
         scan.check(sources);
         var rows = List.copyOf(scan.blocks.values());
+        var narrow = scan.functions.narrow();
+        for (var row : rows) {
+            var job = new TreeMap<String, Object>();
+            ((Map<?, ?>) row.get("job")).forEach((key, value) -> job.put((String) key, value));
+            job.put("narrow", narrow);
+            row.put("job", job);
+        }
         var result = new LinkedHashMap<String, Object>();
         result.put("format", 1);
         result.put("scope", scope);
@@ -86,7 +97,7 @@ final class Scanner {
         result.put("workspace", List.of());
         result.put("files", List.of());
         result.put("stray", scan.stray);
-        result.put("data", Map.of("sources", scan.files.stream().map(file -> file.path).toList()));
+        result.put("data", Map.of("sources", scan.files.stream().map(file -> file.path).toList(), "tests", scan.functions.directories()));
         return result;
     }
 
@@ -165,7 +176,7 @@ final class Scanner {
         if (blocks.containsKey(id)) throw file.error(start, "duplicate Lean block " + id);
         String directory = file.path.substring(0, file.path.lastIndexOf('/') + 1) + "_lean";
         // Files and classes that differ in case are the same on some file systems.
-        if (facade.equals("LeanfranModelTests") || facades.put((pkg + "." + facade).toLowerCase(Locale.ROOT), id) != null
+        if (facade.equalsIgnoreCase(TESTS) || facades.put((pkg + "." + facade).toLowerCase(Locale.ROOT), id) != null
                 || !outputs.add((directory + "/" + facade).toLowerCase(Locale.ROOT))) {
             throw file.error(start, "the object " + facade + " of the Lean block " + id + " has the name of another object");
         }
@@ -202,12 +213,25 @@ final class Scanner {
         blocks.put(id, row);
     }
 
-    private void check(List<Declarations> sources) {
+    private void check(List<Declarations> sources) throws IOException {
         for (Use use : uses) {
             if (!blocks.containsKey(use.id())) throw use.file().error(use.offset(), "unknown Lean block " + use.id());
         }
+        var tests = functions.directories();
+        var packages = new HashMap<String, String>();
+        for (var entry : tests.entrySet()) {
+            String other = packages.put(entry.getValue().toLowerCase(Locale.ROOT), entry.getKey());
+            if (other != null) {
+                throw new IOException("the functions of the packages " + other + " and " + entry.getKey()
+                        + " need sources in different directories, since each has the random tests " + entry.getValue() + "/"
+                        + TESTS + ".kt");
+            }
+        }
         for (Declarations source : sources) {
             for (var type : source.types) {
+                if (tests.containsKey(source.packageName) && type.name().equalsIgnoreCase(TESTS)) {
+                    throw source.file.error(type.start(), "the type " + type.name() + " has the name of the object of the random tests");
+                }
                 String block = facades.get((source.packageName + "." + type.name()).toLowerCase(Locale.ROOT));
                 if (block != null) {
                     throw source.file.error(type.start(), "the type " + type.name()

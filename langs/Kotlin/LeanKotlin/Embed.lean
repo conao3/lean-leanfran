@@ -1,3 +1,4 @@
+import LeanKotlin.ModelTests
 import Leanfran.Embed
 import Leanfran.Version
 
@@ -63,6 +64,7 @@ def backend (generatorVersion : String) : Backend := {
   ownedDirs := #["LeanKotlinEmbed"], verificationDir := "."
   columnUnit := .codePoint
   generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
-  extraOutputs := fun _ _ _ _ => pure (.ok #[])}
+  extraOutputs := fun _ _ scan summaries =>
+    return (ModelTests.files generatorVersion scan summaries).mapError fun e => .environment s!"unexpected scan or summary: {e}"}
 
 end LeanKotlin.Embed

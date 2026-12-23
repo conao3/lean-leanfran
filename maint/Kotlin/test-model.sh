@@ -17,7 +17,7 @@ import concurrent.futures, itertools, json, os, pathlib, re, shutil, subprocess,
 
 API = "io.github.conao3.leanfran.kotlin"
 CLASSPATH = ":".join(str(pathlib.Path("test-out", name).resolve())
-                     for name in ("leanfran-kotlin.jar", "leanfran-java.jar", "translate-classes"))
+                     for name in ("leanfran-kotlin.jar", "leanfran-java.jar"))
 work = pathlib.Path(sys.argv[1])
 fixtures = pathlib.Path("tests/model").resolve()
 
@@ -34,7 +34,7 @@ def translate(name, edit=lambda scan: None):
     java = ["java", "-XX:TieredStopAtLevel=1", "-cp", CLASSPATH]
     scan = json.loads(run([*java, API + ".cli.Main", "scan"], input=json.dumps({"root": str(root), "config": {}})).stdout)
     edit(scan)
-    p = run([*java, API + ".cli.translate.Translator"],
+    p = run([*java, API + ".cli.Main", "translate"],
             input=json.dumps({"root": str(root), "scan": scan, "blocks": {"spec": {"module": "Spec", "files": []}}}))
     assert not p.stderr, p.stderr
     assert not list((root / ".leanfran/kotlin/tmp").iterdir())

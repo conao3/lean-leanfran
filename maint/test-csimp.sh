@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -125,6 +125,7 @@ def fine (x : Int) : Int := x'
 #   wrong_rows: the names of these functions in the rows of status
 #   typed_models: prints the functions of $typed and $wrong that the random tests find different from their specs
 #   typed_failures: these functions of $typed
+#   stale_functions: the rows of all functions, if the state of each depends on every source
 #   finish: more checks at the end, if the language has any
 #   held_failure: what is wrong with the function whose ensures takes a result of another type
 base_range='range 1152921504606846978 9007199254740992 1'
@@ -155,6 +156,7 @@ case $lang in
     elixir) source "$root/maint/Elixir/csimp.sh" ;;
     ruby) source "$root/maint/Ruby/csimp.sh" ;;
     java) source "$root/maint/Java/csimp.sh" ;;
+    kotlin) source "$root/maint/Kotlin/csimp.sh" ;;
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
         mkdir -p src/app
@@ -2182,6 +2184,7 @@ stale() {
 # The rows of the functions of the specs and their labels.
 function_labels() {
     local f label
+    if declare -F stale_functions >/dev/null; then stale_functions; return; fi
     for f in "$@"; do
         for label in $(labels "$f"); do echo "$(function_rows sums "$f") [$label]: stale"; done
     done | LC_ALL=C sort

@@ -164,7 +164,7 @@ fun main() {{
     scan = json.loads(run([*java, f"{API}.cli.Main", "scan"], input=json.dumps({"root": project, "config": {}}), env=env).stdout)
     assert [b["name"] for b in scan["blocks"]] == ["app.block"], scan
     data = {"root": project, "scan": scan, "blocks": {"spec": {"module": "Spec", "files": []}}}
-    result = json.loads(run([*java, f"{API}.cli.translate.Translator"], input=json.dumps(data), env=env).stdout)
+    result = json.loads(run([*java, f"{API}.cli.Main", "translate"], input=json.dumps(data), env=env).stdout)
     assert [(f["id"], f.get("error")) for f in result["functions"]] == [("app.next", None)], result
     assert result["modules"], result
 

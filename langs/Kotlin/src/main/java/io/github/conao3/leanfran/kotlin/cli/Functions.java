@@ -2,6 +2,7 @@ package io.github.conao3.leanfran.kotlin.cli;
 
 import io.github.conao3.leanfran.kotlin.cli.Declarations.Annotation;
 import io.github.conao3.leanfran.kotlin.cli.Declarations.Function;
+import io.github.conao3.leanfran.kotlin.cli.translate.Translator;
 import io.github.conao3.leanfran.rt.Json;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,14 +17,11 @@ import java.util.regex.Pattern;
 
 /** The functions with {@code @Model} or {@code @Ensure}. */
 final class Functions {
-    /** Raise it when the translation of an unchanged function changes. */
-    static final String TRANSLATOR_VERSION = "1";
-
     private static final Pattern REFERENCE =
             Pattern.compile("[a-zA-Z_][a-zA-Z_0-9']*(\\.[a-zA-Z_][a-zA-Z_0-9']*)*");
     private final Map<String, Map<String, Object>> functions = new TreeMap<>();
 
-    void collect(Declarations source) {
+    void collect(Declarations source, Signatures signatures) {
         for (Function function : source.functions) {
             SourceFile file = source.file;
             String owner = function.owner() == null ? "" : function.owner() + ".";
@@ -42,6 +40,7 @@ final class Functions {
                 data.clear();
                 data.put("error", e.reason);
             }
+            data.put("host", signatures.host(source, function));
             var at = file.position(function.start());
             var row = new LinkedHashMap<String, Object>();
             row.put("id", id);
@@ -100,6 +99,37 @@ final class Functions {
     }
 
     /**
+     * The parameters that hold fewer numbers than a Lean {@code Nat}, as {@code <id>:<index>:<type>}. The generated code
+     * calls the Lean definition for the others.
+     */
+    List<String> narrow() {
+        var found = new ArrayList<String>();
+        functions.forEach((id, row) -> {
+            var host = (Map<?, ?>) ((Map<?, ?>) row.get("data")).get("host");
+            if (!(host.get("params") instanceof List<?> params)) return;
+            for (int i = 0; i < params.size(); i++) {
+                var type = (Map<?, ?>) ((Map<?, ?>) params.get(i)).get("type");
+                String name = (String) type.get("type");
+                if (type.containsKey("nat") && !type.containsKey("nullable") && Signatures.NARROW.contains(name)) {
+                    found.add(id + ":" + i + ":" + name.substring(name.lastIndexOf('.') + 1));
+                }
+            }
+        });
+        return found;
+    }
+
+    /** The directory of the random tests of each package with functions: that of the first file with one. */
+    Map<String, String> directories() {
+        var found = new TreeMap<String, String>();
+        for (var row : functions.values()) {
+            String pkg = (String) ((Map<?, ?>) ((Map<?, ?>) row.get("data")).get("host")).get("package");
+            String file = (String) ((Map<?, ?>) row.get("origin")).get("file");
+            found.merge(pkg, file.substring(0, file.lastIndexOf('/') + 1) + "_lean", (a, b) -> a.compareTo(b) <= 0 ? a : b);
+        }
+        return found;
+    }
+
+    /**
      * The rows of the scan. The state of a function depends on every source, since the name of a call is not resolved.
      */
     List<Map<String, Object>> rows(Path root, List<SourceFile> files, String languageVersion, List<String> libraries)
@@ -113,7 +143,7 @@ final class Functions {
             if (!Files.isRegularFile(jar)) throw new IOException("not a file: " + library + " in [embed.kotlin] libraries");
             jars.add(Hashes.bytes(Files.readAllBytes(jar)));
         }
-        String inputs = Hashes.text(Json.write(List.of(TRANSLATOR_VERSION, languageVersion, sources, jars)));
+        String inputs = Hashes.text(Json.write(List.of(Translator.VERSION, languageVersion, sources, jars)));
         for (var row : functions.values()) {
             row.put("hash", Hashes.text(Json.write(List.of(inputs, row.get("id"), row.get("labels"), row.get("data")))));
         }

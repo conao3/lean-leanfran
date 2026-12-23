@@ -77,7 +77,7 @@ inductive Desc where
   | fin (n : Nat)
   | named (pkg ident : String)
   | refined (base : Desc) (id : Nat) (bounds : Array (String × Int))
-  deriving Inhabited, BEq
+  deriving Inhabited, BEq, ToJson, FromJson
 
 private def Desc.slots : Desc → Nat
   | .usize | .isize | .float | .uint 64 | .sint 64 => 2

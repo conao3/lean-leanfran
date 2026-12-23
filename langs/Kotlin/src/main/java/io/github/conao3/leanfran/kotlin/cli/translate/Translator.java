@@ -2,10 +2,7 @@ package io.github.conao3.leanfran.kotlin.cli.translate;
 
 import io.github.conao3.leanfran.kotlin.cli.translate.NeutralTree.Node;
 import io.github.conao3.leanfran.kotlin.cli.translate.NeutralTree.Problem;
-import io.github.conao3.leanfran.rt.Json;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,6 +31,18 @@ public final class Translator {
             if (node.child("receiver") != null) types.add(Type.parse(node.child("receiver").child("t")));
             for (Node param : node.children("params")) types.add(Type.parse(param.child("t")));
             return types;
+        }
+
+        boolean natural() {
+            return node.child("receiver") != null && node.child("receiver").child("t").flag("nat")
+                    || node.children("params").stream().anyMatch(p -> p.child("t").flag("nat"));
+        }
+
+        /** Whether the scan read the types that the compiler resolved. The generated code converts to the former. */
+        boolean written(Map<?, ?> data) {
+            if (!(data.get("host") instanceof Map<?, ?> host) || !(host.get("params") instanceof List<?> params)) return false;
+            return params.stream().map(p -> ((Map<?, ?>) p).get("type")).toList()
+                    .equals(node.children("params").stream().map(p -> Type.written(p.child("t"))).toList());
         }
     }
 
@@ -172,7 +181,7 @@ public final class Translator {
     Definition call(Source caller, Source target) {
         calls.computeIfAbsent(caller.key(), key -> new TreeSet<>()).add(target.key());
         Definition definition = translate(target);
-        if (definition == null) throw new IllegalArgumentException("calls " + target.id() + ", which is not translated: " + errors.get(target.key()));
+        if (definition == null) throw new IllegalArgumentException("calls " + target.id() + ", which is unextracted");
         return definition;
     }
 
@@ -245,7 +254,12 @@ public final class Translator {
             check(source);
             if (!source.id().matches("[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)*")) throw new IllegalArgumentException("a name with other characters than ASCII letters, digits and underscores");
             Map<?, ?> data = targets.get(source.id()) == source ? (Map<?, ?>) marked.get(source.id()).get("data") : null;
-            if (data != null) contract(source, data);
+            if (data != null) {
+                contract(source, data);
+                if (data.get("host") instanceof Map<?, ?> host && host.get("error") instanceof String reason) {
+                    throw new IllegalArgumentException("unsupported Kotlin construct: " + reason);
+                }
+            }
             var definition = new FunctionModel(this, source).translate(data);
             definitions.put(key, definition);
             return definition;
@@ -294,7 +308,7 @@ public final class Translator {
                 for (String key : reached) users.computeIfAbsent(key, unused -> new ArrayList<>()).add(id);
                 Node node = source.node();
                 boolean callable = !overloaded.contains(id) && node.child("receiver") == null && !node.children("params").isEmpty()
-                        && List.of("public", "internal").contains(node.text("visibility"));
+                        && source.written(data);
                 if (callable && !"".equals(data.get("refines")) && "".equals(data.get("requires"))) {
                     row.put("csimp", List.of(Map.of("label", "refines", "spec", data.get("refines"), "extern", "kotlin:" + id)));
                 }
@@ -355,23 +369,5 @@ public final class Translator {
         var tree = Extraction.run(root, List.copyOf(sources), options);
         // An error may come from a library that is not in the list, so that no file of a model may have one.
         return new Translator(tree, functions, !libraries.isEmpty()).result(imports);
-    }
-
-    /** Runs the command on the JSON of the standard input, with the statuses of the commands of the package. */
-    public static void main(String[] args) throws IOException {
-        try {
-            var input = (Map<?, ?>) Json.parse(new String(System.in.readAllBytes(), StandardCharsets.UTF_8));
-            Path root = Path.of((String) input.get("root")).toAbsolutePath().normalize();
-            var result = translate(root, (Map<?, ?>) input.get("scan"), (Map<?, ?>) input.get("blocks"),
-                    input.get("config") instanceof Map<?, ?> config ? config : Map.of());
-            System.out.write((Json.write(result) + "\n").getBytes(StandardCharsets.UTF_8));
-            System.out.flush();
-        } catch (EnvironmentException e) {
-            System.err.println("leanfran: " + e.getMessage());
-            System.exit(255);
-        } catch (IOException e) {
-            System.err.println("leanfran: " + e.getMessage());
-            System.exit(254);
-        }
     }
 }

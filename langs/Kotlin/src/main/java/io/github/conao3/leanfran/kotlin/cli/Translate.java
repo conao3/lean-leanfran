@@ -1,6 +1,8 @@
 package io.github.conao3.leanfran.kotlin.cli;
 
-import java.util.ArrayList;
+import io.github.conao3.leanfran.kotlin.cli.translate.Translator;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -8,19 +10,20 @@ import java.util.Map;
 final class Translate {
     private Translate() {}
 
-    static Map<String, Object> translate(Map<?, ?> scan) {
-        var functions = new ArrayList<Map<String, Object>>();
-        for (Object item : scan.get("functions") instanceof List<?> list ? list : List.of()) {
-            // The translation of a function starts here; until then, each has the error of an unsupported one.
-            if (!(item instanceof Map<?, ?> function) || !(function.get("id") instanceof String id)
-                    || !(function.get("origin") instanceof Map<?, ?> origin)) {
-                throw new IllegalArgumentException("expected functions with an id and an origin");
-            }
-            String message = function.get("data") instanceof Map<?, ?> data && data.get("error") instanceof String error
-                    ? error : "the translation of Kotlin functions is not supported yet";
-            functions.add(Map.of("id", id, "model", "LeanKotlinModel." + id, "error", Map.of("file", origin.get("file"),
-                    "line", origin.get("line"), "column", origin.get("column"), "message", message)));
+    /** Starts a compiler only for a project with marked functions. {@code config} is the table {@code [embed.kotlin]}. */
+    static Map<String, Object> translate(Path root, Map<?, ?> scan, Map<?, ?> blocks, Map<?, ?> config) throws IOException {
+        if (!(scan.get("functions") instanceof List<?> functions) || functions.isEmpty()) {
+            return Map.of("format", 1, "modules", List.of(), "aggregates", List.of(), "functions", List.of());
         }
-        return Map.of("format", 1, "modules", List.of(), "aggregates", List.of(), "functions", functions);
+        for (Object item : functions) {
+            if (!(item instanceof Map<?, ?> function) || !(function.get("id") instanceof String)
+                    || !(function.get("origin") instanceof Map) || !(function.get("data") instanceof Map)) {
+                throw new IllegalArgumentException("expected functions with an id, an origin and data");
+            }
+        }
+        if (!(scan.get("data") instanceof Map<?, ?> data) || !(data.get("sources") instanceof List)) {
+            throw new IllegalArgumentException("expected the sources in the data of scan");
+        }
+        return Translator.translate(root, scan, blocks, config);
     }
 }

@@ -37,21 +37,27 @@ def moduleGenerate : Language LeanKotlin.Options := {
   details := "--output-dir receives <Object>.kt with the public object.\n\n" ++
     "A --batch job has module, output_dir and path (the Kotlin package), and optionally roots, namespace,\n" ++
     "facade, type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["facade", "owner_class", "block", "block_hash"]
+  keys := #["facade", "owner_class", "block", "block_hash", "narrow"]
   read := fun _ fields => do
     let block? ← match ← fields.string? "owner_class", ← fields.string? "block", ← fields.string? "block_hash" with
       | some owner, some id, some hash => pure (some {owner, id, hash})
       | none, none, none => pure none
       | _, _, _ => throw "'owner_class', 'block' and 'block_hash' must be supplied together"
-    return {facade := (← fields.string? "facade").getD "", block?}
+    return {facade := (← fields.string? "facade").getD "", block?, narrow := ← fields.strings "narrow"}
   parse := fun parsed => pure {facade := parsed.getD "--facade" ""}
   check := checkJob
   emit := fun _ => return generate (← IO.mkRef {}) }
 
-/-- Generated code cannot call a function of the host yet. -/
+/-- `translate` decides whether generated code can call the function. A bridge has no code for the checks of a proof. -/
 def policy : Check.Policy := {
   library := #[`LeanKotlinLib], models := #[`LeanKotlinModel], ok := #[``Except.ok]
-  replaces := fun _ => pure false }
+  replaces := fun spec => do
+    let env ← getEnv
+    let some idx := env.getModuleIdxFor? spec | return false
+    let mod := env.header.moduleNames[idx.toNat]!
+    let api ← collectPublic mod mod #[] #[spec] "app.Block"
+    let some f := api.functions[0]? | return false
+    return f.replaceable && api.state.proofBodies.isEmpty }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

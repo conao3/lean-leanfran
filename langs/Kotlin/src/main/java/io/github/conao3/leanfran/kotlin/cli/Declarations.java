@@ -3,6 +3,7 @@ package io.github.conao3.leanfran.kotlin.cli;
 import io.github.conao3.leanfran.kotlin.cli.Lexer.Token;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,8 +27,16 @@ final class Declarations {
     /** A top-level class, object or interface, or typealias. */
     record Type(String name, int start) {}
 
-    /** A top-level function, or one of the top-level object {@code owner}. {@code start} is the offset of {@code fun}. */
-    record Function(String owner, String name, int start, List<Annotation> annotations) {}
+    /** A typealias without type parameters. {@code target} is the index of the first token of its type. */
+    record Alias(String name, int target) {}
+
+    /**
+     * A top-level function, or one of the top-level object {@code owner}. {@code start} is the offset of {@code fun}.
+     * {@code from} and {@code named} are the indices of the tokens after {@code fun} and of the name. The modifiers of the
+     * object that hide the function are among {@code modifiers}.
+     */
+    record Function(String owner, String name, int start, List<Annotation> annotations, int from, int named,
+            Set<String> modifiers) {}
 
     record Block(String owner, Annotation annotation) {}
 
@@ -38,9 +47,12 @@ final class Declarations {
     final List<Type> types = new ArrayList<>();
     final List<Block> blocks = new ArrayList<>();
     final List<Function> functions = new ArrayList<>();
+    final List<Alias> aliases = new ArrayList<>();
+    final Map<String, String> imports = new HashMap<>();
+    /** The packages and types of the imports with {@code *}. */
+    final List<String> stars = new ArrayList<>();
     String packageName = "";
     private final int[] match;
-    private final Map<String, String> imports = new HashMap<>();
     private final Map<Integer, Group> groups = new HashMap<>();
     private int apiStar = -1;
     private int javaStar = -1;
@@ -54,7 +66,7 @@ final class Declarations {
             if (annotationAt(i)) groups.put(i, group(i));
         }
         var attached = new ArrayList<Annotation>();
-        walk(body, tokens.size(), null, attached);
+        walk(body, tokens.size(), null, Set.of(), attached);
         for (Group group : groups.values()) {
             for (Annotation annotation : group.annotations()) {
                 // Two equal annotations are at different offsets.
@@ -69,11 +81,11 @@ final class Declarations {
                 : "@" + annotation.type() + " requires a top-level function or a function of a top-level object");
     }
 
-    private boolean is(int i, String text) {
+    boolean is(int i, String text) {
         return i >= 0 && i < tokens.size() && tokens.get(i).is(text);
     }
 
-    private boolean name(int i) {
+    boolean name(int i) {
         return i < tokens.size() && tokens.get(i).name();
     }
 
@@ -111,6 +123,7 @@ final class Declarations {
             }
             while (is(i, ";")) i++;
             if (star) {
+                stars.add(full);
                 if (full.equals(API.substring(0, API.length() - 1))) apiStar = start;
                 if (full.equals(JAVA_API.substring(0, JAVA_API.length() - 1))) javaStar = start;
                 continue;
@@ -138,7 +151,18 @@ final class Declarations {
         return is(i, "(") && adjacent(i) ? match[i] + 1 : i;
     }
 
-    private int qualified(int i, StringBuilder name) {
+    /** The index of the token that closes the bracket at {@code i}, or -1. */
+    int closing(int i) {
+        return match[i];
+    }
+
+    /** The index of the token after the annotations at {@code i}. */
+    int afterAnnotations(int i) {
+        Group group = groups.get(i);
+        return group == null ? i : group.end();
+    }
+
+    int qualified(int i, StringBuilder name) {
         if (!name(i)) return i;
         name.append(tokens.get(i++).text());
         while (is(i, ".") && name(i + 1)) {
@@ -232,8 +256,9 @@ final class Declarations {
     }
 
     /** Reads the declarations of the file, or of the body of the top-level object {@code owner}. */
-    private void walk(int from, int to, String owner, List<Annotation> attached) {
+    private void walk(int from, int to, String owner, Set<String> hidden, List<Annotation> attached) {
         var pending = new ArrayList<Annotation>();
+        var modifiers = new HashSet<String>(hidden);
         for (int i = from; i < to;) {
             Token token = tokens.get(i);
             Group group = groups.get(i);
@@ -243,7 +268,13 @@ final class Declarations {
                 continue;
             }
             if (token.kind() == Lexer.Kind.NAME && MODIFIERS.contains(token.text()) || token.is("fun") && is(i + 1, "interface")) {
+                modifiers.add(token.text());
                 i++;
+                continue;
+            }
+            if (token.is("context") && is(i + 1, "(")) {
+                modifiers.add("context");
+                i = match[i + 1] + 1;
                 continue;
             }
             if (token.is("fun")) {
@@ -253,10 +284,12 @@ final class Declarations {
                     if (marks.stream().noneMatch(a -> a.type().equals("LeanBlock"))) {
                         attached.addAll(marks);
                         if (!marks.isEmpty()) {
-                            functions.add(new Function(owner, tokens.get(name).text(), token.start(), marks));
+                            functions.add(new Function(owner, tokens.get(name).text(), token.start(), marks, i + 1, name,
+                                    Set.copyOf(modifiers)));
                         }
                     }
                     pending.clear();
+                    modifiers = new HashSet<>(hidden);
                     i = name + 1;
                     continue;
                 }
@@ -273,7 +306,10 @@ final class Declarations {
                     }
                 } else {
                     var target = new StringBuilder();
-                    if (is(i + 2, "=")) qualified(i + 3, target);
+                    if (is(i + 2, "=")) {
+                        qualified(i + 3, target);
+                        aliases.add(new Alias(name, i + 3));
+                    }
                     if (!target.isEmpty() && resolve(target.toString(), token.start()) != null) {
                         throw file.error(token.start(), "@" + target + " cannot be used through a typealias");
                     }
@@ -283,13 +319,15 @@ final class Declarations {
                 if (token.is("object")) {
                     int body = objectBody(i, to);
                     if (body >= 0) {
-                        walk(body + 1, match[body], name, attached);
+                        walk(body + 1, match[body], name, modifiers.contains("private") ? Set.of("private") : Set.of(), attached);
                         i = match[body] + 1;
                     }
                 }
+                modifiers = new HashSet<>(hidden);
                 continue;
             }
             pending.clear();
+            modifiers = new HashSet<>(hidden);
             i = match[i] >= 0 ? match[i] + 1 : i + 1;
         }
     }

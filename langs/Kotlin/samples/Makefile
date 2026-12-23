@@ -5,11 +5,14 @@ STDLIB = $(dir $(realpath $(shell command -v kotlinc)))../lib/kotlin-stdlib.jar
 export LEANFRAN_KOTLIN_CLASSPATH := $(JARS)
 
 GENERATED := pricing sum-to
-SAMPLES := $(GENERATED) embed-range
+VERIFIED := embed-range verified-clamp
+SAMPLES := $(GENERATED) $(VERIFIED)
 
 PRINTS_pricing := 'rejected $$.positive' '575 cents'
 PRINTS_sum-to := 5000050000
 PRINTS_embed-range := '0: false' '1: true' '100: true' '101: false'
+PACKAGE_verified-clamp := shop
+PRINTS_verified-clamp := 'percent: 100 0' 'triangles: 25' 'verified clamp passed'
 
 .PHONY: test verify $(SAMPLES:%=copy-%) $(GENERATED:%=generate-%) $(SAMPLES:%=test-%)
 
@@ -29,10 +32,12 @@ $(GENERATED:%=generate-%): generate-%: copy-%
 $(SAMPLES:%=test-%): test-%: copy-%
 	cd "$(OUT)/$*" && kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -Werror -Wextra \
 	    -cp "$(JARS)" -d classes $(if $(filter $*,$(GENERATED)),generated) src/main/kotlin
-	java -cp "$(OUT)/$*/classes:$(JARS):$(STDLIB)" sample.MainKt > "$(OUT)/$*.out"
+	java -cp "$(OUT)/$*/classes:$(JARS):$(STDLIB)" $(or $(PACKAGE_$*),sample).MainKt > "$(OUT)/$*.out"
 	printf '%s\n' $(PRINTS_$*) | diff -u - "$(OUT)/$*.out"
 
 verify:
-	"$(LEANFRAN_CLI)" --lang kotlin check --dir embed-range --require proved
-	git diff --exit-code -- embed-range
-	test -z "$$(git ls-files --others --exclude-standard -- embed-range)"
+	set -e; for sample in $(VERIFIED); do \
+		"$(LEANFRAN_CLI)" --lang kotlin check --dir "$$sample" --require proved; \
+	done
+	git diff --exit-code -- $(VERIFIED)
+	test -z "$$(git ls-files --others --exclude-standard -- $(VERIFIED))"
