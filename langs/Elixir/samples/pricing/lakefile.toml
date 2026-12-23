@@ -1,0 +1,5 @@
+name = "sample"
+defaultTargets = ["Pricing"]
+
+[[lean_lib]]
+name = "Pricing"

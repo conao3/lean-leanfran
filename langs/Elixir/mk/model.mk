@@ -1,6 +1,6 @@
-.PHONY: check-model test-models test-contracts test-isolation test-csimp test-property-parity
+.PHONY: check-model test-models test-contracts verify-samples test-isolation test-csimp test-property-parity
 
-check-verify: check-model test-models test-contracts test-isolation test-csimp test-property-parity
+check-verify: check-model test-models test-contracts verify-samples test-isolation test-csimp test-property-parity
 
 check-model: build
 	$(MAINT)/test-model.sh
@@ -11,6 +11,10 @@ test-models: build
 
 test-contracts: build
 	$(MAINT)/test-contracts.sh
+
+# The committed outputs, manifests and locks of the samples.
+verify-samples: build
+	$(MAKE) -C samples -j2 verify
 
 # The scripts that every language shares.
 test-isolation: build

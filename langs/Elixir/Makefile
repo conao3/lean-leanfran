@@ -26,7 +26,7 @@ test: build oracle
 test-generate: build
 
 check-samples: build
-	$(MAKE) -C samples test
+	$(MAKE) -C samples -j4 test
 
 check-verify: build
 
@@ -40,9 +40,11 @@ check-secondary: externs-check test test-generate check-samples check-verify che
 
 format:
 	mix format
+	$(MAKE) -C samples format
 
 format-check:
 	mix format --check-formatted
+	$(MAKE) -C samples format-check
 
 gen-externs: build
 	mkdir -p test-out
