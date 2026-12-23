@@ -88,7 +88,9 @@ def check(name, target, schema, value):
     assert schema.get("$schema") == DIALECTS.get(target)
     definitions = schema.get("$defs" if latest else "definitions", {})
     recursive = RECURSIVE.get(name)
-    assert set(definitions) == ({f"boundary.Boundaries.{recursive}"} if recursive else set())
+    assert set(definitions) == (
+        {f"boundary.Boundaries.{recursive}"} if recursive else set()
+    )
     if name == "Forest":
         assert "$ref" in (schema if latest else schema["allOf"][0])
     if name == "Packet":
@@ -98,7 +100,11 @@ def check(name, target, schema, value):
         else:
             assert data["contentEncoding"] == "base64"
     if name == "Mixed":
-        assert schema["properties"]["f"] == schema["properties"]["f32"] == {"type": "number"}
+        assert (
+            schema["properties"]["f"]
+            == schema["properties"]["f32"]
+            == {"type": "number"}
+        )
     if target == "openapi-3.0":
         schema = normalize(schema)
     validator = Draft202012Validator if latest else Draft7Validator
