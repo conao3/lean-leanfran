@@ -40,6 +40,10 @@ def Ensures (computation : M α) (p : α → Bool) : Prop :=
 theorem ensures_iff (m : M α) (p : α → Bool) : Ensures m p ↔ ∃ x, m = .ok x ∧ p x = true := by
   cases m <;> simp
 
+@[simp] theorem ok_bind (x : α) (f : α → M β) : ((Except.ok x : M α) >>= f) = f x := rfl
+
+@[simp] theorem error_bind (e : Exc) (f : α → M β) : ((Except.error e : M α) >>= f) = .error e := rfl
+
 /-! ## Division -/
 
 /-- `div(x, y)`. -/
@@ -132,6 +136,26 @@ def rangeStep (a b step : Int) : M (List Int) :=
 
 @[simp] theorem rangeStep_zero (a b : Int) : rangeStep a b 0 = .error .badarg := rfl
 
+@[simp] theorem rangeStep_one (a b : Int) :
+    rangeStep a b 1 = .ok ((List.range (b - a + 1).toNat).map fun (i : Nat) => a + i) := by simp [rangeStep]
+
+@[simp] theorem rangeStep_of_ne_zero {step : Int} (a b : Int) (h : step ≠ 0) : rangeStep a b step =
+    .ok ((List.range ((b - a).fdiv step + 1).toNat).map fun (i : Nat) => a + i * step) := by simp [rangeStep, h]
+
+/-! `Enum.reduce` and `Enum.map` with a function that never fails. -/
+
+@[simp] theorem foldlM_ok (f : β → α → β) (init : β) (xs : List α) :
+    List.foldlM (m := M) (fun acc x => .ok (f acc x)) init xs = .ok (xs.foldl f init) := by
+  induction xs generalizing init with
+  | nil => rfl
+  | cons x xs ih => simp only [List.foldlM_cons, ok_bind, List.foldl_cons, ih]
+
+@[simp] theorem mapM_ok (f : α → β) (xs : List α) :
+    List.mapM (m := M) (fun x => .ok (f x)) xs = .ok (xs.map f) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.mapM_cons, ok_bind, List.map_cons, ih]; rfl
+
 /-! ## The values of the types of a contract -/
 
 /-- A string of one Unicode scalar. -/
@@ -171,6 +195,13 @@ def nat (x : Int) : M Nat := if 0 ≤ x then .ok x.toNat else .error .range
 @[simp] theorem nat_natCast (n : Nat) : nat (n : Int) = .ok n := by simp [nat]
 @[simp] theorem nat_of_nonneg {x : Int} (h : 0 ≤ x) : nat x = .ok x.toNat := by simp [nat, h]
 @[simp] theorem nat_of_neg {x : Int} (h : x < 0) : nat x = .error .range := by simp [nat]; omega
+
+/-- The result of a list of natural numbers. -/
+@[simp] theorem mapM_natCast (f : α → Nat) (xs : List α) :
+    List.mapM nat (xs.map fun x => (f x : Int)) = .ok (xs.map f) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.map_cons, List.mapM_cons, nat_natCast, ok_bind, ih]; rfl
 
 def int8 (x : Int) : M Int8 :=
   if -2 ^ 7 ≤ x ∧ x < 2 ^ 7 then .ok (Int8.ofInt x) else .error .range
