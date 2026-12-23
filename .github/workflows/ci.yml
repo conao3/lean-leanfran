@@ -27,6 +27,8 @@ jobs:
           fetch-depth: 0
       - run: bash maint/test-ci-backends.sh
       - run: bash maint/test-make-targets.sh
+      - run: bash maint/check-version.sh
+      - run: bash maint/test-push-release.sh
       - id: select
         shell: bash
         env:

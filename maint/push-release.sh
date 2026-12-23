@@ -2,6 +2,8 @@
 set -euo pipefail
 
 : "${BRANCH:?}" "${VERSION:?}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+check_version="$here/check-version.sh"
 branch_ref="refs/heads/$BRANCH"
 tag="v$VERSION"
 tag_ref="refs/tags/$tag"
@@ -18,6 +20,7 @@ require_new_tag() {
 }
 
 for ((i = 1; i <= attempts; i++)); do
+    "$check_version" --dir "$PWD" "$VERSION"
     require_new_tag
     git tag -f -a "$tag" -m "$tag" "$commit" > /dev/null
     if git push -q --atomic --force-with-lease="$branch_ref:$expected" origin "$commit:$branch_ref" "$tag_ref"; then

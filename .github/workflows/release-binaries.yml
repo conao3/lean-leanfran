@@ -55,6 +55,10 @@ jobs:
       - name: Verify tag matches Leanfran/Version.lean
         shell: bash
         run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag format: $TAG (expected vX.Y.Z)" >&2
+            exit 1
+          fi
           version=$(sed -n 's/^def version : String := "\([0-9][0-9.]*\)"$/\1/p' Leanfran/Version.lean)
           if [[ "$TAG" != "v$version" ]]; then
             echo "Tag $TAG does not match Leanfran/Version.lean ($version)" >&2
@@ -189,6 +193,12 @@ jobs:
       - name: Prepare checksums and installer
         shell: bash
         run: |
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin; do
+            if [[ ! -f "$RUNNER_TEMP/assets/leanfran-${TAG}-${target}.tar.gz" ]]; then
+              echo "Missing required target archive: leanfran-${TAG}-${target}.tar.gz" >&2
+              exit 1
+            fi
+          done
           cp maint/install.sh "$RUNNER_TEMP/assets/install.sh"
           chmod +x "$RUNNER_TEMP/assets/install.sh"
           (
@@ -201,7 +211,7 @@ jobs:
         shell: bash
         run: |
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --generate-notes
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
             "$RUNNER_TEMP"/assets/leanfran-*.tar.gz \
