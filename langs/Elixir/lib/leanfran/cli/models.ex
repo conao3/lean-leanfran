@@ -10,10 +10,10 @@ defmodule Leanfran.CLI.Models do
   alias Leanfran.Verify
 
   # Raise it when the translation of an unchanged function changes.
-  @translator_version 1
+  @translator_version 2
 
   # The names that the translation gives a fixed meaning.
-  @protected ~w(Integer Bitwise Kernel Leanfran Elixir)a
+  @protected ~w(Integer Bitwise Enum Kernel Leanfran Elixir)a
 
   # An attribute with an effect on the compilation of the module.
   @reserved ~w(after_compile after_verify before_compile behaviour callback compile deprecated derive
@@ -395,8 +395,22 @@ defmodule Leanfran.CLI.Models do
 
   # The functions of the module with the name of a call in `clause`, whatever the arity.
   defp called(module, clause) do
+    names = clause |> names() |> Enum.uniq() |> Enum.filter(&(&1 in module.names))
+    for {{name, _} = key, _} <- module.clauses, name in names, do: key
+  end
+
+  @doc "Whether the clause has a call or a capture of a function `name`."
+  @spec mentions?(clause(), atom()) :: boolean()
+  def mentions?(clause, name), do: name in names(clause)
+
+  defp names(clause) do
     {_, names} =
       Macro.prewalk(Map.take(clause, [:args, :guard, :body]) |> Map.values(), [], fn
+        # The name in `&name/arity` has no arguments.
+        {:&, _, [{:/, _, [{name, _, context}, _]}]} = node, names
+        when is_atom(name) and is_atom(context) ->
+          {node, [name | names]}
+
         {name, _, args} = node, names when is_atom(name) and is_list(args) ->
           {node, [name | names]}
 
@@ -404,8 +418,7 @@ defmodule Leanfran.CLI.Models do
           {node, names}
       end)
 
-    names = names |> Enum.uniq() |> Enum.filter(&(&1 in module.names))
-    for {{name, _} = key, _} <- module.clauses, name in names, do: key
+    names
   end
 
   @doc "The functions that `key` can call, with itself."

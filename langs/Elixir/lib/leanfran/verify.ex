@@ -33,6 +33,12 @@ defmodule Leanfran.Verify do
   and `{:named, "Lean.Name"}`.
 
   All arguments are literals: the check reads the source and does not run it.
+
+  A function may call itself on the tail of a list, or on `n - k` for a literal `k` where a condition shows
+  that `n` is positive. `Enum.reduce/3`, `Enum.map/2`, `Enum.filter/2` and `Enum.sum/1` take a list or a range
+  with a step, as `1..n//1`: a range without one counts down if `n` is 0.
+
+  The module also gets `check_models/1` and `check_model/2`, which run the random tests of `Leanfran.Testing`.
   '''
 
   @scalars ~w(int nat bool string char unit int8 int16 int32 int64 isize)a ++
@@ -94,6 +100,14 @@ defmodule Leanfran.Verify do
     quote do
       @doc false
       def __leanfran_models__, do: unquote(Macro.escape(contracts))
+
+      @doc "Tests the models of this module with `Leanfran.Testing.check_models/2`."
+      @spec check_models(Leanfran.Testing.options()) :: boolean()
+      def check_models(opts \\ []), do: Leanfran.Testing.check_models(__MODULE__, opts)
+
+      @doc "Tests the model of one function with `Leanfran.Testing.check_model/3`."
+      @spec check_model(atom(), Leanfran.Testing.options()) :: boolean()
+      def check_model(name, opts \\ []), do: Leanfran.Testing.check_model(__MODULE__, name, opts)
     end
   end
 

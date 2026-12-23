@@ -215,6 +215,115 @@ defmodule Test.Ops do
   model :size, params: [xs: {:list, :int}], returns: :nat, refines: "Facts.size"
   def size([]), do: 0
   def size([_ | rest]), do: 1 + length(rest)
+
+  # Recursion on a natural number, an integer and a list.
+  model :sum_to, params: [n: :nat], returns: :nat, refines: "Facts.sumTo"
+  def sum_to(0), do: 0
+  def sum_to(n) when n > 0, do: n + sum_to(n - 1)
+
+  model :sum_list, params: [xs: {:list, :int}], returns: :int, refines: "Facts.sumList"
+  def sum_list([]), do: 0
+  def sum_list([x | rest]), do: x + sum_list(rest)
+
+  model :steps, params: [n: :int, y: :int], returns: :int, ensures: [ok: "Facts.any2"]
+
+  def steps(n, y) do
+    if n >= 1 do
+      y = y - n
+      steps(n - 3, y) * 2
+    else
+      n + y
+    end
+  end
+
+  model :count_down, params: [n: :int], returns: {:list, :int}, ensures: [ok: "Facts.any1"]
+  def count_down(n), do: count_down(n, [n])
+  defp count_down(n, acc) when n > 0 and n != 13, do: count_down(n - 1, [n | acc])
+  defp count_down(0, acc), do: acc
+
+  # The type of the result comes from a later clause.
+  model :find, params: [xs: {:list, :nat}, y: :int], returns: {:option, :nat}, ensures: [ok: "Facts.any2"]
+  def find(xs, y), do: search(xs, y)
+  defp search([x | rest], y), do: if(x > y, do: found(rest, x, y), else: search(rest, y))
+  defp search([], _), do: :none
+  defp found(rest, x, y), do: if(rest == [y], do: :none, else: {:some, x})
+
+  model :pairs, params: [xs: {:list, :int}], returns: {:list, {:prod, :int, :int}}, ensures: [ok: "Facts.any1"]
+  def pairs([x, y | rest]), do: [{x, y} | pairs(rest)]
+  def pairs([x]), do: [{x, 0}]
+  def pairs([]), do: []
+
+  model :take, params: [xs: {:list, :int}, n: :int], returns: {:list, :int}, ensures: [ok: "Facts.any2"]
+  def take([x | rest], n) when n > 0, do: [x | take(rest, n - 1)]
+  def take(_, n) when n < 60, do: []
+
+  # Loops over ranges and lists.
+  model :reduce_to, params: [n: :nat], returns: :nat, refines: "Facts.sumTo"
+  def reduce_to(n), do: Enum.reduce(1..n//1, 0, fn x, acc -> acc + x end)
+
+  model :double, params: [xs: {:list, :nat}], returns: {:list, :nat}, refines: "Facts.double"
+  def double(xs), do: Enum.map(xs, &(&1 * 2))
+
+  model :ranges, params: [n: :int, s: :int], returns: {:list, :int}, ensures: [ok: "Facts.any2"]
+
+  def ranges(n, s) do
+    list = Enum.reduce(n..5//s, [], &[&1 | &2])
+    empty = Enum.sum(1..0//1)
+    one = 0..0//1 |> Enum.map(fn x -> x + 7 end) |> Enum.sum()
+    [Enum.sum(n..-9//-2), Enum.sum(-4..n//3), empty, one | Enum.filter(list, &(rem(&1, 2) == 0))]
+  end
+
+  model :loops, params: [xs: {:list, :int}, y: :int], returns: {:list, :int}, ensures: [ok: "Facts.any2"]
+
+  def loops(xs, y) do
+    {small, count} =
+      Enum.reduce(xs, {[], 0}, fn
+        x, {small, count} when x < y -> {[x | small], count}
+        _, {small, count} -> {small, count + 1}
+      end)
+
+    [count, Enum.reduce(xs, y, &+/2), Enum.reduce(small, 0, &min/2) | Enum.map(small, &next_of/1)]
+  end
+
+  defp next_of(x), do: x + 1
+
+  model :failures, params: [xs: {:list, :int}, y: :int], returns: {:list, :int}, ensures: [ok: "Facts.any2"]
+
+  def failures(xs, y) do
+    quotients = Enum.map(xs, fn x -> div(y, x) end)
+    kept = Enum.filter(quotients, fn 7 -> hd(tl(xs)) == 1; q -> rem(q, y) != 1 end)
+    Enum.reduce(kept, [], fn x, acc when x != 3 -> [Integer.mod(x, y - 1) | acc] end)
+  end
+
+  model :nested, params: [xs: {:list, :int}, n: :int], returns: {:list, {:list, :int}}, ensures: [ok: "Facts.any2"]
+  def nested(xs, n), do: Enum.map(xs, fn x -> Enum.map(0..n//30, fn i -> i * x + sum_list(xs) end) end)
+end
+ELIXIR
+
+# Lean rejects a recursion that does not terminate, and the translation of the others stays.
+cat > "$work/project/lib/endless.ex" <<'ELIXIR'
+defmodule Test.Endless do
+  use Leanfran.Verify
+
+  model :forever, params: [x: :int], returns: :int, refines: "Facts.half"
+  def forever(x), do: forever(x)
+  model :below, params: [x: :int], returns: :int, refines: "Facts.half"
+  def below(0), do: 0
+  def below(x), do: below(x - 1)
+  model :up, params: [x: :int], returns: :int, refines: "Facts.half"
+  def up(x) when x > 0, do: up(x + 1)
+  def up(x), do: x
+  model :same_list, params: [xs: {:list, :int}], returns: :int, refines: "Facts.sumList"
+  def same_list([]), do: 0
+  def same_list([x | rest]), do: same_list([x | rest])
+  model :fine, params: [x: :int], returns: :int, refines: "Facts.half"
+  def fine(x) when x > 1, do: 1 + fine(x - 2)
+  def fine(x), do: div(x, 2)
+  model :implicit, params: [x: :nat], returns: :nat, refines: "Facts.sumTo"
+  def implicit(x), do: Enum.reduce(1..x, 0, &+/2)
+  model :even, params: [x: :int], returns: :bool, ensures: [ok: "Facts.any1"]
+  def even(x), do: if(x > 0, do: odd(x - 1), else: true)
+  defp odd(x), do: if(x > 0, do: even(x - 1), else: false)
 end
 ELIXIR
 
@@ -230,6 +339,13 @@ def next (x : Nat) : Nat := x + 1
 def low (x : UInt8) : Bool := x < 128
 def wide (x : UInt8) : UInt8 := x * 2
 def size (xs : List Int) : Nat := xs.length
+def sumTo : Nat → Nat
+  | 0 => 0
+  | n + 1 => sumTo n + (n + 1)
+def sumList : List Int → Int
+  | [] => 0
+  | x :: xs => x + sumList xs
+def double (xs : List Nat) : List Nat := xs.map fun x => x * 2
 end Facts
 LEAN
 
@@ -273,6 +389,42 @@ theorem size : Ops.size.obligation.refines := by
     rw [Elixir.nat_of_nonneg (by omega)]
     simp only [Facts.size, List.length_cons, Except.ok.injEq]
     omega
+
+-- For every number, without a limit of steps.
+theorem sum_to (n : Nat) : Ops.sum_to n = .ok (Facts.sumTo n) := by
+  induction n with
+  | zero => unfold Ops.sum_to; simp [Facts.sumTo]
+  | succ n ih =>
+    have pos : (n + 1 : Int) > 0 := by omega
+    have ne : (n + 1 : Int) ≠ 0 := by omega
+    have pred : (n + 1 : Int) - 1 = n := by omega
+    have sum : (n + 1 : Int) + Facts.sumTo n = (Facts.sumTo (n + 1) : Nat) := by simp only [Facts.sumTo]; omega
+    unfold Ops.sum_to
+    simp [pos, ne, pred, ih, sum]
+
+theorem sum_to_refines : Ops.sum_to.obligation.refines := sum_to
+
+theorem sum_list : Ops.sum_list.obligation.refines := by
+  intro xs
+  induction xs with
+  | nil => rfl
+  | cons x rest ih => simp [Ops.sum_list, Facts.sumList, ih]
+
+theorem reduce_to : Ops.reduce_to.obligation.refines := by
+  intro n
+  have sum (n : Nat) : (List.range n).foldl (fun (acc : Int) (i : Nat) => acc + (1 + (i : Int))) 0 = Facts.sumTo n := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [List.range_succ, List.foldl_append, ih]; simp only [List.foldl, Facts.sumTo]; omega
+  simp [Ops.reduce_to, List.foldl_map, sum]
+
+theorem double : Ops.double.obligation.refines := by
+  intro xs
+  have cast : (xs.map fun (x : Nat) => (x : Int) * 2) = xs.map fun x => ((x * 2 : Nat) : Int) := by simp
+  simp only [Ops.double, List.map_map, Function.comp_def, cast, Elixir.mapM_natCast, Facts.double]
+
+/-- info: 'sum_to_refines' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms sum_to_refines
 LEAN
 
 cat > "$work/driver.exs" <<'ELIXIR'
@@ -282,6 +434,31 @@ file = "lib/ops.ex"
 root = Path.join(work, "project")
 source = File.read!(Path.join(root, file))
 [{ops, _}] = Code.compile_string(source, file)
+
+# The module that Lean rejects in part has files of its own, one for each part.
+defmodule Endless do
+  def write(work, root, file) do
+    source = File.read!(Path.join(root, file))
+    functions = Leanfran.CLI.Models.scan_module(%{module: "Test.Endless", line: 1}, nil, source, file)
+    scan = %{"functions" => functions}
+    blocks = %{"facts" => %{"module" => "LeanElixirEmbed.Facts"}}
+    output = Leanfran.CLI.Translate.run(%{"root" => root, "scan" => scan, "blocks" => blocks})
+
+    [{"Test.Endless.implicit", "implicit range step" <> _}, {"Test.Endless.even", even}] =
+      for e <- output["errors"], do: {e["id"], e["message"]}
+
+    true = even =~ "mutual recursion is not supported"
+    [%{"text" => header, "parts" => parts}] = output["modules"]
+    File.mkdir_p!(Path.join(work, "endless"))
+
+    for %{"text" => text, "functions" => [id]} <- parts do
+      name = id |> String.split(".") |> List.last()
+      File.write!(Path.join([work, "endless", name <> ".lean"]), [header, text])
+    end
+  end
+end
+
+Endless.write(work, root, "lib/endless.ex")
 
 ast = Code.string_to_quoted!(source, columns: true)
 functions = Models.scan_module(%{module: "Test.Ops", line: 1, column: 1}, ast, source, file)
@@ -313,6 +490,8 @@ defmodule Cases do
 
   # A count of a shift, for which the result is not too large.
   def parameter({:n, :int}), do: Enum.to_list(-70..70//7) ++ [1, 63, 64, -64]
+  def parameter({:n, :nat}), do: Enum.to_list(0..40) ++ [300]
+  def parameter({:s, :int}), do: Enum.to_list(-3..3)
   def parameter({_, t}), do: values(t)
 
   def values(:int), do: @ints ++ for(_ <- 1..6, do: random(1 <<< 70)) ++ for(_ <- 1..6, do: random(12))
@@ -489,6 +668,25 @@ cd "$work/lean"
 for module in LeanElixirLib/Elixir LeanElixirEmbed/Facts LeanElixirModel/Project LeanElixirModels Proofs; do
     # A proof with `sorry` or a warning of the generated module is an error, too.
     lean -DwarningAsError=true -o "$module.olean" "$module.lean"
+done
+# Each part is independent of the others.
+pids=()
+for name in forever below up same_list fine; do
+    lean "$work/endless/$name.lean" > "$work/endless/$name.out" 2>&1 & pids+=($!)
+done
+accepted=()
+for i in "${!pids[@]}"; do
+    names=(forever below up same_list fine)
+    if wait "${pids[i]}"; then accepted+=("${names[i]}"); fi
+done
+if [[ ${accepted[*]} != fine ]]; then
+    echo "test-model.sh: Lean accepts ${accepted[*]:-nothing}, expected only fine" >&2
+    cat "$work"/endless/*.out >&2
+    exit 1
+fi
+for name in forever below up same_list; do
+    grep -Eq 'error.*(fail to show termination|omega|structural recursion|termination)' "$work/endless/$name.out" ||
+        { cat "$work/endless/$name.out" >&2; exit 1; }
 done
 lean --run Oracle.lean "$work/input" > "$work/actual" || { head -20 "$work/actual"; exit 1; }
 cmp "$work/expected" "$work/actual" || { diff -u "$work/expected" "$work/actual" | cut -c1-300 | head -40; exit 1; }
