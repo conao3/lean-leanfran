@@ -251,6 +251,8 @@ bridges() {
     mkdir -p bridges/lib bridges/lean/Proofs
     cp leanfran.toml mix.exs bridges/
     cd bridges
+    # Lean compiles the callers of keep, which does not use its first argument, to calls of a function without that
+    # argument. Only the public function is replaced then, so the callers of pick show the replacement of a call.
     # host <contract of next> <body of next> <body of keep>
     host() {
         sleep 1.1
@@ -261,7 +263,8 @@ structure Point where
   x : Int
   y : UInt8
 @[noinline] def Calc.keep (_ : Unit) (p : Option Point) : Option Point := p
-def Calc.even {n : Nat} (_ : n = n) (x : Int) : Bool := x % 2 == 0
+@[noinline] def Calc.pick (b : Bool) (p : Option Point) : Option Point := if b then p else none
+def Calc.pickTwice (p : Option Point) : Option Point := Calc.pick true (Calc.pick true p)
 structure Positive where
   value : Nat
   positive : value > 0
@@ -273,6 +276,9 @@ $2
   model :keep, params: [u: :unit, p: {:option, {:named, \"Point\"}}], returns: {:option, {:named, \"Point\"}}, refines: \"Calc.keep\"
   def keep(_, p), do: $3
 
+  model :pick, params: [b: :bool, p: {:option, {:named, \"Point\"}}], returns: {:option, {:named, \"Point\"}}, refines: \"Calc.pick\"
+  def pick(b, p), do: if(b, do: $3, else: :none)
+
   model :positive, params: [p: {:named, \"Positive\"}], returns: {:named, \"Positive\"}, refines: \"Calc.positive\"
   def positive(p), do: p"
     }
@@ -283,13 +289,14 @@ import LeanElixirModels
 namespace LeanElixirModel.App.Calc
 theorem next.proof.refines : next.obligation.refines := fun _ => rfl
 theorem keep.proof.refines : keep.obligation.refines := fun _ _ => rfl
+theorem pick.proof.refines : pick.obligation.refines := by intro b p; cases b <;> rfl
 theorem positive.proof.refines : positive.obligation.refines := fun _ => rfl
 end LeanElixirModel.App.Calc
 LEAN
     expect 0 sync
     if grep -q 'RT.Bridge' lib/_lean/facts.ex; then fail 'an unproved replacement'; fi
     expect 0 check --require proved
-    [[ $(grep -c 'RT.Bridge.call' lib/_lean/facts.ex) == 2 ]] || fail 'the replacements of next and keep'
+    [[ $(grep -c 'RT.Bridge.call' lib/_lean/facts.ex) == 3 ]] || fail 'the replacements of next, keep and pick'
     if grep -q '"spec": "Calc.positive"' leanfran.lock; then fail 'a replacement of a type with a condition'; fi
 
     # script <what> <Elixir>: asserts that the script passes.
@@ -303,6 +310,7 @@ assert Facts.calc_next_all([1, 2]) == [2, 3]
 point = {:some, Point.new(x: 1, y: 2)}
 assert Facts.calc_keep(:unit, point) == point
 assert Facts.calc_keep(:unit, :none) == :none
+assert Facts.calc_pick_twice(point) == point
 specs = Facts.__leanfran_specs__()
 assert %{"Calc.next" => {next, [:int], :int}, "Calc.keep" => {keep, [:unit, {:option, _}], {:option, _}}} = specs
 assert next.(1) == 2 and is_function(keep, 2)
@@ -317,6 +325,7 @@ assert Facts.calc_next_twice(127) == 1128
 assert Facts.calc_next_twice(128) == 130
 assert Facts.calc_next_all([-129, -128]) == [-128, 872]
 assert {:some, %Point{x: 7, y: 2}} = Facts.calc_keep(:unit, {:some, Point.new(x: 1, y: 2)})
+assert {:some, %Point{x: 7, y: 2}} = Facts.calc_pick_twice({:some, Point.new(x: 1, y: 2)})
 # The random tests still compare with the Lean bodies.
 {next, _, _} = Facts.__leanfran_specs__()["Calc.nextTwice"]
 assert next.(5) == 7
