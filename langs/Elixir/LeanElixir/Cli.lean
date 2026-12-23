@@ -46,7 +46,8 @@ def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Module.command moduleGenerate, Check.command "elixir" policy, Check.theoremsCommand "elixir" policy] }
+  commands := #[Module.command moduleGenerate, Check.command "elixir" policy, Check.theoremsCommand "elixir" policy] ++
+    Leanfran.Embed.commands (LeanElixir.Embed.backend generatorVersion) }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution
