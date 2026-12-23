@@ -215,6 +215,13 @@
             pkgs.gnumake
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          sqlTools = [
+            pkgs.postgresql_18
+            pkgs.sqlite
+            pkgs.python3
+            pkgs.gnumake
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           pythonEnv = {
             UV_PYTHON_DOWNLOADS = "never";
             UV_PYTHON = "${pkgs.python314}/bin/python3";
@@ -265,6 +272,8 @@
                   ./langs/Swift/Sources/Leanfran/lean/LeanSwiftLib
                   ./langs/Verilog/LeanVerilog.lean
                   ./langs/Verilog/LeanVerilog
+                  ./langs/SQL/LeanSql.lean
+                  ./langs/SQL/LeanSql
                   ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
                   ./langs/CSharp/LeanCSharp.lean
                   ./langs/CSharp/LeanCSharp
@@ -432,6 +441,7 @@
               };
             };
             verilog = pkgs.mkShell { packages = common ++ verilogTools; };
+            sql = pkgs.mkShell { packages = common ++ sqlTools; };
             ruby = pkgs.mkShell {
               packages = common ++ [
                 pkgs.ruby_3_4

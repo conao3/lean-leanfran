@@ -45,6 +45,7 @@ def run_psql(sql_text):
     res = subprocess.run(
         ["psql", "-X", "-q", "-A", "-t", "-F", "\t", "-v", "ON_ERROR_STOP=1"],
         input=sql_text,
+        check=False,
         text=True,
         capture_output=True,
     )
@@ -113,13 +114,21 @@ def test_postgres(gen_bin):
         total_table += len(vecs)
 
         # Sample boundary slice (first 12 + last 4) for paths 2, 3, 4
-        sample_idxs = sorted(set(list(range(min(12, len(vecs)))) + list(range(max(0, len(vecs) - 4), len(vecs)))))
+        sample_idxs = sorted(
+            set(
+                list(range(min(12, len(vecs))))
+                + list(range(max(0, len(vecs) - 4), len(vecs)))
+            )
+        )
 
         # Path 2: All-literal calls
         lit_lines = []
         for r in sample_idxs:
             v = vecs[r]
-            largs = ", ".join(pg_lit(v["inputs"][i], params[i]["sql_type"]) for i in range(len(params)))
+            largs = ", ".join(
+                pg_lit(v["inputs"][i], params[i]["sql_type"])
+                for i in range(len(params))
+            )
             lcall = f'"{fn}"({largs})'
             lit_lines.append(
                 f"SELECT {r}, pg_typeof({lcall}), {pg_val_encode(lcall, res_ty)};"
@@ -147,10 +156,13 @@ def test_postgres(gen_bin):
             for r in sample_idxs:
                 v = vecs[r]
                 row_items = [str(r)] + [
-                    pg_lit(v["inputs"][i], params[i]["sql_type"]) for i in range(nparams)
+                    pg_lit(v["inputs"][i], params[i]["sql_type"])
+                    for i in range(nparams)
                 ]
                 mix_vals.append("(" + ", ".join(row_items) + ")")
-            mix_lines.append(f"INSERT INTO {tbl}_m VALUES " + ",\n".join(mix_vals) + ";")
+            mix_lines.append(
+                f"INSERT INTO {tbl}_m VALUES " + ",\n".join(mix_vals) + ";"
+            )
             # For each non-empty proper subset mask of literal args, test every sample row's literals against matching row
             expected_mix = []
             for mask in range(1, (1 << nparams) - 1):
@@ -184,14 +196,17 @@ def test_postgres(gen_bin):
         if sample_idxs:
             if nparams > 0:
                 ptypes = ", ".join(p["sql_type"] for p in params)
-                pargs = ", ".join(f"${i+1}" for i in range(nparams))
+                pargs = ", ".join(f"${i + 1}" for i in range(nparams))
                 pcall = f'"{fn}"({pargs})'
                 prep_lines = [
                     f"PREPARE p_{idx} ({ptypes}) AS SELECT pg_typeof({pcall}), {pg_val_encode(pcall, res_ty)};"
                 ]
                 for r in sample_idxs:
                     v = vecs[r]
-                    eargs = ", ".join(pg_lit(v["inputs"][i], params[i]["sql_type"]) for i in range(nparams))
+                    eargs = ", ".join(
+                        pg_lit(v["inputs"][i], params[i]["sql_type"])
+                        for i in range(nparams)
+                    )
                     prep_lines.append(f"EXECUTE p_{idx}({eargs});")
             else:
                 pcall = f'"{fn}"()'
@@ -273,6 +288,7 @@ def run_sqlite3(db_path, sql_text, check=True):
     res = subprocess.run(
         ["sqlite3", "-batch", "-noheader", "-separator", "\t", db_path],
         input=sql_text,
+        check=False,
         text=True,
         capture_output=True,
     )
@@ -288,7 +304,9 @@ def test_sqlite(gen_bin):
     cases = data["cases"]
     rejected = data["rejected"]
     assert len(cases) > 0, "no sqlite cases"
-    assert len(rejected) >= 14, f"expected >=14 sqlite >64-bit rejections, got {len(rejected)}"
+    assert len(rejected) >= 14, (
+        f"expected >=14 sqlite >64-bit rejections, got {len(rejected)}"
+    )
 
     total_expr = 0
     total_check = 0
@@ -313,9 +331,13 @@ def test_sqlite(gen_bin):
                 if vecs:
                     vals_sql = []
                     for r, v in enumerate(vecs):
-                        row_items = [str(r)] + [sqlite_lit(v["inputs"][i]) for i in range(len(params))]
+                        row_items = [str(r)] + [
+                            sqlite_lit(v["inputs"][i]) for i in range(len(params))
+                        ]
                         vals_sql.append("(" + ", ".join(row_items) + ")")
-                    lines.append(f"INSERT INTO {tbl} VALUES " + ",\n".join(vals_sql) + ";")
+                    lines.append(
+                        f"INSERT INTO {tbl} VALUES " + ",\n".join(vals_sql) + ";"
+                    )
                 lines.append(
                     f"SELECT rid, typeof({expr_sql}), {sqlite_val_encode(expr_sql)} "
                     f"FROM {tbl} ORDER BY rid;"
@@ -336,12 +358,15 @@ def test_sqlite(gen_bin):
                             f"got ({got_ty}, {got_val}) want ({want_ty}, {want_val})"
                         )
                     if got_ty == "real":
-                        raise AssertionError(f"SQLite silent REAL promotion in {c['name']} row {r}!")
+                        raise AssertionError(
+                            f"SQLite silent REAL promotion in {c['name']} row {r}!"
+                        )
                 total_expr += len(vecs)
             elif mode == "check":
                 # Include a hostile [true] column = 0 AND test on non-STRICT table to catch any leakage!
                 cols = ["[true] INTEGER DEFAULT 0"] + [
-                    f"[{p['name']}]" + (" TEXT COLLATE NOCASE" if p["sql_type"] == "TEXT" else "")
+                    f"[{p['name']}]"
+                    + (" TEXT COLLATE NOCASE" if p["sql_type"] == "TEXT" else "")
                     for p in params
                 ]
                 col_names = ", ".join(f"[{p['name']}]" for p in params)
@@ -353,7 +378,9 @@ def test_sqlite(gen_bin):
                 run_sqlite3(db, setup)
                 for r, v in enumerate(vecs):
                     want_ok = v["expected"]["bool"]
-                    row_vals = ", ".join(sqlite_lit(v["inputs"][i]) for i in range(len(params)))
+                    row_vals = ", ".join(
+                        sqlite_lit(v["inputs"][i]) for i in range(len(params))
+                    )
                     stmt = f"INSERT INTO {tbl} ({col_names}) VALUES ({row_vals});\n"
                     res = run_sqlite3(db, stmt, check=False)
                     if want_ok:

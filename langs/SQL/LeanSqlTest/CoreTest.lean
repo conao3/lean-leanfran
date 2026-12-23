@@ -380,7 +380,7 @@ private def bodyOf : SqlStmt → SqlExpr
   | .checkConstraint body => .isOne body
 
 /-- Runs the vectors of a conformance case in the model. -/
-private def runCase (c : Case) : TestM Unit := do
+def runCase (c : Case) : TestM Unit := do
   let name := s!"{c.dialect.name} {c.name}"
   match lowerFunc c.dialect c.mode c.fn, costOf c.dialect c.mode c.fn with
   | .ok lowered, .ok cost =>

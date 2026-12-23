@@ -302,10 +302,10 @@ def cases (dialect : Dialect) : Except String (Array Case) := do
 /-- The functions that SQLite must reject. -/
 def rejectedCases : Except String (Array Case) := wide.toArray.mapM (·.toCase .sqlite .expr)
 
-private def hex (bytes : List UInt8) : String :=
+def hex (bytes : List UInt8) : String :=
   String.join (bytes.map fun b => String.ofList [Nat.digitChar (b.toNat / 16), Nat.digitChar (b.toNat % 16)])
 
-private def Input.json : Input → Json
+def Input.json : Input → Json
   | .null => .mkObj [("null", true)]
   | .bool b => .mkObj [("bool", b)]
   | .int n => .mkObj [("int", toString n)]
@@ -313,7 +313,7 @@ private def Input.json : Input → Json
   | .real text => .mkObj [("real", text)]
   | .blob bytes => .mkObj [("blob", hex bytes)]
 
-private def Val.input : Val → Input
+def Val.input : Val → Input
   | .bool b => .bool b
   | .int n => .int n
   | .str s => .str s

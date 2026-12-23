@@ -151,6 +151,10 @@ name = "LeanVerilog"
 srcDir = "langs/Verilog"
 
 [[lean_lib]]
+name = "LeanSql"
+srcDir = "langs/SQL"
+
+[[lean_lib]]
 name = "LeanElixir"
 srcDir = "langs/Elixir"
 needs = ["elixirLib"]

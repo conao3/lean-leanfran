@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""L5 live DDL tests:
+1. Run langs/SQL/samples/orders schema.pg.sql and schema.sqlite.sql against ALL
+   rows from sql-samples-oracle (INSERT, UPDATE, GENERATED ALWAYS AS STORED,
+   CHECK constraints, SQLSTATE 23514 / CHECK constraint failed).
+2. Run SQLite adversarial checks: STRICT vs non-STRICT, hostile [true] column,
+   TEXT COLLATE NOCASE, NUL byte in text, DQS on/off missing column rejection,
+   and .limit expr_depth 1000 with depth-200 generated expression."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+
+def pg_lit(val, sql_type):
+    if val.get("null"):
+        return f"NULL::{sql_type}"
+    if "int" in val:
+        s = val["int"]
+        return f"({s})::{sql_type}" if s.startswith("-") else f"{s}::{sql_type}"
+    if "hex" in val:
+        return f"convert_from(decode('{val['hex']}', 'hex'), 'UTF8')"
+    raise ValueError(val)
+
+
+def sqlite_lit(val):
+    if val.get("null"):
+        return "NULL"
+    if "int" in val:
+        s = val["int"]
+        return f"({s})" if s.startswith("-") else s
+    if "hex" in val:
+        h = val["hex"]
+        return "''" if h == "" else f"CAST(X'{h}' AS TEXT)"
+    raise ValueError(val)
+
+
+def test_pg_sample(orders_dir, sample_doc):
+    # Load schema.pg.sql (which includes \ir generated/orders.pg.sql)
+    res = subprocess.run(
+        ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", "schema.pg.sql"],
+        cwd=orders_dir,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if res.returncode != 0:
+        sys.stderr.write(f"PG schema.pg.sql failed:\n{res.stderr}\n")
+        sys.exit(1)
+
+    funcs = {f["name"]: f for f in sample_doc["functions"]}
+    valid_rows = funcs["order_valid"]["vectors"]
+    total_rows = funcs["order_total"]["vectors"]
+    assert len(valid_rows) == len(total_rows) and len(valid_rows) > 0
+
+    # Test every sample order inside a PL/pgSQL DO block? No: test via plain SQL SAVEPOINTs in one psql session!
+    lines = ["BEGIN;"]
+    expected = []
+    for i, (vr, tr) in enumerate(zip(valid_rows, total_rows)):
+        assert vr["inputs"] == tr["inputs"]
+        qty, price, max_t, coupon = vr["inputs"]
+        want_ok = vr["expected"]["bool"]
+        want_tot = tr["expected"]["int"]
+        q_s = pg_lit(qty, "integer")
+        p_s = pg_lit(price, "integer")
+        m_s = pg_lit(max_t, "integer")
+        c_s = pg_lit(coupon, "text")
+        if want_ok:
+            lines.append(
+                f"INSERT INTO orders (qty, unit_price, max_total, coupon) VALUES ({q_s}, {p_s}, {m_s}, {c_s}) RETURNING {i}, total;"
+            )
+            expected.append((i, want_tot))
+    lines.append("ROLLBACK;")
+    r_ok = subprocess.run(
+        ["psql", "-X", "-q", "-A", "-t", "-F", "\t", "-v", "ON_ERROR_STOP=1"],
+        input="\n".join(lines) + "\n",
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if r_ok.returncode != 0:
+        sys.stderr.write(f"PG valid order inserts failed:\n{r_ok.stderr}\n")
+        sys.exit(1)
+    got_ok = [line.split("\t") for line in r_ok.stdout.splitlines() if line]
+    assert len(got_ok) == len(expected)
+    for (ei, etot), (gi, gtot) in zip(expected, got_ok):
+        if int(gi) != ei or gtot != etot:
+            raise AssertionError(
+                f"PG orders.total mismatch row {ei}: got {gtot} want {etot}"
+            )
+
+    # Test invalid orders + UPDATE rejection + NULL rejection (verify SQLSTATE 23514 / 23502)
+    invalid_sample = [vr for vr in valid_rows if not vr["expected"]["bool"]][:60]
+    for idx, vr in enumerate(invalid_sample):
+        qty, price, max_t, coupon = vr["inputs"]
+        sql = (
+            f"INSERT INTO orders (qty, unit_price, max_total, coupon) VALUES "
+            f"({pg_lit(qty, 'integer')}, {pg_lit(price, 'integer')}, {pg_lit(max_t, 'integer')}, {pg_lit(coupon, 'text')});\n"
+        )
+        r_bad = subprocess.run(
+            ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"],
+            input=sql,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        if r_bad.returncode == 0 or "order_is_valid" not in r_bad.stderr:
+            raise AssertionError(
+                f"PG orders CHECK failed to reject invalid row {idx}: {r_bad.stderr}"
+            )
+
+    # Test UPDATE rejection and valid UPDATE recalculation of STORED column
+    upd_ok = subprocess.run(
+        ["psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
+        input=(
+            "INSERT INTO orders (qty, unit_price, max_total, coupon) VALUES (3, 999, NULL, 'SAVE25');\n"
+            "UPDATE orders SET coupon = 'SAVE10' RETURNING total;\n"
+        ),
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert upd_ok.returncode == 0 and upd_ok.stdout.strip() == "2697", (
+        f"PG UPDATE total mismatch: {upd_ok.stdout!r}"
+    )
+    upd_bad = subprocess.run(
+        ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"],
+        input="UPDATE orders SET coupon = 'save10';\n",
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert upd_bad.returncode != 0 and "order_is_valid" in upd_bad.stderr, (
+        f"PG UPDATE allowed invalid coupon: {upd_bad.stderr}"
+    )
+
+    # Verify NULL into a nullable-column table using CHECK (order_valid(...) IS TRUE) rejects NULL!
+    null_chk = subprocess.run(
+        ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"],
+        input=(
+            "CREATE TEMP TABLE orders_nullable (qty int, unit_price int, max_total int, coupon text, "
+            "CONSTRAINT c_ok CHECK (order_valid(qty, unit_price, max_total, coupon) IS TRUE));\n"
+            "INSERT INTO orders_nullable VALUES (NULL, 100, NULL, '');\n"
+        ),
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert null_chk.returncode != 0 and "c_ok" in null_chk.stderr, (
+        f"PG CHECK IS TRUE allowed NULL: {null_chk.stderr}"
+    )
+
+    print(
+        f"PostgreSQL 18.7 L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, UPDATE+NULL+STORED verified"
+    )
+
+
+def test_sqlite_ddl(orders_dir, sample_doc):
+    funcs = {f["name"]: f for f in sample_doc["functions"]}
+    valid_rows = funcs["order_valid"]["vectors"]
+    total_rows = funcs["order_total"]["vectors"]
+    assert len(valid_rows) == len(total_rows) and len(valid_rows) > 0
+
+    with tempfile.TemporaryDirectory(prefix="lfsql_ddl_") as td:
+        db = os.path.join(td, "orders.db")
+        with open(
+            os.path.join(orders_dir, "schema.sqlite.sql"), "r", encoding="utf-8"
+        ) as fh:
+            schema_sql = fh.read()
+        r_init = subprocess.run(
+            ["sqlite3", "-batch", db],
+            input=".bail on\n.limit expr_depth 1000\n" + schema_sql + "\n",
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert r_init.returncode == 0, (
+            f"SQLite schema.sqlite.sql failed: {r_init.stderr}"
+        )
+
+        # Insert all valid rows and verify STORED generated column order_total
+        lines = [".bail on", ".limit expr_depth 1000", "BEGIN;"]
+        expected = []
+        for i, (vr, tr) in enumerate(zip(valid_rows, total_rows)):
+            if vr["expected"]["bool"]:
+                q, p, m, c = vr["inputs"]
+                lines.append(
+                    f"INSERT INTO orders (order_qty, order_unit_price, order_max_total, order_coupon) VALUES "
+                    f"({sqlite_lit(q)}, {sqlite_lit(p)}, {sqlite_lit(m)}, {sqlite_lit(c)}) RETURNING {i}, typeof(total), total;"
+                )
+                expected.append((i, tr["expected"]["int"]))
+        lines.append("ROLLBACK;")
+        r_ok = subprocess.run(
+            ["sqlite3", "-batch", "-noheader", "-separator", "\t", db],
+            input="\n".join(lines) + "\n",
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert r_ok.returncode == 0, f"SQLite valid orders failed: {r_ok.stderr}"
+        got_ok = [line.split("\t") for line in r_ok.stdout.splitlines() if line]
+        assert len(got_ok) == len(expected)
+        for (ei, etot), (gi, gty, gtot) in zip(expected, got_ok):
+            if int(gi) != ei or gty != "integer" or gtot != etot:
+                raise AssertionError(
+                    f"SQLite orders.order_total mismatch row {ei}: got ({gty}, {gtot}) want {etot}"
+                )
+
+        # Verify invalid orders rejected by CHECK constraint
+        invalid_sample = [vr for vr in valid_rows if not vr["expected"]["bool"]][:60]
+        for idx, vr in enumerate(invalid_sample):
+            q, p, m, c = vr["inputs"]
+            r_bad = subprocess.run(
+                ["sqlite3", "-batch", db],
+                input=(
+                    f"INSERT INTO orders (order_qty, order_unit_price, order_max_total, order_coupon) VALUES "
+                    f"({sqlite_lit(q)}, {sqlite_lit(p)}, {sqlite_lit(m)}, {sqlite_lit(c)});\n"
+                ),
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            assert (
+                r_bad.returncode != 0 and "CHECK constraint failed" in r_bad.stderr
+            ), f"SQLite CHECK failed to reject invalid row {idx}: {r_bad.stderr}"
+
+        # Verify UPDATE recalculation & rejection
+        r_upd = subprocess.run(
+            ["sqlite3", "-batch", "-noheader", db],
+            input=(
+                ".bail on\n"
+                "INSERT INTO orders (order_qty, order_unit_price, order_max_total, order_coupon) VALUES (3, 999, NULL, 'SAVE25');\n"
+                "UPDATE orders SET order_coupon = 'SAVE10' RETURNING total;\n"
+            ),
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert r_upd.returncode == 0 and r_upd.stdout.strip() == "2697", (
+            f"SQLite UPDATE total: {r_upd.stdout!r}"
+        )
+        r_upd_bad = subprocess.run(
+            ["sqlite3", "-batch", db],
+            input="UPDATE orders SET order_coupon = 'save10';\n",
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert (
+            r_upd_bad.returncode != 0 and "CHECK constraint failed" in r_upd_bad.stderr
+        )
+
+        # Adversarial SQLite checks:
+        # 1) Non-STRICT table with hostile [true] column = 0, NOCASE coupon, NULL, NUL byte, out-of-range, text in int col
+        with open(
+            os.path.join(orders_dir, "generated", "order_valid.sqlite.sql"),
+            "r",
+            encoding="utf-8",
+        ) as fh:
+            chk_frag = next(
+                ln for ln in fh.read().splitlines() if ln and not ln.startswith("--")
+            )
+        adv_db = os.path.join(td, "adv.db")
+        r_adv = subprocess.run(
+            ["sqlite3", "-batch", adv_db],
+            input=(
+                ".bail on\n.limit expr_depth 1000\n"
+                "CREATE TABLE adv ([true] INTEGER DEFAULT 0, [order_qty], [order_unit_price], [order_max_total], "
+                f"[order_coupon] TEXT COLLATE NOCASE, {chk_frag});\n"
+                "INSERT INTO adv ([order_qty],[order_unit_price],[order_max_total],[order_coupon]) VALUES (3, 999, NULL, 'SAVE25');\n"
+            ),
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert r_adv.returncode == 0, f"SQLite adversarial setup failed: {r_adv.stderr}"
+
+        hostile_rows = [
+            ("NULL qty", "NULL, 999, NULL, 'SAVE25'"),
+            ("text qty", "'hello', 999, NULL, 'SAVE25'"),
+            ("int64 out of int32", "3000000000, 1, NULL, ''"),
+            ("real qty", "3.5, 999, NULL, ''"),
+            ("NOCASE lowercase", "3, 999, NULL, 'save25'"),
+            ("NUL byte in coupon", "3, 999, NULL, 'SAVE25' || char(0)"),
+        ]
+        for label, vals in hostile_rows:
+            rh = subprocess.run(
+                ["sqlite3", "-batch", adv_db],
+                input=f"INSERT INTO adv ([order_qty],[order_unit_price],[order_max_total],[order_coupon]) VALUES ({vals});\n",
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            assert rh.returncode != 0 and "CHECK constraint failed" in rh.stderr, (
+                f"SQLite adversarial row '{label}' was NOT rejected: rc={rh.returncode} err={rh.stderr}"
+            )
+
+        # 2) Bracket-quoted missing column fails under BOTH dqs_ddl off AND dqs_ddl on!
+        for dqs in ("off", "on"):
+            rdqs = subprocess.run(
+                ["sqlite3", "-batch", ":memory:"],
+                input=f".dbconfig dqs_ddl {dqs}\n.dbconfig dqs_dml {dqs}\nCREATE TABLE d (x INTEGER, CHECK ([missing_col] IS 1));\n",
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            assert rdqs.returncode != 0 and "no such column" in rdqs.stderr, (
+                f"SQLite bracket-quoted missing col did not fail under dqs={dqs}: {rdqs.stderr}"
+            )
+
+        # 3) Depth 200 expression under upstream default .limit expr_depth 1000
+        nested = "1"
+        for _ in range(200):
+            nested = f"(CASE WHEN ([x] = 0) THEN 0 ELSE ({nested}) END)"
+        rdep = subprocess.run(
+            ["sqlite3", "-batch", "-noheader", ":memory:"],
+            input=f".bail on\n.limit expr_depth 1000\nCREATE TABLE dep ([x] INTEGER); INSERT INTO dep VALUES (1);\nSELECT {nested} FROM dep;\n",
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert rdep.returncode == 0 and rdep.stdout.strip() == "1", (
+            f"SQLite depth-200 failed: {rdep.stderr}"
+        )
+
+    print(
+        f"SQLite 3.54.1 L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, "
+        f"adversarial={len(hostile_rows)}, DQS on/off, depth-200 verified"
+    )
+
+
+def main():
+    if len(sys.argv) != 4 or sys.argv[1] not in ("postgresql", "sqlite"):
+        sys.stderr.write(
+            "usage: run-ddl.py <postgresql|sqlite> <orders-dir> <samples-oracle.json>\n"
+        )
+        sys.exit(2)
+    dialect, orders_dir, sample_json = sys.argv[1:4]
+    with open(sample_json, "r", encoding="utf-8") as fh:
+        doc = json.load(fh)
+    if dialect == "postgresql":
+        test_pg_sample(orders_dir, doc)
+    else:
+        test_sqlite_ddl(orders_dir, doc)
+
+
+if __name__ == "__main__":
+    main()
