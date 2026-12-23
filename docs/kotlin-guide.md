@@ -413,6 +413,14 @@ A build does not detect an edit of a verified function. After you edit it, a hel
 
 `sync` and `check` write the object `LeanfranModelTests` to `_lean/LeanfranModelTests.kt` in each package with marked functions. It is `internal`, so call `run()` from the same Gradle module, for example in a unit test. It tests every marked function of the package against the Lean definitions, including a function that is `unextracted`. It prints a counterexample to standard error, continues with the other functions, and returns `false` when one failed.
 
+`run()` also returns `false` when it cannot call a marked function: one that is `private`, `suspend` or generic, has a `vararg` parameter, or has a parameter of a type without a Lean equivalent. It prints a line such as:
+
+```text
+app.hidden [model]: the random tests do not support a private function
+```
+
+Keep the marked functions of two packages in separate directories. Each package has its own `LeanfranModelTests.kt`, so `sync` exits with 254 when a directory would need two of them.
+
 ```sh
 export LEANFRAN_RUNS=500 LEANFRAN_SEED=1
 kotlinc -jvm-target 21 -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d classes src/main/kotlin

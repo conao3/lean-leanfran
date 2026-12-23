@@ -20,6 +20,7 @@ body:
         - Swift
         - C#
         - Elixir
+        - Kotlin
         - Agent Skills / MCP
         - Packaging / Installer
     validations:
