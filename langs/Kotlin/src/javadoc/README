@@ -5,15 +5,39 @@ The KDoc comments are in the sources JAR, which IntelliJ IDEA shows in the edito
 
 Package io.github.conao3.leanfran.kotlin
 
+  Annotations of the sources that leanfran reads
+
   LeanBlock            embeds a Lean module in a class, object or interface
-  Model, Ensure        mark a function that leanfran translates to Lean and verifies
-  LeanSpec             marks the generated entry point of an original Lean definition
-  Lean                 has the versions and the checks that the generated code calls
+  Model                marks a function that leanfran translates to Lean and verifies
+  Ensure               adds a named postcondition to a marked function
+
+  Values of the generated API
+
+  LeanChar             holds one Unicode scalar value of a Lean Char
   LeanBytes            holds the immutable bytes of a Lean ByteArray
+  LeanSome             holds the value of a nested Lean Option
+  LeanExcept           is the result of a Lean Except, an Error or an Ok
+
+  Annotations of the generated API
+
+  Nat                  marks an integer that must not be negative
+  Fin                  marks a nonnegative integer with an exclusive upper bound
+  USize, ISize         mark the 64-bit integers of a Lean USize and ISize
+  LeanSpec             marks the generated entry point of an original Lean definition
+
+  Exceptions
+
   ValidationException  reports a value that Lean would reject, with the path to it
+  LeanIOException      reports an error that a Lean IO function threw
   StaleException       reports generated code that does not belong to the compiled block
 
-The other packages are internal to leanfran.
+  Objects
+
+  Lean                 has the versions and the checks that the generated code calls
+  Leanfran             runs a deep recursion on a larger stack
+
+LeanBytes and ValidationException are type aliases of the classes in
+io.github.conao3:leanfran-java. The other packages are internal to leanfran.
 
 Guide: https://github.com/conao3/lean-leanfran/blob/master/docs/kotlin-guide.md
 Source: https://github.com/conao3/lean-leanfran
