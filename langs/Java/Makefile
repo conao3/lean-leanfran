@@ -7,19 +7,25 @@ JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
 JAR := test-out/leanfran-java.jar
 CLI := ../../.lake/build/bin/leanfran
 MAINT := ../../maint/Java
+JAVA_SOURCES := $(shell find src/main/java -name '*.java' | LC_ALL=C sort)
+
+include ../../maint/inputs.mk
 
 build: jar
 	lake -d ../.. build leanfran
 	lake build LeanJava LeanJava.Cli
 
-jar:
-	mkdir -p test-out
+jar: $(JAR)
+
+test-out/jar-inputs: FORCE
+	$(call write-inputs,command -v javac; javac --version; printf '%s\n' $(JFLAGS) $(JAVA_SOURCES))
+
+$(JAR): test-out/jar-inputs $(JAVA_SOURCES) ../../LICENSE Makefile
 	rm -rf test-out/classes
 	mkdir -p test-out/classes/META-INF
 	cp ../../LICENSE test-out/classes/META-INF/LICENSE
 	printf 'Automatic-Module-Name: io.github.conao3.leanfran\n' > test-out/manifest
-	find src/main/java -name '*.java' | LC_ALL=C sort > test-out/sources
-	javac $(JFLAGS) -d test-out/classes @test-out/sources
+	javac $(JFLAGS) -d test-out/classes $(JAVA_SOURCES)
 	jar --create --file $(JAR) --manifest test-out/manifest -C test-out/classes .
 
 oracle:

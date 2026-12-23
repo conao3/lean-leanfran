@@ -11,26 +11,51 @@ JAVA_JAR := test-out/leanfran-java.jar
 JAR := test-out/leanfran-kotlin.jar
 CLI := ../../.lake/build/bin/leanfran
 MAINT := ../../maint/Kotlin
+# The classes of each layer of the JAR. A layer is complete when the file <directory>.built exists.
+API_CLASSES := test-out/classes
+CLI_CLASSES := test-out/cli-classes
+TRANSLATE_CLASSES := test-out/translate-classes
+JAVA_SOURCES := $(shell find ../Java/src/main/java -name '*.java' | LC_ALL=C sort)
+API_SOURCES := $(shell find src/main/kotlin -name '*.kt' | LC_ALL=C sort)
+CLI_SOURCES := $(shell find src/main/java -name '*.java' | LC_ALL=C sort)
+EXTRACTOR_SOURCES := $(shell find src/extractor -type f | LC_ALL=C sort)
 # Handwritten sources; the generated files keep the layout of the emitter.
 KOTLIN_SOURCES = $(shell git ls-files --cached --others --exclude-standard -- 'src/*.kt' 'tests/*.kt' 'samples/*.kt' ':!samples/*/_lean/*')
+
+include ../../maint/inputs.mk
+
+# The compilers and the names of the sources, which every layer depends on.
+COMPILERS := test-out/compiler-inputs $(MAKEFILE_LIST) $(wildcard mk/*.mk)
+
+test-out/compiler-inputs: FORCE
+	$(call write-inputs,realpath "$$(command -v javac)" "$$(command -v kotlinc)"; javac --version; \
+	    printf '%s\n' $(JAVA_SOURCES) $(API_SOURCES) $(CLI_SOURCES) $(EXTRACTOR_SOURCES))
 
 build: jar
 	lake -d ../.. build leanfran
 	lake build LeanKotlin LeanKotlin.Cli LeanKotlinLib
 
+jar: $(JAR)
+
 # langs/Java/test-out belongs to the Java checks, so the shared runtime is built here.
-jar:
-	rm -rf test-out/java-classes test-out/classes
-	mkdir -p test-out/java-classes/META-INF test-out/classes/META-INF
+$(JAVA_JAR): $(COMPILERS) $(JAVA_SOURCES) ../../LICENSE
+	rm -rf test-out/java-classes
+	mkdir -p test-out/java-classes/META-INF
 	cp ../../LICENSE test-out/java-classes/META-INF/LICENSE
-	cp ../../LICENSE test-out/classes/META-INF/LICENSE
 	printf 'Automatic-Module-Name: io.github.conao3.leanfran\n' > test-out/java-manifest
-	printf 'Automatic-Module-Name: io.github.conao3.leanfran.kotlin\n' > test-out/manifest
-	find ../Java/src/main/java -name '*.java' | LC_ALL=C sort > test-out/java-sources
-	javac $(JFLAGS) -d test-out/java-classes @test-out/java-sources
+	javac $(JFLAGS) -d test-out/java-classes $(JAVA_SOURCES)
 	jar --create --file $(JAVA_JAR) --manifest test-out/java-manifest -C test-out/java-classes .
-	kotlinc $(KFLAGS) -cp $(JAVA_JAR) -d test-out/classes src/main/kotlin
-	jar --create --file $(JAR) --manifest test-out/manifest -C test-out/classes .
+
+$(API_CLASSES).built: $(COMPILERS) $(JAVA_JAR) $(API_SOURCES) ../../LICENSE
+	rm -rf $(API_CLASSES)
+	mkdir -p $(API_CLASSES)/META-INF
+	cp ../../LICENSE $(API_CLASSES)/META-INF/LICENSE
+	kotlinc $(KFLAGS) -cp $(JAVA_JAR) -d $(API_CLASSES) src/main/kotlin
+	touch $@
+
+$(JAR): $(API_CLASSES).built $(CLI_CLASSES).built $(TRANSLATE_CLASSES).built
+	printf 'Automatic-Module-Name: io.github.conao3.leanfran.kotlin\n' > test-out/manifest
+	jar --create --file $(JAR) --manifest test-out/manifest -C $(API_CLASSES) . -C $(CLI_CLASSES) . -C $(TRANSLATE_CLASSES) .
 
 test: build
 	$(MAINT)/test-smoke.sh

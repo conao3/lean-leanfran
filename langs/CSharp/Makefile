@@ -10,20 +10,33 @@ export DOTNET_SKIP_FIRST_TIME_EXPERIENCE := 1
 MAINT := ../../maint/CSharp
 CLI := ../../.lake/build/bin/leanfran
 SOURCES := src tests
+CLI_DLL := test-out/cli/Leanfran.Cli.dll
+RUNTIME := test-out/runtime
+DOTNET_SOURCES := $(shell find src -type f | LC_ALL=C sort) Directory.Build.props NuGet.config $(MAINT)/build.sh $(MAINT)/env.sh
+
+include ../../maint/inputs.mk
+
+test-out/dotnet-inputs: FORCE
+	$(call write-inputs,command -v dotnet; dotnet --version; printf '%s\n' $(DOTNET_SOURCES))
 
 # The files of the CLI, as the NuGet package has them.
 .PHONY: cli
-cli:
+cli: $(CLI_DLL)
+
+$(CLI_DLL): test-out/dotnet-inputs $(DOTNET_SOURCES) Makefile
 	$(MAINT)/build.sh src/Leanfran.Cli
 	rm -rf test-out/cli
 	mkdir -p test-out/cli
 	cd test-out/artifacts/bin/Leanfran.Cli/release && \
-		cp Leanfran.Cli.dll Leanfran.Cli.deps.json Leanfran.Cli.runtimeconfig.json ../../../../cli/
+		cp Leanfran.Cli.deps.json Leanfran.Cli.runtimeconfig.json Leanfran.Cli.dll ../../../../cli/
 
-build: cli
+$(RUNTIME): test-out/dotnet-inputs $(DOTNET_SOURCES) Makefile
+	$(MAINT)/build.sh src/Leanfran
+	touch $@
+
+build: cli $(RUNTIME)
 	lake -d ../.. build leanfran
 	lake build LeanCSharp LeanCSharp.Cli
-	$(MAINT)/build.sh src/Leanfran
 
 oracle:
 	lake build LeanCSharpTest csharp-oracle

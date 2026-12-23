@@ -3,15 +3,24 @@
 .PHONY: install build pack gen-externs externs-check test test-public test-generate check-cli fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture check-verify check-samples bench check
 
 LEANFRAN := ../../.lake/build/bin/leanfran --lang typescript
+PACK_SOURCES := $(shell find src -type f | LC_ALL=C sort) package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json vite.config.ts
 
 install:
 	pnpm install --frozen-lockfile
+
+include ../../maint/inputs.mk
 
 build: install
 	lake --dir ../.. build leanfran
 	lake build LeanTsTest
 
-pack: install
+pack: install dist/LICENSE
+
+test-out/pack-inputs: FORCE
+	$(call write-inputs,command -v vp; node --version; printf '%s\n' $(PACK_SOURCES))
+
+# The license is the last file of dist/.
+dist/LICENSE: test-out/pack-inputs $(PACK_SOURCES) ../../LICENSE Makefile | install
 	vp pack
 	cp ../../LICENSE dist/LICENSE
 

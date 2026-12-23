@@ -1,10 +1,9 @@
 # The translation of Kotlin functions and its checks. Included by ../Makefile.
-.PHONY: extractor translate check-translate-deps check-model check-launch check-contracts check-isolation \
+.PHONY: translate check-translate-deps check-model check-launch check-contracts check-isolation \
         check-csimp check-parity
 
 EXTRACTOR_CLASSES := test-out/extractor-classes
 EXTRACTOR := test-out/extractor.jar
-TRANSLATE_CLASSES := test-out/translate-classes
 TRANSLATE_SOURCES := src/main/java/io/github/conao3/leanfran/kotlin/cli/translate
 COMPILER_LIB = $(dir $(realpath $(shell command -v kotlinc)))../lib
 
@@ -13,7 +12,7 @@ EXTRACTOR_DATE := 2026-01-01T00:00:00Z
 
 # The plugin uses context parameters, so its language version is that of the compiler.
 # The entries are sorted and have a fixed time, so that equal classes give equal bytes.
-extractor:
+$(EXTRACTOR): $(COMPILERS) $(EXTRACTOR_SOURCES)
 	rm -rf $(EXTRACTOR_CLASSES)
 	mkdir -p $(EXTRACTOR_CLASSES)
 	kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -language-version 2.5 \
@@ -24,7 +23,7 @@ extractor:
 	cd $(EXTRACTOR_CLASSES) && jar --create --no-manifest --date=$(EXTRACTOR_DATE) --file ../extractor.jar @../extractor-entries
 
 # Only Extract is compiled with the compiler on the class path, so that no other class can refer to it.
-translate: jar extractor
+$(TRANSLATE_CLASSES).built: $(COMPILERS) $(JAVA_JAR) $(EXTRACTOR) $(CLI_SOURCES)
 	rm -rf $(TRANSLATE_CLASSES)
 	mkdir -p $(TRANSLATE_CLASSES)/META-INF/leanfran-kotlin
 	javac $(JFLAGS) -cp $(JAVA_JAR) -d $(TRANSLATE_CLASSES) \
@@ -32,6 +31,9 @@ translate: jar extractor
 	javac $(JFLAGS) -cp $(JAVA_JAR):$(COMPILER_LIB)/kotlin-compiler.jar:$(COMPILER_LIB)/kotlin-stdlib.jar \
 	    -d $(TRANSLATE_CLASSES) $(TRANSLATE_SOURCES)/Extract.java
 	cp $(EXTRACTOR) $(TRANSLATE_CLASSES)/META-INF/leanfran-kotlin/
+	touch $@
+
+translate: jar
 
 check-verify: check-translate-deps check-model check-launch
 

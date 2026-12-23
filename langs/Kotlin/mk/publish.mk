@@ -6,12 +6,15 @@ BUNDLE_CLASSES := test-out/bundle-classes
 BUNDLE_JAVADOC := test-out/bundle-javadoc
 
 # The host JARs need no Lean, so the publish job and the shared tests can build them without Lake.
-jar-bundle: jar-cli
+jar-bundle: $(BUNDLE_JAVADOC).built
+
+$(BUNDLE_JAVADOC).built: $(JAR) src/javadoc/README ../../LICENSE
 	rm -rf $(BUNDLE_CLASSES) $(BUNDLE_JAVADOC)
 	mkdir -p $(BUNDLE_CLASSES) $(BUNDLE_JAVADOC)/META-INF
-	cp -R test-out/classes/. $(CLI_CLASSES)/. $(TRANSLATE_CLASSES)/. $(BUNDLE_CLASSES)/
+	cp -R $(API_CLASSES)/. $(CLI_CLASSES)/. $(TRANSLATE_CLASSES)/. $(BUNDLE_CLASSES)/
 	cp src/javadoc/README $(BUNDLE_JAVADOC)/README
 	cp ../../LICENSE $(BUNDLE_JAVADOC)/META-INF/LICENSE
+	touch $@
 
 check-cli: check-publish
 
