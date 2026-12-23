@@ -62,6 +62,28 @@ expect 0 '1 blocks checked and generated' leanfran sync
 expect 0 '' leanfran check --require proved
 expect 0 '' leanfran status --require proved
 expect 0 '{true, false}' mix run -e 'IO.inspect({App.Range.inside(20), App.Range.inside(21)})'
+expect 0 'same' mix run -e '
+[%{id: id, module: module, hash: hash}] = App.Range.__leanfran_blocks__()
+{^id, ^hash} = module.__leanfran_block__()
+IO.puts("same")'
+
+# The compiled package can be in each of the directories that mix and the settings name.
+mv _build "$work/build"
+expect 255 'no compiled package leanfran' leanfran status
+expect 0 '' env LEANFRAN_ELIXIR_EBIN="$work/build/dev/lib/leanfran/ebin" "$compiler" --lang elixir status
+expect 0 '' env MIX_BUILD_PATH="$work/build/dev" "$compiler" --lang elixir status
+expect 0 '' env MIX_BUILD_ROOT=../build "$compiler" --lang elixir status
+mv "$work/build/dev" "$work/build/other"
+expect 0 '' env MIX_BUILD_ROOT=../build MIX_ENV=other "$compiler" --lang elixir status
+printf '[embed.elixir]\nebin = "../build/other/lib/leanfran/ebin"\n' >leanfran.toml
+expect 1 'lib.check: stale' leanfran status
+printf '[embed.elixir]\n' >leanfran.toml
+mkdir "$work/_build"
+mv "$work/build/other" "$work/_build/prod"
+expect 0 '' env LC_ALL=C "$compiler" --lang elixir status
+[[ ! -s $work/err ]] || fail 'a message about the locale'
+mv "$work/_build" "$work/build/kept"
+
 # The formatter of the project takes the settings of the package.
 printf '[inputs: ["lib/*.ex"], import_deps: [:leanfran]]\n' >.formatter.exs
 expect 0 '' mix format --check-formatted
@@ -78,4 +100,6 @@ for command in sync check status; do
     expect 255 "leanfran 0.0.1 is installed, but this compiler is $version" leanfran $command
 done
 grep -Fq "{:leanfran, \"$version\"}" "$work/err" || fail 'the dependency of this release'
+# The search goes on after a package of another release.
+expect 0 '' env LEANFRAN_ELIXIR_EBIN="$PWD/_build/dev/lib/leanfran/ebin" MIX_BUILD_PATH="$work/build/kept/prod" "$compiler" --lang elixir status
 echo 'test-publish.sh: passed'

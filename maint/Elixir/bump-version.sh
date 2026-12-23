@@ -15,11 +15,11 @@ bump() {
         echo "bump-version.sh: expected one release version matching $pattern in $file" >&2
         exit 1
     fi
-    sed -E -i.bak "s@$pattern@\\1$version\\2@" "$file"
+    sed -E -i.bak "s|$pattern|\\1$version\\2|" "$file"
     rm -- "$file.bak"
 }
 
-bump mix.exs '  \@version "' '"'
+bump mix.exs '  @version "' '"'
 bump lib/leanfran/version.ex '  def version, do: "' '"'
 for doc in README.md ../../docs/elixir-guide.md; do
     if [[ -f $doc ]]; then bump "$doc" '    \{:leanfran, "' '"\}'; fi
