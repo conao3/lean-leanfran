@@ -4,6 +4,10 @@ import io.github.conao3.leanfran.kotlin.Model
 
 private val table = listOf(1, 2).map { it / 0 }
 
+val LIMIT = 5
+
+const val COPIED = 6
+
 // rejected: the initialization of its file may have effects at line 5
 @Model(refines = "spec.lookup") fun lookup(x: Int): Int = x
 
@@ -12,7 +16,7 @@ object Eager {
         error("eager")
     }
 
-    // rejected: the initialization of its object may have effects at line 11
+    // rejected: the initialization of its object may have effects at line 15
     @Model(refines = "spec.eager") fun eager(x: Int): Int = x
 }
 

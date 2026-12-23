@@ -62,7 +62,7 @@ public final class Translator {
         var found = new TreeMap<String, List<Node[]>>();
         for (Node file : tree.files.values()) {
             for (Node decl : file.children("decls")) {
-                if (decl.kind().equals("property")) constant(decl);
+                if (decl.kind().equals("property")) constant(decl, effect(file.children("decls")) == null);
                 collect(file, null, decl, found);
             }
         }
@@ -89,7 +89,7 @@ public final class Translator {
         if (decl.kind().equals("class")) {
             for (Node member : decl.children("decls")) {
                 if (member.kind().equals("property") && decl.text("kind").equals("OBJECT") && !decl.text("id").contains(".")) {
-                    constant(member);
+                    constant(member, effect(decl.children("decls")) == null && !derived(decl));
                 }
                 collect(file, decl, member, found);
             }
@@ -133,9 +133,25 @@ public final class Translator {
                 || property.text("init") != null && !property.flag("delegate") && Node.parse(property.text("init")).kind().equals("literal");
     }
 
-    private void constant(Node property) {
+    /** The member whose initialization may throw or have an effect, or null. The class of a file has its functions and properties. */
+    private static Node effect(List<Node> members) {
+        for (Node member : members) {
+            if (member.kind().equals("init") || member.kind().equals("other") || member.kind().equals("property") && !inert(member)) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    private static boolean derived(Node object) {
+        return object.children("supertypes").stream().anyMatch(t -> !"kotlin/Any".equals(t.text("id")));
+    }
+
+    private void constant(Node property, boolean inertOwner) {
         String id = property.text("id");
-        boolean known = property.text("init") != null && inert(property) && !property.flag("var") && !property.flag("getter");
+        boolean known = property.text("init") != null && inert(property) && !property.flag("var") && !property.flag("getter")
+                // The compiler copies a constant to its uses. Another property initializes the class that has it.
+                && (property.flag("const") || inertOwner);
         // Private properties of two files may have one name.
         constants.put(id, known && !constants.containsKey(id) ? property : null);
     }
@@ -173,13 +189,12 @@ public final class Translator {
             }
         }
         var members = source.owner() == null ? source.file().children("decls") : source.owner().children("decls");
-        for (Node member : members) {
-            if (member.kind().equals("init") || member.kind().equals("other") || member.kind().equals("property") && !inert(member)) {
-                throw new IllegalArgumentException("the initialization of its " + (source.owner() == null ? "file" : "object")
-                        + " may have effects" + (member.at() == null ? "" : " at line " + (member.at().line() + 1)));
-            }
+        Node effect = effect(members);
+        if (effect != null) {
+            throw new IllegalArgumentException("the initialization of its " + (source.owner() == null ? "file" : "object")
+                    + " may have effects" + (effect.at() == null ? "" : " at line " + (effect.at().line() + 1)));
         }
-        if (source.owner() != null && source.owner().children("supertypes").stream().anyMatch(t -> !"kotlin/Any".equals(t.text("id")))) {
+        if (source.owner() != null && derived(source.owner())) {
             throw new IllegalArgumentException("its object has a supertype");
         }
     }
