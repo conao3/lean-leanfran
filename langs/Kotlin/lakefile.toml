@@ -16,3 +16,7 @@ globs = ["LeanKotlinLib.+"]
 [[lean_lib]]
 name = "LeanKotlinTest"
 globs = ["LeanKotlinTest.+"]
+
+[[lean_exe]]
+name = "kotlin-oracle"
+root = "LeanKotlinTest.OracleMain"
