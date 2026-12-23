@@ -1,6 +1,6 @@
 namespace Leanfran
 
-def version : String := "0.27.1"
+def version : String := "0.28.0"
 
 def versionLine : String := s!"leanfran {version} (Lean {Lean.versionString})"
 

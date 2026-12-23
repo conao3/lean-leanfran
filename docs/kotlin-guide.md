@@ -11,7 +11,7 @@ Gradle (`build.gradle.kts`):
 ```kotlin
 repositories { mavenCentral() }
 dependencies {
-    implementation("io.github.conao3:leanfran-kotlin:0.27.1")
+    implementation("io.github.conao3:leanfran-kotlin:0.28.0")
 }
 ```
 
@@ -21,7 +21,7 @@ Maven (`pom.xml`):
 <dependency>
   <groupId>io.github.conao3</groupId>
   <artifactId>leanfran-kotlin</artifactId>
-  <version>0.27.1</version>
+  <version>0.28.0</version>
 </dependency>
 ```
 

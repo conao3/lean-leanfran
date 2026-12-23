@@ -1,5 +1,5 @@
 package leanfran
 
-const Version = "0.27.1"
+const Version = "0.28.0"
 
 const GeneratorVersion = 15

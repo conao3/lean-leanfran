@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define LEANFRAN_VERSION "0.27.1"
+#define LEANFRAN_VERSION "0.28.0"
 
 #ifdef __clang__
 #define LF_STRUCT(name) __attribute__((annotate("leanfran", "struct", #name)))
