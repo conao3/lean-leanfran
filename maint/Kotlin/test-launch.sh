@@ -11,7 +11,7 @@ export LEANFRAN_VERSION LEANFRAN_GENERATOR_VERSION LEANFRAN_LEAN_VERSION
 work=$(mktemp -d "$PWD/test-out/launch.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 python3 - "$work" <<'PY'
-import concurrent.futures, copy, json, os, pathlib, re, shutil, subprocess, sys, zipfile
+import concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, zipfile
 
 API = "io.github.conao3.leanfran.kotlin"
 CLASSPATH = ":".join(str(pathlib.Path("test-out", name).resolve())
@@ -39,9 +39,8 @@ scan = json.loads(run(["Main", "scan"], {"root": str(root), "config": {}}, CLEAN
 
 
 def translate(compiler=None, scan=scan, **env):
-    scan = copy.deepcopy(scan)
-    scan["data"]["config"] = {} if compiler is None else {"compiler": compiler}
-    return run(["translate.Translator"], {"root": str(root), "scan": scan, "blocks": {}}, CLEAN | env)
+    config = {} if compiler is None else {"compiler": compiler}
+    return run(["translate.Translator"], {"root": str(root), "scan": scan, "blocks": {}, "config": config}, CLEAN | env)
 
 
 def fails(expected, *args, **env):

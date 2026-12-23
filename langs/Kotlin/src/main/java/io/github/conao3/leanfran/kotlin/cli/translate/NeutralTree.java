@@ -2,9 +2,9 @@ package io.github.conao3.leanfran.kotlin.cli.translate;
 
 import io.github.conao3.leanfran.rt.Json;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
@@ -111,7 +111,8 @@ final class NeutralTree {
         }
     }
 
-    final Map<String, Node> files = new HashMap<>();
+    /** By path, so that the order does not depend on the directory of the project. */
+    final Map<String, Node> files = new TreeMap<>();
     final List<Problem> problems = new ArrayList<>();
 
     NeutralTree(List<String> lines, List<?> errors) {

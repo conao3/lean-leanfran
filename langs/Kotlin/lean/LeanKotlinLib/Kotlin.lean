@@ -66,9 +66,9 @@ theorem loop_invariant (step : σ → M (Sum σ α)) (inv : σ → Prop) (post :
   | n + 1, s, r, hs, h => by
     rw [loop_succ] at h
     split at h
-    · simp at h
-    · rename_i s' hstep; exact loop_invariant step inv post next stop n s' r (next s s' hs hstep) h
-    · rename_i r' hstep; cases h; exact stop s _ hs hstep
+    next => simp at h
+    next s' hstep => exact loop_invariant step inv post next stop n s' r (next s s' hs hstep) h
+    next r' hstep => cases h; exact stop s _ hs hstep
 
 /-- `for` over a list. `done` makes the result of a loop that ends without `break` or `return`. -/
 def forList (body : α → σ → M (Sum σ β)) (done : σ → β) : List α → σ → M β

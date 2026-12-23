@@ -179,8 +179,8 @@ example : Calculator.clamp.obligation.refines := by
   simp only [Calculator.clamp, Calculator.twice, spec.clamp, decide_eq_true_eq,
     I32.div_of_ne_zero (show (2 : Int32) ≠ 0 by decide)]
   split
-  · rfl
-  · split <;> rfl
+  next => rfl
+  next => split <;> rfl
 
 example : intDiv.obligation.refines → False := by
   intro h

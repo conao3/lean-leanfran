@@ -62,7 +62,7 @@ public final class Translator {
         var found = new TreeMap<String, List<Node[]>>();
         for (Node file : tree.files.values()) {
             for (Node decl : file.children("decls")) {
-                if (decl.kind().equals("property")) constant(decl, effect(file.children("decls")) == null);
+                if (decl.kind().equals("property")) constant(file, decl, effect(file.children("decls")) == null);
                 collect(file, null, decl, found);
             }
         }
@@ -89,7 +89,7 @@ public final class Translator {
         if (decl.kind().equals("class")) {
             for (Node member : decl.children("decls")) {
                 if (member.kind().equals("property") && decl.text("kind").equals("OBJECT") && !decl.text("id").contains(".")) {
-                    constant(member, effect(decl.children("decls")) == null && !derived(decl));
+                    constant(file, member, effect(decl.children("decls")) == null && !derived(decl));
                 }
                 collect(file, decl, member, found);
             }
@@ -147,13 +147,13 @@ public final class Translator {
         return object.children("supertypes").stream().anyMatch(t -> !"kotlin/Any".equals(t.text("id")));
     }
 
-    private void constant(Node property, boolean inertOwner) {
+    private void constant(Node file, Node property, boolean inertOwner) {
         String id = property.text("id");
         boolean known = property.text("init") != null && inert(property) && !property.flag("var") && !property.flag("getter")
                 // The compiler copies a constant to its uses. Another property initializes the class that has it.
                 && (property.flag("const") || inertOwner);
         // Private properties of two files may have one name.
-        constants.put(id, known && !constants.containsKey(id) ? property : null);
+        constants.put(id, known && problem(file, property) == null && !constants.containsKey(id) ? property : null);
     }
 
     /** A read-only property with a known value, or null. */
@@ -179,15 +179,8 @@ public final class Translator {
     /** Rejects a function for the errors of its file, and for the effects of the class that has it. */
     private void check(Source source) {
         if (unusable.containsKey(source.key())) throw new IllegalArgumentException(unusable.get(source.key()));
-        String path = source.file().text("path");
-        for (Problem problem : tree.problems) {
-            // An error without a place may concern every file.
-            if (problem.path() == null || problem.at() == null) throw new IllegalArgumentException(problem.message());
-            if (!problem.path().equals(path)) continue;
-            if (strict || !inOther(source, problem)) {
-                throw new IllegalArgumentException("line " + (problem.at().line() + 1) + ": " + problem.message());
-            }
-        }
+        String problem = problem(source.file(), source.node());
+        if (problem != null) throw new IllegalArgumentException(problem);
         var members = source.owner() == null ? source.file().children("decls") : source.owner().children("decls");
         Node effect = effect(members);
         if (effect != null) {
@@ -199,15 +192,22 @@ public final class Translator {
         }
     }
 
-    /** Whether the error is in the body of another function, where it changes nothing else in the file. */
-    private static boolean inOther(Source source, Problem problem) {
-        return contains(source.file().children("decls"), source, problem);
+    /** An error that may change the meaning of the declaration of the file. Those in the bodies of other functions do not. */
+    private String problem(Node file, Node declaration) {
+        for (Problem problem : tree.problems) {
+            // An error without a place may concern every file.
+            if (problem.path() == null || problem.at() == null) return problem.message();
+            if (problem.path().equals(file.text("path")) && (strict || !inOther(file.children("decls"), declaration, problem))) {
+                return "line " + (problem.at().line() + 1) + ": " + problem.message();
+            }
+        }
+        return null;
     }
 
-    private static boolean contains(List<Node> decls, Source source, Problem problem) {
+    private static boolean inOther(List<Node> decls, Node declaration, Problem problem) {
         for (Node decl : decls) {
-            if (decl.kind().equals("class") && contains(decl.children("decls"), source, problem)) return true;
-            if (!decl.kind().equals("function") || decl.text("bodyAt") == null || decl.fields() == source.node().fields()) continue;
+            if (decl.kind().equals("class") && inOther(decl.children("decls"), declaration, problem)) return true;
+            if (!decl.kind().equals("function") || decl.text("bodyAt") == null || decl.fields() == declaration.fields()) continue;
             var body = NeutralTree.Range.parse(decl.text("bodyAt"), 0);
             if (body != null && body.contains(problem.at())) return true;
         }
@@ -327,17 +327,16 @@ public final class Translator {
     }
 
     /**
-     * The result of the translate command. The {@code data} of the scan has the paths of the {@code sources}, and in
-     * {@code config} the table {@code [embed.kotlin]}.
+     * The result of the translate command for the values of its input. {@code config} is the table {@code [embed.kotlin]}.
      *
      * @throws EnvironmentException if there is no usable compiler
      */
-    public static Map<String, Object> translate(Path root, Map<?, ?> scan, Map<?, ?> blocks) throws IOException {
+    public static Map<String, Object> translate(Path root, Map<?, ?> scan, Map<?, ?> blocks, Map<?, ?> config)
+            throws IOException {
         if (!(scan.get("functions") instanceof List<?> functions) || functions.isEmpty()) {
             return Map.of("format", 1, "modules", List.of(), "aggregates", List.of(), "functions", List.of());
         }
         var data = (Map<?, ?>) scan.get("data");
-        var config = data.get("config") instanceof Map<?, ?> map ? map : Map.of();
         var sources = new LinkedHashSet<Path>();
         for (Object item : (List<?>) data.get("sources")) sources.add(file(root, item));
         var imports = new TreeSet<String>();
@@ -363,7 +362,8 @@ public final class Translator {
         try {
             var input = (Map<?, ?>) Json.parse(new String(System.in.readAllBytes(), StandardCharsets.UTF_8));
             Path root = Path.of((String) input.get("root")).toAbsolutePath().normalize();
-            var result = translate(root, (Map<?, ?>) input.get("scan"), (Map<?, ?>) input.get("blocks"));
+            var result = translate(root, (Map<?, ?>) input.get("scan"), (Map<?, ?>) input.get("blocks"),
+                    input.get("config") instanceof Map<?, ?> config ? config : Map.of());
             System.out.write((Json.write(result) + "\n").getBytes(StandardCharsets.UTF_8));
             System.out.flush();
         } catch (EnvironmentException e) {
