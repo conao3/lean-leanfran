@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build pub test test-generate check-samples check-verify check-cli check format format-check \
+.PHONY: build pub test test-generate test-embed check-samples check-verify check-cli check format format-check \
         gen-externs externs-check oracle
 
 MAINT := ../../maint/Dart
@@ -22,7 +22,7 @@ pub:
 oracle: build
 	lake build LeanDartTest dart-oracle
 
-test: test-generate
+test: test-generate test-embed
 	$(DART) analyze --fatal-infos bin lib test
 	dart test/sha256_test.dart
 	dart test/utf8_test.dart
@@ -46,10 +46,24 @@ test-generate: externs-check oracle
 	bash $(MAINT)/test-complexity.sh
 	bash ../../maint/test-generate.sh "$(abspath $(CLI))" dart
 
+# The scripts work in directories of their own, so they run at the same time.
+test-embed: build
+	mkdir -p test-out
+	@pids=; \
+	run() { log=$$1; shift; bash "$$@" > test-out/$$log.log 2>&1 & pids="$$pids $$!"; }; \
+	run test-launch $(MAINT)/test-launch.sh "$(abspath $(CLI))"; \
+	run test-freshness $(MAINT)/test-freshness.sh "$(abspath $(CLI))"; \
+	run test-theorems ../../maint/test-theorems.sh "$(abspath $(CLI))" dart; \
+	run test-freshness-shared ../../maint/test-freshness.sh "$(abspath $(CLI))" dart; \
+	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
+	cat test-out/test-launch.log test-out/test-freshness.log test-out/test-theorems.log test-out/test-freshness-shared.log; \
+	exit $$status
+
 check-samples: build
 	$(MAKE) -C samples test
 
 check-verify: build
+	$(MAKE) -C samples verify
 
 check-cli: build
 	bash -euc 'cli_expect_name=check-cli; source ../../maint/cli-expect/lib.sh; \

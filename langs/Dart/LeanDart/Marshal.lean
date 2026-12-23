@@ -10,6 +10,19 @@ namespace LeanDart
 
 open Emit (joinArgs line quoteDart)
 
+/-- The components of a path without `.` and the empty ones. -/
+private def parts (path : System.FilePath) : List String :=
+  path.components.filter fun p => !p.isEmpty && p != "."
+
+/-- The relative URI of the library `target` in the library `source`. -/
+def relativeUri (source target : System.FilePath) : String := Id.run do
+  let mut directory := (parts source).dropLast
+  let mut path := parts target
+  while !directory.isEmpty && path.length > 1 && directory.head? == path.head? do
+    directory := directory.tail
+    path := path.tail
+  return "/".intercalate (directory.map (fun _ => "..") ++ path.map System.Uri.escapeUri)
+
 /-- The declared types and the definitions of a module that have IR, or only the functions that the job names. -/
 def declarations (env : Environment) (mod : Name) (roots : Array Name) : Array Name × Array Name := Id.run do
   unless roots.isEmpty do return (#[], roots.qsort Name.lt)
@@ -33,6 +46,20 @@ partial def Desc.uris : Desc → Array String
   | .prod a b | .except a b => a.uris ++ b.uris
   | _ => #[]
 
+/-- A Lean block of a Dart library: what the generated code compares at runtime. -/
+structure BlockSource where
+  name : String
+  hash : String
+  /-- The public constant with the block. -/
+  constant : String
+  /-- The Dart library with the constant, relative to the root of the project. -/
+  source : String
+  deriving Inhabited, BEq
+
+/-- Where `sync` puts the generated library of the block. -/
+def BlockSource.output (b : BlockSource) : System.FilePath :=
+  (System.FilePath.mk b.source).parent.getD "." / "_lean" / s!"{b.name}.dart"
+
 private structure Context where
   /-- The module in the names of schemas. -/
   schema : String
@@ -44,6 +71,10 @@ private structure Context where
   codecs : Array Desc
   /-- The declaration of `IO.Error.toString`. -/
   errorText : Decl
+  /-- The statement at each entry of the library. -/
+  guard : String
+  /-- Whether the library belongs to a block, whose source can change. -/
+  fresh : Bool
 
 private def Context.alias (r : Context) (uri ident : String) : String :=
   match r.uris.findIdx? (· == uri) with
@@ -118,6 +149,10 @@ private def Context.parameters (r : Context) (named : Bool) (v : Variant) : Stri
     s!"{if named && !f.desc.nullable then "required " else ""}{r.type f.desc} {f.ident}"
   if named then s!"\{{joinArgs xs}}" else joinArgs xs
 
+/-- The check at the public entries of a type. The codec checks the VM itself. -/
+private def Context.entry (r : Context) : String :=
+  if r.fresh then line 2 r.guard else ""
+
 /-- The fields, the constructors and the content of the class `name` for the constructor with the position `index`.
     `owner` has the codec. -/
 private def Context.members (r : Context) (name owner parent : String) (named : Bool) (v : Variant) (index : Nat) :
@@ -126,7 +161,7 @@ private def Context.members (r : Context) (name owner parent : String) (named : 
   let casts := v.fields.mapIdx fun i f => s!"v[{i}] as {r.type f.desc}"
   line 1 s!"{name}._({joinArgs (names.map ("this." ++ ·))}){parent};" ++ "\n" ++
   block 1 s!"factory {name}({r.parameters named v})"
-    (line 2 s!"return _make({owner}$codec.construct({index}, [{joinArgs names}]));") ++ "\n" ++
+    (r.entry ++ line 2 s!"return _make({owner}$codec.construct({index}, [{joinArgs names}]));") ++ "\n" ++
   String.join (v.fields.toList.map fun f => line 1 s!"final {r.type f.desc} {f.ident};") ++
   (if v.fields.isEmpty then "" else "\n") ++
   block 1 s!"static {name} _make($c.List<$c.Object?> v)" (line 2 s!"return {name}._({joinArgs casts});") ++ "\n" ++
@@ -155,6 +190,13 @@ private def Context.variant (r : Context) (owner name : String) (v : Variant) : 
       s!"{(v.trivial?.map toString).getD "-1"},") ++
     array fields ++ array proofs ++ line 4 s!"{name}._make," ++ line 3 "),"
 
+/-- The members that read and write JSON. -/
+private def Context.json (r : Context) (name : String) : String :=
+  block 1 s!"static {name} fromJson($c.String json)" (r.entry ++ line 2 "return $codec.fromJson(json);") ++ "\n" ++
+  block 1 "static $c.String jsonSchema([$c.String target = 'draft-2020-12'])"
+    (line 2 "return $codec.jsonSchema(target);") ++ "\n" ++
+  block 1 "$c.String toJson()" (line 2 "return $codec.toJson(this);")
+
 /-- The static members of a type and the members that all its values share. -/
 private def Context.shared (r : Context) (t : TypeDef) (variants : Array Variant) (sum : Bool) : String :=
   let name := t.ident
@@ -162,16 +204,10 @@ private def Context.shared (r : Context) (t : TypeDef) (variants : Array Variant
   let describe := block 1 s!"static $c.List<$rt.LeanVariant<{name}>> _variants()"
     (line 2 "return [" ++ String.join (variants.toList.map fun v => r.variant name v.ident v) ++ line 2 "];")
   line 1 s!"static final $rt.LeanType<{name}> $codec = $rt.LeanType<{name}>({id}, _variants, sum: {sum});" ++ "\n" ++
-  describe ++ "\n" ++ json name ++ "\n" ++
+  describe ++ "\n" ++ r.json name ++ "\n" ++
   line 1 "@$c.override" ++ block 1 "$c.bool operator ==($c.Object other)"
     (line 2 "return $lf.Lean.deepEquals(this, other);") ++ "\n" ++
   line 1 "@$c.override" ++ block 1 "$c.int get hashCode" (line 2 "return $lf.Lean.deepHash(this);")
-where
-  json (name : String) : String :=
-    block 1 s!"static {name} fromJson($c.String json)" (line 2 "return $codec.fromJson(json);") ++ "\n" ++
-    block 1 "static $c.String jsonSchema([$c.String target = 'draft-2020-12'])"
-      (line 2 "return $codec.jsonSchema(target);") ++ "\n" ++
-    block 1 "$c.String toJson()" (line 2 "return $codec.toJson(this);")
 
 private def text (name : String) : String :=
   "\n" ++ line 1 "@$c.override" ++ block 1 "$c.String toString()"
@@ -190,7 +226,7 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String :=
     block 0 s!"enum {name}" (
       String.join (vs.toList.zipIdx.map fun (v, i) => line 1 (v.ident ++ if i + 1 == vs.size then ";" else ",")) ++ "\n" ++
       line 1 (s!"static final $rt.LeanEnum<{name}> $codec = $rt.LeanEnum<{name}>({id}, values, " ++
-        s!"[{joinArgs (vs.map (quoteDart ·.json))}]);") ++ "\n" ++ shared.json name)
+        s!"[{joinArgs (vs.map (quoteDart ·.json))}]);") ++ "\n" ++ r.json name)
   | .sum vs =>
     block 0 s!"sealed class {name} implements $rt.LeanData"
       (line 1 s!"{name}._();" ++ "\n" ++ r.shared t vs true) ++
@@ -224,16 +260,34 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
     if release.isEmpty then line level s!"return {value};" else
       line level "try {" ++ line (level + 1) s!"return {value};" ++ line level "} finally {" ++
         lines (level + 1) release ++ line level "}"
-  let guard := line 2 "$rt.vm64Ready;"
+  let guard := line 2 r.guard
   return block 1 s!"static {r.type f.sig.result} {f.ident}({joinArgs params})" <| guard ++
     if f.sig.effectful then line 2 "return $rt.ioScope(() {" ++ body 3 ++ line 2 "});" else body 2
 
 /-- A character of the name of an OpenAPI component. -/
 private def schemaChar (c : Char) : Char := if c.isAlphanum || c == '.' || c == '-' then c else '_'
 
+/-- The check of the block of the library and of the blocks that it reaches. A static field whose initializer throws
+    stays uninitialized, so that each later call throws again. The constants come from the libraries of the project,
+    which import the generated one in turn. -/
+private def freshness (own : BlockSource) (blocks : Array BlockSource) : String × String := Id.run do
+  let sources : Array String := (blocks.map (·.source)).toList.eraseDups.toArray
+  let imports := sources.mapIdx fun i (source : String) =>
+    let constants := ((blocks.filter (·.source == source)).map (·.constant)).qsort (· < ·)
+    s!"import {quoteDart (relativeUri own.output source)} as $src{i} show {joinArgs constants};\n"
+  let checks := blocks.map fun b =>
+    let i := (sources.findIdx? (· == b.source)).getD 0
+    line 2 s!"$rt.LeanEmbed.ensureFresh({quoteDart b.name}, $src{i}.{b.constant}, {quoteDart b.hash});"
+  let members := line 1 "static final $c.bool _fresh = _checkFresh();" ++ "\n" ++
+    block 1 "static $c.bool _checkFresh()"
+      (line 2 "$rt.vm64Ready;" ++ String.join checks.toList ++ line 2 "return true;")
+  return (String.join imports.toList ++ "\n", members)
+
 /-- The library after its header: the imports, the public class `facade`, the types and the private classes.
-    `errorText` is the declaration of `IO.Error.toString`. -/
-def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl) : String :=
+    `errorText` is the declaration of `IO.Error.toString`. `blocks` has the Lean block of the module and those that it
+    reaches, or nothing for a module of a Lake project. -/
+def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl)
+    (blocks : Array BlockSource := #[]) : String :=
   let own := m.state.types.filter (!·.external)
   let api := m.functions.flatMap fun f =>
     (f.sig.params.filterMap fun | .value _ d => some d | .world => none).push f.sig.result
@@ -244,8 +298,13 @@ def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emi
   let codecs := (api.filter (!·.simple)).toList.eraseDups.toArray
   let uris := ((api ++ fields).flatMap (·.uris)).toList.eraseDups.toArray.qsort (· < ·)
   let schema := String.ofList ((module.toString (escape := false)).toList.map schemaChar)
-  let r : Context := {schema, uris, state := m.state, ir, codecs, errorText}
-  let functions := block 0 s!"abstract final class {facade}" ("\n".intercalate (m.functions.map r.function).toList)
+  let guard := if blocks.isEmpty then "$rt.vm64Ready;" else s!"{facade}._fresh;"
+  let r : Context := {schema, uris, state := m.state, ir, codecs, errorText, guard, fresh := !blocks.isEmpty}
+  let (sources, check) := match blocks[0]? with
+    | some own => let (sources, check) := freshness own blocks; (sources, #[check])
+    | none => ("", #[])
+  let functions := block 0 s!"abstract final class {facade}"
+    ("\n".intercalate (check ++ m.functions.map r.function).toList)
   let public_ := "\n".intercalate (functions :: (own.map r.typeSource).toList)
   let holders := codecs.mapIdx fun i d => line 1 s!"static final $rt.LeanCodec<{r.type d}> c{i} = {r.createCodec d};"
   let public_ := if holders.isEmpty then public_ else public_ ++ "\n" ++ block 0 "abstract final class _Codecs" (String.join holders.toList)
@@ -257,6 +316,6 @@ def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emi
   let types := uris.toList.zipIdx.map fun (uri, i) => (uri, s!"$t{i}")
   Emit.imports ([("dart:core", "$c")]) body ++
     Emit.imports [("package:leanfran/leanfran.dart", "$lf"), ("package:leanfran/rt.dart", "$rt")] body ++
-    Emit.imports types body ++ body
+    Emit.imports types body ++ sources ++ body
 
 end LeanDart

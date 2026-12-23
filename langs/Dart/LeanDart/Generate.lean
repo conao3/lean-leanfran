@@ -13,22 +13,18 @@ namespace LeanDart
 
 def generatorVersion : String := "1"
 
-structure Options where
-  facade? : Option String := none
+/-- A block that the block of a job reaches, and its Lean module. -/
+structure UsedBlock extends BlockSource where
+  module : Name
   deriving Inhabited
 
-/-- The components of a path without `.` and the empty ones. -/
-private def parts (path : System.FilePath) : List String :=
-  path.components.filter fun p => !p.isEmpty && p != "."
-
-/-- The relative URI of the library `target` in the library `source`. -/
-def relativeUri (source target : System.FilePath) : String := Id.run do
-  let mut directory := (parts source).dropLast
-  let mut path := parts target
-  while !directory.isEmpty && path.length > 1 && directory.head? == path.head? do
-    directory := directory.tail
-    path := path.tail
-  return "/".intercalate (directory.map (fun _ => "..") ++ path.map System.Uri.escapeUri)
+structure Options where
+  facade? : Option String := none
+  /-- The Lean block of the module, when a Dart library holds it. -/
+  block? : Option BlockSource := none
+  /-- The blocks that it reaches by its uses. Each comes after the blocks that it uses. -/
+  uses : Array UsedBlock := #[]
+  deriving Inhabited
 
 /-- The type modules with the empty URI for the generated library itself, which a binding of a whole table also names. -/
 private def bindings (job : Common) : Array (Name × String) :=
@@ -45,20 +41,37 @@ private def typeInfo (t : TypeDef) : Json :=
 /-- The types that the libraries of each `[[generate]]` table declare. A table has a `type_group` of its own. -/
 initialize typeGroups : IO.Ref (Std.HashMap String SharedTypes) ← IO.mkRef {}
 
+/-- The public class of a module without another name. -/
+private def defaultFacade (module : Name) : String := Leanfran.capitalizeIdent (Leanfran.componentString module)
+
+/-- The types that the libraries of the used blocks declare. They come from the modules, since a job of another batch
+    can have generated the libraries. -/
+private def usedTypes (uses : Array UsedBlock) : CoreM SharedTypes := do
+  let mut shared : SharedTypes := {}
+  for used in uses do
+    let saved := shared
+    let (types, functions) := declarations (← getEnv) used.module #[]
+    let m ← withoutModifyingEnv <| (collectPublic used.module used.module (defaultFacade used.module) types functions #[]
+      (saved.map fun _ (file, ident) => (file.toString, ident))).run'
+    shared := shareTypes used.output m.state saved
+  return shared
+
 /-- The library with the public functions of `roots`, or with every definition and type of the module. A declaration
     without a public Dart type is reported as skipped. -/
 def generate (job : Job Options) : CoreM Summary := do
   let env ← getEnv
   if let some root := job.roots.find? (!env.contains ·) then
     return .failure job.module Leanfran.Cli.Exit.content s!"unknown definition: {root}"
-  let facade := job.data.facade?.getD (Leanfran.capitalizeIdent (Leanfran.componentString job.module))
+  let facade := job.data.facade?.getD (defaultFacade job.module)
+  let advice := if job.data.block?.isSome then "rename the Lean block" else "choose one with 'as' or --facade"
   unless validFacade facade do
-    return .failure job.module Leanfran.Cli.Exit.content
-      s!"invalid Dart facade name: {facade}; choose one with 'as' or --facade"
-  let output := match job.output? with
-    | some output => output.path
-    | none => ""
-  let shared := (job.typeGroup?.bind ((← typeGroups.get)[·]?)).getD {}
+    return .failure job.module Leanfran.Cli.Exit.content s!"invalid Dart facade name: {facade}; {advice}"
+  -- A sync generates the library of a block in a directory of its own, and then moves it to the project.
+  let output := match job.data.block?, job.output? with
+    | some block, _ => block.output
+    | none, some output => output.path
+    | none, none => ""
+  let shared := (job.typeGroup?.bind ((← typeGroups.get)[·]?)).getD (← usedTypes job.data.uses)
   let uris := shared.map fun _ (file, ident) => (if file == output then "" else relativeUri output file, ident)
   let (types, functions) := declarations env job.module job.roots
   let m ← (collectPublic job.module (job.namespace?.getD job.module) facade types functions (bindings job.toCommon)
@@ -75,6 +88,7 @@ def generate (job : Job Options) : CoreM Summary := do
     | .ok ir => pure ir
     | .error message => return .failure job.module Leanfran.Cli.Exit.content message
   let source := librarySource job.module facade m ir errorText
+    (job.data.block?.toArray ++ job.data.uses.map (·.toBlockSource))
   let files ← job.toCommon.write (Emit.library generatorVersion job.module source)
   if let some group := job.typeGroup? then
     typeGroups.modify (·.insert group (shareTypes output m.state shared))

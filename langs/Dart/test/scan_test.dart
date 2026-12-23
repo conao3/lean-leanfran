@@ -300,6 +300,7 @@ class C { final LeanBlock block = first; }
         'uses_sources': [
           {
             'block': 'first',
+            'block_hash': first['hash'],
             'module': 'LeanDartEmbed.First',
             'const_name': 'first',
             'source_rel': 'lib/src/a.dart',
@@ -309,6 +310,39 @@ class C { final LeanBlock block = first; }
       'output': {'file': 'lib/src/_lean/second.dart'},
       'needs_models': false,
     }),
+  );
+
+  final chain = await scan({
+    'lib/a.dart':
+        "const a = LeanBlock('a', '', uses: ['b', 'd']);\n"
+        "const c = LeanBlock('c', '');",
+    'lib/x/b.dart':
+        "const b = LeanBlock('b', '', uses: ['c', 'd']);\n"
+        "const e = LeanBlock('d', '', uses: ['c']);",
+  });
+  final byName = {
+    for (final block in rows(chain, 'blocks')) block['name']: block,
+  };
+  check('uses', byName['a']!['uses'], ['b', 'd']);
+  check(
+    'transitive uses',
+    [
+      for (final row in rows(
+        byName['a']!['job']! as Map<String, Object?>,
+        'uses_sources',
+      ))
+        [
+          row['block'],
+          row['const_name'],
+          row['source_rel'],
+          row['block_hash'] == byName[row['block']]!['hash'],
+        ],
+    ],
+    [
+      ['c', 'c', 'lib/a.dart', true],
+      ['d', 'e', 'lib/x/b.dart', true],
+      ['b', 'b', 'lib/x/b.dart', true],
+    ],
   );
 
   final models = await scan({

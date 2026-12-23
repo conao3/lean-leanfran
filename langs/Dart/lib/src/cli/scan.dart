@@ -387,6 +387,27 @@ final class _Block {
 
   Set<String> get used => {for (final use in uses) use.value};
 
+  /// The blocks that this one reaches by its uses. Each comes after the blocks that it uses.
+  List<_Block> reached(Map<String, _Block> blocks) {
+    final done = <String>{};
+    final result = <_Block>[];
+    final pending = [(this, false)];
+    while (pending.isNotEmpty) {
+      final (block, visited) = pending.removeLast();
+      if (visited) {
+        if (block != this) result.add(block);
+      } else if (done.add(block.name)) {
+        pending
+          ..add((block, true))
+          ..addAll([
+            for (final name in block.used.toList().reversed)
+              (blocks[name]!, false),
+          ]);
+      }
+    }
+    return result;
+  }
+
   Map<String, Object?> toJson(Map<String, _Block> blocks) {
     final (line, column) = file.source.locate(origin.start);
     final imports = [for (final name in used) blocks[name]!];
@@ -407,9 +428,10 @@ final class _Block {
         'const_name': constant,
         'source_rel': file.path,
         'uses_sources': [
-          for (final b in imports)
+          for (final b in reached(blocks))
             {
               'block': b.name,
+              'block_hash': b.hash,
               'module': b.module,
               'const_name': b.constant,
               'source_rel': b.file.path,

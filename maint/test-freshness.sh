@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>
+# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart>
 set -euo pipefail
 
-usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
+usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,6 +86,7 @@ case $lang in
         kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -module-name leanfran-kotlin \
             -cp "$package/test-out/leanfran-java.jar" -d "$package/test-out/leanfran-kotlin.jar" "$package/src/main/kotlin"
         ;;
+    dart) other Dart "s/\(String generatorVersion = '\)[0-9]*/\1none/" lib/src/version.dart ;;
     c) ;;
 esac
 
@@ -124,7 +125,7 @@ cmp leanfran.manifest.json manifest.json || fail 'a failed sync changed the mani
 write "${text/n + n/n * 3}"
 LEANFRAN_AUTO_SYNC=1 call 0 >out 2>err || fail 'automatic sync of a valid block'
 case $lang in
-    typescript|php|go|java|swift|csharp|kotlin) first=6 ;;
+    typescript|php|go|java|swift|csharp|kotlin|dart) first=6 ;;
     *) first=9 ;;
 esac
 [[ $(head -1 out) == "$first" ]] || fail 'unexpected result during automatic sync'

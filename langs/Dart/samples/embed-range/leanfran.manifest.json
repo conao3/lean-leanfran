@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "dart": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "843ef73fc24b5d47eded8eb7935d2565935fb5b9bcdcd0a66e99d45fc03ddad2",
+      "blocks": [
+        {
+          "name": "range",
+          "source": "lib/range.dart",
+          "hash": "6e6ad897eb0c2b13d3930689c986fb902acedce523b03ea45c790d067374416d",
+          "files": ["lib/_lean/range.dart"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

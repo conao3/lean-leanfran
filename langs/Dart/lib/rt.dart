@@ -3,6 +3,7 @@
 library;
 
 export 'src/codec.dart';
+export 'src/embed.dart';
 export 'src/rt/buffer.dart';
 export 'src/rt/floating.dart';
 export 'src/rt/integer.dart';

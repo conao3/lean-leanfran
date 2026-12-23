@@ -39,26 +39,41 @@ def packageRoot (config : FilePath) (text : String) : Except String (Option File
     return some path
   return some (config.parent.getD "." / System.Uri.unescapeUri uri)
 
+/-- The nearest configuration above each directory that the scan reads, and then above the root. -/
+private def configs (ctx : Context) : IO (Array FilePath) := do
+  let paths := (ctx.settings.config.getObjValAs? (Array String) "paths").toOption.getD #["lib"]
+  let mut found := #[]
+  for path in paths.push "." do
+    let .ok dir ← (IO.FS.realPath (ctx.root / path)).toBaseIO | continue
+    if let some config ← findConfig dir then
+      unless found.contains config do found := found.push config
+  return found
+
 private def cli (ctx : Context) : IO (Except Failure FilePath) := do
   if let some path ← IO.getEnv "LEANFRAN_DART_CLI" then
     unless path.isEmpty do return .ok ((← IO.currentDir) / path)
   if let .ok path := ctx.settings.config.getObjValAs? String "cli" then
-    unless path.isEmpty do return .ok (ctx.root / path)
-  let some config ← findConfig ctx.root
-    | return .error (.environment s!"no .dart_tool/package_config.json in {ctx.root}; run 'dart pub get', or {setup}")
-  let .ok text ← (IO.FS.readFile config).toBaseIO
-    | return .error (.environment s!"could not read {config}; run 'dart pub get', or {setup}")
-  match packageRoot config text with
-  | .ok (some root) => return .ok (root / "bin" / "leanfran.dart")
-  | .ok none => return .error (.environment s!"{config} has no package leanfran; run '{add}', or {setup}")
-  | .error e => return .error (.environment s!"could not read {config}: {e}; run 'dart pub get', or {setup}")
+    if path.isEmpty then return .error (.environment s!"[embed.dart] cli is empty; {setup}")
+    return .ok (ctx.root / path)
+  let configs ← configs ctx
+  for config in configs do
+    let .ok text ← (IO.FS.readFile config).toBaseIO
+      | return .error (.environment s!"could not read {config}; run 'dart pub get', or {setup}")
+    match packageRoot config text with
+    | .ok (some root) => return .ok (root / "bin" / "leanfran.dart")
+    | .ok none => continue
+    | .error e => return .error (.environment s!"could not read {config}: {e}; run 'dart pub get', or {setup}")
+  match configs[0]? with
+  | some config => return .error (.environment s!"{config} has no package leanfran; run '{add}', or {setup}")
+  | none => return .error (.environment s!"no .dart_tool/package_config.json in {ctx.root}; run 'dart pub get', or {setup}")
 
 /-- The script runs directly, without the subcommands of `dart`, which need a writable home directory. -/
 def launch : Host.Launch := fun ctx => do
   let cli ← match ← cli ctx with
     | .ok cli => pure cli
     | .error failure => return .error failure
-  unless ← cli.pathExists do return .error (.environment s!"no file {cli}; {setup}")
+  if !(← cli.pathExists) || (← cli.isDir) then
+    return .error (.environment s!"no file {cli}; {setup}")
   match ← (IO.Process.output {cmd := "dart", args := #[cli.toString, "--version"], cwd := some ctx.root}).toBaseIO with
   | .error e => return .error (.environment s!"could not run dart ({e}); put the Dart SDK 3.14.3 or later on PATH")
   | .ok out =>

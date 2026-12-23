@@ -7,9 +7,47 @@ open Leanfran.Module (Job Language)
 
 namespace LeanDart.Cli
 
+private def isDigit (c : Char) : Bool := '0' ≤ c && c ≤ '9'
+
+private def isLetter (c : Char) : Bool := 'a' ≤ c && c ≤ 'z' || 'A' ≤ c && c ≤ 'Z'
+
+/-- The generated code has the parts of a block, so each must have the form that the scan gives it. -/
+def checkBlock (b : BlockSource) : Except String Unit := do
+  unless b.name.toList.head?.any (fun c => 'a' ≤ c && c ≤ 'z') &&
+      b.name.toList.all (fun c => 'a' ≤ c && c ≤ 'z' || isDigit c || c == '_') do
+    throw s!"invalid name of a Lean block: {b.name}"
+  unless b.hash.length == 64 && b.hash.toList.all (fun c => isDigit c || 'a' ≤ c && c ≤ 'f') do
+    throw s!"invalid hash of a Lean block: {b.hash}"
+  unless b.constant.toList.head?.any (fun c => isLetter c || c == '$') && !reservedWords.contains b.constant &&
+      b.constant.toList.all (fun c => isLetter c || isDigit c || c == '_' || c == '$') do
+    throw s!"invalid constant of a Lean block: {b.constant}"
+  unless b.source.endsWith ".dart" && (b.source.splitOn "/").all (fun p => !p.isEmpty && p != "." && p != "..") do
+    throw s!"invalid library of a Lean block: {b.source}; expected a path from the root of the project"
+
+private def readUsed (fields : Module.Fields) : Except String UsedBlock := do
+  fields.known #["block", "block_hash", "const_name", "module", "source_rel"]
+  let module ← fields.string "module"
+  let some module := Module.leanName module | throw s!"'{module}' is not a Lean name"
+  return {name := ← fields.string "block", hash := ← fields.string "block_hash", constant := ← fields.string "const_name"
+          source := ← fields.string "source_rel", module}
+
+private def readOptions (fields : Module.Fields) : Except String LeanDart.Options := do
+  let facade? ← fields.string? "facade"
+  let uses ← (← fields.objects "uses_sources").mapM fun used => (readUsed used).mapError (s!"'uses_sources': {·}")
+  match ← fields.string? "block", ← fields.string? "block_hash", ← fields.string? "const_name",
+      ← fields.string? "source_rel" with
+  | some name, some hash, some constant, some source =>
+    return {facade?, block? := some {name, hash, constant, source}, uses}
+  | none, none, none, none =>
+    unless uses.isEmpty do throw "'uses_sources' needs 'block'"
+    return {facade?}
+  | _, _, _, _ => throw "'block', 'block_hash', 'const_name' and 'source_rel' must be supplied together"
+
 def checkJob (job : Job LeanDart.Options) : Except String Unit := do
   if let some facade := job.data.facade? then
     unless validFacade facade do throw s!"invalid Dart facade name: {facade}"
+  if let some block := job.data.block? then checkBlock block
+  for used in job.data.uses do checkBlock used.toBlockSource
   for t in job.typeModules do
     unless validBinding t.target do
       throw s!"invalid Dart library: {t.target}; expected package:<package>/<path>.dart or a relative URI"
@@ -25,8 +63,8 @@ def moduleGenerate : Language LeanDart.Options := {
   details := "<URI> is package:<package>/<path>.dart or a relative URI.\n\n" ++
     "A --batch job has module and output_file, and optionally roots, namespace, facade,\n" ++
     "type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["facade"]
-  read := fun _ fields => return {facade? := ← fields.string? "facade"}
+  keys := #["facade", "block", "block_hash", "const_name", "source_rel", "uses_sources"]
+  read := fun _ => readOptions
   parse := fun parsed => pure {facade? := parsed.get? "--facade"}
   check := checkJob
   emit := fun _ => pure generate }
