@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -125,6 +125,7 @@ def fine (x : Int) : Int := x'
 #   wrong_rows: the names of these functions in the rows of status
 #   typed_models: prints the functions of $typed and $wrong that the random tests find different from their specs
 #   typed_failures: these functions of $typed
+#   finish: more checks at the end, if the language has any
 #   held_failure: what is wrong with the function whose ensures takes a result of another type
 base_range='range 1152921504606846978 9007199254740992 1'
 labels() { echo refines; }
@@ -151,6 +152,7 @@ small 1006'
 case $lang in
     swift) source "$root/maint/Swift/csimp.sh" ;;
     csharp) source "$root/maint/CSharp/csimp.sh" ;;
+    elixir) source "$root/maint/Elixir/csimp.sh" ;;
     ruby) source "$root/maint/Ruby/csimp.sh" ;;
     java) source "$root/maint/Java/csimp.sh" ;;
     python)
@@ -2328,4 +2330,5 @@ while read -r row; do grep -Fxq "$row" out || fail "check does not print '$row'"
 expect 1 status
 while read -r row; do grep -Fxq "$row" out || fail "status does not print '$row'"; done <<<"$wrong_states"
 [[ $(grep -Eic '(un)?wrapped[A-Za-z-]* \[refines\]: proved$' out) == 2 ]] || fail 'status does not print that functions of other types are proved'
+if declare -F finish >/dev/null; then finish; fi
 echo "test-csimp.sh: $lang passed"

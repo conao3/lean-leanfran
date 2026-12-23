@@ -1,4 +1,5 @@
 import Lean
+import Leanfran.Csimp
 import Leanfran.IR.Analysis
 import Leanfran.Header
 import Leanfran.Names
@@ -8,7 +9,12 @@ open Leanfran.IRAnalysis
 
 namespace LeanElixir
 
-def leanTarget (env : Environment) (c : Name) : Name := Leanfran.csimpTarget env c
+/-- The scheme of the externs `elixir:<Module>.<function>`, the functions that replace their specs. -/
+def scheme : String := "elixir"
+
+def leanTarget (env : Environment) (c : Name) : Name :=
+  let target := Leanfran.csimpTarget env c
+  if (Leanfran.Csimp.target? env scheme target).isSome then c else target
 
 def erased (t : IRType) : Bool := t.isErased || t.isVoid
 
@@ -152,6 +158,8 @@ structure Plan where
   decls : Std.HashMap Name Decl
   /-- The function of the runtime or of the module that implements an extern. -/
   externs : Std.HashMap Name String
+  /-- The externs that `Output.bridges` has, whose functions are not in `Output.source`. -/
+  bridges : Std.HashSet Name
 
 def Plan.method (p : Plan) (n : Name) : String := s!"f{p.index[n]!}"
 
@@ -264,7 +272,7 @@ def emitDecl (plan : Plan) (hash : String) (d : Decl) (closure : Bool) : Except 
   let mut out := ""
   match d with
   | .extern .. =>
-    out := define s!"f{i}" (names d.params) (line 3 s!"{plan.callee d.name}({packedArgs (names d.params)})")
+    unless plan.bridges.contains d.name do out := define s!"f{i}" (names d.params) (line 3 s!"{plan.callee d.name}({packedArgs (names d.params)})")
   | .fdecl n ps _ b _ =>
     let b := simplifyAll ∅ b
     let info := analyzeBody b n
@@ -294,10 +302,20 @@ partial def closuresOf (b : FnBody) (found : Std.HashSet Name) : Std.HashSet Nam
   | .ret _ | .jmp .. | .unreachable => found
   | b => closuresOf b.body found
 
+/-- The call of a function of Elixir that replaces the definition `spec`. -/
+structure Bridge where
+  spec : Name
+  module : String
+  function : String
+
 structure Output where
   source : String
   externs : Array String
+  /-- The functions that the caller defines, by the name of `method`. -/
+  bridges : Array Bridge
   method : Name → String
+  /-- The function that calls no replacement. -/
+  original : Name → String
   names : Array Name
 
 /-- The first root that reaches an extern with the symbol. -/
@@ -308,11 +326,38 @@ def rootOf (env : Environment) (exports : Std.HashMap String Name) (roots : Arra
     | .ok decls => decls.any fun d => d matches .extern .. && externSymbol env d.name == some sym
     | .error _ => false
 
+/-- The module and the function of the extern `elixir:<Module>.<function>`. -/
+def readBridge (spec : Name) (extern : String) : Except String Bridge := do
+  let parts := (extern.drop (scheme.length + 1)).toString.splitOn "."
+  let legal := fun (s : String) => !s.isEmpty && s.toList.all fun c => c.isAlphanum || c == '_'
+  let function := parts.getLastD ""
+  let stem := if function.endsWith "?" || function.endsWith "!" then (function.dropEnd 1).toString else function
+  unless parts.length > 1 && parts.dropLast.all (fun s => legal s && s.front.isUpper) && legal stem do
+    throw s!"invalid Elixir extern {extern} for {spec}"
+  return {spec, module := ".".intercalate parts.dropLast, function}
+
+/-- A copy of every definition that reaches a replaced one keeps the Lean bodies, for the random tests and
+    the arguments outside the types of a function. -/
 def generate (env : Environment) (roots : Array Name) (runtime : Array RuntimeExtern) :
     Except String Output := do
   let exports := exportedFns env
-  let decls := (← collect env exports roots).qsort (fun a b => Name.lt a.name b.name)
-  let externs := (← externsOf (fun _ => false) env exports decls).qsort (· < ·)
+  let base ← collect env exports roots
+  let candidates := Leanfran.Csimp.replacements env scheme
+  let mut subst : Std.HashMap Name Name := {}
+  let mut hosts : Array Decl := #[]
+  let mut bridges := #[]
+  for d in base do
+    let .fdecl .. := d | continue
+    let some target := candidates[d.name]? | continue
+    let some (.extern _ _ _ data) := findEnvDecl env target | throw s!"no Elixir extern for {d.name}"
+    bridges := bridges.push (← readBridge d.name ((Leanfran.Csimp.target? env scheme target).getD ""))
+    subst := subst.insert d.name target
+    hosts := hosts.push (.extern target d.params d.resultType data)
+  let reached := Leanfran.Csimp.reaches base subst
+  let copies := Leanfran.Csimp.specDecls base reached
+  let decls := (base.map (Leanfran.Csimp.substDecl subst) ++ hosts ++ copies).qsort (fun a b => Name.lt a.name b.name)
+  let bridged : Std.HashSet Name := .ofArray (hosts.map (·.name))
+  let externs := (← externsOf (·.startsWith s!"{scheme}:") env exports decls).qsort (· < ·)
   let known : Std.HashMap String RuntimeExtern := runtime.foldl (fun m e => m.insert e.symbol e) {}
   let missing := externs.filter (!known.contains ·)
   unless missing.isEmpty do
@@ -331,6 +376,7 @@ def generate (env : Environment) (roots : Array Name) (runtime : Array RuntimeEx
   let mut targets : Std.HashMap Name String := {}
   for d in decls do
     unless d matches .extern .. do continue
+    if bridged.contains d.name then continue
     let some sym := externSymbol env d.name | throw s!"extern without C symbol: {d.name}"
     let arity := (d.params.filter liveParam).size
     let (target, expected) ← match exports[sym]? with
@@ -342,12 +388,14 @@ def generate (env : Environment) (roots : Array Name) (runtime : Array RuntimeEx
         pure (s!"RT.{e.module}.{sym}", e.arity)
     unless arity == expected do throw s!"{d.name} passes {arity} arguments to {sym}, which takes {expected}"
     targets := targets.insert d.name target
-  let plan : Plan := {index, decls := declMap, externs := targets}
+  let plan : Plan := {index, decls := declMap, externs := targets, bridges := bridged}
   -- The hash separates the constants of a module from those of an earlier version in the same VM.
   let hash := toString <| decls.foldl (fun h d => mixHash h (hash (toString d))) 7
   let mut source := ""
   for d in decls do source := source ++ (← emitDecl plan hash d (closures.contains d.name))
-  return {source, externs, method := plan.method, names := decls.map (·.name)}
+  return {source, externs, bridges, names := decls.map (·.name)
+          method := fun n => plan.method (subst.getD n n)
+          original := fun n => plan.method (if reached.contains n then Leanfran.Csimp.specName n else n)}
 
 end Emit
 

@@ -290,6 +290,7 @@ structure PublicFn where
   sig : PublicSig
 
 structure PublicModule where
+  cfg : MarshalCfg
   functions : Array PublicFn
   skipped : Array (Name × String)
   state : MarshalState
@@ -334,13 +335,20 @@ private def readPublic (types roots : Array Name) : MarshalM PublicModule := do
       set saved
       skipped := skipped.push (source, ← e.toMessageData.toString)
   let state ← get
-  return { functions, state, skipped }
+  return { cfg, functions, state, skipped }
 
 def collectPublic (module strip : Name) (types roots : Array Name) (pkg : String)
     (typeModules : Array (Name × String) := #[]) (shared : SharedTypes := {}) : MetaM PublicModule := do
   let (result, _) ← (((readPublic types roots).run {}).run
     { module, strip, pkg, typeModules, shared }).run'
   return result
+
+/-- Adds the types of `spec`, a definition that a function of Elixir replaces, to the module. -/
+def PublicModule.bridge (m : PublicModule) (spec : Name) : MetaM (PublicModule × PublicFn) := do
+  let some target := IR.findEnvDecl (← getEnv) spec | throwError "no IR for {spec}"
+  let (sig, state) ← ((publicSig spec target).run m.state).run m.cfg
+  if state.deciders.size != m.state.deciders.size || sig.effectful then throwError "no function replaces {spec}"
+  return ({ m with state }, { source := spec, ident := "", target, sig })
 
 def shareTypes (pkg : String) (state : MarshalState) (shared : SharedTypes) : SharedTypes := Id.run do
   let mut names := shared.names

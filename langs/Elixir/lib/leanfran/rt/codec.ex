@@ -165,6 +165,17 @@ defmodule Leanfran.RT.Codec do
   def range({:sint, width}), do: {-(1 <<< (width - 1)), (1 <<< (width - 1)) - 1}
   def range({:fin, bound}), do: {0, bound - 1}
 
+  @doc "The description of a fixed-width integer type of `Leanfran.Verify`, such as `:uint8`."
+  def fixed(:isize), do: {:sint, 64}
+  def fixed(:usize), do: {:uint, 64}
+
+  def fixed(type) do
+    case to_string(type) do
+      "uint" <> width -> {:uint, String.to_integer(width)}
+      "int" <> width -> {:sint, String.to_integer(width)}
+    end
+  end
+
   defp encode_list([x | rest], item, path, i) do
     {1, encode(item, x, [i | path]), encode_list(rest, item, path, i + 1)}
   end

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,6 +28,7 @@ def sameBool (x : Bool) : Bool := x"
 if [[ $lang == clojure ]]; then specs=${specs//\"/\\\"}; fi
 if [[ $lang == swift ]]; then after=$'\n"""#)'; fi
 if [[ $lang == csharp ]]; then after=$'\n""");\nreturn LeanfranModelTests.Run() ? 0 : 1;'; fi
+if [[ $lang == elixir ]]; then after=$'\n"""\nend'; fi
 write "$specs"
 
 case $lang in
@@ -310,6 +311,37 @@ CS
                 dotnet build app.csproj -c Release --artifacts-path "$PWD/.artifacts" --disable-build-servers -v quiet || return
             fi
             dotnet .artifacts/bin/app/release/app.dll
+        }
+        ;;
+    elixir)
+        cat >lib/calc.ex <<'EX'
+defmodule App.Calc do
+  use Leanfran.Verify
+
+  model :wrong, params: [x: :int], returns: :int, refines: "next", requires: "even"
+  def wrong(x), do: if(x > 100, do: 102, else: x + 1)
+
+  model :host_panic, params: [x: :int], returns: :int, refines: "next", requires: "even"
+  def host_panic(x), do: if(x > 100, do: raise("bad function"), else: x + 1)
+
+  model :spec_panic, params: [x: :int], returns: :int, refines: "fails", requires: "even"
+  def spec_panic(x), do: if(x > 100, do: 103, else: x + 1)
+
+  model :ordered, params: [x: :int], returns: :int, ensures: [z_last: "zLast", a_first: "aFirst"]
+  def ordered(x), do: x
+
+  # The translation rejects this function, and the tests still run it.
+  model :counted, params: [x: :bool], returns: :bool, refines: "sameBool"
+
+  def counted(x) do
+    File.write!("calls", "#{x}\n", [:append])
+    x
+  end
+end
+EX
+        test_models() {
+            mix compile --warnings-as-errors || return
+            mix run --no-compile -e 'unless Leanfran.Testing.check_all(:app), do: System.halt(1)'
         }
         ;;
     ruby)

@@ -37,10 +37,16 @@ def moduleGenerate : Module.Language LeanElixir.Options := {
       unless validOutput stem do throw s!"invalid Elixir output name: {stem}"
   emit := fun _ => return LeanElixir.generate (← IO.mkRef {}) }
 
-/-- No function of Elixir replaces its spec in the generated code. -/
+/-- A function of Elixir can replace a pure definition with IR whose types all have public values and no
+    condition that Lean decides. -/
 def policy : Check.Policy := {
   library := #[`LeanElixirLib], models := #[`LeanElixirModel], ok := #[``Except.ok]
-  replaces := fun _ => return false }
+  replaces := fun spec => do
+    let env ← getEnv
+    let some module := (env.getModuleIdxFor? spec).map (env.header.moduleNames[·.toNat]!) | return false
+    let some (.fdecl ..) := IR.findEnvDecl env spec | return false
+    let api ← collectPublic module module #[] #[spec] "App"
+    return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

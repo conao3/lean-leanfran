@@ -132,7 +132,7 @@ defmodule Leanfran.ModelTranslateTest do
     assert {rows["Calc.io"]["error"]["line"], rows["Calc.io"]["error"]["column"]} ==
              {{:int, "11"}, {:int, "5"}}
 
-    assert rows["Calc.caller"]["error"]["message"] =~ "calls io/1: unsupported call IO.puts(x)"
+    assert rows["Calc.caller"]["error"]["message"] == "calls Calc.io, which is unextracted"
     assert rows["Calc.caller"]["dependencies"] == ["Calc.io"]
     assert Enum.map(output["errors"], & &1["id"]) == ["Calc.io", "Calc.caller"]
 
