@@ -1,9 +1,0 @@
-{"plugins": [],
- "package": "leanfran-cpp",
- "options": {},
- "name": "Leanfran.Cli.Parse",
- "isModule": false,
- "importArts":
- {"Leanfran.Cli.Spec":
-  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Spec.olean"]]},
- "dynlibs": []}

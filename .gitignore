@@ -88,3 +88,8 @@
 /langs/Elixir/deps/
 /langs/Elixir/test-out/
 /langs/Elixir/**/.leanfran/
+
+/langs/Cpp/**/.lake/
+/langs/Cpp/test-out/
+/langs/Cpp/**/.leanfran/
+/langs/Cpp/build/
