@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate UInt32 functions, compare them with Lean, and check the versions of the two runtime JARs.
+# Generate functions, compare them with Lean, and check the versions of the two runtime JARs.
 set -euo pipefail
 cd "$(dirname "$0")/../../langs/Kotlin"
 
@@ -35,7 +35,7 @@ rejected() {
 lake build LeanKotlinTest
 generate LeanKotlinTest.Smoke demo.smoke "$out/src" >"$out/summary.json"
 [[ $(find "$out/src" -type f) == "$out/src/Smoke.kt" ]] || fail 'expected the single file Smoke.kt'
-grep -Fq '"name":"LeanKotlinTest.Smoke.natural"' "$out/summary.json" || fail 'natural was not skipped'
+grep -Fq '"skipped":[]' "$out/summary.json" || fail 'a function was skipped'
 cp "$out/src/Smoke.kt" "$out/first.kt"
 generate LeanKotlinTest.Smoke demo.smoke "$out/src" >/dev/null
 diff -u "$out/first.kt" "$out/src/Smoke.kt"

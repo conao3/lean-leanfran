@@ -1,0 +1,250 @@
+import LeanKotlin.Marshal.Inspect
+
+/-! The Kotlin source of the public types and functions. The codecs of the runtime convert and check the values. -/
+
+open Lean Lean.IR Leanfran.Marshal
+
+namespace LeanKotlin
+
+/-- Whether null is a value of the Kotlin type. -/
+def Desc.nullable : Desc → Bool
+  | .option _ => true
+  | .refined a .. => a.nullable
+  | _ => false
+
+private partial def Desc.named? : Desc → Array Desc
+  | d@(.named ..) => #[d]
+  | .list a | .array a | .option a | .refined a .. => a.named?
+  | .prod a b | .except a b => a.named? ++ b.named?
+  | _ => #[]
+
+private def TypeDef.cases (t : TypeDef) : Array Variant :=
+  match t.kind with
+  | .record v => #[v]
+  | .enumeration vs | .sum vs => vs
+
+private structure Context where
+  /-- The qualified name of the object. -/
+  owner : String
+  state : MarshalState
+  ir : Emit.Output
+  /-- Codecs of the functions that the file creates once. -/
+  codecs : Array Desc
+  /-- The declaration of `IO.Error.toString`. -/
+  errorText : Decl
+
+/-- The alias of a type. A declaration of the package or of the object can hide every other name. -/
+private def Context.alias (r : Context) (pkg ident : String) : String :=
+  let i := (r.state.types.findIdx? fun t => t.pkg == pkg && t.ident == ident).getD 0
+  s!"Lf_T{i}_{ident}"
+
+private partial def Context.type (r : Context) (d : Desc) (annotated := true) : String :=
+  let mark (annotation type : String) := if annotated then s!"@Lf_{annotation} {type}" else type
+  let ty (d : Desc) := r.type d annotated
+  match d with
+  | .nat => mark "Nat" "Lf_BigInteger"
+  | .int => "Lf_BigInteger"
+  | .bool => "Lf_Boolean"
+  | .string => "Lf_String"
+  | .char => "Lf_LeanChar"
+  | .float => "Lf_Double"
+  | .float32 => "Lf_Float"
+  | .unit => "Lf_Unit"
+  | .bytes => "Lf_LeanBytes"
+  | .uint 8 => "Lf_UByte" | .uint 16 => "Lf_UShort" | .uint 32 => "Lf_UInt" | .uint _ => "Lf_ULong"
+  | .sint 8 => "Lf_Byte" | .sint 16 => "Lf_Short" | .sint 32 => "Lf_Int" | .sint _ => "Lf_Long"
+  | .usize => mark "USize" "Lf_ULong"
+  | .isize => mark "ISize" "Lf_Long"
+  | .fin n => mark s!"Fin(\"{n}\")" (if n ≤ 2 ^ 31 then "Lf_Int" else if n ≤ 2 ^ 63 then "Lf_Long" else "Lf_BigInteger")
+  | .list a | .array a => s!"Lf_List<{ty a}>"
+  | .option a => if a.nullable then s!"Lf_LeanSome<{ty a}>?" else s!"{ty a}?"
+  | .prod a b => s!"Lf_Pair<{ty a}, {ty b}>"
+  | .except e a => s!"Lf_LeanExcept<{ty e}, {ty a}>"
+  | .named pkg ident => r.alias pkg ident
+  | .refined a .. => ty a
+
+private def Context.invoke (r : Context) (target : Name) (params : Array Param) (boxed : Array String) : String :=
+  let live := (params.zip boxed).filter (liveParam ·.1)
+  if r.ir.packed target then s!"{r.ir.method target}(Lf_arrayOf<Lf_Any?>({joinArgs (live.map (·.2))}))"
+  else s!"{r.ir.method target}({joinArgs (live.map fun (p, x) => Emit.unbox p.ty x)})"
+
+private def bounds (xs : Array (String × Int)) : String :=
+  String.join (xs.toList.map fun (key, value) => s!", \"{key}\", \"{value}\"")
+
+private def Context.proof (r : Context) (i : Nat) (field? : Option String := none) : String :=
+  let d := r.state.proofBodies[i]!
+  let owned := (d.params.zipIdx.filter fun (p, _) => liveParam p && !p.borrow && p.ty.isPossibleRef).map (toString ·.2)
+  let call := r.invoke d.invariant.decider d.params (d.params.mapIdx fun j _ => s!"a[{j}]")
+  s!"Lf_LeanProof({quoteKotlin (field?.getD d.invariant.field)}, {quoteKotlin d.invariant.prop}, " ++
+    s!"Lf_intArrayOf({joinArgs owned})) \{ a: Lf_Array<Lf_Any?> -> {call} != 0 }"
+
+private partial def Context.createCodec (r : Context) : Desc → String
+  | .named pkg ident => r.alias pkg ident ++ ".codec"
+  | d => "Lf_LeanCodec." ++ match d with
+    | .nat => "nat" | .int => "int" | .string => "string" | .bool => "bool" | .char => "char"
+    | .float => "float" | .float32 => "float32" | .unit => "unit" | .bytes => "bytes"
+    | .uint w => s!"uint{w}" | .sint w => s!"int{w}" | .usize => "uint64" | .isize => "int64"
+    | .fin n => s!"fin{if n ≤ 2 ^ 31 then "Int" else if n ≤ 2 ^ 63 then "Long" else "Big"}(\"{n}\")"
+    | .list a => s!"list({r.createCodec a})"
+    | .array a => s!"array({r.createCodec a})"
+    | .option a => s!"{if a.nullable then "nested" else "option"}({r.createCodec a})"
+    | .prod a b => s!"pair({r.createCodec a}, {r.createCodec b})"
+    | .except e a => s!"except({r.createCodec e}, {r.createCodec a})"
+    | .refined a i limits => s!"refined({r.createCodec a}, {r.proof i (some "")}{bounds limits})"
+    | .named .. => ""
+
+/-- Whether the codec is an object that exists once. -/
+private def Desc.simple : Desc → Bool
+  | .fin _ | .list _ | .array _ | .option _ | .prod .. | .except .. | .refined .. => false
+  | _ => true
+
+private def Context.codec (r : Context) (d : Desc) : String :=
+  match r.codecs.findIdx? (· == d) with
+  | some i => s!"Codecs{i / 200}.c{i}"
+  | none => r.createCodec d
+
+private def block (level : Nat) (head : String) (body : String) : String :=
+  line level (head ++ " {") ++ body ++ line level "}"
+
+/-- Bytes of a scalar field, 0 for an object and -1 for a field without a runtime value. -/
+private def Field.size (f : Field) : String := match f.slot with
+  | "obj" => "0" | "none" => "-1" | "u8" => "1" | "u16" => "2" | "u32" | "f32" => "4" | _ => "8"
+
+/-- The constructor and the members of a class whose codec is `<owner>.codec`. -/
+private def Context.members (r : Context) (level : Nat) (self owner : String) (v : Variant) (index : Nat) (sum : Bool) :
+    String := Id.run do
+  let names := v.fields.map (·.ident)
+  let mut out := ""
+  for f in v.fields do out := out ++ line level s!"public val {f.ident}: {r.type f.desc}"
+  unless v.fields.isEmpty && v.proofs.isEmpty do
+    let construct := s!"{owner}.codec.construct({joinArgs (#[toString index] ++ names)})"
+    out := out ++ "\n" ++ block level "init" (line (level + 1) "Lf_Lean.checkJavaVersion()" ++
+      (if v.fields.isEmpty then line (level + 1) construct else
+        line (level + 1) s!"val Lf_v: Lf_Array<Lf_Any?> = {construct}" ++
+        String.join (v.fields.toList.zipIdx.map fun (f, i) =>
+          line (level + 1) s!"this.{f.ident} = Lf_v[{i}] as {r.type f.desc false}"))) ++ "\n"
+  unless v.fields.isEmpty do
+    let params := v.fields.map fun f => s!"{f.ident}: {r.type f.desc} = this.{f.ident}"
+    out := out ++ line level s!"public fun copy({joinArgs params}): {self} = {self}({joinArgs names})"
+  return out ++ line level s!"{if sum then "override" else "public"} fun toJson(): Lf_String = {owner}.codec.toJson(this)" ++
+    line level s!"override fun equals(other: Lf_Any?): Lf_Boolean = {owner}.codec.same(this, other)" ++
+    line level s!"override fun hashCode(): Lf_Int = {owner}.codec.hash(this)" ++
+    line level s!"override fun toString(): Lf_String = {owner}.codec.text(this)"
+
+private def Context.classHead (r : Context) (name : String) (v : Variant) (parent := "") : String :=
+  s!"public class {name} public constructor({joinArgs (v.fields.map fun f => s!"{f.ident}: {r.type f.desc}")}){parent}"
+
+/-- A function that creates the `LeanVariant` of a constructor. -/
+private def Context.variant (r : Context) (level : Nat) (type : String) (v : Variant) : String :=
+  let fields := v.fields.map fun f =>
+    s!"Lf_LeanField({quoteKotlin f.path}, {r.createCodec f.desc}, {f.pos}, {f.size}{bounds f.bounds})"
+  let proofs := v.proofs.filterMap fun p => p.id?.map (r.proof ·)
+  let array (type : String) (items : Array String) :=
+    if items.isEmpty then line (level + 2) s!"Lf_arrayOf<{type}>()," else
+      line (level + 2) s!"Lf_arrayOf<{type}>(" ++ String.join (items.toList.map fun x => line (level + 3) (x ++ ",")) ++
+        line (level + 2) "),"
+  let (value, arguments) := if v.fields.isEmpty then ("_", "_") else ("x", "a")
+  let values := joinArgs (v.fields.map fun f => s!"x.{f.ident}")
+  let cast := joinArgs (v.fields.mapIdx fun i f => s!"a[{i}] as {r.type f.desc false}")
+  line level "{" ++ line (level + 1) "Lf_LeanVariant(" ++
+    line (level + 2) (s!"{quoteKotlin v.json}, {v.objCount}, {v.scalarSize}, {(v.trivial?.map toString).getD "-1"}, " ++
+      s!"{type}::class.Lf_java,") ++
+    array "Lf_LeanField<*>" fields ++ array "Lf_LeanProof" proofs ++
+    line (level + 2) s!"\{ {value}: {type} -> Lf_arrayOf<Lf_Any?>({values}) }," ++
+    line (level + 2) s!"\{ {arguments}: Lf_Array<Lf_Any?> -> {type}({cast}) }," ++
+    line (level + 1) ")" ++ line level "},"
+
+private def Context.companion (r : Context) (level : Nat) (t : TypeDef) (type : String) : String :=
+  let name := s!"\"{t.pkg}.{t.ident}\""
+  let codec := match t.kind with
+    | .enumeration vs =>
+      line (level + 1) s!"public val codec: Lf_LeanCodec<{type}> = Lf_LeanCodec.enumeration(" ++
+        line (level + 2) s!"{name}, {type}.entries," ++
+        String.join (vs.toList.map fun v => line (level + 2) s!"{quoteKotlin v.json},") ++ line (level + 1) ")"
+    | kind =>
+      let variants := t.cases.map fun v =>
+        r.variant (level + 2) (if kind matches .record _ then type else s!"{type}_{v.ident}") v
+      line (level + 1) s!"public val codec: Lf_LeanType<{type}> = Lf_LeanType(" ++
+        line (level + 2) s!"{name}, {if kind matches .record _ then "false" else "true"}," ++ String.join variants.toList ++
+        line (level + 1) ")"
+  "\n" ++ block level "public companion object" (codec ++ "\n" ++
+    block (level + 1) s!"public fun fromJson(text: Lf_String): {type}"
+      (line (level + 2) "Lf_Lean.checkJavaVersion()" ++ line (level + 2) "return codec.fromJson(text)") ++ "\n" ++
+    line (level + 1) "public fun jsonSchema(target: Lf_String = \"draft-2020-12\"): Lf_String = codec.jsonSchema(target)")
+
+private def Context.typeSource (r : Context) (t : TypeDef) : String :=
+  let type := r.alias t.pkg t.ident
+  let companion := r.companion 2 t type
+  match t.kind with
+  | .record v => block 1 (r.classHead t.ident v) (r.members 2 type type v 0 false ++ companion)
+  | .enumeration vs => block 1 s!"public enum class {t.ident}" (
+      String.join (vs.toList.map fun v => line 2 (v.ident ++ ",")) ++ line 2 ";" ++ "\n" ++
+        line 2 s!"public fun toJson(): Lf_String = {type}.codec.toJson(this)" ++ companion)
+  | .sum vs => block 1 s!"public sealed interface {t.ident}" (
+      line 2 "public fun toJson(): Lf_String" ++
+        String.join (vs.toList.zipIdx.map fun (v, i) => "\n" ++ block 2 (r.classHead v.ident v s!" : {type}")
+          (r.members 3 s!"{type}_{v.ident}" type v i true)) ++ companion)
+
+private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
+  let mut params := #[]
+  let mut boxed := #[]
+  let mut prepare := line 2 "Lf_Lean.checkJavaVersion()"
+  let mut release := ""
+  for ((arg, p), i) in (f.sig.params.zip f.target.params).zipIdx do
+    match arg with
+    | .world => boxed := boxed.push "Lf_Rt.box(0L)"
+    | .value name d =>
+      params := params.push s!"{name}: {r.type d}"
+      -- An argument that the IR drops still has to be valid.
+      let value := s!"{r.codec d}.box({name}, \"$.{name}\")".replace "$" "\\$"
+      prepare := prepare ++ line 2 (if liveParam p then s!"val Lf_a{i}: Lf_Any? = {value}" else value)
+      boxed := boxed.push s!"Lf_a{i}"
+      if liveParam p && p.borrow && p.ty.isPossibleRef then release := release ++ line 3 s!"Lf_Rt.dec(Lf_a{i})"
+  let result := Emit.box f.target.resultType (r.invoke f.target.name f.target.params boxed)
+  let codec := r.codec f.sig.result
+  let value := if f.sig.io then
+      s!"{codec}.takeIo({result}, {r.errorText.params[0]!.borrow}) \{ e: Lf_Any? -> {r.ir.method r.errorText.name}(e) }"
+    else if f.sig.est then s!"{codec}.takeInfallible({result})" else s!"{codec}.take({result})"
+  let body := if release.isEmpty then line 2 s!"return {value}"
+    else line 2 "try {" ++ line 3 s!"return {value}" ++ line 2 "} finally {" ++ release ++ line 2 "}"
+  return (if f.sig.io then line 1 "@Lf_Throws(Lf_LeanIOException::class)" else "") ++
+    block 1 s!"public fun {f.ident}({joinArgs params}): {r.type f.sig.result}" (prepare ++ body)
+
+/-- The names that the public source uses, as in `Emit.imports`. -/
+private def publicImports : List (String × String) :=
+  let host := "io.github.conao3.leanfran.kotlin."
+  (("Fin ISize Lean LeanBytes LeanChar LeanExcept LeanIOException LeanSome Nat USize rt.LeanCodec rt.LeanField " ++
+    "rt.LeanProof rt.LeanType rt.LeanVariant").splitOn " ").map (fun n => (host ++ n, (n.splitOn ".").getLast!)) ++
+  (("Byte Pair Short String Suppress Throws UByte UInt ULong UShort Unit collections.List intArrayOf jvm.java").splitOn " ").map
+    (fun n => ("kotlin." ++ n, (n.splitOn ".").getLast!)) ++
+  [("java.math.BigInteger", "BigInteger")]
+
+structure PublicSource where
+  imports : Array (String × String)
+  /-- The members of the object. -/
+  code : String
+
+/-- The public types and functions of the object `owner`. `errorText` is the declaration of `IO.Error.toString`. -/
+def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl) : PublicSource := Id.run do
+  let own := m.state.types.filter (!·.external)
+  let api := m.functions.flatMap fun f => (f.sig.params.filterMap fun | .value _ d => some d | .world => none).push f.sig.result
+  let codecs := (api.filter (!·.simple)).toList.eraseDups.toArray
+  let r : Context := {owner, state := m.state, ir, codecs, errorText}
+  let fields := own.flatMap fun t => t.cases.flatMap fun v => v.fields.map (·.desc)
+  let used := ((api ++ fields ++ own.map fun t => Desc.named t.pkg t.ident).flatMap Desc.named?).toList.eraseDups
+  let mut imports := publicImports.toArray
+  for d in used do
+    if let .named pkg ident := d then imports := imports.push (s!"{pkg}.{ident}", (r.alias pkg ident |>.drop 3).toString)
+  for t in own do
+    if let .sum vs := t.kind then
+      for v in vs do
+        imports := imports.push (s!"{t.pkg}.{t.ident}.{v.ident}", s!"{(r.alias t.pkg t.ident).drop 3}_{v.ident}")
+  let mut holders := ""
+  for (d, i) in codecs.zipIdx do
+    if i % 200 == 0 then holders := holders ++ "\n" ++ line 1 s!"private object Codecs{i / 200} \{"
+    holders := holders ++ line 2 s!"@Lf_JvmField val c{i}: Lf_LeanCodec<{r.type d false}> = {r.createCodec d}"
+    if i % 200 == 199 || i + 1 == codecs.size then holders := holders ++ line 1 "}"
+  let members := own.map r.typeSource ++ m.functions.map r.function
+  return {imports, code := "\n".intercalate members.toList ++ holders}
+
+end LeanKotlin
