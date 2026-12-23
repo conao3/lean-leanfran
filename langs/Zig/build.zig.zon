@@ -1,0 +1,14 @@
+.{
+    .name = .leanfran,
+    .version = "0.28.1",
+    .fingerprint = 0x41961e5417b6325d,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "cli",
+        "LICENSE",
+    },
+}

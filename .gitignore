@@ -88,3 +88,10 @@
 /langs/Elixir/deps/
 /langs/Elixir/test-out/
 /langs/Elixir/**/.leanfran/
+
+/langs/Zig/**/.lake/
+/langs/Zig/test-out/
+/langs/Zig/**/.leanfran/
+/langs/Zig/**/.zig-cache/
+/langs/Zig/**/zig-out/
+/langs/Zig/**/zig-pkg/

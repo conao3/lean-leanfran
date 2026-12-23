@@ -1,0 +1,12 @@
+name = "leanfran-zig"
+defaultTargets = ["LeanZig"]
+
+[[lean_lib]]
+name = "LeanZig"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanZigTest"

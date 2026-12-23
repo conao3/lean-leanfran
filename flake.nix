@@ -215,6 +215,11 @@
             pkgs.gnumake
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          zigTools = [
+            pkgs.zig_0_17
+            (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           pythonEnv = {
             UV_PYTHON_DOWNLOADS = "never";
             UV_PYTHON = "${pkgs.python314}/bin/python3";
@@ -275,6 +280,9 @@
                   ./langs/Kotlin/LeanKotlin.lean
                   ./langs/Kotlin/LeanKotlin
                   ./langs/Kotlin/lean/LeanKotlinLib
+                  ./langs/Zig/LeanZig.lean
+                  ./langs/Zig/LeanZig
+                  ./langs/Zig/src/lean/LeanZigLib
                 ];
               };
               nativeBuildInputs = [
@@ -358,6 +366,7 @@
                 ++ cTools
                 ++ swiftTools
                 ++ csharpTools
+                ++ zigTools
                 ++ [
                   pkgs.ruby_3_4
                   pkgs.beam27Packages.elixir_1_18
@@ -388,6 +397,7 @@
                   pkgs.dotnet-sdk_10
                   pkgs.beam27Packages.elixir_1_18
                   pkgs.beam27Packages.hex
+                  pkgs.zig_0_17
                   pkgs.pkg-config
                 ];
               env = pythonEnv // dotnetEnv // elixirBuild;
@@ -457,6 +467,7 @@
                 common ++ kotlinTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
             };
             kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
+            zig = pkgs.mkShell { packages = common ++ zigTools; };
           };
           treefmt = {
             projectRootFile = "flake.nix";
