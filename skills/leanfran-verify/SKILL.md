@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, or Elixir) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, or Kotlin) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,11 +19,11 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 12 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 13 languages.
 
 ### 2. Bind the host function and run `sync`
 
-Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `//leanfran:model`, `[LeanModel]`, `model :fn`, or `LF_MODEL`).
+Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `@Model`, `//leanfran:model`, `[LeanModel]`, `model :fn`, or `LF_MODEL`).
 
 Run:
 
@@ -337,3 +337,65 @@ end LeanElixirModel.MyApp.Pricing
 ```
 
 Run `leanfran --lang elixir check --require proved` and compile again. `requires: "allowed"` adds a precondition and `ensures: [bounded: "isBounded"]` a postcondition. Only a proved `refines` without `requires`, on a pure function with a parameter and the types of the spec, replaces its spec. Declare `returns: :nat` for a spec that returns `Nat`. A module with a `model` cannot contain other macros or imports, so put a GenServer in another module. Rerun `sync` after each edit of a function, because a build does not notice a stale replacement.
+
+## Kotlin 2.5 (JDK 21+)
+
+Add the [Maven Central package](https://github.com/conao3/lean-leanfran/blob/master/docs/kotlin-guide.md#install) `io.github.conao3:leanfran-kotlin` of the compiler version, set `LEANFRAN_KOTLIN_CLASSPATH` to the `leanfran-kotlin` and `leanfran-java` JARs unless they are in `~/.m2/repository`, and use `[embed.kotlin]` with `paths = ["src/main/kotlin"]`. `check` also needs a Kotlin 2.4 or 2.5 compiler, such as `kotlinc` on `PATH`. Save this as `src/main/kotlin/shop/Clamp.kt`. The annotations name Lean definitions without the name of the block.
+
+```kotlin
+package shop
+
+import io.github.conao3.leanfran.kotlin.LeanBlock
+import io.github.conao3.leanfran.kotlin.Model
+
+@LeanBlock(
+    "facts",
+    """
+    @[noinline] def clamp (x lo hi : Int32) : Int32 :=
+      if x < lo then lo else if x > hi then hi else x
+
+    def percent (x : Int32) : Int32 := clamp x 0 100
+    """,
+)
+private class Specs
+
+@Model(refines = "clamp")
+fun clamp(x: Int, lo: Int, hi: Int): Int {
+    if (x < lo) return lo
+    return if (x > hi) hi else x
+}
+```
+
+Save this as `src/main/kotlin/shop/Main.kt`, or call `LeanfranModelTests.run()` in a unit test of the same module.
+
+```kotlin
+package shop
+
+fun main() {
+    check(Facts.percent(250) == 100)
+    check(LeanfranModelTests.run()) { "a model test failed" }
+}
+```
+
+Run `leanfran --lang kotlin sync`, then test against the original Lean body.
+
+```sh
+kotlinc -jvm-target 21 -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d classes src/main/kotlin
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 kotlinr -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH" shop.MainKt
+```
+
+Run `leanfran --lang kotlin check` to see the missing obligation. Save `lean/Proofs/Clamp.lean`.
+
+```lean
+import LeanKotlinModels
+
+namespace LeanKotlinModel.shop
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp, decide_eq_true_eq]
+
+end LeanKotlinModel.shop
+```
+
+Run `leanfran --lang kotlin check --require proved` and rebuild. `requires = "ordered"` adds a precondition and `@Ensure("inside", "inside")` a postcondition. Use `@Nat Int`, `@Nat Long` or `@Nat BigInteger` as the type of a parameter for a spec of `Nat`, and return `BigInteger`. Only a proved `refines` without `requires`, on a `public` or `internal` function with a parameter and no overload, replaces its spec. Rerun `sync` after each edit of a function, because a build does not notice a stale replacement.

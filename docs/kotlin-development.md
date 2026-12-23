@@ -57,6 +57,8 @@ Extend these scripts with the part that you change. Build first, then run a scri
 | `test-consumer.sh` | Generated code without warnings beside declarations named `Int`, `String` or `require`, at language versions 2.3 and 2.5 |
 | `test-scan.sh`, `test-embed.sh` | Literals and source positions against the class files of `kotlinc`, stale blocks and the search for the JARs |
 | `test-model.sh`, `test-launch.sh` | Models of functions against their evaluation on the JVM, the reasons of rejected functions, the search for a compiler |
+| `test-contracts.sh` | The changes that make a proof stale, the messages for rejected functions, and the random tests of types without a translation |
+| `csimp.sh` | The Kotlin project of `maint/test-csimp.sh`, which compares the replaced definitions with the original Lean body. `test-csimp.sh` sources it |
 | `test-publish.sh` | The contents of the JARs, a consumer of them and `bump-version.sh` |
 
 `test-complexity.sh` fails when `kotlinc` takes more than 180 seconds. `LEANFRAN_COMPILE_LIMIT` sets another limit.
@@ -67,7 +69,7 @@ Run the commands of the [Kotlin guide](kotlin-guide.md) again when the generated
 
 ## Publishing
 
-`make -C langs/Kotlin jar-bundle` compiles the three layers and writes the contents of the published JARs to `langs/Kotlin/test-out/`. `langs/Kotlin/pom.xml` packs these directories and compiles nothing, so the published classes are the ones that the checks ran. The Maven build stops when the directories are missing.
+`make -C langs/Kotlin jar-bundle` compiles the three layers, without Lean and Lake, and writes the contents of the published JARs to `langs/Kotlin/test-out/`. `langs/Kotlin/pom.xml` packs these directories and compiles nothing, so the published classes are the ones that the checks ran. The Maven build stops when the directories are missing.
 
 | Artifact of `io.github.conao3:leanfran-kotlin` | Contents |
 | --- | --- |
@@ -92,4 +94,4 @@ nix develop .#kotlin -c mvn -B -f langs/Kotlin/pom.xml -P release \
 nix develop .#kotlin -c maint/Kotlin/test-publish.sh --maven-dry-run
 ```
 
-The `kotlin` job of `publish.yml` publishes to Maven Central. It has `needs: [java]`, because the POM depends on `leanfran-java` of the same version, and uses the GitHub environment `maven-central` with the Central token and the signing key of the Java job. The `release` profile signs with Bouncy Castle and waits up to 5,400 seconds until Central has published the version. Only the `Publish` workflow should publish the package.
+The `kotlin` job of `publish.yml` publishes to Maven Central. It has `needs: [java]`, because the POM depends on `leanfran-java` of the same version, and uses the GitHub environment `maven-central` with the Central token and the signing key of the Java job. Maven resolves that dependency, so the job first waits until Maven Central serves the POM of `leanfran-java`. The `release` profile signs with Bouncy Castle and waits up to 5,400 seconds until Central has published the version. Only the `Publish` workflow should publish the package.

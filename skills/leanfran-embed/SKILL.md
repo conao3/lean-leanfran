@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, or Elixir code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, or Kotlin code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -73,6 +73,13 @@ lang = "elixir"
 lake-dir = "lean"
 output-dir = "lib/generated"
 path = "MyApp.Generated"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "kotlin"
+lake-dir = "lean"
+output-dir = "app/generated"
+path = "app.generated"
 modules = ["MyCore"]
 ```
 
@@ -218,3 +225,44 @@ leanfran --lang elixir check --require proved
 ```
 
 Generated structs have `new/1`, `validate/1`, `to_json/1`, `from_json/1` and `json_schema/0`. Create values with `new/1`, and inspect the `path` of `Leanfran.ValidationError`. Define a type in the same block as the functions that take it. Leave `_lean/` out of the formatter.
+
+## Kotlin 2.5 (JDK 21+)
+
+Add the [Maven Central package](https://github.com/conao3/lean-leanfran/blob/master/docs/kotlin-guide.md#install) `io.github.conao3:leanfran-kotlin` of the compiler version. The compiler reads this JAR and `leanfran-java` from `~/.m2/repository`. Gradle keeps its downloads elsewhere, so set `LEANFRAN_KOTLIN_CLASSPATH` to the paths of both JARs, separated by `:`. Save the project file `leanfran.toml` in the project root.
+
+```toml
+[embed.kotlin]
+paths = ["src/main/kotlin"]
+```
+
+Save this as `src/main/kotlin/app/Main.kt`. The name and the source of a block are literals. Do not use `trimIndent()`, templates or `+`, and put the annotation on a class in a named package, not on the file.
+
+```kotlin
+package app
+
+import io.github.conao3.leanfran.kotlin.LeanBlock
+
+@LeanBlock(
+    "range_check",
+    """
+    def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+    theorem includesLower : inRange 10 = true := by decide
+    """,
+)
+private class Blocks
+
+fun main() {
+    println(RangeCheck.inRange(10u))
+}
+```
+
+Generate the code before the build. The program prints `true`.
+
+```sh
+leanfran --lang kotlin sync
+leanfran --lang kotlin check --require proved
+kotlinc -jvm-target 21 -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d classes src/main/kotlin
+kotlinr -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH" app.MainKt
+```
+
+Generated classes have `copy(...)`, `toJson()`, `fromJson(text)` and `jsonSchema()`, and no `componentN`. Catch `ValidationException` and inspect `path()`. `Nat` and `Int` are `BigInteger`, and `UInt32` is `UInt`. Android, Kotlin Multiplatform and Kotlin/Native are not supported.

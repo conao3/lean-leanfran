@@ -580,9 +580,84 @@ jobs:
         if: steps.registry.outputs.published == 'false'
         run: nix develop .#elixir -c maint/Elixir/publish.sh
 
+  kotlin:
+    name: Publish io.github.conao3:leanfran-kotlin to Maven Central
+    needs: [java]
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    environment:
+      name: maven-central
+      url: https://central.sonatype.com/artifact/io.github.conao3/leanfran-kotlin
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Verify the release version
+        run: |
+          version=$(sed -n 's@^  <version>\([0-9.]*\)</version>$@\1@p' langs/Kotlin/pom.xml)
+          runtime=$(sed -n 's/^    public const val VERSION: String = "\([0-9.]*\)"$/\1/p' langs/Kotlin/src/main/kotlin/io/github/conao3/leanfran/kotlin/Lean.kt)
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || $TAG != "v$version" || $TAG != "v$runtime" ]]; then
+            echo "Tag $TAG must match the Kotlin POM ($version) and Lean.VERSION ($runtime)" >&2
+            exit 1
+          fi
+      - name: Check Maven Central for the version
+        id: central
+        run: |
+          version="${TAG#v}"
+          url="https://repo1.maven.org/maven2/io/github/conao3/leanfran-kotlin/$version/leanfran-kotlin-$version.pom"
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "$url")
+          case "$status" in
+            200)
+              echo "io.github.conao3:leanfran-kotlin $version is already on Maven Central"
+              echo 'published=true' >> "$GITHUB_OUTPUT"
+              ;;
+            404) echo 'published=false' >> "$GITHUB_OUTPUT" ;;
+            *) echo "Could not check Maven Central (HTTP $status)" >&2; exit 1 ;;
+          esac
+      - uses: cachix/install-nix-action@v32.1.1
+        if: steps.central.outputs.published == 'false'
+      - name: Build and collect the classes
+        if: steps.central.outputs.published == 'false'
+        run: nix develop .#kotlin -c make -C langs/Kotlin jar-bundle
+      - name: Wait for leanfran-java on Maven Central
+        if: steps.central.outputs.published == 'false'
+        run: |
+          version="${TAG#v}"
+          curl -fsS --retry 40 --retry-delay 15 --retry-all-errors -o /dev/null \
+            "https://repo1.maven.org/maven2/io/github/conao3/leanfran-java/$version/leanfran-java-$version.pom"
+      - name: Configure Maven Central
+        if: steps.central.outputs.published == 'false'
+        run: |
+          cat > "$RUNNER_TEMP/settings.xml" <<'EOF'
+          <settings>
+            <servers>
+              <server>
+                <id>central</id>
+                <username>${env.MAVEN_CENTRAL_USERNAME}</username>
+                <password>${env.MAVEN_CENTRAL_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+      - name: Sign and publish the Kotlin package
+        if: steps.central.outputs.published == 'false'
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          nix develop .#kotlin -c mvn -B -f langs/Kotlin/pom.xml -P release -DskipTests -s "$RUNNER_TEMP/settings.xml" deploy
+
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget, hex]
+    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget, hex, kotlin]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
