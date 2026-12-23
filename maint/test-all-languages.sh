@@ -7,13 +7,16 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 
-languages=(rust python typescript clojure php go c java ruby swift csharp)
-reverse=(csharp swift ruby java c go php clojure typescript python rust)
+languages=(rust python typescript clojure php go c java ruby swift csharp elixir)
+reverse=(elixir csharp swift ruby java c go php clojure typescript python rust)
 export LEANFRAN_CLI=$leanfran
 export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
 export LEANFRAN_SWIFT_CLI="$root/langs/Swift/test-out/leanfran-swift"
 export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
 export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
+elixir_build=${MIX_BUILD_ROOT:-_build}
+[[ $elixir_build == /* ]] || elixir_build="$root/langs/Elixir/$elixir_build"
+export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"
 export PATH="$root/langs/Rust/target/debug:$PATH"
 export PYTHONPATH="$root/langs/Python/src:src"
 unset LEANFRAN_AUTO_SYNC
@@ -105,4 +108,4 @@ check_order() {
 
 check_order "${languages[@]}"
 check_order "${reverse[@]}"
-printf 'test-all-languages.sh: 11 languages passed in one root\n'
+printf 'test-all-languages.sh: 12 languages passed in one root\n'
