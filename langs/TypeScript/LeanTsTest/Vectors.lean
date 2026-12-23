@@ -65,6 +65,8 @@ def strGet1 (s : String) : Char := String.Pos.Raw.get s (String.Pos.Raw.next s �
 /-- Extract bytes [lo, hi) by raw byte offset. -/
 def strExtract (s : String) (lo hi : Nat) : String :=
   String.Pos.Raw.extract s ⟨lo⟩ ⟨hi⟩
+def strScanSum (n : Nat) : Nat :=
+  (String.join (List.replicate n "aé日本")).foldl (fun acc c => acc + c.toNat) 0
 def strLt (a b : String) : Bool := decide (a < b)
 
 /-- Array building and querying. -/

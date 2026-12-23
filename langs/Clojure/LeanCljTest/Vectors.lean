@@ -71,9 +71,22 @@ def wordFreq (s : String) : List (String × Nat) :=
 
 def unicode : List String :=
   let s := "aé日本🎉z"
+  let mid := "aéb"
   [toString s.length, toString s.utf8ByteSize, s.toUpper, String.ofList s.toList.reverse,
    (s.drop 2).toString, (s.take 3).toString, toString (String.Pos.Raw.get s ⟨1⟩), toString (s.contains '🎉'),
-   toString ("a,b,,c".splitOn ","), "  trim me ".trimAscii.toString, toString (decide ("x" < "y")), toString ("abc".startsWith "ab")]
+   toString ("a,b,,c".splitOn ","), "  trim me ".trimAscii.toString, toString (decide ("x" < "y")), toString ("abc".startsWith "ab"),
+   String.Pos.Raw.extract mid ⟨0⟩ ⟨2⟩,
+   String.Pos.Raw.extract mid ⟨1⟩ ⟨2⟩,
+   String.Pos.Raw.extract mid ⟨2⟩ ⟨3⟩,
+   String.Pos.Raw.extract mid ⟨2⟩ ⟨4⟩,
+   String.Pos.Raw.extract mid ⟨3⟩ ⟨2⟩,
+   String.Pos.Raw.extract mid ⟨1⟩ ⟨2 ^ 100⟩,
+   String.Pos.Raw.extract mid ⟨2 ^ 100⟩ ⟨2 ^ 100 + 1⟩,
+   toString (String.Pos.Raw.get mid ⟨2⟩),
+   toString (String.Pos.Raw.next mid ⟨2⟩).byteIdx,
+   toString ((String.Pos.Raw.prev mid ⟨2 ^ 100⟩).byteIdx == 2 ^ 100 - 1),
+   String.Pos.Raw.set mid ⟨2⟩ 'X',
+   toString ((String.join (List.replicate 4000 "aé日本")).foldl (fun acc c => acc + c.toNat) 0)]
 
 def ints : List Int :=
   [(-7) / 2, (-7) % 2, 7 / (-2), 7 % (-2), Int.tdiv (-7) 2, Int.tmod (-7) 2, Int.fdiv (-7) 2,

@@ -25,6 +25,7 @@ const {
   l_LeanTsTest_Vectors_strGet0: strGet0,
   l_LeanTsTest_Vectors_strGet1: strGet1,
   l_LeanTsTest_Vectors_strExtract: strExtract,
+  l_LeanTsTest_Vectors_strScanSum: strScanSum,
   l_LeanTsTest_Vectors_strLt: strLt,
   l_LeanTsTest_Vectors_arrSum: arrSum,
   l_LeanTsTest_Vectors_arrMapSum: arrMapSum,
@@ -188,6 +189,14 @@ console.log(`strGet0 = ${show(String.fromCodePoint(strGet0(jp)))}`)
 console.log(`strGet1 = ${show(String.fromCodePoint(strGet1(jp)))}`)
 console.log(`strExtract03 = ${show(strExtract(jp, 0n, 3n))}`)
 console.log(`strExtract39 = ${show(strExtract(jp, 3n, 9n))}`)
+console.log(`strExtractMid02 = ${show(strExtract("aéb", 0n, 2n))}`)
+console.log(`strExtractMid12 = ${show(strExtract("aéb", 1n, 2n))}`)
+console.log(`strExtractMid23 = ${show(strExtract("aéb", 2n, 3n))}`)
+console.log(`strExtractMid24 = ${show(strExtract("aéb", 2n, 4n))}`)
+console.log(`strExtractMid32 = ${show(strExtract("aéb", 3n, 2n))}`)
+console.log(`strExtractBigHi = ${show(strExtract("aéb", 1n, 2n ** 100n))}`)
+console.log(`strExtractBigLo = ${show(strExtract("aéb", 2n ** 100n, 2n ** 100n + 1n))}`)
+console.log(`strScanSum = ${show(strScanSum(4000n))}`)
 console.log(
   `strLt = ${[
     ["abc", "abd"],

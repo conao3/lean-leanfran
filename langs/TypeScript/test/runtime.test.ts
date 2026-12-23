@@ -238,3 +238,30 @@ describe("models", () => {
     )
   })
 })
+
+describe("UTF-8 string extract and scan memoization", () => {
+  test("extract enforces UTF-8 character boundary rules and handles large offsets", () => {
+    expect(L.lean_string_utf8_extract("aéb", 0n, 2n)).toBe("aéb")
+    expect(L.lean_string_utf8_extract("aéb", 1n, 2n)).toBe("éb")
+    expect(L.lean_string_utf8_extract("aéb", 2n, 3n)).toBe("")
+    expect(L.lean_string_utf8_extract("aéb", 2n, 4n)).toBe("")
+    expect(L.lean_string_utf8_extract("aéb", 3n, 2n)).toBe("")
+    expect(L.lean_string_utf8_extract("aéb", 1n, 2n ** 100n)).toBe("éb")
+    expect(L.lean_string_utf8_extract("aéb", 2n ** 100n, 2n ** 100n + 1n)).toBe("")
+    expect(L.lean_string_utf8_prev("aéb", 2n ** 100n)).toBe(2n ** 100n - 1n)
+  })
+
+  test("scanning a large multibyte string runs in linear time via cached UTF-8 views", () => {
+    const big = "aé日本".repeat(7500)
+    const start = performance.now()
+    let pos = 0n
+    let count = 0
+    while (L.lean_string_utf8_at_end(big, pos) === 0) {
+      L.lean_string_utf8_get(big, pos)
+      pos = L.lean_string_utf8_next(big, pos)
+      count++
+    }
+    expect(count).toBe(30000)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+})
