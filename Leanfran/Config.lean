@@ -114,7 +114,10 @@ def languages : Array Language := #[
   {name := "csharp", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
    modules := hosted "CSharp"},
   {name := "elixir", keys := #[{name := "paths", kind := .paths}, {name := "ebin", kind := .string}],
-   modules := hosted "Elixir"}]
+   modules := hosted "Elixir"},
+  {name := "kotlin", keys := #[{name := "paths", kind := .paths}, {name := "classpath", kind := .string},
+    {name := "compiler", kind := .string}, {name := "libraries", kind := .strings},
+    {name := "language-version", kind := .string}], modules := hosted "Kotlin"}]
 where
   hosted (language : String) := #["Embed", "Models", "Csimp", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
 

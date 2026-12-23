@@ -1,0 +1,53 @@
+import LeanKotlin
+import Leanfran.Check
+import Leanfran.Version
+
+open Lean Leanfran
+open Leanfran.Module (Job Language)
+
+namespace LeanKotlin.Cli
+
+def checkJob (job : Job LeanKotlin.Options) : Except String Unit := do
+  let some pkg := job.path? | throw "--kotlin-package is required"
+  unless validPackage pkg do throw s!"invalid Kotlin package name: {pkg}"
+  if !job.data.facade.isEmpty && !validIdentifier job.data.facade then
+    throw s!"invalid Kotlin facade name: {job.data.facade}"
+
+def moduleGenerate : Language LeanKotlin.Options := {
+  lang := "kotlin"
+  summary := "Generate a Kotlin object for functions of a Lean module."
+  shape := {outputDir := true, outputFile := false, typeModules := false}
+  target := "<package>"
+  pathOption? := some {
+    name := "--kotlin-package", metavar := "<package>"
+    description := "Fully qualified Kotlin package (required)." }
+  jobOptions := #[
+    {name := "--facade", metavar := "<Object>"
+     description := "Name of the public object and its file (default: last component of the module in PascalCase)."}]
+  details := "--output-dir receives <Object>.kt with the public object.\n\n" ++
+    "A --batch job has module, output_dir and path (the Kotlin package), and optionally roots, namespace and facade."
+  keys := #["facade"]
+  read := fun _ fields => return {facade := (← fields.string? "facade").getD ""}
+  parse := fun parsed => pure {facade := parsed.getD "--facade" ""}
+  check := checkJob
+  emit := fun _ => return generate }
+
+/-- Generated code cannot call a function of the host yet. -/
+def policy : Check.Policy := {
+  library := #[`LeanKotlinLib], models := #[`LeanKotlinModel], ok := #[``Except.ok]
+  replaces := fun _ => pure false }
+
+def program : Leanfran.Cli.Program := {
+  name := moduleGenerate.place
+  synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
+    s!"{moduleGenerate.place} --generator-version"]
+  commands := #[Module.command moduleGenerate, Check.command "kotlin" policy, Check.theoremsCommand "kotlin" policy] }
+
+unsafe def main (args : List String) : IO UInt32 := do
+  enableInitializersExecution
+  match args with
+  | ["--version"] => IO.println Leanfran.versionLine; return 0
+  | ["--generator-version"] => IO.println generatorVersion; return 0
+  | _ => Leanfran.Cli.dispatch program args
+
+end LeanKotlin.Cli
