@@ -12,6 +12,10 @@ srcDir = "../.."
 [[lean_lib]]
 name = "LeanDartTest"
 
+[[lean_exe]]
+name = "dart-oracle"
+root = "LeanDartTest.OracleMain"
+
 [[input_dir]]
 name = "dartLib"
 path = "lean/LeanDartLib"

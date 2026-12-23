@@ -1,4 +1,9 @@
 import LeanDart
+import LeanDartTest.Complexity
+import LeanDartTest.Depth
+import LeanDartTest.Externs
+import LeanDartTest.Unsupported
+import LeanDartTest.Vectors
 
 namespace LeanDartTest
 
