@@ -14,7 +14,9 @@ def checkJob (job : Job LeanKotlin.Options) : Except String Unit := do
     throw s!"invalid Kotlin facade name: {job.data.facade}"
   if let some b := job.data.block? then
     unless validBinding b.owner do throw s!"invalid Kotlin owner class: {b.owner}"
-    unless b.id.startsWith (pkg ++ ".") && validIdentifier (b.id.drop (pkg.length + 1)).toString do
+    -- The name of a block can be a keyword such as `object`, since Kotlin has it in a string only.
+    unless b.id == s!"{pkg}.{b.name}" && !b.name.isEmpty &&
+        b.name.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'z') || c == '_') do
       throw s!"invalid name of a Lean block: {b.id}"
     unless b.hash.length == 64 && b.hash.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
       throw s!"invalid hash of a Lean block: {b.hash}"

@@ -1,5 +1,6 @@
 package app
 
+import app.deep.Object
 import app.deep.Report
 import io.github.conao3.leanfran.kotlin.StaleException
 
@@ -19,7 +20,7 @@ private fun fresh() {
     check(Report.sum(listOf(box, Shapes.Shape.Shapes(), box)) == 12u)
     check(Shapes.mark(Shapes.Marker()) == Shapes.Marker())
     check(Shapes.paint(Shapes.Color.Red) == Shapes.Color.Green)
-    check(Shapes.log(1u) == 2u)
+    check(Shapes.log(1u) == Object.next(1u))
     println("fresh")
 }
 

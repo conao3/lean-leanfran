@@ -59,9 +59,9 @@ echo '// handwritten' >"$source/app/_lean/Shapes.kt"
 expect 254 'src/main/kotlin/app/_lean/Shapes.kt' sync
 [[ $(<"$source/app/_lean/Shapes.kt") == '// handwritten' ]] || fail 'a handwritten file was changed'
 rm "$source/app/_lean/Shapes.kt"
-expect 0 '3 blocks checked and generated' sync
+expect 0 '4 blocks checked and generated' sync
 [[ $(cd "$source" && find . -path '*/_lean/*' | LC_ALL=C sort | tr '\n' ' ') == \
-    './app/_lean/Areas.kt ./app/_lean/Shapes.kt ./app/deep/_lean/Report.kt ' ]] || fail 'the generated files'
+    './app/_lean/Areas.kt ./app/_lean/Shapes.kt ./app/deep/_lean/Object.kt ./app/deep/_lean/Report.kt ' ]] || fail 'the generated files'
 expect 0 '' status
 
 printf '[embed.kotlin]\nclasspath = "no-such.jar"\n' >leanfran.toml
@@ -69,7 +69,7 @@ expect 255 '[embed.kotlin] classpath' status
 mkdir lib
 ln -s "$kotlin_jar" "$java_jar" lib/
 printf '[embed.kotlin]\nclasspath = "lib/leanfran-kotlin.jar:%s"\n' "$java_jar" >leanfran.toml
-(cd "$source/app" && expect 0 '3 blocks' sync)
+(cd "$source/app" && expect 0 '4 blocks' sync)
 expect 0 '' status
 mkdir -p "$out/other/io/github/conao3/leanfran/kotlin/cli"
 cat >"$out/other/io/github/conao3/leanfran/kotlin/cli/Main.java" <<'JAVA'
@@ -118,4 +118,4 @@ printf 'package app\n\nclass Handwritten\n' >src/main/kotlin/app/Shapes.kt
 expect 0 '' sync
 [[ $(sed -n 3p src/main/kotlin/app/Shapes.kt) == 'class Handwritten' ]] || fail 'a file with the name of a block was changed'
 expect 0 '' status
-echo 'test-embed.sh: three blocks, their stale builds and the discovery of the JARs passed'
+echo 'test-embed.sh: four blocks, their stale builds and the discovery of the JARs passed'
