@@ -15,13 +15,13 @@ def kotlinKeywords : List String :=
   ("as break class continue do else false for fun if in interface is null object package return super this " ++
     "throw true try typealias typeof val var when while").splitOn " "
 
-/-- Members that every object inherits on the JVM, and those of the generated types. -/
+/-- Members that every object inherits on the JVM. -/
 private def objectMembers : List String :=
-  ("clone equals finalize getClass hashCode notify notifyAll toString wait " ++
-    "toJson fromJson jsonSchema codec copy").splitOn " "
+  "clone equals finalize getClass hashCode notify notifyAll toString wait".splitOn " "
 
-/-- Words that a function, a parameter and a property do not use as names. -/
-private def reservedNames : List String := kotlinKeywords ++ objectMembers
+/-- Members of the generated types. -/
+private def typeMembers : List String :=
+  "toJson fromJson jsonSchema codec copy".splitOn " "
 
 /-- A name without backquotes. The prefix `Lf_` belongs to the imports of the generated file. -/
 def validIdentifier (name : String) : Bool :=
@@ -50,10 +50,13 @@ private def publicType (strip n : Name) : String :=
 private def publicFunction (strip n : Name) : String :=
   legalStem (camelJoin ("_".intercalate ((stripName strip n).components.map componentString)))
 
-/-- The names of the private objects of the generated file, and of the object in every type. -/
-private def safeType (name : String) : Bool :=
-  name != "Companion" && name != "ConstLock" && ["Ir", "Const", "Codecs"].all fun stem =>
-    !(name.startsWith stem && name.length > stem.length && (name.drop stem.length).toString.toList.all Char.isDigit)
+/-- A type name that is neither the object of every type nor a private object of the generated file. A number at the
+    end would leave `Ir0` one of them. -/
+private def typeName (name : String) : String :=
+  let digits := (name.toList.reverse.takeWhile Char.isDigit).length
+  let stem := (name.dropEnd digits).toString
+  if ["Companion", "ConstLock"].contains name || (digits > 0 && ["Ir", "Const", "Codecs"].contains stem) then name ++ "_"
+  else name
 
 private def choose (base : String) (used : String → Bool) : String := Id.run do
   if !used base then return base
@@ -199,7 +202,7 @@ private def readVariant (t : Lean.Expr) (args : Array Lean.Expr) (ctor : Name)
         if (← whnf ty).isSort then throwError "constructor `{ctor}` has a type field"
         let d ← describe ty
         let base := if subtype then "value" else (legalStem (camelJoin raw)).decapitalize
-        let ident := choose base (fun x => used.contains x || reservedNames.contains x)
+        let ident := choose base (fun x => used.contains x || (kotlinKeywords ++ objectMembers ++ typeMembers).contains x)
         let (slot, pos) := slotOf (layout.fieldInfo[i]?.getD .erased)
         let pos := if slot == "usize" then (pos - layout.ctorInfo.size) * 8
           else if slot == "obj" || slot == "none" then pos else layout.ctorInfo.usize * 8 + pos
@@ -261,10 +264,10 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
     let args ← args.filterM fun a => return !(← isProof a)
     let names ← args.mapM fun a => return capitalizeIdent (toString (← ppExpr a))
     pure (String.join names.toList)
-  let base := legalStem (publicType ((ext.map Prod.fst).getD cfg.strip) source ++ suffix)
+  let base := typeName (legalStem (publicType ((ext.map Prod.fst).getD cfg.strip) source ++ suffix))
   let names := (← get).classNames
   let ident := (target.map Prod.snd).getD <|
-    choose base (fun n => !safeType n || n.toLower == ((package.splitOn ".").getLast!).toLower ||
+    typeName <| choose base (fun n => n.toLower == ((package.splitOn ".").getLast!).toLower ||
       (!external && names.contains n.toLower))
   if let some old := (← get).claims[(package, ident.toLower)]? then
     if old != key then throwError "Kotlin class name collision: `{package}.{ident}`"
@@ -277,8 +280,8 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
   let mut jsonNames : Std.HashSet String := {}
   for ctor in ind.ctors do
     let raw := componentString ctor
-    let name := choose (publicType .anonymous (Name.mkSimple raw)) fun n =>
-      !safeType n || used.contains n.toLower || n.toLower == ident.toLower
+    let name := typeName <| choose (typeName (publicType .anonymous (Name.mkSimple raw))) fun n =>
+      used.contains n.toLower || n.toLower == ident.toLower
     let json := choose (capitalizeIdent raw) jsonNames.contains
     used := used.insert name.toLower
     jsonNames := jsonNames.insert json
@@ -322,7 +325,7 @@ private def publicSig (source : Name) (decl : Decl) : MarshalM PublicSig := do
       sig.reduced.getAppArgs[0]!.constName? == some ``IO.Error
   let (params, result, est) ← valueSignature source decl.params.size
     { ident := fun s => legalStem (camelJoin s), separator := "",
-      reserved := reservedNames, anonymous := "_" } descOf (keepAliases := true) (allowBaseIO := true)
+      reserved := kotlinKeywords, anonymous := "_" } descOf (keepAliases := true) (allowBaseIO := true)
   let slots := params.foldl (fun count p => match p with | .value _ d => count + d.slots | _ => count) 0
   -- The receiver takes one of the 255 parameter slots of a JVM method.
   if slots > 254 then throwError "Kotlin parameter slot limit (254)"
@@ -351,7 +354,7 @@ private def readPublic (types roots : Array Name) : MarshalM PublicModule := do
       let some target := IR.findEnvDecl env targetName | throwError "no IR"
       let sig ← publicSig source target
       let ident := choose (publicFunction cfg.strip source)
-        (fun x => methodNames.contains x || reservedNames.contains x)
+        (fun x => methodNames.contains x || (kotlinKeywords ++ objectMembers).contains x)
       methodNames := methodNames.insert ident
       functions := functions.push { source, ident, target, sig }
     catch e =>

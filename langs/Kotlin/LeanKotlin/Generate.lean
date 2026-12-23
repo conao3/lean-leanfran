@@ -30,7 +30,7 @@ private def declarations (env : Environment) (mod : Name) (roots : Array Name) :
 /-- Diagnostics that a consumer cannot act on, for generated code of every stage. -/
 private def suppressed : List String :=
   ["UNCHECKED_CAST", "UNUSED_PARAMETER", "UNUSED_VARIABLE", "REDUNDANT_VISIBILITY_MODIFIER", "CAN_BE_VAL",
-    "USELESS_IS_CHECK", "USELESS_CAST", "RETURN_VALUE_NOT_USED", "REDUNDANT_ELSE_IN_WHEN",
+    "USELESS_IS_CHECK", "USELESS_CAST", "REDUNDANT_RETURN_UNIT_TYPE", "RETURN_VALUE_NOT_USED", "REDUNDANT_ELSE_IN_WHEN",
     "INTEGER_LITERAL_CAST_INSTEAD_OF_TO_CALL", "PLATFORM_CLASS_MAPPED_TO_KOTLIN", "PackageDirectoryMismatch"]
 
 /-- Kotlin has no `global::`, and a declaration of the package would shadow an unaliased name. -/
