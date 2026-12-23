@@ -1,0 +1,55 @@
+{"plugins": [],
+ "package": "leanfran-cpp",
+ "options": {},
+ "name": "Leanfran.Embed.Cli",
+ "isModule": false,
+ "importArts":
+ {"Leanfran.Module.Summary":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Module/Summary.olean"]],
+  "Leanfran.Module.Job":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Module/Job.olean"]],
+  "Leanfran.Header":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Header.olean"]],
+  "Leanfran.Embed.Workspace":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Workspace.olean"]],
+  "Leanfran.Embed.Verify":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Verify.olean"]],
+  "Leanfran.Embed.Types":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Types.olean"]],
+  "Leanfran.Embed.Theorems":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Theorems.olean"]],
+  "Leanfran.Embed.Sync":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Sync.olean"]],
+  "Leanfran.Embed.Support":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Support.olean"]],
+  "Leanfran.Embed.Project":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Project.olean"]],
+  "Leanfran.Embed.Models":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Models.olean"]],
+  "Leanfran.Embed.Manifest":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Manifest.olean"]],
+  "Leanfran.Embed.Lock":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Lock.olean"]],
+  "Leanfran.Embed.Install":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Install.olean"]],
+  "Leanfran.Embed.Diagnostics":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Diagnostics.olean"]],
+  "Leanfran.Embed.Csimp":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Csimp.olean"]],
+  "Leanfran.Embed.Batch":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Batch.olean"]],
+  "Leanfran.Embed.Backend":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Backend.olean"]],
+  "Leanfran.Config":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Config.olean"]],
+  "Leanfran.Cli.Usage":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Usage.olean"]],
+  "Leanfran.Cli.Spec":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Spec.olean"]],
+  "Leanfran.Cli.Parse":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Parse.olean"]],
+  "Leanfran.Cli.Exit":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Exit.olean"]],
+  "Leanfran.Cli":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli.olean"]]},
+ "dynlibs": []}

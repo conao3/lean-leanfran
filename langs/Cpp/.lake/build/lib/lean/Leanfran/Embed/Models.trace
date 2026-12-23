@@ -1,0 +1,33 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["e7076bd356412fa6.olean"],
+  "m": false,
+  "i": "a5710930a01205b2.ilean",
+  "c": "881dad40f8bdb9c1.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean /nix/store/awjv1fslbviscx3c09cjymfzdach6mg5-lean4-4.35.0/bin/lean /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Embed/Models.lean -o /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Models.olean -i /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Models.ilean -c /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Embed/Models.c --setup /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Embed/Models.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["«leanfran-cpp»/Leanfran:extraDep",
+     [["@«leanfran-cpp»:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Leanfran.Embed.Workspace transitive imports (legacy)",
+       "f235fee3c9d3f88f"],
+      ["Leanfran.Embed.Workspace:importAllArts", "77669ebbb45f7667"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit ", "21c42906adea99f5"],
+  ["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Embed/Models.lean",
+   "697479991b8155b9"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Leanfran.Embed.Models", "85c1b1dd278ef7b8"],
+  ["Package.id?: (some leanfran-cpp)", "b8943e37e7c46c49"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "054c27a2268e66e0"}

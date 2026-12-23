@@ -1,0 +1,15 @@
+{"plugins": [],
+ "package": "leanfran-cpp",
+ "options": {},
+ "name": "Leanfran.Embed.Backend",
+ "isModule": false,
+ "importArts":
+ {"Leanfran.Header":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Header.olean"]],
+  "Leanfran.Embed.Types":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Types.olean"]],
+  "Leanfran.Config":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Config.olean"]],
+  "Leanfran.Cli.Exit":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Exit.olean"]]},
+ "dynlibs": []}

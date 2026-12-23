@@ -157,6 +157,19 @@
             pkgs.gcc
             pkgs.clang
           ];
+          cppTools =
+            gcc:
+            [
+              pkgs.clang-tools
+              pkgs.cmake
+              pkgs.ninja
+              pkgs.pkg-config
+              (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+            ]
+            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+              gcc
+              pkgs.clang
+            ];
           swiftTools = [
             pkgs.swift
             pkgs.swiftpm
@@ -275,6 +288,9 @@
                   ./langs/Kotlin/LeanKotlin.lean
                   ./langs/Kotlin/LeanKotlin
                   ./langs/Kotlin/lean/LeanKotlinLib
+                  ./langs/Cpp/LeanCpp.lean
+                  ./langs/Cpp/LeanCpp
+                  ./langs/Cpp/lean/LeanCppLib
                 ];
               };
               nativeBuildInputs = [
@@ -356,6 +372,7 @@
                 ++ phpTools pkgs.php84
                 ++ goTools pkgs.go
                 ++ cTools
+                ++ cppTools pkgs.gcc
                 ++ swiftTools
                 ++ csharpTools
                 ++ [
@@ -389,7 +406,10 @@
                   pkgs.beam27Packages.elixir_1_18
                   pkgs.beam27Packages.hex
                   pkgs.pkg-config
-                ];
+                  pkgs.cmake
+                  pkgs.ninja
+                ]
+                ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.clang;
               env = pythonEnv // dotnetEnv // elixirBuild;
             };
             rust = pkgs.mkShell { packages = common ++ rustTools; };
@@ -457,6 +477,8 @@
                 common ++ kotlinTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
             };
             kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
+            cpp = pkgs.mkShell { packages = common ++ cppTools pkgs.gcc; };
+            cpp14 = pkgs.mkShell { packages = common ++ cppTools pkgs.gcc14; };
           };
           treefmt = {
             projectRootFile = "flake.nix";

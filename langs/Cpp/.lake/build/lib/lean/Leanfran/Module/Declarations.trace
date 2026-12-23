@@ -1,0 +1,30 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["bfa09e6d996bc87a.olean"],
+  "m": false,
+  "i": "6fc94107e135f445.ilean",
+  "c": "95028f2eed068ff6.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean /nix/store/awjv1fslbviscx3c09cjymfzdach6mg5-lean4-4.35.0/bin/lean /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Module/Declarations.lean -o /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Module/Declarations.olean -i /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Module/Declarations.ilean -c /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Module/Declarations.c --setup /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Module/Declarations.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["«leanfran-cpp»/Leanfran:extraDep",
+     [["@«leanfran-cpp»:extraDep", "00000000000006bb"]]],
+    ["imports", "00000000000006bb"]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit ", "21c42906adea99f5"],
+  ["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Module/Declarations.lean",
+   "1b447675d152b0b7"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Leanfran.Module.Declarations", "1a0889feb1e7ac37"],
+  ["Package.id?: (some leanfran-cpp)", "b8943e37e7c46c49"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "8f9a03e7974ce360"}

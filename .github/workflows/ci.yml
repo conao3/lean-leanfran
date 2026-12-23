@@ -122,6 +122,13 @@ jobs:
             suffix: ' 25'
             target: check-secondary
             nix-shell: kotlin25
+          - dir: Cpp
+            target: check
+            nix-shell: cpp
+          - dir: Cpp
+            suffix: ' (GCC 14)'
+            target: check-secondary
+            nix-shell: cpp14
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'

@@ -1,0 +1,32 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["1bb6aa9ced8a9ce6.olean"],
+  "m": false,
+  "i": "185dc333cee8dc40.ilean",
+  "c": "b11b332a264cfd99.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean /nix/store/awjv1fslbviscx3c09cjymfzdach6mg5-lean4-4.35.0/bin/lean /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Embed/Support.lean -o /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Support.olean -i /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Embed/Support.ilean -c /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Embed/Support.c --setup /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Embed/Support.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["«leanfran-cpp»/Leanfran:extraDep",
+     [["@«leanfran-cpp»:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Leanfran.Embed.Types transitive imports (legacy)", "3bf0769e81143ae6"],
+      ["Leanfran.Embed.Types:importAllArts", "d7b7bee8a70b300f"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit ", "21c42906adea99f5"],
+  ["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Embed/Support.lean",
+   "d033a160e486f63c"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Leanfran.Embed.Support", "dd2add977d28979a"],
+  ["Package.id?: (some leanfran-cpp)", "b8943e37e7c46c49"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "51a76d9c0aaf43c2"}

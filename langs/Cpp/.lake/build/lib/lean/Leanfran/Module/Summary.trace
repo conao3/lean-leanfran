@@ -1,0 +1,32 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["ed91e0bea31f33a1.olean"],
+  "m": false,
+  "i": "eda5e460ee026b34.ilean",
+  "c": "b55841b584dc82f3.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean /nix/store/awjv1fslbviscx3c09cjymfzdach6mg5-lean4-4.35.0/bin/lean /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Module/Summary.lean -o /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Module/Summary.olean -i /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Module/Summary.ilean -c /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Module/Summary.c --setup /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Module/Summary.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["«leanfran-cpp»/Leanfran:extraDep",
+     [["@«leanfran-cpp»:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Leanfran.Cli.Exit transitive imports (legacy)", "00000000000006bb"],
+      ["Leanfran.Cli.Exit:importAllArts", "c771ac5f4659c50f"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit ", "21c42906adea99f5"],
+  ["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Module/Summary.lean",
+   "a9f88e1ea5947765"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Leanfran.Module.Summary", "78cb8b2876741358"],
+  ["Package.id?: (some leanfran-cpp)", "b8943e37e7c46c49"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "c3c9d79a7eb8683f"}

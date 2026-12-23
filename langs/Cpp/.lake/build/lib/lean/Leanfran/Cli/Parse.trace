@@ -1,0 +1,32 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["1362833fa6375f73.olean"],
+  "m": false,
+  "i": "72a1412d5488b1ec.ilean",
+  "c": "75c00888cc226530.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean /nix/store/awjv1fslbviscx3c09cjymfzdach6mg5-lean4-4.35.0/bin/lean /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Cli/Parse.lean -o /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Parse.olean -i /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Parse.ilean -c /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Cli/Parse.c --setup /home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/ir/Leanfran/Cli/Parse.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["«leanfran-cpp»/Leanfran:extraDep",
+     [["@«leanfran-cpp»:extraDep", "00000000000006bb"]]],
+    ["imports",
+     [["Leanfran.Cli.Spec transitive imports (legacy)", "00000000000006bb"],
+      ["Leanfran.Cli.Spec:importAllArts", "fff39ae3943050df"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.35.0, commit ", "21c42906adea99f5"],
+  ["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/../../Leanfran/Cli/Parse.lean",
+   "1372cf291267841d"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Leanfran.Cli.Parse", "a69037e0ccfb1f8e"],
+  ["Package.id?: (some leanfran-cpp)", "b8943e37e7c46c49"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "232265c32fc45f04"}

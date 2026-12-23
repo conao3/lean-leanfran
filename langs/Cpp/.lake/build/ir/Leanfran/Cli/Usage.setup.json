@@ -1,0 +1,11 @@
+{"plugins": [],
+ "package": "leanfran-cpp",
+ "options": {},
+ "name": "Leanfran.Cli.Usage",
+ "isModule": false,
+ "importArts":
+ {"Leanfran.Cli.Spec":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Spec.olean"]],
+  "Leanfran.Cli.Exit":
+  [["/home/conao/ghq/github.com/conao3/lean-leanfran.worktrees/cpp-backend/langs/Cpp/.lake/build/lib/lean/Leanfran/Cli/Exit.olean"]]},
+ "dynlibs": []}
