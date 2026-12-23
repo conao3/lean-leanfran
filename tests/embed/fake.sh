@@ -14,6 +14,13 @@ if [[ ${LEANFRAN_GENERATOR_VERSION:-} != "$expected" ]]; then
 fi
 case $command in
     scan)
+        if [[ -f $fake/flood-stderr ]]; then
+            head -c 1024 >/dev/null
+            printf 'src/alpha.fake:1:1: error: ' >&2
+            dd if=/dev/zero bs=1024 count=128 2>/dev/null | tr '\0' 'e' >&2
+            printf '\n' >&2
+            exit 254
+        fi
         cat >"${LEANFRAN_FAKE_SCAN_INPUT:-/dev/null}"
         if [[ -f $fake/slow ]]; then
             echo "start $$" >>"$LEANFRAN_FAKE_LOG"

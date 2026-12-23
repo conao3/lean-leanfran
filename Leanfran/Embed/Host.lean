@@ -30,11 +30,14 @@ def call [FromJson α] (launch : Launch) (version generatorVersion : String) (ct
   let child ← match spawned with
     | .ok child => pure child
     | .error error => return .error (.environment s!"could not start {cmd}: {error}")
-  let (stdin, child) ← child.takeStdin
-  discard <| (do stdin.putStr input.compress; stdin.flush : IO Unit).toBaseIO
   let stdout ← IO.asTask child.stdout.readToEnd Task.Priority.dedicated
-  let stderr ← child.stderr.readToEnd
+  let stderr ← IO.asTask child.stderr.readToEnd Task.Priority.dedicated
+  let child ← do
+    let (stdin, child) ← child.takeStdin
+    discard <| (do stdin.putStr input.compress; stdin.flush : IO Unit).toBaseIO
+    pure child
   let stdout ← IO.ofExcept stdout.get
+  let stderr ← IO.ofExcept stderr.get
   let code ← child.wait
   let name := s!"{cmd} {command}"
   match code with

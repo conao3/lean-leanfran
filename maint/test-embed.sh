@@ -219,6 +219,13 @@ cp "$work/scan.json" fake/scan.json
 expect 255 --lang fake-byte status
 contains err 'leanfran: bash scan printed output that leanfran cannot read'
 mv "$work/scan.good" fake/scan.json
+touch fake/flood-stderr
+big_rev=$(dd if=/dev/zero bs=1024 count=256 2>/dev/null | tr '\0' 'r')
+printf '[[require]]\nname = "big"\nrev = "%s"\n' "$big_rev" >leanfran.toml
+expect 254 --lang fake-byte status
+contains err 'src/alpha.fake:1:1: error: eeeeeeee'
+[[ $(wc -c <"$work/err") -ge 131072 ]] || fail "expected >= 128 KiB of stderr, got $(wc -c <"$work/err")"
+rm fake/flood-stderr leanfran.toml
 expect 252 --lang fake-byte sync --require proved
 expect 252 --lang fake-byte status --dir
 
