@@ -74,6 +74,11 @@
 /langs/CSharp/**/bin/
 /langs/CSharp/**/obj/
 
+/langs/Kotlin/**/.lake/
+/langs/Kotlin/target/
+/langs/Kotlin/test-out/
+/langs/Kotlin/**/.leanfran/
+
 /langs/Verilog/.lake/
 /langs/Verilog/test-out/
 /langs/Verilog/samples/**/.lake/
