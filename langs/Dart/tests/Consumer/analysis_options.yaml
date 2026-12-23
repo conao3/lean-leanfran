@@ -1,0 +1,16 @@
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    public_member_api_docs: error
+    unused_import: error
+    unused_local_variable: error
+    dead_code: error
+    always_declare_return_types: error
+
+linter:
+  rules:
+    - always_declare_return_types
+    - public_member_api_docs

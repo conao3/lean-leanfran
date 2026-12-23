@@ -4,7 +4,7 @@ import Leanfran.Header
 import Leanfran.Names
 
 /-! Lean IR to Dart. The private class `_Ir` has a static method for each function and a static field for each
-    constant. The facade has an entry for each root, which checks the VM and calls the method. -/
+    constant. The public functions and the invariants of the types call them. -/
 
 open Lean Lean.IR
 open Leanfran.IRAnalysis
@@ -33,9 +33,9 @@ def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
 namespace Emit
 
-private def joinArgs (xs : Array String) : String := ", ".intercalate xs.toList
+def joinArgs (xs : Array String) : String := ", ".intercalate xs.toList
 
-private def line (level : Nat) (s : String) : String :=
+def line (level : Nat) (s : String) : String :=
   String.ofList (List.replicate (2 * level) ' ') ++ s ++ "\n"
 
 private def hex (n : Nat) : String := String.ofList (Nat.toDigits 16 n)
@@ -61,7 +61,7 @@ def typeName : DartType → String
 private def typeOf (ty : IRType) : String := typeName (dartType ty)
 
 /-- The boxed form of a word or a float is the same Dart object, so only the static type changes. -/
-private def unbox (ty : IRType) (s : String) : String :=
+def unbox (ty : IRType) (s : String) : String :=
   match dartType ty with
   | .object => s
   | t => s!"{s} as {typeName t}"
@@ -116,7 +116,7 @@ private def isConstant : Decl → Bool
 def Plan.member (p : Plan) (n : Name) : String :=
   s!"{if isConstant p.decls[n]! then "c" else "f"}{p.index[n]!}"
 
-private def Plan.call (p : Plan) (c : Name) (args : Array String) : String :=
+def Plan.call (p : Plan) (c : Name) (args : Array String) : String :=
   if let some symbol := p.direct[c]? then s!"$rt.{symbol}({joinArgs args})"
   else if isConstant p.decls[c]! then s!"_Ir.{p.member c}"
   else s!"_Ir.{p.member c}({joinArgs args})"
@@ -296,6 +296,115 @@ private def functionCode (plan : Plan) (d : Decl) (b : FnBody) : Except String S
     out := out ++ line 4 s!"case {k + 1}:" ++ (← bodyCode ctx 5 body)
   return out ++ line 4 "default:" ++ line 5 "throw $rt.unreachable();" ++ line 3 "}" ++ line 2 "}"
 
+/-- The identifiers and the numbers of generated code outside of its string literals. -/
+def words (code : String) : Array String := Id.run do
+  let mut out := #[]
+  let mut word := ""
+  let mut quoted := false
+  let mut escaped := false
+  for c in code.toList do
+    if quoted then
+      if escaped then escaped := false
+      else if c == '\\' then escaped := true
+      else if c == '\'' then quoted := false
+    else if c.isAlphanum || c == '_' || c == '$' then word := word.push c
+    else
+      unless word.isEmpty do
+        out := out.push word
+        word := ""
+      quoted := c == '\''
+  return if word.isEmpty then out else out.push word
+
+/-- Whether the generated code has the name for a local variable. -/
+private def localName (name : String) : Bool :=
+  (name.startsWith "x" || name.startsWith "t") && (name.drop 1).isNat
+
+/-- An assignment to a local variable of the generated code. -/
+private structure Assignment where
+  name : String
+  /-- Whether the statement declares the variable. -/
+  declares : Bool
+  value : String
+
+private def assignment? (statement : String) : Option Assignment := do
+  let head :: rest@(_ :: _) := statement.splitOn " = " | none
+  let (name, declares) ← match head.splitOn " " with
+    | [name] => some (name, false)
+    | [type, name] => if type.startsWith "$c." then some (name, true) else none
+    | ["final", _, name] => some (name, true)
+    | _ => none
+  guard (localName name)
+  return {name, declares, value := " = ".intercalate rest}
+
+/-- Whether the expression only reads values. -/
+private def pureValue (value : String) : Bool :=
+  if value.contains '(' then
+    ["proj", "getUint8", "getUint16", "getUint32", "getUint64", "getFloat32", "getFloat64", "isShared", "LeanCtor",
+      "LeanClosure", "leanString", "number"].any fun f => value.startsWith s!"$rt.{f}("
+  else !value.startsWith "_Ir."
+
+/-- The code without the variables that no statement reads, which Lean's IR can have. Their values stay if they have an
+    effect. -/
+private def dropUnused (code : String) : String := Id.run do
+  let mut lines := ((code.splitOn "\n").map fun s => (s, assignment? s.trimAscii.toString)).toArray
+  let mut changed := true
+  while changed do
+    changed := false
+    let mut read : Std.HashSet String := {}
+    for (text, assignment?) in lines do
+      for word in words ((assignment?.map (·.value)).getD text) do read := read.insert word
+    let declared := lines.foldl (init := ({} : Std.HashSet String)) fun s (_, a?) =>
+      match a? with
+      | some a => if a.declares then s.insert a.name else s
+      | none => s
+    let mut kept := #[]
+    for (text, a?) in lines do
+      match a? with
+      | some a =>
+        if declared.contains a.name && !read.contains a.name then
+          changed := true
+          unless pureValue a.value do
+            kept := kept.push ((text.takeWhile (· == ' ')).toString ++ a.value, none)
+        else kept := kept.push (text, a?)
+      | none => kept := kept.push (text, a?)
+    lines := kept
+  return "\n".intercalate (lines.map (·.1)).toList
+
+/-- The code without the casts of a variable that an earlier cast in the same or an enclosing block promotes. An
+    assignment ends the promotion, and so does a loop with one. A literal has no `$` without a backslash, so the text of a
+    cast is one. -/
+private def dropCasts (code : String) : String := Id.run do
+  let lines := code.splitOn "\n"
+  let assigned := lines.foldl (init := ({} : Std.HashSet String)) fun s text =>
+    match assignment? text.trimAscii.toString with
+    | some a => if a.declares then s else s.insert a.name
+    | none => s
+  -- The indentation, the variable and the type of each cast.
+  let mut promoted : List (Nat × String × String) := []
+  let mut out := #[]
+  for text in lines do
+    let indent := (text.takeWhile (· == ' ')).toString.length
+    unless text.length == indent do promoted := promoted.filter (·.1 ≤ indent)
+    let isLoop := text.trimAscii.toString.startsWith "while "
+    let target? := (assignment? text.trimAscii.toString).map (·.name)
+    promoted := promoted.filter fun (_, name, _) =>
+      !(isLoop && assigned.contains name) && some name != target?
+    match text.splitOn " as $c." with
+    | [] => pure ()
+    | first :: rest =>
+      let mut result := first
+      for part in rest do
+        let name := ((words result).back?).getD ""
+        let type := (part.takeWhile Char.isAlphanum).toString
+        if localName name && result.endsWith name then
+          if promoted.any (·.2 == (name, type)) then
+            result := result ++ (part.drop type.length).toString
+            continue
+          unless some name == target? do promoted := (indent, name, type) :: promoted
+        result := result ++ " as $c." ++ part
+      out := out.push result
+  return "\n".intercalate out.toList
+
 private def method (result name params code : String) : String :=
   line 1 s!"static {result} {name}({params}) \{" ++ code ++ line 1 "}"
 
@@ -337,32 +446,34 @@ private def exportedCode (plan : Plan) (d : Decl) (target : Name) : Except Strin
 
 /-- The members of `_Ir` for a declaration. -/
 private def emitDecl (env : Environment) (exports : Std.HashMap String Name) (plan : Plan) (d : Decl) :
-    Except String String := do
+    Except String (Array (String × String)) := do
   let i := plan.index[d.name]!
   let result := typeOf d.resultType
-  let mut out := ""
+  let mut out := #[]
   match d with
   | .extern .. =>
     if let some target := (externSymbol env d.name).bind (exports[·]?) then
-      out := method result s!"f{i}" (parameters d) (← exportedCode plan d target)
+      out := out.push (s!"f{i}", method result s!"f{i}" (parameters d) (← exportedCode plan d target))
   | .fdecl _ ps ty b _ =>
-    let code ← functionCode plan d b
+    let code := dropCasts (dropUnused (← functionCode plan d b))
     if ps.isEmpty then
       -- Dart computes a static field at its first use. An exception leaves it unset, so the next use computes it again.
-      let init := if dartType ty == .object then s!"$rt.persistent(i{i}())" else s!"i{i}()"
-      out := line 1 s!"static final {result} c{i} = {init};" ++ method result s!"i{i}" "" code
+      let init := if dartType ty == .object then s!"$rt.persistent(_Ir.i{i}())" else s!"_Ir.i{i}()"
+      out := #[(s!"c{i}", line 1 s!"static final {result} c{i} = {init};"), (s!"i{i}", method result s!"i{i}" "" code)]
     else if plan.cores.contains d.name then
-      let call := unbox ty s!"$rt.run(k{i}({joinArgs (names d)}))"
-      out := method result s!"f{i}" (parameters d) (line 2 s!"return {call};") ++
-        method "$c.Object?" s!"k{i}" (parameters d) code
-    else out := method result s!"f{i}" (parameters d) code
-  if plan.targets.contains d.name then out := out ++ adapter plan d true
-  if plan.closures.contains d.name then out := out ++ adapter plan d false
+      let call := unbox ty s!"$rt.run(_Ir.k{i}({joinArgs (names d)}))"
+      out := #[(s!"f{i}", method result s!"f{i}" (parameters d) (line 2 s!"return {call};")),
+        (s!"k{i}", method "$c.Object?" s!"k{i}" (parameters d) code)]
+    else out := #[(s!"f{i}", method result s!"f{i}" (parameters d) code)]
+  if plan.targets.contains d.name then out := out.push (s!"t{i}", adapter plan d true)
+  if plan.closures.contains d.name then out := out.push (s!"a{i}", adapter plan d false)
   return out
 
 structure Output where
-  /-- The class `_Ir`. -/
-  code : String
+  /-- The names and the code of the members of `_Ir`. -/
+  members : Array (String × String)
+  /-- Each definition with its member. -/
+  functions : Array (Name × String)
   externs : Array String
   plan : Plan
 
@@ -393,29 +504,47 @@ def generate (env : Environment) (roots : Array Name) (runtimeExterns : Array Ru
       unless ps.isEmpty || t.isVoid || t.isErased do edges := edges.insert n calls
   let (targets, cores) := tailPlan edges false
   let plan : Plan := {index, decls := declMap, direct, targets, cores, closures}
-  let mut code := "abstract final class _Ir {\n"
+  let mut members := #[]
+  let mut functions := #[]
   for d in decls do
-    code := code ++ (← (emitDecl env exports plan d).mapError (s!"{d.name}: {·}"))
-  return {code := code ++ "}\n", externs, plan}
+    let code ← (← pure (emitDecl env exports plan d)).mapError (s!"{d.name}: {·}")
+    members := members ++ code
+    unless code.isEmpty do functions := functions.push (d.name, plan.member d.name)
+  return {members, functions, externs, plan}
 
-/-- The entry of the facade for `root`, with the name of its member of `_Ir`. It has the types of the IR, and it
-    checks the VM before the first call of the runtime. -/
-def entry (plan : Plan) (root : Name) : String :=
-  let d := plan.decls[root]!
-  let call := plan.call root (names d)
-  method (typeOf d.resultType) s!"f{plan.index[root]!}" (parameters d)
-    (line 2 "$rt.vm64Ready;" ++ line 2 s!"return {call};")
+/-- A private class with the members that `source` reaches, directly or through other members. -/
+def privateClass (name : String) (members : Array (String × String)) (source : String) : String := Id.run do
+  let code := Std.HashMap.ofList members.toList
+  let mut used : Std.HashSet String := {}
+  let mut pending := #[source]
+  while !pending.isEmpty do
+    let text := pending.back!
+    pending := pending.pop
+    let mut previous := ""
+    for word in words text do
+      if previous == name && !used.contains word then
+        if let some next := code[word]? then
+          used := used.insert word
+          pending := pending.push next
+      previous := word
+  if used.isEmpty then return ""
+  let body := members.filter fun (member, _) => used.contains member
+  return s!"\nabstract final class {name} \{\n{String.join (body.map (·.2)).toList}}\n"
 
-/-- A generated library. Every import has a prefix, also the implicit one of `dart:core`, so that no name of Lean
-    code can hide one that the generated code uses. -/
+/-- The imports whose prefixes `body` uses. Every import has a prefix, also the implicit one of `dart:core`, so that no
+    name of Lean code can hide one that the generated code uses. -/
+def imports (libraries : List (String × String)) (body : String) : String :=
+  let used := (words body).foldl (fun (s : Std.HashSet String) w => if w.startsWith "$" then s.insert w else s) {}
+  let lines := (libraries.filter (used.contains ·.2)).map fun (uri, as) => s!"import {quoteDart uri} as {as};\n"
+  if lines.isEmpty then "" else String.join lines ++ "\n"
+
+/-- A generated library with the lines that every one starts with. -/
 def library (generator : String) (mod : Name) (body : String) : String :=
   let header : Leanfran.Header := {lang := "dart", generator, module? := asciiName mod}
   s!"// {header.text}\n" ++
   "// @dart=3.7\n" ++
   "// dart format off\n" ++
-  "// ignore_for_file: type=lint, type=warning\n\n" ++
-  "import 'dart:core' as $c;\n\n" ++
-  "import 'package:leanfran/rt.dart' as $rt;\n\n" ++ body
+  "// ignore_for_file: type=lint, type=warning\n\n" ++ body
 
 end Emit
 

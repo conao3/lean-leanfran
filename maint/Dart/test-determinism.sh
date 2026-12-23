@@ -28,8 +28,8 @@ for module in "${modules[@]}"; do
 // ignore_for_file: type=lint, type=warning
 EOF
     if LC_ALL=C grep -nP '[^\x00-\x7f]' "$file"; then fail "$module: a character outside ASCII"; fi
-    # Without the text of literals, the code has no comment, no dynamic type and no function literal.
-    sed -E "1,4d; s/'([^'\\\\]|\\\\.)*'/''/g" "$file" >"$work/code"
+    # Without the text of literals, the code has no comment, no dynamic type and no function literal but that of an IO scope.
+    sed -E "1,4d; s/'([^'\\\\]|\\\\.)*'/''/g; s/\\\$rt\\.ioScope\\(\\(\\) \\{$/ioScope {/; s/operator ==\\(/equals(/" "$file" >"$work/code"
     if grep -nE '\bdynamic\b|TODO|//|=>|\)\s*\{.*\}|[(,=] *\([^()]*\) *\{' "$work/code"; then fail "$module: unexpected code"; fi
     if grep -E '^import' "$work/code" | grep -vE "^import '' as \\\$[a-z0-9]+;$"; then fail "$module: an import without a prefix"; fi
 done
@@ -40,12 +40,20 @@ analysis=$(mktemp -d "$package/test-out/analysis.XXXXXX")
 trap 'rm -rf "$work" "$analysis"' EXIT
 for module in "${modules[@]}"; do cp "$work/a/$module.dart" "$analysis"; done
 (cd "$package" && dart --suppress-analytics analyze --fatal-infos "$analysis")
-# Without the header, it also reports implicit dynamic types. The unused functions and the casts are no failure.
+# Without the header, it also reports lints, unused code and implicit dynamic types. The first library has a mistake of
+# each kind, which shows that the analyzer checks them. No generated library has one.
 sed -i 4d "$analysis"/*.dart
+cp "$package/analysis_options.yaml" "$analysis"
+cat >"$analysis/mistakes.dart" <<'DART'
+f(x) => x;
+int _unused() => [].length;
+DART
 (cd "$package" && dart --suppress-analytics analyze --format=machine "$analysis") >"$work/strict" 2>&1 || true
-grep -q UNUSED_ELEMENT "$work/strict" || fail "the analyzer reports nothing without the header: $(head -c 2000 "$work/strict")"
-if grep -E '^ERROR|INFERENCE_FAILURE|STRICT_RAW_TYPE|DYNAMIC|IMPLICIT|TYPE_ANNOTATE|DECLARE_RETURN' "$work/strict"; then
-    fail "an implicit dynamic type"
+for code in UNUSED_ELEMENT INFERENCE_FAILURE; do
+    grep mistakes.dart "$work/strict" | grep -q "$code" || fail "the analyzer reports no $code: $(head -c 2000 "$work/strict")"
+done
+if grep '\.dart|' "$work/strict" | grep -v mistakes.dart | grep -E '^(ERROR|WARNING)|INFERENCE_FAILURE|STRICT_RAW_TYPE|DYNAMIC|IMPLICIT|TYPE_ANNOTATE|DECLARE_RETURN'; then
+    fail "a warning without the header"
 fi
 
 module=LeanDartTest.Unsupported

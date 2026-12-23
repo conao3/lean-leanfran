@@ -9,21 +9,48 @@ import 'buffer.dart';
 import 'object.dart';
 import 'text.dart';
 
-/// An open file. The last [dec] closes it.
+/// The files that the running public function opened and did not close, or `null` outside of one.
+Set<LeanHandle>? _open;
+
+/// Runs [action], the body of a public function in `IO`, and closes the files that it leaves open,
+/// the last one first. A function that another one calls leaves them to the outer one.
+T ioScope<T>(T Function() action) {
+  if (_open != null) return action();
+  final handles = <LeanHandle>{};
+  _open = handles;
+  try {
+    return action();
+  } finally {
+    _open = null;
+    for (final handle in handles.toList().reversed) {
+      handle.close();
+    }
+  }
+}
+
+/// An open file. The last [dec] closes it, or the end of the [ioScope] that opened it.
 final class LeanHandle extends LeanObj {
-  LeanHandle(this.file);
+  LeanHandle(this.file) {
+    _open?.add(this);
+  }
 
   final RandomAccessFile file;
+  bool _closed = false;
 
   /// Lean has no way to report an error of the last `dec`.
-  @override
-  void clear() {
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _open?.remove(this);
     try {
       file.closeSync();
     } on FileSystemException {
       return;
     }
   }
+
+  @override
+  void clear() => close();
 }
 
 Object? _some(Object? x) => LeanCtor(1, [x]);
@@ -120,7 +147,7 @@ Object? lean_io_metadata(Object? name) {
   }, path);
 }
 
-RandomAccessFile _open(String path, int mode) {
+RandomAccessFile _openFile(String path, int mode) {
   final file = File(path);
   // The order of IO.FS.Mode: read, write, writeNew, readWrite and append.
   switch (mode) {
@@ -142,7 +169,7 @@ RandomAccessFile _open(String path, int mode) {
 
 Object? lean_io_prim_handle_mk(Object? name, int mode) {
   final path = dartString(name);
-  return _try(() => LeanHandle(_open(path, mode)), path);
+  return _try(() => LeanHandle(_openFile(path, mode)), path);
 }
 
 RandomAccessFile _file(Object? handle) => (handle as LeanHandle).file;

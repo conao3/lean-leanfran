@@ -17,6 +17,10 @@ def setByte (n : Nat) (a : ByteArray) : ByteArray :=
 def pushFloat (n : Nat) (a : FloatArray) : FloatArray :=
   if n = 0 then a else pushFloat (n - 1) (a.push 0.5)
 
+/-- `FloatArray` has no public Dart type, so `pushFloat` needs a function that has one. -/
+def pushFloats (n : Nat) (xs : List Float) : List Float :=
+  (pushFloat n (xs.foldl (fun a x => a.push x) .empty)).toList
+
 def pushString (n : Nat) (s : String) : String :=
   if n = 0 then s else pushString (n - 1) (s.push '猫')
 

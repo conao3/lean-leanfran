@@ -28,11 +28,12 @@ test: test-generate
 	dart test/utf8_test.dart
 	dart test/json_test.dart
 	dart test/scan_test.dart
+	dart --enable-asserts test/codec_test.dart
 	dart --enable-asserts test/rt_test.dart
 	bash $(MAINT)/test-scan.sh
 
-# The scripts are independent of each other, so they run at the same time.
-GENERATE_TESTS := diff determinism depth complexity
+# The scripts are independent of each other, so they run at the same time. test-complexity.sh measures time, so it runs alone.
+GENERATE_TESTS := diff determinism depth boundaries consumer bypass
 
 test-generate: externs-check oracle
 	mkdir -p test-out
@@ -42,6 +43,8 @@ test-generate: externs-check oracle
 	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
 	for t in $(GENERATE_TESTS); do cat test-out/test-$$t.log; done; \
 	exit $$status
+	bash $(MAINT)/test-complexity.sh
+	bash ../../maint/test-generate.sh "$(abspath $(CLI))" dart
 
 check-samples: build
 	$(MAKE) -C samples test
