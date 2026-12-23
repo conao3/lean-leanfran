@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compare the scan and translate command of a language package with the `host` lines of
-# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir>
+# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir|kotlin>
 # A language without a file is skipped. maint/cli-expect/lib.sh describes the lines. The command runs with the
 # environment that leanfran gives it: LEANFRAN_CLI, LEANFRAN_VERSION, LEANFRAN_GENERATOR_VERSION and
 # LEANFRAN_LEAN_VERSION. Run it in the development environment of the language, after `make build`.
 set -euo pipefail
 
-usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir>'
+usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir|kotlin>'
 leanfran=${1:?$usage}
 lang=${2:?$usage}
 leanfran=$(cd "$(dirname "$leanfran")" && pwd)/$(basename "$leanfran")
@@ -52,6 +52,11 @@ case "$lang" in
         command=(elixir -pa "$build/dev/lib/leanfran/ebin" -e "Leanfran.CLI.main(System.argv())" --)
         ;;
     java) command=(java -cp "$root/langs/Java/test-out/leanfran-java.jar" io.github.conao3.leanfran.cli.Main) ;;
+    kotlin)
+        # Without kotlin-stdlib, as leanfran starts it.
+        jars=$root/langs/Kotlin/test-out
+        command=(java -cp "$jars/leanfran-kotlin.jar:$jars/leanfran-java.jar" io.github.conao3.leanfran.kotlin.cli.Main)
+        ;;
     go)
         (cd "$root/langs/Go" && go build -o "$work/leanfran-go" ./cmd/leanfran-go)
         command=("$work/leanfran-go")
