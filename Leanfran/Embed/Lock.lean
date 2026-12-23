@@ -68,17 +68,38 @@ structure FunctionStatus where
 def functionRows (backend : Backend) (scan : Scan) (saved : Array LockFunction) (sameInputs : Bool) : Array Row := Id.run do
   let byId : Std.HashMap String LockFunction := .ofList (saved.toList.map fun f => (f.id, f))
   let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
-  let rec fresh (fuel : Nat) (id : String) : Bool :=
-    match fuel with
-    | 0 => false
-    | fuel + 1 => Id.run do
-      let some f := functions[id]? | return false
-      let some l := byId[id]? | return false
-      return l.hash == f.hash && backend.fresh scan f l && (l.obligations.map (·.label)).qsort (· < ·) == f.labels.qsort (· < ·) &&
-        l.dependencies.all (fresh fuel)
+  let ownFresh := fun (id : String) =>
+    match functions[id]?, byId[id]? with
+    | some f, some l =>
+      l.hash == f.hash && backend.fresh scan f l &&
+        (l.obligations.map (·.label)).qsort (· < ·) == f.labels.qsort (· < ·)
+    | _, _ => false
+  let mut revDeps : Std.HashMap String (Array String) := {}
+  let mut stale : Std.HashSet String := {}
+  let mut pending : Array String := #[]
+  if sameInputs then
+    for f in scan.functions do
+      if !ownFresh f.id && !stale.contains f.id then
+        stale := stale.insert f.id
+        pending := pending.push f.id
+    for l in saved do
+      if !ownFresh l.id && !stale.contains l.id then
+        stale := stale.insert l.id
+        pending := pending.push l.id
+      for dep in l.dependencies do
+        revDeps := revDeps.insert dep ((revDeps.getD dep #[]).push l.id)
+        if !ownFresh dep && !stale.contains dep then
+          stale := stale.insert dep
+          pending := pending.push dep
+    while let some id := pending.back? do
+      pending := pending.pop
+      for caller in revDeps.getD id #[] do
+        unless stale.contains caller do
+          stale := stale.insert caller
+          pending := pending.push caller
   let mut rows := #[]
   for f in scan.functions.qsort (·.id < ·.id) do
-    let ok := sameInputs && fresh (scan.functions.size + 1) f.id
+    let ok := sameInputs && !stale.contains f.id
     for label in f.labels.qsort (· < ·) do
       let status := if ok then
           ((byId[f.id]?.bind fun l => l.obligations.find? (·.label == label)).map (·.status)).getD .stale
