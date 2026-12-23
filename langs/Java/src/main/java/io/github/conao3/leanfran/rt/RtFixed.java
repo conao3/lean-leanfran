@@ -152,11 +152,11 @@ abstract class RtFixed extends RtNumbers {
     public static int lean_int8_abs(int a) { return (Math.abs((byte) a)) & 0xff; }
     public static Object lean_int8_to_int(int a) { return box((byte) a); }
     public static int lean_int8_to_uint8(int a) { return a; }
-    public static int lean_int8_to_uint16(int a) { return (byte) a; }
+    public static int lean_int8_to_uint16(int a) { return (byte) a & 0xffff; }
     public static int lean_int8_to_uint32(int a) { return (byte) a; }
     public static long lean_int8_to_uint64(int a) { return (byte) a; }
     public static long lean_int8_to_usize(int a) { return (byte) a; }
-    public static int lean_int8_to_int16(int a) { return (byte) a; }
+    public static int lean_int8_to_int16(int a) { return (byte) a & 0xffff; }
     public static int lean_int8_to_int32(int a) { return (byte) a; }
     public static long lean_int8_to_int64(int a) { return (byte) a; }
     public static long lean_int8_to_isize(int a) { return (byte) a; }
