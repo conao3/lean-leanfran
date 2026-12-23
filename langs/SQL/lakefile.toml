@@ -1,0 +1,20 @@
+name = "leanfran-sql"
+defaultTargets = ["LeanSql"]
+
+[[lean_lib]]
+name = "LeanSql"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanSqlTest"
+
+[[lean_exe]]
+name = "sql-core-test"
+root = "LeanSqlTest.CoreTestMain"
+
+[[lean_exe]]
+name = "sql-l3-gen"
+root = "LeanSqlTest.L3GenMain"
