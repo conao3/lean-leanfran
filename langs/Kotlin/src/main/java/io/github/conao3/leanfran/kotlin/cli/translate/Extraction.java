@@ -43,7 +43,9 @@ final class Extraction {
             sources.forEach(source -> arguments.add(source.toString()));
 
             var command = new ArrayList<String>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-Xmx1024m", "-XX:TieredStopAtLevel=1"));
+                    "-Xmx1024m", "-XX:TieredStopAtLevel=1",
+                    // One function with a deep expression would end the compiler for the others.
+                    "-Xss64m"));
             // The compiler uses methods for which these versions print a warning.
             if (Runtime.version().feature() >= 24) command.add("--sun-misc-unsafe-memory-access=allow");
             var jars = new ArrayList<String>();

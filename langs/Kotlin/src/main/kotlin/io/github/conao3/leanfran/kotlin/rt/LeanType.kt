@@ -1,6 +1,11 @@
 package io.github.conao3.leanfran.kotlin.rt
 
 import io.github.conao3.leanfran.kotlin.ValidationException
+import io.github.conao3.leanfran.kotlin.testing.ModelRandom
+import io.github.conao3.leanfran.kotlin.testing.Sampler
+import io.github.conao3.leanfran.kotlin.testing.Samplers
+import io.github.conao3.leanfran.kotlin.testing.retry
+import io.github.conao3.leanfran.kotlin.testing.valid
 import io.github.conao3.leanfran.rt.Json
 import io.github.conao3.leanfran.rt.JsonInput
 import io.github.conao3.leanfran.rt.JsonSchema
@@ -46,6 +51,12 @@ public class LeanField<T>(
             8 -> Rt.setScalar64(target, offset, Rt.unbox(boxed))
         }
     }
+
+    /** The values of the field for the random tests, and the simpler ones. */
+    internal val sampler: Sampler<T> by lazy(LazyThreadSafetyMode.PUBLICATION) { codec.sampler() }
+
+    @Suppress("UNCHECKED_CAST")
+    internal fun shrink(value: Any?): Sequence<Any?> = sampler.shrink(value as T)
 
     internal fun load(source: Any?): Any? =
         when (size) {
@@ -104,6 +115,25 @@ public class LeanVariant<T : Any>(
                 fields[it].codec.decode(if (it == trivial) value else fields[it].load(value))
             }
         )
+
+    internal val size: Int
+        get() = fields.size
+
+    /** Calls the constructor with random fields until the invariants hold. */
+    internal fun sample(run: Long, random: ModelRandom): T =
+        retry(run) { next ->
+            valid { make(Array(fields.size) { fields[it].sampler.sample(next + it, random) }) }
+        }
+
+    /** The values with one simpler field. */
+    internal fun shrink(value: T): Sequence<T> = sequence {
+        val content = values(value)
+        for (i in fields.indices) {
+            for (smaller in fields[i].shrink(content[i])) {
+                valid { make(content.copyOf().also { it[i] = smaller }) }?.let { yield(it) }
+            }
+        }
+    }
 
     internal fun write(value: T, out: StringBuilder) {
         val content = values(value)
@@ -193,6 +223,23 @@ public class LeanType<T : Any>(
         val tag = if (variants.size == 1) 0 else Rt.tag(value)
         return variants[tag].decode(value)
     }
+
+    override fun sampler(): Sampler<T> =
+        Sampler({ run, random ->
+            // A value of a recursive type ends with the smallest constructor.
+            val variant =
+                if (random.depth > Samplers.DEPTH) variants.minBy { it.size }
+                else if (run < variants.size) variants[run.toInt()]
+                else variants[random.below(variants.size)]
+            random.depth++
+            try {
+                variant.sample(run / variants.size, random)
+            } finally {
+                random.depth--
+            }
+        }) {
+            variants[tag(it)].shrink(it)
+        }
 
     override fun write(value: T, out: StringBuilder) {
         val variant = variants[tag(value)]

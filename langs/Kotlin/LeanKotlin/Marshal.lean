@@ -12,7 +12,7 @@ def Desc.nullable : Desc → Bool
   | .refined a .. => a.nullable
   | _ => false
 
-private partial def Desc.named? : Desc → Array Desc
+partial def Desc.named? : Desc → Array Desc
   | d@(.named ..) => #[d]
   | .list a | .array a | .option a | .refined a .. => a.named?
   | .prod a b | .except a b => a.named? ++ b.named?
@@ -22,6 +22,52 @@ private def TypeDef.cases (t : TypeDef) : Array Variant :=
   match t.kind with
   | .record v => #[v]
   | .enumeration vs | .sum vs => vs
+
+/-- The Kotlin type with the aliases of the generated files. `alias` names a generated type, and `mark` adds an
+    annotation to a type. -/
+partial def Desc.type (alias : String → String → String) (mark : String → String → String := fun _ type => type)
+    (d : Desc) : String :=
+  let ty (d : Desc) := d.type alias mark
+  match d with
+  | .nat => mark "Nat" "Lf_BigInteger"
+  | .int => "Lf_BigInteger"
+  | .bool => "Lf_Boolean"
+  | .string => "Lf_String"
+  | .char => "Lf_LeanChar"
+  | .float => "Lf_Double"
+  | .float32 => "Lf_Float"
+  | .unit => "Lf_Unit"
+  | .bytes => "Lf_LeanBytes"
+  | .uint 8 => "Lf_UByte" | .uint 16 => "Lf_UShort" | .uint 32 => "Lf_UInt" | .uint _ => "Lf_ULong"
+  | .sint 8 => "Lf_Byte" | .sint 16 => "Lf_Short" | .sint 32 => "Lf_Int" | .sint _ => "Lf_Long"
+  | .usize => mark "USize" "Lf_ULong"
+  | .isize => mark "ISize" "Lf_Long"
+  | .fin n => mark s!"Fin(\"{n}\")" (if n ≤ 2 ^ 31 then "Lf_Int" else if n ≤ 2 ^ 63 then "Lf_Long" else "Lf_BigInteger")
+  | .list a | .array a => s!"Lf_List<{ty a}>"
+  | .option a => if a.nullable then s!"Lf_LeanSome<{ty a}>?" else s!"{ty a}?"
+  | .prod a b => s!"Lf_Pair<{ty a}, {ty b}>"
+  | .except e a => s!"Lf_LeanExcept<{ty e}, {ty a}>"
+  | .named pkg ident => alias pkg ident
+  | .refined a .. => ty a
+
+/-- The expression for the codec. `refine` adds the check of a subtype without a name to the codec of its values. -/
+partial def Desc.codec (alias : String → String → String)
+    (refine : String → Nat → Array (String × Int) → String := fun codec _ _ => codec) : Desc → String
+  | .named pkg ident => alias pkg ident ++ ".codec"
+  | d =>
+    let codec (d : Desc) := d.codec alias refine
+    "Lf_LeanCodec." ++ match d with
+    | .nat => "nat" | .int => "int" | .string => "string" | .bool => "bool" | .char => "char"
+    | .float => "float" | .float32 => "float32" | .unit => "unit" | .bytes => "bytes"
+    | .uint w => s!"uint{w}" | .sint w => s!"int{w}" | .usize => "uint64" | .isize => "int64"
+    | .fin n => s!"fin{if n ≤ 2 ^ 31 then "Int" else if n ≤ 2 ^ 63 then "Long" else "Big"}(\"{n}\")"
+    | .list a => s!"list({codec a})"
+    | .array a => s!"array({codec a})"
+    | .option a => s!"{if a.nullable then "nested" else "option"}({codec a})"
+    | .prod a b => s!"pair({codec a}, {codec b})"
+    | .except e a => s!"except({codec e}, {codec a})"
+    | .refined a i limits => refine (codec a) i limits
+    | .named .. => ""
 
 /-- The annotation `LeanBlock` with the Lean source of a module. -/
 structure BlockSource where
@@ -58,35 +104,16 @@ private def Context.alias (r : Context) (pkg ident : String) : String :=
   let i := (r.state.types.findIdx? fun t => t.pkg == pkg && t.ident == ident).getD 0
   s!"Lf_T{i}_{ident}"
 
-private partial def Context.type (r : Context) (d : Desc) (annotated := true) : String :=
-  let mark (annotation type : String) := if annotated then s!"@Lf_{annotation} {type}" else type
-  let ty (d : Desc) := r.type d annotated
-  match d with
-  | .nat => mark "Nat" "Lf_BigInteger"
-  | .int => "Lf_BigInteger"
-  | .bool => "Lf_Boolean"
-  | .string => "Lf_String"
-  | .char => "Lf_LeanChar"
-  | .float => "Lf_Double"
-  | .float32 => "Lf_Float"
-  | .unit => "Lf_Unit"
-  | .bytes => "Lf_LeanBytes"
-  | .uint 8 => "Lf_UByte" | .uint 16 => "Lf_UShort" | .uint 32 => "Lf_UInt" | .uint _ => "Lf_ULong"
-  | .sint 8 => "Lf_Byte" | .sint 16 => "Lf_Short" | .sint 32 => "Lf_Int" | .sint _ => "Lf_Long"
-  | .usize => mark "USize" "Lf_ULong"
-  | .isize => mark "ISize" "Lf_Long"
-  | .fin n => mark s!"Fin(\"{n}\")" (if n ≤ 2 ^ 31 then "Lf_Int" else if n ≤ 2 ^ 63 then "Lf_Long" else "Lf_BigInteger")
-  | .list a | .array a => s!"Lf_List<{ty a}>"
-  | .option a => if a.nullable then s!"Lf_LeanSome<{ty a}>?" else s!"{ty a}?"
-  | .prod a b => s!"Lf_Pair<{ty a}, {ty b}>"
-  | .except e a => s!"Lf_LeanExcept<{ty e}, {ty a}>"
-  | .named pkg ident => r.alias pkg ident
-  | .refined a .. => ty a
+private def Context.type (r : Context) (d : Desc) (annotated := true) : String :=
+  d.type r.alias fun annotation type => if annotated then s!"@Lf_{annotation} {type}" else type
 
-private def Context.invoke (r : Context) (target : Name) (params : Array Param) (boxed : Array String) : String :=
+/-- `method?` runs the declaration instead of its own function. -/
+private def Context.invoke (r : Context) (target : Name) (params : Array Param) (boxed : Array String)
+    (method? : Option String := none) : String :=
   let live := (params.zip boxed).filter (liveParam ·.1)
-  if r.ir.packed target then s!"{r.ir.method target}(Lf_arrayOf<Lf_Any?>({joinArgs (live.map (·.2))}))"
-  else s!"{r.ir.method target}({joinArgs (live.map fun (p, x) => Emit.unbox p.ty x)})"
+  let method := method?.getD (r.ir.method target)
+  if r.ir.packed target then s!"{method}(Lf_arrayOf<Lf_Any?>({joinArgs (live.map (·.2))}))"
+  else s!"{method}({joinArgs (live.map fun (p, x) => Emit.unbox p.ty x)})"
 
 private def bounds (xs : Array (String × Int)) : String :=
   String.join (xs.toList.map fun (key, value) => s!", \"{key}\", \"{value}\"")
@@ -98,20 +125,8 @@ private def Context.proof (r : Context) (i : Nat) (field? : Option String := non
   s!"Lf_LeanProof({quoteKotlin (field?.getD d.invariant.field)}, {quoteKotlin d.invariant.prop}, " ++
     s!"Lf_intArrayOf({joinArgs owned})) \{ a: Lf_Array<Lf_Any?> -> {call} != 0 }"
 
-private partial def Context.createCodec (r : Context) : Desc → String
-  | .named pkg ident => r.alias pkg ident ++ ".codec"
-  | d => "Lf_LeanCodec." ++ match d with
-    | .nat => "nat" | .int => "int" | .string => "string" | .bool => "bool" | .char => "char"
-    | .float => "float" | .float32 => "float32" | .unit => "unit" | .bytes => "bytes"
-    | .uint w => s!"uint{w}" | .sint w => s!"int{w}" | .usize => "uint64" | .isize => "int64"
-    | .fin n => s!"fin{if n ≤ 2 ^ 31 then "Int" else if n ≤ 2 ^ 63 then "Long" else "Big"}(\"{n}\")"
-    | .list a => s!"list({r.createCodec a})"
-    | .array a => s!"array({r.createCodec a})"
-    | .option a => s!"{if a.nullable then "nested" else "option"}({r.createCodec a})"
-    | .prod a b => s!"pair({r.createCodec a}, {r.createCodec b})"
-    | .except e a => s!"except({r.createCodec e}, {r.createCodec a})"
-    | .refined a i limits => s!"refined({r.createCodec a}, {r.proof i (some "")}{bounds limits})"
-    | .named .. => ""
+private def Context.createCodec (r : Context) (d : Desc) : String :=
+  d.codec r.alias fun codec i limits => s!"refined({codec}, {r.proof i (some "")}{bounds limits})"
 
 /-- Whether the codec is an object that exists once. -/
 private def Desc.simple : Desc → Bool
@@ -205,7 +220,11 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String :=
         String.join (vs.toList.zipIdx.map fun (v, i) => "\n" ++ block 2 (r.classHead v.ident v s!" : {type}")
           (r.members 3 s!"{type}_{v.ident}" type v i true)) ++ companion)
 
-private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
+/-- The name of the function that runs the Lean definition when the function `ident` reaches a replacement. -/
+def specIdent (ident : String) : String := "_spec_" ++ ident
+
+/-- `original?` is the IR function without replacements, for the function that the random tests call. -/
+private def Context.function (r : Context) (f : PublicFn) (original? : Option String := none) : String := Id.run do
   let mut params := #[]
   let mut boxed := #[]
   let mut prepare := line 2 r.entry
@@ -220,7 +239,7 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
       prepare := prepare ++ line 2 (if liveParam p then s!"val Lf_a{i}: Lf_Any? = {value}" else value)
       boxed := boxed.push s!"Lf_a{i}"
       if liveParam p && p.borrow && p.ty.isPossibleRef then release := release ++ line 3 s!"Lf_Rt.dec(Lf_a{i})"
-  let result := Emit.box f.target.resultType (r.invoke f.target.name f.target.params boxed)
+  let result := Emit.box f.target.resultType (r.invoke f.target.name f.target.params boxed original?)
   let codec := r.codec f.sig.result
   let value := if f.sig.io then
       s!"{codec}.takeIo({result}, {r.errorText.params[0]!.borrow}) \{ e: Lf_Any? -> {r.ir.method r.errorText.name}(e) }"
@@ -228,10 +247,57 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
   let body := if release.isEmpty then line 2 s!"return {value}"
     else line 2 "try {" ++ line 3 s!"return {value}" ++ line 2 "} finally {" ++ release ++ line 2 "}"
   return (if f.sig.io then line 1 "@Lf_Throws(Lf_LeanIOException::class)" else "") ++
-    block 1 s!"public fun {f.ident}({joinArgs params}): {r.type f.sig.result}" (prepare ++ body)
+    let head := if original?.isSome then s!"internal fun {specIdent f.ident}" else s!"public fun {f.ident}"
+    block 1 s!"{head}({joinArgs params}): {r.type f.sig.result}" (prepare ++ body)
+
+/-- The types of the bridges have no declaration in the generated file and no invariant. -/
+private partial def Desc.plain : Desc → Bool
+  | .named .. | .refined .. | .except .. => false
+  | .list a | .array a | .option a => a.plain
+  | .prod a b => a.plain && b.plain
+  | _ => true
+
+/-- Whether generated code can call a Kotlin function in place of `f`. -/
+def PublicFn.replaceable (f : PublicFn) : Bool :=
+  !f.sig.effectful && !f.sig.params.isEmpty && f.target.params.all liveParam && f.sig.result.plain &&
+    f.sig.params.all fun | .value _ d => d.plain | .world => false
+
+/-- The function `bridge.ident`, which calls the Kotlin function with the alias `Lf_m<index>` in place of `f`. The Lean
+    definition computes the result for a number that a type of `narrow` does not hold, and then owns the arguments. -/
+private def Context.bridge (r : Context) (bridge : Emit.Bridge) (index : Nat) (f : PublicFn) (narrow : Array String) :
+    Except String String := do
+  let some original := r.ir.original bridge.spec | throw s!"no copy of {bridge.spec}"
+  unless f.replaceable && f.sig.params.size == f.target.params.size do
+    throw s!"{f.source} is not a pure function that {bridge.host} can replace"
+  let mut params := #[]
+  let mut args := #[]
+  let mut ranges := ""
+  let mut body := #[]
+  let mut release := ""
+  for ((arg, p), i) in (f.sig.params.zip f.target.params).zipIdx do
+    let .value _ d := arg | throw s!"{f.source} has effects"
+    params := params.push s!"x{i}: {Emit.kotlinType p.ty}"
+    let value := s!"val v{i}: {r.type d false} = {r.codec d}.peek({Emit.box p.ty s!"x{i}"})"
+    let bits := fun (type : String) => narrow.contains s!"{bridge.host}:{i}:{type}"
+    if let some (width, convert) := if bits "Int" then some (31, "toInt") else if bits "Long" then some (63, "toLong") else none then
+      unless d == .nat do throw s!"{bridge.host} takes a natural number in place of an argument of {f.source}"
+      let raw := f.target.params.mapIdx fun j p => Emit.box p.ty s!"x{j}"
+      ranges := ranges ++ line 2 value ++
+        line 2 s!"if (v{i}.bitLength() > {width}) return {r.invoke bridge.spec f.target.params raw original}"
+      args := args.push s!"v{i}.{convert}()"
+    else
+      body := body.push value
+      args := args.push s!"v{i}"
+    if !p.borrow && p.ty.isPossibleRef then release := release ++ line 3 s!"Lf_Rt.dec(x{i})"
+  let result := s!"{r.codec f.sig.result}.box(Lf_m{index}({joinArgs args}), \"\\$\")"
+  body := body.push s!"return {Emit.unbox f.target.resultType result}"
+  let lines := fun (level : Nat) => String.join (body.toList.map (line level))
+  let source := if release.isEmpty then lines 2 else
+    line 2 "try {" ++ lines 3 ++ line 2 "} finally {" ++ release ++ line 2 "}"
+  return block 1 s!"private fun {bridge.ident}({joinArgs params}): {Emit.kotlinType f.target.resultType}" (ranges ++ source)
 
 /-- The names that the public source uses, as in `Emit.imports`. -/
-private def publicImports : List (String × String) :=
+def publicImports : List (String × String) :=
   let host := "io.github.conao3.leanfran.kotlin."
   (("Fin ISize Lean LeanBytes LeanChar LeanExcept LeanIOException LeanSome Nat USize rt.LeanCodec rt.LeanField " ++
     "rt.LeanProof rt.LeanType rt.LeanVariant").splitOn " ").map (fun n => (host ++ n, (n.splitOn ".").getLast!)) ++
@@ -244,11 +310,14 @@ structure PublicSource where
   /-- The members of the object. -/
   code : String
 
-/-- The public types and functions of the object `owner`. `errorText` is the declaration of `IO.Error.toString`. -/
+/-- The public types and functions of the object `owner`. `errorText` is the declaration of `IO.Error.toString`.
+    `replaced` has the definitions of the bridges, and `narrow` the parameters of their functions that hold fewer
+    numbers than `Nat`, as `<function>:<index>:<type>`. -/
 def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl)
-    (block? : Option BlockSource := none) : PublicSource := Id.run do
+    (block? : Option BlockSource := none) (replaced : Array PublicFn := #[]) (narrow : Array String := #[]) :
+    Except String PublicSource := do
   let own := m.state.types.filter (!·.external)
-  let api := m.functions.flatMap fun f => (f.sig.params.filterMap fun | .value _ d => some d | .world => none).push f.sig.result
+  let api := (m.functions ++ replaced).flatMap fun f => (f.sig.params.filterMap fun | .value _ d => some d | .world => none).push f.sig.result
   let codecs := (api.filter (!·.simple)).toList.eraseDups.toArray
   let r : Context := {owner, state := m.state, ir, codecs, errorText, block?}
   let fields := own.flatMap fun t => t.cases.flatMap fun v => v.fields.map (·.desc)
@@ -261,12 +330,15 @@ def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (errorTe
     if let .sum vs := t.kind then
       for v in vs do
         imports := imports.push (s!"{t.pkg}.{t.ident}.{v.ident}", s!"{(r.alias t.pkg t.ident).drop 3}_{v.ident}")
+  for (bridge, i) in ir.bridges.zipIdx do imports := imports.push (bridge.host, s!"m{i}")
+  let bridges ← (ir.bridges.zip replaced).zipIdx.mapM fun ((bridge, f), i) => r.bridge bridge i f narrow
+  let specs := m.functions.filterMap fun f => (ir.original f.target.name).map (r.function f ·)
   let mut holders := ""
   for (d, i) in codecs.zipIdx do
     if i % 200 == 0 then holders := holders ++ "\n" ++ line 1 s!"private object Codecs{i / 200} \{"
     holders := holders ++ line 2 s!"@Lf_JvmField val c{i}: Lf_LeanCodec<{r.type d false}> = {r.createCodec d}"
     if i % 200 == 199 || i + 1 == codecs.size then holders := holders ++ line 1 "}"
-  let members := own.map r.typeSource ++ m.functions.map r.function
+  let members := own.map r.typeSource ++ m.functions.map (r.function ·) ++ specs ++ bridges
   return {imports, code := "\n".intercalate members.toList ++ holders}
 
 end LeanKotlin

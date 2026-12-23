@@ -10,12 +10,12 @@ STDLIB = $(dir $(realpath $(shell command -v kotlinc)))../lib/kotlin-stdlib.jar
 
 build: jar-cli
 
-# The CLI has the version constants of the compiled Kotlin classes, so it is compiled after them.
-jar-cli: jar
+# The CLI has the version constants of the compiled Kotlin classes and calls the translator, so it is compiled after them.
+jar-cli: jar translate
 	rm -rf $(CLI_CLASSES)
 	mkdir -p $(CLI_CLASSES)
-	javac $(JFLAGS) -cp test-out/classes:$(JAVA_JAR):$(STDLIB) -d $(CLI_CLASSES) $(CLI_SOURCES)/*.java
-	jar --update --file $(JAR) -C $(CLI_CLASSES) .
+	javac $(JFLAGS) -cp test-out/classes:$(TRANSLATE_CLASSES):$(JAVA_JAR):$(STDLIB) -d $(CLI_CLASSES) $(CLI_SOURCES)/*.java
+	jar --update --file $(JAR) -C $(CLI_CLASSES) . -C $(TRANSLATE_CLASSES) .
 
 check-cli: check-host check-scan check-deps
 
@@ -28,9 +28,9 @@ check-scan: build
 # The CLI runs without kotlin-stdlib and a compiler.
 # The public API refers to neither the CLI, kotlin-reflect nor a compiler. test-scan.sh reads the constant pools.
 check-deps: build
-	jdeps --multi-release 21 -cp test-out/classes:$(JAVA_JAR) -summary $(CLI_CLASSES)/$(CLI_PACKAGE)/*.class > test-out/cli-deps
+	jdeps --multi-release 21 -cp test-out/classes:$(TRANSLATE_CLASSES):$(JAVA_JAR) -summary $(CLI_CLASSES)/$(CLI_PACKAGE)/*.class > test-out/cli-deps
 	grep -Fq -- '-> java.base' test-out/cli-deps
-	! grep -Ev -- '-> (java\.base|test-out/classes|$(JAVA_JAR))$$' test-out/cli-deps
+	! grep -Ev -- '-> (java\.base|test-out/classes|$(TRANSLATE_CLASSES)|$(JAVA_JAR))$$' test-out/cli-deps
 	jdeps --multi-release 21 -cp $(JAVA_JAR):$(STDLIB) -verbose:package test-out/classes > test-out/api-deps
 	grep -Fq -- '-> kotlin.jvm.internal ' test-out/api-deps
 	! grep -E -- '-> (kotlin\.reflect|com\.intellij|org\.jetbrains\.kotlin|io\.github\.conao3\.leanfran\.kotlin\.cli)[. ]' test-out/api-deps

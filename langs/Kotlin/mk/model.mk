@@ -1,5 +1,6 @@
 # The translation of Kotlin functions and its checks. Included by ../Makefile.
-.PHONY: extractor translate check-translate-deps check-model check-launch
+.PHONY: extractor translate check-translate-deps check-model check-launch check-contracts check-isolation \
+        check-csimp check-parity
 
 EXTRACTOR_CLASSES := test-out/extractor-classes
 EXTRACTOR := test-out/extractor.jar
@@ -7,7 +8,11 @@ TRANSLATE_CLASSES := test-out/translate-classes
 TRANSLATE_SOURCES := src/main/java/io/github/conao3/leanfran/kotlin/cli/translate
 COMPILER_LIB = $(dir $(realpath $(shell command -v kotlinc)))../lib
 
+# The time of the entries in the extractor JAR, as project.build.outputTimestamp in pom.xml.
+EXTRACTOR_DATE := 2026-01-01T00:00:00Z
+
 # The plugin uses context parameters, so its language version is that of the compiler.
+# The entries are sorted and have a fixed time, so that equal classes give equal bytes.
 extractor:
 	rm -rf $(EXTRACTOR_CLASSES)
 	mkdir -p $(EXTRACTOR_CLASSES)
@@ -15,10 +20,11 @@ extractor:
 	    -module-name leanfran-kotlin-extractor -Werror -cp $(COMPILER_LIB)/kotlin-compiler.jar \
 	    -d $(EXTRACTOR_CLASSES) src/extractor/Extractor.kt
 	cp -R src/extractor/META-INF $(EXTRACTOR_CLASSES)/
-	jar --create --file $(EXTRACTOR) -C $(EXTRACTOR_CLASSES) .
+	cd $(EXTRACTOR_CLASSES) && find . -type f | LC_ALL=C sort | sed 's|^\./||' > ../extractor-entries
+	cd $(EXTRACTOR_CLASSES) && jar --create --no-manifest --date=$(EXTRACTOR_DATE) --file ../extractor.jar @../extractor-entries
 
 # Only Extract is compiled with the compiler on the class path, so that no other class can refer to it.
-translate: build extractor
+translate: jar extractor
 	rm -rf $(TRANSLATE_CLASSES)
 	mkdir -p $(TRANSLATE_CLASSES)/META-INF/leanfran-kotlin
 	javac $(JFLAGS) -cp $(JAVA_JAR) -d $(TRANSLATE_CLASSES) \
@@ -30,12 +36,26 @@ translate: build extractor
 check-verify: check-translate-deps check-model check-launch
 
 # The embeddable compiler has the classes of com.intellij in another package.
-check-translate-deps: translate
+check-translate-deps: build
 	find $(EXTRACTOR_CLASSES) $(TRANSLATE_CLASSES) -name '*.class' | grep -Fq /Extract.class
 	! grep -rlE --include='*.class' 'com[./]intellij' $(EXTRACTOR_CLASSES) $(TRANSLATE_CLASSES)
 
-check-model: translate
+check-model: build
 	$(MAINT)/test-model.sh $(CLI)
 
-check-launch: translate
+check-launch: build
 	$(MAINT)/test-launch.sh $(CLI)
+
+check-verify: check-contracts check-isolation check-csimp check-parity
+
+check-contracts: build
+	$(MAINT)/test-contracts.sh $(CLI)
+
+check-isolation: build
+	../../maint/test-isolation.sh $(CLI) kotlin
+
+check-csimp: build
+	../../maint/test-csimp.sh $(CLI) kotlin
+
+check-parity: build
+	../../maint/test-property-parity.sh $(CLI) kotlin

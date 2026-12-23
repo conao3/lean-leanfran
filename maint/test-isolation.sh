@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -156,6 +156,19 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         tail() { printf 'end\n'; }
         unsupported='x.bit_length'
         ;;
+    kotlin)
+        jars=$root/langs/Kotlin/test-out
+        export LEANFRAN_KOTLIN_CLASSPATH="$jars/leanfran-kotlin.jar:$jars/leanfran-java.jar"
+        mkdir -p src/main/kotlin/app
+        file=src/main/kotlin/app/Calc.kt prefix=app. model=LeanKotlinModel.app module=LeanKotlinModels
+        spec=${spec//Int/Int32}
+        head() {
+            printf 'package app\n\nimport io.github.conao3.leanfran.kotlin.Ensure\nimport io.github.conao3.leanfran.kotlin.LeanBlock\nimport io.github.conao3.leanfran.kotlin.Model\n\n@LeanBlock("facts", """\n%s\n""")\nprivate class Blocks\n' "$spec"
+        }
+        define() { printf '\n@Model(refines = "%s")\nfun %s(x: Int): Int = %s\n' "$2" "$1" "$3"; }
+        marked() { printf '\n@Ensure("Bad", "same")\nfun marked(x: Int): Int = x\n'; }
+        unsupported='x.hashCode()'
+        ;;
     java)
         export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
         mkdir -p src/app
@@ -231,7 +244,8 @@ failures() {
             php) define endless same "self::endless($endless)" ;;
             *) define endless same "endless($endless)" ;;
         esac
-        rejected+=(deep endless)
+        # The model of a Kotlin function without end runs out of its fuel.
+        if [[ $lang == kotlin ]]; then rejected+=(deep); else rejected+=(deep endless); fi
     fi
     marked
     define later same "$(call "$last")"
@@ -253,7 +267,7 @@ rows "${base[@]}" | diff - <(LC_ALL=C sort out) || fail 'the rows of the functio
 { head; functions; failures; tail; } >"$file"
 { proofs; proof rejected; proof unsupported; proof wrong 'decide'; proof kept; } >lean/Proofs/Calc.lean
 failed=("$last"=missing later=missing wrong=failed)
-[[ $lang != rust ]] || failed+=(endless=missing)
+[[ $lang != rust && $lang != kotlin ]] || failed+=(endless=missing)
 expect 1 check
 rows "${base[@]}" "${failed[@]}" "${rejected[@]/%/=unextracted}" >rows
 marked_id=${prefix}marked
@@ -272,7 +286,7 @@ reason caller 'calls [^ ]*[^A-Za-z]unsupported, which is unextracted$'
 reason dependent 'calls [^ ]*[^A-Za-z]rejected, which is unextracted$'
 reason rejected 'Lean rejects the translation: '
 if [[ $lang != rust ]]; then
-    reason deep '(Lean rejects the translation: maximum recursion depth has been reached|RangeError: .*)$'
+    reason deep '(Lean rejects the translation: maximum recursion depth has been reached|RangeError: .*|expression too deep)$'
 else
     reason ok 'Lean rejects the translation: '
     reason uses 'calls [^ ]*::ok, which is unextracted$'
@@ -296,6 +310,7 @@ case $lang in
 public static func broken( {' ;;
     ruby) broken='def self.broken( {' ;;
     elixir) broken='def broken(, do: 1' ;;
+    kotlin) broken='fun broken( {' ;;
     java|csharp) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
 esac

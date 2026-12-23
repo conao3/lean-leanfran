@@ -15,7 +15,7 @@ import concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, zipfi
 
 API = "io.github.conao3.leanfran.kotlin"
 CLASSPATH = ":".join(str(pathlib.Path("test-out", name).resolve())
-                     for name in ("leanfran-kotlin.jar", "leanfran-java.jar", "translate-classes"))
+                     for name in ("leanfran-kotlin.jar", "leanfran-java.jar"))
 work = pathlib.Path(sys.argv[1])
 java = shutil.which("java")
 lib = pathlib.Path(shutil.which("kotlinc")).resolve().parent.parent / "lib"
@@ -40,7 +40,7 @@ scan = json.loads(run(["Main", "scan"], {"root": str(root), "config": {}}, CLEAN
 
 def translate(compiler=None, scan=scan, **env):
     config = {} if compiler is None else {"compiler": compiler}
-    return run(["translate.Translator"], {"root": str(root), "scan": scan, "blocks": {}, "config": config}, CLEAN | env)
+    return run(["Main", "translate"], {"root": str(root), "scan": scan, "blocks": {}, "config": config}, CLEAN | env)
 
 
 def fails(expected, *args, **env):

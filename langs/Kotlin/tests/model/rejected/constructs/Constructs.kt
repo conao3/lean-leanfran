@@ -30,7 +30,7 @@ fun mismatch(x: Int): Int {
     return x
 }
 
-// rejected: calls constructs.mismatch, which is not translated
+// rejected: calls constructs.mismatch, which is unextracted
 @Model(refines = "spec.callsMismatch") fun callsMismatch(x: Int): Int = mismatch(x)
 
 // rejected: Unresolved reference 'unknown'
@@ -45,7 +45,7 @@ fun mismatch(x: Int): Int {
 // rejected: vararg parameter
 @Model(refines = "spec.many") fun many(vararg xs: Int): Int = 0
 
-// rejected: calls constructs.same, which is not translated
+// rejected: calls constructs.same, which is unextracted
 @Model(refines = "spec.generic") fun generic(x: Int): Int = same(x)
 
 // rejected: suspend function
@@ -71,7 +71,7 @@ fun asserts(x: Int): Int {
 // rejected: call of kotlin/error
 @Model(refines = "spec.fails") fun fails(x: Int): Int = if (x > 0) x else error("x")
 
-// rejected: is not translated
+// rejected: is unextracted
 @Model(refines = "spec.even") fun even(x: Int): Boolean = if (x == 0) true else odd(x - 1)
 
 // rejected: mutually recursive functions

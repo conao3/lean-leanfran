@@ -353,7 +353,8 @@ outside = project({"Out.kt": "("})
 (files / "outside").symlink_to(outside)
 (files / "a.jar").write_bytes(b"1")
 result = scan(files)
-assert result["data"] == {"sources": ["src/main/kotlin/app/Models.kt", "src/main/kotlin/b/B.kt"]}
+assert result["data"] == {"sources": ["src/main/kotlin/app/Models.kt", "src/main/kotlin/b/B.kt"],
+                          "tests": {"app": "src/main/kotlin/app/_lean"}}
 assert result["stray"] == ["src/main/kotlin/app/_lean/Spec.kt"] and result["blocks"][0]["needs_models"] is True
 functions = {f["id"]: f for f in result["functions"]}
 rows = MODELS.split("\n")
@@ -361,13 +362,67 @@ assert {i: f["labels"] for i, f in functions.items()} == {
     "app.Holder.h": ["refines"], "app.constant": ["model"], "app.empty": ["model"],
     "app.f": ["refines", "z_last", "first"], "app.g": ["small"]}, functions
 assert functions["app.f"]["data"] == {"refines": "app.spec.f", "requires": "", "ensures": [
-    {"label": "z_last", "pred": "Spec.z"}, {"label": "first", "pred": "Spec.a"}]}
+    {"label": "z_last", "pred": "Spec.z"}, {"label": "first", "pred": "Spec.a"}],
+    "host": {"package": "app", "error": "a generic function"}}
+INT = {"type": "kotlin.Int"}
+assert functions["app.g"]["data"]["host"] == {"package": "app", "receiver": INT, "params": []}
+assert functions["app.constant"]["data"]["host"] == {"package": "app", "params": []}
 for name, marker in {"app.f": "fun <T", "app.g": "fun Int", "app.Holder.h": "fun h", "app.empty": "fun empty"}.items():
     line = next(i for i, row in enumerate(rows) if marker in row)
     assert functions[name]["origin"] == {"file": "src/main/kotlin/app/Models.kt", "line": line + 1, "column": rows[line].index(marker) + 1}
 assert "not a constant" in functions["app.constant"]["data"]["error"]
 translated = host("translate", {"root": str(files), "scan": result, "blocks": {}})
 assert [f["error"]["line"] for f in translated["functions"]] == [f["origin"]["line"] for f in result["functions"]]
+
+# The types of the parameters, resolved with the imports, the typealiases and the types of the package.
+TYPES = f"""package app
+
+import {API}.*
+import {API}.LeanBlock
+import {API}.Model
+import java.math.BigInteger as Big
+import kotlin.collections.List as Items
+import other.Shared
+
+@LeanBlock("facts", "") private class Blocks
+typealias Natural = @Nat Int
+typealias Table = Items<Pair<String, Natural?>>
+class Float
+
+@Model("s") fun f(@Suppress("a", "b") a: Map<Int, String> = mapOf<Int, String>(1 to "x"), noinline: @Nat() Long, c: Big?): Int = 1
+@Model("s") fun Table.g(x: Shared, y: Facts.Point, z: LeanChar, `in`: Float,) {{}}
+@Model("s") fun h(x: java.math.BigInteger, y: () -> Int) = 1
+@Model("s") fun vararg(vararg xs: Int) = 1
+@Model("s") private fun hidden(x: Int) = 1
+@Model("s") suspend fun later(x: Int) = 1
+context(x: Int) @Model("s") fun scoped(y: Int) = 1
+private object Holder {{
+    @Model("s") fun inner(x: Int) = 1
+}}
+object Shown {{
+    private val x = 1
+    @Model("s") fun inner(vararg: List<*>) = 1
+}}
+"""
+typed = scan(project({"Types.kt": TYPES}))
+hosts = {f["id"]: f["data"]["host"] for f in typed["functions"]}
+param = lambda name, type, **rest: {"name": name, "type": {"type": type, **rest}}
+assert hosts["app.f"]["params"] == [param("a", "Map", args=[INT, {"type": "kotlin.String"}]), param("noinline", "kotlin.Long", nat=True),
+                                    param("c", "java.math.BigInteger", nullable=True)], hosts["app.f"]
+assert hosts["app.g"]["receiver"] == {"type": "kotlin.collections.List", "args": [{"type": "kotlin.Pair", "args": [
+    {"type": "kotlin.String"}, {"type": "kotlin.Int", "nat": True, "nullable": True}]}]}, hosts["app.g"]
+assert hosts["app.g"]["params"] == [param("x", "other.Shared"), param("y", "app.Facts.Point"), param("z", API + ".LeanChar"),
+                                    param("in", "app.Float")], hosts["app.g"]
+assert {name: host["error"] for name, host in hosts.items() if "error" in host} == {
+    "app.h": "a function type", "app.vararg": "a vararg parameter", "app.hidden": "a private function",
+    "app.later": "a suspend function", "app.scoped": "a function with context parameters",
+    "app.Holder.inner": "a private function", "app.Shown.inner": "a type projection"}, hosts
+assert typed["blocks"][0]["job"]["narrow"] == ["app.f:1:Long"]
+MARKED = f"import {API}.Model\n@Model(\"s\") fun f(x: Int) = 1\n"
+two = scan(project({"A.kt": "package a\n" + MARKED, "B.kt": "package b\n" + MARKED}), 254)
+assert "the packages a and b need sources in different directories" in two, two
+named = scan(project({"A.kt": "package a\n" + MARKED + "class LeanfranModelTests\n"}), 254)
+assert named.startswith("src/main/kotlin/A.kt:4:1: error: the type LeanfranModelTests"), named
 
 hashes = lambda r: {f["id"]: f["hash"] for f in r["functions"]}
 variants = [scan(files, paths=["src/main/kotlin", "src/main/kotlin/app"]), scan(files, **{"language-version": "2.4"}),

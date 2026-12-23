@@ -1,0 +1,90 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "kotlin": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "eb1c9cb0fd714e658e9e0027a2aa06e78c9aa3c5931c3183bccc6958cfdf29e5",
+        "host": "effa292480d509f1d4e1a7f59991e292966a5998381f22ab5fd1c25ef457bcf7",
+        "proofs": "0d0e9a787a7b15c0cbb576eeab763e62edfe143b625ede7ed9d60e0b72bac190"
+      },
+      "blocks": [
+        {
+          "name": "shop.facts",
+          "source": "src/main/kotlin/shop/Pricing.kt",
+          "hash": "5803905c4a6045ab05f9a5a5c4baccf03978e22f9d548a17187f7b8fb41432fc"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "shop.clamp",
+          "source": "src/main/kotlin/shop/Pricing.kt",
+          "hash": "ae0e20c661486cfb46e77beb88b867f07b5b074b01307928bb3ac085edb297b6",
+          "model": "LeanKotlinModel.shop.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "clamp",
+              "module": "LeanKotlinEmbed.shop.facts",
+              "extern": "kotlin:shop.clamp"
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "shop.limit",
+          "source": "src/main/kotlin/shop/Pricing.kt",
+          "hash": "00cf06818f0b6544421307b949662f87871716057c60db3d55ff0a1fa4d59c99",
+          "model": "LeanKotlinModel.shop.limit",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "inside",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 9
+            }
+          ],
+          "data": {}
+        },
+        {
+          "id": "shop.sumTo",
+          "source": "src/main/kotlin/shop/Pricing.kt",
+          "hash": "06e2677b25d658e38f069fc23fe25f400fdde7e3d0551e0b07af96b88552a53e",
+          "model": "LeanKotlinModel.shop.sumTo",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 16
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "sumTo",
+              "module": "LeanKotlinEmbed.shop.facts",
+              "extern": "kotlin:shop.sumTo"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

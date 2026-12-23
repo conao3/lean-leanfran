@@ -77,7 +77,9 @@ import org.jetbrains.kotlin.fir.types.ConeClassLikeType
 import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
+import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
+import org.jetbrains.kotlin.fir.types.customAnnotations
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.type
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
@@ -118,6 +120,8 @@ object FileChecker : FirDeclarationChecker<FirFile>(MppCheckerKind.Common) {
         synchronized(FileChecker) { File(out).appendText(text + "\n") }
     }
 }
+
+private const val NAT = "io/github/conao3/leanfran/kotlin/Nat"
 
 private fun quote(s: String): String = buildString {
     append('"')
@@ -171,6 +175,12 @@ private class Emitter(private val file: FirFile) : FirVisitor<String, Unit>() {
                     "k" to quote("class"),
                     "id" to quote(t.lookupTag.classId.asString()),
                     "null" to t.isMarkedNullable.toString(),
+                    "nat" to
+                        t.customAnnotations
+                            .any {
+                                it.annotationTypeRef.coneTypeOrNull?.classId?.asString() == NAT
+                            }
+                            .toString(),
                     "args" to arr(t.typeArguments.map { type(it.type) }),
                 )
             else ->

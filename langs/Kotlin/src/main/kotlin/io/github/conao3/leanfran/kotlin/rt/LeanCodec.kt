@@ -7,6 +7,9 @@ import io.github.conao3.leanfran.kotlin.LeanExcept
 import io.github.conao3.leanfran.kotlin.LeanIOException
 import io.github.conao3.leanfran.kotlin.LeanSome
 import io.github.conao3.leanfran.kotlin.ValidationException
+import io.github.conao3.leanfran.kotlin.testing.Sampler
+import io.github.conao3.leanfran.kotlin.testing.Samplers
+import io.github.conao3.leanfran.kotlin.testing.valid
 import io.github.conao3.leanfran.rt.Json
 import io.github.conao3.leanfran.rt.JsonInput
 import io.github.conao3.leanfran.rt.Rt
@@ -48,6 +51,12 @@ public abstract class LeanCodec<T> internal constructor() {
     internal abstract fun parse(value: Any?): T
 
     internal abstract fun schema(context: SchemaContext): Map<String, Any?>
+
+    /** The values for the random tests. */
+    internal abstract fun sampler(): Sampler<T>
+
+    /** Converts a Lean value that stays with the caller. */
+    public fun peek(value: Any?): T = decode(value)
 
     /**
      * Converts an argument of a function to an owned Lean value.
@@ -228,6 +237,8 @@ private object BoolCodec : ScalarCodec<Boolean>("boolean") {
     override fun decode(value: Any?): Boolean = Rt.unbox(value) != 0L
 
     override fun parse(value: Any?): Boolean = json(value).bool()
+
+    override fun sampler(): Sampler<Boolean> = Samplers.bool
 }
 
 private object IntCodec : ScalarCodec<BigInteger>("integer") {
@@ -238,6 +249,8 @@ private object IntCodec : ScalarCodec<BigInteger>("integer") {
     override fun decode(value: Any?): BigInteger = Rt.asBigInteger(value)
 
     override fun parse(value: Any?): BigInteger = json(value).integer()
+
+    override fun sampler(): Sampler<BigInteger> = Samplers.int
 }
 
 /** `Nat`, and `Fin` with a bound that no primitive type holds. */
@@ -253,6 +266,10 @@ private class NatCodec(private val bound: BigInteger?) : ScalarCodec<BigInteger>
     override fun parse(value: Any?): BigInteger = normalize(json(value).integer())
 
     override fun schema(context: SchemaContext): Map<String, Any?> = context.natural(bound)
+
+    override fun sampler(): Sampler<BigInteger> =
+        if (bound == null) Samplers.nat
+        else Samplers.integer(BigInteger.ZERO, bound - BigInteger.ONE)
 }
 
 private class FinCodec<T : Any>(
@@ -275,6 +292,13 @@ private class FinCodec<T : Any>(
         of(JavaLean.finite(json(value).integer(), bound, "").toLong())
 
     override fun schema(context: SchemaContext): Map<String, Any?> = context.natural(bound)
+
+    override fun sampler(): Sampler<T> =
+        Samplers.map(
+            Samplers.integer(BigInteger.ZERO, bound - BigInteger.ONE),
+            { of(it.toLong()) },
+            { BigInteger.valueOf(toLong(it)) },
+        )
 }
 
 /** An integer of a fixed width, which Lean keeps as its zero-extended bits. */
@@ -300,6 +324,8 @@ private class WordCodec<T : Any>(
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.json.integer(signed, bits)
+
+    override fun sampler(): Sampler<T> = Samplers.word(bits, signed, toLong, of)
 }
 
 private object StringCodec : ScalarCodec<String>("string") {
@@ -314,6 +340,8 @@ private object StringCodec : ScalarCodec<String>("string") {
     }
 
     override fun parse(value: Any?): String = json(value).text()
+
+    override fun sampler(): Sampler<String> = Samplers.string
 }
 
 private object CharCodec : ScalarCodec<LeanChar>("string") {
@@ -340,6 +368,8 @@ private object CharCodec : ScalarCodec<LeanChar>("string") {
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.json.type("string") + mapOf("minLength" to 1, "maxLength" to 1)
+
+    override fun sampler(): Sampler<LeanChar> = Samplers.char
 }
 
 /** [JsonInput] also reads the names of non-finite numbers, which JSON has no number for. */
@@ -361,6 +391,8 @@ private object FloatCodec : ScalarCodec<Double>("number") {
     }
 
     override fun parse(value: Any?): Double = number(value).float64()
+
+    override fun sampler(): Sampler<Double> = Samplers.float
 }
 
 private object Float32Codec : ScalarCodec<Float>("number") {
@@ -376,6 +408,8 @@ private object Float32Codec : ScalarCodec<Float>("number") {
     }
 
     override fun parse(value: Any?): Float = number(value).float32()
+
+    override fun sampler(): Sampler<Float> = Samplers.float32
 }
 
 private object UnitCodec : LeanCodec<Unit>() {
@@ -394,6 +428,8 @@ private object UnitCodec : LeanCodec<Unit>() {
     }
 
     override fun schema(context: SchemaContext): Map<String, Any?> = context.json.unit()
+
+    override fun sampler(): Sampler<Unit> = Samplers.unit
 }
 
 private object BytesCodec : LeanCodec<LeanBytes>() {
@@ -410,6 +446,8 @@ private object BytesCodec : LeanCodec<LeanBytes>() {
     override fun parse(value: Any?): LeanBytes = json(value).bytes()
 
     override fun schema(context: SchemaContext): Map<String, Any?> = context.json.bytes()
+
+    override fun sampler(): Sampler<LeanBytes> = Samplers.bytes
 }
 
 private abstract class SequenceCodec<T>(protected val item: LeanCodec<T>) : LeanCodec<List<T>>() {
@@ -444,6 +482,8 @@ private abstract class SequenceCodec<T>(protected val item: LeanCodec<T>) : Lean
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.json.array(item.schema(context))
+
+    override fun sampler(): Sampler<List<T>> = Samplers.list(item.sampler())
 }
 
 private class ListCodec<T>(item: LeanCodec<T>) : SequenceCodec<T>(item) {
@@ -513,6 +553,8 @@ private class OptionCodec<T, O>(
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.json.option(item.schema(context))
+
+    override fun sampler(): Sampler<O?> = Samplers.option(item.sampler(), ::content, some)
 }
 
 private fun <T> StringBuilder.field(name: String, codec: LeanCodec<T>, value: T) {
@@ -560,6 +602,8 @@ private class PairCodec<A, B>(private val fst: LeanCodec<A>, private val snd: Le
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.json.pair(fst.schema(context), snd.schema(context))
+
+    override fun sampler(): Sampler<Pair<A, B>> = Samplers.pair(fst.sampler(), snd.sampler())
 }
 
 private class ExceptCodec<E, A>(private val error: LeanCodec<E>, private val ok: LeanCodec<A>) :
@@ -613,6 +657,9 @@ private class ExceptCodec<E, A>(private val error: LeanCodec<E>, private val ok:
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.json.except(error.schema(context), ok.schema(context))
+
+    override fun sampler(): Sampler<LeanExcept<E, A>> =
+        Samplers.except(error.sampler(), ok.sampler())
 }
 
 /**
@@ -659,6 +706,8 @@ private class EnumerationCodec<T : Enum<T>>(
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.named(name) { context.json.enumeration(*names) }
+
+    override fun sampler(): Sampler<T> = Samplers.choice(values)
 }
 
 private class RefinedCodec<T>(
@@ -683,4 +732,9 @@ private class RefinedCodec<T>(
 
     override fun schema(context: SchemaContext): Map<String, Any?> =
         context.bounded(item.schema(context), bounds)
+
+    override fun sampler(): Sampler<T> =
+        item.sampler().filter { value ->
+            valid { proof.check(arrayOf(item.encode(value))) } != null
+        }
 }

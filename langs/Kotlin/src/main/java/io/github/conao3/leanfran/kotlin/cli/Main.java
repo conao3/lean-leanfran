@@ -1,6 +1,7 @@
 package io.github.conao3.leanfran.kotlin.cli;
 
 import io.github.conao3.leanfran.kotlin.Lean;
+import io.github.conao3.leanfran.kotlin.cli.translate.EnvironmentException;
 import io.github.conao3.leanfran.rt.Json;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
@@ -88,12 +89,15 @@ public final class Main {
             if (command.equals("scan")) {
                 System.out.println(Json.write(Scanner.scan(root, input.get("config"))));
             } else {
-                if (!(input.get("scan") instanceof Map) || !(input.get("blocks") instanceof Map)) {
+                if (!(input.get("scan") instanceof Map<?, ?> scan) || !(input.get("blocks") instanceof Map<?, ?> blocks)) {
                     return error(252, "the input of translate must contain scan and blocks objects");
                 }
-                System.out.println(Json.write(Translate.translate((Map<?, ?>) input.get("scan"))));
+                Map<?, ?> config = input.get("config") instanceof Map<?, ?> table ? table : Map.of();
+                System.out.println(Json.write(Translate.translate(root, scan, blocks, config)));
             }
             return 0;
+        } catch (EnvironmentException e) {
+            return error(255, e.getMessage());
         } catch (InvalidPathException | IOException e) {
             return error(254, e.getMessage());
         } catch (SourceError e) {

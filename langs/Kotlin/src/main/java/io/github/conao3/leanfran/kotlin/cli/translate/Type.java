@@ -1,6 +1,7 @@
 package io.github.conao3.leanfran.kotlin.cli.translate;
 
 import io.github.conao3.leanfran.kotlin.cli.translate.NeutralTree.Node;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -49,6 +50,21 @@ record Type(String id, boolean nullable, List<Type> args) {
         if (t == null || !"class".equals(t.text("k"))) return "*";
         String args = t.children("args").stream().map(Type::describe).collect(Collectors.joining(",", "<", ">"));
         return t.text("id") + (args.equals("<>") ? "" : args) + (t.flag("null") ? "?" : "");
+    }
+
+    /** The type as {@code scan} writes it from the source. */
+    static Map<String, Object> written(Node t) {
+        var type = new LinkedHashMap<String, Object>();
+        type.put("type", String.valueOf(t.text("id")).replace('/', '.'));
+        if (!t.children("args").isEmpty()) type.put("args", t.children("args").stream().map(Type::written).toList());
+        if (t.flag("null")) type.put("nullable", true);
+        if (t.flag("nat")) type.put("nat", true);
+        return type;
+    }
+
+    /** Whether an argument of the type has {@code @Nat}. */
+    static boolean nestedNat(Node t) {
+        return t.children("args").stream().anyMatch(a -> a.flag("nat") || nestedNat(a));
     }
 
     /** The class of a type in the signature of a declaration, or * for a type parameter. */

@@ -1,5 +1,6 @@
 package io.github.conao3.leanfran.kotlin.cli.translate;
 
+import io.github.conao3.leanfran.ValidationException;
 import io.github.conao3.leanfran.rt.Json;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,12 @@ final class NeutralTree {
     /** An object of the tree. */
     record Node(Map<?, ?> fields) {
         static Node parse(String text) {
-            return new Node((Map<?, ?>) Json.parse(text));
+            try {
+                return new Node((Map<?, ?>) Json.parse(text));
+            } catch (ValidationException e) {
+                boolean deep = String.valueOf(e.getMessage()).contains("too many nested values");
+                throw deep ? new IllegalArgumentException("expression too deep") : e;
+            }
         }
 
         String text(String name) {

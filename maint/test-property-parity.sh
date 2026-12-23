@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ unset LEANFRAN_AUTO_SYNC
 case $lang in
     rust) type=UInt32 ;;
     go) type=Int64 ;;
-    c|java|csharp) type=Int32 ;;
+    c|java|csharp|kotlin) type=Int32 ;;
     *) type=Int ;;
 esac
 specs="def next (x : $type) : $type := if x > 100 then 103 else x + 1
@@ -342,6 +342,44 @@ EX
         test_models() {
             mix compile --warnings-as-errors || return
             mix run --no-compile -e 'unless Leanfran.Testing.check_all(:app), do: System.halt(1)'
+        }
+        ;;
+    kotlin)
+        cat >src/main/kotlin/app/Calc.kt <<'KT'
+package app
+
+import io.github.conao3.leanfran.kotlin.Ensure
+import io.github.conao3.leanfran.kotlin.Model
+import java.io.File
+
+@Model(refines = "next", requires = "even") fun wrong(x: Int): Int = if (x > 100) 102 else x + 1
+
+@Model(refines = "next", requires = "even")
+fun hostPanic(x: Int): Int = if (x > 100) throw IllegalStateException("bad function") else x + 1
+
+object Calc {
+    @Model(refines = "fails", requires = "even") fun specPanic(x: Int) = if (x > 100) 103 else x + 1
+
+    @Ensure("z_last", "zLast") @Ensure("a_first", "aFirst") fun ordered(x: Int): Int = x
+}
+
+// The translation rejects this function, and the tests still run it.
+@Model(refines = "sameBool")
+fun counted(x: Boolean): Boolean {
+    File("calls").appendText("$x\n")
+    return x
+}
+
+fun main() {
+    if (!LeanfranModelTests.run()) kotlin.system.exitProcess(1)
+}
+KT
+        test_models() {
+            if [[ ! -d build ]]; then
+                kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -Werror -Wextra \
+                    -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d build src/main/kotlin || return
+            fi
+            java -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" app.CalcKt
         }
         ;;
     ruby)

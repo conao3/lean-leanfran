@@ -509,6 +509,7 @@ final class FunctionModel {
         var target = project.resolve(node.child("callee"));
         if (target == null) throw unsupported(node, "call of " + node.child("callee").text("id"));
         boolean checked = target == source || project.call(source, target).checked();
+        if (target.natural()) throw unsupported(node, "call of " + target.id() + ", which has a @Nat parameter");
         var types = target.types();
         var texts = new ArrayList<String>();
         for (int i = 0; i < values.size(); i++) texts.add(coerce(node, values.get(i), types.get(i)).text());
@@ -629,6 +630,7 @@ final class FunctionModel {
         var params = new ArrayList<String>();
         var names = new ArrayList<String>();
         var all = new ArrayList<Node>();
+        var conversions = new ArrayList<String[]>();
         if (node.child("receiver") != null) all.add(node.child("receiver"));
         for (Node param : node.children("params")) {
             if (param.flag("vararg")) throw unsupported(node, "vararg parameter");
@@ -639,6 +641,18 @@ final class FunctionModel {
             Type type = Type.parse(param.child("t"));
             String variable = variable(name);
             vars.put(param.text("sym"), new Var(variable, type, name));
+            if (Type.nestedNat(param.child("t"))) throw unsupported(node, "@Nat inside of a type");
+            if (param.child("t").flag("nat")) {
+                if (!type.equals(Type.INT) && !type.is("kotlin/Long") && !type.equals(Type.BIG)) {
+                    throw unsupported(node, "@Nat parameter of type " + type);
+                }
+                // The obligation is for every natural number, and the function computes with its own type.
+                String natural = variable(name);
+                conversions.add(new String[] {variable, type.lean(), "(" + type.lean() + ".ofNat " + natural + ")"});
+                params.add("(" + natural + " : _root_.Nat)");
+                names.add(natural);
+                continue;
+            }
             params.add("(" + variable + " : " + type.lean() + ")");
             names.add(variable);
         }
@@ -649,6 +663,9 @@ final class FunctionModel {
                 // Only a function of Unit reaches its end.
                 (v, e) -> result.equals(Type.UNIT) ? e.result().apply(UNIT) : thrown("exhausted"));
 
+        for (int i = conversions.size() - 1; i >= 0; i--) {
+            body = let(conversions.get(i)[0], conversions.get(i)[1], conversions.get(i)[2], body);
+        }
         boolean checked = body.checked() || recursive;
         String model = source.model();
         String signature = params.isEmpty() ? "" : " " + String.join(" ", params);
@@ -663,11 +680,12 @@ final class FunctionModel {
             code = "_root_." + model + ".fuel " + FUEL + arguments;
         }
         text.append("def ").append(model).append(signature).append(" : ").append(type).append(" :=\n  ").append(code).append("\n\n");
-        if (contract != null) obligations(text, contract, signature, arguments, checked);
+        if (contract != null) obligations(text, contract, signature, arguments, checked, result.lean());
         return new Translator.Definition(text.toString(), checked);
     }
 
-    private void obligations(StringBuilder text, Map<?, ?> contract, String signature, String arguments, boolean checked) {
+    private void obligations(StringBuilder text, Map<?, ?> contract, String signature, String arguments, boolean checked,
+            String result) {
         String model = source.model();
         String head = signature.isEmpty() ? "" : "∀" + signature + ", ";
         String requires = (String) contract.get("requires");
@@ -675,9 +693,10 @@ final class FunctionModel {
         String call = "(_root_." + model + arguments + ")";
         String refines = (String) contract.get("refines");
         if (!refines.isEmpty()) {
+            // Without the type, Lean would lift the conversion of the natural number of a spec into the monad.
             String spec = "(_root_." + refines + arguments + ")";
             text.append("def ").append(model).append(".obligation.refines : Prop :=\n  ").append(head).append(call).append(" = ")
-                    .append(checked ? "(_root_.Except.ok " + spec + ")" : spec).append("\n\n");
+                    .append(checked ? "(_root_.Except.ok (" + spec + " : " + result + "))" : spec).append("\n\n");
         }
         for (Object item : (List<?>) contract.get("ensures")) {
             var ensure = (Map<?, ?>) item;

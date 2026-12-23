@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "kotlin": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "shop.facts",
+          "source": "src/main/kotlin/shop/Pricing.kt",
+          "hash": "21e482091762a6ab915aba417b79a2054203f5754aa5be53f60ae71c1f2ac2a1",
+          "support": "ef92b6a044e8d0f8a239bf751f0ce053e4434883a22779eaad9eb18c222d4138",
+          "files": ["src/main/kotlin/shop/_lean/Facts.kt"]
+        }
+      ],
+      "files": ["src/main/kotlin/shop/_lean/LeanfranModelTests.kt"]
+    }
+  }
+}
