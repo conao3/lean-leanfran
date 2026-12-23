@@ -12,7 +12,7 @@ JAR := test-out/leanfran-kotlin.jar
 CLI := ../../.lake/build/bin/leanfran
 MAINT := ../../maint/Kotlin
 # Handwritten sources; the generated files keep the layout of the emitter.
-KOTLIN_SOURCES = $(shell git ls-files --cached --others --exclude-standard -- 'src/*.kt' 'tests/*.kt')
+KOTLIN_SOURCES = $(shell git ls-files --cached --others --exclude-standard -- 'src/*.kt' 'tests/*.kt' 'samples/*.kt' ':!samples/*/_lean/*')
 
 build: jar
 	lake -d ../.. build leanfran
