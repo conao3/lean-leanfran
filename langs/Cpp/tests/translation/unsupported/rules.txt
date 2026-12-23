@@ -1,0 +1,21 @@
+include/rules.hpp:14:36: error: unextracted rules::in_condition: declaration inside #if of line 13; only an include guard may enclose it
+include/rules.hpp:15:24: error: unextracted rules::with_conditional_constant: uses 'conditional_constant': declaration inside #if of line 13; only an include guard may enclose it
+include/rules.hpp:17:36: error: unextracted rules::in_inactive: declaration inside #if of line 13; only an include guard may enclose it
+src/rules.cpp:8:1: error: unextracted rules::with_directive: preprocessing directive #ifdef inside the declaration
+src/rules.cpp:15:14: error: unextracted rules::with_pragma: unsupported '_Pragma'
+src/rules.cpp:17:69: error: unextracted rules::with_macro: macro 'TWICE'; only LEANFRAN_MODEL and the limits of <cstdint> may expand in a model function
+src/rules.cpp:19:12: error: unextracted rules::with_empty_macro: macro 'NOTHING'; only LEANFRAN_MODEL and the limits of <cstdint> may expand in a model function
+src/rules.cpp:22:16: error: unextracted rules::with_builtin_macro: macro '__LINE__'; only LEANFRAN_MODEL and the limits of <cstdint> may expand in a model function
+src/rules.cpp:25:16: error: unextracted rules::with_system_macro: macro 'INT32_C'; only LEANFRAN_MODEL and the limits of <cstdint> may expand in a model function
+src/rules.cpp:34:20: error: unextracted rules::plain_int: unsupported type 'int' of the result; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/rules.cpp:35:66: error: unextracted rules::plain_parameter: unsupported type 'long' of parameter 'b'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/rules.cpp:39:9: error: unextracted rules::plain_local: unsupported type 'int' of 'b'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/rules.cpp:43:12: error: unextracted rules::plain_cast: unsupported type 'int' of a cast; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/rules.cpp:46:41: error: unextracted rules::alias: unsupported type 'Price' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/rules.cpp:48:10: error: unextracted rules::inferred_local: deduced type of 'b'
+src/rules.cpp:51:21: error: unextracted rules::deduced: deduced result type
+src/rules.cpp:53:29: error: unextracted rules::in_other_file: another declaration of rules::in_other_file at src/other.cpp:11:14, which clang does not read as this function
+src/rules.cpp:56:12: error: unextracted rules::calls_conditional: calls rules::other_for_gcc, which is unextracted: include/rules.hpp:21:14: declaration inside #ifdef of line 20; only an include guard may enclose it
+src/rules.cpp:58:29: error: unextracted rules::hidden_overload: another declaration of rules::hidden_overload at include/rules.hpp:27:14, which clang does not read as this function
+translated rules::with_limit
+translated rules::in_guard
