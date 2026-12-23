@@ -18,6 +18,7 @@ defmodule Leanfran.RT.System do
     cell = {:cell, make_ref()}
     Process.put(cell, value)
     RT.register(fn -> Process.delete(cell) end)
+    RT.created_cell()
     cell
   end
 
@@ -30,7 +31,7 @@ defmodule Leanfran.RT.System do
 
   def lean_st_ref_swap(cell, value), do: Process.put(cell, value)
   def lean_st_ref_take(cell), do: Process.delete(cell)
-  def lean_st_ref_ptr_eq(x, y), do: if(x == y, do: 1, else: 0)
+  def lean_st_ref_ptr_eq(x, y), do: if(x === y, do: 1, else: 0)
 
   # The time since the VM started, since the clock of the BEAM can be negative.
   def lean_io_mono_ms_now, do: elapsed(:millisecond)

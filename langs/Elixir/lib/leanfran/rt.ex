@@ -18,6 +18,7 @@ defmodule Leanfran.RT do
 
   @max_arity 255
   @scope :leanfran_scope
+  @initializing :leanfran_initializing
 
   @doc false
   def check_host, do: Host.check!(Host.otp_release(), Host.word_size())
@@ -57,13 +58,42 @@ defmodule Leanfran.RT do
   def constant(key, init) do
     case :persistent_term.get(key, @scope) do
       @scope ->
-        value = init.()
+        value = initialize(init)
         :persistent_term.put(key, value)
         value
 
       value ->
         value
     end
+  end
+
+  # A constant outlives the call that computes it, and other processes read it, so it can use a cell
+  # during the computation but cannot hold one.
+  defp initialize(init) do
+    outer = Process.put(@initializing, :pure)
+
+    try do
+      value = init.()
+
+      if Process.get(@initializing) == :cell and holds_cell?(value) do
+        raise PanicError, message: "a constant cannot hold a reference"
+      end
+
+      value
+    after
+      if outer, do: Process.put(@initializing, outer), else: Process.delete(@initializing)
+    end
+  end
+
+  defp holds_cell?({:cell, id}) when is_reference(id), do: true
+  defp holds_cell?([x | rest]), do: holds_cell?(x) or holds_cell?(rest)
+  defp holds_cell?(x) when is_tuple(x), do: x |> Tuple.to_list() |> holds_cell?()
+  defp holds_cell?(_), do: false
+
+  @doc "Notes that the constant that the process computes, if any, uses a cell."
+  def created_cell do
+    if Process.get(@initializing), do: Process.put(@initializing, :cell)
+    :ok
   end
 
   @doc """
