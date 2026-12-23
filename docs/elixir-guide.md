@@ -65,7 +65,7 @@ Write `use Leanfran` and then `lean` directly in the body of a `defmodule`. `Lea
 
 The Lean block `:range_check` of `MyApp.Facts` becomes the module `MyApp.Facts.Lean.RangeCheck`, with the alias `RangeCheck` in `MyApp.Facts`. The option `as: Range` gives the alias another name.
 
-Another Lean block can import this one by its id, which has the directories below the project and the name. leanfran finds the dependencies from these `import` lines.
+Another Lean block can import this one by its id, which has the directories below the project and the name. leanfran reads the dependencies from these `import` lines, so there is no option for them.
 
 ```elixir
 defmodule MyApp.Numbers do
@@ -112,7 +112,7 @@ The BEAM has no infinite floats and no NaN, so these values are atoms. Match the
 
 Field and constructor names are in snake case, and a reserved name such as `end` gets the suffix `_`. Build structs with `new/1`, which takes a keyword list or a map and raises `Leanfran.ValidationError` for a value that Lean rejects. `validate/1` returns `{:ok, value}` or `{:error, error}` instead. The struct syntax of Elixir can skip `new/1`. Every public function and `to_json/1` therefore check their arguments again, including the proof fields of a structure. The `path` of the error starts at `$`.
 
-Call `IO`, `BaseIO` and `EIO Empty` functions like other functions. They run at once and return the value. An `IO` error of Lean raises `Leanfran.IOError`.
+Call `IO`, `BaseIO` and `EIO Empty` functions like other functions. They run immediately and return the value. An `IO` error of Lean raises `Leanfran.IOError`.
 
 ### JSON and JSON Schema
 
@@ -173,8 +173,10 @@ Elixir 1.18 has no `excludes`. Subtract the files there, which also works in lat
 [
   import_deps: [:leanfran],
   inputs:
-    Enum.flat_map(["{mix,.formatter}.exs", "{config,lib,test}/**/*.{ex,exs}"], &Path.wildcard(&1, match_dot: true)) --
-      Path.wildcard("lib/**/_lean/*.ex")
+    Enum.flat_map(
+      ["{mix,.formatter}.exs", "{config,lib,test}/**/*.{ex,exs}"],
+      &Path.wildcard(&1, match_dot: true)
+    ) -- Path.wildcard("lib/**/_lean/*.ex")
 ]
 ```
 
@@ -187,7 +189,7 @@ Tail calls of Lean are tail calls of the BEAM, so loops take no stack space. Arr
 - `leanfran --lang elixir status --output json` reports the saved results and stale inputs without Lean or Lake.
 - `leanfran generate` compiles the modules of Lake packages from the project file.
 
-Add `--require proved` to `check` or `status` to fail for anything that is not proved. The commands exit with 1 for a stale Lean block or an obligation without a valid proof, with 254 for an error in the project, and with 255 for a missing tool or a package of another version.
+Add `--require proved` to `check` or `status` to fail for anything that is not proved. The commands exit with 1 for a stale Lean block or an obligation that is stale, failed or `unextracted`, and with `--require proved` also for a missing proof or a `sorry`. They exit with 254 for an error in the project, and with 255 for a missing tool or a package of another version.
 
 Commit the generated code, `leanfran.manifest.json`, `leanfran.lock` and the proofs. Leave the workspace out of Git.
 
