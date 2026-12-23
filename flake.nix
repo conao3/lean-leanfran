@@ -197,6 +197,16 @@
               (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          # The kotlinc wrapper puts its own JDK first on PATH.
+          kotlinTools =
+            java:
+            [
+              (pkgs.kotlin.override { jre = java; })
+              java
+              pkgs.ktfmt
+              (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
+            ]
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           verilogTools = [
             pkgs.verilator
             pkgs.iverilog
@@ -262,6 +272,9 @@
                   ./langs/Elixir/LeanElixir.lean
                   ./langs/Elixir/LeanElixir
                   ./langs/Elixir/lib/leanfran/lean/LeanElixirLib
+                  ./langs/Kotlin/LeanKotlin.lean
+                  ./langs/Kotlin/LeanKotlin
+                  ./langs/Kotlin/lean/LeanKotlinLib
                 ];
               };
               nativeBuildInputs = [
@@ -349,6 +362,7 @@
                   pkgs.ruby_3_4
                   pkgs.beam27Packages.elixir_1_18
                   pkgs.beam27Packages.hex
+                  (pkgs.kotlin.override { jre = jdk; })
                 ]
               );
               env = pythonEnv // dotnetEnv // elixirBuild;
@@ -367,6 +381,7 @@
                   pkgs.rustfmt
                   pkgs.go
                   jdk
+                  (pkgs.kotlin.override { jre = jdk; })
                   clojure
                   pkgs.php84
                   pkgs.php84Packages.composer
@@ -437,6 +452,11 @@
                 common ++ javaTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
             };
             java25 = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk25; };
+            kotlin = pkgs.mkShell {
+              packages =
+                common ++ kotlinTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
+            };
+            kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
           };
           treefmt = {
             projectRootFile = "flake.nix";

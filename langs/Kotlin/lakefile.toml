@@ -1,0 +1,18 @@
+name = "leanfran-kotlin"
+defaultTargets = ["LeanKotlin"]
+
+[[lean_lib]]
+name = "LeanKotlin"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanKotlinLib"
+srcDir = "lean"
+globs = ["LeanKotlinLib.+"]
+
+[[lean_lib]]
+name = "LeanKotlinTest"
+globs = ["LeanKotlinTest.+"]

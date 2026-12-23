@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Print the runtime ABI as a Lean source file. Kotlin runs on the IR runtime of leanfran-java.
+set -euo pipefail
+
+"$(dirname "${BASH_SOURCE[0]}")/../Java/gen-externs" | sed 's/LeanJava/LeanKotlin/g'

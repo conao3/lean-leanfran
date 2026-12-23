@@ -22,7 +22,7 @@ verilog() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -38,14 +38,16 @@ check '["C"]' docs/c-guide.md
 check '["Java"]' docs/java-guide.md docs/java-development.md
 check '["Ruby"]' docs/ruby-guide.md docs/ruby-development.md
 check '["Ruby"]' langs/Ruby/lib/leanfran/rt.rb maint/Ruby/test-diff.sh
-check '["Java"]' langs/Java/pom.xml maint/Java/test-diff.sh
-check '["Clojure","Java"]' langs/Clojure/deps.edn langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java
+check '["Java","Kotlin"]' langs/Java/pom.xml maint/Java/test-diff.sh
+check '["Java","Kotlin"]' maint/Java/gen-externs
+check '["Clojure","Java","Kotlin"]' langs/Clojure/deps.edn langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java
 check '["Rust"]' docs/rust-guide.md langs/Rust/crates/example.rs
 check "$all" docs/add-language.md
 check "$all" maint/new-backend/test.sh
 check '["Swift"]' langs/Swift/LeanSwift.lean maint/Swift/test-diff.sh docs/swift-development.md
 check '["CSharp"]' langs/CSharp/LeanCSharp.lean maint/CSharp/test-diff.sh docs/csharp-development.md
 check '["Elixir"]' langs/Elixir/mix.exs maint/Elixir/test-diff.sh docs/elixir-development.md
+check '["Kotlin"]' langs/Kotlin/LeanKotlin.lean maint/Kotlin/test-smoke.sh docs/kotlin-guide.md docs/kotlin-development.md
 check '[]' langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-development.md
 check '["Python"]' langs/Verilog/LeanVerilog.lean langs/Python/src/fixture.py
 test "$(bash maint/ci-backends.sh --verilog </dev/null)" = false
