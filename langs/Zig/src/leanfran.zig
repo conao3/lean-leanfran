@@ -356,6 +356,39 @@ pub fn Except(comptime E: type, comptime A: type) type {
 /// The dialect of a JSON Schema.
 pub const SchemaTarget = enum { draft_2020_12, draft_07, openapi_3_0 };
 
+const marshal = @import("marshal.zig");
+const json = @import("json.zig");
+const schema = @import("schema.zig");
+
+/// How Lean stores the values of a type. A generated type has one as `leanfran_desc`.
+pub const Desc = marshal.Desc;
+pub const Field = marshal.Field;
+pub const Slot = marshal.Slot;
+pub const Bounds = marshal.Bounds;
+pub const Decider = marshal.Decider;
+pub const PathBuf = marshal.PathBuf;
+pub const Repr = marshal.Repr;
+pub const defaultDesc = marshal.defaultDesc;
+
+pub const validate = marshal.validate;
+pub const validateWith = marshal.validateWith;
+pub const free = marshal.free;
+pub const toLean = marshal.toLean;
+pub const fromLean = marshal.fromLean;
+/// `toLean` and `fromLean` of unboxed values, such as the scalar parameters of generated code.
+pub const toRepr = marshal.toRepr;
+pub const fromRepr = marshal.fromRepr;
+
+pub const toJson = json.toJson;
+pub const toJsonWith = json.toJsonWith;
+pub const fromJson = json.fromJson;
+pub const fromJsonWith = json.fromJsonWith;
+
+pub const jsonSchema = schema.jsonSchema;
+pub const jsonSchemaWith = schema.jsonSchemaWith;
+/// Another name of `jsonSchemaWith`.
+pub const jsonSchemaFor = schema.jsonSchemaWith;
+
 test "version constants" {
     try std.testing.expectEqualStrings("0.28.1", version);
     try std.testing.expectEqual(@as(u32, 1), generator_version);
@@ -366,4 +399,7 @@ test {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(Nat);
     std.testing.refAllDecls(Int);
+    _ = marshal;
+    _ = json;
+    _ = schema;
 }

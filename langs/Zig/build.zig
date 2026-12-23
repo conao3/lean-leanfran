@@ -85,6 +85,36 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(rt_public_tests).step);
 
+    const json_tests = b.addTest(.{
+        .name = "json-test",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/json/tests.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "leanfran", .module = leanfran_mod },
+            },
+        }),
+    });
+    const run_json_tests = b.addRunArtifact(json_tests);
+    test_step.dependOn(&run_json_tests.step);
+    const json_step = b.step("test-json", "Run the tests of conversions, JSON and JSON Schemas");
+    json_step.dependOn(&run_json_tests.step);
+
+    const schema_exe = b.addExecutable(.{
+        .name = "json-schema-samples",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/json/samples.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "leanfran", .module = leanfran_mod },
+            },
+        }),
+    });
+    const samples_step = b.step("json-samples", "Print JSON Schemas and values for maint/Zig/test-json.sh");
+    samples_step.dependOn(&b.addRunArtifact(schema_exe).step);
+
     const cli_tests = b.addTest(.{
         .root_module = cli_mod,
     });
