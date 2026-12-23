@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -138,6 +138,20 @@ if [[ $lang == elixir ]]; then
         "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/choice.ex' is already used by [[generate]] table 1"
     expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate Elixir module: Fixtures.Choice"
 fi
+if [[ $lang == kotlin ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/path = "example.external"/path = "example.class"/' 's/"example.generated.Area"/"Area"/' \
+        's/"Report", bind/"Report", as = "object", bind/' 's/^path = .*/&\ntag-key = "ctor"/'; do
+        sed "$invalid" kotlin/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    kotlin_table=${table/rust/kotlin}
+    first="$kotlin_table"'path = "fixtures"\nmodules = ["Choice"]\n'
+    second="${kotlin_table/\"out\"/\"OUT\"}"'path = "other"\nmodules = ["Choice"]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice.kt' is already used by [[generate]] table 1"
+    expect_error "$first${second/other/fixtures}" "leanfran.toml:7:1: error: duplicate Kotlin object: fixtures.Choice"
+fi
 if [[ $lang == python ]]; then
     python_table=${table/rust/python}
     first="$python_table"'path = "p"\nmodules = ["Choice"]\n'
@@ -197,6 +211,10 @@ module_generate() {
         csharp) output=(--output-file "$path.g.cs" --csharp-namespace Generated --as "$(basename "$path" | sed 's/./\U&/')") ;;
         ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
         elixir) output=(--output-file "$path.ex" --elixir-module Compare) ;;
+        kotlin)
+            output=(--output-dir "$path")
+            if [[ " $* " != *' --kotlin-package '* ]]; then output+=(--kotlin-package compare); fi
+            ;;
         java)
             output=(--output-dir "$path")
             if [[ " $* " != *' --java-package '* ]]; then output+=(--java-package compare); fi
@@ -231,6 +249,18 @@ if [[ $lang == elixir ]]; then
         mkdir -p "$beams"
         elixirc --warnings-as-errors -pa elixir/build/lib/leanfran/ebin -o "$beams" "$@"
         elixir -pa elixir/build/lib/leanfran/ebin -pa "$beams" "elixir/$script.exs"
+    }
+fi
+if [[ $lang == kotlin ]]; then
+    kotlin_runtime="$root/langs/Kotlin/test-out/leanfran-kotlin.jar:$root/langs/Kotlin/test-out/leanfran-java.jar"
+    kotlin_runtime+=":$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar"
+    # kotlin_run <Main> <directory...> compiles the directories and kotlin/<Main>.kt at once and runs its main.
+    kotlin_run() {
+        local main=$1
+        shift
+        kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -Werror -Wextra \
+            -cp "$kotlin_runtime" -d "kotlin/classes/$main" "$@" "kotlin/$main.kt"
+        java -Dfile.encoding=UTF-8 -cp "kotlin/classes/$main:$kotlin_runtime" "${main}Kt"
     }
 fi
 source "$root/maint/test-contract.sh"
@@ -270,7 +300,7 @@ done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure|java|ruby|swift|elixir) names='"name":"same" "name":"twice"' ;;
+    typescript|clojure|java|ruby|swift|elixir|kotlin) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     csharp) names='"name":"SameFn" "name":"Twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
@@ -284,6 +314,7 @@ if [[ $lang != clojure && $lang != c ]]; then
     outer=outer inner=inner
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
     if [[ $lang == swift || $lang == csharp || $lang == elixir ]]; then outer=External.Outer inner=External.Inner; fi
+    if [[ $lang == kotlin ]]; then outer=external.Outer inner=external.Inner; fi
     module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
     module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
@@ -305,7 +336,7 @@ fi
 case "$lang" in
     ruby|swift|csharp|elixir) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
-    java) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
+    java|kotlin) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
     clojure) batch_output() { printf '"output_file": "%s", "path": "batch.%s"' "$1" "$(basename "$1")"; } ;;
     *) batch_output() { printf '"output_file": "%s"' "$1"; } ;;
@@ -371,6 +402,9 @@ MANIFEST
         ;;
     elixir)
         elixir_run shared elixir/external/*.ex elixir/generated/*.ex
+        ;;
+    kotlin)
+        kotlin_run Shared kotlin/external kotlin/generated
         ;;
     java)
         java_sources=()

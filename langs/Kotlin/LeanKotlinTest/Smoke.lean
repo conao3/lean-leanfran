@@ -12,7 +12,6 @@ def clamp («val» f0 : UInt32) : UInt32 := larger (larger «val» 10) f0 / 3
 
 def limit : UInt32 := 0x80000000
 
-/-- Outside the types of this stage. -/
 def natural (n : Nat) : Nat := n + 1
 
 end LeanKotlinTest.Smoke

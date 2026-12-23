@@ -24,12 +24,15 @@ public object Lean {
     /** Lean toolchain version supported by this runtime. */
     public const val LEAN_VERSION: String = "4.35.0"
 
+    @Volatile private var javaChecked = false
+
     /**
      * Checks that the `leanfran-java` on the class path has the release of this library.
      *
      * @throws IllegalStateException if the releases differ
      */
     public fun checkJavaVersion() {
+        if (javaChecked) return
         // A direct reference to the constant would be inlined when this file is compiled.
         val loaded = JavaLean::class.java.getDeclaredField("VERSION").get(null)
         if (loaded != VERSION) {
@@ -37,6 +40,7 @@ public object Lean {
                 "leanfran: leanfran-kotlin $VERSION requires leanfran-java $VERSION, found $loaded"
             )
         }
+        javaChecked = true
     }
 
     /**
@@ -59,7 +63,6 @@ public object Lean {
             override fun computeValue(type: Class<*>): Freshness = Freshness()
         }
 
-    @Volatile private var javaChecked = false
     private val syncLock = Any()
     private var synced = false
 
@@ -88,10 +91,7 @@ public object Lean {
     ) {
         val state = fresh.get(facade)
         if (expectedHash == state.checked) return
-        if (!javaChecked) {
-            checkJavaVersion()
-            javaChecked = true
-        }
+        checkJavaVersion()
         synchronized(state) {
             if (expectedHash == state.checked) return
             if (compiledHash(facade, ownerBinaryName, blockName) != expectedHash) {

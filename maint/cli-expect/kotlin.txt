@@ -35,7 +35,7 @@ leanfran	module generate --module-name A --output-dir d	stderr	252	leanfran: --k
 leanfran	module generate --module-name A --output-dir d --kotlin-package p.class	stderr	252	leanfran: invalid Kotlin package name: p.class
 leanfran	module generate --module-name A --output-dir d --kotlin-package demo --facade object	stderr	252	leanfran: invalid Kotlin facade name: object
 leanfran	module generate --batch a.json --kotlin-package p	stderr	252	leanfran: '--kotlin-package' cannot be used with '--batch'
-leanfran	module generate --module-name A --output-dir d --kotlin-package demo --type-module A=b	stderr	252	leanfran: unknown option '--type-module' for module generate
+leanfran	module generate --module-name A --output-dir d --kotlin-package demo --type-module A=b	stderr	252	leanfran: invalid Kotlin object: b; expected <package>.<Object>
 leanfran	sync	stderr	252	leanfran: unknown command 'sync'
 host		stderr	252	usage: leanfran-kotlin <command>
 host	--help	stdout	0	usage: leanfran-kotlin <command>
