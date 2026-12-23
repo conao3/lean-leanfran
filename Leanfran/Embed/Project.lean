@@ -17,7 +17,7 @@ def StateFile.read (file : StateFile) (root : FilePath) (invalid : String) : IO 
     | .error (.noFileOrDirectory ..) => return .ok #[]
     | .error error => return .error (.environment (toString error))
   let .ok json := Json.parse text | return .error (.content invalid)
-  unless (json.getObjValAs? String "format").toOption == some file.format do return .ok #[]
+  unless (json.getObjValAs? String "format").toOption == some file.format do return .error (.content invalid)
   unless (json.getObjValAs? Nat "version").toOption == some file.version do
     return .error (.content s!"unsupported version of {file.name}; expected {file.version}")
   let .ok (.obj fields) := json.getObjVal? "languages" | return .error (.content invalid)
@@ -68,7 +68,7 @@ def checkFile (root : FilePath) (name : String) : IO (Except Failure Unit) := do
 
 /-- Publish a complete file with a single rename on its destination filesystem. -/
 def replaceFile (dest : FilePath) (bytes : ByteArray) : IO Unit := do
-  let temp := (dest.parent.getD ".") / s!".leanfran-{← IO.Process.getPID}.tmp"
+  let temp := (dest.parent.getD ".") / s!".leanfran-{← IO.Process.getPID}-{← IO.rand 0 (2^64 - 1)}.tmp"
   let handle ← IO.FS.Handle.mk temp .writeNew
   try
     handle.write bytes

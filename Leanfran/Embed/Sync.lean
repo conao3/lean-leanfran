@@ -73,7 +73,7 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
       unless files.contains file.path do blockFiles := blockFiles.insert name (files.push file.path)
     | none => languageFiles := languageFiles.push file.path
   let manifest ← ofIO (Manifest.read ctx.root)
-  let previous := manifest.section? backend.lang
+  let previous ← ofExcept (manifest.section? backend.lang)
   let mut current : Std.HashSet String := .ofList (placements.toList.map (·.path) ++ done.languageFiles.toList ++
     (done.blockFiles.flatMap (·.2)).toList)
   let mut removals : Array String := #[]
@@ -89,7 +89,7 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
   for path in placements.map (·.path) ++ removals do
     ofIO (Project.checkFile ctx.root path)
   let changedPlacements ← (placements.filterM (Install.changed ctx.root) : IO (Array Install.Placement))
-  let known : Std.HashSet String := .ofList (manifest.files backend.lang).toList
+  let known : Std.HashSet String := .ofList (← ofExcept (manifest.files backend.lang)).toList
   for path in changedPlacements.map (·.path) ++ removals do
     unless ← Install.owned backend ctx.root known path do
       throw (.content s!"refusing to overwrite {path}, which leanfran did not generate")

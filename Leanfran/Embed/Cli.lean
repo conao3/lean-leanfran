@@ -33,15 +33,16 @@ private def resync (backend : Backend) (ctx : Context) (state : backend.State) (
 
 def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
+  let savedSection? ← ExceptT.mk (pure (lock.section? backend.lang))
   let (scan, _) ← scanProject backend ctx
-  let supports ← currentSupports backend ctx scan ((lock.section? backend.lang).getD {})
+  let supports ← currentSupports backend ctx scan (savedSection?.getD {})
   let manifest ← ofIO (Manifest.read ctx.root)
-  for path in manifest.files backend.lang do ofIO (Project.checkFile ctx.root path)
-  let blockRows ← Manifest.blockStatus ctx.root backend.lang backend.compiler supports manifest scan
+  for path in ← ExceptT.mk (pure (manifest.files backend.lang)) do ofIO (Project.checkFile ctx.root path)
+  let blockRows ← ofIO (Manifest.blockStatus ctx.root backend.lang backend.compiler supports manifest scan)
   unless json do
     for row in blockRows do IO.println row.text
   let stale := (blockRows.filter (·.status == "stale")).map (·.name)
-  let theorems := Theorems.status (lock.section? backend.lang) (← ofIO (Theorems.blocks backend ctx.root scan)) stale require
+  let theorems := Theorems.status savedSection? (← ofIO (Theorems.blocks backend ctx.root scan)) stale require
   unless json do
     for row in theorems do IO.println row.text
   let functions ← ofIO (Verify.functionStatus backend ctx.root scan lock)
@@ -55,8 +56,9 @@ def statusCommand (backend : Backend) (ctx : Context) (require json : Bool) : Ex
 
 def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : ExceptT Failure IO UInt32 := do
   let lock ← ofIO (Verify.readLock ctx.root backend.lang)
+  let savedSection? ← ExceptT.mk (pure (lock.section? backend.lang))
   let (scan, state) ← scanProject backend ctx
-  let saved := (lock.section? backend.lang).getD {}
+  let saved := savedSection?.getD {}
   let synced ← Sync.sync backend ctx state scan saved (scanProject backend ctx)
   let moved := scan.functionsError.isSome || (synced.changed && (check || saved.functions.any (!·.csimp.isEmpty)))
   let (scan, state) ← if moved then scanProject backend ctx else pure (scan, state)
@@ -64,14 +66,14 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
     resync backend ctx state scan saved synced
     return 0
   if let some e := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root e)
-  if scan.blocks.isEmpty && scan.functions.isEmpty && (lock.section? backend.lang).isNone then return 0
+  if scan.blocks.isEmpty && scan.functions.isEmpty && savedSection?.isNone then return 0
   let blocks ← ofIO (Theorems.blocks backend ctx.root scan)
   let theorems ← Theorems.judge backend ctx scan
   let rows := (theorems.qsort LockTheorem.before).map Theorems.Row.ofTheorem
   for row in rows do IO.println row.text
   let outcome ← Verify.obligations backend ctx state scan synced require
   let inputs ← Verify.inputs backend scan (← ofIO (Verify.proofSources ctx.root))
-  let section? := Verify.merge (lock.section? backend.lang) scan outcome.section? inputs blocks theorems
+  let section? := Verify.merge savedSection? scan outcome.section? inputs blocks theorems
   Verify.writeLock ctx.root lock backend.lang section?
   resync backend ctx state scan (section?.getD {}) synced outcome.translation?
   unless Theorems.unmet require rows do return outcome.code
@@ -101,8 +103,12 @@ def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UI
   if let .error failure ← backend.ready ctx then return ← fail failure
   let action : ExceptT Failure IO UInt32 := match command with
     | "status" => statusCommand backend ctx require (parsed.get? "--output" == some "json")
-    | "check" => syncCommand backend ctx true require
-    | _ => syncCommand backend ctx false false
+    | "check" => do
+      Install.recover root
+      syncCommand backend ctx true require
+    | _ => do
+      Install.recover root
+      syncCommand backend ctx false false
   match ← Project.withLock root (command != "status") action.run with
   | .ok code => return code
   | .error failure => fail failure

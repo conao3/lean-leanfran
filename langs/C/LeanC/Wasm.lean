@@ -96,11 +96,19 @@ private def writeBridge (mod : Name) (tmp : FilePath) (exports : Array Export) (
       Json.arr #[toJson e.name.toString, toJson e.symbol, toJson (e.args.map CType.leanName), toJson e.result.leanName]))]
   IO.FS.writeFile (tmp / "inputs.json") plan.compress
 
+private partial def trimTrailingSlash (raw : String) : String :=
+  if raw.length > 1 && raw.endsWith "/" then trimTrailingSlash (raw.dropEnd 1).toString else raw
+
 private unsafe def build (moduleName : String) (roots : Array Name) (out : FilePath) (checks : Checks) :
     ExceptT String IO Unit := do
   unless Lean.versionString == version do
     throw s!"Wasm requires Lean {version}; this compiler uses {Lean.versionString}"
-  if ← out.pathExists then throw s!"output directory already exists: {out}"
+  let out : FilePath := ⟨trimTrailingSlash out.toString⟩
+  if out.toString.isEmpty then throw "output directory is empty"
+  match ← out.symlinkMetadata.toBaseIO with
+  | .ok _ => throw s!"output directory already exists: {out}"
+  | .error (.noFileOrDirectory ..) => pure ()
+  | .error error => throw s!"cannot inspect output directory '{out}': {error}"
   let ws ← loadWorkspace (← IO.currentDir)
   let target := {moduleName, cPrefix := wasmPrefix : Target}
   let mod ← findModule ws target
@@ -144,7 +152,7 @@ private def parseRoots (values : Array String) : Except String (Array Name) := d
 
 private unsafe def buildCommand : Leanfran.Cli.Command := {
   name := "build"
-  summary := "Build a Wasm module from pure Lean String → String functions."
+  summary := "Build a Wasm module from pure Lean definitions with scalar, string or typed array signatures."
   options := #[
     {name := "--module-name", required := true, metavar := "<module>", description := "Lake module to build."},
     {name := "--roots", arity := .many, required := true, metavar := "<name> ...",

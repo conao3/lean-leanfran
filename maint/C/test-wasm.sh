@@ -69,6 +69,13 @@ test -z "$(find . -maxdepth 1 -name '.leanfran-*' -print -quit)"
 cp first/runtime.wasm before.wasm
 fails 'already exists' fixture --roots Fixture.Entry.listRoundtrip --output-dir first
 cmp before.wasm first/runtime.wasm
+ln -s "$work/no-such-dir" broken_link
+fails 'already exists' fixture --roots Fixture.Entry.listRoundtrip --output-dir broken_link
+test -L broken_link
+rm broken_link
+fixture --roots Fixture.Entry.listRoundtrip --output-dir trailing/
+test -f trailing/engine.mjs && test -f trailing/runtime.wasm
+rm -rf trailing
 
 cat >consumer.mts <<'TS'
 import create from "./first/engine.mjs";

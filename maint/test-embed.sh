@@ -158,6 +158,14 @@ test "$(cat "$work/outside")" = mine || fail 'sync removed a file outside the pr
 printf '{"format":"leanfran-manifest","version":1,"languages":[] }\n' >leanfran.manifest.json
 expect 254 --lang fake-byte sync
 contains err 'invalid manifest'
+printf '{"format":"other-manifest","version":1,"languages":{}}\n' >leanfran.manifest.json
+expect 254 --lang fake-byte status
+contains err 'invalid manifest'
+printf '{"format":"leanfran-manifest","version":1,"languages":{"fake-byte":{"blocks":"bad"}}}\n' >leanfran.manifest.json
+expect 254 --lang fake-byte status
+contains err "invalid 'fake-byte' section in leanfran.manifest.json"
+expect 254 --lang fake-byte sync
+contains err "invalid 'fake-byte' section in leanfran.manifest.json"
 cp "$work/manifest.json" leanfran.manifest.json
 mkdir -p locked
 chmod a-w locked
@@ -170,6 +178,19 @@ test ! -e fresh || fail 'rollback left directories from sibling outputs'
 cmp gen/alias.txt "$work/alias.txt" || fail 'gen/alias.txt was not restored'
 cmp leanfran.manifest.json "$work/manifest.json" || fail 'the manifest changed after a failed sync'
 if ls -a gen | grep -q '^\.leanfran-'; then fail 'temporary files are left in gen'; fi
+write_scan a2 "$alias"
+printf 'orphan\n' >.leanfran-99999.tmp
+printf 'orphan\n' >gen/.leanfran-99999.tmp
+printf 'orphan\n' >gen/.leanfran-99999-0.previous
+mv gen/alias.txt gen/.leanfran-99999-7-0.previous
+printf 'corrupted\n' >gen/alias.txt
+printf 'uncommitted\n' >gen/half.txt
+printf '{"saved":[{"dest":"gen/alias.txt","backup":"gen/.leanfran-99999-7-0.previous"}],"created":["gen/half.txt"],"dirs":[]}\n' >.leanfran/install-journal.json
+expect 0 --lang fake-byte sync
+cmp gen/alias.txt "$work/alias.txt" || fail 'recovery did not restore gen/alias.txt'
+test ! -e gen/half.txt || fail 'recovery left uncommitted created file'
+test ! -e .leanfran/install-journal.json && test ! -e .leanfran-99999.tmp || fail 'recovery left root leftovers'
+if ls -a gen | grep -q '^\.leanfran-'; then fail 'recovery left temporary files in gen'; fi
 
 gamma=', {"name": "gamma", "module": "FakeBlocks.Gamma", "path": "FakeBlocks/Gamma.lean", "prelude": "",
    "text": "def gamma : String := \"é𝔸\" ++ missing\n", "postlude": "", "map": [[0, 10, 5]],
@@ -315,8 +336,14 @@ printf '[package]\nname = "app"\n' >leanfran.lock
 expect 254 --lang fake-byte status
 line err 'leanfran: leanfran.lock is not a lock of leanfran --lang fake-byte'
 printf '{"version": 1, "inputs": "x", "functions": {}, "obligations": []}\n' >leanfran.lock
-expect 1 --lang fake-byte status
-contains out 'fake.double [refines]: stale'
+expect 254 --lang fake-byte status
+line err 'leanfran: leanfran.lock is not a lock of leanfran --lang fake-byte'
+printf '{"format":"leanfran-lock","version":2,"languages":{"fake-byte":{"inputs":{},"blocks":"bad","functions":[]}}}\n' >leanfran.lock
+expect 254 --lang fake-byte status
+contains err "invalid 'fake-byte' section in leanfran.lock"
+expect 254 --lang fake-byte sync
+contains err "invalid 'fake-byte' section in leanfran.lock"
+rm leanfran.lock
 
 cat >fake/scan.json <<'JSON'
 {"format": 1, "scope": ["."], "require": [], "inputs": "", "blocks": [], "workspace": [], "files": [],

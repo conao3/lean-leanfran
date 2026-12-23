@@ -13,8 +13,11 @@ structure Lock where
   languages : Array (String × Json) := #[]
   deriving Inhabited
 
-def Lock.section? (lock : Lock) (lang : String) : Option LockSection :=
-  (lock.languages.find? (·.1 == lang)).bind fun (_, j) => (fromJson? j).toOption
+def Lock.section? (lock : Lock) (lang : String) : Except Failure (Option LockSection) :=
+  match lock.languages.find? (·.1 == lang) with
+  | none => .ok none
+  | some (_, j) =>
+    (fromJson? j).map some |>.mapError fun err => .content s!"invalid '{lang}' section in {lockName}: {err}"
 
 def readLock (root : FilePath) (lang : String) : IO (Except Failure Lock) := do
   return (← stateFile.read root s!"{lockName} is not a lock of leanfran --lang {lang}").map Lock.mk
@@ -111,7 +114,9 @@ def functionRows (backend : Backend) (scan : Scan) (saved : Array LockFunction) 
 
 def functionStatus (backend : Backend) (root : FilePath) (scan : Scan) (lock : Lock) :
     IO (Except Failure FunctionStatus) := do
-  let s := lock.section? backend.lang
+  let s ← match lock.section? backend.lang with
+    | .ok s => pure s
+    | .error failure => return .error failure
   let saved := ((s.map (·.functions)).getD #[]).filter (inScope scan.scope ·.source)
   if let some error := scan.functionsError then
     (← Diagnostics.sourceFailure root error).report
