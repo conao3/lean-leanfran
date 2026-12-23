@@ -84,6 +84,7 @@ def packet (p : Packet) : IO (List Packet) := pure [p]
 def refined (x : { b : ByteArray // b.size ≤ 1 }) : IO ByteArray := pure x.val
 def infallible (x : Nat) : EIO Empty Nat := pure x
 def append (b : ByteArray) := b.push 255
+def isNegOne8 (x : Int8) : Bool := match x with | -1 => true | _ => false
 
 structure Limits where
   jsonSchema : UInt8

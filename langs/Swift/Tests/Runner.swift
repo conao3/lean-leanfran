@@ -1,5 +1,12 @@
 import Dispatch
+import Foundation
 import Leanfran
+
+#if os(Linux)
+  import Glibc
+#else
+  import Darwin
+#endif
 
 func call(_ name: String, _ args: LeanVal...) -> LeanVal {
   methods[name]!(args)
@@ -80,6 +87,16 @@ func differential() throws {
   )
   let minusOne = RT.lean_int64_to_int([LeanVal(.max)]).signed
   print("(\(RT.lean_array_sz([array]).scalar), (\(items.0), (\(items.1), \(minusOne))))")
+  let dir = "test-out/io-diff"
+  let fm = FileManager.default
+  _ = chmod("\(dir)/ro.txt", 0o644)
+  try? fm.removeItem(atPath: dir)
+  try fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+  try Data("ro".utf8).write(to: URL(fileURLWithPath: "\(dir)/ro.txt"))
+  _ = chmod("\(dir)/ro.txt", 0o444)
+  print(call("ioVectors", RT.string(dir), LeanVal(geteuid() != 0 ? 1 : 0)).text)
+  _ = chmod("\(dir)/ro.txt", 0o644)
+  try? fm.removeItem(atPath: dir)
 }
 
 func concurrency(_ i: Int) {

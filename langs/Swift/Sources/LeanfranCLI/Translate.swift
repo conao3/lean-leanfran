@@ -230,7 +230,7 @@ final class Parser {
 func translate(root: URL, request: Object) throws -> Object {
   let config = request["config"] as? Object
   var models = Models()
-  for file in try sources(root, config?["paths"] as? [String] ?? ["."]) {
+  for file in try sources(root, configPaths(config)) {
     try models.read(SourceToken.read(root.appendingPathComponent(file), file: file), file: file)
   }
   let roots = models.roots, functions = models.functions

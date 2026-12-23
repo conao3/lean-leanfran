@@ -1,5 +1,6 @@
-import Foundation
 import Dispatch
+import Foundation
+
 #if os(Linux)
   import Glibc
 #else
@@ -11,18 +12,171 @@ import Dispatch
 // write(contentsOf:) need macOS 10.15 or later.
 private final class Handle {
   let fd: Int32
+  var buffer = [UInt8]()
+  var offset = 0
   init(_ fd: Int32) { self.fd = fd }
   deinit { _ = close(fd) }
+
+  func getLine() throws -> [UInt8] {
+    var line = [UInt8]()
+    while true {
+      if offset < buffer.count {
+        if let nl = buffer[offset...].firstIndex(of: 10) {
+          line.append(contentsOf: buffer[offset...nl])
+          offset = nl + 1
+          if offset == buffer.count {
+            buffer.removeAll(keepingCapacity: true)
+            offset = 0
+          }
+          return line
+        }
+        line.append(contentsOf: buffer[offset...])
+        buffer.removeAll(keepingCapacity: true)
+        offset = 0
+      }
+      let chunk = try readFd(fd, 4096)
+      if chunk.isEmpty { return line }
+      buffer = chunk
+      offset = 0
+    }
+  }
+
+  func read(_ count: Int) throws -> [UInt8] {
+    if count <= 0 { return [] }
+    var out = [UInt8]()
+    if offset < buffer.count {
+      let take = min(count, buffer.count - offset)
+      out.append(contentsOf: buffer[offset..<(offset + take)])
+      offset += take
+      if offset == buffer.count {
+        buffer.removeAll(keepingCapacity: true)
+        offset = 0
+      }
+      if out.count == count { return out }
+    }
+    while out.count < count {
+      let chunk = try readFd(fd, count - out.count)
+      if chunk.isEmpty { break }
+      out.append(contentsOf: chunk)
+    }
+    return out
+  }
+
+  func write(_ bytes: [UInt8]) throws {
+    let unread = buffer.count - offset
+    if unread > 0 {
+      if lseek(fd, -off_t(unread), SEEK_CUR) < 0 && errno != ESPIPE {
+        throw osError()
+      }
+      buffer.removeAll(keepingCapacity: true)
+      offset = 0
+    }
+    try writeFd(fd, bytes)
+  }
 }
-private func posixError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+
+private struct OSError: Error {
+  let code: Int32
+  let path: String?
+  let details: String?
+}
+
+private func osError(path: String? = nil, code: Int32 = errno, details: String? = nil) -> OSError {
+  OSError(code: code, path: path, details: details)
+}
+
+private func checkPath(_ path: String) throws {
+  if path.utf8.contains(0) {
+    throw OSError(code: EINVAL, path: path, details: "string contains NUL bytes")
+  }
+}
+
+private func approximateErrno(_ code: Int32) -> Int32 {
+  if code == ENOMSG { return ENODATA }
+  if code == ENOEXEC || code == EDOM || code == ENOSTR { return EINVAL }
+  if code == EBADMSG { return EPROTO }
+  if code == ECHILD { return ESRCH }
+  if code == EDEADLK { return EBUSY }
+  if code == EIDRM { return EPIPE }
+  if code == EINPROGRESS { return EISCONN }
+  if code == ENETRESET || code == ENOLINK { return ECONNRESET }
+  if code == ENOLCK { return EAGAIN }
+  if code == ENOSR { return ENOBUFS }
+  if code == ETIME { return ETIMEDOUT }
+  if code == ENOTSUP { return EOPNOTSUPP }
+  return code
+}
+
+private let errnoTable: [(Int32, UInt64, String)] = [
+  (E2BIG, 14, "argument list too long"),
+  (EACCES, 13, "permission denied"),
+  (EADDRINUSE, 2, "address already in use"),
+  (EADDRNOTAVAIL, 4, "address not available"),
+  (EAFNOSUPPORT, 4, "address family not supported"),
+  (EAGAIN, 14, "resource temporarily unavailable"),
+  (EBADF, 12, "bad file descriptor"),
+  (EBUSY, 2, "resource busy or locked"),
+  (ECONNABORTED, 13, "software caused connection abort"),
+  (ECONNREFUSED, 16, "connection refused"),
+  (ECONNRESET, 3, "connection reset by peer"),
+  (EDESTADDRREQ, 12, "destination address required"),
+  (EEXIST, 0, "file already exists"),
+  (EFAULT, 1, "bad address in system call argument"),
+  (EFBIG, 13, "file too large"),
+  (EHOSTUNREACH, 16, "host is unreachable"),
+  (EILSEQ, 12, "illegal byte sequence"),
+  (EINTR, 10, "interrupted system call"),
+  (EINVAL, 12, "invalid argument"),
+  (EIO, 5, "i/o error"),
+  (EISCONN, 0, "socket is already connected"),
+  (EISDIR, 15, "illegal operation on a directory"),
+  (ELOOP, 12, "too many symbolic links encountered"),
+  (EMFILE, 14, "too many open files"),
+  (EMLINK, 14, "too many links"),
+  (EMSGSIZE, 14, "message too long"),
+  (ENAMETOOLONG, 12, "name too long"),
+  (ENETDOWN, 3, "network is down"),
+  (ENETUNREACH, 16, "network is unreachable"),
+  (ENFILE, 14, "file table overflow"),
+  (ENOBUFS, 14, "no buffer space available"),
+  (ENODATA, 16, "no data available"),
+  (ENODEV, 4, "no such device"),
+  (ENOENT, 11, "no such file or directory"),
+  (ENOMEM, 14, "not enough memory"),
+  (ENOPROTOOPT, 4, "protocol not available"),
+  (ENOSPC, 14, "no space left on device"),
+  (ENOSYS, 4, "function not implemented"),
+  (ENOTCONN, 12, "socket is not connected"),
+  (ENOTDIR, 15, "not a directory"),
+  (ENOTEMPTY, 6, "directory not empty"),
+  (ENOTSOCK, 12, "socket operation on non-socket"),
+  (ENOTTY, 7, "inappropriate ioctl for device"),
+  (ENXIO, 16, "no such device or address"),
+  (EOPNOTSUPP, 4, "operation not supported on socket"),
+  (EPERM, 13, "operation not permitted"),
+  (EPIPE, 3, "broken pipe"),
+  (EPROTO, 8, "protocol error"),
+  (EPROTONOSUPPORT, 8, "protocol not supported"),
+  (EPROTOTYPE, 8, "protocol wrong type for socket"),
+  (ERANGE, 4, "result too large"),
+  (EROFS, 13, "read-only file system"),
+  (ESPIPE, 4, "invalid seek"),
+  (ESRCH, 16, "no such process"),
+  (ETIMEDOUT, 9, "connection timed out"),
+  (ETXTBSY, 2, "text file is busy"),
+  (EXDEV, 4, "cross-device link not permitted"),
+]
+
 private func readFd(_ fd: Int32, _ count: Int) throws -> [UInt8] {
+  if count <= 0 { return [] }
   var buffer = [UInt8](repeating: 0, count: count)
   while true {
     let n = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, count) }
     if n >= 0 { return Array(buffer[..<n]) }
-    if errno != EINTR { throw posixError() }
+    if errno != EINTR { throw osError() }
   }
 }
+
 private func writeFd(_ fd: Int32, _ bytes: [UInt8]) throws {
   var offset = 0
   while offset < bytes.count {
@@ -30,28 +184,80 @@ private func writeFd(_ fd: Int32, _ bytes: [UInt8]) throws {
     if n >= 0 {
       offset += n
     } else if errno != EINTR {
-      throw posixError()
+      throw osError()
     }
   }
 }
+
 private func pipeFds() throws -> (read: Int32, write: Int32) {
   var fds: [Int32] = [0, 0]
-  guard pipe(&fds) == 0 else { throw posixError() }
+  guard pipe(&fds) == 0 else { throw osError() }
   for fd in fds { _ = fcntl(fd, F_SETFD, FD_CLOEXEC) }
   return (fds[0], fds[1])
 }
+
 extension RT {
   private static func handle(_ fd: Int32) -> LeanVal {
     let o = LeanObj()
     o.resource = Handle(fd)
     return LeanVal(o)
   }
-  private static func file(_ x: LeanVal) -> Int32 { (x.obj!.resource as! Handle).fd }
-  private static func io(_ body: () throws -> LeanVal) -> LeanVal {
-    do { return ctor(0, [try body()]) } catch {
-      return ctor(1, [ctor(18, [string(error.localizedDescription)])])
+  private static func handleObj(_ x: LeanVal) -> Handle { x.obj!.resource as! Handle }
+
+  private static func makeIOError(
+    tag: UInt64, code: Int32, details: String, path: String?
+  ) -> LeanVal {
+    let rawCode = LeanVal(UInt64(UInt32(bitPattern: code)))
+    if tag == 0 || (10...16).contains(tag) {
+      let fileField: LeanVal
+      if tag == 10 || tag == 11 {
+        fileField = string(path ?? "")
+      } else if let path {
+        fileField = ctor(1, [string(path)])
+      } else {
+        fileField = LeanVal()
+      }
+      let err = ctor(tag, [fileField, string(details)])
+      err.obj!.scalars[16] = rawCode
+      return err
+    }
+    let err = ctor(tag, [string(details)])
+    err.obj!.scalars[8] = rawCode
+    return err
+  }
+
+  private static func decodeErrno(
+    _ code: Int32, path: String? = nil, details: String? = nil
+  ) -> LeanVal {
+    let uv = approximateErrno(code)
+    if let (_, tag, defaultMsg) = errnoTable.first(where: { $0.0 == uv }) {
+      return makeIOError(tag: tag, code: code, details: details ?? defaultMsg, path: path)
+    }
+    return makeIOError(
+      tag: 1, code: code, details: details ?? "Unknown system error \(-Int64(code))", path: nil)
+  }
+
+  private static func io(_ defaultPath: String? = nil, _ body: () throws -> LeanVal) -> LeanVal {
+    do {
+      return ctor(0, [try body()])
+    } catch let e as OSError {
+      return ctor(1, [decodeErrno(e.code, path: e.path ?? defaultPath, details: e.details)])
+    } catch let e as POSIXError {
+      return ctor(1, [decodeErrno(e.code.rawValue, path: defaultPath)])
+    } catch {
+      let ns = error as NSError
+      if ns.domain == NSPOSIXErrorDomain {
+        return ctor(1, [decodeErrno(Int32(ns.code), path: defaultPath)])
+      }
+      if let under = ns.userInfo[NSUnderlyingErrorKey] as? NSError,
+        under.domain == NSPOSIXErrorDomain
+      {
+        return ctor(1, [decodeErrno(Int32(under.code), path: defaultPath)])
+      }
+      return ctor(1, [makeIOError(tag: 1, code: 0, details: error.localizedDescription, path: nil)])
     }
   }
+
   public static func lean_io_mono_ms_now(_ a: [LeanVal]) -> LeanVal {
     LeanVal(DispatchTime.now().uptimeNanoseconds / 1_000_000)
   }
@@ -59,7 +265,9 @@ extension RT {
     LeanVal(DispatchTime.now().uptimeNanoseconds)
   }
   public static func lean_io_getenv(_ a: [LeanVal]) -> LeanVal {
-    guard let v = ProcessInfo.processInfo.environment[a[0].text] else { return LeanVal() }
+    let key = a[0].text
+    if key.utf8.contains(0) { return LeanVal() }
+    guard let v = ProcessInfo.processInfo.environment[key] else { return LeanVal() }
     return ctor(1, [string(v)])
   }
   public static func lean_st_mk_ref(_ a: [LeanVal]) -> LeanVal { ctor(0, [a[0]]) }
@@ -81,44 +289,44 @@ extension RT {
       O_RDONLY, O_WRONLY | O_CREAT | O_TRUNC, O_WRONLY | O_CREAT | O_EXCL, O_RDWR,
       O_WRONLY | O_CREAT | O_APPEND,
     ]
-    return io {
-      let fd = open(a[0].text, flags[Int(a[1].scalar)] | O_CLOEXEC, 0o666)
-      guard fd >= 0 else { throw posixError() }
+    let path = a[0].text
+    return io(path) {
+      try checkPath(path)
+      let fd = open(path, flags[Int(a[1].scalar)] | O_CLOEXEC, 0o666)
+      guard fd >= 0 else { throw osError(path: path) }
       return handle(fd)
     }
   }
   public static func lean_io_prim_handle_read(_ a: [LeanVal]) -> LeanVal {
-    io { bytes(try readFd(file(a[0]), Int(min(a[1].scalar, 1 << 20)))) }
+    io { bytes(try handleObj(a[0]).read(Int(min(a[1].scalar, 1 << 20)))) }
   }
   public static func lean_io_prim_handle_write(_ a: [LeanVal]) -> LeanVal {
     io {
-      try writeFd(file(a[0]), a[1].obj!.bytes); return LeanVal()
+      try handleObj(a[0]).write(a[1].obj!.bytes); return LeanVal()
     }
   }
   public static func lean_io_prim_handle_put_str(_ a: [LeanVal]) -> LeanVal {
     io {
-      try writeFd(file(a[0]), a[1].obj!.utf8); return LeanVal()
+      try handleObj(a[0]).write(a[1].obj!.utf8); return LeanVal()
     }
   }
   public static func lean_io_prim_handle_flush(_ a: [LeanVal]) -> LeanVal {
-    // Writes go directly to the descriptor without a userspace buffer.
+    // Writes go directly to the descriptor without a userspace write buffer.
     io { LeanVal() }
   }
   public static func lean_io_prim_handle_get_line(_ a: [LeanVal]) -> LeanVal {
     io {
-      let fd = file(a[0])
-      var line = [UInt8]()
-      while let byte = try readFd(fd, 1).first {
-        line.append(byte); if byte == 10 { break }
-      }
+      let line = try handleObj(a[0]).getLine()
       return string(String(decoding: line, as: UTF8.self))
     }
   }
   public static func lean_io_metadata(_ a: [LeanVal]) -> LeanVal {
-    io {
+    let path = a[0].text
+    return io(path) {
+      try checkPath(path)
       var info = stat()
-      guard stat(a[0].text, &info) == 0 else {
-        throw posixError()
+      guard stat(path, &info) == 0 else {
+        throw osError(path: path)
       }
       func time(_ ts: timespec) -> LeanVal {
         let result = ctor(0, [LeanVal(UInt64(bitPattern: Int64(ts.tv_sec)))])
@@ -149,7 +357,7 @@ extension RT {
           return LeanVal()
         })
     }
-    let read: Entry = { _ in .value(io { throw POSIXError(.EBADF) }) }
+    let read: Entry = { _ in .value(io { throw osError(code: EBADF) }) }
     return ctor(
       0,
       [
@@ -163,21 +371,32 @@ extension RT {
 
   public static func lean_io_process_spawn(_ a: [LeanVal]) -> LeanVal {
     defer { dec(a[0]) }
-    return io {
-      let args = a[0].obj!, fields = args.fields
+    let args = a[0].obj!, fields = args.fields
+    let command = fields[1].text
+    return io(command) {
+      try checkPath(command)
       let process = Process()
-      let command = fields[1].text
       let argv = fields[2].obj!.fields.map { $0.text }
+      for arg in argv { try checkPath(arg) }
       let direct = command.contains("/")
       process.executableURL = URL(fileURLWithPath: direct ? command : "/usr/bin/env")
       process.arguments = direct ? argv : [command] + argv
       if let cwd = fields[3].obj {
-        process.currentDirectoryURL = URL(fileURLWithPath: cwd.fields[0].text)
+        let dir = cwd.fields[0].text
+        try checkPath(dir)
+        process.currentDirectoryURL = URL(fileURLWithPath: dir)
       }
       var env = args.scalars[40]?.scalar == 0 ? [:] : ProcessInfo.processInfo.environment
       for pair in fields[4].obj!.fields {
         let p = pair.obj!.fields
-        env[p[0].text] = p[1].obj?.fields[0].text
+        let key = p[0].text
+        try checkPath(key)
+        if let val = p[1].obj?.fields[0].text {
+          try checkPath(val)
+          env[key] = val
+        } else {
+          env[key] = nil
+        }
       }
       process.environment = env
       // The parent keeps its pipe ends as Handles and closes the child ends
@@ -236,7 +455,9 @@ extension RT {
   public static func lean_io_process_child_kill(_ a: [LeanVal]) -> LeanVal {
     io {
       let p = process(a)
-      guard p.isRunning, kill(p.processIdentifier, SIGKILL) == 0 else { throw POSIXError(.ESRCH) }
+      guard p.isRunning, kill(p.processIdentifier, SIGKILL) == 0 else {
+        throw osError(code: p.isRunning ? errno : ESRCH)
+      }
       return LeanVal()
     }
   }

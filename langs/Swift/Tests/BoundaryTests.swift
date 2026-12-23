@@ -1,5 +1,11 @@
-import Leanfran
 import Foundation
+import Leanfran
+
+#if os(Linux)
+  import Glibc
+#else
+  import Darwin
+#endif
 
 @main enum BoundaryTests {
   typealias B = Boundaries
@@ -50,6 +56,7 @@ import Foundation
           of: "\"signed\":-1", with: "\"signed\":" + String(repeating: "9", count: 4097)))
     }
     check(B.base(8) == 8 && B.infallible(9) == 9 && B.clock() > 0)
+    check(B.isNegOne8(-1) && !B.isNegOne8(0) && !B.isNegOne8(127))
     try check(B.bump(7) == 8 && B.effect(3) == 3)
     check(B.env("LEANFRAN_SWIFT_TEST") == "works")
     do { _ = try B.failWith("expected"); fatalError() } catch let e as LeanIOError {
@@ -60,7 +67,11 @@ import Foundation
     try check(B.readBytes(path) == bytes)
     _ = try B.writeText(path, "猫\n")
     try check(B.readText(path) == "猫\n")
-    do { _ = try B.readText(path + ".missing"); fatalError() } catch is LeanIOError {}
+    do { _ = try B.readText(path + ".missing"); fatalError() } catch let e as LeanIOError {
+      check(
+        e.message
+          == "no such file or directory (error code: \(ENOENT))\n  file: \(path).missing")
+    }
     let single = B.Single.wrap(value: 77)
     try check(B.unwrap(single) == 77 && B.Single.fromJson(single.toJson()) == single)
     try check(B.child() == 7)

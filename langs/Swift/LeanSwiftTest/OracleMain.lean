@@ -32,3 +32,11 @@ def main : IO Unit := do
     IO.println (" ".intercalate (integers.map fun y => s!"{intLand x y} {intLor x y} {intXor x y}"))
     IO.println (" ".intercalate ([0, 1, 2, 3, 63, 64, 65].map fun n => toString (x ^ n)))
   IO.println (#[4, 5, 6].size, #[4, 5, 6][1]!, #[4, 5, 6][2]!, (-1 : Int64).toInt)
+  let dir := "test-out/io-diff"
+  let ro ← IO.Process.output {
+    cmd := "/bin/sh"
+    args := #["-c", "chmod -R u+w \"$1\" 2>/dev/null || true; rm -rf \"$1\" && mkdir -p \"$1\" && printf ro >\"$1/ro.txt\" && chmod 0444 \"$1/ro.txt\" && [ \"$(id -u)\" != 0 ]", "sh", dir] }
+  IO.println (← ioVectors dir (ro.exitCode == 0))
+  discard <| IO.Process.output {
+    cmd := "/bin/sh"
+    args := #["-c", "chmod -R u+w \"$1\" 2>/dev/null || true; rm -rf \"$1\"", "sh", dir] }
