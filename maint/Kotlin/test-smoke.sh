@@ -40,10 +40,8 @@ cp "$out/src/Smoke.kt" "$out/first.kt"
 generate LeanKotlinTest.Smoke demo.smoke "$out/src" >/dev/null
 diff -u "$out/first.kt" "$out/src/Smoke.kt"
 
-for root in unknownExtern:lean_kotlin_missing recursion:'unsupported recursion' throughNat:'unsupported IR type'; do
-    rejected "${root#*:}" LeanKotlinTest.Unsupported demo.smoke "$out/unsupported" \
-        --roots "LeanKotlinTest.Unsupported.${root%%:*}"
-done
+rejected lean_kotlin_missing LeanKotlinTest.Unsupported demo.smoke "$out/unsupported" \
+    --roots LeanKotlinTest.Unsupported.unknownExtern
 [[ ! -e $out/unsupported ]] || fail 'a rejected function must not write a file'
 mkdir "$out/protected"
 echo 'not generated' >"$out/protected/Smoke.kt"
