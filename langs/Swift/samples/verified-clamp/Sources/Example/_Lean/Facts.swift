@@ -3,7 +3,7 @@
 import Leanfran
 
 public enum Facts {
-  private static let _fresh = Result<Void, Error> {
+  private static let _fresh = Swift.Result<Swift.Void, Swift.Error> {
     try Leanfran.ensureFresh(block: "Sources/Example/facts", expectedHash: "2904549cd6825bb6cf04dd8af0eb0a2a07f83382fd4589e6f66f058cef63fb22",
       sourceFile: (#filePath, "main.swift"))
   }
