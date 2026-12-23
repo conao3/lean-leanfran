@@ -68,8 +68,9 @@ run_meta do
   let free := (`free, `LeanfranTest.Check.Specs)
   for model in ["own", "proof", "recursive"] do
     expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[free]]
-  for model in ["calls", "through", "loops", "implemented", "opaqued", "proves", "absent"] do
+  for model in ["calls", "through", "loops", "implemented", "csimped", "opaqued", "proves", "absent"] do
     expect model (← found model) #[#[(`sumTo, `LeanfranTest.Check.Specs)], #[]]
+  expect "a spec reached via csimp" ((replaceable (← getEnv) #[ref "csimped" ["sumTo"]]).map fun a => a.size) #[0]
   expect "a spec that the model runs" ((replaceable (← getEnv) #[ref "opaqued" ["free"]]).map (·.size)) #[0]
   expect "an absent spec" ((replaceable (← getEnv) #[ref "own" ["absent", "free"], ref "own" []]).map (·.size)) #[1, 0]
 

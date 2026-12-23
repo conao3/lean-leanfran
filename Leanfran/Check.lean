@@ -1,3 +1,4 @@
+import Lean.Compiler.CSimpAttr
 import Lean.Compiler.ImplementedByAttr
 import Lean.Compiler.Old
 import Lean.Elab.Term
@@ -214,13 +215,25 @@ def checkObligation (judge : Judge) (o : ObligationRef) : MetaM Judgement := do
   let axioms ← collectAxioms thm
   return result {label, status := axiomStatus axioms, axioms := (axioms.map toString).qsort (· < ·), file, line}
 
+private def csimpTargets (env : Environment) (c : Name) : List Name := Id.run do
+  let mut targets : List Name := match (Compiler.CSimp.ext.getState env).map.find? c with
+    | some e => [e.toDeclName]
+    | none => []
+  for idx in [0:env.header.moduleNames.size] do
+    for entry in Compiler.CSimp.ext.ext.getModuleEntries env idx do
+      let e := match entry with | .global e | .scoped _ e => e
+      if e.fromDeclName == c && !targets.contains e.toDeclName then
+        targets := e.toDeclName :: targets
+  return targets
+
 /-- The constants that the code of `c` may run. The proofs in it do not run. -/
 private def runs (env : Environment) (c : Name) : List Name :=
   let used := match env.find? c with
     | none | some (.thmInfo _) => []
     | some info => info.type.getUsedConstants.toList ++
-        ((info.value? (allowOpaque := true)).map (·.getUsedConstants.toList)).getD []
-  let implementations := (Compiler.getImplementedBy? env c).toList ++ [Compiler.mkUnsafeRecName c]
+        ((info.value? (allowOpaque := true)).map fun v => v.getUsedConstants.toList).getD []
+  let implementations := (Compiler.getImplementedBy? env c).toList ++ [Compiler.mkUnsafeRecName c] ++
+    csimpTargets env c
   used ++ implementations.filter env.contains
 
 /-- `true` when the code of `model` may run a constant of `specs`. Only a constant of a module of
