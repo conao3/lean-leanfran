@@ -1,0 +1,18 @@
+[[generate]]
+lang = "kotlin"
+lake-dir = "."
+output-dir = "kotlin/external"
+path = "example.external"
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
+
+[[generate]]
+lang = "kotlin"
+lake-dir = "."
+output-dir = "kotlin/generated"
+path = "example.generated"
+modules = [{ name = "Report", bind = { "Choice" = "example.external.Choice", "Shapes.Area" = "example.generated.Area" } }, "Shapes.Area", "Shapes", "Choice", "Same", "Nested"]
+
+[generate.bind]
+"Settings" = "example.external.Settings"
+"Deep" = "example.external.Deep"
+"Deep.Inner" = "example.external.Inner"

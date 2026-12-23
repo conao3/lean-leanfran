@@ -12,11 +12,13 @@ def checkJob (job : Job LeanKotlin.Options) : Except String Unit := do
   unless validPackage pkg do throw s!"invalid Kotlin package name: {pkg}"
   if !job.data.facade.isEmpty && !validIdentifier job.data.facade then
     throw s!"invalid Kotlin facade name: {job.data.facade}"
+  for t in job.typeModules do
+    unless validBinding t.target do throw s!"invalid Kotlin object: {t.target}; expected <package>.<Object>"
 
 def moduleGenerate : Language LeanKotlin.Options := {
   lang := "kotlin"
   summary := "Generate a Kotlin object for functions of a Lean module."
-  shape := {outputDir := true, outputFile := false, typeModules := false}
+  shape := {outputDir := true, outputFile := false}
   target := "<package>"
   pathOption? := some {
     name := "--kotlin-package", metavar := "<package>"
@@ -25,12 +27,13 @@ def moduleGenerate : Language LeanKotlin.Options := {
     {name := "--facade", metavar := "<Object>"
      description := "Name of the public object and its file (default: last component of the module in PascalCase)."}]
   details := "--output-dir receives <Object>.kt with the public object.\n\n" ++
-    "A --batch job has module, output_dir and path (the Kotlin package), and optionally roots, namespace and facade."
+    "A --batch job has module, output_dir and path (the Kotlin package), and optionally roots, namespace,\n" ++
+    "facade, type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
   keys := #["facade"]
   read := fun _ fields => return {facade := (← fields.string? "facade").getD ""}
   parse := fun parsed => pure {facade := parsed.getD "--facade" ""}
   check := checkJob
-  emit := fun _ => return generate }
+  emit := fun _ => return generate (← IO.mkRef {}) }
 
 /-- Generated code cannot call a function of the host yet. -/
 def policy : Check.Policy := {
