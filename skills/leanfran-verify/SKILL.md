@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, or C#) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, or Elixir) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,11 +19,11 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 11 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 12 languages.
 
 ### 2. Bind the host function and run `sync`
 
-Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `//leanfran:model`, `[LeanModel]`, or `LF_MODEL`).
+Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `//leanfran:model`, `[LeanModel]`, `model :fn`, or `LF_MODEL`).
 
 Run:
 
@@ -271,3 +271,69 @@ end LeanCSharpModel.Shop.Pricing
 ```
 
 Run `leanfran --lang csharp check --require proved` and rebuild. `Requires = "facts.allowed"` adds a precondition and `[LeanEnsure("bounded", "facts.bounded")]` a postcondition. Use `[LeanNatural]` or `[LeanInteger]` on an integer parameter for a spec of `Nat` or `Int`. Only a proved `Refines` without `Requires`, on a method with a parameter and no overload, replaces its spec. Rerun `sync` after each edit of a method, because a build does not notice a stale replacement.
+
+## Elixir 1.18+ (OTP 27+)
+
+Add the [Hex package](https://github.com/conao3/lean-leanfran/blob/master/docs/elixir-guide.md#install) `leanfran` of the compiler version, run `mix deps.compile leanfran` and use `[embed.elixir]` with `paths = ["lib"]`. Save this as `lib/my_app/pricing.ex`. The arguments of `model` are literals, and `params` lists the types in argument order.
+
+```elixir
+defmodule MyApp.Pricing do
+  use Leanfran
+  use Leanfran.Verify
+
+  lean :facts, ~S"""
+  @[noinline] def clamp (x lo hi : Int) : Int :=
+    if x < lo then lo else if x > hi then hi else x
+  def percent (x : Int) : Int := clamp x 0 100
+  """
+
+  model :clamp,
+    params: [x: :int, lo: :int, hi: :int],
+    returns: :int,
+    refines: "clamp"
+
+  def clamp(x, lo, hi) do
+    cond do
+      x < lo -> lo
+      x > hi -> hi
+      true -> x
+    end
+  end
+
+  def percent(x), do: Facts.percent(x)
+end
+```
+
+Save this test as `test/pricing_test.exs`.
+
+```elixir
+defmodule MyApp.PricingTest do
+  use ExUnit.Case, async: true
+
+  test "the functions agree with their Lean definitions" do
+    assert Leanfran.Testing.check_models(MyApp.Pricing)
+  end
+end
+```
+
+Run `leanfran --lang elixir sync`, then test against the original Lean body.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 mix test
+```
+
+Run `leanfran --lang elixir check` to see the missing obligation. Save `lean/Proofs/Pricing.lean`.
+
+```lean
+import LeanElixirModels
+
+namespace LeanElixirModel.MyApp.Pricing
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp]
+
+end LeanElixirModel.MyApp.Pricing
+```
+
+Run `leanfran --lang elixir check --require proved` and compile again. `requires: "allowed"` adds a precondition and `ensures: [bounded: "isBounded"]` a postcondition. Only a proved `refines` without `requires`, on a pure function with a parameter and the types of the spec, replaces its spec. Declare `returns: :nat` for a spec that returns `Nat`. A module with a `model` cannot contain other macros or imports, so put a GenServer in another module. Rerun `sync` after each edit of a function, because a build does not notice a stale replacement.
