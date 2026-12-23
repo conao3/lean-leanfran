@@ -161,13 +161,52 @@ defmodule Leanfran.ModelTranslateTest do
            """
   end
 
+  test "a recursion has a measure that Lean checks", %{tmp_dir: dir} do
+    decreasing =
+      "decreasing_by all_goals (simp_wf; (try simp only [decide_eq_true_eq] at *) <;> omega)\n"
+
+    for {body, params, measure} <- [
+          {"def f(0), do: 0\n def f(x), do: f(x - 1)", "x: :nat", "termination_by v_x\n"},
+          {"def f(x) when x > 0, do: f(x - 2)\n def f(x), do: x", "x: :int",
+           "termination_by v_x.toNat\n"},
+          {"def f(x, n) when n > 0, do: f(x + 1, n - 1)\n def f(x, _), do: x", "x: :int, n: :int",
+           "termination_by v_n.toNat\n"},
+          # Lean finds the recursion on a list, and rejects one without a measure.
+          {"def f([]), do: 0\n def f([x, _ | t]), do: x + f(t)\n def f([x]), do: x",
+           "x: {:list, :int}", nil},
+          {"def f([], n), do: n\n def f([_ | t], n), do: f(t, n - 1)",
+           "x: {:list, :int}, n: :int", nil},
+          {"def f(x), do: f(x)", "x: :int", nil},
+          {"def f(x), do: f(x + 1)", "x: :int", nil},
+          {"def f(x), do: f(x - 0)", "x: :int", nil}
+        ] do
+      assert %{"modules" => [%{"parts" => [%{"text" => text}]}], "errors" => []} =
+               translate(module("  " <> body, params), dir)
+
+      if measure,
+        do: assert(text =~ "\n" <> measure <> decreasing, body),
+        else: refute(text =~ "termination_by", body)
+
+      refute text =~ "(if v_", body
+    end
+
+    body = "  def f([]), do: 0\n  def f([x | t]), do: x + f(t)"
+    assert error(module(body, "x: {:list, :nat}"), dir) =~ "call a private function that has"
+  end
+
+  test "a captured function counts as a call" do
+    body = "  def f(x), do: Enum.sum(Enum.map([x], &g/1))\n  defp g(x), do: x + 1"
+    source = module(body)
+    assert hash(source) != hash(String.replace(source, "x + 1", "x + 2"))
+  end
+
   test "unsupported syntax has a reason", %{tmp_dir: dir} do
     for {body, message} <- [
           {"def f(x), do: send(self(), x)", "unsupported expression send"},
           {"def f(x), do: apply(Calc, :g, [x])", "unsupported expression apply"},
           {"def f(x), do: receive(do: (_ -> x))", "unsupported expression receive"},
           {"def f(x), do: unknown(x)", "unsupported expression unknown(x)"},
-          {"def f(x), do: Enum.sum([x])", "unsupported call Enum.sum"},
+          {"def f(x), do: Enum.count([x])", "unsupported call Enum.count"},
           {"def f(x), do: if(x == 1.5, do: 1, else: 2)", "floating-point"},
           {"def f(x), do: if(x == \"1\", do: 1, else: 2)", "types int and string"},
           {"def f(x), do: if(x == true, do: 1, else: 2)", "types int and bool"},
@@ -180,10 +219,31 @@ defmodule Leanfran.ModelTranslateTest do
           {"def f(x) when hd([x]) == 1, do: 1", "unsupported guard hd([x])"},
           {"def f(x) when x in [1], do: 1", "unsupported guard"},
           {"def f(x) when x.y, do: 1", "unsupported guard"},
-          {"def f(x), do: f(x - 1)", "recursion is not supported"},
-          {"def f(x), do: g(x)\n defp g(x), do: f(x)", "recursion is not supported"},
+          {"def f(x), do: g(x)\n defp g(x), do: f(x)", "mutual recursion is not supported"},
           {"def f(x), do: g(x, x)\n defp g(x, n), do: g([x], n - 1)",
-           "recursion is not supported"},
+           "arguments of other types is not supported"},
+          {"def f(x), do: g(x)\n defp g(x), do: g(x)", "result of g/1 is not known"},
+          {"def f(x), do: length(g(x))\n defp g(x), do: [g(x)]", "recursive value is not known"},
+          {"def f(x), do: g(x)\n defp g(x) when x > 0, do: send(self(), g(x - 1))\n defp g(x), do: x",
+           "unsupported expression send"},
+          {"def f(x), do: g(x)\n defp g(0), do: 0\n defp g(x), do: [g(x - 1)]",
+           "types int and list of"},
+          {"def f(x), do: Enum.sum(1..x)",
+           "implicit range step in a..b; use explicit step a..b//1"},
+          {"def f(x), do: Enum.reduce(1..x, 0, &+/2)", "implicit range step in a..b"},
+          {"def f(x), do: 1..x |> Enum.sum()", "implicit range step in a..b"},
+          {"def f(x), do: Enum.sum(1..x//0)", "the step of a range cannot be 0"},
+          {"def f(x), do: length(1..x//1)", "only as the first argument of a function of Enum"},
+          {"def f(x), do: Enum.sum(x)", "expected a list or a range, got x of type int"},
+          {"def f(x), do: Enum.sum([[x]])", "expected a list of integers"},
+          {"def f(x), do: Enum.sum([])", "the type of the elements of [] is not known"},
+          {"def f(x), do: Enum.reduce([x], 0, x)", "expected an anonymous function"},
+          {"def f(x), do: Enum.reduce([x], 0, fn y -> y end)", "a function of 2 arguments"},
+          {"def f(x), do: Enum.reduce([x], 0, &abs/1)", "a function of 2 arguments"},
+          {"def f(x), do: Enum.reduce([x], 0, fn y, _ -> [y] end)", "types int and list of"},
+          {"def f(x), do: Enum.reduce([x], 0, fn y, acc -> [y | acc] end)", "int"},
+          {"def f(x), do: length(Enum.filter([x], fn y -> y end))", "expected a boolean"},
+          {"def f(x), do: Enum.sum(Enum.map([x], &unknown/1))", "unsupported expression unknown"},
           {"def f(__MODULE__), do: 1", "unsupported pattern __MODULE__"},
           {"def f(x) do\n __DIR__ = x\n x\n end", "unsupported pattern __DIR__"},
           {"def f(x \\\\ 1), do: x", "default arguments"},
@@ -256,6 +316,7 @@ defmodule Leanfran.ModelTranslateTest do
           "import Foo",
           "import Bitwise, only: [band: 2]",
           "alias Foo.Integer",
+          "alias Foo.Enum",
           "alias Foo, as: Bitwise",
           "alias Foo.{Bar, Integer}",
           "require Foo, as: Kernel",
@@ -426,9 +487,9 @@ defmodule Leanfran.ModelTranslateTest do
     assert for(f <- scan(@source, "Outer.Calc"), do: {f["id"], f["hash"], f["origin"]["line"]}) ==
              [
                {"Outer.Calc.f",
-                "80c92b501c239e0f6e20cca839df5c87f3d2df659db4be9ee49d2dc6039d6f1a", 17},
+                "e5d3c132874748cecac69db4c1a0eb5061d7a21f827b0fb4109c3b16234f0fd2", 17},
                {"Outer.Calc.g",
-                "ed7dc2df9212f6cbf455202e53203232749d36b64e7010b327cd7158158ee00a", 33}
+                "ef6576052de6ab52d5c97800799640d8ff54b3aaed976e6107ac11c0cab89e31", 33}
              ]
   end
 

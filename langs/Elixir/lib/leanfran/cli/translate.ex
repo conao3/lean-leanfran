@@ -9,11 +9,15 @@ defmodule Leanfran.CLI.Translate do
   #
   # The types of a value are :int, :bool, :string, :atom, :unit, {:list, t}, {:option, t}, {:except, e, t},
   # {:tuple, ts}, {:named, name} and :any, a part that the syntax does not tell.
+  #
+  # A function that calls itself becomes a recursive definition, whose termination Lean proves or rejects.
+  # There is no limit of steps, so a statement about all arguments can hold.
 
   alias Leanfran.CLI.Models
 
   @root "LeanElixirModel"
   @max_cases 5000
+  @max_rounds 8
 
   @comparisons ~w(< <= > >= == != === !==)a
   @environment ~w(__MODULE__ __DIR__ __ENV__ __CALLER__ __STACKTRACE__)a
@@ -22,6 +26,8 @@ defmodule Leanfran.CLI.Translate do
   @forms [+: 2, -: 2, *: 2, -: 1, and: 2, or: 2, not: 1, if: 2, case: 2, cond: 1, |>: 2] ++
            Enum.map(@comparisons, &{&1, 2})
   @bitwise [band: 2, bor: 2, bxor: 2, bnot: 1, bsl: 2, bsr: 2]
+  @enum [reduce: 3, map: 2, filter: 2, sum: 1]
+  @implicit_step "implicit range step in a..b; use explicit step a..b//1"
   @guards [+: 2, -: 2, *: 2, -: 1, and: 2, or: 2, not: 1, when: 2, length: 1] ++
             [is_integer: 1, is_boolean: 1] ++ Enum.map(@comparisons, &{&1, 2})
 
@@ -128,7 +134,12 @@ defmodule Leanfran.CLI.Translate do
       active: [],
       uses: [],
       fresh: 0,
-      cases: 0
+      cases: 0,
+      self: nil,
+      calls: [],
+      parents: %{},
+      dependent: false,
+      probe: false
     })
 
     models = Enum.filter(module.models, &(&1.id in ids))
@@ -251,11 +262,11 @@ defmodule Leanfran.CLI.Translate do
         found
 
       active?(key) ->
-        %{error: {nil, nil, "recursion is not supported"}}
+        %{error: {nil, nil, "mutual recursion is not supported"}}
 
       true ->
-        %{fresh: fresh, cases: cases, active: active, uses: uses} = Process.get(__MODULE__)
-        update(fresh: 0, cases: 0, uses: [], active: [key | active])
+        before = Process.get(__MODULE__)
+        update(active: [key | before.active], self: nil, probe: false)
 
         result =
           try do
@@ -267,18 +278,16 @@ defmodule Leanfran.CLI.Translate do
             {:unsupported, line, column, message} -> %{error: {line, column, message}}
           end
 
-        update(
-          fresh: fresh,
-          cases: cases,
-          active: active,
-          uses: uses,
-          done: Map.put(state(:done), key, result),
-          order: if(result[:text], do: [key | state(:order)], else: state(:order))
-        )
+        order = if result[:text], do: [key | state(:order)], else: state(:order)
+        restore(before)
+        update(done: Map.put(state(:done), key, result), order: order)
 
         result
     end
   end
+
+  # Everything but the finished definitions.
+  defp restore(before), do: update(Map.drop(before, [:done, :order]))
 
   # Recursion can change the types of the arguments.
   defp active?({name, arity, _}),
@@ -313,8 +322,44 @@ defmodule Leanfran.CLI.Translate do
       for {param, t} <- params,
           do: if(contract, do: value(from_lean(t, param), internal(t)), else: value(param, t))
 
-    rows = Enum.map(clauses, &clause_row(&1, occurrences))
-    body = cases(rows, failure("functionClause"))
+    self = %{
+      key: key,
+      lean_name: if(contract, do: "#{@root}.#{module.name}.#{name}", else: token(key)),
+      types:
+        if(contract, do: Keyword.values(contract.params), else: Enum.map(types, fn _ -> nil end)),
+      occurrences: occurrences,
+      type: if(contract, do: internal(contract.returns), else: :any)
+    }
+
+    build = fn self, dependent ->
+      update(
+        fresh: 0,
+        cases: 0,
+        uses: [],
+        calls: [],
+        parents: %{},
+        self: self,
+        dependent: dependent
+      )
+
+      clauses |> Enum.map(&clause_row(&1, occurrences)) |> cases(failure("functionClause"))
+    end
+
+    body =
+      cond do
+        not Enum.any?(clauses, &Models.mentions?(&1, name)) ->
+          build.(self, false)
+
+        contract ->
+          build.(self, true)
+
+        true ->
+          type = settle(:any, hd(clauses).node, &build.(%{self | type: &1}, true).type)
+          body = build.(%{self | type: type}, true)
+          %{body | type: join!(type, body.type, nil, "the result of #{name}/#{arity}")}
+      end
+
+    measure = measure(self, Enum.map(params, &elem(&1, 0)), hd(clauses).node)
 
     {body, result, lean} =
       if contract do
@@ -343,9 +388,9 @@ defmodule Leanfran.CLI.Translate do
         "(#{p} : #{if contract, do: model_type(t), else: lean_type(t)})"
       end)
 
-    lean_name = if contract, do: "#{@root}.#{module.name}.#{name}", else: token(key)
+    lean_name = self.lean_name
     signature = Enum.join([lean_name | binders], " ")
-    text = "def #{signature} : Elixir.M #{lean} :=\n  #{monadic(body)}\n\n"
+    text = "def #{signature} : Elixir.M #{lean} :=\n  #{monadic(body)}\n#{measure}\n"
 
     text =
       if contract,
@@ -353,6 +398,109 @@ defmodule Leanfran.CLI.Translate do
         else: text
 
     %{text: text, type: result, uses: Enum.uniq(state(:uses))}
+  end
+
+  # The annotation of a recursive definition. Lean finds a recursion on the tail of a list without one, and
+  # needs it for an integer that decreases. It rejects a definition that it cannot prove to terminate.
+  defp measure(self, params, node) do
+    calls = state(:calls)
+    columns = Enum.zip([params, self.occurrences, self.types]) |> Enum.with_index()
+    every? = fn i, test -> Enum.all?(calls, &test.(Enum.at(&1, i))) end
+
+    lists =
+      for {{param, occurrence, t}, i} <- columns,
+          every?.(i, &descends?(&1, occurrence.code)),
+          do: {param == occurrence.code, t}
+
+    integer =
+      Enum.find_value(columns, fn {{param, occurrence, t}, i} ->
+        if t in [nil, :int, :nat] and occurrence.type == :int and
+             every?.(i, &decreases?(&1, occurrence.code)),
+           do: if(t == :nat, do: param, else: "#{param}.toNat")
+      end)
+
+    cond do
+      calls == [] or Enum.any?(lists, &elem(&1, 0)) ->
+        ""
+
+      integer ->
+        """
+        termination_by #{integer}
+        decreasing_by all_goals (simp_wf; (try simp only [decide_eq_true_eq] at *) <;> omega)
+        """
+
+      lists != [] ->
+        {_, t} = hd(lists)
+
+        unsupported(
+          node,
+          "recursion on #{inspect(t)} is not supported in a function with a model; " <>
+            "call a private function that has the recursion"
+        )
+
+      true ->
+        ""
+    end
+  end
+
+  # Whether the term is a tail of the list, which a match gave.
+  defp descends?(code, list) do
+    case state(:parents) do
+      %{^code => ^list} -> true
+      %{^code => parent} -> descends?(parent, list)
+      _ -> false
+    end
+  end
+
+  defp decreases?(nil, _), do: false
+
+  defp decreases?(code, variable) do
+    with prefix = "(#{variable} - (",
+         true <- String.starts_with?(code, prefix),
+         {k, " : Int))"} <- code |> String.replace_prefix(prefix, "") |> Integer.parse() do
+      k > 0
+    else
+      _ -> false
+    end
+  end
+
+  # The type of a value that depends on its own type, as the result of a recursion and an accumulator.
+  defp settle(type, node, fun, rounds \\ @max_rounds)
+
+  defp settle(_, node, _, 0),
+    do: unsupported(node, "the type of a recursive value is not known")
+
+  defp settle(type, node, fun, rounds) do
+    case join(type, probe(fn -> fun.(type) end)) do
+      found when found in [nil, type] -> type
+      found -> settle(found, node, fun, rounds - 1)
+    end
+  end
+
+  # Finds a type. An alternative that needs a type that is not known yet has the type :any.
+  defp probe(fun) do
+    before = Process.get(__MODULE__)
+    update(probe: true)
+
+    try do
+      fun.()
+    catch
+      {:unsupported, _, _, _} -> :any
+    after
+      restore(before)
+    end
+  end
+
+  defp alternative(fun) do
+    if state(:probe) do
+      try do
+        fun.()
+      catch
+        {:unsupported, _, _, _} -> value("_", :any, false)
+      end
+    else
+      fun.()
+    end
   end
 
   # Readable names for the parameters of a private function.
@@ -573,7 +721,11 @@ defmodule Leanfran.CLI.Translate do
   defp branch(%{code: "false"}, _, no, _), do: no
 
   defp branch(condition, yes, no, node) do
-    choice = &choose([yes, no], node, fn [yes, no] -> "(if #{&1} then #{yes} else #{no})" end)
+    # The proof of termination needs the condition.
+    name = if state(:dependent), do: "h : ", else: ""
+
+    choice =
+      &choose([yes, no], node, fn [yes, no] -> "(if #{name}#{&1} then #{yes} else #{no})" end)
 
     if condition.pure do
       choice.(condition.prop || condition.code)
@@ -708,11 +860,12 @@ defmodule Leanfran.CLI.Translate do
 
         case Enum.reverse(row.conditions) ++ guard do
           [] ->
-            row.body.(env)
+            alternative(fn -> row.body.(env) end)
 
           conditions ->
             condition = Enum.reduce(conditions, &both(&2, &1))
-            branch(condition, row.body.(env), cases(rest, failure), row.node)
+            yes = alternative(fn -> row.body.(env) end)
+            branch(condition, yes, cases(rest, failure), row.node)
         end
 
       %{tests: [{occurrence, test} | _]} = row ->
@@ -736,6 +889,10 @@ defmodule Leanfran.CLI.Translate do
     {arms, values} =
       for {constructor, lean, types} <- constructors(occurrence.type) do
         parts = Enum.map(types, &value(fresh("p"), &1))
+
+        if constructor == :cons,
+          do: update(parents: Map.put(state(:parents), List.last(parts).code, occurrence.code))
+
         rows = Enum.flat_map(rows, &select(&1, occurrence, constructor, parts))
         {fill(lean, parts), cases(rows, failure)}
       end
@@ -1018,6 +1175,11 @@ defmodule Leanfran.CLI.Translate do
   defp expr({:=, _, _} = node, _),
     do: unsupported(node, "a match inside an expression is not supported")
 
+  defp expr({:.., _, [_, _]} = node, _), do: unsupported(node, @implicit_step)
+
+  defp expr({:..//, _, [_, _, _]} = node, _),
+    do: unsupported(node, "a range is supported only as the first argument of a function of Enum")
+
   defp expr({name, _, args} = node, env) when is_atom(name) and is_list(args) do
     key = {name, length(args)}
     module = state(:module)
@@ -1049,11 +1211,133 @@ defmodule Leanfran.CLI.Translate do
       module == :Integer and key == {:mod, 2} -> operation(:mod, args, node, env)
       module == :Kernel and key in @kernel -> operation(name, args, node, env)
       module == :Bitwise and key in @bitwise -> operation(name, args, node, env)
+      module == :Enum and key in @enum -> enum(name, args, node, env)
       true -> unsupported(node, "unsupported call #{source(node)}")
     end
   end
 
   defp expr(node, _), do: unsupported(node, "unsupported expression #{source(node)}")
+
+  # Functions over lists and ranges
+
+  defp enum(:sum, [xs], _, env) do
+    xs = enumerable(xs, env)
+    if xs.type != {:list, :int}, do: elements!(xs, "integers")
+    strict([xs], :int, false, fn [xs] -> "(List.sum #{xs})" end)
+  end
+
+  defp enum(name, [xs, fun], node, env) when name in [:map, :filter] do
+    {:list, item} = (xs = enumerable(xs, env)).type
+    {[x], body} = lambda(fun, [item], node, env)
+
+    if name == :filter and body.type not in [:bool, :any],
+      do: unsupported(node, "expected a boolean, got a value of type #{describe(body.type)}")
+
+    type = if name == :map, do: {:list, body.type}, else: xs.type
+    apply = "List.#{name}#{unless body.pure, do: "M"} (fun #{binder(x)} => #{body.code})"
+    strict([xs], type, not body.pure, fn [xs] -> "(#{apply} #{xs})" end)
+  end
+
+  defp enum(:reduce, [xs, first, fun], node, env) do
+    {:list, item} = (xs = enumerable(xs, env)).type
+    first = expr(first, env)
+    type = settle(first.type, node, &elem(lambda(fun, [item, &1], node, env), 1).type)
+    {[x, acc], body} = lambda(fun, [item, type], node, env)
+    join!(type, body.type, node, "the accumulator")
+
+    apply =
+      "List.foldl#{unless body.pure, do: "M"} (fun #{binder(acc)} #{binder(x)} => #{body.code})"
+
+    strict([xs, first], type, not body.pure, fn [xs, first] -> "(#{apply} #{first} #{xs})" end)
+  end
+
+  defp binder(x), do: "(#{x.code} : #{lean_type(x.type)})"
+
+  defp enumerable({:..//, _, [_, _, step]} = node, env) do
+    if is_map_key(state(:module).clauses, {:..//, 3}),
+      do: unsupported(node, "the module defines ..///3 again")
+
+    if step == 0, do: unsupported(node, "the step of a range cannot be 0")
+    {_, _, args} = node
+    range = &"(Elixir.rangeStep #{Enum.join(&1, " ")})"
+    strict(integers(args, node, env), {:list, :int}, true, range)
+  end
+
+  defp enumerable(node, env) do
+    xs = expr(node, env)
+
+    unless match?({:list, _}, xs.type),
+      do:
+        unsupported(
+          node,
+          "expected a list or a range, got #{source(node)} of type #{describe(xs.type)}"
+        )
+
+    known!(xs.type, node, "the type of the elements of #{source(node)} is not known")
+    xs
+  end
+
+  @spec elements!(map(), String.t()) :: no_return()
+  defp elements!(xs, what),
+    do: unsupported(nil, "expected a list of #{what}, got #{describe(xs.type)}")
+
+  # The parameters and the body of an anonymous function for arguments of the types.
+  defp lambda(fun, types, node, env) do
+    arguments = Enum.map(types, &value(fresh("x"), &1))
+
+    rows =
+      for {args, guard, body} <- function(fun, node) do
+        if length(args) != length(types),
+          do: unsupported(node, "expected a function of #{length(types)} arguments")
+
+        %{
+          tests: Enum.zip(arguments, args),
+          env: env,
+          bound: %{},
+          conditions: [],
+          guard: guard,
+          node: node,
+          body: &body(body, &1)
+        }
+      end
+
+    {arguments, cases(rows, failure("functionClause"))}
+  end
+
+  defp function({:fn, _, clauses}, _) do
+    for {:->, _, [head, body]} <- clauses do
+      case head do
+        [{:when, _, args}] ->
+          {args, [guard]} = Enum.split(args, -1)
+          {args, guard, body}
+
+        args ->
+          {args, nil, body}
+      end
+    end
+  end
+
+  defp function({:&, _, [{:/, _, [{name, meta, context}, arity]}]}, _)
+       when is_integer(arity) and (is_atom(context) or context == []) do
+    args = for i <- 1..arity//1, do: placeholder(i, meta)
+    [{args, nil, {name, meta, args}}]
+  end
+
+  defp function({:&, meta, [body]}, _) when not is_integer(body) do
+    {body, arity} =
+      Macro.prewalk(body, 0, fn
+        {:&, meta, [i]}, arity when is_integer(i) -> {placeholder(i, meta), max(i, arity)}
+        node, arity -> {node, arity}
+      end)
+
+    [{for(i <- 1..arity//1, do: placeholder(i, meta)), nil, body}]
+  end
+
+  defp function(_, node),
+    do: unsupported(node, "expected an anonymous function or a capture in #{source(node)}")
+
+  # No variable of a source has this name.
+  defp placeholder(i, meta), do: {:"&#{i}", meta, nil}
 
   defp constructor(lean, x, env, type) do
     x = expr(x, env)
@@ -1091,7 +1375,8 @@ defmodule Leanfran.CLI.Translate do
     case branches do
       [do: yes, else: no] ->
         condition = boolean(condition, env)
-        branch(condition, body(yes, env), body(no, env), node)
+        yes = alternative(fn -> body(yes, env) end)
+        branch(condition, yes, alternative(fn -> body(no, env) end), node)
 
       _ ->
         unsupported(node, "an if needs an else, because its value is nil without one")
@@ -1103,8 +1388,11 @@ defmodule Leanfran.CLI.Translate do
 
     case last do
       [{:->, _, [[true], last]}] ->
-        List.foldr(clauses, body(last, env), fn {:->, _, [[condition], yes]}, no ->
-          branch(boolean(condition, env), body(yes, env), no, node)
+        last = alternative(fn -> body(last, env) end)
+
+        List.foldr(clauses, last, fn {:->, _, [[condition], yes]}, no ->
+          yes = alternative(fn -> body(yes, env) end)
+          branch(boolean(condition, env), yes, no, node)
         end)
 
       _ ->
@@ -1259,13 +1547,64 @@ defmodule Leanfran.CLI.Translate do
 
   defp call({name, arity} = key, args, node, env) do
     values = Enum.map(args, &expr(&1, env))
-    module = state(:module)
 
-    model =
-      Enum.find(
-        module.models,
-        &((&1.name == name and &1.contract) && length(&1.contract.params) == arity)
+    case state(:self) do
+      %{key: {^name, ^arity, _}} = self -> recursion(self, values, key, node)
+      _ -> call_other(key, values, node)
+    end
+  end
+
+  # A call of the function to itself.
+  defp recursion(self, values, {name, arity}, node) do
+    for {value, occurrence} <- Enum.zip(values, self.occurrences),
+        join(value.type, occurrence.type) != occurrence.type do
+      unsupported(
+        node,
+        "recursion of #{name}/#{arity} with arguments of other types is not supported"
       )
+    end
+
+    update(calls: [Enum.map(values, &if(&1.pure, do: &1.code)) | state(:calls)])
+
+    # The proof of termination cannot see through a bind, so a condition checks a natural number.
+    result =
+      strict(values, self.type, true, fn codes ->
+        columns = Enum.zip(codes, self.types)
+
+        args =
+          for {code, t} <- columns do
+            convert = t && to_lean(t)
+
+            cond do
+              t == :nat -> value("(Int.toNat #{code})", :any)
+              convert -> value(apply_to(convert, code), :any, false)
+              true -> value(code, :any)
+            end
+          end
+
+        call = strict(args, :any, true, &"(#{Enum.join([self.lean_name | &1], " ")})").code
+
+        List.foldr(for({code, :nat} <- columns, do: code), call, fn code, call ->
+          "(if h : (0 : Int) ≤ #{code} then #{call} else #{failure("range").code})"
+        end)
+      end)
+
+    returns = if match?({_, _, :model}, self.key), do: model_of({name, arity}).contract.returns
+
+    if returns && from_lean(returns),
+      do: strict([result], self.type, false, fn [x] -> from_lean(returns, x) end),
+      else: result
+  end
+
+  defp model_of({name, arity}) do
+    Enum.find(
+      state(:module).models,
+      &((&1.name == name and &1.contract) && length(&1.contract.params) == arity)
+    )
+  end
+
+  defp call_other({name, arity} = key, values, node) do
+    model = model_of(key)
 
     if model do
       if model.error, do: unsupported(node, "calls #{name}/#{arity}: #{model.error}")
