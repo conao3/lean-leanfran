@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>
+# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>
 set -euo pipefail
 
-usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp>'
+usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -71,6 +71,7 @@ case $lang in
     swift) other Swift 's/generator = "[0-9]*"/generator = "none"/' Sources/Leanfran/Version.swift ;;
     csharp) other CSharp 's/\(GeneratorVersion = "\)[0-9]*/\1none/' src/Leanfran/LeanfranVersion.cs ;;
     ruby) other Ruby "s/GENERATOR_VERSION = '[0-9]*/GENERATOR_VERSION = 'none/" lib/leanfran/version.rb ;;
+    elixir) other Elixir 's/\(def generator_version, do: \)[0-9]*/\10/' lib/leanfran/version.ex ;;
     java)
         other Java 's/\(GENERATOR_VERSION = "\)[0-9]*/\1none/' src/main/java/io/github/conao3/leanfran/Lean.java
         mkdir -p "$package/test-out/classes"

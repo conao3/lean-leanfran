@@ -153,11 +153,11 @@ private def Context.functionSource (c : Context) (f : PublicFn) : String := Id.r
     s!"  @spec {f.ident}({joinArgs specs}) :: {f.sig.result.spec}\n  def {f.ident}({joinArgs params}) do\n" ++
     s!"    Leanfran.RT.scope(fn ->\n{checks}      {codec}.decode({c.desc f.sig.result}, {value})\n    end)\n  end\n"
 
-/-- The modules of the types and the module with the public functions. -/
-def publicSource (pkg : String) (mod : Name) (m : PublicModule) (ir : Emit.Output) : String :=
+/-- The modules of the types and the module with the public functions, which ends with `extra`. -/
+def publicSource (pkg : String) (mod : Name) (m : PublicModule) (ir : Emit.Output) (extra : String) : String :=
   let c : Context := {pkg, state := m.state, ir}
   let types := (m.state.types.filter (!·.external)).map c.typeSource
   let functions := "\n".intercalate (m.functions.map c.functionSource).toList
-  String.join types.toList ++ (defModule pkg s!"The Lean module {quoted mod}." functions).trimAsciiEnd.toString ++ "\n"
+  String.join types.toList ++ (defModule pkg s!"The Lean module {quoted mod}." (functions ++ extra)).trimAsciiEnd.toString ++ "\n"
 
 end LeanElixir
