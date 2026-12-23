@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "12/4.35.0",
+        "compiler": "13/4.35.0",
         "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "83396cd47a312edff527741346cb112467e3b1d1a9e2928bdb2197cab2ff6614"
@@ -13,7 +13,7 @@
         {
           "name": "src/account.ts:spec",
           "source": "src/account.ts",
-          "hash": "c8304fb001cfce08ce585ff4ed3e37c48c5d1e9cf7147ef443190a46a3d916d6"
+          "hash": "d82e338395d884d50439948e92e323a288bdbd9d017abed0c4090b76bc4476be"
         }
       ],
       "theorems": [],

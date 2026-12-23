@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "12/4.35.0",
+        "compiler": "13/4.35.0",
         "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "9219461f366a477764267e2a482adbc113f7ca843c6b80d0fc8cfa0885f01a6a"
@@ -13,12 +13,12 @@
         {
           "name": "src/sort.ts:spec",
           "source": "src/sort.ts",
-          "hash": "06d79d5279bfd121f7e104433311869955416e57481a05b76fcbe7528522b6f1"
+          "hash": "03deb9349066e399d5bbe3f70512f6312a5776e9442bcbc86cf6976d2abdd95c"
         },
         {
           "name": "src/sum.ts:sums",
           "source": "src/sum.ts",
-          "hash": "1525a767dc61d893d5fbd58ff69347b5e0ba964f779aedfcc7fdbdafc9d2c07b"
+          "hash": "51e4db223fe7dabd83b2d21d22581a7b7107403959ca34c80b31ee32b6d1fb16"
         }
       ],
       "theorems": [],

@@ -68,6 +68,10 @@ name = "oracle-verify"
 root = "LeanTsTest.VerifyMain"
 
 [[lean_exe]]
+name = "oracle-join-points"
+root = "LeanTsTest.JoinPointsMain"
+
+[[lean_exe]]
 name = "oracle-json"
 root = "LeanTsTest.JsonMain"
 

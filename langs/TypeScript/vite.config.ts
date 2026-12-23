@@ -17,6 +17,8 @@ const config: ViteUserConfig = defineConfig({
   lint: {
     categories: { correctness: "error", suspicious: "warn" },
     ignorePatterns: ["node_modules", "dist", ".direnv", ".lake"],
+    // `__blk` is the block variable of the dispatch loops in the generated modules.
+    rules: { "no-underscore-dangle": ["warn", { allow: ["__blk"] }] },
     options: { typeAware: true, typeCheck: true },
   },
   test: {
