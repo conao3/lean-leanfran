@@ -19,6 +19,7 @@ body:
         - Ruby
         - Swift
         - C#
+        - Elixir
         - Agent Skills / MCP
         - Packaging / Installer
     validations:

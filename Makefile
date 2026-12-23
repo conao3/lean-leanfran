@@ -1,4 +1,4 @@
-BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Kotlin
+BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin
 
 .DEFAULT_GOAL := check
 .PHONY: build check format format-check

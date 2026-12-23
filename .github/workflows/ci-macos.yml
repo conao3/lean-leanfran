@@ -54,7 +54,10 @@ jobs:
             nix develop .#java -c make -C langs/Java jar || status=1
             make -C langs/Swift cli || status=1
             nix develop .#csharp -c make -C langs/CSharp cli || status=1
-            nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer nixpkgs#jdk21 nixpkgs#ruby_3_4 nixpkgs#dotnet-sdk_10 -c maint/test-status.sh result/bin/leanfran || status=1
+            nix shell --inputs-from . nixpkgs#uv nixpkgs#nodejs_26 nixpkgs#pnpm nixpkgs#php84 nixpkgs#php84Packages.composer nixpkgs#jdk21 nixpkgs#ruby_3_4 nixpkgs#dotnet-sdk_10 nixpkgs#beam27Packages.elixir_1_18 -c bash -euc '
+              (cd langs/Elixir && mix compile --warnings-as-errors)
+              maint/test-status.sh result/bin/leanfran
+            ' || status=1
           else
             status=1
           fi

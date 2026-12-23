@@ -186,6 +186,10 @@ paths = ["Sources"]
 paths = ["."]
 cli = "tools/Leanfran.Cli.dll"
 
+[embed.elixir]
+paths = ["lib"]
+ebin = "_build/dev/lib/leanfran/ebin"
+
 [embed.c]
 sources = ["src/*.c"]
 lean-files = []
@@ -208,6 +212,8 @@ output-dir = "leanfran"
 | `paths` of [`[embed.swift]`](swift-guide.md#configuration) | `["."]` | Directories to scan recursively for Swift Lean blocks and models |
 | `paths` of [`[embed.csharp]`](csharp-guide.md#configuration) | `["."]` | Directories to scan recursively for `Lean.Block` calls, without `bin`, `obj` and `_Lean` |
 | `cli` of `[embed.csharp]` | The CLI of the restored NuGet package | `Leanfran.Cli.dll`, relative to the project root unless absolute; `LEANFRAN_CSHARP_CLI` takes precedence |
+| `paths` of [`[embed.elixir]`](elixir-guide.md#configuration) | `["lib"]` | Directories to scan recursively for `lean` and `model` calls in `.ex` files |
+| `ebin` of `[embed.elixir]` | The compiled package in the Mix build directory | The directory of the compiled `leanfran` package, relative to the project root unless absolute; `LEANFRAN_ELIXIR_EBIN` takes precedence |
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
@@ -222,6 +228,8 @@ For Swift, `sync` builds `leanfran-swift` from the package containing the first 
 
 For C#, `sync` runs `Leanfran.Cli` of the NuGet package that `obj/project.assets.json` records, in the directory of a scan path or the nearest one above it. It does not run a restore. Generated files go in `_Lean/` beside the C# source.
 
+For Elixir, `sync` starts `elixir` with the compiled package. It does not start `mix`, so run `mix deps.compile leanfran` first. Without `ebin`, it looks in `MIX_BUILD_PATH`, `MIX_BUILD_ROOT` and the `_build` directories of the project and its parents. Generated files go in `_lean/` beside the Elixir source.
+
 Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 
 ### Lake packages
@@ -234,7 +242,7 @@ The packages go to `.leanfran/<language>/workspace/.lake/packages`, for each lan
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift`, `mix.exs` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 
