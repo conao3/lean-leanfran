@@ -12,7 +12,7 @@ Maven (`pom.xml`):
 <dependency>
   <groupId>io.github.conao3</groupId>
   <artifactId>leanfran-java</artifactId>
-  <version>0.28.0</version>
+  <version>0.28.1</version>
 </dependency>
 ```
 
@@ -21,7 +21,7 @@ Gradle (`build.gradle.kts`):
 ```kotlin
 repositories { mavenCentral() }
 dependencies {
-    implementation("io.github.conao3:leanfran-java:0.28.0")
+    implementation("io.github.conao3:leanfran-java:0.28.1")
 }
 ```
 

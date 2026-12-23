@@ -17,7 +17,7 @@
 
 (def version
   "The release of the library."
-  "0.28.0")
+  "0.28.1")
 
 
 (def ^:private place "clojure -M -m leanfran.cli")
