@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift and C#: test-status.sh <leanfran>
+# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift, C# and Elixir: test-status.sh <leanfran>
 set -euo pipefail
 compiler=$(realpath "$1")
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -34,4 +34,11 @@ export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
 (cd "$root/langs/CSharp/samples/verified-clamp" &&
     "$compiler" --lang csharp status --require proved --output json |
         grep -Fx '{"blocks":[],"functions":[{"id":"Shop.Pricing.Clamp","label":"refines","status":"proved"},{"id":"Shop.Pricing.SumTo","label":"refines","status":"proved"}],"theorems":[]}')
-echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift and C# samples passed"
+elixir_build=${MIX_BUILD_ROOT:-_build}
+[[ $elixir_build == /* ]] || elixir_build="$root/langs/Elixir/$elixir_build"
+export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"
+(cd "$root/langs/Elixir/samples/embed-range" && fresh "$compiler" --lang elixir status)
+(cd "$root/langs/Elixir/samples/verified-clamp" &&
+    "$compiler" --lang elixir status --require proved --output json |
+        grep -Fx '{"blocks":[],"functions":[{"id":"Pricing.clamp","label":"refines","status":"proved"},{"id":"Pricing.sum_to","label":"refines","status":"proved"}],"theorems":[]}')
+echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift, C# and Elixir samples passed"

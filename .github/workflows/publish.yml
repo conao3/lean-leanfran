@@ -534,9 +534,55 @@ jobs:
           nix develop .#csharp -c dotnet nuget push "$RUNNER_TEMP/nupkg/Leanfran.${TAG#v}.nupkg" \
             --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+  hex:
+    name: Publish leanfran to Hex.pm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: hex
+      url: https://hex.pm/packages/leanfran
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Verify the release version
+        run: |
+          project=$(sed -n 's/^  @version "\([0-9.]*\)"$/\1/p' langs/Elixir/mix.exs)
+          runtime=$(sed -n 's/^  def version, do: "\([0-9.]*\)"$/\1/p' langs/Elixir/lib/leanfran/version.ex)
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || $TAG != "v$project" || $TAG != "v$runtime" ]]; then
+            echo "Tag $TAG must match mix.exs ($project) and Leanfran.Version ($runtime)" >&2
+            exit 1
+          fi
+      - name: Check Hex.pm for the version
+        id: registry
+        run: |
+          code=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://hex.pm/api/packages/leanfran/releases/${TAG#v}")
+          case "$code" in
+            200)
+              echo "leanfran ${TAG#v} is already on Hex.pm"
+              echo 'published=true' >> "$GITHUB_OUTPUT"
+              ;;
+            404) echo 'published=false' >> "$GITHUB_OUTPUT" ;;
+            *) echo "Hex.pm lookup failed (HTTP $code)" >&2; exit 1 ;;
+          esac
+      - uses: cachix/install-nix-action@v32.1.1
+        if: steps.registry.outputs.published == 'false'
+      - name: Publish the package
+        if: steps.registry.outputs.published == 'false'
+        run: nix develop .#elixir -c maint/Elixir/publish.sh
+
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget]
+    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget, hex]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

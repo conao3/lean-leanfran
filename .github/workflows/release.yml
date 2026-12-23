@@ -98,7 +98,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        dir: [Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, CSharp]
+        dir: [Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, CSharp, Elixir]
         include:
           - dir: Rust
             nix-shells: rust

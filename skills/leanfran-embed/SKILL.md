@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, or C# code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, or Elixir code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -66,6 +66,13 @@ lang = "csharp"
 lake-dir = "lean"
 output-dir = "service/Generated"
 path = "App.Generated"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "elixir"
+lake-dir = "lean"
+output-dir = "lib/generated"
+path = "MyApp.Generated"
 modules = ["MyCore"]
 ```
 
@@ -175,3 +182,39 @@ leanfran --lang csharp check --require proved
 ```
 
 Generated records have `ToJson()`, `FromJson(string)` and `JsonSchema()`. Catch `ValidationException` and inspect `Path`. Create a changed record with its constructor, since `with` cannot set a property. Do not publish with Native AOT or trimming, which are not verified.
+
+## Elixir 1.18+ (OTP 27+)
+
+Add the [Hex package](https://github.com/conao3/lean-leanfran/blob/master/docs/elixir-guide.md#install) `leanfran` of the compiler version to `mix.exs`. Save the project file `leanfran.toml` next to `mix.exs`.
+
+```toml
+[embed.elixir]
+paths = ["lib"]
+```
+
+Save this as `lib/my_app/facts.ex`. The name of a block is a literal atom and the source a `~S` literal, directly in the body of a `defmodule`. A script (`.exs`) cannot contain a block.
+
+```elixir
+defmodule MyApp.Facts do
+  use Leanfran
+
+  lean :range_check, ~S"""
+  def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+  theorem includesLower : inRange 10 = true := by decide
+  """
+
+  def inside?(n), do: RangeCheck.in_range(n)
+end
+```
+
+Compile the package first, because `sync` runs its compiled code. The program prints `true`.
+
+```sh
+mix deps.get
+mix deps.compile leanfran
+leanfran --lang elixir sync
+mix run -e 'IO.puts(MyApp.Facts.inside?(10))'
+leanfran --lang elixir check --require proved
+```
+
+Generated structs have `new/1`, `validate/1`, `to_json/1`, `from_json/1` and `json_schema/0`. Create values with `new/1`, and inspect the `path` of `Leanfran.ValidationError`. Define a type in the same block as the functions that take it. Leave `_lean/` out of the formatter.
