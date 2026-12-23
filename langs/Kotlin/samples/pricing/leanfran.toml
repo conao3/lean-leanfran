@@ -1,0 +1,6 @@
+[[generate]]
+lang = "kotlin"
+lake-dir = "."
+output-dir = "generated"
+path = "example"
+modules = ["Pricing"]

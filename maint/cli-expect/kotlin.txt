@@ -16,6 +16,7 @@ leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: exp
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_dir": "a", "path": "demo", "roots": "A.f"}]
 leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_dir": "a", "path": "demo"}, {"output_dir": "a", "path": "demo"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'owner_class', 'block' and 'block_hash' must be supplied together	[{"module": "A", "output_dir": "a", "path": "demo", "block": "demo.a"}]
 leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_dir": "a", "path": "demo"}]
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang kotlin obligations check [options]
 leanfran	obligations check	stderr	252	leanfran: --modules is required
@@ -36,7 +37,6 @@ leanfran	module generate --module-name A --output-dir d --kotlin-package p.class
 leanfran	module generate --module-name A --output-dir d --kotlin-package demo --facade object	stderr	252	leanfran: invalid Kotlin facade name: object
 leanfran	module generate --batch a.json --kotlin-package p	stderr	252	leanfran: '--kotlin-package' cannot be used with '--batch'
 leanfran	module generate --module-name A --output-dir d --kotlin-package demo --type-module A=b	stderr	252	leanfran: invalid Kotlin object: b; expected <package>.<Object>
-leanfran	sync	stderr	252	leanfran: unknown command 'sync'
 host		stderr	252	usage: leanfran-kotlin <command>
 host	--help	stdout	0	usage: leanfran-kotlin <command>
 host	-h	stdout	0	usage: leanfran-kotlin <command>
@@ -74,3 +74,19 @@ host	sync	stderr	252	leanfran: unknown command 'sync'
 host	scan	stderr	254	leanfran: not a directory: src/main/kotlin	{"root":"."}
 host	translate	stderr	252	leanfran: the input of translate must contain scan and blocks objects	{"root":"."}
 host	translate	stdout	0	{"aggregates":[],"format":1,"functions":[],"modules":[]}	{"root":".","scan":{"functions":[]},"blocks":{}}
+leanfran	sync --help	stdout	0	usage: leanfran --lang kotlin sync [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	check --help	stdout	0	usage: leanfran --lang kotlin check [options]
+leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --help	stdout	0	usage: leanfran --lang kotlin status [options]
+leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check

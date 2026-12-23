@@ -23,6 +23,18 @@ private def TypeDef.cases (t : TypeDef) : Array Variant :=
   | .record v => #[v]
   | .enumeration vs | .sum vs => vs
 
+/-- The annotation `LeanBlock` with the Lean source of a module. -/
+structure BlockSource where
+  /-- The binary name of the annotated class. -/
+  owner : String
+  /-- The qualified name of the block. -/
+  id : String
+  hash : String
+  deriving Inhabited
+
+/-- The argument `name` of the annotation. -/
+def BlockSource.name (b : BlockSource) : String := (b.id.splitOn ".").getLast!
+
 private structure Context where
   /-- The qualified name of the object. -/
   owner : String
@@ -32,6 +44,14 @@ private structure Context where
   codecs : Array Desc
   /-- The declaration of `IO.Error.toString`. -/
   errorText : Decl
+  block? : Option BlockSource
+
+/-- The check on entry to the generated code. It must not run while a class is initialized, where an exception would
+    leave the class unusable. -/
+private def Context.entry (r : Context) : String :=
+  match r.block? with
+  | none => "Lf_Lean.checkJavaVersion()"
+  | some b => s!"Lf_Lean.ensureFresh(Lf_Facade::class.Lf_java, {joinArgs (#[b.owner, b.name, b.id, b.hash].map quoteKotlin)})"
 
 /-- The alias of a type. A declaration of the package or of the object can hide every other name. -/
 private def Context.alias (r : Context) (pkg ident : String) : String :=
@@ -116,10 +136,10 @@ private def Context.members (r : Context) (level : Nat) (self owner : String) (v
   let names := v.fields.map (·.ident)
   let mut out := ""
   for f in v.fields do out := out ++ line level s!"public val {f.ident}: {r.type f.desc}"
-  unless v.fields.isEmpty && v.proofs.isEmpty do
+  if r.block?.isSome || !(v.fields.isEmpty && v.proofs.isEmpty) then
     let construct := s!"{owner}.codec.construct({joinArgs (#[toString index] ++ names)})"
-    out := out ++ "\n" ++ block level "init" (line (level + 1) "Lf_Lean.checkJavaVersion()" ++
-      (if v.fields.isEmpty then line (level + 1) construct else
+    out := out ++ "\n" ++ block level "init" (line (level + 1) r.entry ++
+      (if v.fields.isEmpty then (if v.proofs.isEmpty then "" else line (level + 1) construct) else
         line (level + 1) s!"val Lf_v: Lf_Array<Lf_Any?> = {construct}" ++
         String.join (v.fields.toList.zipIdx.map fun (f, i) =>
           line (level + 1) s!"this.{f.ident} = Lf_v[{i}] as {r.type f.desc false}"))) ++ "\n"
@@ -169,7 +189,7 @@ private def Context.companion (r : Context) (level : Nat) (t : TypeDef) (type : 
         line (level + 1) ")"
   "\n" ++ block level "public companion object" (codec ++ "\n" ++
     block (level + 1) s!"public fun fromJson(text: Lf_String): {type}"
-      (line (level + 2) "Lf_Lean.checkJavaVersion()" ++ line (level + 2) "return codec.fromJson(text)") ++ "\n" ++
+      (line (level + 2) r.entry ++ line (level + 2) "return codec.fromJson(text)") ++ "\n" ++
     line (level + 1) "public fun jsonSchema(target: Lf_String = \"draft-2020-12\"): Lf_String = codec.jsonSchema(target)")
 
 private def Context.typeSource (r : Context) (t : TypeDef) : String :=
@@ -188,7 +208,7 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String :=
 private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
   let mut params := #[]
   let mut boxed := #[]
-  let mut prepare := line 2 "Lf_Lean.checkJavaVersion()"
+  let mut prepare := line 2 r.entry
   let mut release := ""
   for ((arg, p), i) in (f.sig.params.zip f.target.params).zipIdx do
     match arg with
@@ -225,14 +245,16 @@ structure PublicSource where
   code : String
 
 /-- The public types and functions of the object `owner`. `errorText` is the declaration of `IO.Error.toString`. -/
-def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl) : PublicSource := Id.run do
+def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl)
+    (block? : Option BlockSource := none) : PublicSource := Id.run do
   let own := m.state.types.filter (!·.external)
   let api := m.functions.flatMap fun f => (f.sig.params.filterMap fun | .value _ d => some d | .world => none).push f.sig.result
   let codecs := (api.filter (!·.simple)).toList.eraseDups.toArray
-  let r : Context := {owner, state := m.state, ir, codecs, errorText}
+  let r : Context := {owner, state := m.state, ir, codecs, errorText, block?}
   let fields := own.flatMap fun t => t.cases.flatMap fun v => v.fields.map (·.desc)
   let used := ((api ++ fields ++ own.map fun t => Desc.named t.pkg t.ident).flatMap Desc.named?).toList.eraseDups
   let mut imports := publicImports.toArray
+  if block?.isSome then imports := imports.push (owner, "Facade")
   for d in used do
     if let .named pkg ident := d then imports := imports.push (s!"{pkg}.{ident}", (r.alias pkg ident |>.drop 3).toString)
   for t in own do

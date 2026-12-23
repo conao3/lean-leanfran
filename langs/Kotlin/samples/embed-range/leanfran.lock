@@ -1,0 +1,28 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "kotlin": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "eb1c9cb0fd714e658e9e0027a2aa06e78c9aa3c5931c3183bccc6958cfdf29e5",
+        "host": "2747491636f908d985c444af27eed764186e024dabeeb23488f895a7b3a08500",
+        "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "blocks": [
+        {
+          "name": "sample.range_check",
+          "source": "src/main/kotlin/sample/Main.kt",
+          "hash": "04ee96dc6b771b91a107e179913edae478ac1b25f23bb76a956c7f640a7d8fd3"
+        },
+        {
+          "name": "sample.ranges",
+          "source": "src/main/kotlin/sample/Main.kt",
+          "hash": "95ba5e9ee9423424900f14f5d557cd489eb6662e2e0fa46d4aa0e618827d6d01"
+        }
+      ],
+      "theorems": [],
+      "functions": []
+    }
+  }
+}

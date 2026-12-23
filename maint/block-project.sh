@@ -40,6 +40,7 @@ end
 EX
             ;;
         java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
+        kotlin) export LEANFRAN_KOTLIN_CLASSPATH="$1/test-out/leanfran-kotlin.jar:$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
         typescript)
             mkdir -p node_modules
@@ -142,6 +143,13 @@ Facts = Leanfran.lean('facts', <<~'LEAN')"
         before=$'package app;\n\nimport io.github.conao3.leanfran.LeanBlock;\n\n@LeanBlock("""'
         after=$'\n    """)\npublic final class Facts {}'
         ;;
+    kotlin)
+        depend "$root/langs/Kotlin"
+        mkdir -p src/main/kotlin/app
+        file=src/main/kotlin/app/Blocks.kt block=app.facts
+        before=$'package app\n\nimport io.github.conao3.leanfran.kotlin.LeanBlock\n\n@LeanBlock(\n    "facts",\n    """'
+        after=$'\n""",\n)\nprivate class Blocks'
+        ;;
     c)
         mkdir -p src
         printf 'sources = ["src/**/*.c"]\n' >>leanfran.toml
@@ -209,6 +217,21 @@ JAVA
             javac --release 21 -encoding UTF-8 -Xlint:all -Werror -cp "$LEANFRAN_JAVA_CLASSPATH" \
                 -d build "$file" src/app/facts/*.java Main.java || return
             java -cp "build:$LEANFRAN_JAVA_CLASSPATH" Main "$1"
+            ;;
+        kotlin)
+            cat > src/main/kotlin/app/Main.kt <<'KT'
+package app
+
+fun main(args: Array<String>) {
+    println(Facts.twice(3u))
+    Facts.unwritten(args[0].toUInt())
+}
+KT
+            rm -rf build
+            kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -Werror \
+                -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d build src/main/kotlin >&2 || return
+            java -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" \
+                app.MainKt "$1"
             ;;
         c)
             printf '#include "facts.h"\n#include <stdio.h>\n\nint main(void) {\n    uint32_t r;\n    lf_error e = {0};\n    if (leanfran_init(&e) != LF_OK || facts_twice(3, &r, &e) != LF_OK) return 2;\n    printf("%%u\\n", r);\n    fflush(stdout);\n    return facts_unwritten(%s, &r, &e) != LF_OK;\n}\n' "$1" >main.c
