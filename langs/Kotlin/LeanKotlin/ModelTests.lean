@@ -107,8 +107,9 @@ private def specCall (specs : Array Spec) (name : String) (args : Array (Option 
   let values ← (spec.params.zip args).zipIdx.mapM fun ((d, host?), i) => do
     match host?, d with
     -- Lean converts the natural number to the type of the argument.
-    | some host@(.fin _), .nat | some host@(.fin _), .int =>
-      return s!"Lf_BigInteger.valueOf((a[{i}] as {← typeOf host}).toLong())"
+    | some host@(.fin n), .nat | some host@(.fin n), .int =>
+      let value := s!"a[{i}] as {← typeOf host}"
+      return s!"Lf_BigInteger.valueOf({if n ≤ 2 ^ 31 then s!"({value}).toLong()" else value})"
     | _, _ => return s!"a[{i}] as {← typeOf d}"
   return s!"\{ {if values.isEmpty then "_" else "a"}: {array} -> {← use spec.facade}.{call}({joinArgs values}) }"
 
