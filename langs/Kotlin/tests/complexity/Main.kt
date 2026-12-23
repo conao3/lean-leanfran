@@ -1,40 +1,42 @@
+import java.lang.management.ManagementFactory
 import java.util.Locale
 import leantest.complexity.Complexity
 
 private const val N: UInt = 32_768u
-private const val SAMPLES: Int = 7
+private const val SAMPLES: Int = 9
 private const val REPEATS: Int = 4
 
+private val threads = ManagementFactory.getThreadMXBean()
+
+/** The CPU time of the thread, without the time of other processes. */
 private fun timed(f: (UInt) -> UInt, answer: (UInt) -> UInt, n: UInt): Long {
     val expected = answer(n)
-    val start = System.nanoTime()
+    val start = threads.currentThreadCpuTime
     repeat(REPEATS) {
         val actual = f(n)
         check(actual == expected) { "n=$n: expected $expected, got $actual" }
     }
-    return System.nanoTime() - start
+    return threads.currentThreadCpuTime - start
 }
 
 /** A copy for each update would make the time quadratic, with a ratio of 16. */
 private fun check(name: String, f: (UInt) -> UInt, answer: (UInt) -> UInt) {
     repeat(16) { timed(f, answer, if (it % 2 == 0) N else 2u * N) }
-    val small = LongArray(SAMPLES)
-    val large = LongArray(SAMPLES)
-    for (i in 0 until SAMPLES) {
-        if (i % 2 == 0) small[i] = timed(f, answer, N)
-        large[i] = timed(f, answer, 4u * N)
-        if (i % 2 != 0) small[i] = timed(f, answer, N)
+    // The least time has the least noise.
+    var small = Long.MAX_VALUE
+    var large = Long.MAX_VALUE
+    repeat(SAMPLES) {
+        small = minOf(small, timed(f, answer, N))
+        large = minOf(large, timed(f, answer, 4u * N))
     }
-    small.sort()
-    large.sort()
-    val ratio = large[SAMPLES / 2].toDouble() / small[SAMPLES / 2]
+    val ratio = large.toDouble() / small
     println(
         "%s n=%d: %.3f ms; n=%d: ratio %.2f"
             .format(
                 Locale.ROOT,
                 name,
                 N.toInt(),
-                small[SAMPLES / 2] * 1e-6 / REPEATS,
+                small * 1e-6 / REPEATS,
                 4 * N.toInt(),
                 ratio,
             )

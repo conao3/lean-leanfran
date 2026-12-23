@@ -59,7 +59,7 @@ done
 
 # The functions call each other, so that all of them stay in the module.
 limit=${LEANFRAN_COMPILE_LIMIT:-180}
-awk -v n=1000 'BEGIN {
+awk -v n=1600 'BEGIN {
     print "namespace Large"
     print "@[noinline] def f0 (x : Nat) (s : String) : Nat := x + s.length"
     for (i = 1; i < n; i++)
