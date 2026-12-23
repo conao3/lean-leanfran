@@ -147,4 +147,15 @@ def rustSection : LockSection := {inputs := {compiler := "6/4.35.0", host := "ae
 #guard (Verify.sectionDoc ((Json.parse ((toJson rustSection).compress.replace "\"proved\"" "\"later\"")).toOption.getD .null)).toJson.compress ==
   (toJson rustSection).compress.replace "\"proved\"" "\"later\""
 
+#guard (Csimp.validate {label := "refines", spec := "Bits.max", module := "Bits", extern := "rs:crate::bits::max_u32(_)"}).isOk
+#guard (Csimp.validate {label := "refines", spec := "Foo.«h-1»", module := "Bar.«m-1»", extern := "fake:sym"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.max\nrun_elab", module := "Bits", extern := "x"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.«max»", module := "Bits", extern := "x"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits..max", module := "Bits", extern := "x"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.max", module := "«Bits.max»", extern := "x"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.max", module := "../../escape", extern := "x"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.max", module := "«../../escape»", extern := "x"}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.max", module := "Bits", extern := ""}).isOk
+#guard !(Csimp.validate {label := "refines", spec := "Bits.max", module := "Bits", extern := "a\nb"}).isOk
+
 end LeanfranTest.Lock

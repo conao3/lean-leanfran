@@ -18,8 +18,9 @@ private def scanProject (backend : Backend) (ctx : Context) : ExceptT Failure IO
     theoremInputs := ← s.proofInputs packages scan.inputs}, state)
 
 private def currentSupports (backend : Backend) (ctx : Context) (scan : Scan) (saved : LockSection) :
-    IO (Array (String × String)) := do
-  let modules := Csimp.modules backend scan (← Csimp.applied backend ctx.root scan saved)
+    ExceptT Failure IO (Array (String × String)) := do
+  let applied ← ofIO (Csimp.applied backend ctx.root scan saved)
+  let modules ← ExceptT.mk (pure (Csimp.modules backend scan applied))
   Csimp.supports scan modules (scan.blocks.qsort (·.name < ·.name))
 
 /-- Generates the blocks again when the replacements of the proved functions are not those of the blocks that

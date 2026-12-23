@@ -1192,6 +1192,46 @@ lock_section() { sed -n '/^    "fake-byte"/,/^    }/p' "$1" | sed '$s/,$//'; }
     fail 'the check of another language changed the section of the lock'
 cd "$work/csimp"
 
+sed 's/"spec": "num.sumTo"/"spec": "num.sumTo\\nrun_elab IO.FS.writeFile \\"pwn\\" \\"1\\""/' "$work/csimp.lock" >leanfran.lock
+expect 254 --lang fake-byte sync
+contains err 'invalid csimp spec'
+expect 254 --lang fake-byte status
+contains err 'invalid csimp spec'
+test ! -e .leanfran/fake-byte/workspace/pwn || fail 'csimp spec injection ran'
+for bad_mod in '../../escape' '«../../escape»'; do
+    sed "s|\"module\": \"FakeShared.Embed.Num\"|\"module\": \"$bad_mod\"|" "$work/csimp.lock" >leanfran.lock
+    expect 254 --lang fake-byte sync
+    contains err 'invalid csimp module'
+    test ! -e .leanfran/escape.lean && test ! -e "$work/escape.lean" || fail 'csimp module escaped workspace'
+done
+sed 's/"extern": "fake:src#sum"/"extern": "fake:src#sum\\ninjected"/' "$work/csimp.lock" >leanfran.lock
+expect 254 --lang fake-byte sync
+contains err 'invalid csimp extern'
+cp "$work/csimp.lock" leanfran.lock
+cp fake/translate.json "$work/csimp.translate.json"
+sed 's/"spec": "num.sumTo"/"spec": "num.«sumTo»"/g' "$work/csimp.translate.json" >fake/translate.json
+expect 0 --lang fake-byte check --require proved
+grep -Fq '"spec": "num.sumTo"' leanfran.lock || fail 'check did not normalize csimp spec'
+lacks csimp/leanfran.lock '«sumTo»'
+cp "$work/csimp.translate.json" fake/translate.json
+cp "$work/csimp.lock" leanfran.lock
+cp fake/scan.json "$work/csimp.scan.json"
+sed 's/"workspace": \[\]/"workspace": [{"path": "..\/..\/ws-escape.lean", "text": "x"}]/' "$work/csimp.scan.json" >fake/scan.json
+expect 254 --lang fake-byte sync
+contains err 'expected a project-relative file path'
+test ! -e "$work/csimp/ws-escape.lean" || fail 'Workspace.write escaped workspace'
+cp "$work/csimp.scan.json" fake/scan.json
+models_rec=.leanfran/fake-byte/workspace/leanfran-models.json
+cp "$models_rec" "$work/csimp.models.json"
+printf 'victim\n' >"$work/csimp/ws-victim.lean"
+printf '["../../ws-victim.lean"]\n' >"$models_rec"
+expect 254 --lang fake-byte check
+contains err 'expected a project-relative file path'
+test -f "$work/csimp/ws-victim.lean" || fail 'Workspace.writeModels deleted outside workspace'
+rm "$work/csimp/ws-victim.lean"
+cp "$work/csimp.models.json" "$models_rec"
+cp "$work/csimp.lock" leanfran.lock
+
 len_hash=n2 csimp_scan
 blocks_stale 'other: stale'
 line out 'fake.len [refines]: stale'

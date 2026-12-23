@@ -1,5 +1,6 @@
 import Leanfran.Embed.Backend
 import Leanfran.Embed.Diagnostics
+import Leanfran.Embed.Project
 import Leanfran.Embed.Support
 
 open Lean System
@@ -113,45 +114,62 @@ private def packagesLine (ctx : Context) : String :=
   | none => ""
 
 def write (backend : Backend) (ctx : Context) (scan : Scan) (csimp : Array WorkspaceFile)
-    (later : Array Block := #[]) : IO Unit := do
+    (later : Array Block := #[]) : IO (Except Failure Unit) := (do
   let ws := ctx.workspace
   IO.FS.createDirAll ws
+  let check := fun (path : String) => ExceptT.mk (Project.checkFile ws path)
+  check "lean-toolchain"
   discard <| writeChanged (ws / "lean-toolchain") s!"leanprover/lean4:v{Lean.versionString}\n"
+  check "lakefile.toml"
   discard <| writeChanged (ws / "lakefile.toml") (packagesLine ctx ++ backend.lakefile ++ requirements ctx.root scan.require)
   let mut written : Std.HashSet String := {}
   for block in scan.blocks do
+    check block.path
     discard <| writeChanged (ws / block.path) (block.prelude ++ block.text ++ block.postlude)
     written := written.insert block.path
   for file in scan.workspace ++ backend.supportFiles ++ csimp do
+    check file.path
     discard <| writeChanged (ws / file.path) file.text
     written := written.insert file.path
   for dir in backend.ownedDirs.push backend.csimp do
+    if dir.toString.isEmpty || dir.toString == "." then continue
+    ExceptT.mk (Project.checkDirectory ws (ws / dir))
     IO.FS.createDirAll (ws / dir)
     for path in ← (ws / dir).walkDir do
       unless path.extension == some "lean" do continue
       let some relative := relativeTo ws path | continue
       unless written.contains relative do
+        check relative
         IO.FS.removeFile path
-        unless later.any (fun b => b.path == relative || s!"{backend.csimp}/{b.path}" == relative) do removeArtifacts ctx relative
+        unless later.any (fun b => b.path == relative || s!"{backend.csimp}/{b.path}" == relative) do removeArtifacts ctx relative : ExceptT Failure IO Unit).run
 
 def modelPath (backend : Backend) (path : String) : String :=
   if backend.verificationDir.toString == "." then path else (relativeTo backend.verificationDir path).getD path
 
-private def modelsRecord (ctx : Context) : FilePath := ctx.workspace / "leanfran-models.json"
+private def modelsRecordName : String := "leanfran-models.json"
+
+private def modelsRecord (ctx : Context) : FilePath := ctx.workspace / modelsRecordName
 
 def writeModels (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
-    IO Unit := do
+    IO (Except Failure Unit) := (do
+  let ws := ctx.workspace
+  IO.FS.createDirAll ws
+  let check := fun (path : String) => ExceptT.mk (Project.checkFile ws path)
+  check modelsRecordName
   let current := (translation.modules ++ translation.aggregates).map (·.path)
+  for path in current do check path
   let saved := ((← (IO.FS.readFile (modelsRecord ctx)).toBaseIO).toOption.bind fun text =>
     (Json.parse text >>= fromJson? (α := Array String)).toOption).getD #[]
+  for path in saved do check path
   let current := if translation.blocked.isEmpty then current else current ++ saved.filter (!current.contains ·)
   for path in saved do
     if current.contains path then continue
-    if ← (ctx.workspace / path).pathExists then IO.FS.removeFile (ctx.workspace / path)
+    if ← (ws / path).pathExists then IO.FS.removeFile (ws / path)
     removeArtifacts ctx (modelPath backend path)
   for m in modules do
-    discard <| writeChanged (ctx.workspace / m.path) m.source
-  discard <| writeChanged (modelsRecord ctx) (toJson current).compress
+    check m.path
+    discard <| writeChanged (ws / m.path) m.source
+  discard <| writeChanged (modelsRecord ctx) (toJson current).compress : ExceptT Failure IO Unit).run
 
 private def noCache : String := "MATHLIB_NO_CACHE_ON_UPDATE"
 

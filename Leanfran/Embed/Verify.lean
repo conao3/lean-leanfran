@@ -95,8 +95,12 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   for top in tops.toList.eraseDups ++ ["Proofs"] do
     removeModules ctx dir top kept
   for (mod, _, text) in proofs do
+    let rel := match relativeTo ctx.workspace (dir / proofPath mod) with
+      | some rel => rel
+      | none => (backend.verificationDir / proofPath mod).toString
+    Sync.ofIO (Project.checkFile ctx.workspace rel)
     discard <| writeChanged (dir / proofPath mod) text
-  let models ← Models.build backend ctx translation translation.modules
+  let models ← Sync.ofIO (Models.build backend ctx translation translation.modules)
   let mut built := models.modules
   let functions : Std.HashMap String Function := .ofList (scan.functions.toList.map fun f => (f.id, f))
   let translated : Std.HashMap String TranslatedFunction :=
@@ -124,6 +128,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
   let mut verified := #[]
   let mut aggModules : Array String := #[]
   for a in translation.aggregates do
+    Sync.ofIO (Project.checkFile ctx.workspace a.path)
     let lines := (a.text.splitOn "\n").filter fun line =>
       !line.startsWith "import " || built.contains (line.drop "import ".length).trimAscii.toString
     unless lines.any (·.startsWith "import ") do
@@ -242,7 +247,7 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       let specs := (j.getObjValAs? (Array Json) "specs").toOption.getD #[]
       replaced := replaced.insert (id, o.label) <| (csimp id o.label).filterMap fun c => specs.findSome? fun s =>
         match s.getObjValAs? String "spec", s.getObjValAs? String "module" with
-        | .ok spec, .ok module => if spec.toName == c.spec.toName then some {c with module} else none
+        | .ok spec, .ok module => if spec.toName == c.spec.toName then some {c with spec, module} else none
         | _, _ => none
       if (o.status.unmet || o.status == .mismatch) && !o.detail.isEmpty then
         let column := (j.getObjValAs? Nat "column").toOption.getD 0

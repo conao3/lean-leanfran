@@ -127,11 +127,13 @@ private def stage (backend : Backend) (ctx : Context) (state : backend.State) (s
   let isRedone := fun (name : String) => blocks.any (·.name == name)
   let done := {done with
     generated := done.generated.filter (!isRedone ·.block), blockFiles := done.blockFiles.filter (!isRedone ·.1)}
-  let applied ← Csimp.applied backend ctx.root scan saved
+  let applied ← ofIO (Csimp.applied backend ctx.root scan saved)
+  let scanModules ← ofExcept (Csimp.modules backend scan applied)
   let supports := done.supports.filter (!isRedone ·.1) ++
-    (← Csimp.supports scan (Csimp.modules backend scan applied) blocks)
+    (← Csimp.supports scan scanModules blocks)
   let present := {scan with blocks := scan.blocks.filter fun block => !later.any (·.name == block.name)}
-  Workspace.write backend ctx present (Csimp.files backend (Csimp.modules backend present applied)) later
+  let presentModules ← ofExcept (Csimp.modules backend present applied)
+  ofIO (Workspace.write backend ctx present (Csimp.files backend presentModules) later)
   ofIO (Workspace.build backend ctx {scan with workspace := scan.workspace ++ models})
   removeStages ctx
   try install backend ctx state scan supports done blocks later
@@ -180,7 +182,7 @@ private def syncLate (backend : Backend) (ctx : Context) (state : backend.State)
     if let some error := scan.functionsError then throw (← Diagnostics.sourceFailure ctx.root error)
     let translation ← translate backend ctx state scan done
     done := {done with translation? := none}
-    Workspace.writeModels backend ctx translation (translation.modules ++ translation.aggregates)
+    ofIO (Workspace.writeModels backend ctx translation (translation.modules ++ translation.aggregates))
     let blocked := !translation.blocked.isEmpty
     let blocks := if blocked then unblocked late translation.blocked generated else late
     if blocks.isEmpty then
@@ -195,7 +197,7 @@ private def syncLate (backend : Backend) (ctx : Context) (state : backend.State)
     let generate := stage backend ctx state scan saved synced blocks later (modelFiles scan translation)
     done ← ExceptT.tryCatch generate fun failure => do
       let divided := translation.modules.any (!·.parts.isEmpty)
-      let models ← if divided then Models.build backend ctx translation translation.modules else pure {}
+      let models ← if divided then ofIO (Models.build backend ctx translation translation.modules) else pure {}
       if models.rejected.isEmpty then report failure else ExceptT.tryCatch generate report
     unless blocked do
       rounds := rounds + 1
