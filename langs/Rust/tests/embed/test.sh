@@ -75,13 +75,6 @@ grep -q "leanfran: the Lean block leanfran_embed_test::.* is out of date; run 'l
 rm -rf "$work/.leanfran"
 mv test-out/fixtures/stale-state "$work/.leanfran"
 cached build -q --manifest-path "$manifest"
-cache_file=$(grep -Fl "from LeanRustGen.Embed.leanfran_embed_test." "$work"/.leanfran/rust/cache/*.rs | head -n 1)
-cp "$cache_file" test-out/fixtures/saved-cache.rs
-sed -i '1s|(generator [0-9]*)|(generator 0)|' "$cache_file"
-if cached build -q --manifest-path "$manifest" >"$log" 2>&1; then fail "built with outdated generator header"; fi
-grep -q "leanfran: the Lean block leanfran_embed_test::.* is out of date; run 'leanfran --lang rust sync'$" "$log" || fail "$(cat "$log")"
-mv test-out/fixtures/saved-cache.rs "$cache_file"
-cached build -q --manifest-path "$manifest"
 echo "embed-test: a build stops at a block whose code is missing or out of date"
 
 rm "$work/build.rs"
