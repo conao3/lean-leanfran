@@ -25,8 +25,12 @@ check-host: build
 check-scan: build
 	$(MAINT)/test-scan.sh $(CLI)
 
-# The CLI runs without kotlin-stdlib and a compiler. test-scan.sh checks the class references of the public API.
+# The CLI runs without kotlin-stdlib and a compiler.
+# The public API refers to neither the CLI, kotlin-reflect nor a compiler. test-scan.sh reads the constant pools.
 check-deps: build
 	jdeps --multi-release 21 -cp test-out/classes:$(JAVA_JAR) -summary $(CLI_CLASSES)/$(CLI_PACKAGE)/*.class > test-out/cli-deps
 	grep -Fq -- '-> java.base' test-out/cli-deps
 	! grep -Ev -- '-> (java\.base|test-out/classes|$(JAVA_JAR))$$' test-out/cli-deps
+	jdeps --multi-release 21 -cp $(JAVA_JAR):$(STDLIB) -verbose:package test-out/classes > test-out/api-deps
+	grep -Fq -- '-> kotlin.jvm.internal ' test-out/api-deps
+	! grep -E -- '-> (kotlin\.reflect|com\.intellij|org\.jetbrains\.kotlin|io\.github\.conao3\.leanfran\.kotlin\.cli)[. ]' test-out/api-deps

@@ -70,7 +70,7 @@ final class Declarations {
     }
 
     private boolean is(int i, String text) {
-        return i < tokens.size() && tokens.get(i).is(text);
+        return i >= 0 && i < tokens.size() && tokens.get(i).is(text);
     }
 
     private boolean name(int i) {
@@ -261,7 +261,7 @@ final class Declarations {
                     continue;
                 }
             }
-            boolean type = token.is("class") || token.is("interface") || token.is("object");
+            boolean type = token.is("class") && !is(i - 1, "::") || token.is("interface") || token.is("object");
             if (owner == null && (type || token.is("typealias")) && name(i + 1)) {
                 String name = tokens.get(i + 1).text();
                 types.add(new Type(name, token.start()));

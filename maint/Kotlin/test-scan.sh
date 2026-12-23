@@ -330,6 +330,8 @@ public fun <T : Comparable<T>> f(x: Int): Int = if (x > 0) x else -x
 
 @Ensure("small", "p") internal fun Int.g() = object : Any() {{}}
 
+val type = Int::class
+
 object Holder : Base(1), Other {{
     val x = 1
     @Model("s", "r") fun h() {{}}
