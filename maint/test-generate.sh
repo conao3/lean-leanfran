@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -124,6 +124,20 @@ if [[ $lang == ruby ]]; then
         "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/choice.rb' is already used by [[generate]] table 1"
     expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate Ruby module: Fixtures::Choice"
 fi
+if [[ $lang == elixir ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/path = "Example.External"/path = "Elixir.External"/' 's/"Example.Generated.Area"/"area"/' \
+        's/"Report", bind/"Report", as = "Bad", bind/' 's/^path = .*/&\ntag-key = "ctor"/'; do
+        sed "$invalid" elixir/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    elixir_table=${table/rust/elixir}
+    first="$elixir_table"'path = "Fixtures"\nmodules = ["Choice"]\n'
+    second="${elixir_table/\"out\"/\"OUT\"}"'path = "Other"\nmodules = ["Choice"]\n'
+    expect_error "$first$second" \
+        "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/choice.ex' is already used by [[generate]] table 1"
+    expect_error "$first${second/Other/Fixtures}" "leanfran.toml:7:1: error: duplicate Elixir module: Fixtures.Choice"
+fi
 if [[ $lang == python ]]; then
     python_table=${table/rust/python}
     first="$python_table"'path = "p"\nmodules = ["Choice"]\n'
@@ -182,6 +196,7 @@ module_generate() {
         swift) output=(--output-file "$path.swift" --swift-module Generated) ;;
         csharp) output=(--output-file "$path.g.cs" --csharp-namespace Generated --as "$(basename "$path" | sed 's/./\U&/')") ;;
         ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
+        elixir) output=(--output-file "$path.ex" --elixir-module Compare) ;;
         java)
             output=(--output-dir "$path")
             if [[ " $* " != *' --java-package '* ]]; then output+=(--java-package compare); fi
@@ -206,6 +221,18 @@ if [[ $lang == csharp ]]; then
         dotnet "$work/artifacts/bin/$1/release/$1.dll"
     }
 fi
+if [[ $lang == elixir ]]; then
+    # The build of the runtime stays in the work directory.
+    (cd "$root/langs/Elixir" && MIX_BUILD_PATH="$work/elixir/build" mix compile --warnings-as-errors > /dev/null)
+    # elixir_run <script> <file...> compiles the files at once and runs the script with them.
+    elixir_run() {
+        local script=$1 beams=elixir/beams/$1
+        shift
+        mkdir -p "$beams"
+        elixirc --warnings-as-errors -pa elixir/build/lib/leanfran/ebin -o "$beams" "$@"
+        elixir -pa elixir/build/lib/leanfran/ebin -pa "$beams" "elixir/$script.exs"
+    }
+fi
 source "$root/maint/test-contract.sh"
 
 if [[ $lang == ruby ]]; then
@@ -216,6 +243,12 @@ if [[ $lang == ruby ]]; then
     if grep -Eq 'require_relative "(choice|settings)"' ruby/generated/report.rb; then
         fail 'external bindings must not introduce relative requires'
     fi
+fi
+
+if [[ $lang == elixir ]]; then
+    "$leanfran" --lang elixir module generate --module-name Same --search-path "${search_path[@]}" \
+        --elixir-module Example.Same --as renamed_api --output-dir compare > renamed.json
+    grep -Fxq 'defmodule Example.RenamedApi do' compare/renamed_api.ex
 fi
 
 mkdir old
@@ -237,7 +270,7 @@ done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure|java|ruby|swift) names='"name":"same" "name":"twice"' ;;
+    typescript|clojure|java|ruby|swift|elixir) names='"name":"same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     csharp) names='"name":"SameFn" "name":"Twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
@@ -250,7 +283,7 @@ done
 if [[ $lang != clojure && $lang != c ]]; then
     outer=outer inner=inner
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
-    if [[ $lang == swift || $lang == csharp ]]; then outer=External.Outer inner=External.Inner; fi
+    if [[ $lang == swift || $lang == csharp || $lang == elixir ]]; then outer=External.Outer inner=External.Inner; fi
     module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
     module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
@@ -270,7 +303,7 @@ if [[ $lang != typescript && $lang != c ]]; then
 fi
 
 case "$lang" in
-    ruby|swift|csharp) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
+    ruby|swift|csharp|elixir) batch_output() { printf '"output_file": "%s", "path": "Batch"' "$1"; } ;;
     php) batch_output() { printf '"output_dir": "%s", "path": "Batch"' "$1"; } ;;
     java) batch_output() { printf '"output_dir": "%s", "path": "batch"' "$1"; } ;;
     go|c) batch_output() { printf '"output_dir": "%s"' "$1"; } ;;
@@ -335,6 +368,9 @@ MANIFEST
         ;;
     ruby)
         ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/shared.rb
+        ;;
+    elixir)
+        elixir_run shared elixir/external/*.ex elixir/generated/*.ex
         ;;
     java)
         java_sources=()

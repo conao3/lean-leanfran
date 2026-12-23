@@ -7,6 +7,7 @@ import LeanJava.Generate
 import LeanRuby.Generate
 import LeanSwift.Generate
 import LeanCSharp.Generate
+import LeanElixir.Generate
 import Leanfran.Cli
 import Leanfran.Embed.Workspace
 import Leanfran.Embed.Project
@@ -19,10 +20,10 @@ open Lean Lake System
 namespace Leanfran.Generate
 
 def details : String := "[[generate]]
-  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\"
+  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\" | \"elixir\"
   lake-dir = \"<Lake package>\"
   output-dir = \"<directory of the generated code>\"
-  path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, C# namespace, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
+  path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, Elixir module prefix, C# namespace, PHP namespace, or Clojure namespace prefix (required for these languages)>\"
   modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
   tag-key = \"<key>\"   (clojure or typescript)
@@ -52,7 +53,7 @@ structure Module where
   output : String
   bind : Array (Name × String)
 
-def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp"]
+def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp", "elixir"]
 
 open Leanfran.Config (Read failAt keyString known string string?)
 
@@ -116,6 +117,13 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
         unless LeanRuby.validOutput name do failAt spec.ref s!"invalid Ruby output name: {name}"
     for (_, target) in bind ++ modules.flatMap (·.bind) do
       unless LeanRuby.validPath target do failAt ref s!"invalid Ruby module in 'bind': {target}"
+  if lang == "elixir" then
+    unless LeanElixir.validPath path do failAt ref s!"invalid Elixir module: {path}"
+    for spec in modules do
+      if let some name := spec.as? then
+        unless LeanElixir.validOutput name do failAt spec.ref s!"invalid Elixir output name: {name}"
+    for (_, target) in bind ++ modules.flatMap (·.bind) do
+      unless LeanElixir.validPath target do failAt ref s!"invalid Elixir module in 'bind': {target}"
   if lang == "java" then
     unless LeanJava.validPackage path do
       failAt (((t.find? `path).map (·.ref)).getD ref) s!"invalid Java package name: {path}"
@@ -158,7 +166,7 @@ def defaultOutput (lang : String) (module : Name) : String :=
     | .str _ s => s.toLower
     | _ => module.toString
   else if lang == "typescript" then "/".intercalate (module.components.map componentString)
-  else if lang == "ruby" then snakeCase (componentString module)
+  else if lang == "ruby" || lang == "elixir" then snakeCase (componentString module)
   else if lang == "php" then componentString module
   else if lang == "clojure" then ".".intercalate (module.components.map fun c => LeanClj.kebab (c.toString (escape := false)))
   else if lang == "c" then LeanC.cSnakeCase (LeanC.lastComponent module)
@@ -168,6 +176,7 @@ def defaultOutput (lang : String) (module : Name) : String :=
 def target (lang path output : String) : String :=
   match lang with
   | "ruby" => s!"{path}::{capitalizeIdent output}"
+  | "elixir" => s!"{path}.{capitalizeIdent output}"
   | "rust" => s!"{path}::{output}"
   | "swift" | "python" | "java" | "csharp" => s!"{path}.{output}"
   | "php" => s!"{path}\\{output}"
@@ -192,6 +201,7 @@ def outputOf (e : Entry) (m : Module) : Leanfran.Module.Output :=
   | "swift" => .file (e.outDir / s!"{m.output}.swift")
   | "csharp" => .file (e.outDir / s!"{m.output}.g.cs")
   | "ruby" => .file (e.outDir / s!"{m.output}.rb")
+  | "elixir" => .file (e.outDir / s!"{m.output}.ex")
   | "rust" => .file (e.outDir / s!"{m.output}.rs")
   | "python" => .file (e.outDir / s!"{m.output}.py")
   | "typescript" => .file (e.outDir / s!"{m.output}.ts")
@@ -268,6 +278,8 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
       if e.lang == "csharp" && !LeanCSharp.validIdentifier output then failAt spec.ref s!"invalid C# class name: {output}"
       if e.lang == "ruby" && !LeanRuby.validOutput output then
         failAt spec.ref s!"invalid Ruby output name: {output}; supply a snake_case name with 'as'"
+      if e.lang == "elixir" && !LeanElixir.validOutput output then
+        failAt spec.ref s!"invalid Elixir output name: {output}; supply a snake_case name with 'as'"
       if e.lang == "java" && !LeanJava.validIdentifier output then
         failAt spec.ref s!"'{output}' is not a Java package segment; supply one with 'as' for module '{name}'"
       if e.lang == "php" && !LeanPhp.phpIdentifier output then
@@ -298,7 +310,7 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
   let mut owners : Std.HashMap (List String) Nat := {}
   for batch in batches do
     for (entry, modules) in batch.tables do
-      if ["swift", "ruby", "csharp"].contains entry.lang then
+      if ["swift", "ruby", "csharp", "elixir"].contains entry.lang then
         for m in modules do
           let name := target entry.lang entry.path m.output
           if constants.contains name then
@@ -310,7 +322,7 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
       for path in paths do
         let key := path.components.foldl (init := []) fun parts p =>
           if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts
-        let key := if ["swift", "java", "ruby", "csharp"].contains entry.lang then key.map String.toLower else key
+        let key := if ["swift", "java", "ruby", "csharp", "elixir"].contains entry.lang then key.map String.toLower else key
         if let some owner := owners[key]? then
           failAt entry.ref s!"output '{path}' is already used by [[generate]] table {owner}"
         owners := owners.insert key entry.index
