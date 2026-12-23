@@ -1,0 +1,19 @@
+leanfran Kotlin runtime
+
+This JAR replaces the API documentation of io.github.conao3:leanfran-kotlin.
+The KDoc comments are in the sources JAR, which IntelliJ IDEA shows in the editor.
+
+Package io.github.conao3.leanfran.kotlin
+
+  LeanBlock            embeds a Lean module in a class, object or interface
+  Model, Ensure        mark a function that leanfran translates to Lean and verifies
+  LeanSpec             marks the generated entry point of an original Lean definition
+  Lean                 has the versions and the checks that the generated code calls
+  LeanBytes            holds the immutable bytes of a Lean ByteArray
+  ValidationException  reports a value that Lean would reject, with the path to it
+  StaleException       reports generated code that does not belong to the compiled block
+
+The other packages are internal to leanfran.
+
+Guide: https://github.com/conao3/lean-leanfran/blob/master/docs/kotlin-guide.md
+Source: https://github.com/conao3/lean-leanfran
