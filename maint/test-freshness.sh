@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>
+# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>
 set -euo pipefail
 
-usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir>'
+usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -79,6 +79,13 @@ case $lang in
         javac --release 21 -encoding UTF-8 -Xlint:all -Werror -d "$package/test-out/classes" @"$package/test-out/sources"
         jar --create --file "$package/test-out/leanfran-java.jar" -C "$package/test-out/classes" .
         ;;
+    kotlin)
+        other Kotlin 's/\(GENERATOR_VERSION: String = "\)[0-9]*/\1none/' src/main/kotlin/io/github/conao3/leanfran/kotlin/Lean.kt
+        mkdir -p "$package/test-out"
+        cp "$root/langs/Kotlin/test-out/leanfran-java.jar" "$package/test-out/"
+        kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -module-name leanfran-kotlin \
+            -cp "$package/test-out/leanfran-java.jar" -d "$package/test-out/leanfran-kotlin.jar" "$package/src/main/kotlin"
+        ;;
     c) ;;
 esac
 
@@ -117,7 +124,7 @@ cmp leanfran.manifest.json manifest.json || fail 'a failed sync changed the mani
 write "${text/n + n/n * 3}"
 LEANFRAN_AUTO_SYNC=1 call 0 >out 2>err || fail 'automatic sync of a valid block'
 case $lang in
-    typescript|php|go|java|swift|csharp) first=6 ;;
+    typescript|php|go|java|swift|csharp|kotlin) first=6 ;;
     *) first=9 ;;
 esac
 [[ $(head -1 out) == "$first" ]] || fail 'unexpected result during automatic sync'

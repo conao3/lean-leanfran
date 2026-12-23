@@ -1,5 +1,5 @@
-# The host CLI and the checks of the scan command. Included by ../Makefile.
-.PHONY: jar-cli check-host check-scan check-deps
+# The host CLI, the checks of the scan command and those of the embedded blocks. Included by ../Makefile.
+.PHONY: jar-cli check-host check-scan check-deps check-blocks check-theorems check-freshness
 
 CLI_CLASSES := test-out/cli-classes
 CLI_SOURCES := src/main/java/io/github/conao3/leanfran/kotlin/cli
@@ -34,3 +34,14 @@ check-deps: build
 	jdeps --multi-release 21 -cp $(JAVA_JAR):$(STDLIB) -verbose:package test-out/classes > test-out/api-deps
 	grep -Fq -- '-> kotlin.jvm.internal ' test-out/api-deps
 	! grep -E -- '-> (kotlin\.reflect|com\.intellij|org\.jetbrains\.kotlin|io\.github\.conao3\.leanfran\.kotlin\.cli)[. ]' test-out/api-deps
+
+check-verify: check-blocks check-theorems check-freshness
+
+check-blocks: build
+	$(MAINT)/test-embed.sh $(CLI)
+
+check-theorems: build
+	../../maint/test-theorems.sh $(CLI) kotlin
+
+check-freshness: build
+	../../maint/test-freshness.sh $(CLI) kotlin

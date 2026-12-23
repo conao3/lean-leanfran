@@ -1,0 +1,26 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "kotlin": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "0a1e62cc1187f73e280aaa566b32f2e61e016a5d432c660564b92ce3dbdb47f5",
+      "blocks": [
+        {
+          "name": "sample.range_check",
+          "source": "src/main/kotlin/sample/Main.kt",
+          "hash": "7e010bcfa4dcb32b35be607e67b9265e357fc43dc25296089005ae273e3567fa",
+          "files": ["src/main/kotlin/sample/_lean/RangeCheck.kt"]
+        },
+        {
+          "name": "sample.ranges",
+          "source": "src/main/kotlin/sample/Main.kt",
+          "hash": "3b82a55ceaa7809f6eb2a8f05375d5918c0c15cbcba19045df9c69019d079ace",
+          "files": ["src/main/kotlin/sample/_lean/Ranges.kt"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

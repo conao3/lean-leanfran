@@ -15,6 +15,8 @@ def generatorVersion : String := "1"
 
 structure Options where
   facade : String := ""
+  /-- The Lean block of the module, when a Kotlin source holds it. -/
+  block? : Option BlockSource := none
   deriving Inhabited
 
 /-- The declared types and the definitions of a module, or only the functions that the job names. -/
@@ -76,7 +78,7 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   match Emit.generate env targets runtimeExterns with
   | .error message => return .failure job.module 254 message
   | .ok ir =>
-    match ← write dir (facade ++ ".kt") (facadeSource job.module pkg facade (publicSource owner m ir errorText) ir) with
+    match ← write dir (facade ++ ".kt") (facadeSource job.module pkg facade (publicSource owner m ir errorText job.data.block?) ir) with
     | .error message => return .failure job.module 254 message
     | .ok path =>
       if let some group := job.typeGroup? then
