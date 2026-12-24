@@ -1,12 +1,9 @@
 name = "leanfran-sql"
-defaultTargets = ["LeanSql"]
+defaultTargets = ["LeanSqlTest"]
 
-[[lean_lib]]
-name = "LeanSql"
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanSqlTest"

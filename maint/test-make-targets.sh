@@ -58,7 +58,7 @@ def fail(msg: str) -> None:
 
 
 # 1. Verify every `include_str` in tracked `.lean` files is covered by `needs` in root `lakefile.toml`
-#    and in `langs/<Backend>/lakefile.toml`.
+#    and in `langs/<Backend>/lakefile.toml` or the package that it requires by path.
 def load_lakefile(path: pathlib.Path):
     pkg_dir = path.parent.resolve()
     data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -75,7 +75,10 @@ def load_lakefile(path: pathlib.Path):
     for lib in data.get("lean_lib", []):
         src_dir = (pkg_dir / lib.get("srcDir", ".")).resolve()
         libs.append((lib["name"], src_dir, list(lib.get("needs", []))))
-    return inputs, libs
+    requires = [
+        (pkg_dir / req["path"]).resolve() / "lakefile.toml" for req in data.get("require", []) if "path" in req
+    ]
+    return inputs, libs, requires
 
 
 def covers_target(
@@ -100,7 +103,7 @@ def check_coverage_in_lakefile(
     lean_file: pathlib.Path,
     target: pathlib.Path,
 ) -> None:
-    inputs, libs = load_lakefile(lakefile)
+    inputs, libs, requires = load_lakefile(lakefile)
     rel_lake = lakefile.relative_to(root)
     rel_lean = lean_file.relative_to(root)
     rel_target = target.relative_to(root)
@@ -112,6 +115,11 @@ def check_coverage_in_lakefile(
             owner = (lib_name, needs)
             break
     if owner is None:
+        required = [path for path in requires if path.is_file() and path.is_relative_to(root)]
+        if required:
+            for path in required:
+                check_coverage_in_lakefile(path, lean_file, target)
+            return
         fail(f"{rel_lake} has no [[lean_lib]] owning {rel_lean}")
         return
     lib_name, needs = owner
