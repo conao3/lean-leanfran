@@ -84,11 +84,14 @@ versions() {
   "$single" "${flags[@]}" -I"$dir/older" "$dir/main.cpp" "$dir/older/shapes.cpp" \
     "$out"/native.objects/rt_*.o -o "$dir/older/main"
   "$dir/older/main"
-  if "$single" "${flags[@]}" -I"$dir/abi" -fsyntax-only "$dir/main.cpp" 2> "$dir/abi/errors"; then
+  if "$single" "${flags[@]}" -I"$dir/abi" -c "$dir/main.cpp" -o "$dir/abi/main.o" 2> "$dir/abi/errors"; then
     echo "test-types: a header of another ABI must not compile" >&2
     return 1
   fi
-  grep -Fq 'requires a compatible leanfran-cpp runtime (ABI 1, generator >= 1)' "$dir/abi/errors"
+  grep -Fq 'requires a compatible leanfran-cpp runtime (ABI 1, generator >= 1)' "$dir/abi/errors" || {
+    cat "$dir/abi/errors" >&2
+    return 1
+  }
 }
 versions
 for header in bill entries; do
@@ -127,7 +130,7 @@ block() {
   printf '%s\n' '#include "block/shapes.hpp"' \
     'static_assert(::leanfran_blocks::shapes_block::matches(""));' \
     'static_assert(!::leanfran_blocks::shapes_block::matches("def x := 1"));' |
-    "$single" -std=c++20 -Wall -Wextra -Werror -Iinclude -I"$out" -fsyntax-only -x c++ -
+    "$single" -std=c++20 -Wall -Wextra -Werror -Iinclude -I"$out" -c -x c++ - -o "$out/block.o"
 }
 # The constants of an embedded block, which only batch jobs name.
 echo '[{"module": "Shapes", "output_dir": "'"$out"'/block", "path": "app::block", "block": "shapesBlock", "block_hash": "0"}]' \
