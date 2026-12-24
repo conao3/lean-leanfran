@@ -207,21 +207,28 @@ test "the texts of IO.Error are those of Lean" {
     try testing.expectError(error.LeanIo, io.takeResult(&h, try io.lean_io_prim_handle_mk(&h, p, 2)));
 }
 
-/// The number of open files of this process.
-fn openFiles() !usize {
-    var dir = try std.Io.Dir.cwd().openDir(testing.io, "/proc/self/fd", .{ .iterate = true });
+/// The number of open files of this process with the one that lists them, or null on a system without the list.
+fn openFiles() !?usize {
+    const path = switch (@import("builtin").os.tag) {
+        .linux => "/proc/self/fd",
+        .macos => "/dev/fd",
+        else => return null,
+    };
+    var dir = try std.Io.Dir.cwd().openDir(testing.io, path, .{ .iterate = true });
     defer dir.close(testing.io);
-    var n: usize = 0;
     var it = dir.iterate();
-    while (try it.next(testing.io)) |_| n += 1;
+    var n: usize = 0;
+    while (try it.next(testing.io)) |entry| {
+        _ = std.fmt.parseInt(std.posix.fd_t, entry.name, 10) catch continue;
+        n += 1;
+    }
     return n;
 }
 
 test "dec and deinit close files" {
-    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
     var dir: Dir = .init();
     defer dir.tmp.cleanup();
-    const before = try openFiles();
+    const before = try openFiles() orelse return error.SkipZigTest;
     var h = support.ioHeap();
     const p = dir.path(&h, "f");
     const a = open(&h, p, 1);
@@ -302,7 +309,6 @@ fn useFiles(gpa: std.mem.Allocator, dir: *const Dir) !void {
 }
 
 test "running out of memory leaves no file open" {
-    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
     var dir: Dir = .init();
     defer dir.tmp.cleanup();
     const before = try openFiles();

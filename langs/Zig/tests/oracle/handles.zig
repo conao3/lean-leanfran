@@ -5,12 +5,21 @@ const lf = @import("leanfran");
 const gen = @import("gen");
 const rt = lf.rt;
 
-fn openFiles(io: std.Io) !usize {
-    var dir = try std.Io.Dir.cwd().openDir(io, "/proc/self/fd", .{ .iterate = true });
+/// The number of open files of this process with the one that lists them, or null on a system without the list.
+fn openFiles(io: std.Io) !?usize {
+    const path = switch (@import("builtin").os.tag) {
+        .linux => "/proc/self/fd",
+        .macos => "/dev/fd",
+        else => return null,
+    };
+    var dir = try std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true });
     defer dir.close(io);
     var it = dir.iterate();
     var n: usize = 0;
-    while (try it.next(io)) |_| n += 1;
+    while (try it.next(io)) |entry| {
+        _ = std.fmt.parseInt(std.posix.fd_t, entry.name, 10) catch continue;
+        n += 1;
+    }
     return n;
 }
 
@@ -23,12 +32,18 @@ fn call(init: std.process.Init, diag: *lf.Diagnostics, how: usize) lf.IoError!us
 }
 
 pub fn main(init: std.process.Init) !void {
-    const before = try openFiles(init.io);
     const failures = [_]struct { lf.IoError, []const u8 }{
         .{ error.LeanIo, "thrown" },
         .{ error.LeanPanic, "panicked" },
         .{ error.StackOverflow, "" },
     };
+    // The first calls can open files that the process keeps.
+    _ = try openFiles(init.io);
+    for (0..failures.len + 1) |how| {
+        var diag: lf.Diagnostics = .{};
+        _ = call(init, &diag, how) catch {};
+    }
+    const before = try openFiles(init.io);
     for (failures, 0..) |failure, how| {
         for (0..3) |_| {
             var diag: lf.Diagnostics = .{};

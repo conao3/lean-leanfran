@@ -25,13 +25,16 @@ void main() {
 DART
 mkdir "$work/native"
 (cd "$work/native" && "$package/.lake/build/bin/dart-oracle") >"$work/expected"
-dart_both "$work/diff.dart"
+status=0
+dart_both "$work/diff.dart" || status=1
 for mode in jit aot; do
     if ! cmp "$work/expected" "$work/diff.$mode"; then
+        echo "test-diff.sh: the output of $mode differs from that of C:"
         diff --text "$work/expected" "$work/diff.$mode" | cut -c1-400 | head -40 || true
-        exit 1
+        status=1
     fi
 done
+[[ $status == 0 ]] || exit 1
 # Each extern that the vectors do not reach is listed, so that a new one does not stay without a comparison unnoticed.
 python3 - "$work" "$package/LeanDart/RuntimeExterns.lean" <<'PY'
 import json
