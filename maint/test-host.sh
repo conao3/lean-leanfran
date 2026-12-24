@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compare the scan and translate command of a language package with the `host` lines of
-# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir|kotlin|zig>
+# maint/cli-expect/<language>.txt: test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir|kotlin|dart|zig>
 # A language without a file is skipped. maint/cli-expect/lib.sh describes the lines. The command runs with the
 # environment that leanfran gives it: LEANFRAN_CLI, LEANFRAN_VERSION, LEANFRAN_GENERATOR_VERSION and
 # LEANFRAN_LEAN_VERSION. Run it in the development environment of the language, after `make build`.
 set -euo pipefail
 
-usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir|kotlin|zig>'
+usage='usage: maint/test-host.sh <path to leanfran> <rust|python|typescript|clojure|php|go|java|ruby|swift|csharp|elixir|kotlin|dart|zig>'
 leanfran=${1:?$usage}
 lang=${2:?$usage}
 leanfran=$(cd "$(dirname "$leanfran")" && pwd)/$(basename "$leanfran")
