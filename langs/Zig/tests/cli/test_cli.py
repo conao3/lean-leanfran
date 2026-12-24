@@ -116,7 +116,7 @@ def elaborate(scan, translation, out):
 
 
 def definitions(block):
-    return re.findall(r"^(?:@\[.*?\] *)?def (\S+)", block["text"], re.M)
+    return re.findall(r"^(?:@\[.*?\] *)?def (\S+)", block["text"], re.MULTILINE)
 
 
 def summaries(scan):
@@ -289,9 +289,7 @@ def test_scan():
     # The names as the source writes them, which `leanWith` compares.
     equal(two["job"]["uses"], ["one", "./sub/deep"])
     equal(deep["job"]["host_rel"], "../b-c.zig")
-    equal(
-        two["hash"], key("app.zig", "two", ["one", "./sub/deep"], "def three := two")
-    )
+    equal(two["hash"], key("app.zig", "two", ["one", "./sub/deep"], "def three := two"))
     equal(
         (late["text"], late["uses"], late["needs_models"]),
         ("import LeanZigModels\n", ["src/one"], True),

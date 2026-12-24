@@ -360,7 +360,7 @@ def generate(cli, project, out):
         b["name"]: {
             "module": b["module"],
             "files": [],
-            "summary": {"defs": re.findall(r"^def (\S+)", b["text"], re.M)},
+            "summary": {"defs": re.findall(r"^def (\S+)", b["text"], re.MULTILINE)},
         }
         for b in scan["blocks"]
     }
