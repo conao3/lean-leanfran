@@ -3,6 +3,12 @@ defaultTargets = ["LeanZig"]
 
 [[lean_lib]]
 name = "LeanZig"
+needs = ["zigLib"]
+
+[[input_dir]]
+name = "zigLib"
+path = "src/lean/LeanZigLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

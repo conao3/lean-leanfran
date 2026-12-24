@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test } from "vite-plus/test"
@@ -69,6 +69,8 @@ describe("leanfran MCP server", () => {
       "csharp",
       "elixir",
       "kotlin",
+      "dart",
+      "zig",
     ]
     expect([...SUPPORTED_LANGS]).toEqual(expectedLangs)
     expect([...VALID_LANGS]).toEqual(expectedLangs)
@@ -88,6 +90,14 @@ describe("leanfran MCP server", () => {
 
     const workDir = mkdtempSync(join(tmpdir(), "leanfran-mcp-langs-"))
     try {
+      expect(testRunnerForLang("dart", workDir)).toEqual(["dart", ["test"]])
+      mkdirSync(join(workDir, "test"))
+      writeFileSync(join(workDir, "test", "models.dart"), "", "utf8")
+      expect(testRunnerForLang("dart", workDir)).toEqual(["dart", ["run", "test/models.dart"]])
+      expect(testRunnerForLang("zig", workDir)).toEqual(["zig", ["build", "run"]])
+      writeFileSync(join(workDir, "build.zig"), 'b.step("test", "Run the tests")', "utf8")
+      expect(testRunnerForLang("zig", workDir)).toEqual(["zig", ["build", "test"]])
+
       const fake = join(workDir, "leanfran")
       writeFileSync(fake, '#!/usr/bin/env sh\nprintf \'{"lang_args":"%s"}\\n\' "$*"\n', "utf8")
       chmodSync(fake, 0o755)

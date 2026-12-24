@@ -53,7 +53,7 @@ Three more targets compile Lean without a host-language package:
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 14 languages and reverse host verification with csimp replacement" width="100%">
+  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 15 languages and reverse host verification with csimp replacement" width="100%">
 </p>
 
 ## Quick look

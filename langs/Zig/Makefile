@@ -72,7 +72,7 @@ check-cli: build
 	$(MAINT)/../test-theorems.sh $(CLI) zig
 	$(MAINT)/../test-freshness.sh $(CLI) zig
 	$(CLI) --lang zig module generate --help
-	$(CLI) --lang zig --generator-version | grep -Fx 1
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanZig/Generate.lean)" && test -n "$$expected" && $(CLI) --lang zig --generator-version | grep -Fx "$$expected"
 
 check: format-check externs-check reserved-check test check-samples check-verify check-cli
 
@@ -83,7 +83,8 @@ format-check:
 	zig fmt --check $(FORMATTED)
 
 gen-externs:
-	$(MAINT)/gen-externs > LeanZig/RuntimeExterns.lean
+	$(MAINT)/gen-externs > LeanZig/RuntimeExterns.lean.tmp
+	mv LeanZig/RuntimeExterns.lean.tmp LeanZig/RuntimeExterns.lean
 
 externs-check:
 	mkdir -p test-out
@@ -91,7 +92,8 @@ externs-check:
 	diff -u LeanZig/RuntimeExterns.lean test-out/RuntimeExterns.lean
 
 gen-reserved:
-	$(MAINT)/gen-reserved > LeanZig/Reserved.lean
+	$(MAINT)/gen-reserved > LeanZig/Reserved.lean.tmp
+	mv LeanZig/Reserved.lean.tmp LeanZig/Reserved.lean
 
 reserved-check:
 	mkdir -p test-out

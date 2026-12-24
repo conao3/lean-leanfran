@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { EXIT_OK, packageVersion, resolveCompiler } from "./bootstrap.ts"
 
@@ -31,6 +31,8 @@ export const SUPPORTED_LANGS = [
   "csharp",
   "elixir",
   "kotlin",
+  "dart",
+  "zig",
 ] as const
 
 export const VALID_LANGS: ReadonlySet<string> = new Set<string>(SUPPORTED_LANGS)
@@ -290,6 +292,16 @@ export function testRunnerForLang(
       if (existsSync(join(cwd, "mvnw"))) return [join(cwd, "mvnw"), ["test"]]
       if (existsSync(join(cwd, "pom.xml"))) return ["mvn", ["test"]]
       return ["gradle", ["test"]]
+    case "dart":
+      return existsSync(join(cwd, "test", "models.dart"))
+        ? ["dart", ["run", "test/models.dart"]]
+        : ["dart", ["test"]]
+    case "zig": {
+      const build = join(cwd, "build.zig")
+      const hasTestStep =
+        existsSync(build) && /\.step\(\s*"test"/u.test(readFileSync(build, "utf8"))
+      return ["zig", ["build", hasTestStep ? "test" : "run"]]
+    }
     default:
       return null
   }

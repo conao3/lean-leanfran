@@ -175,6 +175,8 @@ else:
         ("langs/CSharp/src/Leanfran/LeanfranVersion.cs", r'^\s*public const string LeanVersion = "([^"]+)";$'),
         ("langs/Elixir/lib/leanfran/version.ex", r'^\s*def lean_version, do: "([^"]+)"$'),
         ("langs/Kotlin/src/main/kotlin/io/github/conao3/leanfran/kotlin/Lean.kt", r'^\s*public const val LEAN_VERSION: String = "([^"]+)"$'),
+        ("langs/Dart/lib/src/version.dart", r"^const String leanVersion = '([^']+)';$"),
+        ("langs/Zig/src/version.zig", r'^pub const lean_version = "([^"]+)";$'),
     ]
     for rel_file, pattern in version_checks:
         fpath = root / rel_file

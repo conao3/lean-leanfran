@@ -71,6 +71,8 @@ LANG_TO_DIR = {
     "csharp": "CSharp",
     "elixir": "Elixir",
     "kotlin": "Kotlin",
+    "dart": "Dart",
+    "zig": "Zig",
 }
 
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
