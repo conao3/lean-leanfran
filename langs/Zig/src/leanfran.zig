@@ -117,7 +117,7 @@ fn OnStack(comptime func: anytype) type {
 /// Runs `func` with `args` on a new thread with a stack of `stack_bytes` and waits for its
 /// result. The Lean calls in it may use that stack, less a reserve of 128 KiB. A stack that is not
 /// larger than the reserve is `error.StackOverflow`. `error.OutOfMemory` also means that the thread
-/// could not start.
+/// could not start, as with a stack that no address space holds.
 pub fn callOnStack(comptime stack_bytes: usize, comptime func: anytype, args: anytype) OnStack(func) {
     const Frame = struct {
         result: OnStack(func) = undefined,
@@ -129,8 +129,12 @@ pub fn callOnStack(comptime stack_bytes: usize, comptime func: anytype, args: an
         }
     };
     if (stack_bytes <= stack_reserve) return error.StackOverflow;
+    // Below this bound, neither the rounding nor the guard page that `spawn` adds overflows.
+    if (stack_bytes > std.math.maxInt(isize)) return error.OutOfMemory;
+    // macOS only accepts whole pages.
+    const stack_size = std.mem.alignForward(usize, stack_bytes, std.heap.pageSize());
     var frame: Frame = .{};
-    const thread = std.Thread.spawn(.{ .stack_size = stack_bytes }, Frame.run, .{ &frame, &args }) catch
+    const thread = std.Thread.spawn(.{ .stack_size = stack_size }, Frame.run, .{ &frame, &args }) catch
         return error.OutOfMemory;
     thread.join();
     return frame.result;
