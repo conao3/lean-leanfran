@@ -32,7 +32,7 @@ sql() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -58,6 +58,7 @@ check '["Swift"]' langs/Swift/LeanSwift.lean maint/Swift/test-diff.sh docs/swift
 check '["CSharp"]' langs/CSharp/LeanCSharp.lean maint/CSharp/test-diff.sh docs/csharp-development.md
 check '["Elixir"]' langs/Elixir/mix.exs maint/Elixir/test-diff.sh docs/elixir-development.md
 check '["Kotlin"]' langs/Kotlin/LeanKotlin.lean maint/Kotlin/test-smoke.sh docs/kotlin-guide.md docs/kotlin-development.md
+check '["Dart"]' langs/Dart/LeanDart.lean maint/Dart/test-diff.sh docs/dart-guide.md docs/dart-development.md
 check '[]' langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-development.md
 check '["Python"]' langs/Verilog/LeanVerilog.lean langs/Python/src/fixture.py
 test "$(bash maint/ci-backends.sh --verilog </dev/null)" = false

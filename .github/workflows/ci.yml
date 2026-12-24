@@ -127,6 +127,7 @@ jobs:
             suffix: ' 25'
             target: check-secondary
             nix-shell: kotlin25
+          - dir: Dart
     steps:
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'

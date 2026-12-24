@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build pub test test-generate test-embed check-samples check-verify check-cli check format format-check \
+.PHONY: build pub test test-generate test-embed check-samples check-verify check-cli test-publish test-publish-script check format format-check \
         gen-externs externs-check oracle
 
 MAINT := ../../maint/Dart
@@ -15,7 +15,9 @@ build: pub
 	lake build LeanDart LeanDart.Cli
 	lake env lean lean/LeanDartLib/Dart.lean
 
-pub:
+pub: .dart_tool/package_config.json
+
+.dart_tool/package_config.json: pubspec.yaml
 	mkdir -p "$(HOME)" "$(PUB_CACHE)"
 	$(DART) pub get --offline --no-example
 
@@ -81,11 +83,17 @@ check-verify: build
 	  test-out/test-csimp.log test-out/test-property-parity.log; \
 	exit $$status
 
-check-cli: build
+check-cli: build test-publish test-publish-script
 	bash -euc 'cli_expect_name=check-cli; source ../../maint/cli-expect/lib.sh; \
 	    cli_expect_run ../../maint/cli-expect/dart.txt leanfran "$(abspath $(CLI))" --lang dart; \
 	    echo "check-cli: $$cli_expect_count checks, $$cli_expect_failures failed"; test "$$cli_expect_failures" = 0'
 	bash ../../maint/test-host.sh "$(abspath $(CLI))" dart
+
+test-publish: build
+	bash $(MAINT)/test-publish.sh "$(abspath $(CLI))"
+
+test-publish-script:
+	bash $(MAINT)/test-publish-script.sh
 
 check: format-check test check-samples check-verify check-cli
 

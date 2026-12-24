@@ -99,3 +99,11 @@ for doc in langs/Kotlin/README.md docs/kotlin-guide.md; do
   check_version "$doc" 's@^  <version>([^<]*)</version>$@\1@p'
   check_version "$doc" 's/^    implementation\("io\.github\.conao3:leanfran-kotlin:([^"]*)"\)$/\1/p'
 done
+check_version langs/Dart/pubspec.yaml 's/^version: (.*)$/\1/p'
+check_version langs/Dart/lib/src/version.dart "s/^const String leanfranVersion = '([^']*)';$/\1/p"
+check_version langs/Dart/CHANGELOG.md 's/^## ([0-9.]+)$/\1/p'
+check_version langs/Dart/CHANGELOG.md 's@^See the \[release notes\]\(https://github\.com/conao3/lean-leanfran/releases/tag/v([0-9.]+)\) of leanfran [0-9.]+\.$@\1@p'
+check_version langs/Dart/CHANGELOG.md 's@^See the \[release notes\]\(https://github\.com/conao3/lean-leanfran/releases/tag/v[0-9.]+\) of leanfran ([0-9.]+)\.$@\1@p'
+for doc in langs/Dart/README.md docs/dart-guide.md; do
+  check_version "$doc" 's/^dart pub add leanfran:([0-9.]+)$/\1/p'
+done
