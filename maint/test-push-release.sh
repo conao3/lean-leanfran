@@ -203,6 +203,41 @@ done
 "$check_version" --dir "$tmp/version-unit" 1.2.2
 echo "version-unit: next-version.sh and check-version.sh checks passed"
 
+# 1b. Verify apply-version.sh combines the set-plain patch with the individual patches.
+mkdir "$tmp/apply-version"
+cp -a "$tmp/tpl-base/." "$tmp/apply-version/"
+git -C "$tmp/apply-version" init -q --initial-branch=master
+git -C "$tmp/apply-version" add .
+git -C "$tmp/apply-version" commit -qm "init 1.2.2"
+mkdir "$tmp/apply-version/maint"
+cp "$maint_dir/apply-version.sh" "$maint_dir/set-core-version.sh" "$maint_dir/check-version.sh" "$tmp/apply-version/maint/"
+chmod +x "$tmp/apply-version/maint/"*.sh
+cp -a "$tmp/tpl-release/." "$tmp/apply-version/"
+find "$tmp/apply-version" -type f -not -path '*/.git/*' -exec touch -t 200001010000 {} +
+patches="$tmp/apply-version-patches"
+mkdir "$patches"
+(
+    cd "$tmp/apply-version"
+    git add -u
+    git diff --cached --binary -- . \
+        ':(exclude)langs/Rust' ':(exclude)docs/rust-guide.md' \
+        ':(exclude)langs/Python' ':(exclude)langs/TypeScript' \
+        ':(exclude)langs/Clojure' ':(exclude)langs/Go' > "$patches/version-plain.patch"
+    git diff --cached --binary -- langs/Rust docs/rust-guide.md > "$patches/version-Rust.patch"
+    git diff --cached --binary -- langs/Python > "$patches/version-Python.patch"
+    git diff --cached --binary -- langs/TypeScript > "$patches/version-TypeScript.patch"
+    git diff --cached --binary -- langs/Clojure > "$patches/version-Clojure.patch"
+    git diff --cached --binary -- langs/Go > "$patches/version-Go.patch"
+    git reset -q --hard HEAD
+)
+cp "$patches/"version-*.patch "$tmp/apply-version/"
+(cd "$tmp/apply-version" && bash maint/apply-version.sh "$VERSION")
+if ! diff -r --exclude=.git --exclude=maint "$tmp/tpl-release" "$tmp/apply-version"; then
+    echo "apply-version: final tree differs from the direct version tree" >&2
+    exit 1
+fi
+echo "apply-version: combined plain patch and individual patches produce the same tree"
+
 export TEST_GIT
 TEST_GIT=$(command -v git)
 mkdir "$tmp/bin"

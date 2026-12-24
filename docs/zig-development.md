@@ -58,6 +58,12 @@ Zig fetches the package from the read-only mirror [conao3/leanfran-zig](https://
 
 The Zig job in `Publish` uses the environment `zig-mirror` and its secret `ZIG_MIRROR_DEPLOY_KEY`, a deploy key of the mirror with write access. `mirror-snapshot.sh` compares the tag with the versions of the compiler and the package and builds `leanfran-zig` from the snapshot. `mirror-push.sh` pushes `master` and the tag atomically. The job then fetches the tag from GitHub and compares its package hash with that of the snapshot. A retry accepts an existing tag only when its tree matches the snapshot.
 
+### First release
+
+Before the first release, create the public repository `conao3/leanfran-zig`. It can be empty, because `mirror-push.sh` creates the first commit when the mirror has no `master` branch. Register a deploy key with write access in that repository. In `conao3/lean-leanfran`, create the GitHub environment `zig-mirror` and add the secret `ZIG_MIRROR_DEPLOY_KEY` with the private key. `Publish` runs on `master` and checks out the tag, so allow deployments to the environment from the branch that starts `Publish`.
+
+`Release` checks that the mirror repository is reachable before it creates the tag, and `Publish` checks the same before it publishes any registry. The checks do not test the write access of the deploy key, so confirm the push with the local mirror test below.
+
 To test without publishing, run these commands from the repository root.
 
 ```sh
