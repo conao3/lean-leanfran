@@ -1,6 +1,7 @@
 import LeanCSharp
 import LeanCSharp.Embed
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -62,6 +63,27 @@ def policy : Check.Policy := {
     let api ← (collectPublic mod mod #[] #[spec] "App.Block").run'
     let some f := api.functions[0]? | return false
     return !f.sig.effectful && !f.sig.params.isEmpty && f.target.params.all liveParam && api.state.proofBodies.isEmpty }
+
+/-- The class of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}.{m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "csharp"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := some { kind := "C# class", name := target }
+  validateEntry := fun e => do
+    unless validNamespace e.path do Leanfran.Config.failAt e.ref s!"invalid C# namespace: {e.path}"
+    e.checkNames validIdentifier (s!"invalid C# class name: {·}")
+    e.checkBindings validBinding (s!"invalid C# binding: {·}")
+  defaultOutput := outputName
+  validateOutput := fun m => unless validIdentifier m.output do throw s!"invalid C# class name: {m.output}"
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.g.cs")
+  jobPath? := fun e _ => some e.path
+  jobFields := fun _ _ m => [("as", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

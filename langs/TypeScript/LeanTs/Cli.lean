@@ -1,3 +1,4 @@
+import Leanfran.Generate.Backend
 import Leanfran.Header
 import LeanTs
 import LeanTs.Embed
@@ -219,6 +220,20 @@ def moduleGenerate : Language Data := {
 def policy : Check.Policy := {library := #[`LeanTsLib], models := #[`LeanTsModel]}
 
 def backend : Leanfran.Embed.Backend := LeanTs.Embed.backend Leanfran.version generatorVersion
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "typescript"
+  pathPolicy := .rejected "generated modules import each other by relative specifier"
+  bindPolicy := .allowed
+  allowTagKey := true
+  caseInsensitiveOutput := false
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := fun module => "/".intercalate (module.components.map componentString)
+  validateOutput := fun _ => pure ()
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.ts")
+  jobPath? := fun _ _ => none
+  jobFields := fun e _ _ => (e.tagKey?.map fun key => ("tag_key", toJson key)).toList }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

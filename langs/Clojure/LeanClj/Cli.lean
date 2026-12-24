@@ -1,4 +1,5 @@
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Header
 import LeanClj
 import LeanClj.Embed
@@ -114,6 +115,31 @@ def namespacePath (ns : String) : System.FilePath :=
   System.mkFilePath ((ns.replace "-" "_").splitOn ".") |>.addExtension "clj"
 
 def policy : Check.Policy := {library := #[`Clj], models := #[`LeanCljModel], replaces := LeanClj.replaces}
+
+/-- Dot-separated segments that start with a letter and continue with letters, digits, `-` and `_`. -/
+private def validNamespace (s : String) : Bool :=
+  (s.splitOn ".").all fun seg => match seg.toList with
+    | c :: cs => c.isAlpha && cs.all fun c => c.isAlphanum || c == '-' || c == '_'
+    | [] => false
+
+/-- The namespace of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}.{m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "clojure"
+  pathPolicy := .required
+  bindPolicy := .rejected "generated namespaces pass values as maps"
+  allowTagKey := true
+  caseInsensitiveOutput := false
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := fun module => ".".intercalate (module.components.map fun c => kebab (c.toString (escape := false)))
+  validateOutput := fun m => unless validNamespace m.output do
+    throw s!"'{m.output}' is not a Clojure namespace; supply one with 'as' for module '{m.name}'"
+  outputOf := fun e m => .file (e.outDir / namespacePath (target e m))
+  jobPath? := fun e m => some (target e m)
+  jobFields := fun e _ _ => (e.tagKey?.map fun key => ("tag_key", toJson key)).toList }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

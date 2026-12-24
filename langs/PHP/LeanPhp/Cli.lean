@@ -1,3 +1,4 @@
+import Leanfran.Generate.Backend
 import Leanfran.Header
 import LeanPhp
 import LeanPhp.Embed
@@ -283,6 +284,21 @@ def moduleGenerate : Language Data := {
   emit := fun _ => return emit (← IO.mkRef {}) }
 
 def policy : Check.Policy := {library := #[`LeanPhpLib], models := #[`LeanPhpModel]}
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "php"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := componentString
+  validateOutput := fun m => unless phpIdentifier m.output do
+    throw s!"'{m.output}' is not a PHP identifier; supply a PHP identifier with 'as' for module '{m.name}'"
+  outputOf := fun e m => .dir (e.outDir / m.output)
+  jobPath? := fun e m => some s!"{e.path}\\{m.output}"
+  jobFields := fun _ _ m => [("facade", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

@@ -1,5 +1,6 @@
 import LeanCpp
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -69,6 +70,29 @@ def policy : Check.Policy := {
   models := #[`LeanCppModel]
   ok := #[``Except.ok]
   replaces }
+
+/-- The namespace of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}::{m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "cpp"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := some { kind := "C++ namespace", name := target }
+  validateEntry := fun e => do
+    unless validNamespace e.path do Leanfran.Config.failAt e.pathRef s!"invalid C++ namespace: {e.path}"
+    e.checkNames validIdentifier (s!"invalid C++ module name: {·}")
+    e.checkBindings validBinding (s!"invalid C++ binding: {·}")
+  defaultOutput := outputName
+  validateOutput := fun m => unless validIdentifier m.output do throw s!"invalid C++ module name: {m.output}"
+  outputOf := fun e _ => .dir e.outDir
+  ownedPaths := fun e modules =>
+    modules.map (e.outDir / s!"{·.output}.hpp") ++ modules.map (e.outDir / s!"{·.output}.cpp")
+  jobPath? := fun e m => some (target e m)
+  jobFields := fun _ _ m => [("as", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

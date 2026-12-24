@@ -2,6 +2,7 @@ import LeanC
 import LeanC.Embed.Backend
 import LeanC.Verify.Command
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Module
 import Leanfran.Version
 
@@ -99,6 +100,21 @@ def buildCommand : Leanfran.Cli.Command := {
     | .error message => Leanfran.Cli.Exit.fail Leanfran.Cli.Exit.content message }
 
 def policy : Check.Policy := {library := #[`LeanCLib], models := #[`LeanCModel]}
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "c"
+  pathPolicy := .rejected "the name of a module is the prefix of its C names"
+  bindPolicy := .rejected "each generated module defines its own C types"
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := fun module => cSnakeCase (lastComponent module)
+  validateOutput := fun m => unless validPrefix m.output do
+    throw s!"'{m.output}' is not a C prefix; supply one with 'as' for module '{m.name}'"
+  outputOf := fun e m => .dir (e.outDir / m.output)
+  jobPath? := fun _ _ => none
+  jobFields := fun _ _ m => [("prefix", toJson m.output)] }
 
 unsafe def program (operands : Verify.Operands) : Leanfran.Cli.Program := {
   name := moduleGenerate.place

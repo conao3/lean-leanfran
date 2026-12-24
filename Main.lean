@@ -49,11 +49,31 @@ unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   | "cpp" => LeanCpp.Cli.main args
   | _ => Exit.usageError "leanfran" s!"expected '--lang {"|".intercalate languages}', got '--lang {lang}'"
 
+/-- The languages of `[[generate]]`, in the order in which `leanfran generate` runs them. -/
+def generateBackends : Array Leanfran.Generate.Backend := #[
+  LeanRust.Cli.generateBackend,
+  LeanPython.Cli.generateBackend LeanRust.Cli.rustModName,
+  LeanGo.Cli.generateBackend,
+  LeanTs.Cli.generateBackend,
+  LeanPhp.Cli.generateBackend,
+  LeanClj.Cli.generateBackend,
+  LeanC.Cli.generateBackend,
+  LeanJava.Cli.generateBackend,
+  LeanRuby.Cli.generateBackend,
+  LeanSwift.Cli.generateBackend,
+  LeanCSharp.Cli.generateBackend,
+  LeanElixir.Cli.generateBackend,
+  LeanKotlin.Cli.generateBackend,
+  LeanDart.Cli.generateBackend,
+  LeanZig.Cli.generateBackend,
+  LeanCpp.Cli.generateBackend]
+
 unsafe def program : Program := {
   name := "leanfran"
   synopsis := #[s!"leanfran --lang <{"|".intercalate languages}> <command> [options]",
     "leanfran <command> [options]", "leanfran --version"]
-  commands := #[Leanfran.Generate.command, Leanfran.Generate.configCheck] ++ Leanfran.Embed.All.commands runLanguage
+  commands := #[Leanfran.Generate.command generateBackends, Leanfran.Generate.configCheck generateBackends] ++
+    Leanfran.Embed.All.commands runLanguage
   notes := "--lang selects the language to generate and may appear anywhere in the arguments.\n" ++
     "`leanfran --lang <language> --help` prints the commands of that language." }
 

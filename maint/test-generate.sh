@@ -114,6 +114,12 @@ expect_error "$mixed\n$(mixed_table ruby Example choice again)\n" \
 expect_error "$mixed\n$(mixed_table cpp Example Choice again)\n" \
     "leanfran.toml:37:1: error: duplicate C++ namespace: Example::Choice"
 [[ ! -e mixed ]] || fail 'generate created outputs before checking all tables'
+expect_error "${table/rust/typescript}"'path = "p"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:5:8: error: 'path' is not supported for typescript; generated modules import each other by relative specifier"
+expect_error "$c_t"'path = "p"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:5:8: error: 'path' is not supported for c; the name of a module is the prefix of its C names"
+expect_error "${table/rust/dart}"'path = "p"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:5:8: error: 'path' is not supported for dart; generated libraries import each other by relative URI"
 expect_error "${table/rust/zig}"'path = "p"\nmodules = ["Choice"]\n' \
     "leanfran.toml:5:8: error: 'path' is not supported for zig; generated files import each other by relative path"
 expect_error "${table/rust/cpp}"'path = "_demo"\nmodules = ["Choice"]\n' \

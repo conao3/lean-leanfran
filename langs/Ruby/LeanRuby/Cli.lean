@@ -1,6 +1,7 @@
 import LeanRuby
 import LeanRuby.Embed
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -47,6 +48,28 @@ def policy : Check.Policy := {
     let mod := env.header.moduleNames[idx.toNat]!
     let api ← collectPublic mod mod #[] #[spec] "App"
     return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
+
+/-- The constant of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}::{capitalizeIdent m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "ruby"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := some { kind := "Ruby module", name := target }
+  validateEntry := fun e => do
+    unless validPath e.path do Leanfran.Config.failAt e.ref s!"invalid Ruby module: {e.path}"
+    e.checkNames validOutput (s!"invalid Ruby output name: {·}")
+    e.checkBindings validPath (s!"invalid Ruby module in 'bind': {·}")
+  defaultOutput := fun module => snakeCase (componentString module)
+  validateOutput := fun m => unless validOutput m.output do
+    throw s!"invalid Ruby output name: {m.output}; supply a snake_case name with 'as'"
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.rb")
+  jobPath? := fun e m => some (target e m)
+  jobFields := fun _ modules _ => [("dependencies", toJson (modules.map (·.output)))] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

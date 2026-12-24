@@ -1,6 +1,7 @@
 import LeanZig.Generate
 import LeanZig.Embed
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Module
 import Leanfran.Version
 
@@ -47,6 +48,23 @@ def moduleGenerate : Module.Language LeanZig.Options := {
 def policy : Check.Policy := {
   library := #[`LeanZigLib], models := #[`LeanZigModel], ok := #[``Except.ok]
   replaces := fun spec => return (← scalarSignature? spec).any (·.params.any (·.isSome)) }
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "zig"
+  pathPolicy := .rejected "generated files import each other by relative path"
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := none
+  validateEntry := fun e => do
+    e.checkNames validModule (s!"invalid Zig module name: {·}")
+    e.checkBindings validImport (s!"invalid Zig import in 'bind': {·}")
+  defaultOutput := outputName
+  validateOutput := fun m => unless validModule m.output do
+    throw s!"invalid Zig module name: {m.output}; supply a snake_case name with 'as'"
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.zig")
+  jobPath? := fun _ _ => none
+  jobFields := fun _ _ m => [("as", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
