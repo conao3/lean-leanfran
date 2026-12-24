@@ -2,6 +2,13 @@
 // `min` and `max` are the macros of <windows.h>, the others those of
 // <complex.h>, <sys/sysmacros.h> and common projects.
 
+#ifdef __APPLE__
+// macOS <sys/types.h> (included via libc++ <locale>) declares major/minor as
+// inline functions rather than macros, so include it before defining the test
+// macros below.
+#include <sys/types.h>
+#endif
+
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define max(a, b) ((a) > (b) ? (a) : (b))
 #define I _Complex_I
