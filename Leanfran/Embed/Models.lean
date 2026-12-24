@@ -84,6 +84,29 @@ private def failedTargets (output : String) : Std.HashSet String := Id.run do
         inList := false
   return out
 
+/-- What Lake prints when it builds only `m`, from the output of a build of several modules in which `m` failed.
+    `none` if another job has messages, since Lake repeats those of the modules that `m` imports. -/
+private def failureOf (m : ModelModule) (output : String) : Option String := Id.run do
+  let failures := "Some required targets logged failures:"
+  let lines := output.splitOn "\n"
+  let some target := lines.find? (unquote · == s!"- {unquote m.module}") | return none
+  let mut job := #[]
+  let mut own := false
+  for line in lines do
+    if line == failures then break
+    if ["✔ [", "ℹ [", "⚠ [", "✖ ["].any (line.startsWith ·) then
+      if line.startsWith "ℹ" || line.startsWith "⚠" then return none
+      own := line.startsWith "✖" && ((unquote line).splitOn s!"] Building {unquote m.module} (").length > 1
+    if own then job := job.push line
+  if job.isEmpty then return none
+  return "\n".intercalate (job.toList ++ [failures, target, "error: build failed", ""])
+
+/-- Whether the messages of `output` reject every function of `m`. -/
+private def rejectsAll (backend : Backend) (m : ModelModule) (output : String) : Bool :=
+  let found := errors backend m output
+  let failing := found.filterMap (partAt m ·.row) |>.flatMap (·.functions)
+  !found.isEmpty && (m.parts.isEmpty || m.functions.all failing.contains)
+
 /-- Builds the modules of `translation`. A module that Lean rejects is built again without the parts that it
     rejects, and without those of the functions that Lean rejects in another module. -/
 def build (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
@@ -114,9 +137,18 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
       built := {built with modules := built.modules.insert m.module}
       batchOk := batchOk.insert (unquote m.module)
       pending := false
+    let mut batch? : Option String := do
+      guard (!ctx.verbose && batchFailed.contains (unquote m.module) && !batchHasExternalFailure && !depBatchFailed &&
+        (without m built.rejected).parts.size == m.parts.size)
+      let output ← failureOf m batchOut
+      guard (rejectsAll backend m output)
+      return output
     while pending && problem?.isNone do
       m := without m built.rejected
-      let (code, output) ← check m
+      let (code, output) ← match batch? with
+        | some output => pure (1, output)
+        | none => check m
+      batch? := none
       if code == 0 then
         built := {built with modules := built.modules.insert m.module}
         pending := false
