@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, or Zig) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or Zig) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -23,7 +23,7 @@ See [references/host-model-syntax.md](references/host-model-syntax.md) for the e
 
 ### 2. Bind the host function and run `sync`
 
-Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `@Model`, `//leanfran:model`, `[LeanModel]`, `model :fn`, or `LF_MODEL`).
+Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `@Model`, `//leanfran:model`, `[LeanModel]`, `model :fn`, `@LeanModel`, or `LF_MODEL`).
 
 Run:
 
@@ -399,6 +399,61 @@ end LeanKotlinModel.shop
 ```
 
 Run `leanfran --lang kotlin check --require proved` and rebuild. `requires = "ordered"` adds a precondition and `@Ensure("inside", "inside")` a postcondition. Use `@Nat Int`, `@Nat Long` or `@Nat BigInteger` as the type of a parameter for a spec of `Nat`, and return `BigInteger`. Only a proved `refines` without `requires`, on a `public` or `internal` function with a parameter and no overload, replaces its spec. Rerun `sync` after each edit of a function, because a build does not notice a stale replacement.
+
+## Dart 3.14.3+ (64-bit native VM)
+
+Add the [pub.dev package](https://github.com/conao3/lean-leanfran/blob/master/docs/dart-guide.md#install) `leanfran` at the compiler release version and use `[embed.dart]` with `paths = ["lib"]`. Save this as `lib/pricing.dart`. A file with a marked function is closed and may import only `package:leanfran/leanfran.dart`, `package:leanfran/testing.dart`, and generated code.
+
+```dart
+import 'package:leanfran/leanfran.dart';
+
+const facts = LeanBlock('facts', r'''
+@[noinline] def clamp (x lo hi : Int64) : Int64 :=
+  if x < lo then lo else if x > hi then hi else x
+
+def percent (x : Int64) : Int64 := clamp x 0 100
+''');
+
+@LeanModel(refines: 'facts.clamp')
+int clamp(int x, int lo, int hi) {
+  if (x < lo) return lo;
+  return x > hi ? hi : x;
+}
+```
+
+Import `_lean/leanfran_model_tests.dart` in a test or entry point and call `LeanfranModelTests.run()`.
+
+```dart
+import 'package:my_app/_lean/facts.dart';
+import 'package:my_app/_lean/leanfran_model_tests.dart';
+
+void main() {
+  if (Facts.percent(250) != 100) throw StateError('unexpected clamp');
+  if (!LeanfranModelTests.run()) throw StateError('a model test failed');
+}
+```
+
+Run `leanfran --lang dart sync`, then test against the original Lean body.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dart run bin/main.dart
+```
+
+Run `leanfran --lang dart check` to see the missing obligation. Save `lean/Proofs/Pricing.lean`.
+
+```lean
+import LeanDartModels
+
+namespace LeanDartModel.lib.pricing
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp, decide_eq_true_eq, LeanDartLib.Dart.lt, LeanDartLib.Dart.gt]
+
+end LeanDartModel.lib.pricing
+```
+
+Run `leanfran --lang dart check --require proved`. `requires: 'facts.ordered'` adds a precondition and `@LeanEnsure('inside', 'facts.inside')` a postcondition. Use `@leanNat` before an `int` or `BigInt` parameter or a `BigInt`-returning function for a spec of `Nat`. Only a proved `refines` without `requires`, on a pure top-level function with at least one parameter and the types of the spec, replaces its spec. Rerun `sync` after each edit of a function, because neither `dart run` nor `dart compile exe` detects a stale replacement.
 
 ## Zig 0.17.1
 

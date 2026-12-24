@@ -62,6 +62,7 @@ case "$lang" in
         (cd "$root/langs/Go" && go build -o "$work/leanfran-go" ./cmd/leanfran-go)
         command=("$work/leanfran-go")
         ;;
+    dart) command=(dart "$root/langs/Dart/bin/leanfran.dart") ;;
     *) echo "test-host.sh: unknown language: $lang" >&2; exit 252 ;;
 esac
 

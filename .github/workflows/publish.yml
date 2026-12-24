@@ -655,6 +655,60 @@ jobs:
         run: |
           nix develop .#kotlin -c mvn -B -f langs/Kotlin/pom.xml -P release -DskipTests -s "$RUNNER_TEMP/settings.xml" deploy
 
+  pubdev:
+    name: Publish leanfran to pub.dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Verify the release version
+        run: |
+          version="${TAG#v}"
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "TAG must be vX.Y.Z, found '$TAG'" >&2
+            exit 1
+          fi
+          grep -Fxq "version: $version" langs/Dart/pubspec.yaml || { echo "langs/Dart/pubspec.yaml does not match $TAG" >&2; exit 1; }
+          grep -Fxq "const String leanfranVersion = '$version';" langs/Dart/lib/src/version.dart || { echo "langs/Dart/lib/src/version.dart does not match $TAG" >&2; exit 1; }
+          grep -Fxq "## $version" langs/Dart/CHANGELOG.md || { echo "langs/Dart/CHANGELOG.md has no section for $TAG" >&2; exit 1; }
+      - name: Check pub.dev for the version
+        id: registry
+        run: |
+          file="$RUNNER_TEMP/pub-package.json"
+          code=$(curl -sS --retry 3 -H 'Accept: application/vnd.pub.v2+json' -o "$file" -w '%{http_code}' https://pub.dev/api/packages/leanfran)
+          case "$code" in
+            404)
+              echo "pub.dev has no package leanfran. Publish the first release by hand, as docs/dart-development.md describes" >&2
+              exit 1
+              ;;
+            200)
+              published=$(jq -r --arg version "${TAG#v}" '
+                if (.versions | type) == "array"
+                then any(.versions[]; .version == $version)
+                else error("Invalid pub.dev response") end' "$file")
+              [[ "$published" == true || "$published" == false ]] || exit 1
+              ;;
+            *) echo "pub.dev lookup failed (HTTP $code)" >&2; exit 1 ;;
+          esac
+          echo "leanfran ${TAG#v} on pub.dev: $published"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+      - name: Dispatch tag workflow and wait
+        if: steps.registry.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: maint/Dart/dispatch-publish.sh
+
   zig:
     name: Publish the Zig package
     runs-on: ubuntu-latest
@@ -714,7 +768,7 @@ jobs:
 
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget, hex, kotlin, zig]
+    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget, hex, kotlin, pubdev, zig]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -127,6 +127,7 @@ jobs:
             suffix: ' 25'
             target: check-secondary
             nix-shell: kotlin25
+          - dir: Dart
           - dir: Zig
     steps:
       - uses: actions/checkout@v7.0.1

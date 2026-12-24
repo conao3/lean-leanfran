@@ -30,6 +30,7 @@ LANGUAGES = (
     "csharp",
     "elixir",
     "kotlin",
+    "dart",
     "zig",
 )
 WRAPPER_PREFIXES = ("uv run", "pnpm exec", "npx -y", "npx")

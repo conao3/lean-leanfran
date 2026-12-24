@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|zig>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,7 +15,7 @@ unset LEANFRAN_AUTO_SYNC
 
 case $lang in
     rust) type=UInt32 ;;
-    go|zig) type=Int64 ;;
+    go|dart|zig) type=Int64 ;;
     c|java|csharp|kotlin) type=Int32 ;;
     *) type=Int ;;
 esac
@@ -382,6 +382,43 @@ KT
             fi
             java -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" app.CalcKt
         }
+        ;;
+    dart)
+        cat >lib/calc.dart <<'DART'
+import 'dart:io';
+
+import 'package:leanfran/leanfran.dart';
+
+@LeanModel(refines: 'facts.next', requires: 'facts.even')
+int wrong(int x) => x > 100 ? 102 : x + 1;
+
+@LeanModel(refines: 'facts.next', requires: 'facts.even')
+int hostPanic(int x) => x > 100 ? throw StateError('bad function') : x + 1;
+
+@LeanModel(refines: 'facts.fails', requires: 'facts.even')
+int specPanic(int x) => x > 100 ? 103 : x + 1;
+
+@LeanEnsure('z_last', 'facts.zLast')
+@LeanEnsure('a_first', 'facts.aFirst')
+int ordered(int x) => x;
+
+// The translation rejects this function, and the tests still run it.
+@LeanModel(refines: 'facts.sameBool')
+bool counted(bool x) {
+  File('calls').writeAsStringSync('$x\n', mode: FileMode.append);
+  return x;
+}
+DART
+        cat >bin/models.dart <<'DART'
+import 'dart:io';
+
+import 'package:app/_lean/leanfran_model_tests.dart';
+
+void main() {
+  if (!LeanfranModelTests.run()) exitCode = 1;
+}
+DART
+        test_models() { dart bin/models.dart; }
         ;;
     ruby)
         cat >calc.rb <<'RUBY'

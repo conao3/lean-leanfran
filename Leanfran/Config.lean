@@ -118,6 +118,8 @@ def languages : Array Language := #[
   {name := "kotlin", keys := #[{name := "paths", kind := .paths}, {name := "classpath", kind := .string},
     {name := "compiler", kind := .string}, {name := "libraries", kind := .strings},
     {name := "language-version", kind := .string}], modules := hosted "Kotlin"},
+  {name := "dart", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
+   modules := hosted "Dart"},
   {name := "zig", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
    modules := hosted "Zig"}]
 where

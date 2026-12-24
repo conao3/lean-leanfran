@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|zig>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|zig>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|zig) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, zig, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -60,7 +60,7 @@ expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath
 expect_error "$table"'path = "p"\nmodules = "A"\n' "leanfran.toml:6:11: error: 'modules' must be an array"
 expect_error "$table"'path = "p"\nmodules = [{ name = "A", like = "b" }]\n' "leanfran.toml:6:26: error: unknown key 'like'"
 expect_error "$table"'path = "p"\nmodules = ["A"]\n\n[embed.no_such_lang]\n' \
-    "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, zig"
+    "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
     expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
@@ -152,6 +152,24 @@ if [[ $lang == kotlin ]]; then
         "leanfran.toml:7:1: error: output '$(pwd -P)/OUT/Choice.kt' is already used by [[generate]] table 1"
     expect_error "$first${second/other/fixtures}" "leanfran.toml:7:1: error: duplicate Kotlin object: fixtures.Choice"
 fi
+if [[ $lang == dart ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/as = "shapes_api"/as = "ShapesApi"/' 's/"Report", bind/"Report", as = "class", bind/' \
+        's|"area.dart"|"area"|' 's/^output-dir = .*/&\npath = "p"/'; do
+        sed "$invalid" dart/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    dart_table=${table/rust/dart}
+    first="$dart_table"'modules = ["Choice"]\n'
+    expect_error "$first${first/\"out\"/\"OUT\"}" \
+        "leanfran.toml:6:1: error: output '$(pwd -P)/OUT/choice.dart' is already used by [[generate]] table 1"
+    # The structure Shapes and the class of the functions would have the same name.
+    sed 's/{ name = "Shapes", as = "shapes_api" }/"Shapes"/' dart/leanfran.toml > leanfran.toml
+    status=0
+    "$leanfran" generate --output json > summary.json 2> generate.err || status=$?
+    [[ $status == 254 ]] || fail "a type with the name of its class: expected status 254, found $status"
+    grep -Fq "choose the name of the facade with 'as'" summary.json generate.err || fail "no advice in $(cat summary.json generate.err)"
+fi
 if [[ $lang == zig ]]; then
     LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
     for invalid in 's/"shape_types"/"test"/' 's/"shape_types"/"shape-types"/' 's|"../external/deep.zig"|""|' \
@@ -234,6 +252,7 @@ module_generate() {
             output=(--output-dir "$path")
             if [[ " $* " != *' --java-package '* ]]; then output+=(--java-package compare); fi
             ;;
+        dart) output=(--output-file "$path.dart") ;;
         *) output=(--output-dir "$path") ;;
     esac
     mkdir -p "$(dirname "$path")"
@@ -290,6 +309,7 @@ if [[ $lang == kotlin ]]; then
         java -Dfile.encoding=UTF-8 -cp "kotlin/classes/$main:$kotlin_runtime" "${main}Kt"
     }
 fi
+if [[ $lang == dart ]]; then source "$root/maint/Dart/generate.sh"; fi
 source "$root/maint/test-contract.sh"
 
 if [[ $lang == ruby ]]; then
@@ -326,8 +346,9 @@ for name in '"lean":"Same"' '"lean":"Same.twice"'; do
 done
 case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
-    python|zig) names='"name":"Same" "name":"twice"' ;;
-    typescript|clojure|java|ruby|swift|elixir|kotlin) names='"name":"same" "name":"twice"' ;;
+    python) names='"name":"Same" "name":"twice"' ;;
+    typescript|clojure|java|ruby|swift|elixir|kotlin|dart) names='"name":"same" "name":"twice"' ;;
+    zig) names='"name":"Same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     csharp) names='"name":"SameFn" "name":"Twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
@@ -342,6 +363,7 @@ if [[ $lang != clojure && $lang != c ]]; then
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
     if [[ $lang == swift || $lang == csharp || $lang == elixir ]]; then outer=External.Outer inner=External.Inner; fi
     if [[ $lang == kotlin ]]; then outer=external.Outer inner=external.Inner; fi
+    if [[ $lang == dart ]]; then outer=outer.dart inner=inner.dart; fi
     module_generate Nested compare/outer/nested --type-module Deep="$outer" Deep.Inner="$inner"
     module_generate Nested compare/inner/nested --type-module Deep.Inner="$inner" Deep="$outer"
     rm compare/outer/nested.json compare/inner/nested.json
@@ -443,6 +465,9 @@ MANIFEST
         ;;
     kotlin)
         kotlin_run Shared kotlin/external kotlin/generated
+        ;;
+    dart)
+        dart_run shared dart/external dart/generated
         ;;
     java)
         java_sources=()

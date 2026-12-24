@@ -93,6 +93,12 @@
 /langs/Elixir/test-out/
 /langs/Elixir/**/.leanfran/
 
+/langs/Dart/**/.lake/
+/langs/Dart/**/.dart_tool/
+/langs/Dart/test-out/
+/langs/Dart/**/.leanfran/
+/langs/Dart/**/pubspec.lock
+
 /langs/Zig/**/.lake/
 /langs/Zig/test-out/
 /langs/Zig/**/.leanfran/
