@@ -1,0 +1,8 @@
+.{
+    .name = .verified_clamp,
+    .version = "0.0.0",
+    .fingerprint = 0x6310e08ba731990b,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{ .leanfran = .{ .path = "../.." } },
+    .paths = .{ "build.zig", "build.zig.zon", "lean", "leanfran.toml", "src" },
+}

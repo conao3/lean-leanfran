@@ -1,0 +1,8 @@
+.{
+    .name = .embed_range,
+    .version = "0.0.0",
+    .fingerprint = 0x53077c2b036ab0ea,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{ .leanfran = .{ .path = "../.." } },
+    .paths = .{ "build.zig", "build.zig.zon", "leanfran.toml", "src" },
+}

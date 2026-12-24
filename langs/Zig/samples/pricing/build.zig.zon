@@ -1,0 +1,8 @@
+.{
+    .name = .pricing,
+    .version = "0.0.0",
+    .fingerprint = 0xe5f1ac3337ed45ab,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{ .leanfran = .{ .path = "../.." } },
+    .paths = .{ "build.zig", "build.zig.zon", "lakefile.toml", "lean-toolchain", "leanfran.toml", "src", "Pricing.lean" },
+}

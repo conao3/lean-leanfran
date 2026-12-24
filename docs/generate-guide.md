@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, or `dart` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, `dart`, or `zig` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, and Kotlin | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, or Kotlin package |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, and Kotlin | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, or Kotlin package. Zig ignores it |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -67,6 +67,7 @@ An entry of `modules` is one of:
 | Elixir | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.ex` | `<path>.LineItem` |
 | Kotlin | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.kt` | `<path>.LineItem` |
 | Dart | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.dart` | A relative import between the generated files, including the `.dart` extension |
+| Zig | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.zig` | A relative import between the generated files, `<name>.zig` |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -168,6 +169,20 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 
 See [Dart configuration](dart-guide.md#configuration).
 
+For Zig, each module becomes one file directly in `output-dir`, and the table needs no `path`, because Zig imports files by their relative path. `as` is the filename without `.zig`. A `bind` value is the operand of `@import` in the generated file, such as a relative path with `/`. This example writes `src/generated/cart_item.zig`:
+
+```toml
+[[generate]]
+lang = "zig"
+lake-dir = "lean"
+output-dir = "src/generated"
+modules = [{ name = "Shop.LineItem", as = "cart_item" }]
+
+[generate.bind]
+"Shop.Money" = "../common/money.zig"
+```
+
+A file in `src/` uses it with `@import("generated/cart_item.zig")`, and generated files import each other as `@import("<name>.zig")`. The generated code imports the module `leanfran`, so give it to the program in `build.zig`. See [Zig configuration](zig-guide.md#configuration).
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
 
 ## Validate the project file
@@ -234,6 +249,10 @@ language-version = "2.5"
 paths = ["lib"]
 cli = "tools/leanfran.dart"
 
+[embed.zig]
+paths = ["src"]
+cli = "tools/leanfran-zig"
+
 [embed.c]
 sources = ["src/*.c"]
 lean-files = []
@@ -264,6 +283,8 @@ output-dir = "leanfran"
 | `libraries`, `language-version` of `[embed.kotlin]` | `[]`, `"2.5"` | JARs that the sources of marked functions need, and the Kotlin language version of the project |
 | `paths` of [`[embed.dart]`](dart-guide.md#configuration) | `["lib"]` | Directories to scan recursively for `.dart` files with `LeanBlock`, `@LeanModel` and `@LeanEnsure` |
 | `cli` of `[embed.dart]` | `bin/leanfran.dart` of `leanfran` in `.dart_tool/package_config.json` | The CLI script `bin/leanfran.dart`, relative to the project root unless absolute; `LEANFRAN_DART_CLI` takes precedence |
+| `paths` of [`[embed.zig]`](zig-guide.md#configuration) | `["src"]` | Directories to scan recursively for `.zig` files with `leanfran.lean` calls and `leanfran:model` directives |
+| `cli` of `[embed.zig]` | `.leanfran/zig/bin/leanfran-zig`, built from the package when needed | The program `leanfran-zig`, relative to the project root unless absolute; `LEANFRAN_ZIG_CLI` takes precedence |
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
@@ -283,6 +304,8 @@ For Elixir, `sync` starts `elixir` with the compiled package. It does not start 
 For Kotlin, `sync` runs the host commands of the two JARs with `java`, and does not start Gradle, Maven or a Kotlin compiler. `check` starts a Kotlin compiler when the project has marked functions. Generated files go in `_lean/` beside the Kotlin source.
 
 For Dart, `sync` and `check` run `bin/leanfran.dart` directly with `dart` on `PATH` and never start `pub` or run user code. Generated files go in `_lean/` beside the Dart source.
+
+For Zig, `sync` runs `leanfran-zig`, which reads the sources without running them. Without `LEANFRAN_ZIG_CLI` and `cli`, it uses `.leanfran/zig/bin/leanfran-zig` of the project, and builds that file with `zig build leanfran-cli` when it is missing or has another version. Generated files go in `_lean/` beside the Zig source.
 
 Every key is optional. C needs the file. An unknown key, a value of another type and a missing `name` of `[[require]]` are errors with exit code 254, such as `leanfran.toml:3:1: error: unknown key 'x'`.
 
@@ -308,7 +331,7 @@ Each entry belongs to one language, one version of its library and one Lean tool
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift`, `mix.exs`, `build.gradle.kts`, `pubspec.yaml` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `Package.swift`, `mix.exs`, `build.gradle.kts`, `pubspec.yaml`, `build.zig.zon` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 

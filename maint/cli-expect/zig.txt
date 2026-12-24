@@ -1,0 +1,71 @@
+leanfran		stderr	252	usage: leanfran --lang zig <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang zig <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang zig <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang zig module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang zig module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo --output-dir . --as fn	stderr	252	leanfran: invalid Zig module name: fn
+leanfran	module generate --module-name Demo --type-module Foo=/bad	stderr	252	leanfran: invalid Zig import: /bad
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang zig obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang zig theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+host		stderr	252	usage: leanfran-zig <command>
+host	--help	stdout	0	usage: leanfran-zig <command>
+host	-h	stdout	0	usage: leanfran-zig <command>
+host	scan --help	stdout	0	usage: leanfran-zig scan
+host	scan --root .	stderr	252	leanfran: unknown option '--root' for scan
+host	-u LEANFRAN_VERSION scan	stderr	255	leanfran: run leanfran --lang zig sync, check or status in the Zig project
+host	LEANFRAN_VERSION=0.0.0 scan	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}
+host	scan	stderr	252	leanfran: the input of scan is not JSON: {any}	{
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{}
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	[]
+host	scan	stderr	252	leanfran: the input of scan must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 scan --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION scan	stderr	255	leanfran: run leanfran --lang zig sync, check or status in the Zig project
+host	-u LEANFRAN_LEAN_VERSION scan	stderr	255	leanfran: run leanfran --lang zig sync, check or status in the Zig project
+host	scan	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	translate --help	stdout	0	usage: leanfran-zig translate
+host	translate --root .	stderr	252	leanfran: unknown option '--root' for translate
+host	-u LEANFRAN_VERSION translate	stderr	255	leanfran: run leanfran --lang zig sync, check or status in the Zig project
+host	LEANFRAN_VERSION=0.0.0 translate	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}
+host	translate	stderr	252	leanfran: the input of translate is not JSON: {any}	{
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{}
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	[]
+host	translate	stderr	252	leanfran: the input of translate must be an object with the string "root"	{"root": 1}
+host	LEANFRAN_VERSION=0.0.0 translate --root .	stderr	255	leanfran: compiler release version "0.0.0", expected {version}; {any}
+host	-u LEANFRAN_GENERATOR_VERSION translate	stderr	255	leanfran: run leanfran --lang zig sync, check or status in the Zig project
+host	-u LEANFRAN_LEAN_VERSION translate	stderr	255	leanfran: run leanfran --lang zig sync, check or status in the Zig project
+host	translate	stderr	254	leanfran: {any}	{"format":1,"root":"/nonexistent"}
+host	guard --help	stdout	0	usage: leanfran-zig guard --root <dir>
+host	guard -h	stdout	0	usage: leanfran-zig guard --root <dir>
+host	guard	stderr	252	usage: leanfran-zig guard --root <dir>
+host	guard --root missing	stderr	254	leanfran: not a directory: missing
+host	guard --root .	stdout	0	
+host	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+host	sync	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-zig {version}; {any}
+host	check	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-zig {version}; {any}
+host	status	stderr	255	leanfran: the leanfran compiler that ran this module tool is older than leanfran-zig {version}; {any}
+host	--version	stdout	0	{version}
+host	LEANFRAN_LEAN_VERSION=0 scan	stderr	255	leanfran: compiler Lean version "0", expected {lean}; {any}
+host	LEANFRAN_GENERATOR_VERSION=0 translate	stderr	255	leanfran: compiler generator version "0", expected {int}; {any}
+leanfran	sync --help	stdout	0	usage: leanfran --lang zig sync [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	check --help	stdout	0	usage: leanfran --lang zig check [options]
+leanfran	check --package .	stderr	252	leanfran: unknown option '--package' for check
+leanfran	check --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	check --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --help	stdout	0	usage: leanfran --lang zig status [options]
+leanfran	status --package .	stderr	252	leanfran: unknown option '--package' for status
+leanfran	status --dir	stderr	252	leanfran: missing value for '--dir'
+leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check

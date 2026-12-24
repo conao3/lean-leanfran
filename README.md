@@ -26,6 +26,7 @@
   <a href="https://hex.pm/packages/leanfran"><img src="https://img.shields.io/hexpm/v/leanfran?label=Elixir" alt="Elixir on Hex.pm"></a>
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-kotlin"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-kotlin?label=Kotlin" alt="Kotlin on Maven Central"></a>
   <a href="https://pub.dev/packages/leanfran"><img src="https://img.shields.io/pub/v/leanfran?label=Dart" alt="Dart on pub.dev"></a>
+  <a href="https://github.com/conao3/leanfran-zig"><img src="https://img.shields.io/badge/Zig-package-F7A41D?logo=zig&amp;logoColor=white" alt="Zig package on GitHub"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
 </p>
 
@@ -41,7 +42,7 @@
 
 # leanfran
 
-leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, and Dart. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All fourteen backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
+leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All fifteen backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
 Three more targets compile Lean without a host-language package:
 
@@ -52,7 +53,7 @@ Three more targets compile Lean without a host-language package:
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 13 languages and reverse host verification with csimp replacement" width="100%">
+  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 14 languages and reverse host verification with csimp replacement" width="100%">
 </p>
 
 ## Quick look
@@ -66,7 +67,7 @@ $ npx skills add conao3/lean-leanfran
 
 ### 1. Embed a Lean specification and bind a host implementation
 
-In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, and Dart), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
+In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
 
 ```ts
 // src/pricing.ts
@@ -169,13 +170,14 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | Elixir | [Hex.pm](https://hex.pm/packages/leanfran) \| [Quick start](langs/Elixir/README.md) | `lean :name, ~S"""`, `model` | Elixir 1.18+ on OTP 27+, structs, JSON Schema, IO, AST models | [Guide](docs/elixir-guide.md) \| [Samples](langs/Elixir/samples/) |
 | Kotlin | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-kotlin) \| [Quick start](langs/Kotlin/README.md) | `@LeanBlock`, `@Model` | Kotlin 2.5 on JDK 21+, classes with checked constructors, sealed interfaces, JSON Schema, IO, compiler-resolved models | [Guide](docs/kotlin-guide.md) \| [Samples](langs/Kotlin/samples/) |
 | Dart | [pub.dev](https://pub.dev/packages/leanfran) \| [Quick start](langs/Dart/README.md) | `LeanBlock`, `@LeanModel` | Dart 3.14.3+ (64-bit native VM), sealed classes, strict JSON and JSON Schema, IO, closed-subset models | [Guide](docs/dart-guide.md) \| [Samples](langs/Dart/samples/) |
+| Zig | [Mirror](https://github.com/conao3/leanfran-zig) \| [Quick start](langs/Zig/README.md) | `leanfran.lean`, `// leanfran:model` | Zig 0.17.1, structs and tagged unions, explicit allocators, JSON Schema, IO, `std.zig.Ast` models | [Guide](docs/zig-guide.md) \| [Samples](langs/Zig/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
 ## Documentation
 
 | Task | Guide |
 | --- | --- |
-| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md), [C#](docs/csharp-guide.md), [Elixir](docs/elixir-guide.md), [Kotlin](docs/kotlin-guide.md), [Dart](docs/dart-guide.md) |
+| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md), [C#](docs/csharp-guide.md), [Elixir](docs/elixir-guide.md), [Kotlin](docs/kotlin-guide.md), [Dart](docs/dart-guide.md), [Zig](docs/zig-guide.md) |
 | Share Lake modules across languages | [Generate from the project file](docs/generate-guide.md) |
 | Build for Wasm, hardware, or SQL | [WebAssembly target](docs/wasm-guide.md), [Verilog target](docs/verilog-guide.md), [SQL target](docs/sql-guide.md) |
 | Develop a backend | [Backend development guides](CONTRIBUTING.md#backend-development), [Adding a language](docs/add-language.md) |
@@ -184,7 +186,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 
 - **Proved Lean modules in your application.** Write pure core logic and correctness theorems once in Lean 4, compile them to native source files, and call them with zero Lean dependency at runtime.
 - **Validated data at the boundary.** Lean structures, inductive types, and proof fields compile into runtime validators so invariants assumed by proofs are enforced on untrusted inputs.
-- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, or Dart functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
+- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or Zig functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
 
 ## Use with AI coding agents
 
@@ -207,7 +209,7 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 | Layer | Status | How leanfran checks it |
 | --- | --- | --- |
 | Lean 4 definitions & theorems | **Kernel-checked** | Verified by Lean 4.35.0 during `sync` and `check`; `sorry` rejected under `--require proved`. |
-| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, Swift, C#, Elixir, Kotlin, and Dart. |
+| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig. |
 | Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C and Charon/Aeneas in Rust). |
 | Calling contract & subset limits | **Documented** | Listed per backend in each language guide (for example [C proof scope](docs/c-guide.md#c-subset-and-proof-scope) and [Go proof scope](docs/go-guide.md#go-subset-and-proof-scope)). |
 
@@ -229,6 +231,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **Elixir 1.18+ (OTP 27+):** Add `{:leanfran, "<version>"}` to the dependencies in `mix.exs`, then run `mix deps.get` and `mix deps.compile leanfran`. See [Elixir installation](docs/elixir-guide.md#install) for source checkouts.
 - **Kotlin 2.5 (JDK 21+):** Use [Gradle or Maven](docs/kotlin-guide.md#install) with `io.github.conao3:leanfran-kotlin` from Maven Central at the compiler release version. To build from source, run `nix develop .#kotlin -c make -C langs/Kotlin jar-bundle` and set `LEANFRAN_KOTLIN_CLASSPATH` to the absolute paths of `leanfran-kotlin.jar` and `leanfran-java.jar` in `langs/Kotlin/test-out/`, separated by `:`.
 - **Dart 3.14.3+ (64-bit native VM):** Add `leanfran` from pub.dev with `dart pub add leanfran:<version>`. See [Dart installation](docs/dart-guide.md#install) for source checkouts.
+- **Zig 0.17.1:** Run `zig fetch --save git+https://github.com/conao3/leanfran-zig#v<version>` and call `setup` of the package in `build.zig`. See [Zig installation](docs/zig-guide.md#install) for `build.zig` and source checkouts.
 
 Match the compiler release and the host package release.
 

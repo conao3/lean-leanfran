@@ -98,3 +98,10 @@
 /langs/Dart/test-out/
 /langs/Dart/**/.leanfran/
 /langs/Dart/**/pubspec.lock
+
+/langs/Zig/**/.lake/
+/langs/Zig/test-out/
+/langs/Zig/**/.leanfran/
+/langs/Zig/**/.zig-cache/
+/langs/Zig/**/zig-out/
+/langs/Zig/**/zig-pkg/

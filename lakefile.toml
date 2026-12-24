@@ -173,3 +173,13 @@ needs = ["dartLib"]
 name = "dartLib"
 path = "langs/Dart/lean/LeanDartLib"
 text = true
+
+[[lean_lib]]
+name = "LeanZig"
+srcDir = "langs/Zig"
+needs = ["zigLib"]
+
+[[input_dir]]
+name = "zigLib"
+path = "langs/Zig/src/lean/LeanZigLib"
+text = true

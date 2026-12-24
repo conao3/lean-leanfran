@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -22,7 +22,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
@@ -60,7 +60,7 @@ expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath
 expect_error "$table"'path = "p"\nmodules = "A"\n' "leanfran.toml:6:11: error: 'modules' must be an array"
 expect_error "$table"'path = "p"\nmodules = [{ name = "A", like = "b" }]\n' "leanfran.toml:6:26: error: unknown key 'like'"
 expect_error "$table"'path = "p"\nmodules = ["A"]\n\n[embed.no_such_lang]\n' \
-    "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart"
+    "leanfran.toml:8:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
     expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
@@ -170,6 +170,20 @@ if [[ $lang == dart ]]; then
     [[ $status == 254 ]] || fail "a type with the name of its class: expected status 254, found $status"
     grep -Fq "choose the name of the facade with 'as'" summary.json generate.err || fail "no advice in $(cat summary.json generate.err)"
 fi
+if [[ $lang == zig ]]; then
+    LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+    for invalid in 's/"shape_types"/"test"/' 's/"shape_types"/"shape-types"/' 's|"../external/deep.zig"|""|' \
+        's/^output-dir = .*/&\ntag-key = "ctor"/'; do
+        sed "$invalid" zig/leanfran.toml > leanfran.toml
+        expect_status 254 "$leanfran" config check
+    done
+    zig_table=${table/rust/zig}
+    first="$zig_table"'modules = ["Choice"]\n'
+    expect_error "$first${zig_table/\"out\"/\"OUT\"}"'modules = ["Choice"]\n' \
+        "leanfran.toml:6:1: error: output '$(pwd -P)/OUT/choice.zig' is already used by [[generate]] table 1"
+    expect_error "$zig_table"'modules = ["Deep", { name = "Settings", as = "Deep" }]\n' \
+        "leanfran.toml:5:12: error: two modules are generated as 'deep'; name one of them with 'as'"
+fi
 if [[ $lang == python ]]; then
     python_table=${table/rust/python}
     first="$python_table"'path = "p"\nmodules = ["Choice"]\n'
@@ -228,6 +242,7 @@ module_generate() {
         swift) output=(--output-file "$path.swift" --swift-module Generated) ;;
         csharp) output=(--output-file "$path.g.cs" --csharp-namespace Generated --as "$(basename "$path" | sed 's/./\U&/')") ;;
         ruby) output=(--output-file "$path.rb" --ruby-module Compare) ;;
+        zig) output=(--output-file "$path.zig") ;;
         elixir) output=(--output-file "$path.ex" --elixir-module Compare) ;;
         kotlin)
             output=(--output-dir "$path")
@@ -268,6 +283,18 @@ if [[ $lang == elixir ]]; then
         mkdir -p "$beams"
         elixirc --warnings-as-errors -pa elixir/build/lib/leanfran/ebin -o "$beams" "$@"
         elixir -pa elixir/build/lib/leanfran/ebin -pa "$beams" "elixir/$script.exs"
+    }
+fi
+if [[ $lang == zig ]]; then
+    export ZIG_GLOBAL_CACHE_DIR=${ZIG_GLOBAL_CACHE_DIR:-$root/langs/Zig/test-out/zig-global-cache}
+    mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
+    printf 'pub const rc_check: bool = true;\n' > zig/options.zig
+    # zig_build <program> <file> [test] compiles the file and the modules that it imports to zig/<program>.
+    zig_build() {
+        local -a command=(build-exe)
+        if [[ ${3:-} == test ]]; then command=(test --test-no-exec); fi
+        zig "${command[@]}" -ODebug --cache-dir zig/cache -femit-bin="zig/$1" --dep leanfran -Mroot="$2" \
+            --dep leanfran_options -Mleanfran="$root/langs/Zig/src/leanfran.zig" -Mleanfran_options=zig/options.zig
     }
 fi
 if [[ $lang == kotlin ]]; then
@@ -321,6 +348,7 @@ case "$lang" in
     rust) names='"name":"same" "name":"twice"' ;;
     python) names='"name":"Same" "name":"twice"' ;;
     typescript|clojure|java|ruby|swift|elixir|kotlin|dart) names='"name":"same" "name":"twice"' ;;
+    zig) names='"name":"Same" "name":"twice"' ;;
     php) names='"name":"same" "name":"twice"' ;;
     csharp) names='"name":"SameFn" "name":"Twice"' ;;
     go) names='"name":"Same" "name":"Twice"' ;;
@@ -417,6 +445,17 @@ MANIFEST
         grep -Fxq 'public static class Renamed {' compare/Renamed.g.cs
         if grep -q '^namespace' compare/Renamed.g.cs; then fail 'a class without --csharp-namespace has a namespace'; fi
         csharp_run Shared
+        ;;
+    zig)
+        "$leanfran" --lang zig module generate --module-name Same --search-path "${search_path[@]}" \
+            --as renamed --output-dir compare > renamed.json
+        diff compare/renamed.zig compare/same.zig || fail 'the name of the file changes its content'
+        grep -Fq '@import("../external/choice.zig").Flag' zig/generated/report.zig
+        grep -Fq '@import("area.zig").Rect' zig/generated/report.zig
+        grep -Fq '@import("choice.zig").Flag' zig/generated/area.zig
+        if grep -Fq 'pub const Rect =' zig/generated/report.zig; then fail 'report.zig defines a type of area.zig'; fi
+        zig_build shared zig/main.zig test
+        zig/shared
         ;;
     ruby)
         ruby --disable-gems -I"$root/langs/Ruby/lib" ruby/shared.rb
