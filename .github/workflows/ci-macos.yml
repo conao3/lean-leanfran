@@ -16,31 +16,46 @@ jobs:
   check-macos:
     name: CI (macOS arm64)
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: cachix/install-nix-action@v32.1.1
-      - uses: actions/cache@v6.1.0
+      - id: cache
+        uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
           # Lake may reuse executables linked against a previous Nix store loader.
           key: lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', '**/*.lean', 'langs/C/support/**') }}
           restore-keys: |
             lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-
-      - name: Build leanfran and check CLI
+      - name: Build leanfran
+        id: build
+        run: nix develop .#c -c lake build leanfran
+      - name: Save the build of leanfran
+        if: steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .lake/build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Check the Nix package and CLI
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          nix develop .#c -c lake build leanfran
           nix build .#leanfran
           maint/test-cli.sh result/bin/leanfran
       - name: Check C
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: nix develop .#c -c make -C langs/C test test-generate
       - name: Check Cpp
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: nix develop .#cpp -c make -C langs/Cpp test test-generate check-samples
       - name: Check Swift
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: nix develop .#swift -c make -C langs/Swift check
       - name: Check Dart
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: nix develop .#dart -c make -C langs/Dart check
       - name: Check Zig
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: nix develop .#zig -c make -C langs/Zig check

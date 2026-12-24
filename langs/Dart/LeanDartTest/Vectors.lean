@@ -495,7 +495,8 @@ def files (k : Nat) : String := run do
   let lines ← IO.FS.lines name
   let parts ← IO.FS.withFile name .readWrite fun h => do
     let head ← h.read 3
-    h.putStr "X"
+    h.rewind
+    h.putStr "é$X"
     h.rewind
     let line ← h.getLine
     -- The buffer of C can still have the bytes after the new end, so the test reads them from another handle.
