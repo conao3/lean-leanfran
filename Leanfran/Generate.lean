@@ -27,7 +27,7 @@ def details : String := "[[generate]]
   lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\" | \"elixir\" | \"kotlin\" | \"dart\" | \"zig\" | \"cpp\"
   lake-dir = \"<Lake package>\"
   output-dir = \"<directory of the generated code>\"
-  path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, Elixir module prefix, C# namespace, PHP namespace, Kotlin package, C++ namespace, or Clojure namespace prefix (required for these languages)>\"   (not for dart)
+  path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, Elixir module prefix, C# namespace, PHP namespace, Kotlin package, C++ namespace, or Clojure namespace prefix (required for these languages)>\"   (not for dart or zig)
   modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
   tag-key = \"<key>\"   (clojure or typescript)
@@ -92,6 +92,9 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
   if lang == "dart" then
     if let some value := t.find? `path then
       failAt value.ref "'path' is not supported for dart; generated libraries import each other by relative URI"
+  if lang == "zig" then
+    if let some value := t.find? `path then
+      failAt value.ref "'path' is not supported for zig; generated files import each other by relative path"
   let path ← if lang == "typescript" || lang == "c" || lang == "dart" || lang == "zig" then pure ((← string? t `path).getD "") else string ref t `path
   let modules ← match t.find? `modules with
     | some (.array _ values) => values.mapM moduleSpec
@@ -368,21 +371,21 @@ private structure Batch where
 
 /-- Compare destinations across all packages and languages before running any emitter. -/
 private def validateOutputs (batches : Array Batch) : Read Unit := do
-  let mut constants : Std.HashSet String := {}
+  let mut constants : Std.HashSet (String × String) := {}
   let mut owners : Std.HashMap (List String) Nat := {}
   for batch in batches do
     for (entry, modules) in batch.tables do
       if ["swift", "ruby", "csharp", "elixir", "kotlin", "cpp"].contains entry.lang then
         for m in modules do
           let name := target entry.lang entry.path m.output
-          if constants.contains name then
+          if constants.contains (entry.lang, name) then
             let kind := match entry.lang with
               | "csharp" => "C# class"
               | "kotlin" => "Kotlin object"
               | "cpp" => "C++ namespace"
               | lang => lang.capitalize ++ " module"
             failAt entry.ref s!"duplicate {kind}: {name}"
-          constants := constants.insert name
+          constants := constants.insert (entry.lang, name)
       let mut paths := modules.map (ownedPath entry)
       if entry.lang == "rust" then paths := paths.push (entry.outDir / "mod.rs")
       if entry.lang == "cpp" then
