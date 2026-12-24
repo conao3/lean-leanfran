@@ -1,18 +1,9 @@
 name = "leanfran-kotlin"
-defaultTargets = ["LeanKotlin"]
+defaultTargets = ["LeanKotlinLib"]
 
-[[lean_lib]]
-name = "LeanKotlin"
-needs = ["kotlinLib"]
-
-[[input_dir]]
-name = "kotlinLib"
-path = "lean/LeanKotlinLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanKotlinLib"

@@ -21,7 +21,7 @@ generate() {
     shift 2
     for name in "$@"; do roots+=("LeanKotlinTest.$module.$name"); done
     "$compiler" --lang kotlin module generate --module-name "LeanKotlinTest.$module" \
-        --search-path .lake/build/lib/lean --output-dir "$directory" --kotlin-package "leantest.${module,,}" \
+        --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --output-dir "$directory" --kotlin-package "leantest.${module,,}" \
         --roots "${roots[@]}" >"$out/$module.json"
     grep -Fq '"skipped":[]' "$out/$module.json" || fail "a function of $module was skipped"
 }

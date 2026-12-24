@@ -12,7 +12,6 @@ DART := dart --suppress-analytics
 
 build: pub
 	lake -d ../.. build leanfran
-	lake build LeanDart LeanDart.Cli
 	lake env lean lean/LeanDartLib/Dart.lean
 
 pub: .dart_tool/package_config.json
