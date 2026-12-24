@@ -6,11 +6,14 @@ body:
     attributes:
       value: |
         See [`docs/add-language.md`](https://github.com/conao3/lean-leanfran/blob/master/docs/add-language.md) for the compiler interface, differential tests, verification contract, and documentation layout required for new backends.
+
+        Available host languages: Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++.
+        Available synthesis targets: Wasm, Verilog, SQL.
   - type: input
     id: language
     attributes:
       label: Target language
-      placeholder: e.g. Zig, Scala
+      placeholder: e.g. Scala, OCaml
     validations:
       required: true
   - type: textarea
