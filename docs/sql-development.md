@@ -57,6 +57,7 @@ The machine runs first, so that its message, which names the operation in use, w
 - An integer node has an interval that holds its value for every input. The lowering picks the type of the operation from it, so an operation never overflows.
 - SQLite does not enforce types, so the root checks `typeof`, the range and U+0000 of every parameter. PostgreSQL output checks `NULL` only.
 - Every comparison of strings has the collation `pg_catalog."C"` or `BINARY`, and every function of PostgreSQL has the schema `pg_catalog`.
+- A PostgreSQL file starts with `Emit.searchPathCheck`, which fails if `search_path` has a schema before `pg_catalog`. The operators have no schema, and `IN` and `NULLIF` have no syntax for one.
 - The output has only printable ASCII without the backslash, and line breaks. A string literal has other characters as calls of `chr` or `char`. Names of modules and definitions in comments pass `validateCommentSafe`.
 - `Ident.mkValid` is the only way to make an identifier.
 - A file is written after every root of the job is lowered, so a rejected definition changes no file.

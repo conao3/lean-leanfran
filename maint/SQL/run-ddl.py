@@ -231,7 +231,7 @@ def test_pg_search_path(orders_dir):
     good = [
         ("app1", "", "app1"),
         ("app2", temp, "app2"),
-        ("app3", temp, "pg_temp, app3"),
+        ("app3", temp, "app3, pg_temp"),
         ("app4", "", "missing, app4, hostile"),
     ]
     for schema, prefix, search_path in good:
