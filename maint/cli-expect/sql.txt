@@ -1,0 +1,22 @@
+# leanfran --lang sql
+leanfran		stderr	252	usage: leanfran --lang sql <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang sql <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang sql <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang sql module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang sql module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo	stderr	252	leanfran: --dialect is required
+leanfran	module generate --module-name Demo --dialect duckdb	stderr	252	leanfran: expected '--dialect postgresql|sqlite', got '--dialect duckdb'
+leanfran	module generate --module-name Demo --dialect postgresql --mode check	stderr	252	leanfran: the dialect postgresql has no mode check
+leanfran	module generate --module-name Demo --dialect postgresql --mode expr	stderr	252	leanfran: the dialect postgresql has no mode expr
+leanfran	module generate --module-name Demo --dialect sqlite --mode function	stderr	252	leanfran: the dialect sqlite has no mode function
+leanfran	module generate --module-name Demo --dialect sqlite --roots Demo.a Demo.b	stderr	252	leanfran: the mode expr generates one definition, got 2 roots; use a job of --batch for each
+leanfran	module generate --module-name Demo --dialect postgresql --roots Demo.a Demo.a	stderr	252	leanfran: duplicate root 'Demo.a'
+leanfran	module generate --module-name Demo --dialect postgresql --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name NoSuchModule --dialect postgresql	stderr	254	leanfran: no .olean for NoSuchModule in the search path
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+leanfran	check	stderr	252	leanfran: unknown command 'check'
+leanfran	status	stderr	252	leanfran: unknown command 'status'

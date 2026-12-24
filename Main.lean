@@ -11,6 +11,7 @@ import LeanRuby.Cli
 import LeanSwift.Cli
 import LeanCSharp.Cli
 import LeanVerilog.Cli
+import LeanSql.Cli
 import LeanElixir.Cli
 import LeanKotlin.Cli
 import LeanZig.Cli
@@ -21,7 +22,7 @@ import Leanfran.Embed.All
 
 open Leanfran.Cli
 
-def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c", "java", "wasm", "ruby", "swift", "csharp", "verilog", "elixir", "kotlin", "zig"]
+def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c", "java", "wasm", "ruby", "swift", "csharp", "verilog", "elixir", "kotlin", "sql", "zig"]
 
 unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   match lang with
@@ -38,6 +39,7 @@ unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   | "swift" => LeanSwift.Cli.main args
   | "csharp" => LeanCSharp.Cli.main args
   | "verilog" => LeanVerilog.Cli.main args
+  | "sql" => LeanSql.Cli.main args
   | "elixir" => LeanElixir.Cli.main args
   | "kotlin" => LeanKotlin.Cli.main args
   | "zig" => LeanZig.Cli.main args
