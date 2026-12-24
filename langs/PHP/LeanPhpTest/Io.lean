@@ -73,6 +73,27 @@ private def files : IO Unit := do
   h.truncate
   h.flush
   IO.println s!"truncated: {repr (← IO.FS.readFile path)}"
+  let log := d / "log.txt"
+  IO.FS.writeFile log "0123456789"
+  let h ← IO.FS.Handle.mk log .append
+  h.putStr "ABC"
+  h.flush
+  h.truncate
+  IO.println s!"append truncated after a write: {repr (← IO.FS.readFile log)}"
+  h.rewind
+  h.putStr "DE"
+  h.flush
+  h.truncate
+  IO.println s!"append truncated after a rewind and a write: {repr (← IO.FS.readFile log)}"
+  h.rewind
+  h.truncate
+  IO.println s!"append truncated after a rewind: {repr (← IO.FS.readFile log)}"
+  h.putStr "F"
+  h.flush
+  IO.println s!"append after a truncation: {repr (← IO.FS.readFile log)}"
+  let h ← IO.FS.Handle.mk log .append
+  h.truncate
+  IO.println s!"append truncated at open: {repr (← IO.FS.readFile log)}"
   let binary := d / "binary"
   IO.FS.writeBinFile binary (ByteArray.mk #[0, 1, 2, 255])
   IO.println s!"binary: {(← IO.FS.readBinFile binary).toList}"
