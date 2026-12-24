@@ -87,16 +87,23 @@
                 };
               }
               ''
-                export EM_CACHE="$TMPDIR/em-cache"
                 mkdir "$out"
+                export EM_CACHE="$out/em-cache"
+                export EM_BINARYEN_ROOT=${wasmBinaryen}
                 cp ${./langs/C/support/wasm/lean_c.py} lean_c.py
                 cp ${./langs/C/support/wasm/runtime.py} runtime.py
                 python3 -B runtime.py "$out" ${pkgs.lean4}/include
+                # A link with the options of link.py builds the system libraries. Emscripten
+                # builds a library that is missing from the cache itself.
+                echo '#include <string>
+                extern "C" int probe(const char *s) { try { return std::stoi(s); } catch (...) { return 0; } }' > probe.cpp
+                em++ -Oz -fwasm-exceptions --no-entry -sMODULARIZE=1 -sEXPORT_ES6=1 \
+                  -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 -sALLOW_MEMORY_GROWTH=1 \
+                  -sABORTING_MALLOC=0 -sEXPORTED_FUNCTIONS=_probe probe.cpp -o probe.mjs
               '';
-          common = [
-            pkgs.lean4
-            config.treefmt.build.wrapper
-          ];
+          common = [ pkgs.lean4 ];
+          # The formatter of nix fmt brings rustc: only for the shells whose Makefile runs treefmt.
+          treefmt = [ config.treefmt.build.wrapper ];
           rustTools = [
             pkgs.elan
             pkgs.rustc
@@ -390,10 +397,20 @@
             };
             default = config.packages.leanfran;
           };
+          # What the shells need and cache.nixos.org lacks: maint/ci-nix-cache.sh keeps it for CI.
+          legacyPackages.uncached = {
+            rust = [ inputs.aeneas.packages.${system}.default ];
+            php = [
+              (pkgs.phpstan.override { php = pkgs.php84; })
+              (pkgs.phpunit.override { php = pkgs.php84; })
+            ];
+            wasm = [ wasmRuntime ];
+          };
           devShells = {
             default = pkgs.mkShell {
               packages = pkgs.lib.unique (
                 common
+                ++ treefmt
                 ++ rustTools
                 ++ pythonTools
                 ++ typescriptTools
@@ -445,13 +462,13 @@
                 ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.clang;
               env = pythonEnv // dotnetEnv // elixirBuild;
             };
-            rust = pkgs.mkShell { packages = common ++ rustTools; };
+            rust = pkgs.mkShell { packages = common ++ treefmt ++ rustTools; };
             python = pkgs.mkShell {
-              packages = common ++ pythonTools;
+              packages = common ++ treefmt ++ pythonTools;
               env = pythonEnv;
             };
-            typescript = pkgs.mkShell { packages = common ++ typescriptTools; };
-            clojure = pkgs.mkShell { packages = common ++ clojureTools; };
+            typescript = pkgs.mkShell { packages = common ++ treefmt ++ typescriptTools; };
+            clojure = pkgs.mkShell { packages = common ++ treefmt ++ clojureTools; };
             php = pkgs.mkShell { packages = common ++ phpTools pkgs.php84; };
             php85 = pkgs.mkShell { packages = common ++ phpTools pkgs.php85; };
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };
@@ -467,6 +484,7 @@
               ];
               EM_BINARYEN_ROOT = wasmBinaryen;
               LEANFRAN_WASM_RUNTIME = wasmRuntime;
+              LEANFRAN_WASM_EM_CACHE = "${wasmRuntime}/em-cache";
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
             };
             swift = pkgs.mkShell { packages = common ++ swiftTools; };
@@ -504,7 +522,10 @@
             };
             java = pkgs.mkShell {
               packages =
-                common ++ javaTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
+                common
+                ++ treefmt
+                ++ javaTools pkgs.jdk21
+                ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
             };
             java25 = pkgs.mkShell { packages = common ++ javaTools pkgs.jdk25; };
             kotlin = pkgs.mkShell {
