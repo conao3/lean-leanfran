@@ -1,6 +1,6 @@
 # Host Model and Verification Syntax Reference
 
-Quick reference for all 13 languages supported by `leanfran`.
+Quick reference for all 14 languages supported by `leanfran`.
 
 | Language | Embedded Lean block | Host function verification | Boundary schema | Random model test command |
 | --- | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ Quick reference for all 13 languages supported by `leanfran`.
 | Kotlin | `@LeanBlock("facts", """...""")` on a `private class Blocks` | `@Model(refines = "clamp", requires = ...)`, `@Ensure("label", "post")` on a top-level function | Classes with checked constructors, `jsonSchema()`, `toJson`, `fromJson` and `ValidationException.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1` with a program or test that calls `LeanfranModelTests.run()` |
 | Java | `@LeanBlock("""…""")` | `@Model(refines = ..., requires = ..., ensures = {@Ensure(...)})` | Records / enums / sealed interfaces with JSON Schema (`jsonSchema`), `toJson`, `fromJson` and `ValidationException.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester` |
 | C | `/* leanfran:lean name ... */` | `LF_MODEL(...)` | C11 structs + generated headers + ASan model test | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 make test` |
+| C++ | `LEANFRAN_BLOCK(facts, R"lean(...)lean");` | `LEANFRAN_MODEL("refines=...", "requires=...", "ensures=...")` on a named-namespace free function | C++20 structs/classes with `to_json()`, `from_json()`, `json_schema()`, and `leanfran::ValidationError::path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 make -f leanfran-cpp/leanfran.mk leanfran-model-test` |
 
 ## Shared `leanfran.toml` Layout
 
@@ -52,6 +53,9 @@ paths = ["src/main/kotlin"]
 
 [embed.python]
 paths = ["src/myapp"]
+
+[embed.cpp]
+sources = ["src/**/*.cpp", "src/**/*.hpp"]
 ```
 
 ## Shared CLI Commands

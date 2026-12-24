@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, or Kotlin code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, or C++ code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -80,6 +80,13 @@ lang = "kotlin"
 lake-dir = "lean"
 output-dir = "app/generated"
 path = "app.generated"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "cpp"
+lake-dir = "lean"
+output-dir = "cpp/generated"
+path = "app::generated"
 modules = ["MyCore"]
 ```
 
@@ -266,3 +273,37 @@ kotlinr -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH" app.MainKt
 ```
 
 Generated classes have `copy(...)`, `toJson()`, `fromJson(text)` and `jsonSchema()`, and no `componentN`. Catch `ValidationException` and inspect `path()`. `Nat` and `Int` are `BigInteger`, and `UInt32` is `UInt`. Android, Kotlin Multiplatform and Kotlin/Native are not supported.
+
+## C++20
+
+Fetch `leanfran::cpp` with CMake `FetchContent` (`SOURCE_SUBDIR langs/Cpp`) or install it with `cmake --install` (see [C++ installation](https://github.com/conao3/lean-leanfran/blob/master/docs/cpp-guide.md#install)). Save the project file `leanfran.toml` in the project root:
+
+```toml
+[embed.cpp]
+sources = ["src/**/*.cpp", "src/**/*.hpp"]
+```
+
+Save this as `src/main.cpp`. The block name is an unquoted C++ identifier and the source is a single raw string literal without prefix or suffix.
+
+```cpp
+#include <cstdio>
+#include <range_check.hpp>
+
+LEANFRAN_BLOCK(range_check, R"lean(
+def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+theorem includesLower : inRange 10 = true := by decide
+)lean");
+
+int main() {
+    std::printf("%s\n", lean::range_check::in_range(10U) ? "true" : "false");
+}
+```
+
+Generate the C++ files in `leanfran-cpp/`, check proofs, and compile with C++20 and exceptions enabled:
+
+```sh
+leanfran --lang cpp sync
+leanfran --lang cpp check --require proved
+```
+
+Generated structs and classes expose `to_json()`, `from_json(std::string_view)`, `json_schema(leanfran::SchemaDialect)`, and `validate()`. Catch `leanfran::ValidationError` and inspect `path()`. `LEANFRAN_BLOCK` expands to a `static_assert` checking block freshness at compile time. Requires 64-bit LP64 IEEE 754 and C++ exceptions (`-fno-exceptions` is not supported; use `leanfran --lang c`).

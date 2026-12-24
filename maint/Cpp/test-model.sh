@@ -13,8 +13,12 @@ source_file=tests/translation/model.cpp
 export NIX_HARDENING_ENABLE=""
 flags=(-std=c++20 -Wall -Wextra -Werror -pedantic)
 sanitize=(-fno-wrapv -fsanitize=undefined -fno-sanitize-recover=all)
+# macOS has no g++: the compiler of the inputs and the compilers compared with Lean.
+compilers=(clang++)
+single=clang++
+if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); single=g++; fi
 
-g++ "${flags[@]}" "$source_file" -o "$scratch/inputs"
+"$single" "${flags[@]}" "$source_file" -o "$scratch/inputs"
 "$scratch/inputs" --inputs >"$scratch/inputs.txt"
 lake env lean --run LeanCppTest/Verify/Model.lean <"$scratch/inputs.txt" >"$scratch/lean.txt"
 test "$(wc -l <"$scratch/lean.txt")" -eq "$(wc -l <"$scratch/inputs.txt")"
@@ -60,7 +64,7 @@ compare() {
 }
 
 pids=()
-for cxx in g++ clang++; do
+for cxx in "${compilers[@]}"; do
     for opt in -O0 -O2; do
         compare "$cxx" "$opt" &
         pids+=("$!")

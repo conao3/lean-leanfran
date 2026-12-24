@@ -24,6 +24,7 @@ LANGUAGES = (
     "php",
     "go",
     "c",
+    "cpp",
     "java",
     "ruby",
     "swift",

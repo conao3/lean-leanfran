@@ -26,6 +26,7 @@
   <a href="https://hex.pm/packages/leanfran"><img src="https://img.shields.io/hexpm/v/leanfran?label=Elixir" alt="Elixir on Hex.pm"></a>
   <a href="https://central.sonatype.com/artifact/io.github.conao3/leanfran-kotlin"><img src="https://img.shields.io/maven-central/v/io.github.conao3/leanfran-kotlin?label=Kotlin" alt="Kotlin on Maven Central"></a>
   <a href="langs/C/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C" alt="C from Git tags"></a>
+  <a href="langs/Cpp/README.md"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=C%2B%2B" alt="C++ from Git tags"></a>
 </p>
 
 <p align="center">
@@ -40,7 +41,7 @@
 
 # leanfran
 
-leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, and Kotlin. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All thirteen backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
+leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, C++, Java, Ruby, Swift, C#, Elixir, and Kotlin. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All fourteen backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
 Three more targets compile Lean without a host-language package:
 
@@ -51,7 +52,7 @@ Three more targets compile Lean without a host-language package:
 The name `leanfran` comes from *lingua franca* (a common language), shortened from *leanfranca* to reflect using Lean types and specifications as a common language across host languages.
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 13 languages and reverse host verification with csimp replacement" width="100%">
+  <img src="docs/assets/architecture.svg" alt="leanfran bidirectional architecture: forward compilation from Lean 4 to 14 languages and reverse host verification with csimp replacement" width="100%">
 </p>
 
 ## Quick look
@@ -65,7 +66,7 @@ $ npx skills add conao3/lean-leanfran
 
 ### 1. Embed a Lean specification and bind a host implementation
 
-In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, and Kotlin), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
+In TypeScript (and with the same workflow in Rust, Python, Clojure, PHP, Go, C, C++, Java, Ruby, Swift, C#, Elixir, and Kotlin), define proof-bearing types and theorems next to your host code, then bind a fast implementation with `model(...)`:
 
 ```ts
 // src/pricing.ts
@@ -160,6 +161,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 | TypeScript | [npm](https://www.npmjs.com/package/leanfran) \| [Quick start](langs/TypeScript/README.md) | `lean(...)`, `model(...)` | Standard Schema / Zod, stateful oracles | [Guide](docs/typescript-guide.md) \| [Samples](langs/TypeScript/samples/README.md) |
 | Go | [pkg.go.dev](https://pkg.go.dev/github.com/conao3/leanfran-go) \| [Quick start](langs/Go/README.md) | `leanfran.Lean`, `//leanfran:model` | 2-word `rt.V`, RC in-place arrays | [Guide](docs/go-guide.md) \| [Samples](langs/Go/samples/) |
 | C | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/C/README.md) | `/* leanfran:lean */`, `LF_MODEL` | Lean C emitter, pkg-config, Make, CMake | [Guide](docs/c-guide.md) \| [Samples](langs/C/samples/) |
+| C++ | [Git tags](https://github.com/conao3/lean-leanfran/tags) \| [Quick start](langs/Cpp/README.md) | `LEANFRAN_BLOCK`, `LEANFRAN_MODEL` | Pure C++20 runtime (`leanfran::cpp`), JSON Schema, CMake / Make / pkg-config | [Guide](docs/cpp-guide.md) \| [Samples](langs/Cpp/samples/) |
 | Clojure | [Clojars](https://clojars.org/io.github.conao3/leanfran) \| [Quick start](langs/Clojure/README.md) | `deflean`, `leanfran.typed/verify` | JVM namespaces, Malli, REPL `check!` | [Guide](docs/clojure-guide.md) \| [Samples](langs/Clojure/samples/README.md) |
 | Java | [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) \| [Quick start](langs/Java/README.md) | `@LeanBlock`, `@Model` | JDK 21, records, sealed interfaces, validated JSON, immutable bytes, IO, host-function verification | [Guide](docs/java-guide.md) \| [Samples](langs/Java/samples/) |
 | Ruby | [RubyGems](https://rubygems.org/gems/leanfran) \| [Quick start](langs/Ruby/README.md) | `Leanfran.lean`, `model` | Ruby 3.4+, immutable values, JSON Schema, IO, Prism models | [Guide](docs/ruby-guide.md) \| [Samples](langs/Ruby/samples/) |
@@ -173,7 +175,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 
 | Task | Guide |
 | --- | --- |
-| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md), [C#](docs/csharp-guide.md), [Elixir](docs/elixir-guide.md), [Kotlin](docs/kotlin-guide.md) |
+| Embed Lean blocks and verify host functions | [Rust](docs/rust-guide.md), [Python](docs/python-guide.md), [TypeScript](docs/typescript-guide.md), [Clojure](docs/clojure-guide.md), [PHP](docs/php-guide.md), [Go](docs/go-guide.md), [C](docs/c-guide.md), [C++](docs/cpp-guide.md), [Java](docs/java-guide.md), [Ruby](docs/ruby-guide.md), [Swift](docs/swift-guide.md), [C#](docs/csharp-guide.md), [Elixir](docs/elixir-guide.md), [Kotlin](docs/kotlin-guide.md) |
 | Share Lake modules across languages | [Generate from the project file](docs/generate-guide.md) |
 | Build for Wasm, hardware, or SQL | [WebAssembly target](docs/wasm-guide.md), [Verilog target](docs/verilog-guide.md), [SQL target](docs/sql-guide.md) |
 | Develop a backend | [Backend development guides](CONTRIBUTING.md#backend-development), [Adding a language](docs/add-language.md) |
@@ -182,7 +184,7 @@ All outputs above were captured directly from release `v0.16.0` with Lean 4.35.0
 
 - **Proved Lean modules in your application.** Write pure core logic and correctness theorems once in Lean 4, compile them to native source files, and call them with zero Lean dependency at runtime.
 - **Validated data at the boundary.** Lean structures, inductive types, and proof fields compile into runtime validators so invariants assumed by proofs are enforced on untrusted inputs.
-- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, or Kotlin functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
+- **Verified host functions with `csimp` replacement.** Translate supported Rust, Python, TypeScript, Clojure, PHP, Go, C, C++, Java, Ruby, Swift, C#, Elixir, or Kotlin functions to Lean, shrink bugs with deterministic random tests, prove obligations under `lean/Proofs/`, and let generated code call the proved native implementation directly.
 
 ## Use with AI coding agents
 
@@ -205,8 +207,8 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 | Layer | Status | How leanfran checks it |
 | --- | --- | --- |
 | Lean 4 definitions & theorems | **Kernel-checked** | Verified by Lean 4.35.0 during `sync` and `check`; `sorry` rejected under `--require proved`. |
-| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, Swift, C#, Elixir, and Kotlin. |
-| Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C and Charon/Aeneas in Rust). |
+| Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, Swift, C#, Elixir, Kotlin, and C++. |
+| Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C, UBSan in C++, and Charon/Aeneas in Rust). |
 | Calling contract & subset limits | **Documented** | Listed per backend in each language guide (for example [C proof scope](docs/c-guide.md#c-subset-and-proof-scope) and [Go proof scope](docs/go-guide.md#go-subset-and-proof-scope)). |
 
 ## Get started
@@ -226,6 +228,7 @@ Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
 - **C# (.NET 10 SDK+):** Add the matching package with `dotnet add package Leanfran --version <version>`. See [C# installation](docs/csharp-guide.md#install) for local builds.
 - **Elixir 1.18+ (OTP 27+):** Add `{:leanfran, "<version>"}` to the dependencies in `mix.exs`, then run `mix deps.get` and `mix deps.compile leanfran`. See [Elixir installation](docs/elixir-guide.md#install) for source checkouts.
 - **Kotlin 2.5 (JDK 21+):** Use [Gradle or Maven](docs/kotlin-guide.md#install) with `io.github.conao3:leanfran-kotlin` from Maven Central at the compiler release version. To build from source, run `nix develop .#kotlin -c make -C langs/Kotlin jar-bundle` and set `LEANFRAN_KOTLIN_CLASSPATH` to the absolute paths of `leanfran-kotlin.jar` and `leanfran-java.jar` in `langs/Kotlin/test-out/`, separated by `:`.
+- **C++20 (GCC 14+ or Clang 17+):** Fetch `leanfran::cpp` with CMake `FetchContent` (`SOURCE_SUBDIR langs/Cpp`), or install with `cmake --install` for `find_package(leanfran_cpp CONFIG REQUIRED)` and `pkg-config --cflags --libs leanfran-cpp`. See [C++ installation](docs/cpp-guide.md#install).
 
 Match the compiler release and the host package release.
 

@@ -19,12 +19,16 @@ build() {
     src/rt_{version,core,object,string,array,float,io,extern,bignum}.cpp -o "$out/$name"
 }
 pids=()
-build gcc g++ -O2 & pids+=($!)
-# Without optimization the compiler removes no tail call. Nix adds _FORTIFY_SOURCE, which needs one.
-NIX_HARDENING_ENABLE='' build gcc-debug g++ -O0 & pids+=($!)
+if [[ $(uname -s) == Linux ]]; then
+  build gcc g++ -O2 & pids+=($!)
+  # Without optimization the compiler removes no tail call. Nix adds _FORTIFY_SOURCE, which needs one.
+  NIX_HARDENING_ENABLE='' build gcc-debug g++ -O0 & pids+=($!)
+fi
 NIX_HARDENING_ENABLE='' build clang-debug clang++ -O0 & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
-for name in gcc gcc-debug clang-debug; do
+names=(clang-debug)
+if [[ $(uname -s) == Linux ]]; then names=(gcc gcc-debug clang-debug); fi
+for name in "${names[@]}"; do
   "$out/$name" > "$out/$name.txt"
   echo "test-depth: $name passed $(wc -l < "$out/$name.txt") cases"
 done

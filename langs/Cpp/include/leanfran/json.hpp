@@ -185,12 +185,6 @@ template <class T> [[nodiscard]] T checked(T value) {
     return value;
 }
 
-// Whether two string literals have the same text.
-template <::std::size_t N, ::std::size_t M>
-[[nodiscard]] consteval bool same_text(const char (&a)[N], const char (&b)[M]) {
-    return ::std::string_view(a, N - 1) == ::std::string_view(b, M - 1);
-}
-
 } // namespace detail
 
 /* The functions for every generated type, enumerations included */

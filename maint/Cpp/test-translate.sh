@@ -155,10 +155,14 @@ export NIX_HARDENING_ENABLE=""
 flags=(-std=c++20 -Wall -Wextra -Werror -pedantic -Wno-unused-function -Wno-return-type -Wno-bool-operation
     -I "$scratch" -I "$fixtures/fixture" -I "$fixtures/fixture/include")
 sanitize=(-fno-wrapv -fsanitize=undefined -fno-sanitize-recover=all)
+# macOS has no g++: the compiler of the inputs and the compilers compared with the model.
+compilers=(clang++)
+single=clang++
+if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); single=g++; fi
 
 (cd "$project" && lake build --wfail oracle) &
 oracle=$!
-g++ "${flags[@]}" "$fixtures/driver.cpp" -o "$scratch/inputs"
+"$single" "${flags[@]}" "$fixtures/driver.cpp" -o "$scratch/inputs"
 "$scratch/inputs" --inputs >"$scratch/inputs.txt"
 wait "$oracle"
 "$project/.lake/build/bin/oracle" <"$scratch/inputs.txt" >"$scratch/lean.txt"
@@ -196,7 +200,7 @@ compare() {
     echo "$cxx $opt: $(wc -l <"$scratch/defined.txt") values and $(wc -l <"$scratch/undefined.txt") traps matched the models"
 }
 jobs=()
-for cxx in g++ clang++; do
+for cxx in "${compilers[@]}"; do
     for opt in -O0 -O2; do
         compare "$cxx" "$opt" >"$scratch/$cxx$opt.log" 2>&1 &
         jobs+=("$!:$cxx$opt")

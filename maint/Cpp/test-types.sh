@@ -4,6 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../langs/Cpp"
 out=test-out/types
+# macOS has no g++: the compiler of a check that names one compiler, and whether the GCC jobs run.
+os=$(uname -s)
+single=g++
+if [[ $os != Linux ]]; then single=clang++; fi
 # shellcheck source=langs/Cpp/tests/types/fixture.sh
 source tests/types/fixture.sh
 generate_types "$out"
@@ -21,20 +25,24 @@ if grep -n '<leanfran/rt.hpp>\|"leanfran/rt.hpp"\|using namespace\|#pragma' "$ou
   echo "test-types: a public header has the runtime, a using directive or a pragma" >&2
   exit 1
 fi
-if g++ -std=c++20 -Iinclude -I"$out/generated" -MM "$out/generated/types.hpp" | grep -E 'leanfran/(rt|detail/object)\.hpp'; then
+if "$single" -std=c++20 -Iinclude -I"$out/generated" -MM "$out/generated/types.hpp" | grep -E 'leanfran/(rt|detail/object)\.hpp'; then
   echo "test-types: a public header includes the runtime" >&2
   exit 1
 fi
 
 # Each job compiles two files at a time.
 sanitizers=(-O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all)
-start build_types "$out" native tests/types/main.cpp g++ -std=c++20 -O2
+start build_types "$out" native tests/types/main.cpp "$single" -std=c++20 -O2
 start build_types "$out" clang-asan tests/types/main.cpp clang++ -std=c++20 "${sanitizers[@]}"
 finish
-start build_types "$out" gcc-asan tests/types/main.cpp g++ -std=c++20 -fno-rtti "${sanitizers[@]}"
+if [[ $os == Linux ]]; then
+  start build_types "$out" gcc-asan tests/types/main.cpp g++ -std=c++20 -fno-rtti "${sanitizers[@]}"
+fi
 start build_types "$out" tsan tests/types/threads.cpp clang++ -std=c++20 -O1 -g1 -fsanitize=thread
 finish
-start build_types "$out" gcc-23 tests/types/main.cpp g++ -std=c++23 -O0
+if [[ $os == Linux ]]; then
+  start build_types "$out" gcc-23 tests/types/main.cpp g++ -std=c++23 -O0
+fi
 start build_types "$out" clang-23 tests/types/main.cpp clang++ -std=c++23 -fno-rtti -O0
 finish
 
@@ -50,7 +58,7 @@ reject() {
 }
 cases=$(grep -c '^#\(el\)\?if CASE == ' tests/types/reject.cpp)
 for ((case = 0; case < cases; case++)); do
-  start reject g++ "$case"
+  if [[ $os == Linux ]]; then start reject g++ "$case"; fi
   start reject clang++ "$case"
   if ((case % 2)); then finish; fi
 done
@@ -58,14 +66,14 @@ finish
 collisions() {
   "$1" -std=c++20 -Wall -Wextra -Werror -Iinclude -I"$out/generated" -c tests/types/collisions.cpp -o "$out/collisions.$1.o"
 }
-start collisions g++
+if [[ $os == Linux ]]; then start collisions g++; fi
 start collisions clang++
 finish
 block() {
   printf '%s\n' '#include "block/shapes.hpp"' \
     'static_assert(::leanfran_blocks::shapes_block::matches(""));' \
     'static_assert(!::leanfran_blocks::shapes_block::matches("def x := 1"));' |
-    g++ -std=c++20 -Wall -Wextra -Werror -Iinclude -I"$out" -fsyntax-only -x c++ -
+    "$single" -std=c++20 -Wall -Wextra -Werror -Iinclude -I"$out" -fsyntax-only -x c++ -
 }
 # The constants of an embedded block, which only batch jobs name.
 echo '[{"module": "Shapes", "output_dir": "'"$out"'/block", "path": "app::block", "block": "shapesBlock", "block_hash": "0"}]' \
@@ -88,8 +96,10 @@ check_program() {
   cmp "$out/expected.schemas" "$out/$name.schemas"
 }
 "$out/native" schemas > "$out/expected.schemas"
-for name in native clang-asan gcc-asan gcc-23 clang-23; do start check_program "$name"; done
+names=(native clang-asan clang-23)
+if [[ $os == Linux ]]; then names=(native clang-asan gcc-asan gcc-23 clang-23); fi
+for name in "${names[@]}"; do start check_program "$name"; done
 finish
 python3 tests/types/schemas.py < "$out/expected.schemas"
 "$out/tsan"
-echo "test-types: native, clang-asan, gcc-asan, gcc-23 and clang-23 passed; $cases compile cases on two compilers"
+printf 'test-types: %s passed; %s compile cases\n' "${names[*]}" "$cases"

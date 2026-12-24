@@ -16,16 +16,20 @@ oracle() {
 
 jobs=()
 oracle & jobs+=($!)
-g++ "${warnings[@]}" -O2 -Iinclude "${sources[@]}" -o "$out/runner-gcc" & jobs+=($!)
+if [[ $(uname -s) == Linux ]]; then
+    g++ "${warnings[@]}" -O2 -Iinclude "${sources[@]}" -o "$out/runner-gcc" & jobs+=($!)
+fi
 clang++ "${warnings[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
     -Iinclude "${sources[@]}" -o "$out/runner-clang" & jobs+=($!)
 for job in "${jobs[@]}"; do wait "$job"; done
 
 jobs=()
-"$out/runner-gcc" "$out/vectors" > "$out/gcc.log" 2>&1 & jobs+=($!)
+if [[ $(uname -s) == Linux ]]; then
+    "$out/runner-gcc" "$out/vectors" > "$out/gcc.log" 2>&1 & jobs+=($!)
+fi
 "$out/runner-clang" "$out/vectors" > "$out/clang.log" 2>&1 & jobs+=($!)
 status=0
 for job in "${jobs[@]}"; do wait "$job" || status=1; done
-sed 's/^/gcc -O2: /' "$out/gcc.log"
+if [[ -f $out/gcc.log ]]; then sed 's/^/gcc -O2: /' "$out/gcc.log"; fi
 sed 's/^/clang asan+ubsan: /' "$out/clang.log"
 exit "$status"

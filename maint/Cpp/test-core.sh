@@ -10,6 +10,10 @@ mkdir -p "$out"
 warnings=(-std=c++20 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion
   -Wsign-conversion -fno-rtti -Iinclude)
 runtime=(src/rt_{version,core,object,string,array,float,io,extern,bignum}.cpp)
+# macOS has no g++: the compiler of a check that names one compiler, and whether the GCC jobs run.
+os=$(uname -s)
+single=g++
+if [[ $os != Linux ]]; then single=clang++; fi
 
 emit() { lake env lean --run LeanCppTest/Core/Emit.lean "$@"; }
 
@@ -49,27 +53,36 @@ finish
 rm -rf "$out"/*.objects
 sanitizers=(-O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all)
 main=$out/main.gen.cpp,tests/core/run_main.cpp
-start build gcc "$main" g++ -O2
+if [[ $os == Linux ]]; then
+  start build gcc "$main" g++ -O2
+fi
 start build asan "$main" clang++ "${sanitizers[@]}"
 finish
 start build tsan "$out/threads.gen.cpp,tests/core/threads.cpp" clang++ -O1 -g1 -fsanitize=thread
 start build types tests/core/types.cpp clang++ "${sanitizers[@]}"
 finish
-start build runtime tests/core/runtime.cpp g++ -O2
-start build externs-gcc "$out/externs.gen.cpp,tests/core/link_externs.cpp" g++ -O1
+if [[ $os == Linux ]]; then
+  start build runtime tests/core/runtime.cpp g++ -O2
+  start build externs-gcc "$out/externs.gen.cpp,tests/core/link_externs.cpp" g++ -O1
+else
+  start build runtime tests/core/runtime.cpp clang++ -O2
+fi
 start build externs-clang "$out/externs.gen.cpp,tests/core/link_externs.cpp" clang++ -O1
 finish
 fused=()
-if grep -qw fma /proc/cpuinfo; then
-  fused=(gcc-fma clang-fma)
-  start build gcc-fma "$out/floats.gen.cpp,tests/core/run_main.cpp" g++ -O2 -mfma
+if [[ -r /proc/cpuinfo ]] && grep -qw fma /proc/cpuinfo; then
+  fused=(clang-fma)
+  if [[ $os == Linux ]]; then fused=(gcc-fma clang-fma); fi
   start build clang-fma "$out/floats.gen.cpp,tests/core/run_main.cpp" clang++ -O2 -mfma
+  if [[ $os == Linux ]]; then
+    start build gcc-fma "$out/floats.gen.cpp,tests/core/run_main.cpp" g++ -O2 -mfma
+  fi
   finish
 else
   echo "test-core: this processor has no fused multiply-add; skipped -mfma"
 fi
 
-if g++ -std=c++20 -Iinclude -ffast-math -fsyntax-only src/rt_float.cpp 2> /dev/null; then
+if "$single" -std=c++20 -Iinclude -ffast-math -fsyntax-only src/rt_float.cpp 2> /dev/null; then
   echo "test-core: -ffast-math must be an error" >&2
   exit 1
 fi
@@ -96,11 +109,13 @@ compare() {
   diff -u "$out/native.$mode.err" "$out/$program.$mode.err"
 }
 for mode in "${modes[@]}"; do
-  compare gcc "$mode"
+  if [[ $os == Linux ]]; then compare gcc "$mode"; fi
   compare asan "$mode"
 done
 for program in "${fused[@]}"; do compare "$program" externs; done
 "$out/types"
 "$out/runtime"
 "$out/tsan"
-echo "test-core: $(cat "$out"/native.*.out | wc -l) lines match in: gcc asan ${fused[*]}"
+compilers=(asan)
+if [[ $os == Linux ]]; then compilers=(gcc asan); fi
+echo "test-core: $(cat "$out"/native.*.out | wc -l) lines match in: ${compilers[*]} ${fused[*]}"

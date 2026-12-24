@@ -488,7 +488,13 @@
             };
             kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
             cpp = pkgs.mkShell { packages = common ++ cppTools pkgs.gcc; };
-            cpp14 = pkgs.mkShell { packages = common ++ cppTools pkgs.gcc14; };
+            cpp14 = pkgs.mkShell {
+              packages = common ++ cppTools pkgs.gcc14;
+              env = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+                # Lean's libleanrt.a is built with pkgs.gcc; keep GCC 14 for C++ compiles.
+                LEAN_CC = "${pkgs.gcc}/bin/gcc";
+              };
+            };
           };
           treefmt = {
             projectRootFile = "flake.nix";

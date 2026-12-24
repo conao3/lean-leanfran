@@ -76,3 +76,9 @@ configure_file(
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/leanfran-cpp.pc"
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig"
 )
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../LICENSE")
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../LICENSE"
+    DESTINATION "${CMAKE_INSTALL_DOCDIR}"
+  )
+endif()

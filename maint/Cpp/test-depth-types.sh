@@ -21,9 +21,10 @@ finish() {
   pids=()
 }
 pids=()
-run gcc g++ -std=c++20 -O2 & pids+=($!)
-run gcc-debug g++ -std=c++20 -O0 & pids+=($!)
-finish
+if [[ $(uname -s) == Linux ]]; then
+  run gcc g++ -std=c++20 -O2 & pids+=($!)
+  run gcc-debug g++ -std=c++20 -O0 & pids+=($!)
+fi
 run clang-debug clang++ -std=c++20 -O0 & pids+=($!)
 run clang-asan clang++ -std=c++20 -O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all & pids+=($!)
 finish

@@ -8,10 +8,23 @@ CLANG_FORMAT := clang-format --style='{BasedOnStyle: LLVM, IndentWidth: 4}'
 CPP_SOURCES = $(shell git ls-files --cached --others --exclude-standard -- \
 	'include/*.hpp' 'include/**/*.hpp' 'src/*.cpp' 'src/**/*.cpp' 'tests/**/*.cpp' 'tests/**/*.hpp' \
 	'samples/**/*.cpp' 'samples/**/*.hpp' ':!samples/**/leanfran-cpp/*' ':!tests/**/leanfran-cpp/*')
+# The sources of the CMake static library, whose paths the library's build does not show.
+CMAKE_SOURCES = $(shell git ls-files --cached --others --exclude-standard -- \
+	'include/*.hpp' 'include/**/*.hpp' 'src/*.cpp' 'src/**/*.cpp' 'CMakeLists.txt' | LC_ALL=C sort)
 
-build:
+include ../../maint/inputs.mk
+
+# The library that the consumers of the package link, also a check of the CMake build.
+build: test-out/cmake-build/libleanfran_cpp.a
 	lake --dir ../.. build leanfran
 	lake build LeanCpp LeanCpp.Cli LeanCppLib
+
+test-out/cmake-build/runtime.inputs: FORCE
+	$(call write-inputs,command -v cmake; $${CXX:-c++} --version; cmake --version; printf '%s\n' $(CMAKE_SOURCES))
+
+test-out/cmake-build/libleanfran_cpp.a: test-out/cmake-build/runtime.inputs $(CMAKE_SOURCES) Makefile mk/core.mk
+	cmake -S . -B test-out/cmake-build -G Ninja
+	cmake --build test-out/cmake-build --target leanfran_cpp
 
 test: build
 

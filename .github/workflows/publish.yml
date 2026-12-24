@@ -295,6 +295,20 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
 
+  cpp:
+    name: Verify the tagged C++20 package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32.1.1
+      - run: nix develop .#cpp -c maint/Cpp/test-publish.sh "$TAG"
+        env:
+          TAG: ${{ inputs.tag }}
+
   java:
     name: Publish io.github.conao3:leanfran-java to Maven Central
     runs-on: ubuntu-latest
@@ -657,7 +671,7 @@ jobs:
 
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, java, ruby, swift, nuget, hex, kotlin]
+    needs: [rust, python, typescript, clojure, php, go, c, cpp, java, ruby, swift, nuget, hex, kotlin]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

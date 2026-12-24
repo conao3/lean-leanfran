@@ -6,6 +6,7 @@ functions, and the C functions of `<math.h>` that Lean's `Float` names. With
 `--check` it only compares the list with the file.
 """
 
+import platform
 import re
 import subprocess
 import sys
@@ -13,13 +14,15 @@ from pathlib import Path
 
 CPP = Path(__file__).resolve().parents[2] / "langs" / "Cpp"
 OUTPUT = CPP / "LeanCpp" / "RuntimeExterns.lean"
+# macOS has no g++; the preprocessor of Clang reads the same declarations.
+COMPILER = "g++" if platform.system() == "Linux" else "clang++"
 MATH = """sin cos tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh exp exp2
 log log2 log10 pow sqrt cbrt ceil floor round fabs fma""".split()
 FUNCTION = re.compile(r"\b([A-Za-z_]\w*)\(([^(){};]*)\) noexcept")
 
 
 def declared() -> list[str]:
-    command = ["g++", "-std=c++20", "-E", "-I", str(CPP / "include"), "-x", "c++", "-"]
+    command = [COMPILER, "-std=c++20", "-E", "-I", str(CPP / "include"), "-x", "c++", "-"]
     text = subprocess.run(command, input='#include "leanfran/rt.hpp"\n', capture_output=True,
                           text=True, check=True).stdout
     own = []

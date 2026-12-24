@@ -1,6 +1,6 @@
 .PHONY: test-core test-emit test-depth
 
-test: test-core
+test: test-core test-emit test-depth
 check: externs-check
 
 test-core:

@@ -17,6 +17,9 @@ fail() {
     exit 1
 }
 log=$work/log
+# macOS has no g++: the compilers of the checks.
+compilers=(clang++)
+if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); fi
 
 pids=()
 start() { "$@" & pids+=($!); }
@@ -105,21 +108,19 @@ large_block() {
         printf ")\");\r\n"
     }' >big.cpp
     "$leanfran" --lang cpp sync >"$log" 2>&1 || fail 'sync of a long block'
-    for compiler in g++ clang++; do
+    for compiler in "${compilers[@]}"; do
         "$compiler" -std=c++20 -Wall -Wextra -Wpedantic -Werror -Ileanfran-cpp -I"$backend/include" -c big.cpp \
             -o "$compiler.o" >"$log" 2>&1 || fail "$compiler with a long block"
     done
     awk '{ sub(/xx\)/, "x)"); print }' big.cpp >shorter.cpp
-    if g++ -std=c++20 -Ileanfran-cpp -I"$backend/include" -c shorter.cpp -o shorter.o >"$log" 2>&1; then
+    if "${compilers[0]}" -std=c++20 -Ileanfran-cpp -I"$backend/include" -c shorter.cpp -o shorter.o >"$log" 2>&1; then
         fail 'a change at the end of a long block'
     fi
 }
 
-start runtime g++
-start runtime clang++
+for compiler in "${compilers[@]}"; do start runtime "$compiler"; done
 start sync_project
-start macros g++
-start macros clang++
+for compiler in "${compilers[@]}"; do start macros "$compiler"; done
 start large_block
 finish
 
@@ -191,12 +192,19 @@ variant() { # variant <make|Ninja|Unix Makefiles> <compiler>
     fi
     echo "test-embed.sh: $kind with $compiler passed"
 }
-start variant make g++
-start variant Ninja clang++
-start variant 'Unix Makefiles' g++
-finish
-start variant make clang++
-start variant Ninja g++
-start variant 'Unix Makefiles' clang++
-finish
+if [[ $(uname -s) == Linux ]]; then
+    start variant make g++
+    start variant Ninja clang++
+    start variant 'Unix Makefiles' g++
+    finish
+    start variant make clang++
+    start variant Ninja g++
+    start variant 'Unix Makefiles' clang++
+    finish
+else
+    start variant make clang++
+    start variant Ninja clang++
+    start variant 'Unix Makefiles' clang++
+    finish
+fi
 echo 'test-embed.sh: passed'

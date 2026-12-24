@@ -51,20 +51,27 @@ build() {
   "$out/replaced-$compiler"
 }
 pids=()
-for compiler in g++ clang++; do build "$compiler" & pids+=($!); done
+compilers=(clang++)
+if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); fi
+for compiler in "${compilers[@]}"; do build "$compiler" & pids+=($!); done
 for pid in "${pids[@]}"; do wait "$pid"; done
 
-for compiler in g++ clang++; do
+for compiler in "${compilers[@]}"; do
   program=$out/$compiler
   nm "$program" | awk '{print $NF}' > "$program.symbols"
   if grep -E '^_?(lean_|mi_|__gmp|uv_)' "$program.symbols"; then
     echo "test-emit: $program has symbols of another runtime" >&2
     exit 1
   fi
-  ldd "$program" > "$program.libraries"
+  # macOS has no ldd; otool -L lists the linked libraries.
+  if [[ $(uname -s) == Darwin ]]; then
+    otool -L "$program" > "$program.libraries"
+  else
+    ldd "$program" > "$program.libraries"
+  fi
   if grep -E 'lean|mimalloc|gmp|libuv' "$program.libraries"; then
     echo "test-emit: $program needs a library of another runtime" >&2
     exit 1
   fi
 done
-echo "test-emit: no symbols of another runtime in $(wc -l < "$out/g++.symbols") symbols"
+echo "test-emit: no symbols of another runtime in $(wc -l < "$out/${compilers[0]}.symbols") symbols"

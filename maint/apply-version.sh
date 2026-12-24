@@ -67,6 +67,11 @@ git ls-files -z -- 'langs/Go/samples/*/go.mod' 'langs/Go/testdata/*/go.mod' |
   done
 check_version langs/C/lakefile.toml 's/^version = "([^"]*)"$/\1/p'
 check_version langs/C/support/leanfran.h 's/^#define LEANFRAN_VERSION "([^"]*)"$/\1/p'
+check_version langs/Cpp/CMakeLists.txt 's/^project\(leanfran_cpp VERSION ([^ ]*) LANGUAGES CXX\)$/\1/p'
+check_version langs/Cpp/include/leanfran/version.hpp 's/^#define LEANFRAN_CPP_VERSION "([^"]*)"$/\1/p'
+for doc in langs/Cpp/README.md docs/cpp-guide.md; do
+  check_version "$doc" 's/^[[:space:]]*GIT_TAG v([0-9.]+)$/\1/p'
+done
 check_version langs/Java/pom.xml 's@^  <version>([^<]*)</version>$@\1@p'
 check_version langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java 's/^    public static final String VERSION = "([^"]*)";$/\1/p'
 for doc in langs/Java/README.md docs/java-guide.md; do
