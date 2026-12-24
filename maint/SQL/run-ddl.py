@@ -5,7 +5,9 @@
    CHECK constraints, SQLSTATE 23514 / CHECK constraint failed).
 2. Run SQLite adversarial checks: STRICT vs non-STRICT, hostile [true] column,
    TEXT COLLATE NOCASE, NUL byte in text, DQS on/off missing column rejection,
-   and .limit expr_depth 1000 with depth-200 generated expression."""
+   and .limit expr_depth 1000 with depth-200 generated expression.
+3. Load the generated PostgreSQL file with several values of search_path, also
+   with a schema before pg_catalog that has its own operators."""
 
 import json
 import os
@@ -164,6 +166,84 @@ def test_pg_sample(orders_dir, sample_doc):
     print(
         f"PostgreSQL {ver} L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, UPDATE+NULL+STORED verified"
     )
+
+
+def psql(sql, search_path=None):
+    env = dict(os.environ)
+    if search_path is not None:
+        path = search_path.replace(" ", "\\ ")
+        env["PGOPTIONS"] = f"-c search_path={path}"
+    return subprocess.run(
+        ["psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
+        input=sql,
+        check=False,
+        text=True,
+        capture_output=True,
+        env=env,
+    )
+
+
+def psql_ok(sql, search_path=None):
+    res = psql(sql, search_path)
+    assert res.returncode == 0, f"PG statement failed: {res.stderr}"
+    return res.stdout.strip()
+
+
+def test_pg_search_path(orders_dir):
+    path = os.path.join(orders_dir, "generated", "orders.pg.sql")
+    with open(path, "r", encoding="utf-8") as fh:
+        text = fh.read()
+
+    # The operators of `hostile` say that all values are equal, also those that
+    # the check of the path could use.
+    lines = ["CREATE SCHEMA hostile;"]
+    for ty in ("integer", "bigint", "text", "name", "boolean"):
+        for op, name, value in (("=", "eq", "TRUE"), ("<>", "ne", "FALSE")):
+            lines.append(
+                f"CREATE FUNCTION hostile.{name}({ty}, {ty}) RETURNS boolean "
+                f"LANGUAGE SQL IMMUTABLE RETURN {value};"
+                f"CREATE OPERATOR hostile.{op} "
+                f"(FUNCTION = hostile.{name}, LEFTARG = {ty}, RIGHTARG = {ty});"
+            )
+    psql_ok("\n".join(lines))
+
+    # An operator without a schema, IN and NULLIF all use that `=`.
+    probe = "SELECT 5 = 7, 5 IN (7, 8), NULLIF(5, 7) IS NULL;"
+    assert psql_ok(probe, "hostile, pg_catalog") == "t|t|t"
+    assert psql_ok(probe, "hostile") == "f|f|f"
+
+    count = (
+        "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE p.proname IN ('order_valid', 'order_total') AND n.nspname = '{}';"
+    )
+    temp = "CREATE TEMP TABLE t (x integer);\n"
+    psql_ok("CREATE SCHEMA plain;")
+    for schema in ("hostile", "plain"):
+        for prefix in ("", temp):
+            res = psql(prefix + text, f"{schema}, pg_catalog")
+            message = f"search_path has the schema {schema} before pg_catalog"
+            assert res.returncode != 0 and message in res.stderr, (
+                f"PG accepted the search_path {schema}, pg_catalog: {res.stderr!r}"
+            )
+            assert psql_ok(count.format(schema)) == "0"
+
+    call = "SELECT {}.order_total(3, 999, NULL, 'SAVE25'), {}.order_valid(3, 999, NULL, 'none');"
+    good = [
+        ("app1", "", "app1"),
+        ("app2", temp, "app2"),
+        ("app3", temp, "pg_temp, app3"),
+        ("app4", "", "missing, app4, hostile"),
+    ]
+    for schema, prefix, search_path in good:
+        psql_ok(f"CREATE SCHEMA {schema};")
+        out = psql_ok(prefix + text, search_path)
+        assert out == "", f"PG printed rows for {search_path}: {out!r}"
+        assert psql_ok(count.format(schema)) == "2"
+        # PostgreSQL found the operators at the creation.
+        for later in (None, "hostile, pg_catalog"):
+            got = psql_ok(call.format(schema, schema), later)
+            assert got == "2247|f", f"PG result with {later}: {got!r}"
+    print(f"PostgreSQL search_path OK: rejected=4, accepted={len(good)}")
 
 
 def test_sqlite_ddl(orders_dir, sample_doc):
@@ -406,6 +486,7 @@ def main():
         doc = json.load(fh)
     if dialect == "postgresql":
         test_pg_sample(orders_dir, doc)
+        test_pg_search_path(orders_dir)
     else:
         test_sqlite_ddl(orders_dir, doc)
 
