@@ -907,8 +907,8 @@ void run(const Options &options, State &state, const Body &body,
     }
     if (child == 0) {
         ::sigset_t alarms;
-        ::sigemptyset(&alarms);
-        ::sigaddset(&alarms, SIGALRM);
+        sigemptyset(&alarms);
+        sigaddset(&alarms, SIGALRM);
         ::sigprocmask(SIG_UNBLOCK, &alarms, nullptr);
         ::std::signal(SIGALRM, SIG_DFL);
         if (::dup2(options.log, STDERR_FILENO) < 0) {
