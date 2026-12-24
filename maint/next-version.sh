@@ -37,6 +37,8 @@ current=$(
     sed -n 's/^const Version = "\([0-9.]*\)"$/\1/p' langs/Go/leanfran.go
     sed -n 's/^version = "\([0-9.]*\)"$/\1/p' langs/C/lakefile.toml
     sed -n 's/^#define LEANFRAN_VERSION "\([0-9.]*\)"$/\1/p' langs/C/support/leanfran.h
+    sed -En 's/^project\(leanfran_cpp VERSION ([0-9.]+) LANGUAGES CXX\)$/\1/p' langs/Cpp/CMakeLists.txt
+    sed -n 's/^#define LEANFRAN_CPP_VERSION "\([0-9.]*\)"$/\1/p' langs/Cpp/include/leanfran/version.hpp
     sed -n 's@^  <version>\([0-9.]*\)</version>$@\1@p' langs/Java/pom.xml
     sed -n 's/^    public static final String VERSION = "\([0-9.]*\)";$/\1/p' langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java
     sed -n "s/^  VERSION = '\([0-9.]*\)'$/\1/p" langs/Ruby/lib/leanfran/version.rb

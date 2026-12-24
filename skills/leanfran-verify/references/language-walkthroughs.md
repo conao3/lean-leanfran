@@ -1,6 +1,6 @@
 # Host Verification Walkthroughs by Language
 
-End-to-end verification, random model testing, obligation proof, and `csimp` replacement examples for Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig. See [host-model-syntax.md](host-model-syntax.md) for the quick-reference matrix covering all 15 languages.
+End-to-end verification, random model testing, obligation proof, and `csimp` replacement examples for Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, and C++. See [host-model-syntax.md](host-model-syntax.md) for the quick-reference matrix covering all 16 languages.
 
 ## Java 21
 
@@ -402,3 +402,48 @@ end LeanZigModel.src.main
 ```
 
 Run `leanfran --lang zig check --require proved` and rebuild. `requires=facts.ordered` adds a precondition and `ensures=inside:facts.inside` a postcondition, on the same line. Models take `bool` and integers from `u8` and `i8` to `u64` and `i64`, not `usize`, with the type of every local written out. `+` traps on overflow, `+%` wraps and `+|` saturates. Only a proved `refines` without `requires`, on a function with a parameter and the types of the spec, replaces its spec. The check in a build compares only the Lean blocks, so run `leanfran --lang zig status --require proved` in CI, and `sync` and `check` again after an edit of a function that replaces its spec.
+
+## C++20
+
+Fetch `leanfran::cpp` with CMake `FetchContent` (`SOURCE_SUBDIR langs/Cpp`) or install it with `cmake --install` (see [C++ installation](https://github.com/conao3/lean-leanfran/blob/master/docs/cpp-guide.md#install)). Use `[embed.cpp]` with `sources = ["src/**/*.cpp", "src/**/*.hpp"]` and a C++20 compiler with exceptions enabled. Save this as `src/clamp.cpp`.
+
+```cpp
+#include <facts.hpp>
+
+LEANFRAN_BLOCK(facts, R"lean(
+@[noinline] def clamp (x lo hi : Int32) : Int32 :=
+  if x < lo then lo else if x > hi then hi else x
+)lean");
+
+namespace pricing {
+
+LEANFRAN_MODEL("refines=clamp")
+std::int32_t clamp(std::int32_t x, std::int32_t lo, std::int32_t hi) noexcept {
+    if (x < lo) return lo;
+    if (x > hi) return hi;
+    return x;
+}
+
+} // namespace pricing
+```
+
+`LEANFRAN_MODEL` takes `refines=<name>`, `requires=<name>`, `ensures=<label>:<name>`, and `spec=<block>` arguments. Run `leanfran --lang cpp sync`, then test against the original Lean body with `make leanfran-model-test` in a Makefile that includes `leanfran-cpp/leanfran.mk`, or with `make -f leanfran-cpp/leanfran.mk CPPFLAGS="$(pkg-config --cflags leanfran-cpp)" LDLIBS="$(pkg-config --libs leanfran-cpp)" leanfran-model-test` on its own. `sync` and `check` parse marked functions with `clang++` using `compile_commands.json` or `cxxflags`.
+
+Run `leanfran --lang cpp check` to see the missing obligation. Save `lean/Proofs/Clamp.lean`.
+
+```lean
+import LeanCppModels
+
+namespace LeanCppModel.pricing
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp]
+  split
+  · rfl
+  · split <;> rfl
+
+end LeanCppModel.pricing
+```
+
+Run `leanfran --lang cpp check --require proved`. Only a proved `refines` without `requires`, on a non-template non-overloaded free function in a named namespace with external linkage (not `inline` or `constexpr`), marked `noexcept`, and using round-tripping host types replaces its spec. Rerun `sync` after each edit of a function, because compilation checks block freshness with `static_assert` but not replacements.

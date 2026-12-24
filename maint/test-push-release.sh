@@ -34,7 +34,8 @@ populate_version_tree() {
         "$root/langs/Elixir/lib/leanfran" \
         "$root/langs/Kotlin/src/main/kotlin/io/github/conao3/leanfran/kotlin" \
         "$root/langs/Dart/lib/src" \
-        "$root/langs/Zig/src"
+        "$root/langs/Zig/src" \
+        "$root/langs/Cpp/include/leanfran"
 
     printf 'def version : String := "%s"\n' "$ver" > "$root/Leanfran/Version.lean"
     printf '{\n  "version": "%s",\n  "name": "leanfran"\n}\n' "$ver" > "$root/.claude-plugin/plugin.json"
@@ -127,6 +128,12 @@ This example targets $ver.
 zig fetch --save git+https://github.com/conao3/leanfran-zig#v$ver
 EOF
     done
+
+    printf 'project(leanfran_cpp VERSION %s LANGUAGES CXX)\n' "$ver" > "$root/langs/Cpp/CMakeLists.txt"
+    printf '#define LEANFRAN_CPP_VERSION "%s"\n' "$ver" > "$root/langs/Cpp/include/leanfran/version.hpp"
+    for doc in "$root/langs/Cpp/README.md" "$root/docs/cpp-guide.md"; do
+        printf '  GIT_TAG v%s\n' "$ver" > "$doc"
+    done
 }
 
 # Build base and bumped templates once for fast copies across scenarios.
@@ -159,7 +166,7 @@ if "$check_version" --dir "$tmp/version-unit" 1.2.3 >/dev/null 2>&1; then
     exit 1
 fi
 
-# Verify Java, Kotlin, Dart and Zig ahead-version extraction in next-version.sh.
+# Verify Java, Kotlin, Dart, Zig and C++ ahead-version extraction in next-version.sh.
 printf '  <version>1.4.0</version>\n' > "$tmp/version-unit/langs/Java/pom.xml"
 test "$("$next_version" --dir "$tmp/version-unit" patch)" = "1.4.1"
 printf '    public static final String VERSION = "1.5.0";\n' > "$tmp/version-unit/langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java"
@@ -174,12 +181,17 @@ printf '    .version = "1.9.0",\n' > "$tmp/version-unit/langs/Zig/build.zig.zon"
 test "$("$next_version" --dir "$tmp/version-unit" patch)" = "1.9.1"
 printf 'pub const version = "1.10.0";\n' > "$tmp/version-unit/langs/Zig/src/version.zig"
 test "$("$next_version" --dir "$tmp/version-unit" patch)" = "1.10.1"
+printf 'project(leanfran_cpp VERSION 1.11.0 LANGUAGES CXX)\n' > "$tmp/version-unit/langs/Cpp/CMakeLists.txt"
+test "$("$next_version" --dir "$tmp/version-unit" patch)" = "1.11.1"
+printf '#define LEANFRAN_CPP_VERSION "1.12.0"\n' > "$tmp/version-unit/langs/Cpp/include/leanfran/version.hpp"
+test "$("$next_version" --dir "$tmp/version-unit" patch)" = "1.12.1"
 if "$check_version" --dir "$tmp/version-unit" 1.2.2 >/dev/null 2>&1; then
     echo "check-version: expected failure when backend versions drift" >&2
     exit 1
 fi
 cp -a "$tmp/tpl-base/." "$tmp/version-unit/"
-for file in langs/Dart/pubspec.yaml langs/Dart/CHANGELOG.md langs/Zig/build.zig.zon langs/Zig/README.md; do
+for file in langs/Dart/pubspec.yaml langs/Dart/CHANGELOG.md langs/Zig/build.zig.zon langs/Zig/README.md \
+    langs/Cpp/CMakeLists.txt langs/Cpp/include/leanfran/version.hpp langs/Cpp/README.md docs/cpp-guide.md; do
     sed -i.bak 's/1\.2\.2/1.2.1/' "$tmp/version-unit/$file"
     if output=$("$check_version" --dir "$tmp/version-unit" 1.2.2 2>&1); then
         echo "check-version: expected failure when $file drifts" >&2

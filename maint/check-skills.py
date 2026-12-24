@@ -32,6 +32,7 @@ LANGUAGES = (
     "kotlin",
     "dart",
     "zig",
+    "cpp",
 )
 CLI_ONLY_LANGUAGES = (
     "wasm",

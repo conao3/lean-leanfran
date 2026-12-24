@@ -121,7 +121,10 @@ def languages : Array Language := #[
   {name := "dart", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
    modules := hosted "Dart"},
   {name := "zig", keys := #[{name := "paths", kind := .paths}, {name := "cli", kind := .string}],
-   modules := hosted "Zig"}]
+   modules := hosted "Zig"},
+  {name := "cpp", keys := #[{name := "sources", kind := .patterns}, {name := "output-dir", kind := .outputDir},
+    {name := "namespace", kind := .string}, {name := "compile-commands", kind := .string},
+    {name := "cxxflags", kind := .strings}, {name := "clang", kind := .string}], modules := hosted "Cpp"}]
 where
   hosted (language : String) := #["Embed", "Models", "Csimp", "Lib", "Model"].map fun kind => s!"Lean{language}{kind}"
 

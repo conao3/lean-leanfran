@@ -190,3 +190,13 @@ needs = ["zigLib"]
 name = "zigLib"
 path = "langs/Zig/src/lean/LeanZigLib"
 text = true
+
+[[lean_lib]]
+name = "LeanCpp"
+srcDir = "langs/Cpp"
+needs = ["cppLib"]
+
+[[input_dir]]
+name = "cppLib"
+path = "langs/Cpp/lean/LeanCppLib"
+text = true

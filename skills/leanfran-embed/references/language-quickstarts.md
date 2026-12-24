@@ -1,6 +1,6 @@
 # Language Embedding Quickstarts
 
-Setup and embedded Lean block notes across all 15 `leanfran` host languages. Match the host package version to `leanfran --version` and ensure Lean 4.35.0 (`lean` and `lake`) is on `PATH` when running `sync` or `check`.
+Setup and embedded Lean block notes across all 16 `leanfran` host languages. Match the host package version to `leanfran --version` and ensure Lean 4.35.0 (`lean` and `lake`) is on `PATH` when running `sync` or `check`.
 
 ## Summary Matrix
 
@@ -21,6 +21,7 @@ Setup and embedded Lean block notes across all 15 `leanfran` host languages. Mat
 | Kotlin | `io.github.conao3:leanfran-kotlin` on Maven Central | `[embed.kotlin]` | `@LeanBlock("rules", """...""")` on a class, emits `_lean/*.kt` |
 | Dart | `leanfran` on pub.dev (`dart pub add leanfran:<version>`) | `[embed.dart]` | `const rules = LeanBlock('rules', r'''...''');`, emits `_lean/*.dart` |
 | Zig | `conao3/leanfran-zig` via `zig fetch --save` | `[embed.zig]` | `pub const rules = leanfran.lean(@import("_lean/rules.zig"), \\...)`, emits `_lean/*.zig` |
+| C++ | `leanfran::cpp` from the release Git tag via CMake `FetchContent` or `cmake --install` | `[embed.cpp]` | `LEANFRAN_BLOCK(rules, R"lean(...)lean");`, emits C++20 `<name>.hpp` and `<name>.cpp` in `output-dir` |
 
 ## Java 21
 
@@ -294,3 +295,37 @@ leanfran --lang zig check --require proved
 ```
 
 Every function takes a `leanfran.Call` with an allocator, or a `leanfran.IoCall` for `IO`. Free a result that has memory with `leanfran.free(gpa, value)`. Calls check their arguments and return `error.Invalid`. Pass a `leanfran.Diagnostics` as `diag` and read `path()` and `message()`. `leanfran.validate`, `toJson`, `fromJson` and `jsonSchema` work on every public type.
+
+## C++20
+
+Fetch `leanfran::cpp` with CMake `FetchContent` (`SOURCE_SUBDIR langs/Cpp`) or install it with `cmake --install` (see [C++ installation](https://github.com/conao3/lean-leanfran/blob/master/docs/cpp-guide.md#install)). Save the project file `leanfran.toml` in the project root:
+
+```toml
+[embed.cpp]
+sources = ["src/**/*.cpp", "src/**/*.hpp"]
+```
+
+Save this as `src/main.cpp`. The block name is an unquoted C++ identifier and the source is a single raw string literal without prefix or suffix.
+
+```cpp
+#include <cstdio>
+#include <range_check.hpp>
+
+LEANFRAN_BLOCK(range_check, R"lean(
+def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+theorem includesLower : inRange 10 = true := by decide
+)lean");
+
+int main() {
+    std::printf("%s\n", lean::range_check::in_range(10U) ? "true" : "false");
+}
+```
+
+Generate the C++ files in `leanfran-cpp/`, check proofs, and compile with C++20 and exceptions enabled:
+
+```sh
+leanfran --lang cpp sync
+leanfran --lang cpp check --require proved
+```
+
+Generated structs and classes expose `to_json()`, `from_json(std::string_view)`, `json_schema(leanfran::SchemaDialect)`, and `validate()`. Catch `leanfran::ValidationError` and inspect `path()`. `LEANFRAN_BLOCK` expands to a `static_assert` checking block freshness at compile time. Requires 64-bit LP64 IEEE 754 and C++ exceptions (`-fno-exceptions` is not supported; use `leanfran --lang c`).

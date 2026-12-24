@@ -1,0 +1,54 @@
+bad::pointer: skipped: unsupported type 'std::int32_t *' of parameter 1
+bad::zlast: 200 inputs passed (seed 1)
+bad::aborts [refines]: mismatch (seed 1, run 7)
+  input: x=51
+  expected: 51, got: failed: SIGABRT
+bad::arguments [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the spec takes 2 arguments, not 1
+bad::difference [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type std::ptrdiff_t, the spec expects std::int64_t
+bad::ensured [small]: small does not hold (seed 1, run 7)
+  input: x=1001
+  got: 1001
+bad::exits [refines]: mismatch (seed 1, run 5)
+  input: x=-10
+  expected: -10, got: failed: exit status 3
+bad::loops [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: 0, got: failed: no result after 10 seconds
+bad::narrow_result [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the result has type std::int32_t, the spec returns std::int64_t
+bad::noexcept_throws [refines]: mismatch (seed 1, run 3)
+  input: x=2
+  expected: 2, got: failed: SIGABRT
+bad::other_result [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the result has type std::int32_t, the spec returns std::string
+bad::overflows [refines]: mismatch (seed 1, run 8)
+  input: x=2147483647
+  expected: -2147483648, got: failed: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+bad::panics [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: panic: a multiple
+bad::rejected [requires]: too many discarded inputs (seed 1, run 0)
+bad::shrinks [refines]: mismatch (seed 1, run 54)
+  input: x=1235, y=-78
+  expected: 1157, got: 1158
+bad::size_argument [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type std::size_t, the spec expects std::uint64_t
+bad::size_ensured [small]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 2 has type std::size_t, the spec expects std::uint64_t
+bad::size_expected [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: argument 1 has type std::uint64_t, the spec expects std::size_t
+bad::size_result [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the result has type std::size_t, the spec returns std::uint64_t
+bad::unknown_spec [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: unknown Lean function nothing

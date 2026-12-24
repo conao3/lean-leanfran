@@ -1,0 +1,24 @@
+name = "leanfran-cpp"
+defaultTargets = ["LeanCpp"]
+
+[[lean_lib]]
+name = "LeanCpp"
+needs = ["cppLib"]
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanCppLib"
+srcDir = "lean"
+globs = ["LeanCppLib.+"]
+
+[[lean_lib]]
+name = "LeanCppTest"
+globs = ["LeanCppTest.+"]
+
+[[input_dir]]
+name = "cppLib"
+path = "lean/LeanCppLib"
+text = true

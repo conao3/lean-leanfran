@@ -24,10 +24,10 @@ same() {
     fi
 }
 
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig; do
+for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp; do
     same "$lang" --version
 done
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig; do
+for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp; do
     printed=$("$leanfran" --lang "$lang" --generator-version)
     [[ $printed =~ ^[0-9]+$ ]] || cli_expect_fail "--lang $lang --generator-version printed '$printed'"
     same "$lang" --generator-version
@@ -119,7 +119,7 @@ cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
 help_langs=$("$leanfran" --help | sed -En '1s/^usage: leanfran --lang <([^>]+)>.*/\1/p' | tr '|' ' ')
 if [[ -z $help_langs ]]; then
     cli_expect_fail "could not parse --lang list from 'leanfran --help'"
-    help_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig"
+    help_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp"
 fi
 skipped=()
 for lang in $help_langs; do

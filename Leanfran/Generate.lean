@@ -11,6 +11,7 @@ import LeanElixir.Generate
 import LeanKotlin.Generate
 import LeanDart.Names
 import LeanZig.Cli
+import LeanCpp.Generate
 import Leanfran.Cli
 import Leanfran.Embed.Workspace
 import Leanfran.Embed.Project
@@ -23,10 +24,10 @@ open Lean Lake System
 namespace Leanfran.Generate
 
 def details : String := "[[generate]]
-  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\" | \"elixir\" | \"kotlin\" | \"dart\" | \"zig\"
+  lang = \"rust\" | \"python\" | \"go\" | \"typescript\" | \"php\" | \"clojure\" | \"c\" | \"java\" | \"ruby\" | \"swift\" | \"csharp\" | \"elixir\" | \"kotlin\" | \"dart\" | \"zig\" | \"cpp\"
   lake-dir = \"<Lake package>\"
   output-dir = \"<directory of the generated code>\"
-  path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, Elixir module prefix, C# namespace, PHP namespace, Kotlin package, or Clojure namespace prefix (required for these languages)>\"   (not for dart)
+  path = \"<Rust module path, Python package, Go import path, Java package prefix, Swift module, Ruby module prefix, Elixir module prefix, C# namespace, PHP namespace, Kotlin package, C++ namespace, or Clojure namespace prefix (required for these languages)>\"   (not for dart)
   modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", { name = \"<Module>\", as = \"<name>\", bind = { \"<Namespace>\" = \"<path>\" } }]
   bind = { \"<Namespace>\" = \"<path>\" }   (not for clojure or c)
   tag-key = \"<key>\"   (clojure or typescript)
@@ -56,7 +57,7 @@ structure Module where
   output : String
   bind : Array (Name × String)
 
-def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp", "elixir", "kotlin", "dart", "zig"]
+def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp", "elixir", "kotlin", "dart", "zig", "cpp"]
 
 open Leanfran.Config (Read checkOutputDir failAt inProject keyString known string string?)
 
@@ -161,6 +162,14 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
         unless LeanZig.Cli.validModule name do failAt spec.ref s!"invalid Zig module name: {name}"
     for (_, target) in bind ++ modules.flatMap (·.bind) do
       unless LeanZig.validImport target do failAt ref s!"invalid Zig import in 'bind': {target}"
+  if lang == "cpp" then
+    unless LeanCpp.validNamespace path do
+      failAt (((t.find? `path).map (·.ref)).getD ref) s!"invalid C++ namespace: {path}"
+    for spec in modules do
+      if let some name := spec.as? then
+        unless LeanCpp.validIdentifier name do failAt spec.ref s!"invalid C++ module name: {name}"
+    for (_, dst) in bind ++ modules.flatMap (·.bind) do
+      unless LeanCpp.validBinding dst do failAt ref s!"invalid C++ binding: {dst}"
   let bound? := if bind.isEmpty then (modules.find? (!·.bind.isEmpty)).map (·.ref)
     else (t.find? `bind).map (·.ref)
   if let some bound := bound? then
@@ -192,6 +201,7 @@ def defaultOutput (lang : String) (module : Name) : String :=
   else if lang == "csharp" then LeanCSharp.outputName module
   else if lang == "kotlin" then LeanKotlin.outputName module
   else if lang == "zig" then LeanZig.Cli.outputName module
+  else if lang == "cpp" then LeanCpp.outputName module
   else if lang == "go" || lang == "java" then
     match module with
     | .str _ s => s.toLower
@@ -209,7 +219,7 @@ def target (lang path output : String) : String :=
   match lang with
   | "ruby" => s!"{path}::{capitalizeIdent output}"
   | "elixir" => s!"{path}.{capitalizeIdent output}"
-  | "rust" => s!"{path}::{output}"
+  | "rust" | "cpp" => s!"{path}::{output}"
   | "swift" | "python" | "java" | "csharp" | "kotlin" => s!"{path}.{output}"
   | "php" => s!"{path}\\{output}"
   | "clojure" => s!"{path}.{output}"
@@ -242,12 +252,14 @@ def outputOf (e : Entry) (m : Module) : Leanfran.Module.Output :=
   | "zig" => .file (e.outDir / s!"{m.output}.zig")
   | "clojure" => .file (cljFile e m)
   | "java" => .dir (e.outDir / (target e.lang e.path m.output).replace "." "/")
-  | "kotlin" => .dir e.outDir
+  | "kotlin" | "cpp" => .dir e.outDir
   | _ => .dir (e.outDir / m.output)
 
 /-- The file or directory that belongs to the module alone. The Kotlin files of a table share a directory. -/
 private def ownedPath (e : Entry) (m : Module) : FilePath :=
-  if e.lang == "kotlin" then e.outDir / s!"{m.output}.kt" else (outputOf e m).path
+  if e.lang == "kotlin" then e.outDir / s!"{m.output}.kt"
+  else if e.lang == "cpp" then e.outDir / s!"{m.output}.hpp"
+  else (outputOf e m).path
 
 def job (e : Entry) (modules : Array Module) (m : Module) : Json :=
   let job : Leanfran.Module.Common := {
@@ -258,7 +270,7 @@ def job (e : Entry) (modules : Array Module) (m : Module) : Json :=
     typeGroup? := some (toString e.index)
     typeModules := (bindingsOf e m).map fun (ns, target) => {ns, target} }
   job.json <| match e.lang with
-    | "swift" | "csharp" | "zig" => [("as", toJson m.output)]
+    | "swift" | "csharp" | "zig" | "cpp" => [("as", toJson m.output)]
     | "ruby" => [("dependencies", toJson (modules.map (·.output)))]
     | "php" | "kotlin" => [("facade", toJson m.output)]
     | "dart" => [("facade", toJson (capitalizeIdent m.output))]
@@ -303,7 +315,7 @@ def cljNamespace (s : String) : Bool :=
     | [] => false
 
 private def caseInsensitiveOutput (lang : String) : Bool :=
-  ["swift", "php", "c", "java", "ruby", "csharp", "elixir", "kotlin", "dart", "zig"].contains lang
+  ["swift", "php", "c", "java", "ruby", "csharp", "elixir", "kotlin", "dart", "zig", "cpp"].contains lang
 
 private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
   let mut out : Array (Syntax × Module) := #[]
@@ -321,6 +333,7 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
       if e.lang == "swift" && !LeanSwift.validIdentifier output then failAt spec.ref s!"invalid Swift namespace: {output}"
       if e.lang == "csharp" && !LeanCSharp.validIdentifier output then failAt spec.ref s!"invalid C# class name: {output}"
       if e.lang == "kotlin" && !LeanKotlin.validIdentifier output then failAt spec.ref s!"invalid Kotlin object name: {output}"
+      if e.lang == "cpp" && !LeanCpp.validIdentifier output then failAt spec.ref s!"invalid C++ module name: {output}"
       if e.lang == "ruby" && !LeanRuby.validOutput output then
         failAt spec.ref s!"invalid Ruby output name: {output}; supply a snake_case name with 'as'"
       if e.lang == "elixir" && !LeanElixir.validOutput output then
@@ -359,18 +372,21 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
   let mut owners : Std.HashMap (List String) Nat := {}
   for batch in batches do
     for (entry, modules) in batch.tables do
-      if ["swift", "ruby", "csharp", "elixir", "kotlin"].contains entry.lang then
+      if ["swift", "ruby", "csharp", "elixir", "kotlin", "cpp"].contains entry.lang then
         for m in modules do
           let name := target entry.lang entry.path m.output
           if constants.contains name then
             let kind := match entry.lang with
               | "csharp" => "C# class"
               | "kotlin" => "Kotlin object"
+              | "cpp" => "C++ namespace"
               | lang => lang.capitalize ++ " module"
             failAt entry.ref s!"duplicate {kind}: {name}"
           constants := constants.insert name
       let mut paths := modules.map (ownedPath entry)
       if entry.lang == "rust" then paths := paths.push (entry.outDir / "mod.rs")
+      if entry.lang == "cpp" then
+        for m in modules do paths := paths.push (entry.outDir / s!"{m.output}.cpp")
       for path in paths do
         let key := path.components.foldl (init := []) fun parts p =>
           if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts

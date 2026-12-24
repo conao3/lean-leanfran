@@ -36,6 +36,8 @@ jobs:
           maint/test-cli.sh result/bin/leanfran
       - name: Check C
         run: nix develop .#c -c make -C langs/C test test-generate
+      - name: Check Cpp
+        run: nix develop .#cpp -c make -C langs/Cpp test test-generate check-samples
       - name: Check Swift
         run: nix develop .#swift -c make -C langs/Swift check
       - name: Check Dart

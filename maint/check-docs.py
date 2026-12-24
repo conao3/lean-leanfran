@@ -73,6 +73,7 @@ LANG_TO_DIR = {
     "kotlin": "Kotlin",
     "dart": "Dart",
     "zig": "Zig",
+    "cpp": "Cpp",
 }
 
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")

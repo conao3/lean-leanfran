@@ -1,0 +1,25 @@
+include/lookup.hpp:18:1: error: unextracted lookup::header_constant: uses 'in_header': declaration inside #ifdef of line 17; only an include guard may enclose it
+include/lookup.hpp:18:1: error: unextracted lookup::header_callee: uses 'in_header': declaration inside #ifdef of line 17; only an include guard may enclose it
+include/lookup.hpp:26:1: error: unextracted lookup::using_callee: uses 'pick': declaration inside #ifdef of line 24; only an include guard may enclose it
+include/lookup_clang.hpp:5:1: error: unextracted lookup::included: uses 'by_include': declaration in a file that #ifdef of include/lookup.hpp:35 includes; only an include guard may enclose it
+src/lookup.cpp:7:1: error: unextracted lookup::alias_constant: uses 'chosen': declaration inside #ifdef of line 6; only an include guard may enclose it
+src/lookup.cpp:7:1: error: unextracted lookup::indirect_alias: uses 'indirect': declaration inside #ifdef of line 6; only an include guard may enclose it
+src/lookup.cpp:7:1: error: unextracted lookup::alias_callee: uses 'chosen': declaration inside #ifdef of line 6; only an include guard may enclose it
+src/lookup.cpp:21:1: error: unextracted lookup::inside: uses 'divided': declaration inside #ifdef of line 22; only an include guard may enclose it
+src/lookup.cpp:32:1: error: unextracted lookup::macro_alias: uses 'by_macro': macro 'SELECTED' inside #ifdef of line 31; only an include guard may enclose it
+src/lookup.cpp:44:1: error: unextracted lookup::inner::hidden_namespace: uses 'a': declaration inside #ifndef of line 43; only an include guard may enclose it
+src/lookup.cpp:44:1: error: unextracted lookup::inner::hidden_constant: uses 'a': declaration inside #ifndef of line 43; only an include guard may enclose it
+src/lookup.cpp:45:1: error: unextracted lookup::using_constant: uses 'flag': declaration inside #ifndef of line 43; only an include guard may enclose it
+src/lookup.cpp:45:1: error: unextracted lookup::plain: uses 'flag': declaration inside #ifndef of line 43; only an include guard may enclose it
+src/lookup.cpp:45:1: error: unextracted lookup::directive::using_directive: uses 'flag': declaration inside #ifndef of line 43; only an include guard may enclose it
+src/lookup.cpp:64:1: error: unextracted lookup::types::type_name: uses 'int32_t': declaration inside #ifdef of line 63; only an include guard may enclose it
+src/lookup.cpp:77:1: error: unextracted lookup::operators::overloaded: can use an overloaded operator: declaration inside #ifndef of line 76; only an include guard may enclose it
+src/lookup.cpp:91:16: error: unextracted lookup::enum_long: uses 'wide': unsupported type 'const long' of 'wide'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/lookup.cpp:91:16: error: unextracted lookup::transitive_long: uses 'wide': unsupported type 'const long' of 'wide'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/lookup.cpp:95:50: error: unextracted lookup::cast_long: the value of constexpr variable 'from_cast' is not an integer expression that the translation computes
+src/lookup.cpp:96:16: error: unextracted lookup::enum_deduced: uses 'deduced': deduced type of 'deduced'
+src/lookup.cpp:100:21: error: unextracted lookup::enum_size: unsupported type 'Size' of the result; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+translated lookup::types::other_type_name
+translated lookup::operators::without_enum
+translated lookup::local_name
+translated lookup::with_limits

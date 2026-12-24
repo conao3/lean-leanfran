@@ -1,11 +1,11 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or Zig code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Standard Schema / Zod, Malli, Valinor, and JSON Schema) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, or C++ code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Standard Schema / Zod, Malli, Valinor, and JSON Schema) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
 
-Use this skill when authoring Lean 4 functions and types that compile into host-language source code across Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig.
+Use this skill when authoring Lean 4 functions and types that compile into host-language source code across Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, and C++.
 
 ## Core Pattern
 
@@ -94,6 +94,13 @@ modules = ["MyCore"]
 lang = "zig"
 lake-dir = "lean"
 output-dir = "src/generated"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "cpp"
+lake-dir = "lean"
+output-dir = "cpp/generated"
+path = "app::generated"
 modules = ["MyCore"]
 ```
 

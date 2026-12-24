@@ -36,10 +36,10 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, `dart`, or `zig` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, `dart`, `zig`, or `cpp` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, and Kotlin | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, or Kotlin package. Zig ignores it |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. Zig ignores it |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -68,6 +68,7 @@ An entry of `modules` is one of:
 | Kotlin | The last component in PascalCase, `Shop.LineItem` → `LineItem` | `<output-dir>/<name>.kt` | `<path>.LineItem` |
 | Dart | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.dart` | A relative import between the generated files, including the `.dart` extension |
 | Zig | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.zig` | A relative import between the generated files, `<name>.zig` |
+| C++ | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.hpp` and `<output-dir>/<name>.cpp` | `<header>#<namespace>` (for example `../common/money.hpp#common::money`) |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -183,7 +184,24 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 ```
 
 A file in `src/` uses it with `@import("generated/cart_item.zig")`, and generated files import each other as `@import("<name>.zig")`. The generated code imports the module `leanfran`, so give it to the program in `build.zig`. See [Zig configuration](zig-guide.md#configuration).
-`leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]`, because `sync` scans every file that they match.
+
+For C++, `path` is a C++ namespace, and each module becomes `<name>.hpp` and `<name>.cpp` directly in `output-dir` under `<path>::<name>`. Set `as` to a valid C++ identifier to change both the filename stem and the inner namespace. A `bind` value has the form `<header>#<namespace>`, such as `../common/money.hpp#common::money`. This example writes `generated/cart_item.hpp` and `generated/cart_item.cpp` defining `shop::generated::cart_item`:
+
+```toml
+[[generate]]
+lang = "cpp"
+lake-dir = "lean"
+output-dir = "generated"
+path = "shop::generated"
+modules = [{ name = "Shop.LineItem", as = "cart_item" }]
+
+[generate.bind]
+"Shop.Money" = "../common/money.hpp#common::money"
+```
+
+Link the generated `.cpp` files against `leanfran::cpp` (`libleanfran_cpp.a`). See [C++ configuration](cpp-guide.md#configuration).
+
+`leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]` and `[embed.cpp]`, because `sync` scans every file that they match.
 
 ## Validate the project file
 
@@ -263,6 +281,14 @@ lean-files = []
 cflags = []
 output-dir = "leanfran"
 
+[embed.cpp]
+sources = ["src/**/*.cpp", "src/**/*.hpp"]
+output-dir = "leanfran-cpp"
+namespace = "lean"
+compile-commands = "compile_commands.json"
+cxxflags = []
+clang = "clang++"
+
 [embed.rust]
 ```
 
@@ -296,6 +322,9 @@ output-dir = "leanfran"
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
 | `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
 | `lean-files`, `cflags`, `output-dir` of `[embed.c]` | `[]`, `[]`, `"leanfran"` | Lean files added as blocks, compiler flags, and the output directory |
+| `sources` of [`[embed.cpp]`](cpp-guide.md#configuration) | `["**/*.cpp", "**/*.cc", "**/*.cxx", "**/*.hpp", "**/*.hh", "**/*.hxx"]` | The patterns of the C++ files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |
+| `output-dir`, `namespace` of `[embed.cpp]` | `"leanfran-cpp"`, `"lean"` | The output directory and the outer C++ namespace for embedded blocks |
+| `compile-commands`, `cxxflags`, `clang` of `[embed.cpp]` | `"compile_commands.json"`, `[]`, `"clang++"` | Compilation database, fallback compiler flags, and Clang executable for `LEANFRAN_MODEL` |
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
 
 For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR and emits Java sources under the block's package directory. `check` translates pure static `@Model` and `@Ensure` methods with the JDK compiler API, verifies their obligations and the blocks' Lean theorems, and records `@[csimp]` replacements for proved unconditional refinements.
@@ -336,7 +365,7 @@ Each entry belongs to one language, one version of its library and one Lean tool
 
 ### The project root
 
-The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `pom.xml`, `Gemfile`, `Package.swift`, `mix.exs`, `build.gradle.kts`, `pubspec.yaml`, `build.zig.zon` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
+The project root is the nearest directory with `leanfran.toml`, from `--dir` (default: the working directory) upwards. Without one, it is the nearest directory with the package file of the language: `Cargo.toml`, `pyproject.toml`, `package.json`, `deps.edn`, `composer.json`, `go.mod`, `pom.xml`, `Gemfile`, `Package.swift`, `mix.exs`, `build.gradle.kts`, `CMakeLists.txt`, `pubspec.yaml`, `build.zig.zon` or a `.csproj` file. Several `.csproj` files in that directory are an error, and the project then needs a `leanfran.toml`. A directory with neither exits with 254. `leanfran.manifest.json`, `leanfran.lock`, `.leanfran/` and `lean/Proofs/` are in the project root; Rust's `.leanfran/rust/cache/` is in each crate.
 
 A `leanfran.toml` in a directory above a project makes that directory the root. Give an independent project below it, such as a test fixture, its own `leanfran.toml`.
 

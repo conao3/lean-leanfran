@@ -1,11 +1,11 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or Zig) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, or C++) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
 
-Use this workflow when writing, editing, or auditing verified host-language functions backed by Lean 4 specifications across Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig.
+Use this workflow when writing, editing, or auditing verified host-language functions backed by Lean 4 specifications across Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, and C++.
 
 ## Prerequisites
 
@@ -19,11 +19,11 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, Malli, Valinor, or JSON Schema and checked-constructor validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 15 languages, and [references/language-walkthroughs.md](references/language-walkthroughs.md) for complete end-to-end verification walkthroughs (Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and Zig).
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 16 languages, and [references/language-walkthroughs.md](references/language-walkthroughs.md) for complete end-to-end verification walkthroughs (Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, and C++).
 
 ### 2. Bind the host function and run `sync`
 
-Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]` in Rust, `@model` in Python, `model(...)` in TypeScript, `leanfran.typed/verify` in Clojure, `#[Model]` in PHP, `//leanfran:model` in Go, `LF_MODEL` in C, `@Model` in Java and Kotlin, `model :fn` in Ruby and Elixir, `// leanfran:model` in Swift and Zig, `[LeanModel]` in C#, or `@LeanModel` in Dart).
+Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]` in Rust, `@model` in Python, `model(...)` in TypeScript, `leanfran.typed/verify` in Clojure, `#[Model]` in PHP, `//leanfran:model` in Go, `LF_MODEL` in C, `LEANFRAN_MODEL` in C++, `@Model` in Java and Kotlin, `model :fn` in Ruby and Elixir, `// leanfran:model` in Swift and Zig, `[LeanModel]` in C#, or `@LeanModel` in Dart).
 
 Run:
 

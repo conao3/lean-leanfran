@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart|zig>
+# The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart|zig>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -159,6 +159,7 @@ case $lang in
     java) source "$root/maint/Java/csimp.sh" ;;
     kotlin) source "$root/maint/Kotlin/csimp.sh" ;;
     dart) source "$root/maint/Dart/csimp.sh" ;;
+    cpp) source "$root/maint/Cpp/csimp.sh" ;;
     python)
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
         mkdir -p src/app

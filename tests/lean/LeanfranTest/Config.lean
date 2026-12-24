@@ -64,8 +64,10 @@ run_meta do
   expectError "embed = 1\n" "leanfran.toml:1:9: error: 'embed' must be a table ([embed])"
   expectError "[embed]\ngo = 1\n" "leanfran.toml:2:6: error: 'go' must be a table ([embed.go])"
   expectError "\n[embed.no_such_lang]\n"
-    "leanfran.toml:2:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig"
+    "leanfran.toml:2:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp"
   expectError "[embed.dart]\ncli = [\"a\"]\n" "leanfran.toml:2:7: error: 'cli' must be a string"
+  expectError "[embed.cpp]\ncxxflags = \"a\"\n" "leanfran.toml:2:12: error: 'cxxflags' must be an array of strings"
+  if let .error message ← parseText "[embed.cpp]\nsources = []\ncxxflags = [\"-O2\"]\n" then throwError message
   expectError "[embed.java]\nclasspath = 1\n" "leanfran.toml:2:13: error: 'classpath' must be a string"
   expectError "[embed.csharp]\ncli = [\"a\"]\n" "leanfran.toml:2:7: error: 'cli' must be a string"
   expectError "[embed.elixir]\nebin = [\"a\"]\n" "leanfran.toml:2:8: error: 'ebin' must be a string"

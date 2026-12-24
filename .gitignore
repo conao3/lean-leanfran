@@ -105,3 +105,8 @@
 /langs/Zig/**/.zig-cache/
 /langs/Zig/**/zig-out/
 /langs/Zig/**/zig-pkg/
+
+/langs/Cpp/**/.lake/
+/langs/Cpp/test-out/
+/langs/Cpp/**/.leanfran/
+/langs/Cpp/build/

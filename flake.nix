@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, Verilog, and SQL";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++, Verilog, and SQL";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -157,6 +157,19 @@
             pkgs.gcc
             pkgs.clang
           ];
+          cppTools =
+            gcc:
+            [
+              pkgs.clang-tools
+              pkgs.cmake
+              pkgs.ninja
+              pkgs.pkg-config
+              (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+            ]
+            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+              gcc
+              pkgs.clang
+            ];
           swiftTools = [
             pkgs.swift
             pkgs.swiftpm
@@ -301,6 +314,9 @@
                   ./langs/Zig/LeanZig.lean
                   ./langs/Zig/LeanZig
                   ./langs/Zig/src/lean/LeanZigLib
+                  ./langs/Cpp/LeanCpp.lean
+                  ./langs/Cpp/LeanCpp
+                  ./langs/Cpp/lean/LeanCppLib
                 ];
               };
               nativeBuildInputs = [
@@ -385,6 +401,7 @@
                 ++ phpTools pkgs.php84
                 ++ goTools pkgs.go
                 ++ cTools
+                ++ cppTools pkgs.gcc
                 ++ swiftTools
                 ++ csharpTools
                 ++ zigTools
@@ -422,7 +439,10 @@
                   pkgs.dart
                   pkgs.zig_0_17
                   pkgs.pkg-config
-                ];
+                  pkgs.cmake
+                  pkgs.ninja
+                ]
+                ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.clang;
               env = pythonEnv // dotnetEnv // elixirBuild;
             };
             rust = pkgs.mkShell { packages = common ++ rustTools; };
@@ -493,6 +513,14 @@
             };
             kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
             zig = pkgs.mkShell { packages = common ++ zigTools; };
+            cpp = pkgs.mkShell { packages = common ++ cppTools pkgs.gcc; };
+            cpp14 = pkgs.mkShell {
+              packages = common ++ cppTools pkgs.gcc14;
+              env = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+                # Lean's libleanrt.a is built with pkgs.gcc; keep GCC 14 for C++ compiles.
+                LEAN_CC = "${pkgs.gcc}/bin/gcc";
+              };
+            };
           };
           treefmt = {
             projectRootFile = "flake.nix";

@@ -33,6 +33,7 @@ export const SUPPORTED_LANGS = [
   "kotlin",
   "dart",
   "zig",
+  "cpp",
 ] as const
 
 export const VALID_LANGS: ReadonlySet<string> = new Set<string>(SUPPORTED_LANGS)
@@ -301,6 +302,25 @@ export function testRunnerForLang(
       const hasTestStep =
         existsSync(build) && /\.step\(\s*"test"/u.test(readFileSync(build, "utf8"))
       return ["zig", ["build", hasTestStep ? "test" : "run"]]
+    }
+    case "cpp": {
+      const makefile = ["GNUmakefile", "makefile", "Makefile"]
+        .map((name) => join(cwd, name))
+        .find((path) => existsSync(path))
+      if (makefile && /leanfran\.mk|leanfran-model-test/u.test(readFileSync(makefile, "utf8"))) {
+        return ["make", ["leanfran-model-test"]]
+      }
+      // make expands $(shell ...) itself, so the runner needs no shell.
+      return [
+        "make",
+        [
+          "-f",
+          "leanfran-cpp/leanfran.mk",
+          "CPPFLAGS=$(shell pkg-config --cflags leanfran-cpp)",
+          "LDLIBS=$(shell pkg-config --libs leanfran-cpp)",
+          "leanfran-model-test",
+        ],
+      ]
     }
     default:
       return null

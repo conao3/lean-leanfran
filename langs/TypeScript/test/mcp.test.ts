@@ -54,7 +54,7 @@ describe("leanfran MCP server", () => {
     ])
   })
 
-  test("accepts all 13 backend languages across schemas, compiler tools, and test runners, and rejects unknown languages", async () => {
+  test("accepts all 16 backend languages across schemas, compiler tools, and test runners, and rejects unknown languages", async () => {
     const expectedLangs = [
       "rust",
       "python",
@@ -71,6 +71,7 @@ describe("leanfran MCP server", () => {
       "kotlin",
       "dart",
       "zig",
+      "cpp",
     ]
     expect([...SUPPORTED_LANGS]).toEqual(expectedLangs)
     expect([...VALID_LANGS]).toEqual(expectedLangs)
@@ -97,6 +98,21 @@ describe("leanfran MCP server", () => {
       expect(testRunnerForLang("zig", workDir)).toEqual(["zig", ["build", "run"]])
       writeFileSync(join(workDir, "build.zig"), 'b.step("test", "Run the tests")', "utf8")
       expect(testRunnerForLang("zig", workDir)).toEqual(["zig", ["build", "test"]])
+      const cppStandalone = [
+        "make",
+        [
+          "-f",
+          "leanfran-cpp/leanfran.mk",
+          "CPPFLAGS=$(shell pkg-config --cflags leanfran-cpp)",
+          "LDLIBS=$(shell pkg-config --libs leanfran-cpp)",
+          "leanfran-model-test",
+        ],
+      ]
+      expect(testRunnerForLang("cpp", workDir)).toEqual(cppStandalone)
+      writeFileSync(join(workDir, "Makefile"), "all:\n", "utf8")
+      expect(testRunnerForLang("cpp", workDir)).toEqual(cppStandalone)
+      writeFileSync(join(workDir, "Makefile"), "include leanfran-cpp/leanfran.mk\n", "utf8")
+      expect(testRunnerForLang("cpp", workDir)).toEqual(["make", ["leanfran-model-test"]])
 
       const fake = join(workDir, "leanfran")
       writeFileSync(fake, '#!/usr/bin/env sh\nprintf \'{"lang_args":"%s"}\\n\' "$*"\n', "utf8")

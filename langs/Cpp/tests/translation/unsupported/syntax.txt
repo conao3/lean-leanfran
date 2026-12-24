@@ -1,0 +1,65 @@
+src/syntax.cpp:7:29: error: unextracted global: put the function in a named namespace
+src/syntax.cpp:9:29: error: unextracted (anonymous namespace)::global_unnamed: put the function in a named namespace
+src/syntax.cpp:14:29: error: unextracted app::(anonymous namespace)::unnamed: function in an unnamed namespace; put the function in a named namespace
+src/syntax.cpp:18:29: error: unextracted app::overloaded: overloaded function 'overloaded'
+src/syntax.cpp:21:29: error: unextracted app::overloaded_template: overloaded function 'overloaded_template'
+src/syntax.cpp:23:37: error: unextracted app::templated: function template
+src/syntax.cpp:25:12: error: unextracted app::calls_template: call to 'templated', which is not a function of namespace app in the project
+src/syntax.cpp:27:31: error: unextracted app::lambda: lambda expression
+src/syntax.cpp:28:29: error: unextracted app::variable: variable, not a function
+src/syntax.cpp:29:23: error: unextracted app::Record: class
+src/syntax.cpp:30:33: error: unextracted app::method: member function
+src/syntax.cpp:33:29: error: unextracted app::declared_only: function without a definition in the translation unit
+src/syntax.cpp:35:29: error: unextracted app::app_c_linkage: function with C language linkage
+src/syntax.cpp:37:39: error: unextracted app::immediate: consteval function
+src/syntax.cpp:38:29: error: unextracted app::variadic: variadic function
+src/syntax.cpp:39:21: error: unextracted app::no_result: the result type is void
+src/syntax.cpp:40:29: error: unextracted app::no_return: no return statement confirms the result type
+src/syntax.cpp:44:44: error: unextracted app::attributed: attribute 'Const'
+src/syntax.cpp:47:16: error: unextracted app::gnu_attributed: unsupported '__attribute__'
+src/syntax.cpp:52:39: error: unextracted app::floating: unsupported type 'double' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:54:38: error: unextracted app::floating_local: unsupported conversion IntegralToFloating
+src/syntax.cpp:56:22: error: unextracted app::floating_single: unsupported type 'float' of the result; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:57:72: error: unextracted app::container: unsupported type 'const std::vector<std::int32_t> &' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:61:31: error: unextracted app::container_local: unsupported type 'std::vector<std::int32_t>' of 'b'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:64:46: error: unextracted app::text: unsupported type 'std::string' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:65:57: error: unextracted app::pointer: unsupported type 'const std::int32_t *' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:66:53: error: unextracted app::reference: unsupported type 'std::int32_t &' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:68:25: error: unextracted app::reference_local: unsupported type 'const std::int32_t &' of 'b'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:72:27: error: unextracted app::volatile_local: unsupported type 'volatile std::int32_t' of 'b'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:75:43: error: unextracted app::record: unsupported type 'Record' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:77:12: error: unextracted app::limits: call to 'max', which is not a function of namespace app in the project
+src/syntax.cpp:82:9: error: unextracted app::throws: throw expression
+src/syntax.cpp:86:5: error: unextracted app::catches: try statement
+src/syntax.cpp:94:9: error: unextracted app::jumps: goto statement
+src/syntax.cpp:100:5: error: unextracted app::switches: switch statement
+src/syntax.cpp:106:5: error: unextracted app::ranges: range-based for statement
+src/syntax.cpp:111:18: error: unextracted app::uninitialized: local variable 'b' without an initializer
+src/syntax.cpp:116:22: error: unextracted app::self_initialized: 'b' in its own initializer
+src/syntax.cpp:120:25: error: unextracted app::static_local: static local variable 'b'
+src/syntax.cpp:124:5: error: unextracted app::declares_in_if: if statement with an initializer
+src/syntax.cpp:129:12: error: unextracted app::inner_lambda: lambda expression
+src/syntax.cpp:134:71: error: unextracted app::reads_global: global variable 'counter' is not constexpr
+src/syntax.cpp:136:12: error: unextracted app::writes_global: assignment to 'counter', which is not a local variable or a parameter
+src/syntax.cpp:138:70: error: unextracted app::reads_const: global variable 'constant' is not constexpr
+src/syntax.cpp:140:72: error: unextracted app::two_effects: two side effects on 'a' in one expression
+src/syntax.cpp:142:9: error: unextracted app::two_effects_assigned: two side effects on 'a' in one expression
+src/syntax.cpp:145:64: error: unextracted app::unordered: 'a' is read and changed in one expression without an order
+src/syntax.cpp:150:59: error: unextracted app::unordered_arguments: 'a' is read and changed in one expression without an order
+src/syntax.cpp:151:61: error: unextracted app::comma: comma operator
+src/syntax.cpp:152:61: error: unextracted app::c_cast: C-style cast; use static_cast
+src/syntax.cpp:153:68: error: unextracted app::character: character literal
+src/syntax.cpp:154:63: error: unextracted app::size: unsupported expression UnaryExprOrTypeTraitExpr
+src/syntax.cpp:160:12: error: unextracted app::uses_default: default argument
+src/syntax.cpp:163:29: error: unextracted app::recursive: recursion
+src/syntax.cpp:167:29: error: unextracted app::even: recursion
+src/syntax.cpp:173:12: error: unextracted app::calls_untranslated: calls app::untranslated, which is unextracted: src/syntax.cpp:171:53: comma operator
+src/syntax.cpp:176:12: error: unextracted app::calls_unnamed: calls app::(anonymous namespace)::unnamed_helper, which is unextracted: src/syntax.cpp:15:14: function in an unnamed namespace; put the function in a named namespace
+src/syntax.cpp:179:12: error: unextracted app::calls_library: call to 'abs', which is not a function of namespace app in the project
+src/syntax.cpp:184:46: error: unextracted app::plain_enum: unsupported type 'Plain' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:185:50: error: unextracted app::unspecified_enum: unsupported type 'Unspecified' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
+src/syntax.cpp:188:29: error: unextracted app::Int32: the name 'Int32' hides a Lean type of the translation
+src/syntax.cpp:202:12: error: unextracted noise::calls_other_namespace: call to 'supported', which is not a function of namespace noise in the project
+translated app::takes_two
+translated app::default_argument
+translated app::supported

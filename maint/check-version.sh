@@ -150,3 +150,8 @@ for doc in langs/Zig/README.md docs/zig-guide.md; do
   check_version "$doc" 's/.*This example targets ([0-9.]+)\.$/\1/p'
   check_version "$doc" 's@.*zig fetch --save git\+https://github\.com/conao3/leanfran-zig#v([0-9.]+).*@\1@p'
 done
+check_version langs/Cpp/CMakeLists.txt 's/^project\(leanfran_cpp VERSION ([^ ]*) LANGUAGES CXX\)$/\1/p'
+check_version langs/Cpp/include/leanfran/version.hpp 's/^#define LEANFRAN_CPP_VERSION "([^"]*)"$/\1/p'
+for doc in langs/Cpp/README.md docs/cpp-guide.md; do
+  check_version "$doc" 's/^[[:space:]]*GIT_TAG v([0-9.]+)$/\1/p'
+done

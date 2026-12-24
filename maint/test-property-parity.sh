@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ unset LEANFRAN_AUTO_SYNC
 case $lang in
     rust) type=UInt32 ;;
     go|dart|zig) type=Int64 ;;
-    c|java|csharp|kotlin) type=Int32 ;;
+    c|cpp|java|csharp|kotlin) type=Int32 ;;
     *) type=Int ;;
 esac
 specs="def next (x : $type) : $type := if x > 100 then 103 else x + 1
@@ -549,6 +549,45 @@ bool counted(bool x) {
 }
 C
         test_models() { make -s -f leanfran/leanfran.mk leanfran-model-test; }
+        ;;
+    cpp)
+        printf 'cxxflags = ["-I%s"]\n' "$root/langs/Cpp/include" >>leanfran.toml
+        cat >>"$file" <<'CPP'
+
+#include <cstdint>
+#include <cstdio>
+#include <stdexcept>
+
+namespace calc {
+
+LEANFRAN_MODEL("refines=next", "requires=even")
+std::int32_t wrong(std::int32_t x) { return x > 100 ? 102 : x + 1; }
+
+// The translation rejects this function and `counted`, and the tests still run them.
+LEANFRAN_MODEL("refines=next", "requires=even")
+std::int32_t host_panic(std::int32_t x) {
+    if (x > 100) throw std::runtime_error("bad function");
+    return x + 1;
+}
+
+LEANFRAN_MODEL("refines=fails", "requires=even")
+std::int32_t spec_panic(std::int32_t x) { return x > 100 ? 103 : x + 1; }
+
+LEANFRAN_MODEL("ensures=z_last:zLast", "ensures=a_first:aFirst")
+std::int32_t ordered(std::int32_t x) { return x; }
+
+LEANFRAN_MODEL("refines=sameBool")
+bool counted(bool x) {
+    std::FILE *log = std::fopen("calls", "a");
+    if (log == nullptr) throw std::runtime_error("calls");
+    std::fputs(x ? "true\n" : "false\n", log);
+    std::fclose(log);
+    return x;
+}
+
+} // namespace calc
+CPP
+        test_models() { make -s -f leanfran-cpp/leanfran.mk leanfran-model-test CXX="${CXX:-c++}" LDLIBS="$cpp_runtime"; }
         ;;
 esac
 
