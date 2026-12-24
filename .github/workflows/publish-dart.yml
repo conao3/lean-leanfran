@@ -1,0 +1,42 @@
+name: Publish Dart to pub.dev
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-dart-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish leanfran to pub.dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: pub.dev
+      url: https://pub.dev/packages/leanfran
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Verify tag ref
+        shell: bash
+        run: |
+          if [[ "$REF_TYPE" != tag || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "publish-dart.yml must run on a vX.Y.Z tag ref, found ${REF_TYPE}:${TAG}" >&2
+            exit 1
+          fi
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ github.ref_name }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32.1.1
+      - name: Publish the package
+        run: nix develop .#dart -c maint/Dart/publish.sh

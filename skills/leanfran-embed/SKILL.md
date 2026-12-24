@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, or C++ code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or C++ code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -80,6 +80,12 @@ lang = "kotlin"
 lake-dir = "lean"
 output-dir = "app/generated"
 path = "app.generated"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "dart"
+lake-dir = "lean"
+output-dir = "lib/src/generated"
 modules = ["MyCore"]
 
 [[generate]]
@@ -273,6 +279,44 @@ kotlinr -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH" app.MainKt
 ```
 
 Generated classes have `copy(...)`, `toJson()`, `fromJson(text)` and `jsonSchema()`, and no `componentN`. Catch `ValidationException` and inspect `path()`. `Nat` and `Int` are `BigInteger`, and `UInt32` is `UInt`. Android, Kotlin Multiplatform and Kotlin/Native are not supported.
+
+## Dart 3.14.3+ (64-bit native VM)
+
+Add the [pub.dev package](https://github.com/conao3/lean-leanfran/blob/master/docs/dart-guide.md#install) `leanfran` at the compiler release version (`dart pub add leanfran:<version>`). Save the project file `leanfran.toml` next to `pubspec.yaml`.
+
+```toml
+[embed.dart]
+paths = ["lib"]
+```
+
+Save this as `lib/src/facts.dart`. The block must be a public top-level `const` whose name and source are single string literals, without interpolation or adjacent strings. Prefer a raw string for the source. The file cannot use `part of`.
+
+```dart
+import 'package:leanfran/leanfran.dart';
+
+const facts = LeanBlock('facts', r'''
+def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+theorem includesLower : inRange 10 = true := by decide
+''');
+```
+
+Save this as `bin/main.dart` in the package `my_app`. It imports the library that `sync` generates at `lib/src/_lean/facts.dart`.
+
+```dart
+import 'package:my_app/src/_lean/facts.dart';
+
+void main() => print(Facts.inRange(10));
+```
+
+Run `sync`, run the program, and check the proofs. The program prints `true`.
+
+```sh
+leanfran --lang dart sync
+dart run bin/main.dart
+leanfran --lang dart check --require proved
+```
+
+Generated types have `toJson()`, `fromJson(text)` and `jsonSchema()`, and structures with fields also have `copyWith(...)`. Catch `ValidationException` and inspect `path`. `UInt64`, `USize`, `Nat`, `Int`, and `Fin` are `BigInt`, and `UInt32` is `int`. Compilation to JavaScript or WebAssembly, 32-bit systems, and Flutter are not supported.
 
 ## C++20
 

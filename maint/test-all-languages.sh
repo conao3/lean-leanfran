@@ -7,14 +7,15 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 
-languages=(rust python typescript clojure php go c cpp java ruby swift csharp elixir kotlin)
-reverse=(kotlin elixir csharp swift ruby java cpp c go php clojure typescript python rust)
+languages=(rust python typescript clojure php go c java ruby swift csharp elixir kotlin dart cpp)
+reverse=(cpp dart kotlin elixir csharp swift ruby java c go php clojure typescript python rust)
 export LEANFRAN_CLI=$leanfran
 export LEANFRAN_RUBY_LIB="$root/langs/Ruby/lib"
 export LEANFRAN_SWIFT_CLI="$root/langs/Swift/test-out/leanfran-swift"
 export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
 export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
 export LEANFRAN_KOTLIN_CLASSPATH="$root/langs/Kotlin/test-out/leanfran-kotlin.jar:$root/langs/Kotlin/test-out/leanfran-java.jar"
+export LEANFRAN_DART_CLI="$root/langs/Dart/bin/leanfran.dart"
 elixir_build=${MIX_BUILD_ROOT:-_build}
 [[ $elixir_build == /* ]] || elixir_build="$root/langs/Elixir/$elixir_build"
 export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"

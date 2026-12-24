@@ -5,7 +5,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 targets=(build test test-generate check-samples check-verify check-cli check format format-check gen-externs)
 failed=0
-for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin Cpp Verilog SQL; do
+for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin Dart Cpp Verilog SQL; do
     for target in "${targets[@]}"; do
         if ! make -C "$root/langs/$backend" -n "$target" >/dev/null 2>&1; then
             printf 'test-make-targets.sh: langs/%s/Makefile has no target %s\n' "$backend" "$target" >&2

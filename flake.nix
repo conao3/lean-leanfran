@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, and C#";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and C++";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -220,6 +220,12 @@
               (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          dartTools = [
+            pkgs.dart
+            pkgs.jq
+            (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           verilogTools = [
             pkgs.verilator
             pkgs.iverilog
@@ -297,6 +303,9 @@
                   ./langs/Kotlin/LeanKotlin.lean
                   ./langs/Kotlin/LeanKotlin
                   ./langs/Kotlin/lean/LeanKotlinLib
+                  ./langs/Dart/LeanDart.lean
+                  ./langs/Dart/LeanDart
+                  ./langs/Dart/lean/LeanDartLib
                   ./langs/Cpp/LeanCpp.lean
                   ./langs/Cpp/LeanCpp
                   ./langs/Cpp/lean/LeanCppLib
@@ -389,6 +398,7 @@
                   pkgs.beam27Packages.elixir_1_18
                   pkgs.beam27Packages.hex
                   (pkgs.kotlin.override { jre = jdk; })
+                  pkgs.dart
                 ]
               );
               env = pythonEnv // dotnetEnv // elixirBuild;
@@ -414,6 +424,7 @@
                   pkgs.dotnet-sdk_10
                   pkgs.beam27Packages.elixir_1_18
                   pkgs.beam27Packages.hex
+                  pkgs.dart
                   pkgs.pkg-config
                   pkgs.cmake
                   pkgs.ninja
@@ -446,6 +457,7 @@
               UV_INCLUDE = "${pkgs.libuv.dev}/include";
             };
             swift = pkgs.mkShell { packages = common ++ swiftTools; };
+            dart = pkgs.mkShell { packages = common ++ dartTools; };
             csharp = pkgs.mkShell {
               packages = common ++ csharpTools;
               env = dotnetEnv;

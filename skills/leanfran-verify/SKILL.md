@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, or Kotlin) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or C++) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,11 +19,11 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 13 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 15 languages.
 
 ### 2. Bind the host function and run `sync`
 
-Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `@Model`, `//leanfran:model`, `[LeanModel]`, `model :fn`, or `LF_MODEL`).
+Bind the host implementation to the specification using `requires`, `ensures`, or `refines` (`#[leanfran::model]`, `@model`, `model(...)`, `leanfran.typed/verify`, `#[Model]`, `@Model`, `//leanfran:model`, `[LeanModel]`, `model :fn`, `@LeanModel`, `LF_MODEL`, or `LEANFRAN_MODEL`).
 
 Run:
 
@@ -399,3 +399,103 @@ end LeanKotlinModel.shop
 ```
 
 Run `leanfran --lang kotlin check --require proved` and rebuild. `requires = "ordered"` adds a precondition and `@Ensure("inside", "inside")` a postcondition. Use `@Nat Int`, `@Nat Long` or `@Nat BigInteger` as the type of a parameter for a spec of `Nat`, and return `BigInteger`. Only a proved `refines` without `requires`, on a `public` or `internal` function with a parameter and no overload, replaces its spec. Rerun `sync` after each edit of a function, because a build does not notice a stale replacement.
+
+## Dart 3.14.3+ (64-bit native VM)
+
+Add the [pub.dev package](https://github.com/conao3/lean-leanfran/blob/master/docs/dart-guide.md#install) `leanfran` at the compiler release version and use `[embed.dart]` with `paths = ["lib"]`. Save this as `lib/pricing.dart`. A file with a marked function is closed and may import only `package:leanfran/leanfran.dart`, `package:leanfran/testing.dart`, and generated code.
+
+```dart
+import 'package:leanfran/leanfran.dart';
+
+const facts = LeanBlock('facts', r'''
+@[noinline] def clamp (x lo hi : Int64) : Int64 :=
+  if x < lo then lo else if x > hi then hi else x
+
+def percent (x : Int64) : Int64 := clamp x 0 100
+''');
+
+@LeanModel(refines: 'facts.clamp')
+int clamp(int x, int lo, int hi) {
+  if (x < lo) return lo;
+  return x > hi ? hi : x;
+}
+```
+
+Import `_lean/leanfran_model_tests.dart` in a test or entry point and call `LeanfranModelTests.run()`.
+
+```dart
+import 'package:my_app/_lean/facts.dart';
+import 'package:my_app/_lean/leanfran_model_tests.dart';
+
+void main() {
+  if (Facts.percent(250) != 100) throw StateError('unexpected clamp');
+  if (!LeanfranModelTests.run()) throw StateError('a model test failed');
+}
+```
+
+Run `leanfran --lang dart sync`, then test against the original Lean body.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dart run bin/main.dart
+```
+
+Run `leanfran --lang dart check` to see the missing obligation. Save `lean/Proofs/Pricing.lean`.
+
+```lean
+import LeanDartModels
+
+namespace LeanDartModel.lib.pricing
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp, decide_eq_true_eq, LeanDartLib.Dart.lt, LeanDartLib.Dart.gt]
+
+end LeanDartModel.lib.pricing
+```
+
+Run `leanfran --lang dart check --require proved`. `requires: 'facts.ordered'` adds a precondition and `@LeanEnsure('inside', 'facts.inside')` a postcondition. Use `@leanNat` before an `int` or `BigInt` parameter or a `BigInt`-returning function for a spec of `Nat`. Only a proved `refines` without `requires`, on a pure top-level function with at least one parameter and the types of the spec, replaces its spec. Rerun `sync` after each edit of a function, because neither `dart run` nor `dart compile exe` detects a stale replacement.
+
+## C++20
+
+Fetch `leanfran::cpp` with CMake `FetchContent` (`SOURCE_SUBDIR langs/Cpp`) or install it with `cmake --install` (see [C++ installation](https://github.com/conao3/lean-leanfran/blob/master/docs/cpp-guide.md#install)). Use `[embed.cpp]` with `sources = ["src/**/*.cpp", "src/**/*.hpp"]` and a C++20 compiler with exceptions enabled. Save this as `src/clamp.cpp`.
+
+```cpp
+#include <facts.hpp>
+
+LEANFRAN_BLOCK(facts, R"lean(
+@[noinline] def clamp (x lo hi : Int32) : Int32 :=
+  if x < lo then lo else if x > hi then hi else x
+)lean");
+
+namespace pricing {
+
+LEANFRAN_MODEL("refines=clamp")
+std::int32_t clamp(std::int32_t x, std::int32_t lo, std::int32_t hi) noexcept {
+    if (x < lo) return lo;
+    if (x > hi) return hi;
+    return x;
+}
+
+} // namespace pricing
+```
+
+`LEANFRAN_MODEL` takes `refines=<name>`, `requires=<name>`, `ensures=<label>:<name>`, and `spec=<block>` arguments. Run `leanfran --lang cpp sync`, then test against the original Lean body with `make leanfran-model-test` in a Makefile that includes `leanfran-cpp/leanfran.mk`, or with `make -f leanfran-cpp/leanfran.mk CPPFLAGS="$(pkg-config --cflags leanfran-cpp)" LDLIBS="$(pkg-config --libs leanfran-cpp)" leanfran-model-test` on its own. `sync` and `check` parse marked functions with `clang++` using `compile_commands.json` or `cxxflags`.
+
+Run `leanfran --lang cpp check` to see the missing obligation. Save `lean/Proofs/Clamp.lean`.
+
+```lean
+import LeanCppModels
+
+namespace LeanCppModel.pricing
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp]
+  split
+  · rfl
+  · split <;> rfl
+
+end LeanCppModel.pricing
+```
+
+Run `leanfran --lang cpp check --require proved`. Only a proved `refines` without `requires`, on a non-template non-overloaded free function in a named namespace with external linkage (not `inline` or `constexpr`), marked `noexcept`, and using round-tripping host types replaces its spec. Rerun `sync` after each edit of a function, because compilation checks block freshness with `static_assert` but not replacements.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift, C#, Elixir, Kotlin and C++: test-status.sh <leanfran>
+# Run status on a committed sample of Python, TypeScript, PHP, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart and C++: test-status.sh <leanfran>
 set -euo pipefail
 compiler=$(realpath "$1")
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -46,7 +46,12 @@ export LEANFRAN_KOTLIN_CLASSPATH="$root/langs/Kotlin/test-out/leanfran-kotlin.ja
 (cd "$root/langs/Kotlin/samples/verified-clamp" &&
     "$compiler" --lang kotlin status --require proved --output json |
         grep -Fx '{"blocks":[],"functions":[{"id":"shop.clamp","label":"refines","status":"proved"},{"id":"shop.limit","label":"inside","status":"proved"},{"id":"shop.sumTo","label":"refines","status":"proved"}],"theorems":[]}')
+export LEANFRAN_DART_CLI="$root/langs/Dart/bin/leanfran.dart"
+(cd "$root/langs/Dart/samples/embed-range" && fresh "$compiler" --lang dart status)
+(cd "$root/langs/Dart/samples/verified-clamp" &&
+    "$compiler" --lang dart status --require proved --output json |
+        grep -Fx '{"blocks":[],"functions":[{"id":"lib/pricing.dart:clamp","label":"refines","status":"proved"},{"id":"lib/pricing.dart:limit","label":"inside","status":"proved"},{"id":"lib/pricing.dart:sumTo","label":"refines","status":"proved"}],"theorems":[]}')
 (cd "$root/langs/Cpp/samples/verified-clamp" &&
     "$compiler" --lang cpp status --require proved --output json |
         grep -Fx '{"blocks":[],"functions":[{"id":"pricing::clamp","label":"refines","status":"proved"}],"theorems":[]}')
-echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift, C#, Elixir, Kotlin and C++ samples passed"
+echo "test-status.sh: status of the Python, TypeScript, PHP, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart and C++ samples passed"

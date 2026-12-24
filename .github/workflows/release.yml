@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        dir: [Rust, Python, TypeScript, Clojure, PHP, Go, C, Cpp, Java, Ruby, Swift, CSharp, Elixir, Kotlin]
+        dir: [Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, CSharp, Elixir, Kotlin, Dart, Cpp]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -98,7 +98,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        dir: [Rust, Python, TypeScript, Clojure, PHP, Go, C, Cpp, Java, Ruby, Swift, CSharp, Elixir, Kotlin]
+        dir: [Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, CSharp, Elixir, Kotlin, Dart, Cpp]
         include:
           - dir: Rust
             nix-shells: rust

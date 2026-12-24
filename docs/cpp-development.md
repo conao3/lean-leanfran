@@ -39,7 +39,7 @@ The C++ backend compiles Lean 4 IR into standalone C++20 headers and sources bac
 - **Header isolation**: public headers (`types.hpp`, `json.hpp`, `embed.hpp`, `version.hpp`) and generated `<name>.hpp` files must never include `<leanfran/rt.hpp>`.
 - **Backend independence**: `langs/Cpp/` must not import `LeanC` (checked by `maint/Cpp/test-flags.sh`).
 - **Versioning**: keep `generatorVersion` in `langs/Cpp/LeanCpp/Generate.lean` and `LEANFRAN_CPP_GENERATOR_VERSION` in `langs/Cpp/include/leanfran/version.hpp` equal. Raise `generatorVersion` when emitted C++ code, block workspaces, or obligations change; raise `translatorVersion` in `langs/Cpp/LeanCpp/Verify/Translate.lean` when the translation of an unchanged function changes; raise `LEANFRAN_CPP_ABI_VERSION` (and `inline namespace abi1`) on ABI breaks.
-- **Externs**: run `make -C langs/Cpp gen-externs` after adding, removing, or renaming runtime extern symbols in `langs/Cpp/src/`. `make -C langs/Cpp externs-check` verifies `RuntimeExterns.lean` is up to date.
+- **Externs**: run `make -C langs/Cpp gen-externs` after adding, removing, or renaming runtime extern declarations in `langs/Cpp/include/leanfran/rt.hpp` or their definitions in `langs/Cpp/src/`. `make -C langs/Cpp externs-check` verifies `RuntimeExterns.lean` is up to date.
 - **Samples**: when generated code changes, run `make -C langs/Cpp/samples verify` and commit the updated files in `langs/Cpp/samples/verified-clamp/`.
 
 ## Testing
@@ -52,13 +52,13 @@ make check BACKENDS=Cpp
 make format BACKENDS=Cpp
 ```
 
-`make check BACKENDS=Cpp` runs `check` in `.#cpp` (GCC 16 + Clang 21) and `check-secondary` (skipping `format-check` and `externs-check`) in `.#cpp14` (GCC 14 + Clang 21). `CI (macOS)` runs `test` and `test-generate` on macOS arm64 weekly and on manual dispatch.
+`make check BACKENDS=Cpp` runs `check` in `.#cpp` (GCC 16 + Clang 21) and `check-secondary` (skipping `format-check`, `externs-check`, and `check-publish`) in `.#cpp14` (GCC 14 + Clang 21). `CI (macOS)` runs `test`, `test-generate`, and `check-samples` on macOS arm64 weekly and on manual dispatch. For Lean-side checks, run `lake build leanfran leanfran-embed-test LeanfranTest` from the repository root.
 
 `maint/test-host.sh` is not applicable to C++ because `scan` and `translate` run inside the `leanfran` compiler binary (like C) rather than in an external host CLI.
 
 | Script in `maint/Cpp/` | Subject |
 | --- | --- |
-| `gen-externs` | Regenerates (`--check` verifies) `LeanCpp/RuntimeExterns.lean` from `langs/Cpp/src/`. |
+| `gen-externs` | Regenerates (`--check` verifies) `LeanCpp/RuntimeExterns.lean` from `langs/Cpp/include/leanfran/rt.hpp`. |
 | `test-core.sh` | Native-oracle differential tests across GCC, Clang, ASan+LSan+UBSan, TSan, and FMA builds. |
 | `test-emit.sh` | Emitted C++ compilation, symbol visibility, library dependencies, and replacement emission under GCC and Clang. |
 | `test-depth.sh` | Deep recursion, tail-call trampoline, and iterative object destruction without stack overflow. |

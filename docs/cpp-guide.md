@@ -17,7 +17,7 @@ Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version
 Requirements:
 
 - Lean 4.35.0 (`lean` and `lake`) on `PATH` for `sync`, `check`, and `generate`.
-- A C++20 compiler: GCC 14+ or Clang 17+ (or Apple Clang supporting C++20).
+- A C++20 compiler with floating-point `std::to_chars` (GCC 14+ or Clang 17+): GCC 14.4, GCC 16.2, Clang 21.1.8, and Apple Clang on macOS 15 are tested. macOS builds need a deployment target of 13.3 or later for floating-point `std::to_chars`.
 - `-std=c++20` and C++ exceptions enabled. Compiling with `-fno-exceptions` stops with `#error`; use [`leanfran --lang c`](c-guide.md) for `-fno-exceptions` builds. `-fno-rtti` is supported.
 - A 64-bit LP64 platform with 8-bit bytes and IEEE 754 `float` and `double` (`sizeof(void *) == 8`, `sizeof(std::size_t) == 8`, `sizeof(std::ptrdiff_t) == 8`).
 - `clang++` on `PATH` (or configured via `clang` in `[embed.cpp]`) for projects that use `LEANFRAN_MODEL`.
@@ -199,7 +199,7 @@ int main() {
 ```sh
 leanfran --lang cpp sync
 leanfran --lang cpp check --require proved
-make -f leanfran-cpp/leanfran.mk leanfran-model-test
+make leanfran-model-test
 make run
 ```
 
@@ -275,7 +275,7 @@ If you edit a Lean block without running `leanfran --lang cpp sync`, compilation
 | `inductive` (nullary constructors only) | `enum class` | Underlying type `std::uint8_t`, `std::uint16_t`, or `std::uint32_t` |
 | `inductive` (with payloads) | `class` | Wraps `std::variant` with nested constructor structs, static factories, `visit()`, `is<Alt>()`, `get_if<Alt>()`, `valueless_by_exception()` |
 
-Recursive fields inside cyclic structures or inductives are wrapped in `leanfran::Box<T>`, an immutable intrusive reference-counted pointer with iterative destruction so deep recursive values do not overflow the call stack.
+Recursive fields inside cyclic structures or inductives are wrapped in `leanfran::Box<T>`, an immutable intrusive reference-counted pointer with iterative destruction so deep recursive values do not overflow the call stack. `operator==` on boxed recursive values is recursive, and `[init]` constants initialize lazily on first use.
 
 Anonymous `Subtype` values use the underlying C++ type and validate the predicate at function and JSON boundaries.
 
@@ -305,9 +305,9 @@ Each module or Lean block generates two files:
 
 The generated `.cpp` files link against the pure C++20 static runtime library `libleanfran_cpp.a` (`leanfran::cpp`), with zero dependency on the Lean runtime, mimalloc, GMP, or libuv:
 
-- **Memory model**: 1-word `Obj` representation with tagged small scalars and atomic reference-counted heap objects (`std::atomic`). Unshared objects are updated in place when Lean IR emits reuse instructions.
+- **Memory model**: 1-word `Obj` representation with tagged small scalars and reference-counted heap objects. The 32-bit `m_rc` has three states: `m_rc > 0` is owned by one thread and `m_rc == 1` allows in-place updates when Lean IR emits reuse instructions; `m_rc < 0` marks an object shared between threads (set by `lean_mark_mt`) whose negated count is updated with atomic operations; `m_rc == 0` is a persistent static IR constant that is never freed.
 - **Stack safety**: object release uses an intrusive iterative worklist, and `Box<T>` uses a thread-local iterative destruction queue, so releasing deep lists or trees uses constant stack space. Mutual and self tail calls execute through a trampoline.
-- **Thread safety**: generated pure functions and immutable values can be called and shared across threads concurrently because heap reference counts and `Box<T>` owner counts are atomic.
+- **Thread safety**: generated pure functions and immutable values can be called and shared across threads concurrently because heap reference counts switch to atomic updates when shared via `lean_mark_mt` and `Box<T>` owner counts use `std::atomic`.
 
 Generated files contain no absolute paths. Commit `leanfran-cpp/` (generated headers, sources, `leanfran.mk`, `leanfran.cmake`, `leanfran-sync.sh`), `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore`. Keep `.leanfran/cpp/workspace` out of version control.
 
@@ -380,7 +380,7 @@ modules = [
 | `LEANFRAN_AUTO_SYNC` | Set to `1` to run `leanfran --lang cpp sync` automatically from `leanfran.mk` and `leanfran.cmake` when blocks are out of date. |
 | `LEANFRAN_RUNS` | Number of accepted inputs per function in `leanfran-model-test` (`1` to `2147483647`, default `200`). |
 | `LEANFRAN_SEED` | Random seed for `leanfran-model-test` (`0` to `9223372036854775807`, default `1`). |
-| `LEANFRAN_MODEL_ISOLATE` | `1` (default) forks a child process per test and shrink step; `0` runs in-process for ASan/LSan/UBSan diagnostics. |
+| `LEANFRAN_MODEL_ISOLATE` | `1` (default) forks once per function search and once per shrink candidate; `0` runs in-process for ASan/LSan/UBSan diagnostics. |
 
 ## Verifying functions
 
@@ -478,19 +478,19 @@ When `check` proves a `refines` obligation without `requires`, it emits a `LeanC
 When a project has `LEANFRAN_MODEL` functions, `sync` generates `leanfran-cpp/leanfran_model_test.cpp` (using `<leanfran/testing.hpp>`) and adds the `leanfran-model-test` target to `leanfran.mk` (and `LEANFRAN_CPP_MODEL_TEST_SOURCES` to `leanfran.cmake`).
 
 ```sh
-make -f leanfran-cpp/leanfran.mk leanfran-model-test
-LEANFRAN_RUNS=10000 LEANFRAN_SEED=7 make -f leanfran-cpp/leanfran.mk leanfran-model-test
+make -f leanfran-cpp/leanfran.mk CPPFLAGS="$(pkg-config --cflags leanfran-cpp)" LDLIBS="$(pkg-config --libs leanfran-cpp)" leanfran-model-test
+LEANFRAN_RUNS=10000 LEANFRAN_SEED=7 make -f leanfran-cpp/leanfran.mk CPPFLAGS="$(pkg-config --cflags leanfran-cpp)" LDLIBS="$(pkg-config --libs leanfran-cpp)" leanfran-model-test
 ```
 
 - **Execution**: builds with `-std=c++20 -g -fsanitize=undefined -fno-sanitize-recover=all` and compares each modeled C++ function against the unreplaced Lean specification in `leanfran_spec_<block>.cpp`, checking `refines` first and then `ensures` in written order.
 - **Inputs**: enumerates boundary values first (up to half of `LEANFRAN_RUNS`) and then draws seeded random values. Default is 200 accepted inputs with seed `1` (`LEANFRAN_RUNS`, `LEANFRAN_SEED`). Inputs rejected by `requires` are discarded, failing after 100 discards per requested run.
-- **Process isolation**: by default (`LEANFRAN_MODEL_ISOLATE=1`), each search and shrink candidate runs in a `fork()` child process with a trivially copyable `State` struct in `MAP_SHARED | MAP_ANONYMOUS` shared memory and a 10-second `alarm` timeout. Crashes, signals, timeouts, and UBSan traps report `failed: <reason>` and testing continues with the remaining functions. Set `LEANFRAN_MODEL_ISOLATE=0` to run in-process when collecting ASan, LSan, or UBSan reports on exit.
+- **Process isolation**: by default (`LEANFRAN_MODEL_ISOLATE=1`), `ModelTester` forks once per function search and once per shrink candidate, with a trivially copyable `State` struct in `MAP_SHARED | MAP_ANONYMOUS` shared memory and a 10-second `alarm` timeout. Crashes, signals, timeouts, and UBSan traps report `failed: <reason>` and testing continues with the remaining functions. Set `LEANFRAN_MODEL_ISOLATE=0` to run in-process when collecting ASan, LSan, or UBSan reports on exit.
 - **Shrinking**: on failure, shrinks inputs toward `0` (and `false`) while preserving the failure label and reason (up to 1,000 calls, 10,000 candidates, or 3 timeouts), keeping the original failing `run` index. If the specification itself panics, throws, or has mismatched types, the report prints `the spec failed` with `error: <reason>`.
 
 ## Limits
 
-- **Platform**: 64-bit LP64 platforms with 8-bit bytes and IEEE 754 `float` and `double` only (32-bit targets and LLP64/Windows are not supported).
-- **Compiler and flags**: C++20 or later with exceptions enabled is required (`-fno-exceptions` is rejected; use `leanfran --lang c`). Do not compile generated code or the runtime with `-ffast-math`, which breaks IEEE 754 semantics (`CMakeLists.txt` builds the runtime with `-ffp-contract=off`).
+- **Platform**: 64-bit LP64 platforms with 8-bit bytes and IEEE 754 `float` and `double` only (32-bit targets and LLP64/Windows are not supported). macOS builds need a deployment target of 13.3 or later for floating-point `std::to_chars`.
+- **Compiler and flags**: C++20 or later with exceptions enabled and floating-point `std::to_chars` is required (`-fno-exceptions` is rejected; use `leanfran --lang c`). GCC 14.4, GCC 16.2, Clang 21.1.8, and Apple Clang on macOS 15 are tested. Do not compile generated code or the runtime with `-ffast-math`, which breaks IEEE 754 semantics (`CMakeLists.txt` builds the runtime with `-ffp-contract=off`).
 - **Reverse translation scope**: `LEANFRAN_MODEL` translates only non-template, non-overloaded free functions in named namespaces operating on `bool`, `<cstdint>` fixed-width integers, `std::size_t`, `std::ptrdiff_t`, and explicit-underlying-type `enum class` values. Floating-point types, templates, overloads, containers (`std::vector`, `std::string`), classes/structs, lambdas, exceptions (`try`/`throw`), pointers, references, `switch`, range-based `for`, `goto`, `volatile`, and recursion are not translated (and report `unextracted`).
 - **JSON and conversion depth**: the JSON parser accepts strict UTF-8 JSON with at most 128 nesting levels, unique object keys, and number tokens of at most 4,096 characters. Value conversion rejects values nested deeper than 10,000 levels.
 - **Runtime `IO` scope**: `IO.Process.*`, async `Task.*`, `IO.asTask`, `IO.mapTask`, `IO.bindTask`, `IO.cancel`, `IO.checkCanceled`, `IO.getTaskState`, `IO.wait`, `IO.waitAny`, and `IO.Promise.*` are unsupported and terminate with an unsupported-operation error.
