@@ -855,6 +855,26 @@ pub const Result = union(enum) {
     problem: Problem,
 };
 
+/// Whether the result of a block has a definition. All definitions are in `defs`; the other lists have the generated
+/// functions only.
+fn defines(result: json.Value, name: []const u8) bool {
+    const summary = json.field(result, "summary") orelse return false;
+    if (json.field(summary, "defs")) |defs| {
+        if (defs != .array) return false;
+        for (defs.array.items) |item| if (item == .string and std.mem.eql(u8, item.string, name)) return true;
+        return false;
+    }
+    for ([_][]const u8{ "public", "raw" }) |key| {
+        const rows = json.field(summary, key) orelse continue;
+        if (rows != .array) continue;
+        for (rows.array.items) |row| {
+            const lean = json.field(row, "lean") orelse continue;
+            if (lean == .string and std.mem.eql(u8, lean.string, name)) return true;
+        }
+    }
+    return false;
+}
+
 /// The translation of `found.functions[index]`. A failed function in `results` is an error of those that call it.
 fn one(gpa: Allocator, found: models.Models, index: usize, results: []const ?Result, known: ?json.Value, all: []const blocks.Block) Allocator.Error!Result {
     const f = &found.functions[index];
@@ -883,6 +903,11 @@ fn one(gpa: Allocator, found: models.Models, index: usize, results: []const ?Res
                 if (known != null and json.field(known.?, ref.block) == null) return .{ .problem = .{
                     .at = f.origin,
                     .message = try std.fmt.allocPrint(gpa, "the Lean block {s} depends on the translation of the functions", .{ref.block}),
+                } };
+                // The proofs name the definition without its block, and only this block is in the hash of the function.
+                if (known != null and !defines(json.field(known.?, ref.block).?, ref.spec())) return .{ .problem = .{
+                    .at = f.origin,
+                    .message = try std.fmt.allocPrint(gpa, "the Lean block {s} has no definition {s}", .{ ref.block, ref.spec() }),
                 } };
             }
         }

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -73,10 +74,9 @@ def tree(root):
     }
 
 
-def key(name, uses, text):
-    return hashlib.sha256(
-        b"".join(b"%d:%s" % (len(s.encode()), s.encode()) for s in [name, *uses, text])
-    ).hexdigest()
+def key(file, name, uses, text):
+    parts = [s.encode() for s in [file, name, *uses, text]]
+    return hashlib.sha256(b"".join(b"%d:%s" % (len(s), s) for s in parts)).hexdigest()
 
 
 def elaborate(scan, translation, out):
@@ -115,9 +115,18 @@ def elaborate(scan, translation, out):
     equal((result.returncode, result.stdout + result.stderr), (0, ""))
 
 
+def definitions(block):
+    return re.findall(r"^(?:@\[.*?\] *)?def (\S+)", block["text"], re.M)
+
+
 def summaries(scan):
+    """What the compiler says about the blocks."""
     return {
-        b["name"]: {"module": b["module"], "files": [], "summary": {}}
+        b["name"]: {
+            "module": b["module"],
+            "files": [],
+            "summary": {"defs": definitions(b)},
+        }
         for b in scan["blocks"]
         if not b.get("needs_models")
     }
@@ -250,7 +259,7 @@ def test_scan():
             facts["text"].encode()[offset:].split(b"\n")[0], rows[row - 1][column - 1 :]
         )
         equal(rows[row - 1][column - 1 :].decode(), line)
-    equal(facts["hash"], key("myFacts", [], facts["text"]))
+    equal(facts["hash"], key("app.zig", "myFacts", [], facts["text"]))
     equal(facts["module"], "LeanZigEmbed.src.myFacts")
     equal(facts["path"], "LeanZigEmbed/src/myFacts.lean")
     equal(facts["origin"], {"file": "src/app.zig", "line": 8, "column": 1})
@@ -280,7 +289,9 @@ def test_scan():
     # The names as the source writes them, which `leanWith` compares.
     equal(two["job"]["uses"], ["one", "./sub/deep"])
     equal(deep["job"]["host_rel"], "../b-c.zig")
-    equal(two["hash"], key("two", ["one", "./sub/deep"], "def three := two"))
+    equal(
+        two["hash"], key("app.zig", "two", ["one", "./sub/deep"], "def three := two")
+    )
     equal(
         (late["text"], late["uses"], late["needs_models"]),
         ("import LeanZigModels\n", ["src/one"], True),
@@ -438,6 +449,44 @@ def test_paths():
     )
     equal(ask("scan", project("empty", {"a.txt": ""}))["blocks"], [])
 
+    # The generated code of a removed block, next to a file that the paths name.
+    root = project(
+        "stray",
+        {
+            "main.zig": HEAD,
+            "src/main.zig": HEAD,
+            "_lean/spec.zig": "",
+            "_lean/old.zig": "",
+            "_lean/note.txt": "",
+            "src/_lean/spec.zig": "",
+            "src/_lean/old.zig": "",
+            "src/_lean/dir.zig/a.zig": "",
+            "src/sub/_lean/old.zig": "",
+            "more/_lean/old.zig": "",
+        },
+    )
+    project("outside", {"c.zig": "bad"})
+    (root / "src/_lean/link.zig").symlink_to("old.zig")
+    (root / "src/_lean/out.zig").symlink_to("../../../outside/c.zig")
+    (root / "src/_lean/broken.zig").symlink_to("none.zig")
+    (root / "src/more").symlink_to("../more")
+    (root / "src/loop").symlink_to(".")
+    in_root = ["_lean/old.zig"]
+    in_src = ["src/_lean/link.zig", "src/_lean/old.zig"]
+    below = ["src/more/_lean/old.zig", "src/sub/_lean/old.zig"]
+    for paths, expected in [
+        (["main.zig"], in_root),
+        (["src/main.zig"], in_src),
+        (["src/main.zig", "main.zig"], in_root + in_src),
+        (["src"], in_src + below),
+        (["src/sub"], below[1:]),
+        (["."], in_root + ["more/_lean/old.zig"] + in_src + below),
+    ]:
+        found = ask("scan", root, config={"paths": paths})["stray"]
+        equal((paths, sorted(found)), (paths, sorted(expected)))
+    for path in ("_lean/link.zig", "_lean/out.zig", "_lean/broken.zig", "more", "loop"):
+        (root / "src" / path).unlink()
+
     root = project(
         "links", {"src/a.zig": HEAD, "more/b.zig": HEAD, "src/_lean/spec.zig": "bad"}
     )
@@ -543,6 +592,11 @@ def test_rejected_sources():
                 lf
                 + 'pub const aB = lf.lean(@import("_lean/a_b.zig"), "");\npub const a_b = lf.lean(@import("_lean/a_b.zig"), "");',
                 "3:1: error: the Lean blocks src/aB and src/a_b have the same generated file src/_lean/a_b.zig",
+            ),
+            (
+                lf
+                + 'pub const x = lf.lean(@import("_lean/x.zig"), "/- a -/ import\\n  LeanZigEmbed.src.y");',
+                "2:1: error: import another Lean block with leanWith(..., .{ .uses = &.{...} }, ...) instead of 'import LeanZigEmbed...'",
             ),
             (
                 HEAD + "/// leanfran:model refines=spec.same\npub fn f() void {}",
@@ -752,6 +806,53 @@ def test_isolation():
     equal(ask("translate", project("none", {"src/a.zig": HEAD}))["modules"], [])
 
 
+def test_missing_definitions():
+    root = project(
+        "missing",
+        {
+            "src/a.zig": 'const lf = @import("leanfran");\n'
+            'pub const facts = lf.lean(@import("_lean/facts.zig"), "def other (x : UInt32) := x");\n'
+            'pub const actual = lf.lean(@import("_lean/actual.zig"), "def same (x : UInt32) := x\\ndef ok (_x r : UInt32) := r == r\\ndef any (_ : UInt32) := true");\n'
+            + "".join(
+                f"// leanfran:model {words}\npub fn f{i}(x: u32) u32 {{\n    return x;\n}}\n"
+                for i, words in enumerate(
+                    [
+                        "refines=actual.same requires=actual.any ensures=ok:actual.ok",
+                        "refines=facts.same",
+                        "refines=actual.same requires=facts.any",
+                        "refines=actual.same ensures=ok:actual.ok ensures=wrong:facts.ok",
+                        "refines=actual.sam",
+                        "refines=actual.a.same",
+                    ]
+                )
+            )
+        },
+    )
+    scan = ask("scan", root)
+    expected = [
+        None,
+        "the Lean block src/facts has no definition same",
+        "the Lean block src/facts has no definition any",
+        "the Lean block src/facts has no definition ok",
+        "the Lean block src/actual has no definition sam",
+        "the Lean block src/actual has no definition a.same",
+    ]
+
+    def errors(blocks):
+        found = ask("translate", root, scan=scan, blocks=blocks)["functions"]
+        return [f.get("error", {}).get("message") for f in found]
+
+    blocks = summaries(scan)
+    equal(errors(blocks), expected)
+    # A result without the list of all definitions.
+    for block in blocks.values():
+        names = [{"lean": n, "name": n} for n in block["summary"].pop("defs")]
+        block["summary"] = {"public": names[:1], "raw": names[1:]}
+    equal(errors(blocks), expected)
+    blocks["src/actual"]["summary"] = {}
+    equal(errors(blocks)[0], "the Lean block src/actual has no definition same")
+
+
 def test_names():
     """Names that Lean has too: keywords, and what the translation uses."""
     names = [
@@ -953,6 +1054,7 @@ tests = [
     test_paths,
     test_rejected_sources,
     test_isolation,
+    test_missing_definitions,
     test_names,
     test_guard,
 ]

@@ -72,6 +72,14 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(rt_tests).step);
 
+    const cli_tests = b.addTest(.{
+        .root_module = cli_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(cli_tests).step);
+
+    // The published package has no `tests`.
+    b.root.access(b.graph.io, "tests", .{}) catch return;
+
     const rt_public_tests = b.addTest(.{
         .name = "rt-test",
         .root_module = b.createModule(.{
@@ -150,11 +158,6 @@ pub fn build(b: *std.Build) void {
     });
     const parity_step = b.step("testing-parity", "Install the program of maint/Zig/test-testing.sh");
     parity_step.dependOn(&b.addInstallArtifact(parity_exe, .{}).step);
-
-    const cli_tests = b.addTest(.{
-        .root_module = cli_mod,
-    });
-    test_step.dependOn(&b.addRunArtifact(cli_tests).step);
 }
 
 pub const SetupOptions = struct {

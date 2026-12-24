@@ -107,10 +107,10 @@ fn addArgs(h: *Heap, f: V, args: []const V) Error!V {
 
 /// Calls `f` with exactly the arguments that it still needs.
 fn callFull(h: *Heap, f: V, args: []const V) Error!V {
-    try h.checkStack();
     const c = object.as(Closure, f);
     const fixed = c.num_fixed;
     if (c.header.other == kind_step) return h.finishSteps(try stepFull(h, f, args));
+    try h.checkStack();
     const fun: EntryFn = @ptrCast(@alignCast(c.fun));
     const total = fixed + args.len;
     if (total <= inline_args) {
@@ -126,7 +126,10 @@ fn callFull(h: *Heap, f: V, args: []const V) Error!V {
     return fun(h, all.ptr);
 }
 
+/// The first step of `f`. It checks the stack, because a step function that calls a closure which
+/// is no tail call starts a trampoline inside that of its caller.
 fn stepFull(h: *Heap, f: V, args: []const V) Error!Step {
+    try h.checkStack();
     const c = object.as(Closure, f);
     const fixed = c.num_fixed;
     const fun: StepFn = @ptrCast(@alignCast(c.fun));

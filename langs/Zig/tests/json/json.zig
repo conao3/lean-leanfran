@@ -111,7 +111,15 @@ test "floats" {
     try expectJson(f64, "1e300", "1E+300");
     try expectJson(f64, "0.0", "1e-999");
     // Above the middle of two `f32`, but the nearest `f64` is the middle.
-    try expectJson(f32, "1.0000001", "1.00000005960464477539062500000000000001");
+    try expectJson(f32, "1.0000001192092896", "1.00000005960464477539062500000000000001");
+    // The maximum and the minimum of the schema.
+    try expectJson(f32, "3.4028234663852886e38", "3.4028235e38");
+    try expectJson(f32, "-3.4028234663852886e38", "-3.4028234663852886e38");
+    try expectJson(f32, "3.4028232635611926e38", "3.402823263561193e38");
+    for ([_]f32{ std.math.floatMax(f32), std.math.nextAfter(f32, std.math.floatMax(f32), 0) }) |x| {
+        try roundTrip(testing.allocator, f32, .float32, x);
+        try roundTrip(testing.allocator, f32, .float32, -x);
+    }
     inline for (.{ f64, f32 }) |F| {
         for ([_][]const u8{ "1e999", "-1e999", "NaN", "Infinity", "-Infinity", "inf", "nan", "\"1\"", "null", "1.", "0x1p1" }) |text|
             try expectInvalidJson(F, "$", text);
@@ -200,36 +208,42 @@ test "objects" {
     try expectInvalidJson([]const Ticket, "$[1].allowed", "[{\"count\":1,\"label\":\"\"},{\"count\":4,\"label\":\"\"}]");
 }
 
-/// `n` arrays around a number.
-fn nested(buf: []u8, n: usize) []const u8 {
-    @memset(buf[0..n], '[');
-    buf[n] = '0';
-    @memset(buf[n + 1 ..][0..n], ']');
-    return buf[0 .. 2 * n + 1];
+/// `n` arrays, or `n` objects, around `inner`.
+fn nested(gpa: std.mem.Allocator, n: usize, objects: bool, inner: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (0..n) |i| try out.appendSlice(gpa, if (!objects) "[" else if (i + 1 == n and inner.len == 0) "{" else "{\"a\":");
+    try out.appendSlice(gpa, inner);
+    try out.appendNTimes(gpa, if (objects) '}' else ']', n);
+    return out.toOwnedSlice(gpa);
 }
 
 test "limits" {
     const gpa = testing.allocator;
     const cx: lf.Call = .{ .gpa = gpa };
 
-    // The number is a value too, 127 or 128 levels deep. The type is never read: a value at the
-    // wrong place gets a message of its own.
-    var buf: [1000]u8 = undefined;
+    // Only arrays and objects count, with or without a value in the innermost one. The type is
+    // never read: a value at the wrong place gets a message of its own.
     var d: lf.Diagnostics = .{};
-    try testing.expectError(error.Invalid, lf.fromJson([]const u8, .{ .gpa = gpa, .diag = &d }, nested(&buf, 127)));
-    try testing.expectEqualStrings("expected a string", d.message());
-    try testing.expectEqualStrings("$", d.path());
-    try testing.expectError(error.Invalid, lf.fromJson([]const u8, .{ .gpa = gpa, .diag = &d }, nested(&buf, 128)));
-    try testing.expectEqualStrings("nesting limit", d.message());
-    try testing.expect(std.mem.startsWith(u8, d.path(), "$[0][0]"));
-    // 63 negations are 126 objects around the object of the number, whose field is one deeper.
-    for ([_]usize{ 62, 63 }) |n| {
+    for ([_]usize{ 127, 128, 129 }) |n| for ([_]bool{ false, true }) |objects| for ([_][]const u8{ "", "0", "\"x\"" }) |inner| {
+        const text = try nested(gpa, n, objects, inner);
+        defer gpa.free(text);
+        try testing.expectError(error.Invalid, lf.fromJson([]const u8, .{ .gpa = gpa, .diag = &d }, text));
+        if (n <= 128) {
+            try testing.expectEqualStrings("expected a string", d.message());
+            try testing.expectEqualStrings("$", d.path());
+        } else {
+            try testing.expectEqualStrings("nesting limit", d.message());
+            try testing.expect(std.mem.startsWith(u8, d.path(), if (objects) "$.a.a" else "$[0][0]"));
+        }
+    };
+    // 63 negations are 126 objects around the two objects of the number.
+    for ([_]usize{ 63, 64 }) |n| {
         var text: std.ArrayList(u8) = .empty;
         defer text.deinit(gpa);
         for (0..n) |_| try text.appendSlice(gpa, "{\"ctor\":\"neg\",\"fields\":{\"e\":");
         try text.appendSlice(gpa, "{\"ctor\":\"lit\",\"fields\":{\"n\":7}}");
         for (0..n) |_| try text.appendSlice(gpa, "}}");
-        if (n == 62) {
+        if (n == 63) {
             const x = try lf.fromJson(types.Expr, cx, text.items);
             defer lf.free(gpa, x);
             // The other direction also fits the default stack.

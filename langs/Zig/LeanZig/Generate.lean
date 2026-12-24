@@ -112,6 +112,7 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
     module := job.module.toString, files, externs := ir.externs
     functions := ir.names.map fun n => {lean := n.toString, name := ir.method n}
     skipped := module.skipped.map fun (n, reason) => {name := n.toString, reason}
-    data := Json.mkObj [("public", toJson api), ("specs", toJson specs), ("raw", toJson entries)]}
+    data := Json.mkObj [("public", toJson api), ("specs", toJson specs), ("raw", toJson entries),
+      ("defs", toJson ((sourceDefinitions env job.module).map (·.toString)))]}
 
 end LeanZig

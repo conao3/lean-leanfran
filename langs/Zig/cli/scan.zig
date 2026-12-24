@@ -25,45 +25,21 @@ pub fn read(ctx: *Context, config: ?json.Value) Fail!Scan {
 fn stray(ctx: *Context, scan: Scan) Fail![]const []const u8 {
     var known: std.array_hash_map.String(void) = .empty;
     for (scan.blocks) |block| try known.put(ctx.gpa, block.output, {});
-    var dirs: std.array_hash_map.String(void) = .empty;
-    try dirs.put(ctx.gpa, "", {});
-    for (scan.paths) |path| {
-        const top = if (std.mem.eql(u8, path, ".")) "" else path;
-        const stat = ctx.root.statFile(ctx.io, path, .{}) catch continue;
-        if (stat.kind != .directory) continue;
-        try directories(ctx, top, &dirs);
-    }
     var out: std.ArrayList([]const u8) = .empty;
-    for (dirs.keys()) |dir| {
+    for (try project.directories(ctx, scan.paths)) |dir| {
         const rel = if (dir.len == 0) "_lean" else try std.mem.concat(ctx.gpa, u8, &.{ dir, "/_lean" });
-        if (dir.len == 0 and !scoped(scan.paths)) continue;
         var opened = ctx.root.openDir(ctx.io, rel, .{ .iterate = true, .follow_symlinks = false }) catch continue;
         defer opened.close(ctx.io);
         var it = opened.iterate();
         while (it.next(ctx.io) catch null) |entry| {
-            if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, ".zig") or !std.unicode.utf8ValidateSlice(entry.name)) continue;
+            if (!std.mem.endsWith(u8, entry.name, ".zig") or !std.unicode.utf8ValidateSlice(entry.name)) continue;
             const file = try std.fmt.allocPrint(ctx.gpa, "{s}/{s}", .{ rel, entry.name });
+            if (try project.kindOf(ctx, entry.kind, file) != .file) continue;
             if (!known.contains(file)) try out.append(ctx.gpa, file);
         }
     }
     project.sortStrings(out.items);
     return out.items;
-}
-
-fn scoped(paths: []const []const u8) bool {
-    for (paths) |path| if (std.mem.eql(u8, path, ".")) return true;
-    return false;
-}
-
-fn directories(ctx: *Context, dir: []const u8, out: *std.array_hash_map.String(void)) Fail!void {
-    if (dir.len > 0 and (try out.getOrPut(ctx.gpa, dir)).found_existing) return;
-    var opened = ctx.root.openDir(ctx.io, if (dir.len == 0) "." else dir, .{ .iterate = true, .follow_symlinks = false }) catch return;
-    defer opened.close(ctx.io);
-    var it = opened.iterate();
-    while (it.next(ctx.io) catch null) |entry| {
-        if (entry.kind != .directory or project.isExcluded(entry.name)) continue;
-        try directories(ctx, if (dir.len == 0) try ctx.gpa.dupe(u8, entry.name) else try std.mem.concat(ctx.gpa, u8, &.{ dir, "/", entry.name }), out);
-    }
 }
 
 pub fn run(ctx: *Context, request: json.Value) Fail!json.Value {

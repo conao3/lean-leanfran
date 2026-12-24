@@ -68,10 +68,12 @@ pub const Heap = struct {
     live: usize = 0,
     /// Lowest address that a frame may have.
     stack_limit: usize,
+    /// `tls_stack_limit` before this heap, which `deinit` restores.
+    prev_stack_limit: ?usize,
     io: ?std.Io = null,
     diag: ?*Diagnostics = null,
     on_panic: lf.OnPanic = .fail,
-    /// Whether the heap evaluates a constant. Its thread then holds the lock of the constants.
+    /// Whether the heap evaluates a constant.
     persistent: bool = false,
     /// Whether a panic is recorded. The first one is kept.
     panicked: bool = false,
@@ -81,10 +83,15 @@ pub const Heap = struct {
     step_fixed: [16]V = undefined,
     step_more: []V = &.{},
 
+    /// The heap of a call. The heaps of a thread must end in the reverse order of their start.
     pub fn init(cx: lf.Call) Heap {
+        const prev = lf.tls_stack_limit;
+        const limit = stackLimit(prev, cx.stack_bytes);
+        lf.tls_stack_limit = limit;
         return .{
             .gpa = cx.gpa,
-            .stack_limit = stackLimit(cx.stack_bytes),
+            .stack_limit = limit,
+            .prev_stack_limit = prev,
             .diag = cx.diag,
             .on_panic = cx.on_panic,
         };
@@ -101,10 +108,22 @@ pub const Heap = struct {
         return h;
     }
 
-    fn stackLimit(stack_bytes: ?usize) usize {
-        const inherited = lf.tls_stack_budget;
-        const budget = stack_bytes orelse if (inherited != 0) inherited else default_stack_budget;
-        return @frameAddress() -| budget;
+    /// The heap of a constant, which `deinit` frees or `publish` keeps.
+    fn initPersistent(gpa: Allocator, stack_limit: usize) Heap {
+        return .{
+            .gpa = gpa,
+            .stack_limit = stack_limit,
+            .prev_stack_limit = lf.tls_stack_limit,
+            // A constant is shared by calls with both policies, so its panic is kept with its value.
+            .on_panic = .proceed,
+            .persistent = true,
+        };
+    }
+
+    /// The limit of a call. `prev` is that of the code around it, which a call cannot exceed.
+    fn stackLimit(prev: ?usize, stack_bytes: ?usize) usize {
+        const outer = prev orelse return @frameAddress() -| (stack_bytes orelse default_stack_budget);
+        return @max(outer, @frameAddress() -| (stack_bytes orelse return outer));
     }
 
     /// Closes the open resources and returns all memory.
@@ -122,6 +141,7 @@ pub const Heap = struct {
             h.gpa.rawFree(blockOf(c, c.len), block_align, @returnAddress());
         }
         h.gpa.free(h.step_more);
+        lf.tls_stack_limit = h.prev_stack_limit;
         h.* = undefined;
     }
 
@@ -403,12 +423,29 @@ pub const Heap = struct {
 // Constants
 
 var persistent_lock: std.atomic.Mutex = .unlocked;
+/// How often this thread has taken `persistent_lock`. A constant may need other constants, also
+/// through a function of the host that starts a call of its own.
+threadlocal var persistent_lock_depth: usize = 0;
 
 fn lockPersistent() void {
-    var spins: usize = 0;
-    while (!persistent_lock.tryLock()) : (spins += 1) {
-        if (spins < 100) std.atomic.spinLoopHint() else std.Thread.yield() catch {};
+    if (persistent_lock_depth == 0) {
+        var spins: usize = 0;
+        while (!persistent_lock.tryLock()) : (spins += 1) {
+            if (spins < 100) std.atomic.spinLoopHint() else std.Thread.yield() catch {};
+        }
     }
+    persistent_lock_depth += 1;
+}
+
+fn unlockPersistent() void {
+    persistent_lock_depth -= 1;
+    if (persistent_lock_depth == 0) persistent_lock.unlock();
+}
+
+/// Releases the lock of the constants in the child of a `fork`, where the thread that held it does
+/// not exist. A lock of the forking thread itself stays.
+pub fn resetLocksAfterFork() void {
+    if (persistent_lock_depth == 0) persistent_lock = .unlocked;
 }
 
 /// The value of an evaluation for all calls, or the panic that ended it.
@@ -419,35 +456,8 @@ pub const Evaluated = struct {
     diag: Diagnostics,
 };
 
-/// Runs `func(heap, arg)` on a new heap that is never freed, and makes its result persistent.
-/// The caller holds the lock of the constants. A failure other than a panic frees the heap.
-fn evaluate(h: *Heap, gpa: Allocator, comptime func: anytype, arg: anytype) Error!Evaluated {
-    var r: Evaluated = .{ .value = none, .panicked = false, .diag = .{} };
-    var ph: Heap = .{
-        .gpa = gpa,
-        .stack_limit = h.stack_limit,
-        .diag = &r.diag,
-        // A constant is shared by calls with both policies, so its panic is kept with its value.
-        .on_panic = .proceed,
-        .persistent = true,
-    };
-    errdefer ph.deinit();
-    r.value = func(&ph, arg) catch |err| switch (err) {
-        error.LeanPanic => {
-            ph.deinit();
-            r.panicked = true;
-            return r;
-        },
-        else => return err,
-    };
-    try ph.markPersistent(r.value);
-    r.panicked = ph.panicked;
-    ph.publish();
-    return r;
-}
-
-/// `evaluate` with the lock of the constants, which a persistent `h` already holds, for a value
-/// that `lookup` does not find.
+/// Evaluates a value that `lookup` does not find with the lock of the constants, on a heap that is
+/// never freed. A failure other than a panic frees that heap, and the next use evaluates again.
 pub fn Once(comptime Context: type) type {
     return struct {
         pub fn run(
@@ -455,27 +465,41 @@ pub fn Once(comptime Context: type) type {
             cx: Context,
             gpa: Allocator,
         ) Error!V {
-            const outer = !h.persistent;
-            if (outer) lockPersistent();
-            defer if (outer) persistent_lock.unlock();
+            lockPersistent();
+            defer unlockPersistent();
             if (try cx.lookup(h)) |v| return v;
-            cx.begin();
-            const r = evaluate(h, gpa, Context.eval, cx) catch |err| {
-                cx.abandon();
-                return err;
-            };
-            cx.store(gpa, r) catch |err| {
-                cx.abandon();
-                return err;
-            };
+            try evaluate(h, cx, gpa);
             return (try cx.lookup(h)).?;
+        }
+
+        fn evaluate(h: *Heap, cx: Context, gpa: Allocator) Error!void {
+            cx.begin();
+            errdefer cx.abandon();
+            var r: Evaluated = .{ .value = none, .panicked = false, .diag = .{} };
+            var ph: Heap = .initPersistent(gpa, h.stack_limit);
+            ph.diag = &r.diag;
+            errdefer ph.deinit();
+            if (Context.eval(&ph, cx)) |v| {
+                r.value = v;
+                try ph.markPersistent(v);
+                r.panicked = ph.panicked;
+            } else |err| {
+                if (err != error.LeanPanic) return err;
+                r.panicked = true;
+                // Nothing refers to the objects of a panic without a value.
+                ph.deinit();
+                ph = .initPersistent(gpa, h.stack_limit);
+            }
+            try cx.store(gpa, r);
+            // The heap stays from here on, so nothing after this can fail.
+            ph.publish();
         }
     };
 }
 
 /// A persistent string.
 pub fn persistentString(gpa: Allocator, text: []const u8) Error!V {
-    var ph: Heap = .{ .gpa = gpa, .stack_limit = 0, .persistent = true };
+    var ph: Heap = .initPersistent(gpa, 0);
     errdefer ph.deinit();
     const s = try @import("string.zig").mk(&ph, text);
     try ph.markPersistent(s);

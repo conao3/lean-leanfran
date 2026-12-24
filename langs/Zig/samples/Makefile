@@ -8,15 +8,18 @@ export ZIG_GLOBAL_CACHE_DIR ?= $(abspath ../test-out/zig-global-cache)
 # The path of a Zig package is relative, and the copies are one directory deeper.
 test:
 	mkdir -p "$(OUT)" "$(ZIG_GLOBAL_CACHE_DIR)"
-	set -e; for sample in sum-to pricing; do \
+	set -e; for sample in sum-to pricing embed-range verified-clamp; do \
 		rm -rf "$(OUT)/$$sample"; \
 		cp -R "$$sample" "$(OUT)/"; \
 		sed 's|\.path = "\.\./\.\."|.path = "../../.."|' "$$sample/build.zig.zon" >"$(OUT)/$$sample/build.zig.zon"; \
-		(cd "$(OUT)/$$sample" && "$(LEANFRAN_CLI)" generate && zig build run); \
 	done
-	cd embed-range && zig build run
-	cd verified-clamp && zig build run
+	cd "$(OUT)/sum-to" && "$(LEANFRAN_CLI)" generate && zig build run
+	cd "$(OUT)/pricing" && "$(LEANFRAN_CLI)" generate && zig build run
+	cd "$(OUT)/embed-range" && zig build run
+	cd "$(OUT)/verified-clamp" && zig build run
 
 verify:
 	"$(LEANFRAN_CLI)" --lang zig check --dir embed-range --require proved
 	"$(LEANFRAN_CLI)" --lang zig check --dir verified-clamp --require proved
+	git diff --exit-code -- embed-range verified-clamp
+	test -z "$$(git ls-files --others --exclude-standard -- embed-range verified-clamp)"

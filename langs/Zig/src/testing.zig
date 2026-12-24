@@ -29,8 +29,8 @@ pub const Config = struct {
     seed: u64 = 1,
     /// A check ends after `runs * max_discards_factor` inputs for which `requires` is false.
     max_discards_factor: u32 = 100,
-    /// A process that is silent for this time is killed. Every step of a check counts as a sign
-    /// of life.
+    /// A process that takes longer for one step of a check is killed. What the function prints is
+    /// not a sign of life.
     timeout_ms: u31 = 10_000,
 
     /// Reads `LEANFRAN_RUNS` and `LEANFRAN_SEED` of the process, without libc too.
@@ -559,24 +559,35 @@ const Steps = struct {
     }
 };
 
-/// Equality of the values of two types with the same structure. A NaN equals a NaN, and 0 and -0
-/// differ.
+/// `T` with constant slices. A function may return `[]u8` where its spec has `[]const u8`.
+fn Constant(comptime T: type) type {
+    return switch (@typeInfo(T)) {
+        .optional => |o| ?Constant(o.child),
+        .pointer => |p| if (p.size == .slice and p.sentinel() == null) []const Constant(p.child) else T,
+        else => T,
+    };
+}
+
+/// Whether a value of the type `A` is one of the type `B`. An integer of another width is not.
+fn sameType(comptime A: type, comptime B: type) bool {
+    return Constant(A) == Constant(B);
+}
+
+/// Equality of two values. A NaN equals a NaN, and 0 and -0 differ. Values of different types are
+/// not equal.
 fn same(a: anytype, b: anytype) bool {
     const A = @TypeOf(a);
     const B = @TypeOf(b);
+    if (comptime !sameType(A, B)) return false;
     if (A == lf.Nat or A == lf.Int) return a.eql(b);
     switch (@typeInfo(A)) {
         .void => return true,
         .bool, .int => return a == b,
         .float => {
-            const y: A = b;
-            if (std.math.isNan(a) and std.math.isNan(y)) return true;
-            return a == y and std.math.signbit(a) == std.math.signbit(y);
+            if (std.math.isNan(a) and std.math.isNan(b)) return true;
+            return a == b and std.math.signbit(a) == std.math.signbit(b);
         },
-        .@"enum" => {
-            if (A == B) return a == b;
-            return std.mem.eql(u8, @tagName(a), @tagName(b));
-        },
+        .@"enum" => return a == b,
         .optional => {
             const x = a orelse return b == null;
             return same(x, b orelse return false);
@@ -700,7 +711,16 @@ const sys = struct {
 
     fn pipe() ?[2]Fd {
         var fds: [2]Fd = undefined;
-        if (libc) return if (std.c.pipe(&fds) == 0) fds else null;
+        if (libc) {
+            if (std.c.pipe(&fds) != 0) return null;
+            for (fds) |fd| {
+                if (std.c.fcntl(fd, std.posix.F.SETFD, @as(c_int, std.posix.FD_CLOEXEC)) == -1) {
+                    for (fds) |x| close(x);
+                    return null;
+                }
+            }
+            return fds;
+        }
         return if (linux.errno(linux.pipe2(&fds, .{ .CLOEXEC = true })) == .SUCCESS) fds else null;
     }
 
@@ -758,28 +778,57 @@ const sys = struct {
         }
     }
 
-    /// The status of the ended process.
-    fn wait(pid: Pid) u32 {
+    /// The status of the process after its end, or null when `block` is false and it still runs.
+    fn waitWith(pid: Pid, block: bool) ?u32 {
         while (true) {
             if (libc) {
                 var status: c_int = 0;
-                const rc = std.c.waitpid(pid, &status, 0);
+                const rc = std.c.waitpid(pid, &status, if (block) 0 else std.c.W.NOHANG);
                 if (rc == pid) return @bitCast(status);
+                if (rc == 0) return null;
                 if (std.c.errno(rc) != .INTR) return 0;
             } else {
                 var status: i32 = 0;
-                const rc = linux.wait4(pid, &status, 0, null);
+                const rc = linux.wait4(pid, &status, if (block) 0 else linux.W.NOHANG, null);
                 switch (linux.errno(rc)) {
-                    .SUCCESS => return @bitCast(status),
+                    .SUCCESS => return if (rc == 0) null else @bitCast(status),
                     .INTR => {},
                     else => return 0,
                 }
             }
         }
     }
+
+    fn wait(pid: Pid) u32 {
+        return waitWith(pid, true) orelse 0;
+    }
+
+    /// `wait` that gives up at `deadline`.
+    fn waitUntil(pid: Pid, deadline: i64) ?u32 {
+        // Without a file, `poll` only waits.
+        var none = [_]std.posix.pollfd{.{ .fd = -1, .events = 0, .revents = 0 }};
+        var tries: usize = 0;
+        while (true) : (tries += 1) {
+            if (waitWith(pid, false)) |status| return status;
+            if (now() >= deadline) return null;
+            // Most processes end at once.
+            if (tries < 100) std.Thread.yield() catch {} else _ = std.posix.poll(&none, 1) catch 0;
+        }
+    }
+
+    /// The milliseconds of a clock that never goes back.
+    fn now() i64 {
+        var ts: std.posix.timespec = undefined;
+        _ = if (libc) std.c.clock_gettime(.MONOTONIC, &ts) else linux.clock_gettime(.MONOTONIC, &ts);
+        return @as(i64, ts.sec) * 1000 + @divTrunc(@as(i64, ts.nsec), 1_000_000);
+    }
 };
 
 const Reason = enum(u8) { mismatch, spec_failed, does_not_hold, host_failed, leaked };
+
+/// How the step of a failure ended. The report does not show it, but the search for a smaller
+/// input keeps it: another value is no smaller example of a panic.
+const End = enum(u8) { value, @"error", crash, timeout };
 
 /// What a failure is about.
 const Subject = enum(u8) { requires, refines, model, ensure };
@@ -792,6 +841,7 @@ const Record = extern struct {
     kind: Kind,
     reason: Reason = .mismatch,
     subject: Subject = .model,
+    end: End = .value,
     /// The postcondition of `Subject.ensure`.
     ensure: u32 = 0,
     /// The number of inputs that passed before.
@@ -805,11 +855,14 @@ const Outcome = struct {
     /// The last line of the report. A result without a record of the child has the reason only.
     detail: []const u8,
     started: bool = true,
-    timed_out: bool = false,
+
+    fn timedOut(o: Outcome) bool {
+        return o.record.end == .timeout;
+    }
 
     fn sameFailure(a: Outcome, b: Outcome) bool {
         return b.started and b.record.kind == .failed and a.record.reason == b.record.reason and
-            a.record.subject == b.record.subject and a.record.ensure == b.record.ensure;
+            a.record.end == b.record.end and a.record.subject == b.record.subject and a.record.ensure == b.record.ensure;
     }
 };
 
@@ -869,11 +922,15 @@ fn isolate(arena: Allocator, timeout_ms: u31, child: anytype) (Allocator.Error |
         return error.ForkFailed;
     };
     if (pid == 0) {
+        // Another thread of the parent may have held a lock.
+        lf.rt.heap.resetLocksAfterFork();
+        lf.rt.io.resetLocksAfterFork();
         sys.close(records[0]);
         sys.close(output[0]);
         // The standard output of a test runner is its connection to the build system.
         sys.dup2(output[1], 1);
         sys.dup2(output[1], 2);
+        if (output[1] > 2) sys.close(output[1]);
         child.run(.{ .fd = records[1] });
         sys.exit(0);
     }
@@ -899,9 +956,13 @@ fn isolate(arena: Allocator, timeout_ms: u31, child: anytype) (Allocator.Error |
         .{ .fd = records[0], .events = std.posix.POLL.IN, .revents = 0 },
         .{ .fd = output[0], .events = std.posix.POLL.IN, .revents = 0 },
     };
+    // Only the records move the deadline. A function that prints without end is stopped too.
+    var deadline = sys.now() + timeout_ms;
     while (fds[0].fd >= 0 or fds[1].fd >= 0) {
-        const ready = std.posix.poll(&fds, timeout_ms) catch 0;
+        const left = deadline - sys.now();
+        const ready = if (left > 0) std.posix.poll(&fds, @intCast(left)) catch 0 else 0;
         if (ready == 0) {
+            if (left > 0 and sys.now() < deadline) continue;
             timed_out = !killed;
             break;
         }
@@ -921,6 +982,7 @@ fn isolate(arena: Allocator, timeout_ms: u31, child: anytype) (Allocator.Error |
                 }
                 continue;
             }
+            deadline = sys.now() + timeout_ms;
             try bytes.appendSlice(arena, buf[0..n]);
             var at: usize = 0;
             while (bytes.items.len - at >= @sizeOf(Record)) {
@@ -934,8 +996,13 @@ fn isolate(arena: Allocator, timeout_ms: u31, child: anytype) (Allocator.Error |
             bytes.shrinkRetainingCapacity(bytes.items.len - at);
         }
     }
-    if (timed_out) sys.kill(pid);
-    const status = sys.wait(pid);
+    // The process may still run after it closed the pipes.
+    const ended = if (timed_out) null else sys.waitUntil(pid, deadline);
+    const status = ended orelse blk: {
+        timed_out = !killed;
+        sys.kill(pid);
+        break :blk sys.wait(pid);
+    };
     reaped = true;
     if (last) |x| {
         if (x.record.kind != .step) return x;
@@ -956,8 +1023,8 @@ fn isolate(arena: Allocator, timeout_ms: u31, child: anytype) (Allocator.Error |
         .started = false,
     };
     out.record.kind = .failed;
+    out.record.end = if (timed_out) .timeout else .crash;
     out.detail = try std.mem.concat(arena, u8, &.{ out.detail, reason });
-    out.timed_out = timed_out;
     return out;
 }
 
@@ -987,6 +1054,41 @@ pub fn Ensure(comptime ensure_label: []const u8, comptime lean_name: []const u8,
         pub const name = lean_name;
         pub const func = function;
     };
+}
+
+/// The generated tests have it in the place of a function when the Lean block `block` has no
+/// definition `name`. The check of the function fails.
+pub const MissingSpec = struct { block: []const u8, name: []const u8 };
+
+/// Why `spec` cannot run with the arguments `args` after its `lf.Call`, or null.
+fn specProblem(comptime spec: anytype, comptime args: []const type, comptime condition: bool) ?[]const u8 {
+    comptime {
+        const S = @TypeOf(spec);
+        if (S == MissingSpec) return "the Lean block " ++ spec.block ++ " has no definition " ++ spec.name;
+        if (@typeInfo(S) != .@"fn") return "the spec is not a function";
+        const info = @typeInfo(S).@"fn";
+        const params = info.param_types;
+        if (params.len == 0 or params[0] != lf.Call) return "the spec does not take a leanfran.Call first";
+        if (params.len - 1 != args.len) {
+            return std.fmt.comptimePrint("the spec takes {d} arguments, but gets {d}", .{ params.len - 1, args.len });
+        }
+        for (params[1..], args, 1..) |P, A, i| {
+            const T = P orelse return "the spec has generic parameters";
+            if (!sameType(A, T)) return std.fmt.comptimePrint(
+                "argument {d} has type {s}, the spec expects {s}",
+                .{ i, @typeName(A), @typeName(T) },
+            );
+        }
+        const R = info.return_type orelse return "the spec has a generic result";
+        const fits = switch (@typeInfo(R)) {
+            .error_union => |u| u.error_set == lf.Error,
+            else => true,
+        };
+        if (!fits or (condition and Payload(R) != bool)) {
+            return "the spec returns " ++ @typeName(R) ++ (if (condition) " instead of a condition" else "");
+        }
+        return null;
+    }
 }
 
 /// The types of the parameters of `host` without a first `std.mem.Allocator`.
@@ -1051,6 +1153,31 @@ fn Model(
             break :blk most;
         };
 
+        const Result = Payload(@typeInfo(@TypeOf(host)).@"fn".return_type.?);
+
+        const Problem = struct { record: Record, text: []const u8 };
+
+        /// The first part of the contract that cannot run with the function.
+        const problem: ?Problem = blk: {
+            const args = hostTypes(host);
+            var record: Record = .{ .kind = .failed, .reason = .spec_failed, .subject = .requires };
+            if (has_requires) {
+                if (specProblem(contract.requires, args, true)) |text| break :blk .{ .record = record, .text = text };
+            }
+            record.subject = .refines;
+            if (has_refines) {
+                if (specProblem(contract.refines, args, false)) |text| break :blk .{ .record = record, .text = text };
+            }
+            record.subject = .ensure;
+            for (0..ensures.len) |i| {
+                record.ensure = i;
+                if (specProblem(ensures[i].func, args ++ [_]type{Result}, true)) |text| {
+                    break :blk .{ .record = record, .text = text };
+                }
+            }
+            break :blk null;
+        };
+
         /// The first inputs are boundary cases, starting with the first case of each parameter.
         /// Later parameters go through their cases in larger steps, for other combinations.
         fn sample(arena: Allocator, seed: u64, attempt: u64) Allocator.Error!Inputs {
@@ -1058,7 +1185,7 @@ fn Model(
             var out: Inputs = undefined;
             inline for (0..params.len) |i| {
                 const G = Gen(@TypeOf(out[i]));
-                out[i] = try G.value(arena, &r, if (attempt < edges) attempt * (2 * i + 1) % G.edges else null);
+                out[i] = try G.value(arena, &r, if (attempt < edges) attempt * comptime stride(i, G.edges) % G.edges else null);
             }
             return out;
         }
@@ -1107,13 +1234,16 @@ fn Model(
 
             inline for (0..params.len) |i| {
                 if (comptime hasDescriptor(@TypeOf(inputs[i]))) {
-                    lf.validate(cx, inputs[i]) catch |err| switch (err) {
+                    const step: Record = .{ .kind = .step, .reason = .spec_failed };
+                    reporter.send(step, "error: ");
+                    validateParts(cx, inputs[i]) catch |err| switch (err) {
                         // The value breaks an invariant of its Lean type.
                         error.Invalid => {
                             _ = safe.deinitLog(false);
                             return .{ .{ .kind = .discarded }, "" };
                         },
-                        else => {},
+                        error.OutOfMemory => return error.OutOfMemory,
+                        else => return .{ failed(step, .@"error"), try specError(arena, err, &diag) },
                     };
                 }
             }
@@ -1121,7 +1251,7 @@ fn Model(
                 const step: Record = .{ .kind = .step, .reason = .spec_failed, .subject = .requires };
                 reporter.send(step, "error: ");
                 const holds = @as(lf.Error!bool, @call(.auto, contract.requires, .{cx} ++ inputs)) catch |err|
-                    return .{ failed(step), try specError(arena, err, &diag) };
+                    return .{ failed(step, .@"error"), try specError(arena, err, &diag) };
                 if (!holds) {
                     _ = safe.deinitLog(false);
                     return .{ .{ .kind = .discarded }, "" };
@@ -1135,7 +1265,7 @@ fn Model(
                 reporter.send(step, "error: ");
                 diag.clear();
                 const x = @as(lf.Error!Expected, @call(.auto, contract.refines, .{cx} ++ inputs)) catch |err|
-                    return .{ failed(step), try specError(arena, err, &diag) };
+                    return .{ failed(step, .@"error"), try specError(arena, err, &diag) };
                 prefix = try std.fmt.allocPrint(arena, "expected: {s}, got: ", .{try render(arena, x)});
                 break :blk x;
             } else {};
@@ -1149,13 +1279,17 @@ fn Model(
             const returned = @call(.auto, host, if (comptime takesAllocator(host)) .{gpa} ++ inputs else inputs);
             const actual = if (@typeInfo(@TypeOf(returned)) == .error_union)
                 returned catch |err| return .{
-                    failed(step),
+                    failed(step, .@"error"),
                     try std.fmt.allocPrint(arena, "{s}error.{s}", .{ crash, @errorName(err) }),
                 }
             else
                 returned;
             if (has_refines and !same(expected, actual)) {
-                return .{ failed(step), try std.mem.concat(arena, u8, &.{ prefix, try render(arena, actual) }) };
+                const types = if (comptime sameType(Expected, @TypeOf(actual)))
+                    ""
+                else
+                    " of type " ++ @typeName(@TypeOf(actual)) ++ ", the spec returns " ++ @typeName(Expected);
+                return .{ failed(step, .value), try std.mem.concat(arena, u8, &.{ prefix, try render(arena, actual), types }) };
             }
 
             inline for (ensures, 0..) |e, i| {
@@ -1163,9 +1297,9 @@ fn Model(
                 reporter.send(before, "error: ");
                 diag.clear();
                 const holds = @as(lf.Error!bool, @call(.auto, e.func, .{cx} ++ inputs ++ .{actual})) catch |err|
-                    return .{ failed(before), try specError(arena, err, &diag) };
+                    return .{ failed(before, .@"error"), try specError(arena, err, &diag) };
                 if (!holds) {
-                    var record = failed(before);
+                    var record = failed(before, .value);
                     record.reason = .does_not_hold;
                     return .{ record, try std.mem.concat(arena, u8, &.{ "got: ", try render(arena, actual) }) };
                 }
@@ -1181,9 +1315,10 @@ fn Model(
             return .{ .{ .kind = .passed }, "" };
         }
 
-        fn failed(step: Record) Record {
+        fn failed(step: Record, end: End) Record {
             var out = step;
             out.kind = .failed;
+            out.end = end;
             return out;
         }
 
@@ -1228,7 +1363,7 @@ fn Model(
         fn shrink(arena: Allocator, config: Config, outcome: *Outcome, inputs: *Inputs) !void {
             const first_run = outcome.record.run;
             var calls: usize = 0;
-            var timeouts: usize = @intFromBool(outcome.timed_out);
+            var timeouts: usize = @intFromBool(outcome.timedOut());
             var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
             defer scratch.deinit();
             var changed = true;
@@ -1243,7 +1378,7 @@ fn Model(
                             var candidate = inputs.*;
                             candidate[i] = x;
                             const next = try isolate(scratch.allocator(), config.timeout_ms, Candidate{ .inputs = candidate });
-                            timeouts += @intFromBool(next.timed_out);
+                            timeouts += @intFromBool(next.timedOut());
                             if (!outcome.sameFailure(next)) continue;
                             outcome.* = next;
                             outcome.record.run = first_run;
@@ -1260,6 +1395,14 @@ fn Model(
 
         /// Whether the function keeps its contract. Writes the smallest counterexample otherwise.
         fn check(gpa: Allocator, config: Config, w: *Writer) (Allocator.Error || Writer.Error || error{ForkFailed})!bool {
+            // Nothing else is compiled then, because a call with other types would not compile.
+            if (problem) |p| {
+                try w.print("{s} [{s}]: the spec failed (seed {d}, run 0)\n  error: {s}\n", .{ id, label(p.record), config.seed, p.text });
+                return false;
+            } else return checkInputs(gpa, config, w);
+        }
+
+        fn checkInputs(gpa: Allocator, config: Config, w: *Writer) (Allocator.Error || Writer.Error || error{ForkFailed})!bool {
             var arena_state: std.heap.ArenaAllocator = .init(gpa);
             defer arena_state.deinit();
             const arena = arena_state.allocator();
@@ -1287,11 +1430,62 @@ fn Model(
 const max_shrink_calls = 10_000;
 const max_timeouts = 3;
 
-fn hasDescriptor(comptime T: type) bool {
+/// The first number from `2 * i + 1` that has no divisor in common with `n`. Steps of this size go
+/// through all of the numbers below `n`.
+fn stride(comptime i: u64, comptime n: u64) u64 {
+    comptime {
+        var s = 2 * i + 1;
+        while (std.math.gcd(s, n) != 1) s += 1;
+        return s;
+    }
+}
+
+fn isGenerated(comptime T: type) bool {
     return switch (@typeInfo(T)) {
         .@"struct", .@"union", .@"enum" => @hasDecl(T, "leanfran_desc"),
         else => false,
     };
+}
+
+/// Whether a value of the type may have a part with a generated type. Only these have invariants.
+fn hasDescriptor(comptime T: type) bool {
+    if (isGenerated(T)) return true;
+    return switch (@typeInfo(T)) {
+        .optional => |o| hasDescriptor(o.child),
+        .pointer => |p| (p.size == .one or p.size == .slice) and hasDescriptor(p.child),
+        .array => |a| hasDescriptor(a.child),
+        .@"struct" => |s| s.is_tuple and for (s.field_types) |F| {
+            if (hasDescriptor(F)) break true;
+        } else false,
+        .@"union" => isExcept(T) and (hasDescriptor(@FieldType(T, "err")) or hasDescriptor(@FieldType(T, "ok"))),
+        else => false,
+    };
+}
+
+fn isExcept(comptime T: type) bool {
+    comptime {
+        if (@typeInfo(T).@"union".field_types.len != 2 or !@hasField(T, "err") or !@hasField(T, "ok")) return false;
+        return T == lf.Except(@FieldType(T, "err"), @FieldType(T, "ok"));
+    }
+}
+
+/// Checks the invariants of the parts with a generated type.
+fn validateParts(cx: lf.Call, value: anytype) lf.Error!void {
+    const T = @TypeOf(value);
+    if (comptime !hasDescriptor(T)) return;
+    if (comptime isGenerated(T)) return lf.validate(cx, value);
+    switch (@typeInfo(T)) {
+        .optional => if (value) |x| try validateParts(cx, x),
+        .pointer => |p| if (p.size == .one) {
+            try validateParts(cx, value.*);
+        } else for (value) |x| try validateParts(cx, x),
+        .array => for (value) |x| try validateParts(cx, x),
+        .@"struct" => |s| inline for (s.field_names) |name| try validateParts(cx, @field(value, name)),
+        .@"union" => switch (value) {
+            inline else => |x| try validateParts(cx, x),
+        },
+        else => comptime unreachable,
+    }
 }
 
 fn render(arena: Allocator, value: anytype) error{ OutOfMemory, WriteFailed }![]const u8 {

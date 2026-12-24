@@ -458,7 +458,9 @@ pub const Marshal = struct {
     /// The pointers that lead to the current value. A pointer that repeats closes a cycle.
     open: std.AutoHashMapUnmanaged(Address, void) = .empty,
 
-    const Address = struct { ptr: usize, type_id: usize };
+    /// A slice is at the address of its first element, and a part of it may be too, so the length
+    /// and the type of the pointer belong to the key.
+    const Address = struct { ptr: usize, len: usize = 0, type_id: usize };
 
     pub fn deinit(m: *Marshal) void {
         m.open.deinit(m.h.gpa);
@@ -481,8 +483,7 @@ pub const Marshal = struct {
         return error.StackOverflow;
     }
 
-    fn enter(m: *Marshal, comptime T: type, ptr: usize) Error!Address {
-        const key: Address = .{ .ptr = ptr, .type_id = typeId(T) };
+    fn enter(m: *Marshal, key: Address) Error!Address {
         const slot = try m.open.getOrPut(m.h.gpa, key);
         if (slot.found_existing) return m.fail("the value contains itself");
         if (m.open.count() > m.path.max_depth) return m.tooDeep();
@@ -502,7 +503,7 @@ pub const Marshal = struct {
                 return m.convert(desc, @TypeOf(items), &items);
             }
             try m.checkStack();
-            const key = try m.enter(C, @intFromPtr(value.*));
+            const key = try m.enter(.{ .ptr = @intFromPtr(value.*), .type_id = typeId(*const C) });
             const r = try m.convert(desc, C, value.*);
             m.leave(key);
             return r;
@@ -531,6 +532,7 @@ pub const Marshal = struct {
             .nat => {
                 expectType(T, lf.Nat, "Nat");
                 if (value.big_limbs) |l| {
+                    if (value.small != 0) return m.fail("the number has both a small and a big value");
                     if (l.len < 2 or l[l.len - 1] == 0) return m.fail("the limbs of the number are not normalized");
                 }
                 return rt.bigint.natFromPublic(m.h, value.*);
@@ -538,9 +540,12 @@ pub const Marshal = struct {
             .int => {
                 expectType(T, lf.Int, "Int");
                 if (value.big_limbs) |l| {
+                    if (value.small != 0) return m.fail("the number has both a small and a big value");
                     const limit = @as(u64, 1 << 63) - @intFromBool(!value.negative);
                     const normalized = l.len > 0 and l[l.len - 1] != 0 and (l.len > 1 or l[0] > limit);
                     if (!normalized) return m.fail("the limbs of the number are not normalized");
+                } else if (value.negative != (value.small < 0)) {
+                    return m.fail("the sign of the number does not fit its value");
                 }
                 return rt.bigint.intFromPublic(m.h, value.*);
             },
@@ -613,7 +618,7 @@ pub const Marshal = struct {
                 const open = nested and value.len > 0;
                 if (open) {
                     try m.checkStack();
-                    key = try m.enter(C, @intFromPtr(value.ptr));
+                    key = try m.enter(.{ .ptr = @intFromPtr(value.ptr), .len = value.len, .type_id = typeId([]const C) });
                 }
                 var items = try Items(desc == .list).init(m.h, value.len);
                 for (value.*, 0..) |*x, i| {

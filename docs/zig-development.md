@@ -12,7 +12,7 @@
 
 ## Conventions
 
-Format handwritten Zig with `make -C langs/Zig format`. Generated files keep the layout of the emitter and start with `// zig fmt: off`.
+Format handwritten Zig with `make -C langs/Zig format`. Generated files keep the layout of the emitter. Line 1 is the header with the generator and the module, line 2 is `// zig fmt: off`, and line 3 of the code of a Lean block is `// leanfran:key` with the hash of the block.
 
 Follow the ownership of Lean's C runtime for each parameter. Every object belongs to the heap of its call, so a function that fails leaves its objects to `Heap.deinit`. Update an object in place only when its reference count is 1. The build option `-Dleanfran_rc_check=true` checks that no object is left after a call that returns normally. Free objects without recursion, and call `checkStack` in every function that can recurse.
 
@@ -20,7 +20,7 @@ Allocate a value that outlives the call through the persistent heap, never with 
 
 `scan` and `translate` read the syntax tree and never run user code. Reject an expression when its type does not follow from the syntax. Isolate each obligation, so that an unsupported function only affects its callers, and keep the original Lean body as `_spec_<name>` for the random tests.
 
-Keep `generatorVersion` in `Generate.lean` and `generator_version` in `src/version.zig` equal. Raise `translator_version` in `cli/models.zig` when the translation of an unchanged function changes. Run `make -C langs/Zig gen-externs` after a change of the runtime functions, and `make -C langs/Zig gen-reserved` after an update of Zig. `check` compares both lists.
+Keep `generatorVersion` in `Generate.lean` and `generator_version` in `src/version.zig` equal. Raise `translator_version` in `cli/models.zig` when the translation of an unchanged function changes, and after an update of Zig that changes the meaning of an operation or the syntax tree. Run `make -C langs/Zig gen-externs` after a change of the runtime functions, and `make -C langs/Zig gen-reserved` after an update of Zig. `check` compares both lists.
 
 ## Testing
 
@@ -44,7 +44,7 @@ Extend the script of the part that you change. Run `make build BACKENDS=Zig` fir
 | `test-model.sh` | The operations and the translation against the same expressions in Zig, including traps. `check-verify` runs it only on Linux |
 | `test-contracts.sh` | The changes that make a proof stale, and the messages for rejected functions |
 | `csimp.sh` | The Zig project of `maint/test-csimp.sh`, which compares the replaced definitions with the original Lean body |
-| `test-publish.sh` | The mirror, the package hash and a project that uses the archive |
+| `test-publish.sh` | The mirror, `zig build test` in its snapshot, the package hash and a project that uses the archive |
 
 `make -C langs/Zig cli` writes `langs/Zig/test-out/leanfran-zig` and compiles again only after a change of its sources or of Zig. The checks keep the package cache in `langs/Zig/test-out/zig-global-cache` unless `ZIG_GLOBAL_CACHE_DIR` is set.
 
@@ -52,7 +52,7 @@ Pull request and push CI runs the Zig checks on Linux. `CI (macOS)` runs `nix de
 
 ## Publishing
 
-Zig fetches the package from the read-only mirror [conao3/leanfran-zig](https://github.com/conao3/leanfran-zig) by its tag `vX.Y.Z`. Make changes in this repository. The snapshot has `build.zig`, `build.zig.zon`, `src/` and `cli/` of `langs/Zig/`, the root `LICENSE`, and a README made from `langs/Zig/README.md`. The package hash covers the `.paths` of `build.zig.zon`, which leave out the README.
+Zig fetches the package from the read-only mirror [conao3/leanfran-zig](https://github.com/conao3/leanfran-zig) by its tag `vX.Y.Z`. Make changes in this repository. The snapshot has `build.zig`, `build.zig.zon`, `src/` and `cli/` of `langs/Zig/`, a copy of the `LICENSE` of the repository root, and a README made from `langs/Zig/README.md`. The package hash covers the `.paths` of `build.zig.zon`, which leave out the README.
 
 `maint/Zig/bump-version.sh` writes the release version to `build.zig.zon`, `src/version.zig`, the [README](../langs/Zig/README.md) and the [guide](zig-guide.md). It keeps the `.fingerprint` of `build.zig.zon`, which identifies the package. Do not write a package hash in the documents, because each release has another one.
 
@@ -65,4 +65,4 @@ make build BACKENDS=Zig
 nix develop .#zig -c maint/Zig/test-publish.sh
 ```
 
-The test pushes to a local bare repository and checks both retry cases. It fetches the archive of the tag, installs it by URL and hash in a copy of the verified clamp sample, builds `leanfran-zig` from the package, checks the proof and runs the program. `check-cli` runs the same test.
+The test runs `zig build test` in the snapshot, which has no `tests/` and runs the tests in `src/` and `cli/` only. It pushes to a local bare repository and checks both retry cases. It fetches the archive of the tag, installs it by URL and hash in a copy of the verified clamp sample, builds `leanfran-zig` from the package, checks the proof and runs the program. `check-cli` runs the same test.

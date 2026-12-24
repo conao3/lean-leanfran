@@ -14,6 +14,8 @@ mirror=$work/leanfran-zig.git
 snapshot=$work/snapshot
 git init -q --bare --initial-branch=master "$mirror"
 maint/Zig/mirror-snapshot.sh "$tag" "$snapshot"
+# The cache is outside the snapshot, which stays as it is.
+(cd "$snapshot" && zig build test --cache-dir "$work/snapshot-cache")
 push_snapshot() { maint/Zig/mirror-push.sh "$tag" "$snapshot" "$mirror"; }
 push_snapshot
 [[ $(git -C "$mirror" ls-tree --name-only "$tag") == $'LICENSE\nREADME.md\nbuild.zig\nbuild.zig.zon\ncli\nsrc' ]]

@@ -84,7 +84,8 @@ pub const Call = struct {
     gpa: Allocator,
     diag: ?*Diagnostics = null,
     on_panic: OnPanic = .fail,
-    /// Stack that the call may use. The default is the budget of `callOnStack`, or 384 KiB.
+    /// Stack that the call may use. The default is what the calls around it on this thread or
+    /// `callOnStack` left, or 384 KiB. A call inside another one never gets more than that one has.
     stack_bytes: ?usize = null,
 };
 
@@ -97,8 +98,9 @@ pub const IoCall = struct {
     stack_bytes: ?usize = null,
 };
 
-/// The stack budget of the calls of this thread, 0 when `callOnStack` did not start it.
-pub threadlocal var tls_stack_budget: usize = 0;
+/// The lowest address that a frame of this thread may have: the limit of the innermost call, or
+/// that of `callOnStack`. It is null outside both.
+pub threadlocal var tls_stack_limit: ?usize = null;
 
 /// Part of the stack of `callOnStack` that is left to code without stack checks.
 const stack_reserve = 128 << 10;
@@ -113,17 +115,20 @@ fn OnStack(comptime func: anytype) type {
 }
 
 /// Runs `func` with `args` on a new thread with a stack of `stack_bytes` and waits for its
-/// result. The Lean calls in it may use that stack, less a reserve. `error.OutOfMemory` also
-/// means that the thread could not start.
+/// result. The Lean calls in it may use that stack, less a reserve of 128 KiB. A stack that is not
+/// larger than the reserve is `error.StackOverflow`. `error.OutOfMemory` also means that the thread
+/// could not start.
 pub fn callOnStack(comptime stack_bytes: usize, comptime func: anytype, args: anytype) OnStack(func) {
     const Frame = struct {
         result: OnStack(func) = undefined,
 
         fn run(self: *@This(), a: *const @TypeOf(args)) void {
-            tls_stack_budget = stack_bytes -| stack_reserve;
+            tls_stack_limit = @frameAddress() -| (stack_bytes -| stack_reserve);
+            defer tls_stack_limit = null;
             self.result = @call(.auto, func, a.*);
         }
     };
+    if (stack_bytes <= stack_reserve) return error.StackOverflow;
     var frame: Frame = .{};
     const thread = std.Thread.spawn(.{ .stack_size = stack_bytes }, Frame.run, .{ &frame, &args }) catch
         return error.OutOfMemory;

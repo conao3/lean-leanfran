@@ -28,6 +28,10 @@ const Fixture = struct {
         return out;
     }
 
+    fn blockCount(self: *Fixture, text: []const u8) !usize {
+        return (try blocks.read(&self.ctx, try self.sources(text))).len;
+    }
+
     fn blockError(self: *Fixture, text: []const u8, expected: []const u8) !void {
         const failed = if (self.sources(text)) |found| blocks.read(&self.ctx, found) else |err| err;
         try testing.expectError(error.Content, failed);
@@ -71,7 +75,64 @@ test "the map of a multiline literal is in bytes" {
         .{ .offset = 7, .line = 4, .column = 5 },
         .{ .offset = 12, .line = 5, .column = 3 },
     }, all[0].map);
-    try testing.expectEqualStrings(try project.sha256(fixture.ctx.gpa, "7:myFacts12:é😀\n\\tb \n"), all[0].hash);
+    try testing.expectEqualStrings(try project.sha256(fixture.ctx.gpa, "8:calc.zig7:myFacts12:é😀\n\\tb \n"), all[0].hash);
+}
+
+test "the hash of a block has the name of its file" {
+    var fixture: Fixture = undefined;
+    fixture.init();
+    defer fixture.arena.deinit();
+    const text = "const lf = @import(\"leanfran\");\npub const x = lf.lean(@import(\"_lean/x.zig\"), \"\");";
+    var hashes: [3][]const u8 = undefined;
+    for (&hashes, [_][]const u8{ "src/a.zig", "src/b.zig", "other/a.zig" }) |*hash, file| {
+        const sources = try fixture.ctx.gpa.alloc(project.Source, 1);
+        sources[0] = try project.parse(&fixture.ctx, file, text);
+        hash.* = (try blocks.read(&fixture.ctx, sources))[0].hash;
+    }
+    try testing.expect(!std.mem.eql(u8, hashes[0], hashes[1]));
+    try testing.expectEqualStrings(hashes[0], hashes[2]);
+}
+
+test "an import of leanfran has the scope of its constant" {
+    var fixture: Fixture = undefined;
+    fixture.init();
+    defer fixture.arena.deinit();
+    const lf = "const lf = @import(\"leanfran\");\npub const x = lf.lean(@import(\"_lean/x.zig\"), \"\");\n";
+    const other = "const S = struct {\n    fn b(data: anytype) void {\n        if (true) {}\n        data.lean(1);\n    }\n};\n";
+    try testing.expectEqual(1, try fixture.blockCount(lf ++
+        "fn a() void {\n    {}\n    const data = @import(\"leanfran\");\n    if (true) { _ = data; }\n}\n" ++ other));
+    try testing.expectEqual(1, try fixture.blockCount(other ++
+        "fn a() void {\n    const data = @import(\"leanfran\");\n    _ = data;\n}\n" ++ lf));
+    const message = "error: a Lean block must be a file-level 'pub const <name> = leanfran.lean(...)'";
+    try fixture.blockError("fn a() void {\n    const data = @import(\"leanfran\");\n    while (true) {\n        data.lean(1);\n    }\n}", "src/calc.zig:4:9: " ++ message);
+    try fixture.blockError("const S = struct {\n    fn a() void {\n        data.lean(1);\n    }\n    const data = @import(\"leanfran\");\n};", "src/calc.zig:3:9: " ++ message);
+}
+
+test "the imports of a block" {
+    const imports = @import("blocks.zig").importsOf;
+    for ([_][]const u8{
+        "import LeanZigEmbed.src.actual",
+        "public import LeanZigEmbed.src.actual\ndef x := 1",
+        "module\n\nprelude\npublic meta import all LeanZigEmbed.a",
+        "-- one\n/- two /- three -/ import Four -/ import Std\nimport -- five\n  «LeanZigEmbed».«a b».c",
+        "import/- -/LeanZigEmbed.a",
+        "import Std.Data.HashMap import\tLeanZigEmbed",
+    }) |text| {
+        try testing.expectEqual(true, imports(text).embed);
+        try testing.expectEqual(false, imports(text).models);
+    }
+    for ([_][]const u8{
+        "",
+        "import",
+        "import «",
+        "/- import LeanZigEmbed.a",
+        "-- import LeanZigEmbed.a\nimport Std",
+        "import LeanZigEmbedded\nimport My.LeanZigEmbed",
+        "def text := \"\nimport LeanZigEmbed.a\n\"",
+    }) |text| try testing.expectEqual(false, imports(text).embed);
+    try testing.expect(imports("import Std\nimport LeanZigModels").models);
+    try testing.expect(imports("import LeanZigModel.Project").models);
+    try testing.expect(!imports("import LeanZigModelling").models);
 }
 
 test "positions of errors" {

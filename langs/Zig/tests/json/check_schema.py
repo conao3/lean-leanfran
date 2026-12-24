@@ -90,6 +90,8 @@ INVALID = {
         {"signed": 32768},
         {"f": None},
     ],
+    "Floats": [{LONE: [x]} for x in [3.4028234663852890e38, -3.4028234663852890e38]],
+    "Doubles": [{LONE: ["1"]}],
     "Fin": [{LONE: x} for x in [256, -1, "1", 0.5]],
     "Pair": [{"fst": 256}, {"snd": {"fst": 1}}],
 }

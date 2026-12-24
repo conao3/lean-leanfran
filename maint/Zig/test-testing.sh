@@ -5,11 +5,14 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 zig=$root/langs/Zig
 out=$zig/test-out/testing
-work=$(mktemp -d)
+work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 export ZIG_GLOBAL_CACHE_DIR=${ZIG_GLOBAL_CACHE_DIR:-$zig/test-out/zig-global-cache}
 unset LEANFRAN_AUTO_SYNC LEANFRAN_CLI LEANFRAN_ZIG_CLI LEANFRAN_RUNS LEANFRAN_SEED
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR" "$out"
+
+# The first path from the second one, without symbolic links. `realpath` of macOS has no --relative-to.
+relpath() { python3 -c 'import os, sys; print(os.path.relpath(*map(os.path.realpath, sys.argv[1:])))' "$1" "$2"; }
 
 fail() {
     printf 'test-testing.sh: %s\n' "$1" >&2
@@ -83,7 +86,7 @@ cat >build.zig.zon <<ZON
     .name = .app,
     .version = "0.0.0",
     .fingerprint = 0x$(python3 -c 'import zlib; print(f"{zlib.crc32(b"app"):08x}")')00000001,
-    .dependencies = .{ .leanfran = .{ .path = "$(realpath --relative-to="$app" "$zig")" } },
+    .dependencies = .{ .leanfran = .{ .path = "$(relpath "$zig" "$app")" } },
     .paths = .{""},
 }
 ZON
@@ -202,7 +205,7 @@ exec "$cli" "\$@"
 SH
 chmod +x "$work/marked"
 LEANFRAN_ZIG_CLI=$work/marked expect_stale
-[[ $(cat "$work/marked.log") == "guard --root $(realpath "$app")/." ]] || fail 'LEANFRAN_ZIG_CLI is not used' "$work/marked.log"
+[[ $(cat "$work/marked.log") == "guard --root $app/." ]] || fail 'LEANFRAN_ZIG_CLI is not used' "$work/marked.log"
 expect_stale
 [[ $(wc -l <"$work/marked.log") -eq 1 ]] || fail 'LEANFRAN_ZIG_CLI is still used' "$work/marked.log"
 
@@ -213,7 +216,7 @@ expect_answer 41
 write 42
 expect_stale run
 LEANFRAN_AUTO_SYNC=1 expect_answer 42
-[[ $(cat "$SYNC_LOG") == "$(printf -- '--lang zig sync --dir %s\n' "$(realpath "$app")/." "$(realpath "$app")/.")" ]] ||
+[[ $(cat "$SYNC_LOG") == "$(printf -- '--lang zig sync --dir %s\n' "$app/." "$app/.")" ]] ||
     fail 'expected two runs of sync' "$SYNC_LOG"
 zig build test
 # The guard runs again in a build without changes.

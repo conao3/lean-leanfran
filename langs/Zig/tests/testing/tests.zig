@@ -157,6 +157,56 @@ test "other ends of the function" {
     try testing.expect(std.mem.endsWith(u8, out.written(), "got: failed: no answer in 300 ms\n"));
 }
 
+fn printsForever(x: u8) u8 {
+    var threaded: std.Io.Threaded = .init_single_threaded;
+    while (x > 9) std.Io.File.stdout().writeStreamingAll(threaded.io(), "still here\n") catch {};
+    return x;
+}
+
+/// Ends the connection to the parent, but not the process.
+fn hidesAndHangs(x: u8) u8 {
+    if (x > 9) for (1..64) |fd| {
+        _ = if (@import("builtin").link_libc) std.c.close(@intCast(fd)) else std.os.linux.close(@intCast(fd));
+    };
+    return hangs(x);
+}
+
+test "a function that does not end does not stop the other checks" {
+    inline for (.{ printsForever, hidesAndHangs }) |host| {
+        var out: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer out.deinit();
+        var t: lt.Tester = .{ .gpa = testing.allocator, .config = .{ .timeout_ms = 200 }, .out = &out.writer };
+        try testing.expect(!t.checkFn("f", &.{"x"}, host, .{ .refines = sameByte }));
+        try testing.expect(std.mem.endsWith(u8, out.written(), "got: failed: no answer in 200 ms\n"));
+        try testing.expect(t.checkFn("g", &.{"x"}, same, .{ .refines = sameByte }));
+    }
+}
+
+fn wrongThenPanics(x: i32) i32 {
+    if (x >= 100) @panic("bad function");
+    return if (x > 2) 7 else x +% 1;
+}
+
+fn wrongThenFails(x: i32) error{Bad}!i32 {
+    if (x >= 100) return error.Bad;
+    return if (x > 2) 7 else x +% 1;
+}
+
+test "a wrong value is no smaller example of a panic" {
+    try expectReport(.{}, &.{"x"}, wrongThenPanics, .{ .refines = next },
+        \\f [refines]: mismatch (seed 1, run 5)
+        \\  input: x=100
+        \\  expected: 101, got: failed: bad function
+        \\
+    );
+    try expectReport(.{}, &.{"x"}, wrongThenFails, .{ .refines = next },
+        \\f [refines]: mismatch (seed 1, run 5)
+        \\  input: x=100
+        \\  expected: 101, got: failed: error.Bad
+        \\
+    );
+}
+
 fn prints(x: u8) u8 {
     // More than a pipe holds, on both streams.
     var threaded: std.Io.Threaded = .init_single_threaded;
@@ -207,6 +257,60 @@ test "a failure of the spec" {
         \\f [low]: the spec failed (seed 1)
         \\  input: x=10
         \\  error: StackOverflow
+        \\
+    );
+}
+
+fn wide(_: Call, x: u32) Error!u32 {
+    return x;
+}
+
+fn wideResult(_: Call, x: u8) Error!u32 {
+    return x;
+}
+
+fn wideEnsure(_: Call, _: u8, _: u32) Error!bool {
+    return true;
+}
+
+fn nothing(_: u8) void {}
+
+test "a contract with other types fails, and the other checks run" {
+    const seed = " (seed 1, run 0)\n  ";
+    inline for (.{
+        .{ .{ .refines = wide }, "refines]: the spec failed" ++ seed ++ "error: argument 1 has type u8, the spec expects u32" },
+        .{ .{ .refines = sum }, "refines]: the spec failed" ++ seed ++ "error: the spec takes 2 arguments, but gets 1" },
+        .{ .{ .requires = wide, .refines = wide }, "requires]: the spec failed" ++ seed ++ "error: argument 1 has type u8, the spec expects u32" },
+        .{ .{ .requires = sameByte }, "requires]: the spec failed" ++ seed ++ "error: the spec returns " ++
+            @typeName(Error!u8) ++ " instead of a condition" },
+        .{
+            .{ .refines = sameByte, .ensures = .{ lt.Ensure("ok", "anyByte", anyByte), lt.Ensure("wide", "wideEnsure", wideEnsure) } },
+            "wide]: the spec failed" ++ seed ++ "error: argument 2 has type u8, the spec expects u32",
+        },
+        .{
+            .{ .refines = lt.MissingSpec{ .block = "facts", .name = "gone" } },
+            "refines]: the spec failed" ++ seed ++ "error: the Lean block facts has no definition gone",
+        },
+        .{
+            .{ .ensures = .{lt.Ensure("low", "gone", lt.MissingSpec{ .block = "facts", .name = "gone" })} },
+            "low]: the spec failed" ++ seed ++ "error: the Lean block facts has no definition gone",
+        },
+        .{ .{ .refines = wideResult }, "refines]: mismatch" ++ seed ++
+            "input: x=0\n  expected: 0, got: 0 of type u8, the spec returns u32" },
+    }) |case| {
+        const contract, const message = case;
+        var out: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer out.deinit();
+        var t: lt.Tester = .{ .gpa = testing.allocator, .out = &out.writer };
+        try testing.expect(!t.checkFn("f", &.{"x"}, same, contract));
+        try testing.expect(t.checkFn("g", &.{"x"}, same, .{ .refines = sameByte }));
+        try testing.expectEqualStrings("f [" ++ message ++ "\n", out.written());
+        try testing.expectError(error.ModelFailed, t.finish());
+    }
+    try expectReport(.{}, &.{"x"}, nothing, .{ .refines = sameByte },
+        \\f [refines]: mismatch (seed 1, run 0)
+        \\  input: x=0
+        \\  expected: 0, got: {} of type void, the spec returns u8
         \\
     );
 }
@@ -300,6 +404,26 @@ test "the memory of the function and the spec" {
     );
 }
 
+fn copyAll(cx: Call, texts: ?[]const []const u8) Error!?[]const []const u8 {
+    const out = try cx.gpa.alloc([]const u8, (texts orelse return null).len);
+    for (out, texts.?) |*x, text| x.* = try cx.gpa.dupe(u8, text);
+    return out;
+}
+
+fn copiesAll(gpa: std.mem.Allocator, texts: ?[]const []const u8) error{OutOfMemory}!?[][]u8 {
+    const out = try gpa.alloc([]u8, (texts orelse return null).len);
+    for (out, texts.?) |*x, text| x.* = try gpa.dupe(u8, text);
+    return out;
+}
+
+fn sameSize(_: Call, texts: ?[]const []const u8, copied: ?[]const []const u8) Error!bool {
+    return (texts orelse return copied == null).len == copied.?.len;
+}
+
+test "slices that are not constant" {
+    try expectReport(.{}, &.{"texts"}, copiesAll, .{ .refines = copyAll, .ensures = .{lt.Ensure("size", "sameSize", sameSize)} }, "");
+}
+
 const Shape = union(enum) { dot, line: u16, box: struct { w: u8, h: ?u8 } };
 const Many = struct {
     n: lf.Nat,
@@ -327,6 +451,91 @@ test "values of other types" {
         \\  got: true
         \\
     );
+}
+
+/// A type with an invariant, as generated code has it: `structure Positive where n : Nat; h : 0 < n`.
+const Positive = struct {
+    n: lf.Nat,
+
+    pub const leanfran_desc: lf.Desc = .{ .record = .{ .lean_name = "Positive", .trivial = 0, .fields = &.{
+        .{ .zig_name = "n", .json_name = "n", .desc = .nat, .slot = .{ .object = 0 } },
+    }, .deciders = &.{.{ .field = "h", .args = &.{0}, .decide = isPositive }} } };
+
+    fn isPositive(h: *lf.rt.Heap, args: [*]const lf.rt.V) Error!lf.rt.V {
+        defer h.dec(args[0]);
+        return lf.rt.box(@intFromBool(args[0] != lf.rt.box(0)));
+    }
+
+    fn holds(x: Positive) bool {
+        return !x.n.eql(.{});
+    }
+};
+
+fn takesPositive(x: Positive) bool {
+    return x.holds();
+}
+
+fn takesOptional(x: ?Positive) bool {
+    return if (x) |y| y.holds() else true;
+}
+
+fn takesList(x: []const Positive) bool {
+    return for (x) |y| {
+        if (!y.holds()) break false;
+    } else true;
+}
+
+fn takesArray(x: [2]Positive) bool {
+    return x[0].holds() and x[1].holds();
+}
+
+fn takesPair(x: struct { bool, ?Positive }) bool {
+    return takesOptional(x[1]);
+}
+
+fn takesExcept(x: lf.Except(Positive, u8)) bool {
+    return x == .ok or x.err.holds();
+}
+
+fn Holds(comptime T: type) type {
+    return struct {
+        fn holds(_: Call, _: T, r: bool) Error!bool {
+            return r;
+        }
+    };
+}
+
+test "a value inside another one keeps the invariant of its type" {
+    // The invariant fails for one input in 16 or so, and for boundary cases.
+    inline for (.{ takesPositive, takesOptional, takesList, takesArray, takesPair, takesExcept }) |host| {
+        const T = @typeInfo(@TypeOf(host)).@"fn".param_types[0].?;
+        try expectReport(.{}, &.{"x"}, host, .{ .ensures = .{lt.Ensure("holds", "holds", Holds(T).holds)} }, "");
+    }
+}
+
+/// The value for which `FailsAt` fails. The processes of a check inherit it.
+var failing: u8 = 0;
+
+fn FailsAt(comptime param: usize) type {
+    return struct {
+        fn host(x: u8, y: u8, z: u8) bool {
+            return (if (param == 0) x else if (param == 1) y else z) != failing;
+        }
+    };
+}
+
+fn holds3(_: Call, _: u8, _: u8, _: u8, r: bool) Error!bool {
+    return r;
+}
+
+test "each parameter goes through all of its boundary cases" {
+    for ([_]u8{ 0, 1, 2, 100, 101, 102, 254, 255, 127, 128 }) |n| inline for (0..3) |param| {
+        failing = n;
+        var out: std.Io.Writer.Allocating = .init(testing.allocator);
+        defer out.deinit();
+        var t: lt.Tester = .{ .gpa = testing.allocator, .config = .{ .runs = 10 }, .out = &out.writer };
+        try testing.expect(!t.checkFn("f", &.{ "x", "y", "z" }, FailsAt(param).host, .{ .ensures = .{lt.Ensure("holds", "holds", holds3)} }));
+    };
 }
 
 test "boundary cases come first" {

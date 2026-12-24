@@ -332,6 +332,12 @@ var stdin_lock: std.atomic.Mutex = .unlocked;
 var stdin_bytes: [read_size]u8 = undefined;
 var stdin_ahead: ReadAhead = .{ .bytes = &stdin_bytes };
 
+/// Releases the lock of the standard input in the child of a `fork`, where the thread that held it
+/// does not exist. No call holds it across a call of the host.
+pub fn resetLocksAfterFork() void {
+    stdin_lock = .unlocked;
+}
+
 const handle_class: object.ExternalClass = .{ .finalize = finalizeHandle };
 
 fn finalizeHandle(h: *Heap, data: *anyopaque) void {
@@ -711,7 +717,30 @@ pub fn lean_io_symlink_metadata(h: *Heap, path: V) Error!V {
 
 fn monotonic(h: *Heap, unit: i96) Error!V {
     const now = std.Io.Clock.awake.now(try getIo(h));
-    return bigint.lean_usize_to_nat(h, @intCast(@divFloor(now.nanoseconds, unit)));
+    return ticksToNat(h, now.nanoseconds, unit);
+}
+
+/// `nanoseconds` in multiples of `unit`. A time before the start of the clock counts as 0.
+fn ticksToNat(h: *Heap, nanoseconds: i96, unit: i96) Error!V {
+    const ticks: u128 = @intCast(@divFloor(@max(nanoseconds, 0), unit));
+    if (std.math.cast(usize, ticks)) |n| return bigint.lean_usize_to_nat(h, n);
+    return bigint.natFromPublic(h, .{ .big_limbs = &.{ @truncate(ticks), @intCast(ticks >> 64) } });
+}
+
+test ticksToNat {
+    var h: Heap = .init(.{ .gpa = std.testing.allocator });
+    defer h.deinit();
+    for ([_]struct { i96, i96, []const u8 }{
+        .{ -1, 1, "0" },
+        .{ std.math.minInt(i96), std.time.ns_per_ms, "0" },
+        .{ 1_999_999, std.time.ns_per_ms, "1" },
+        .{ std.math.maxInt(u64), 1, "18446744073709551615" },
+        .{ 1 << 64, 1, "18446744073709551616" },
+        .{ std.math.maxInt(i96), 1, "39614081257132168796771975167" },
+    }) |case| {
+        const text = try bigint.lean_nat_to_string(&h, try ticksToNat(&h, case[0], case[1]));
+        try std.testing.expectEqualStrings(case[2], string.bytes(text));
+    }
 }
 
 pub fn lean_io_mono_ms_now(h: *Heap) Error!V {

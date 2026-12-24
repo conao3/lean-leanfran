@@ -24,6 +24,15 @@ const samples = .{
     .{ "Expr", support.expr },
     .{ "Forest", types.Forest{ .more = .{ .grove = &.{ .trees = .fromU64(1), .next = .empty } } } },
     .{ "Mixed", support.mixed },
+    .{ "Floats", @as([]const f32, &.{
+        std.math.floatMax(f32),
+        -std.math.floatMax(f32),
+        std.math.nextAfter(f32, std.math.floatMax(f32), 0),
+        std.math.nextAfter(f32, -std.math.floatMax(f32), 0),
+        std.math.nextAfter(f32, 0, 1),
+        std.math.nextAfter(f32, 1, 2),
+    }) },
+    .{ "Doubles", @as([]const f64, &.{ std.math.floatMax(f64), -std.math.floatMax(f64) }) },
     .{ "Fin", lf.Fin(256){ .value = 255 } },
     .{ "Pair", @as(struct { u8, i8, u64, i64 }, .{ 255, -128, 3, std.math.minInt(i64) }) },
 };

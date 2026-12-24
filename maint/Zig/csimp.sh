@@ -132,5 +132,55 @@ LEAN
 expect 0 check --require proved
 if grep -Fq '@import("../main.zig").zero' src/_lean/facts.zig; then fail 'replacement of a constant'; fi
 zig build run >out 2>err || fail 'the program with a constant'
+
+# A spec with other types, and one that its block does not have: each fails its own test, and the other tests run.
+cat >src/main.zig <<'ZIG'
+const std = @import("std");
+const leanfran = @import("leanfran");
+
+pub const facts = leanfran.lean(@import("_lean/facts.zig"),
+    \\def wide (x : UInt32) : UInt32 := x
+    \\def same (x : UInt8) : UInt8 := x
+    \\def positive (x : UInt8) : Bool := x > 0
+);
+
+// leanfran:model refines=facts.wide
+pub fn argument(x: u8) u8 {
+    return x;
+}
+
+// leanfran:model refines=facts.gone
+pub fn missing(x: u8) u8 {
+    return x;
+}
+
+// leanfran:model refines=facts.same
+pub fn valid(x: u8) u8 {
+    return x;
+}
+
+// leanfran:model refines=facts.same requires=facts.positive
+pub fn wrong(x: u8) u8 {
+    return x - 1;
+}
+
+pub fn main(init: std.process.Init) !void {
+    if (@import("_lean/leanfran_model_tests.zig").run(init.io, init.gpa)) return error.MissedErrors;
+}
+ZIG
+rm lean/Proofs/Pricing.lean
+"$leanfran" --lang zig check >out 2>err || true
+grep -Fq 'the Lean block src/facts has no definition gone' err out || fail 'the message of a missing spec'
+zig build run >out 2>err || fail 'the program with specs of other types'
+cat >expected <<'TEXT'
+src/main.zig#argument [refines]: the spec failed (seed 1, run 0)
+  error: argument 1 has type u8, the spec expects u32
+src/main.zig#missing [refines]: the spec failed (seed 1, run 0)
+  error: the Lean block src/facts has no definition gone
+src/main.zig#wrong [refines]: mismatch (seed 1, run 0)
+  input: x=1
+  expected: 1, got: 0
+TEXT
+diff -u expected err || fail 'the reports of specs of other types'
 echo 'test-csimp.sh: zig passed'
 exit 0

@@ -193,7 +193,62 @@ test "callOnStack gives the calls a larger budget" {
     // 4000 frames of 256 bytes need more than the default budget of 384 KiB.
     try testing.expectError(error.StackOverflow, callDeep(testing.allocator, 4000));
     try testing.expectEqual(4000, try leanfran.callOnStack(16 << 20, callDeep, .{ testing.allocator, 4000 }));
-    try testing.expectEqual(0, leanfran.tls_stack_budget);
+    try testing.expectEqual(null, leanfran.tls_stack_limit);
+}
+
+/// The stack from this frame down to the limit of a new call.
+fn budget(cx: leanfran.Call) leanfran.Error!usize {
+    var h: Heap = .init(cx);
+    defer h.deinit();
+    if (leanfran.tls_stack_limit != h.stack_limit) return error.Invalid;
+    return @frameAddress() -| h.stack_limit;
+}
+
+fn nothing() void {}
+
+test "a stack that is not larger than the reserve" {
+    const cx: leanfran.Call = .{ .gpa = testing.allocator };
+    inline for (.{ 0, (128 << 10) - 1, 128 << 10 }) |size| {
+        try testing.expectError(error.StackOverflow, leanfran.callOnStack(size, nothing, .{}));
+    }
+    try leanfran.callOnStack((128 << 10) + 1, nothing, .{});
+    try testing.expect(try leanfran.callOnStack((128 << 10) + 1, budget, .{cx}) <= 1);
+    const left = try leanfran.callOnStack(256 << 10, budget, .{cx});
+    try testing.expect(left <= 128 << 10 and left > 120 << 10);
+    try testing.expectError(error.StackOverflow, leanfran.callOnStack(256 << 10, callDeep, .{ testing.allocator, 4000 }));
+    try testing.expectEqual(100, try leanfran.callOnStack(256 << 10, callDeep, .{ testing.allocator, 100 }));
+}
+
+/// Goes down 20 frames, and then starts a call that asks for more stack than is left.
+noinline fn nestedCall(h: *Heap, n: usize, outer: usize) !void {
+    var frame: [32]usize = @splat(n);
+    std.mem.doNotOptimizeAway(&frame);
+    if (n > 0) {
+        try nestedCall(h, n - 1, outer);
+    } else {
+        for ([_]?usize{ null, 64 << 20 }) |stack_bytes| {
+            var inner: Heap = .init(.{ .gpa = testing.allocator, .stack_bytes = stack_bytes });
+            defer inner.deinit();
+            try testing.expectEqual(outer, inner.stack_limit);
+            try testing.expectError(error.StackOverflow, deep(&inner, 100_000_000));
+        }
+        // A smaller budget counts.
+        var small: Heap = .init(.{ .gpa = testing.allocator, .stack_bytes = 4096 });
+        try testing.expect(small.stack_limit > outer);
+        small.deinit();
+        try testing.expectEqual(outer, leanfran.tls_stack_limit.?);
+    }
+    std.mem.doNotOptimizeAway(&frame);
+}
+
+test "a call inside another one keeps its limit" {
+    try testing.expectEqual(null, leanfran.tls_stack_limit);
+    {
+        var h: Heap = .init(.{ .gpa = testing.allocator, .stack_bytes = 96 << 10 });
+        defer h.deinit();
+        try nestedCall(&h, 20, h.stack_limit);
+    }
+    try testing.expectEqual(null, leanfran.tls_stack_limit);
 }
 
 test "panics follow the policy of the call" {

@@ -7,6 +7,7 @@ generate.py --compare <out>
 import json
 import pathlib
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -356,7 +357,11 @@ def generate(cli, project, out):
 
     scan = run("scan", {"format": 1, "root": project})
     blocks = {
-        b["name"]: {"module": b["module"], "files": [], "summary": {}}
+        b["name"]: {
+            "module": b["module"],
+            "files": [],
+            "summary": {"defs": re.findall(r"^def (\S+)", b["text"], re.M)},
+        }
         for b in scan["blocks"]
     }
     translation = run(

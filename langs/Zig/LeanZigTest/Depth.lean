@@ -31,6 +31,11 @@ end
 /-- Recursion through closures only. -/
 @[noinline] def deepClosure (n : Nat) : Nat := (List.range n).foldr (fun x k => fun acc => k (acc + x) + 1) id 0
 
+/-- Closures of which one half has a tail call and the other half has none. They own their arguments, so that the
+closures hold steps. -/
+@[noinline] def mixedClosure (n : Nat) : Nat :=
+  (List.range n).foldr (fun x k => fun acc => if x % 2 = 0 then k (x :: acc) else k (x :: acc) + 1) List.length []
+
 def deepCall (n : Nat) : Nat := deep n []
 
 end LeanZigTest.Depth

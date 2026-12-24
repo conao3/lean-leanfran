@@ -103,11 +103,11 @@ pub const range = leanfran.leanWith(@import("_lean/range.zig"), .{ .uses = &.{"l
 );
 ```
 
-A name in `.uses` is relative to the directory of the source, such as `"../shared/limits"`. The definitions of all blocks share one Lean namespace. An unfinished theorem does not stop `sync`, so run the proof gate separately.
+A name in `.uses` is relative to the directory of the source, such as `"../shared/limits"`. It is the only way to import another block: the scan rejects `import LeanZigEmbed...` in the text of a block. The definitions of all blocks share one Lean namespace. An unfinished theorem does not stop `sync`, so run the proof gate separately.
 
 Two checks find a block that was edited after the last `sync`:
 
-- The build runs `leanfran-zig guard` through `setup`, before it compiles the programs. It compares every block of the project with the key in its generated code.
+- The build runs `leanfran-zig guard` through `setup`, before it compiles the programs. It compares every block of the project with the key in its generated code. The key covers the text, `.uses`, the name of the constant and the name of the file, so a renamed source needs a `sync` too.
 - The compiler compares the text and the `.uses` of the block with the copy in the generated code. This check needs no `setup`.
 
 Both stop with `the Lean block <name> is out of date; run 'leanfran --lang zig sync'`. With `LEANFRAN_AUTO_SYNC=1`, the first check runs `sync` once instead. It starts the compiler that `LEANFRAN_CLI` names, or `leanfran` on `PATH`. The built program needs neither the sources nor Lean.
@@ -185,9 +185,9 @@ defer leanfran.free(gpa, item);
 | An `enum` | The Lean name of the constructor |
 | A `union(enum)` | `{"ctor": "<name>", "fields": {...}}` |
 
-`fromJson` rejects a missing, an unknown and a duplicate key, text after the value, and Base64 other than what `toJson` writes. Arrays and objects can nest 128 levels, and a number can have 4096 characters.
+`fromJson` rejects a missing, an unknown and a duplicate key, text after the value, and Base64 other than what `toJson` writes. Arrays and objects can nest 128 levels, and a number in the text can have 4096 characters. `toJson` writes numbers of any length.
 
-The target of `jsonSchema` is `.draft_2020_12`, `.draft_07` or `.openapi_3_0`. A schema has the bounds of numbers and lengths. Other propositions have no keyword, so keep the check at run time.
+The target of `jsonSchema` is `.draft_2020_12`, `.draft_07` or `.openapi_3_0`. A schema has the bounds of numbers and lengths. Other propositions have no keyword, so keep the check at run time. The definitions of recursive types are under `$defs` in `.draft_2020_12` and under `definitions` in the other two. A schema of `.openapi_3_0` is a document of its own with references such as `#/definitions/<name>`, as in the other backends.
 
 ## Generated code
 
@@ -198,7 +198,7 @@ A public function takes a context first. `leanfran.Call` is that of a pure funct
 | `gpa` | none | The allocator of the call and of its result |
 | `diag` | `null` | Where a failure writes its place and reason |
 | `on_panic` | `.fail` | `.fail` returns `error.LeanPanic` for a Lean `panic!`. `.proceed` goes on with the default value, as compiled Lean does. Both record the first panic in `diag` |
-| `stack_bytes` | `null` | The stack that the call may use, 384 KiB without a value |
+| `stack_bytes` | `null` | The stack that the call may use, 384 KiB without a value. A call inside another call or in `callOnStack` keeps the limit around it |
 
 The errors are `OutOfMemory`, `Invalid`, `LeanPanic` and `StackOverflow`. A function in `IO` also returns `error.LeanIo` for an `IO.Error`, with its text in `diag`.
 
@@ -206,11 +206,13 @@ A Lean value is one machine word `V`: a small number, or a pointer to an object 
 
 A constant of a module is evaluated at its first use and shared by all threads. Its memory is on the persistent heap, which takes pages from the system and lasts until the process ends, not from `gpa`, so `std.testing.allocator` reports no leak for it.
 
-A self tail call is a loop, and mutual tail calls use a trampoline. Freeing a long list or a deep tree takes a constant stack. Other recursion uses the stack of the thread: each function compares `@frameAddress()` with the limit of the call and returns `error.StackOverflow` before the stack ends. `leanfran.callOnStack` runs a function on a new thread with a larger stack:
+A self tail call is a loop, and mutual tail calls use a trampoline. The runtime frees a long list or a deep tree of Lean objects with a constant stack. Other recursion uses the stack of the thread: each function compares `@frameAddress()` with the limit of the call and returns `error.StackOverflow` before the stack ends. The default assumes that 384 KiB of the stack are free when the call starts. On a thread with less, pass a smaller `stack_bytes` or use `leanfran.callOnStack`, which runs a function on a new thread with a stack of the given size:
 
 ```zig
 const total = try leanfran.callOnStack(64 << 20, deep.sum, .{ cx, items });
 ```
+
+`callOnStack` keeps 128 KiB of that stack in reserve, and returns `error.StackOverflow` for a size that is not larger. `leanfran.free` recurses on the pointers of a public Zig value, except on the last one, so free a deeply nested value on a stack as large as that of the call that made it.
 
 The first lines of a generated file name the generator and the module, turn off `zig fmt` with `// zig fmt: off`, and hold the key of the block in `// leanfran:key`. `raw` has the functions of the Lean IR for the runtime and the tests, and is no stable API. Do not edit these files.
 
@@ -344,11 +346,17 @@ After a proof of `refines`, `check` writes a `@[csimp]` lemma, and the generated
 
 Other types, such as `Nat`, `String` and structures, cannot be replaced: a value of a Zig function would need memory and could be outside the range of the Lean type.
 
+The check in a build compares the Lean blocks only: their text, `.uses` and file names. It does not see an edit of a Zig function that replaces its spec, and the program then calls the edited function without a proof. `status --require proved` and `check --require proved` find it, so let CI run this before the build:
+
+```sh
+leanfran --lang zig status --require proved
+```
+
 An edit of the function, of a function that it calls, of the block or of the proof makes the result `stale`. `sync` then removes the replacement, and `check` adds it again after the proof holds. Build the program again after both.
 
 ### Random tests
 
-`sync` writes `_lean/leanfran_model_tests.zig` beside the sources of marked functions. `run(io, gpa)` tests each function against the Lean definitions, prints the counterexamples to standard error and returns whether all passed. The tests also run a function that the translator rejects, when its types are supported.
+`sync` writes `_lean/leanfran_model_tests.zig` beside the sources of marked functions. `run(io, gpa)` tests each function against the Lean definitions, prints the counterexamples to standard error and returns whether all passed. The tests also run a function that the translator rejects, when its types are supported. A word of the contract that names a missing definition, or one with other types, is a failure of its function with the reason `the spec failed`.
 
 ```sh
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 zig build run
@@ -356,10 +364,10 @@ LEANFRAN_RUNS=500 LEANFRAN_SEED=1 zig build run
 
 `LEANFRAN_RUNS` is the number of accepted inputs for each function, 200 by default, and `LEANFRAN_SEED` the seed, 1 by default. The first inputs are boundary values. An input that fails `requires` is discarded, and the test stops after 100 discards per requested run. The result is compared with the original Lean body, and then the postconditions are checked in the order of the source.
 
-`leanfran_testing` runs each function in a process of its own with `fork`, so a `@panic`, an overflow or an endless loop is a failure of that function only, as `failed: <reason>`. A `SafeAllocator` finds memory that a call does not free. A failing input shrinks while the label and the reason stay the same:
+`leanfran_testing` runs each function in a process of its own with `fork`, so a `@panic`, an overflow or an endless loop is a failure of that function only, as `failed: <reason>`. A `SafeAllocator` finds memory that a call does not free. A step of a check that takes longer than 10 seconds ends the process, whatever the function prints. Call `run` while the program has a single thread, because the child of a `fork` has no other thread. A failing input shrinks while the label, the reason and the way in which the function failed stay the same, so a wrong result does not replace a panic:
 
 ```text
-src/main.zig#clamp [refines]: mismatch (seed 1, run 1)
+src/main.zig#clamp [refines]: mismatch (seed 1, run 3)
   input: x=0, lo=1, hi=0
   expected: 1, got: 0
 ```
@@ -372,6 +380,7 @@ The module needs the safety checks of Zig, so it does not compile with `-Doptimi
 - The runtime is written in Zig and does not call libc for `Float`. The results of functions such as `Float.sin` and `Float.exp` can differ from those of glibc in the last digits.
 - A definition that reads the value of an `initialize` declaration has no counterpart in Zig. This includes a global `IO.Ref` and `IO.rand`.
 - `Task`, `IO.getEnv`, processes and sockets have no runtime functions. Generation stops with the names of the externs that are not in `langs/Zig/LeanZig/RuntimeExterns.lean`, and exit code 254.
+- A handle that is open in the mode `append` moves to the end of the file before each write. It does not use `O_APPEND`, so the writes of several processes can overlap.
 - A definition with a function argument, a type parameter or a proposition that cannot be decided has no public function. The summary lists it as skipped with the reason.
 - The verified subset has no floats, slices, pointers, structs, optionals, errors, `for` or `comptime` parameters. A proof covers the operations of the translation, with the safety checks of Debug and ReleaseSafe. An overflow in ReleaseFast is undefined behavior, which a proof of the obligation rules out for the inputs that `requires` accepts.
 - `leanfran_testing` does not compile in ReleaseFast and ReleaseSmall.

@@ -105,16 +105,20 @@ private structure Testable where
   ensures : Array Ensures
   deriving FromJson
 
-/-- The Zig function of a spec that runs no function of the host. -/
-private def specName? (scan : Scan) (summaries : Summaries) (file : String) (r : Reference) : Option String := do
-  let block ← scan.blocks.find? (·.name == r.block)
-  let .file output := block.output | none
-  let (_, summary) ← summaries.find? (·.1 == r.block)
-  let find (key : String) := do
-    let rows ← (summary.getObjValAs? (Array Leanfran.Module.Function) key).toOption
-    rows.find? fun f => f.lean == s!"{block.module}.{r.spec}" || f.lean == r.spec
-  let f ← find "specs" <|> find "public"
-  return s!"@import({quoteZig (relativeImport file output)}).{ident f.name}"
+/-- The Zig function of a spec that runs no function of the host. A spec that its block does not define becomes a
+mark, with which the test fails. There is no result for a definition without a generated function. -/
+private def specName? (scan : Scan) (summaries : Summaries) (file : String) (r : Reference) : Option String :=
+  let summary := ((summaries.find? (·.1 == r.block)).map (·.2)).getD .null
+  let function? := do
+    let block ← scan.blocks.find? (·.name == r.block)
+    let .file output := block.output | none
+    let find (key : String) := do
+      (← (summary.getObjValAs? (Array Leanfran.Module.Function) key).toOption).find? (·.lean == r.spec)
+    let f ← find "specs" <|> find "public"
+    return s!"@import({quoteZig (relativeImport file output)}).{ident f.name}"
+  let defs := (summary.getObjValAs? (Array String) "defs").toOption.getD #[]
+  function? <|> if defs.contains r.spec then none else
+    some s!"lt.MissingSpec\{ .block = {quoteZig r.block}, .name = {quoteZig r.spec} }"
 
 /-- The entry of a function in `run`, without a result when a spec has no generated function. -/
 private def testCase (scan : Scan) (summaries : Summaries) (file id : String) (t : Testable) : Option String := do

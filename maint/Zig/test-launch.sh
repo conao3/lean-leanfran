@@ -115,4 +115,18 @@ chmod +x "test compiler"
     zig build run) >out 2>err || fail 'a build with LEANFRAN_AUTO_SYNC=1'
 grep -Fxq 'range passed' out || fail 'the program after an automatic sync'
 [[ $(cat "$app/calls") == sync ]] || fail 'expected one automatic sync'
+
+# The generated code imports the source by its name, so a source with another name makes it stale.
+cd "$app"
+sed -i.bak 's|src/main\.zig|src/renamed.zig|' build.zig
+rm build.zig.bak
+mv src/main.zig src/renamed.zig
+cd "$work"
+if (cd "$app" && zig build run) >out 2>err; then fail 'a build with a renamed source'; fi
+grep -Fq "leanfran: the Lean block src/range_check is out of date; run 'leanfran --lang zig sync'" err ||
+    fail 'the message of a renamed source'
+(cd "$app" && EXPECTED_DIR=$app REAL_COMPILER=$compiler LEANFRAN_AUTO_SYNC=1 LEANFRAN_CLI="$work/test compiler" \
+    zig build run) >out 2>err || fail 'a build of a renamed source with LEANFRAN_AUTO_SYNC=1'
+grep -Fxq 'range passed' out || fail 'the program of a renamed source'
+[[ $(grep -c sync "$app/calls") == 2 ]] || fail 'expected another automatic sync'
 echo 'test-launch.sh: passed'

@@ -21,8 +21,8 @@ const V = rt.V;
 const object = rt.object;
 const base64 = std.base64.standard;
 
-/// How many arrays and objects may lead to a value.
-pub const max_nesting = 127;
+/// How many arrays and objects may be inside each other.
+pub const max_nesting = 128;
 /// Longest text of a number.
 pub const max_number = 4096;
 
@@ -104,8 +104,9 @@ const Parser = struct {
         };
     }
 
+    /// `depth` is the number of arrays and objects around the value.
     fn value(p: *Parser, token: std.json.Token, depth: usize) Error!Json {
-        if (depth > max_nesting) return p.m.fail("nesting limit");
+        if (depth == max_nesting and (token == .array_begin or token == .object_begin)) return p.m.fail("nesting limit");
         try p.m.checkStack();
         switch (token) {
             .null => return .null,
@@ -335,7 +336,9 @@ const Writer = struct {
             },
             .nat, .fin => try w.big(&rt.bigint.natConst, r),
             .int => try w.big(&rt.bigint.intConst, r),
-            .float, .float32 => try w.float(r),
+            .float => try w.float(r),
+            // The digits of the exact `f64`, so that the largest `f32` is the maximum of the schema.
+            .float32 => try w.float(@as(f64, r)),
             .char => {
                 var buf: [4]u8 = undefined;
                 const n = std.unicode.utf8Encode(@intCast(r), &buf) catch unreachable;
@@ -443,7 +446,7 @@ const Writer = struct {
     }
 
     /// The shortest digits that read back as the same number.
-    fn float(w: *Writer, x: anytype) Error!void {
+    fn float(w: *Writer, x: f64) Error!void {
         if (!std.math.isFinite(x)) return w.m.fail("JSON has no infinity and no NaN");
         const a = @abs(x);
         if (a != 0 and (a < 1e-5 or a >= 1e16)) return w.out.print(w.gpa, "{e}", .{x});

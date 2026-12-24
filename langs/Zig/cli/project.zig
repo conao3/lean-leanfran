@@ -105,9 +105,33 @@ pub fn normalize(gpa: Allocator, base: []const u8, path: []const u8) Allocator.E
     return try std.mem.join(gpa, "/", parts.items);
 }
 
+/// The path from the root without symbolic links, null for one outside the root.
+fn resolve(ctx: *Context, rel: []const u8) Fail!?[]const u8 {
+    const real = ctx.root.realPathFileAlloc(ctx.io, if (rel.len == 0) "." else rel, ctx.gpa) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return null,
+    };
+    const base = ctx.root_path;
+    if (std.mem.eql(u8, real, base)) return "";
+    if (std.mem.eql(u8, base, "/")) return real[1..];
+    if (!std.mem.startsWith(u8, real, base) or real[base.len] != '/') return null;
+    return real[base.len + 1 ..];
+}
+
+/// What an entry of a directory is. Some file systems do not say it, and a symbolic link counts as its target. Null for
+/// a target outside the root and for a broken link.
+pub fn kindOf(ctx: *Context, kind: std.Io.File.Kind, rel: []const u8) Fail!?std.Io.File.Kind {
+    if (kind != .sym_link and kind != .unknown) return kind;
+    if (try resolve(ctx, rel) == null) return null;
+    const stat = ctx.root.statFile(ctx.io, rel, .{}) catch return null;
+    return stat.kind;
+}
+
 const Walk = struct {
     ctx: *Context,
     files: std.array_hash_map.String(void) = .empty,
+    /// The directories of `files` and those without a file, without a final `/`. The root is empty.
+    dirs: std.array_hash_map.String(void) = .empty,
 
     fn path(self: *Walk, prefix: []const u8, name: []const u8) Fail![]const u8 {
         return if (prefix.len == 0) self.ctx.gpa.dupe(u8, name) else std.mem.concat(self.ctx.gpa, u8, &.{ prefix, "/", name });
@@ -115,16 +139,7 @@ const Walk = struct {
 
     /// The path of a symbolic link's target from the root, null for one outside the root or in an excluded directory.
     fn target(self: *Walk, rel: []const u8) Fail!?[]const u8 {
-        const real = self.ctx.root.realPathFileAlloc(self.ctx.io, if (rel.len == 0) "." else rel, self.ctx.gpa) catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            else => return null,
-        };
-        const base = self.ctx.root_path;
-        if (std.mem.eql(u8, real, base)) return "";
-        const rest = if (std.mem.eql(u8, base, "/")) real[1..] else blk: {
-            if (!std.mem.startsWith(u8, real, base) or real[base.len] != '/') return null;
-            break :blk real[base.len + 1 ..];
-        };
+        const rest = try resolve(self.ctx, rel) orelse return null;
         var it = std.mem.tokenizeScalar(u8, rest, '/');
         while (it.next()) |part| if (isExcluded(part)) return null;
         return rest;
@@ -135,6 +150,7 @@ const Walk = struct {
         const ctx = self.ctx;
         const real = try self.target(rel) orelse return;
         for (parents) |parent| if (std.mem.eql(u8, parent, real)) return;
+        try self.dirs.put(ctx.gpa, rel, {});
         const above = try std.mem.concat(ctx.gpa, []const u8, &.{ parents, &.{real} });
         var dir = ctx.root.openDir(ctx.io, if (rel.len == 0) "." else rel, .{ .iterate = true }) catch |err|
             return ctx.fail("could not read {s}: {t}", .{ rel, err });
@@ -143,13 +159,8 @@ const Walk = struct {
         while (it.next(ctx.io) catch |err| return ctx.fail("could not read {s}: {t}", .{ rel, err })) |entry| {
             if (isExcluded(entry.name)) continue;
             const child = try self.path(rel, entry.name);
-            var kind = entry.kind;
-            if (kind == .sym_link or kind == .unknown) {
-                if (try self.target(child) == null) continue;
-                const stat = ctx.root.statFile(ctx.io, child, .{}) catch continue;
-                kind = stat.kind;
-            }
-            switch (kind) {
+            if ((entry.kind == .sym_link or entry.kind == .unknown) and try self.target(child) == null) continue;
+            switch (try kindOf(ctx, entry.kind, child) orelse continue) {
                 .directory => try self.visit(child, above),
                 .file => if (std.mem.endsWith(u8, entry.name, ".zig")) {
                     if (!std.unicode.utf8ValidateSlice(child)) return ctx.fail("the name of a file in {s} is not UTF-8", .{rel});
@@ -186,8 +197,7 @@ pub fn scope(ctx: *Context, paths: ?std.json.Value) Fail![]const []const u8 {
     return ctx.fail("paths of [embed.zig] must be an array of strings", .{});
 }
 
-/// Every `.zig` file below `paths`, sorted by path.
-pub fn files(ctx: *Context, paths: []const []const u8) Fail![]const []const u8 {
+fn walkPaths(ctx: *Context, paths: []const []const u8) Fail!Walk {
     var walk: Walk = .{ .ctx = ctx };
     for (paths) |path| {
         const rel = if (std.mem.eql(u8, path, ".")) "" else path;
@@ -196,8 +206,20 @@ pub fn files(ctx: *Context, paths: []const []const u8) Fail![]const []const u8 {
             try walk.visit(rel, &.{});
         } else if (std.mem.endsWith(u8, rel, ".zig") and try walk.target(rel) != null) {
             try walk.files.put(ctx.gpa, rel, {});
+            try walk.dirs.put(ctx.gpa, std.mem.trimEnd(u8, directory(rel), "/"), {});
         }
     }
+    return walk;
+}
+
+/// The directories of the sources below `paths`. The generated code of a source is in `_lean` next to it.
+pub fn directories(ctx: *Context, paths: []const []const u8) Fail![]const []const u8 {
+    return (try walkPaths(ctx, paths)).dirs.keys();
+}
+
+/// Every `.zig` file below `paths`, sorted by path.
+pub fn files(ctx: *Context, paths: []const []const u8) Fail![]const []const u8 {
+    const walk = try walkPaths(ctx, paths);
     const found = walk.files.keys();
     sortStrings(found);
     return found;

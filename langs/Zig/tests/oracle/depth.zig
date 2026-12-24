@@ -10,7 +10,11 @@ const Fn = @TypeOf(gen.raw.self);
 
 /// `func(n)` on a heap of its own, with nothing left after a call that succeeds.
 fn call(gpa: std.mem.Allocator, func: *const Fn, n: usize) lf.Error!usize {
-    var h: rt.Heap = .init(.{ .gpa = gpa });
+    return callWith(.{ .gpa = gpa }, func, n);
+}
+
+fn callWith(cx: lf.Call, func: *const Fn, n: usize) lf.Error!usize {
+    var h: rt.Heap = .init(cx);
     defer h.deinit();
     const r = try func(&h, rt.box(n));
     std.debug.assert(rt.isScalar(r));
@@ -55,12 +59,20 @@ pub fn main(init: std.process.Init) !void {
         .{ gen.raw.deepCall, 103 },
         .{ gen.raw.deepEven, 100 },
         .{ gen.raw.deepClosure, 99 * 50 + 100 },
+        .{ gen.raw.mixedClosure, 100 + 50 },
     };
     inline for (cases) |case| {
         try overflowAndRecover(gpa, case[0], case[1]);
         try lf.callOnStack(1 << 20, overflowAndRecover, .{ gpa, case[0], case[1] });
         // More stack takes the same recursion further.
         _ = try lf.callOnStack(64 << 20, call, .{ gpa, case[0], 20_000 });
+    }
+    // A small budget counts for closures too, and those with tail calls only stay within it.
+    const small: lf.Call = .{ .gpa = gpa, .stack_bytes = 32 << 10 };
+    try expectEqual(n, try callWith(small, gen.raw.cps, n));
+    try expectEqual(10 + 5, try callWith(small, gen.raw.mixedClosure, 10));
+    for ([_]*const Fn{ gen.raw.deepClosure, gen.raw.mixedClosure }) |func| {
+        try std.testing.expectError(error.StackOverflow, callWith(small, func, 500));
     }
     std.debug.print("depth: passed\n", .{});
 }

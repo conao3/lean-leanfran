@@ -67,12 +67,67 @@ grep -Fx 'src/main.zig#post [result]: proved' rows
 mv src/main.zig.bak src/main.zig
 "${cli[@]}" status --require proved
 
+# A contract names the block that defines its spec. Otherwise the hash of the function has the wrong block, and a change
+# of the spec leaves a replacement.
+mkdir -p wrong/lean/Proofs wrong/src
+cd wrong
+echo '[embed.zig]' >leanfran.toml
+cat >src/main.zig <<'ZIG'
+const leanfran = @import("leanfran");
+
+pub const actual = leanfran.lean(@import("_lean/actual.zig"), "@[noinline] def same (x : Int32) : Int32 := x");
+pub const facts = leanfran.lean(@import("_lean/facts.zig"), "def other (x : Int32) : Int32 := x");
+
+// leanfran:model refines=facts.same
+pub fn identity(x: i32) i32 {
+    return x;
+}
+ZIG
+cat >lean/Proofs/Main.lean <<'LEAN'
+import LeanZigModels
+theorem LeanZigModel.src.main.identity.proof.refines : LeanZigModel.src.main.identity.obligation.refines := by
+  intro x; rfl
+LEAN
+# Whether `check` fails with the message $1 and leaves no replacement.
+rejects() {
+    local rc=0
+    "${cli[@]}" check --require proved >rows 2>errors || rc=$?
+    if [[ $rc == 0 ]] || ! cat rows errors | grep -Fq "$1"; then
+        cat rows errors >&2
+        echo "test-contracts.sh: exit code $rc without the message '$1'" >&2
+        exit 1
+    fi
+    if [[ -d src/_lean ]] && grep -Fq '@import("../main.zig").identity' src/_lean/{actual,facts}.zig; then
+        echo 'test-contracts.sh: a function with an error replaces its spec' >&2
+        exit 1
+    fi
+}
+rejects 'the Lean block src/facts has no definition same'
+# The import hides the other block from the hashes too.
+sed -i.bak 's/facts\.same/facts.viaImport/' src/main.zig
+for header in 'import LeanZigEmbed.src.actual' 'public import LeanZigEmbed.src.actual' '/- -/ import -- a\n  LeanZigEmbed.src.actual'; do
+    cat >facts <<ZIG
+pub const facts = leanfran.lean(@import("_lean/facts.zig"), "$header\\n@[noinline] def viaImport (x : Int32) : Int32 := same x");
+ZIG
+    { sed '/^pub const facts/,$d' src/main.zig && cat facts && sed '1,/^pub const facts/d' src/main.zig; } >changed
+    mv changed src/main.zig
+    rejects "src/main.zig:4:1: error: import another Lean block with leanWith(..., .{ .uses = &.{...} }, ...) instead of 'import LeanZigEmbed...'"
+done
+# With `uses`, a change of the other block makes the proof stale.
+sed -i.bak -e 's/lean(@import("_lean\/facts.zig"), "/leanWith(@import("_lean\/facts.zig"), .{ .uses = \&.{"actual"} }, "/' \
+    -e '/^pub const facts/s/"[^"]*@\[/"@[/' src/main.zig
+"${cli[@]}" check --require proved
+sed -i.bak 's/def same (x : Int32) : Int32 := x"/def same (x : Int32) : Int32 := x + 1"/' src/main.zig
+if "${cli[@]}" status >rows; then exit 1; fi
+grep -Fx 'src/main.zig#identity [refines]: stale' rows
+cd ..
+
 LEANFRAN_VERSION=$("$LEANFRAN_ZIG_CLI" --version)
 LEANFRAN_GENERATOR_VERSION=$("${cli[@]}" --generator-version)
 LEANFRAN_LEAN_VERSION=$(sed 's/.*:v//' "$root/lean-toolchain")
 export LEANFRAN_VERSION LEANFRAN_GENERATOR_VERSION LEANFRAN_LEAN_VERSION
 cat >request.py <<'PY'
-import json, os, pathlib, subprocess
+import json, os, pathlib, re, subprocess
 
 
 def run(command, **request):
@@ -82,7 +137,10 @@ def run(command, **request):
 
 def translate():
     scan = run("scan")
-    summaries = {b["name"]: {"module": b["module"], "files": [], "summary": {}} for b in scan["blocks"]}
+    summaries = {
+        b["name"]: {"module": b["module"], "files": [], "summary": {"defs": re.findall(r"^def (\S+)", b["text"], re.M)}}
+        for b in scan["blocks"]
+    }
     return run("translate", scan=scan, blocks=summaries)
 
 

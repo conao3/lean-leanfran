@@ -298,7 +298,9 @@ const Schema = struct {
         const k = if (exclusive and !s.openapi) flag else key;
         if (o.get(k)) |old| {
             const upper = std.mem.startsWith(u8, key, "max");
-            const order = orderDecimal(old.number, limit);
+            // The bounds of a float have a fraction or an exponent, which only a float compares.
+            const is_float = if (o.get("type")) |t| t == .string and std.mem.eql(u8, t.string, "number") else false;
+            const order = if (is_float) orderFloat(old.number, limit) else orderDecimal(old.number, limit);
             if (order == if (upper) std.math.Order.lt else std.math.Order.gt) return;
             if (order != .eq and s.openapi) _ = o.swapRemove(flag);
         }
@@ -313,6 +315,19 @@ fn orderDecimal(a: []const u8, b: []const u8) std.math.Order {
     if (negative != (b[0] == '-')) return if (negative) .lt else .gt;
     const magnitude = if (a.len != b.len) std.math.order(a.len, b.len) else std.mem.order(u8, a, b);
     return if (negative) magnitude.invert() else magnitude;
+}
+
+fn orderFloat(a: []const u8, b: []const u8) std.math.Order {
+    const x = std.fmt.parseFloat(f128, a) catch unreachable;
+    return std.math.order(x, std.fmt.parseFloat(f128, b) catch unreachable);
+}
+
+test "a limit of a float is no decimal integer" {
+    const gpa = std.testing.allocator;
+    const text = try jsonSchemaWith(.{ .subtype = .{ .inner = &.float32, .bounds = .{ .min = "-5", .max = "1000" } } }, gpa, .draft_07);
+    defer gpa.free(text);
+    try std.testing.expect(std.mem.find(u8, text, "\"minimum\":-5,") != null);
+    try std.testing.expect(std.mem.find(u8, text, "\"maximum\":1000,") != null);
 }
 
 test orderDecimal {

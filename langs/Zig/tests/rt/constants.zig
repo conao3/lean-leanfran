@@ -187,6 +187,86 @@ test "a failed evaluation frees its heap and runs again" {
     try support.finish(&h);
 }
 
+/// A constant whose evaluation calls a function of the host, which starts a call of its own.
+const Reentrant = struct {
+    var inner: rt.Lazy = .{};
+    var outer: rt.Lazy = .{};
+
+    fn initInner(h: *Heap) Error!V {
+        return rt.string.mk(h, "inner");
+    }
+
+    fn host() Error!usize {
+        var h: Heap = .init(.{ .gpa = page_allocator });
+        defer h.deinit();
+        return rt.string.bytes(try inner.getOrInit(&h, initInner)).len;
+    }
+
+    fn initOuter(_: *Heap) Error!V {
+        return box(try host());
+    }
+};
+
+test "a constant may start another call that needs a constant" {
+    var h = support.heap();
+    try testing.expectEqual(box(5), try Reentrant.outer.getOrInit(&h, Reentrant.initOuter));
+    // The lock is free again for other threads.
+    const thread = try std.Thread.spawn(.{}, struct {
+        fn run() void {
+            var other: rt.Lazy = .{};
+            var g: Heap = .init(.{ .gpa = page_allocator });
+            defer g.deinit();
+            _ = other.getOrInit(&g, Reentrant.initInner) catch unreachable;
+        }
+    }.run, .{});
+    thread.join();
+    try support.finish(&h);
+}
+
+const Panicking = struct {
+    fn proceeds(h: *Heap, _: V) Error!V {
+        var list = box(0);
+        for (0..300) |i| list = try support.cons(h, try rt.string.mk(h, "item"), try support.cons(h, box(i), list));
+        return rt.heap.lean_panic_fn(h, list, try rt.string.mk(h, "PANIC at t M:1:2: bad"));
+    }
+
+    fn fails(h: *Heap, _: V) Error!V {
+        _ = try rt.string.mk(h, "left");
+        return h.internalPanic("no value");
+    }
+};
+
+test "a persistent thunk that panics fails at every allocation without a leak" {
+    inline for (.{ Panicking.proceeds, Panicking.fails }) |body| {
+        var diag: leanfran.Diagnostics = .{};
+        var h: Heap = .init(.{ .gpa = testing.allocator, .diag = &diag, .on_panic = .proceed });
+        const t = try rt.thunk.lean_mk_thunk(&h, try rt.closure.mkClosure(&h, rt.closure.entry(body), 1, &.{}));
+        try h.markPersistent(t);
+        // The arena stands for the memory that stays after the last run.
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var n: usize = 0;
+        while (true) : (n += 1) {
+            var failing: std.testing.FailingAllocator = .init(arena.allocator(), .{ .fail_index = n });
+            const r = rt.thunk.forcePersistent(&h, t, failing.allocator());
+            if (r) |v| {
+                try testing.expect(body == Panicking.proceeds);
+                try testing.expectEqual(1, object.lean_obj_tag(v));
+                break;
+            } else |err| if (err == error.LeanPanic) {
+                try testing.expect(body == Panicking.fails);
+                break;
+            } else try testing.expectEqual(error.OutOfMemory, err);
+            try testing.expect(failing.has_induced_failure);
+            try testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+        }
+        // The heap, the list of objects to mark and the text of the panic.
+        try testing.expect(n >= 2);
+        try testing.expectEqualStrings(if (body == Panicking.proceeds) "bad" else "no value", diag.message());
+        h.deinit();
+    }
+}
+
 test "a constant fails at every allocation without a leak" {
     var h = support.heap();
     var n: usize = 0;

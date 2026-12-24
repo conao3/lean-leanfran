@@ -129,11 +129,54 @@ fn imported(ctx: *Context, source: *const Source, node: Ast.Node.Index) Fail!?[]
 
 const Method = enum { lean, leanWith };
 
+/// A constant with the value `@import("leanfran")`, and the first and the last token where it has its name.
+const Alias = struct { name: []const u8, first: Ast.TokenIndex, last: Ast.TokenIndex };
+
 const Reader = struct {
     ctx: *Context,
     source: *const Source,
-    /// The constants with the value `@import("leanfran")`, at any depth.
-    aliases: std.array_hash_map.String(void) = .empty,
+    aliases: std.ArrayList(Alias) = .empty,
+
+    /// Adds the constant of the declaration at `token`, whose scope ends with the braces around it.
+    fn addAlias(self: *Reader, token: Ast.TokenIndex, name: []const u8) Allocator.Error!void {
+        const tree = &self.source.tree;
+        var out: Alias = .{ .name = name, .first = 0, .last = @intCast(tree.tokens.len - 1) };
+        var depth: usize = 0;
+        var i = token;
+        while (i > 0) {
+            i -= 1;
+            switch (tree.tokenTag(i)) {
+                .r_brace => depth += 1,
+                .l_brace => if (depth > 0) {
+                    depth -= 1;
+                } else {
+                    out.first = i;
+                    break;
+                },
+                else => {},
+            }
+        } else return self.aliases.append(self.ctx.gpa, out);
+        i = token;
+        while (i < tree.tokens.len) : (i += 1) switch (tree.tokenTag(i)) {
+            .l_brace => depth += 1,
+            .r_brace => if (depth > 0) {
+                depth -= 1;
+            } else {
+                out.last = i;
+                break;
+            },
+            else => {},
+        };
+        try self.aliases.append(self.ctx.gpa, out);
+    }
+
+    fn isAlias(self: *const Reader, token: Ast.TokenIndex) bool {
+        const name = self.source.tree.tokenSlice(token);
+        for (self.aliases.items) |alias| {
+            if (token >= alias.first and token <= alias.last and std.mem.eql(u8, name, alias.name)) return true;
+        }
+        return false;
+    }
 
     /// The method of the package that a field access names.
     fn method(self: *Reader, node: Ast.Node.Index) Fail!?Method {
@@ -142,7 +185,7 @@ const Reader = struct {
         const lhs, const name = tree.nodeData(node).node_and_token;
         const found = std.meta.stringToEnum(Method, tree.tokenSlice(name)) orelse return null;
         if (tree.nodeTag(lhs) == .identifier) {
-            return if (self.aliases.contains(tree.tokenSlice(tree.nodeMainToken(lhs)))) found else null;
+            return if (self.isAlias(tree.nodeMainToken(lhs))) found else null;
         }
         const name_of = try imported(self.ctx, self.source, lhs) orelse return null;
         return if (std.mem.eql(u8, name_of, "leanfran")) found else null;
@@ -211,8 +254,13 @@ const Reader = struct {
         const names: []const []const u8 = if (kind == .leanWith) try self.uses(params[1]) else &.{};
         const body = try literal(ctx, source, params[count - 1]) orelse
             return ctx.failAt(source.nodePosition(params[count - 1]), "the text of a Lean block must be a string literal", .{});
+        const imports = importsOf(body.text);
+        if (imports.embed)
+            return ctx.failAt(source.nodePosition(node), "import another Lean block with leanWith(..., .{{ .uses = &.{{...}} }}, ...) instead of 'import LeanZigEmbed...'", .{});
         const id = try std.mem.concat(gpa, u8, &.{ source.dir(), ident });
-        const key = try std.mem.concat(gpa, []const u8, &.{ &.{ident}, names, &.{body.text} });
+        // The generated code imports the file by its name.
+        const file = std.fs.path.basename(source.file);
+        const key = try std.mem.concat(gpa, []const u8, &.{ &.{ file, ident }, names, &.{body.text} });
         return .{ .{
             .id = id,
             .ident = ident,
@@ -224,25 +272,83 @@ const Reader = struct {
             .uses = names,
             .hash = try project.hashStrings(gpa, key),
             .output = try std.mem.concat(gpa, u8, &.{ source.dir(), path }),
-            .needs_models = importsModels(body.text),
+            .needs_models = imports.models,
         }, call.ast.fn_expr };
     }
 };
 
-fn importsModels(text: []const u8) bool {
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        var words = std.mem.tokenizeAny(u8, line, " \t\r");
-        var word = words.next() orelse continue;
-        if (std.mem.eql(u8, word, "public")) word = words.next() orelse continue;
-        if (!std.mem.eql(u8, word, "import")) continue;
-        while (words.next()) |module| {
-            var parts = std.mem.splitScalar(u8, module, '.');
-            const top = parts.first();
-            if (std.mem.eql(u8, top, "LeanZigModel") or std.mem.eql(u8, top, "LeanZigModels")) return true;
+/// The words of the header of a Lean file, which has the imports, without white space and comments.
+const Header = struct {
+    text: []const u8,
+    at: usize = 0,
+
+    fn starts(self: *const Header, prefix: []const u8) bool {
+        return std.mem.startsWith(u8, self.text[self.at..], prefix);
+    }
+
+    fn skip(self: *Header) void {
+        var depth: usize = 0;
+        while (self.at < self.text.len) {
+            if (self.starts("/-")) {
+                depth += 1;
+                self.at += 2;
+            } else if (depth > 0) {
+                const closed = self.starts("-/");
+                if (closed) depth -= 1;
+                self.at += if (closed) 2 else 1;
+            } else if (self.starts("--")) {
+                self.at = std.mem.findScalarPos(u8, self.text, self.at, '\n') orelse self.text.len;
+            } else if (std.mem.findScalar(u8, " \t\r\n", self.text[self.at]) != null) {
+                self.at += 1;
+            } else return;
         }
     }
-    return false;
+
+    /// The first part of the next name or keyword, without `«` and `»`. The other parts are skipped.
+    fn next(self: *Header) ?[]const u8 {
+        self.skip();
+        const first = self.part() orelse return null;
+        while (self.starts(".")) {
+            self.at += 1;
+            _ = self.part() orelse break;
+        }
+        return first;
+    }
+
+    fn part(self: *Header) ?[]const u8 {
+        if (self.starts("«")) {
+            const start = self.at + "«".len;
+            const end = std.mem.findPos(u8, self.text, start, "»") orelse return null;
+            self.at = end + "»".len;
+            return self.text[start..end];
+        }
+        const start = self.at;
+        while (self.at < self.text.len) : (self.at += 1) {
+            const c = self.text[self.at];
+            if (c < 0x80 and !std.ascii.isAlphanumeric(c) and c != '_' and c != '\'' and c != '!' and c != '?') break;
+            if (self.starts("«")) break;
+        }
+        return if (self.at == start) null else self.text[start..self.at];
+    }
+};
+
+/// Whether a block imports the translation of the functions, and whether it imports another block by itself.
+pub fn importsOf(text: []const u8) struct { models: bool, embed: bool } {
+    var header: Header = .{ .text = text };
+    var models = false;
+    var embed = false;
+    while (header.next()) |word| {
+        const Word = enum { module, prelude, public, meta, import };
+        switch (std.meta.stringToEnum(Word, word) orelse break) {
+            .import => {},
+            else => continue,
+        }
+        var top = header.next() orelse break;
+        if (std.mem.eql(u8, top, "all")) top = header.next() orelse break;
+        if (std.mem.eql(u8, top, "LeanZigModel") or std.mem.eql(u8, top, "LeanZigModels")) models = true;
+        if (std.mem.eql(u8, top, "LeanZigEmbed")) embed = true;
+    }
+    return .{ .models = models, .embed = embed };
 }
 
 fn readSource(ctx: *Context, source: *const Source, out: *std.ArrayList(Block)) Fail!void {
@@ -253,7 +359,7 @@ fn readSource(ctx: *Context, source: *const Source, out: *std.ArrayList(Block)) 
         const decl = tree.fullVarDecl(node) orelse continue;
         const init = decl.ast.init_node.unwrap() orelse continue;
         const name = try imported(ctx, source, init) orelse continue;
-        if (std.mem.eql(u8, name, "leanfran")) try reader.aliases.put(ctx.gpa, tree.tokenSlice(decl.ast.mut_token + 1), {});
+        if (std.mem.eql(u8, name, "leanfran")) try reader.addAlias(decl.ast.mut_token, tree.tokenSlice(decl.ast.mut_token + 1));
     }
     var claimed: std.AutoHashMapUnmanaged(Ast.Node.Index, void) = .empty;
     for (tree.rootDecls()) |node| {

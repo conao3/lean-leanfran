@@ -104,6 +104,13 @@ test "hand-made invalid values" {
     }
     try expectInvalid("$", .int, lf.Int{ .big_limbs = &.{(1 << 63) - 1} });
     try expectInvalid("$", .int, lf.Int{ .big_limbs = &.{1 << 63}, .negative = true });
+    // Each number has one form.
+    try expectInvalid("$", .nat, lf.Nat{ .small = 1, .big_limbs = &.{ 0, 1 } });
+    try expectInvalid("$", .int, lf.Int{ .small = 1, .big_limbs = &.{ 0, 1 } });
+    try expectInvalid("$", .int, lf.Int{ .small = -1, .negative = true, .big_limbs = &.{ 0, 1 } });
+    try expectInvalid("$", .int, lf.Int{ .small = -1 });
+    try expectInvalid("$", .int, lf.Int{ .small = 1, .negative = true });
+    try expectInvalid("$", .int, lf.Int{ .negative = true });
 
     var row = support.row;
     row.label = "\xff";
@@ -185,6 +192,34 @@ test "cycles" {
     var trees: [1]types.Tree = undefined;
     trees[0] = .{ .branch = .{ .children = &trees } };
     try expectInvalid("$.fields.children[0].fields.children", types.Tree.leanfran_desc, trees[0]);
+}
+
+/// Checks a value without a cycle in every way into Lean.
+fn expectAcyclic(comptime T: type, value: T) !void {
+    const gpa = testing.allocator;
+    try lf.validate(.{ .gpa = gpa }, value);
+    const text = try lf.toJson(.{ .gpa = gpa }, value);
+    defer gpa.free(text);
+    try roundTrip(gpa, T, T.leanfran_desc, value);
+}
+
+test "a slice and its first elements in one value" {
+    var nodes: [2]types.Tree = undefined;
+    nodes[0] = .{ .leaf = .{ .data = .{ .data = "a" } } };
+    nodes[1] = .{ .branch = .{ .children = nodes[0..1] } };
+    try expectAcyclic(types.Tree, .{ .branch = .{ .children = nodes[0..2] } });
+    // A cycle through parts of different lengths.
+    nodes[0] = .{ .branch = .{ .children = nodes[0..2] } };
+    try expectInvalid("$.fields.children[0].fields.children[0].fields.children", types.Tree.leanfran_desc, types.Tree{ .branch = .{ .children = nodes[0..1] } });
+}
+
+test "a slice and a pointer to its first element in one value" {
+    var nodes: [2]types.Expr = undefined;
+    nodes[0] = .{ .lit = .{ .n = .fromI64(1) } };
+    nodes[1] = .{ .neg = .{ .e = &nodes[0] } };
+    try expectAcyclic(types.Expr, .{ .call = .{ .name = "f", .args = nodes[0..2] } });
+    nodes[0] = .{ .call = .{ .name = "f", .args = nodes[1..2] } };
+    try expectInvalid("$.fields.args[0].fields.e.fields.args", types.Expr.leanfran_desc, nodes[0]);
 }
 
 test "a value that many fields share" {

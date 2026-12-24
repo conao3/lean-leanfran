@@ -13,7 +13,7 @@
         {
           "name": "src/facts",
           "source": "src/main.zig",
-          "hash": "0323f5efa643e278b9017c44795d06248e6cfbd46555a77e3786556a1ea645ec"
+          "hash": "e00a2f8bfc56dc18c35f5448ca14bce86d44b9bf3b5eec375a4ab8aa73d9bb54"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "src/main.zig#clamp",
           "source": "src/main.zig",
-          "hash": "35ea6de868334bd795f1ea40856506ddf18f880f03c14952ed8263dcf33c6c20",
+          "hash": "eae414f9dfc5ce406e0f0b29aa03c0fdd01cac12c31295337a7f1642d4a128e8",
           "model": "LeanZigModel.src.main.clamp",
           "dependencies": [],
           "obligations": [
