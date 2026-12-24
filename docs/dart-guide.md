@@ -336,6 +336,8 @@ Put `@leanNat` before a parameter of type `int` or `BigInt`, or before a functio
 
 The file of a marked function is closed: every name in it must have one meaning that the translation can see. The file may import only `package:leanfran/leanfran.dart`, `package:leanfran/testing.dart` and generated code. It cannot have a `part`, a conditional or deferred import, a `@dart` comment or a declaration with a name such as `int`, `BigInt` or `List`. A marked function can call the functions of its own file, but no generated code. Put other code into another file.
 
+`scan` recognizes `@LeanModel`, `@LeanEnsure` and `LeanBlock` by name. Write them directly: a constant that holds the annotation, such as `const clampModel = LeanModel(refines: 'pricing.clamp');` with `@clampModel`, or a `typedef` for `LeanBlock` or an annotation class hides the function or the block from `sync`, `check` and `status`.
+
 A model supports the operators of `int`, `BigInt` and `bool`, `abs`, `remainder`, `sign`, `isEven`, `isOdd`, `isNegative` and `BigInt.from`, the `length` and the tests for emptiness of strings and lists, `+` for strings and lists, list literals and reads by index, `??`, `!`, `?.`, local variables, `if`, the loops `for`, `while` and `do` with `break` and `continue`, `throw` and recursion of a function on itself. Arithmetic of `int` wraps at 64 bits, as on the VM.
 
 ### Obligations and proof status

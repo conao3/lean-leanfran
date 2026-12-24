@@ -624,20 +624,13 @@ void randomValues() {
   }
 }
 
-/// The descriptors of this process that refer to [path], on systems that list them.
-int descriptors(String path) {
-  final directory = Directory('/proc/self/fd');
-  if (!directory.existsSync()) return 0;
-  var count = 0;
-  for (final entry in directory.listSync(followLinks: false)) {
-    try {
-      if (Link(entry.path).targetSync() == path) count++;
-    } on FileSystemException {
-      // The descriptor of the directory itself is closed by now.
-      continue;
-    }
-  }
-  return count;
+/// The number of open files of this process with the one that lists them.
+int openFiles() {
+  final directory = Directory(Platform.isMacOS ? '/dev/fd' : '/proc/self/fd');
+  return directory
+      .listSync(followLinks: false)
+      .where((entry) => int.tryParse(entry.path.split('/').last) != null)
+      .length;
 }
 
 void effects(Directory folder) {
@@ -682,12 +675,11 @@ void effects(Directory folder) {
     () => Boundaries.readText(path),
   );
   check(encoding.message.isNotEmpty, 'no message');
-  equal(descriptors(path), 0);
 
-  // The exceptions leave the code with an open file.
-  final open = File(path).openSync();
-  check(!Platform.isLinux || descriptors(path) == 1, 'the open file');
-  for (var i = 0; i < 3; i++) {
+  // The exceptions leave the code with an open file. The first calls can open
+  // files that the process keeps.
+  var before = 0;
+  for (var i = 0; i < 4; i++) {
     equal(
       throws<LeanIOException>(
         'failOpen',
@@ -703,9 +695,13 @@ void effects(Directory folder) {
       'panicWith',
       () => Boundaries.panicWith(path, []),
     );
-    check(!Platform.isLinux || descriptors(path) == 1, 'a file stays open');
+    if (i == 0) before = openFiles();
+    equal(openFiles(), before);
   }
+  final open = File(path).openSync();
+  equal(openFiles(), before + 1);
   open.closeSync();
+  equal(openFiles(), before);
   equal(Boundaries.overflowWith(path, n(10)), n(10));
   equal(File(path).readAsStringSync(), '10\n');
   Boundaries.say('dart-io');
