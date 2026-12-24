@@ -120,6 +120,7 @@ test "a second name for the package" {
     try fixture.blockError("const lf2 = lf;\n" ++ lf ++ call, "src/calc.zig:1:13: " ++ message);
     try fixture.blockError(lf ++ "const lf3 = lf2;\nconst lf2 = lf;\npub const x = lf3.lean(@import(\"_lean/x.zig\"), \"\");", "src/calc.zig:3:13: " ++ message);
     try fixture.blockError(lf ++ "const S = struct {\n    const lf2 = lf;\n};\npub const x = S.lf2.lean(@import(\"_lean/x.zig\"), \"\");", "src/calc.zig:3:17: " ++ message);
+    try fixture.blockError(lf ++ "pub const x = (lf).lean(@import(\"_lean/x.zig\"), \"\");", "src/calc.zig:2:15: error: import leanfran with 'const leanfran = @import(\"leanfran\");' at the top of the file");
     // Another import is a name that the scanner knows, and the parts of the package can have names.
     try testing.expectEqual(1, try fixture.blockCount(lf ++ "const lf2 = @import(\"leanfran\");\nconst rt = lf.rt;\n" ++ call));
     // `data` is the package only in `S`.
