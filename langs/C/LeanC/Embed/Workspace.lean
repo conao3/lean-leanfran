@@ -131,12 +131,17 @@ private def compileObject (cache? : Option ObjectCache) (cc scratch source objec
     IO.FS.writeBinFile part (← IO.FS.readBinFile object)
     IO.FS.rename part entry : IO Unit).toBaseIO
 
+/-- Whether the name is `<sha256>.o` or that of a part of it. -/
+private def isObject (name : String) : Bool :=
+  let hash := (name.take 64).toString
+  hash.length == 64 && hash.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) && (name.drop 64).startsWith ".o"
+
 /-- Removes the objects that this process did not use. -/
 private def ObjectCache.prune (cache : ObjectCache) : IO Unit := do
   unless ← cache.dir.isDir do return
   let used ← usedObjects.get
   for entry in ← cache.dir.readDir do
-    unless used.contains entry.fileName do IO.FS.removeFile entry.path
+    if isObject entry.fileName && !used.contains entry.fileName then IO.FS.removeFile entry.path
 
 /-- Compiles the sources with the flags of `compileCObjects`. -/
 private def compileObjects (cache? : Option ObjectCache) (lean : LeanInstall) (cc scratch : FilePath)
