@@ -3,7 +3,7 @@
 import Leanfran
 
 public enum RangeCheck {
-  private static let _fresh = Result<Void, Error> {
+  private static let _fresh = Swift.Result<Swift.Void, Swift.Error> {
     try Leanfran.ensureFresh(block: "Sources/Example/range_check", expectedHash: "c230220f968798cfa95d19a86095641ced27b35d00bd14b1a38e33028af031e4",
       sourceFile: (#filePath, "main.swift"))
   }

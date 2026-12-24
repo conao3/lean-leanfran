@@ -2,7 +2,7 @@
 
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-.PHONY: build leanfran gen-externs test test-generate check-samples check-cli format format-check lint wasm check check-verify
+.PHONY: build leanfran gen-externs externs-check test test-generate check-samples check-cli format format-check lint wasm check check-verify
 
 build: leanfran
 	lake build oracle LeanRustTest
@@ -14,6 +14,11 @@ leanfran:
 gen-externs:
 	cargo run -q -p leanfran-runtime --example gen-externs > LeanRust/RuntimeExterns.lean.tmp
 	mv LeanRust/RuntimeExterns.lean.tmp LeanRust/RuntimeExterns.lean
+
+externs-check:
+	mkdir -p test-out
+	cargo run -q -p leanfran-runtime --example gen-externs > test-out/RuntimeExterns.lean
+	diff -u LeanRust/RuntimeExterns.lean test-out/RuntimeExterns.lean
 
 test: leanfran
 	../../maint/Rust/test-diff.sh
@@ -50,7 +55,7 @@ wasm: leanfran
 	cargo clippy -p leanfran-runtime -p leanfran --no-default-features --target wasm32-unknown-unknown -- -D warnings
 	tests/wasm/test.sh
 
-check: format-check lint wasm test test-generate check-samples check-cli
+check: format-check externs-check lint wasm test test-generate check-samples check-cli
 
 # The translation and the proofs with Charon, Aeneas and Mathlib, whose Lake packages (7.9 GB) the
 # projects of tests/ and samples/ share (packages-dir of leanfran.toml). `check` leaves it out.

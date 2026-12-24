@@ -31,10 +31,10 @@ test: test-generate
 	$(MAINT)/test-depth.sh
 	$(MAINT)/test-complexity.sh
 
-check-samples:
+check-samples: build
 	$(MAKE) -C samples test
 
-check-verify:
+check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
 	$(MAINT)/../test-isolation.sh $(CLI) swift
@@ -50,7 +50,7 @@ check-cli: build
 	$(MAINT)/../test-theorems.sh $(CLI) swift
 	$(MAINT)/../test-freshness.sh $(CLI) swift
 	$(CLI) --lang swift module generate --help
-	$(CLI) --lang swift --generator-version | grep -Fx 2
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanSwift/Generate.lean)" && test -n "$$expected" && $(CLI) --lang swift --generator-version | grep -Fx "$$expected"
 
 check: format-check externs-check test check-samples check-verify check-cli
 
@@ -61,7 +61,8 @@ format-check:
 	swift-format lint --strict -r Sources Tests
 
 gen-externs:
-	$(MAINT)/gen-externs > LeanSwift/RuntimeExterns.lean
+	$(MAINT)/gen-externs > LeanSwift/RuntimeExterns.lean.tmp
+	mv LeanSwift/RuntimeExterns.lean.tmp LeanSwift/RuntimeExterns.lean
 
 externs-check:
 	mkdir -p test-out

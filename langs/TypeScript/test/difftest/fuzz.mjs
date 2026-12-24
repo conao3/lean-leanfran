@@ -29,6 +29,16 @@ for (const line of lines) {
     case "U8":
       out.push(`U8\t${show(m.l_LeanTsTest_Fuzz_fU8(Number(p[1]) & 255, Number(p[2]) & 255))}`)
       break
+    case "U64":
+      out.push(
+        `U64\t${show(m.l_LeanTsTest_Fuzz_fU64(BigInt.asUintN(64, BigInt(p[1])), BigInt.asUintN(64, BigInt(p[2]))))}`,
+      )
+      break
+    case "F64":
+      out.push(
+        `F64\t${show(m.l_LeanTsTest_Fuzz_fF64(BigInt.asUintN(64, BigInt(p[1])), BigInt(p[2])))}`,
+      )
+      break
     case "STR":
       out.push(`STR\t${show(m.l_LeanTsTest_Fuzz_fStr(unesc(p[1] ?? "")))}`)
       break

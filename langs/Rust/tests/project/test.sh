@@ -284,6 +284,25 @@ printf "$verify::%s\n" arith::bigger arith::double arith::halve arith::succ >"$w
 if grep -q '::generic::' "$work/changed"; then fail "an edit of a used block changes a function of another spec"; fi
 echo "project-test: an edit of a block changes the functions whose spec uses it"
 
+mkdir -p "$d/lean/Proofs"
+printf 'import Proofs.TransHelper -- helper comment\n' >"$d/lean/Proofs/TransEntry.lean"
+printf 'def transVal : Nat := 1\n' >"$d/lean/Proofs/TransHelper.lean"
+printf 'leanfran::lean! {\n    #[lean(imports = ["Proofs.TransEntry"])]\n    pub mod uses_proof;\n    r#"\n    def check : Nat := 1\n    "#\n}\n' >>"$d/src/spec.rs"
+run_scan() {
+  printf '{"root": "%s", "config": {}, "require": []}' "$d" >"$work/request"
+  (cd "$d" && env LEANFRAN_VERSION="$("$LEANFRAN_CLI" --version | cut -d' ' -f2)" LEANFRAN_LEAN_VERSION="$(sed 's|.*:v||' "$root/../../lean-toolchain")" \
+    LEANFRAN_GENERATOR_VERSION="$("$LEANFRAN_CLI" --lang rust --generator-version)" cargo leanfran scan <"$work/request")
+}
+h1=$(run_scan | grep -o '"hash":"[0-9a-f]*","job":[^}]*"namespace":"uses_proof"' || true)
+[[ -n $h1 ]] || fail "uses_proof hash missing"
+printf 'def transVal : Nat := 2\n' >"$d/lean/Proofs/TransHelper.lean"
+h2=$(run_scan | grep -o '"hash":"[0-9a-f]*","job":[^}]*"namespace":"uses_proof"' || true)
+[[ $h1 != "$h2" ]] || fail "editing transitive Proofs.TransHelper did not change block hash"
+rm "$d/lean/Proofs/TransHelper.lean"
+if run_scan >"$work/out" 2>"$work/err"; then fail "scan succeeded with unreadable transitive Proofs.TransHelper"; fi
+grep -Fq 'cannot read Proofs.TransHelper' "$work/err" || fail "missing transitive proof error: $(cat "$work/err")"
+echo "project-test: transitive Proofs.* imports affect block freshness and report read errors"
+
 # The specs are written in Rust, in the form of generated code.
 d="$work/tests"
 mkdir -p "$d/src"

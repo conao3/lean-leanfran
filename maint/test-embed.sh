@@ -158,6 +158,14 @@ test "$(cat "$work/outside")" = mine || fail 'sync removed a file outside the pr
 printf '{"format":"leanfran-manifest","version":1,"languages":[] }\n' >leanfran.manifest.json
 expect 254 --lang fake-byte sync
 contains err 'invalid manifest'
+printf '{"format":"other-manifest","version":1,"languages":{}}\n' >leanfran.manifest.json
+expect 254 --lang fake-byte status
+contains err 'invalid manifest'
+printf '{"format":"leanfran-manifest","version":1,"languages":{"fake-byte":{"blocks":"bad"}}}\n' >leanfran.manifest.json
+expect 254 --lang fake-byte status
+contains err "invalid 'fake-byte' section in leanfran.manifest.json"
+expect 254 --lang fake-byte sync
+contains err "invalid 'fake-byte' section in leanfran.manifest.json"
 cp "$work/manifest.json" leanfran.manifest.json
 mkdir -p locked
 chmod a-w locked
@@ -170,6 +178,19 @@ test ! -e fresh || fail 'rollback left directories from sibling outputs'
 cmp gen/alias.txt "$work/alias.txt" || fail 'gen/alias.txt was not restored'
 cmp leanfran.manifest.json "$work/manifest.json" || fail 'the manifest changed after a failed sync'
 if ls -a gen | grep -q '^\.leanfran-'; then fail 'temporary files are left in gen'; fi
+write_scan a2 "$alias"
+printf 'orphan\n' >.leanfran-99999.tmp
+printf 'orphan\n' >gen/.leanfran-99999.tmp
+printf 'orphan\n' >gen/.leanfran-99999-0.previous
+mv gen/alias.txt gen/.leanfran-99999-7-0.previous
+printf 'corrupted\n' >gen/alias.txt
+printf 'uncommitted\n' >gen/half.txt
+printf '{"saved":[{"dest":"gen/alias.txt","backup":"gen/.leanfran-99999-7-0.previous"}],"created":["gen/half.txt"],"dirs":[]}\n' >.leanfran/install-journal.json
+expect 0 --lang fake-byte sync
+cmp gen/alias.txt "$work/alias.txt" || fail 'recovery did not restore gen/alias.txt'
+test ! -e gen/half.txt || fail 'recovery left uncommitted created file'
+test ! -e .leanfran/install-journal.json && test ! -e .leanfran-99999.tmp || fail 'recovery left root leftovers'
+if ls -a gen | grep -q '^\.leanfran-'; then fail 'recovery left temporary files in gen'; fi
 
 gamma=', {"name": "gamma", "module": "FakeBlocks.Gamma", "path": "FakeBlocks/Gamma.lean", "prelude": "",
    "text": "def gamma : String := \"é𝔸\" ++ missing\n", "postlude": "", "map": [[0, 10, 5]],
@@ -195,12 +216,28 @@ write_scan a2 "$alias" "${failing/\"fail\"/\"file\"}"
 expect 255 --lang fake-byte sync
 contains err "job 2: unknown key 'file'"
 contains err 'module generate exited with 252'
+cycle=', {"name": "cyc_a", "module": "FakeBlocks.CycA", "path": "FakeBlocks/CycA.lean", "prelude": "",
+   "text": "def cycA : Nat := 1\n", "postlude": "", "map": [[0, 2, 1]],
+   "origin": {"file": "src/cyc_a.fake", "line": 2, "column": 1}, "uses": ["cyc_b"], "hash": "ca",
+   "job": {"module": "FakeBlocks.CycA"}, "output": {"dir": "gen"}},
+  {"name": "cyc_b", "module": "FakeBlocks.CycB", "path": "FakeBlocks/CycB.lean", "prelude": "",
+   "text": "def cycB : Nat := 2\n", "postlude": "", "map": [[0, 6, 1]],
+   "origin": {"file": "src/cyc_b.fake", "line": 6, "column": 1}, "uses": ["cyc_a"], "hash": "cb",
+   "job": {"module": "FakeBlocks.CycB"}, "output": {"dir": "gen"}}'
+write_scan a2 "$alias" "$cycle"
+expect 254 --lang fake-byte sync
+line err "src/cyc_a.fake:2:1: error: Lean blocks have a 'uses' cycle: cyc_a (src/cyc_a.fake:2), cyc_b (src/cyc_b.fake:6)"
 
 printf '254\n' >fake/scan.exit
 printf 'src/alpha.fake:2:3: error: broken block\n' >fake/scan.err
 expect 254 --lang fake-byte sync
 line err 'src/alpha.fake:2:3: error: broken block'
 lacks err leanfran:
+printf 'src/dir:1/alpha.fake:2:3: error: broken block in colon dir\n' >fake/scan.err
+expect 254 --lang fake-byte sync
+line err 'src/dir:1/alpha.fake:2:3: error: broken block in colon dir'
+lacks err leanfran:
+printf 'src/alpha.fake:2:3: error: broken block\n' >fake/scan.err
 printf '3\n' >fake/scan.exit
 expect 255 --lang fake-byte status
 line err 'src/alpha.fake:2:3: error: broken block'
@@ -219,6 +256,13 @@ cp "$work/scan.json" fake/scan.json
 expect 255 --lang fake-byte status
 contains err 'leanfran: bash scan printed output that leanfran cannot read'
 mv "$work/scan.good" fake/scan.json
+touch fake/flood-stderr
+big_rev=$(dd if=/dev/zero bs=1024 count=256 2>/dev/null | tr '\0' 'r')
+printf '[[require]]\nname = "big"\nrev = "%s"\n' "$big_rev" >leanfran.toml
+expect 254 --lang fake-byte status
+contains err 'src/alpha.fake:1:1: error: eeeeeeee'
+[[ $(wc -c <"$work/err") -ge 131072 ]] || fail "expected >= 128 KiB of stderr, got $(wc -c <"$work/err")"
+rm fake/flood-stderr leanfran.toml
 expect 252 --lang fake-byte sync --require proved
 expect 252 --lang fake-byte status --dir
 
@@ -308,8 +352,14 @@ printf '[package]\nname = "app"\n' >leanfran.lock
 expect 254 --lang fake-byte status
 line err 'leanfran: leanfran.lock is not a lock of leanfran --lang fake-byte'
 printf '{"version": 1, "inputs": "x", "functions": {}, "obligations": []}\n' >leanfran.lock
-expect 1 --lang fake-byte status
-contains out 'fake.double [refines]: stale'
+expect 254 --lang fake-byte status
+line err 'leanfran: leanfran.lock is not a lock of leanfran --lang fake-byte'
+printf '{"format":"leanfran-lock","version":2,"languages":{"fake-byte":{"inputs":{},"blocks":"bad","functions":[]}}}\n' >leanfran.lock
+expect 254 --lang fake-byte status
+contains err "invalid 'fake-byte' section in leanfran.lock"
+expect 254 --lang fake-byte sync
+contains err "invalid 'fake-byte' section in leanfran.lock"
+rm leanfran.lock
 
 cat >fake/scan.json <<'JSON'
 {"format": 1, "scope": ["."], "require": [], "inputs": "", "blocks": [], "workspace": [], "files": [],
@@ -942,15 +992,18 @@ cp leanfran.manifest.json "$work/manifest.json"
 cp leanfran.lock "$work/leanfran.lock"
 printf 'def x : Nat := 1\n' | tee dep/.lake/X.lean dep/nested/X.lean >dep/notes.txt
 expect 0 --lang fake-byte status
-for file in dep/Dep/Value.lean dep/lakefile.toml dep/lakefile.lean; do
+for file in dep/Dep/Value.lean dep/lakefile.toml dep/lakefile.lean dep/lake-manifest.json; do
     [[ -f $file ]] && cp "$file" "$work/saved.file"
     printf '\n-- edited\n' >>"$file"
     expect 1 --lang fake-byte status
     [[ $(cat "$work/out") == $'alpha: stale\nbeta: stale\nfake.double [refines]: stale' ]] ||
         fail "status after a change of $file: $(cat "$work/out")"
-    if [[ $file == dep/lakefile.lean ]]; then rm "$file"; else cp "$work/saved.file" "$file"; fi
+    if [[ $file == dep/lakefile.lean || $file == dep/lake-manifest.json ]]; then rm "$file"; else cp "$work/saved.file" "$file"; fi
     expect 0 --lang fake-byte status
 done
+ln -s "$work/saved.file" dep/Dep/Symlinked.lean
+expect 0 --lang fake-byte status
+rm dep/Dep/Symlinked.lean
 printf 'def dep : Nat := 2\n' >dep/Dep/Value.lean
 expect 0 --lang fake-byte check
 expect 0 --lang fake-byte status
@@ -1191,6 +1244,46 @@ lock_section() { sed -n '/^    "fake-byte"/,/^    }/p' "$1" | sed '$s/,$//'; }
 [[ $(lock_section leanfran.lock) == "$(lock_section "$work/csimp.lock")" ]] ||
     fail 'the check of another language changed the section of the lock'
 cd "$work/csimp"
+
+sed 's/"spec": "num.sumTo"/"spec": "num.sumTo\\nrun_elab IO.FS.writeFile \\"pwn\\" \\"1\\""/' "$work/csimp.lock" >leanfran.lock
+expect 254 --lang fake-byte sync
+contains err 'invalid csimp spec'
+expect 254 --lang fake-byte status
+contains err 'invalid csimp spec'
+test ! -e .leanfran/fake-byte/workspace/pwn || fail 'csimp spec injection ran'
+for bad_mod in '../../escape' '«../../escape»'; do
+    sed "s|\"module\": \"FakeShared.Embed.Num\"|\"module\": \"$bad_mod\"|" "$work/csimp.lock" >leanfran.lock
+    expect 254 --lang fake-byte sync
+    contains err 'invalid csimp module'
+    test ! -e .leanfran/escape.lean && test ! -e "$work/escape.lean" || fail 'csimp module escaped workspace'
+done
+sed 's/"extern": "fake:src#sum"/"extern": "fake:src#sum\\ninjected"/' "$work/csimp.lock" >leanfran.lock
+expect 254 --lang fake-byte sync
+contains err 'invalid csimp extern'
+cp "$work/csimp.lock" leanfran.lock
+cp fake/translate.json "$work/csimp.translate.json"
+sed 's/"spec": "num.sumTo"/"spec": "num.«sumTo»"/g' "$work/csimp.translate.json" >fake/translate.json
+expect 0 --lang fake-byte check --require proved
+grep -Fq '"spec": "num.sumTo"' leanfran.lock || fail 'check did not normalize csimp spec'
+lacks csimp/leanfran.lock '«sumTo»'
+cp "$work/csimp.translate.json" fake/translate.json
+cp "$work/csimp.lock" leanfran.lock
+cp fake/scan.json "$work/csimp.scan.json"
+sed 's/"workspace": \[\]/"workspace": [{"path": "..\/..\/ws-escape.lean", "text": "x"}]/' "$work/csimp.scan.json" >fake/scan.json
+expect 254 --lang fake-byte sync
+contains err 'expected a project-relative file path'
+test ! -e "$work/csimp/ws-escape.lean" || fail 'Workspace.write escaped workspace'
+cp "$work/csimp.scan.json" fake/scan.json
+models_rec=.leanfran/fake-byte/workspace/leanfran-models.json
+cp "$models_rec" "$work/csimp.models.json"
+printf 'victim\n' >"$work/csimp/ws-victim.lean"
+printf '["../../ws-victim.lean"]\n' >"$models_rec"
+expect 254 --lang fake-byte check
+contains err 'expected a project-relative file path'
+test -f "$work/csimp/ws-victim.lean" || fail 'Workspace.writeModels deleted outside workspace'
+rm "$work/csimp/ws-victim.lean"
+cp "$work/csimp.models.json" "$models_rec"
+cp "$work/csimp.lock" leanfran.lock
 
 len_hash=n2 csimp_scan
 blocks_stale 'other: stale'

@@ -40,13 +40,16 @@ structure Manifest where
   languages : Array (String × Json) := #[]
   deriving Inhabited
 
-def Manifest.section? (manifest : Manifest) (lang : String) : Option Section :=
-  (manifest.languages.find? (·.1 == lang)).bind fun (_, json) => (fromJson? json).toOption
+def Manifest.section? (manifest : Manifest) (lang : String) : Except Failure (Option Section) :=
+  match manifest.languages.find? (·.1 == lang) with
+  | none => .ok none
+  | some (_, json) =>
+    (fromJson? json).map some |>.mapError fun err => .content s!"invalid '{lang}' section in {fileName}: {err}"
 
-def Manifest.files (manifest : Manifest) (lang : String) : Array String :=
-  match manifest.section? lang with
-  | some s => s.files ++ s.blocks.flatMap (·.files)
-  | none => #[]
+def Manifest.files (manifest : Manifest) (lang : String) : Except Failure (Array String) := do
+  match ← manifest.section? lang with
+  | some s => return s.files ++ s.blocks.flatMap (·.files)
+  | none => return #[]
 
 def read (root : FilePath) : IO (Except Failure Manifest) := do
   return (← stateFile.read root s!"invalid manifest in {fileName}").map Manifest.mk
@@ -79,8 +82,13 @@ instance : ToJson BlockRow where
     if row.changed then [("changed", toJson true)] else []
 
 def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports : Array (String × String))
-    (manifest : Manifest) (scan : Scan) : IO (Array BlockRow) := do
-  let s := manifest.section? lang
+    (manifest : Manifest) (scan : Scan) : IO (Except Failure (Array BlockRow)) := do
+  let s ← match manifest.section? lang with
+    | .ok s => pure s
+    | .error failure => return .error failure
+  let manifestFiles ← match manifest.files lang with
+    | .ok files => pure files
+    | .error failure => return .error failure
   let late := scan.late
   let sectionFresh := s.any fun s => s.compiler == compiler && s.require == scan.require &&
     s.inputs == scan.inputs
@@ -103,12 +111,12 @@ def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports 
     for entry in s.blocks do
       if inScope scan.scope entry.source && !scan.blocks.any (·.name == entry.name) then
         rows := rows.push {name := entry.name, status := "removed"}
-  let known : Std.HashSet String := .ofList (manifest.files lang ++ scan.files.map (·.path) ++ scan.blocks.filterMap fun b =>
+  let known : Std.HashSet String := .ofList (manifestFiles ++ scan.files.map (·.path) ++ scan.blocks.filterMap fun b =>
     match b.output with
     | .file path => some path
     | .dir _ => none).toList
   for path in scan.stray do
     if !known.contains path && (← (root / path).pathExists) then rows := rows.push {name := path, status := "removed"}
-  return rows.qsort (·.name < ·.name)
+  return .ok (rows.qsort (·.name < ·.name))
 
 end Leanfran.Embed.Manifest

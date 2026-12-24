@@ -3,6 +3,12 @@ defaultTargets = ["LeanRuby"]
 
 [[lean_lib]]
 name = "LeanRuby"
+needs = ["rubyLib"]
+
+[[input_dir]]
+name = "rubyLib"
+path = "lib/leanfran/lean/LeanRubyLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

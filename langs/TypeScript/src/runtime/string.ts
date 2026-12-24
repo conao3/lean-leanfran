@@ -14,6 +14,31 @@ import {
 const utf8enc = new TextEncoder()
 const utf8dec = new TextDecoder("utf-8", { fatal: false })
 
+interface Utf8Entry {
+  str: string
+  bytes: Uint8Array
+  ascii: boolean
+}
+
+let utf8Slot0: Utf8Entry = { str: "", bytes: new Uint8Array(0), ascii: true }
+let utf8Slot1: Utf8Entry = utf8Slot0
+
+function utf8View(s: Obj): Utf8Entry {
+  const str = asString(s)
+  if (str === utf8Slot0.str) return utf8Slot0
+  if (str === utf8Slot1.str) {
+    const hit = utf8Slot1
+    utf8Slot1 = utf8Slot0
+    utf8Slot0 = hit
+    return hit
+  }
+  const bytes = utf8enc.encode(str)
+  const entry: Utf8Entry = { str, bytes, ascii: bytes.length === str.length }
+  utf8Slot1 = utf8Slot0
+  utf8Slot0 = entry
+  return entry
+}
+
 export function encodeUtf8(s: string): Uint8Array {
   return utf8enc.encode(s)
 }
@@ -72,7 +97,7 @@ export function lean_uint64_mix_hash(h0: bigint, k0: bigint): bigint {
 }
 
 export function lean_string_hash(s: Obj): bigint {
-  const b = utf8enc.encode(asString(s))
+  const b = utf8View(s).bytes
   const len = b.length
   const m = MURMUR_M
   const r = MURMUR_R
@@ -154,21 +179,31 @@ function decodeAt(bytes: Uint8Array, i: number): [number, number] {
   ]
 }
 
-function validPos(b: Uint8Array, i: number): boolean {
-  return i >= 0 && i < b.length && isFirstByte(b[i] ?? 0)
+function inBoundsCharStart(v: Utf8Entry, pos: bigint): number {
+  const len = v.bytes.length
+  if (pos < 0n || pos >= BigInt(len)) return -1
+  const i = Number(pos)
+  return v.ascii || isFirstByte(v.bytes[i] ?? 0) ? i : -1
+}
+
+function isValidPos(v: Utf8Entry, pos: bigint): boolean {
+  const len = v.bytes.length
+  if (pos < 0n || pos > BigInt(len)) return false
+  const i = Number(pos)
+  return i === len || v.ascii || isFirstByte(v.bytes[i] ?? 0)
 }
 
 // String.utf8ByteSize / rawEndPos.byteIdx
 export function lean_string_utf8_byte_size(s: Obj): bigint {
-  return BigInt(utf8enc.encode(asString(s)).length)
+  return BigInt(utf8View(s).bytes.length)
 }
 
 // String.get : char at byte pos p, or 'A' (U+0041) if mid-char / out of range.
 export function lean_string_utf8_get(s: Obj, p: Obj): number {
-  const b = utf8enc.encode(asString(s))
-  const i = Number(asNat(p))
-  if (!validPos(b, i)) return 0x41
-  return decodeAt(b, i)[0]
+  const v = utf8View(s)
+  const i = inBoundsCharStart(v, asNat(p))
+  if (i < 0) return 0x41
+  return v.ascii ? (v.bytes[i] ?? 0x41) : decodeAt(v.bytes, i)[0]
 }
 
 // String.get! : same value (panics in Lean on bad pos; here returns default).
@@ -178,42 +213,49 @@ export function lean_string_utf8_get_bang(s: Obj, p: Obj): number {
 
 // String.get? : some codepoint (tag 1) or none (tag 0).
 export function lean_string_utf8_get_opt(s: Obj, p: Obj): Obj {
-  const b = utf8enc.encode(asString(s))
-  const i = Number(asNat(p))
-  if (!validPos(b, i)) return 0
-  return lean_ctor(1, 1, 0, 0, decodeAt(b, i)[0])
+  const v = utf8View(s)
+  const i = inBoundsCharStart(v, asNat(p))
+  if (i < 0) return 0
+  return lean_ctor(1, 1, 0, 0, v.ascii ? (v.bytes[i] ?? 0) : decodeAt(v.bytes, i)[0])
 }
 
 // String.next : advance byte offset by the char's UTF-8 size (1 at end/invalid).
 export function lean_string_utf8_next(s: Obj, p: Obj): bigint {
-  return asNat(p) + charUtf8Size(lean_string_utf8_get(s, p))
+  const pos = asNat(p)
+  const v = utf8View(s)
+  const i = inBoundsCharStart(v, pos)
+  if (i < 0) return pos + 1n
+  return pos + (v.ascii ? 1n : charUtf8Size(decodeAt(v.bytes, i)[0]))
 }
 
 // String.prev : start byte of the char before p; prev(0)=0.
 export function lean_string_utf8_prev(s: Obj, p: Obj): bigint {
-  const b = utf8enc.encode(asString(s))
-  let i = Number(asNat(p))
-  if (i <= 0) return 0n
-  if (i > b.length) return BigInt(i - 1)
-  i -= 1
-  while (i > 0 && !isFirstByte(b[i] ?? 0)) i -= 1
+  const pos = asNat(p)
+  if (pos <= 0n) return 0n
+  const v = utf8View(s)
+  if (pos > BigInt(v.bytes.length)) return pos - 1n
+  let i = Number(pos) - 1
+  if (!v.ascii) while (i > 0 && !isFirstByte(v.bytes[i] ?? 0)) i -= 1
   return BigInt(i)
 }
 
 // String.atEnd : byteIdx >= utf8ByteSize.
 export function lean_string_utf8_at_end(s: Obj, p: Obj): number {
-  return lean_bool(Number(asNat(p)) >= utf8enc.encode(asString(s)).length)
+  return lean_bool(asNat(p) >= BigInt(utf8View(s).bytes.length))
 }
 
-// String.extract : copy bytes [b, e); "" if b>=e; e clamps to end.
+// String.extract : copy bytes [b, e) when b < e and b is a valid char boundary;
+// an invalid e falls back to utf8ByteSize (matching lean_string_utf8_extract).
 export function lean_string_utf8_extract(s: Obj, lo: Obj, hi: Obj): string {
-  const bytes = utf8enc.encode(asString(s))
-  let a = Number(asNat(lo))
-  let z = Number(asNat(hi))
-  if (a >= z) return ""
-  if (z > bytes.length) z = bytes.length
-  if (a > z) a = z
-  return utf8dec.decode(bytes.slice(a, z))
+  const b = asNat(lo)
+  const e = asNat(hi)
+  if (b >= e) return ""
+  const v = utf8View(s)
+  if (!isValidPos(v, b)) return ""
+  const from = Number(b)
+  const to = isValidPos(v, e) ? Number(e) : v.bytes.length
+  if (to <= from) return ""
+  return v.ascii ? v.str.slice(from, to) : utf8dec.decode(v.bytes.subarray(from, to))
 }
 
 export function lean_string_utf8_extract_fast(s: Obj, lo: Obj, hi: Obj): string {
@@ -223,17 +265,18 @@ export function lean_string_utf8_extract_fast(s: Obj, lo: Obj, hi: Obj): string 
 // String.set : replace the char starting at byte pos p with codepoint c. A pos
 // that is out of range or mid-char leaves the string unchanged (Lean returns s).
 export function lean_string_utf8_set(s: Obj, p: Obj, c: number): string {
-  const str = asString(s)
-  const b = utf8enc.encode(str)
-  const i = Number(asNat(p))
-  if (!validPos(b, i)) return str
-  const n = decodeAt(b, i)[1]
-  return utf8dec.decode(b.slice(0, i)) + String.fromCodePoint(c) + utf8dec.decode(b.slice(i + n))
+  const v = utf8View(s)
+  const i = inBoundsCharStart(v, asNat(p))
+  if (i < 0) return v.str
+  const n = v.ascii ? 1 : decodeAt(v.bytes, i)[1]
+  const head = v.ascii ? v.str.slice(0, i) : utf8dec.decode(v.bytes.subarray(0, i))
+  const tail = v.ascii ? v.str.slice(i + n) : utf8dec.decode(v.bytes.subarray(i + n))
+  return head + String.fromCodePoint(c) + tail
 }
 
 // String.posOf : byte pos of first occurrence of c, else utf8ByteSize.
 export function lean_string_utf8_pos_of(s: Obj, c: number): bigint {
-  const b = utf8enc.encode(asString(s))
+  const b = utf8View(s).bytes
   for (let i = 0; i < b.length;) {
     const [cp, n] = decodeAt(b, i)
     if (cp === c) return BigInt(i)
@@ -243,13 +286,15 @@ export function lean_string_utf8_pos_of(s: Obj, c: number): bigint {
 }
 
 export function lean_string_contains(s: Obj, c: number): number {
-  return lean_bool(Number(lean_string_utf8_pos_of(s, c)) !== utf8enc.encode(asString(s)).length)
+  return lean_bool(lean_string_utf8_pos_of(s, c) !== BigInt(utf8View(s).bytes.length))
 }
 
 // String.getUTF8Byte (extern lean_string_get_byte_fast): byte at byte offset p.
 // The dependent `p < rawEndPos` proof arg is erased/dropped by the emitter.
 export function lean_string_get_byte_fast(s: Obj, p: Obj): number {
-  return utf8enc.encode(asString(s))[Number(asNat(p))] ?? 0
+  const pos = asNat(p)
+  const b = utf8View(s).bytes
+  return pos >= 0n && pos < BigInt(b.length) ? (b[Number(pos)] ?? 0) : 0
 }
 
 // String.decodeChar (extern lean_string_utf8_get_fast): decode the char whose
@@ -304,8 +349,8 @@ export function lean_string_utf8_next_fast(s: Obj, p: Obj): bigint {
 // String.Internal.memcmpStr (extern lean_string_memcmp): do the len bytes of
 // lhs at lstart equal those of rhs at rstart (both ranges are in bounds).
 export function lean_string_memcmp(lhs: Obj, rhs: Obj, lstart: Obj, rstart: Obj, len: Obj): number {
-  const a = utf8enc.encode(asString(lhs))
-  const b = utf8enc.encode(asString(rhs))
+  const a = utf8View(lhs).bytes
+  const b = utf8View(rhs).bytes
   const l = Number(asNat(lstart))
   const r = Number(asNat(rstart))
   const n = Number(asNat(len))
@@ -314,8 +359,8 @@ export function lean_string_memcmp(lhs: Obj, rhs: Obj, lstart: Obj, rstart: Obj,
 }
 
 export function lean_string_lt(a: Obj, b: Obj): number {
-  const x = utf8enc.encode(asString(a))
-  const y = utf8enc.encode(asString(b))
+  const x = utf8View(a).bytes
+  const y = utf8View(b).bytes
   const n = Math.min(x.length, y.length)
   for (let i = 0; i < n; i++) {
     const p = x[i] ?? 0

@@ -247,3 +247,34 @@ test("distinguishes same-named functions exported through namespace objects", ()
     [ts.indexOf("f:"), 1, lean.indexOf("f := 2"), 1, 0, 9],
   ])
 })
+
+test("keeps enclosing namespace scope across mutual ... end blocks", () => {
+  const lean = [
+    "namespace Domain",
+    "mutual",
+    "def even : Nat -> Bool",
+    "  | 0 => true",
+    "  | n + 1 => odd n",
+    "def odd : Nat -> Bool",
+    "  | 0 => false",
+    "  | n + 1 => even n",
+    "end",
+    "def afterMutual := 3",
+    "end Domain",
+  ].join("\n")
+  const ts = "export function even() {}\nexport function afterMutual() {}"
+  const summary = [
+    {
+      data: {
+        public: [
+          { lean: "Domain.even", name: "even" },
+          { lean: "Domain.afterMutual", name: "afterMutual" },
+        ],
+      },
+    },
+  ]
+  expect(computeMappings(ts, lean, summary)).toEqual([
+    [ts.indexOf("even"), 4, lean.indexOf("even :"), 4, 0, 9],
+    [ts.indexOf("afterMutual"), 11, lean.indexOf("afterMutual :="), 11, 0, 9],
+  ])
+})

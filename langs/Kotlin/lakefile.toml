@@ -3,6 +3,12 @@ defaultTargets = ["LeanKotlin"]
 
 [[lean_lib]]
 name = "LeanKotlin"
+needs = ["kotlinLib"]
+
+[[input_dir]]
+name = "kotlinLib"
+path = "lean/LeanKotlinLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

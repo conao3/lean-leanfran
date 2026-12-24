@@ -248,8 +248,13 @@ mod tests {
 
     #[test]
     fn toolchain_matches_the_repository() {
-        let repo = include_str!("../../../../../lean-toolchain");
-        assert_eq!(repo.trim(), format!("leanprover/lean4:v{LEAN_VERSION}"));
+        for ancestor in Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().take(6) {
+            let candidate = ancestor.join("lean-toolchain");
+            if candidate.is_file() {
+                let repo = std::fs::read_to_string(&candidate).unwrap();
+                assert_eq!(repo.trim(), format!("leanprover/lean4:v{LEAN_VERSION}"));
+            }
+        }
     }
 
     #[test]

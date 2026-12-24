@@ -3,6 +3,12 @@ defaultTargets = ["LeanSwift"]
 
 [[lean_lib]]
 name = "LeanSwift"
+needs = ["swiftLib"]
+
+[[input_dir]]
+name = "swiftLib"
+path = "Sources/Leanfran/lean/LeanSwiftLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

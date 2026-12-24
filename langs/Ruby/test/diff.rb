@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'fileutils'
 require_relative 'helper'
 
 [-17, 17, -(2**64) - 1, (2**64) + 1].each do |x|
@@ -56,3 +57,25 @@ end
 p items
 Vectors.hello(Vectors.file_round_trip('test-out/ruby.txt', 'hello 🌱'))
 puts Vectors.ref_round_trip(41)
+
+io_dir = 'test-out/io-diff'
+File.chmod(0o644, "#{io_dir}/ro.txt") if File.exist?("#{io_dir}/ro.txt")
+FileUtils.rm_rf(io_dir)
+FileUtils.mkdir_p(io_dir)
+File.write("#{io_dir}/ro.txt", 'ro')
+File.chmod(0o444, "#{io_dir}/ro.txt")
+saved_sep = $/ # rubocop:disable Style/SpecialGlobalVars
+begin
+  prev_verbose = $VERBOSE
+  $VERBOSE = nil
+  $/ = ','
+  $VERBOSE = prev_verbose
+  puts invoke(:ioVectors, RT.string(io_dir), Process.euid.zero? ? 0 : 1).data
+ensure
+  prev_verbose = $VERBOSE
+  $VERBOSE = nil
+  $/ = saved_sep
+  $VERBOSE = prev_verbose
+  File.chmod(0o644, "#{io_dir}/ro.txt") if File.exist?("#{io_dir}/ro.txt")
+  FileUtils.rm_rf(io_dir)
+end

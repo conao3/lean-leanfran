@@ -375,7 +375,10 @@
                 "-p"
                 "cargo-leanfran"
               ];
-              doCheck = false;
+              cargoTestFlags = [
+                "-p"
+                "cargo-leanfran"
+              ];
             };
             rust = pkgs.symlinkJoin {
               name = "leanfran-${version}";

@@ -21,6 +21,9 @@ body:
         - C#
         - Elixir
         - Kotlin
+        - Dart
+        - Zig
+        - C++
         - Agent Skills / MCP
         - Packaging / Installer
     validations:

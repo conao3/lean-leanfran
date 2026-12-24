@@ -34,6 +34,7 @@ describe("exports", () => {
     expect(Object.keys(P).toSorted()).toEqual([
       "Both",
       "Calc",
+      "ClashingProofs",
       "Color",
       "Count",
       "Discount",
@@ -61,6 +62,7 @@ describe("exports", () => {
       "big",
       "bump",
       "bytesOf",
+      "clashingVal",
       "describe",
       "double",
       "failing",
@@ -87,6 +89,7 @@ describe("exports", () => {
       "nextEvents",
       "openMissing",
       "orDefault",
+      "parseObject",
       "range",
       "relabel",
       "rotate",
@@ -147,7 +150,15 @@ describe("summary", () => {
         { lean: "LeanTsTest.Public.Small", name: "Small" },
       ]),
     )
-    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(23)
+    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(24)
+  })
+
+  test("omits unused Obj type imports for scalar modules naming Obj and escapes runtimePath", () => {
+    const parseObjSrc = readText("public-parse-object.ts")
+    expect(parseObjSrc).not.toContain("import type { Obj }")
+    expect(P.parseObject(41)).toBe(42)
+    const quotedSrc = readText("public-quoted-runtime.txt")
+    expect(quotedSrc).toContain('import * as L from "../src/runtime/\\"quoted\\".ts"')
   })
 })
 
@@ -469,6 +480,20 @@ describe("structures, inductive types and subtypes", () => {
     expect(P.Point.sum({ x: 2n, y: 3n })).toBe(5n)
     expect(P.Point.new(4)).toEqual({ x: 4n, y: 4n })
     expect(P.Point["~standard"].vendor).toBe("leanfran")
+  })
+
+  test("distinct deciders are compiled when proof field names sanitize to the same identifier", () => {
+    expect(P.clashingVal({ val: 1n })).toBe(1n)
+    expect(P.clashingVal({ val: 9n })).toBe(9n)
+    expect(issuesOf(() => P.clashingVal({ val: 0n }))).toEqual([
+      { message: "ClashingProofs.h-1: val > 0", path: ["c"] },
+    ])
+    expect(issuesOf(() => P.clashingVal({ val: 10n }))).toEqual([
+      { message: "ClashingProofs.h_1: val < 10", path: ["c"] },
+    ])
+    expect(issuesOf(() => P.clashingVal({ val: 15n }))).toEqual([
+      { message: "ClashingProofs.h_1: val < 10", path: ["c"] },
+    ])
   })
 })
 

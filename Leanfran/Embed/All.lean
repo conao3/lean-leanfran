@@ -7,7 +7,7 @@ namespace Leanfran.Embed.All
 private def captured (action : IO UInt32) : IO (UInt32 × String) := do
   let buffer ← IO.mkRef {}
   let code ← IO.withStdout (.ofBuffer buffer) action
-  return (code, String.fromUTF8! (← buffer.get).data)
+  return (code, (String.fromUTF8? (← buffer.get).data).getD "")
 
 def execute (languages : Array Config.Language) (run : String → List String → IO UInt32) (command : String)
     (parsed : Cli.Parsed) : IO UInt32 := do

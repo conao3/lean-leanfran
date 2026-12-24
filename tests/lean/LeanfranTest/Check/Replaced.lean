@@ -18,6 +18,8 @@ def loops (n : Nat) : Nat := loop n
 
 def implemented (n : Nat) : Nat := slow n
 
+def csimped (n : Nat) : Nat := viaCsimp n
+
 def opaqued (n : Nat) : Nat := hidden n
 
 def proves (n : Nat) (_ : sumTo 0 = 0) : Nat := n

@@ -3,6 +3,12 @@ defaultTargets = ["LeanCSharp"]
 
 [[lean_lib]]
 name = "LeanCSharp"
+needs = ["csharpLib"]
+
+[[input_dir]]
+name = "csharpLib"
+path = "src/Leanfran/lean/LeanCSharpLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

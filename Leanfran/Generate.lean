@@ -59,7 +59,7 @@ structure Module where
 
 def languages : Array String := #["rust", "python", "go", "typescript", "php", "clojure", "c", "java", "ruby", "swift", "csharp", "elixir", "kotlin", "dart", "zig", "cpp"]
 
-open Leanfran.Config (Read failAt keyString known string string?)
+open Leanfran.Config (Read checkOutputDir failAt inProject keyString known string string?)
 
 private def bindings (table : Toml.Table) (key : Name) : Read (Array (Name × String)) :=
   match table.find? key with
@@ -86,7 +86,9 @@ private def entry (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table
     failAt (((t.find? `lang).map (·.ref)).getD ref)
       s!"'lang' must be one of {", ".intercalate languages.toList}, got '{lang}'"
   let lakeDir ← string ref t `«lake-dir»
+  inProject (((t.find? `«lake-dir»).map fun v => v.ref).getD ref) lakeDir true
   let outDir ← string ref t `«output-dir»
+  checkOutputDir (((t.find? `«output-dir»).map fun v => v.ref).getD ref) outDir true
   if lang == "dart" then
     if let some value := t.find? `path then
       failAt value.ref "'path' is not supported for dart; generated libraries import each other by relative URI"
@@ -312,6 +314,9 @@ def cljNamespace (s : String) : Bool :=
     | c :: cs => c.isAlpha && cs.all fun c => c.isAlphanum || c == '-' || c == '_'
     | [] => false
 
+private def caseInsensitiveOutput (lang : String) : Bool :=
+  ["swift", "php", "c", "java", "ruby", "csharp", "elixir", "kotlin", "dart", "zig", "cpp"].contains lang
+
 private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
   let mut out : Array (Syntax × Module) := #[]
   for spec in e.modules do
@@ -319,11 +324,11 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
       | none => pure #[spec.name]
       | some self =>
         let found := (built.filter fun m => spec.name.isPrefixOf m && (self || m != spec.name)).qsort
-          (·.toString < ·.toString)
+          (fun a b => a.toString < b.toString)
         if found.isEmpty then failAt spec.ref s!"no module of {e.lakeDir} matches '{spec.name}'"
         pure found
     for name in names do
-      if out.any (·.2.name == name) then failAt spec.ref s!"module '{name}' is listed twice"
+      if out.any (fun p => p.2.name == name) then failAt spec.ref s!"module '{name}' is listed twice"
       let output := spec.as?.getD (defaultOutput e.lang name)
       if e.lang == "swift" && !LeanSwift.validIdentifier output then failAt spec.ref s!"invalid Swift namespace: {output}"
       if e.lang == "csharp" && !LeanCSharp.validIdentifier output then failAt spec.ref s!"invalid C# class name: {output}"
@@ -346,10 +351,10 @@ private def expand (e : Entry) (built : Array Name) : Read (Array Module) := do
       if e.lang == "c" && !LeanC.validPrefix output then
         failAt spec.ref s!"'{output}' is not a C prefix; supply one with 'as' for module '{name}'"
       out := out.push (spec.ref, { name, output, bind := spec.bind })
-  let modules := out.map (·.2)
+  let modules := out.map fun p => p.2
   for (ref, m) in out do
     let sameName (other : Module) :=
-      if ["swift", "php", "c", "java", "csharp", "kotlin", "dart", "zig", "cpp"].contains e.lang then other.output.toLower == m.output.toLower
+      if caseInsensitiveOutput e.lang then other.output.toLower == m.output.toLower
       else if e.lang == "clojure" then cljFile e other == cljFile e m
       else other.output == m.output
     if (modules.filter sameName).size > 1 then
@@ -385,7 +390,7 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
       for path in paths do
         let key := path.components.foldl (init := []) fun parts p =>
           if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts
-        let key := if ["swift", "java", "ruby", "csharp", "elixir", "kotlin", "dart", "zig", "cpp"].contains entry.lang then key.map String.toLower else key
+        let key := if caseInsensitiveOutput entry.lang then key.map String.toLower else key
         if let some owner := owners[key]? then
           failAt entry.ref s!"output '{path}' is already used by [[generate]] table {owner}"
         owners := owners.insert key entry.index
@@ -404,20 +409,25 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
       if code == Cli.Exit.usage then return ← fail code message
       IO.eprintln message
       return code
+  for e in entries do
+    if let .error failure ← Embed.Project.checkDirectory root e.lakeDir then
+      return ← fail failure.code failure.message
+    if let .error failure ← Embed.Project.checkDirectory root e.outDir then
+      return ← fail failure.code failure.message
   let lake := (← IO.getEnv "LAKE").getD "lake"
   let self ← IO.appPath
   let mut code : UInt32 := 0
   let mut summaries : Array Leanfran.Module.Summary := #[]
   let mut batches := #[]
-  let lakeDirs := (entries.map (·.lakeDir)).toList.eraseDups
+  let lakeDirs := (entries.map fun e => e.lakeDir).toList.eraseDups
   for lakeDir in lakeDirs do
-    let mine := entries.filter (·.lakeDir == lakeDir)
+    let mine := entries.filter fun e => e.lakeDir == lakeDir
     let pkg ← match ← (package lake lakeDir mine).run with
       | .ok pkg => pure pkg
       | .error (status, message) => return ← fail status message
     for lang in languages do
       let mut tables := #[]
-      for e in mine.filter (·.lang == lang) do
+      for e in mine.filter (fun e => e.lang == lang) do
         let modules ← match (expand e pkg.built).run source with
           | .ok modules => pure modules
           | .error message => IO.eprintln message; return Cli.Exit.content
@@ -429,6 +439,12 @@ def run (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
   for {pkg, lang, tables} in batches do
     let mut jobs := #[]
     for (e, modules) in tables do
+      for m in modules do
+        let destDir := match outputOf e m with
+          | .dir d => d
+          | .file f => f.parent.getD e.outDir
+        if let .error failure ← Embed.Project.checkDirectory root destDir then
+          return ← fail failure.code failure.message
       IO.FS.createDirAll e.outDir
       jobs := jobs ++ modules.map (job e modules)
     let child ← IO.FS.withTempDir fun tmp => do

@@ -7,6 +7,12 @@ defaultTargets = ["LeanTs"]
 
 [[lean_lib]]
 name = "LeanTs"
+needs = ["tsLib"]
+
+[[input_dir]]
+name = "tsLib"
+path = "src/lean/LeanTsLib"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

@@ -74,4 +74,81 @@ def refRoundTrip (n : Nat) : IO Nat := do
 
 def hello (text : String) : IO Unit := IO.println text
 
+private def optStr : Option String → String
+  | some s => "some:" ++ s
+  | none => "none"
+
+private def bytesSummary (b : ByteArray) : String := Id.run do
+  let mut parts : List String := []
+  for i in List.range b.size do
+    let u := i.toUSize
+    if h : u.toNat < b.size then
+      parts := parts ++ [toString (b.uget u h).toNat]
+  return ",".intercalate parts
+
+private def ioErrorSummary (e : IO.Error) : String :=
+  match e with
+  | .alreadyExists f c d => s!"alreadyExists:{optStr f}:{c}:{d}"
+  | .otherError c d => s!"otherError:{c}:{d}"
+  | .resourceBusy c d => s!"resourceBusy:{c}:{d}"
+  | .resourceVanished c d => s!"resourceVanished:{c}:{d}"
+  | .unsupportedOperation c d => s!"unsupportedOperation:{c}:{d}"
+  | .hardwareFault c d => s!"hardwareFault:{c}:{d}"
+  | .unsatisfiedConstraints c d => s!"unsatisfiedConstraints:{c}:{d}"
+  | .illegalOperation c d => s!"illegalOperation:{c}:{d}"
+  | .protocolError c d => s!"protocolError:{c}:{d}"
+  | .timeExpired c d => s!"timeExpired:{c}:{d}"
+  | .interrupted f c d => s!"interrupted:{f}:{c}:{d}"
+  | .noFileOrDirectory f c d => s!"noFileOrDirectory:{f}:{c}:{d}"
+  | .invalidArgument f c d => s!"invalidArgument:{optStr f}:{c}:{d}"
+  | .permissionDenied f c d => s!"permissionDenied:{optStr f}:{c}:{d}"
+  | .resourceExhausted f c d => s!"resourceExhausted:{optStr f}:{c}:{d}"
+  | .inappropriateType f c d => s!"inappropriateType:{optStr f}:{c}:{d}"
+  | .noSuchThing f c d => s!"noSuchThing:{optStr f}:{c}:{d}"
+  | .unexpectedEof => "unexpectedEof"
+  | .userError s => s!"userError:{s}"
+
+def ioVectors (dir : String) (checkReadOnly : Bool) : BaseIO String := do
+  let probe {α : Type} (act : IO α) : BaseIO String := do
+    match ← act.toBaseIO with
+    | .ok _ => pure "ok"
+    | .error e => pure (ioErrorSummary e)
+  let mut rows : List String := []
+  rows := rows ++ [← probe (IO.FS.Handle.mk (dir ++ "/missing") .read)]
+  rows := rows ++ [← probe ((System.FilePath.mk (dir ++ "/missing")).metadata)]
+  match ← (do
+    let h ← IO.FS.Handle.mk (dir ++ "/lines.txt") .writeNew
+    let longLine := String.ofList (List.replicate 5000 'x')
+    h.putStr s!"first,part\n{longLine}\nthird,end"
+    h.flush).toBaseIO with
+  | .ok () => rows := rows ++ ["wrote"]
+  | .error e => rows := rows ++ [ioErrorSummary e]
+  rows := rows ++ [← probe (IO.FS.Handle.mk (dir ++ "/lines.txt") .writeNew)]
+  rows := rows ++ [← probe (IO.FS.Handle.mk dir .write)]
+  rows := rows ++ [← probe (IO.FS.Handle.mk (dir ++ "/lines.txt/child") .read)]
+  rows := rows ++ [← probe (IO.FS.Handle.mk (dir ++ "/bad\x00path") .read)]
+  if checkReadOnly then
+    rows := rows ++ [← probe (IO.FS.Handle.mk (dir ++ "/ro.txt") .write)]
+  match ← (do
+    let h ← IO.FS.Handle.mk (dir ++ "/lines.txt") .read
+    let a ← h.getLine
+    let b ← h.getLine
+    let chunk ← h.read 2
+    let c ← h.getLine
+    let eof ← h.getLine
+    pure s!"{a.length}:{b.length}:{bytesSummary chunk}:{c}:{eof.length}").toBaseIO with
+  | .ok summary => rows := rows ++ [summary]
+  | .error e => rows := rows ++ [ioErrorSummary e]
+  match ← (do
+    let h ← IO.FS.Handle.mk (dir ++ "/badutf8.bin") .writeNew
+    let raw := ([0x61, 0xff, 0x62, 0x0a, 0x63] : List UInt8).foldl ByteArray.push ByteArray.empty
+    h.write raw
+    let r ← IO.FS.Handle.mk (dir ++ "/badutf8.bin") .read
+    let l1 ← r.getLine
+    let l2 ← r.getLine
+    pure s!"{bytesSummary l1.toUTF8}:{l2}").toBaseIO with
+  | .ok summary => rows := rows ++ [summary]
+  | .error e => rows := rows ++ [ioErrorSummary e]
+  return "\n".intercalate rows
+
 end Vectors

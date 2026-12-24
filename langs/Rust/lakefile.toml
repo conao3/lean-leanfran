@@ -3,6 +3,17 @@ defaultTargets = ["LeanRust"]
 
 [[lean_lib]]
 name = "LeanRust"
+needs = ["rustInstances", "rustAeneasModel"]
+
+[[input_file]]
+name = "rustInstances"
+path = "LeanRust/Instances.lean"
+text = true
+
+[[input_file]]
+name = "rustAeneasModel"
+path = "LeanRust/AeneasModel.lean"
+text = true
 
 [[lean_lib]]
 name = "Leanfran"

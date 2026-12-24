@@ -91,6 +91,9 @@ def Bound.schema (b : Bound) : String × Int := Id.run do
     | _ => ("minimum", c)
 
 def schemaBound (cfg : Bounds) (v p : Expr) : MetaM (Option (String × Int)) := do
-  return (← boundOf cfg v p).map Bound.schema
+  let some b ← boundOf cfg v p | return none
+  let (key, val) := b.schema
+  if b.lengthKind.isSome && val < 0 then return none
+  return some (key, val)
 
 end Leanfran.Marshal

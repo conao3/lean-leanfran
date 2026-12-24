@@ -109,7 +109,7 @@ extension RT {
   public static func fixed<T: FixedWidthInteger>(_ type: T.Type) -> LeanCodec<T> {
     LeanCodec(
       .fixed(String(T.min), String(T.max), T.bitWidth, T.isSigned),
-      { LeanVal(UInt64(truncatingIfNeeded: $0)) }, { T(truncatingIfNeeded: $0.scalar) })
+      { word($0) }, { $0.word(T.self) })
   }
   public static var boolCodec: LeanCodec<Bool> {
     LeanCodec(.bool, { LeanVal($0 ? 1 : 0) }, { $0.scalar != 0 })

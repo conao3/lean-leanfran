@@ -59,7 +59,7 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let freshness := match job.data.embed? with
     | none => ""
     | some (b, hash, file) =>
-      "  private static let _fresh = Result<Void, Error> {\n" ++
+      "  private static let _fresh = Swift.Result<Swift.Void, Swift.Error> {\n" ++
       s!"    try Leanfran.ensureFresh(block: {quoteSwift b}, expectedHash: {quoteSwift hash},\n" ++
       s!"      sourceFile: (#filePath, {quoteSwift file}))\n  }\n"
   let source := generatedLine generatorVersion job.module ++ "\n" ++

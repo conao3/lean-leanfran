@@ -57,7 +57,6 @@ def compileDecider (name : Name) (args : Array Lean.Expr) (prop : Lean.Expr)
 structure ProofConfig where
   root : Name
   bounds : Bounds
-  reuse : Bool := false
 
 /-- A proof field can constrain only preceding value fields. Their indices in
     the public descriptor exclude proofs, while the layout includes them. -/
@@ -69,9 +68,8 @@ def readProof (cfg : ProofConfig) (strip : Name) (ident ctor field : String)
   for h : i in [:args.size] do
     if let some b ← schemaBound cfg.bounds args[i] type then
       bounds := bounds.push (i, b)
-  let base := deciderName cfg.root ident ctor (sanitize field)
-  let decider ← if cfg.reuse then pure base else freshDeciderName base
-  unless external || (cfg.reuse && (← getEnv).contains decider) do
+  let decider ← freshDeciderName (deciderName cfg.root ident ctor (sanitize field))
+  unless external do
     compileDecider decider args type
   return ({ field, prop := ← ppProp strip type, decider, args := Array.range args.size }, bounds)
 

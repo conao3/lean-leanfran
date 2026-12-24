@@ -800,19 +800,69 @@
 
 ;; Strings: positions are UTF-8 byte offsets
 
+(deftype Utf8Entry
+  [^String s ^bytes bs ^boolean ascii])
+
+
+(def ^:private ^ThreadLocal utf8-cache
+  (ThreadLocal/withInitial
+    (reify java.util.function.Supplier
+      (get
+        [_]
+        (let [empty-entry (Utf8Entry. "" (byte-array 0) true)]
+          (object-array [empty-entry empty-entry]))))))
+
+
+(defn- utf8-entry
+  ^Utf8Entry [^String s]
+  (let [^objects slots (.get utf8-cache)
+        ^Utf8Entry e0 (aget slots 0)]
+    (if (or (identical? s (.-s e0)) (.equals s (.-s e0)))
+      e0
+      (let [^Utf8Entry e1 (aget slots 1)]
+        (if (or (identical? s (.-s e1)) (.equals s (.-s e1)))
+          (do (aset slots 1 e0)
+              (aset slots 0 e1)
+              e1)
+          (let [bs (.getBytes s StandardCharsets/UTF_8)
+                entry (Utf8Entry. s bs (== (alength bs) (.length s)))]
+            (aset slots 1 e0)
+            (aset slots 0 entry)
+            entry))))))
+
+
 (defn- utf8
   ^bytes [^String s]
-  (.getBytes s StandardCharsets/UTF_8))
+  (.-bs (utf8-entry s)))
 
 
-(defn- ascii?
-  [^String s]
-  (let [n (.length s)]
-    (loop [i 0]
-      (cond
-        (= i n) true
-        (< (int (.charAt s i)) 128) (recur (inc i))
-        :else false))))
+(defn- first-byte?
+  [^long b]
+  (not= (bit-and b 0xC0) 0x80))
+
+
+(defn- valid-pos?
+  [^Utf8Entry v p]
+  (let [^bytes bs (.-bs v)
+        n (alength bs)]
+    (and (not (neg? p))
+         (<= p n)
+         (let [i (int p)]
+           (or (== i n)
+               (.-ascii v)
+               (first-byte? (aget bs i)))))))
+
+
+(defn- char-start
+  ^long [^Utf8Entry v p]
+  (let [^bytes bs (.-bs v)
+        n (alength bs)]
+    (if (and (not (neg? p)) (< p n))
+      (let [i (int p)]
+        (if (or (.-ascii v) (first-byte? (aget bs i)))
+          (long i)
+          -1))
+      -1)))
 
 
 (defn- lead-width
@@ -838,7 +888,7 @@
 
 (defn lean_string_utf8_byte_size
   [^String s]
-  (if (ascii? s) (.length s) (alength (utf8 s))))
+  (long (alength (utf8 s))))
 
 
 (defn lean_string_length
@@ -874,10 +924,13 @@
 
 (defn lean_string_utf8_get
   [^String s i]
-  (if (ascii? s)
-    (if (< i (.length s)) (long (int (.charAt s (int i)))) 65)
-    (let [bs (utf8 s)]
-      (if (< i (alength bs)) (decode-at bs i) 65))))
+  (let [v (utf8-entry s)
+        idx (char-start v i)]
+    (if (neg? idx)
+      65
+      (if (.-ascii v)
+        (long (int (.charAt s (int idx))))
+        (decode-at (.-bs v) idx)))))
 
 
 (defn lean_string_utf8_get_fast
@@ -887,12 +940,14 @@
 
 (defn lean_string_utf8_next
   [^String s i]
-  (if (ascii? s)
-    (+' i 1)
-    (let [bs (utf8 s)]
-      (if (< i (alength bs))
-        (+ (long i) (lead-width (bit-and (aget bs (int i)) 0xFF)))
-        (+' i 1)))))
+  (let [v (utf8-entry s)
+        idx (char-start v i)]
+    (if (neg? idx)
+      (+' i 1)
+      (if (.-ascii v)
+        (+ idx 1)
+        (let [^bytes bs (.-bs v)]
+          (+ idx (lead-width (bit-and (aget bs (int idx)) 0xFF))))))))
 
 
 (defn lean_string_utf8_next_fast
@@ -902,26 +957,37 @@
 
 (defn lean_string_utf8_prev
   [^String s i]
-  (if (zero? i)
+  (if (<= i 0)
     0
-    (let [bs (utf8 s)
+    (let [v (utf8-entry s)
+          ^bytes bs (.-bs v)
           n (alength bs)]
       (if (> i n)
-        (dec i)
-        (loop [j (dec (long i))]
-          (if (and (pos? j) (= (bit-and (aget bs j) 0xC0) 0x80))
-            (recur (dec j))
-            j))))))
+        (lean_nat_pred i)
+        (if (.-ascii v)
+          (dec (long i))
+          (loop [j (dec (long i))]
+            (if (and (pos? j) (not (first-byte? (aget bs j))))
+              (recur (dec j))
+              j)))))))
 
 
 (defn lean_string_utf8_extract
   [^String s b e]
-  (let [bs (utf8 s)
-        n (alength bs)
-        e (min (long e) n)]
-    (if (>= b e)
-      ""
-      (String. bs (int b) (int (- e b)) StandardCharsets/UTF_8))))
+  (if (>= b e)
+    ""
+    (let [v (utf8-entry s)]
+      (if-not (valid-pos? v b)
+        ""
+        (let [^bytes bs (.-bs v)
+              n (alength bs)
+              from (long b)
+              to (if (valid-pos? v e) (long e) n)]
+          (if (<= to from)
+            ""
+            (if (.-ascii v)
+              (.substring s (int from) (int to))
+              (String. bs (int from) (int (- to from)) StandardCharsets/UTF_8))))))))
 
 
 (defn lean_string_mk
@@ -1011,15 +1077,22 @@
 
 (defn lean_string_offsetofpos
   [^String s pos]
-  (let [bs (utf8 s)
-        n (min (long pos) (alength bs))]
-    (loop [i 0 k 0]
-      (if (>= i n) k (recur (+ i (lead-width (bit-and (aget bs i) 0xFF))) (inc k))))))
+  (let [v (utf8-entry s)
+        ^bytes bs (.-bs v)
+        len (alength bs)
+        n (int (if (>= pos len) len (max 0 (long pos))))]
+    (if (.-ascii v)
+      (long n)
+      (loop [i 0 k 0]
+        (if (>= i n) k (recur (+ i (lead-width (bit-and (aget bs i) 0xFF))) (inc k)))))))
 
 
 (defn lean_string_get_byte_fast
   [^String s i]
-  (bit-and (aget (utf8 s) (int i)) 0xFF))
+  (let [^bytes bs (utf8 s)]
+    (if (and (not (neg? i)) (< i (alength bs)))
+      (bit-and (aget bs (int i)) 0xFF)
+      0)))
 
 
 (defn lean_string_utf8_extract_fast
@@ -1029,13 +1102,17 @@
 
 (defn lean_string_utf8_set
   [^String s i c]
-  (let [bs (utf8 s)]
-    (if (>= i (alength bs))
+  (let [v (utf8-entry s)
+        idx (char-start v i)]
+    (if (neg? idx)
       s
-      (let [w (lead-width (bit-and (aget bs (int i)) 0xFF))]
-        (str (String. bs 0 (int i) StandardCharsets/UTF_8)
+      (let [^bytes bs (.-bs v)
+            n (alength bs)
+            w (if (.-ascii v) 1 (lead-width (bit-and (aget bs (int idx)) 0xFF)))
+            end (+ idx w)]
+        (str (if (.-ascii v) (.substring s 0 (int idx)) (String. bs 0 (int idx) StandardCharsets/UTF_8))
              (String. (Character/toChars (int c)))
-             (String. bs (int (+ (long i) w)) (int (- (alength bs) (long i) w)) StandardCharsets/UTF_8))))))
+             (if (.-ascii v) (.substring s (int end) n) (String. bs (int end) (int (- n end)) StandardCharsets/UTF_8)))))))
 
 
 (defn lean_string_memcmp

@@ -145,11 +145,16 @@ structure Config where
 def Config.embed? (config : Config) (lang : String) : Option Json :=
   (config.embed.find? (·.lang == lang)).map (·.config)
 
-private def inProject (ref : Syntax) (path : String) (root : Bool) : Read Unit := do
-  let parts := (path.splitOn "/").filter (· != ".")
+def inProject (ref : Syntax) (path : String) (root : Bool) : Read Unit := do
+  let parts := (path.splitOn "/").filter fun p => p != "."
   if (FilePath.mk path).isAbsolute || path.isEmpty || (parts.isEmpty && !root) ||
       parts.any (fun part => part.isEmpty || part == ".." || part.contains '\x00') then
     failAt ref s!"expected a path inside the project, got '{path}'"
+
+def checkOutputDir (ref : Syntax) (text : String) (root : Bool) : Read Unit := do
+  inProject ref text root
+  let first := ((text.splitOn "/").filter fun p => p != ".").head?.getD ""
+  if [".leanfran", ".git", fileName].contains first.toLower then failAt ref s!"reserved output path '{text}'"
 
 private def checkKey (key : Key) (value : Toml.Value) : Read Unit := do
   let strings (value : Toml.Value) : Read (Array (Syntax × String)) :=
@@ -174,9 +179,7 @@ private def checkKey (key : Key) (value : Toml.Value) : Read Unit := do
   | kind =>
     let .string ref text := value | failAt value.ref s!"'{key.name}' must be a string"
     if kind == .outputDir then
-      inProject ref text false
-      let first := ((text.splitOn "/").filter (· != ".")).head?.getD ""
-      if [".leanfran", ".git", fileName].contains first.toLower then failAt ref s!"reserved output path '{text}'"
+      checkOutputDir ref text false
 
 private def embedTable (languages : Array Language) (table : Toml.Table) : Read (Array Embed) := do
   let some (_, tables) ← table? table `embed | return #[]

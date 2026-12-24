@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -8,9 +16,11 @@ import { afterEach, describe, expect, test } from "vite-plus/test"
 import {
   EXIT_ENVIRONMENT,
   EXIT_OK,
+  cacheRoot,
   cachedBinary,
   detectTarget,
   findExternalOnPath,
+  installPrebuilt,
   packageVersion,
   runBin,
 } from "../src/bootstrap.ts"
@@ -204,6 +214,87 @@ describe("leanfran CLI bootstrapper", () => {
       process.env["PATH"] = ""
 
       expect(await runBin(["--version"])).toBe(EXIT_ENVIRONMENT)
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  test("setup rejects tar archive containing symbolic links", async () => {
+    saveEnv()
+    const target = detectTarget()
+    expect(target).not.toBeNull()
+    const ver = packageVersion()
+    const tag = `v${ver}`
+    const pkg = `leanfran-${tag}-${target!}`
+    const workDir = mkdtempSync(join(tmpdir(), "leanfran-ts-symlink-"))
+    try {
+      const binDir = join(workDir, pkg, "bin")
+      mkdirSync(binDir, { recursive: true })
+      symlinkSync("/bin/sh", join(binDir, "leanfran"))
+      const archiveName = `${pkg}.tar.gz`
+      const archivePath = join(workDir, archiveName)
+      const tar = spawnSync("tar", ["-C", workDir, "-czf", archivePath, pkg], { encoding: "utf8" })
+      expect(tar.status).toBe(0)
+      const archiveBytes = Buffer.from(
+        spawnSync("cat", [archivePath], { maxBuffer: 10 * 1024 * 1024 }).stdout,
+      )
+      const digest = createHash("sha256").update(archiveBytes).digest("hex")
+      const sumsText = `${digest}  ${archiveName}\n`
+
+      await withHttpServer(
+        { [archiveName]: archiveBytes, "SHA256SUMS.txt": Buffer.from(sumsText, "utf8") },
+        async (baseUrl) => {
+          delete process.env["LEANFRAN_CLI"]
+          delete process.env["LEANFRAN_NO_AUTO_INSTALL"]
+          process.env["LEANFRAN_CACHE_DIR"] = join(workDir, "cache")
+          process.env["LEANFRAN_RELEASE_BASE_URL"] = baseUrl
+
+          await expect(installPrebuilt(ver)).rejects.toThrow(/refusing unsafe tar link/u)
+          expect(existsSync(cachedBinary(ver))).toBe(false)
+        },
+      )
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  test("concurrent installPrebuilt calls race safely and recover incomplete cache dir", async () => {
+    saveEnv()
+    const target = detectTarget()
+    expect(target).not.toBeNull()
+    const ver = packageVersion()
+    const workDir = mkdtempSync(join(tmpdir(), "leanfran-ts-race-"))
+    try {
+      const { archiveName, archiveBytes, sumsText } = makeFakeArchive(
+        workDir,
+        ver,
+        target!,
+        `#!/usr/bin/env sh\necho 'leanfran ${ver} (Lean 4.35.0)'\n`,
+      )
+      await withHttpServer(
+        { [archiveName]: archiveBytes, "SHA256SUMS.txt": Buffer.from(sumsText, "utf8") },
+        async (baseUrl) => {
+          delete process.env["LEANFRAN_CLI"]
+          delete process.env["LEANFRAN_NO_AUTO_INSTALL"]
+          const cacheDir = join(workDir, "cache")
+          process.env["LEANFRAN_CACHE_DIR"] = cacheDir
+          process.env["LEANFRAN_RELEASE_BASE_URL"] = baseUrl
+
+          const staleRoot = cacheRoot(ver)
+          mkdirSync(staleRoot, { recursive: true })
+          writeFileSync(join(staleRoot, "corrupt.txt"), "stale", "utf8")
+
+          const results = await Promise.all(Array.from({ length: 6 }, () => installPrebuilt(ver)))
+          const expected = cachedBinary(ver)
+          for (const res of results) {
+            expect(res).toBe(expected)
+          }
+          expect(existsSync(expected)).toBe(true)
+          expect(existsSync(join(staleRoot, "corrupt.txt"))).toBe(false)
+          expect(existsSync(join(staleRoot, `leanfran-v${ver}-${target!}`))).toBe(false)
+          expect(await runBin(["--version"])).toBe(EXIT_OK)
+        },
+      )
     } finally {
       rmSync(workDir, { recursive: true, force: true })
     }

@@ -1,4 +1,5 @@
 import Leanfran.Embed.Lock
+import Leanfran.Module.Job
 
 open Lean System
 
@@ -7,13 +8,42 @@ the language that prove to compute a spec of a block. -/
 
 namespace Leanfran.Embed.Csimp
 
+def validName (allowDotInPart : Bool) (text : String) : Bool :=
+  match Module.leanName text with
+  | none => false
+  | some name =>
+    name.toString == text &&
+    (text.splitOn "..").length == 1 &&
+    !text.any (fun ch => ch == '/' || ch == '\\' || ch.val < 0x20 || ch.val == 0x7f) &&
+    name.components.all fun
+      | .str _ part =>
+        !part.isEmpty && part != "." && part != ".." && (part.splitOn "..").length == 1 &&
+        (allowDotInPart || !part.contains '.') &&
+        !part.any (fun ch => ch == '/' || ch == '\\' || ch.val < 0x20 || ch.val == 0x7f)
+      | _ => false
+
+def validExtern (text : String) : Bool :=
+  !text.isEmpty && !text.any fun ch => ch.val < 0x20 || ch.val == 0x7f
+
+def validate (c : Csimp) : Except Failure Unit := do
+  unless validName true c.spec do
+    throw (.content s!"invalid csimp spec '{c.spec}' in {Verify.lockName}")
+  unless validName false c.module do
+    throw (.content s!"invalid csimp module '{c.module}' in {Verify.lockName}")
+  unless validExtern c.extern do
+    throw (.content s!"invalid csimp extern in {Verify.lockName}")
+
 /-- The replacements of the lock that the generated code applies: those of the obligations that
     `status` prints as `proved`, and of the first function by id when several replace one spec. -/
-def applied (backend : Backend) (root : FilePath) (scan : Scan) (saved : LockSection) : IO (Array Csimp) := do
+def applied (backend : Backend) (root : FilePath) (scan : Scan) (saved : LockSection) :
+    IO (Except Failure (Array Csimp)) := do
+  for f in saved.functions do
+    for c in f.csimp do
+      if let .error failure := validate c then return .error failure
   let functions := (saved.functions.filter (inScope scan.scope ·.source)).qsort (·.id < ·.id)
-  if scan.functionsError.isSome || functions.all (·.csimp.isEmpty) then return #[]
-  let .ok proofs ← Verify.proofSources root | return #[]
-  unless saved.inputs == (← Verify.inputs backend scan proofs) do return #[]
+  if scan.functionsError.isSome || functions.all (·.csimp.isEmpty) then return .ok #[]
+  let .ok proofs ← Verify.proofSources root | return .ok #[]
+  unless saved.inputs == (← Verify.inputs backend scan proofs) do return .ok #[]
   let proved : Std.HashSet (String × Option String) := .ofList <|
     (Verify.functionRows backend scan functions true).toList.filterMap fun r =>
       if r.status == .proved then some (r.id, r.label?) else none
@@ -21,7 +51,7 @@ def applied (backend : Backend) (root : FilePath) (scan : Scan) (saved : LockSec
   for f in functions do
     for c in f.csimp do
       if proved.contains (f.id, some c.label) && !found.any (·.spec == c.spec) then found := found.push c
-  return found
+  return .ok found
 
 /-- A module of the lemmas of one module of specs, which `block?` is if a block is the module. -/
 structure Module where
@@ -34,7 +64,8 @@ private def lemma (lib : String) (c : Csimp) : String :=
     s!"@[csimp] theorem {lib}.{c.spec}.csimp :\n    @_root_.{c.spec} = @{lib}.{c.spec} := rfl\n"
 
 /-- The modules of `applied` for the blocks of `scan`. A spec of a block that `scan` does not have has no module. -/
-def modules (backend : Backend) (scan : Scan) (applied : Array Csimp) : Array Module := Id.run do
+def modules (backend : Backend) (scan : Scan) (applied : Array Csimp) : Except Failure (Array Module) := do
+  for c in applied do validate c
   let mut names : Array String := #[]
   for c in applied do unless names.contains c.module do names := names.push c.module
   let mut found := #[]

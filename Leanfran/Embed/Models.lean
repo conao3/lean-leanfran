@@ -87,11 +87,11 @@ private def failedTargets (output : String) : Std.HashSet String := Id.run do
 /-- Builds the modules of `translation`. A module that Lean rejects is built again without the parts that it
     rejects, and without those of the functions that Lean rejects in another module. -/
 def build (backend : Backend) (ctx : Context) (translation : Translation) (modules : Array ModelModule) :
-    IO Built := do
-  Workspace.writeModels backend ctx translation modules
-  if modules.isEmpty then return {}
+    IO (Except Failure Built) := do
+  if let .error failure ← Workspace.writeModels backend ctx translation modules then return .error failure
+  if modules.isEmpty then return .ok {}
   let (code, batchOut) ← lake ctx (#["build"] ++ modules.map (s!"+{·.module}"))
-  if code == 0 then return {modules := .ofList (modules.toList.map (·.module))}
+  if code == 0 then return .ok {modules := .ofList (modules.toList.map (·.module))}
   let batchFailed := failedTargets batchOut
   let moduleSet : Std.HashSet String := .ofList (modules.toList.map (unquote ·.module))
   let batchHasExternalFailure := batchFailed.toList.any (!moduleSet.contains ·)
@@ -150,6 +150,6 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
       failed := failed.insert (unquote m.module) problem
       for id in m.functions do
         unless built.rejected.contains id do built := {built with rejected := built.rejected.insert id problem}
-  return built
+  return .ok built
 
 end Leanfran.Embed.Models

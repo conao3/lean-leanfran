@@ -70,7 +70,7 @@ check-verify: build
 
 check-cli: build
 	$(CLI) --lang kotlin module generate --help
-	$(CLI) --lang kotlin --generator-version | grep -Fx 1
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanKotlin/Generate.lean)" && test -n "$$expected" && $(CLI) --lang kotlin --generator-version | grep -Fx "$$expected"
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 
@@ -83,7 +83,8 @@ format-check:
 	$(KTFMT) --dry-run --set-exit-if-changed $(KOTLIN_SOURCES)
 
 gen-externs:
-	$(MAINT)/gen-externs > LeanKotlin/RuntimeExterns.lean
+	$(MAINT)/gen-externs > LeanKotlin/RuntimeExterns.lean.tmp
+	mv LeanKotlin/RuntimeExterns.lean.tmp LeanKotlin/RuntimeExterns.lean
 
 externs-check:
 	mkdir -p test-out

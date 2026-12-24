@@ -23,8 +23,19 @@ def aliases (a_b aB : Nat) : Nat := a_b + aB
     let other ← mkAppM ``LE.le #[x, x]
     unless (← boundOf {} x other).isNone do throwError "nonliteral bound"
   withLocalDeclD `s (mkConst ``String) fun s => do
-    let prop ← mkAppM ``LT.lt #[← mkAppM ``String.length #[s], mkNatLit 4]
+    let len ← mkAppM ``String.length #[s]
+    let prop ← mkAppM ``LT.lt #[len, mkNatLit 4]
     unless (← schemaBound {} s prop) == some ("maxLength", 3) do
       throwError "unexpected strict length bound"
+    let zero ← mkAppM ``LT.lt #[len, mkNatLit 1]
+    unless (← schemaBound {} s zero) == some ("maxLength", 0) do
+      throwError "unexpected zero maxLength bound"
+    let neg ← mkAppM ``LT.lt #[len, mkNatLit 0]
+    unless (← schemaBound {} s neg).isNone do
+      throwError "unexpected negative maxLength bound"
+    let intLen ← mkAppM ``Int.ofNat #[len]
+    let negMin ← mkAppM ``GE.ge #[intLen, mkIntLit (-3)]
+    unless (← schemaBound fixedBounds s negMin).isNone do
+      throwError "unexpected negative minLength bound"
 
 end LeanfranTest.Marshal

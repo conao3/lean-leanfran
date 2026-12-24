@@ -26,7 +26,7 @@ if args.count == 2 && ["-h", "--help"].contains(args[1]) {
 }
 for (key, label, expected) in [
   ("VERSION", "release", version), ("GENERATOR_VERSION", "generator", LeanfranVersion.generator),
-  ("LEAN_VERSION", "Lean", "4.35.0"),
+  ("LEAN_VERSION", "Lean", LeanfranVersion.lean),
 ] {
   guard let actual = ProcessInfo.processInfo.environment["LEANFRAN_" + key] else {
     fail(255, "leanfran: run leanfran --lang swift sync, check or status in the Swift project")

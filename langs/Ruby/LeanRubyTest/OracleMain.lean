@@ -24,3 +24,11 @@ def main : IO Unit := do
   IO.println (reverse (buildList 5 []) [])
   hello (← fileRoundTrip "test-out/native.txt" "hello 🌱")
   IO.println (← refRoundTrip 41)
+  let dir := "test-out/io-diff"
+  let ro ← IO.Process.output {
+    cmd := "/bin/sh"
+    args := #["-c", "chmod -R u+w \"$1\" 2>/dev/null || true; rm -rf \"$1\" && mkdir -p \"$1\" && printf ro >\"$1/ro.txt\" && chmod 0444 \"$1/ro.txt\" && [ \"$(id -u)\" != 0 ]", "sh", dir] }
+  IO.println (← ioVectors dir (ro.exitCode == 0))
+  discard <| IO.Process.output {
+    cmd := "/bin/sh"
+    args := #["-c", "chmod -R u+w \"$1\" 2>/dev/null || true; rm -rf \"$1\"", "sh", dir] }

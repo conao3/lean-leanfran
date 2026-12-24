@@ -1,5 +1,6 @@
 import type { Ctor, Obj } from "./object.ts"
 import { asNat, lean_bool, lean_ctor } from "./object.ts"
+import { WORD_BITS } from "./uint.ts"
 
 // ---- Float (IEEE 754 binary64 == JS number). IEEE div-by-zero (Inf/NaN). ----
 export function lean_float_add(a: number, b: number): number {
@@ -87,7 +88,19 @@ export function lean_float_round(a: number): number {
 }
 
 export function lean_float_scaleb(x: number, i: Obj): number {
-  return x * Math.pow(2, Number(asNat(i)))
+  const exp = asNat(i)
+  if (exp < -2147483648n || exp > 2147483647n) {
+    return x === 0 || exp < 0n ? 0 : x * Infinity
+  }
+  if (x === 0 || !Number.isFinite(x)) return x
+  const [m, e] = frexp(x)
+  const total = e + exp
+  if (total > 1024n) return x > 0 ? Infinity : -Infinity
+  if (total < -1074n) return x > 0 ? 0 : -0
+  const n = Number(total)
+  if (n === 1024) return m * 2 * 2 ** 1023
+  if (n < -1021) return m * 2 ** (n + 1022) * 2 ** -1022
+  return m * 2 ** n
 }
 
 // libm transcendentals. JS Math.* and C libm are each typically <=1 ULP but
@@ -188,10 +201,9 @@ export function lean_float_frexp(x: number): Ctor {
 }
 
 function floatToUint(a: number, bits: number): bigint {
-  if (Number.isNaN(a) || a <= 0) return 0n
-  const max = (1n << BigInt(bits)) - 1n
-  const t = BigInt(Math.trunc(a))
-  return t > max ? max : t
+  if (!(a > 0)) return 0n
+  if (a >= 2 ** bits) return (1n << BigInt(bits)) - 1n
+  return BigInt(Math.trunc(a))
 }
 
 export function lean_float_to_uint8(a: number): number {
@@ -211,7 +223,7 @@ export function lean_float_to_uint64(a: number): bigint {
 }
 
 export function lean_float_to_usize(a: number): bigint {
-  return floatToUint(a, 64)
+  return floatToUint(a, WORD_BITS)
 }
 
 // Float.ofScientific m e exp = m * 10^(e ? -exp : exp); parse via JS number
@@ -273,15 +285,35 @@ export function lean_float_to_float32(a: number): number {
 
 // ---- Float.toString / Float32.toString : C `%f` (6 fixed decimals) ----
 // Matches Lean: NaN -> "NaN"; +/-inf -> "inf"/"-inf"; sign of -0.0 preserved;
-// |x| >= 1e21 falls back to the exact integer digits (JS toFixed would give
-// exponential there). Float32 first rounds to binary32, then prints like Float.
+// exact binary64 significand rounded half-to-even at 10^-6 (JS toFixed rounds
+// ties away from zero and switches to exponential at 1e21). Float32 first
+// rounds to binary32, then prints like Float.
 export function lean_float_to_string(x: number): string {
   if (Number.isNaN(x)) return "NaN"
   if (x === Infinity) return "inf"
   if (x === -Infinity) return "-inf"
-  const neg = x < 0 || Object.is(x, -0)
-  const a = Math.abs(x)
-  const s = a < 1e21 ? a.toFixed(6) : BigInt(a).toString() + ".000000"
+  const b = lean_float_to_bits(x)
+  const neg = b >> 63n !== 0n
+  const rawExp = Number((b >> 52n) & 0x7ffn)
+  const frac = b & ((1n << 52n) - 1n)
+  let scaled = 0n
+  if (rawExp !== 0 || frac !== 0n) {
+    const sig = rawExp === 0 ? frac : (1n << 52n) | frac
+    const shift = (rawExp === 0 ? -1074 : rawExp - 1075) + 6
+    const num = sig * 15625n
+    if (shift >= 0) {
+      scaled = num << BigInt(shift)
+    } else if (-shift <= 70) {
+      const k = BigInt(-shift)
+      const q = num >> k
+      const rem = num & ((1n << k) - 1n)
+      const half = 1n << (k - 1n)
+      scaled = rem > half || (rem === half && (q & 1n) === 1n) ? q + 1n : q
+    }
+  }
+  const intPart = (scaled / 1000000n).toString()
+  const fracPart = (scaled % 1000000n).toString().padStart(6, "0")
+  const s = `${intPart}.${fracPart}`
   return neg ? "-" + s : s
 }
 
@@ -423,7 +455,7 @@ export function lean_float32_to_uint64(a: number): bigint {
 }
 
 export function lean_float32_to_usize(a: number): bigint {
-  return floatToUint(f(a), 64)
+  return floatToUint(f(a), WORD_BITS)
 }
 
 // Float32 bit reinterpret (EXACT): lean_float32_of_bits / to_bits use UInt32.
@@ -440,7 +472,7 @@ export function lean_float32_of_bits(b: number): number {
 }
 
 export function lean_float32_scaleb(x: number, i: Obj): number {
-  return f(f(x) * Math.pow(2, Number(asNat(i))))
+  return f(lean_float_scaleb(f(x), i))
 }
 
 export function lean_float32_frexp(x: number): Ctor {

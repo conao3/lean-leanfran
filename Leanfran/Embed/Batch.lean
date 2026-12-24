@@ -6,15 +6,27 @@ open Lean System
 
 namespace Leanfran.Embed.Batch
 
-def order (blocks : Array Block) : Array Block := Id.run do
+def order (blocks : Array Block) : Except Failure (Array Block) := do
   let mut result := #[]
   let mut done : Std.HashSet String := {}
   let mut pending := blocks.qsort (·.name < ·.name)
   while !pending.isEmpty do
     let ready := pending.filter fun b => b.uses.all fun u => done.contains u || !blocks.any (·.name == u)
-    let next := if ready.isEmpty then pending else ready
-    for b in next do done := done.insert b.name
-    result := result ++ next
+    if ready.isEmpty then
+      let mut cycle := pending
+      let mut shrunk := true
+      while shrunk do
+        shrunk := false
+        let used : Std.HashSet String := .ofList (cycle.flatMap (·.uses)).toList
+        let next := cycle.filter (used.contains ·.name)
+        if next.size < cycle.size && !next.isEmpty then
+          cycle := next
+          shrunk := true
+      let first := cycle[0]!
+      let listed := ", ".intercalate (cycle.toList.map fun b => s!"{b.name} ({b.origin.file}:{b.origin.line})")
+      throw (.content "" s!"{first.origin.file}:{first.origin.line}:{first.origin.column}: error: Lean blocks have a 'uses' cycle: {listed}")
+    for b in ready do done := done.insert b.name
+    result := result ++ ready
     pending := pending.filter (!done.contains ·.name)
   return result
 
@@ -69,7 +81,9 @@ def run (generateArgs : Array String) (ctx : Context) (blocks : Array Block)
     (reportsSkipped : Block → Bool := fun _ => true) : IO (Except Failure (Array Generated)) := do
   if blocks.isEmpty then return .ok #[]
   let stage ← stageDir ctx
-  let blocks := order blocks
+  let blocks ← match order blocks with
+    | .ok blocks => pure blocks
+    | .error failure => return .error failure
   let child ← match ← moduleGenerate generateArgs ctx stage blocks with
     | .ok child => pure child
     | .error failure => return .error failure

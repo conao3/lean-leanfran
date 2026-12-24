@@ -26,21 +26,38 @@ fn sha256<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
 type Proofs = BTreeMap<String, (String, String)>;
 
 /// The modules `Proofs.*` of `lean/Proofs/` that `modules` import, with `modules`.
-fn proofs(root: &Path, modules: impl IntoIterator<Item = String>) -> Proofs {
+fn proofs(
+    root: &Path,
+    modules: impl IntoIterator<Item = (String, Option<String>)>,
+) -> Result<Proofs, Error> {
     let mut out = Proofs::new();
-    let mut pending: Vec<String> = modules.into_iter().collect();
-    while let Some(module) = pending.pop() {
+    let mut pending: Vec<(String, Option<String>)> = modules.into_iter().collect();
+    while let Some((module, importer)) = pending.pop() {
         if !module.starts_with("Proofs.") || out.contains_key(&module) {
             continue;
         }
-        let path = normalize_path(&gen::module_path(&module));
-        let Ok(text) = std::fs::read_to_string(root.join("lean").join(&path)) else {
-            continue;
+        let rel = gen::try_module_path(&module).map_err(|msg| match &importer {
+            Some(src) => Error::content(format!("{src}: {msg}")),
+            None => Error::content(msg),
+        })?;
+        let path = normalize_path(&rel);
+        let text = match std::fs::read_to_string(root.join("lean").join(&path)) {
+            Ok(text) => text,
+            Err(e) if importer.is_none() && e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                return Err(Error::content(match &importer {
+                    Some(src) => format!("{src}: cannot read {module} (lean/{path}): {e}"),
+                    None => format!("cannot read {module} (lean/{path}): {e}"),
+                }));
+            }
         };
-        pending.extend(gen::imports(&text));
+        let here = format!("lean/{path}");
+        for imp in gen::imports(&text) {
+            pending.push((imp, Some(here.clone())));
+        }
         out.insert(module, (path, text));
     }
-    out
+    Ok(out)
 }
 
 /// A crate and the parts of its output that depend on the project.
@@ -196,12 +213,20 @@ fn aeneas() -> Value {
 pub fn scan(request: &Request) -> Result<Value, Error> {
     let crates = request.crates()?;
     let modelled = crates.iter().any(Crate::modelled);
-    let blocks = crates.iter().flat_map(|c| &c.blocks);
-    let mut roots: Vec<String> = blocks.flat_map(|b| b.imports.clone()).collect();
-    if modelled {
-        roots.extend(gen::EXTERNALS.map(|(_, _, module)| module.to_string()));
+    let mut roots: Vec<(String, Option<String>)> = Vec::new();
+    for c in &crates {
+        for b in &c.blocks {
+            for imp in &b.imports {
+                gen::try_module_path(imp)
+                    .map_err(|msg| Error::content(format!("{}{}: {msg}", c.prefix, b.file)))?;
+                roots.push((imp.clone(), None));
+            }
+        }
     }
-    let proofs = proofs(request.root(), roots);
+    if modelled {
+        roots.extend(gen::EXTERNALS.map(|(_, _, module)| (module.to_string(), None)));
+    }
+    let proofs = proofs(request.root(), roots)?;
     let mut blocks = Vec::new();
     let mut stray = Vec::new();
     let mut functions = Vec::new();
@@ -245,4 +270,58 @@ pub fn scan(request: &Request) -> Result<Value, Error> {
         "proof_inputs": if modelled { sha256([AENEAS_REV, CHARON_VERSION]) } else { String::new() },
         "data": { "items": items },
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transitive_proofs_follow_commented_imports_and_fail_when_unreadable() {
+        let base = std::env::temp_dir().join(format!(
+            "leanfran-rust-scan-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let proofs_dir = base.join("lean").join("Proofs");
+        std::fs::create_dir_all(&proofs_dir).unwrap();
+        std::fs::write(
+            proofs_dir.join("A.lean"),
+            "import Proofs.B -- helpers\npublic meta import all Proofs.C Proofs.D\n",
+        )
+        .unwrap();
+        std::fs::write(proofs_dir.join("B.lean"), "def b := 1\n").unwrap();
+        std::fs::write(proofs_dir.join("C.lean"), "def c := 2\n").unwrap();
+
+        let err = proofs(&base, [("Proofs.A".to_string(), None)]).unwrap_err();
+        assert!(
+            err.to_string().contains("cannot read Proofs.D"),
+            "unexpected error: {err}"
+        );
+
+        std::fs::write(proofs_dir.join("D.lean"), "def d := 3\n").unwrap();
+        let found = proofs(
+            &base,
+            [
+                ("Proofs.A".to_string(), None),
+                ("Proofs.External".to_string(), None),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            found.keys().map(String::as_str).collect::<Vec<_>>(),
+            vec!["Proofs.A", "Proofs.B", "Proofs.C", "Proofs.D"]
+        );
+
+        let bad = proofs(&base, [("Proofs./abs/x".to_string(), None)]).unwrap_err();
+        assert!(
+            bad.to_string().contains("invalid Lean module name"),
+            "unexpected error: {bad}"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

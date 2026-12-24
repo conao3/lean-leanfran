@@ -28,6 +28,17 @@ def fnName (n : Name) : String := n.mangle "l_"
 
 def varName (x : VarId) : String := s!"x_{x.idx}"
 
+private def needsUnicodeEscape (n : Nat) : Bool :=
+  n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || n == 0x00AD ||
+  (0x0600 ≤ n && n ≤ 0x0605) || n == 0x061C || n == 0x06DD || n == 0x070F ||
+  (0x0890 ≤ n && n ≤ 0x0891) || n == 0x08E2 || n == 0x180E ||
+  (0x200B ≤ n && n ≤ 0x200F) || (0x2028 ≤ n && n ≤ 0x202E) ||
+  (0x2060 ≤ n && n ≤ 0x2064) || (0x2066 ≤ n && n ≤ 0x206F) ||
+  n == 0xFEFF || (0xFFF9 ≤ n && n ≤ 0xFFFB) ||
+  n == 0x110BD || n == 0x110CD || (0x13430 ≤ n && n ≤ 0x1343F) ||
+  (0x1BCA0 ≤ n && n ≤ 0x1BCA3) || (0x1D173 ≤ n && n ≤ 0x1D17A) ||
+  n == 0xE0001 || (0xE0020 ≤ n && n ≤ 0xE007F)
+
 def quoteString (s : String) : String := Id.run do
   let mut acc := "\""
   for c in s.toList do
@@ -38,7 +49,7 @@ def quoteString (s : String) : String := Id.run do
       | '\t' => "\\t"
       | '\r' => "\\r"
       | c =>
-        if c.toNat < 32 || c.toNat == 127 then
+        if needsUnicodeEscape c.toNat then
           let h := String.ofList (Nat.toDigits 16 c.toNat)
           "\\u{" ++ h ++ "}"
         else c.toString

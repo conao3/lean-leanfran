@@ -16,6 +16,18 @@ def fU32 (a b : UInt32) : String :=
 def fU8 (a b : UInt8) : String :=
   s!"{a + b}|{a - b}|{a * b}|{a / (if b == 0 then 1 else b)}"
 
+def fU64 (a b : UInt64) : String :=
+  let d := if b == 0 then 1 else b
+  s!"{a + b}|{a - b}|{a * b}|{a / d}|{a % d}|{a &&& b}|{a ||| b}|{a ^^^ b}|{a <<< (b % 64)}|{a >>> (b % 64)}"
+
+def normBits (x : Float) : UInt64 :=
+  if x.isNaN then 0x7ff8000000000000 else x.toBits
+
+def fF64 (bits : UInt64) (exp : Int) : String :=
+  let x := Float.ofBits bits
+  let (m, e) := x.frExp
+  s!"{normBits (x + x)}|{normBits (-x)}|{normBits x.abs}|{normBits x.floor}|{normBits x.ceil}|{normBits x.sqrt}|{normBits (Float.scaleB x exp)}|{normBits m}|{e}|{toString x}|{x.toUInt8}|{x.toUInt16}|{x.toUInt32}|{x.toUInt64}|{x.toUSize.toNat}"
+
 def fStr (s : String) : String :=
   s!"{s.length}|{s.utf8ByteSize}|{s.toList.length}|{s.toUTF8.size}|{s.toUpper.length}"
 
