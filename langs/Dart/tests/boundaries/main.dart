@@ -654,6 +654,7 @@ void effects(Directory folder) {
     ).message,
     'expected',
   );
+  final before = openFiles();
   final large = [for (var i = 0; i < 200000; i++) i * 31 & 0xff];
   for (final bytes in [
     data,
@@ -679,11 +680,10 @@ void effects(Directory folder) {
     () => Boundaries.readText(path),
   );
   check(encoding.message.isNotEmpty, 'no message');
+  equal(openFiles(), before);
 
-  // The exceptions leave the code with an open file. The first calls can open
-  // files that the process keeps.
-  var before = 0;
-  for (var i = 0; i < 4; i++) {
+  // The exceptions leave the code with an open file.
+  for (var i = 0; i < 3; i++) {
     equal(
       throws<LeanIOException>(
         'failOpen',
@@ -699,7 +699,6 @@ void effects(Directory folder) {
       'panicWith',
       () => Boundaries.panicWith(path, []),
     );
-    if (i == 0) before = openFiles();
     equal(openFiles(), before);
   }
   final open = File(path).openSync();
