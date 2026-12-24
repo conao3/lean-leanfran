@@ -1040,7 +1040,7 @@ private def entityProblem (env : Env) (macros : Std.HashSet String) (e : Entity)
   if same.size > 1 || env.others.any fun (name, node) => name == e.id && node.kind == "FunctionTemplateDecl" then
     return ← at' first s!"overloaded function '{e.name}'"
   let some definition := e.definition? | at' first undefinedReason
-  unless e.mangled.startsWith "_Z" do return ← at' first "function with C language linkage"
+  unless e.mangled.startsWith "_Z" || e.mangled.startsWith "__Z" do return ← at' first "function with C language linkage"
   if writtenNames.contains e.name then return ← at' first s!"the name '{e.name}' hides a Lean type of the translation"
   for node in e.declarations do
     if node.flag "immediate" then return ← at' node "consteval function"
