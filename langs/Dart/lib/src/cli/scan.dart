@@ -18,21 +18,25 @@ Map<String, Object?> scan(Request request) {
     blocks.read(file);
   }
   blocks.resolve();
-  final functions = _Functions(project.files, blocks.byName).rows();
+  final functions = _Functions(project.files, blocks.byName);
+  final rows = functions.rows();
+  final narrow = functions.narrow(packageName(request));
   final outputs = {for (final block in blocks.found) block.output};
   return {
     'format': 1,
     'scope': project.paths,
     'inputs': '',
     'proof_inputs': '',
-    'blocks': [for (final block in blocks.found) block.toJson(blocks.byName)],
+    'blocks': [
+      for (final block in blocks.found) block.toJson(blocks.byName, narrow),
+    ],
     'workspace': const <Object?>[],
     'files': const <Object?>[],
     'stray': [
       for (final path in project.generated)
         if (!outputs.contains(path)) path,
     ],
-    'functions': functions,
+    'functions': rows,
     'data': {'translator_version': translatorVersion},
   };
 }
@@ -408,7 +412,7 @@ final class _Block {
     return result;
   }
 
-  Map<String, Object?> toJson(Map<String, _Block> blocks) {
+  Map<String, Object?> toJson(Map<String, _Block> blocks, List<String> narrow) {
     final (line, column) = file.source.locate(origin.start);
     final imports = [for (final name in used) blocks[name]!];
     return {
@@ -437,6 +441,7 @@ final class _Block {
               'source_rel': b.file.path,
             },
         ],
+        if (narrow.isNotEmpty) 'narrow': narrow,
       },
       'output': {'file': output},
       'needs_models': RegExp(
@@ -763,6 +768,16 @@ final class _Functions {
   final Map<String, _Block> _blocks;
   final Map<String, List<_Declaration>> _byName = {};
 
+  /// The parameters with the annotation `@leanNat` and the type `int`.
+  final List<(String, String, int)> _narrow = [];
+
+  /// These parameters as `<library>#<function>:<index>`. The generated code calls the Lean definition for a
+  /// natural number that `int` does not hold.
+  List<String> narrow(String? package) => [
+    for (final (path, function, i) in _narrow)
+      '${functionUri(package, path, function)}:$i',
+  ];
+
   List<Object?> rows() {
     if (!_files.any((file) => file.hasModels)) return const [];
     for (final file in _files) {
@@ -802,9 +817,6 @@ final class _Functions {
       );
     }
     final name = function.name;
-    if (name.text.startsWith('_')) {
-      throw name.error('the function ${name.text} to verify must be public');
-    }
     if (file.isPart) {
       throw name.error(
         'a function to verify cannot be in a part of a library; move it to a library',
@@ -814,6 +826,11 @@ final class _Functions {
     if (!ids.add(id)) throw name.error('duplicate function ${name.text}');
     final contract = _Contract(marks, _blocks);
     final (line, column) = file.source.locate(name.start);
+    for (final (i, parameter) in function.parameters.indexed) {
+      if (parameter.isNat && parameter.type == 'int') {
+        _narrow.add((file.path, name.text, i));
+      }
+    }
     return {
       'id': id,
       'labels': contract.error == null ? contract.labels : const ['model'],

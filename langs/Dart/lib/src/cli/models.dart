@@ -19,6 +19,7 @@ Map<String, Object?> translate(Request request) {
   ];
   final blocks = <String, String>{};
   final generated = <String>{};
+  final outputs = <String, String>{};
   if (scan case {'blocks': final List<Object?> found}) {
     for (final block in found) {
       if (block case {
@@ -28,6 +29,7 @@ Map<String, Object?> translate(Request request) {
       }) {
         blocks[name] = module;
         generated.add(output);
+        outputs[name] = output;
       }
     }
   }
@@ -41,8 +43,8 @@ Map<String, Object?> translate(Request request) {
           if (function.file == path) function,
       ]),
   ];
-  final package = _package(request);
-  final rows = {for (final module in modules) ...module.rows(package)};
+  final package = packageName(request);
+  final rows = {for (final module in modules) ...module.rows(package, outputs)};
   return {
     'format': 1,
     'modules': [for (final module in modules) module.toJson(blocks)],
@@ -65,16 +67,6 @@ Library _read(Request request, String path, Set<String> generated) {
   } on FileSystemException catch (e) {
     throw CliException(exitContent, 'leanfran: could not read $path: $e');
   }
-}
-
-/// The name of the package in `pubspec.yaml`, or `null`.
-String? _package(Request request) {
-  final file = File('${request.root.path}/pubspec.yaml');
-  if (!file.existsSync()) return null;
-  return RegExp(
-    '^name:[ \\t]*(["\']?)([A-Za-z_][A-Za-z0-9_]*)\\1[ \\t]*(?:#.*)?\\r?\$',
-    multiLine: true,
-  ).firstMatch(String.fromCharCodes(file.readAsBytesSync()))?[2];
 }
 
 /// A function with a contract, as the scan found it.
@@ -330,7 +322,10 @@ final class _Module {
     return found;
   }
 
-  Map<String, Map<String, Object?>> rows(String? package) => {
+  Map<String, Map<String, Object?>> rows(
+    String? package,
+    Map<String, String> outputs,
+  ) => {
     for (final marked in _marked.values)
       marked.id: {
         'id': marked.id,
@@ -342,12 +337,12 @@ final class _Module {
         if (_errors[marked.name] case final error?)
           'error': {...marked.origin, 'message': error}
         else ...{
-          if (_replaces(marked))
+          if (_replaces(marked, outputs))
             'csimp': [
               {
                 'label': 'refines',
                 'spec': _definition(marked.refines!),
-                'extern': 'dart:${_uri(package)}#${marked.name}',
+                'extern': 'dart:${functionUri(package, path, marked.name)}',
               },
             ],
           'data': {'parameters': _parameters(marked.name)},
@@ -355,17 +350,16 @@ final class _Module {
       },
   };
 
-  /// Whether the function can replace its spec in the generated code.
-  bool _replaces(_Marked marked) =>
+  /// Whether the function can replace its spec in the generated code. A library in `lib` cannot import one
+  /// outside of it.
+  bool _replaces(_Marked marked, Map<String, String> outputs) =>
       marked.refines != null &&
       marked.requires == null &&
+      (path.startsWith('lib/') ||
+          !(outputs[marked.refines!.split('.').first]?.startsWith('lib/') ??
+              true)) &&
       !marked.name.startsWith('_') &&
       _definitions[marked.name]!.callee.parameters.isNotEmpty;
-
-  /// The library as `package:<package>/<path>`, or its path from the root of the project.
-  String _uri(String? package) => package != null && path.startsWith('lib/')
-      ? 'package:$package/${path.substring('lib/'.length)}'
-      : path;
 
   /// The generated code must evaluate the spec itself for an argument with a `fallback`: a natural number
   /// outside of the range of `int`.

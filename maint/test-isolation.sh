@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -169,6 +169,16 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         marked() { printf '\n@Ensure("Bad", "same")\nfun marked(x: Int): Int = x\n'; }
         unsupported='x.hashCode()'
         ;;
+    dart)
+        export LEANFRAN_DART_CLI=$root/langs/Dart/bin/leanfran.dart
+        mkdir lib
+        file=lib/calc.dart prefix=lib/calc.dart: model=LeanDartModel.lib.calc module=LeanDartModels
+        spec=${spec//Int/Int64}
+        head() { printf "import 'package:leanfran/leanfran.dart';\n\nconst facts = LeanBlock('facts', r'''\n%s\n''');\n" "$spec"; }
+        define() { printf "\n@LeanModel(refines: 'facts.%s')\nint %s(int x) => %s;\n" "$2" "$1" "$3"; }
+        marked() { printf "\n@LeanEnsure('Bad', 'facts.same')\nint marked(int x) => x;\n"; }
+        unsupported='x.hashCode'
+        ;;
     java)
         export LEANFRAN_JAVA_CLASSPATH="$root/langs/Java/test-out/leanfran-java.jar"
         mkdir -p src/app
@@ -244,8 +254,8 @@ failures() {
             php) define endless same "self::endless($endless)" ;;
             *) define endless same "endless($endless)" ;;
         esac
-        # The model of a Kotlin function without end runs out of its fuel.
-        if [[ $lang == kotlin ]]; then rejected+=(deep); else rejected+=(deep endless); fi
+        # The model of a Kotlin or Dart function without end runs out of its fuel.
+        if [[ $lang == kotlin || $lang == dart ]]; then rejected+=(deep); else rejected+=(deep endless); fi
     fi
     marked
     define later same "$(call "$last")"
@@ -267,7 +277,7 @@ rows "${base[@]}" | diff - <(LC_ALL=C sort out) || fail 'the rows of the functio
 { head; functions; failures; tail; } >"$file"
 { proofs; proof rejected; proof unsupported; proof wrong 'decide'; proof kept; } >lean/Proofs/Calc.lean
 failed=("$last"=missing later=missing wrong=failed)
-[[ $lang != rust && $lang != kotlin ]] || failed+=(endless=missing)
+[[ $lang != rust && $lang != kotlin && $lang != dart ]] || failed+=(endless=missing)
 expect 1 check
 rows "${base[@]}" "${failed[@]}" "${rejected[@]/%/=unextracted}" >rows
 marked_id=${prefix}marked
@@ -311,6 +321,7 @@ public static func broken( {' ;;
     ruby) broken='def self.broken( {' ;;
     elixir) broken='def broken(, do: 1' ;;
     kotlin) broken='fun broken( {' ;;
+    dart) broken='int broken( {' ;;
     java|csharp) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
 esac

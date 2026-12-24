@@ -1,4 +1,5 @@
 import Lean
+import Leanfran.Csimp
 import Leanfran.IR.Analysis
 import Leanfran.Header
 import Leanfran.Names
@@ -27,7 +28,10 @@ def dartType : IRType → DartType
   | .float | .float32 => .double
   | _ => .object
 
-def leanTarget (env : Environment) (c : Name) : Name := Leanfran.csimpTarget env c
+/-- The Dart function of a `@[csimp]` lemma is not the implementation of `c`. `Emit.generate` replaces its calls. -/
+def leanTarget (env : Environment) (c : Name) : Name :=
+  let target := Leanfran.csimpTarget env c
+  if (Leanfran.Csimp.target? env "dart" target).isSome then c else target
 
 def liveParam (p : Param) : Bool := !(p.ty.isErased || p.ty.isVoid)
 
@@ -107,14 +111,16 @@ structure Plan where
   /-- Functions that return their tail calls to a loop. -/
   cores : Std.HashSet Name
   closures : Std.HashSet Name
+  /-- The members that call the Dart functions of the project, by the names of their externs. -/
+  bridges : Std.HashMap Name String := {}
 
 private def isConstant : Decl → Bool
   | .fdecl _ #[] .. => true
   | _ => false
 
-/-- The member of `_Ir` that callers use: `c` for a constant and `f` for a function. -/
+/-- The member of `_Ir` that callers use: `c` for a constant, `f` for a function and `b` for a function of the project. -/
 def Plan.member (p : Plan) (n : Name) : String :=
-  s!"{if isConstant p.decls[n]! then "c" else "f"}{p.index[n]!}"
+  p.bridges.getD n s!"{if isConstant p.decls[n]! then "c" else "f"}{p.index[n]!}"
 
 def Plan.call (p : Plan) (c : Name) (args : Array String) : String :=
   if let some symbol := p.direct[c]? then s!"$rt.{symbol}({joinArgs args})"
@@ -469,6 +475,13 @@ private def emitDecl (env : Environment) (exports : Std.HashMap String Name) (pl
   if plan.closures.contains d.name then out := out.push (s!"a{i}", adapter plan d false)
   return out
 
+/-- A member of `_Ir` that calls the Dart function `host` in place of the definition `spec`. -/
+structure Bridge where
+  spec : Name
+  ident : String
+  /-- `<library>#<function>`. -/
+  host : String
+
 structure Output where
   /-- The names and the code of the members of `_Ir`. -/
   members : Array (String × String)
@@ -476,13 +489,45 @@ structure Output where
   functions : Array (Name × String)
   externs : Array String
   plan : Plan
+  /-- The replaced definitions and their externs. -/
+  replaced : Std.HashMap Name Name
+  bridges : Array Bridge
+  /-- The declarations that reach a replaced definition. Each has a copy without replacements. -/
+  reached : Std.HashSet Name
 
-/-- The IR code of `roots` and of the declarations that they reach. -/
-def generate (env : Environment) (roots : Array Name) (runtimeExterns : Array RuntimeExtern) :
-    Except String Output := do
+/-- The call of a definition, or of the function of the project that replaces it. -/
+def Output.call (ir : Output) (c : Name) (args : Array String) : String :=
+  ir.plan.call (ir.replaced.getD c c) args
+
+/-- The call of the Lean definition, also when a function of the project replaces it. -/
+def Output.callSpec (ir : Output) (c : Name) (args : Array String) : String :=
+  ir.plan.call (if ir.reached.contains c then Leanfran.Csimp.specName c else c) args
+
+/-- The IR code of `roots` and of the declarations that they reach. The functions of the project in `replacements` run
+    in place of their keys. `librarySource` adds the code of their bridges. -/
+def generate (env : Environment) (roots : Array Name) (runtimeExterns : Array RuntimeExtern)
+    (replacements : Std.HashMap Name Name := {}) : Except String Output := do
   let exports := exportedFns env
-  let decls := (← collect env exports roots).qsort (Name.lt ·.name ·.name)
-  let externs := (← externsOf (fun _ => false) env exports decls).qsort (· < ·)
+  let base ← collect env exports roots
+  let mut replaced : Std.HashMap Name Name := {}
+  let mut bridges := #[]
+  let mut hosts : Std.HashMap Name String := {}
+  let mut extra := #[]
+  for d in base.qsort (Name.lt ·.name ·.name) do
+    let some target := replacements[d.name]? | continue
+    let some symbol := Leanfran.Csimp.target? env "dart" target | throw s!"invalid Dart extern: {target}"
+    let some (.extern _ _ _ data) := findEnvDecl env target | throw s!"no IR for the Dart extern {target}"
+    unless d matches .fdecl .. do throw s!"{target} replaces {d.name}, which has no Lean body"
+    let ident := s!"b{bridges.size}"
+    bridges := bridges.push {spec := d.name, ident, host := (symbol.drop "dart:".length).toString}
+    hosts := hosts.insert target ident
+    replaced := replaced.insert d.name target
+    -- The callers keep the ownership of the arguments that they have for the definition.
+    extra := extra.push (.extern target d.params d.resultType data)
+  let reached := Leanfran.Csimp.reaches base replaced
+  let decls := (base.map (Leanfran.Csimp.substDecl replaced) ++ extra ++ Leanfran.Csimp.specDecls base reached).qsort
+    (Name.lt ·.name ·.name)
+  let externs := (← externsOf (·.startsWith "dart:") env exports decls).qsort (· < ·)
   let known := runtimeExterns.foldl (fun (s : Std.HashSet String) e => s.insert e.symbol) {}
   let missing := externs.filter (!known.contains ·)
   unless missing.isEmpty do throw s!"externs not in the runtime: {joinArgs missing}"
@@ -497,20 +542,20 @@ def generate (env : Environment) (roots : Array Name) (runtimeExterns : Array Ru
     match d with
     | .extern n .. =>
       if let some symbol := externSymbol env n then
-        unless exports.contains symbol do direct := direct.insert n symbol
+        unless exports.contains symbol || hosts.contains n do direct := direct.insert n symbol
     | .fdecl n ps t b _ =>
       let calls := tailEdges tailReturns b {}
       closures := calls.closures.fold (·.insert ·) closures
       unless ps.isEmpty || t.isVoid || t.isErased do edges := edges.insert n calls
   let (targets, cores) := tailPlan edges false
-  let plan : Plan := {index, decls := declMap, direct, targets, cores, closures}
+  let plan : Plan := {index, decls := declMap, direct, targets, cores, closures, bridges := hosts}
   let mut members := #[]
   let mut functions := #[]
   for d in decls do
     let code ← (← pure (emitDecl env exports plan d)).mapError (s!"{d.name}: {·}")
     members := members ++ code
-    unless code.isEmpty do functions := functions.push (d.name, plan.member d.name)
-  return {members, functions, externs, plan}
+    unless code.isEmpty || hosts.contains d.name do functions := functions.push (d.name, plan.member d.name)
+  return {members, functions, externs, plan, replaced, bridges, reached}
 
 /-- A private class with the members that `source` reaches, directly or through other members. -/
 def privateClass (name : String) (members : Array (String × String)) (source : String) : String := Id.run do

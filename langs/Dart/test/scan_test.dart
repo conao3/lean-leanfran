@@ -564,6 +564,36 @@ int total(@leanNat int a, {required Map<int, int> b, int c = 1}) { return helper
     ],
   );
 
+  // The generated code calls the Lean definition for a number that a `@leanNat int` does not hold.
+  Future<Object?> narrow(Map<String, String> files) async =>
+      (rows(await scan(files), 'blocks').first['job']! as Map)['narrow'];
+  check('narrow', await narrow({'lib/a.dart': source}), ['lib/a.dart#total:0']);
+  check(
+    'narrow in a package',
+    await narrow({'lib/x/a.dart': source, 'pubspec.yaml': 'name: app\n'}),
+    ['package:app/x/a.dart#total:0'],
+  );
+  check(
+    'no narrow parameter',
+    await narrow({
+      'lib/a.dart': source.replaceFirst('@leanNat int a', 'int a'),
+    }),
+    null,
+  );
+
+  // The random tests report a private function.
+  final [private] = await read(
+    "const a = LeanBlock('a', '');\n@LeanModel(refines: 'a.b')\nint _f() => 1;",
+  );
+  check(
+    'private',
+    [private['id'], private['labels']],
+    [
+      'lib/a.dart:_f',
+      ['refines'],
+    ],
+  );
+
   // What changes the hash: the function, what it reaches and the block of its contract.
   for (final (from, to, changes) in [
     ('return helper(a)', 'return helper(a + 1)', true),
@@ -583,7 +613,6 @@ int total(@leanNat int a, {required Map<int, int> b, int c = 1}) { return helper
 void functionErrors() {
   const mark = "@LeanModel(refines: 'a.b')";
   const function = 'top-level function with a body';
-  rejects('$mark\nint _f() => 1;', '2:5', 'must be public');
   rejects('$mark\nint get f => 1;', '1:1', function);
   rejects('$mark\nfinal f = () => 1;', '1:1', function);
   rejects('$mark\nexternal int f();', '1:1', function);

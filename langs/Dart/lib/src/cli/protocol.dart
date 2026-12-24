@@ -57,6 +57,25 @@ final class Request {
   final Map<String, Object?> fields;
 }
 
+/// The name of the package in `pubspec.yaml`, or `null`.
+String? packageName(Request request) {
+  final file = File('${request.root.path}/pubspec.yaml');
+  if (!file.existsSync()) return null;
+  return RegExp(
+    '^name:[ \\t]*(["\']?)([A-Za-z_][A-Za-z0-9_]*)\\1[ \\t]*(?:#.*)?\\r?\$',
+    multiLine: true,
+  ).firstMatch(String.fromCharCodes(file.readAsBytesSync()))?[2];
+}
+
+/// The name of a function in generated code: its library as `package:<package>/<path>`, or as the path
+/// from the root of the project, then `#` and the function.
+String functionUri(String? package, String path, String function) {
+  final library = package != null && path.startsWith('lib/')
+      ? 'package:$package/${path.substring('lib/'.length)}'
+      : path;
+  return '$library#$function';
+}
+
 Request readRequest(String command, Uint8List bytes) {
   Never fail(String message) =>
       throw CliException(exitUsage, 'leanfran: the input of $command $message');

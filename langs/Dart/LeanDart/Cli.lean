@@ -34,13 +34,14 @@ private def readUsed (fields : Module.Fields) : Except String UsedBlock := do
 private def readOptions (fields : Module.Fields) : Except String LeanDart.Options := do
   let facade? ← fields.string? "facade"
   let uses ← (← fields.objects "uses_sources").mapM fun used => (readUsed used).mapError (s!"'uses_sources': {·}")
+  let narrow ← fields.strings "narrow"
   match ← fields.string? "block", ← fields.string? "block_hash", ← fields.string? "const_name",
       ← fields.string? "source_rel" with
   | some name, some hash, some constant, some source =>
-    return {facade?, block? := some {name, hash, constant, source}, uses}
+    return {facade?, block? := some {name, hash, constant, source}, uses, narrow}
   | none, none, none, none =>
     unless uses.isEmpty do throw "'uses_sources' needs 'block'"
-    return {facade?}
+    return {facade?, narrow}
   | _, _, _, _ => throw "'block', 'block_hash', 'const_name' and 'source_rel' must be supplied together"
 
 def checkJob (job : Job LeanDart.Options) : Except String Unit := do
@@ -63,13 +64,21 @@ def moduleGenerate : Language LeanDart.Options := {
   details := "<URI> is package:<package>/<path>.dart or a relative URI.\n\n" ++
     "A --batch job has module and output_file, and optionally roots, namespace, facade,\n" ++
     "type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["facade", "block", "block_hash", "const_name", "source_rel", "uses_sources"]
+  keys := #["facade", "block", "block_hash", "const_name", "source_rel", "uses_sources", "narrow"]
   read := fun _ => readOptions
   parse := fun parsed => pure {facade? := parsed.get? "--facade"}
   check := checkJob
   emit := fun _ => pure generate }
 
-def policy : Check.Policy := {library := #[`LeanDartLib], models := #[`LeanDartModel], ok := #[``Except.ok]}
+/-- `translate` decides whether generated code can call the function. A bridge has no code for the checks of a proof. -/
+def policy : Check.Policy := {
+  library := #[`LeanDartLib], models := #[`LeanDartModel], ok := #[``Except.ok]
+  replaces := fun spec => do
+    let env ← getEnv
+    let some idx := env.getModuleIdxFor? spec | return false
+    let mod := env.header.moduleNames[idx.toNat]!
+    let api ← collectPublic mod mod "Block" #[] #[spec] #[] {}
+    return api.functions[0]?.any (·.replaceable) && api.state.deciders.isEmpty }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

@@ -28,6 +28,8 @@ test: test-generate test-embed
 	dart test/utf8_test.dart
 	dart test/json_test.dart
 	dart test/scan_test.dart
+	dart test/translate_test.dart
+	dart --enable-asserts test/model_tester_test.dart
 	dart --enable-asserts test/codec_test.dart
 	dart --enable-asserts test/rt_test.dart
 	bash $(MAINT)/test-scan.sh
@@ -62,8 +64,22 @@ test-embed: build
 check-samples: build
 	$(MAKE) -C samples test
 
+# The scripts work in directories of their own, so they run at the same time.
 check-verify: build
 	$(MAKE) -C samples verify
+	mkdir -p test-out
+	@pids=; \
+	run() { log=$$1; shift; bash "$$@" > test-out/$$log.log 2>&1 & pids="$$pids $$!"; }; \
+	run test-model $(MAINT)/test-model.sh; \
+	run test-closed $(MAINT)/test-closed.sh; \
+	run test-contracts $(MAINT)/test-contracts.sh "$(abspath $(CLI))"; \
+	run test-isolation ../../maint/test-isolation.sh "$(abspath $(CLI))" dart; \
+	run test-csimp ../../maint/test-csimp.sh "$(abspath $(CLI))" dart; \
+	run test-property-parity ../../maint/test-property-parity.sh "$(abspath $(CLI))" dart; \
+	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
+	cat test-out/test-model.log test-out/test-closed.log test-out/test-contracts.log test-out/test-isolation.log \
+	  test-out/test-csimp.log test-out/test-property-parity.log; \
+	exit $$status
 
 check-cli: build
 	bash -euc 'cli_expect_name=check-cli; source ../../maint/cli-expect/lib.sh; \

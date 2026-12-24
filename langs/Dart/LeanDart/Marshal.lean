@@ -10,6 +10,8 @@ namespace LeanDart
 
 open Emit (joinArgs line quoteDart)
 
+deriving instance ToJson, FromJson for Desc
+
 /-- The components of a path without `.` and the empty ones. -/
 private def parts (path : System.FilePath) : List String :=
   path.components.filter fun p => !p.isEmpty && p != "."
@@ -235,7 +237,12 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String :=
         line 1 "@$c.override" ++ block 1 "$c.String toString()"
           (line 2 s!"return {name}.$codec.text({quoteDart v.ident}, this);")))
 
-private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
+/-- The name of the function that runs the Lean definition when the function `ident` reaches a replacement. The random
+    tests are in another library, so that it cannot be private. -/
+def specIdent (ident : String) : String := "$spec_" ++ ident
+
+/-- With `spec`, the function never calls one of the project. -/
+private def Context.function (r : Context) (f : PublicFn) (spec := false) : String := Id.run do
   let mut params := #[]
   let mut args := #[]
   let mut prepare := #[]
@@ -250,7 +257,7 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
       prepare := prepare.push (if liveParam p then s!"final $c.Object? $a{i} = {value}" else value)
       args := args.push s!"$a{i}"
       if liveParam p && p.borrow && p.ty.isPossibleRef then release := release.push s!"$rt.dec($a{i});"
-  let result := r.ir.plan.call f.target.name (unboxed f.target.params (args[·]!))
+  let result := (if spec then r.ir.callSpec else r.ir.call) f.target.name (unboxed f.target.params (args[·]!))
   let codec := r.codec f.sig.result
   let value := if f.sig.io then
       s!"{codec}.takeIo({result}, _Ir.{r.ir.plan.member r.errorText.name}, borrows: {r.errorText.params[0]!.borrow})"
@@ -261,8 +268,58 @@ private def Context.function (r : Context) (f : PublicFn) : String := Id.run do
       line level "try {" ++ line (level + 1) s!"return {value};" ++ line level "} finally {" ++
         lines (level + 1) release ++ line level "}"
   let guard := line 2 r.guard
-  return block 1 s!"static {r.type f.sig.result} {f.ident}({joinArgs params})" <| guard ++
+  let ident := if spec then specIdent f.ident else f.ident
+  return block 1 s!"static {r.type f.sig.result} {ident}({joinArgs params})" <| guard ++
     if f.sig.effectful then line 2 "return $rt.ioScope(() {" ++ body 3 ++ line 2 "});" else body 2
+
+/-- Whether a function of the project can take and return the values of the type: those of the types of a model. -/
+private partial def Desc.plain : Desc → Bool
+  | .bool | .string | .unit | .nat | .int | .uint _ | .sint _ | .usize | .isize => true
+  | .list a | .array a => a.plain
+  | .option a => !a.nullable && a.plain
+  | .prod a b => a.plain && b.plain
+  | _ => false
+
+/-- Whether generated code can call a function of the project in place of `f`. -/
+def PublicFn.replaceable (f : PublicFn) : Bool :=
+  !f.sig.effectful && !f.sig.params.isEmpty && f.target.params.all liveParam && f.sig.result.plain &&
+    f.sig.params.all fun | .value _ d => d.plain | .world => false
+
+/-- A function of the project and the prefix of its library. -/
+structure Host where
+  /-- The URI of the library in the generated one. -/
+  uri : String
+  alias : String
+  name : String
+  /-- The parameters of type `int` that stand for a natural number. -/
+  narrow : Array Nat
+
+/-- The member that calls `host` in place of `f`. The Lean definition computes the result for a natural number that `int`
+    does not hold, and then owns the arguments. The codec checks the result, and an exception reaches the caller. -/
+private def Context.bridge (r : Context) (bridge : Emit.Bridge) (host : Host) (f : PublicFn) : Except String String := do
+  unless f.replaceable && f.sig.params.size == f.target.params.size do
+    throw s!"{bridge.host} cannot replace {f.source}, which is not a pure function of simple types"
+  let mut params := #[]
+  let mut args := #[]
+  let mut ranges := #[]
+  let mut takes := #[]
+  let original := r.ir.callSpec bridge.spec (f.target.params.mapIdx fun i _ => s!"x{i}")
+  for ((arg, p), i) in (f.sig.params.zip f.target.params).zipIdx do
+    let .value _ d := arg | throw s!"{f.source} has effects"
+    params := params.push s!"{Emit.typeName (dartType p.ty)} x{i}"
+    if host.narrow.contains i then
+      unless d == .nat do throw s!"{bridge.host} takes a natural number in place of an argument of {f.source}"
+      -- A number in the range of `int` is always one, and the test promotes the variable.
+      ranges := ranges.push s!"if (x{i} is! $c.int) return {original};"
+      args := args.push s!"x{i}"
+    else
+      if p.borrow && p.ty.isPossibleRef then takes := takes.push s!"$rt.inc(x{i});"
+      takes := takes.push s!"final v{i} = {r.codec d}.take(x{i});"
+      args := args.push s!"v{i}"
+  let result := s!"{r.codec f.sig.result}.box({host.alias}.{host.name}({joinArgs args}), {quoteDart "$result"})"
+  let body := ranges ++ takes |>.push s!"return {Emit.unbox f.target.resultType result};"
+  return block 1 s!"static {Emit.typeName (dartType f.target.resultType)} {bridge.ident}({joinArgs params})"
+    (String.join (body.toList.map (line 2)))
 
 /-- A character of the name of an OpenAPI component. -/
 private def schemaChar (c : Char) : Char := if c.isAlphanum || c == '.' || c == '-' then c else '_'
@@ -285,11 +342,12 @@ private def freshness (own : BlockSource) (blocks : Array BlockSource) : String 
 
 /-- The library after its header: the imports, the public class `facade`, the types and the private classes.
     `errorText` is the declaration of `IO.Error.toString`. `blocks` has the Lean block of the module and those that it
-    reaches, or nothing for a module of a Lake project. -/
+    reaches, or nothing for a module of a Lake project. `hosts` has the function and the replaced definition of each
+    bridge. -/
 def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emit.Output) (errorText : Decl)
-    (blocks : Array BlockSource := #[]) : String :=
+    (blocks : Array BlockSource := #[]) (hosts : Array (Host × PublicFn) := #[]) : Except String String := do
   let own := m.state.types.filter (!·.external)
-  let api := m.functions.flatMap fun f =>
+  let api := (m.functions ++ hosts.map (·.2)).flatMap fun f =>
     (f.sig.params.filterMap fun | .value _ d => some d | .world => none).push f.sig.result
   let fields := own.flatMap fun t => match t.kind with
     | .record v | .wrapper v => v.fields.map (·.desc)
@@ -304,18 +362,21 @@ def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emi
     | some own => let (sources, check) := freshness own blocks; (sources, #[check])
     | none => ("", #[])
   let functions := block 0 s!"abstract final class {facade}"
-    ("\n".intercalate (check ++ m.functions.map r.function).toList)
+    ("\n".intercalate (check ++ m.functions.map (r.function ·) ++
+      (m.functions.filter (ir.reached.contains ·.target.name)).map (r.function · (spec := true))).toList)
+  let bridges ← (ir.bridges.zip hosts).mapM fun (bridge, host, f) => return (bridge.ident, ← r.bridge bridge host f)
   let public_ := "\n".intercalate (functions :: (own.map r.typeSource).toList)
   let holders := codecs.mapIdx fun i d => line 1 s!"static final $rt.LeanCodec<{r.type d}> c{i} = {r.createCodec d};"
   let public_ := if holders.isEmpty then public_ else public_ ++ "\n" ++ block 0 "abstract final class _Codecs" (String.join holders.toList)
   -- The deciders of the types of other libraries stay out.
   let proofs := m.state.deciders.mapIdx fun i d => (s!"p{i}", block 1 s!"static $c.int p{i}($c.List<$c.Object?> a)"
-    (line 2 s!"return {ir.plan.call d.invariant.decider (unboxed d.params fun j => s!"a[{j}]")};"))
+    (line 2 s!"return {ir.call d.invariant.decider (unboxed d.params fun j => s!"a[{j}]")};"))
   let body := public_ ++ Emit.privateClass "_Proofs" proofs public_
-  let body := body ++ Emit.privateClass "_Ir" ir.members body
+  let body := body ++ Emit.privateClass "_Ir" (ir.members ++ bridges) body
   let types := uris.toList.zipIdx.map fun (uri, i) => (uri, s!"$t{i}")
-  Emit.imports ([("dart:core", "$c")]) body ++
+  let hosts := (hosts.map fun (host, _) => (host.uri, host.alias)).toList.eraseDups
+  return Emit.imports ([("dart:core", "$c")]) body ++
     Emit.imports [("package:leanfran/leanfran.dart", "$lf"), ("package:leanfran/rt.dart", "$rt")] body ++
-    Emit.imports types body ++ sources ++ body
+    Emit.imports types body ++ Emit.imports hosts body ++ sources ++ body
 
 end LeanDart
