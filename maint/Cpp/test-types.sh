@@ -21,7 +21,7 @@ finish() {
   return "$failed"
 }
 
-if grep -n '<leanfran/rt.hpp>\|"leanfran/rt.hpp"\|using namespace\|#pragma' "$out"/generated/*.hpp; then
+if grep -nE '<leanfran/rt\.hpp>|"leanfran/rt\.hpp"|using namespace|#pragma' "$out"/generated/*.hpp; then
   echo "test-types: a public header has the runtime, a using directive or a pragma" >&2
   exit 1
 fi
@@ -56,7 +56,7 @@ reject() {
     return 1
   fi
 }
-cases=$(grep -c '^#\(el\)\?if CASE == ' tests/types/reject.cpp)
+cases=$(grep -Ec '^#(el)?if CASE == ' tests/types/reject.cpp)
 for ((case = 0; case < cases; case++)); do
   if [[ $os == Linux ]]; then start reject g++ "$case"; fi
   start reject clang++ "$case"
