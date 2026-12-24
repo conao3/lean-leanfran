@@ -3,7 +3,6 @@
 #include "leanfran/detail/bignum_api.hpp"
 
 #include <bit>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -16,6 +15,13 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+// libc++ of macOS has no `std::from_chars` for `double` before macOS 26.
+#if !defined(__APPLE__) || (defined(__MAC_OS_X_VERSION_MIN_REQUIRED) &&        \
+                            __MAC_OS_X_VERSION_MIN_REQUIRED >= 260000)
+#define LEANFRAN_TEST_FROM_CHARS
+#include <charconv>
+#endif
 
 namespace {
 
@@ -148,6 +154,7 @@ std::string dec64(const Args &a) {
     const std::uint64_t magnitude =
         std::bit_cast<std::uint64_t>(out) & 0x7FFFFFFFFFFFFFFFU;
     check(finite == (magnitude < 0x7FF0000000000000U), "finite " + a[0]);
+#ifdef LEANFRAN_TEST_FROM_CHARS
     // The conversion of the C++ library is a second oracle.
     double library = 0;
     const char *end = a[0].data() + a[0].size();
@@ -156,6 +163,7 @@ std::string dec64(const Args &a) {
         check(parsed.ptr == end && bits(library) == bits(out),
               "from_chars " + a[0]);
     }
+#endif
     return bits(out);
 }
 

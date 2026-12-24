@@ -1,8 +1,9 @@
 #ifndef LEANFRAN_CPP_DETAIL_MISC_HPP
 #define LEANFRAN_CPP_DETAIL_MISC_HPP
 
-// The other functions of Lean's runtime: panics, debugging, the platform, and
-// the functions that this runtime does not implement.
+// The other functions of Lean's runtime: panics, debugging and the platform.
+// Asynchronous tasks, promises and child processes have no declarations here,
+// so the generator rejects the modules that need them.
 
 #include "leanfran/detail/closure.hpp"
 
@@ -60,38 +61,6 @@ inline Obj lean_runtime_forget(Obj) noexcept { return lean_box(0); }
 [[nodiscard]] Obj lean_system_platform_target(Obj unit) noexcept;
 [[nodiscard]] ::std::uint32_t
 lean_internal_get_hardware_concurrency(Obj unit) noexcept;
-
-/* Tasks, promises and child processes. A call stops the program. */
-
-[[noreturn]] Obj lean_task_spawn(Obj f, Obj prio) noexcept;
-[[noreturn]] Obj lean_task_map(Obj f, Obj t, Obj prio,
-                               ::std::uint8_t sync) noexcept;
-[[noreturn]] Obj lean_task_bind(Obj t, Obj f, Obj prio,
-                                ::std::uint8_t sync) noexcept;
-[[noreturn]] Obj lean_io_as_task(Obj act, Obj prio) noexcept;
-[[noreturn]] Obj lean_io_map_task(Obj f, Obj t, Obj prio,
-                                  ::std::uint8_t sync) noexcept;
-[[noreturn]] Obj lean_io_bind_task(Obj t, Obj f, Obj prio,
-                                   ::std::uint8_t sync) noexcept;
-[[noreturn]] Obj lean_io_cancel(Obj t) noexcept;
-[[noreturn]] ::std::uint8_t lean_io_check_canceled() noexcept;
-[[noreturn]] ::std::uint8_t lean_io_get_task_state(Obj t) noexcept;
-[[noreturn]] Obj lean_io_wait(Obj t) noexcept;
-[[noreturn]] Obj lean_io_wait_any(Obj tasks) noexcept;
-[[noreturn]] Obj lean_io_promise_new() noexcept;
-[[noreturn]] Obj lean_io_promise_resolve(Obj v, Obj promise) noexcept;
-[[noreturn]] Obj lean_io_promise_result_opt(Obj promise) noexcept;
-[[noreturn]] Obj lean_option_get_or_block(Obj o) noexcept;
-[[noreturn]] Obj lean_io_process_spawn(Obj args) noexcept;
-[[noreturn]] Obj lean_io_process_child_wait(Obj cfg, Obj child) noexcept;
-[[noreturn]] Obj lean_io_process_child_try_wait(Obj cfg, Obj child) noexcept;
-[[noreturn]] Obj lean_io_process_child_kill(Obj cfg, Obj child) noexcept;
-[[noreturn]] Obj lean_io_process_child_take_stdin(Obj cfg, Obj child) noexcept;
-[[noreturn]] ::std::uint32_t lean_io_process_child_pid(Obj cfg,
-                                                       Obj child) noexcept;
-[[noreturn]] Obj lean_io_process_get_current_dir() noexcept;
-[[noreturn]] Obj lean_io_process_set_current_dir(Obj path) noexcept;
-[[noreturn]] ::std::uint32_t lean_io_process_get_pid() noexcept;
 
 } // namespace rt
 } // namespace abi1

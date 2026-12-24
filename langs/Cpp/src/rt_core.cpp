@@ -45,12 +45,6 @@ void unreachable() noexcept {
     internal_panic("unreachable code has been reached");
 }
 
-void unsupported(::std::string_view name) noexcept {
-    ::std::fflush(stdout);
-    print_line("leanfran-cpp does not support ", name);
-    ::std::_Exit(1);
-}
-
 PanicCapture::PanicCapture() noexcept : outer_(current_capture) {
     current_capture = this;
 }

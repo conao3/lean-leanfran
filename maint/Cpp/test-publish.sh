@@ -253,6 +253,38 @@ CMAKE
     flags=$(PKG_CONFIG_PATH="$libdir/pkgconfig" pkg-config --cflags --libs leanfran-cpp)
     eval "\"$CXX\" -std=c++20 \"$work/installed/main.cpp\" -o \"$work/installed/app-pc\" $flags"
     "$work/installed/app-pc"
+
+    # check_pkg_config <name> <directory of leanfran-cpp.pc> <include directory> <library directory>
+    check_pkg_config() {
+        local name=$1 pc=$2 include library
+        test -f "$pc/leanfran-cpp.pc" || { echo "test-publish.sh: $name: no $pc/leanfran-cpp.pc" >&2; return 1; }
+        include=$(PKG_CONFIG_PATH="$pc" pkg-config --variable=includedir leanfran-cpp)
+        library=$(PKG_CONFIG_PATH="$pc" pkg-config --variable=libdir leanfran-cpp)
+        if [[ $(realpath "$include") != $(realpath "$3") || $(realpath "$library") != $(realpath "$4") ]]; then
+            echo "test-publish.sh: $name: pkg-config has $include and $library" >&2
+            return 1
+        fi
+        flags=$(PKG_CONFIG_PATH="$pc" pkg-config --cflags --libs leanfran-cpp)
+        eval "\"$CXX\" -std=c++20 \"$work/installed/main.cpp\" -o \"$work/installed/app-$name\" $flags"
+        "$work/installed/app-$name"
+    }
+
+    # Test 3: `cmake --install --prefix` with another prefix than that of the configuration.
+    cmake --install "$work/build" --prefix "$work/moved" >>"$work/install.log" 2>&1
+    moved=$work/moved${libdir#"$work/prefix"}
+    if grep -F "$work/prefix" "$moved/pkgconfig/leanfran-cpp.pc"; then
+        echo 'test-publish.sh: leanfran-cpp.pc has the prefix of the configuration' >&2
+        return 1
+    fi
+    check_pkg_config moved "$moved/pkgconfig" "$work/moved/include" "$moved"
+
+    # Test 4: absolute directories for the libraries and the headers.
+    cmake -S "$checkout/langs/Cpp" -B "$work/absolute-build" -G Ninja -DCMAKE_INSTALL_PREFIX="$work/unused" \
+        -DCMAKE_INSTALL_LIBDIR="$work/absolute/lib" -DCMAKE_INSTALL_INCLUDEDIR="$work/absolute/include" \
+        >"$work/absolute.log" 2>&1
+    cmake --build "$work/absolute-build" >>"$work/absolute.log" 2>&1
+    cmake --install "$work/absolute-build" >>"$work/absolute.log" 2>&1
+    check_pkg_config absolute "$work/absolute/lib/pkgconfig" "$work/absolute/include" "$work/absolute/lib"
     printf 'Cpp consumers passed for %s via %s\n' "$tag" "$mode"
 }
 

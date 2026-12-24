@@ -34,6 +34,7 @@ unsupported() {
 }
 run_case unsupported syntax
 run_case unsupported rules
+run_case unsupported lookup
 
 # The project `flags` in a directory of its own, with the compile commands of $2 when there are any.
 flags_project() {
@@ -87,14 +88,35 @@ two_commands() {
         grep -q "^src/flags.cpp:$same_line:29: error: unextracted flags::same: __cplusplus is 201703L" "$dir/out"
 }
 run_case two_commands
-run_case refuses lp32 '' 'the target is not LP64: long has 4 bytes, the translation needs 8' --config '{"cxxflags": ["-m32"]}'
+run_case refuses lp32 '' 'the target is not LP64: long has 4 bytes, the translation needs 8' --config '{"cxxflags": ["--target=i686-unknown-linux-gnu"]}'
 run_case refuses enums '' 'compiled with -fshort-enums, which changes the size of the type' --config '{"cxxflags": ["-fshort-enums"]}'
 run_case refuses integer '' 'compiled with -fsanitize=integer, which stops operations that the translation computes' \
     --config '{"cxxflags": ["-fsanitize=integer", "-fsanitize-trap=integer"]}'
 run_case fails missing '' '/build/commands.json: the file of the setting compile-commands does not exist' \
     --config '{"compile-commands": "build/commands.json"}'
 run_case fails syntax '' "flags.cpp: clang\+\+ exited with 1" --config '{"cxxflags": ["-DLEANFRAN_SCANNING=1", "-Dstep=("]}'
-run_case fails limit '' 'clang\+\+ wrote more than 2000 bytes' --limit 2000
+# In double quotes, a backslash stays before most characters. The first value is "a\\b" with one backslash in the string.
+quotes() {
+    local dir="$scratch/quotes"
+    flags_project "$dir" "$(python3 - <<'PY'
+import json
+command = r'''c++ -std=c++20 "-DKEPT=\"a\q\"" "-DREMOVED=\"\$\`\"" -DPLAIN=\"a\ b\" -DJOIN''' + "\\\nED=1 -c src/flags.cpp"
+print(json.dumps([{"directory": ".", "file": "src/flags.cpp", "command": command}]))
+PY
+)"
+    cat >>"$dir/src/flags.cpp" <<'CPP'
+#define TEXT_OF(x) #x
+#define TEXT(x) TEXT_OF(x)
+constexpr bool same(const char *a, const char *b) {
+    return *a == *b && (*a == 0 || same(a + 1, b + 1));
+}
+static_assert(same(TEXT(KEPT), "\"a\\q\""));
+static_assert(same(REMOVED, "$`") && same(PLAIN, "a b") && JOINED == 1);
+CPP
+    diff -u <(echo "$supported_result") <(translate "$dir" src/flags.cpp 2>&1)
+}
+run_case quotes
+run_case fails limit '' 'clang\+\+ wrote more than 8000 bytes' --limit 2000
 
 # A clang that does not end, with a child process that holds its output.
 slow_clang() {
@@ -106,19 +128,65 @@ slow_clang() {
     ((SECONDS - start < 30)) && ! pgrep -f 'sleep 987' >/dev/null
 }
 run_case slow_clang
+# A clang that closes its output and does not end.
+silent_clang() {
+    mkdir -p "$scratch/silent"
+    printf '#!/bin/sh\nexec >/dev/null 2>&1\nsleep 986\n' >"$scratch/silent/clang"
+    chmod +x "$scratch/silent/clang"
+    local start=$SECONDS
+    fails silent '' '/clang ran for more than 300 ms' --timeout 300 --config "{\"clang\": \"$scratch/silent/clang\"}" || return 1
+    ((SECONDS - start < 30)) && ! pgrep -f 'sleep 986' >/dev/null
+}
+run_case silent_clang
+# The limit counts the bytes of both streams, with the indentation. Neither stream has more than 2400 bytes.
+loud_clang() {
+    mkdir -p "$scratch/loud"
+    printf '#!/bin/sh\nprintf "%%1200s\\n" x\nprintf "%%1200s\\n" x >&2\nsleep 1\n' >"$scratch/loud/clang"
+    chmod +x "$scratch/loud/clang"
+    fails loud '' '/clang wrote more than 2400 bytes' --limit 600 --config "{\"clang\": \"$scratch/loud/clang\"}"
+}
+run_case loud_clang
+long_clang() {
+    mkdir -p "$scratch/long"
+    printf '#!/bin/sh\nprintf "%%0700d\\n" 0\nprintf "%%0700d\\n" 0 >&2\nsleep 1\n' >"$scratch/long/clang"
+    chmod +x "$scratch/long/clang"
+    fails long '' '/clang wrote more than 1000 bytes without indentation' --limit 1000 --config "{\"clang\": \"$scratch/long/clang\"}"
+}
+run_case long_clang
+# Flags in other files. Clang does not run, so the files need not exist.
+run_case refuses response "[$(entry 'c++ -std=c++20 @more.rsp -c src/flags.cpp')]" \
+    'the translation cannot read the flags of @more.rsp; write them in the compile command'
+run_case refuses config '' 'the translation cannot read the flags of --config=more.cfg; write them in the compile command' \
+    --config '{"cxxflags": ["--config=more.cfg"]}'
+run_case refuses trigraphs '' '-trigraphs is not supported' --config '{"cxxflags": ["-trigraphs"]}'
 
-# The hash of `flags::same` after the edits of a sed script.
+# The hash of `flags::same` after an edit: a regular expression of Python and its replacement, divided by `=>`.
 hash_after() {
     local dir="$scratch/hash-$1"
     flags_project "$dir"
-    sed -i -E "$2" "$dir/src/flags.cpp"
+    if [[ -n $2 ]]; then
+        python3 - "$dir/src/flags.cpp" "$2" <<'PY'
+import re
+import sys
+
+path, edit = sys.argv[1:]
+pattern, replacement = edit.split("=>")
+with open(path, encoding="utf-8", newline="") as file:
+    text = file.read()
+text, count = re.subn(pattern, replacement, text, flags=re.MULTILINE)
+if count == 0:
+    sys.exit(f"nothing to edit: {edit}")
+with open(path, "w", encoding="utf-8", newline="") as file:
+    file.write(text)
+PY
+    fi
     translate "$dir" src/flags.cpp --hashes 2>/dev/null | sed -n 's/^translated flags::same //p' >"$dir/hash"
     test -s "$dir/hash"
 }
-keeps=('comment=s/^namespace flags \{/\n\n&\n\/\/ 位置/' 'crlf=s/$/\r/' 'space=s/value, bool ignored/value,   bool\n ignored/'
-    'moved=1i // The first line.' 'long=s/#include <cstdint>/#define INT8_C(x) x\nnamespace std { using int8_t = signed char; using uint8_t = unsigned char; using int32_t = int; using int64_t = long long; }/')
-changes=('body=s/= value;/= value + 1;/' 'constant=s/base = 40/base = 41/' 'enumerator=s/low, high = 7/low, high = 7, higher/' 'noexcept=s/ noexcept / /'
-    'linkage=s/MODEL std::int32_t same/MODEL static std::int32_t same/' 'type=s/bool ignored/std::int8_t ignored/')
+keeps=('comment=^namespace flags \{=>\n\n\g<0>\n// 位置' 'crlf=\n=>\r\n' 'space=value, bool ignored=>value,   bool\n ignored'
+    'moved=\A=>// The first line.\n' 'long=#include <cstdint>=>#define INT8_C(x) x\nnamespace std { using int8_t = signed char; using uint8_t = unsigned char; using int32_t = int; using int64_t = long long; }')
+changes=('body== value;=>= value + 1;' 'constant=base = 40=>base = 41' 'enumerator=low, high = 7=>low, high = 7, higher' 'noexcept= noexcept => '
+    'linkage=MODEL std::int32_t same=>MODEL static std::int32_t same' 'type=bool ignored=>std::int8_t ignored')
 for edit in "${keeps[@]}" "${changes[@]}"; do run_case hash_after "${edit%%=*}" "${edit#*=}"; done
 run_case hash_after none ''
 

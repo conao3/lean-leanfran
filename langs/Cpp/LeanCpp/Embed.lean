@@ -22,6 +22,8 @@ structure State where
   sources : Sources
   /-- The functions with `LEANFRAN_MODEL`. `generate` finds those of a source that needs the generated headers. -/
   models : IO.Ref (Except Leanfran.Embed.SourceError Models)
+  /-- The headers of the specs that this run has generated, by their blocks. -/
+  specHeaders : IO.Ref (Std.HashMap String String)
 
 def State.blocks (state : State) : Array Block := state.sources.blocks
 
@@ -38,7 +40,7 @@ private def Block.convert (config : Config) (specs : Array String) (hosts : List
       ("block_hash", toJson hash), ("block_source", toJson b.text), ("type_group", "LeanCppEmbed")] ++
       (if specs.isEmpty then [] else [("specs", toJson specs)]) ++
       (if hosts.isEmpty then [] else [("hosts", Json.mkObj hosts)])
-    output := .dir config.outputDir}
+    output := .dir config.outputDir, needsModels := b.needsModels}
 
 private def scanProject (ctx : Leanfran.Embed.Context) :
     IO (Except Leanfran.Embed.Failure (Leanfran.Embed.Scan × State)) := do
@@ -63,7 +65,7 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
       functionsError := match models with
         | .ok _ => none
         | .error error => some error}
-    return .ok (scan, {config, sources, models := ← IO.mkRef models})
+    return .ok (scan, {config, sources, models := ← IO.mkRef models, specHeaders := ← IO.mkRef {}})
 
 /-- Generates the code of the blocks. A source can need a header of a block that this run generates, and the random
     tests need the functions of the source. -/
@@ -73,13 +75,24 @@ private def generateBlocks (ctx : Leanfran.Embed.Context) (state : State) (_ : L
   let generated ← match ← Leanfran.Embed.Batch.run #[] ctx blocks with
     | .ok generated => pure generated
     | .error failure => return .error failure
+  for g in generated do
+    let path := g.stage / s!"{specStem g.block}.hpp"
+    if ← path.pathExists then
+      let text ← IO.FS.readFile path
+      state.specHeaders.modify (·.insert g.block text)
   if (← state.models.get).toOption.isNone then
     match ← (discover ctx.root state.config state.sources (generated.map (·.stage))).toBaseIO with
     | .ok models => state.models.set models
     | .error error => return .error (.environment (toString error))
   return .ok generated
 
-private def extraOutputs (generatorVersion : String) (_ : Leanfran.Embed.Context) (state : State)
+/-- The header of the specs of a block: that of this run, or the installed one of an earlier stage. -/
+private def specHeader (ctx : Leanfran.Embed.Context) (state : State) (block : String) : IO String := do
+  if let some text := (← state.specHeaders.get)[block]? then return text
+  let path := ctx.root / state.config.outputDir / s!"{specStem block}.hpp"
+  if ← path.pathExists then IO.FS.readFile path else return ""
+
+private def extraOutputs (generatorVersion : String) (ctx : Leanfran.Embed.Context) (state : State)
     (_ : Leanfran.Embed.Scan) (_ : Leanfran.Embed.Summaries) :
     IO (Except Leanfran.Embed.Failure (Array Leanfran.Embed.ProjectFile)) := do
   let config := state.config
@@ -87,13 +100,16 @@ private def extraOutputs (generatorVersion : String) (_ : Leanfran.Embed.Context
   let blocks := (state.blocks.map (·.name)).filter specs.contains
   let first := s!"// {({lang := "cpp", generator := generatorVersion} : Leanfran.Header).text}\n"
   let found ← state.models.get
-  let (test?, texts) := if state.sources.models.isEmpty then (none, #[]) else
+  let headers ← blocks.mapM fun block => return (block, ← specHeader ctx state block)
+  let (test?, texts) ← if state.sources.models.isEmpty then pure (none, #[]) else
     match found with
     | .ok {models, ..} =>
-      (some {blocks, sources := modelSources models}, #[(modelTestFile, first ++ modelTest config specs models)])
+      match modelTest config specs (.ofList headers.toList) models with
+      | .ok text => pure (some {blocks, sources := modelSources models}, #[(modelTestFile, first ++ text)])
+      | .error message => return .error (.content message)
     | .error error =>
       let message := s!"{error.file}:{error.line}:{error.column}: {(error.message.splitOn "\n").headD ""}"
-      (some {blocks, sources := #[]}, #[(modelTestFile, first ++ s!"\n#error \"leanfran: {cText message}\"\n")])
+      pure (some {blocks, sources := #[]}, #[(modelTestFile, first ++ s!"\n#error \"leanfran: {cText message}\"\n")])
   return .ok <| (buildFiles generatorVersion config state.blocks test? ++ texts).map fun (name, text) =>
     {path := s!"{config.outputDir}/{name}", text}
 where

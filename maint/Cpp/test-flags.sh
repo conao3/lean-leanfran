@@ -47,6 +47,10 @@ fi
         printf '%s\t%s\n' "-fsanitize=integer $flag" \
             "compiled with -fsanitize=integer, which stops operations that the translation computes"
     done
+    for flag in @flags.rsp --config --config=more.cfg --config-system-dir=/etc --config-user-dir=/etc; do
+        printf '%s\t%s\n' "-O2 $flag" "the translation cannot read the flags of $flag; write them in the compile command"
+    done
+    printf '%s\t%s\n' -trigraphs '-trigraphs is not supported'
     printf '%s\t%s\n' '-x c' 'compiled with -x c, the translation needs C++20'
     for flags in -fwrapv -fno-strict-overflow -fno-wrapv '-fsanitize=undefined -fno-sanitize-recover=all' '-x c++' -Werror; do
         printf '%s\t%s\n' "$flags" accepted

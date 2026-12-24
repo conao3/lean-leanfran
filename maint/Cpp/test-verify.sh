@@ -151,5 +151,108 @@ start reject '"spec=calc", "refines=a b"' "invalid Lean name 'a b' in refines="
 start reject '"spec=calc", "refines=same", "refines=same"' "duplicate LEANFRAN_MODEL obligation 'refines'"
 start reject '"spec=calc", "other=same"' "unknown LEANFRAN_MODEL key 'other'"
 start reject '"spec=calc", "ensures=same"' "expected ensures=<label>:<name>, got 'ensures=same'"
+
+# Clang and another compiler read other branches of a conditional group, so no such function can replace its spec.
+replaced() { grep -Fq '"cpp:calc::declared"' leanfran.lock; }
+replaced || fail 'calc::declared replaces no spec'
+selected() { # <unextracted|proved> <source|header> <constant|callee> <alias|using>
+    local state=$1 file=$2 kind=$3 form=$4 first='#ifdef __clang__' middle='#else' last='#endif' a b
+    if [[ $state == proved ]]; then first='' middle='' last=''; fi
+    case $form in
+        alias) a='namespace chosen = first;' b='namespace chosen = second;' ;;
+        using) a='namespace chosen { using first::flag; using first::same; }' b='namespace chosen { using second::flag; using second::same; }' ;;
+    esac
+    if [[ $state == proved ]]; then b=''; fi
+    {
+        printf '%s\n' '#ifndef SELECTED_HPP' '#define SELECTED_HPP' '#include <cstdint>' 'namespace calc {' \
+            'namespace first { constexpr bool flag = true; constexpr std::int32_t same(std::int32_t x) { return x; } }' \
+            'namespace second { constexpr bool flag = false; constexpr std::int32_t same(std::int32_t) { return 0; } }'
+        if [[ $file == header ]]; then printf '%s\n' "$first" "$a" "$middle" "$b" "$last"; fi
+        printf '%s\n' '} // namespace calc' '#endif'
+    } >src/selected.hpp
+    awk -v file="$file" -v group="$first|$a|$middle|$b|$last" '
+        { print }
+        /^#include "api.hpp"/ { print "#include \"selected.hpp\"" }
+        /^namespace calc \{/ && file == "source" { n = split(group, line, "|"); for (i = 1; i <= n; i++) print line[i] }' \
+        src/calc.cpp >src/calc.new
+    mv src/calc.new src/calc.cpp
+    case $kind in
+        constant) edit src/calc.cpp 's/\(int32_t declared(.*{ return \)x;/\1chosen::flag ? x : 0;/' ;;
+        callee) edit src/calc.cpp 's/\(int32_t declared(.*{ return \)x;/\1chosen::same(x);/' ;;
+    esac
+    run 1 check
+    grep -Fxq "calc::declared [refines]: $state" "$log.out" || fail "a conditional $form of a $kind in the $file: not $state"
+    if [[ $state == proved ]]; then
+        replaced || fail "the $form of a $kind in the $file replaces no spec"
+    else
+        grep -Eq "unextracted calc::declared: uses '(chosen|flag|same)': declaration inside #ifdef of line [0-9]+; only an include guard" "$log.err" ||
+            fail "the reason of a conditional $form of a $kind in the $file"
+        if replaced; then fail "a conditional $form of a $kind in the $file replaces the spec"; fi
+    fi
+    run 0 sync
+}
+for file in source header; do
+    for kind in constant callee; do
+        for form in alias using; do start selected unextracted "$file" "$kind" "$form"; done
+    done
+done
+start selected proved source constant alias
+start selected proved header callee using
+
+# A block that imports the models is generated after them, and is stale after a change of a function.
+late() {
+    cat >src/late.cpp <<'CPP'
+#include <late.hpp>
+
+LEANFRAN_BLOCK(late, R"lean(
+/- The models of the functions. -/
+import LeanCppModel.calc
+
+def viaModel (x : Int32) : Int32 := LeanCppModel.calc.proved x
+theorem viaModel_same (x : Int32) : viaModel x = same x := rfl
+)lean", calc);
+CPP
+    rm -r leanfran-cpp leanfran.manifest.json
+    run 0 sync
+    [[ -f leanfran-cpp/late.hpp ]] || fail 'the header of a block that imports the models'
+    grep -Fq 'via_model' leanfran-cpp/late.hpp || fail 'the functions of a block that imports the models'
+    run 1 status
+    if grep -Eq '^(late|calc|calc_block): ' "$log.out"; then fail 'a block is stale after a clean sync'; fi
+    edit src/calc.cpp 's/\(int32_t proved(.*{ return \)x;/\1x + 0;/'
+    run 1 status
+    grep -Fxq 'late: stale' "$log.out" || fail 'a block that imports the models of a changed function is not stale'
+    if grep -Fxq 'calc: stale' "$log.out"; then fail 'a block without the models is stale after a change of a function'; fi
+    edit src/calc.cpp 's/return x + 0;/return 5;/'
+    run 254 sync
+    grep -Eq '^src/late\.cpp:[0-9]+:[0-9]+: error: \(lean block late' "$log.err" || fail 'the place of an error in a block that imports the models'
+}
+start late
+
+# With LEANFRAN_AUTO_SYNC=1, a changed function that replaces a spec is a change of the generated code.
+auto_sync() {
+    script() { LEANFRAN_AUTO_SYNC=1 LEANFRAN_CLI=$leanfran sh leanfran-cpp/leanfran-sync.sh >"$log.out" 2>"$log.err" || fail "leanfran-sync.sh: $1"; }
+    synced() { grep -Fq 'blocks checked and generated' "$log.err"; }
+    run 0 sync
+    script 'without a change'
+    if synced; then fail 'a sync without a change'; fi
+    cp leanfran.manifest.json manifest.json
+    sed 's|\("compiler": "\)[^/"]*/[^"]*|\1none/none|' manifest.json >leanfran.manifest.json
+    script 'another version'
+    if synced; then fail 'a sync for another version of the compiler'; fi
+    cp manifest.json leanfran.manifest.json
+    edit src/calc.cpp 's/\(int32_t declared(.*{ return \)x;/\1x + 0;/'
+    run 1 status
+    grep -Fxq 'calc: stale' "$log.out" || fail 'the block of a replaced spec is not stale'
+    script 'a changed function'
+    synced || fail 'no sync for a changed function that replaces its spec'
+    script 'a second time'
+    if synced; then fail 'a second sync for a changed function'; fi
+    # A removed block.
+    edit src/calc.cpp '/calc_block.hpp/d; /^LEANFRAN_BLOCK(calc_block/,/^)lean/d'
+    script 'a removed block'
+    synced || fail 'no sync for a removed block'
+    [[ ! -e leanfran-cpp/calc_block.hpp ]] || fail 'the header of a removed block'
+}
+start auto_sync
 finish
-echo 'test-verify.sh: 8 states, 11 edits, 3 errors and 6 arguments passed'
+echo 'test-verify.sh: 8 states, 11 edits, 3 errors, 6 arguments, 10 conditions, a block with the models and the automatic sync passed'

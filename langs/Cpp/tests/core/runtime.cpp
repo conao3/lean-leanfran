@@ -79,12 +79,6 @@ void stops() {
     });
     CHECK(sorry.status == 1);
     CHECK(sorry.error == "INTERNAL PANIC: executed 'sorry'\n");
-    const Outcome task = outcome([] {
-        static_cast<void>(
-            rt::lean_task_spawn(rt::lean_box(0), rt::lean_box(0)));
-    });
-    CHECK(task.status == 1);
-    CHECK(task.error.find("Task.spawn") != ::std::string::npos);
 }
 
 void owners() {

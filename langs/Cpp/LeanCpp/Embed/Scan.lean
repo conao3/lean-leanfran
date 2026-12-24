@@ -1,4 +1,5 @@
 import LeanCpp.Embed.Files
+import LeanCpp.Generate
 import LeanCpp.Lex
 import LeanCpp.Marshal.Names
 import Leanfran.Embed.Types
@@ -43,6 +44,8 @@ structure Block where
   uses : Array String := #[]
   /-- The places of `uses`. -/
   places : Array Origin := #[]
+  /-- Whether the block imports the models of the functions, which exist only after the other blocks. -/
+  needsModels : Bool := false
   deriving Inhabited
 
 /-- A string literal of 65,536 bytes with its end is the longest one that a compiler must accept. -/
@@ -57,6 +60,47 @@ private def blockName (origin : Origin) (tokens : Array Lex.Token) (text : Strin
   if let #[token] := tokens then
     if token.kind == .identifier && validIdentifier token.text then return token.text
   failAt origin s!"invalid Lean block name '{text}'"
+
+/-- The modules that the header of a Lean text imports. -/
+private def imports (text : String) : Array String := Id.run do
+  let chars := text.toList.toArray
+  let mut i := 0
+  let mut words : Array String := #[]
+  let mut found := #[]
+  while i < chars.size do
+    let two := (chars[i]!, chars[i + 1]?)
+    if chars[i]!.isWhitespace then i := i + 1
+    else if two == ('-', some '-') then
+      while i < chars.size && chars[i]! != '\n' do i := i + 1
+    else if two == ('/', some '-') && !(chars[i + 2]? == some '-' || chars[i + 2]? == some '!') then
+      let mut depth := 0
+      repeat
+        if i ≥ chars.size then break
+        if chars[i]! == '/' && chars[i + 1]? == some '-' then
+          depth := depth + 1
+          i := i + 2
+        else if chars[i]! == '-' && chars[i + 1]? == some '/' then
+          depth := depth - 1
+          i := i + 2
+          if depth == 0 then break
+        else i := i + 1
+    else
+      let mut word := ""
+      while i < chars.size && !chars[i]!.isWhitespace && !(chars[i]! == '-' && chars[i + 1]? == some '-') &&
+          !(chars[i]! == '/' && chars[i + 1]? == some '-') do
+        word := word.push chars[i]!
+        i := i + 1
+      let importing := words.contains "import"
+      if importing && word != "all" then
+        found := found.push ((word.replace "«" "").replace "»" "")
+        words := #[]
+      else if ["import", "public", "meta", "all", "module", "prelude"].contains word then words := words.push word
+      else break
+  return found
+
+/-- Whether `module` holds or imports the models of the functions. -/
+private def isModel (module : String) : Bool :=
+  module == "LeanCppModel" || module == "LeanCppModels" || module.startsWith "LeanCppModel."
 
 private def readBlock (path : String) (file : Lex.File) (call : Lex.Call) : Except SourceError Block := do
   let place (offset : Nat) : Origin :=
@@ -91,9 +135,15 @@ private def readBlock (path : String) (file : Lex.File) (call : Lex.Call) : Exce
     unless uses.contains used do
       uses := uses.push used
       places := places.push (argumentPlace argument)
-  return {name, origin, text, map, uses, places}
+  return {name, origin, text, map, uses, places, needsModels := (imports text).any isModel}
+
+/-- The names of the other generated files without their extensions, in lower case, and what each is. -/
+private def reservedFiles (blocks : Array Block) : Array (String × String) :=
+  #[("leanfran", "the build files"), ("leanfran-sync", "leanfran-sync.sh"), ("leanfran_model_test", "leanfran_model_test.cpp")] ++
+    blocks.map fun b => (s!"{specStem b.name}".toLower, s!"the specs of the Lean block '{b.name}'")
 
 private def checkNames (blocks : Array Block) : Except SourceError Unit := do
+  let reserved := reservedFiles blocks
   let mut seen : Std.HashMap String Block := {}
   for block in blocks do
     -- The generated files of names that differ in case only are the same on some file systems.
@@ -102,6 +152,8 @@ private def checkNames (blocks : Array Block) : Except SourceError Unit := do
       failAt block.origin <| (if other.isEmpty then s!"duplicate Lean block '{block.name}'" else s!"the Lean blocks '{block.name}'{other}") ++
         s!" (first at {first.origin.file}:{first.origin.line})"
     seen := seen.insert block.name.toLower block
+    if let some (file, owner) := reserved.find? (·.1 == block.name.toLower) then
+      failAt block.origin s!"the files of the Lean block '{block.name}' have the name '{file}' of {owner}; rename the block"
   for block in blocks do
     for (used, place) in block.uses.zip block.places do
       unless blocks.any (·.name == used) do
@@ -125,6 +177,21 @@ private def checkCycles (blocks : Array Block) : Except SourceError Unit := do
         failAt current.places[i]! s!"the Lean blocks use each other in a cycle: {" -> ".intercalate names.toList}"
       if done.contains used then continue
       if let some next := byName[used]? then path := path.push (next, 0)
+
+/-- `bytes` without line continuations, which can divide the name of a macro. -/
+private def withoutSplices (bytes : ByteArray) : ByteArray := Id.run do
+  let mut out := ByteArray.emptyWithCapacity bytes.size
+  let mut i := 0
+  while i < bytes.size do
+    if bytes[i]! == 92 then
+      let mut j := i + 1
+      while j < bytes.size && [32, 9, 11, 12, 13].contains bytes[j]! do j := j + 1
+      if bytes[j]? == some 10 then
+        i := j + 1
+        continue
+    out := out.push bytes[i]!
+    i := i + 1
+  return out
 
 private def contains (bytes : ByteArray) (word : String) : Bool := Id.run do
   let word := word.toUTF8
@@ -182,7 +249,8 @@ def scanSources (root : FilePath) (config : Config) : IO (Except SourceError Sou
   let mut found : Sources := {}
   for path in ← filesFor root (root / config.outputDir) config.sources do
     let bytes ← IO.FS.readBinFile path
-    unless contains bytes Lex.blockMacro || contains bytes Lex.modelMacro do continue
+    let joined := withoutSplices bytes
+    unless contains joined Lex.blockMacro || contains joined Lex.modelMacro do continue
     let file := (Leanfran.Embed.relativeTo root path).getD path.toString
     let some text := String.fromUTF8? bytes
       | return .error {file, line := 1, column := 1, message := "a file with Lean code must be UTF-8"}

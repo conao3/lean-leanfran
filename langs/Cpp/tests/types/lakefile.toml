@@ -8,3 +8,15 @@ name = "Types"
 
 [[lean_lib]]
 name = "Corners"
+
+[[lean_lib]]
+name = "Money"
+
+[[lean_lib]]
+name = "Time"
+
+[[lean_lib]]
+name = "Bill"
+
+[[lean_lib]]
+name = "Entries"

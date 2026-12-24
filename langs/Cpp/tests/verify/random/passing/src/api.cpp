@@ -53,6 +53,14 @@ LEANFRAN_MODEL("refines=natural64")
 std::uint64_t u64(std::uint64_t x) noexcept { return x; }
 LEANFRAN_MODEL("refines=naturalSize")
 std::size_t size(std::size_t x) noexcept { return x; }
+// An enumeration is a UInt64 or an Int64, also when it is a std::size_t.
+enum class Slot : std::size_t { first, last = 9 };
+LEANFRAN_MODEL("refines=natural64")
+Slot slot(Slot x) noexcept { return x; }
+enum class Step : std::ptrdiff_t { back = -1, on = 1 };
+LEANFRAN_MODEL("refines=same64")
+Step step(Step x) noexcept { return x; }
+
 LEANFRAN_MODEL("refines=both")
 bool both(bool x, bool y) noexcept { return x && y; }
 

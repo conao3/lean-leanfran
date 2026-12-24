@@ -28,7 +28,7 @@ diff -u tests/lex/expected.txt "$scratch/actual.txt"
 # CRLF line ends and a byte order mark change no position and no text.
 mkdir "$scratch/crlf" "$scratch/bom"
 for file in tests/lex/*.cxx; do
-    sed 's/$/\r/' "$file" >"$scratch/crlf/$(basename "$file")"
+    awk '{ printf "%s\r\n", $0 }' "$file" >"$scratch/crlf/$(basename "$file")"
     { printf '\xef\xbb\xbf' && cat "$file"; } >"$scratch/bom/$(basename "$file")"
 done
 grep -q $'\r$' "$scratch/crlf/macros.cxx"

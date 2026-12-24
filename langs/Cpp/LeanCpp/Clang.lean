@@ -17,11 +17,15 @@ structure Settings where
   /-- Options before and after the flags of each command. -/
   before : Array String := #[]
   after : Array String := #[]
-  /-- The most bytes that the program reads from a run of `clang`. -/
+  /-- The most bytes without indentation that the program keeps from both output streams of a run of `clang`. -/
   outputLimit : Nat := 64 * 1024 * 1024
   /-- The most milliseconds that a run of `clang` takes. -/
   timeout : Nat := 60 * 1000
   deriving Inhabited
+
+/-- The most bytes with indentation that the program reads from both output streams. The indentation of the tree of a
+    deep expression, which grows with the square of its depth, can be 100 times its content. -/
+def Settings.rawLimit (settings : Settings) : Nat := 4 * settings.outputLimit
 
 def Settings.ofJson (config : Json) : Settings :=
   let string := fun key => (config.getObjValAs? String key).toOption
@@ -56,8 +60,11 @@ private def splitWords (command : String) : Except String (Array String) := do
   let mut words := #[]
   for c in command.toList do
     if escaped then
-      word := some ((word.getD "").push c)
       escaped := false
+      -- The shell removes an escaped line end. In double quotes, a backslash escapes only these characters.
+      if c == '\n' then continue
+      let kept := if quote == some '"' && !['$', '`', '"', '\\'].contains c then "\\" else ""
+      word := some ((word.getD "" ++ kept).push c)
     else if c == '\\' && quote != some '\'' then escaped := true
     else if some c == quote then quote := none
     else if quote.isNone && (c == '"' || c == '\'') then
@@ -148,15 +155,20 @@ private def withoutIndentation (chunk : ByteArray) (state : UInt8) : ByteArray �
       state := 0
   return (out, state)
 
-private partial def drain (stream : IO.FS.Handle) (limit : Nat) (exceeded : IO Unit) (bytes : ByteArray := .empty)
-    (state : UInt8 := 1) : IO ByteArray := do
+/-- `raw` and `kept` count the bytes of all streams of the program, before and after the removal of the indentation. -/
+private partial def drain (stream : IO.FS.Handle) (settings : Settings) (raw kept : IO.Ref Nat)
+    (exceeded : String → IO Unit) (bytes : ByteArray := .empty) (state : UInt8 := 1) : IO ByteArray := do
+  let count := fun (total : IO.Ref Nat) (size : Nat) => total.modifyGet fun n => (n + size, n + size)
   let chunk ← stream.read 65536
   if chunk.isEmpty then return bytes
-  let (chunk, state) := withoutIndentation chunk state
-  if bytes.size + chunk.size > limit then
-    exceeded
+  if (← count raw chunk.size) > settings.rawLimit then
+    exceeded s!"{settings.rawLimit} bytes"
     return bytes
-  drain stream limit exceeded (bytes ++ chunk) state
+  let (chunk, state) := withoutIndentation chunk state
+  if (← count kept chunk.size) > settings.outputLimit then
+    exceeded s!"{settings.outputLimit} bytes without indentation"
+    return bytes
+  drain stream settings raw kept exceeded (bytes ++ chunk) state
 
 /-- Runs a program in a process group of its own, and kills the group at the limits of `settings`. -/
 def run (settings : Settings) (cwd : FilePath) (args : Array String) : IO Output := do
@@ -166,18 +178,28 @@ def run (settings : Settings) (cwd : FilePath) (args : Array String) : IO Output
   let stop (message : String) : IO Unit := do
     failure.modify (· <|> some message)
     discard child.kill.toBaseIO
-  let limit := stop s!"{settings.clang} wrote more than {settings.outputLimit} bytes"
-  let stdout ← IO.asTask (drain child.stdout settings.outputLimit limit) .dedicated
-  let stderr ← IO.asTask (drain child.stderr settings.outputLimit limit) .dedicated
+  let exceeded := fun size => stop s!"{settings.clang} wrote more than {size}"
+  let raw ← IO.mkRef 0
+  let kept ← IO.mkRef 0
+  let stdout ← IO.asTask (drain child.stdout settings raw kept exceeded) .dedicated
+  let stderr ← IO.asTask (drain child.stderr settings raw kept exceeded) .dedicated
   let start ← IO.monoMsNow
-  while !((← IO.hasFinished stdout) && (← IO.hasFinished stderr)) do
+  -- The program can close its streams before it ends.
+  let mut exitCode? : Option UInt32 := none
+  while exitCode?.isNone do
+    if (← failure.get).isSome then break
+    if (← IO.hasFinished stdout) && (← IO.hasFinished stderr) then
+      exitCode? ← child.tryWait
+      if exitCode?.isSome then break
     if (← IO.monoMsNow) - start > settings.timeout then
       stop s!"{settings.clang} ran for more than {settings.timeout} ms"
       break
     IO.sleep 2
   let bytes ← IO.ofExcept (← IO.wait stdout)
   let errors ← IO.ofExcept (← IO.wait stderr)
-  let exitCode ← child.wait
+  let exitCode ← match exitCode? with
+    | some code => pure code
+    | none => child.wait
   if let some message ← failure.get then throw <| IO.userError message
   return {exitCode, stdout := bytes, stderr := (String.fromUTF8? errors).getD ""}
 
@@ -276,8 +298,17 @@ def targetProblem (command : Command) (macros : Std.HashMap String String) : Opt
     else some s!"__cplusplus is {if version.isEmpty then "undefined" else version}, the translation needs C++20 (202002L); add -std=c++20"
   size <|> language <|> standard
 
+/-- Flags that name files with more flags, which the other checks do not see, and flags that change the tokens of the
+    source, which `Lex` does not read. This check needs no run of the compiler. -/
+def hiddenProblem (flags : Array String) : Option String := flags.findSome? fun flag =>
+  if flag.startsWith "@" || ["--config", "--config-system-dir", "--config-user-dir"].any fun name =>
+      flag == name || flag.startsWith (name ++ "=") then
+    some s!"the translation cannot read the flags of {flag}; write them in the compile command"
+  else if ["-trigraphs", "--trigraphs", "-ftrigraphs"].contains flag then some s!"{flag} is not supported"
+  else none
+
 def flagsProblem (command : Command) (macros : Std.HashMap String String) : Option String :=
-  targetProblem command macros <|> sanitizerProblem command.flags <|> layoutProblem command.flags
+  hiddenProblem command.flags <|> targetProblem command macros <|> sanitizerProblem command.flags <|> layoutProblem command.flags
 
 /-! ## Declarations -/
 

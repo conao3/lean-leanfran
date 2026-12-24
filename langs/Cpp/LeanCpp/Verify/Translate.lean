@@ -162,6 +162,8 @@ structure Env where
   files : Std.HashMap String Scanned := {}
   /-- All scans of the project. -/
   project : Array Scanned := #[]
+  /-- The files of the project in the translation unit. -/
+  unit : Array FilePath := #[]
   enums : Std.HashMap String Enum := {}
   /-- The names of clang that two enumerations have, in different inline namespaces. -/
   ambiguous : Std.HashSet String := {}
@@ -320,10 +322,13 @@ private def child (node : Node) (i : Nat) : M Node := do
 private def useEnum (name : String) : M Unit :=
   modify fun s => if s.enums.contains name then s else {s with enums := s.enums.push name}
 
+private def typeReason (type place : String) : String :=
+  s!"unsupported type '{type}'{place}; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type"
+
 /-- `place` follows the type in the message. -/
 private def resolveWritten (node : Node) (type canonical : String) (place : String := "") : M Written := do
   let some written := (← read).written type canonical
-    | fail node s!"unsupported type '{type}'{place}; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type"
+    | fail node (typeReason type place)
   if let some name := written.enum? then useEnum name
   return written
 
@@ -392,6 +397,10 @@ private def Env.tyOf? (env : Env) (node : Node) : Option Ty :=
 
 /-- The value of a constant expression of integers. Clang has checked that it is one. -/
 private partial def Env.constant? (env : Env) (node : Node) : Option Int := do
+  if let some value := env.limit? node then return (← env.tyOf? node).wrap value
+  -- R4: a cast to a type that differs between platforms has no value.
+  if ["CXXStaticCastExpr", "CXXFunctionalCastExpr", "CXXScalarValueInitExpr"].contains node.kind then
+    guard (env.written node.type node.canonical).isSome
   let argument := fun i => node.children[i]? >>= env.constant?
   let truth (b : Bool) : Int := if b then 1 else 0
   match node.kind with
@@ -551,11 +560,15 @@ private def target (node : Node) : M Local := do
   let some var := (← get).locals[ref.id]? | fail node s!"assignment to '{ref.name}', which is not a local variable or a parameter"
   return var
 
-/-- Rejects a variable whose type the source leaves to the compiler. -/
-private def checkDeduced (decl : Node) : M Unit := do
-  let some s := (← read).scanned? decl.location | return
+/-- Whether the source leaves the type of a variable to the compiler. -/
+private def Env.isDeduced (env : Env) (decl : Node) : Bool := Option.getD (do
+  let s ← env.scanned? decl.location
   let offset := s.file.source.ofByte
-  if (s.file.tokensIn (offset decl.start.offset) (offset decl.location.offset)).any fun t => t.text == "auto" || t.text == "decltype" then
+  return (s.file.tokensIn (offset decl.start.offset) (offset decl.location.offset)).any fun t =>
+    t.text == "auto" || t.text == "decltype") false
+
+private def checkDeduced (decl : Node) : M Unit := do
+  if (← read).isDeduced decl then
     fail decl s!"deduced type of '{decl.string "name"}'"
 
 private def useConstant (node : Node) (ref : Reference) (constant : Constant) : M Code := do
@@ -1160,18 +1173,220 @@ private def usedNodes (env : Env) (state : State) : Array Node := Id.run do
       if let some enum := env.enumerators[ref.id]? >>= fun (_, name) => env.enums[name]? then pending := pending.push enum.node
   return found.qsort fun a b => a.location.offset < b.location.offset
 
-/-- The rules R1, R2 and R3 for the enumerations and constants that the function uses. -/
+/-! ## Names whose declarations depend on a condition
+
+Clang shows the declarations of one branch of a conditional group, and another compiler can read another branch. So a
+name of a function has the meaning that clang shows only when no conditional group can declare it in a namespace that
+the function can reach. The tokens of all branches decide. -/
+
+/-- The files of the project that `#include` of the file `s` can name. -/
+private def includedFiles (env : Env) (s : Scanned) (d : Lex.Directive) : Array Scanned := Option.getD (do
+  guard (["include", "include_next", "import"].contains d.name)
+  let token ← d.tokens[0]?
+  guard (token.kind == .headerName || token.kind == .string)
+  let name := ((token.text.drop 1).dropEnd 1).toString
+  let own := absolute (s.path.parent.getD "/") ⟨name⟩
+  if token.kind == .string then
+    if let some found := env.project.find? (·.path == own) then return #[found]
+  let suffix := (absolute "/" ⟨name⟩).toString
+  return env.project.filter (·.path.toString.endsWith suffix)) #[]
+
+/-- The files that `s` includes outside conditional groups, and those that they include. -/
+private def alwaysIncluded (env : Env) (s : Scanned) : Array FilePath := Id.run do
+  let mut pending := #[s]
+  let mut found : Array FilePath := #[]
+  while let some file := pending.back? do
+    pending := pending.pop
+    if found.contains file.path then continue
+    found := found.push file.path
+    for d in file.file.directives do
+      if (file.file.regionAt d.start).isNone then pending := pending ++ includedFiles env file d
+  return found
+
+/-- Why the meaning of a name depends on a condition. -/
+private structure Condition where
+  position : Position
+  reason : String
+  deriving Inhabited
+
+private structure Unstable where
+  names : Std.HashMap String Condition := {}
+  /-- The names of declarations in the namespace `std`. -/
+  std : Std.HashMap String Condition := {}
+  /-- The `using` directives with the paths of their namespaces, without inline namespaces. -/
+  directives : Array (Array String × Condition) := #[]
+  operator? : Option Condition := none
+
+private def isPrefix (a b : Array String) : Bool := a.size ≤ b.size && b.extract 0 a.size == a
+
+/-- The names of the namespaces of `path` that a name must write. -/
+private def writtenPath (path : Array Lex.Component) : Array String :=
+  (path.filter fun c => !c.inline && !c.anonymous).map (·.name)
+
+/-- What the conditional groups declare in the namespaces that a function of the file `own` in the namespace `path`
+    reaches: those around the function and around what it uses, which are `paths`, and those that `used` or an alias
+    names. -/
+private def unstable (env : Env) (own : Scanned) (path : Array Lex.Component) (paths : Array (Array String))
+    (used : Array String) : Unstable := Id.run do
+  let line := fun (s : Scanned) (d : Lex.Directive) =>
+    s!"inside #{d.name} of line {(s.file.source.position d.start).line}"
+  let only := "; only an include guard may enclose it"
+  let always := alwaysIncluded env own
+  let unit := env.project.filter (env.unit.contains ·.path)
+  -- The files that a conditional group includes.
+  let mut included : Array (Scanned × String) := #[]
+  let mut pending : Array (Scanned × String) := unit.flatMap fun s => s.file.directives.flatMap fun d =>
+    match s.file.regionAt d.start with
+    | some region =>
+      let place := s!"{(Leanfran.Embed.relativeTo env.root s.path).getD s.path.toString}:{(s.file.source.position region.start).line}"
+      (includedFiles env s d).map (·, s!"declaration in a file that #{region.branches[0]!.name} of {place} includes{only}")
+    | none => #[]
+  while let some (s, reason) := pending.back? do
+    pending := pending.pop
+    if always.contains s.path || included.any (·.1.path == s.path) then continue
+    included := included.push (s, reason)
+    pending := pending ++ s.file.directives.flatMap fun d => (includedFiles env s d).map (·, reason)
+  let files := unit.map (fun s => (s, included.findSome? fun (i, reason) => if i.path == s.path then some reason else none)) ++
+    (included.filter fun (s, _) => !env.unit.contains s.path).map fun (s, reason) => (s, some reason)
+  -- The macros with a definition that depends on a condition, and those that use them.
+  let mut macros : Std.HashMap String (Condition × Array Lex.Token) := {}
+  let defines := files.flatMap fun (s, reason?) => s.file.directives.filterMap fun d => do
+    guard (d.name == "define" || d.name == "undef")
+    let name ← d.tokens[0]?
+    guard (name.text != Lex.modelMacro && name.text != Lex.blockMacro)
+    let region? := s.file.regionAt d.start
+    let reason? := reason? <|> region?.map fun region => s!"macro '{name.text}' {line s region.branches[0]!}{only}"
+    return (name.text, d.tokens.extract 1 d.tokens.size, positionIn s d.start, reason?)
+  let mut grew := true
+  while grew do
+    grew := false
+    for (name, tokens, position, reason?) in defines do
+      let reason? := reason? <|> tokens.findSome? fun t => macros[t.text]?.map (·.1.reason)
+      let some reason := reason? | continue
+      let known := (macros[name]?.map (·.2)).getD #[]
+      unless macros.contains name && tokens.all fun t => known.any (·.text == t.text) do
+        macros := macros.insert name (((macros[name]?.map (·.1)).getD {position, reason}), known ++ tokens)
+        grew := true
+  let names := fun (path : Array Lex.Component) => path.map (·.name)
+  let own' := names path
+  -- A definition of a namespace that is open anyway declares no name.
+  let isOpen := fun (s : Scanned) (start : Nat) (path : Array Lex.Component) =>
+    isPrefix (names path) own' || names path == #["std"] || s.file.lookups.any fun l =>
+      l.start < start && l.condition?.isNone && l.opens?.any fun opened => isPrefix (names path) (names opened)
+  let mut out : Unstable := {}
+  let mut lookups := files.flatMap fun (s, reason?) => s.file.lookups.map fun l => (s, reason?, l)
+  let mentioned : Std.HashSet String := .ofArray (used ++ paths.flatten ++
+    (lookups.filter (·.2.2.alias)).flatMap (·.2.2.mentions) ++ defines.flatMap fun (_, tokens, _) => tokens.map (·.text))
+  lookups := lookups.filter fun (_, _, l) =>
+    let scope := writtenPath l.scope
+    paths.any (isPrefix scope) || scope.back?.any mentioned.contains
+  grew := true
+  while grew do
+    grew := false
+    let mut rest := #[]
+    for (s, reason?, l) in lookups do
+      let used := l.mentions.filterMap fun name => return (name, ← macros[name]?)
+      let position := positionIn s l.start
+      let condition? : Option Condition :=
+        (reason?.map ({position, reason := ·})) <|>
+        (l.condition?.map fun d => {position, reason := s!"declaration {line s d}{only}"}) <|>
+        (used[0]?.map (·.2.1)) <|>
+        (if l.alias then l.mentions.findSome? (out.names[·]?) else none)
+      let some condition := condition? | rest := rest.push (s, reason?, l); continue
+      grew := true
+      -- A macro in an initializer declares a name only after the end of the declaration.
+      let hidden := used.flatMap fun (name, _, tokens) =>
+        if l.head.contains name || tokens.any fun t => t.text == ";" || t.text == "," then tokens else #[]
+      let mut introduced := l.names ++ (hidden.filter (·.kind == .identifier)).map (·.text)
+      if let some opened := l.opens? then
+        introduced := (Array.range opened.size).filterMap fun i =>
+          if reason?.isNone && isOpen s l.start (opened.extract 0 (i + 1)) || isPrefix (names (opened.extract 0 (i + 1))) own' then none
+          else some opened[i]!.name
+      for name in introduced do
+        unless name.isEmpty || out.names.contains name do out := {out with names := out.names.insert name condition}
+        if (l.scope[0]?.map (·.name)) == some "std" then out := {out with std := out.std.insertIfNew name condition}
+      if l.directive || hidden.any fun t => t.text == "using" || t.text == "namespace" then
+        let scope := writtenPath l.scope
+        out := {out with directives := out.directives.push (scope, condition)}
+        if let some last := scope.back? then out := {out with names := out.names.insertIfNew last condition}
+      if l.operator || hidden.any (·.text == "operator") then
+        out := {out with operator? := out.operator? <|> some condition}
+    lookups := rest
+  return out
+
+/-- The names that the declaration looks up: those without `std::`, and those after it. -/
+private def lookedUp (s : Scanned) (node : Node) : Array String × Array String := Id.run do
+  let nodes := node.walk
+  let offset := s.file.source.ofByte
+  let locals : Std.HashSet String := .ofArray (nodes.filterMap fun n =>
+    if n.kind == "ParmVarDecl" || (n.kind == "VarDecl" && n.id != node.id) then some n.id else none)
+  let mut skipped : Std.HashSet Nat := {}
+  for n in nodes do
+    if n.kind.endsWith "Decl" && !n.location.expansion then skipped := skipped.insert (offset n.location.offset)
+    if let some ref := reference? n then
+      -- A local variable hides the other names, and an enumerator has the scope of its enumeration.
+      let isLocal := locals.contains ref.id && n.start.offset == n.stop.offset
+      if isLocal || (ref.kind == "EnumConstantDecl" && n.start.offset != n.stop.offset) then
+        skipped := skipped.insert (offset n.stop.offset)
+  let (start, stop) := extent s node
+  let tokens := s.file.tokensIn start stop
+  let marks := s.file.calls.filter (·.name == Lex.modelMacro)
+  let mut plain := #[]
+  let mut std := #[]
+  for (t, i) in tokens.zipIdx do
+    if t.kind != .identifier || skipped.contains t.start || marks.any fun m => m.start ≤ t.start && t.start < m.stop then continue
+    if Lex.afterStd tokens i then std := std.push t.text else plain := plain.push t.text
+  return (plain, std)
+
+/-- The rule R6: no conditional group declares a name that the function, or a constant or an enumeration that it uses,
+    looks up. A function that it calls has the same rule. -/
+private def lookupProblem (env : Env) (e : Entity) (definition : Node) (state : State) : Option Problem := do
+  let own ← env.scanned? definition.location
+  let nodes := (e.declarations ++ usedNodes env state).filterMap fun node => return (← env.scanned? node.location, node)
+  let looked := nodes.map fun (s, node) => lookedUp s node
+  let paths := #[writtenPath e.path] ++ nodes.map fun (s, node) =>
+    writtenPath (s.file.scopeAt (s.file.source.ofByte node.location.offset))
+  let found := unstable env own e.path paths (looked.flatMap fun (plain, std) => plain ++ std)
+  let problem := fun (name : String) (c : Condition) => some ({position := c.position, reason := s!"uses '{name}': {c.reason}"} : Problem)
+  for (plain, std) in looked do
+    for name in plain do
+      if let some c := found.names[name]? then return ← problem name c
+    for name in std do
+      if let some c := found.std[name]? then return ← problem s!"std::{name}" c
+  for (scope, c) in found.directives do
+    if paths.any (isPrefix scope) then
+      return {position := c.position, reason := s!"can use a name of a using directive: {c.reason}"}
+  if !state.enums.isEmpty then
+    if let some c := found.operator? then
+      return {position := c.position, reason := s!"can use an overloaded operator: {c.reason}"}
+  none
+
+/-- The rules R1 to R4 for the enumerations and constants that the function uses. -/
 private def usedProblem (env : Env) (macros : Std.HashSet String) (state : State) : Option Problem := do
   let nodes := usedNodes env state
   nodes.findSome? fun node => do
     let s ← env.scanned? node.location
-    let problem ← textProblem macros s node <|> expansionProblem env node
+    let problem ← textProblem macros s node <|> expansionProblem env node <|> typeProblem node
     return {problem with reason := s!"uses '{node.string "name"}': {problem.reason}"}
+
+where
+  typeProblem (node : Node) : Option Problem := do
+    guard (node.kind == "VarDecl")
+    let position := env.position node.location
+    let name := node.string "name"
+    if !node.flag "constexpr" then return {position, reason := s!"global variable '{name}' is not constexpr"}
+    if env.isDeduced node then return {position, reason := s!"deduced type of '{name}'"}
+    guard (env.written node.type node.canonical).isNone
+    return {position, reason := typeReason node.type s!" of '{name}'"}
 
 /-- The inputs of the hash of a function. They have no path, line, identifier of clang, or type that differs between
     platforms. -/
 private def hashInputs (env : Env) (e : Entity) (definition : Node) (f : Function) (state : State) : Json :=
-  let constants := state.constants.qsort fun a b => a.1 < b.1
+  let constants := (usedNodes env state).filterMap fun node => do
+    guard (node.kind == "VarDecl")
+    let written ← env.written node.type node.canonical
+    return ((← env.constants[node.id]?).name, strip node.type, written.ty.wrap (← initializer? node >>= env.constant?))
+  let constants := constants.qsort fun a b => a.1 < b.1
   let enums := (state.enums.filterMap (env.enums[·]?)).qsort fun a b => a.name < b.name
   let signature := " → ".intercalate (f.params.toList.map (·.boundary) ++
     [if f.fallible then s!"Cpp.M {f.resultBoundary}" else f.resultBoundary])
@@ -1361,6 +1576,7 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
       if recursive.contains key then throw {position := env.position definition.location, reason := "recursion"}
       let (function, state) ← ((translateFunction e definition).run {}).run env
       if let some problem := usedProblem env macros state then throw problem
+      if let some problem := lookupProblem env e definition state then throw problem
       return (function, state, definition)
     match result with
     | .ok (function, state, definition) =>
@@ -1388,9 +1604,10 @@ private def before (a b : Position) : Bool :=
     declarations with the same names. -/
 def translateUnit (root : FilePath) (settings : Settings) (command : Clang.Command) (sources : Array FilePath) : IO Output := do
   let root ← realPath root
-  let problem? := flagsProblem command (← predefined settings command)
+  let hidden? := hiddenProblem command.flags
+  let problem? ← if hidden?.isSome then pure hidden? else flagsProblem command <$> predefined settings command
   -- The headers may not support a target that the translation rejects.
-  let files ← try dependencies settings root command
+  let files ← if hidden?.isSome then pure #[command.file] else try dependencies settings root command
     catch e => if problem?.isSome then pure #[command.file] else throw e
   let mut project : Array Scanned := #[]
   for path in files ++ (← sources.mapM (realPath ·)) do
@@ -1427,7 +1644,7 @@ def translateUnit (root : FilePath) (settings : Settings) (command : Clang.Comma
       if (← known.get).contains name then continue
       let path ← realPath (absolute command.directory ⟨name⟩)
       if let some s := scans.find? (·.path == path) then known.modify (·.insert name s)
-    let env : Env := {root, ns, files := ← known.get, project := scans}
+    let env : Env := {root, ns, files := ← known.get, project := scans, unit := files}
     let found ← translateNamespace env macros nodes marks
     output := {output with
       functions := output.functions ++ found.functions

@@ -2,8 +2,10 @@
 // prints the samples like the Lean program, and `main schemas` prints the JSON
 // Schemas with documents for tests/types/schemas.py.
 
+#include "bill.hpp"
 #include "check.hpp"
 #include "corners.hpp"
+#include "entries.hpp"
 
 #ifdef LEANFRAN_CPP_RT_HPP
 #error "a public header must not include the runtime"
@@ -105,17 +107,42 @@ void scalars() {
     CHECK(w(false, 1.0F).first == Char(U'x') &&
           w(true, 0.0F).first == Char(U'x'));
 
-    // A call keeps every bit, and only JSON rejects numbers that are not
-    // finite.
+    // A call keeps every number, and a NaN has one pattern on both sides. Only
+    // JSON rejects numbers that are not finite.
+    const auto quiet = [](double x) {
+        return ::std::bit_cast<::std::uint64_t>(x) == 0x7FF8000000000000U;
+    };
+    const auto quiet32 = [](float x) {
+        return ::std::bit_cast<::std::uint32_t>(x) == 0x7FC00000U;
+    };
     const double nan = ::std::bit_cast<double>(0x7FF8000000001234U);
-    CHECK(::std::bit_cast<::std::uint64_t>(t::negate_float(nan)) ==
-          0xFFF8000000001234U);
-    CHECK(::std::signbit(t::negate_float(0.0)));
+    CHECK(quiet(t::negate_float(nan)) && quiet(t::negate_float(-nan)));
+    CHECK(quiet(t::nan()));
+    CHECK(::std::bit_cast<::std::uint64_t>(t::negate_float(0.0)) ==
+          0x8000000000000000U);
+    CHECK(::std::bit_cast<::std::uint64_t>(t::negate_float(-0.0)) == 0);
     CHECK(t::negate_float(::std::numeric_limits<double>::infinity()) ==
           -::std::numeric_limits<double>::infinity());
     const float nan32 = ::std::bit_cast<float>(0x7FC01234U);
-    CHECK(::std::bit_cast<::std::uint32_t>(t::same_float32(nan32)) ==
-          0x7FC01234U);
+    CHECK(quiet32(t::same_float32(nan32)) && quiet32(t::same_float32(-nan32)));
+    CHECK(::std::bit_cast<::std::uint32_t>(t::same_float32(-0.0F)) ==
+          0x80000000U);
+    CHECK(::std::bit_cast<::std::uint32_t>(t::same_float32(0.0F)) == 0);
+    {
+        namespace c = ::corners;
+        const auto pairs = c::float_pairs({{-nan, nan32}, {-0.0, -0.0F}});
+        CHECK(quiet(pairs[1].first) && quiet32(pairs[1].second));
+        CHECK(::std::signbit(pairs[0].first) &&
+              ::std::signbit(pairs[0].second));
+        using c::Reading;
+        const Reading at = c::same_reading(Reading::at(nan, -nan32, -nan));
+        const auto *const fields = at.get_if<Reading::At>();
+        CHECK(quiet(fields->x) && quiet32(fields->y) && quiet(*fields->z));
+        const c::Sample sample = c::same_sample({-nan, nan32, {nan, -0.0}});
+        CHECK(quiet(sample.x) && quiet32(sample.y));
+        CHECK(quiet(sample.rest[0]) && ::std::signbit(sample.rest[1]));
+        CHECK(quiet(c::same_measure({-nan}).value));
+    }
     CHECK(t::nan() != t::nan());
     CHECK(t::floats().front() == ::std::numeric_limits<double>::infinity());
     t::Scalars x = *t::scalars_at(0);
@@ -337,6 +364,28 @@ void special_cases() {
     CHECK(c::float_pairs({{1, 2.5F}, {-0.0, 3}}) ==
           vector<::std::pair<double, float>>{{-0.0, 3}, {1, 2.5F}});
     CHECK(c::unit_arg({}, 1) == Unit());
+}
+
+/* Constructors with the names of the parameters of generated functions */
+
+void parameter_names() {
+    using ::corners::Part;
+    CHECK(::corners::next_part(Part::path) == Part::json);
+    CHECK(::leanfran::to_json(Part::value) == "\"value\"");
+    CHECK(::leanfran::from_json<Part>("\"bits\"") == Part::bits);
+    using ::corners::Slot;
+    same(::corners::same_slot, Slot::path(1), R"({"path":{"json":1}})");
+    same(::corners::same_slot, Slot::json(), R"("json")");
+}
+
+/* Two headers with one namespace */
+
+void shared_namespace() {
+    const ::common::Bill bill{{125}, {3}};
+    CHECK(::billing::cents(bill.price) == 125);
+    CHECK(::billing::double_2({{1}, {2}}) == ::billing::Entry{{2}, {4}});
+    CHECK(::common::same_bill(bill) == bill);
+    CHECK(::common::Bill::from_json(bill.to_json()) == bill);
 }
 
 /* IO */
@@ -619,6 +668,11 @@ void print_schemas() {
         "Node", {{R"({"name":"a","children":[{"name":"b","children":[]}]})"},
                  {R"({"name":"a","children":[{"name":"b"}]})"},
                  {}});
+    print_schema<::corners::Derived>(
+        "Derived",
+        {{R"({"toBase":{"id":5},"name":"d","parent":{"value":{"id":5}}})"},
+         {R"({"toBase":{"id":5},"name":"d","parent":{"value":{"id":-5}}})"},
+         {}});
     print_schema<::corners::Many>("Many", {{R"("c299")"}, {R"("c300")"}, {}});
     ::std::printf("]\n");
 }
@@ -638,6 +692,8 @@ int main(int argc, char **argv) {
         lost_values();
         inductive_types();
         special_cases();
+        parameter_names();
+        shared_namespace();
         io();
         json();
         ::std::puts("the values, invariants, JSON and IO are correct");

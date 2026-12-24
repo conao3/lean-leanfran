@@ -54,11 +54,15 @@ def moduleGenerate : Language LeanCpp.Options := {
 private def hostTypes : Array Name :=
   #[``Bool, ``Int8, ``Int16, ``Int32, ``Int64, ``ISize, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize]
 
-/-- Whether a bridge can call a C++ function in place of `spec`. `Check.sameValues` compares the types. -/
+/-- Whether a bridge can call a C++ function in place of `spec`. `Check.sameValues` compares the types. The compiled
+    code of `spec` must take each parameter as a number: it can return a closure for the last ones. -/
 private def replaces (spec : Name) : MetaM Bool := do
+  let some decl := IR.findEnvDecl (← getEnv) spec | return false
+  let live := decl.params.filter Emit.liveParam
+  unless decl.resultType.isScalar && live.all (·.ty.isScalar) do return false
   Meta.forallTelescope (← getConstInfo spec).type fun params result => do
     let isHost := fun (type : Expr) => return (← Meta.whnfR type).constName?.any hostTypes.contains
-    return !params.isEmpty && (← isHost result) && (← params.allM fun p => do isHost (← Meta.inferType p))
+    return !params.isEmpty && live.size == params.size && (← isHost result) && (← params.allM fun p => do isHost (← Meta.inferType p))
 
 def policy : Check.Policy := {
   library := #[`LeanCppLib]

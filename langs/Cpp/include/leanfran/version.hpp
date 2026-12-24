@@ -15,9 +15,14 @@
     "leanfran-cpp requires C++ exceptions; use leanfran --lang c for -fno-exceptions builds"
 #endif
 
+#ifdef __FAST_MATH__
+#error "leanfran-cpp requires IEEE 754 arithmetic; compile without -ffast-math"
+#endif
+
 static_assert(CHAR_BIT == 8, "leanfran-cpp requires 8-bit bytes");
 static_assert(sizeof(void *) == 8,
               "leanfran-cpp requires 64-bit pointers (LP64)");
+static_assert(sizeof(long) == 8, "leanfran-cpp requires 64-bit long (LP64)");
 static_assert(sizeof(::std::size_t) == 8,
               "leanfran-cpp requires 64-bit size_t");
 static_assert(sizeof(::std::ptrdiff_t) == 8,

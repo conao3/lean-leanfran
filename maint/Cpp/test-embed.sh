@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds tests/embed/project, whose Lean blocks use each other, with Make and CMake on GCC and Clang, in a directory
 # whose path has spaces. Checks the places of Lean's errors, that a failed sync changes no file, the check of a changed
-# block at compile time, and LEANFRAN_AUTO_SYNC=1. Run it after `make build`.
+# block at compile time, and LEANFRAN_AUTO_SYNC=1 with the number of its checks. Run it after `make build`.
 set -euo pipefail
 
 backend=$(cd "$(dirname "$0")/../../langs/Cpp" && pwd)
@@ -138,6 +138,23 @@ rejected() { # rejected <block> <command>...
         fail "the message of a changed block: $*"
 }
 
+# Records the calls of the compiler in $LEANFRAN_CALLS.
+cat >"$work/counted" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"\$LEANFRAN_CALLS"
+exec "$leanfran" "\$@"
+EOF
+chmod +x "$work/counted"
+# checked <syncs> <text> <command>...: a build that checks the blocks once
+checked() {
+    local syncs=$1 found
+    shift
+    : >"$LEANFRAN_CALLS"
+    expect "$@"
+    found="$(grep -c -- '--lang cpp status ' "$LEANFRAN_CALLS" || true) $(grep -c -- '--lang cpp sync ' "$LEANFRAN_CALLS" || true)"
+    [[ $found == "1 $syncs" ]] || fail "expected 1 check and $syncs syncs, found $found: $*"
+}
+
 # check <name> <program> <command>...: the command builds the project in the current directory
 check() {
     local before
@@ -174,8 +191,24 @@ check() {
     # A file with blocks that moves.
     mv src/area.cpp src/moved.cpp
     expect '12 25 5' "$@"
+    # A build checks the blocks once, also when it configures the project again.
+    export LEANFRAN_CALLS=$PWD/../calls-$BASHPID LEANFRAN_CLI=$work/counted
+    checked 0 '12 25 5' "$@"
+    checked 0 '12 25 5' "$@"
+    edit src/moved.cpp 's/p.y + 1$/p.y + 2/'
+    checked 1 '12 26 5' "$@"
+    checked 0 '12 26 5' "$@"
+    # A change without an effect on the blocks, in a file that configures the project again.
+    echo '// The end.' >>src/moved.cpp
+    checked 0 '12 26 5' "$@"
+    # A removed block.
+    edit src/moved.cpp '/extra/d'
+    edit src/main.cpp 's|extra::extra().to_string()|boxArea::label()|; /extra.hpp/d'
+    checked 1 '12 26 a?b"é' "$@"
+    [[ ! -e "generated code/extra.hpp" ]] || fail 'the header of a removed block'
+    export LEANFRAN_CLI=$leanfran
     unset LEANFRAN_AUTO_SYNC
-    expect '12 25 5' "$@"
+    expect '12 26 a?b"é' "$@"
     "$leanfran" --lang cpp status >"$log" 2>&1 && [[ ! -s $log ]] || fail 'status at the end'
 }
 

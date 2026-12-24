@@ -9,7 +9,7 @@ generate_types() {
   cp tests/types/{*.lean,lakefile.toml} ../../lean-toolchain "$out/lean/"
   (
     cd "$out/lean"
-    lake build Types Corners > lake.log 2>&1 || { cat lake.log >&2; exit 1; }
+    lake build Types Corners Bill Entries > lake.log 2>&1 || { cat lake.log >&2; exit 1; }
     IFS=: read -ra search_path <<< "$(lake env printenv LEAN_PATH)"
     # Namespaces with the names `std` and `leanfran` require absolute names in the generated code.
     "$leanfran" --lang cpp module generate --module-name Shapes --search-path "${search_path[@]}" \
@@ -19,6 +19,16 @@ generate_types() {
       --type-module 'Shapes=shapes.hpp#app::std::shapes' > types.json
     "$leanfran" --lang cpp module generate --module-name Corners --search-path "${search_path[@]}" \
       --output-dir ../generated --cpp-namespace corners > corners.json
+    # Two headers with one namespace, for a module of the same namespace and one of another.
+    local module bindings=(--type-module 'Money=money.hpp#common' 'Time=time.hpp#common')
+    for module in Money Time; do
+      "$leanfran" --lang cpp module generate --module-name "$module" --search-path "${search_path[@]}" \
+        --output-dir ../generated --cpp-namespace common > "$module.json"
+    done
+    "$leanfran" --lang cpp module generate --module-name Bill --search-path "${search_path[@]}" \
+      --output-dir ../generated --cpp-namespace common "${bindings[@]}" > bill.json
+    "$leanfran" --lang cpp module generate --module-name Entries --search-path "${search_path[@]}" \
+      --output-dir ../generated --cpp-namespace billing "${bindings[@]}" > entries.json
     if ! grep -Fq '"skipped":[]' types.json; then cat types.json >&2; exit 1; fi
   )
 }

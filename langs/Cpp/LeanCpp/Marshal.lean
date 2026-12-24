@@ -188,8 +188,12 @@ structure PublicSource where
   deciders : Array (String × Name)
   source : Emit.Output → String
 
-private def includeGuard (ns : String) : String :=
-  "LEANFRAN_HPP_" ++ "_NS_".intercalate (ns.splitOn "::")
+/-- The macro of a header. Different files never share one, and a digit after every `_` of the parts keeps it free of
+    `__`, which C++ reserves. -/
+private def includeGuard (origin : Origin) : String :=
+  let escape (s : String) := s.foldl (init := "") fun out c =>
+    out ++ if c.isAlphanum then c.toString else if c == '_' then "_0" else s!"_2{c.toNat}_3"
+  s!"LEANFRAN_HPP_4{"_1".intercalate ((origin.ns.splitOn "::").map escape)}_4{escape origin.header}"
 
 def publicSource (generator : String) (origin : Origin) (m : PublicModule)
     (ioCodes : Array (Nat × Nat)) : PublicSource := Id.run do
@@ -207,9 +211,9 @@ def publicSource (generator : String) (origin : Origin) (m : PublicModule)
   let own := types.flatMap fun t => t.kind.variants.flatMap fun v => v.fields.flatMap (·.desc.names)
   let used := own ++ m.functions.flatMap fun f =>
     f.sig.result.names ++ f.sig.params.flatMap fun | .value _ d => d.names | .world => #[]
-  let imports := used.foldl (init := (#[] : Array String)) fun xs (n, _) =>
+  let imports := used.foldl (init := (#[] : Array String)) fun xs n =>
     match m.state.origins[n]? with
-    | some o => if n == ns || xs.contains o.header then xs else xs.push o.header
+    | some o => if o == origin || xs.contains o.header then xs else xs.push o.header
     | none => xs
   let forward (t : TypeDef) := match t.kind with
     | .enumeration _ => ""
@@ -219,7 +223,7 @@ def publicSource (generator : String) (origin : Origin) (m : PublicModule)
   let api (f : PublicFn) :=
     let start := if f.sig.result == .unit then "" else "[[nodiscard]] "
     s!"// Lean: {f.source}\n{start}{c.prototype f (values f)};\n"
-  let guard := includeGuard ns
+  let guard := includeGuard origin
   let header (block : String) :=
     s!"#ifndef {guard}\n#define {guard}\n\n" ++
     "#include <leanfran/json.hpp>\n#include <leanfran/types.hpp>\n#include <leanfran/version.hpp>\n\n" ++
@@ -227,8 +231,9 @@ def publicSource (generator : String) (origin : Origin) (m : PublicModule)
       (s!"#include <{·}>\n")) ++
     String.join ((imports.qsort (· < ·)).map (s!"\n#include \"{·}\"")).toList ++
     (if imports.isEmpty then "" else "\n") ++
-    s!"\nstatic_assert(LEANFRAN_CPP_GENERATOR_VERSION == {generator},\n" ++
-    "              \"this file and the installed leanfran-cpp have different versions\");\n\n" ++ block ++
+    s!"\nstatic_assert(LEANFRAN_CPP_ABI_VERSION == 1 && LEANFRAN_CPP_GENERATOR_VERSION >= {generator},\n" ++
+    s!"              \"this file requires a compatible leanfran-cpp runtime (ABI 1, generator >= {generator})\");\n\n" ++
+    block ++
     s!"namespace {ns} \{\n\n" ++ String.join (types.map forward).toList ++
     String.join (types.map ("\n" ++ c.declaration ·)).toList ++
     (if types.isEmpty then "" else "\n// For generated files and `leanfran/json.hpp`.\n") ++

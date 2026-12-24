@@ -92,7 +92,8 @@ private def base64 : String :=
 private structure Context where
   dialect : Dialect
   types : Std.HashMap (String × String) TypeDef
-  /-- The types that become definitions: those that occur more than once. -/
+  /-- The types that become definitions: those that occur more than once. In OpenAPI 3.0, whose documents have no
+      place for `definitions`, only those that contain themselves. -/
   shared : Std.HashSet (String × String)
 
 private def definitionName (n : String × String) : String :=
@@ -163,8 +164,13 @@ private def occurrences (types : Std.HashMap (String × String) TypeDef) (root :
           count := count.insert m (count.getD m 0 + 1)
   return count
 
+/-- Whether a type is in a cycle of types. `boxCycles` boxes the fields inside each cycle. -/
+private def recursive (t : TypeDef) : Bool :=
+  t.kind.variants.any (·.fields.any (·.desc.hasBox))
+
 def schema (types : Std.HashMap (String × String) TypeDef) (root : String × String) (dialect : Dialect) : String :=
-  let shared := (occurrences types root).fold (fun s n k => if k > 1 then s.insert n else s) {}
+  let define (n : String × String) := dialect != .openApi || types[n]?.any recursive
+  let shared := (occurrences types root).fold (fun s n k => if k > 1 && define n then s.insert n else s) {}
   let c : Context := { dialect, types, shared }
   let top := c.describe (.named root.1 root.2)
   -- Before Draft 2019-09, the keys next to a `$ref` have no effect.

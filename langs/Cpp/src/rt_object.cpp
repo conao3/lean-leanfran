@@ -87,7 +87,7 @@ Slots slots(Obj o) noexcept {
                 size};
     }
     case kTagThunk:
-        return {&as<ThunkObject>(o)->value, 2};
+        return {as<ThunkObject>(o)->slots, 2};
     case kTagTask:
     case kTagRef:
         return {&as<RefObject>(o)->value, 1};
@@ -209,9 +209,10 @@ class Pending {
 };
 
 // Replaces the count of every object reachable from `o`. The objects behind an
-// object that already has a count of the new state have one too.
-template <class Skip, class Next>
-void mark(Obj o, Skip skip, Next next) noexcept {
+// object that already has a count of the new state have one too. `leave` takes
+// the fields that keep another state.
+template <class Skip, class Next, class Leave>
+void mark(Obj o, Skip skip, Next next, Leave leave) noexcept {
     Pending pending;
     do {
         if (is_null(o) || lean_is_scalar(o)) {
@@ -224,7 +225,9 @@ void mark(Obj o, Skip skip, Next next) noexcept {
         rc_store(o, next(rc));
         const Slots s = slots(o);
         for (::std::size_t i = 0; i < s.size; ++i) {
-            pending.push(s.data[i]);
+            if (!leave(o, s.data[i])) {
+                pending.push(s.data[i]);
+            }
         }
     } while (pending.pop(o));
 }
@@ -234,13 +237,23 @@ void mark(Obj o, Skip skip, Next next) noexcept {
 void lean_mark_mt(Obj o) noexcept {
     mark(
         o, [](::std::int32_t rc) { return rc <= 0; },
-        [](::std::int32_t rc) { return -rc; });
+        [](::std::int32_t rc) { return -rc; }, [](Obj, Obj) { return false; });
 }
 
 void lean_mark_persistent(Obj o) noexcept {
     mark(
         o, [](::std::int32_t rc) { return rc == 0; },
-        [](::std::int32_t) { return 0; });
+        [](::std::int32_t) { return 0; },
+        [](Obj owner, Obj field) {
+            // A write to a reference and the evaluation of a thunk drop the
+            // old field, which nothing could free with the count 0.
+            const ::std::uint8_t tag = header(owner)->m_tag;
+            if (tag != kTagRef && tag != kTagThunk) {
+                return false;
+            }
+            lean_mark_mt(field);
+            return true;
+        });
 }
 
 /* Closures */
@@ -355,32 +368,32 @@ Obj apply(Obj f, const Obj *args, ::std::size_t n) noexcept {
 
 Obj lean_mk_thunk(Obj closure) noexcept {
     const Obj o = alloc_object(sizeof(ThunkObject), kTagThunk, 0);
-    as<ThunkObject>(o)->value = kNull;
-    as<ThunkObject>(o)->closure = closure;
+    as<ThunkObject>(o)->value() = kNull;
+    as<ThunkObject>(o)->closure() = closure;
     return o;
 }
 
 Obj lean_thunk_pure(Obj v) noexcept {
     const Obj o = alloc_object(sizeof(ThunkObject), kTagThunk, 0);
-    as<ThunkObject>(o)->value = v;
-    as<ThunkObject>(o)->closure = kNull;
+    as<ThunkObject>(o)->value() = v;
+    as<ThunkObject>(o)->closure() = kNull;
     return o;
 }
 
 Obj lean_thunk_get(Obj t) noexcept {
     ThunkObject *const thunk = as<ThunkObject>(t);
-    const Obj known{__atomic_load_n(&thunk->value.bits, __ATOMIC_ACQUIRE)};
+    const Obj known{__atomic_load_n(&thunk->value().bits, __ATOMIC_ACQUIRE)};
     if (!is_null(known)) {
         return known;
     }
     const Obj closure{
-        __atomic_exchange_n(&thunk->closure.bits, 0U, __ATOMIC_ACQ_REL)};
+        __atomic_exchange_n(&thunk->closure().bits, 0U, __ATOMIC_ACQ_REL)};
     if (!is_null(closure)) {
         const Obj v = apply(closure, {lean_box(0)});
         if (!is_single_threaded(t)) {
             lean_mark_mt(v);
         }
-        __atomic_store_n(&thunk->value.bits, v.bits, __ATOMIC_RELEASE);
+        __atomic_store_n(&thunk->value().bits, v.bits, __ATOMIC_RELEASE);
         return v;
     }
     if (is_single_threaded(t)) {
@@ -388,7 +401,7 @@ Obj lean_thunk_get(Obj t) noexcept {
     }
     // Another thread evaluates the closure.
     for (;;) {
-        const Obj v{__atomic_load_n(&thunk->value.bits, __ATOMIC_ACQUIRE)};
+        const Obj v{__atomic_load_n(&thunk->value().bits, __ATOMIC_ACQUIRE)};
         if (!is_null(v)) {
             return v;
         }

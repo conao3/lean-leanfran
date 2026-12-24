@@ -38,7 +38,8 @@ check-verify: build
 
 check-cli: build
 	$(CLI) --lang cpp module generate --help
-	$(CLI) --lang cpp --generator-version | grep -Fx 1
+	version=$$(sed -n 's/^#define LEANFRAN_CPP_GENERATOR_VERSION //p' include/leanfran/version.hpp); \
+		test -n "$$version" && $(CLI) --lang cpp --generator-version | grep -Fx "$$version"
 
 check: format-check test test-generate check-samples check-verify check-cli
 

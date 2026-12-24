@@ -6,6 +6,8 @@
 #error "types.hpp must not include the runtime"
 #endif
 
+#include "leanfran/rt.hpp"
+
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
@@ -143,11 +145,74 @@ void boxes() {
     }
 }
 
+/* Persistent objects with fields that change */
+
+namespace rt = ::leanfran::rt;
+
+const char *const kLong = "a text that is longer than any small string";
+
+int finalized = 0;
+const rt::ExternalClass kCounted{
+    [](void *) noexcept { finalized = finalized + 1; }};
+
+rt::Obj counted() { return rt::lean_alloc_external(&kCounted, nullptr); }
+
+// The static graphs of this test, which nothing frees.
+rt::Obj kept[4];
+
+rt::Obj length_of(rt::Obj text, rt::Obj token, rt::Obj) noexcept {
+    const rt::Obj n = rt::lean_string_length(text);
+    rt::lean_dec(text);
+    rt::lean_dec(token);
+    return rt::mk_ctor2(0, n, rt::mk_string(kLong));
+}
+void length_step(rt::TailCall &call) noexcept {
+    const auto text = rt::arg<rt::Obj>(call, 0);
+    const auto token = rt::arg<rt::Obj>(call, 1);
+    rt::finish(call, length_of(text, token, rt::arg<rt::Obj>(call, 2)));
+}
+
+// The leak checker also sees the texts that are not freed.
+void persistent_fields() {
+    const rt::Obj ref = rt::lean_st_mk_ref(rt::mk_string(kLong));
+    // The reference is behind another object of the static graph.
+    kept[0] = rt::persistent(rt::mk_ctor1(0, ref));
+    CHECK(rt::rc_load(kept[0]) == 0 && rt::rc_load(ref) == 0);
+    static_cast<void>(rt::lean_st_ref_put(ref, rt::mk_string(kLong)));
+    rt::lean_dec(rt::lean_st_ref_swap(ref, rt::mk_string(kLong)));
+    static_cast<void>(rt::lean_st_ref_put(ref, rt::lean_box(0)));
+
+    kept[1] = rt::persistent(rt::lean_st_mk_ref(counted()));
+    static_cast<void>(rt::lean_st_ref_put(kept[1], counted()));
+    CHECK(finalized == 1);
+    rt::lean_dec(rt::lean_st_ref_swap(kept[1], rt::lean_box(0)));
+    CHECK(finalized == 2);
+
+    // An object that the static graph also has outside the reference stays.
+    const rt::Obj both = counted();
+    rt::lean_inc(both);
+    kept[2] = rt::persistent(rt::mk_ctor2(0, both, rt::lean_st_mk_ref(both)));
+    static_cast<void>(
+        rt::lean_st_ref_put(rt::lean_ctor_get(kept[2], 1), rt::lean_box(0)));
+    CHECK(finalized == 2 && rt::rc_load(both) == 0);
+
+    const rt::Obj closure = rt::alloc_closure(length_step, 3, 2);
+    rt::lean_closure_set(closure, 0, rt::mk_string(kLong));
+    rt::lean_closure_set(closure, 1, counted());
+    kept[3] = rt::persistent(rt::lean_mk_thunk(closure));
+    const rt::Obj value = rt::lean_thunk_get(kept[3]);
+    CHECK(finalized == 3 && rt::rc_load(value) == -1);
+    CHECK(rt::lean_unbox(rt::lean_ctor_get(value, 0)) ==
+          ::std::string_view(kLong).size());
+    CHECK(rt::same(rt::lean_thunk_get(kept[3]), value));
+}
+
 } // namespace
 
 int main() {
     small_values();
     numbers();
     boxes();
+    persistent_fields();
     return 0;
 }

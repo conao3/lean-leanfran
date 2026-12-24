@@ -1,7 +1,7 @@
-prefix=@CMAKE_INSTALL_PREFIX@
+prefix=@LEANFRAN_PC_PREFIX@
 exec_prefix=${prefix}
-libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
-includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+libdir=@LEANFRAN_PC_LIBDIR@
+includedir=@LEANFRAN_PC_INCLUDEDIR@
 
 Name: leanfran-cpp
 Description: Pure C++20 runtime library for leanfran generated code

@@ -162,6 +162,28 @@ structure Declared where
   start : Nat
   deriving Inhabited
 
+/-- A declaration at the scope of a file or of a namespace, in any conditional group. -/
+structure Lookup where
+  scope : Array Component
+  /-- The names that the declaration can introduce. -/
+  names : Array String := #[]
+  /-- The identifiers of the declaration outside function bodies. -/
+  mentions : Array String := #[]
+  /-- Those of `mentions` before an initializer and outside parentheses. -/
+  head : Array String := #[]
+  /-- Whether the declaration is a `using` directive, or `using enum`. Its names are not in its text. -/
+  directive : Bool := false
+  /-- Whether the declaration overloads an operator. -/
+  operator : Bool := false
+  /-- Whether the declaration names other declarations: a namespace alias, `using` or `typedef`. -/
+  alias : Bool := false
+  /-- The path of a namespace definition. -/
+  opens? : Option (Array Component) := none
+  start : Nat := 0
+  /-- The first directive of the conditional group around the declaration or inside it. -/
+  condition? : Option Directive := none
+  deriving Inhabited
+
 structure File where
   source : Source
   tokens : Array Token := #[]
@@ -170,6 +192,7 @@ structure File where
   namespaces : Array Namespace := #[]
   calls : Array Call := #[]
   declared : Array Declared := #[]
+  lookups : Array Lookup := #[]
   deriving Inhabited
 
 def blockMacro : String := "LEANFRAN_BLOCK"
@@ -499,6 +522,157 @@ private def readScopes (s : Source) (all : Array Item) : Array Namespace × Arra
       i := i + 1
   return (namespaces, declared)
 
+/-! ## Declarations that depend on a condition of the preprocessor -/
+
+/-- Words that no declaration introduces, and that a function can have. -/
+private def reserved : List String :=
+  ["alignas", "alignof", "auto", "bool", "char", "char8_t", "char16_t", "char32_t", "class", "const", "consteval",
+    "constexpr", "constinit", "decltype", "double", "enum", "explicit", "export", "extern", "false", "final", "float",
+    "friend", "inline", "int", "long", "mutable", "namespace", "noexcept", "nullptr", "operator", "register", "requires",
+    "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "template", "thread_local",
+    "true", "typedef", "typename", "union", "unsigned", "using", "virtual", "void", "volatile", "wchar_t",
+    "maybe_unused", "nodiscard", "deprecated", "likely", "unlikely", blockMacro, modelMacro]
+
+/-- Whether the token `i` follows `std::`. -/
+def afterStd (tokens : Array Token) (i : Nat) : Bool :=
+  i ≥ 2 && tokens[i - 1]!.text == "::" && tokens[i - 2]!.text == "std" && (i < 3 || tokens[i - 3]!.text != "::" ||
+    i < 4 || tokens[i - 4]!.kind != .identifier)
+
+private structure Pending where
+  /-- The tokens of the declaration outside parentheses, initializers and bodies. -/
+  head : Array Token := #[]
+  /-- All of its tokens outside bodies. -/
+  all : Array Token := #[]
+  parens : Nat := 0
+  initializer : Bool := false
+  /-- A conditional group that starts or ends inside the declaration. -/
+  split? : Option Directive := none
+  /-- Whether that group can hold the declared names. It cannot after the `=` of an initializer. -/
+  vague : Bool := false
+  scopes : Array Scope := #[]
+  deriving Inhabited
+
+private def identifiers (tokens : Array Token) (keep : Nat → Bool := fun _ => true) : Array String := Id.run do
+  let mut found := #[]
+  for (t, i) in tokens.zipIdx do
+    if t.kind == .identifier && !reserved.contains t.text && !afterStd tokens i && keep i && !found.contains t.text then
+      found := found.push t.text
+  return found
+
+/-- The names that the tokens of a declaration can introduce. They may be more than those of the language. -/
+private def introduced (p : Pending) : Array String :=
+  let next := fun (i : Nat) => (p.head[i + 1]?.map (·.text)).getD ";"
+  if p.vague then identifiers p.all fun i => p.all[i]!.text != "std"
+  else if p.head.any fun t => t.text == "typedef" then
+    identifiers p.all fun i => (p.all[i + 1]?.map (·.text)) != some "::"
+  else if (p.head[0]?.map (·.text)) == some "using" && !p.head.any (·.text == "=") then
+    -- `using std::size_t;` introduces `size_t`.
+    ((Array.range p.head.size).filter fun i =>
+      p.head[i]!.kind == .identifier && !reserved.contains p.head[i]!.text && [",", ";", "..."].contains (next i)).map
+      (p.head[·]!.text)
+  else identifiers p.head fun i => ["=", "(", "{", "[", ";", ",", ":", "<", "}"].contains (next i)
+
+/-- The declarations of the file at the scope of the file or of a namespace. -/
+private def readLookups (all : Array Item) (guards : Array Nat) : Array Lookup := Id.run do
+  let tokens := all.filterMap fun | .token t => some t | _ => none
+  let text := fun j => (tokens[j]?.map (·.text)).getD ""
+  let mut out : Array Lookup := #[]
+  let mut paths : Array (Array Component) := #[]
+  let mut state : Pending := {}
+  -- For each open group: its first directive, the state before it, the state after its first branch, and the unfinished
+  -- declarations at the ends of its branches.
+  let mut groups : Array (Directive × Pending × Option Pending × Array Pending) := #[]
+  let mut opening : Std.HashMap Nat (Array Component) := {}
+  let mut enumeration := false
+  -- The groups with an `#else`.
+  let mut elses : Array Nat := #[]
+  let mut i := 0
+  for item in all do
+    let condition? := (groups.filter fun g => !guards.contains g.1.start).back?.map (·.1)
+    let atNamespace := state.scopes.all fun | .other => false | _ => true
+    let scope := ((state.scopes.filterMap fun | .namespace k => some k | _ => none).back?.map (paths[·]!)).getD #[]
+    let finish := fun (p : Pending) (out : Array Lookup) (extra : Lookup → Lookup) =>
+      if p.all.isEmpty then out else
+        let has := fun (word : String) => p.head.any (·.text == word)
+        let entry : Lookup := {
+          scope, names := introduced p, mentions := identifiers p.all, head := identifiers p.head, start := p.all[0]!.start
+          directive := has "using" && (has "namespace" || has "enum")
+          alias := has "using" || has "typedef" || (has "namespace" && has "=")
+          operator := has "operator", condition? := condition? <|> p.split?}
+        out.push (extra entry)
+    match item with
+    | .directive d =>
+      let isGuard := guards.contains d.start || (groups.back?.any (guards.contains ·.1.start) && d.name == "endif")
+      if opensGroup d.name then
+        if atNamespace && !state.all.isEmpty && !isGuard then
+          state := {state with split? := state.split? <|> some d, vague := state.vague || !state.initializer}
+        groups := groups.push (d, state, none, #[])
+      else if continuesGroup d.name then
+        if let some (first, before, after, ends) := groups.back? then
+          if d.name == "else" then elses := elses.push first.start
+          groups := groups.pop.push (first, before, after <|> some state, ends.push state)
+          state := before
+      else if d.name == "endif" then
+        if let some (first, before, after, ends) := groups.back? then
+          groups := groups.pop
+          let ends := ends.push state
+          -- Without `#else` the group can be empty.
+          let ends := if d.name == "endif" && !elses.contains first.start then ends.push before else ends
+          state := after.getD state
+          -- A declaration that continues after the group has the tokens of each branch.
+          if !isGuard && (state.scopes.all fun | .other => false | _ => true) &&
+              (!before.all.isEmpty || ends.any (!·.all.isEmpty)) then
+            let add := fun (pick : Pending → Array Token) => ends.foldl (init := #[]) fun tokens p =>
+              tokens ++ (pick p).filter fun t => !tokens.any (·.start == t.start)
+            let tokens := add (·.all)
+            state := if tokens.isEmpty then {scopes := state.scopes}
+              else {state with head := add (·.head), all := tokens, split? := some first, vague := !before.initializer}
+    | .token t =>
+      if t.kind == .identifier && t.text == "namespace" && atNamespace && text (i - 1) != "using" then
+        if let some (names, brace) := namespaceHeader tokens i then opening := opening.insert brace (names.map (·.1))
+      let mark := if t.kind == .punctuator then t.text else ""
+      if !atNamespace then
+        if mark == "{" then state := {state with scopes := state.scopes.push .other}
+        else if mark == "}" then
+          state := {state with scopes := state.scopes.pop}
+          if state.scopes.all fun | .other => false | _ => true then
+            out := finish state out id
+            state := {scopes := state.scopes}
+            enumeration := false
+        else if enumeration then state := {state with head := state.head.push t, all := state.all.push t}
+      else if mark == "{" && state.parens == 0 then
+        if let some names := opening[i]? then
+          let path := scope ++ names
+          out := finish state out fun entry => {entry with
+            names := (entry.names ++ names.map (·.name)).filter (!·.isEmpty), opens? := some path}
+          state := {scopes := state.scopes.push (.namespace paths.size)}
+          paths := paths.push path
+        else if text (i - 2) == "extern" && tokens[i - 1]?.any (·.kind == .string) then
+          state := {scopes := state.scopes.push .linkage}
+        else
+          enumeration := state.head.any (·.text == "enum") && !state.head.any fun t => t.text == "class" || t.text == "struct"
+          state := {state with
+            head := if state.initializer then state.head else state.head.push t, scopes := state.scopes.push .other}
+      else if mark == "}" && state.parens == 0 then state := {scopes := state.scopes.pop}
+      else if mark == ";" then
+        out := finish {state with head := state.head.push t} out id
+        state := {scopes := state.scopes}
+      else
+        let isTemplate := (state.head[0]?.map (·.text)) == some "template"
+        let outside := state.parens == 0
+        if mark == "(" then state := {state with parens := state.parens + 1}
+        if mark == ")" then state := {state with parens := state.parens - 1}
+        if mark == "," && outside then state := {state with initializer := false}
+        let keep := outside && !state.initializer && mark != ")"
+        state := {state with all := state.all.push t, head := if keep then state.head.push t else state.head}
+        if mark == "=" && outside && !isTemplate then state := {state with initializer := true}
+      i := i + 1
+  -- The declaration that a file does not finish.
+  unless state.all.isEmpty do
+    out := out.push {scope := #[], names := introduced state, mentions := identifiers state.all, head := identifiers state.head, start := state.all[0]!.start
+                     condition? := state.split?}
+  return out
+
 private def readCalls (tokens : Array Token) (macros : Array String) : Array Call := Id.run do
   let mut calls := #[]
   for (t, i) in tokens.zipIdx do
@@ -539,7 +713,8 @@ def scan (text : String) (macros : Array String := #[blockMacro, modelMacro]) : 
   let directives := all.filterMap fun | .directive d => some d | _ => none
   let regions ← readRegions source all
   let (namespaces, declared) := readScopes source all
-  return {source, tokens, directives, regions, namespaces, declared, calls := readCalls tokens macros}
+  let lookups := readLookups all ((regions.filter (·.guard)).map (·.start))
+  return {source, tokens, directives, regions, namespaces, declared, lookups, calls := readCalls tokens macros}
 
 /-- The names of the namespaces around `offset`, from the outermost. -/
 def File.namespaceAt (file : File) (offset : Nat) : Array Component :=

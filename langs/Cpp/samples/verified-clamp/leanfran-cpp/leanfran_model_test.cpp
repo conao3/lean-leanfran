@@ -9,8 +9,10 @@
 int main() {
     ::leanfran::testing::Tests tests;
     tests.run("pricing::clamp", 0U, {"x", "lo", "hi"},
+        ::leanfran::testing::Types{"std::int32_t", {"std::int32_t", "std::int32_t", "std::int32_t"}},
         static_cast<::std::int32_t (*)(::std::int32_t, ::std::int32_t, ::std::int32_t)>(&::pricing::clamp),
         ::leanfran::testing::NoRequires(),
-        ::leanfran::testing::refines(::lean::facts::leanfran_spec::spec_0));
+        ::leanfran::testing::refines(::lean::facts::leanfran_spec::spec_0,
+            ::leanfran::testing::Types{"std::int32_t", {"std::int32_t", "std::int32_t", "std::int32_t"}}));
     return tests.finish();
 }

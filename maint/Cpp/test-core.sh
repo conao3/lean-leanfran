@@ -87,6 +87,13 @@ if "$single" -std=c++20 -Iinclude -ffast-math -fsyntax-only src/rt_float.cpp 2> 
   exit 1
 fi
 
+if echo '#include <leanfran/types.hpp>' |
+  "$single" -std=c++20 -Iinclude -ffast-math -fsyntax-only -x c++ - 2> "$out/fast-math.err"; then
+  echo "test-core: -ffast-math must be an error in a public header" >&2
+  exit 1
+fi
+grep -Fq 'compile without -ffast-math' "$out/fast-math.err"
+
 # The leak checker needs ptrace, which some containers refuse.
 echo 'int main() { return 0; }' | clang++ -x c++ -fsanitize=address - -o "$out/leak-probe"
 if ! "$out/leak-probe" 2> /dev/null; then

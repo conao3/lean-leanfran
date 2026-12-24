@@ -14,8 +14,6 @@ namespace rt {
 // Prints a message to stderr and aborts.
 [[noreturn]] void out_of_memory() noexcept;
 [[noreturn]] void unreachable() noexcept;
-// Stops the program at a function that this runtime does not implement.
-[[noreturn]] void unsupported(::std::string_view name) noexcept;
 
 // While a `PanicCapture` is alive, a Lean panic on its thread keeps its message
 // here instead of printing it. The innermost capture records the first message.

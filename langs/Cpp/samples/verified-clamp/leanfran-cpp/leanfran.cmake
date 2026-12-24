@@ -2,12 +2,13 @@
 # For `include` in a CMakeLists.txt. A target that links leanfran::blocks compiles with the generated headers,
 # and links the generated code and leanfran::cpp, the runtime. LEANFRAN_CPP_SOURCES and LEANFRAN_CPP_HEADERS are
 # the generated files, and LEANFRAN_CPP_DIR is their directory. With LEANFRAN_AUTO_SYNC=1 in the environment, both
-# the configuration and each build run leanfran-sync.sh.
+# the configuration and each build run leanfran-sync.sh. A build that configures the project checks the blocks once.
 
 # A build tool reads the times of the files before it runs a target. So a change of a source with a Lean block
 # configures the project again, and the build starts after the sync.
 if("$ENV{LEANFRAN_AUTO_SYNC}" STREQUAL "1" AND NOT leanfran_cpp_synced)
-  execute_process(COMMAND sh "${CMAKE_CURRENT_LIST_DIR}/leanfran-sync.sh" RESULT_VARIABLE leanfran_cpp_result)
+  execute_process(COMMAND sh "${CMAKE_CURRENT_LIST_DIR}/leanfran-sync.sh" configure "${CMAKE_BINARY_DIR}"
+    RESULT_VARIABLE leanfran_cpp_result)
   if(NOT leanfran_cpp_result EQUAL 0)
     message(FATAL_ERROR "leanfran: the Lean blocks need sync")
   endif()
@@ -39,7 +40,8 @@ foreach(leanfran_cpp_file IN LISTS leanfran_cpp_blocks)
 endforeach()
 
 if(NOT TARGET leanfran-cpp-blocks)
-  add_custom_target(leanfran-cpp-sync COMMAND sh "${LEANFRAN_CPP_DIR}/leanfran-sync.sh" VERBATIM)
+  add_custom_target(leanfran-cpp-sync COMMAND sh "${LEANFRAN_CPP_DIR}/leanfran-sync.sh" build "${CMAKE_BINARY_DIR}"
+    VERBATIM)
   add_library(leanfran-cpp-blocks STATIC EXCLUDE_FROM_ALL ${LEANFRAN_CPP_SOURCES} ${LEANFRAN_CPP_HEADERS})
   add_library(leanfran::blocks ALIAS leanfran-cpp-blocks)
   add_dependencies(leanfran-cpp-blocks leanfran-cpp-sync)

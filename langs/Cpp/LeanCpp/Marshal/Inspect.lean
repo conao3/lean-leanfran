@@ -127,7 +127,8 @@ structure MarshalCfg where
 structure MarshalState where
   types : Array TypeDef := #[]
   byType : Std.HashMap Lean.Expr Desc := {}
-  origins : Std.HashMap String Origin := {}
+  /-- The files of the types, by the namespace and the name: files can share a namespace. -/
+  origins : Std.HashMap (String × String) Origin := {}
   typeNames : Std.HashSet String := {}
   claims : Std.HashMap (String × String) Lean.Expr := {}
   proofBodies : Array Decider := #[]
@@ -238,7 +239,10 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
     |>.qsort (fun a b => a.1.components.length > b.1.components.length) |>.toList.head?
   let shared? := if bound?.isSome then none else cfg.shared.names[key]?
   let origin := ((shared?.map Prod.fst).orElse fun _ => bound?.map Prod.snd).getD cfg.origin
-  let external := origin.ns != cfg.origin.ns
+  -- A type of another module can be bound to another header in the namespace of this one.
+  let imported := env.getModuleIdxFor? source != env.getModuleIdx? cfg.module
+  let external := origin.ns != cfg.origin.ns ||
+    (bound?.isSome && imported && origin.header != cfg.origin.header)
   let suffix ← if c == ``Subtype then pure "" else do
     let args ← args.filterM fun a => return !(← isProof a)
     let names ← args.mapM fun a => return Leanfran.capitalizeIdent (toString (← ppExpr a))
@@ -252,7 +256,7 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
   let d := Desc.named origin.ns ident
   modify fun s => { s with
     byType := s.byType.insert key d, claims := s.claims.insert (origin.ns, ident) key
-    origins := s.origins.insert origin.ns origin
+    origins := s.origins.insert (origin.ns, ident) origin
     typeNames := if external then s.typeNames else s.typeNames.insert ident }
   let record := isStructure env c || c == ``Subtype
   let mut vs := #[]
@@ -280,6 +284,13 @@ partial def Desc.names : Desc → Array (String × String)
   | .list a | .array a | .option a | .refined a .. => a.names
   | .prod a b | .except a b => a.names ++ b.names
   | _ => #[]
+
+/-- Whether a field of this type is in a cycle of types. -/
+partial def Desc.hasBox : Desc → Bool
+  | .boxed .. => true
+  | .list a | .array a | .option a | .refined a .. => a.hasBox
+  | .prod a b | .except a b => a.hasBox || b.hasBox
+  | _ => false
 
 private partial def Desc.box (recursive : String × String → Bool) (d : Desc) : Desc :=
   match d with
@@ -380,7 +391,7 @@ def shareTypes (origin : Origin) (state : MarshalState) (shared : SharedTypes) :
   let mut names := shared.names
   for (key, d) in state.byType.toArray do
     if let .named ns ident := d then
-      if ns == origin.ns then names := names.insert key (origin, ident)
+      if state.origins[(ns, ident)]? == some origin then names := names.insert key (origin, ident)
   return { names }
 
 end LeanCpp.Marshal

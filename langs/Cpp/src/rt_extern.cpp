@@ -1,4 +1,4 @@
-// Big numbers, names, debugging, the platform and unsupported functions.
+// Big numbers, names, debugging and the platform.
 
 #include "leanfran/detail/misc.hpp"
 #include "leanfran/detail/nat.hpp"
@@ -450,67 +450,6 @@ Obj lean_system_platform_target(Obj) noexcept {
 }
 ::std::uint32_t lean_internal_get_hardware_concurrency(Obj) noexcept {
     return ::std::thread::hardware_concurrency();
-}
-
-/* Tasks, promises and child processes */
-
-Obj lean_task_spawn(Obj, Obj) noexcept { unsupported("Task.spawn"); }
-Obj lean_task_map(Obj, Obj, Obj, ::std::uint8_t) noexcept {
-    unsupported("Task.map");
-}
-Obj lean_task_bind(Obj, Obj, Obj, ::std::uint8_t) noexcept {
-    unsupported("Task.bind");
-}
-Obj lean_io_as_task(Obj, Obj) noexcept { unsupported("IO.asTask"); }
-Obj lean_io_map_task(Obj, Obj, Obj, ::std::uint8_t) noexcept {
-    unsupported("IO.mapTask");
-}
-Obj lean_io_bind_task(Obj, Obj, Obj, ::std::uint8_t) noexcept {
-    unsupported("IO.bindTask");
-}
-Obj lean_io_cancel(Obj) noexcept { unsupported("IO.cancel"); }
-::std::uint8_t lean_io_check_canceled() noexcept {
-    unsupported("IO.checkCanceled");
-}
-::std::uint8_t lean_io_get_task_state(Obj) noexcept {
-    unsupported("IO.getTaskState");
-}
-Obj lean_io_wait(Obj) noexcept { unsupported("IO.wait"); }
-Obj lean_io_wait_any(Obj) noexcept { unsupported("IO.waitAny"); }
-Obj lean_io_promise_new() noexcept { unsupported("IO.Promise.new"); }
-Obj lean_io_promise_resolve(Obj, Obj) noexcept {
-    unsupported("IO.Promise.resolve");
-}
-Obj lean_io_promise_result_opt(Obj) noexcept {
-    unsupported("IO.Promise.result?");
-}
-Obj lean_option_get_or_block(Obj) noexcept {
-    unsupported("IO.Promise.result!");
-}
-Obj lean_io_process_spawn(Obj) noexcept { unsupported("IO.Process.spawn"); }
-Obj lean_io_process_child_wait(Obj, Obj) noexcept {
-    unsupported("IO.Process.Child.wait");
-}
-Obj lean_io_process_child_try_wait(Obj, Obj) noexcept {
-    unsupported("IO.Process.Child.tryWait");
-}
-Obj lean_io_process_child_kill(Obj, Obj) noexcept {
-    unsupported("IO.Process.Child.kill");
-}
-Obj lean_io_process_child_take_stdin(Obj, Obj) noexcept {
-    unsupported("IO.Process.Child.takeStdin");
-}
-::std::uint32_t lean_io_process_child_pid(Obj, Obj) noexcept {
-    unsupported("IO.Process.Child.pid");
-}
-Obj lean_io_process_get_current_dir() noexcept {
-    unsupported("IO.Process.getCurrentDir");
-}
-Obj lean_io_process_set_current_dir(Obj) noexcept {
-    unsupported("IO.Process.setCurrentDir");
-}
-::std::uint32_t lean_io_process_get_pid() noexcept {
-    unsupported("IO.Process.getPID");
 }
 
 } // namespace rt

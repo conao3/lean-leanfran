@@ -28,6 +28,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <sys/mman.h>
 #include <sys/types.h>
@@ -43,41 +44,51 @@ struct NoSpec {
     const char *reason;
 };
 
+// The names of the types of a function, such as `std::size_t`. The compiler
+// cannot tell `std::size_t` from `std::uint64_t` on some systems, and their
+// Lean types differ. An enumeration has the name of its underlying type.
+struct Types {
+    const char *result = nullptr;
+    ::std::vector<const char *> params{};
+};
+
 template <class Spec> struct Check {
     const char *label;
     // Null for `refines`.
     const char *predicate;
     Spec spec;
+    Types types;
 };
 
 struct NoRequires {};
 
 template <class Spec> struct Requires {
     Spec spec;
+    Types types;
 };
 
 template <class R, class... A>
-constexpr Requires<R (*)(A...)> requires_(R (*spec)(A...)) {
-    return {spec};
+Requires<R (*)(A...)> requires_(R (*spec)(A...), Types types = {}) {
+    return {spec, ::std::move(types)};
 }
-constexpr Requires<NoSpec> requires_(NoSpec spec) { return {spec}; }
+inline Requires<NoSpec> requires_(NoSpec spec) { return {spec, {}}; }
 
 template <class R, class... A>
-constexpr Check<R (*)(A...)> refines(R (*spec)(A...)) {
-    return {"refines", nullptr, spec};
+Check<R (*)(A...)> refines(R (*spec)(A...), Types types = {}) {
+    return {"refines", nullptr, spec, ::std::move(types)};
 }
-constexpr Check<NoSpec> refines(NoSpec spec) {
-    return {"refines", nullptr, spec};
+inline Check<NoSpec> refines(NoSpec spec) {
+    return {"refines", nullptr, spec, {}};
 }
 
 template <class R, class... A>
-constexpr Check<R (*)(A...)> ensures(const char *label, const char *predicate,
-                                     R (*spec)(A...)) {
-    return {label, predicate, spec};
+Check<R (*)(A...)> ensures(const char *label, const char *predicate,
+                           R (*spec)(A...), Types types = {}) {
+    return {label, predicate, spec, ::std::move(types)};
 }
-constexpr Check<NoSpec> ensures(const char *label, const char *predicate,
-                                NoSpec spec) {
-    return {label, predicate, spec};
+inline Check<NoSpec> ensures(const char *label, const char *predicate,
+                             NoSpec spec) {
+    return {label, predicate, spec, {}};
 }
 
 namespace internal {
@@ -113,11 +124,42 @@ class Random {
 
 /* Types of parameters and results */
 
+// The type of `<cstdint>` with a size and a sign.
+template <::std::size_t Size, bool Signed> struct Fixed;
+template <> struct Fixed<1, true> {
+    using Type = ::std::int8_t;
+};
+template <> struct Fixed<2, true> {
+    using Type = ::std::int16_t;
+};
+template <> struct Fixed<4, true> {
+    using Type = ::std::int32_t;
+};
+template <> struct Fixed<8, true> {
+    using Type = ::std::int64_t;
+};
+template <> struct Fixed<1, false> {
+    using Type = ::std::uint8_t;
+};
+template <> struct Fixed<2, false> {
+    using Type = ::std::uint16_t;
+};
+template <> struct Fixed<4, false> {
+    using Type = ::std::uint32_t;
+};
+template <> struct Fixed<8, false> {
+    using Type = ::std::uint64_t;
+};
+
 template <class T, bool = ::std::is_enum_v<T>> struct NumberOf {
     using Type = T;
 };
+// `std::size_t` is another type than `std::uint64_t` on macOS.
 template <class T> struct NumberOf<T, true> {
-    using Type = ::std::underlying_type_t<T>;
+    using Underlying = ::std::underlying_type_t<T>;
+    using Type = ::std::conditional_t<
+        ::std::is_same_v<Underlying, bool>, bool,
+        typename Fixed<sizeof(T), ::std::is_signed_v<Underlying>>::Type>;
 };
 // The type in Lean of a value of the function. An enumeration has that of its
 // underlying type.
@@ -130,6 +172,12 @@ inline constexpr bool is_number =
 template <class T>::std::string type_name() {
     if constexpr (::std::is_same_v<T, bool>) {
         return "bool";
+    } else if constexpr (::std::is_same_v<T, ::std::size_t> &&
+                         !::std::is_same_v<::std::size_t, ::std::uint64_t>) {
+        return "std::size_t";
+    } else if constexpr (::std::is_same_v<T, ::std::ptrdiff_t> &&
+                         !::std::is_same_v<::std::ptrdiff_t, ::std::int64_t>) {
+        return "std::ptrdiff_t";
     } else if constexpr (is_number<T>) {
         return ::std::string("std::") + (::std::is_signed_v<T> ? "" : "u") +
                "int" + ::std::to_string(sizeof(T) * 8) + "_t";
@@ -455,10 +503,34 @@ void check_type(::std::string &problem, ::std::size_t i) {
     }
 }
 
+// Why the types of a function and of a spec differ, or an empty text. `given`
+// are the arguments of the spec, with the type of the result that it computes.
+inline ::std::string different_types(const Types &given, const Types &wanted) {
+    if (wanted.result == nullptr) {
+        return {};
+    }
+    const ::std::size_t count = given.params.size() < wanted.params.size()
+                                    ? given.params.size()
+                                    : wanted.params.size();
+    for (::std::size_t i = 0; i < count; ++i) {
+        if (::std::strcmp(given.params[i], wanted.params[i]) != 0) {
+            return "argument " + ::std::to_string(i + 1) + " has type " +
+                   given.params[i] + ", the spec expects " + wanted.params[i];
+        }
+    }
+    if (given.result != nullptr &&
+        ::std::strcmp(given.result, wanted.result) != 0) {
+        return ::std::string("the result has type ") + given.result +
+               ", the spec returns " + wanted.result;
+    }
+    return {};
+}
+
 // Calls a spec, whose failure is a result of the test. `Args` are numbers.
 template <class Spec, class... Args>
 auto call_spec(const Options &options, State &state, const char *label,
-               const Spec &spec, const Args &...args) {
+               const Spec &spec, const Types &given, const Types &wanted,
+               const Args &...args) {
     put(state.label, label);
     const auto fail = [&state](::std::string_view reason) {
         state.spec_failed = true;
@@ -480,7 +552,7 @@ auto call_spec(const Options &options, State &state, const char *label,
             return ::std::optional<Result>();
         } else if constexpr (!::std::is_same_v<typename Types::Arguments,
                                                Given>) {
-            ::std::string problem;
+            ::std::string problem = different_types(given, wanted);
             [&]<::std::size_t... I>(::std::index_sequence<I...>) {
                 (check_type<
                      ::std::tuple_element_t<I, typename Types::Arguments>,
@@ -490,6 +562,11 @@ auto call_spec(const Options &options, State &state, const char *label,
             fail(problem);
             return ::std::optional<Result>();
         } else {
+            if (const auto problem = different_types(given, wanted);
+                !problem.empty()) {
+                fail(problem);
+                return ::std::optional<Result>();
+            }
             begin(options, state, true);
             ::std::optional<Result> result;
             try {
@@ -515,6 +592,7 @@ template <class R, class Requires, class Checks, class... A> struct Test {
     const char *id;
     ::std::uint64_t index;
     ::std::array<const char *, sizeof...(A)> names;
+    Types types;
     R (*host)(A...);
     Requires requires_;
     Checks checks;
@@ -549,14 +627,24 @@ template <class R, class Requires, class Checks, class... A> struct Test {
         return out;
     }
 
+    // The types of the arguments of `requires`, and of those of `ensures`.
+    Types inputs() const { return {nullptr, types.params}; }
+    Types inputs_and_result() const {
+        Types out = inputs();
+        if (types.result != nullptr) {
+            out.params.push_back(types.result);
+        }
+        return out;
+    }
+
     // Calls a predicate or a spec with the input and more values.
     template <class Spec, class... More>
     static auto apply(const Options &options, State &state, const char *label,
-                      const Spec &spec, const Input &values,
-                      const More &...more) {
+                      const Spec &spec, const Types &given, const Types &wanted,
+                      const Input &values, const More &...more) {
         return ::std::apply(
             [&](const A &...a) {
-                return call_spec(options, state, label, spec,
+                return call_spec(options, state, label, spec, given, wanted,
                                  static_cast<Number<A>>(a)..., more...);
             },
             values);
@@ -586,7 +674,8 @@ template <class R, class Requires, class Checks, class... A> struct Test {
                 const auto one = [&](const auto &c) {
                     if (c.predicate == nullptr) {
                         const auto value =
-                            apply(options, state, c.label, c.spec, values);
+                            apply(options, state, c.label, c.spec, types,
+                                  c.types, values);
                         ok = value.has_value();
                         if (value) {
                             put(state.expected, show(*value));
@@ -603,15 +692,16 @@ template <class R, class Requires, class Checks, class... A> struct Test {
     bool holds(const Options &options, State &state, const Check<Spec> &check,
                const Input &values, const Number<R> &result) const {
         if (check.predicate != nullptr) {
-            const auto value = truth(state, apply(options, state, check.label,
-                                                  check.spec, values, result));
+            const auto value = truth(
+                state, apply(options, state, check.label, check.spec,
+                             inputs_and_result(), check.types, values, result));
             if (value && !*value) {
                 put(state.predicate, check.predicate);
             }
             return value.value_or(false);
         }
-        const auto expected =
-            apply(options, state, check.label, check.spec, values);
+        const auto expected = apply(options, state, check.label, check.spec,
+                                    types, check.types, values);
         if (!expected) {
             return false;
         }
@@ -638,8 +728,9 @@ template <class R, class Requires, class Checks, class... A> struct Test {
         state.spec_failed = false;
         state.call_failed = false;
         if constexpr (!::std::is_same_v<Requires, NoRequires>) {
-            const auto allowed = truth(state, apply(options, state, "requires",
-                                                    requires_.spec, values));
+            const auto allowed =
+                truth(state, apply(options, state, "requires", requires_.spec,
+                                   inputs(), requires_.types, values));
             if (!allowed) {
                 return Outcome::failed;
             }
@@ -971,16 +1062,22 @@ class Tests {
         ::std::printf("%s: skipped: %s\n", id, reason);
     }
 
-    // `index` is the number of the function in the project, and `checks` are
+    // `index` is the number of the function in the project, `types` are the
+    // types of the function as Lean distinguishes them, and `checks` are
     // `refines` and then `ensures` in the written order.
     template <class R, class... A, class Requires, class... Checks>
     void run(const char *id, ::std::uint64_t index,
-             ::std::array<const char *, sizeof...(A)> names, R (*host)(A...),
-             Requires requires_, Checks... checks) {
+             ::std::array<const char *, sizeof...(A)> names, Types types,
+             R (*host)(A...), Requires requires_, Checks... checks) {
         using namespace internal;
         using T = Test<R, Requires, ::std::tuple<Checks...>, A...>;
-        const T test{id,   index,     names,
-                     host, requires_, ::std::tuple<Checks...>(checks...)};
+        const T test{id,
+                     index,
+                     names,
+                     ::std::move(types),
+                     host,
+                     requires_,
+                     ::std::tuple<Checks...>(checks...)};
         const Shared found;
         internal::run(
             options_, *found, [&] { return test.search(options_, *found); },

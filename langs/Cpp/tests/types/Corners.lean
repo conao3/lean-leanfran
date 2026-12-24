@@ -82,6 +82,33 @@ structure Derived extends Base where
   name : String
   parent : Option Base
 
+/-- Names of the parameters of generated functions, as enumerators and as factories. -/
+inductive Part where
+  | path
+  | json
+  | bits
+  | value
+
+inductive Slot where
+  | path (json : Nat)
+  | json
+  | bits
+  | value
+
+/-- Numbers inside the objects of constructors. -/
+inductive Reading where
+  | missing
+  | at (x : Float) (y : Float32) (z : Option Float)
+
+structure Sample where
+  x : Float
+  y : Float32
+  rest : Array Float
+
+/-- The object of a structure with one number. -/
+structure Measure where
+  value : Float
+
 inductive Outcome (ε α : Type) where
   | failed (error : ε)
   | done (value : α)
@@ -107,6 +134,15 @@ def fins (xs : Array (Fin 3)) (y : Fin 1) : Nat := xs.foldl (fun n x => n + x.va
 def hugeFin (x : Fin (2 ^ 70)) : Nat := x.val
 def optionBool (x : Option Bool) (y : List (Option Bool)) : List (Option Bool) := x :: y
 def floatPairs (xs : List (Float × Float32)) : List (Float × Float32) := xs.reverse
+def nextPart : Part → Part
+  | .path => .json
+  | .json => .bits
+  | .bits => .value
+  | .value => .path
+def sameSlot (x : Slot) : Slot := x
+def sameReading (x : Reading) : Reading := x
+def sameSample (x : Sample) : Sample := x
+def sameMeasure (x : Measure) : Measure := x
 def unitArg (_ : Unit) (n : Nat) : Unit := if n = 0 then () else ()
 def compose (f : Nat → Nat) : Nat := f 1
 def poly {α : Type} (x : α) : α := x

@@ -66,12 +66,12 @@ report() {
 passing() { # <compiler>
     tests 0 "passing-$1" passing "$1" "$1" ''
     [[ ! -s $work/passing-$1.err ]] || fail "$1: output to stderr" "$work/passing-$1.err"
-    [[ $(grep -c ': 200 inputs passed (seed 1)$' "$work/passing-$1.out") == 19 ]] ||
+    [[ $(grep -c ': 200 inputs passed (seed 1)$' "$work/passing-$1.out") == 21 ]] ||
         fail "$1: the functions that pass" "$work/passing-$1.out"
     [[ $(grep -v ': 200 inputs passed (seed 1)$' "$work/passing-$1.out") == "$skipped" ]] ||
         fail "$1: the functions without a test" "$work/passing-$1.out"
     LEANFRAN_RUNS=1000 LEANFRAN_SEED=9 again 0 "passing-$1" "passing-$1-seed"
-    [[ $(grep -c ': 1000 inputs passed (seed 9)$' "$work/passing-$1-seed.out") == 19 ]] ||
+    [[ $(grep -c ': 1000 inputs passed (seed 9)$' "$work/passing-$1-seed.out") == 21 ]] ||
         fail "$1: LEANFRAN_RUNS and LEANFRAN_SEED" "$work/passing-$1-seed.out"
     LEANFRAN_RUNS=0 again 2 "passing-$1" "passing-$1-runs"
     grep -Fxq 'leanfran: LEANFRAN_RUNS must be a decimal number between 1 and 2147483647 (got "0")' \
@@ -86,7 +86,7 @@ in_process() {
     if [[ $(uname -s) == Linux ]]; then export ASAN_OPTIONS=detect_leaks=1; fi
     tests 0 asan passing clang++ asan -fsanitize=address
     [[ ! -s $work/asan.err ]] || fail 'a report of a sanitizer' "$work/asan.err"
-    [[ $(grep -c ': 200 inputs passed (seed 1)$' "$work/asan.out") == 19 ]] || fail 'the tests in one process' "$work/asan.out"
+    [[ $(grep -c ': 200 inputs passed (seed 1)$' "$work/asan.out") == 21 ]] || fail 'the tests in one process' "$work/asan.out"
 }
 # The same check of a function that leaks finds the leak.
 leaks() {
@@ -118,4 +118,4 @@ for compiler in "${compilers[@]}"; do start failing "$compiler"; done
 start in_process
 start leaks
 finish
-echo "test-random.sh: ${compilers[*]}: 19 functions in child processes and in one process without leaks, and the reports of 15 functions passed"
+echo "test-random.sh: ${compilers[*]}: 21 functions in child processes and in one process without leaks, and the reports of 20 functions passed"

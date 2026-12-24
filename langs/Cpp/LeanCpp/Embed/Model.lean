@@ -259,17 +259,38 @@ private def merge (root : FilePath) (blocks : Array Block) (outputs : Array Veri
       function? := if problem?.isSome then none else found?}
   return {models, functions := ordered functions}
 
+/-- The blocks that import the models, and those that use them. -/
+private def lateBlocks (blocks : Array Block) : Array String := Id.run do
+  let mut late := (blocks.filter (·.needsModels)).map (·.name)
+  for _ in blocks do
+    for b in blocks do
+      if !late.contains b.name && b.uses.any late.contains then late := late.push b.name
+  return late
+
+/-- Runs `action` with a directory of empty headers of the blocks that need the models and have no generated header yet.
+    The source of such a block includes its header, and must be translated first. -/
+private def withPlaceholders (root : FilePath) (config : Config) (blocks : Array Block)
+    (action : Option FilePath → IO α) : IO α := do
+  let missing ← (lateBlocks blocks).filterM fun name =>
+    return !(← (root / config.outputDir / s!"{name}.hpp").pathExists)
+  if missing.isEmpty then return ← action none
+  IO.FS.withTempDir fun dir => do
+    for name in missing do IO.FS.writeFile (dir / s!"{name}.hpp") "#pragma once\n"
+    action (some dir)
+
 /-- Translates the functions of the project. The directories `generated` have newer headers of the blocks than the
     output directory. An error of a source is a result, and an error of the environment is an exception. -/
 def discover (root : FilePath) (config : Config) (sources : Sources) (generated : Array FilePath := #[]) :
     IO (Except SourceError Models) := do
   let some first := sources.model? | return .ok {}
   let root ← Clang.realPath root
+  withPlaceholders root config sources.blocks fun placeholders? => do
   let settings : Clang.Settings := {
     clang := config.clang, cxxflags := config.cxxflags
     compileCommands? := if config.compileCommands == "compile_commands.json" then none else some config.compileCommands
     before := generated.flatMap fun path => #["-I", path.toString]
-    after := #["-idirafter", (root / config.outputDir).toString]}
+    after := #["-idirafter", (root / config.outputDir).toString] ++
+      (placeholders?.toArray.flatMap fun dir => #["-idirafter", dir.toString])}
   unless ← Clang.found settings do
     throw <| IO.userError s!"LEANFRAN_MODEL needs {config.clang}, which does not run; set 'clang' of [embed.cpp]"
   let all ← filesFor root (root / config.outputDir) config.sources

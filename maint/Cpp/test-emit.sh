@@ -11,6 +11,46 @@ lake env lean --run LeanCppTest/Core/Emit.lean LeanCppTest.Core.Main "$out/main.
 lake env lean --run LeanCppTest/Core/Emit.lean LeanCppTest.Core.Replacement "$out/replaced.gen.cpp" \
   caller=LeanCppTest.Core.Replaced.caller direct=LeanCppTest.Core.Replaced.direct
 
+# A module that needs a function outside the runtime has no output, unless its roots do not reach the function.
+lake --dir ../.. build leanfran
+unsupported=$out/unsupported
+rm -rf "$unsupported"
+mkdir -p "$unsupported"
+cp tests/core/Unsupported.lean "$unsupported/"
+lake env lean -o "$unsupported/Unsupported.olean" "$unsupported/Unsupported.lean"
+IFS=: read -ra search_path <<< "$(lake env printenv LEAN_PATH)"
+generate_unsupported() {
+  local expected=$1 name=$2 status=0
+  shift 2
+  ../../.lake/build/bin/leanfran --lang cpp module generate --module-name Unsupported \
+    --search-path "$unsupported" "${search_path[@]}" --output-dir "$unsupported/$name" --cpp-namespace unsupported \
+    --output text "$@" > "$unsupported/$name.out" 2> "$unsupported/$name.err" || status=$?
+  if [[ $status != "$expected" ]]; then
+    cat "$unsupported/$name.err" >&2
+    echo "test-emit: $name: expected status $expected, found $status" >&2
+    exit 1
+  fi
+}
+rejected() {
+  local symbol=$1
+  generate_unsupported 254 "$@"
+  grep -Fq "$symbol" "$unsupported/$symbol.err" || {
+    cat "$unsupported/$symbol.err" >&2
+    echo "test-emit: the message does not name $symbol" >&2
+    exit 1
+  }
+  if [[ -d $unsupported/$symbol && $(find "$unsupported/$symbol" -type f) ]]; then
+    echo "test-emit: files of a rejected module: $symbol" >&2
+    exit 1
+  fi
+}
+rejected lean_io_process_get_pid
+rejected lean_io_as_task --roots Unsupported.background
+rejected lean_io_promise_new --roots Unsupported.promise
+generate_unsupported 0 supported --roots Unsupported.supported
+test -f "$unsupported/supported/unsupported.hpp"
+test -f "$unsupported/supported/unsupported.cpp"
+
 python3 - "$out/main.gen.cpp" <<'PY'
 import re
 import sys

@@ -1,3 +1,9 @@
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#elif defined(__GNUC__)
+#pragma GCC optimize("fp-contract=off")
+#endif
+
 #include "leanfran/json.hpp"
 
 #include "leanfran/detail/string.hpp"

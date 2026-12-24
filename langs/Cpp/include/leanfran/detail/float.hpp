@@ -75,6 +75,15 @@ LEANFRAN_FLOAT(float32, float, ::std::uint32_t, 0x7fc00000U)
 #undef LEANFRAN_FLOAT_TO_WORD
 #undef LEANFRAN_FLOAT
 
+// A number of a public function in the pattern that Lean's `toBits` shows: the
+// sign and the payload of a NaN do not cross the boundary.
+[[nodiscard]] inline double canonical_float(double a) noexcept {
+    return lean_float_of_bits(lean_float_to_bits(a));
+}
+[[nodiscard]] inline float canonical_float32(float a) noexcept {
+    return lean_float32_of_bits(lean_float32_to_bits(a));
+}
+
 [[nodiscard]] inline float lean_float_to_float32(double a) noexcept {
     return static_cast<float>(a);
 }

@@ -77,6 +77,16 @@ model src/deep/three.hxx:1:1"
 scan blocks '{"sources": ["*.c"]}' \
     'a.c:1:25: the source of the Lean block '"'ignored'"' must be a raw string literal R"lean(...)lean"'
 
+# A line continuation inside the names is the only thing that these files have.
+mkdir -p "$work/spliced"
+printf 'LEANFRAN_\\\nBLOCK(spliced, R"(x)");\n' >"$work/spliced/a.cpp"
+printf 'LEANFRAN_\\ \r\nMODEL("x") int f(int);\r\n' >"$work/spliced/b.cpp"
+printf '// \xff \\\n/*' >"$work/spliced/latin.cpp"
+scan spliced '{}' 'spliced a.cpp:1:1 uses #[] bytes 1
+  "x"
+  [[0,2,19]]
+model b.cpp:1:1'
+
 # project <C++ source>: the source is src/a.cpp of a new project.
 number=0
 project() {
@@ -117,6 +127,13 @@ rejected 2:2 "duplicate Lean block 'a' (first at src/a.cpp:1)" 'LEANFRAN_BLOCK(a
  LEANFRAN_BLOCK(a, R"()");'
 rejected 2:1 "the Lean blocks 'A' and 'a' differ in case only (first at src/a.cpp:1)" 'LEANFRAN_BLOCK(a, R"()");
 LEANFRAN_BLOCK(A, R"()");'
+for name in leanfran Leanfran leanfran_model_test Leanfran_Model_Test; do
+    rejected 2:1 "the files of the Lean block '$name' have the name '$(tr '[:upper:]' '[:lower:]' <<<"$name")' of " "
+LEANFRAN_BLOCK($name, R\"()\");"
+done
+rejected 1:1 "the files of the Lean block 'leanfran_spec_Facts' have the name 'leanfran_spec_facts' of the specs of the Lean block 'facts'; rename the block" \
+    'LEANFRAN_BLOCK(leanfran_spec_Facts, R"()");
+LEANFRAN_BLOCK(facts, R"()");'
 rejected 1:30 "Lean block 'a' uses unknown block 'c'" 'LEANFRAN_BLOCK(a, R"()", b , c);LEANFRAN_BLOCK(b, R"()");'
 rejected 1:26 'the Lean blocks use each other in a cycle: a -> a' 'LEANFRAN_BLOCK(a, R"()", a);'
 rejected 3:26 'the Lean blocks use each other in a cycle: b -> c -> b' 'LEANFRAN_BLOCK(a, R"()", b);

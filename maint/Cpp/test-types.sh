@@ -63,6 +63,60 @@ for ((case = 0; case < cases; case++)); do
   if ((case % 2)); then finish; fi
 done
 finish
+IFS=: read -ra search_path <<< "$(cd "$out/lean" && lake env printenv LEAN_PATH)"
+leanfran_cli=$(realpath ../../.lake/build/bin/leanfran)
+# The version check of a generated header: a runtime of a later generator version accepts the file, and one of
+# another ABI does not.
+versions() {
+  local dir="$out/versions" check='LEANFRAN_CPP_ABI_VERSION == 1 && LEANFRAN_CPP_GENERATOR_VERSION >= 1'
+  local flags=(-std=c++20 -Wall -Wextra -Werror -Iinclude)
+  rm -rf "$dir"
+  mkdir -p "$dir"/{older,abi}
+  cp "$out"/generated/shapes.{hpp,cpp} "$dir/older/"
+  cp "$out/generated/shapes.hpp" "$dir/abi/"
+  grep -Fq "$check" "$dir/older/shapes.hpp"
+  sed -i.bak 's/LEANFRAN_CPP_GENERATOR_VERSION >= 1/LEANFRAN_CPP_GENERATOR_VERSION >= 0/' "$dir/older/shapes.hpp"
+  sed -i.bak 's/LEANFRAN_CPP_ABI_VERSION == 1/LEANFRAN_CPP_ABI_VERSION == 99/' "$dir/abi/shapes.hpp"
+  grep -Fq 'LEANFRAN_CPP_GENERATOR_VERSION >= 0' "$dir/older/shapes.hpp"
+  printf '%s\n' '#include "shapes.hpp"' 'int main() {' \
+    '    using ::app::std::shapes::Color;' \
+    '    return ::app::std::shapes::next(Color::red) == Color::green ? 0 : 1;' '}' > "$dir/main.cpp"
+  "$single" "${flags[@]}" -I"$dir/older" "$dir/main.cpp" "$dir/older/shapes.cpp" \
+    "$out"/native.objects/rt_*.o -o "$dir/older/main"
+  "$dir/older/main"
+  if "$single" "${flags[@]}" -I"$dir/abi" -fsyntax-only "$dir/main.cpp" 2> "$dir/abi/errors"; then
+    echo "test-types: a header of another ABI must not compile" >&2
+    return 1
+  fi
+  grep -Fq 'requires a compatible leanfran-cpp runtime (ABI 1, generator >= 1)' "$dir/abi/errors"
+}
+versions
+for header in bill entries; do
+  for include in money time; do grep -Fxq "#include \"$include.hpp\"" "$out/generated/$header.hpp"; done
+done
+if grep -hE '^#ifndef .*__' "$out"/generated/*.hpp; then
+  echo "test-types: an include guard has a reserved name" >&2
+  exit 1
+fi
+if [[ $(grep -hE '^#ifndef LEANFRAN_HPP' "$out"/generated/*.hpp | sort | uniq -d) ]]; then
+  echo "test-types: two headers have the same include guard" >&2
+  exit 1
+fi
+# The name of the files of a module without --as is an identifier.
+(
+  cd "$out/lean"
+  for module in "Rows'" Under__Score Int; do
+    echo 'def one : Nat := 1' > "$module.lean"
+    lake env lean -o "$module.olean" "$module.lean"
+    "$leanfran_cli" --lang cpp module generate --module-name "«$module»" --search-path . "${search_path[@]}" \
+      --output-dir names --cpp-namespace names > /dev/null
+  done
+  names=(names/*.hpp)
+  [[ ${names[*]} == 'names/m_int.hpp names/rows_prime.hpp names/under_score.hpp' ]] || {
+    echo "test-types: names of files: ${names[*]}" >&2
+    exit 1
+  }
+)
 collisions() {
   "$1" -std=c++20 -Wall -Wextra -Werror -Iinclude -I"$out/generated" -c tests/types/collisions.cpp -o "$out/collisions.$1.o"
 }
@@ -78,7 +132,6 @@ block() {
 # The constants of an embedded block, which only batch jobs name.
 echo '[{"module": "Shapes", "output_dir": "'"$out"'/block", "path": "app::block", "block": "shapesBlock", "block_hash": "0"}]' \
   > "$out/block.json"
-IFS=: read -ra search_path <<< "$(cd "$out/lean" && lake env printenv LEAN_PATH)"
 ../../.lake/build/bin/leanfran --lang cpp module generate --batch "$out/block.json" --search-path "${search_path[@]}" > "$out/block.txt"
 block
 

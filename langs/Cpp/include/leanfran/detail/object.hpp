@@ -59,10 +59,14 @@ struct BignumObject {
     bignum::BigInt value;
 };
 
+// The value and the closure, one of which is null. They are an array because
+// the traversals of the fields of an object use a pointer to the first one.
 struct ThunkObject {
     Object header;
-    Obj value;
-    Obj closure;
+    Obj slots[2];
+
+    [[nodiscard]] Obj &value() noexcept { return slots[0]; }
+    [[nodiscard]] Obj &closure() noexcept { return slots[1]; }
 };
 
 // The layout of `ST.Ref` and of a finished `Task`.
@@ -181,7 +185,9 @@ inline void lean_dec(Obj o) noexcept {
 
 // Marks every object reachable from `o` as shared between threads.
 void lean_mark_mt(Obj o) noexcept;
-// Marks every object reachable from `o` as part of a static graph.
+// Marks every object reachable from `o` as part of a static graph. The objects
+// behind a reference or a thunk, which can be replaced, are only marked as
+// shared, so that the last owner frees them.
 void lean_mark_persistent(Obj o) noexcept;
 
 inline Obj persistent(Obj o) noexcept {
@@ -234,6 +240,7 @@ inline void set_ctor_scalar(Obj o, ::std::size_t offset,
     if (lean_is_exclusive(o)) {
         for (::std::uint32_t i = 0; i < num_objs; ++i) {
             lean_dec(lean_ctor_get(o, i));
+            lean_ctor_set(o, i, lean_box(0));
         }
         return o;
     }

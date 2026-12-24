@@ -19,7 +19,7 @@ def cppKeywords : Array String := #[
   "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using",
   "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
   "final", "override", "import", "module",
-  "linux", "unix", "major", "minor", "errno", "stdin", "stdout", "stderr", "assert",
+  "linux", "unix", "major", "minor", "makedev", "errno", "stdin", "stdout", "stderr", "assert",
   "min", "max", "NULL", "EOF", "I"
 ]
 
@@ -57,14 +57,15 @@ def validBinding (s : String) : Bool :=
   | [header, ns] => validHeaderPath header && validNamespace ns
   | _ => false
 
-def outputName (module : Name) : String :=
-  let base := snakeCase (componentString module)
-  if validIdentifier base then base else s!"m_{base}"
-
 /-- Letters and digits in groups that a single `_` separates. -/
 def snakeIdent (s : String) : String :=
   let s := "_".intercalate ((Leanfran.camelParts s).map snakeCase)
   if s.isEmpty || s.front.isDigit then "x" ++ s else s
+
+/-- The files and the last part of the namespace of a module without a name in the settings. -/
+def outputName (module : Name) : String :=
+  let base := snakeIdent (componentString module)
+  if validIdentifier base then base else s!"m_{base}"
 
 def camelIdent (s : String) : String :=
   let s := Leanfran.capitalizeIdent s

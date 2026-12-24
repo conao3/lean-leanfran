@@ -71,8 +71,8 @@ def Desc.word? : Desc → Option Word
   | .bool => some ⟨.uint8, fun x => s!"static_cast<::std::uint8_t>({x} ? 1 : 0)", fun x => s!"{x} != 0"⟩
   | .char => some ⟨.uint32, fun x => s!"static_cast<::std::uint32_t>({x}.value())",
       fun x => leanfran s!"Char(static_cast<char32_t>({x}))"⟩
-  | .float => some ⟨.float, id, id⟩
-  | .float32 => some ⟨.float32, id, id⟩
+  | .float => some ⟨.float, canonical "", canonical ""⟩
+  | .float32 => some ⟨.float32, canonical "32", canonical "32"⟩
   | .uint 8 => some ⟨.uint8, id, id⟩
   | .uint 16 => some ⟨.uint16, id, id⟩
   | .uint 32 => some ⟨.uint32, id, id⟩
@@ -85,6 +85,8 @@ def Desc.word? : Desc → Option Word
   | .isize => signed .usize "size_t" "ptrdiff_t"
   | _ => none
 where
+  /-- Every NaN has one pattern on both sides. -/
+  canonical (suffix x : String) : String := rt s!"canonical_float{suffix}({x})"
   signed (type : IRType) (word number : String) : Option Word :=
     some ⟨type, fun x => s!"static_cast<::std::{word}>({x})", fun x => s!"static_cast<::std::{number}>({x})"⟩
 
@@ -468,14 +470,15 @@ def hookPrototypes (c : Context) (t : TypeDef) : Array (String × String) :=
 
 def TypeKind.checked (k : TypeKind) : Bool := k.variants.any (!·.proofs.isEmpty)
 
-/-- Whether `text` has the variable `x`, and not only a member or a string literal with this name. -/
+/-- Whether `text` has the variable `x`, and not only a member, a qualified name or a string literal with this name. -/
 private def mentions (text x : String) : Bool :=
   let code := ((text.replace "\\\\" "").replace "\\\"" "").splitOn "\""
   (code.zipIdx.filter fun (_, i) => i % 2 == 0).any fun (part, _) =>
     let pieces := part.splitOn x
     let word (c : Char) := c.isAlphanum || c == '_'
     (pieces.zip (pieces.drop 1)).any fun (before, after) =>
-      !(before.toList.getLast?.any fun c => word c || c == '.') && !(after.toList.head?.any word)
+      !(before.toList.getLast?.any fun c => word c || c == '.' || c == ':' || c == '>') &&
+        !(after.toList.head?.any fun c => word c || c == ':')
 
 /-- `declaration` of the variable `x`, unless `text` does not use it, and `text`. -/
 private def withVariable (x declaration text : String) : String :=

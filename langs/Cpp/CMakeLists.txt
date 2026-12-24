@@ -67,6 +67,21 @@ install(FILES
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/leanfran_cpp"
 )
 
+# The prefix of the pkg-config file is relative to the file, so `cmake --install --prefix` can change it. Only
+# an absolute library directory, which does not move with the prefix, needs the configured one.
+if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+  set(LEANFRAN_PC_PREFIX "${CMAKE_INSTALL_PREFIX}")
+  set(LEANFRAN_PC_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
+else()
+  file(RELATIVE_PATH LEANFRAN_PC_PREFIX "/prefix/${CMAKE_INSTALL_LIBDIR}/pkgconfig" "/prefix")
+  string(REGEX REPLACE "/$" "" LEANFRAN_PC_PREFIX "\${pcfiledir}/${LEANFRAN_PC_PREFIX}")
+  set(LEANFRAN_PC_LIBDIR "\${prefix}/${CMAKE_INSTALL_LIBDIR}")
+endif()
+if(IS_ABSOLUTE "${CMAKE_INSTALL_INCLUDEDIR}")
+  set(LEANFRAN_PC_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}")
+else()
+  set(LEANFRAN_PC_INCLUDEDIR "\${prefix}/${CMAKE_INSTALL_INCLUDEDIR}")
+endif()
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/leanfran-cpp.pc.in"
   "${CMAKE_CURRENT_BINARY_DIR}/leanfran-cpp.pc"
