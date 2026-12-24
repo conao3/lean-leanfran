@@ -453,6 +453,42 @@ void testStreams() {
   }
 }
 
+/// A handle for reading and writing has one position, which each operation moves.
+void testHandles() {
+  final directory = Directory.systemTemp.createTempSync('leanfran');
+  try {
+    final file = File('${directory.path}/file.txt');
+    const start = [195, 169, 36, 49, 10, 108];
+    Object? value(Object? result) {
+      final LeanCtor(:tag, :fields) = result! as LeanCtor;
+      expect(tag, 0, () => 'the result of an operation on a file');
+      return fields[0];
+    }
+
+    for (final (rewinds, text, expected) in [
+      (true, r'é$X', [195, 169, 36, 88, 10]),
+      (false, 'X', [195, 169, 36, 88, 10]),
+      (false, 'XYZ', [195, 169, 36, 88, 89, 90]),
+    ]) {
+      file.writeAsBytesSync(start);
+      String label() => '$text, $rewinds';
+      final h = value(lean_io_prim_handle_mk(leanString(file.path), 3));
+      final head = value(lean_io_prim_handle_read(h, 3))! as LeanByteArray;
+      expect('${head.bytes}', '[195, 169, 36]', label);
+      if (rewinds) value(lean_io_prim_handle_rewind(h));
+      value(lean_io_prim_handle_put_str(h, leanString(text)));
+      value(lean_io_prim_handle_rewind(h));
+      final line = value(lean_io_prim_handle_get_line(h))! as LeanString;
+      expect('${line.bytes}', '$expected', label);
+      value(lean_io_prim_handle_truncate(h));
+      dec(h);
+      expect('${file.readAsBytesSync()}', '$expected', label);
+    }
+  } finally {
+    directory.deleteSync(recursive: true);
+  }
+}
+
 void main() {
   expect(vm64Ready, true, () => 'the VM');
   testWords();
@@ -463,5 +499,6 @@ void main() {
   testObjects();
   testFailures();
   testStreams();
+  testHandles();
   print('rt_test: $checks checks passed');
 }
