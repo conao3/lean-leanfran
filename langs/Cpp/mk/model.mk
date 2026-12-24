@@ -1,5 +1,7 @@
 .PHONY: check-lex check-model check-translate check-flags
 
+check-verify: check-lex check-model check-translate check-flags
+
 check-lex:
 	$(MAINT)/test-lex.sh
 

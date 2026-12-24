@@ -1,0 +1,4 @@
+[embed.cpp]
+sources = ["src/**/*.cpp", "src/**/*.hpp"]
+# The headers of leanfran-cpp.
+cxxflags = ["-I../../include"]

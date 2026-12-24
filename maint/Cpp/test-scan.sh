@@ -159,12 +159,15 @@ status=0
 sized 65536
 stopped "src/a.cpp:1:21: error: the source of the Lean block 'big' has 65536 bytes; the limit is 65535, so split the block"
 
-# A LEANFRAN_MODEL function is not checked yet, and no command reports it as proved.
+[[ ! -e $work/started ]] || fail 'the scan of blocks started a compiler'
+
+# The functions with LEANFRAN_MODEL need clang++, which does not run here. No command reports them as proved.
 project 'LEANFRAN_MODEL() int f(int x) { return x; }'
 status=0
 "$leanfran" --lang cpp status --require proved >out 2>err || status=$?
-[[ $status == 1 && $(cat err) == 'src/a.cpp:1:1: error: this version of leanfran does not check LEANFRAN_MODEL functions' ]] ||
-    fail "a LEANFRAN_MODEL function: $status $(cat out err)"
+[[ $status != 0 && ! -s out ]] || fail "a LEANFRAN_MODEL function: $status $(cat out err)"
+grep -Fq "LEANFRAN_MODEL needs clang++, which does not run; set 'clang' of [embed.cpp]" err ||
+    fail "a LEANFRAN_MODEL function without clang++: $status $(cat out err)"
+[[ -e $work/started ]] || fail 'a LEANFRAN_MODEL function started no compiler'
 
-[[ ! -e $work/started ]] || fail 'the scan started a compiler'
 echo "test-scan.sh: $((checks + 2)) checks passed"

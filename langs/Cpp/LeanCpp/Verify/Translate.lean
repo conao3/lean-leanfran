@@ -75,10 +75,44 @@ structure Function where
   marks : Array Lex.Call := #[]
   deriving Inhabited
 
+/-- The type of a parameter or a result as another source file writes it. -/
+structure HostType where
+  /-- Such as `std::int32_t` or `Mode`, in the namespace of the function. -/
+  written : String
+  /-- The same type in the global namespace, such as `::std::int32_t` or `::shop::Mode`. -/
+  global : String
+  /-- The namespaces, the name and the written underlying type of an enumeration. -/
+  enum? : Option (Array Lex.Component × String × String) := none
+  deriving Inhabited
+
+/-- What a call from another source file needs. -/
+structure Signature where
+  params : Array (String × HostType)
+  result : HostType
+  noexcept : Bool
+  /-- Whether each declaration has external linkage and is neither `inline` nor `constexpr`. -/
+  separate : Bool
+  /-- The first header of the project that declares the function. -/
+  header? : Option FilePath
+  deriving Inhabited
+
+/-- A function with `LEANFRAN_MODEL`, also one that the translation rejects. -/
+structure Marked where
+  id : String
+  path : Array Lex.Component := #[]
+  name : String := ""
+  position : Position
+  /-- The uses of the macro, with their files. -/
+  marks : Array (FilePath × Lex.Call)
+  /-- The signature, or why another source file cannot call the function. -/
+  signature : Except String Signature
+  deriving Inhabited
+
 structure Output where
   /-- The functions, each after those that it calls. -/
   functions : Array Function := #[]
   unextracted : Array (String × Problem) := #[]
+  marked : Array Marked := #[]
   /-- The files of the project in the translation unit. -/
   files : Array FilePath := #[]
   deriving Inhabited
@@ -92,6 +126,7 @@ structure Scanned where
 
 structure Enum where
   name : String
+  path : Array Lex.Component := #[]
   underlying : Ty
   type : String
   enumerators : Array (String × Int)
@@ -223,6 +258,8 @@ private structure Local where
 private structure State where
   lines : Array String := #[]
   depth : Nat := 1
+  /-- The number of the expressions around the current one. -/
+  nesting : Nat := 0
   fallible : Bool := false
   locals : Std.HashMap String Local := {}
   names : Std.HashSet String := {}
@@ -236,6 +273,9 @@ private structure State where
   result : Written := default
 
 private abbrev M := StateT State (ReaderT Env (Except Problem))
+
+/-- The most expressions in each other. It is the limit of clang for brackets. -/
+private def maxNesting : Nat := 256
 
 private def fail (node : Node) (reason : String) : M α := do
   throw {position := (← read).position node.location, reason}
@@ -535,6 +575,16 @@ private def useConstant (node : Node) (ref : Reference) (constant : Constant) : 
 mutual
 
 private partial def expr (node : Node) : M Code := do
+  -- Lean stops at expressions of this depth too, but with an error that depends on its elaborator.
+  let isOperation := !["ParenExpr", "ConstantExpr", "ExprWithCleanups", "ImplicitCastExpr"].contains node.kind
+  if !isOperation then return ← operation node
+  if (← get).nesting ≥ maxNesting then fail node "expression too deep"
+  modify fun s => {s with nesting := s.nesting + 1}
+  let code ← operation node
+  modify fun s => {s with nesting := s.nesting - 1}
+  return code
+
+private partial def operation (node : Node) : M Code := do
   if node.kind != "ImplicitCastExpr" then
     if let some value := (← read).limit? node then
       let ty ← typeOf node
@@ -965,6 +1015,9 @@ private def exceptionSpecification (node : Node) : String :=
   | _ :: rest :: _ => if rest.startsWith "(" then "noexcept" ++ ((rest.splitOn " ->")[0]!) else "noexcept"
   | _ => ""
 
+/-- The reason of a function that another translation unit may define. -/
+def undefinedReason : String := "function without a definition in the translation unit"
+
 /-- Why a call of the function may run other code than the definition that clang shows. -/
 private def entityProblem (env : Env) (macros : Std.HashSet String) (e : Entity) : Option Problem := do
   let first := e.definition?.getD e.declarations[0]!
@@ -973,7 +1026,7 @@ private def entityProblem (env : Env) (macros : Std.HashSet String) (e : Entity)
   let same := env.order.filter fun m => env.entities[m]!.id == e.id
   if same.size > 1 || env.others.any fun (name, node) => name == e.id && node.kind == "FunctionTemplateDecl" then
     return ← at' first s!"overloaded function '{e.name}'"
-  let some definition := e.definition? | at' first "function without a definition in the translation unit"
+  let some definition := e.definition? | at' first undefinedReason
   unless e.mangled.startsWith "_Z" do return ← at' first "function with C language linkage"
   if writtenNames.contains e.name then return ← at' first s!"the name '{e.name}' hides a Lean type of the translation"
   for node in e.declarations do
@@ -999,6 +1052,47 @@ private def entityProblem (env : Env) (macros : Std.HashSet String) (e : Entity)
   if (header.contains "auto" && !header.contains "->") || header.contains "decltype" then
     return ← at' definition "deduced result type"
   none
+
+private def Env.hostType? (env : Env) (type canonical : String) : Option HostType := do
+  let written ← env.written type canonical
+  let type := strip type
+  match written.enum? with
+  | some key =>
+    let enum ← env.enums[key]?
+    return {written := type, global := "::" ++ enum.name, enum? := some (enum.path, unqualified enum.name, enum.type)}
+  | none =>
+    let bare := if type.startsWith "::" then (type.drop 2).toString else type
+    let name := if bare.startsWith "std::" then (bare.drop 5).toString else bare
+    let global := if name == "bool" then name else "::std::" ++ name
+    return {written := global, global}
+
+def isHeader (path : FilePath) : Bool := !(["c", "cc", "cpp", "cxx", "c++", "C"].contains (path.extension.getD ""))
+
+/-- The signature of a function whose text the rules accept. The body may have statements without a translation. -/
+private def signatureOf (env : Env) (e : Entity) (problem? : Option Problem) : Except String Signature := do
+  if e.path.any (·.anonymous) then throw "a function in an unnamed namespace has internal linkage"
+  if let some problem := problem? then throw problem.reason
+  let some definition := e.definition? | throw undefinedReason
+  let isStatic := e.declarations.any (·.string "storageClass" == "static")
+  let isInline := e.declarations.any fun d => d.flag "inline" || d.flag "constexpr"
+  -- A source can call an inline function only with its definition.
+  let header? := (if isInline then #[definition] else e.declarations).findSome? fun d => do
+    let s ← env.scanned? d.location
+    guard (isHeader s.path)
+    return s.path
+  if isStatic then throw "a static function has internal linkage"
+  if isInline && header?.isNone then throw "an inline function that no header defines"
+  let mut params := #[]
+  for (param, i) in (definition.children.filter (·.kind == "ParmVarDecl")).zipIdx do
+    let some type := env.hostType? param.type param.canonical | throw s!"unsupported type '{param.type}' of parameter {i + 1}"
+    let name := param.string "name"
+    params := params.push (if name.isEmpty then s!"arg{i + 1}" else name, type)
+  let written := writtenResult definition
+  let some returned := ((definition.walk.filter (·.kind == "ReturnStmt")).findSome? (·.children[0]?))
+    | throw s!"unsupported result type '{written}'"
+  let some result := env.hostType? written returned.canonical | throw s!"unsupported result type '{written}'"
+  return {params, result, noexcept := ["noexcept", "noexcept(true)"].contains (exceptionSpecification definition)
+          separate := !isInline, header?}
 
 /-- The words of the definition before its body, without `LEANFRAN_MODEL`. -/
 private def writtenDeclaration (env : Env) (definition : Node) : String := Option.getD (do
@@ -1115,7 +1209,7 @@ private def Env.addEnum (env : Env) (path : Array Lex.Component) (node : Node) :
     next := value + 1
   let type := strip (node.type "fixedUnderlyingType")
   return {env with enumerators := ids
-                   enums := env.enums.insert key {name := qualified path name, underlying := written.ty, type, enumerators, node}}
+                   enums := env.enums.insert key {name := qualified path name, path, underlying := written.ty, type, enumerators, node}}
 
 private partial def Env.add (env : Env) (path : Array Lex.Component) (node : Node) : Env := Id.run do
   let name := node.string "name"
@@ -1186,6 +1280,9 @@ private def Mark.name (m : Mark) : Nat × String := Id.run do
 private def Mark.problem (m : Mark) (offset : Nat) (reason : String) : String × Problem :=
   (qualified m.path m.name.2, {position := positionIn m.scanned offset, reason})
 
+private def Mark.rejected (m : Mark) (found : String × Problem) : Marked := {
+  id := found.1, position := found.2.position, marks := #[(m.scanned.path, m.call)], signature := .error found.2.reason}
+
 /-- The problems of a use of the macro that need no compiler. -/
 private def Mark.check (m : Mark) : Option (String × Problem) := do
   let path := m.path
@@ -1227,18 +1324,24 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
     env.add (path.getD #[]) node
   let all := nodes.flatMap Node.walk
   let mut unextracted : Array (String × Problem) := #[]
-  let mut wanted : Array (String × Array Lex.Call) := #[]
+  let mut marked : Array Marked := #[]
+  let mut wanted : Array (String × Array Mark) := #[]
   for m in marks do
     match m.declaration? env all with
-    | none => unextracted := unextracted.push (m.problem m.name.1 s!"no declaration of namespace {env.ns} follows {Lex.modelMacro}")
+    | none =>
+      let found := m.problem m.name.1 s!"no declaration of namespace {env.ns} follows {Lex.modelMacro}"
+      unextracted := unextracted.push found
+      marked := marked.push (m.rejected found)
     | some node =>
       if let some key := env.mangled[node.id]? then
         match wanted.findIdx? (·.1 == key) with
-        | some i => wanted := wanted.modify i fun (key, calls) => (key, calls.push m.call)
-        | none => wanted := wanted.push (key, #[m.call])
+        | some i => wanted := wanted.modify i fun (key, calls) => (key, calls.push m)
+        | none => wanted := wanted.push (key, #[m])
       else
         let position := env.position node.location
-        unextracted := unextracted.push (qualified m.path (node.string "name"), {position, reason := kindReason node})
+        let found := (qualified m.path (node.string "name"), {position, reason := kindReason node})
+        unextracted := unextracted.push found
+        marked := marked.push (m.rejected found)
   let visited := wanted.foldl (init := ((#[], {}, {}) : Array String × Std.HashSet String × Std.HashSet String))
     fun state (key, _) => ((visit env key []).run state).2
   let (order, _, recursive) := visited
@@ -1246,8 +1349,14 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
   for key in order do
     let e := env.entities[key]!
     let marks := ((wanted.find? (·.1 == key)).map (·.2)).getD #[]
+    let problem? := entityProblem env macros e
+    unless marks.isEmpty do
+      let position := env.position (e.definition?.getD e.declarations[0]!).location
+      marked := marked.push {
+        id := e.id, path := e.path, name := e.name, position, marks := marks.map fun m => (m.scanned.path, m.call)
+        signature := signatureOf env e problem?}
     let result : Except Problem (Function × State × Node) := do
-      if let some problem := entityProblem env macros e then throw problem
+      if let some problem := problem? then throw problem
       let some definition := e.definition? | throw default
       if recursive.contains key then throw {position := env.position definition.location, reason := "recursion"}
       let (function, state) ← ((translateFunction e definition).run {}).run env
@@ -1256,7 +1365,7 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
     match result with
     | .ok (function, state, definition) =>
       let hash ← Leanfran.Embed.sha256 (hashInputs env e definition function state).compress
-      let function := {function with hash, marks}
+      let function := {function with hash, marks := marks.map (·.call)}
       functions := functions.push function
       env := {env with functions := env.functions.insert key function}
     | .error problem =>
@@ -1266,7 +1375,7 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
   let mut needed : Std.HashSet String := {}
   for f in functions.reverse do
     if !f.marks.isEmpty || needed.contains f.id then needed := f.dependencies.foldl (·.insert ·) (needed.insert f.id)
-  return {functions := functions.filter (needed.contains ·.id), unextracted}
+  return {functions := functions.filter (needed.contains ·.id), unextracted, marked}
 
 private def before (a b : Position) : Bool :=
   let key := fun (p : Position) => (p.file.toString, p.line, p.column)
@@ -1295,11 +1404,12 @@ def translateUnit (root : FilePath) (settings : Settings) (command : Clang.Comma
   if marks.isEmpty then return {files}
   let mut output : Output := {files}
   if let some reason := problem? then
-    return {output with unextracted := marks.map fun m => m.problem m.name.1 reason}
+    let found := marks.map fun m => (m, m.problem m.name.1 reason)
+    return {output with unextracted := found.map (·.2), marked := found.map fun (m, p) => m.rejected p}
   let mut namespaces : Array (String × Array Mark) := #[]
   for m in marks do
     if let some problem := m.check then
-      output := {output with unextracted := output.unextracted.push problem}
+      output := {output with unextracted := output.unextracted.push problem, marked := output.marked.push (m.rejected problem)}
       continue
     let ns := m.path[0]!.name
     match namespaces.findIdx? (·.1 == ns) with
@@ -1319,7 +1429,10 @@ def translateUnit (root : FilePath) (settings : Settings) (command : Clang.Comma
       if let some s := scans.find? (·.path == path) then known.modify (·.insert name s)
     let env : Env := {root, ns, files := ← known.get, project := scans}
     let found ← translateNamespace env macros nodes marks
-    output := {output with functions := output.functions ++ found.functions, unextracted := output.unextracted ++ found.unextracted}
+    output := {output with
+      functions := output.functions ++ found.functions
+      unextracted := output.unextracted ++ found.unextracted
+      marked := output.marked ++ found.marked}
   return {output with unextracted := output.unextracted.qsort fun a b => before a.2.position b.2.position}
 
 /-- Translates a file under each of its compile commands, which must agree. -/

@@ -177,9 +177,9 @@ structure Output where
   names : Array Name
 
 /-- Substitution is opt-in. Unmodified copies of every caller are kept for the model tests: `original`
-    names them, and `specs` adds those of the roots to the source. -/
+    names them, and `specs` adds those of the roots to the source. Without `methods` the source has only the copies. -/
 def generate (env : Environment) (roots : Array Name) (runtimeExterns : Array String)
-    (specs : Bool := false) : Except String Output := do
+    (specs : Bool := false) (methods : Bool := true) : Except String Output := do
   let exports := exportedFns env
   let base ← collectWith roots (findEnvDecl env) (fun f => (externSymbol env f).bind (exports[·]?))
     (getInitFnNameFor? env)
@@ -223,7 +223,7 @@ def generate (env : Environment) (roots : Array Name) (runtimeExterns : Array St
   for d in decls do
     unless plan.alias.contains d.name do
       items := items ++ (← (declItems env exports plan d).mapError fun e => s!"{d.name}: {e}")
-  let entries := roots.map method ++ if specs then roots.map original else #[]
+  let entries := (if methods then roots.map method else #[]) ++ if specs then roots.map original else #[]
   let printed := reachedItems items entries
   let definitions := printed.filter (!·.definition.isEmpty)
   let source := "namespace {\n\n" ++ String.join (printed.map (·.prototype)).toList ++

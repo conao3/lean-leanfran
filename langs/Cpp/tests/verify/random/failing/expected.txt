@@ -1,0 +1,39 @@
+bad::pointer: skipped: unsupported type 'std::int32_t *' of parameter 1
+bad::zlast: 200 inputs passed (seed 1)
+bad::aborts [refines]: mismatch (seed 1, run 7)
+  input: x=51
+  expected: 51, got: failed: SIGABRT
+bad::arguments [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: the spec takes 2 arguments, not 1
+bad::ensured [small]: small does not hold (seed 1, run 7)
+  input: x=1001
+  got: 1001
+bad::exits [refines]: mismatch (seed 1, run 5)
+  input: x=-10
+  expected: -10, got: failed: exit status 3
+bad::loops [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: 0, got: failed: no result after 10 seconds
+bad::narrow_result [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: 0 (std::int64_t), got: 0 (std::int32_t)
+bad::noexcept_throws [refines]: mismatch (seed 1, run 3)
+  input: x=2
+  expected: 2, got: failed: SIGABRT
+bad::other_result [refines]: mismatch (seed 1, run 0)
+  input: x=0
+  expected: a value (another type), got: 0 (std::int32_t)
+bad::overflows [refines]: mismatch (seed 1, run 8)
+  input: x=2147483647
+  expected: -2147483648, got: failed: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+bad::panics [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: panic: a multiple
+bad::rejected [requires]: too many discarded inputs (seed 1, run 0)
+bad::shrinks [refines]: mismatch (seed 1, run 54)
+  input: x=1235, y=-78
+  expected: 1157, got: 1158
+bad::unknown_spec [refines]: the spec failed (seed 1, run 0)
+  input: x=0
+  error: unknown Lean function nothing

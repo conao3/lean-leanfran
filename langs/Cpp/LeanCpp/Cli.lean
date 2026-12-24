@@ -32,7 +32,7 @@ def moduleGenerate : Language LeanCpp.Options := {
   details := "--output-dir receives <name>.hpp and <name>.cpp.\n\n" ++
     "A --batch job has module, output_dir and path (the C++ namespace), and optionally roots, namespace,\n" ++
     "as, type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["as", "block", "block_hash", "block_source"]
+  keys := #["as", "block", "block_hash", "block_source", "specs", "hosts"]
   read := fun _ fields => do
     let source? ← fields.string? "block_source"
     let block? ← match ← fields.string? "block", ← fields.string? "block_hash" with
@@ -41,16 +41,30 @@ def moduleGenerate : Language LeanCpp.Options := {
         if source?.isSome then throw "'block_source' needs 'block' and 'block_hash'"
         pure none
       | _, _ => throw "'block' and 'block_hash' must be supplied together"
-    return {stem := (← fields.string? "as").getD "", block?}
+    let hosts ← ((← fields.object? "hosts").map (·.entries)).getD #[] |>.mapM fun (name, value) => do
+      match fromJson? value with
+      | .ok (host : LeanCpp.HostFunction) => pure (name, host)
+      | .error message => throw s!"'hosts': '{name}': {message}"
+    return {stem := (← fields.string? "as").getD "", block?, specs := ← fields.strings "specs", hosts}
   parse := fun parsed => pure {stem := parsed.getD "--as" ""}
   check := checkJob
   emit := fun _ => return generate }
+
+/-- The Lean types that a C++ function has as `bool`, the types of `<cstdint>`, `std::size_t` and `std::ptrdiff_t`. -/
+private def hostTypes : Array Name :=
+  #[``Bool, ``Int8, ``Int16, ``Int32, ``Int64, ``ISize, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize]
+
+/-- Whether a bridge can call a C++ function in place of `spec`. `Check.sameValues` compares the types. -/
+private def replaces (spec : Name) : MetaM Bool := do
+  Meta.forallTelescope (← getConstInfo spec).type fun params result => do
+    let isHost := fun (type : Expr) => return (← Meta.whnfR type).constName?.any hostTypes.contains
+    return !params.isEmpty && (← isHost result) && (← params.allM fun p => do isHost (← Meta.inferType p))
 
 def policy : Check.Policy := {
   library := #[`LeanCppLib]
   models := #[`LeanCppModel]
   ok := #[``Except.ok]
-  replaces := fun _ => return false }
+  replaces }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

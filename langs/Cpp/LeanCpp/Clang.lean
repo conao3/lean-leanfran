@@ -14,6 +14,9 @@ structure Settings where
   clang : String := "clang++"
   cxxflags : Array String := #[]
   compileCommands? : Option String := none
+  /-- Options before and after the flags of each command. -/
+  before : Array String := #[]
+  after : Array String := #[]
   /-- The most bytes that the program reads from a run of `clang`. -/
   outputLimit : Nat := 64 * 1024 * 1024
   /-- The most milliseconds that a run of `clang` takes. -/
@@ -115,8 +118,9 @@ def readDatabase (root : FilePath) (settings : Settings) : IO (Option (Array Com
 /-- The different commands that compile `file`. A file without a command in the database, such as a header, is C++20
     with the flags of the setting `cxxflags`. -/
 def commandsFor (root file : FilePath) (settings : Settings) (database? : Option (Array Command)) : Array Command :=
+  let added := fun (command : Command) => {command with flags := settings.before ++ command.flags ++ settings.after}
   let found := (database?.getD #[]).filter (·.file == file)
-  if found.isEmpty then #[{directory := root, file, flags := #["-std=c++20"] ++ settings.cxxflags}]
+  Array.map added <| if found.isEmpty then #[{directory := root, file, flags := #["-std=c++20"] ++ settings.cxxflags}]
   else found.foldl (init := #[]) fun all command => if all.contains command then all else all.push command
 
 /-! ## Runs of clang -/
@@ -126,14 +130,33 @@ structure Output where
   stdout : ByteArray
   stderr : String
 
-private partial def drain (stream : IO.FS.Handle) (limit : Nat) (exceeded : IO Unit) (bytes : ByteArray := .empty) :
-    IO ByteArray := do
+/-- `chunk` with one space for the indentation of each line, and whether it ends in an indentation. The indentation of
+    the JSON of a deep expression is much larger than its content. No string of JSON has a line break. -/
+private def withoutIndentation (chunk : ByteArray) (state : UInt8) : ByteArray × UInt8 := Id.run do
+  -- 0: in a line, 1: at its start, 2: after a space at its start
+  let mut state := state
+  let mut out := ByteArray.emptyWithCapacity chunk.size
+  for byte in chunk do
+    if byte == 10 then
+      out := out.push byte
+      state := 1
+    else if byte == 32 && state != 0 then
+      if state == 1 then out := out.push byte
+      state := 2
+    else
+      out := out.push byte
+      state := 0
+  return (out, state)
+
+private partial def drain (stream : IO.FS.Handle) (limit : Nat) (exceeded : IO Unit) (bytes : ByteArray := .empty)
+    (state : UInt8 := 1) : IO ByteArray := do
   let chunk ← stream.read 65536
   if chunk.isEmpty then return bytes
+  let (chunk, state) := withoutIndentation chunk state
   if bytes.size + chunk.size > limit then
     exceeded
     return bytes
-  drain stream limit exceeded (bytes ++ chunk)
+  drain stream limit exceeded (bytes ++ chunk) state
 
 /-- Runs a program in a process group of its own, and kills the group at the limits of `settings`. -/
 def run (settings : Settings) (cwd : FilePath) (args : Array String) : IO Output := do

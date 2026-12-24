@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "cpp": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "5653c8df02e1801d22097dc46d34a64cce260884d8d138ef51876e35419bfcb5",
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "src/clamp.cpp",
+          "hash": "b6af314781fa145bd32c6f63d9c59b22733ec828cff01c02e53cb3ea2334a6ce",
+          "support": "a6d72663fcee0cab0bc89347cab83fce1679e23355728d273d171ad4c570d97c",
+          "files": ["leanfran-cpp/facts.cpp", "leanfran-cpp/facts.hpp", "leanfran-cpp/leanfran_spec_facts.cpp", "leanfran-cpp/leanfran_spec_facts.hpp"]
+        }
+      ],
+      "files": ["leanfran-cpp/leanfran-sync.sh", "leanfran-cpp/leanfran.cmake", "leanfran-cpp/leanfran.mk", "leanfran-cpp/leanfran_model_test.cpp"]
+    }
+  }
+}

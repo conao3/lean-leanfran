@@ -1,4 +1,4 @@
-import LeanCpp.Embed.Scan
+import LeanCpp.Embed.ModelTest
 import Leanfran.Header
 
 /-! The files that let Make and CMake build the generated code: `leanfran.mk`, `leanfran.cmake` and `leanfran-sync.sh`,
@@ -42,7 +42,42 @@ private def syncScript (config : Config) : String := lines #[
 private def makeList (name : String) (blocks : Array Block) (extension : String) : String :=
   s!"{name} :=" ++ String.join (blocks.toList.map fun b => s!" \\\n    $(LEANFRAN_CPP_DIR)/{b.name}.{extension}") ++ "\n"
 
-private def makefile (config : Config) (blocks : Array Block) : String :=
+/-- What the build files need for the random tests. -/
+structure TestFiles where
+  /-- The blocks with specs. -/
+  blocks : Array String
+  /-- The sources with the functions, from the root of the project. -/
+  sources : Array String
+
+/-- A path in a list of Make that a recipe also passes to the shell. -/
+private def makePath (path : String) : String :=
+  String.join (path.toList.map fun c =>
+    if c == ' ' then "\\ " else if c == '$' then "$$" else if c == '#' then "\\#" else c.toString)
+
+/-- Words of a recipe. -/
+private def makeWords (words : Array String) : String :=
+  " ".intercalate (words.toList.map fun word =>
+    "'" ++ (((word.replace "'" "'\\''").replace "$" "$$").replace "#" "\\#") ++ "'")
+
+private def testRules (config : Config) (test : TestFiles) : String :=
+  let list := fun (name : String) (files : Array String) =>
+    s!"{name} :=" ++ String.join (files.toList.map fun file => s!" \\\n    $(LEANFRAN_CPP_DIR)/{makePath file}") ++ "\n"
+  "\n# The random tests of the functions with LEANFRAN_MODEL. `make leanfran-model-test` builds the program\n" ++
+  "# LEANFRAN_CPP_MODEL_TEST with CXX, CPPFLAGS, CXXFLAGS, LDFLAGS and LDLIBS, which has the runtime, and runs it.\n" ++
+  list "LEANFRAN_CPP_SPEC_SOURCES" (test.blocks.map (s!"{specStem ·}.cpp")) ++
+  list "LEANFRAN_CPP_MODEL_SOURCES" (test.sources.map (fromOutput config)) ++
+  s!"LEANFRAN_CPP_MODEL_CXXFLAGS := {makeWords config.cxxflags}\n" ++
+  s!"LEANFRAN_CPP_MODEL_DIR := $(LEANFRAN_CPP_DIR)/{rootFrom config.outputDir}/.leanfran/cpp\n" ++
+  "LEANFRAN_CPP_MODEL_TEST ?= $(LEANFRAN_CPP_MODEL_DIR)/leanfran_model_test\n\n" ++
+  ".PHONY: leanfran-model-test\nleanfran-model-test:\n" ++
+  "\t@mkdir -p $(LEANFRAN_CPP_MODEL_DIR)\n" ++
+  "\t$(CXX) -std=c++20 -g -fsanitize=undefined -fno-sanitize-recover=all $(LEANFRAN_CPP_MODEL_CXXFLAGS) \\\n" ++
+  "\t\t$(CPPFLAGS) $(LEANFRAN_CPP_CPPFLAGS) $(CXXFLAGS) \\\n" ++
+  s!"\t\t$(LEANFRAN_CPP_DIR)/{modelTestFile} $(LEANFRAN_CPP_SPEC_SOURCES) \\\n" ++
+  "\t\t$(LEANFRAN_CPP_MODEL_SOURCES) $(LEANFRAN_CPP_SOURCES) $(LDFLAGS) $(LDLIBS) -o $(LEANFRAN_CPP_MODEL_TEST)\n" ++
+  "\t$(LEANFRAN_CPP_MODEL_TEST)\n"
+
+private def makefile (config : Config) (blocks : Array Block) (test? : Option TestFiles) : String :=
   -- Make separates the names of MAKEFILE_LIST by spaces, so a name with spaces is several words of it.
   let words := ((config.outputDir ++ "/leanfran.mk").splitOn " ").length
   let file := if words == 1 then "$(lastword $(MAKEFILE_LIST))" else
@@ -74,6 +109,7 @@ private def makefile (config : Config) (blocks : Array Block) : String :=
     "LEANFRAN_CPP_DIR := $(call leanfran_cpp_escape,$(leanfran_cpp_dir))",
     "LEANFRAN_CPP_CPPFLAGS := -I$(LEANFRAN_CPP_DIR)"] ++
   makeList "LEANFRAN_CPP_SOURCES" blocks "cpp" ++ makeList "LEANFRAN_CPP_HEADERS" blocks "hpp" ++
+  (test?.map (testRules config)).getD "" ++
   lines #["endif", ".DEFAULT_GOAL := $(leanfran_cpp_goal)"]
 
 private def cmakeText (text : String) : String :=
@@ -82,7 +118,13 @@ private def cmakeText (text : String) : String :=
 private def cmakeList (name dir : String) (files : Array String) : String :=
   s!"set({name}" ++ String.join (files.toList.map fun file => s!"\n  \"{dir}/{cmakeText file}\"") ++ ")\n"
 
-private def cmakeFile (config : Config) (blocks : Array Block) : String :=
+private def cmakeTest (config : Config) (test : TestFiles) : String :=
+  "# The random tests of the functions with LEANFRAN_MODEL: a program of these sources that links leanfran::blocks and\n" ++
+  "# leanfran::testing. Build it with -fsanitize=undefined -fno-sanitize-recover=all.\n" ++
+  cmakeList "LEANFRAN_CPP_MODEL_TEST_SOURCES" "${LEANFRAN_CPP_DIR}"
+    (#[modelTestFile] ++ test.blocks.map (s!"{specStem ·}.cpp") ++ test.sources.map (fromOutput config))
+
+private def cmakeFile (config : Config) (blocks : Array Block) (test? : Option TestFiles) : String :=
   let origins := (blocks.map (·.origin.file)).toList.eraseDups.toArray
   -- A library needs a source.
   let (library, scope) := if blocks.isEmpty then ("INTERFACE", "INTERFACE")
@@ -110,6 +152,7 @@ private def cmakeFile (config : Config) (blocks : Array Block) : String :=
     "set(LEANFRAN_CPP_DIR \"${CMAKE_CURRENT_LIST_DIR}\")"] ++
   cmakeList "LEANFRAN_CPP_SOURCES" "${LEANFRAN_CPP_DIR}" (blocks.map (s!"{·.name}.cpp")) ++
   cmakeList "LEANFRAN_CPP_HEADERS" "${LEANFRAN_CPP_DIR}" (blocks.map (s!"{·.name}.hpp")) ++
+  (test?.map (cmakeTest config)).getD "" ++
   s!"get_filename_component(leanfran_cpp_root \"$\{LEANFRAN_CPP_DIR}/{rootFrom config.outputDir}\" ABSOLUTE)\n" ++
   cmakeList "leanfran_cpp_blocks" "${leanfran_cpp_root}" origins ++
   lines #[
@@ -130,9 +173,10 @@ private def cmakeFile (config : Config) (blocks : Array Block) : String :=
     "endif()"]
 
 /-- The names and the texts of the build files in the output directory. -/
-def buildFiles (generatorVersion : String) (config : Config) (blocks : Array Block) : Array (String × String) :=
+def buildFiles (generatorVersion : String) (config : Config) (blocks : Array Block) (test? : Option TestFiles := none) :
+    Array (String × String) :=
   let first := s!"# {({lang := "cpp", generator := generatorVersion} : Leanfran.Header).text}\n"
-  #[("leanfran.mk", first ++ makefile config blocks), ("leanfran.cmake", first ++ cmakeFile config blocks),
+  #[("leanfran.mk", first ++ makefile config blocks test?), ("leanfran.cmake", first ++ cmakeFile config blocks test?),
     ("leanfran-sync.sh", first ++ syncScript config)]
 
 end LeanCpp.Embed

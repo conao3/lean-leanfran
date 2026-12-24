@@ -132,12 +132,33 @@ private def contains (bytes : ByteArray) (word : String) : Bool := Id.run do
     if bytes[i]! == word[0]! && (List.range word.size).all fun j => bytes[i + j]! == word[j]! then return true
   return false
 
+/-- A use of `LEANFRAN_MODEL`. -/
+structure ModelCall where
+  origin : Origin
+  /-- The strings of the arguments. -/
+  arguments : Except String (Array String)
+  deriving Inhabited
+
 structure Sources where
   /-- The blocks in the order of their names. -/
   blocks : Array Block := #[]
+  models : Array ModelCall := #[]
   /-- The first use of `LEANFRAN_MODEL`. -/
   model? : Option Origin := none
   deriving Inhabited
+
+/-- The strings of the arguments of `LEANFRAN_MODEL`. Adjacent literals are one string. -/
+def modelArguments (call : Lex.Call) : Except String (Array String) := do
+  let some arguments := call.arguments? | throw "expected LEANFRAN_MODEL(\"key=value\", ...)"
+  if arguments.all (·.tokens.isEmpty) && arguments.size ≤ 1 then return #[]
+  arguments.mapM fun argument => do
+    if argument.tokens.isEmpty then throw "empty argument of LEANFRAN_MODEL"
+    let mut text := ""
+    for token in argument.tokens do
+      unless token.kind == .string && token.text.startsWith "\"" && token.text.endsWith "\"" && !token.text.contains '\\' do
+        throw s!"the arguments of LEANFRAN_MODEL are string literals without prefixes and escapes, not {token.text}"
+      text := text ++ ((token.text.drop 1).dropEnd 1).toString
+    return text
 
 /-- The blocks of the text of a file and its first use of `LEANFRAN_MODEL`. -/
 def scanText (path text : String) : Except SourceError Sources := do
@@ -145,9 +166,11 @@ def scanText (path text : String) : Except SourceError Sources := do
   let mut found : Sources := {}
   for call in file.calls do
     if call.name == Lex.blockMacro then found := {found with blocks := found.blocks.push (← readBlock path file call)}
-    else if found.model?.isNone then
+    else
       let {line, column} := file.source.position call.start
-      found := {found with model? := some {file := path, line, column}}
+      let origin : Origin := {file := path, line, column}
+      found := {found with
+        models := found.models.push {origin, arguments := modelArguments call}, model? := found.model? <|> some origin}
   return found
 
 def checkBlocks (blocks : Array Block) : Except SourceError (Array Block) := do
@@ -164,7 +187,8 @@ def scanSources (root : FilePath) (config : Config) : IO (Except SourceError Sou
     let some text := String.fromUTF8? bytes
       | return .error {file, line := 1, column := 1, message := "a file with Lean code must be UTF-8"}
     match scanText file text with
-    | .ok more => found := {blocks := found.blocks ++ more.blocks, model? := found.model? <|> more.model?}
+    | .ok more => found := {
+        blocks := found.blocks ++ more.blocks, models := found.models ++ more.models, model? := found.model? <|> more.model?}
     | .error error => return .error error
   return do return {found with blocks := ← checkBlocks found.blocks}
 

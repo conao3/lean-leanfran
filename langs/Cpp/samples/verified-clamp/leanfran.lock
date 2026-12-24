@@ -1,0 +1,52 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "cpp": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "624712f950b597802555df888fde0e2042a01c14b9d768395e140a69f3426214",
+        "host": "5653c8df02e1801d22097dc46d34a64cce260884d8d138ef51876e35419bfcb5",
+        "proofs": "8199eb8b08d51b6b33bda78ce39bcebac758310ca51dcce1b5e40ce40ec09a20"
+      },
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "src/clamp.cpp",
+          "hash": "e212bb168d4c9246ed9aab973cd5202f1b8bfe5fb9d1c0ca7d4d553bf9d420a8"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "pricing::clamp",
+          "source": "src/clamp.cpp",
+          "hash": "50226e37e0c73ba4226d6bd9b40006ade9f6e373b2a30787b1624cf67646b74b",
+          "model": "LeanCppModel.pricing.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "file": "lean/Proofs/Clamp.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "clamp",
+              "module": "LeanCppEmbed.facts",
+              "extern": "cpp:pricing::clamp"
+            }
+          ],
+          "data": {
+            "header": "src/clamp.hpp",
+            "params": ["::std::int32_t", "::std::int32_t", "::std::int32_t"],
+            "result": "::std::int32_t"
+          }
+        }
+      ]
+    }
+  }
+}

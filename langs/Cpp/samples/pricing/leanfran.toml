@@ -1,0 +1,6 @@
+[[generate]]
+lang = "cpp"
+lake-dir = "."
+output-dir = "generated"
+path = "sample"
+modules = ["Pricing"]

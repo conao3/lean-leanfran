@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|cpp>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|cpp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -195,6 +195,18 @@ end spec'
         unsupported='*(&x)'
         sum=$(printf 'x == %s ? 1 : ' {1..600})x
         ;;
+    cpp)
+        mkdir src
+        printf 'cxxflags = ["-I%s"]\n' "$root/langs/Cpp/include" >>leanfran.toml
+        file=src/calc.cpp prefix=calc:: model=LeanCppModel.calc module=$model
+        spec=${spec//Int/Int32}
+        head() { printf '#include <calc.hpp>\n\n#include <cstdint>\n\nLEANFRAN_BLOCK(calc, R"lean(\n%s\n)lean");\n\nnamespace calc {\n\nstd::int32_t after(std::int32_t x);\n' "$spec"; }
+        define() { printf '\nLEANFRAN_MODEL("refines=%s")\nstd::int32_t %s(std::int32_t x) {\n    return %s;\n}\n' "$2" "$1" "$3"; }
+        marked() { printf '\nLEANFRAN_MODEL("ensures=Bad:same")\nstd::int32_t marked(std::int32_t x) {\n    return x;\n}\n'; }
+        tail() { printf '\n} // namespace calc\n'; }
+        unsupported='*(&x)'
+        sum=$(printf 'x == %s ? 1 : ' {1..600})x
+        ;;
     *)
         echo "$usage" >&2
         exit 252
@@ -313,6 +325,7 @@ public static func broken( {' ;;
     kotlin) broken='fun broken( {' ;;
     java|csharp) broken='public static int broken( {' ;;
     c) broken='uint32_t broken(uint32_t x) { return x + nothing; }' ;;
+    cpp) broken='std::int32_t broken(std::int32_t x) { return x + nothing; }' ;;
 esac
 { head; functions; printf '\n%s\n' "$broken"; tail; } >"$file"
 expect 254 check
