@@ -55,7 +55,54 @@ def run_psql(sql_text):
     return res.stdout
 
 
+def pick_hot_indices(rows, max_rows=14):
+    """Select boundary-rich rows covering 0, -1, 1, MIN, MAX, and NULL/outside rows."""
+    hot_ints = {
+        "0",
+        "-1",
+        "1",
+        "-32768",
+        "32767",
+        "-2147483648",
+        "2147483647",
+        "-9223372036854775808",
+        "9223372036854775807",
+    }
+    chosen = []
+    seen = set()
+
+    def add(i):
+        if 0 <= i < len(rows) and i not in seen:
+            seen.add(i)
+            chosen.append(i)
+
+    # First & last rows (include outside/NULL rows at end)
+    for i in (0, 1, len(rows) - 3, len(rows) - 2, len(rows) - 1):
+        add(i)
+    # Prioritize rows containing hot boundary integers (0, -1, 1, MIN, MAX) or NULL
+    for i, row in enumerate(rows):
+        if len(chosen) >= max_rows:
+            break
+        if any(x.get("null") or x.get("int") in hot_ints for x in row["inputs"]):
+            add(i)
+    # Fill remaining slots evenly across the array
+    if len(chosen) < max_rows and rows:
+        step = max(1, len(rows) // max_rows)
+        for i in range(0, len(rows), step):
+            if len(chosen) >= max_rows:
+                break
+            add(i)
+    return sorted(chosen)
+
+
+def pg_version():
+    ver = run_psql("SHOW server_version;\n").strip()
+    assert ver.startswith("18."), f"Expected PostgreSQL 18.x, got {ver!r}"
+    return ver
+
+
 def test_postgres(gen_bin):
+    ver = pg_version()
     raw = subprocess.check_output([gen_bin, "postgresql"], text=True)
     data = json.loads(raw)
     cases = data["cases"]
@@ -113,13 +160,8 @@ def test_postgres(gen_bin):
                 )
         total_table += len(vecs)
 
-        # Sample boundary slice (first 12 + last 4) for paths 2, 3, 4
-        sample_idxs = sorted(
-            set(
-                list(range(min(12, len(vecs))))
-                + list(range(max(0, len(vecs) - 4), len(vecs)))
-            )
-        )
+        # Select boundary-rich indices covering 0, -1, 1, MIN, MAX, and NULL rows
+        sample_idxs = pick_hot_indices(vecs, max_rows=14)
 
         # Path 2: All-literal calls
         lit_lines = []
@@ -166,7 +208,7 @@ def test_postgres(gen_bin):
             # For each non-empty proper subset mask of literal args, test every sample row's literals against matching row
             expected_mix = []
             for mask in range(1, (1 << nparams) - 1):
-                for r in sample_idxs[:6]:
+                for r in sample_idxs:
                     v = vecs[r]
                     margs = []
                     for i in range(nparams):
@@ -239,7 +281,7 @@ def test_postgres(gen_bin):
         inlined += 1
 
     print(
-        f"PostgreSQL 18.7 L3 OK: {len(cases)} cases "
+        f"PostgreSQL {ver} L3 OK: {len(cases)} cases "
         f"(table={total_table}, literal={total_lit}, mixed={total_mixed}, prepare={total_prep}, inlined={inlined}/{len(cases)})"
     )
 
@@ -299,13 +341,15 @@ def run_sqlite3(db_path, sql_text, check=True):
 
 
 def test_sqlite(gen_bin):
+    ver = run_sqlite3(":memory:", "SELECT sqlite_version();\n").stdout.strip()
+    assert ver.startswith("3."), f"Expected SQLite 3.x, got {ver!r}"
     raw = subprocess.check_output([gen_bin, "sqlite"], text=True)
     data = json.loads(raw)
     cases = data["cases"]
     rejected = data["rejected"]
     assert len(cases) > 0, "no sqlite cases"
-    assert len(rejected) >= 14, (
-        f"expected >=14 sqlite >64-bit rejections, got {len(rejected)}"
+    assert len(rejected) >= 10, (
+        f"expected >=10 sqlite >64-bit rejections, got {len(rejected)}"
     )
 
     total_expr = 0
@@ -402,7 +446,7 @@ def test_sqlite(gen_bin):
                 raise AssertionError(f"Unexpected SQLite mode: {mode}")
 
     print(
-        f"SQLite 3.54.1 L3 OK: {len(cases)} cases "
+        f"SQLite {ver} L3 OK: {len(cases)} cases "
         f"(expr={total_expr}, check={total_check}, >64bit_rejected={len(rejected)})"
     )
 

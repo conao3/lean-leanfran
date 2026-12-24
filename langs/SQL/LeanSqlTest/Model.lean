@@ -123,14 +123,22 @@ private def call (dialect : Dialect) (fn : BuiltinFn) (args : List Value) : Exce
     | [.text _] => "text"
     | [.other type] => type
     | _ => "null")
+  if fn == .least || fn == .greatest then
+    -- PostgreSQL ignores NULL here, and SQLite returns it.
+    if dialect == .sqlite && args.contains .null then return .null
+    match args.filter (· != .null) with
+    | [] => return .null
+    | [.int s a] => return .int s a
+    | [.int s a, .int t b] =>
+      unless s == t do throw s!"{repr fn} of two types"
+      return ← mkInt s (if fn == .least then min a b else max a b)
+    | args => throw s!"no function {repr fn} for {repr args}"
   if args.contains .null then return .null
   match fn, args with
   | .div, [.int .numeric a, .int .numeric b] =>
     if b == 0 then throw "division by zero" else mkInt .numeric (a.tdiv b)
   | .mod, [.int .numeric a, .int .numeric b] =>
     if b == 0 then throw "division by zero" else mkInt .numeric (a.tmod b)
-  | .least, [.int s a, .int t b] => if s == t then mkInt s (min a b) else throw "LEAST of two types"
-  | .greatest, [.int s a, .int t b] => if s == t then mkInt s (max a b) else throw "GREATEST of two types"
   /- SQLite counts the characters before the first U+0000. -/
   | .charLength, [.text s] => mkInt (if dialect == .sqlite then .bigint else .integer) (s.splitOn "\x00").head!.length
   | .charLength, [.other blob] => match (blob.dropPrefix? "blob ").bind (·.toNat?) with

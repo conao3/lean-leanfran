@@ -119,7 +119,6 @@ structure Param where
   ident : Ident
   ty : BoundaryType
   leanName : String
-  leanType : String
   deriving BEq, Inhabited, Repr
 
 abbrev NodeId := Nat

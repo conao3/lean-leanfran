@@ -12,7 +12,13 @@ if [ "$#" -eq 0 ]; then
 fi
 
 umask 077
-base=$(mktemp -d "${TMPDIR:-/tmp}/lfsql.XXXXXX")
+data_parent="${TMPDIR:-/tmp}"
+base=$(mktemp -d "${data_parent%/}/lfsql.XXXXXX")
+sock_dir="$base"
+# Linux sun_path limit is 108 bytes (107 + NUL); '.s.PGSQL.5432' takes 14 bytes including '/'.
+if [ "${#sock_dir}" -gt 90 ]; then
+    sock_dir=$(mktemp -d "/tmp/lfsql.XXXXXX")
+fi
 
 cleanup() {
     local rc=$?
@@ -23,6 +29,9 @@ cleanup() {
         fi
     fi
     rm -rf "$base"
+    if [ "$sock_dir" != "$base" ]; then
+        rm -rf "$sock_dir"
+    fi
     return "$rc"
 }
 trap cleanup EXIT
@@ -40,13 +49,13 @@ env -i PATH="$PATH" HOME="$HOME" LC_ALL=C \
 
 env -i PATH="$PATH" HOME="$HOME" LC_ALL=C \
     pg_ctl -D "$base/data" -l "$base/log" -w start \
-    -o "-c listen_addresses='' -c unix_socket_directories='$base' -c fsync=off -c full_page_writes=off" >/dev/null || {
+    -o "-c listen_addresses='' -c unix_socket_directories='$sock_dir' -c fsync=off -c full_page_writes=off" >/dev/null || {
     cat "$base/log" >&2
     exit 1
 }
 
 unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGPASSFILE PGSERVICE PGSERVICEFILE PGOPTIONS PGSSLMODE
-export PGHOST="$base"
+export PGHOST="$sock_dir"
 export PGUSER=leanfran
 export PGDATABASE=postgres
 

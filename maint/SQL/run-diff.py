@@ -69,7 +69,51 @@ def run_leanfran(cli, sql_dir, args):
     return res.stdout
 
 
+def pick_hot_indices(rows, max_rows=12):
+    """Select boundary-rich rows covering 0, -1, 1, MIN, MAX, and NULL/outside rows."""
+    hot_ints = {
+        "0",
+        "-1",
+        "1",
+        "-32768",
+        "32767",
+        "-2147483648",
+        "2147483647",
+        "-9223372036854775808",
+        "9223372036854775807",
+    }
+    chosen = []
+    seen = set()
+
+    def add(i):
+        if 0 <= i < len(rows) and i not in seen:
+            seen.add(i)
+            chosen.append(i)
+
+    for i in (0, 1, len(rows) - 3, len(rows) - 2, len(rows) - 1):
+        add(i)
+    for i, row in enumerate(rows):
+        if len(chosen) >= max_rows:
+            break
+        if any(x.get("null") or x.get("int") in hot_ints for x in row["inputs"]):
+            add(i)
+    if len(chosen) < max_rows and rows:
+        step = max(1, len(rows) // max_rows)
+        for i in range(0, len(rows), step):
+            if len(chosen) >= max_rows:
+                break
+            add(i)
+    return sorted(chosen)
+
+
+def pg_version():
+    ver = run_psql("SHOW server_version;\n").strip()
+    assert ver.startswith("18."), f"Expected PostgreSQL 18.x, got {ver!r}"
+    return ver
+
+
 def test_postgres(cli, sql_dir, oracle):
+    ver = pg_version()
     funcs = [f for f in oracle["functions"] if "postgresql" in f["dialects"]]
     roots = [f["lean"] for f in funcs]
     with tempfile.TemporaryDirectory(prefix="lfsql_pgdiff_") as td:
@@ -145,12 +189,7 @@ def test_postgres(cli, sql_dir, oracle):
                     )
             total_table += len(all_rows)
 
-            sample_idxs = sorted(
-                set(
-                    list(range(min(8, len(all_rows))))
-                    + list(range(max(0, len(all_rows) - 3), len(all_rows)))
-                )
-            )
+            sample_idxs = pick_hot_indices(all_rows, max_rows=10)
 
             # Path 2: All literals
             lit_lines = []
@@ -188,7 +227,7 @@ def test_postgres(cli, sql_dir, oracle):
                     ]
                 mix_lines = [f"CREATE TEMP TABLE {tbl}_m ({', '.join(cols)});"]
                 mvals = []
-                for r in sample_idxs[:4]:
+                for r in sample_idxs:
                     row = all_rows[r]
                     items = [str(r)] + [
                         pg_lit(row["inputs"][i], params[i]["postgresql"])
@@ -200,7 +239,7 @@ def test_postgres(cli, sql_dir, oracle):
                 )
                 exp_mix = []
                 for mask in masks:
-                    for r in sample_idxs[:3]:
+                    for r in sample_idxs:
                         row = all_rows[r]
                         margs = [
                             pg_lit(row["inputs"][i], params[i]["postgresql"])
@@ -224,14 +263,15 @@ def test_postgres(cli, sql_dir, oracle):
                         )
                 total_mixed += len(exp_mix)
 
-            # Path 4: PREPARE / EXECUTE
+            # Path 4: PREPARE / EXECUTE (testing generic plan mode explicitly)
             if sample_idxs:
                 if nparams > 0:
                     ptypes = ", ".join(p["postgresql"] for p in params)
                     pargs = ", ".join(f"${i + 1}" for i in range(nparams))
                     pcall = f'"{fn}"({pargs})'
                     prep_lines = [
-                        f"PREPARE pd_{idx} ({ptypes}) AS SELECT pg_typeof({pcall}), {pg_val_encode(pcall, res_ty)};"
+                        "SET plan_cache_mode = force_generic_plan;",
+                        f"PREPARE pd_{idx} ({ptypes}) AS SELECT pg_typeof({pcall}), {pg_val_encode(pcall, res_ty)};",
                     ]
                     for r in sample_idxs:
                         row = all_rows[r]
@@ -284,7 +324,7 @@ def test_postgres(cli, sql_dir, oracle):
         )
 
         print(
-            f"PostgreSQL 18.7 L4 diff OK: {len(funcs)} functions "
+            f"PostgreSQL {ver} L4 diff OK: {len(funcs)} functions "
             f"(table={total_table}, literal={total_lit}, mixed={total_mixed}, prepare={total_prep}, inlined={inlined}/{len(funcs)})"
         )
 
@@ -355,6 +395,8 @@ def extract_sql_body(path):
 
 
 def test_sqlite(cli, sql_dir, oracle):
+    ver = run_sqlite3(":memory:", "SELECT sqlite_version();\n").stdout.strip()
+    assert ver.startswith("3."), f"Expected SQLite 3.x, got {ver!r}"
     funcs = [f for f in oracle["functions"] if "sqlite" in f["dialects"]]
     with tempfile.TemporaryDirectory(prefix="lfsql_litediff_") as td:
         # Generate all SQLite expressions (and CHECK constraints for non-Option Bool functions) in ONE --batch call!
@@ -454,13 +496,8 @@ def test_sqlite(cli, sql_dir, oracle):
                     raise AssertionError(f"SQLite REAL promotion in {fn} row {r}")
             total_table += len(all_rows)
 
-            # Path 2: All-literal evaluation via CTE VALUES on boundary slice
-            sample_idxs = sorted(
-                set(
-                    list(range(min(5, len(all_rows))))
-                    + list(range(max(0, len(all_rows) - 2), len(all_rows)))
-                )
-            )
+            # Path 2: All-literal evaluation via CTE VALUES on boundary-rich slice
+            sample_idxs = pick_hot_indices(all_rows, max_rows=10)
             lit_lines = [".bail on", ".limit expr_depth 1000"]
             for r in sample_idxs:
                 row = all_rows[r]
@@ -496,7 +533,7 @@ def test_sqlite(cli, sql_dir, oracle):
                 sel_cols = ", ".join(
                     f":p{i} AS [{pnames[i]}]" for i in range(len(pnames))
                 )
-                for r in sample_idxs[:4]:
+                for r in sample_idxs:
                     row = all_rows[r]
                     for i in range(len(pnames)):
                         bind_lines.append(
@@ -507,8 +544,8 @@ def test_sqlite(cli, sql_dir, oracle):
                     )
                 bres = run_sqlite3(db, "\n".join(bind_lines) + "\n")
                 bgot = [line.split("\t") for line in bres.stdout.splitlines() if line]
-                assert len(bgot) == len(sample_idxs[:4])
-                for r, (got_ty, got_val) in zip(sample_idxs[:4], bgot):
+                assert len(bgot) == len(sample_idxs)
+                for r, (got_ty, got_val) in zip(sample_idxs, bgot):
                     want_ty, want_val = expected_encode_sqlite(
                         all_rows[r]["expected"], f["result"]["sqlite"]
                     )
@@ -516,7 +553,7 @@ def test_sqlite(cli, sql_dir, oracle):
                         raise AssertionError(
                             f"SQLite bind mismatch in {fn} row {r}: got ({got_ty}, {got_val}) want ({want_ty}, {want_val})"
                         )
-                total_bind += len(sample_idxs[:4])
+                total_bind += len(sample_idxs)
 
             # Check mode verification for Bool functions (sample boundary + outside rows)
             if fn in check_paths and pnames:
@@ -559,7 +596,7 @@ def test_sqlite(cli, sql_dir, oracle):
                     total_check += 1
 
         print(
-            f"SQLite 3.54.1 L4 diff OK: {len(funcs)} functions "
+            f"SQLite {ver} L4 diff OK: {len(funcs)} functions "
             f"(table={total_table}, literal={total_lit}, bind={total_bind}, check={total_check}, batch_jobs={len(jobs)})"
         )
 

@@ -44,20 +44,11 @@ def Case.expected (c : Case) (inputs : Array Input) : Option (Option Val) :=
 def ty (scalar : BoundaryScalar) : BoundaryType := {scalar}
 def opt (scalar : BoundaryScalar) : BoundaryType := {scalar, nullable := true}
 
-def leanType (t : BoundaryType) : String :=
-  let name := match t.scalar with
-    | .bool => "Bool"
-    | .int16 => "Int16"
-    | .int32 => "Int32"
-    | .int64 => "Int64"
-    | .string => "String"
-  if t.nullable then s!"Option {name}" else name
-
 /-- Builds a function whose body gets the payloads of the parameters. -/
 def mkFunc (name : String) (params : List (String × BoundaryType)) (result : BoundaryType)
     (body : Array NodeId → Build (NodeId × Option NodeId)) : Except String IrFunc := do
   let params ← params.toArray.mapM fun (name, ty) =>
-    return {ident := ← Ident.fromLean name, ty, leanName := name, leanType := leanType ty : Param}
+    return {ident := ← Ident.fromLean name, ty, leanName := name : Param}
   let build : Build (NodeId × Option NodeId) := do
     let mut args := #[]
     for h : i in [0:params.size] do args := args.push (← Build.param i params[i].ty)
@@ -186,6 +177,12 @@ private def unbounded : List Def := [
   unary "wrap_u32" .int64 .int64 (Build.wrap 32 false),
   unary "wrap_i8" .int32 .int16 (Build.wrap 8 true),
   unary "wrap_i16" .int32 .int16 (Build.wrap 16 true),
+  unary "int64_to_int32" .int64 .int32 (Build.wrap 32 true),
+  unary "wrap_i33" .int64 .int64 (Build.wrap 33 true),
+  unary "wrap_i40" .int64 .int64 (Build.wrap 40 true),
+  unary "wrap_i62" .int64 .int64 (Build.wrap 62 true),
+  unary "wrap_u62" .int64 .int64 (Build.wrap 62 false),
+  unary "wrap_u63" .int64 .int64 (Build.wrap 63 false),
   unary "int_literals" .int64 .bool fun a => do
     Build.or (← Build.intEq a (← Build.constInt (-9223372036854775808)))
       (← Build.intLt (← Build.constInt 9223372036854775806) a)]
@@ -247,7 +244,10 @@ private def wide : List Def := [
   binary "int64_mul" .int64 .int64 (wrapped 64 Build.mul),
   plain "int64_mul_le" [ty .int64, ty .int64, ty .int64] (ty .bool) fun a => do
     Build.intLe (← Build.mul a[0]! a[1]!) a[2]!,
-  unary "int64_to_int32" .int64 .int32 (Build.wrap 32 true),
+  /- An offset of 2^62 does not fit next to an operand of 64 bits. -/
+  unary "wrap_i63" .int64 .int64 (Build.wrap 63 true),
+  unary "wrap_u64_rest" .int64 .int64 fun a => do
+    Build.emod (← Build.wrap 64 false a) (← Build.constInt 1000003),
   binary "int64_mul_to_u32" .int64 .int64 fun a b => do Build.wrap 32 false (← Build.mul a b),
   unary "int64_to_uint64_half" .int64 .int64 fun a => do
     Build.ediv (← Build.wrap 64 false a) (← Build.constInt 2),

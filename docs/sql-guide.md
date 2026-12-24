@@ -128,8 +128,11 @@ lake env leanfran --lang sql module generate --module-name <Name> \
 | `--namespace <Name>` | The namespace that is removed from the names of the functions. The default is the module name. |
 | `--output-file <path>` | The output file. The default is the standard output. |
 | `--batch <file>` | Run the jobs of a JSON array. |
-| `--import <Name> ...`, `--search-path <dir> ...` | More modules and directories of `.olean` files. |
+| `--import <Name> ...`, `--search-path <dir> ...` | More modules and directories of `.olean` files. Write several values after one flag. |
 | `--output json\|text` | The format of the summary. The default is `json`. |
+
+`--roots`, `--import` and `--search-path` take several values after one flag,
+such as `--search-path dir1 dir2`. Do not repeat the flag.
 
 Each dialect has its own modes:
 
@@ -151,7 +154,7 @@ public definitions, or write several files with `--batch`:
 ```
 
 A job accepts the keys `module`, `roots`, `namespace`, `output_file`, `dialect`
-and `mode`.
+and `mode`. Two jobs cannot have the same `output_file`.
 
 The JSON summary has the object `data` with `dialect`, `mode`, `generator` and
 `functions`. A function has its Lean name in `lean`, its SQL name in `name`, the
@@ -161,8 +164,8 @@ in `nodes` and `depth`.
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The output is complete. |
-| 252 | The arguments or the batch file are invalid, for example a mode that the dialect does not have. |
-| 254 | A definition cannot be converted, or the module does not exist. |
+| 252 | The arguments or the batch file are invalid, for example a mode that the dialect does not have, several `--roots` with the mode `expr` or `check`, or two jobs with the same output file. |
+| 254 | A definition cannot be converted, or the module does not exist. Also without `--roots`, if the module has no public definition, or has several ones with the mode `expr` or `check`. |
 | 255 | Another error, for example a file that cannot be written. |
 
 With exit code 254 the job writes nothing and keeps an existing output file. The
@@ -207,9 +210,23 @@ A function with an `Option` result also returns `NULL` for `none`.
 
 The names of functions and parameters are converted to snake case: `orderTotal`
 becomes `order_total`. A name has only the letters a to z, digits and `_`,
-starts with a letter, and has at most 63 bytes. Keywords of either database, and
-names of system columns such as `xmin` and `rowid`, are rejected for both, as
-are two parameters with the same SQL name.
+starts with a letter, and has at most 63 bytes. Two parameters cannot have the
+same SQL name.
+
+These names are rejected for functions and parameters in both databases:
+
+- the keywords of PostgreSQL whose `catcode` in `pg_get_keywords()` is `R`, `T`
+  or `C`;
+- the keywords of SQLite that are reserved or have a meaning in an expression or
+  a trigger, such as `glob`, `isnull` and `nothing`;
+- `true`, `false`, `null`, `current_date`, `current_time` and
+  `current_timestamp`;
+- the system columns `xmin`, `xmax`, `cmin`, `cmax`, `ctid`, `tableoid` and
+  `oid`, and the names `rowid` and `_rowid_` of SQLite.
+
+A PostgreSQL function also cannot have the name of a built-in function in
+`pg_catalog`, such as `abs` or `length`, because a call without a schema could
+run the built-in function. A parameter can have such a name.
 
 ## Supported definitions
 
@@ -269,9 +286,13 @@ leanfran: Scale: Scale.double: the type `Nat` is not a boundary type: it has arb
 | Bitwise operations and shifts | `/`, `%` and `*` by powers of 2 |
 | `startsWith`, `toUpper`, positions, characters and other `String` functions, and `toString` of a number | Comparisons, `++` and `length` |
 | Loops and recursion whose bounds depend on a parameter, `partial` functions | A constant bound |
-| `panic!`, `sorry`, `unsafe`, axioms other than `propext`, `Quot.sound` and `Classical.choice`, which a proof may use, and thus `native_decide` | A total definition |
-| `extern`, `implemented_by` and `csimp` replacements of your own functions | The plain definition |
+| `panic!`, library functions that may panic such as `Option.get!`, `sorry`, `unsafe`, axioms other than `propext`, `Quot.sound` and `Classical.choice`, which a proof may use, and thus `native_decide` | A total definition |
+| `extern`, `implemented_by` and `csimp` replacements of your own functions, also with `@[local csimp]` | The plain definition |
 | `Int64` operations that need more than 64 bits, in SQLite only | `Int32` parameters, converted with `toInt64` or `toInt` |
+
+The check includes a value that the result does not use, because Lean evaluates
+an argument before a call. A definition with an unused `panic!`, `partial` call,
+bitwise operation or `Float` is therefore rejected.
 
 `Int64` operations of this table include `+`, `-` and `*` of two `Int64` parameters, because the
 result wraps and SQLite has no wider integer. `/`, `%`, negation and comparisons
@@ -284,6 +305,19 @@ of `Int64` are supported in both databases.
 A function is `IMMUTABLE` and `PARALLEL SAFE`, so constraints, generated columns
 and indexes can use it. Its name has no schema: it is created in the first
 schema of `search_path`.
+
+Load the file with a `search_path` that searches `pg_catalog` first. This is the
+default: PostgreSQL searches `pg_catalog` before the listed schemas unless the
+setting names it at another position. The operators in the file, such as `+` and
+`=`, then resolve to the built-in ones. PostgreSQL resolves the body when it
+creates the function, so a later `search_path` does not change it.
+
+In a query or a constraint, the schema makes the call independent of
+`search_path`:
+
+```sql
+CHECK (public.allowed(qty, max_qty) IS TRUE)
+```
 
 A `CHECK` constraint accepts `NULL`. Write `IS TRUE`, or a row with an
 unexpected `NULL` passes:
@@ -347,20 +381,25 @@ evaluates the sample orders with Lean's C backend, and compares the files in
 
 ## Limits
 
-- The generator is not formally verified. Its tests evaluate the generated
-  expressions with a model of each database, and compare them with the results of
-  Lean's C backend. Test the rules that matter to you in your database too.
-- Strings are UTF-8. Use a PostgreSQL database with the encoding `UTF8` and an
-  SQLite database whose text is valid UTF-8. In another encoding, comparisons,
-  `length` and `utf8ByteSize` can differ from Lean.
+- The generator is not formally verified. Its tests run the generated functions,
+  expressions and tables in PostgreSQL 18 and SQLite, and compare the results
+  with those of Lean's C backend. They also evaluate the expressions with a model
+  of each database. Test the rules that matter to you in your database too.
+- Strings are UTF-8. Use a PostgreSQL database with the encoding `UTF8`, and an
+  SQLite database with `PRAGMA encoding = 'UTF-8'`, the default, whose text is
+  valid UTF-8. SQLite with UTF-16 changes the results of `<`, `≤` and
+  `utf8ByteSize`.
+- `++` assumes that every intermediate and final string stays within the maximum
+  length of the database, for example `SQLITE_MAX_LENGTH`. A longer string is an
+  error of the database.
 - SQL text has no U+0000. PostgreSQL does not store it, and a literal with it is
   rejected.
 - An expression has at most 4096 nodes, 200 levels and 65536 bytes, and a
   function has at most 100 SQL parameters. SQL expressions do not share values:
   a `let` that is used several times is written several times. Split a definition
   that exceeds a limit.
-- Recursion is unrolled up to 1024 nested calls, and a constant exponent is at
-  most 1024.
+- Recursion is unrolled up to 1024 nested calls, and an exponent is at most 1024,
+  also in a constant such as `2 ^ 10`.
 - Integers have at most 128 bits in PostgreSQL and 64 bits in SQLite, also in
   intermediate results.
 - The output has scalar expressions and function definitions only. It has no

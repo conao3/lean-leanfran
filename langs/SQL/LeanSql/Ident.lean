@@ -1,4 +1,5 @@
 import Leanfran.Names
+import LeanSql.PgCatalog
 
 /-! Dialects, modes and the identifiers of the generated SQL. -/
 
@@ -48,8 +49,8 @@ def sqliteKeywords : List String := [
   "abort", "add", "alter", "attach", "autoincrement", "begin", "by", "cascade", "commit", "delete", "detach", "drop",
   "escape", "except", "exclusive", "exists", "explain", "fail", "for", "foreign", "from", "full", "glob", "group",
   "having", "if", "ignore", "immediate", "in", "index", "indexed", "inner", "insert", "instead", "intersect", "into",
-  "is", "isnull", "join", "left", "like", "limit", "match", "natural", "not", "notnull", "null", "of", "offset", "on",
-  "or", "order", "outer", "plan", "pragma", "primary", "query", "raise", "recursive", "references", "regexp",
+  "is", "isnull", "join", "left", "like", "limit", "match", "natural", "not", "nothing", "notnull", "null", "of", "offset",
+  "on", "or", "order", "outer", "plan", "pragma", "primary", "query", "raise", "recursive", "references", "regexp",
   "reindex", "release", "rename", "replace", "restrict", "returning", "right", "rollback", "savepoint", "select",
   "set", "table", "temp", "temporary", "then", "to", "transaction", "trigger", "union", "unique", "update", "using",
   "vacuum", "values", "view", "virtual", "when", "where", "window", "with", "without"]
@@ -83,6 +84,11 @@ def Ident.mkValid (raw : String) : Except String Ident := do
     throw s!"the SQL identifier {raw.quote} has {raw.utf8ByteSize} bytes; the limit is {maxIdentBytes}"
   if postgresKeywords.contains raw || sqliteKeywords.contains raw then throw s!"{raw.quote} is an SQL keyword"
   return ⟨raw⟩
+
+/-- Accepts an identifier as the name of a function of PostgreSQL. A parameter can have any name. -/
+def Ident.checkFunctionName (id : Ident) : Except String Unit := do
+  if postgresCatalogFunctions.contains id.raw then
+    throw s!"the name of the function: {id.raw.quote}: shadows a PostgreSQL pg_catalog built-in function"
 
 /-- The snake case form of a Lean name. -/
 def Ident.fromLean (raw : String) : Except String Ident := Ident.mkValid (Leanfran.snakeCase raw)

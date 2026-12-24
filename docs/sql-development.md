@@ -4,18 +4,19 @@ The [SQL guide](sql-guide.md) describes the types, the supported definitions, th
 
 ## Layout
 
-- `langs/SQL/LeanSql/Ident.lean` has the dialects, the modes and the identifiers with their keywords.
+- `langs/SQL/LeanSql/Ident.lean` has the dialects, the modes and the identifiers with their keywords. `langs/SQL/LeanSql/PgCatalog.lean` has the names of the built-in functions of PostgreSQL 18, which a generated function cannot have.
 - `langs/SQL/LeanSql/Ir.lean` is the graph: typed, total operations without `NULL`. It shares equal nodes, folds constants and keeps an interval for each integer. `Ir.eval` is its meaning.
 - `langs/SQL/LeanSql/Sql.lean` is the syntax of SQL expressions, their size and their printer.
 - `langs/SQL/LeanSql/Lower.lean` turns a graph into an expression of a dialect.
 - `langs/SQL/LeanSql/Machine.lean` evaluates the kernel expressions of definitions to a graph. It takes the knowledge about Lean's library as a `Library` value.
 - `langs/SQL/LeanSql/Domain.lean` is that knowledge: the table of primitives, the reasons for rejected functions and the opaque types.
-- `langs/SQL/LeanSql/Analyze.lean` maps the parameters and the result of a definition to SQL parameters, checks axioms and replacements, and calls the machine.
+- `langs/SQL/LeanSql/Analyze.lean` maps the parameters and the result of a definition to SQL parameters, calls the machine and then the audit.
+- `langs/SQL/LeanSql/Audit.lean` checks every definition that a function can reach, and its compiled code, without evaluating them.
 - `langs/SQL/LeanSql/Emit.lean` writes the file and the data of the summary, and `langs/SQL/LeanSql/Cli.lean` holds the command line.
 - `langs/SQL/LeanSqlDevMain.lean` is `leanfran-sql-dev`, the command line of this target alone. The tests and the samples use it, so they do not build the other backends.
 - `langs/SQL/LeanSqlTest/` has the tests of the lowering (`CoreTest.lean`, `Model.lean`, `L3Gen.lean`), the test definitions with their vectors (`Operations.lean`, `Vectors.lean`), the rejected definitions (`Rejected.lean`), the end-to-end test (`EndToEndTest.lean`), and the oracles (`Oracle.lean`, `OracleMain.lean`, `SamplesMain.lean`).
 - `langs/SQL/samples/orders/` is a Lake package with proofs, the committed output in `generated/`, and a schema for each database.
-- `maint/SQL/` has the scripts that run the cases of `sql-l3-gen` in PostgreSQL and SQLite.
+- `maint/SQL/` has the scripts that run the generated SQL in PostgreSQL and SQLite.
 
 ## Conventions
 
@@ -31,9 +32,23 @@ A `Bool`, a number and a `String` are nodes of the graph. The value of a number 
 
 A primitive is the function of one concrete type, such as `Int32.add`, and never the method of a class, such as `HAdd.hAdd`. Instances are unfolded, so that an instance of the user runs its own code. `Domain.checkPrimitives` checks that every primitive exists and has the types that the table expects. A function of the library without an entry is evaluated from its definition, and `reason?` stops those that would reach the representation of a string or a number. The message names the outermost function of the library that the user's code calls.
 
-The constructors and fields of the types in `isOpaque` are not evaluated. The exception is `view?`: Lean compiles a match of a fixed-width number with literals to comparisons of its `BitVec`, whose value is the unsigned number, or the signed one for 64 bits. Do not add a primitive that reads the value of a `BitVec 64` or a `UInt64` in another way than equality.
+`Domain.libraryModules` decides which modules are the library: those whose `.olean` file is in the library directory of the Lean sysroot, after links are resolved. The name of a module does not count, so a user module named `Std.X` or `Lean.X` gets the checks of user code.
+
+For a recursive function, `Domain.twin?` accepts `f._unsafe_rec` only if the compiler made it. A definition of that name which the user wrote is an error, because it can differ from `f`.
+
+The constructors and fields of the types in `isOpaque` are not evaluated. The exception is `view?`: Lean compiles a match of a fixed-width number with literals to comparisons of its `BitVec`, whose value is the unsigned number, or the signed one for 64 bits. The machine uses `view?` and the primitives with `matcherOnly`, such as `BitVec.decEq`, only for code that comes from a matcher. The same functions in the code of a user are errors. Do not add a primitive that reads the value of a `BitVec 64` or a `UInt64` in another way than equality.
 
 A definition with `sorry`, an axiom other than `propext`, `Quot.sound` and `Classical.choice`, `unsafe`, or a function of the user with `extern`, `implemented_by` or a `csimp` replacement is rejected, because the compiled code and the theorems would be about different functions.
+
+### Audit
+
+The machine is lazy and reads kernel definitions, but Lean evaluates arguments before a call and runs compiled code. `Audit.check` runs after the machine and covers the difference:
+
+- It visits every definition of the user, and every instance of the library, that the function can reach. It skips types and proofs. An unused value with `panic!`, a `partial` function, a bitwise operation, `Float`, an axiom or a string literal with U+0000 is an error, as is a call of a library function that can reach `panic`, such as `Option.get!`.
+- It reads the base phase of the compiler's LCNF for each definition of the user. A call of a user function that the kernel definition does not reach comes from a replacement, for example a `@[local csimp]` lemma, and is an error. The check does not cover calls of library functions, because the compiler puts some of them into valid definitions.
+- `Domain.replacedByCSimp` rejects a function if a `csimp` lemma replaces it. The attribute of a local lemma is not in the `.olean` file, so every theorem of the user with the form `@f = @g`, where `g` is not a definition that the generator can trust, also counts for `f`.
+
+The machine runs first, so that its message, which names the operation in use, wins over that of the audit.
 
 ### Invariants
 
@@ -57,6 +72,7 @@ A definition with `sorry`, an axiom other than `propext`, `Quot.sound` and `Clas
 | `ediv`, `emod` | The truncated operation with a correction by the signs | The same |
 | `intMin`, `intMax` | `LEAST`, `GREATEST` | `min`, `max` |
 | `wrap` where 64 bits hold the operand and the offset | `&` with a mask, with an offset for a signed result | The same |
+| Signed `wrap` to at most 62 bits where 64 bits hold only the operand | `&` with a mask first, then the row above | The same |
 | `wrap` of other operands | `mod` of `numeric` | Rejected |
 | `wrap 64` of `neg`, `tdiv` or `tmod` of 64-bit operands | `NULLIF` and `COALESCE` or `CASE`, without `numeric` | The same |
 | `strEq`, `strLt`, `strLe` | The operator with `COLLATE pg_catalog."C"` | The operator with `COLLATE BINARY` |
@@ -78,30 +94,45 @@ The rules of `Lower.lean` are written once for the class `SqlAlg`. The first run
 | `maxRecursion`, `maxSteps`, `maxDepth` | 1024, 1000000, 20000 | `Machine.lean` |
 | `maxExponent` | 1024 | `Domain.lean` |
 
-`maxDepth` bounds the stack, so raise it only with a test of a deep definition. A definition that exceeds a limit is an error with exit code 254, as is any other definition outside the subset.
+`maxSteps` counts the applications and the unfolded definitions of one root. `maxDepth` bounds the stack, so raise it only with a test of a deep definition. A definition that exceeds a limit is an error with exit code 254, as is any other definition outside the subset.
 
 Raise `generatorVersion` in `Cli.lean` once between two releases when the generated SQL changes.
 
 ## Testing
 
-Run these commands from the repository root.
+Run these commands from the repository root. The full check is:
 
 ```sh
-make -C langs/SQL check
+make test-sql
+```
+
+It runs `make -C langs/SQL check` in `nix develop .#sql`, which provides PostgreSQL 18 and SQLite. The user cannot be root, because PostgreSQL does not start as root. The checks of Lean alone need no database:
+
+```sh
 make -C langs/SQL test-core
 make -C langs/SQL test-e2e
 ```
 
-`check` runs every check that needs no database:
+These programs and targets need no database:
 
 - `sql-core-test` checks the graph, the lowering and the printer. `Model.lean` evaluates the generated expressions as each database would, and reports an error for an overflow or a division by 0 in any branch.
 - `sql-e2e-test` evaluates the graph of every definition in `Operations.lean` for all its vectors and compares the values with Lean's C backend. It runs the command line for each dialect and mode, with one definition, with several ones and with `--batch`, twice to compare the output. It checks the exit code and the reason of every definition in `Rejected.lean`, and that its output file does not change. Each command is a process of its own, and four run at the same time.
 - `sql-oracle` prints the vectors of `Operations.lean` with the values from Lean's C backend as JSON, for a script that compares them with the generated SQL in a database. A 64-bit integer is a decimal string, and a string is UTF-8 in hexadecimal digits. The cases in `known` are computed by hand, so they also check the oracle.
 - `check-samples` evaluates the sample orders with Lean's C backend. `check-verify` builds the theorems, compares the files in `generated/` with the output of the generator, and checks that `schema.sqlite.sql` contains them.
 
-`maint/SQL/test-l3.sh` runs the cases of `sql-l3-gen` in PostgreSQL and SQLite. It needs both databases on `PATH`, and a user other than root for PostgreSQL. It starts a server of its own in a temporary directory, with an ICU collation that shows a missing `COLLATE`.
+The scripts of `maint/SQL/` complete the check:
 
-Add a definition to `Operations.lean` and its name to `entries` in `Vectors.lean`; the test fails for a definition without an entry. Add a rejected definition to `Rejected.lean` and its reason to `rejections` in `EndToEndTest.lean`.
+| Script | Target | Check | Database |
+| --- | --- | --- | --- |
+| `test-l3.sh` | `test-l3` | The cases of `sql-l3-gen` | PostgreSQL and SQLite |
+| `test-diff.sh` | `test-diff` | The output of the command line for `Operations.lean`, compared with `sql-oracle` | PostgreSQL and SQLite |
+| `test-ddl.sh` | `test-ddl` | The tables of the sample with `CHECK` constraints and generated columns | PostgreSQL and SQLite |
+| `test-determinism.sh` | `test-determinism` | Two runs write the same files | None |
+| `test-reject.sh` | `check-cli` | The exit code of rejected definitions | None |
+
+`with-postgres.sh <command>` runs a command with a PostgreSQL server of its own in a temporary directory, with an ICU collation that shows a missing `COLLATE`. The scripts for PostgreSQL use it.
+
+Add a definition to `Operations.lean` and its name to `entries` in `Vectors.lean`; the test fails for a definition without an entry. Add a rejected definition to `Rejected.lean` and its reason to `rejections` in `EndToEndTest.lean`. The end-to-end test writes the modules with a hand-written `_unsafe_rec` or with a name of the library to a temporary directory and compiles them to `.olean` files only.
 
 When the generated SQL changes, run `make -C langs/SQL/samples generate`, copy the files of `langs/SQL/test-out/samples/` with the extension `.sql` to `langs/SQL/samples/orders/generated/`, and replace the two expressions in `schema.sqlite.sql`.
 

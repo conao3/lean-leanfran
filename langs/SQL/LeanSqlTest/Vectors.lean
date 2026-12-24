@@ -133,7 +133,7 @@ def entries : List Entry :=
     stringBytes stringEmpty stringShort stringBlank literalQuote literalBackslash literalNewline literalDollar
     literalUnicode literalInjection literalCompare) ++
   (entries% pointSum pointEq pointSwap lineWidth lineLabel withinLimits priceTotal customLt customAdd customBeq
-    shadowedAdd shadowedBeq shapeArea shapeLabel exceptResult foldSum loopSum earlyReturn cube logConstant listMember square higherOrder localFunction aliased) ++
+    shadowedAdd shadowedBeq depth200 shapeArea shapeLabel exceptResult foldSum loopSum earlyReturn cube logConstant mutualSteps listMember square higherOrder localFunction aliased) ++
   (entries% wideBudget wideAdd wideSub wideMul wideAbs wideMean) ++
   [entry "statusMove" statusMove statuses, entry "statusFinal" statusFinal statuses]
 
@@ -144,14 +144,21 @@ def Entry.domain (e : Entry) (type : BoundaryType) : List Input :=
 /-- The next number of a linear congruential generator, whose sequence is the same in every run. -/
 private def next (seed : Nat) : Nat := (seed * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
 
-private def randomInput (domain : List Input) (seed : Nat) : Input :=
-  let r := seed / 2 ^ 24
-  match domain.getLast! with
-  | .int hi =>
-    let small : Int := (r / 4 % 41 : Nat) - 20
-    let any : Int := (r / 4 : Nat) % (2 * hi + 2) - hi - 1
-    if r % 4 == 0 then domain[r / 4 % domain.length]! else if r % 4 == 1 then .int small else .int any
-  | _ => domain[r % domain.length]!
+/-- An input and the next seed. A number is an edge of the domain, a small one, or any one of the type. The low bits of
+the generator have a short period, so the kind and each half of the 64 bits come from the high bits of a step. -/
+def randomInput (domain : List Input) (seed : Nat) : Input × Nat :=
+  let kind := next seed
+  let high := next kind
+  let low := next high
+  let half (seed : Nat) : Nat := seed / 2 ^ 32
+  let bits := half high * 2 ^ 32 + half low
+  let input := match domain.getLast! with
+    | .int hi => match half kind % 4 with
+      | 0 => domain[bits % domain.length]!
+      | 1 => .int ((bits % 41 : Nat) - 20)
+      | _ => .int ((bits : Int) % (2 * hi + 2) - hi - 1)
+    | _ => domain[bits % domain.length]!
+  (input, low)
 
 /-- All the combinations of the inputs if there are at most 400, and otherwise each input around two rows. Random rows
 follow. The rows are in the domain of the parameters. -/
@@ -171,8 +178,9 @@ def Entry.rows (e : Entry) : Array (Array Input) := Id.run do
   for _ in [0:40] do
     let mut row := #[]
     for domain in domains do
-      seed := next seed
-      row := row.push (randomInput domain seed)
+      let (input, after) := randomInput domain seed
+      seed := after
+      row := row.push input
     out := out.push row
   let mut seen : Std.HashSet String := {}
   let mut rows := #[]

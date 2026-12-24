@@ -1,4 +1,4 @@
-import LeanSql.Domain
+import LeanSql.Audit
 import LeanSql.Lower
 
 /-! The boundary types of Lean definitions, and the graph of a definition. -/
@@ -86,7 +86,7 @@ private def checkValueBinder (what : String) (decl : LocalDecl) : MetaM Unit := 
 
 abbrev Leaves := StateT (Array Param) MetaM
 
-private def leaf (path leanName : String) (source : Expr) (type : BoundaryType) : Leaves Shape := do
+private def leaf (path leanName : String) (type : BoundaryType) : Leaves Shape := do
   let params ← get
   if params.size ≥ maxParams then throwError "has more than {maxParams} SQL parameters"
   let ident ← match Ident.fromLean path with
@@ -94,18 +94,17 @@ private def leaf (path leanName : String) (source : Expr) (type : BoundaryType) 
     | .error reason => throwError "the parameter `{leanName}`: {reason}"
   if let some other := params.find? (·.ident == ident) then
     throwError "the parameters `{other.leanName}` and `{leanName}` have the same SQL name `{ident}`"
-  let leanType := toString (← ppExpr source)
-  set (params.push {ident, ty := type, leanName, leanType})
+  set (params.push {ident, ty := type, leanName})
   return .leaf params.size type
 
 /-- Flattens a parameter. `path` is the SQL name before its conversion to snake case. -/
-private partial def flatten (path leanName : String) (source : Expr) : Leaves Shape := do
+private partial def flatten (library : Library) (path leanName : String) (source : Expr) : Leaves Shape := do
   let type ← reduce source
-  if let some boundary ← boundary? type then return ← leaf path leanName source boundary
+  if let some boundary ← boundary? type then return ← leaf path leanName boundary
   let some name := type.getAppFn.constName? | unsupported type
   let env ← getEnv
   unless isStructure env name do unsupported type
-  if Domain.isLibrary env name && (scalar? name).isNone then unsupported type
+  if library.isLibrary name && (scalar? name).isNone then unsupported type
   let info ← getConstInfoInduct name
   if info.isRec || info.isNested then reject type "it is recursive"
   if info.numParams != 0 || info.numIndices != 0 then reject type "it is a structure with type parameters"
@@ -118,10 +117,10 @@ private partial def flatten (path leanName : String) (source : Expr) : Leaves Sh
     if (← whnf decl.type).isSort then reject type s!"the field `{decl.userName}` is a type"
     if decl.type.hasFVar then reject type s!"the type of the field `{decl.userName}` depends on another field"
     return (← binderText s!"a field of `{type}`" decl.userName, decl.type)
-  return .struct (← fields.mapM fun (field, source) => flatten s!"{path}_{field}" s!"{leanName}.{field}" source)
+  return .struct (← fields.mapM fun (field, source) => flatten library s!"{path}_{field}" s!"{leanName}.{field}" source)
 
 /-- The parameters and the result of a definition. -/
-def signature (name : Name) : MetaM Signature := do
+def signature (library : Library) (name : Name) : MetaM Signature := do
   let some info := (← getEnv).find? name | throwError "unknown definition"
   if isPrivateName name then throwError "the definition is private"
   match info with
@@ -133,18 +132,15 @@ def signature (name : Name) : MetaM Signature := do
       let decl ← (x.fvarId!.getDecl : MetaM LocalDecl)
       checkValueBinder s!"the parameter {i + 1}" decl
       let text ← binderText s!"the parameter {i + 1}" decl.userName
-      flatten text text decl.type : Leaves (Array Shape)).run #[]
+      flatten library text text decl.type : Leaves (Array Shape)).run #[]
     let type ← reduce result
     if type.hasFVar then throwError "the type of the result depends on a parameter"
     if let some result ← boundary? type then return {params, shapes, result}
     if (← isProp type) || type.isProp then throwError "the result is a proposition; use `decide` for a `Bool`"
     if let some name := type.getAppFn.constName? then
-      if isStructure (← getEnv) name && !Domain.isLibrary (← getEnv) name then
+      if isStructure (← getEnv) name && !library.isLibrary name then
         reject type "a result cannot be a structure; define one function for each field"
     unsupported type
-
-/-- The axioms that proofs of Lean's library use. They have no part in the evaluation. -/
-def allowedAxioms : List Name := [``propext, ``Quot.sound, ``Classical.choice]
 
 /-- The value of the parameters that a shape covers. -/
 partial def input : Shape → Eval Value
@@ -168,19 +164,21 @@ end Analyze
 /-- The graph of a definition, or the reason why it has none. -/
 def compile (library : Library) (strip name : Name) : CoreM (Except String IrFunc) := do
   try
-    let sig ← (Analyze.signature name).run'
+    let sig ← (Analyze.signature library name).run'
     let sqlName ← match Analyze.sqlName strip name with
       | .ok ident => pure ident
       | .error reason => return .error s!"the name of the function: {reason}"
     if let some reason := library.rejected? name then return .error s!"uses `{name}`, but {reason}"
     for ax in ← collectAxioms name do
       if ax == ``sorryAx then return .error s!"`{name}` depends on `sorry`"
-      unless Analyze.allowedAxioms.contains ax do return .error s!"`{name}` depends on the axiom `{ax}`"
+      unless Domain.allowedAxioms.contains ax do return .error s!"`{name}` depends on the axiom `{ax}`"
     let body : Eval (NodeId × Option NodeId) := do
       Eval.output sig.result (← Eval.call name (← sig.shapes.mapM Analyze.input))
     let result := ((ReaderT.run body {env := ← getEnv, library}).run {}).run .empty
-    return result.map fun (((payload, valid?), _), graph) =>
-      {leanName := name.toString, sqlName, params := sig.params, result := sig.result, graph, payload, valid?}
+    let .ok (((payload, valid?), _), graph) := result | return result.map fun _ => default
+    -- The messages of the machine are more precise, so the static check comes last.
+    (Audit.check library name).run'
+    return .ok {leanName := name.toString, sqlName, params := sig.params, result := sig.result, graph, payload, valid?}
   catch error =>
     -- The printer breaks the lines of long types.
     let lines := (← error.toMessageData.toString).splitOn "\n"

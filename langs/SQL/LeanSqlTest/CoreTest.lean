@@ -47,6 +47,16 @@ def testIdent : TestM Unit := do
   for name in postgresKeywords ++ sqliteKeywords do rejects name "keyword" (Ident.mkValid name)
   for name in ["select", "order", "limit", "true", "false", "null", "current_date", "Select", "ORDER"] do
     rejects name "keyword" (Ident.fromLean name)
+  rejects "nothing" "keyword" (Ident.fromLean "nothing")
+  check "functions of pg_catalog" (Ident.postgresCatalogFunctions.size == 781)
+  for name in ["abs", "length", "starts_with", "xmlagg"] do
+    if Ident.postgresCatalogFunctions.contains name then
+      rejects s!"function {name}" "shadows a PostgreSQL pg_catalog built-in function"
+        (do (← Ident.mkValid name).checkFunctionName)
+  let named (name param : String) := mkFunc name [(param, ty .int32)] (ty .int32) fun args => return (args[0]!, none)
+  rejects "the function abs in PostgreSQL" "\"abs\": shadows" (do lowerFunc .postgresql .function (← named "abs" "x"))
+  accepts "the function abs in SQLite" (do lowerFunc .sqlite .expr (← named "abs" "x"))
+  accepts "the parameter abs" (do lowerFunc .postgresql .function (← named "f" "abs"))
   rejects "keyword from Lean" "keyword" (Ident.fromLean "currentDate")
   for name in systemColumns do rejects name "system column" (Ident.mkValid name)
   equal "snake case" "line_total" ((Ident.fromLean "lineTotal").map (·.raw))
@@ -116,8 +126,17 @@ def testPrinter : TestM Unit := do
         ((printed dialect (.strCmp op (.litStr "a") (.litStr "b"))).map fun sql =>
           has sql collate && has sql s!" {op.symbol} (")
     let long := repeated 500 '\n'
-    equal "stats of a long literal" (999, 10) ((SqlExpr.litStr long |>.renderChecked dialect).map (·.2))
-    check "stats of a literal" ((SqlExpr.litStr long).stats == (999, 10))
+    equal "stats of a long literal" (1499, 11) ((SqlExpr.litStr long |>.renderChecked dialect).map (·.2))
+    check "stats of a literal" ((SqlExpr.litStr long).stats == (1499, 11))
+    /- Three parts: `(a || chr) || b`. -/
+    equal "stats of a mixed literal" (6, 4) ((SqlExpr.litStr "a\nb" |>.renderChecked dialect).map (·.2))
+    equal "stats of a character" (2, 2) ((SqlExpr.litStr "π" |>.renderChecked dialect).map (·.2))
+    rejects "1500 characters outside ASCII" "the SQL expression has 4499 nodes (limit: 4096)"
+      ((SqlExpr.litStr (repeated 1500 'π')).renderChecked dialect)
+    equal "stats of the smallest integer" (3, 2) ((SqlExpr.litInt (-9223372036854775808) phys |>.renderChecked dialect).map (·.2))
+    equal "stats of the next integer" (1, 1) ((SqlExpr.litInt (-9223372036854775807) phys |>.renderChecked dialect).map (·.2))
+  equal "stats of a numeric literal" (1, 1)
+    ((SqlExpr.litInt (-9223372036854775808) .numeric |>.renderChecked .postgresql).map (·.2))
   for (n, pg, sqlite) in [((5 : Int), "5::bigint", "5"), (-5, "(-5)::bigint", "(-5)"),
       (-9223372036854775808, "((-9223372036854775807)::bigint - (1)::bigint)", "((-9223372036854775807) - 1)")] do
     equal s!"{n}" pg (printed .postgresql (.litInt n .bigint))
@@ -142,6 +161,14 @@ def testPrinter : TestM Unit := do
   let s : SqlExpr := .litStr "a"
   check "collation check accepts strCmp" (SqlExpr.strCmp .eq s s).allStrCmpHaveCollate
   check "collation check rejects binOp" (!(SqlExpr.unNot (.binOp .eq s s)).allStrCmpHaveCollate)
+  let id : Ident := default
+  let c : SqlExpr := .col id
+  for (name, e) in [("CASE", SqlExpr.caseWhen #[(t, c)] c), ("CASE without ELSE", .caseWhen #[(t, c)] a),
+      ("COALESCE", .coalesce c c), ("NULLIF", .nullIf c a), ("CAST", .cast (.coalesce c c) .text)] do
+    check s!"collation check rejects a column in {name}" (!(SqlExpr.binOp .eq e a).allStrCmpHaveCollate [id])
+    check s!"collation check rejects a column in {name}" (!(SqlExpr.binOp .eq a e).allStrCmpHaveCollate [id])
+  check "collation check rejects a column" (!(SqlExpr.binOp .eq (.caseWhen #[(t, c)] c) c).allStrCmpHaveCollate [id])
+  check "collation check accepts a column that is no string" (SqlExpr.binOp .eq (.caseWhen #[(t, c)] c) c).allStrCmpHaveCollate
 
 private def edges : List Int :=
   let limits := [8, 16, 32, 64].flatMap fun w =>
@@ -310,12 +337,12 @@ def testBudget : TestM Unit := do
     | n + 1 => .binOp .and (balanced n) (balanced n)
   for dialect in dialects do
     equal "depth 200" (200, 200) ((nots 199 (.litBool true)).renderChecked dialect |>.map (·.2))
-    rejects "depth 201" "depth" ((nots 200 (.litBool true)).renderChecked dialect)
+    rejects "depth 201" "the SQL expression has depth 201 (limit: 200)" ((nots 200 (.litBool true)).renderChecked dialect)
     equal "4096 nodes" (4096, 13) ((nots 1 (balanced 11)).renderChecked dialect |>.map (·.2))
-    rejects "4097 nodes" "nodes" ((nots 2 (balanced 11)).renderChecked dialect)
+    rejects "4097 nodes" "the SQL expression has at least 4097 nodes (limit: 4096)" ((nots 2 (balanced 11)).renderChecked dialect)
     let overhead := if dialect == .postgresql then 8 else 2
     accepts "65536 bytes" (SqlExpr.renderChecked dialect (.litStr (repeated (maxSqlBytes - overhead))))
-    rejects "65537 bytes" "bytes" (SqlExpr.renderChecked dialect (.litStr (repeated (maxSqlBytes - overhead + 1))))
+    rejects "65537 bytes" "the SQL expression is 65537 bytes (limit: 65536)" (SqlExpr.renderChecked dialect (.litStr (repeated (maxSqlBytes - overhead + 1))))
     let mode : Mode := if dialect == .postgresql then .function else .expr
     let depthOf (steps : Nat) := do return (← costOf dialect mode (← chain steps)).depth
     match depthOf 100 with
@@ -323,14 +350,18 @@ def testBudget : TestM Unit := do
     | .ok depth =>
       let steps := 100 + maxSqlDepth - depth
       equal "lowered depth 200" 200 (do return (← lowerFunc dialect mode (← chain steps)).depth)
-      rejects "lowered depth 201" "depth" (do lowerFunc dialect mode (← chain (steps + 1)))
+      rejects "lowered depth 201" "the SQL expression has depth 201 (limit: 200)" (do lowerFunc dialect mode (← chain (steps + 1)))
     let start ← IO.monoMsNow
     let result := do lowerFunc dialect mode (← doubling 40)
-    rejects "doubling" "nodes" result
+    rejects "doubling" "the SQL expression has at least 1000000000 nodes (limit: 4096)" result
+    rejects "actual nodes" "the SQL expression has " (do lowerFunc dialect mode (← doubling 12))
+    check "actual nodes are exact" (match (do lowerFunc dialect mode (← doubling 12)) with
+      | .error e => !has e "at least"
+      | .ok _ => false)
     let ms := (← IO.monoMsNow) - start
     check s!"doubling took {ms} ms" (ms < 1000)
     /- The cost of a shared literal counts at every use, before the text exists. -/
-    rejects "shared literals" "string constants" (do lowerFunc dialect mode (← mkFunc "f" [("a", ty .string)] (ty .bool)
+    rejects "shared literals" "bytes (limit: 65536)" (do lowerFunc dialect mode (← mkFunc "f" [("a", ty .string)] (ty .bool)
       fun args => do
         let text ← Build.constStr (repeated 40000)
         let long ← Build.strAppend args[0]! text
@@ -405,6 +436,20 @@ def runCase (c : Case) : TestM Unit := do
           (Model.eval {dialect := c.dialect, eager := true, columns} body)
   | .error e, _ | _, .error e => check s!"{name}: {e}" false
 
+/-- `LEAST` and `GREATEST` of PostgreSQL ignore NULL, and `min` and `max` of SQLite do not. -/
+def testModel : TestM Unit := do
+  for dialect in dialects do
+    let phys : SqlIntPhys := if dialect == .postgresql then .bigint else .sqliteInt
+    let null : SqlExpr := .litNull .bigint
+    let five : SqlExpr := .litInt 5 phys
+    let one : Model.Value := if dialect == .postgresql then .int .bigint 5 else .null
+    for fn in [BuiltinFn.least, .greatest] do
+      let value (a b : SqlExpr) := Model.eval {dialect, eager := true, columns := []} (.builtinCall fn #[a, b])
+      equal s!"{dialect.name} {repr fn} (NULL, 5)" one (value null five)
+      equal s!"{dialect.name} {repr fn} (5, NULL)" one (value five null)
+      equal s!"{dialect.name} {repr fn} (NULL, NULL)" .null (value null null)
+      equal s!"{dialect.name} {repr fn} (5, 7)" (.int .bigint (if fn == .least then 5 else 7)) (value five (.litInt 7 phys))
+
 def testLowering : TestM Unit := do
   for dialect in dialects do
     match cases dialect with
@@ -429,7 +474,7 @@ def testLowering : TestM Unit := do
 
 def suites : List (String × TestM Unit) := [
   ("identifiers", testIdent), ("printer", testPrinter), ("intervals", testIntervals), ("constants", testConstants),
-  ("evaluator", testEval), ("budget", testBudget), ("modes", testModes), ("lowering", testLowering)]
+  ("evaluator", testEval), ("budget", testBudget), ("modes", testModes), ("model", testModel), ("lowering", testLowering)]
 
 /-- Runs every suite and returns the number of failures. -/
 def runAll : IO Nat := do

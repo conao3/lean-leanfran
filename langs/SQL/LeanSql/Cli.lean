@@ -31,20 +31,25 @@ private def options (dialectKey modeKey dialect : String) (mode? : Option String
   let mode? ← mode?.mapM (choice modeKey modes Mode.name)
   return {dialect, mode := mode?.getD (defaultMode dialect)}
 
-/-- The public definitions of the module, without types, instances and projections. -/
+/-- The public definitions of the module, without types, instances and projections. A local instance is not registered in
+the module, so a definition whose result is of a class counts as an instance. -/
 def publicDefinitions (mod : Name) : CoreM (Array Name) := do
   let env ← getEnv
   let some idx := env.getModuleIdx? mod | return #[]
   let instances := Module.instanceNames env #[idx.toNat]
   let names := (Module.sourceDefinitions env mod).filter fun n =>
     !instances.contains n && !instances.contains n.getPrefix && !isAuxRecursor env n && !env.isProjectionFn n
-  let names ← names.filterM fun n => return !(← (Meta.isTypeFormerType (← getConstInfo n).type).run')
+  let names ← names.filterM fun n => do
+    let type := (← getConstInfo n).type
+    let skipped : MetaM Bool := Meta.isTypeFormerType type <||>
+      Meta.forallTelescopeReducing type fun _ result => return (← Meta.isClass? result).isSome
+    return !(← skipped.run')
   return names.qsort Name.lt
 
 private def failure (job : Module.Job Options) (reason : String) : Module.Summary :=
   .failure job.module Cli.Exit.content reason
 
-def generate (job : Module.Job Options) : CoreM Module.Summary := do
+def generate (library : Library) (job : Module.Job Options) : CoreM Module.Summary := do
   let {dialect, mode} := job.data
   let strip := job.namespace?.getD job.module
   if let .error reason := Emit.checkNames (#[job.module] ++ job.namespace?.toArray) then return failure job reason
@@ -55,7 +60,6 @@ def generate (job : Module.Job Options) : CoreM Module.Summary := do
     if mode != .function && roots.size > 1 then
       return failure job <| s!"the mode {mode.name} generates one definition, and the module has {roots.size}: " ++
         s!"{", ".intercalate (roots.map Name.toString).toList}; select one with --roots, or several with --batch"
-  let library := Domain.library (← getEnv)
   let mut functions : Array Emit.Function := #[]
   let mut errors := #[]
   for root in roots do
@@ -105,19 +109,63 @@ def moduleGenerate : Module.Language Options := {
     let some dialect := args.get? "--dialect" | throw "--dialect is required"
     options "--dialect" "--mode" dialect (args.get? "--mode")
   check
-  emit := fun args => return fun job => do
-    let summary ← generate job
-    if let some error := summary.error then
-      -- The JSON summary of a job with an output file goes to the standard output.
-      if job.output?.isSome && args.getD "--output" "json" == "json" then
-        Cli.Exit.message s!"{summary.module}: {error.message}"
-    return summary }
+  emit := fun args => do
+    -- The jobs of a batch have one environment.
+    let cache ← IO.mkRef (none : Option Library)
+    return fun job => do
+      let library ← match ← cache.get with
+        | some library => pure library
+        | none => Domain.library
+      cache.set (some library)
+      let summary ← generate library job
+      if let some error := summary.error then
+        -- The JSON summary of a job with an output file goes to the standard output.
+        if job.output?.isSome && args.getD "--output" "json" == "json" then
+          Cli.Exit.message s!"{summary.module}: {error.message}"
+      return summary }
+
+/-- The file that a path names, also if it does not exist yet. A link counts as its target. -/
+private def resolve (path : System.FilePath) : IO System.FilePath := do
+  let mut out : System.FilePath := (← IO.currentDir) / path
+  let components := out.components
+  out := components.headD ""
+  if out.toString.isEmpty then out := "/"
+  for component in components.drop 1 do
+    if component.isEmpty || component == "." then continue
+    if component == ".." then out := out.parent.getD out
+    else
+      out := out / component
+      if ← out.pathExists then out ← IO.FS.realPath out
+  return out
+
+/-- Two jobs of a batch that write the same file, as an error message. A file that is no list of jobs has none; the
+command itself reports it. -/
+private def sameOutput? (file : String) : IO (Option String) := do
+  let .ok text ← (IO.FS.readFile file).toBaseIO | return none
+  let .ok jobs := Json.parse text >>= Json.getArr? | return none
+  let mut seen : Std.HashMap String Nat := {}
+  for job in jobs, i in [1:jobs.size + 1] do
+    let .ok output := job.getObjValAs? String "output_file" | continue
+    if output.isEmpty then continue
+    let path := (← resolve output).toString
+    if let some first := seen[path]? then
+      return some s!"{file}: jobs {first} and {i} write the same output_file '{path}'"
+    seen := seen.insert path i
+  return none
+
+/-- The command of the shared module, which writes no file of a batch if two jobs have the same one. -/
+private def command : Leanfran.Cli.Command :=
+  let command := Module.command moduleGenerate
+  {command with run := fun parsed => do
+    if let (some file, none) := (parsed.get? "--batch", Module.batchConflict? moduleGenerate parsed) then
+      if let some message := ← sameOutput? file then return ← Cli.Exit.fail Cli.Exit.usage message
+    command.run parsed}
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
-  commands := #[Module.command moduleGenerate] }
+  commands := #[command] }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

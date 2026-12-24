@@ -183,13 +183,27 @@ def strChunks (s : String) : Array StrChunk := Id.run do
   if out.isEmpty || !text.isEmpty then out := out.push (.text text)
   return out
 
-/-- The levels of a balanced tree with `n` leaves. -/
-private def balancedDepth (n : Nat) : Nat := if n ≤ 1 then 1 else (n - 1).log2 + 2
+/-- The number of the parts in the left operand of `||`, for a literal with `n` parts. -/
+private def leftChunks (n : Nat) : Nat := (n + 1) / 2
 
-/-- The nodes and the depth of a string literal, whose parts are the leaves of a balanced tree of `||`. -/
-def strStats (s : String) : Nat × Nat :=
-  let n := (strChunks s).size
-  (2 * n - 1, balancedDepth n)
+/-- The nodes and the depth of a string literal as `renderChunks` prints it: a balanced tree of `||` whose leaves are
+texts and calls of `chr` or `char` with a number. -/
+partial def strStats (s : String) : Nat × Nat := go (strChunks s).toSubarray
+where
+  go (chunks : Subarray StrChunk) : Nat × Nat :=
+    if chunks.size ≤ 1 then
+      if chunks.toArray.any (· matches .code _) then (2, 2) else (1, 1)
+    else
+      let (a, x) := go chunks[0...leftChunks chunks.size]
+      let (b, y) := go chunks[leftChunks chunks.size...chunks.size]
+      (a + b + 1, max x y + 1)
+
+/-- The smallest integer of 64 bits. It has no literal, so the printer writes a subtraction. -/
+private def minInt64 : Int := -9223372036854775808
+
+/-- The nodes and the depth of an integer literal. -/
+def intStats (n : Int) (phys : SqlIntPhys) : Nat × Nat :=
+  if phys != .numeric && n == minInt64 then (3, 2) else (1, 1)
 
 namespace SqlExpr
 
@@ -201,10 +215,9 @@ private partial def measure (limit : Option Nat) (e : SqlExpr) (depth : Nat) (ac
   if limit.any (acc.1 > ·) then none
   let sub (e : SqlExpr) (acc : Nat × Nat) := measure limit e (depth + 1) acc
   match e with
-  | .col _ | .litBool _ | .litInt .. | .litNull _ => return acc
-  | .litStr s =>
-    let (nodes, levels) := strStats s
-    return (acc.1 + nodes - 1, max acc.2 (depth + levels - 1))
+  | .col _ | .litBool _ | .litNull _ => return acc
+  | .litInt n phys => return literal acc (intStats n phys)
+  | .litStr s => return literal acc (strStats s)
   | .cast e _ | .unNot e | .unNeg e | .isNull e | .isNotNull e | .isOne e | .inInts e _ => sub e acc
   | .binOp _ a b | .strCmp _ a b | .coalesce a b | .nullIf a b => sub b (← sub a acc)
   | .builtinCall _ args => args.foldlM (fun acc e => sub e acc) acc
@@ -213,20 +226,23 @@ private partial def measure (limit : Option Nat) (e : SqlExpr) (depth : Nat) (ac
     match other with
     | .caseWhen .. => measure limit other depth (acc.1 - 1, acc.2)
     | _ => sub other acc
+where
+  /-- `acc` has one node for the literal already. -/
+  literal (acc : Nat × Nat) : Nat × Nat → Nat × Nat
+    | (nodes, levels) => (acc.1 + nodes - 1, max acc.2 (depth + levels - 1))
 
 /-- The nodes and the depth of an expression; a leaf has the depth 1. -/
 def stats (e : SqlExpr) : Nat × Nat := (measure none e 1 (0, 0)).getD (0, 0)
 
 private def renderInt (dialect : Dialect) (n : Int) (phys : SqlIntPhys) : Except String String := do
-  let minimum : Int := -9223372036854775808
   let suffix ← match dialect, phys with
     | .postgresql, .bigint => pure "::bigint"
     | .postgresql, .numeric => pure "::numeric"
     | .sqlite, .sqliteInt => pure ""
     | _, _ => throw s!"{dialect.name} has no integer of the type {repr phys}"
-  if phys != .numeric && (n < minimum || n > 9223372036854775807) then
+  if phys != .numeric && (n < minInt64 || n > 9223372036854775807) then
     throw s!"the literal {n} does not fit into 64 bits"
-  if phys != .numeric && n == minimum then
+  if phys != .numeric && n == minInt64 then
     return s!"((-9223372036854775807){suffix} - {if suffix.isEmpty then "1" else s!"(1){suffix}"})"
   return (if n < 0 then s!"({n})" else toString n) ++ suffix
 
@@ -237,7 +253,7 @@ private def renderChunk (dialect : Dialect) : StrChunk → Except String String
 private partial def renderChunks (dialect : Dialect) (chunks : Subarray StrChunk) : Except String String := do
   if h : chunks.size = 1 then renderChunk dialect chunks[0]
   else
-    let half := (chunks.size + 1) / 2
+    let half := leftChunks chunks.size
     let left ← renderChunks dialect chunks[0...half]
     let right ← renderChunks dialect chunks[half...chunks.size]
     return s!"(({left}) || ({right}))"
@@ -297,35 +313,37 @@ def checkOutput (text : String) : Except String String := do
   if let some c := text.toList.find? fun c => !(isPlainChar c || c == '\n') then
     throw s!"the generated SQL has the character with the code {c.toNat}"
   if text.utf8ByteSize > maxSqlBytes then
-    throw s!"the generated SQL has {text.utf8ByteSize} bytes; the limit is {maxSqlBytes}"
+    throw s!"the SQL expression is {text.utf8ByteSize} bytes (limit: {maxSqlBytes})"
   return text
 
-def checkBudget (nodes depth : Nat) : Except String Unit := do
-  if depth > maxSqlDepth then throw s!"the SQL expression has a depth of more than {maxSqlDepth}"
-  if nodes > maxSqlNodes then throw s!"the SQL expression has more than {maxSqlNodes} nodes"
+/-- `atLeast` tells that the counting stopped at these numbers. -/
+def checkBudget (nodes depth : Nat) (atLeast : Bool := false) : Except String Unit := do
+  let more := if atLeast then "at least " else ""
+  if depth > maxSqlDepth then throw s!"the SQL expression has depth {more}{depth} (limit: {maxSqlDepth})"
+  if nodes > maxSqlNodes then throw s!"the SQL expression has {more}{nodes} nodes (limit: {maxSqlNodes})"
 
 /-- The SQL text of an expression with its nodes and its depth. -/
 def renderChecked (dialect : Dialect) (e : SqlExpr) : Except String (String × Nat × Nat) := do
   let some (nodes, depth) := measure (some maxSqlNodes) e 1 (0, 0)
-    | throw s!"the SQL expression has more than {maxSqlNodes} nodes"
+    | throw s!"the SQL expression has at least {maxSqlNodes + 1} nodes (limit: {maxSqlNodes})"
   checkBudget nodes depth
   return (← checkOutput (← render dialect e), nodes, depth)
 
-/-- Whether an expression is a string by its form alone. A column has no type here. -/
-partial def isText : SqlExpr → Bool
+/-- Whether an expression is a string by its form. `textCols` has the columns that hold strings. -/
+partial def isText (textCols : List Ident) : SqlExpr → Bool
+  | .col id => textCols.contains id
   | .litStr _ | .litNull .text | .cast _ .text | .binOp .concat ..
   | .builtinCall .typeof _ | .builtinCall .chr _ => true
-  | .coalesce a b | .nullIf a b => a.isText || b.isText
-  | .caseWhen branches other => other.isText || branches.any (·.2.isText)
+  | .coalesce a b | .nullIf a b => a.isText textCols || b.isText textCols
+  | .caseWhen branches other => other.isText textCols || branches.any (·.2.isText textCols)
+  | .builtinCall .least args | .builtinCall .greatest args => args.any (·.isText textCols)
   | _ => false
 
 /-- Whether every comparison of strings is a `strCmp`, which always prints a collation. `textCols` has the columns
 that hold strings. -/
 partial def allStrCmpHaveCollate (e : SqlExpr) (textCols : List Ident := []) : Bool :=
   let go (e : SqlExpr) := e.allStrCmpHaveCollate textCols
-  let text : SqlExpr → Bool
-    | .col id => textCols.contains id
-    | e => e.isText
+  let text (e : SqlExpr) := e.isText textCols
   match e with
   | .col _ | .litBool _ | .litInt .. | .litStr _ | .litNull _ => true
   | .cast e _ | .unNot e | .unNeg e | .isNull e | .isNotNull e | .isOne e => go e

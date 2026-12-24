@@ -38,6 +38,15 @@ def sqlite_lit(val):
 
 
 def test_pg_sample(orders_dir, sample_doc):
+    ver_res = subprocess.run(
+        ["psql", "-X", "-q", "-A", "-t", "-c", "SHOW server_version;"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert ver_res.returncode == 0
+    ver = ver_res.stdout.strip()
+    assert ver.startswith("18."), f"Expected PostgreSQL 18.x, got {ver!r}"
     # Load schema.pg.sql (which includes \ir generated/orders.pg.sql)
     res = subprocess.run(
         ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", "schema.pg.sql"],
@@ -153,11 +162,20 @@ def test_pg_sample(orders_dir, sample_doc):
     )
 
     print(
-        f"PostgreSQL 18.7 L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, UPDATE+NULL+STORED verified"
+        f"PostgreSQL {ver} L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, UPDATE+NULL+STORED verified"
     )
 
 
 def test_sqlite_ddl(orders_dir, sample_doc):
+    ver_res = subprocess.run(
+        ["sqlite3", "-batch", "-noheader", ":memory:", "SELECT sqlite_version();"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert ver_res.returncode == 0
+    ver = ver_res.stdout.strip()
+    assert ver.startswith("3."), f"Expected SQLite 3.x, got {ver!r}"
     funcs = {f["name"]: f for f in sample_doc["functions"]}
     valid_rows = funcs["order_valid"]["vectors"]
     total_rows = funcs["order_total"]["vectors"]
@@ -297,20 +315,66 @@ def test_sqlite_ddl(orders_dir, sample_doc):
                 f"SQLite adversarial row '{label}' was NOT rejected: rc={rh.returncode} err={rh.stderr}"
             )
 
-        # 2) Bracket-quoted missing column fails under BOTH dqs_ddl off AND dqs_ddl on!
+        # 2) REAL generated CHECK fragment referencing a missing column fails under BOTH dqs_ddl off AND dqs_ddl on!
         for dqs in ("off", "on"):
             rdqs = subprocess.run(
                 ["sqlite3", "-batch", ":memory:"],
-                input=f".dbconfig dqs_ddl {dqs}\n.dbconfig dqs_dml {dqs}\nCREATE TABLE d (x INTEGER, CHECK ([missing_col] IS 1));\n",
+                input=(
+                    f".dbconfig dqs_ddl {dqs}\n.dbconfig dqs_dml {dqs}\n"
+                    f"CREATE TABLE d ([order_unit_price] INTEGER, [order_max_total] INTEGER, [order_coupon] TEXT, {chk_frag});\n"
+                ),
                 check=False,
                 text=True,
                 capture_output=True,
             )
             assert rdqs.returncode != 0 and "no such column" in rdqs.stderr, (
-                f"SQLite bracket-quoted missing col did not fail under dqs={dqs}: {rdqs.stderr}"
+                f"SQLite generated CHECK missing col did not fail under dqs={dqs}: {rdqs.stderr}"
             )
 
-        # 3) Depth 200 expression under upstream default .limit expr_depth 1000
+        # 3) SQLite NUMERIC, INTEGER, and REAL affinity table checks with numeric-looking strings and non-strings
+        with open(
+            os.path.join(orders_dir, "generated", "order_total.sqlite.sql"),
+            "r",
+            encoding="utf-8",
+        ) as fh:
+            tot_frag = next(
+                ln for ln in fh.read().splitlines() if ln and not ln.startswith("--")
+            )
+        aff_sql = (
+            ".bail on\n.limit expr_depth 1000\n"
+            "CREATE TABLE aff ([order_qty] NUMERIC, [order_unit_price] INTEGER, [order_max_total] REAL, [order_coupon] NUMERIC);\n"
+            "INSERT INTO aff VALUES (3, 999, NULL, 'SAVE25'), (3, 999, NULL, '100'), ('3.5', 999, NULL, 'SAVE25');\n"
+            f"SELECT typeof([order_qty]), typeof([order_coupon]), typeof({tot_frag}), {tot_frag} FROM aff;\n"
+        )
+        raff = subprocess.run(
+            ["sqlite3", "-batch", "-noheader", "-separator", "\t", ":memory:"],
+            input=aff_sql,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert raff.returncode == 0, f"SQLite affinity test failed: {raff.stderr}"
+        aff_rows = [ln.split("\t") for ln in raff.stdout.splitlines() if ln]
+        # Row 1: (3, 999, NULL, 'SAVE25') -> valid integer 2247
+        # Row 2: NUMERIC affinity coerces '100' to integer 100 -> typeof([order_coupon])='integer' -> NULL!
+        # Row 3: NUMERIC affinity coerces '3.5' to real 3.5 -> typeof([order_qty])='real' -> NULL!
+        assert aff_rows == [
+            ["integer", "text", "integer", "2247"],
+            ["integer", "integer", "null", ""],
+            ["real", "text", "null", ""],
+        ], f"SQLite affinity mismatch: {aff_rows}"
+
+        # 4) Verify SQLite UTF-8 requirement (documenting that UTF-16le changes byte length)
+        rutf16 = subprocess.run(
+            ["sqlite3", "-batch", "-noheader", ":memory:"],
+            input="PRAGMA encoding = 'UTF-16le'; SELECT length(CAST('abc' AS BLOB));\n",
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert rutf16.returncode == 0 and rutf16.stdout.strip() == "6"
+
+        # 5) Depth 200 expression under upstream default .limit expr_depth 1000
         nested = "1"
         for _ in range(200):
             nested = f"(CASE WHEN ([x] = 0) THEN 0 ELSE ({nested}) END)"
@@ -326,8 +390,8 @@ def test_sqlite_ddl(orders_dir, sample_doc):
         )
 
     print(
-        f"SQLite 3.54.1 L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, "
-        f"adversarial={len(hostile_rows)}, DQS on/off, depth-200 verified"
+        f"SQLite {ver} L5 DDL OK: orders valid={len(expected)}, invalid_checked={len(invalid_sample)}, "
+        f"adversarial={len(hostile_rows)}, affinity, DQS on/off, depth-200 verified"
     )
 
 

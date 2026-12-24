@@ -14,10 +14,20 @@ open Lean
 
 namespace LeanSql
 
+/-- Where an expression comes from. A value keeps the scope of its expression. -/
+structure Scope where
+  /-- The library function that the user's code calls, for messages; anonymous in the user's code. -/
+  origin : Name := .anonymous
+  /-- Whether the expression belongs to a matcher that Lean made, or to a library function that the matcher calls. -/
+  inMatcher : Bool := false
+  deriving Inhabited
+
 /-- The value of an expression. -/
 inductive Value where
-  /-- A type, a proof, or the result of an unreachable branch. -/
+  /-- A type or a proof. -/
   | erased
+  /-- The result of a branch that no input reaches. It alone gives way to the other side of a condition. -/
+  | unreachable
   | irBool (node : NodeId)
   /-- An integer of any type of Lean, as the number that it stands for. -/
   | irInt (node : NodeId)
@@ -25,10 +35,10 @@ inductive Value where
   /-- The constructors that the value may have, with their conditions, indices and fields. The conditions exclude
       each other, and one of them holds. -/
   | data (alts : Array (NodeId × Nat × Array Value))
-  /-- A function with the values of its variables and the library function that contains it. -/
-  | lam (function : Expr) (env : List Value) (origin : Name)
+  /-- A function with the values of its variables. -/
+  | lam (function : Expr) (env : List Value) (scope : Scope)
   /-- A constant that needs more arguments. -/
-  | partialApp (name : Name) (args : Array Value) (origin : Name)
+  | partialApp (name : Name) (args : Array Value) (scope : Scope)
   /-- `if cond then yes else no` on functions. -/
   | choice (cond : NodeId) (yes no : Value)
   /-- A local function that several branches may call last. Its body is evaluated once, for the joined arguments. -/
@@ -39,7 +49,7 @@ inductive Value where
 
 inductive Suspended where
   | done (value : Value)
-  | expr (e : Expr) (env : List Value) (origin : Name)
+  | expr (e : Expr) (env : List Value) (scope : Scope)
   | mux (cond : NodeId) (yes no : Value)
   deriving Inhabited
 
@@ -49,7 +59,7 @@ inductive ArgKind where
   | skip
   | bool
   | int
-  /-- A number that must be constant, such as an exponent. -/
+  /-- A number that must be constant: an exponent or a width. -/
   | constant
   | str
   deriving BEq, Inhabited, Repr
@@ -59,18 +69,26 @@ structure Primitive where
   args : Array ArgKind
   result : IrSort
   build : Array NodeId → Build NodeId
+  /-- Whether only the code of a matcher may use it. -/
+  matcherOnly : Bool := false
 
 /-- What the machine needs to know about constants. -/
 structure Library where
   primitive? : Name → Option Primitive
   /-- Why a constant is outside the subset, although it may have a value. -/
   rejected? : Name → Option String
+  /-- Why the compiled code may have another function instead of the constant, which can be a primitive. -/
+  replaced? : Name → Option String
+  /-- The definition that the compiler made for the recursion of a function, or the reason to reject the function. -/
+  twin? : Name → Except String (Option DefinitionVal)
   /-- Whether the constant is one of Lean's own library. -/
   isLibrary : Name → Bool
   /-- Whether the name is no useful name in a message, as that of an instance. -/
   isGlue : Name → Bool
   /-- Whether a rejected constant only reads the representation of its argument. -/
   isProjection : Name → Bool
+  /-- Whether Lean made the constant for a `match`. -/
+  isMatcher : Name → Bool
   /-- The only field with a value of a type of numbers, computed from the number. -/
   view? : Name → Option (NodeId → Build NodeId)
   /-- Types whose constructors and fields are not values of the graph. -/
@@ -91,8 +109,7 @@ structure Context where
   /-- The nested unfoldings of each recursive function. -/
   recursion : NameMap Nat := {}
   depth : Nat := 0
-  /-- The library function that the user's code calls, for messages; anonymous in the user's code. -/
-  origin : Name := .anonymous
+  scope : Scope := {}
 
 /-- The nested calls of one recursive function, or the iterations of a loop. -/
 def maxRecursion : Nat := 1024
@@ -100,7 +117,7 @@ def maxRecursion : Nat := 1024
 /-- The nested evaluations, which bound the stack of the generator. -/
 def maxDepth : Nat := 20000
 
-/-- The unfolded constants of one definition. -/
+/-- The unfolded constants and the calls of functions of one definition. -/
 def maxSteps : Nat := 1000000
 
 abbrev Eval := ReaderT Context (StateT Memory Build)
@@ -133,14 +150,6 @@ def constInt? (id : NodeId) : Build (Option Int) := return match ← const? id w
 def clampNat (a : NodeId) : Build NodeId := do
   if (← info a).iv.lo ≥ 0 then return a
   intMax a (← constInt 0)
-
-/-- The low `w` bits of `a`. A signed result of less than 64 bits goes through the unsigned one where the offset of the
-signed wrap would need more than 64 bits. -/
-def wrapTo (w : Nat) (signed : Bool) (a : NodeId) : Build NodeId := do
-  let iv := (← info a).iv
-  if signed && w < 64 && iv.fitsSigned 64 && !(iv.add (.const (2 ^ (w - 1)))).fitsSigned 64 then
-    return ← wrap w true (← wrap w false a)
-  wrap w signed a
 
 /-- Whether a number is a constant, or an `ite` with at most `fuel` nested branches that are constants. -/
 private def isTable (id : NodeId) : Nat → Build Bool
@@ -263,13 +272,25 @@ partial def equal (a b : NodeId) : Build NodeId := do
 
 end Build
 
+/-- Why a definition without a visible value has no translation. `shown` is the name for the message. -/
+def opaqueReason (env : Environment) (shown name : Name) : String :=
+  if env.contains (Compiler.mkUnsafeRecName name) then
+    s!"the recursion of `{shown}` is not bounded by constants, because the function is `partial`"
+  else if (getInitFnNameFor? env name).isSome then s!"uses `{shown}`, which `IO` initializes"
+  else s!"uses `{shown}`, which has no SQL translation"
+
 namespace Eval
 
 def reject (reason : String) : Eval α := throw reason
 
+/-- Counts one step. Every unfolded constant and every call is one, so an evaluation without recursion ends too. -/
+def tick : Eval Unit := do
+  modify fun m => {m with steps := m.steps + 1}
+  if (← get).steps > maxSteps then reject s!"needs more than {maxSteps} evaluation steps"
+
 /-- The name for a message about `name`: that of the library function that the user's code calls. -/
 def blamed (name : Name) : Eval Name := do
-  let origin := (← read).origin
+  let {origin, ..} := (← read).scope
   return privateToUserName (if origin.isAnonymous then name else origin)
 
 def suspend (thunk : Suspended) : Eval Value :=
@@ -280,13 +301,13 @@ partial def delay (e : Expr) (env : List Value) : Eval Value := do
   match e with
   | .mdata _ e => delay e env
   | .bvar i => return env[i]!
-  | .lam .. => return .lam e env (← read).origin
+  | .lam .. => return .lam e env (← read).scope
   | .sort _ | .forallE .. => return .erased
-  | _ => suspend (.expr e env (← read).origin)
+  | _ => suspend (.expr e env (← read).scope)
 
 def tail (joins : List Nat) (x : Eval α) : Eval α := withReader (fun ctx => {ctx with joins}) x
 
-def within (origin : Name) (x : Eval α) : Eval α := withReader (fun ctx => {ctx with origin}) x
+def within (scope : Scope) (x : Eval α) : Eval α := withReader (fun ctx => {ctx with scope}) x
 
 def returns (value : Value) : Outcome := {value? := some value}
 
@@ -309,7 +330,8 @@ private def muxNode? (c : NodeId) : Value → Value → Option (Build Value)
 def muxLater (c : NodeId) (a b : Value) : Eval Value := do
   if let some mux := muxNode? c a b then return ← mux
   match a, b with
-  | .erased, v | v, .erased => return v
+  | .unreachable, v | v, .unreachable => return v
+  | .erased, .erased => return .erased
   | .thunk i, .thunk j => if i == j then return a else suspend (.mux c a b)
   | _, _ => suspend (.mux c a b)
 
@@ -323,7 +345,8 @@ private def pick (a? b? : Option α) (merge : α → α → Eval α) : Eval (Opt
 def muxValue (c : NodeId) (a b : Value) : Eval Value := do
   if let some mux := muxNode? c a b then return ← mux
   match a, b with
-  | .erased, v | v, .erased => return v
+  | .unreachable, v | v, .unreachable => return v
+  | .erased, .erased => return .erased
   | .data as, .data bs =>
     let indices := (as ++ bs).foldl (init := #[]) fun out alt => if out.contains alt.2.1 then out else out.push alt.2.1
     let low ← Build.constBool false
@@ -334,7 +357,8 @@ def muxValue (c : NodeId) (a b : Value) : Eval Value := do
       pick a? b? (fun (_, _, xs) (_, _, ys) => return (cond, index, ← (xs.zip ys).mapM fun (x, y) => muxLater c x y))
         <&> Option.map fun (_, _, fields) => (cond, index, fields)
     return .data alts
-  | .irBool _, _ | .irInt _, _ | .irStr _, _ | .data _, _ | _, .irBool _ | _, .irInt _ | _, .irStr _ | _, .data _ =>
+  | .irBool _, _ | .irInt _, _ | .irStr _, _ | .data _, _ | .erased, _
+  | _, .irBool _ | _, .irInt _ | _, .irStr _ | _, .data _ | _, .erased =>
     reject "joins values of different representations"
   | _, _ => return .choice c a b
 
@@ -362,10 +386,27 @@ private def dropProof : Expr :=
 
 private def isProposition (type : Expr) : Bool := type.getForallBody == .sort .zero
 
+/-- Whether a proof with this constructor has data. A proposition with one constructor can be eliminated to data only if
+each of its fields is a proof or an index of the result type, which is the rule of the kernel. A field that is an index
+counts as data. -/
+private def hasDataFields (ctor : ConstructorVal) : Bool := Id.run do
+  let mut type := ctor.type
+  for _ in [0:ctor.numParams + ctor.numFields] do
+    let .forallE _ _ body _ := type.consumeMData | return true
+    type := body
+  return type.consumeMData.getAppArgs.any fun arg => match arg.consumeMData with
+    | .bvar i => i < ctor.numFields
+    | _ => false
+
 private def describeKind : ArgKind → String
   | .bool => "a `Bool`"
   | .str => "a `String`"
   | _ => "a number"
+
+/-- The value of an expression that is not in tail position, whose joins are all resolved. -/
+private def result (out : Outcome) : Eval Value := do
+  unless out.jumps.isEmpty do reject "internal error: unresolved join point"
+  return out.value?.getD .unreachable
 
 mutual
   /-- Evaluate an expression that is applied to `stack`. -/
@@ -391,6 +432,7 @@ mutual
     | .fvar _ | .mvar _ => reject "has a free variable"
 
   partial def beta (e : Expr) (env : List Value) (stack : Array Value) : Eval Outcome := do
+    tick
     let mut e := e
     let mut env := env
     let mut i := 0
@@ -399,7 +441,7 @@ mutual
       | .lam _ _ body _ => e := body; env := stack[i] :: env; i := i + 1
       | .mdata _ body => e := body
       | _ => break
-    if i == 0 then return returns (.lam e env (← read).origin)
+    if i == 0 then return returns (.lam e env (← read).scope)
     run e env (stack.extract i stack.size)
 
   /-- Evaluate `body` with functions that it calls last at most once each. -/
@@ -416,26 +458,28 @@ mutual
 
   /-- Evaluate a value that is applied to `stack`. -/
   partial def enter (value : Value) (stack : Array Value) : Eval Outcome := do
+    tick
     match value with
     | .thunk id => do
       match (← get).thunks[id]! with
       | .done value => enter value stack
-      | .expr e env origin => do
-        unless stack.isEmpty do return ← within origin (run e env stack)
+      | .expr e env scope => do
+        unless stack.isEmpty do return ← within scope (run e env stack)
         let ctx ← read
         if ctx.depth ≥ maxDepth then reject s!"needs more than {maxDepth} nested evaluations"
-        let out ← withReader (fun ctx => {ctx with depth := ctx.depth + 1, origin}) (run e env stack)
+        let out ← withReader (fun ctx => {ctx with depth := ctx.depth + 1, scope}) (run e env stack)
         if let (some value, true) := (out.value?, out.jumps.isEmpty) then store id value
         return out
       | .mux c a b => do
         let value ← muxValue c (← force a) (← force b)
         store id value
         enter value stack
+    | .unreachable => return unreachable
     | _ =>
       if stack.isEmpty then return returns value
       match value with
-      | .lam e env origin => within origin (beta e env stack)
-      | .partialApp name args origin => within origin (constant name (args ++ stack))
+      | .lam e env scope => within scope (beta e env stack)
+      | .partialApp name args scope => within scope (constant name (args ++ stack))
       | .choice c a b => do Outcome.mux c (← enter a stack) (← enter b stack)
       | .join id function =>
         if (← read).joins.contains id then return {jumps := #[(id, ← Build.constBool true, stack)]}
@@ -452,7 +496,7 @@ mutual
       if let .done value := (← get).thunks[id]! then return value
       let ctx ← read
       if ctx.depth ≥ maxDepth then reject s!"needs more than {maxDepth} nested evaluations"
-      return (← withReader (fun ctx => {ctx with joins := [], depth := ctx.depth + 1}) (enter value #[])).value?.getD .erased
+      result (← withReader (fun ctx => {ctx with joins := [], depth := ctx.depth + 1}) (enter value #[]))
     | _ => return value
 
   /-- Evaluate a value and the fields of its constructors, as a call by value does. -/
@@ -465,7 +509,9 @@ mutual
 
   partial def project (type : Name) (i : Nat) (value : Value) : Eval Value := do
     if type == ``Decidable then return if i == 0 then value else .erased
-    if let (0, .irInt n, some view) := (i, value, (← read).library.view? type) then return .irInt (← view n)
+    if value matches .unreachable then return value
+    if (← read).scope.inMatcher then
+      if let (0, .irInt n, some view) := (i, value, (← read).library.view? type) then return .irInt (← view n)
     if (← read).library.isOpaque type then
       reject s!"uses `{← blamed type}`, which reads the representation of `{type}`"
     match value with
@@ -481,8 +527,10 @@ mutual
     match kind, ← force value with
     | .bool, .irBool n | .int, .irInt n | .str, .irStr n => return n
     | .constant, .irInt n =>
-      if (← Build.constInt? n).isNone then reject s!"uses `{← blamed name}` with an exponent that is not constant"
+      let what := if name.getRoot == ``BitVec then "a width" else "an exponent"
+      if (← Build.constInt? n).isNone then reject s!"uses `{← blamed name}` with {what} that is not constant"
       return n
+    | _, .unreachable => reject s!"uses `{← blamed name}` on a value that no input reaches"
     | _, .erased => reject s!"uses `{← blamed name}` on a value without run-time content"
     | _, _ => reject s!"uses `{← blamed name}` on a value that is not {describeKind kind}"
 
@@ -494,15 +542,19 @@ mutual
       | [] => return unreachable
       | [ctor] =>
         let some (.ctorInfo ctor) := (← read).env.find? ctor | reject s!"unknown constructor `{ctor}`"
+        if hasDataFields ctor then
+          reject s!"eliminating a proposition with data fields is not supported: `{info.name}`"
         return ← body 0 (Array.replicate ctor.numFields .erased)
       | _ => reject s!"computes with a proof of `{info.name}`"
     if info.name == ``Decidable then return ← body 0 #[value, .erased]
-    if let (.irInt n, some view) := (value, (← read).library.view? info.name) then
-      return ← body 0 #[.irInt (← view n)]
+    if value matches .unreachable then return unreachable
+    if (← read).scope.inMatcher then
+      if let (.irInt n, some view) := (value, (← read).library.view? info.name) then
+        return ← body 0 #[.irInt (← view n)]
     if (← read).library.isOpaque info.name then
       reject s!"uses `{← blamed info.name}`, which reads the representation of `{info.name}`"
     match value with
-    | .erased => return unreachable
+    | .erased => reject s!"matches on a value of the type `{info.name}` without run-time content"
     | .irBool n => choose n (body 1 #[]) (body 0 #[])
     | .irInt n =>
       let origin ← Build.constInt 0
@@ -565,11 +617,12 @@ mutual
 
   /-- Evaluate a constant that is applied to `args`. -/
   partial def constant (name : Name) (args : Array Value) : Eval Outcome := do
-    modify fun m => {m with steps := m.steps + 1}
-    if (← get).steps > maxSteps then reject s!"needs more than {maxSteps} evaluation steps"
-    let {env, library, origin, ..} ← read
-    if let some p := library.primitive? name then
-      if args.size < p.args.size then return returns (.partialApp name args origin)
+    tick
+    let {env, library, scope, ..} ← read
+    let origin := scope.origin
+    if let some reason := library.replaced? name then reject s!"uses `{privateToUserName name}`, but {reason}"
+    if let some p := (library.primitive? name).filter fun p => scope.inMatcher || !p.matcherOnly then
+      if args.size < p.args.size then return returns (.partialApp name args scope)
       return ← enter (← primitive name p (args.extract 0 p.args.size)) (args.extract p.args.size args.size)
     let some info := env.find? name | reject s!"uses the unknown constant `{name}`"
     if info matches .inductInfo _ | .thmInfo _ then return returns .erased
@@ -586,20 +639,15 @@ mutual
     | .quotInfo q =>
       match q.kind with
       | .ctor =>
-        if h : args.size ≥ 3 then enter args[2] (args.extract 3 args.size) else return returns (.partialApp name args origin)
+        if h : args.size ≥ 3 then enter args[2] (args.extract 3 args.size) else return returns (.partialApp name args scope)
       | .lift =>
         if h : args.size ≥ 6 then enter args[3] (#[args[5]] ++ args.extract 6 args.size)
-        else return returns (.partialApp name args origin)
+        else return returns (.partialApp name args scope)
       | _ => return returns .erased
-    | .opaqueInfo _ =>
-      let user ← blamed name
-      if env.contains (Compiler.mkUnsafeRecName name) then
-        reject s!"the recursion of `{user}` is not bounded by constants, because the function is `partial`"
-      if (getInitFnNameFor? env name).isSome then reject s!"uses `{user}`, which `IO` initializes"
-      reject s!"uses `{user}`, which has no SQL translation"
+    | .opaqueInfo _ => reject (opaqueReason env (← blamed name) name)
     | .ctorInfo ctor =>
       let arity := ctor.numParams + ctor.numFields
-      if args.size < arity then return returns (.partialApp name args origin)
+      if args.size < arity then return returns (.partialApp name args scope)
       return returns (← construct ctor args)
     | .recInfo r =>
       let major := r.getMajorIdx
@@ -612,16 +660,17 @@ mutual
           let some rule := r.rules[index]? | return unreachable
           run rule.rhs [] (common ++ fields.extract 0 rule.nfields ++ rest)
         if type.isRec then recursive name step else step
-      else return returns (.partialApp name args origin)
+      else return returns (.partialApp name args scope)
     | .defnInfo d => do
       if let some out ← eliminate? name args then return out
       let origin := if !library.isLibrary name then .anonymous
         else if origin.isAnonymous && !library.isGlue name then name else origin
-      within origin do
-        let twin := Compiler.mkUnsafeRecName name
-        match env.find? twin with
-        | some (.defnInfo twin) => unfold twin.name twin.value args
-        | _ => unfold name d.value args
+      let inMatcher := library.isMatcher name || library.isLibrary name && scope.inMatcher
+      within {origin, inMatcher} do
+        match library.twin? name with
+        | .error reason => reject s!"uses `{privateToUserName name}`, but {reason}"
+        | .ok (some twin) => unfold twin.name twin.value args
+        | .ok none => unfold name d.value args
 
   partial def unfold (name : Name) (body : Expr) (args : Array Value) : Eval Outcome := do
     if let some function := Compiler.isUnsafeRecName? name then
@@ -635,7 +684,7 @@ mutual
 
   /-- Functions with a rule of their own: eliminators, and fixed points of well-founded recursion. -/
   partial def eliminate? (name : Name) (args : Array Value) : Eval (Option Outcome) := do
-    let {env, origin, ..} ← read
+    let {env, scope, ..} ← read
     match name with
     | ``WellFounded.fix | ``WellFounded.extrinsicFix => return ← fixpoint 4
     | ``WellFounded.Nat.fix => return ← fixpoint 3
@@ -647,7 +696,7 @@ mutual
     let major := info.numParams + 1 + info.numIndices
     let first := major + 1
     let count := info.ctors.length
-    if args.size < first + count then return some (returns (.partialApp name args origin))
+    if args.size < first + count then return some (returns (.partialApp name args scope))
     let rest := args.extract (first + count) args.size
     let value ← if isProposition info.type then pure .erased else force args[major]!
     branch info value fun index fields => do
@@ -655,22 +704,23 @@ mutual
       enter args[first + index]! (fields.extract 0 ctor.numFields ++ rest)
   where
     fixpoint (function : Nat) : Eval (Option Outcome) := do
-      let origin := (← read).origin
-      if args.size < function + 2 then return some (returns (.partialApp name args origin))
-      let again := .lam dropProof [.partialApp name (args.extract 0 (function + 1)) origin] origin
+      let {scope, ..} ← read
+      if args.size < function + 2 then return some (returns (.partialApp name args scope))
+      let again := .lam dropProof [.partialApp name (args.extract 0 (function + 1)) scope] scope
       recursive name <| enter args[function]! (#[args[function + 1]!, again] ++ args.extract (function + 2) args.size)
 end
 
 /-- Evaluate a definition on arguments. -/
 def call (name : Name) (args : Array Value) : Eval Value := do
-  let some value := (← constant name args).value? | reject "no input reaches a result"
-  force value
+  match ← result (← constant name args) with
+  | .unreachable => reject "no input reaches a result"
+  | value => force value
 
 /-- The node of a result of a scalar type. -/
 def scalar (type : BoundaryScalar) (value : Value) : Eval NodeId := do
   match type.sort, ← force value with
   | .bool, .irBool n | .int, .irInt n | .string, .irStr n => return n
-  | _, .erased => reject "has a result without a value"
+  | _, .erased | _, .unreachable => reject "has a result without a value"
   | _, _ => reject "has a result of an unknown representation"
 
 /-- The payload of a result, and for an `Option` whether it is `some`. -/

@@ -48,7 +48,8 @@ def testCoverage (env : Environment) (rejections : List Name) : TestM Unit := do
     for n in expected do check s!"{what}: {n} does not exist" (names.contains n)
   same "operations" (← runCore env (Cli.publicDefinitions operations))
     (entries.toArray.map fun e => `Operations ++ e.name.toName)
-  let special : List Name := [`accepted, `host, `hidden, `implementation, `replacement, `seed, `structural.go]
+  let special : List Name := [`accepted, `host, `hidden, `implementation, `replacement, `seed, `structural.go,
+    `slowImplemented, `slowExtern, `slowPlain, `«termGreek%»]
   same "rejected" (← runCore env (Cli.publicDefinitions rejectedModule))
     -- A definition of a type is no default root.
     ((rejections.filter (· != `proposition) ++ special).toArray.map (`Rejected ++ ·))
@@ -66,7 +67,8 @@ def testEntry (env : Environment) (library : Library) (e : Entry) : TestM Unit :
       let graph := Ir.eval fn args
       check s!"{e.name} {repr row}: {repr graph} instead of {repr native}" (native.isSome && graph == native)
     for row in e.outside .postgresql do
-      check s!"{e.name} {repr row}: outside the domain" ((Ir.eval fn (row.map fun _ => none)).isNone || fn.params.all (·.ty.nullable))
+      let args := row.zipWith (fun input type => input.arg .postgresql type) e.params
+      check s!"{e.name} {repr row}: outside the domain" (Ir.eval fn args).isNone
     for reason in e.wrongKnown do check reason false
     let sample := if rows.size ≤ 80 then rows else (Array.range 80).map fun i => rows[i * rows.size / 80]!
     let case (dialect : Dialect) (mode : Mode) : Case :=
@@ -76,6 +78,38 @@ def testEntry (env : Environment) (library : Library) (e : Entry) : TestM Unit :
     else
       runCase (case .sqlite .expr)
       if e.result == ty .bool then runCase (case .sqlite .check)
+
+/-- `depth200` reaches the limit of the depth in PostgreSQL and is next to it in SQLite. -/
+def testDepth (env : Environment) (library : Library) : TestM Unit := do
+  match ← runCore env (compile library `Operations `Operations.depth200) with
+  | .error reason => check s!"depth200: {reason}" false
+  | .ok fn =>
+    equal "depth200 in PostgreSQL" maxSqlDepth ((lowerFunc .postgresql .function fn).map (·.depth))
+    equal "depth200 in SQLite" (maxSqlDepth - 1) ((lowerFunc .sqlite .expr fn).map (·.depth))
+
+/-- An expression with many calls and no recursion stops early. -/
+def testSteps (env : Environment) (library : Library) : TestM Unit := do
+  let start ← IO.monoMsNow
+  let result ← runCore env (compile library `Rejected `Rejected.cpsExplosion)
+  let ms := (← IO.monoMsNow) - start
+  rejects "cpsExplosion" "evaluation steps" result
+  check s!"cpsExplosion took {ms} ms" (ms < 1000)
+
+/-- The random numbers of 64 bits have both signs and every size. -/
+def testRandom : TestM Unit := do
+  let mut seed := 1
+  let mut numbers : Array Int := #[]
+  for _ in [0:4000] do
+    let (input, after) := randomInput (domainInputs (ty .int64)) seed
+    seed := after
+    if let .int n := input then numbers := numbers.push n
+  let count (p : Int → Bool) : Nat := (numbers.filter p).size
+  check "random numbers: domain" (numbers.size == 4000 && numbers.all Interval.int64Bounds.contains)
+  check "random numbers: large" (count (· > 2 ^ 62) > 200 && count (· < -(2 ^ 62)) > 200)
+  check "random numbers: middle" (count (fun n => 2 ^ 40 < n && n < 2 ^ 62) > 200 &&
+    count (fun n => -(2 ^ 62) < n && n < -(2 ^ 40)) > 200)
+  check "random numbers: small" (count (fun n => 20 ≥ n && n ≥ 1) > 200 && count (fun n => -20 ≤ n && n ≤ -1) > 200)
+  check "random numbers: low bits" ((List.range 8).all fun r => count (fun n => n > 2 ^ 40 && n % 8 == r) > 50)
 
 /-! ## The command line -/
 
@@ -132,6 +166,15 @@ def testOutput (p : Paths) : TestM Unit := do
         (·.filterMap fun q => (q.getObjValAs? String "name").toOption)
       check s!"PostgreSQL: names of the fields: {repr names}" (names == some #["line_start_x", "line_start_y",
         "line_stop_x", "line_stop_y", "line_label_text", "line_is_dashed"])
+      let types (key : String) := (line.bind fun f => ((f.getObjVal? "params").bind Json.getArr?).toOption).map
+        (·.filterMap fun q => (q.getObjValAs? String key).toOption)
+      check s!"PostgreSQL: Lean types of the parameters: {repr (types "lean")}" (types "lean" == some #["Int32", "Int32",
+        "Int32", "Int32", "Option String", "Bool"])
+      check s!"PostgreSQL: SQL types of the parameters: {repr (types "sql")}" (types "sql" == some #["integer", "integer",
+        "integer", "integer", "text", "boolean"])
+      let nullable := (line.bind fun f => ((f.getObjVal? "params").bind Json.getArr?).toOption).map
+        (·.filterMap fun q => (q.getObjValAs? Bool "nullable").toOption)
+      check s!"PostgreSQL: nullable parameters: {repr nullable}" (nullable == some #[false, false, false, false, true, false])
     check "PostgreSQL: no SQL in the summary" (!has first.out "CREATE")
   let second ← generate p (pg ++ ["--output-file", file "operations.pg.sql"])
   check "PostgreSQL: the second run differs" (second.out == first.out && (← IO.FS.readFile (file "operations.pg.sql")) == text)
@@ -196,6 +239,7 @@ structure Rejection where
   targets : List (Dialect × Mode) := [(.postgresql, .function), (.sqlite, .expr)]
 
 private def sqliteOnly : List (Dialect × Mode) := [(.sqlite, .expr)]
+private def postgresOnly : List (Dialect × Mode) := [(.postgresql, .function)]
 private def checkOnly : List (Dialect × Mode) := [(.sqlite, .check)]
 
 private def boundary (type : String) : String := s!"the type `{type}` is not a boundary type: "
@@ -255,6 +299,24 @@ def rejections : List Rejection := [
   both `variablePower "uses `Int.pow` with an exponent that is not constant",
   both `variablePowerInt32 "uses `Int32.pow` with an exponent that is not constant",
   both `hugePower "needs an integer of more than 4096 bits",
+  both `hugeConstPower "uses a power with the exponent 1025; the limit is 1024",
+  both `bv100Bypass "a `BitVec` has no SQL representation",
+  both `bv7Sqlite "a `BitVec` has no SQL representation",
+  both `bvVariable "a `BitVec` has no SQL representation",
+  both `u64Sneak "no SQL integer type holds the values of `UInt64`",
+  both `uRound "no SQL integer type holds the values of `UInt64`",
+  both `bitsCases "which reads the representation of `Int32`",
+  both `doPanic "it may panic",
+  both `doGet "uses `Option.get!`, but it may panic",
+  both `doRec "because the function is `partial`",
+  both `doBit "uses `Int32.land`, but bitwise operations",
+  both `doFloat "floating point has no exact SQL translation",
+  both `unusedNul "a string constant with the character U+0000 has no SQL value",
+  both `doHelper "it may panic",
+  both `doLet "uses `Int32.shiftRight`, but bitwise operations",
+  both `casesAbsorb "eliminating a proposition with data fields is not supported",
+  both `accAbsorb "eliminating a proposition with data fields is not supported",
+  both `fixAbsorb "eliminating a proposition with data fields is not supported",
   both `startsWith "uses `String.startsWith`, but only comparisons",
   both `stringExtract "uses `String.Pos.Raw.extract`, but only comparisons",
   both `stringPosition "but only comparisons",
@@ -282,19 +344,25 @@ def rejections : List Rejection := [
   both `callsImplemented "uses `Rejected.implemented`, but `implemented_by` replaces it",
   both `replaced "a `csimp` lemma replaces it in compiled code",
   both `callsReplaced "uses `Rejected.replaced`, but a `csimp` lemma replaces it",
+  both `localImplemented "the lemma `Rejected.slowImplemented_eq` may replace it in compiled code as a `csimp` lemma",
+  both `localExtern "the lemma `Rejected.slowExtern_eq` may replace it in compiled code as a `csimp` lemma",
+  both `localPlain "a csimp lemma or compiler replacement changes `Rejected.localPlain` in compiled code",
   both `notSafe "uses `Rejected.notSafe`, but it is `unsafe`",
   both `initialized "uses `Rejected.seed`, which `IO` initializes",
   both `countdown "the recursion of `Rejected.countdown` is not bounded by constants, because the function is `partial`",
   both `structural "the recursion of `Rejected.structural.go` is not bounded by constants (1024 nested calls unfolded)",
   both `unbounded "is not bounded by constants (1024 nested calls unfolded)",
   both `longLoop "is not bounded by constants (1024 nested calls unfolded)",
-  both `doubling "nodes",
+  both `doubling "nodes (limit: 4096)",
+  both `longLiteral "nodes (limit: 4096)",
+  both `cpsExplosion "needs more than 1000000 evaluation steps",
   both `wideCube "limit",
   both `reservedSelect "the parameter `select`: \"select\" is an SQL keyword",
   both `reservedOrder "\"order\" is an SQL keyword",
   both `reservedLimit "\"limit\" is an SQL keyword",
   both `reservedTrue "\"true\" is an SQL keyword",
   both `reservedNull "\"null\" is an SQL keyword",
+  both `reservedNothing "\"nothing\" is an SQL keyword",
   both `systemXmin "\"xmin\" is the name of a system column",
   both `systemRowid "\"rowid\" is the name of a system column",
   both `systemOid "\"oid\" is the name of a system column",
@@ -307,6 +375,8 @@ def rejections : List Rejection := [
   both `select "the name of the function: \"select\" is an SQL keyword",
   both `«back\slash» "is not allowed in an SQL comment",
   both `manyParameters "has more than 100 SQL parameters",
+  {both `abs "\"abs\": shadows a PostgreSQL pg_catalog built-in function" with targets := postgresOnly},
+  {both `length "\"length\": shadows a PostgreSQL pg_catalog built-in function" with targets := postgresOnly},
   {both `wideMul "limit of SQLite" with targets := sqliteOnly},
   {both `checkInt32 "the check mode needs a function whose result is Bool" with targets := checkOnly},
   {both `checkOption "the check mode needs a function whose result is Bool" with targets := checkOnly}]
@@ -400,6 +470,22 @@ def testExitCodes (p : Paths) : TestM Unit := do
     ("roots", .arr #["Operations.int32Lt", "Operations.int32Le"])]
   usage "--dialect with --batch" "'--dialect' cannot be used with '--batch'" ["--batch", jobs.toString, "--dialect", "sqlite"]
   usage "--mode with --batch" "'--mode' cannot be used with '--batch'" ["--batch", jobs.toString, "--mode", "expr"]
+  /- Two spellings of one path. No job writes a file. -/
+  let twice := p.out / "twice.sql"
+  IO.FS.writeFile twice "sentinel"
+  let relative := (p.out / "missing" / ".." / "." / "twice.sql").toString
+  let same (path : String) : TestM Unit := do
+    let first := p.out / "first.sql"
+    if ← first.pathExists then IO.FS.removeFile first
+    let job (root out : String) := Json.mkObj [("module", Json.str operations.toString), ("dialect", "sqlite"),
+      ("roots", .arr #[.str root]), ("output_file", out)]
+    IO.FS.writeFile jobs (Json.arr #[job "Operations.int32Le" first.toString, job "Operations.int32Lt" twice.toString,
+      job "Operations.int32Eq" path]).compress
+    usage s!"batch with one file for two jobs: {path}" "jobs 2 and 3 write the same output_file" ["--batch", jobs.toString]
+    check s!"{path}: changed a file" ((← IO.FS.readFile twice) == "sentinel" && !(← first.pathExists))
+  same twice.toString
+  same relative
+  same (p.out / "." / "twice.sql").toString
   check "an invalid command wrote a file" (!(← (p.out / "invalid.sql").pathExists))
   let content (name part : String) (args : List String) : TestM Unit := do
     expectRun name Leanfran.Cli.Exit.content part (← generate p args)
@@ -419,6 +505,65 @@ def testExitCodes (p : Paths) : TestM Unit := do
   expectRun "mixed roots" Leanfran.Cli.Exit.content "Rejected.toUpper: " r
   check "mixed roots: changed a file" ((← IO.FS.readFile sentinel) == "sentinel")
 
+/-- Compiles a module of the tests without its C code, and returns the command that generates from one definition. -/
+def compileModule (p : Paths) (mod : Name) (source : String) : TestM (String → IO Run) := do
+  let dir := p.out / "modules" / mod.toString
+  let file := modToFilePath dir mod "lean"
+  if let some parent := file.parent then IO.FS.createDirAll parent
+  IO.FS.writeFile file source
+  let args := #["-o", (file.withExtension "olean").toString, file.toString]
+  let r ← IO.Process.output {cmd := (p.sysroot / "bin" / "lean").toString, args, env := #[("LEAN_PATH", none)]}
+  check s!"{mod}: {r.stdout}{r.stderr}" (r.exitCode == 0)
+  return fun definition => cli ["module", "generate", "--module-name", mod.toString,
+    "--dialect", "postgresql", "--roots", definition, "--search-path", dir.toString] p.sysroot
+
+/-- Functions with a definition where the compiler puts the code of a recursive one. They are not in `Rejected.lean`,
+because Lean does not finish the C code of such a module. -/
+def testTwins (p : Paths) : TestM Unit := do
+  let run ← compileModule p `Twins "
+def twin (x : Int32) : Int32 := x + 1
+unsafe def twin._unsafe_rec (x : Int32) : Int32 := x + 2
+def callsTwin (x : Int32) : Int32 := twin x
+def unusedTwin (x : Int32) : Int32 := (x, twin x).1
+def safeTwin (x : Int32) : Int32 := x + 1
+def safeTwin._unsafe_rec (x : Int32) : Int32 := x + 2
+def partialTwin (x : Int32) : Int32 := x + 1
+partial def partialTwin._unsafe_rec (x : Int32) : Int32 := partialTwin._unsafe_rec x
+def power : Nat → Int32 → Int32
+  | 0, _ => 1
+  | n + 1, x => power n x * x
+def cube (x : Int32) : Int32 := power 3 x
+"
+  for name in ["twin", "callsTwin", "unusedTwin", "safeTwin", "partialTwin"] do
+    expectRun name Leanfran.Cli.Exit.content "uses a hand-written _unsafe_rec definition" (← run name)
+  expectRun "cube" 0 "" (← run "cube")
+
+/-- A module of a package can have the root of a module of Lean, and its definitions are still the user's. -/
+def testLibraryNames (p : Paths) : TestM Unit := do
+  let source := "
+structure Pair where
+  (a b : Int32)
+def implementation (x : Int32) : Int32 := x + 2
+@[implemented_by implementation] def implemented (x : Int32) : Int32 := x + 1
+@[extern \"host_double\"] def host (x : Int32) : Int32 := x + x
+def replaced (x : Int32) : Int32 := x
+def replacement (x : Int32) : Int32 := x
+@[csimp] theorem replaced_eq : @replaced = @replacement := rfl
+def callsReplaced (x : Int32) : Int32 := replaced x
+unsafe def notSafe (x : Int32) : Int32 := unsafeCast x
+@[implemented_by Int32.sub] def otherAdd (a b : Int32) : Int32 := Int32.add a b
+@[local csimp] theorem add_eq : @Int32.add = @otherAdd := rfl
+def callsAdd (a b : Int32) : Int32 := Int32.add a b
+def pair (p : Pair) : Bool := p.a < p.b
+"
+  for mod in [`Std.UserBypass, `Lean.Evil] do
+    let run ← compileModule p mod source
+    for (definition, reason) in [("implemented", "`implemented_by` replaces it"), ("host", "it is an `extern` function"),
+        ("replaced", "a `csimp` lemma replaces it"), ("callsReplaced", "a `csimp` lemma replaces it"),
+        ("notSafe", "it is `unsafe`"), ("callsAdd", "uses `Int32.add`, but the lemma `add_eq` may replace it")] do
+      expectRun s!"{mod}: {definition}" Leanfran.Cli.Exit.content reason (← run definition)
+    expectRun s!"{mod}: pair" 0 "" (← run "pair")
+
 /-- Runs every suite and returns the number of failures. -/
 unsafe def runAll : IO Nat := do
   enableInitializersExecution
@@ -427,12 +572,17 @@ unsafe def runAll : IO Nat := do
   let env ← match ← Leanfran.Module.importAll #[p.lib] #[operations, rejectedModule, `Lean] with
     | .ok env => pure env
     | .error module => throw (IO.userError s!"{module} is not built")
-  let library := Domain.library env
+  let library ← runCore env Domain.library
   let suites : List (String × TestM Unit) := [
     ("primitives", testPrimitives env),
     ("coverage", testCoverage env (rejections.map (·.name))),
     ("definitions", for e in entries do testEntry env library e),
+    ("depth", testDepth env library),
+    ("steps", testSteps env library),
+    ("random inputs", testRandom),
     ("output", testOutput p),
+    ("names of the library", testLibraryNames p),
+    ("recursive code", testTwins p),
     ("exit codes", testExitCodes p),
     ("rejected definitions", testRejections p),
     ("rejected batch", testRejectedBatch p)]

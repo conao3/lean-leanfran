@@ -31,7 +31,7 @@ structure Function where
 
 def Function.json (f : Function) : Json :=
   let {lowered, params} := f
-  let params := params.map fun p => Json.mkObj [("name", p.ident.raw), ("lean", p.leanName),
+  let params := params.map fun p => Json.mkObj [("name", p.ident.raw), ("lean", leanType p.ty),
     ("sql", sqlType lowered.dialect p.ty.scalar), ("nullable", p.ty.nullable)]
   let result := Json.mkObj [("lean", leanType lowered.result), ("sql", sqlType lowered.dialect lowered.result.scalar),
     ("nullable", lowered.result.nullable)]

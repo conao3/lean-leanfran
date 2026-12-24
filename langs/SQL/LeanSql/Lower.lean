@@ -63,6 +63,7 @@ def ofParts (parts : List Cost) : Cost where
 
 def ofLeaf : SqlExpr → Cost
   | .litStr s => let (nodes, depth) := strStats s; {nodes, depth, bytes := s.utf8ByteSize}
+  | .litInt n phys => let (nodes, depth) := intStats n phys; {nodes, depth}
   | _ => {nodes := 1, depth := 1}
 
 def ofCase (branches : Array (Cost × Cost)) (other : Cost) : Cost :=
@@ -221,10 +222,14 @@ private def lowerWrap (dialect : Dialect) (w : Nat) (signed : Bool) (a : Operand
     Except String α := do
   let source ← physOf dialect a.iv
   let half : Int := if signed then 2 ^ (w - 1) else 0
-  if w < 64 && a.iv.fitsSigned 64 && (a.iv.add (.const half)).fitsSigned 64 then
+  if w < 64 && a.iv.fitsSigned 64 then
     let mask := int source (2 ^ w - 1)
-    return if signed then bin .sub (bin .bitAnd (bin .add a.e (int source half)) mask) (int source half)
-      else bin .bitAnd a.e mask
+    let low := bin .bitAnd a.e mask
+    if !signed then return low
+    let shifted (e : α) : α := bin .sub (bin .bitAnd (bin .add e (int source half)) mask) (int source half)
+    if (a.iv.add (.const half)).fitsSigned 64 then return shifted a.e
+    /- The sum of the low bits and the offset is less than 2^63 for these widths, whatever the operand is. -/
+    if w ≤ 62 then return shifted low
   unless dialect == .postgresql do
     throw s!"wrapping an integer between {a.iv.lo} and {a.iv.hi} to {w} bits exceeds the 64-bit limit of SQLite"
   let num : Int → α := int .numeric
@@ -403,12 +408,14 @@ structure LoweredFunc where
   result : BoundaryType
   deriving Inhabited
 
+/-- Checks the mode, the name of the function and the number of the parameters. -/
 def checkMode (dialect : Dialect) (mode : Mode) (fn : IrFunc) : Except String Unit := do
   match dialect, mode with
   | .postgresql, .function | .sqlite, .expr => pure ()
   | .sqlite, .check =>
     unless fn.result == {scalar := .bool} do throw "the check mode needs a function whose result is Bool"
   | _, _ => throw s!"{dialect.name} has no {mode.name} mode"
+  if dialect == .postgresql then fn.sqlName.checkFunctionName
   if fn.params.size > maxParams then throw s!"has {fn.params.size} parameters; the limit is {maxParams}"
 
 /-- The size of the SQL expression, computed without building it. -/
@@ -419,8 +426,8 @@ def costOf (dialect : Dialect) (mode : Mode) (fn : IrFunc) : Except String Cost 
 
 def lowerFunc (dialect : Dialect) (mode : Mode) (fn : IrFunc) : Except String LoweredFunc := do
   let cost ← costOf dialect mode fn
-  SqlExpr.checkBudget cost.nodes cost.depth
-  if cost.bytes > maxSqlBytes then throw s!"the string constants have more than {maxSqlBytes} bytes"
+  SqlExpr.checkBudget cost.nodes cost.depth (atLeast := cost.nodes ≥ Cost.saturation)
+  if cost.bytes > maxSqlBytes then throw s!"the SQL expression is at least {cost.bytes} bytes (limit: {maxSqlBytes})"
   let root ← Lower.lowerRoot SqlExpr dialect mode fn
   let stmt : SqlStmt ← match mode, root with
     | .function, body =>

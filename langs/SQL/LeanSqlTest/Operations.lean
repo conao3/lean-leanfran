@@ -327,6 +327,9 @@ def exceptResult (x : Int32) (expected : Option String) : Bool :=
 /-! Loops with constant bounds, recursion and helpers. -/
 
 def foldSum (x : Int16) : Int32 := Fin.foldl 5 (fun acc i => acc + x.toInt32 * (i.val.toInt32 + 1)) 0
+/-- An alternating sum of weighted readings. Its SQL has the largest depth that the generator accepts. -/
+def depth200 (reading start : Int32) : Int64 :=
+  (Fin.foldl 196 (fun sum i => reading.toInt * i.val - sum) start.toInt).toInt64
 def loopSum (x : Int16) : Int64 := Id.run do
   let mut total := x.toInt64
   for i in [0:4] do
@@ -345,6 +348,15 @@ def cube (x : Int32) : Int32 := power 3 x
 private def halve (n : Nat) : Nat := if n < 2 then 0 else halve (n / 2) + 1
 termination_by n
 def logConstant (x : Int32) : Int32 := x + (halve 1000).toInt32
+mutual
+private def addSteps : Nat → Int32 → Int32
+  | 0, x => x
+  | n + 1, x => doubleSteps n (x + 1)
+private def doubleSteps : Nat → Int32 → Int32
+  | 0, x => x
+  | n + 1, x => addSteps n (x * 2)
+end
+def mutualSteps (x : Int32) : Int32 := addSteps 5 x
 def listMember (x : Int32) : Bool := [2, 3, 5, 7].contains x
 def square (x : Int32) : Int64 := x.toInt64 * x.toInt64
 private def twice (f : Int32 → Int32) (x : Int32) : Int32 := f (f x)

@@ -21,17 +21,20 @@ private def int2 (f : NodeId → NodeId → Build NodeId) (result : IrSort := .i
 private def str2 (f : NodeId → NodeId → Build NodeId) (result : IrSort := .bool) : Primitive :=
   p #[.str, .str] result fun args => f args[0]! args[1]!
 
-/-- The largest exponent of a power whose value is not a constant. -/
+/-- The largest exponent of a power, also of a constant. -/
 def maxExponent : Nat := 1024
+
+/-- An operation that only the code of a matcher may use. -/
+private def inMatcher (p : Primitive) : Primitive := {p with matcherOnly := true}
 
 /-- `a ^ n` for a constant `n`; `reduce` is applied to every product. -/
 private def power (reduce : NodeId → Build NodeId := pure) : Primitive := p #[.int, .constant] .int fun args => do
   let some n ← Build.constInt? args[1]! | throw "an exponent is not constant"
+  if n > maxExponent then throw s!"uses a power with the exponent {n}; the limit is {maxExponent}"
   if let some base ← Build.constInt? args[0]! then
     if base.natAbs ≤ 1 || n.toNat * (base.natAbs.log2 + 1) ≤ maxIntervalBits then
       return ← reduce (← Build.constInt (if base == 1 then 1 else if base == 0 && n > 0 then 0
         else if base == -1 then (if n % 2 == 0 then 1 else -1) else base ^ n.toNat))
-  if n > maxExponent then throw s!"uses a power with the exponent {n}; the limit is {maxExponent}"
   let mut out ← reduce (← Build.constInt 1)
   for _ in [0:n.toNat] do out ← reduce (← Build.mul out args[0]!)
   return out
@@ -97,7 +100,7 @@ private def text : List (String × Primitive) := [
 
 /-- The operations of a fixed-width type. The result of the exact operation is wrapped to the width. -/
 private def fixedWidth (w : Nat) (signed : Bool) : List (String × Primitive) :=
-  let wrap := Build.wrapTo w signed
+  let wrap := Build.wrap w signed
   let wrapped (f : NodeId → NodeId → Build NodeId) : Primitive := int2 fun a b => do wrap (← f a b)
   let other := if signed then "UInt" else "Int"
   let common := comparisons ++ [
@@ -109,7 +112,7 @@ private def fixedWidth (w : Nat) (signed : Bool) : List (String × Primitive) :=
     ("ofNat", int1 wrap),
     ("ofInt", int1 wrap)]
   let widths := ([8, 16, 32] ++ if signed then [64] else []).filter (· != w)
-  let casts := widths.map fun v => (s!"to{if signed then "Int" else "UInt"}{v}", int1 (Build.wrapTo v signed))
+  let casts := widths.map fun v => (s!"to{if signed then "Int" else "UInt"}{v}", int1 (Build.wrap v signed))
   let own := if signed then [
       ("div", wrapped Build.tdiv),
       ("mod", wrapped Build.tmod),
@@ -125,19 +128,28 @@ private def fixedWidth (w : Nat) (signed : Bool) : List (String × Primitive) :=
       ("mod", wrapped remainder),
       ("toNat", int1 pure),
       ("ofNatLT", p #[.int, .skip] .int fun args => wrap args[0]!)]
-  let reinterpreted := if signed && w == 64 then [("ofUInt64", int1 pure)] else
-    [(s!"to{other}{w}", int1 (Build.wrapTo w !signed))] ++
-      if signed then [(s!"ofUInt{w}", int1 wrap)] else [("ofBitVec", int1 pure)]
+  let reinterpreted := if signed && w == 64 then [("ofUInt64", inMatcher (int1 pure))] else
+    [(s!"to{other}{w}", int1 (Build.wrap w !signed))] ++
+      if signed then [(s!"ofUInt{w}", int1 wrap)] else [("ofBitVec", inMatcher (int1 pure))]
   common ++ casts ++ own ++ reinterpreted
 
 /-- Lean compiles a match of a signed number with literals to comparisons of its `BitVec`. The value of a `BitVec` is
-the unsigned number of its bits, but that of a `BitVec 64` is the signed one, which fits in the types of SQL. No other
-operation of a `BitVec` or a `UInt64` has a translation, so that no code depends on the choice. -/
+the unsigned number of its bits, but that of a `BitVec 64` is the signed one, which fits in the types of SQL. Only the
+code of a matcher may use these operations, and no other operation of a `BitVec` or a `UInt64` has a translation, so that
+no code depends on the choice. -/
 private def bitVec : List (String × Primitive) := [
-  ("decEq", p #[.constant, .int, .int] .bool fun args => Build.equal args[1]! args[2]!),
-  ("ofNat", p #[.constant, .int] .int fun args => do
-    let some w ← Build.constInt? args[0]! | throw "the width of a `BitVec` is not constant"
-    Build.wrapTo w.toNat (w == 64) args[1]!)]
+  ("decEq", inMatcher <| p #[.constant, .int, .int] .bool fun args => do
+    discard <| width args[0]!
+    Build.equal args[1]! args[2]!),
+  ("ofNat", inMatcher <| p #[.constant, .int] .int fun args => do
+    let w ← width args[0]!
+    Build.wrap w (w == 64) args[1]!)]
+where
+  /-- The width of a `BitVec`, which is that of a fixed-width type. -/
+  width (node : NodeId) : Build Nat := do
+    let some w ← Build.constInt? node | throw "the width of a `BitVec` is not constant"
+    unless [8, 16, 32, 64].contains w do throw s!"uses a `BitVec` of {w} bits, which has no SQL representation"
+    return w.toNat
 
 private def signedWidths : List Nat := [8, 16, 32, 64]
 private def unsignedWidths : List Nat := [8, 16, 32]
@@ -147,7 +159,7 @@ def primitives : List (Name × Primitive) :=
   let named (type : String) (entries : List (String × Primitive)) := entries.map fun (op, prim) =>
     (Name.mkStr (Name.mkSimple type) op, prim)
   named "Nat" natural ++ named "Int" integer ++ named "Bool" boolean ++ named "String" text ++ named "BitVec" bitVec ++
-    named "UInt64" [("ofBitVec", int1 pure)] ++
+    named "UInt64" [("ofBitVec", inMatcher (int1 pure))] ++
     signedWidths.flatMap (fun w => named s!"Int{w}" (fixedWidth w true)) ++
     unsignedWidths.flatMap (fun w => named s!"UInt{w}" (fixedWidth w false))
 
@@ -190,7 +202,7 @@ def reason? (name : Name) : Option String :=
       if root != "Bool" && !numberTypes.contains root then none
       else if root != "Bool" && bitwise.contains op then some bits
       else match op with
-        | "toUInt64" => some unsigned64
+        | "toUInt64" | "ofUInt64" => some unsigned64
         | "toUSize" | "toISize" => some platform
         | "toFloat" | "toFloat32" => some floating
         | "toBitVec" | "toFin" | "ofBitVec" | "ofFin" => some "the representation of a number has no SQL translation"
@@ -198,11 +210,11 @@ def reason? (name : Name) : Option String :=
         | _ => none
   | [] => none
 
-/-- The field of `IntN` is the `UIntN` with the same bits, and that of `UIntN` is a `BitVec`. -/
+/-- The field of `IntN` is the `UIntN` with the same bits, and that of `UIntN` is a `BitVec`. Only a matcher reads it. -/
 def view? (type : Name) : Option (NodeId → Build NodeId) :=
   let find (prefix_ : String) (widths : List Nat) := widths.find? fun w => type == Name.mkSimple s!"{prefix_}{w}"
   match find "Int" signedWidths, find "UInt" (64 :: unsignedWidths) with
-  | some w, _ => some (if w == 64 then pure else Build.wrapTo w false)
+  | some w, _ => some (if w == 64 then pure else Build.wrap w false)
   | none, some _ => some pure
   | none, none => none
 
@@ -212,41 +224,108 @@ def isOpaque (type : Name) : Bool :=
   signedTypes.contains name || unsignedTypes.contains name ||
     ["String", "Char", "BitVec", "UInt64", "USize", "ISize", "Float", "Float32", "Array", "ByteArray"].contains name
 
-def isLibrary (env : Environment) (name : Name) : Bool :=
-  match env.getModuleIdxFor? name with
-  | some idx => (env.header.moduleNames[idx.toNat]?.map fun m => [`Init, `Std, `Lean].contains m.getRoot).getD false
-  | none => false
-
-/-- The definitions outside Lean's library that a `csimp` lemma replaces in compiled code. -/
-private def replacedByCSimp (env : Environment) : NameSet := Id.run do
-  let mut names := {}
+/-- The modules of Lean's own library: those with the root `Init`, `Std` or `Lean` whose file is in the toolchain. A
+package can have a module with such a name too, and its definitions are the user's. -/
+private def libraryModules (env : Environment) : IO (Std.HashSet Nat) := do
+  let dir ← IO.FS.realPath (← getLibDir (← findSysroot))
+  let path ← searchPathRef.get
+  let mut modules := {}
   for mod in env.header.moduleNames, idx in [0:env.header.moduleNames.size] do
-    if [`Init, `Std, `Lean].contains mod.getRoot then continue
+    unless [`Init, `Std, `Lean].contains mod.getRoot do continue
+    let some file ← path.findModuleWithExt "olean" mod | continue
+    if dir.components.isPrefixOf (← IO.FS.realPath file).components then modules := modules.insert idx
+  return modules
+
+/-- The definition that the compiler made for the recursion of a function. Compiled code uses any definition with this
+name, so one that somebody wrote is a reason to reject the function. Only a written one has a position in a file. -/
+def twin? (env : Environment) (name : Name) : Except String (Option DefinitionVal) := do
+  let twin := Compiler.mkUnsafeRecName name
+  let some info := env.find? twin | return none
+  if let .defnInfo d := info then
+    let written := (declRangeExt.find? (level := .exported) env twin).isSome ||
+      (declRangeExt.find? (level := .server) env twin).isSome
+    if d.safety == .partial && !written && env.getModuleIdxFor? twin == env.getModuleIdxFor? name &&
+        (Compiler.getImplementedBy? env twin).isNone && (getExternAttrData? env twin).isNone then
+      return some d
+  throw "it uses a hand-written _unsafe_rec definition"
+
+/-- The definitions outside the library that the values of `roots` contain, with those of their values, and `roots`. -/
+partial def reachable (env : Environment) (isLibrary : Name → Bool) (roots : List Name) (seen : NameSet := {}) : NameSet :=
+  match roots with
+  | [] => seen
+  | name :: roots =>
+    if seen.contains name || isLibrary name then reachable env isLibrary roots seen
+    else
+      let value (name : Name) : List Name := match env.find? name with
+        -- The value of a mutual structural recursion does not name the other functions of its block.
+        | some (.defnInfo d) => d.all ++ d.value.getUsedConstants.toList
+        | _ => []
+      reachable env isLibrary (value name ++ value (Compiler.mkUnsafeRecName name) ++ roots) (seen.insert name)
+
+/-- Why the compiled code of a function of the user is not its definition. -/
+private def substituted? (env : Environment) (name : Name) : Option String :=
+  if (Compiler.getImplementedBy? env name).isSome then some "`implemented_by` replaces it in compiled code"
+  else if (getExternAttrData? env name).isSome then some "it is an `extern` function"
+  else none
+
+/-- The axioms that proofs of Lean's library use. They have no part in the evaluation. -/
+def allowedAxioms : List Name := [``propext, ``Quot.sound, ``Classical.choice]
+
+/-- The constants that a `csimp` lemma outside Lean's library replaces in compiled code, with the reason to reject them.
+
+Lean does not store a `local csimp` lemma, so every equation of two constants may be one. It is no problem while the
+compiled code of the other constant is its definition, because the two are equal then. -/
+private def replacedByCSimp (env : Environment) (isLibrary : Name → Bool) (modules : Std.HashSet Nat) :
+    CoreM (NameMap String) := do
+  let mut out : NameMap String := {}
+  let mut equations : Array (Name × Name × Name) := #[]
+  for data in env.header.moduleData, idx in [0:env.header.moduleData.size] do
+    if modules.contains idx then continue
     for entry in Compiler.CSimp.ext.ext.getModuleEntries env idx do
       match entry with
-      | .global e | .scoped _ e => names := names.insert e.fromDeclName
-  return names
+      | .global e | .scoped _ e => out := out.insert e.fromDeclName "a `csimp` lemma replaces it in compiled code"
+    for name in data.constNames do
+      let some info := env.find? name | continue
+      if let some (_, .const a _, .const b _) := info.type.eq? then equations := equations.push (name, a, b)
+  let mut pending := equations
+  repeat
+    let mut rest := #[]
+    for (lemma, a, b) in pending do
+      if out.contains a then continue
+      let trusted (n : Name) : Bool := (substituted? env n).isNone && !out.contains n &&
+        (twin? env n matches .ok _) && !((env.find? n).any fun info => info.isUnsafe || info matches .opaqueInfo _)
+      let sound := (← collectAxioms lemma).all allowedAxioms.contains
+      if sound && (reachable env isLibrary [b]).toList.all trusted && !out.contains b then rest := rest.push (lemma, a, b)
+      else out := out.insert a s!"the lemma `{privateToUserName lemma}` may replace it in compiled code as a `csimp` lemma"
+    if rest.size == pending.size then break
+    pending := rest
+  return out
 
 /-- The knowledge about constants for the machine. A user's function whose compiled code is not its definition is
-rejected, because the tests and the theorems would be about different functions. -/
-def library (env : Environment) : Library :=
-  let replaced := replacedByCSimp env
+rejected, because the tests and the theorems would be about different functions. The search path of Lean must be set. -/
+def library : CoreM Library := do
+  let env ← getEnv
+  let modules ← libraryModules env
+  let isLibrary (name : Name) : Bool := (env.getModuleIdxFor? name).any fun idx => modules.contains idx.toNat
+  let replaced ← replacedByCSimp env isLibrary modules
   let isInstance := Meta.isInstanceCore env
-  { primitive? := table.get?
+  let isMatcher (name : Name) : Bool := (Meta.Match.Extension.getMatcherInfo? env name).isSome
+  return {
+    primitive? := table.get?
     view?
     isOpaque
-    isLibrary := isLibrary env
-    isGlue := fun name => isInstance name || env.isProjectionFn name || name.isInternalDetail ||
-      (Meta.Match.Extension.getMatcherInfo? env name).isSome
+    isLibrary
+    isMatcher
+    isGlue := fun name => isInstance name || env.isProjectionFn name || name.isInternalDetail || isMatcher name
     isProjection := fun name =>
       env.isProjectionFn name || ["toNat", "toBitVec", "toFin", "val"].contains (Leanfran.componentString name)
+    replaced? := replaced.find?
+    twin? := twin? env
     rejected? := fun name =>
-      if replaced.contains name then some "a `csimp` lemma replaces it in compiled code"
-      else if isLibrary env name then if isInstance name then none else reason? name
-      else if (Compiler.getImplementedBy? env name).isSome then some "`implemented_by` replaces it in compiled code"
-      else if (getExternAttrData? env name).isSome then some "it is an `extern` function"
-      else if (Compiler.isUnsafeRecName? name).isNone && (env.find? name).any (·.isUnsafe) then some "it is `unsafe`"
-      else none }
+      if let some reason := replaced.find? name then some reason
+      else if (env.find? name).any (·.isUnsafe) then some "it is `unsafe`"
+      else if isLibrary name then if isInstance name then none else reason? name
+      else substituted? env name }
 
 /-- Checks that every primitive is a constant whose explicit type agrees with the table. -/
 def checkPrimitives : CoreM Unit := do
