@@ -529,6 +529,11 @@ def test_rejected_sources():
                 "2:1: error: a Lean block must be a 'pub const'",
             ),
             (
+                lf
+                + 'const lf2 = lf;\npub const x = lf2.lean(@import("_lean/x.zig"), "");',
+                "2:13: error: lf2 is a second name for leanfran; import it with 'const lf2 = @import(\"leanfran\");'",
+            ),
+            (
                 lf + 'pub var x = lf.lean(@import("_lean/x.zig"), "");',
                 "2:1: error: a Lean block must be a 'pub const'",
             ),
