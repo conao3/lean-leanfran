@@ -51,6 +51,105 @@ private def replacedObjects (ws : Workspace) (modules : Array (Lake.Module × Fi
     | .ok (.error err) => throw err
     | .error err => throw (toString err)
 
+/-- The objects of the generated C files, in `.leanfran/c/obj-cache/<sha256>.o`. -/
+structure ObjectCache where
+  dir : FilePath
+  /-- The compiler and the variables that change its result. -/
+  compiler : String
+
+/-- The keys that this process read or wrote. -/
+private initialize usedObjects : IO.Ref (Std.HashSet String) ← IO.mkRef {}
+
+private def compilerVariables : List String :=
+  ["CPATH", "C_INCLUDE_PATH", "COMPILER_PATH", "GCC_EXEC_PREFIX", "SOURCE_DATE_EPOCH", "CCC_OVERRIDE_OPTIONS",
+   "SDKROOT", "DEVELOPER_DIR", "MACOSX_DEPLOYMENT_TARGET"]
+
+private def changesCompiler (assignment : String) : Bool :=
+  let name := (assignment.splitOn "=").head!
+  compilerVariables.contains name || (name.startsWith "NIX_" && name != "NIX_BUILD_TOP")
+
+/-- `none` when `LEANFRAN_NO_CACHE` is `1` or the compiler cannot be identified. -/
+private def objectCache? (dir cc : FilePath) : IO (Option ObjectCache) := do
+  if (← IO.getEnv "LEANFRAN_NO_CACHE") == some "1" then return none
+  let read : IO ObjectCache := do
+    let path ← IO.Process.run {cmd := "sh", args := #["-c", "command -v \"$1\"", "sh", cc.toString]}
+    let path ← IO.FS.realPath path.trimAscii.toString
+    let sum ← IO.Process.run {
+      cmd := Leanfran.Embed.sha256Tool, args := Leanfran.Embed.sha256Args.push path.toString}
+    let version ← IO.Process.run {cmd := cc.toString, args := #["--version"]}
+    let variables := ((← IO.Process.run {cmd := "env", args := #["-0"]}).splitOn "\x00").filter changesCompiler
+    return {dir, compiler := (toJson (sum :: version :: variables.mergeSort)).compress}
+  return (← read.toBaseIO).toOption
+
+/-- The sha256 of the compiler, the flags, the source, and the files and the text that the preprocessor reads.
+    The key does not depend on the name of the directory `scratch` of the process. -/
+private def ObjectCache.key (cache : ObjectCache) (cc scratch source : FilePath) (args : Array String) : IO String := do
+  let text ← IO.Process.run {cmd := cc.toString, args := #["-E", source.toString] ++ args}
+  let relocate := fun (s : String) => s.replace scratch.toString "<scratch>"
+  let mut lines := #[]
+  let mut files := #[source.toString]
+  let mut seen : Std.HashSet String := .ofList [source.toString]
+  for line in text.splitOn "\n" do
+    unless line.startsWith "# " do
+      lines := lines.push line
+      continue
+    lines := lines.push (relocate line)
+    let some file := (line.splitOn "\"")[1]? | continue
+    if file.startsWith "<" || seen.contains file then continue
+    seen := seen.insert file
+    files := files.push file
+  let contents ← files.mapM fun file => return #[relocate file, ← IO.FS.readFile (FilePath.mk file)]
+  Leanfran.Embed.sha256 (toJson (#[#[cache.compiler], args.map relocate, lines] ++ contents)).compress
+
+/-- Compiles `source`, or copies the object of an earlier compilation with the same inputs. An object whose
+    compilation printed messages is not kept, so that they appear again. -/
+private def compileObject (cache? : Option ObjectCache) (cc scratch source object : FilePath) (args : Array String) :
+    IO Unit := do
+  let find : IO (Option FilePath) := do
+    let some cache := cache? | return none
+    let some key := (← (cache.key cc scratch source args).toBaseIO).toOption | return none
+    return some (cache.dir / s!"{key}.o")
+  let entry? ← find
+  if let some entry := entry? then
+    usedObjects.modify (·.insert (entry.fileName.getD ""))
+    if let .ok bytes ← (IO.FS.readBinFile entry).toBaseIO then
+      IO.FS.writeBinFile object bytes
+      return
+  let quiet ← IO.mkRef true
+  let compile : LogIO Unit := do
+    Lake.compileO object source args cc
+    quiet.set ((← getLog).entries.all (·.level < .info))
+  let some () ← compile.toBaseIO | throw <| IO.userError s!"could not compile {source}"
+  let some entry := entry? | return
+  -- A header that changes while the compiler runs changes the key.
+  unless (← quiet.get) && (← find) == entry? do return
+  -- A project in which the cache cannot be written still gets its library.
+  discard <| (do
+    let some dir := entry.parent | return
+    IO.FS.createDirAll dir
+    let part := entry.addExtension s!"{← IO.Process.getPID}.tmp"
+    IO.FS.writeBinFile part (← IO.FS.readBinFile object)
+    IO.FS.rename part entry : IO Unit).toBaseIO
+
+/-- Removes the objects that this process did not use. -/
+private def ObjectCache.prune (cache : ObjectCache) : IO Unit := do
+  unless ← cache.dir.isDir do return
+  let used ← usedObjects.get
+  for entry in ← cache.dir.readDir do
+    unless used.contains entry.fileName do IO.FS.removeFile entry.path
+
+/-- Compiles the sources with the flags of `compileCObjects`. -/
+private def compileObjects (cache? : Option ObjectCache) (lean : LeanInstall) (cc scratch : FilePath)
+    (sources : Array (FilePath × String × Bool)) (extra : Array String := #[]) : IO (Array FilePath) := do
+  let flags := #["-I", lean.includeDir.toString] ++ lean.cFlags ++ #["-fPIC"] ++ extra
+  let tasks ← sources.mapM fun (source, name, publicSymbols) => do
+    let object := scratch / s!"{name}.o"
+    let args := if publicSymbols then flags.push "-fvisibility=default" else flags
+    IO.asTask (prio := .dedicated) do
+      compileObject cache? cc scratch source object args
+      return object
+  tasks.mapM fun task => IO.ofExcept task.get
+
 /-- Writes the libraries of the project to `stage`. With `verified`, the library `libleanfran_spec.a` has the Lean
     code of the specs that the functions of `functions` replace in `libleanfran.a`. -/
 unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (blocks : Array Block) (models : Models)
@@ -98,7 +197,9 @@ unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (block
   let projectModule := "LeanfranProject"
   discard <| Leanfran.Embed.writeChanged (dir / s!"{projectModule}.lean") (imports modules)
   lake #["build", "--log-level=error", s!"+{projectModule}:olean"]
-  let ws ← content (loadWorkspace dir)
+  -- The environment of the first load has the version and the prefix of Lean.
+  let some ws ← (Lake.loadWorkspace {lakeEnv := ws.lakeEnv, wsDir := dir}).toBaseIO
+    | throw (Leanfran.Embed.Diagnostics.failure 254 s!"could not load the Lake workspace in {dir}")
   let mod ← content (findModule ws {moduleName := projectModule, cPrefix := "leanfran"})
   let built ← content (moduleObjects ws mod (quiet := true))
   let objects ← content (replacedObjects ws built scratch replacements)
@@ -112,14 +213,16 @@ unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (block
   IO.FS.writeFile support supportSource
   IO.FS.writeFile init (emitProjectInitializer (Lean.mkModuleInitializationFunctionName mod.name mod.pkg.id?))
   let lean := ws.lakeEnv.lean
+  let cc : FilePath := if lean.customCc then lean.cc else "cc"
+  let cache? ← objectCache? (dir.parent.getD dir / "obj-cache") cc
   let compile := fun (sources : Array (FilePath × String × Bool)) => do
-    match ← (compileCObjects lean scratch sources (#["-iquote", scratch.toString] ++ models.flags)).toBaseIO with
+    match ← (compileObjects cache? lean cc scratch sources (#["-iquote", scratch.toString] ++ models.flags)).toBaseIO with
     | .ok wrappers => pure wrappers
     | .error error => throw (Leanfran.Embed.Failure.content (toString error))
   let replacing := sources.map fun source => (bridged.find? (·.2.1 == s!"{source.2.1}_bridges")).getD source
   let toCompile := if verified then sources ++ bridged else replacing
   let nativeTask ← IO.asTask (prio := .dedicated) do
-    compileCObjects lean scratch #[(support, "support", true), (init, "init", true)]
+    compileObjects cache? lean cc scratch #[(support, "support", true), (init, "init", true)]
   let compiled ← compile toCompile
   let native ← match nativeTask.get with
     | .ok objs => pure objs
@@ -128,6 +231,7 @@ unsafe def buildProject (generatorVersion : String) (root dir : FilePath) (block
     .ofList ((toCompile.zip compiled).toList.map fun ((_, name, _), obj) => (name, obj))
   let objectsFor := fun (entries : Array (FilePath × String × Bool)) =>
     entries.map fun (_, name, _) => compiledByName[name]!
+  if let some cache := cache? then discard <| cache.prune.toBaseIO
   let archive := fun (name : String) (wrappers : Array FilePath) (objects : Array FilePath) => do
     let some () ← (Lake.compileStaticLib (scratch / name) (wrappers ++ native ++ objects) lean.ar).toBaseIO
       | throw (Leanfran.Embed.Failure.environment s!"could not create {name}")
