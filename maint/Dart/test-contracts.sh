@@ -165,6 +165,150 @@ lib/calc.dart:next [refines]: proved'
     expect 0 status
 }
 
+# What a proof depends on apart from the text of the function: the helpers of its own file and not those of another one with
+# the same names, what decides the meaning of the names in the file, and the language version of the package.
+closed_world() {
+    project closed
+    local file
+    for file in one two; do
+        local step=1
+        [[ $file == one ]] || step=2
+        cat >lib/$file.dart <<DART
+import 'package:leanfran/leanfran.dart';
+
+const ${file}s = LeanBlock('${file}s', '''
+@[noinline] def $file (x : Int64) : Int64 := x + $step
+def ${file}Twice (x : Int64) : Int64 := $file ($file x)
+''');
+
+int helper(int x) => x + $step;
+
+@LeanModel(refines: '${file}s.$file')
+int $file(int x) => helper(x);
+DART
+    done
+    cat >lean/Proofs/Calc.lean <<'LEAN'
+import LeanDartModels
+theorem LeanDartModel.lib.one.one.proof.refines : LeanDartModel.lib.one.one.obligation.refines := by intro x; rfl
+theorem LeanDartModel.lib.two.two.proof.refines : LeanDartModel.lib.two.two.obligation.refines := by intro x; rfl
+LEAN
+    cat >bin/main.dart <<'DART'
+import 'package:app/_lean/ones.dart';
+import 'package:app/_lean/twos.dart';
+
+void main() => print('${Ones.oneTwice(1)} ${Twos.twoTwice(1)}');
+DART
+    printf 'class BigInt {}\n' >lib/shadow.dart
+    expect 0 check --require proved
+    prints '3 5' 'after a check'
+    grep -Fq '$m0.one(' lib/_lean/ones.dart || fail 'the function does not replace its spec'
+    expect 0 status --require proved
+    mkdir ../first
+    cp -R . ../first
+
+    # drops <change> <stale function...>: the state after a change, and that the next sync runs the Lean bodies again.
+    drops() {
+        local change=$1 name
+        shift
+        expect 1 status --require proved
+        for name in "$@"; do
+            grep -Fxq "lib/$name.dart:$name [refines]: stale" out || fail "the state of $name after $change"
+        done
+        [[ $(grep -c '\]: proved$' out) == $((2 - $#)) ]] || fail "the other functions after $change"
+        "$leanfran" --lang dart sync >out 2>err || fail "a sync after $change"
+        for name in "$@"; do
+            if grep -Fq "\$m0.$name(" "lib/_lean/${name}s.dart"; then fail "$name replaces its spec after $change"; fi
+        done
+        prints '3 5' "after $change"
+    }
+    # again: the project with its proofs.
+    again() {
+        cd ..
+        rm -r closed
+        cp -R first closed
+        cd closed
+        expect 0 status --require proved
+    }
+
+    edit 's/=> x + 1;/=> x + 2;/' lib/one.dart
+    edit 's/^int helper(int x) => x + 2;/int helper(int x) => x + 1;/' lib/two.dart
+    prints '5 3' 'with the helpers of the other files, before a sync'
+    drops 'an exchange of two helpers' one two
+    expect 1 check
+    if grep -q '\]: proved$' out; then fail 'a proof of a function with the helper of another file'; fi
+    prints '3 5' 'after a check of functions that differ from their specs'
+    again
+    local change
+    for change in "import 'shadow.dart';" "import 'package:other/other.dart' as other;" '// @dart=3.5' 'class BigInt {}'; do
+        case $change in
+            class*) printf '\n%s\n' "$change" >>lib/one.dart ;;
+            //*) edit "1s|^|$change\n|" lib/one.dart ;;
+            *) edit "1s|\$|\n$change|" lib/one.dart ;;
+        esac
+        # A project with this import does not compile.
+        if [[ $change == *other* ]]; then
+            mkdir -p other/lib
+            touch other/lib/other.dart
+            edit 's|^  {"name": "app"|  {"name": "other", "rootUri": "../other/", "packageUri": "lib/", "languageVersion": "3.14"},\n&|' \
+                .dart_tool/package_config.json
+        fi
+        drops "$change" one
+        expect 1 check
+        grep -Eq '^lib/one.dart:one .*unextracted' out || fail "the model after $change"
+        again
+    done
+    edit 's/\^3.14.3/^3.14.0/' pubspec.yaml
+    drops 'a change of the SDK constraint' one two
+    expect 0 check --require proved
+    grep -Fq '$m0.one(' lib/_lean/ones.dart || fail 'no replacement after a check with another SDK constraint'
+}
+
+# `LeanUnit` has a model, but compiled Lean code drops such arguments, so no function with one replaces its spec.
+units() {
+    project units
+    cat >lib/calc.dart <<'DART'
+import 'package:leanfran/leanfran.dart';
+
+const facts = LeanBlock('facts', r'''
+@[noinline] def first (_ : Unit) (x : Int64) : Int64 := x + 1
+@[noinline] def last (p : Int64 × Unit) : Unit := p.2
+@[noinline] def next (x : Int64) : Int64 := x + 1
+def uses (x : Int64) : Int64 × Unit := (next (first () x), last (x, ()))
+def same (x r : Unit) : Bool := x == r
+''');
+
+@LeanModel(refines: 'facts.first')
+int first(LeanUnit u, int x) => x + 1;
+
+@LeanModel(refines: 'facts.last')
+LeanUnit last(LeanPair<int, LeanUnit> p) => p.snd;
+
+@LeanModel(refines: 'facts.next')
+int next(int x) => x + 1;
+
+@LeanEnsure('same', 'facts.same')
+LeanUnit same(LeanUnit x) => x == LeanUnit.unit ? LeanUnit.unit : x;
+DART
+    cat >lean/Proofs/Calc.lean <<'LEAN'
+import LeanDartModels
+namespace LeanDartModel.lib.calc
+theorem first.proof.refines : first.obligation.refines := by intro _ x; rfl
+theorem last.proof.refines : last.obligation.refines := by intro p; rfl
+theorem next.proof.refines : next.obligation.refines := by intro x; rfl
+theorem same.proof.same : same.obligation.same := by intro x; rfl
+end LeanDartModel.lib.calc
+LEAN
+    cat >bin/main.dart <<'DART'
+import 'package:app/_lean/facts.dart';
+import 'package:app/_lean/leanfran_model_tests.dart';
+
+void main() => print('${Facts.uses(1)} ${LeanfranModelTests.run()}');
+DART
+    expect 0 check --require proved
+    prints 'LeanPair(3, LeanUnit.unit) true' 'with LeanUnit'
+    [[ $(grep -Eo '\$m0\.[a-z]+' lib/_lean/facts.dart | sort -u) == '$m0.next' ]] || fail 'the functions that replace their specs'
+}
+
 # The arguments and the results of the functions that replace their specs.
 boundaries() {
     project boundaries
@@ -352,6 +496,7 @@ def never (_ : Nat) : Bool := false
 def effect (x : Int64) : IO Int64 := pure x
 def succ (x : Int64) : Int64 := x + 1
 def positive (x r : Int64) : Bool := r > 0 || x < 0
+def same (x r : Nat) : Bool := x == r
 ''');
 
 @LeanModel(refines: 'facts.many')
@@ -373,6 +518,10 @@ int calls(int x) => Facts.succ(x);
 
 @LeanEnsure('positive', 'facts.positive')
 int zero(int x) => 0;
+
+@LeanEnsure('same', 'facts.same')
+@leanNat
+BigInt negative(@leanNat BigInt n) => n - BigInt.one;
 
 @LeanModel(refines: 'facts.effect')
 int effects(int x) => x;
@@ -420,6 +569,9 @@ lib/values.dart:discarded [requires]: too many discarded inputs (seed 1, run 0)
 lib/values.dart:zero [positive]: positive does not hold (seed 1, run 0)
   input: x=0
   got: 0
+lib/values.dart:negative [same]: same does not hold (seed 1, run 0)
+  input: n=0
+  got: -1
 lib/values.dart:effects [refines]: the spec failed (seed 1, run 0)
   input: x=0
   error: effect has effects
@@ -455,6 +607,21 @@ LEAN
     printf "import 'package:leanfran/leanfran.dart';\n\nconst tests = LeanBlock('leanfran_model_tests', 'def one : Nat := 1');\n" >lib/tests.dart
     expect 254 sync
     grep -Fq 'rename the Lean block leanfran_model_tests' err || fail 'a block with the name of the random tests'
+
+    # The public class of a block has the name of the block, so its other names cannot be the same. No option changes it.
+    cat >lib/tests.dart <<'DART'
+import 'package:leanfran/leanfran.dart';
+
+const size = LeanBlock('size', r'''
+structure Size where
+  width : Nat
+def span (s : Size) := s.width
+''');
+DART
+    expect 254 sync
+    grep -Fq 'the Dart name Size belongs to both the facade and Size; rename the Lean block or the Lean type' err ||
+        fail 'a type with the name of its block'
+    if grep -Eq -- "--facade|'as'" err; then fail 'advice that a block cannot follow'; fi
 }
 
 # The committed sample has every proof.
@@ -472,7 +639,7 @@ PY
 }
 
 pids=()
-parts=(stale_proofs boundaries libraries random_tests sample)
+parts=(stale_proofs closed_world units boundaries libraries random_tests sample)
 for part in "${parts[@]}"; do
     ("$part") >"$work/$part.log" 2>&1 &
     pids+=("$!:$part")
@@ -486,4 +653,4 @@ for item in "${pids[@]}"; do
     fi
 done
 [[ $status == 0 ]] || exit 1
-echo 'test-contracts.sh: stale proofs, boundaries, libraries, random tests and the sample passed'
+echo 'test-contracts.sh: stale proofs, the inputs of the proofs, LeanUnit, boundaries, libraries, random tests and the sample passed'

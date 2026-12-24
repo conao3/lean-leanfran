@@ -76,7 +76,13 @@ if ((${#publish[@]} == 0)); then
     dart --suppress-analytics pub token add https://pub.dev --env-var PUB_TOKEN
     publish=(dart --suppress-analytics pub publish --force)
 fi
-(cd "$work/package" && "${publish[@]}") || fail "the command failed: ${publish[*]}"
+if ! (cd "$work/package" && "${publish[@]}"); then
+    # Another run can have published the version since the first lookup.
+    lookup
+    $found || fail "the command failed: ${publish[*]}"
+    echo "leanfran $version is already on pub.dev"
+    exit
+fi
 
 for ((i = 1; i <= tries; i++)); do
     lookup

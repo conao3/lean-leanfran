@@ -509,6 +509,39 @@ def files (k : Nat) : String := run do
   return s!"{all} {lines} {parts} {info.byteSize} {info.type == .file} {fresh} {absent} {missing} {env} \
     {(← IO.FS.readFile name).length} {(← System.FilePath.metadata ".").type == .dir}"
 
+/-- The writes of a handle for appending go to the end of the file, wherever its position is. -/
+def appends (k : Nat) : String := run do
+  let name := s!"append-{k}.txt"
+  IO.FS.writeFile name "first\n"
+  let rewound ← IO.FS.withFile name .append fun h => do
+    h.putStr "second\n"
+    h.rewind
+    h.putStr "third\n"
+    h.rewind
+    h.write ⟨#[33, 10]⟩
+    h.flush
+    IO.FS.readFile name
+  let shared ← IO.FS.withFile name .append fun h => IO.FS.withFile name .append fun other => do
+    h.putStr "a\n"
+    h.flush
+    other.putStr "b\n"
+    other.flush
+    h.putStr "c\n"
+    h.flush
+    IO.FS.readFile name
+  -- The mode readWrite writes at the position.
+  IO.FS.withFile name .readWrite fun h => do
+    h.putStr "F"
+    h.rewind
+    h.putStr "GH"
+  let type (path : System.FilePath) : IO String := do
+    return match (← path.metadata).type with
+      | .dir => "dir"
+      | .file => "file"
+      | .symlink => "symlink"
+      | .other => "other"
+  return s!"{rewound}|{shared}|{← IO.FS.readFile name}|{← type "."} {← type ".."} {← type name}"
+
 extern_cases
 
 def vectors : Array (String × (Nat → String)) := #[
@@ -519,7 +552,8 @@ def vectors : Array (String × (Nat → String)) := #[
   ("fields", fields), ("shapes", shapes), ("effects", effects), ("names", names), ("numbers", numbers),
   ("signedNumbers", signedNumbers), ("bounded", bounded), ("small", small), ("divisions", divisions), ("mixed", mixed),
   ("bitwise", bitwise), ("singles", singles), ("scales", scales), ("marks", marks), ("closures", closures),
-  ("loops", loops), ("references", references), ("files", files)]
+  ("loops", loops), ("references", references), ("files", files),
+  ("appends", appends)]
 
 def count : Nat := vectors.size + automaticCount
 

@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:leanfran/leanfran.dart' show LeanIOException;
 import 'package:leanfran/rt.dart';
 
 /// Compares the runtime with exact arithmetic on random numbers. SEED and CASES change them.
@@ -353,6 +355,104 @@ void testFailures() {
   expect(lean_byte_array_get(LeanByteArray(Uint8List(0)), 0), 0, () => 'get!');
 }
 
+/// A stream whose operations fail as those of a closed terminal.
+final class _ClosedStdin implements Stdin {
+  const _ClosedStdin(this.error);
+
+  final Exception error;
+
+  @override
+  Never readByteSync() => throw error;
+
+  @override
+  Never noSuchMethod(Invocation invocation) => throw UnsupportedError('stdin');
+}
+
+final class _ClosedStdout implements Stdout {
+  const _ClosedStdout(this.error);
+
+  final Exception error;
+
+  @override
+  Never add(List<int> data) => throw error;
+
+  @override
+  Never noSuchMethod(Invocation invocation) => throw UnsupportedError('stdout');
+}
+
+/// The errors of the standard streams are values of `IO.Error`, not exceptions of Dart.
+void testStreams() {
+  const bad = OSError('Bad file descriptor', 9);
+  const denied = OSError('Permission denied', 13);
+  String describe(Object? error) {
+    final fields = (error! as LeanCtor).fields;
+    return '${tag(error)} ${dartString(fields.last)}';
+  }
+
+  for (final (input, output, expected) in [
+    (
+      const StdinException('read', bad),
+      const StdoutException('write', bad),
+      ['18 Bad file descriptor', '18 Bad file descriptor'],
+    ),
+    (
+      const StdinException('read'),
+      const StdoutException('write'),
+      ['18 read', '18 write'],
+    ),
+    (
+      const StdinException('read', denied),
+      const StdoutException('write', denied),
+      ['13 Permission denied', '13 Permission denied'],
+    ),
+    (
+      const SocketException('gone'),
+      const SocketException('gone'),
+      ['18 SocketException: gone', '18 SocketException: gone'],
+    ),
+  ]) {
+    IOOverrides.runZoned(
+      () {
+        // The fields of a stream: flush, read, write, getLine, putStr and isTty.
+        Object? call(Object? stream, int method, List<Object?> args) =>
+            apply(inc((stream! as LeanCtor).fields[method]), [...args, 0]);
+        final results = <(Object? Function(), String)>[
+          (() => call(lean_get_stdin(), 1, [4]), expected[0]),
+          (() => call(lean_get_stdin(), 3, []), expected[0]),
+          (
+            () => call(lean_get_stdout(), 2, [
+              LeanByteArray(Uint8List.fromList([97])),
+            ]),
+            expected[1],
+          ),
+          (() => call(lean_get_stdout(), 4, [leanString('a')]), expected[1]),
+        ];
+        for (final (run, text) in results) {
+          final result = run()! as LeanCtor;
+          expect(result.tag, 1, () => 'the result of a failed stream');
+          expect(describe(result.fields[0]), text, () => 'the error');
+          // The way of a public function in IO.
+          Object? caught;
+          try {
+            ioScope(
+              () => LeanCodec.unit.takeIo(
+                run(),
+                (error) => leanString(describe(error)),
+                borrows: true,
+              ),
+            );
+          } on LeanIOException catch (e) {
+            caught = e.message;
+          }
+          expect(caught, text, () => 'the exception');
+        }
+      },
+      stdin: () => _ClosedStdin(input),
+      stdout: () => _ClosedStdout(output),
+    );
+  }
+}
+
 void main() {
   expect(vm64Ready, true, () => 'the VM');
   testWords();
@@ -362,5 +462,6 @@ void main() {
   testStrings();
   testObjects();
   testFailures();
+  testStreams();
   print('rt_test: $checks checks passed');
 }

@@ -74,26 +74,85 @@ final class _Parser {
     return true;
   }
 
+  /// Reads the text with a list of the open arrays and objects in place of recursion. The last step of
+  /// [path] is the place in the innermost one.
   Object? document() {
-    final result = value();
-    if (at < text.length) fail('unexpected text after the value at offset $at');
-    return result;
+    final open = <Object>[];
+    while (true) {
+      space();
+      Object? value;
+      switch (unit) {
+        case 0x7B:
+          final fields = <String, Object?>{};
+          enter();
+          if (!take(0x7D)) {
+            open.add(fields);
+            key(fields);
+            continue;
+          }
+          value = fields;
+        case 0x5B:
+          final items = <Object?>[];
+          enter();
+          if (!take(0x5D)) {
+            open.add(items);
+            path.add(0);
+            continue;
+          }
+          value = items;
+        default:
+          value = scalar();
+      }
+      // The value can be the last one of several arrays and objects.
+      while (true) {
+        space();
+        if (open.isEmpty) {
+          if (at < text.length) {
+            fail('unexpected text after the value at offset $at');
+          }
+          return value;
+        }
+        final container = open.last;
+        final step = path.removeLast();
+        if (container is List<Object?>) {
+          container.add(value);
+          if (take(0x2C)) {
+            path.add(container.length);
+            break;
+          }
+          if (!take(0x5D)) invalid();
+        } else {
+          final fields = container as Map<String, Object?>;
+          fields[step as String] = value;
+          if (take(0x2C)) {
+            space();
+            key(fields);
+            break;
+          }
+          if (!take(0x7D)) invalid();
+        }
+        value = open.removeLast();
+      }
+    }
   }
 
-  Object? value() {
+  /// Reads the key of a field and the colon after it.
+  void key(Map<String, Object?> fields) {
+    if (unit != 0x22) invalid();
+    final name = string();
+    path.add(name);
+    if (fields.containsKey(name)) fail('duplicate key');
     space();
-    final result = switch (unit) {
-      0x7B => object(),
-      0x5B => array(),
-      0x22 => string(),
-      0x74 => word('true', true),
-      0x66 => word('false', false),
-      0x6E => word('null', null),
-      _ => number(),
-    };
-    space();
-    return result;
+    if (!take(0x3A)) invalid();
   }
+
+  Object? scalar() => switch (unit) {
+    0x22 => string(),
+    0x74 => word('true', true),
+    0x66 => word('false', false),
+    0x6E => word('null', null),
+    _ => number(),
+  };
 
   Object? word(String name, Object? result) {
     if (!text.startsWith(name, at)) invalid();
@@ -101,45 +160,13 @@ final class _Parser {
     return result;
   }
 
+  /// Reads the bracket at the start of an array or an object, and the white space after it.
   void enter() {
     if (path.length >= maxDepth) {
       fail('the value has more than $maxDepth levels');
     }
     at++;
-  }
-
-  List<Object?> array() {
-    enter();
-    final items = <Object?>[];
     space();
-    if (take(0x5D)) return items;
-    do {
-      path.add(items.length);
-      items.add(value());
-      path.removeLast();
-    } while (take(0x2C));
-    if (!take(0x5D)) invalid();
-    return items;
-  }
-
-  Map<String, Object?> object() {
-    enter();
-    final fields = <String, Object?>{};
-    space();
-    if (take(0x7D)) return fields;
-    do {
-      space();
-      if (unit != 0x22) invalid();
-      final name = string();
-      path.add(name);
-      if (fields.containsKey(name)) fail('duplicate key');
-      space();
-      if (!take(0x3A)) invalid();
-      fields[name] = value();
-      path.removeLast();
-    } while (take(0x2C));
-    if (!take(0x7D)) invalid();
-    return fields;
   }
 
   int digits() {

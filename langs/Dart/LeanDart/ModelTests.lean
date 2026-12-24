@@ -46,7 +46,7 @@ private def typeTokens (type : String) : List String := Id.run do
       unless c.isWhitespace do out := out.push c.toString
   return (if word.isEmpty then out else out.push word).toList
 
-/-- A type of a parameter, with the prefix `$lf` for `LeanPair`, and its sampler. -/
+/-- A type of a parameter, with the prefix `$lf` for `LeanPair` and `LeanUnit`, and its sampler. -/
 private structure Sampled where
   type : String
   sampler : String
@@ -59,6 +59,7 @@ private partial def readType (tokens : List String) : Option (Sampled × List St
     | "BigInt" :: rest => some ({type := "$c.BigInt", sampler := samplers ++ "bigInt"}, rest)
     | "bool" :: rest => some ({type := "$c.bool", sampler := samplers ++ "boolean"}, rest)
     | "String" :: rest => some ({type := "$c.String", sampler := samplers ++ "string"}, rest)
+    | "LeanUnit" :: rest => some ({type := "$lf.LeanUnit", sampler := samplers ++ "unit"}, rest)
     | "List" :: "<" :: rest => do
       let (item, rest) ← readType rest
       let ">" :: rest := rest | none
@@ -116,9 +117,15 @@ private def use (uri name : String) : Libraries String := do
 /-- Whether the library `source` can import `target`. A library in `lib` cannot import one outside of it. -/
 private def canImport (source target : String) : Bool := !source.startsWith "lib/" || target.startsWith "lib/"
 
-/-- A function that evaluates a definition on the values of `inputs` and, after them, the result. -/
+/-- What a definition takes after the values of the inputs. A `natural` result is a `BigInt` with `@leanNat`. -/
+private inductive Result where
+  | none | any | natural
+  deriving BEq
+
+/-- A function that evaluates a definition on the values of `inputs` and `result`. A definition that takes a natural number
+    does not hold for a negative result. -/
 private def specCall (scan : Scan) (specs : Array Spec) (path reference : String) (inputs : Array Input)
-    (result : Bool := false) : Libraries String := do
+    (boolean : Bool := false) (result : Result := .none) : Libraries String := do
   let missing := fun (reason : String) => s!"(_) => throw {quoteDart reason}"
   let block := (reference.splitOn ".").headD ""
   let name := (reference.drop (block.length + 1)).toString
@@ -128,7 +135,7 @@ private def specCall (scan : Scan) (specs : Array Spec) (path reference : String
   let some (.file output) := output?
     | return missing s!"no library of the Lean block {block}"
   let some call := spec.call? | return missing s!"{name} has effects"
-  let size := inputs.size + if result then 1 else 0
+  let size := inputs.size + if result == .none then 0 else 1
   unless spec.params.size == size do
     return missing s!"{name} takes {spec.params.size} arguments, not {size}"
   unless canImport path output do return missing s!"the Lean block {block} is not in lib"
@@ -137,7 +144,10 @@ private def specCall (scan : Scan) (specs : Array Spec) (path reference : String
     if (inputs[i]?.any (·.nat == .int)) && (d == .nat || d == .int) then s!"$c.BigInt.from(a[{i}] as $c.int)"
     else s!"a[{i}]"
   let function := s!"{← use (relativeUri path output) spec.facade}.{call}"
-  return s!"(a) => $c.Function.apply({function}, [{joinArgs values}])"
+  let call := s!"$c.Function.apply({function}, [{joinArgs values}])"
+  if result == .natural && spec.params.back? == some .nat then
+    return s!"(a) => !(a[{inputs.size}] as $c.BigInt).isNegative && ({call} as $c.bool)"
+  return s!"(a) => {call}{if boolean then " as $c.bool" else ""}"
 
 /-- The arguments of `ModelTester.check`, or the reason for which the tests cannot call the function. -/
 private def check (scan : Scan) (specs : Array Spec) (path : String) (f : Embed.Function) :
@@ -149,6 +159,9 @@ private def check (scan : Scan) (specs : Array Spec) (path : String) (f : Embed.
   if name.startsWith "_" then throw (cannot "a private function")
   let inputs ← (← f.data.getObjValAs? (Array Json) "parameters").mapM fun p => (readInput p).mapError cannot
   let contract ← f.data.getObjVal? "contract"
+  let result := match f.data.getObjValAs? Bool "result_nat", f.data.getObjValAs? String "result" with
+    | .ok true, .ok type => if typeTokens type == ["BigInt"] then Result.natural else .any
+    | _, _ => .any
   let ensures ← (← contract.getObjValAs? (Array Json) "ensures").mapM fun e =>
     return (← e.getObjValAs? String "label", ← e.getObjValAs? String "predicate")
   return do
@@ -157,17 +170,13 @@ private def check (scan : Scan) (specs : Array Spec) (path : String) (f : Embed.
       s!"[{joinArgs (inputs.map fun i => s!"$test.ModelInput({quoteDart i.name}, {i.sampler})")}]",
       s!"(a) => $c.Function.apply({host}, a)"]
     if let .ok requires := contract.getObjValAs? String "requires" then
-      arguments := arguments.push s!"requires: {← holds requires inputs false}"
+      arguments := arguments.push s!"requires: {← specCall scan specs path requires inputs true}"
     if let .ok refines := contract.getObjValAs? String "refines" then
       arguments := arguments.push s!"refines: {← specCall scan specs path refines inputs}"
     let posts ← ensures.mapM fun (label, predicate) => do
       let name := (predicate.drop (((predicate.splitOn ".").headD "").length + 1)).toString
-      return s!"$test.ModelEnsure({quoteDart label}, {quoteDart name}, {← holds predicate inputs true})"
+      return s!"$test.ModelEnsure({quoteDart label}, {quoteDart name}, {← specCall scan specs path predicate inputs true result})"
     return if posts.isEmpty then arguments else arguments.push s!"ensures: [{joinArgs posts}]"
-where
-  holds (reference : String) (inputs : Array Input) (result : Bool) : Libraries String := do
-    let call ← specCall scan specs path reference inputs result
-    return if call.startsWith "(a)" then call ++ " as $c.bool" else call
 
 private def source (generatorVersion : String) (scan : Scan) (specs : Array Spec) (path : String)
     (functions : Array Embed.Function) : String := Id.run do

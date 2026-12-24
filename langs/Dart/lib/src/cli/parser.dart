@@ -52,6 +52,11 @@ final class NullLiteral extends Expr {
   NullLiteral(super.line);
 }
 
+/// `LeanUnit.unit`.
+final class UnitLiteral extends Expr {
+  UnitLiteral(super.line);
+}
+
 final class ListLiteral extends Expr {
   ListLiteral(int line, this.item, this.items) : super(line, items);
   final DartType? item;
@@ -1003,6 +1008,7 @@ final class _BodyParser extends _Reader {
       'BigInt' => DartType.big,
       'bool' => DartType.boolean,
       'String' => DartType.string,
+      'LeanUnit' => DartType.unit,
       'List' when isMark('<') => DartType.list(arguments(1).single),
       'LeanPair' when isMark('<') => _pair(arguments(2)),
       final name => fail('unsupported type $name', first),
@@ -1385,6 +1391,9 @@ final class _BodyParser extends _Reader {
         at += 3;
         final member = tokens[at - 1].text;
         return BigIntMember(start, member, isMark('(') ? _arguments() : null);
+      case 'LeanUnit' when isMark('.', 1) && isWord('unit', 2):
+        at += 3;
+        return UnitLiteral(start);
       case 'LeanPair':
         final type = isMark('<', 1) ? _type() : null;
         if (type == null) at++;

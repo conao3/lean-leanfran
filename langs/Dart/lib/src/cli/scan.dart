@@ -6,6 +6,7 @@ import '../sha256.dart';
 import '../utf8.dart';
 import '../version.dart';
 import 'lexer.dart';
+import 'parser.dart' show Library;
 import 'protocol.dart';
 
 const String _library = 'LeanDartEmbed';
@@ -18,15 +19,22 @@ Map<String, Object?> scan(Request request) {
     blocks.read(file);
   }
   blocks.resolve();
-  final functions = _Functions(project.files, blocks.byName);
-  final rows = functions.rows();
-  final narrow = functions.narrow(packageName(request));
   final outputs = {for (final block in blocks.found) block.output};
+  final package = packageName(request);
+  final proofInputs = languageInputs(request, package);
+  final functions = _Functions(
+    project.files,
+    blocks.byName,
+    outputs,
+    proofInputs,
+  );
+  final rows = functions.rows();
+  final narrow = functions.narrow(package);
   return {
     'format': 1,
     'scope': project.paths,
     'inputs': '',
-    'proof_inputs': '',
+    'proof_inputs': proofInputs,
     'blocks': [
       for (final block in blocks.found) block.toJson(blocks.byName, narrow),
     ],
@@ -137,6 +145,48 @@ final class _File {
   late final List<Token> tokens = tokenize(source);
   late final List<_Declaration> declarations = _declarations(tokens);
 
+  /// The declarations of each name. A marked function reaches only those of its own file.
+  late final Map<String, List<_Declaration>> byName = _byName();
+
+  Map<String, List<_Declaration>> _byName() {
+    final result = <String, List<_Declaration>>{};
+    for (final declaration in declarations) {
+      for (final name in declaration.names) {
+        (result[name] ??= []).add(declaration);
+      }
+    }
+    return result;
+  }
+
+  /// The prefixes of the imports of the package.
+  late final Set<String> packagePrefixes = {
+    for (final declaration in declarations)
+      if (declaration.tokens
+          case [
+            final word,
+            StringToken(value: 'package:leanfran/leanfran.dart'),
+            final keyword,
+            final prefix,
+            ...,
+          ]
+          when word.isIdentifier('import') && keyword.isIdentifier('as'))
+        prefix.text,
+  };
+
+  /// What decides the meaning of the names in the file, apart from the bodies of its declarations: the
+  /// rule of the closed subset that it breaks, its directives and the names that it declares.
+  /// [generated] has the generated libraries.
+  Object fingerprint(Set<String> generated) => _fingerprint ??= [
+    Library(source, generated).error ?? '',
+    [
+      for (final declaration in declarations)
+        if (declaration.isDirective) writeJson(declaration.row),
+    ]..sort(),
+    [for (final declaration in declarations) ...declaration.names]..sort(),
+  ];
+
+  Object? _fingerprint;
+
   late final bool isPart = declarations.any(
     (d) =>
         d.tokens.length > 1 &&
@@ -173,6 +223,46 @@ final class _Declaration {
   late final _Function? function = _Function.read(this);
 
   late final Set<String> names = _names();
+
+  bool get isDirective =>
+      tokens.isNotEmpty &&
+      tokens.first.kind == TokenKind.identifier &&
+      const {'import', 'export', 'part', 'library'}.contains(tokens.first.text);
+
+  /// The content without comments and white space.
+  late final Object row = [
+    [...names],
+    for (final annotation in annotations)
+      [annotation.name, ..._texts(annotation.arguments ?? const [])],
+    _texts(tokens),
+  ];
+
+  /// The texts of [tokens]. A space goes before a mark that does not continue an operator, since `--`
+  /// differs from `- -`.
+  static List<String> _texts(List<Token> tokens) => [
+    for (final (i, token) in tokens.indexed)
+      i > 0 &&
+              _isOperator(token) &&
+              _isOperator(tokens[i - 1]) &&
+              token.start > tokens[i - 1].end
+          ? ' ${token.text}'
+          : token.text,
+  ];
+
+  static bool _isOperator(Token token) =>
+      token.kind == TokenKind.punctuation &&
+      !const {
+        '(',
+        ')',
+        '[',
+        ']',
+        '{',
+        '}',
+        ',',
+        ';',
+        ':',
+        '@',
+      }.contains(token.text);
 
   Set<String> _names() {
     final top = _topLevel(tokens);
@@ -462,28 +552,38 @@ final class _Blocks {
   void read(_File file) {
     if (!file.hasBlocks) return;
     final declarations = file.declarations;
-    // The package itself, or a project with a class of the same name.
-    if (declarations.any(
+    // In the package itself, or beside another class of the same name, only the prefix of an import
+    // gives the class of the package.
+    final isShadowed = declarations.any(
       (d) =>
           d.names.contains('LeanBlock') &&
           d.tokens.any((t) => t.isIdentifier('class')),
-    )) {
-      return;
-    }
+    );
+    final prefixes = isShadowed ? file.packagePrefixes : null;
     for (final declaration in declarations) {
-      final calls = _calls(declaration.tokens).toList();
+      final calls = _calls(declaration.tokens, prefixes).toList();
       for (final annotation in declaration.annotations) {
-        calls.addAll(_calls(annotation.arguments ?? const []));
+        calls.addAll(_calls(annotation.arguments ?? const [], prefixes));
       }
       if (calls.isNotEmpty) _add(_block(file, declaration, calls));
     }
   }
 
-  /// The names in `LeanBlock(` and `LeanBlock.new(`, also in interpolated expressions.
-  static Iterable<Token> _calls(List<Token> tokens) sync* {
+  /// The names in `LeanBlock(` and `LeanBlock.new(`, also in interpolated expressions. They need one of
+  /// the [prefixes] unless that is `null`.
+  static Iterable<Token> _calls(
+    List<Token> tokens,
+    Set<String>? prefixes,
+  ) sync* {
     for (final (i, token) in tokens.indexed) {
-      if (token is StringToken) yield* _calls(token.inner);
+      if (token is StringToken) yield* _calls(token.inner, prefixes);
       if (!token.isIdentifier('LeanBlock') || i + 1 == tokens.length) continue;
+      if (prefixes != null &&
+          !(i > 1 &&
+              tokens[i - 1].isPunctuation('.') &&
+              prefixes.contains(tokens[i - 2].text))) {
+        continue;
+      }
       if (tokens[i + 1].isPunctuation('(') ||
           i + 2 < tokens.length &&
               tokens[i + 1].isPunctuation('.') &&
@@ -762,11 +862,14 @@ final class _Function {
 
 /// The functions with a contract.
 final class _Functions {
-  _Functions(this._files, this._blocks);
+  _Functions(this._files, this._blocks, this._generated, this._language);
 
   final List<_File> _files;
   final Map<String, _Block> _blocks;
-  final Map<String, List<_Declaration>> _byName = {};
+
+  /// The generated libraries, which a file with marked functions can import.
+  final Set<String> _generated;
+  final String _language;
 
   /// The parameters with the annotation `@leanNat` and the type `int`.
   final List<(String, String, int)> _narrow = [];
@@ -779,14 +882,6 @@ final class _Functions {
   ];
 
   List<Object?> rows() {
-    if (!_files.any((file) => file.hasModels)) return const [];
-    for (final file in _files) {
-      for (final declaration in file.declarations) {
-        for (final name in declaration.names) {
-          (_byName[name] ??= []).add(declaration);
-        }
-      }
-    }
     final ids = <String>{};
     return [
       for (final file in _files)
@@ -834,7 +929,7 @@ final class _Functions {
     return {
       'id': id,
       'labels': contract.error == null ? contract.labels : const ['model'],
-      'hash': _hash(declaration, contract),
+      'hash': _hash(file, declaration, contract),
       'origin': {'file': file.path, 'line': line, 'column': column},
       'data': {
         'file': file.path,
@@ -865,9 +960,10 @@ final class _Functions {
     }
   }
 
-  /// The hash covers the declarations that the function can reach by name and the blocks of its
-  /// contract. A local name can add a declaration, which only makes the hash change more often.
-  String _hash(_Declaration root, _Contract contract) {
+  /// The hash covers the declarations of the file that the function can reach by name, what gives the
+  /// names of the file their meaning, and the blocks of the contract. A local name can add a
+  /// declaration, which only makes the hash change more often.
+  String _hash(_File file, _Declaration root, _Contract contract) {
     final seen = <_Declaration>{root};
     final pending = [root];
     void visit(List<Token> tokens) {
@@ -875,7 +971,8 @@ final class _Functions {
         if (token is StringToken) {
           visit(token.inner);
         } else if (token.kind == TokenKind.identifier) {
-          for (final next in _byName[token.text] ?? const <_Declaration>[]) {
+          for (final next
+              in file.byName[token.text] ?? const <_Declaration>[]) {
             if (seen.add(next)) pending.add(next);
           }
         }
@@ -885,15 +982,6 @@ final class _Functions {
     while (pending.isNotEmpty) {
       visit(pending.removeLast().tokens);
     }
-    String row(_Declaration declaration) => writeJson([
-      for (final annotation in declaration.annotations)
-        [
-          annotation.name,
-          for (final token in annotation.arguments ?? const <Token>[])
-            token.text,
-        ],
-      [for (final token in declaration.tokens) token.text],
-    ]);
     final used = <String>{};
     final names = [...contract.blocks];
     while (names.isNotEmpty) {
@@ -904,8 +992,11 @@ final class _Functions {
       encodeUtf8Strict(
         writeJson([
           translatorVersion,
-          row(root),
-          [for (final d in seen.skip(1)) row(d)]..sort(),
+          _language,
+          file.path,
+          file.fingerprint(_generated),
+          root.row,
+          [for (final d in seen.skip(1)) writeJson(d.row)]..sort(),
           [
             for (final name in used.toList()..sort())
               [name, _blocks[name]?.hash],

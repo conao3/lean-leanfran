@@ -21,6 +21,11 @@ const Set<String> interpretedNames = {
   'LeanExcept',
   'LeanOk',
   'LeanErr',
+  'Lean',
+  'ValidationException',
+  'StaleBlockException',
+  'LeanIOException',
+  'LeanPanicException',
 };
 
 /// The words that are never identifiers.
@@ -83,6 +88,7 @@ final class DartType {
   static const DartType big = DartType._('BigInt', '_root_.Int');
   static const DartType boolean = DartType._('bool', '_root_.Bool');
   static const DartType string = DartType._('String', '_root_.String');
+  static const DartType unit = DartType._('LeanUnit', '_root_.Unit');
   static const DartType nothing = DartType._('Null', '');
 
   static DartType list(DartType item) =>
@@ -110,7 +116,14 @@ final class DartType {
 
   /// Whether `==` compares the values, not the identity of objects.
   bool get hasEquality =>
-      this == integer || this == big || this == boolean || this == string;
+      this == integer ||
+      this == big ||
+      this == boolean ||
+      this == string ||
+      this == unit;
+
+  /// Whether the type is `LeanUnit` or has it. Compiled Lean code drops such arguments.
+  bool get hasUnit => this == unit || arguments.any((type) => type.hasUnit);
 
   DartType get nullable => isNullable
       ? this

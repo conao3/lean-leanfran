@@ -30,11 +30,14 @@ T ioScope<T>(T Function() action) {
 
 /// An open file. The last [dec] closes it, or the end of the [ioScope] that opened it.
 final class LeanHandle extends LeanObj {
-  LeanHandle(this.file) {
+  LeanHandle(this.file, {this.append = false}) {
     _open?.add(this);
   }
 
   final RandomAccessFile file;
+
+  /// Whether each write goes to the end of the file, as with `O_APPEND`.
+  final bool append;
   bool _closed = false;
 
   /// Lean has no way to report an error of the last `dec`.
@@ -63,9 +66,9 @@ final class _UserError implements Exception {
 }
 
 // The constructors of IO.Error that Lean code matches on. The others become a userError.
-Object? _error(FileSystemException e, String? path) {
-  final message = e.osError?.message ?? e.message;
-  final code = e.osError?.errorCode ?? 0;
+Object? _error(String text, OSError? osError, String? path) {
+  final message = osError?.message ?? text;
+  final code = osError?.errorCode ?? 0;
   final (tag, file) = switch (code) {
     2 => (11, path == null ? null : leanString(path)),
     13 => (13, path == null ? 0 : _some(leanString(path))),
@@ -88,7 +91,13 @@ Object? _try(Object? Function() action, [String? path]) {
   try {
     return LeanCtor(0, [action()]);
   } on FileSystemException catch (e) {
-    return LeanCtor(1, [_error(e, path)]);
+    return LeanCtor(1, [_error(e.message, e.osError, path)]);
+  } on StdinException catch (e) {
+    return LeanCtor(1, [_error(e.message, e.osError, path)]);
+  } on StdoutException catch (e) {
+    return LeanCtor(1, [_error(e.message, e.osError, path)]);
+  } on IOException catch (e) {
+    return LeanCtor(1, [_error('$e', null, path)]);
   } on _UserError catch (e) {
     return LeanCtor(1, [
       LeanCtor(18, [leanString(e.message)]),
@@ -134,15 +143,12 @@ Object? lean_io_metadata(Object? name) {
     // Dart does not report the number of links.
     setUint64(result, 24, 1);
     // The order of IO.FS.FileType: dir, file, symlink and other.
-    setUint8(
-      result,
-      32,
-      type == FileSystemEntityType.directory
-          ? 0
-          : type == FileSystemEntityType.file
-          ? 1
-          : 3,
-    );
+    setUint8(result, 32, switch (type) {
+      FileSystemEntityType.directory => 0,
+      FileSystemEntityType.file => 1,
+      FileSystemEntityType.link => 2,
+      _ => 3,
+    });
     return result;
   }, path);
 }
@@ -169,7 +175,11 @@ RandomAccessFile _openFile(String path, int mode) {
 
 Object? lean_io_prim_handle_mk(Object? name, int mode) {
   final path = dartString(name);
-  return _try(() => LeanHandle(_openFile(path, mode)), path);
+  return _try(
+    // The mode readWrite also opens the file with FileMode.append, but writes at its position.
+    () => LeanHandle(_openFile(path, mode), append: mode == 4),
+    path,
+  );
 }
 
 RandomAccessFile _file(Object? handle) => (handle as LeanHandle).file;
@@ -204,7 +214,10 @@ Object? _line(int Function() next) {
   return stringFromUtf8(bytes);
 }
 
-Object? _write(RandomAccessFile file, LeanBytes data) {
+Object? _write(Object? handle, LeanBytes data) {
+  final LeanHandle(:file, :append) = handle as LeanHandle;
+  // A rewind or another handle can have left the position before the end.
+  if (append) file.setPositionSync(file.lengthSync());
   file.writeFromSync(data.data, 0, data.size);
   return 0;
 }
@@ -218,9 +231,9 @@ Object? lean_io_prim_handle_read(Object? h, int size) =>
 Object? lean_io_prim_handle_get_line(Object? h) =>
     _try(() => _line(_file(h).readByteSync));
 Object? lean_io_prim_handle_write(Object? h, Object? data) =>
-    _try(() => _write(_file(h), data as LeanByteArray));
+    _try(() => _write(h, data as LeanByteArray));
 Object? lean_io_prim_handle_put_str(Object? h, Object? s) =>
-    _try(() => _write(_file(h), s as LeanString));
+    _try(() => _write(h, s as LeanString));
 Object? lean_io_prim_handle_rewind(Object? h) => _try(() {
   _file(h).setPositionSync(0);
   return 0;

@@ -425,6 +425,7 @@ final class FunctionTranslator {
       BoolLiteral() => _bool,
       StringLiteral() => _string,
       NullLiteral() => DartType.nothing,
+      UnitLiteral() => DartType.unit,
       ListLiteral() => DartType.list(_item(e, env, expected)),
       PairLiteral(:final type?) => type,
       PairLiteral() =>
@@ -545,6 +546,8 @@ final class FunctionTranslator {
         return next(_Value(leanString(e.value), _string));
       case NullLiteral():
         return next(_null);
+      case UnitLiteral():
+        return next(const _Value('_root_.Unit.unit', DartType.unit));
       case Hole():
         return next(_holes[e]!);
       case Local():

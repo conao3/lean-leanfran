@@ -118,6 +118,12 @@ get none
 expect 255 "has no package leanfran; run 'dart pub add leanfran:$version'" status --dir none
 printf '{' >none/.dart_tool/package_config.json
 expect 255 'could not read' status --dir none
+for config in '' '"configVersion": 1, ' '"configVersion": 3, ' '"configVersion": "2", ' '"configVersion": 2.5, '; do
+    printf '{%s"packages": [{"name": "leanfran", "rootUri": "file://%s"}]}' "$config" "$work/env" >none/.dart_tool/package_config.json
+    expect 255 "could not read $work/none/.dart_tool/package_config.json: configVersion is not 2; run 'dart pub get'" status --dir none
+done
+printf '{"configVersion": 2, "packages": [{"name": "leanfran", "rootUri": "file://%s"}]}' "$work/env" >none/.dart_tool/package_config.json
+runs env none
 
 # sync, check and status add no file to the package, and none of pub to the project.
 printf "import 'package:leanfran/leanfran.dart';\n\nconst a = LeanBlock('a', 'def one : Nat := 1');\n" >'a project/lib/a.dart'

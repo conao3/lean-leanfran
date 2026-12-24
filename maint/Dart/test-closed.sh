@@ -111,6 +111,26 @@ printf '{"format":1,"root":"%s","config":{},"require":[]}' "$project" |
 printf '{"format":1,"root":"%s","config":{},"blocks":{},"scan":%s}' "$project" "$(cat "$work/scan.json")" |
     dart "$package/bin/leanfran.dart" translate >"$work/translation.json"
 
+# The hash of a function changes with its file, so that a proof for the file before the change is stale.
+cp -R "$project" "$work/later"
+for name in "${names[@]}"; do cp "$project/lib/${name}_changed.dart" "$work/later/lib/${name}_plain.dart"; done
+printf 'name: app\nenvironment:\n  sdk: ^3.14.3\n' >"$work/later/pubspec.yaml"
+printf '{"format":1,"root":"%s","config":{},"require":[]}' "$work/later" |
+    dart "$package/bin/leanfran.dart" scan >"$work/later.json"
+python3 - "$work/scan.json" "$work/later.json" "${names[@]}" <<'PY'
+import json
+import sys
+
+before, after = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:3])
+if before["proof_inputs"] == after["proof_inputs"]:
+    sys.exit("test-closed.sh: the SDK constraint of the package is not an input of the proofs")
+hashes = [{f["id"]: f["hash"] for f in scan["functions"]} for scan in (before, after)]
+for name in sys.argv[3:]:
+    row = f"lib/{name}_plain.dart:f"
+    if hashes[0][row] == hashes[1][row]:
+        sys.exit(f"test-closed.sh: {name}: the function has the same hash after the change")
+PY
+
 # One line for a function: its id, a tab, and the message of its error or nothing. A model without a
 # part, or a part without a model, is an error of its own.
 cat >"$work/errors.dart" <<DART
@@ -167,4 +187,4 @@ for name in "${names[@]}"; do
     printf 'test-closed.sh: %s: %s -> %s; unextracted: %s\n' "$name" "$plain" "$changed" "${error#=}"
 done
 ((failed == 0)) || exit 1
-echo "test-closed.sh: ${#names[@]} changes change the result and have no model"
+echo "test-closed.sh: ${#names[@]} changes change the result and have no model and no earlier proof"

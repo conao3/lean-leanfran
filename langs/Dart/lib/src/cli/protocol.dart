@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../json/parser.dart';
+import '../json/writer.dart';
 import '../utf8.dart';
 import '../validation.dart';
 import '../version.dart';
@@ -64,7 +65,72 @@ String? packageName(Request request) {
   return RegExp(
     '^name:[ \\t]*(["\']?)([A-Za-z_][A-Za-z0-9_]*)\\1[ \\t]*(?:#.*)?\\r?\$',
     multiLine: true,
-  ).firstMatch(String.fromCharCodes(file.readAsBytesSync()))?[2];
+  ).firstMatch(_latin(file))?[2];
+}
+
+/// What selects the version of the language for the sources of the project: the constraint of the SDK in
+/// `pubspec.yaml`, and the version of the package in the nearest `.dart_tool/package_config.json`. `dart
+/// pub get` takes that version from the constraint, so a project without the file has the same text.
+String languageInputs(Request request, String? package) {
+  final constraint = _sdkConstraint(request);
+  final version = RegExp(r'(?:\^|>=?|^)\s*([0-9]+\.[0-9]+)')
+      .firstMatch(constraint ?? '')?[1];
+  return writeJson({
+    'sdk': constraint,
+    'language': _languageVersion(request, package) ?? version,
+  });
+}
+
+String _latin(File file) => String.fromCharCodes(file.readAsBytesSync());
+
+/// The scalar `sdk` in the mapping `environment` of `pubspec.yaml`, or `null`.
+String? _sdkConstraint(Request request) {
+  final file = File('${request.root.path}/pubspec.yaml');
+  if (!file.existsSync()) return null;
+  const scalar = '("[^"\\n]*"|\'[^\'\\n]*\'|[^"\'\\s#,}][^#,}\\n]*)';
+  final text = _latin(file).replaceAll('\r\n', '\n');
+  // The lines below `environment:` with an indentation, or a mapping in braces.
+  final block = RegExp(
+    r'^environment[ \t]*:[ \t]*(\{[^}]*\}|(?:#.*)?(?:\n(?:[ \t]+.*|[ \t]*#.*|[ \t]*(?=\n)))*)',
+    multiLine: true,
+  ).firstMatch(text)?[1];
+  final value = RegExp(
+    '(?:^[ \\t]+|[{,]\\s*)["\']?sdk["\']?[ \\t]*:[ \\t]*$scalar',
+    multiLine: true,
+  ).firstMatch(block ?? '')?[1]?.trim();
+  return value == null || !value.startsWith(RegExp('["\']'))
+      ? value
+      : value.substring(1, value.length - 1).trim();
+}
+
+/// The language version of [package] in the nearest configuration of pub, or `null`.
+String? _languageVersion(Request request, String? package) {
+  if (package == null) return null;
+  for (var directory = request.root; ; directory = directory.parent) {
+    final file = File('${directory.path}/.dart_tool/package_config.json');
+    if (file.existsSync()) {
+      try {
+        if (parseJson(decodeUtf8Strict(file.readAsBytesSync())) case {
+          'packages': final List<Object?> packages,
+        }) {
+          for (final row in packages) {
+            if (row
+                case {
+                  'name': final String name,
+                  'languageVersion': final String version,
+                }
+                when name == package) {
+              return version;
+            }
+          }
+        }
+      } on ValidationException {
+        // Dart does not read such a file either.
+      }
+      return null;
+    }
+    if (directory.parent.path == directory.path) return null;
+  }
 }
 
 /// The name of a function in generated code: its library as `package:<package>/<path>`, or as the path

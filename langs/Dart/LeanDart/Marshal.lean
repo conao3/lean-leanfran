@@ -75,8 +75,8 @@ private structure Context where
   errorText : Decl
   /-- The statement at each entry of the library. -/
   guard : String
-  /-- Whether the library belongs to a block, whose source can change. -/
-  fresh : Bool
+  /-- The public class if the library belongs to a block, whose source can change. -/
+  fresh? : Option String
 
 private def Context.alias (r : Context) (uri ident : String) : String :=
   match r.uris.findIdx? (· == uri) with
@@ -153,7 +153,11 @@ private def Context.parameters (r : Context) (named : Bool) (v : Variant) : Stri
 
 /-- The check at the public entries of a type. The codec checks the VM itself. -/
 private def Context.entry (r : Context) : String :=
-  if r.fresh then line 2 r.guard else ""
+  if r.fresh?.isSome then line 2 r.guard else ""
+
+/-- The argument with which the codec of a type makes the same check, since a caller can use the codec itself. -/
+private def Context.onUse (r : Context) : String :=
+  (r.fresh?.map (s!", onUse: () => {·}._fresh")).getD ""
 
 /-- The fields, the constructors and the content of the class `name` for the constructor with the position `index`.
     `owner` has the codec. -/
@@ -205,7 +209,7 @@ private def Context.shared (r : Context) (t : TypeDef) (variants : Array Variant
   let id := quoteDart s!"{r.schema}.{name}"
   let describe := block 1 s!"static $c.List<$rt.LeanVariant<{name}>> _variants()"
     (line 2 "return [" ++ String.join (variants.toList.map fun v => r.variant name v.ident v) ++ line 2 "];")
-  line 1 s!"static final $rt.LeanType<{name}> $codec = $rt.LeanType<{name}>({id}, _variants, sum: {sum});" ++ "\n" ++
+  line 1 s!"static final $rt.LeanType<{name}> $codec = $rt.LeanType<{name}>({id}, _variants, sum: {sum}{r.onUse});" ++ "\n" ++
   describe ++ "\n" ++ r.json name ++ "\n" ++
   line 1 "@$c.override" ++ block 1 "$c.bool operator ==($c.Object other)"
     (line 2 "return $lf.Lean.deepEquals(this, other);") ++ "\n" ++
@@ -228,7 +232,7 @@ private def Context.typeSource (r : Context) (t : TypeDef) : String :=
     block 0 s!"enum {name}" (
       String.join (vs.toList.zipIdx.map fun (v, i) => line 1 (v.ident ++ if i + 1 == vs.size then ";" else ",")) ++ "\n" ++
       line 1 (s!"static final $rt.LeanEnum<{name}> $codec = $rt.LeanEnum<{name}>({id}, values, " ++
-        s!"[{joinArgs (vs.map (quoteDart ·.json))}]);") ++ "\n" ++ r.json name)
+        s!"[{joinArgs (vs.map (quoteDart ·.json))}]{r.onUse});") ++ "\n" ++ r.json name)
   | .sum vs =>
     block 0 s!"sealed class {name} implements $rt.LeanData"
       (line 1 s!"{name}._();" ++ "\n" ++ r.shared t vs true) ++
@@ -357,7 +361,8 @@ def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emi
   let uris := ((api ++ fields).flatMap (·.uris)).toList.eraseDups.toArray.qsort (· < ·)
   let schema := String.ofList ((module.toString (escape := false)).toList.map schemaChar)
   let guard := if blocks.isEmpty then "$rt.vm64Ready;" else s!"{facade}._fresh;"
-  let r : Context := {schema, uris, state := m.state, ir, codecs, errorText, guard, fresh := !blocks.isEmpty}
+  let fresh? := if blocks.isEmpty then none else some facade
+  let r : Context := {schema, uris, state := m.state, ir, codecs, errorText, guard, fresh?}
   let (sources, check) := match blocks[0]? with
     | some own => let (sources, check) := freshness own blocks; (sources, #[check])
     | none => ("", #[])

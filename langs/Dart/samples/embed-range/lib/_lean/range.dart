@@ -61,7 +61,7 @@ final class Interval implements $rt.LeanData {
     return Interval(first: first ?? this.first, last: last ?? this.last);
   }
 
-  static final $rt.LeanType<Interval> $codec = $rt.LeanType<Interval>('LeanDartEmbed.Range.Interval', _variants, sum: false);
+  static final $rt.LeanType<Interval> $codec = $rt.LeanType<Interval>('LeanDartEmbed.Range.Interval', _variants, sum: false, onUse: () => Range._fresh);
 
   static $c.List<$rt.LeanVariant<Interval>> _variants() {
     return [

@@ -214,6 +214,8 @@ Structures and inductive types have `toJson()`, `fromJson(text)` and `jsonSchema
 
 Each Lean module becomes one library. It has the public types and an `abstract final class` with the functions, such as `Facts` for the block `facts`. Commit the generated files with your sources.
 
+The members `$codec`, `$shape` and `$fields` of the generated types and the library `package:leanfran/rt.dart` are internal to generated code. Use the constructors, the functions, `toJson`, `fromJson` and `jsonSchema` instead.
+
 The generated code does not depend on the settings and the names of your package:
 
 - `// @dart=3.7` selects the language version, whatever `pubspec.yaml` says.
@@ -326,6 +328,9 @@ A contract needs `refines` or a `@LeanEnsure`. The parameters are positional and
 | `List<T>` | `List` |
 | `LeanPair<A, B>` | `Prod` |
 | `T?` | `Option` |
+| `LeanUnit` | `Unit` |
+
+A function with `LeanUnit` in its types can have a proof, but it does not replace its spec, because compiled Lean code drops such arguments.
 
 Put `@leanNat` before a parameter of type `int` or `BigInt`, or before a function that returns `BigInt`.
 
@@ -355,15 +360,24 @@ After the proof of `refines`, `check` generates the Lean block again, and `Prici
 
 - it has at least one parameter and no `requires`;
 - its types and those of the spec are the same. With a spec that takes or returns `Nat`, use `@leanNat`;
-- the spec is a pure function whose types have no conditions to decide.
+- the spec is a pure function whose types have no conditions to decide and no `Unit`.
 
-The types without a model cannot be replaced: `double`, `LeanChar`, `LeanBytes`, `LeanUnit`, `LeanExcept`, generated structures and inductive types, a `Subtype`, function arguments and `IO`.
+The types without a model cannot be replaced: `double`, `LeanChar`, `LeanBytes`, `LeanExcept`, generated structures and inductive types, a `Subtype`, function arguments and `IO`.
 
 The generated code keeps the original Lean body as a copy whose name has `_spec_`. It calls the copy when an argument is outside the range of the Dart type, such as a `Nat` above 2^63 - 1 for `@leanNat int`. The random tests also call it. `@[noinline]` keeps Lean from inlining the spec into its callers before the replacement.
 
+A proof belongs to the hash of its function, which covers:
+
+- the text of the function and of the functions of the same file that it reaches, without comments and white space;
+- the `import`, `export`, `part` and `library` directives of the file, its `@dart` comment and the names of its top-level declarations;
+- the SDK constraint and the language version of the package, from `environment.sdk` in `pubspec.yaml`;
+- the version of the translator.
+
+An edit of a function that the marked one does not reach changes nothing, and neither does a function with the same name in another file.
+
 The replacement follows the proof:
 
-1. After you edit a function, a helper or a proof, `status` reports `stale`. The generated code still calls the function, and neither the build nor the program detects this.
+1. After you change an input of the hash, the Lean spec or a proof, `status` reports `stale`. The generated code still calls the function, and neither the build nor the program detects this.
 2. `sync` removes the stale replacement, and the generated code runs the Lean body again.
 3. `check` with a valid proof enables the replacement again.
 
@@ -399,6 +413,10 @@ lib/src/pricing.dart:clamp [refines]: mismatch (seed 1, run 0)
 - A file with marked functions can import only the package and generated code. A function that needs another library of the project is `unextracted`.
 - A model reads a `List` argument as a value that does not change. The proof does not cover an own class that implements `List` and returns other items at each read. Generated code always passes a list of its own.
 - A loop or a recursion of a model ends after 100,000 steps with an error, so a proof of `refines` needs a bound of the steps. `for` over a list has no such limit.
+- A model has no limit of the stack, so a proof of a recursive function does not show that the call fits on the stack of the VM. Use a loop when the depth can exceed about 10,000.
+- A JSON text can nest 128 levels. A value of a recursive generated type can nest about 2,000 to 4,000 levels at a call, depending on the type and on whether the program is compiled ahead of time. A deeper one throws `StackOverflowError`.
+- `System.FilePath.metadata` returns 1 as `numLinks`, because the `FileStat` of Dart does not have the number of links. It reports a device file as missing.
+- A handle for `append` goes to the end of the file before each write, in two steps. Give a file only one writer at a time.
 - A Lean block and a marked function must be in a library file, not in one with `part of`.
 - Another package can import a generated library in `lib/_lean/`. Keep the Lean blocks below `lib/src/` to make it private.
 - Tasks, threads and `IO.Process` are not supported.

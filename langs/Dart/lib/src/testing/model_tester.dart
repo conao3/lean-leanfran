@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../types.dart';
+
 /// A generator whose sequence depends only on the seed.
 final class ModelRandom {
   ModelRandom(this._state);
@@ -64,6 +66,12 @@ abstract final class Samplers {
   static final Sampler<bool> boolean = Sampler(
     (run, random) => run < 2 ? run == 1 : random.next() < 0,
     (value) => [if (value) false],
+  );
+
+  /// The only value of `LeanUnit`.
+  static final Sampler<LeanUnit> unit = Sampler(
+    (_, _) => LeanUnit.unit,
+    (_) => const [],
   );
 
   static const List<int> _runes = [
@@ -366,10 +374,10 @@ final class ModelTester {
     var label = 'requires';
     try {
       if (requires != null && !requires(values)) return _discard;
-      String? expected;
+      Object? expected;
       if (refines != null) {
         label = 'refines';
-        expected = _text(refines(values));
+        expected = refines(values);
       }
       Object? result;
       String? failed;
@@ -379,8 +387,12 @@ final class ModelTester {
         failed = 'failed: ${_reason(e)}';
       }
       final got = failed ?? _text(result);
-      if (expected != null && expected != got) {
-        return _Failure(label, 'mismatch', 'expected: $expected, got: $got');
+      if (refines != null && (failed != null || !_equal(expected, result))) {
+        return _Failure(
+          label,
+          'mismatch',
+          'expected: ${_text(expected)}, got: $got',
+        );
       }
       for (final ensure in ensures) {
         label = ensure.label;
@@ -404,10 +416,40 @@ final class ModelTester {
     return panic == null ? message : 'panic: ${message.substring(panic.end)}';
   }
 
-  /// The form that shows and compares a value. An `int` and an equal `BigInt` have the same one.
+  /// Whether two values have the same structure. An `int` equals a `BigInt` of the same number, and a
+  /// NaN each NaN.
+  static bool _equal(Object? a, Object? b) {
+    final pending = [(a, b)];
+    bool addAll(List<Object?> left, List<Object?> right) {
+      if (left.length != right.length) return false;
+      for (final (i, item) in left.indexed) {
+        pending.add((item, right[i]));
+      }
+      return true;
+    }
+
+    while (pending.isNotEmpty) {
+      final isEqual = switch (pending.removeLast()) {
+        (final int x, final BigInt y) => BigInt.from(x) == y,
+        (final BigInt x, final int y) => x == BigInt.from(y),
+        (final List<Object?> x, final List<Object?> y) => addAll(x, y),
+        // LeanPair, LeanSome and the generated types.
+        (final LeanData x, final LeanData y) =>
+          x.$shape == y.$shape && addAll(x.$fields, y.$fields),
+        (final x, final y) => Lean.deepEquals(x, y),
+      };
+      if (!isEqual) return false;
+    }
+    return true;
+  }
+
+  /// The form that shows a value. Two values that differ can have the same one.
   static String _text(Object? value) => switch (value) {
     final String text => _quoted(text),
     final List<Object?> items => '[${items.map(_text).join(', ')}]',
+    final LeanPair<Object?, Object?> pair =>
+      'LeanPair(${_text(pair.fst)}, ${_text(pair.snd)})',
+    final LeanSome<Object?> some => 'LeanSome(${_text(some.value)})',
     _ => '$value',
   };
 

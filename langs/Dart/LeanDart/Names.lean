@@ -20,7 +20,8 @@ def objectMembers : List String := ["hashCode", "noSuchMethod", "runtimeType", "
 /-- The names that generated code and the translation of models read as those of `dart:core` and the package. -/
 def interpretedNames : List String :=
   ["int", "BigInt", "bool", "String", "List", "Object", "Null", "identical", "LeanModel", "LeanEnsure", "leanNat",
-    "LeanBlock", "LeanPair", "LeanSome", "LeanUnit", "LeanChar", "LeanBytes", "LeanExcept", "LeanOk", "LeanErr"]
+    "LeanBlock", "LeanPair", "LeanSome", "LeanUnit", "LeanChar", "LeanBytes", "LeanExcept", "LeanOk", "LeanErr",
+    "Lean", "ValidationException", "StaleBlockException", "LeanIOException", "LeanPanicException"]
 
 /-- Whether a declaration of generated code cannot have the name. -/
 def isReserved (s : String) : Bool :=
@@ -51,8 +52,10 @@ private def validPackage (s : String) : Bool :=
   | c :: cs => (isLower c || isUpper c || c == '_') && cs.all isWord
   | [] => false
 
+/-- A segment of dots alone is only `.` or `..`. -/
 private def validSegment (s : String) : Bool :=
-  !s.isEmpty && s.toList.all fun c => isWord c || c == '.' || c == '-'
+  !s.isEmpty && (s.toList.all fun c => isWord c || c == '.' || c == '-') &&
+    (s == "." || s == ".." || s.toList.any (· != '.'))
 
 /-- Path segments that end with a nonempty stem and `.dart`. -/
 private def validFile (segments : List String) : Bool :=

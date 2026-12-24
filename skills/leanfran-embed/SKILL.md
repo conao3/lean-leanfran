@@ -282,7 +282,7 @@ Add the [pub.dev package](https://github.com/conao3/lean-leanfran/blob/master/do
 paths = ["lib"]
 ```
 
-Save this as `lib/src/facts.dart`. The block must be a public top-level `const` with a literal name and raw string source, and the file cannot use `part of`.
+Save this as `lib/src/facts.dart`. The block must be a public top-level `const` whose name and source are single string literals, without interpolation or adjacent strings. Prefer a raw string for the source. The file cannot use `part of`.
 
 ```dart
 import 'package:leanfran/leanfran.dart';
@@ -293,7 +293,15 @@ theorem includesLower : inRange 10 = true := by decide
 ''');
 ```
 
-Save `bin/main.dart`, importing the generated library `lib/src/_lean/facts.dart`, then run `sync`, run the program, and check proofs. The program prints `true`.
+Save this as `bin/main.dart` in the package `my_app`. It imports the library that `sync` generates at `lib/src/_lean/facts.dart`.
+
+```dart
+import 'package:my_app/src/_lean/facts.dart';
+
+void main() => print(Facts.inRange(10));
+```
+
+Run `sync`, run the program, and check the proofs. The program prints `true`.
 
 ```sh
 leanfran --lang dart sync
@@ -301,4 +309,4 @@ dart run bin/main.dart
 leanfran --lang dart check --require proved
 ```
 
-Generated classes have `copyWith(...)`, `toJson()`, `fromJson(text)` and `jsonSchema()`. Catch `ValidationException` and inspect `path`. `UInt64`, `USize`, `Nat`, `Int`, and `Fin` are `BigInt`, and `UInt32` is `int`. Compilation to JavaScript or WebAssembly, 32-bit systems, and Flutter are not supported.
+Generated types have `toJson()`, `fromJson(text)` and `jsonSchema()`, and structures with fields also have `copyWith(...)`. Catch `ValidationException` and inspect `path`. `UInt64`, `USize`, `Nat`, `Int`, and `Fin` are `BigInt`, and `UInt32` is `int`. Compilation to JavaScript or WebAssembly, 32-bit systems, and Flutter are not supported.

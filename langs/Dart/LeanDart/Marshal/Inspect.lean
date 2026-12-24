@@ -319,9 +319,8 @@ def collectPublic (module strip : Name) (facade : String) (types roots : Array N
   (·.1) <$> ((readPublic facade types roots).run {}).run {module, strip, typeModules, shared}
 
 /-- The first problem of the top-level names. Dart has one namespace for the facade, the types and the variants of a
-    library, and a renamed type would depend on the other declarations of the module. -/
-def nameConflict? (facade : String) (types : Array TypeDef) : Option String := Id.run do
-  let advice := "choose the name of the facade with 'as' or --facade, or rename the Lean type"
+    library, and a renamed type would depend on the other declarations of the module. The message ends with `advice`. -/
+def nameConflict? (facade advice : String) (types : Array TypeDef) : Option String := Id.run do
   let mut owners : Std.HashMap (String × String) String := Std.HashMap.ofList [(("", facade), "the facade")]
   for t in types do
     for name in t.names do

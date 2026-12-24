@@ -351,6 +351,28 @@ class C { final LeanBlock block = first; }
   check('needs_models', rows(models, 'blocks').single['needs_models'], true);
   check('module', rows(models, 'blocks').single['module'], 'LeanDartEmbed.AB1');
   check('no lib', (await scan({'a.dart': ''}))['blocks'], []);
+  // Another class with the name leaves the calls with the prefix of the package.
+  const shadow =
+      "import 'package:leanfran/leanfran.dart' as lf;\n"
+      'class LeanBlock { const LeanBlock(String a); }\n';
+  const prefixed =
+      "const facts = lf.LeanBlock('facts', r'''def f : Nat := 1''');";
+  for (final (name, text, expected) in [
+    ('a prefix beside another class', '$shadow$prefixed', ['facts']),
+    (
+      'another class without a prefix',
+      "${shadow}const own = LeanBlock('own');\n$prefixed",
+      ['facts'],
+    ),
+    (
+      'a prefix of another library',
+      "${shadow}import 'other.dart' as o;\nconst own = o.LeanBlock('a', '');",
+      <String>[],
+    ),
+  ]) {
+    final found = rows(await scan({'lib/a.dart': text}), 'blocks');
+    check(name, [for (final block in found) block['name']], expected);
+  }
   // The source of the class itself has no block.
   final own = File.fromUri(Platform.script.resolve('../lib/src/block.dart'));
   check(
@@ -429,6 +451,11 @@ Future<void> paths() async {
 }
 
 void blockErrors() {
+  rejects(
+    "import 'package:leanfran/leanfran.dart' as lf;\nclass LeanBlock {}\nfinal a = lf.LeanBlock('a', '');",
+    '3:14',
+    'top-level constant',
+  );
   const literal = 'string literal';
   for (final (arguments, column, message) in [
     ("name, ''", 21, literal),
@@ -610,6 +637,97 @@ int total(@leanNat int a, {required Map<int, int> b, int c = 1}) { return helper
   }
 }
 
+/// What else changes the hash of a function: the meaning of the names in its file.
+Future<void> closedWorld() async {
+  const package = 'package:leanfran/leanfran.dart';
+  const model =
+      "import '$package';\n"
+      "const spec = LeanBlock('spec', '');\n"
+      'int helper(int x) => x - -1;\n'
+      'int unused(int x) => x;\n'
+      "@LeanModel(refines: 'spec.f')\nint f(int x) => helper(x);\n";
+  const pubspec = 'name: app\nenvironment:\n  sdk: ^3.14.3\n';
+  const base = {
+    'lib/a.dart': model,
+    'lib/b.dart': 'int helper(int x) => x + 1;\n',
+    'pubspec.yaml': pubspec,
+  };
+  Future<(Object?, Object?)> read(Map<String, String> changes) async {
+    final result = await scan({...base, ...changes});
+    return (result['proof_inputs'], rows(result, 'functions').single['hash']);
+  }
+
+  final (inputs, hash) = await read({});
+  check(
+    'the inputs of the proofs',
+    inputs,
+    '{"sdk":"^3.14.3","language":"3.14"}',
+  );
+  String config(String version, [String name = 'app']) => writeJson({
+    'configVersion': 2,
+    'packages': [
+      {'name': name, 'rootUri': '../', 'languageVersion': version},
+    ],
+  });
+  const configuration = '.dart_tool/package_config.json';
+  // A change of the first group leaves the hash as it is.
+  for (final (name, changes, isStale) in [
+    (
+      'a helper of another file',
+      {'lib/b.dart': 'int helper(int x) => 0;\n'},
+      false,
+    ),
+    (
+      'the body of an unused function',
+      {'lib/a.dart': model.replaceFirst('=> x;', '=> 0;')},
+      false,
+    ),
+    ('the line breaks', {'lib/a.dart': model.replaceAll('\n', '\r\n')}, false),
+    ('the configuration of pub', {configuration: config('3.14')}, false),
+    ('another package', {configuration: config('3.5', 'other')}, false),
+    (
+      'another form of the pubspec',
+      {
+        'pubspec.yaml':
+            "name: app\nenvironment: {flutter: any, sdk: '^3.14.3'} # sdk\n",
+      },
+      false,
+    ),
+    (
+      'comments in the pubspec',
+      {
+        'pubspec.yaml': 'environment: # a\n\n# b\n  # sdk: 1\n  flutter: any\n  sdk: "^3.14.3" # c\nname: app\n',
+      },
+      false,
+    ),
+    (
+      'another space in an operator',
+      {'lib/a.dart': model.replaceFirst('- -1', '--1')},
+      true,
+    ),
+    ('an import', {'lib/a.dart': "import 'b.dart';\n$model"}, true),
+    ('an export', {'lib/a.dart': "export 'b.dart';\n$model"}, true),
+    (
+      'the names of an import',
+      {'lib/a.dart': model.replaceFirst("dart';", "dart' hide leanNat;")},
+      true,
+    ),
+    ('a language version', {'lib/a.dart': '// @dart=3.5\n$model'}, true),
+    ('a class', {'lib/a.dart': '${model}class BigInt {}\n'}, true),
+    ('a function', {'lib/a.dart': '${model}int other() => 1;\n'}, true),
+    (
+      'the constraint',
+      {'pubspec.yaml': pubspec.replaceFirst('3.14.3', '3.14.4')},
+      true,
+    ),
+    ('no constraint', {'pubspec.yaml': 'name: app\n'}, true),
+    ('the version of the package', {configuration: config('3.5')}, true),
+  ]) {
+    final (_, found) = await read(changes);
+    check('hash after $name', found != hash, isStale);
+  }
+}
+
 void functionErrors() {
   const mark = "@LeanModel(refines: 'a.b')";
   const function = 'top-level function with a body';
@@ -656,7 +774,7 @@ Future<void> _runAll() async {
   commands();
   blockErrors();
   functionErrors();
-  _tests.addAll([blocks, paths, functions]);
+  _tests.addAll([blocks, paths, functions, closedWorld]);
   // Each test starts a VM or more, so they share the processors.
   final pending = _tests.iterator;
   Future<void> work() async {

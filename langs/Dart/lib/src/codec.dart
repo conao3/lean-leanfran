@@ -10,7 +10,7 @@ import 'json/schema.dart';
 import 'json/writer.dart';
 import 'rt/buffer.dart' as rt show LeanArray, LeanByteArray;
 import 'rt/floating.dart' show single;
-import 'rt/integer.dart' show big, integer;
+import 'rt/integer.dart' show integer;
 import 'rt/object.dart';
 import 'rt/text.dart';
 import 'rt/vm_guard.dart';
@@ -28,6 +28,11 @@ R _inside<R>(String step, R Function() action) {
     throw ValidationException('$step${e.path}', e.message);
   }
 }
+
+/// The way from the result of a function to the part that [LeanCodec._open] converts: the steps of a
+/// path, and the index of an item. A deep value has less room on the stack with an exception handler
+/// at each level.
+List<Object> _trail = [];
 
 /// The items of [source] after [convert], in a list that never changes. One pass reads each item
 /// once, so a list that gives other items at the next read cannot replace a checked one.
@@ -65,6 +70,50 @@ T _parseField<T>(
   LeanCodec<T> codec,
 ) => _inside('.$name', () => codec._parse(fields[name]));
 
+Object? _sealField<T>(String step, LeanCodec<T> codec, T value) {
+  _trail.add(step);
+  final result = codec._seal(value);
+  _trail.removeLast();
+  return result;
+}
+
+/// The constructor [value] with the index [tag], [size] objects and [scalars] bytes. The parameters of a
+/// public method can be any object, so the shape is checked.
+LeanCtor _ctor(Object? value, int tag, int size, [int scalars = 0]) =>
+    value is LeanCtor &&
+        value.tag == tag &&
+        value.fields.length == size &&
+        (value.scalars?.lengthInBytes ?? 0) == scalars
+    ? value
+    : _malformed();
+
+Never _malformed() => _fail('not a Lean value of the type');
+
+/// The field [index] of the constructor [value] with the index [tag] and [size] objects.
+T _decodeField<T>(
+  String step,
+  LeanCodec<T> codec,
+  Object? value,
+  int tag,
+  int index, [
+  int size = 1,
+]) {
+  final field = _ctor(value, tag, size).fields[index];
+  _trail.add(step);
+  final result = codec._decode(field);
+  _trail.removeLast();
+  return result;
+}
+
+/// The integer [value] of a scalar or a small number.
+int _word(Object? value) => value is int ? value : _malformed();
+
+/// The content of the result of a function in `EIO`.
+Object? _content(Object? result) =>
+    result is LeanCtor && result.fields.isNotEmpty
+    ? result.fields[0]
+    : _malformed();
+
 Object? _writeField<T>(String name, LeanCodec<T> codec, T value) =>
     _inside('.$name', () => codec._write(value));
 
@@ -78,8 +127,37 @@ abstract final class LeanCodec<T> {
   /// Converts a normalized value to an owned Lean value.
   Object? _encode(T value);
 
-  /// Converts a borrowed Lean value.
+  /// Converts a borrowed Lean value, and checks its shape and the ranges of its scalars. The invariants
+  /// are not checked before [_seal].
   T _decode(Object? value);
+
+  /// Checks the invariants of the decoded [value] and of its parts, and returns the same as [_encode].
+  /// Each part is encoded once, and the deciders read these copies, not the objects of the caller.
+  Object? _seal(T value) => _encode(value);
+
+  /// Whether the type has an invariant. [seen] has the types whose search runs.
+  bool _hasProofs(Set<Object> seen) => false;
+
+  late final bool _isRefined = _hasProofs(Set.identity());
+
+  /// Checks that the generated code of the type is not out of date.
+  void _use() {}
+
+  /// Converts and checks a borrowed Lean value.
+  T _open(Object? value) {
+    final outer = _trail;
+    final trail = _trail = [];
+    try {
+      final result = _decode(value);
+      if (_isRefined) _seal(result);
+      return result;
+    } on ValidationException catch (e) {
+      final path = [for (final step in trail) step is int ? '[$step]' : step];
+      throw ValidationException('\$${path.join()}${e.path}', e.message);
+    } finally {
+      _trail = outer;
+    }
+  }
 
   /// The tree of the JSON text.
   Object? _write(T value);
@@ -94,10 +172,12 @@ abstract final class LeanCodec<T> {
   Object? box(T value, String path) =>
       _inside(path, () => _encode(_normalize(value)));
 
-  /// Converts the owned result of a function, and releases it.
+  /// Converts the owned result of a function, and releases it. Throws a [ValidationException] if it is not
+  /// a value of the type.
   T take(Object? result) {
     try {
-      return _decode(result);
+      _use();
+      return _open(result);
     } finally {
       dec(result);
     }
@@ -106,7 +186,8 @@ abstract final class LeanCodec<T> {
   /// Converts the owned result of a function in `EIO Empty`, and releases it.
   T takeInfallible(Object? result) {
     try {
-      return _decode(proj(result, 0));
+      _use();
+      return _open(_content(result));
     } finally {
       dec(result);
     }
@@ -121,8 +202,9 @@ abstract final class LeanCodec<T> {
     required bool borrows,
   }) {
     try {
-      final content = proj(result, 0);
-      if (tag(result) == 0) return _decode(content);
+      _use();
+      final content = _content(result);
+      if (tag(result) == 0) return _open(content);
       if (!borrows) inc(content);
       final text = describe(content);
       final message = dartString(text);
@@ -140,6 +222,7 @@ abstract final class LeanCodec<T> {
   /// The value of a JSON text. Throws a [ValidationException] if a value of the type has no such text.
   T fromJson(String text) {
     vm64Ready;
+    _use();
     final tree = parseJson(text);
     return _inside(r'$', () => _parse(tree));
   }
@@ -224,6 +307,13 @@ BigInt _genuine(BigInt value) {
   }
 }
 
+/// The value of a `Nat` or an `Int`.
+BigInt _number(Object? value) => switch (value) {
+  final int value => BigInt.from(value),
+  final BigInt value => _genuine(value),
+  _ => _malformed(),
+};
+
 BigInt _parseInteger(Object? value) =>
     (value is JsonNumber ? value.integer : null) ??
     _fail('expected an integer');
@@ -250,7 +340,7 @@ final class _IntegerCodec extends LeanCodec<BigInt> {
   Object? _encode(BigInt value) => integer(value);
 
   @override
-  BigInt _decode(Object? value) => big(value);
+  BigInt _decode(Object? value) => _check(_number(value));
 
   @override
   Object? _write(BigInt value) => value;
@@ -286,7 +376,7 @@ final class _Uint64Codec extends LeanCodec<BigInt> {
   Object? _encode(BigInt value) => value.toSigned(64).toInt();
 
   @override
-  BigInt _decode(Object? value) => BigInt.from(value as int).toUnsigned(64);
+  BigInt _decode(Object? value) => BigInt.from(_word(value)).toUnsigned(64);
 
   @override
   Object? _write(BigInt value) => value;
@@ -321,7 +411,11 @@ final class _WordCodec extends LeanCodec<int> {
   Object? _encode(int value) => _bits(value);
 
   @override
-  int _decode(Object? value) => signed ? _signed(value as int) : value as int;
+  int _decode(Object? value) {
+    final word = _word(value);
+    if (_bits(word) != word) _malformed();
+    return signed ? _signed(word) : word;
+  }
 
   @override
   Object? _write(int value) => value;
@@ -349,7 +443,11 @@ final class _BoolCodec extends LeanCodec<bool> {
   Object? _encode(bool value) => value ? 1 : 0;
 
   @override
-  bool _decode(Object? value) => value != 0;
+  bool _decode(Object? value) => switch (value) {
+    0 => false,
+    1 => true,
+    _ => _malformed(),
+  };
 
   @override
   Object? _write(bool value) => value;
@@ -378,7 +476,8 @@ final class _StringCodec extends LeanCodec<String> {
   Object? _encode(String value) => leanString(value);
 
   @override
-  String _decode(Object? value) => dartString(value);
+  String _decode(Object? value) =>
+      value is LeanString ? dartString(value) : _malformed();
 
   @override
   Object? _write(String value) => value;
@@ -400,7 +499,11 @@ final class _CharCodec extends LeanCodec<LeanChar> {
   Object? _encode(LeanChar value) => value.codePoint;
 
   @override
-  LeanChar _decode(Object? value) => LeanChar(value as int);
+  LeanChar _decode(Object? value) {
+    final code = _word(value);
+    if (code < 0 || code > 0x10FFFF || code & ~0x7FF == 0xD800) _malformed();
+    return LeanChar(code);
+  }
 
   @override
   Object? _write(LeanChar value) => value.toString();
@@ -478,7 +581,10 @@ final class _FloatCodec extends LeanCodec<double> {
   Object? _encode(double value) => value;
 
   @override
-  double _decode(Object? value) => value as double;
+  double _decode(Object? value) =>
+      value is double && (bits == 64 || value.isNaN || single(value) == value)
+      ? value
+      : _malformed();
 
   @override
   Object? _write(double value) => value.isFinite
@@ -509,7 +615,7 @@ final class _UnitCodec extends LeanCodec<LeanUnit> {
   Object? _encode(LeanUnit value) => 0;
 
   @override
-  LeanUnit _decode(Object? value) => LeanUnit.unit;
+  LeanUnit _decode(Object? value) => value == 0 ? LeanUnit.unit : _malformed();
 
   @override
   Object? _write(LeanUnit value) => null;
@@ -532,8 +638,9 @@ final class _BytesCodec extends LeanCodec<LeanBytes> {
   Object? _encode(LeanBytes value) => rt.LeanByteArray(value.asUint8List());
 
   @override
-  LeanBytes _decode(Object? value) =>
-      LeanBytes.fromList((value as rt.LeanByteArray).bytes);
+  LeanBytes _decode(Object? value) => value is rt.LeanByteArray
+      ? LeanBytes.fromList(value.bytes)
+      : _malformed();
 
   @override
   Object? _write(LeanBytes value) => value.toBase64();
@@ -570,13 +677,53 @@ final class _SequenceCodec<T> extends LeanCodec<List<T>> {
 
   @override
   List<T> _decode(Object? value) {
-    if (!linked) return _items((value as rt.LeanArray).items, item._decode);
+    final source = linked
+        ? _cells(value)
+        : value is rt.LeanArray
+        ? value.items
+        : _malformed();
     final result = <T>[];
-    for (var rest = value; rest is LeanCtor; rest = rest.fields[1]) {
-      result.add(item._decode(rest.fields[0]));
+    // Each item is read once, as in [_items].
+    while (result.length < source.length) {
+      _trail.add(result.length);
+      result.add(item._decode(source[result.length]));
+      _trail.removeLast();
     }
     return List<T>.unmodifiable(result);
   }
+
+  /// The items of a Lean `List`.
+  static List<Object?> _cells(Object? value) {
+    final result = <Object?>[];
+    var rest = value;
+    while (rest is LeanCtor) {
+      final cell = _ctor(rest, 1, 2);
+      result.add(cell.fields[0]);
+      rest = cell.fields[1];
+    }
+    if (rest != 0) _malformed();
+    return result;
+  }
+
+  @override
+  Object? _seal(List<T> value) {
+    if (!item._isRefined) return _encode(value);
+    final items = <Object?>[];
+    while (items.length < value.length) {
+      _trail.add(items.length);
+      items.add(item._seal(value[items.length]));
+      _trail.removeLast();
+    }
+    if (!linked) return rt.LeanArray(items);
+    Object? result = 0;
+    for (final x in items.reversed) {
+      result = LeanCtor(1, [x, result]);
+    }
+    return result;
+  }
+
+  @override
+  bool _hasProofs(Set<Object> seen) => item._hasProofs(seen);
 
   @override
   Object? _write(List<T> value) => _items(value, item._write);
@@ -612,7 +759,14 @@ final class _OptionCodec<T extends Object> extends LeanCodec<T?> {
 
   @override
   T? _decode(Object? value) =>
-      tag(value) == 0 ? null : item._decode(proj(value, 0));
+      value == 0 ? null : _decodeField('.value', item, value, 1, 0);
+
+  @override
+  Object? _seal(T? value) =>
+      value == null ? 0 : _some(_sealField('.value', item, value));
+
+  @override
+  bool _hasProofs(Set<Object> seen) => item._hasProofs(seen);
 
   @override
   Object? _write(T? value) => <String, Object?>{
@@ -645,8 +799,16 @@ final class _NestedCodec<T> extends LeanCodec<LeanSome<T>?> {
       value == null ? 0 : _some(item._encode(value.value));
 
   @override
-  LeanSome<T>? _decode(Object? value) =>
-      tag(value) == 0 ? null : LeanSome<T>(item._decode(proj(value, 0)));
+  LeanSome<T>? _decode(Object? value) => value == 0
+      ? null
+      : LeanSome<T>(_decodeField('.value', item, value, 1, 0));
+
+  @override
+  Object? _seal(LeanSome<T>? value) =>
+      value == null ? 0 : _some(_sealField('.value', item, value.value));
+
+  @override
+  bool _hasProofs(Set<Object> seen) => item._hasProofs(seen);
 
   @override
   Object? _write(LeanSome<T>? value) => <String, Object?>{
@@ -682,8 +844,22 @@ final class _PairCodec<A, B> extends LeanCodec<LeanPair<A, B>> {
       LeanCtor(0, [fst._encode(value.fst), snd._encode(value.snd)]);
 
   @override
-  LeanPair<A, B> _decode(Object? value) =>
-      LeanPair<A, B>(fst._decode(proj(value, 0)), snd._decode(proj(value, 1)));
+  LeanPair<A, B> _decode(Object? value) {
+    return LeanPair<A, B>(
+      _decodeField('.fst', fst, value, 0, 0, 2),
+      _decodeField('.snd', snd, value, 0, 1, 2),
+    );
+  }
+
+  @override
+  Object? _seal(LeanPair<A, B> value) => LeanCtor(0, [
+    _sealField('.fst', fst, value.fst),
+    _sealField('.snd', snd, value.snd),
+  ]);
+
+  @override
+  bool _hasProofs(Set<Object> seen) =>
+      fst._hasProofs(seen) || snd._hasProofs(seen);
 
   @override
   Object? _write(LeanPair<A, B> value) => <String, Object?>{
@@ -728,9 +904,19 @@ final class _ExceptCodec<E, A> extends LeanCodec<LeanExcept<E, A>> {
   };
 
   @override
-  LeanExcept<E, A> _decode(Object? value) => tag(value) == 0
-      ? LeanErr<E, A>(error._decode(proj(value, 0)))
-      : LeanOk<E, A>(ok._decode(proj(value, 0)));
+  LeanExcept<E, A> _decode(Object? value) => value is LeanCtor && value.tag == 0
+      ? LeanErr<E, A>(_decodeField('.error', error, value, 0, 0))
+      : LeanOk<E, A>(_decodeField('.value', ok, value, 1, 0));
+
+  @override
+  Object? _seal(LeanExcept<E, A> value) => switch (value) {
+    LeanOk(value: final x) => LeanCtor(1, [_sealField('.value', ok, x)]),
+    LeanErr(error: final x) => LeanCtor(0, [_sealField('.error', error, x)]),
+  };
+
+  @override
+  bool _hasProofs(Set<Object> seen) =>
+      error._hasProofs(seen) || ok._hasProofs(seen);
 
   @override
   Object? _write(LeanExcept<E, A> value) => switch (value) {
@@ -801,6 +987,16 @@ final class _RefinedCodec<T> extends LeanCodec<T> {
   T _decode(Object? value) => item._decode(value);
 
   @override
+  Object? _seal(T value) {
+    final result = item._seal(value);
+    proof._check([result]);
+    return result;
+  }
+
+  @override
+  bool _hasProofs(Set<Object> seen) => true;
+
+  @override
   Object? _write(T value) => item._write(value);
 
   @override
@@ -814,11 +1010,16 @@ final class _RefinedCodec<T> extends LeanCodec<T> {
 /// The codec of an inductive type whose constructors have no fields.
 final class LeanEnum<T extends Enum> extends LeanCodec<T> {
   /// [name] identifies the type in a schema. [names] has the name in JSON of each of [values].
-  LeanEnum(this.name, this.values, this.names) : super._();
+  /// [onUse] throws if the generated code of the type is out of date.
+  LeanEnum(this.name, this.values, this.names, {this.onUse}) : super._();
 
   final String name;
   final List<T> values;
   final List<String> names;
+  final void Function()? onUse;
+
+  @override
+  void _use() => onUse?.call();
 
   @override
   T _normalize(T value) => value;
@@ -827,13 +1028,18 @@ final class LeanEnum<T extends Enum> extends LeanCodec<T> {
   Object? _encode(T value) => value.index;
 
   @override
-  T _decode(Object? value) => values[tag(value)];
+  T _decode(Object? value) {
+    _use();
+    final index = _word(value);
+    return index >= 0 && index < values.length ? values[index] : _malformed();
+  }
 
   @override
   Object? _write(T value) => names[value.index];
 
   @override
   T _parse(Object? value) {
+    _use();
     final index = names.indexOf(_parseText(value));
     return index < 0 ? _fail('unknown constructor') : values[index];
   }
@@ -859,6 +1065,10 @@ final class LeanField<T> {
       _inside('.$name', () => codec._normalize(value as T));
 
   Object? _encode(Object? value) => codec._encode(value as T);
+
+  Object? _seal(Object? value) => codec._seal(value as T);
+
+  bool _hasProofs(Set<Object> seen) => codec._hasProofs(seen);
 
   Object? _write(Object? value) => _writeField(name, codec, value as T);
 
@@ -930,6 +1140,12 @@ final class LeanVariant<T extends LeanData> {
 
   late final List<String> _names = [for (final f in fields) f.name];
 
+  /// The step in a path from the value to the object with the fields.
+  String _prefix = '';
+  late final List<String> _steps = [
+    for (final f in fields) '$_prefix.${f.name}',
+  ];
+
   List<Object?> _prove(List<Object?> values) {
     if (proofs.isEmpty) return values;
     final encoded = [
@@ -949,23 +1165,70 @@ final class LeanVariant<T extends LeanData> {
     final content = value.$fields;
     if (trivial >= 0) return fields[trivial]._encode(content[trivial]);
     if (objects == 0 && scalars == 0) return tag;
+    return _build(tag, [
+      for (var i = 0; i < fields.length; i++) fields[i]._encode(content[i]),
+    ]);
+  }
+
+  /// The Lean value with the encoded fields [values].
+  Object? _build(int tag, List<Object?> values) {
+    if (trivial >= 0) return values[trivial];
+    if (objects == 0 && scalars == 0) return tag;
     final result = LeanCtor(tag, List<Object?>.filled(objects, 0), scalars);
     for (var i = 0; i < fields.length; i++) {
-      fields[i]._store(result, fields[i]._encode(content[i]));
+      fields[i]._store(result, values[i]);
     }
     return result;
   }
 
-  T _decode(Object? value) => _make([
-    for (var i = 0; i < fields.length; i++)
-      fields[i].codec._decode(
+  Object? _seal(T value, int tag) {
+    final content = value.$fields;
+    final values = [...content];
+    for (var i = 0; i < values.length; i++) {
+      _trail.add(_steps[i]);
+      values[i] = fields[i]._seal(values[i]);
+      _trail.removeLast();
+    }
+    _trail.add(_prefix);
+    for (final proof in proofs) {
+      proof._check(values);
+    }
+    _trail.removeLast();
+    return _build(tag, values);
+  }
+
+  bool _hasProofs(Set<Object> seen) =>
+      proofs.isNotEmpty || fields.any((field) => field._hasProofs(seen));
+
+  /// The Lean values of the fields.
+  List<Object?> _load(Object? value, int tag) {
+    LeanCtor? source;
+    if (trivial < 0) {
+      if (objects > 0 || scalars > 0) {
+        source = _ctor(value, tag, objects, scalars);
+      } else if (value != tag) {
+        _malformed();
+      }
+    }
+    return [
+      for (final (i, field) in fields.indexed)
         i == trivial
             ? value
-            : value is LeanCtor
-            ? fields[i]._load(value)
-            : 0,
-      ),
-  ]);
+            : source == null
+            ? 0
+            : field._load(source),
+    ];
+  }
+
+  T _decode(Object? value, int tag) {
+    final values = _load(value, tag);
+    for (var i = 0; i < values.length; i++) {
+      _trail.add(_steps[i]);
+      values[i] = fields[i].codec._decode(values[i]);
+      _trail.removeLast();
+    }
+    return _make(values);
+  }
 
   Map<String, Object?> _write(T value) {
     final content = value.$fields;
@@ -989,13 +1252,21 @@ final class LeanVariant<T extends LeanData> {
 final class LeanType<T extends LeanData> extends LeanCodec<T> {
   /// [name] identifies the type in a schema. [describe] gives the constructors in the order of
   /// Lean. It runs at the first use, so that types can refer to each other.
-  LeanType(this.name, this.describe, {required this.sum}) : super._();
+  /// [onUse] throws if the generated code of the type is out of date.
+  LeanType(this.name, this.describe, {required this.sum, this.onUse})
+    : super._();
 
   final String name;
   final bool sum;
   final List<LeanVariant<T>> Function() describe;
+  final void Function()? onUse;
 
-  late final List<LeanVariant<T>> _variants = describe();
+  @override
+  void _use() => onUse?.call();
+
+  late final List<LeanVariant<T>> _variants = [
+    for (final variant in describe()) variant.._prefix = _step,
+  ];
   late final Map<Type, int> _tags = {
     for (final (i, variant) in _variants.indexed) variant.shape: i,
   };
@@ -1026,8 +1297,27 @@ final class LeanType<T extends LeanData> extends LeanCodec<T> {
   }
 
   @override
-  T _decode(Object? value) =>
-      _variants[_variants.length == 1 ? 0 : tag(value)]._decode(value);
+  T _decode(Object? value) {
+    _use();
+    final index = _variants.length == 1
+        ? 0
+        : value is LeanCtor
+        ? value.tag
+        : _word(value);
+    if (index < 0 || index >= _variants.length) _malformed();
+    return _variants[index]._decode(value, index);
+  }
+
+  @override
+  Object? _seal(T value) {
+    if (!_isRefined) return _encode(value);
+    final tag = _tag(value);
+    return _variants[tag]._seal(value, tag);
+  }
+
+  @override
+  bool _hasProofs(Set<Object> seen) =>
+      seen.add(this) && _variants.any((variant) => variant._hasProofs(seen));
 
   @override
   Object? _write(T value) {
@@ -1041,6 +1331,7 @@ final class LeanType<T extends LeanData> extends LeanCodec<T> {
 
   @override
   T _parse(Object? value) {
+    _use();
     if (!sum) return _variants.single._parse(value);
     final object = _object(value, const ['ctor', 'fields']);
     final name = _inside('.ctor', () => _parseText(object['ctor']));

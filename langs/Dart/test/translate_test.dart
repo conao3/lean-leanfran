@@ -338,6 +338,11 @@ void functionRules() {
   accepts(
     'int f(LeanPair<int, bool>? p) { if (p == null) return 0; return p.fst; }',
   );
+  accepts(
+    'LeanUnit f(LeanUnit a, LeanUnit? b, List<LeanUnit> c) => b == null ? a : LeanUnit.unit;',
+  );
+  accepts('bool f(LeanUnit x) => x == LeanUnit.unit;');
+  isolates('int f(int x) => LeanUnit.other;', "unsupported syntax 'LeanUnit'");
   isolates(
     'int f(@leanNat String x) => 1;',
     '@leanNat parameter of type String',
@@ -630,6 +635,43 @@ void names() {
   check('interpretedNames', {
     for (final match in RegExp('"([^"]+)"').allMatches(list)) match[1],
   }, interpretedNames);
+  check('exports of leanfran.dart', <String>[], [
+    for (final name in _exports())
+      if (!interpretedNames.contains(name)) name,
+  ]);
+}
+
+/// The names that `leanfran.dart` exports.
+Set<String> _exports() {
+  final library = Platform.script.resolve('../lib/leanfran.dart');
+  String read(Uri uri) => File.fromUri(uri).readAsStringSync();
+  Set<String> words(String text) => {
+    for (final word in RegExp(r'\w+').allMatches(text)) word[0]!,
+  };
+  // A type, or else a variable or a function.
+  final declaration = RegExp(
+    r'^(?:\w+ )*?(?:class|enum|typedef|mixin(?! class)|extension type|extension(?! type)) (\w+)|^(?!import |export |library|part )\w[\w<>?, ]* (\w+)(?= =|;|\()',
+    multiLine: true,
+  );
+  final names = <String>{};
+  final export = RegExp(r"^export '([^']+)'([^;]*);", multiLine: true);
+  for (final match in export.allMatches(read(library))) {
+    final [uri, combinator] = [match[1]!, match[2]!];
+    final listed = words(combinator);
+    if (listed.remove('show')) {
+      names.addAll(listed);
+      continue;
+    }
+    final text = read(library.resolve(uri));
+    names.addAll({
+      for (final found in declaration.allMatches(text))
+        if ((found[1] ?? found[2])! case final name
+            when !name.startsWith('_') && !listed.contains(name))
+          name,
+    });
+  }
+  check('names of leanfran.dart', names.contains('LeanUnit'), true);
+  return names;
 }
 
 Future<void> main() async {

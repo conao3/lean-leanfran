@@ -359,7 +359,13 @@ final class _Module {
           !(outputs[marked.refines!.split('.').first]?.startsWith('lib/') ??
               true)) &&
       !marked.name.startsWith('_') &&
-      _definitions[marked.name]!.callee.parameters.isNotEmpty;
+      _isBridged(_definitions[marked.name]!.callee);
+
+  /// Whether compiled code passes every argument to the spec and reads its result.
+  static bool _isBridged(Callee callee) =>
+      callee.parameters.isNotEmpty &&
+      !callee.result.hasUnit &&
+      !callee.parameters.any((parameter) => parameter.type.hasUnit);
 
   /// The generated code must evaluate the spec itself for an argument with a `fallback`: a natural number
   /// outside of the range of `int`.

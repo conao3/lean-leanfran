@@ -65,6 +65,28 @@ void parser() {
   parseJson('{"a":' * 128 + '0' + '}' * 128);
   fails('{"a":' * 129 + '0' + '}' * 129, '128 levels');
   fails('[' * 1000000, '128 levels');
+  // The nesting counts arrays and objects together.
+  parseJson('${'[{"a":' * 64}0${'}]' * 64}');
+  fails('${'[{"a":' * 64}[]${'}]' * 64}', '128 levels');
+  fails('${'{"a":[' * 64}{}${']}' * 64}', '128 levels');
+  parseJson('[${List.filled(1000, '[{}]').join(',')}]');
+  fails('[1,{"b":[0,${'1' * 4097}]}]', r'$[1].b[1]: the number is too long');
+  check(
+    '4096 characters of a number',
+    (parseJson('{"a":[-1.${'0' * 4090}e+1]}') as Map).length,
+    1,
+  );
+  fails('-1.${'0' * 4091}e+1', 'too long');
+  check(
+    'siblings after nested values',
+    writeJson(parseJson('[[],{},[[1],2],{"a":{"b":[]},"c":[{}]},3]')),
+    '[[],{},[[1],2],{"a":{"b":[]},"c":[{}]},3]',
+  );
+  fails('[0,[1,2,],3]', r'$[1][2]: invalid JSON at offset 8');
+  fails('{"a":{"b":1,}}', r'$.a: invalid JSON at offset 12');
+  fails('{"a":[{"b":1,"b":2}]}', r'$.a[0].b: duplicate key');
+  fails(r'{"a":["\udc00\ud800"]}', r'$.a[0]: the string has an unpaired');
+  fails(r'{"\ud800":1}', r'$: the string has an unpaired surrogate');
 
   check('pair', parseJson(r'"\ud83d\uDE00"'), '😀');
   check(

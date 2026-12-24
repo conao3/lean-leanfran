@@ -109,7 +109,9 @@ def generate (job : Job Options) : CoreM Summary := do
   let (types, functions) := declarations env job.module job.roots
   let m ← (collectPublic job.module (job.namespace?.getD job.module) facade types functions (bindings job.toCommon)
     uris).run'
-  if let some message := nameConflict? facade m.state.types then
+  let advice := if job.data.block?.isSome then "rename the Lean block or the Lean type"
+    else "choose the name of the facade with 'as' or --facade, or rename the Lean type"
+  if let some message := nameConflict? facade advice m.state.types then
     return .failure job.module Leanfran.Cli.Exit.content message
   -- The environment has the compiled invariants now.
   let env ← getEnv

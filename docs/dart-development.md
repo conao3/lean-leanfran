@@ -43,7 +43,8 @@ After `make -C langs/Dart oracle`, run a script of the part that you change in `
 | `test-consumer.sh`, `test-bypass.sh` | Generated code under strict analysis options, and code that tries to skip a decider |
 | `test-scan.sh`, `test-launch.sh`, `test-freshness.sh` | Literals and source positions of blocks, the search for the package, and stale blocks on the VM and ahead of time |
 | `test-model.sh`, `test-closed.sh` | Translated operations against the VM, and the rules of a closed file |
-| `test-publish.sh`, `test-publish-script.sh` | The package in a new project, and `publish.sh` with a local server |
+| `test-contracts.sh` | The inputs that make a proof stale, the functions that replace their specs, and the random tests |
+| `test-publish.sh`, `test-publish-script.sh` | The package in a new project, `publish.sh` with a local server, and `dispatch-publish.sh` with a stub of `gh` |
 
 The programs run on the VM and compiled ahead of time where the two can differ. `make verify` in `langs/Dart/samples` compares the samples with the Git index. When their generated code changes, run it and commit the result.
 
@@ -75,6 +76,8 @@ dart pub publish
 dart pub logout
 ```
 
+The job `pubdev` of `Publish` fails while the package does not exist, so the release of the first tag stays incomplete. After the publication by hand, run `Publish` again with the same tag. It finds the version on pub.dev and completes the release.
+
 ### Later releases
 
 On pub.dev, open the tab Admin of the package `leanfran` and enable publishing from GitHub Actions with these values.
@@ -86,22 +89,24 @@ On pub.dev, open the tab Admin of the package `leanfran` and enable publishing f
 | Events | `workflow_dispatch` |
 | Required GitHub Actions environment | `pub.dev` |
 
-Create the GitHub environment `pub.dev` and allow deployments from tags that match `v*`. It needs no secret.
+Create the GitHub environment `pub.dev` and allow deployments from tags that match `v*`. It needs no secret. If the environment has required reviewers, the job `pubdev` waits for their approval, so raise `LEANFRAN_PUB_WATCH_TRIES` and the timeout of the job to the time that a review can take.
 
 pub.dev accepts the OIDC token of a workflow only when a tag started it. `Release` starts `Publish` on `master` with the tag as an input, so the token of `publish.yml` has the wrong ref. Two workflows solve this:
 
 1. The job `pubdev` of `publish.yml` has the permission `actions: write`. It starts `publish-dart.yml` on the tag and waits for its result.
 
    ```sh
-   gh workflow run publish-dart.yml --ref "refs/tags/$TAG"
+   TAG=vX.Y.Z GITHUB_REPOSITORY=conao3/lean-leanfran maint/Dart/dispatch-publish.sh
    ```
 
-2. `publish-dart.yml` runs on the tag in the environment `pub.dev`, with the permission `id-token: write`. It checks out the tag and publishes the package.
+   `dispatch-publish.sh` reads the run from the answer of the REST API. Without one, it looks for a new run of the workflow on the commit and the tag. It asks for the state of the run every 10 seconds, at most 120 times, and tries again after an error of the API. It succeeds only if the run does.
+
+2. `publish-dart.yml` runs on the tag in the environment `pub.dev`, with the permission `id-token: write`. It checks out the tag and publishes the package. Runs for the same tag wait for each other.
 
    ```sh
    TAG=vX.Y.Z nix develop .#dart -c maint/Dart/publish.sh
    ```
 
-`publish.sh` compares `TAG` with `pubspec.yaml`, `version.dart` and the changelog. It skips a version that is already on pub.dev. It stops when the package does not exist, and for every answer other than 200 and 404. It then requests an OIDC token for the audience `https://pub.dev`, passes it to `dart pub token add` through the variable `PUB_TOKEN`, and runs `dart pub publish --force` in the collected package. At the end it asks for the version until pub.dev has it, at most 30 times with 10 seconds between them.
+`publish.sh` compares `TAG` with `pubspec.yaml`, `version.dart` and the changelog. It skips a version that is already on pub.dev. It stops when the package does not exist, and for every answer other than 200 and 404. It then requests an OIDC token for the audience `https://pub.dev`, passes it to `dart pub token add` through the variable `PUB_TOKEN`, and runs `dart pub publish --force` in the collected package. After a failed upload it looks for the version once more, and succeeds if another run published it. At the end it asks for the version until pub.dev has it, at most 30 times with 10 seconds between them.
 
 If the publication fails, start `Publish` again with the same tag. Only these workflows should publish the package.

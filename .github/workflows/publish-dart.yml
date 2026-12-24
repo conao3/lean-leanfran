@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: publish-dart-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish leanfran to pub.dev

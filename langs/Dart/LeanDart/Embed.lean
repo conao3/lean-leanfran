@@ -32,7 +32,9 @@ private partial def findConfig (dir : FilePath) : IO (Option FilePath) := do
 
 /-- The directory of the package `leanfran`. A relative `rootUri` starts at the directory of the file. -/
 def packageRoot (config : FilePath) (text : String) : Except String (Option FilePath) := do
-  let packages ← (← Json.parse text).getObjValAs? (Array Json) "packages"
+  let json ← Json.parse text
+  unless (json.getObjValAs? Nat "configVersion").toOption == some 2 do throw "configVersion is not 2"
+  let packages ← json.getObjValAs? (Array Json) "packages"
   let some package := packages.find? fun p => (p.getObjValAs? String "name").toOption == some "leanfran" | return none
   let uri ← package.getObjValAs? String "rootUri"
   if uri.startsWith "file:" then

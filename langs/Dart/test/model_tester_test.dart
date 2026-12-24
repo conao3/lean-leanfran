@@ -1,3 +1,4 @@
+import '../lib/leanfran.dart';
 import '../lib/testing.dart';
 
 int _failures = 0;
@@ -309,6 +310,79 @@ ordered [z_last]: zLast does not hold (seed 1, run 0)
       r'  expected: "a", got: "\"\ud800"',
     ],
   );
+  // Values whose texts are easy to confuse.
+  void compares(String name, Object? expected, Object? got, String? detail) {
+    check(
+      name,
+      run((t) => t.check('f', ints, (_) => got, refines: (_) => expected)),
+      detail == null
+          ? (passed: true, lines: <String>[])
+          : (
+              passed: false,
+              lines: [
+                'f [refines]: mismatch (seed 1, run 0)',
+                '  input: x=0',
+                '  $detail',
+              ],
+            ),
+    );
+  }
+
+  compares(
+    'a comma in a component',
+    const LeanPair('a, b', 'c'),
+    const LeanPair('a', 'b, c'),
+    'expected: LeanPair("a, b", "c"), got: LeanPair("a", "b, c")',
+  );
+  compares(
+    'null and its name',
+    const LeanPair<String?, int>(null, 1),
+    const LeanPair<String?, int>('null', 1),
+    'expected: LeanPair(null, 1), got: LeanPair("null", 1)',
+  );
+  compares(
+    'a list of pairs',
+    const <LeanPair<String, String>>[LeanPair('a, b', 'c')],
+    const <LeanPair<String, String>>[LeanPair('a', 'b, c')],
+    'expected: [LeanPair("a, b", "c")], got: [LeanPair("a", "b, c")]',
+  );
+  compares(
+    'a missing item',
+    const [1, 2],
+    const [1],
+    'expected: [1, 2], got: [1]',
+  );
+  compares('zeros', 0.0, -0.0, 'expected: 0.0, got: -0.0');
+  compares('null as a result', null, 1, 'expected: null, got: 1');
+  compares(
+    'a nested option',
+    const LeanSome<int?>(null),
+    null,
+    'expected: LeanSome(null), got: null',
+  );
+  compares('NaN', double.nan, double.nan, null);
+  compares('the unit', LeanUnit.unit, LeanUnit.unit, null);
+  compares(
+    'an int and a BigInt',
+    [LeanPair(BigInt.two, null)],
+    const [LeanPair(2, null)],
+    null,
+  );
+  compares(
+    'equal nested values',
+    [
+      const LeanSome<int?>(null),
+      LeanPair([BigInt.one], 'a'),
+    ],
+    [
+      const LeanSome<Object?>(null),
+      LeanPair<Object, String>([BigInt.one], 'a'),
+    ],
+    null,
+  );
+  check('the values of the unit', sampled([ModelInput('u', Samplers.unit)]), [
+    for (var i = 0; i < 200; i++) LeanUnit.unit,
+  ]);
   check('a rejected function', run((t) => t.reject('f', 'no codec')), (
     passed: false,
     lines: ['f [model]: no codec'],

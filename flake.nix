@@ -209,6 +209,7 @@
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           dartTools = [
             pkgs.dart
+            pkgs.jq
             (pkgs.python3.withPackages (p: [ p.jsonschema ]))
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
