@@ -36,6 +36,7 @@ LANGUAGES = (
 CLI_ONLY_LANGUAGES = (
     "wasm",
     "verilog",
+    "sql",
 )
 ALL_CLI_LANGUAGES = LANGUAGES + CLI_ONLY_LANGUAGES
 WRAPPER_PREFIXES = ("uv run", "pnpm exec", "npx -y", "npx")
