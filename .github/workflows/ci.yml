@@ -21,6 +21,7 @@ jobs:
       backends: ${{ steps.select.outputs.backends }}
       verilog: ${{ steps.select.outputs.verilog }}
       sql: ${{ steps.select.outputs.sql }}
+      c_publish_via: ${{ steps.select.outputs.c_publish_via }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -35,6 +36,19 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
+          # The Nix installation of the C compiler depends on these files; other pull requests check the Lake one.
+          c_publish_via() {
+            local path
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                flake.nix | flake.lock | lean-toolchain | lakefile.toml | lake-manifest.json | \
+                langs/C/lakefile.toml | langs/C/support/* | langs/C/tests/* | \
+                maint/C/test-publish.sh | maint/set-version.sh | maint/next-version.sh) echo all; return ;;
+              esac
+            done
+            echo lake
+          }
+          c_publish_via=all
           paths=$(mktemp)
           if [[ $GITHUB_EVENT_NAME == pull_request ]] &&
              git rev-parse --verify HEAD^2 >/dev/null 2>&1 &&
@@ -42,6 +56,7 @@ jobs:
             backends=$(bash maint/ci-backends.sh < "$paths")
             verilog=$(bash maint/ci-backends.sh --verilog < "$paths")
             sql=$(bash maint/ci-backends.sh --sql < "$paths")
+            c_publish_via=$(c_publish_via < "$paths")
           elif [[ $GITHUB_EVENT_NAME == push ]] &&
                [[ -n $BEFORE && $BEFORE != 0000000000000000000000000000000000000000 ]] &&
                git rev-parse --verify "${BEFORE}^{commit}" >/dev/null 2>&1 &&
@@ -55,9 +70,12 @@ jobs:
             sql=true
           fi
           echo "Selected backends: $backends, Verilog: $verilog, SQL: $sql"
-          echo "backends=$backends" >> "$GITHUB_OUTPUT"
-          echo "verilog=$verilog" >> "$GITHUB_OUTPUT"
-          echo "sql=$sql" >> "$GITHUB_OUTPUT"
+          {
+            echo "backends=$backends"
+            echo "verilog=$verilog"
+            echo "sql=$sql"
+            echo "c_publish_via=$c_publish_via"
+          } >> "$GITHUB_OUTPUT"
 
   build-compiler-linux:
     name: Build leanfran (ubuntu-latest)
@@ -227,6 +245,19 @@ jobs:
             ~/.gitlibs
           key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
           restore-keys: maven-${{ runner.os }}-
+      # langs/Zig/Makefile and the Zig scripts set ZIG_GLOBAL_CACHE_DIR to this directory. Its entries are addressed by
+      # their content. The list leaves out `p`, the fetched packages, which maint/Zig/test-publish.sh has to fetch itself.
+      - if: env.RUN_BACKEND == 'true' && matrix.dir == 'Zig'
+        id: zig-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: &zig-cache-path |
+            langs/Zig/test-out/zig-global-cache/b
+            langs/Zig/test-out/zig-global-cache/h
+            langs/Zig/test-out/zig-global-cache/o
+            langs/Zig/test-out/zig-global-cache/z
+          key: zig-global-v1-${{ runner.os }}-check-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
+          restore-keys: zig-global-v1-${{ runner.os }}-check-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
       - if: env.RUN_BACKEND == 'true' && !matrix.target
         run: make check BACKENDS=${{ matrix.dir }}
       - if: env.RUN_BACKEND == 'true' && matrix.target
@@ -235,6 +266,11 @@ jobs:
           BACKEND: ${{ matrix.dir }}
           NIX_SHELL: ${{ matrix.nix-shell || 'clojure' }}
           TARGET: ${{ matrix.target }}
+      - if: env.RUN_BACKEND == 'true' && matrix.dir == 'Zig' && steps.zig-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: *zig-cache-path
+          key: ${{ steps.zig-cache.outputs.cache-primary-key }}
 
   check-verilog:
     name: Verilog
@@ -278,41 +314,60 @@ jobs:
         with:
           path: .lake/build
           key: *lake-build-key
-      - shell: bash
+      # The derivation of .#leanfran names all of its inputs, so its output is reused until one of them changes.
+      - id: leanfran-drv
+        name: Hash the derivation of .#leanfran
+        shell: bash
         run: |
-          set -euo pipefail
-          log=$(mktemp -d)
-          trap 'rm -rf "$log"' EXIT
-          (
-            start=$SECONDS
-            code=0
-            nix develop .#c -c maint/test-embed.sh || code=$?
-            echo "test-embed.sh: exit status $code after $((SECONDS - start))s"
-            exit "$code"
-          ) >"$log/embed.log" 2>&1 &
-          embed_pid=$!
-          status=0
-          if nix build .#leanfran; then
-            maint/test-cli.sh result/bin/leanfran || status=1
-            python3 maint/check-skills.py result/bin/leanfran || status=1
-            nix develop .#go -c maint/test-generate.sh result/bin/leanfran go || status=1
-            nix develop .#integration -c bash -euc '
-              make -C langs/Java jar
-              make -C langs/Swift cli
-              make -C langs/CSharp cli
-              make -C langs/Zig cli
-              make -C langs/Kotlin jar-bundle
-              (cd langs/Elixir && mix compile --warnings-as-errors)
-              maint/test-status.sh result/bin/leanfran
-              (cd langs/PHP && composer install --no-interaction)
-              maint/test-all-languages.sh result/bin/leanfran
-            ' || status=1
+          drv=$(nix eval --raw .#packages.x86_64-linux.leanfran.drvPath)
+          key=$(sha256sum <<< "$drv" | cut -c1-32)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - id: leanfran-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ runner.temp }}/leanfran-nix
+          key: leanfran-nix-v1-${{ runner.os }}-${{ steps.leanfran-drv.outputs.key }}
+      - name: Import .#leanfran
+        if: steps.leanfran-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          dir=$RUNNER_TEMP/leanfran-nix
+          start=$SECONDS
+          if xargs nix-store --realise < "$dir/references" > /dev/null &&
+             zstd -dc "$dir/store.nar.zst" | nix-store --import; then
+            echo "Imported .#leanfran in $((SECONDS - start))s"
           else
-            status=1
+            echo "::warning::Could not import .#leanfran; it is built from the sources"
           fi
-          if ! wait "$embed_pid"; then status=1; fi
-          cat "$log/embed.log"
-          exit "$status"
+      - id: zig-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: *zig-cache-path
+          key: zig-global-v1-${{ runner.os }}-integration-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
+          restore-keys: zig-global-v1-${{ runner.os }}-integration-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
+      - run: maint/check-compiler-integration.sh
+      # Only the caches of the default branch are visible to every other branch.
+      - name: Export .#leanfran
+        if: steps.leanfran-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          dir=$RUNNER_TEMP/leanfran-nix
+          rm -rf -- "$dir"
+          mkdir -p "$dir"
+          out=$(nix build .#leanfran --no-link --print-out-paths)
+          nix-store --query --references "$out" | { grep -vxF "$out" || true; } > "$dir/references"
+          nix-store --export "$out" | zstd -T0 -q -o "$dir/store.nar.zst"
+          du -h "$dir/store.nar.zst"
+      - if: steps.leanfran-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ runner.temp }}/leanfran-nix
+          key: ${{ steps.leanfran-cache.outputs.cache-primary-key }}
+      - if: steps.zig-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: *zig-cache-path
+          key: ${{ steps.zig-cache.outputs.cache-primary-key }}
 
   check-c-linux-models:
     name: C Linux (models and packaging)
@@ -328,7 +383,10 @@ jobs:
           path: .lake/build
           key: *lake-build-key
       - run: nix develop .#c -c make -C langs/C check-models
-      - run: nix develop .#c -c maint/C/test-publish.sh
+      - run: nix develop .#c -c maint/C/test-publish.sh --via "$VIA"
+        env:
+          VIA: ${{ needs.changes.outputs.c_publish_via }}
+          LEANFRAN_PUBLISH_SEED: .lake/build
 
   check-c-linux-verification:
     name: C Linux (verification)

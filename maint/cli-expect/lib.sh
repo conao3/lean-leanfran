@@ -30,6 +30,11 @@ cli_expect_fail() {
     cli_expect_failures=$((cli_expect_failures + 1))
 }
 
+# cli_expect_cases <expectation file> <where>: the number of lines that cli_expect_run runs.
+cli_expect_cases() {
+    awk -F '\t' -v where="$2" '$1 == where { count++ } END { print count + 0 }' "$1"
+}
+
 # cli_expect_run <expectation file> <where> <command...>
 cli_expect_run() {
     local file=$1 where=$2 line kind args stream status first input rest

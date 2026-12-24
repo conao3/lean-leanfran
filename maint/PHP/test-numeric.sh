@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
+# Compare the numeric externs of the PHP runtime with Lean's C backend. JOBS sets the parallel workers (4 by default).
+# langs/PHP/test-out/numeric-cache/<sha256> keeps the oracle and its output for the other PHP version. Every run
+# generates the inputs, compares them with those of the entry, and evaluates all of them with the current PHP.
 set -euo pipefail
 export LC_ALL=C
+script=$(realpath "$0")
 cd "$(dirname "$0")/../.."
+workers=${JOBS:-4}
+[[ $workers =~ ^[1-9][0-9]*$ ]] || { echo "test-numeric.sh: JOBS must be a positive integer, found '$workers'" >&2; exit 2; }
 
 lean_version=$(sed 's/.*://' lean-toolchain)
 lean=$(command -v lean) || { echo 'test-numeric.sh: lean is required on PATH' >&2; exit 1; }
@@ -33,7 +39,8 @@ elif ! php "${php_args[@]}" -r 'exit(extension_loaded("gmp") ? 0 : 1);' >/dev/nu
 fi
 
 tmp=$(mktemp -d)
-trap 'rm -r "$tmp"' EXIT
+stage=
+trap 'rm -rf -- "$tmp" ${stage:+"$stage"}' EXIT
 
 "$lean" --stdin > "$tmp/externs.tsv" <<'LEAN'
 import Lean
@@ -556,39 +563,89 @@ PHP
 php "${php_args[@]}" "$tmp/test.php" "$PWD" "$tmp" prepare
 mkdir "$tmp/LeanPhpTest"
 cp langs/PHP/LeanPhpTest/{NumericOracle,NumericOracleMain}.lean "$tmp/LeanPhpTest/"
-(
-  cd "$tmp"
-  export LEAN_PATH="$tmp"
-  for module in NumericOracle NumericOracleMain; do
-    source="LeanPhpTest/$module"
-    "$lean" -o "$source.olean" -c "$source.c" "$source.lean"
+oracle_inputs=(LeanPhpTest/NumericOracle.lean LeanPhpTest/NumericOracleMain.lean NumericDispatch.lean input panic-input)
+
+# evaluate_panics <directory> <command...>: run the command once per line of panic-input. The files <line>.out,
+# <line>.err and <line>.status of the directory hold the output, the errors and the exit status.
+evaluate_panics() {
+  local directory=$1 pids=() worker pid failed=0
+  shift
+  mkdir "$directory"
+  for ((worker = 0; worker < workers; worker++)); do
+    (
+      line=0
+      while IFS= read -r input; do
+        ((++line % workers == worker)) || continue
+        printf -v name '%s/%05d' "$directory" "$line"
+        status=0
+        "$@" <<< "$input" > "$name.out" 2> "$name.err" || status=$?
+        echo "$status" > "$name.status"
+      done < "$tmp/panic-input"
+    ) &
+    pids+=("$!")
   done
-  "$lean" -c NumericDispatch.c NumericDispatch.lean
-  "$leanc" -O2 -o oracle LeanPhpTest/{NumericOracle,NumericOracleMain}.c NumericDispatch.c
-)
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  return "$failed"
+}
 
-if ! "$tmp/oracle" < "$tmp/input" > "$tmp/oracle.out"; then
-  printf 'Lean numeric oracle failed at '
-  sed -n "$(( $(wc -l < "$tmp/oracle.out") + 1 ))p" "$tmp/input"
-  exit 1
-fi
-php "${php_args[@]}" "$tmp/test.php" "$PWD" "$tmp" compare < "$tmp/input"
-
-panic_count=0
-while IFS= read -r input; do
-  native_status=0
-  php_status=0
-  "$tmp/oracle" <<< "$input" > "$tmp/native-panic.out" 2> "$tmp/native-panic.err" || native_status=$?
-  php "${php_args[@]}" "$tmp/test.php" "$PWD" "$tmp" evaluate <<< "$input" \
-    > "$tmp/php-panic.out" 2> "$tmp/php-panic.err" || php_status=$?
-  if [[ "$native_status" != 1 || "$php_status" != "$native_status" ]] ||
-    ! cmp -s "$tmp/native-panic.out" "$tmp/php-panic.out" ||
-    ! cmp -s "$tmp/native-panic.err" "$tmp/php-panic.err"; then
-    printf 'Numeric panic mismatch for %s (Lean status %s, PHP status %s)\n' "$input" "$native_status" "$php_status" >&2
-    diff -u "$tmp/native-panic.err" "$tmp/php-panic.err" >&2 || true
+# The oracle runs with the loader and the libraries of its toolchain, so the paths of lean and leanc are in the key.
+key=$({
+  "$lean" --version &&
+  realpath "$lean" "$leanc" &&
+  sha256sum < "$script" &&
+  (cd "$tmp" && sha256sum "${oracle_inputs[@]}")
+} | sha256sum | cut -d ' ' -f 1)
+cache=langs/PHP/test-out/numeric-cache
+entry=$PWD/$cache/$key
+if [[ -d $entry ]]; then
+  for file in "${oracle_inputs[@]}"; do
+    cmp "$tmp/$file" "$entry/$file"
+  done
+  printf 'numeric oracle: reused %s\n' "$cache/$key"
+else
+  mkdir -p "$cache"
+  stage=$(mktemp -d "$PWD/$cache/stage.XXXXXXXX")
+  (
+    cd "$tmp"
+    export LEAN_PATH="$tmp"
+    for module in NumericOracle NumericOracleMain; do
+      source="LeanPhpTest/$module"
+      "$lean" -o "$source.olean" -c "$source.c" "$source.lean"
+    done
+    "$lean" -c NumericDispatch.c NumericDispatch.lean
+    "$leanc" -O2 -o "$stage/oracle" LeanPhpTest/{NumericOracle,NumericOracleMain}.c NumericDispatch.c
+  )
+  if ! "$stage/oracle" < "$tmp/input" > "$stage/oracle.out"; then
+    printf 'Lean numeric oracle failed at '
+    sed -n "$(( $(wc -l < "$stage/oracle.out") + 1 ))p" "$tmp/input"
     exit 1
   fi
-  ((++panic_count))
+  evaluate_panics "$stage/panics" "$stage/oracle"
+  mkdir "$stage/LeanPhpTest"
+  for file in "${oracle_inputs[@]}"; do
+    cp "$tmp/$file" "$stage/$file"
+  done
+  if [[ ! -d $entry ]]; then mv "$stage" "$entry"; else rm -r "$stage"; fi
+  stage=
+  printf 'numeric oracle: built %s\n' "$cache/$key"
+fi
+
+ln -s "$entry/oracle.out" "$tmp/oracle.out"
+php "${php_args[@]}" "$tmp/test.php" "$PWD" "$tmp" compare < "$tmp/input"
+
+evaluate_panics "$tmp/panics" php "${php_args[@]}" "$tmp/test.php" "$PWD" "$tmp" evaluate
+panic_count=0
+while IFS= read -r input; do
+  printf -v name '%05d' "$((++panic_count))"
+  native_status=$(< "$entry/panics/$name.status")
+  php_status=$(< "$tmp/panics/$name.status")
+  if [[ "$native_status" != 1 || "$php_status" != "$native_status" ]] ||
+    ! cmp -s "$entry/panics/$name.out" "$tmp/panics/$name.out" ||
+    ! cmp -s "$entry/panics/$name.err" "$tmp/panics/$name.err"; then
+    printf 'Numeric panic mismatch for %s (Lean status %s, PHP status %s)\n' "$input" "$native_status" "$php_status" >&2
+    diff -u "$entry/panics/$name.err" "$tmp/panics/$name.err" >&2 || true
+    exit 1
+  fi
 done < "$tmp/panic-input"
 printf 'numeric panics: %d byte-identical\n' "$panic_count"
 printf 'numeric extern inventory: %s declarations, %s C symbols, 0 missing\n' \
