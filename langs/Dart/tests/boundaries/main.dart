@@ -624,13 +624,17 @@ void randomValues() {
   }
 }
 
-/// The number of open files of this process with the one that lists them.
+/// The number of open files of this process below 1024, on Linux and macOS.
+///
+/// A listing of /dev/fd fails on macOS, because the event queue of the VM has no
+/// type there. `typeSync` counts such a descriptor as absent.
 int openFiles() {
-  final directory = Directory(Platform.isMacOS ? '/dev/fd' : '/proc/self/fd');
-  return directory
-      .listSync(followLinks: false)
-      .where((entry) => int.tryParse(entry.path.split('/').last) != null)
-      .length;
+  var count = 0;
+  for (var fd = 0; fd < 1024; fd++) {
+    final type = FileSystemEntity.typeSync('/dev/fd/$fd', followLinks: false);
+    if (type != FileSystemEntityType.notFound) count++;
+  }
+  return count;
 }
 
 void effects(Directory folder) {
