@@ -2,7 +2,7 @@
 # The generated code calls the functions that prove their refines, in a new project: test-csimp.sh <leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart|zig>
 set -euo pipefail
 
-usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart>'
+usage='usage: maint/test-csimp.sh <path to leanfran> <python|typescript|clojure|rust|go|php|java|ruby|swift|csharp|elixir|kotlin|dart|zig>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)

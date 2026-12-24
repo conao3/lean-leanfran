@@ -55,7 +55,7 @@ for name in "${roots[@]}"; do
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
-        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded|kotlin:envelope|kotlin:evidence|kotlin:unbounded|dart:envelope|dart:evidence|dart:unbounded) reason=Decidable ;;
+        *:undecidable|java:envelope|java:evidence|java:unbounded|ruby:envelope|ruby:evidence|ruby:unbounded|swift:envelope|swift:evidence|swift:unbounded|csharp:envelope|csharp:evidence|csharp:unbounded|elixir:envelope|elixir:evidence|elixir:unbounded|kotlin:envelope|kotlin:evidence|kotlin:unbounded|dart:envelope|dart:evidence|dart:unbounded|zig:envelope|zig:evidence|zig:unbounded) reason=Decidable ;;
         *) reason='' ;;
     esac
     if [[ -n $reason ]]; then
