@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
+usage='usage: maint/test-property-parity.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|zig>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,7 +15,7 @@ unset LEANFRAN_AUTO_SYNC
 
 case $lang in
     rust) type=UInt32 ;;
-    go) type=Int64 ;;
+    go|zig) type=Int64 ;;
     c|java|csharp|kotlin) type=Int32 ;;
     *) type=Int ;;
 esac
@@ -28,6 +28,7 @@ def sameBool (x : Bool) : Bool := x"
 if [[ $lang == clojure ]]; then specs=${specs//\"/\\\"}; fi
 if [[ $lang == swift ]]; then after=$'\n"""#)'; fi
 if [[ $lang == csharp ]]; then after=$'\n""");\nreturn LeanfranModelTests.Run() ? 0 : 1;'; fi
+if [[ $lang == zig ]]; then after=');'; fi
 if [[ $lang == elixir ]]; then after=$'\n"""\nend'; fi
 write "$specs"
 
@@ -404,6 +405,49 @@ end
 exit Calc.check_model
 RUBY
         test_models() { ruby -I "$LEANFRAN_RUBY_LIB" calc.rb; }
+        ;;
+    zig)
+        cat >>"$file" <<'ZIG'
+
+// leanfran:model refines=facts.next requires=facts.even
+pub fn wrong(x: i64) i64 {
+    return if (x > 100) 102 else x + 1;
+}
+
+// leanfran:model refines=facts.next requires=facts.even
+pub fn host_panic(x: i64) i64 {
+    if (x > 100) @panic("bad function");
+    return x + 1;
+}
+
+// leanfran:model refines=facts.fails requires=facts.even
+pub fn spec_panic(x: i64) i64 {
+    return if (x > 100) 103 else x + 1;
+}
+
+// leanfran:model ensures=z_last:facts.zLast ensures=a_first:facts.aFirst
+pub fn ordered(x: i64) i64 {
+    return x;
+}
+
+// The translation rejects this function, and the tests still run it.
+// leanfran:model refines=facts.sameBool
+pub fn counted(x: bool) bool {
+    var threaded: std.Io.Threaded = .init_single_threaded;
+    const io = threaded.io();
+    const log = std.Io.Dir.cwd().createFile(io, "calls", .{ .truncate = false }) catch @panic("calls");
+    defer log.close(io);
+    const line = if (x) "true\n" else "false\n";
+    const size = (log.stat(io) catch @panic("calls")).size;
+    log.writePositionalAll(io, line, size) catch @panic("calls");
+    return x;
+}
+
+pub fn main(init: std.process.Init) !void {
+    if (!@import("_lean/leanfran_model_tests.zig").run(init.io, init.gpa)) std.process.exit(1);
+}
+ZIG
+        test_models() { zig build && ./zig-out/bin/app; }
         ;;
     java)
         cat >src/app/Calc.java <<'JAVA'

@@ -58,6 +58,39 @@ EX
             printf 'module example.com/facts\n\ngo 1.26\n\nrequire github.com/conao3/leanfran-go v0.15.0\n\nreplace github.com/conao3/leanfran-go => %s\n\ntool github.com/conao3/leanfran-go/cmd/leanfran-go\n' \
                 "$1" >go.mod
             ;;
+        zig)
+            # The path of a Zig package is relative.
+            cat >build.zig.zon <<ZON
+.{
+    .name = .app,
+    .version = "0.0.0",
+    .fingerprint = 0xc96e70cf31244b37,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{ .leanfran = .{ .path = "$(python3 -c 'import os, sys; print(os.path.relpath(*map(os.path.realpath, sys.argv[1:])))' "$1" .)" } },
+    .paths = .{""},
+}
+ZON
+            cat >build.zig <<'ZIG'
+const std = @import("std");
+const leanfran_pkg = @import("leanfran");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const dep = b.dependency("leanfran", .{ .target = target, .optimize = optimize });
+    const exe = b.addExecutable(.{ .name = "app", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    leanfran_pkg.setup(b, dep, .{ .compile = &.{exe}, .modules = &.{exe.root_module} });
+    b.installArtifact(exe);
+    const run = b.addRunArtifact(exe);
+    run.addPassthruArgs();
+    b.step("run", "Run the program").dependOn(&run.step);
+}
+ZIG
+            ;;
     esac
 }
 
@@ -150,6 +183,35 @@ Facts = Leanfran.lean('facts', <<~'LEAN')"
         before=$'package app\n\nimport io.github.conao3.leanfran.kotlin.LeanBlock\n\n@LeanBlock(\n    "facts",\n    """'
         after=$'\n""",\n)\nprivate class Blocks'
         ;;
+    zig)
+        export LEANFRAN_ZIG_CLI="$root/langs/Zig/test-out/leanfran-zig"
+        export ZIG_GLOBAL_CACHE_DIR=${ZIG_GLOBAL_CACHE_DIR:-$root/langs/Zig/test-out/zig-global-cache}
+        depend "$root/langs/Zig"
+        mkdir -p src "$ZIG_GLOBAL_CACHE_DIR"
+        file=src/main.zig block=src/facts
+        before='const std = @import("std");
+const leanfran = @import("leanfran");
+
+pub const facts = leanfran.lean(@import("_lean/facts.zig"),'
+        after=');
+
+pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    const n = try std.fmt.parseInt(u32, args[1], 10);
+    var stdout_buffer: [64]u8 = undefined;
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
+    try stdout.interface.print("{d}\n", .{try facts.twice(.{ .gpa = init.gpa }, 3)});
+    try stdout.interface.flush();
+    var diag: leanfran.Diagnostics = .{};
+    _ = facts.unwritten(.{ .gpa = init.gpa, .diag = &diag }, n) catch {
+        var stderr_buffer: [64]u8 = undefined;
+        var stderr = std.Io.File.stderr().writerStreaming(init.io, &stderr_buffer);
+        try stderr.interface.print("{s}\n", .{diag.message()});
+        try stderr.interface.flush();
+        std.process.exit(1);
+    };
+}'
+        ;;
     c)
         mkdir -p src
         printf 'sources = ["src/**/*.c"]\n' >>leanfran.toml
@@ -167,6 +229,8 @@ write() {
     if [[ $lang == elixir ]]; then sleep 1.1; fi
     if [[ $lang == java ]]; then
         { printf '%s\n' "$before"; printf '%s\n' "$1" | sed 's/^/    /'; printf '%s\n' "$after"; } >"$file"
+    elif [[ $lang == zig ]]; then
+        { printf '%s\n' "$before"; printf '%s\n' "$1" | sed 's/^/    \\\\/'; printf '%s\n' "$after"; } >"$file"
     else
         { printf '%s\n' "$before"; printf '%s' "$1"; printf '%s\n' "$after"; } >"$file"
     fi
@@ -199,6 +263,7 @@ call() {
             dotnet "$artifacts/bin/app/release/app.dll" "$1"
             ;;
         ruby) ruby -I "$LEANFRAN_RUBY_LIB" -r./facts -e "puts Facts.twice(3); Facts.unwritten($1)" ;;
+        zig) zig build run -- "$1" ;;
         elixir)
             mix compile --warnings-as-errors >&2 || return
             mix run --no-compile -e "IO.puts(App.Facts.twice(3)); App.Facts.unwritten($1)"

@@ -126,20 +126,32 @@ def summaries(scan):
 def test_usage():
     version = os.environ["LEANFRAN_VERSION"]
     equal(run("--version").stdout, version + "\n")
-    usage = "leanfran: usage: leanfran-zig <scan|translate|guard|--version>\n"
+    usage = "usage: leanfran-zig <command>\n"
     outcome(run(), 252, usage)
-    outcome(
-        run("build"),
-        252,
-        "leanfran: unknown command 'build'; " + usage.removeprefix("leanfran: "),
-    )
+    outcome(run("build"), 252, "leanfran: unknown command 'build'\n")
+    for flag in "--help", "-h":
+        for args, text in (
+            ([], usage),
+            (["scan"], "usage: leanfran-zig scan\n"),
+            (["translate"], "usage: leanfran-zig translate\n"),
+            (["guard"], "usage: leanfran-zig guard --root <dir>\n"),
+        ):
+            result = run(*args, flag, unset=["LEANFRAN_VERSION"])
+            equal((result.returncode, result.stdout, result.stderr), (0, text, ""))
+    for command in "sync", "check", "status":
+        outcome(
+            run(command),
+            255,
+            "leanfran: the leanfran compiler that ran this module tool is older than "
+            f"leanfran-zig {version}; upgrade leanfran\n",
+        )
     for args in (
         ["guard"],
         ["guard", "--root"],
         ["guard", "--dir", "."],
         ["guard", "--root", ".", "x"],
     ):
-        outcome(run(*args), 252, "leanfran: usage: leanfran-zig guard --root <dir>\n")
+        outcome(run(*args), 252, "usage: leanfran-zig guard --root <dir>\n")
     for command in "scan", "translate":
         outcome(run(command, "x"), 252, f"leanfran: unknown option 'x' for {command}\n")
         for text in "", "{", '{"root": "."} x', "nope":
@@ -168,21 +180,19 @@ def test_usage():
             ("LEAN_VERSION", "Lean"),
         ):
             variable = f"LEANFRAN_{name}"
-            result = run(command, input='{"root": "."}', env={variable: "0.0"})
-            outcome(
-                result,
-                255,
-                f'leanfran: the {label} version of the compiler is "0.0", but leanfran-zig has {os.environ[variable]}; '
-                f"install leanfran {version} and the Zig package leanfran {version}\n",
-            )
-            result = run(command, input='{"root": "."}', unset=[variable])
-            check(
-                result.returncode == 255
-                and result.stderr.startswith(
-                    f"leanfran: {variable} is not set; run 'leanfran --lang zig sync'"
-                ),
-                result,
-            )
+            # The versions count before the options.
+            for args in [], ["--root", "."]:
+                outcome(
+                    run(command, *args, input='{"root": "."}', env={variable: "0.0"}),
+                    255,
+                    f'leanfran: compiler {label} version "0.0", expected {os.environ[variable]}; '
+                    f"install leanfran {version} and the Zig package leanfran {version}\n",
+                )
+                outcome(
+                    run(command, *args, input='{"root": "."}', unset=[variable]),
+                    255,
+                    "leanfran: run leanfran --lang zig sync, check or status in the Zig project\n",
+                )
 
 
 def test_scan():
@@ -250,10 +260,12 @@ def test_scan():
         {
             "block": "src/myFacts",
             "block_hash": facts["hash"],
-            "source_file": "app.zig",
-            "host_rel": "src/app.zig",
+            "block_source": facts["text"],
+            "uses": [],
+            "source_file": "src/app.zig",
+            "host_rel": "../app.zig",
+            "output_rel": "src/_lean/my_facts.zig",
             "ident": "myFacts",
-            "stem": "my_facts",
         },
     )
     equal(one["text"], 'def one := "é\\n😀"\ndef two := 2')
@@ -265,6 +277,9 @@ def test_scan():
             "import LeanZigEmbed.src.one\nimport LeanZigEmbed.src.sub.deep\n",
         ),
     )
+    # The names as the source writes them, which `leanWith` compares.
+    equal(two["job"]["uses"], ["one", "./sub/deep"])
+    equal(deep["job"]["host_rel"], "../b-c.zig")
     equal(two["hash"], key("two", ["one", "./sub/deep"], "def three := two"))
     equal(
         (late["text"], late["uses"], late["needs_models"]),

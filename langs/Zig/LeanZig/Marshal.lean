@@ -224,13 +224,14 @@ private def Context.function (c : Context) (names : Std.HashSet String) (f : Pub
     "    h.checkLiveZero();\n    return t_4;\n}\n"
 
 /-- The declarations of the public types and functions. A function that a host function replaces, or that calls one,
-    also has a copy `_spec_<name>`, which runs only Lean code. -/
-def publicCode (module : PublicModule) (ir : Emit.Output) : Except String String := do
+    also has a copy `_spec_<name>`, which runs only Lean code. The array has the Lean and the Zig names of the copies. -/
+def publicCode (module : PublicModule) (ir : Emit.Output) : Except String (String × Array (Name × String)) := do
   let types := module.state.types
   let index := types.zipIdx.foldl (fun m (t, i) => m.insert t.ident i) {}
   let c : Context := {module, ir, index, cycles := cyclesOf types true, nested := cyclesOf types false}
   let mut names := module.functions.foldl (fun s f => s.insert f.ident) module.state.typeNames
   let mut functions := #[]
+  let mut specs := #[]
   for f in module.functions do
     functions := functions.push (f, f.ident, ir.method f.source)
     if ir.replaced f.source then
@@ -238,9 +239,62 @@ def publicCode (module : PublicModule) (ir : Emit.Output) : Except String String
       let name := choose s!"_spec_{f.ident}" "_" taken.contains
       names := names.insert name
       functions := functions.push (f, name, ir.original f.source)
+      specs := specs.push (f.source, name)
   let deciders ← module.state.deciders.mapIdxM fun i d => c.deciderCode d i
   let all := names
-  return String.join <| (types.map c.typeCode ++ functions.map (fun (f, name, method) => c.function all f name method) ++
-    deciders).toList
+  let code := String.join <| (types.map c.typeCode ++
+    functions.map (fun (f, name, method) => c.function all f name method) ++ deciders).toList
+  return (code, specs)
+
+/-! ## Functions of the host -/
+
+/-- The types of a function of `Bool` and integers with a fixed size, with one entry for each parameter of the IR
+    and none for a parameter that is no value. -/
+structure ScalarSignature where
+  params : Array (Option Desc)
+  result : Desc
+
+private def Desc.isScalar : Desc → Bool
+  | .bool | .uint _ | .sint _ => true
+  | _ => false
+
+/-- The signature of `n`, if the host can have a function of the same type. -/
+def scalarSignature? (n : Name) : MetaM (Option ScalarSignature) := withoutModifyingEnv do
+  let env ← getEnv
+  let some idx := env.getModuleIdxFor? n | return none
+  let mod := env.header.moduleNames[idx.toNat]!
+  let .ok api ← collectPublic mod mod #[] #[n] "" #[] {} | return none
+  let #[f] := api.functions | return none
+  let params := f.params.map fun | .value _ d => some d | _ => none
+  unless f.effect == .pure && api.state.deciders.isEmpty && f.result.isScalar &&
+    params.all (·.all Desc.isScalar) do return none
+  return some {params, result := f.result}
+
+/-- The code of the functions of the host with the signatures `signatures`. `output?` is the path of the generated
+    file in the project, without which the paths of the host are those of `@import`. The IR has every integer as an
+    unsigned one and a `Bool` as a byte. -/
+def typedBridge (signatures : Std.HashMap Name ScalarSignature) (output? : Option String) : Emit.BridgeCode := fun name b => do
+  let some s := signatures[b.spec]?
+    | throw s!"the host function {b.file}#{b.function} cannot replace {b.spec}, which must be a pure function of Bool and integers with a fixed size"
+  unless s.params.size == b.decl.params.size do
+    throw s!"the host function {b.file}#{b.function} and {b.spec} have different numbers of parameters"
+  let mut args := #[]
+  let mut discards := ""
+  for (d?, p) in s.params.zip b.decl.params do
+    if p.ty.isVoid then continue
+    let x := Emit.varName p.x
+    match d? with
+    | some .bool => args := args.push s!"{x} != 0"
+    | some (.sint w) => args := args.push s!"@as(i{w}, @bitCast({x}))"
+    | some _ => args := args.push x
+    | none => discards := discards ++ s!"    _ = {x};\n"
+  let file := (output?.map (relativeImport · b.file)).getD b.file
+  let call := s!"@import({quoteZig file}).{ident b.function}({Emit.commas args})"
+  let value := match s.result with
+    | .bool => s!"@intFromBool({call})"
+    | .sint w => s!"@as(u{w}, @bitCast({call}))"
+    | _ => call
+  return s!"fn {name}(h: *rt.Heap{Emit.params b.decl.params}) lf.Error!{Emit.zigType b.decl.resultType} \{\n" ++
+    s!"    _ = h;\n{discards}    return {value};\n}\n"
 
 end LeanZig

@@ -1,0 +1,8 @@
+.{
+    .name = .sum_to,
+    .version = "0.0.0",
+    .fingerprint = 0x35b4371b24d8523d,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{ .leanfran = .{ .path = "../.." } },
+    .paths = .{ "build.zig", "build.zig.zon", "lakefile.toml", "lean-toolchain", "leanfran.toml", "src", "SumTo.lean" },
+}

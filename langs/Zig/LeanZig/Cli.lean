@@ -1,4 +1,5 @@
 import LeanZig.Generate
+import LeanZig.Embed
 import Leanfran.Check
 import Leanfran.Module
 import Leanfran.Version
@@ -18,7 +19,7 @@ def moduleGenerate : Module.Language LeanZig.Options := {
      description := "Name of the file in --output-dir, without its extension."},
     {name := "--hidden-roots", arity := .many, metavar := "<Name>"
      description := "More definitions to generate."}]
-  keys := #["as", "hidden_roots", "key", "block", "block_hash", "block_source", "uses", "source_file", "host_rel", "ident"]
+  keys := #["as", "hidden_roots", "key", "block", "block_hash", "block_source", "uses", "source_file", "host_rel", "output_rel", "ident"]
   read := fun _ fields => do
     let hidden ← (← fields.strings "hidden_roots").mapM (Module.optionName "hidden_roots")
     let block? ← (← fields.string? "block").mapM fun name => do
@@ -27,7 +28,8 @@ def moduleGenerate : Module.Language LeanZig.Options := {
         | none, none => pure none
         | _, _ => throw "'host_rel' and 'ident' must be supplied together"
       return {name, host?, hash := ← fields.string "block_hash", sourceFile := ← fields.string "source_file"
-              source := (← fields.string? "block_source").getD "", uses := ← fields.strings "uses"}
+              source := (← fields.string? "block_source").getD "", uses := ← fields.strings "uses"
+              outputRel? := ← fields.string? "output_rel"}
     return {alias? := ← fields.string? "as", hidden, key? := ← fields.string? "key", block?}
   parse := fun args => do
     let hidden ← (args.many "--hidden-roots").mapM (Module.optionName "--hidden-roots")
@@ -43,14 +45,16 @@ def moduleGenerate : Module.Language LeanZig.Options := {
   emit := fun _ => return LeanZig.generate (← IO.mkRef {}) }
 
 def policy : Check.Policy := {
-  library := #[`LeanZigLib], models := #[`LeanZigModel], ok := #[``Except.ok] }
+  library := #[`LeanZigLib], models := #[`LeanZigModel], ok := #[``Except.ok]
+  replaces := fun spec => return (← scalarSignature? spec).any (·.params.any (·.isSome)) }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
   synopsis := #[s!"{moduleGenerate.place} <command> [options]", s!"{moduleGenerate.place} --version",
     s!"{moduleGenerate.place} --generator-version"]
   commands := #[Module.command moduleGenerate,
-    Check.command "zig" policy, Check.theoremsCommand "zig" policy] }
+    Check.command "zig" policy, Check.theoremsCommand "zig" policy] ++
+    Leanfran.Embed.commands (LeanZig.Embed.backend generatorVersion) }
 
 unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution

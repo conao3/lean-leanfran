@@ -3,6 +3,7 @@ import Leanfran.Module
 
 open Lean Leanfran
 open Leanfran.Module
+open Lean.IR (declMapExt)
 
 namespace LeanZig
 
@@ -19,6 +20,8 @@ structure Block where
   /-- The text of the block, which the compiler of Zig compares with the text in the program. -/
   source : String := ""
   uses : Array String := #[]
+  /-- The path of the generated file in the project, from which it imports the functions of the host. -/
+  outputRel? : Option String := none
 
 structure Options where
   alias? : Option String := none
@@ -54,6 +57,14 @@ private def Block.code (b : Block) : String :=
     s!"pub const leanfran_block: lf.Block = .\{\n    .name = {quoteZig b.name},\n" ++
     s!"    .uses = {Emit.fields (b.uses.map quoteZig)},\n    .source = {quoteZig b.source},\n};\n{host}"
 
+/-- The functions that a function of the host replaces, and the externs that are one. -/
+private def hostFunctions (env : Environment) : Array Name := Id.run do
+  let mut found := (Leanfran.Csimp.replacements env "zig").toArray.map (·.1)
+  for idx in [0:env.header.moduleNames.size] do
+    for d in declMapExt.getModuleEntries env idx do
+      if d matches .extern .. && (Leanfran.Csimp.target? env "zig" d.name).isSome then found := found.push d.name
+  return found
+
 /-- Generates the public types and functions of a module and the functions of the IR. -/
 def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Options) : CoreM Summary := do
   let stem := job.data.alias?.getD (outputName job.module)
@@ -75,12 +86,16 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
       defaultRoots env job.module ++ module.functions.map (·.source)
     else job.roots
   let roots := (distinct (roots ++ job.data.hidden)).qsort Name.lt
+  let mut signatures := {}
+  for n in hostFunctions env do
+    if let some s ← (scalarSignature? n).run' then signatures := signatures.insert n s
   let options : Emit.Options := {
+    bridge := typedBridge signatures (job.data.block?.bind (·.outputRel?))
     ns, generator := generatorVersion, internal := module.state.deciders.map (·.invariant.decider) }
   let code := do
     let ir ← Emit.generate env roots options
     return (ir, ← publicCode module ir)
-  let (ir, api) ← match code with
+  let (ir, api, specs) ← match code with
     | .ok code => pure code
     | .error message => return .failure job.module Cli.Exit.content message
   let block := (job.data.block?.map (·.code ++ "\n")).getD ""
@@ -92,10 +107,11 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
     groups.modify (·.insert group (shareTypes file module.state shared))
   let entries := ir.entries.map fun (n, name) => ({lean := n.toString, name} : Function)
   let api := module.functions.map fun f => ({lean := f.source.toString, name := f.ident} : Function)
+  let specs := specs.map fun (n, name) => ({lean := n.toString, name} : Function)
   return {
     module := job.module.toString, files, externs := ir.externs
     functions := ir.names.map fun n => {lean := n.toString, name := ir.method n}
     skipped := module.skipped.map fun (n, reason) => {name := n.toString, reason}
-    data := Json.mkObj [("public", toJson api), ("raw", toJson entries)]}
+    data := Json.mkObj [("public", toJson api), ("specs", toJson specs), ("raw", toJson entries)]}
 
 end LeanZig

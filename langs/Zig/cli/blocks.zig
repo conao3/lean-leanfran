@@ -15,7 +15,6 @@ pub const Block = struct {
     /// The path of the block from the root: the directory of the file and the name of the constant.
     id: []const u8,
     ident: []const u8,
-    stem: []const u8,
     module: []const u8,
     source: *const Source,
     origin: project.Position,
@@ -41,10 +40,13 @@ pub const Block = struct {
         var job: json.Object = .init(gpa);
         try job.putString("block", self.id);
         try job.putString("block_hash", self.hash);
-        try job.putString("source_file", std.fs.path.basename(self.source.file));
-        try job.putString("host_rel", self.source.file);
+        try job.putString("block_source", self.text);
+        try job.put("uses", try json.strings(gpa, self.uses));
+        try job.putString("source_file", self.source.file);
+        // From the generated file back to the source, for `@import`.
+        try job.putString("host_rel", try std.mem.concat(gpa, u8, &.{ "../", std.fs.path.basename(self.source.file) }));
+        try job.putString("output_rel", self.output);
         try job.putString("ident", self.ident);
-        try job.putString("stem", self.stem);
         var output: json.Object = .init(gpa);
         try output.putString("file", self.output);
         var out: json.Object = .init(gpa);
@@ -214,7 +216,6 @@ const Reader = struct {
         return .{ .{
             .id = id,
             .ident = ident,
-            .stem = stem,
             .module = try std.mem.concat(gpa, u8, &.{ "LeanZigEmbed.", try project.leanName(gpa, id) }),
             .source = source,
             .origin = source.nodePosition(node),
