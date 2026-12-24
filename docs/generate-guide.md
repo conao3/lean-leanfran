@@ -39,7 +39,7 @@ modules = [
 | `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, `dart`, `zig`, or `cpp` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. Zig ignores it |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. Dart and Zig tables reject it |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure and C tables reject it |
 
@@ -170,7 +170,7 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 
 See [Dart configuration](dart-guide.md#configuration).
 
-For Zig, each module becomes one file directly in `output-dir`, and the table needs no `path`, because Zig imports files by their relative path. `as` is the filename without `.zig`. A `bind` value is the operand of `@import` in the generated file, such as a relative path with `/`. This example writes `src/generated/cart_item.zig`:
+For Zig, each module becomes one file directly in `output-dir`, and the table rejects `path`, because Zig imports files by their relative path. `as` is the filename without `.zig`. A `bind` value is the operand of `@import` in the generated file, such as a relative path with `/`. This example writes `src/generated/cart_item.zig`:
 
 ```toml
 [[generate]]
@@ -185,7 +185,7 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 
 A file in `src/` uses it with `@import("generated/cart_item.zig")`, and generated files import each other as `@import("<name>.zig")`. The generated code imports the module `leanfran`, so give it to the program in `build.zig`. See [Zig configuration](zig-guide.md#configuration).
 
-For C++, `path` is a C++ namespace, and each module becomes `<name>.hpp` and `<name>.cpp` directly in `output-dir` under `<path>::<name>`. Set `as` to a valid C++ identifier to change both the filename stem and the inner namespace. A `bind` value has the form `<header>#<namespace>`, such as `../common/money.hpp#common::money`. This example writes `generated/cart_item.hpp` and `generated/cart_item.cpp` defining `shop::generated::cart_item`:
+For C++, `path` is a C++ namespace, and each module becomes `<name>.hpp` and `<name>.cpp` directly in `output-dir` under `<path>::<name>`. The first component of `path` cannot be `std` or `leanfran`, and cannot start with `_`, which C++ reserves in the global namespace. Set `as` to a valid C++ identifier to change both the filename stem and the inner namespace. A `bind` value has the form `<header>#<namespace>`, such as `../common/money.hpp#common::money`. This example writes `generated/cart_item.hpp` and `generated/cart_item.cpp` defining `shop::generated::cart_item`:
 
 ```toml
 [[generate]]

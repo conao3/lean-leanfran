@@ -6,6 +6,9 @@ namespace Conao3\Leanfran\Runtime;
 
 final class IoHandleResource
 {
+    /** Whether a stream in append mode is at the end of the file: after a write and until a rewind. */
+    public bool $atEnd = false;
+
     /** @param resource $stream */
     public function __construct(
         public readonly mixed $stream,
@@ -14,6 +17,7 @@ final class IoHandleResource
         public readonly bool $owned,
         public readonly ?ProcessPipes $pipes = null,
         public readonly int $fd = 0,
+        public readonly bool $append = false,
     ) {}
 
     public function __destruct()
@@ -35,8 +39,9 @@ function ioHandle(
     bool $owned = true,
     ?ProcessPipes $pipes = null,
     int $fd = 0,
+    bool $append = false,
 ): Ctor {
-    return new Ctor(0, [new IoHandleResource($stream, $readable, $writable, $owned, $pipes, $fd)]);
+    return new Ctor(0, [new IoHandleResource($stream, $readable, $writable, $owned, $pipes, $fd, $append)]);
 }
 
 function ioPath(LString $name): string
@@ -72,7 +77,7 @@ function lean_io_prim_handle_mk(LString $filename, int $mode): Ctor
             ioFailure('ENOENT', $filename);
         }
         $stream = ioNative(static fn() => fopen($path, PHP_OS_FAMILY === 'Windows' ? $flags : $flags . 'e'), $filename);
-        return ioHandle($stream, $mode === 0 || $mode === 3, $mode !== 0);
+        return ioHandle($stream, $mode === 0 || $mode === 3, $mode !== 0, append: $mode === 4);
     });
 }
 
@@ -102,6 +107,7 @@ function ioHandleWrite(Ctor $handle, string $data): Ctor
             if ($written === 0) {
                 ioFailure('EIO');
             }
+            $h->atEnd = $h->append;
         }
         return 0;
     });
@@ -163,10 +169,9 @@ function lean_io_prim_handle_is_tty(Ctor $handle): int
 function lean_io_prim_handle_rewind(Ctor $handle): Ctor
 {
     return ioAttempt(static function () use ($handle): int {
-        ioNative(static fn() => rewind(requireRuntimeObject(
-            $handle->objs[0],
-            IoHandleResource::class,
-        )->stream), failure: 'ESPIPE');
+        $h = requireRuntimeObject($handle->objs[0], IoHandleResource::class);
+        ioNative(static fn() => rewind($h->stream), failure: 'ESPIPE');
+        $h->atEnd = false;
         return 0;
     });
 }
@@ -174,8 +179,12 @@ function lean_io_prim_handle_rewind(Ctor $handle): Ctor
 function lean_io_prim_handle_truncate(Ctor $handle): Ctor
 {
     return ioAttempt(static function () use ($handle): int {
-        $stream = requireRuntimeObject($handle->objs[0], IoHandleResource::class)->stream;
-        $offset = ioNative(static fn() => ftell($stream), failure: 'EINVAL');
+        $h = requireRuntimeObject($handle->objs[0], IoHandleResource::class);
+        $stream = $h->stream;
+        // In append mode, ftell counts the bytes written through the stream instead of the position in the file.
+        $offset = $h->atEnd
+            ? ioNative(static fn() => fstat($stream), failure: 'EINVAL')['size']
+            : ioNative(static fn() => ftell($stream), failure: 'EINVAL');
         if ($offset < 0) {
             ioFailure('EINVAL');
         }

@@ -219,6 +219,23 @@ test "a stack that is not larger than the reserve" {
     try testing.expectEqual(100, try leanfran.callOnStack(256 << 10, callDeep, .{ testing.allocator, 100 }));
 }
 
+test "a stack that is not a whole number of pages" {
+    const cx: leanfran.Call = .{ .gpa = testing.allocator };
+    inline for (.{ (256 << 10) - 1, (256 << 10) + 1 }) |size| {
+        const left = try leanfran.callOnStack(size, budget, .{cx});
+        try testing.expect(left <= size - (128 << 10) and left > 120 << 10);
+        try testing.expectError(error.StackOverflow, leanfran.callOnStack(size, callDeep, .{ testing.allocator, 4000 }));
+        try testing.expectEqual(100, try leanfran.callOnStack(size, callDeep, .{ testing.allocator, 100 }));
+    }
+}
+
+test "a stack that no address space holds" {
+    const max = std.math.maxInt(usize);
+    inline for (.{ max, max - (64 << 10), (max >> 1) + 1, max >> 1 }) |size| {
+        try testing.expectError(error.OutOfMemory, leanfran.callOnStack(size, nothing, .{}));
+    }
+}
+
 /// Goes down 20 frames, and then starts a call that asks for more stack than is left.
 noinline fn nestedCall(h: *Heap, n: usize, outer: usize) !void {
     var frame: [32]usize = @splat(n);

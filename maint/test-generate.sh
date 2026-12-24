@@ -87,6 +87,37 @@ expect_error "$c_t"'modules = ["Choice"]\n'"${c_t/\"out\"/\"OUT\"}"'modules = ["
 ruby_t=${table/rust/ruby}
 expect_error "$ruby_t"'path = "Fixtures"\nmodules = ["Choice", { name = "Settings", as = "choice" }]\n' \
     "leanfran.toml:6:12: error: two modules are generated as 'choice'; name one of them with 'as'"
+expect_error "$c_t"'modules = [{ name = "Choice", as = "Choice" }]\n'"$php_t"'path = "App"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:1:1: error: output '$(pwd -P)/out/Choice' is already used by [[generate]] table 2"
+# Tables of different languages can give a module the same name. Two tables of one language cannot.
+# mixed_table <language> <path> <as> <directory>
+mixed_table() {
+    printf '[[generate]]\nlang = "%s"\nlake-dir = "."\noutput-dir = "mixed/%s"\npath = "%s"\nmodules = [{ name = "Choice", as = "%s" }]\n' \
+        "$1" "$4" "$2" "$3"
+}
+mixed=$(
+    mixed_table ruby Example choice ruby
+    mixed_table cpp Example Choice cpp
+    mixed_table swift Example Choice swift
+    mixed_table csharp Example Choice csharp
+    mixed_table elixir Example choice elixir
+    mixed_table kotlin Example Choice kotlin
+)
+printf '%s\n' "$mixed" > leanfran.toml
+"$leanfran" generate > mixed.out 2>&1 || fail "the same name in different languages: $(cat mixed.out)"
+for file in ruby/choice.rb cpp/Choice.hpp cpp/Choice.cpp swift/Choice.swift csharp/Choice.g.cs elixir/choice.ex kotlin/Choice.kt; do
+    [[ -s mixed/$file ]] || fail "the same name in different languages: no mixed/$file"
+done
+rm -rf mixed
+expect_error "$mixed\n$(mixed_table ruby Example choice again)\n" \
+    "leanfran.toml:37:1: error: duplicate Ruby module: Example::Choice"
+expect_error "$mixed\n$(mixed_table cpp Example Choice again)\n" \
+    "leanfran.toml:37:1: error: duplicate C++ namespace: Example::Choice"
+[[ ! -e mixed ]] || fail 'generate created outputs before checking all tables'
+expect_error "${table/rust/zig}"'path = "p"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:5:8: error: 'path' is not supported for zig; generated files import each other by relative path"
+expect_error "${table/rust/cpp}"'path = "_demo"\nmodules = ["Choice"]\n' \
+    "leanfran.toml:5:8: error: invalid C++ namespace: _demo"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
     expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
@@ -140,10 +171,14 @@ fi
 if [[ $lang == cpp ]]; then
     LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
     for invalid in 's/path = "external"/path = "class"/' 's/path = "external"/path = "std::text"/' \
+        's/path = "external"/path = "_demo"/' 's/path = "external"/path = "Example::_Demo"/' \
+        's/path = "external"/path = "Example::a__b"/' 's/area.hpp#generated::area/area.hpp#_generated::area/' \
         's/area.hpp#generated::area/generated::area/' 's/area.hpp#/<area.hpp>#/' 's/"Report", bind/"Report", as = "int", bind/'; do
         sed "$invalid" cpp/leanfran.toml > leanfran.toml
         expect_status 254 "$leanfran" config check
     done
+    sed 's/path = "external"/path = "Example::_demo"/' cpp/leanfran.toml > leanfran.toml
+    expect_status 0 "$leanfran" config check
     cpp_table=${table/rust/cpp}
     first="$cpp_table"'path = "fixtures"\nmodules = ["Choice"]\n'
     second="${cpp_table/\"out\"/\"OUT\"}"'path = "other"\nmodules = ["Choice"]\n'
@@ -213,7 +248,7 @@ fi
 if [[ $lang == zig ]]; then
     LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
     for invalid in 's/"shape_types"/"test"/' 's/"shape_types"/"shape-types"/' 's|"../external/deep.zig"|""|' \
-        's/^output-dir = .*/&\ntag-key = "ctor"/'; do
+        's/^output-dir = .*/&\ntag-key = "ctor"/' 's/^output-dir = .*/&\npath = "p"/'; do
         sed "$invalid" zig/leanfran.toml > leanfran.toml
         expect_status 254 "$leanfran" config check
     done
