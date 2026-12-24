@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "zig": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "a7463fe2d60117821a6b2cebe06529d792dbb302bf6eb3344a5f928a4a1ae6ef",
+      "blocks": [
+        {
+          "name": "src/facts",
+          "source": "src/main.zig",
+          "hash": "93ee92f909f50474523ab41731dd6b13fc1818f05f5a7df1c1c9a33e0720da96",
+          "support": "99163a62d79ca181ac1157b354b63a47cbada2df3755526ab29a75b1dfcd9dc1",
+          "files": ["src/_lean/facts.zig"]
+        }
+      ],
+      "files": ["src/_lean/leanfran_model_tests.zig"]
+    }
+  }
+}

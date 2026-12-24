@@ -239,7 +239,7 @@ final text = "const no = LeanBlock('no4', ''); ${{'a': "}'${1 + 1}"}['a']} $text
 final more = """ ' " \""" LeanBlock('no5') // """ r'\' r"\" '\'' "\"" r"""\""" QQQ ' '' QQQ;
 const LeanBlock second = leanfran.LeanBlock("second", 'theorem t : True := trivial\n', uses: const <String>['first', 'first'],);
 /// A comment.
-@Deprecated('x') const first = const LeanBlock('first', r"""  
+@Deprecated('x') const first = const LeanBlock('first', r"""
 def a := '$x' /* QQQ */
 """);
 class C { final LeanBlock block = first; }

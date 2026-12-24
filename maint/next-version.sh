@@ -25,6 +25,8 @@ current=$(
     sed -n 's@^  <version>\([0-9.]*\)</version>$@\1@p' langs/Kotlin/pom.xml
     sed -n 's/^version: \([0-9.]*\)$/\1/p' langs/Dart/pubspec.yaml
     sed -n "s/^const String leanfranVersion = '\([0-9.]*\)';$/\1/p" langs/Dart/lib/src/version.dart
+    sed -n 's/^    \.version = "\([0-9.]*\)",$/\1/p' langs/Zig/build.zig.zon
+    sed -n 's/^pub const version = "\([0-9.]*\)";$/\1/p' langs/Zig/src/version.zig
   } | sort -V | tail -n 1
 )
 IFS='.' read -r major minor patch <<< "$current"

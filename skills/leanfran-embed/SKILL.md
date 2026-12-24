@@ -1,6 +1,6 @@
 ---
 name: leanfran-embed
-description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, or C++ code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
+description: Write pure functions, validated boundary types, and correctness proofs in Lean 4 and compile them to native Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, or C++ code using leanfran. Use when creating embedded Lean blocks, shared multi-language Lean cores with leanfran.toml, or runtime boundary schemas (Pydantic, Zod/Standard Schema, Malli) backed by Lean proof fields.
 ---
 
 # Embedding Proved Lean 4 Modules with leanfran
@@ -86,6 +86,12 @@ modules = ["MyCore"]
 lang = "dart"
 lake-dir = "lean"
 output-dir = "lib/src/generated"
+modules = ["MyCore"]
+
+[[generate]]
+lang = "zig"
+lake-dir = "lean"
+output-dir = "src/generated"
 modules = ["MyCore"]
 
 [[generate]]
@@ -317,6 +323,65 @@ leanfran --lang dart check --require proved
 ```
 
 Generated types have `toJson()`, `fromJson(text)` and `jsonSchema()`, and structures with fields also have `copyWith(...)`. Catch `ValidationException` and inspect `path`. `UInt64`, `USize`, `Nat`, `Int`, and `Fin` are `BigInt`, and `UInt32` is `int`. Compilation to JavaScript or WebAssembly, 32-bit systems, and Flutter are not supported.
+
+## Zig 0.17.1
+
+Add the [package](https://github.com/conao3/lean-leanfran/blob/master/docs/zig-guide.md#install) `leanfran` of the compiler version with `zig fetch --save git+https://github.com/conao3/leanfran-zig#v<version>`, and call its `setup` in `build.zig`. The build then checks that the generated code is up to date.
+
+```zig
+const std = @import("std");
+const leanfran_pkg = @import("leanfran");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const dep = b.dependency("leanfran", .{ .target = target, .optimize = optimize });
+    const exe = b.addExecutable(.{ .name = "example", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    leanfran_pkg.setup(b, dep, .{ .compile = &.{exe}, .modules = &.{exe.root_module} });
+    b.installArtifact(exe);
+    b.step("run", "Run the program").dependOn(&b.addRunArtifact(exe).step);
+}
+```
+
+Save the project file `leanfran.toml` next to `build.zig`.
+
+```toml
+[embed.zig]
+paths = ["src"]
+```
+
+Save this as `src/main.zig`. A block is a file-level `pub const` with a string literal, and the `@import` names `_lean/<name in snake case>.zig`. Use `leanfran.leanWith(@import(...), .{ .uses = &.{"other"} }, ...)` for a block that needs another one.
+
+```zig
+const std = @import("std");
+const leanfran = @import("leanfran");
+
+pub const range_check = leanfran.lean(@import("_lean/range_check.zig"),
+    \\def inRange (n : UInt32) : Bool := n >= 10 && n <= 20
+    \\theorem includesLower : inRange 10 = true := by decide
+);
+
+pub fn main(init: std.process.Init) !void {
+    const inside = try range_check.inRange(.{ .gpa = init.gpa }, 10);
+
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &.{});
+    try stdout.interface.print("{}\n", .{inside});
+}
+```
+
+Generate the code before the build. The program prints `true`.
+
+```sh
+leanfran --lang zig sync
+zig build run
+leanfran --lang zig check --require proved
+```
+
+Every function takes a `leanfran.Call` with an allocator, or a `leanfran.IoCall` for `IO`. Free a result that has memory with `leanfran.free(gpa, value)`. Calls check their arguments and return `error.Invalid`. Pass a `leanfran.Diagnostics` as `diag` and read `path()` and `message()`. `leanfran.validate`, `toJson`, `fromJson` and `jsonSchema` work on every public type.
 
 ## C++20
 

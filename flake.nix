@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, and C++";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++, Verilog, and SQL";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -241,6 +241,11 @@
             pkgs.gnumake
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          zigTools = [
+            pkgs.zig_0_17
+            (pkgs.python3.withPackages (p: [ p.jsonschema ]))
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           pythonEnv = {
             UV_PYTHON_DOWNLOADS = "never";
             UV_PYTHON = "${pkgs.python314}/bin/python3";
@@ -306,6 +311,9 @@
                   ./langs/Dart/LeanDart.lean
                   ./langs/Dart/LeanDart
                   ./langs/Dart/lean/LeanDartLib
+                  ./langs/Zig/LeanZig.lean
+                  ./langs/Zig/LeanZig
+                  ./langs/Zig/src/lean/LeanZigLib
                   ./langs/Cpp/LeanCpp.lean
                   ./langs/Cpp/LeanCpp
                   ./langs/Cpp/lean/LeanCppLib
@@ -393,6 +401,7 @@
                 ++ cppTools pkgs.gcc
                 ++ swiftTools
                 ++ csharpTools
+                ++ zigTools
                 ++ [
                   pkgs.ruby_3_4
                   pkgs.beam27Packages.elixir_1_18
@@ -425,6 +434,7 @@
                   pkgs.beam27Packages.elixir_1_18
                   pkgs.beam27Packages.hex
                   pkgs.dart
+                  pkgs.zig_0_17
                   pkgs.pkg-config
                   pkgs.cmake
                   pkgs.ninja
@@ -499,6 +509,7 @@
                 common ++ kotlinTools pkgs.jdk21 ++ [ (pkgs.maven.override { jdk_headless = pkgs.jdk21; }) ];
             };
             kotlin25 = pkgs.mkShell { packages = common ++ kotlinTools pkgs.jdk25; };
+            zig = pkgs.mkShell { packages = common ++ zigTools; };
             cpp = pkgs.mkShell { packages = common ++ cppTools pkgs.gcc; };
             cpp14 = pkgs.mkShell {
               packages = common ++ cppTools pkgs.gcc14;

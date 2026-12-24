@@ -32,7 +32,7 @@ sql() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart","Cpp"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart","Zig","Cpp"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -59,6 +59,7 @@ check '["CSharp"]' langs/CSharp/LeanCSharp.lean maint/CSharp/test-diff.sh docs/c
 check '["Elixir"]' langs/Elixir/mix.exs maint/Elixir/test-diff.sh docs/elixir-development.md
 check '["Kotlin"]' langs/Kotlin/LeanKotlin.lean maint/Kotlin/test-smoke.sh docs/kotlin-guide.md docs/kotlin-development.md
 check '["Dart"]' langs/Dart/LeanDart.lean maint/Dart/test-diff.sh docs/dart-guide.md docs/dart-development.md
+check '["Zig"]' langs/Zig/LeanZig.lean maint/Zig/test-diff.sh docs/zig-guide.md docs/zig-development.md
 check '["Cpp"]' langs/Cpp/LeanCpp.lean maint/Cpp/test-core.sh docs/cpp-guide.md docs/cpp-development.md
 check '["C","Cpp"]' langs/C/LeanC/Verify/Flags.lean
 check '[]' langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-development.md

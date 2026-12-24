@@ -723,9 +723,66 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: maint/Dart/dispatch-publish.sh
 
+  zig:
+    name: Publish the Zig package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: zig-mirror
+      url: https://github.com/conao3/leanfran-zig
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32.1.1
+      - name: Prepare the mirror snapshot
+        run: nix develop .#zig -c bash maint/Zig/mirror-snapshot.sh "$TAG" "$RUNNER_TEMP/zig-mirror-snapshot"
+      - name: Push the snapshot and tag to the mirror
+        env:
+          ZIG_MIRROR_DEPLOY_KEY: ${{ secrets.ZIG_MIRROR_DEPLOY_KEY }}
+        run: |
+          : "${ZIG_MIRROR_DEPLOY_KEY:?ZIG_MIRROR_DEPLOY_KEY is required}"
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/zig-mirror-ssh.XXXXXXXX")
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          (umask 077; printf '%s\n' "$ZIG_MIRROR_DEPLOY_KEY" > "$ssh_dir/deploy-key")
+          unset ZIG_MIRROR_DEPLOY_KEY
+          ssh-keygen -y -P '' -f "$ssh_dir/deploy-key" > /dev/null
+          cat > "$ssh_dir/known_hosts" <<'KEY'
+          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+          KEY
+          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$ssh_dir/deploy-key\" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=\"$ssh_dir/known_hosts\" -o HostKeyAlgorithms=ssh-ed25519"
+          bash maint/Zig/mirror-push.sh "$TAG" "$RUNNER_TEMP/zig-mirror-snapshot" git@github.com:conao3/leanfran-zig.git
+      - name: Verify the tagged Zig package
+        run: |
+          expected=$(nix develop .#zig -c zig fetch "$RUNNER_TEMP/zig-mirror-snapshot")
+          [[ -n $expected ]]
+          for attempt in {1..6}; do
+            if actual=$(nix develop .#zig -c zig fetch "git+https://github.com/conao3/leanfran-zig#$TAG"); then
+              if [[ $actual == "$expected" ]]; then
+                echo "leanfran-zig@$TAG has the package hash $actual"
+                exit 0
+              fi
+              echo "leanfran-zig@$TAG has the package hash $actual, expected $expected" >&2
+              exit 1
+            fi
+            if [[ $attempt != 6 ]]; then
+              sleep 10
+            fi
+          done
+          echo "Zig could not fetch leanfran-zig@$TAG" >&2
+          exit 1
+
   release:
     name: Mark the tag as published
-    needs: [rust, python, typescript, clojure, php, go, c, cpp, java, ruby, swift, nuget, hex, kotlin, pubdev]
+    needs: [rust, python, typescript, clojure, php, go, c, cpp, java, ruby, swift, nuget, hex, kotlin, pubdev, zig]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

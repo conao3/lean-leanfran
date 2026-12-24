@@ -14,17 +14,19 @@ def expectError (text expected : String) : CoreM Unit := do
 run_meta do
   let text := "[check]\nrequire = \"proved\"\n\n[[require]]\nname = \"mathlib\"\nscope = \"leanprover-community\"\n\n" ++
     "[embed.python]\npaths = [\"src/app\"]\n\n[embed.typescript]\npaths = [\".\"]\ntag-key = \"kind\"\noption = \"undefined\"\n\n" ++
-    "[embed.c]\nsources = [\"src/**/*.c\"]\noutput-dir = \"./gen\"\n\n[embed.rust]\npaths = [\"crates/a\"]\n\n[embed.clojure]\npaths = [\"src\"]\n\n[embed.ruby]\npaths = [\"lib\"]\n\n[embed.swift]\npaths = [\"Sources\"]\n\n[embed.csharp]\npaths = [\"src\"]\ncli = \"tools/Leanfran.Cli.dll\"\n\n[embed.elixir]\npaths = [\"lib\"]\nebin = \"build/ebin\"\n\n[lake]\npackages-dir = \"../packages\"\n\n[[generate]]\nlang = \"go\"\n\n[[generate]]\nlang = \"ruby\"\n"
+    "[embed.c]\nsources = [\"src/**/*.c\"]\noutput-dir = \"./gen\"\n\n[embed.rust]\npaths = [\"crates/a\"]\n\n[embed.clojure]\npaths = [\"src\"]\n\n[embed.ruby]\npaths = [\"lib\"]\n\n[embed.swift]\npaths = [\"Sources\"]\n\n[embed.csharp]\npaths = [\"src\"]\ncli = \"tools/Leanfran.Cli.dll\"\n\n[embed.elixir]\npaths = [\"lib\"]\nebin = \"build/ebin\"\n\n[embed.zig]\npaths = [\"src\"]\ncli = \"tools/leanfran-zig\"\n\n[lake]\npackages-dir = \"../packages\"\n\n[[generate]]\nlang = \"go\"\n\n[[generate]]\nlang = \"ruby\"\n"
   match ← parseText text with
   | .error message => throwError message
   | .ok config =>
     unless config.proved do throwError "check"
     unless config.require == #[Json.mkObj [("name", "mathlib"), ("scope", "leanprover-community")]] do throwError "require"
-    unless config.embed.map (·.lang) == #["python", "typescript", "c", "rust", "clojure", "ruby", "swift", "csharp", "elixir"] do throwError "order"
+    unless config.embed.map (·.lang) == #["python", "typescript", "c", "rust", "clojure", "ruby", "swift", "csharp", "elixir", "zig"] do throwError "order"
     unless config.embed? "csharp" ==
         some (Json.mkObj [("paths", toJson #["src"]), ("cli", "tools/Leanfran.Cli.dll")]) do throwError "csharp"
     unless config.embed? "elixir" ==
         some (Json.mkObj [("paths", toJson #["lib"]), ("ebin", "build/ebin")]) do throwError "elixir"
+    unless config.embed? "zig" ==
+        some (Json.mkObj [("paths", toJson #["src"]), ("cli", "tools/leanfran-zig")]) do throwError "zig"
     unless config.embed? "swift" == some (Json.mkObj [("paths", toJson #["Sources"])]) do throwError "swift"
     unless config.embed? "ruby" == some (Json.mkObj [("paths", toJson #["lib"])]) do throwError "ruby"
     unless config.embed? "python" == some (Json.mkObj [("paths", toJson #["src/app"])]) do throwError "python"
@@ -62,13 +64,14 @@ run_meta do
   expectError "embed = 1\n" "leanfran.toml:1:9: error: 'embed' must be a table ([embed])"
   expectError "[embed]\ngo = 1\n" "leanfran.toml:2:6: error: 'go' must be a table ([embed.go])"
   expectError "\n[embed.no_such_lang]\n"
-    "leanfran.toml:2:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, cpp"
+    "leanfran.toml:2:1: error: 'no_such_lang' is not a language of [embed]; expected rust, python, typescript, clojure, php, go, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp"
   expectError "[embed.dart]\ncli = [\"a\"]\n" "leanfran.toml:2:7: error: 'cli' must be a string"
   expectError "[embed.cpp]\ncxxflags = \"a\"\n" "leanfran.toml:2:12: error: 'cxxflags' must be an array of strings"
   if let .error message ← parseText "[embed.cpp]\nsources = []\ncxxflags = [\"-O2\"]\n" then throwError message
   expectError "[embed.java]\nclasspath = 1\n" "leanfran.toml:2:13: error: 'classpath' must be a string"
   expectError "[embed.csharp]\ncli = [\"a\"]\n" "leanfran.toml:2:7: error: 'cli' must be a string"
   expectError "[embed.elixir]\nebin = [\"a\"]\n" "leanfran.toml:2:8: error: 'ebin' must be a string"
+  expectError "[embed.zig]\ncli = [\"a\"]\n" "leanfran.toml:2:7: error: 'cli' must be a string"
   expectError "[embed.kotlin]\nlibraries = \"a.jar\"\n" "leanfran.toml:2:13: error: 'libraries' must be an array of strings"
   expectError "[embed.go]\npath = [\"a\"]\n" "leanfran.toml:2:1: error: unknown key 'path'"
   expectError "[embed.go]\ntag-key = \"a\"\n" "leanfran.toml:2:1: error: unknown key 'tag-key'"

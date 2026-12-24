@@ -1,0 +1,5 @@
+[[generate]]
+lang = "zig"
+lake-dir = "."
+output-dir = "src/generated"
+modules = ["Pricing"]

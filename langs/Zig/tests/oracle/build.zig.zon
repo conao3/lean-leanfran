@@ -1,0 +1,10 @@
+.{
+    .name = .oracle,
+    .version = "0.0.0",
+    .fingerprint = 0xf6e9fbe0422ab3bd,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .leanfran = .{ .path = "../.." },
+    },
+    .paths = .{""},
+}

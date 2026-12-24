@@ -32,6 +32,7 @@ LANGUAGES = (
     "elixir",
     "kotlin",
     "dart",
+    "zig",
 )
 WRAPPER_PREFIXES = ("uv run", "pnpm exec", "npx -y", "npx")
 WRAPPER_COMMANDS = {"doctor", "setup", "mcp"}

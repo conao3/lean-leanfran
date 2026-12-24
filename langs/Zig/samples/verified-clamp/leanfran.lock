@@ -1,0 +1,49 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "zig": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "e6ff7c2ca4378e43126131a1cbbfef1f6eb78852d69cc5920b01792efc236a7b",
+        "host": "a7463fe2d60117821a6b2cebe06529d792dbb302bf6eb3344a5f928a4a1ae6ef",
+        "proofs": "b7f49b4f85f05c1b69813d8047551a1ca64141400558d85d2b25707acccd71f3"
+      },
+      "blocks": [
+        {
+          "name": "src/facts",
+          "source": "src/main.zig",
+          "hash": "e00a2f8bfc56dc18c35f5448ca14bce86d44b9bf3b5eec375a4ab8aa73d9bb54"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "src/main.zig#clamp",
+          "source": "src/main.zig",
+          "hash": "eae414f9dfc5ce406e0f0b29aa03c0fdd01cac12c31295337a7f1642d4a128e8",
+          "model": "LeanZigModel.src.main.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "clamp",
+              "module": "LeanZigEmbed.src.facts",
+              "extern": "zig:src/main.zig#clamp"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

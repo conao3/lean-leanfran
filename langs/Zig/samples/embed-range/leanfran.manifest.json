@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "zig": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "a7463fe2d60117821a6b2cebe06529d792dbb302bf6eb3344a5f928a4a1ae6ef",
+      "blocks": [
+        {
+          "name": "src/range_check",
+          "source": "src/main.zig",
+          "hash": "ce236444b2dcf2e6250c401cc6769bf5fb2116a9a4227b9446e5b778dc15b258",
+          "files": ["src/_lean/range_check.zig"]
+        }
+      ],
+      "files": []
+    }
+  }
+}

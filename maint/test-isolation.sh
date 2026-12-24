@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|cpp>
+# One function that a tool rejects leaves the results of the others, in a new project: test-isolation.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>
 set -euo pipefail
 
-usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|cpp>'
+usage='usage: maint/test-isolation.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -121,6 +121,19 @@ def same (x r : Std.U32) : Bool := x.val == r.val'
         marked() { printf '// leanfran:model ensures=Bad:facts.same\npublic static func marked(_ x: Int) -> Int { x }\n'; }
         tail() { printf '}\n'; }
         unsupported='x.bitWidth'
+        ;;
+    zig)
+        export LEANFRAN_ZIG_CLI="$root/langs/Zig/test-out/leanfran-zig"
+        mkdir src
+        file=src/calc.zig prefix=src/calc.zig# model=LeanZigModel.src.calc module=LeanZigModels
+        spec=${spec//Int/Int64}
+        head() {
+            printf 'const leanfran = @import("leanfran");\n\npub const facts = leanfran.lean(@import("_lean/facts.zig"),\n%s\n);\n' \
+                "$(sed 's/^/    \\\\/' <<<"$spec")"
+        }
+        define() { printf '\n// leanfran:model refines=facts.%s\npub fn %s(x: i64) i64 {\n    return %s;\n}\n' "$2" "$1" "$3"; }
+        marked() { printf '\n// leanfran:model ensures=Bad:facts.same\npub fn marked(x: i64) i64 {\n    return x;\n}\n'; }
+        unsupported='@clz(x)'
         ;;
     csharp)
         export LEANFRAN_CSHARP_CLI="$root/langs/CSharp/test-out/cli/Leanfran.Cli.dll"
@@ -331,6 +344,7 @@ case $lang in
     swift) broken='// leanfran:model refines=facts.same
 public static func broken( {' ;;
     ruby) broken='def self.broken( {' ;;
+    zig) broken='pub fn broken( {' ;;
     elixir) broken='def broken(, do: 1' ;;
     kotlin) broken='fun broken( {' ;;
     dart) broken='int broken( {' ;;

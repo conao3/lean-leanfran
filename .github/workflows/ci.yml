@@ -128,6 +128,7 @@ jobs:
             target: check-secondary
             nix-shell: kotlin25
           - dir: Dart
+          - dir: Zig
           - dir: Cpp
             target: check
             nix-shell: cpp
@@ -244,6 +245,7 @@ jobs:
               make -C langs/Java jar
               make -C langs/Swift cli
               make -C langs/CSharp cli
+              make -C langs/Zig cli
               make -C langs/Kotlin jar-bundle
               (cd langs/Elixir && mix compile --warnings-as-errors)
               maint/test-status.sh result/bin/leanfran
