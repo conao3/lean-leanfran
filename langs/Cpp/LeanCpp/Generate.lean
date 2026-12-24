@@ -15,7 +15,8 @@ def generatorVersion : String := "1"
 structure BlockInfo where
   name : String
   hash : String
-  source : String := ""
+  /-- The text of the block, or `none` for a job that does not have it. -/
+  source? : Option String := none
   deriving Inhabited
 
 structure Options where
@@ -37,15 +38,25 @@ private def declarations (env : Environment) (module : Name) (roots : Array Name
       (IR.findEnvDecl env (Marshal.leanTarget env n)).isSome
   return ((Module.declaredTypes env idx).qsort Name.lt, functions.qsort Name.lt)
 
-/-- The text that lets a host file check its copy of a block at compile time. -/
+/-- A string literal of adjacent parts, which keeps the lines within the limits of compilers and editors. -/
+private def longLiteral (text : String) : String :=
+  let bytes := text.toUTF8
+  let size := 8192
+  let parts := (List.range ((bytes.size + size - 1) / size)).map fun i =>
+    "\n    " ++ Emit.quote (bytes.extract (i * size) ((i + 1) * size))
+  if parts.isEmpty then " \"\"" else String.join parts
+
+/-- The text that lets a host file check its copy of a block at compile time. `LEANFRAN_BLOCK` names the namespace by
+    the name of the block as it is written. -/
 private def blockSource (block : BlockInfo) : String :=
-  let name := snakeIdent block.name
-  s!"namespace leanfran_blocks::{name} \{\n\n" ++
+  let name := if block.source?.isSome then block.name else snakeIdent block.name
+  (if block.source?.isSome then "#include <leanfran/embed.hpp>\n\n" else "") ++
+    s!"namespace leanfran_blocks::{name} \{\n\n" ++
     s!"inline constexpr char hash[] = {Marshal.quoted block.hash};\n" ++
-    s!"inline constexpr char source[] = {Marshal.quoted block.source};\n\n" ++
-    "// For a `static_assert` in the file of the block.\n" ++
-    "template <::std::size_t N> consteval bool matches(const char (&text)[N]) {\n" ++
-    "    return ::leanfran::detail::same_text(source, text);\n}\n\n" ++
+    s!"inline constexpr char source[] ={longLiteral (block.source?.getD "")};\n\n" ++
+    "// For `LEANFRAN_BLOCK` in the file of the block.\n" ++
+    "consteval bool matches(::std::string_view text) {\n" ++
+    "    return text == ::std::string_view(source, sizeof(source) - 1);\n}\n\n" ++
     s!"} // namespace leanfran_blocks::{name}\n\n"
 
 def generate (job : Job Options) : CoreM Summary := do

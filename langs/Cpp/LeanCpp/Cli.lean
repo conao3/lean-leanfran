@@ -12,6 +12,8 @@ def checkJob (job : Job LeanCpp.Options) : Except String Unit := do
   unless validNamespace ns do throw s!"invalid C++ namespace: {ns}"
   if !job.data.stem.isEmpty && !validIdentifier job.data.stem then
     throw s!"invalid C++ module name: {job.data.stem}"
+  if let some block := job.data.block? then
+    if block.source?.isSome && !validIdentifier block.name then throw s!"invalid Lean block name: {block.name}"
   for t in job.typeModules do
     unless validBinding t.target do
       throw s!"invalid C++ binding: {t.target}; expected <header>#<namespace>"
@@ -30,11 +32,14 @@ def moduleGenerate : Language LeanCpp.Options := {
   details := "--output-dir receives <name>.hpp and <name>.cpp.\n\n" ++
     "A --batch job has module, output_dir and path (the C++ namespace), and optionally roots, namespace,\n" ++
     "as, type_modules ({\"namespace\", \"target\"}) and type_group (jobs that share types)."
-  keys := #["as", "block", "block_hash"]
+  keys := #["as", "block", "block_hash", "block_source"]
   read := fun _ fields => do
+    let source? ← fields.string? "block_source"
     let block? ← match ← fields.string? "block", ← fields.string? "block_hash" with
-      | some name, some hash => pure (some {name, hash})
-      | none, none => pure none
+      | some name, some hash => pure (some {name, hash, source?})
+      | none, none =>
+        if source?.isSome then throw "'block_source' needs 'block' and 'block_hash'"
+        pure none
       | _, _ => throw "'block' and 'block_hash' must be supplied together"
     return {stem := (← fields.string? "as").getD "", block?}
   parse := fun parsed => pure {stem := parsed.getD "--as" ""}

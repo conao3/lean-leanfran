@@ -1,0 +1,4 @@
+[embed.cpp]
+sources = ["src/**/*.cpp", "src/**/*.hpp"]
+output-dir = "generated code"
+namespace = "demo::lean"

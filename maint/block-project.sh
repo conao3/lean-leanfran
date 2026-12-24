@@ -156,6 +156,21 @@ Facts = Leanfran.lean('facts', <<~'LEAN')"
         file=src/facts.c block=facts
         before='/* leanfran:lean facts' after=$'\n*/'
         ;;
+    cpp)
+        # The runtime of the package, built once.
+        cpp_runtime=$root/langs/Cpp/test-out/block/libleanfran_cpp.a
+        if [[ ! -f $cpp_runtime ]] || find "$root/langs/Cpp/src" "$root/langs/Cpp/include" -newer "$cpp_runtime" -print | grep -q .; then
+            cpp_objects=$(mktemp -d)
+            find "$root/langs/Cpp/src" -name '*.cpp' -print0 | (cd "$cpp_objects" && xargs -0 -n 1 -P 4 "${CXX:-c++}" -std=c++20 -O1 -I "$root/langs/Cpp/include" -c)
+            mkdir -p "$(dirname "$cpp_runtime")"
+            ar rcs "$cpp_objects/runtime.a" "$cpp_objects"/*.o
+            mv "$cpp_objects/runtime.a" "$cpp_runtime"
+            rm -r "$cpp_objects"
+        fi
+        mkdir -p src
+        file=src/facts.cpp block=facts
+        before=$'#include <facts.hpp>\n\nLEANFRAN_BLOCK(facts, R"lean(' after=$'\n)lean");'
+        ;;
     *)
         echo "$usage" >&2
         exit 252
@@ -239,6 +254,34 @@ KT
             printf 'include %s/leanfran.mk\nbuild:\n\t@true\n' "$out" >build.mk
             make -s -f build.mk build || return
             eval 'cc -std=c11 main.c -o main '"$(PKG_CONFIG_PATH=$out pkg-config --cflags --libs leanfran)" || return
+            ./main
+            ;;
+        cpp)
+            cat >main.cpp <<'CPP'
+#include <facts.hpp>
+
+#include <cstdio>
+#include <exception>
+
+int main() {
+    try {
+        std::printf("%u\n", static_cast<unsigned>(lean::facts::twice(3)));
+        std::fflush(stdout);
+        static_cast<void>(lean::facts::unwritten(ARGUMENT));
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "%s\n", e.what());
+        return 1;
+    }
+}
+CPP
+            cat >build.mk <<'MK'
+include leanfran-cpp/leanfran.mk
+main: main.cpp src/facts.cpp $(LEANFRAN_CPP_SOURCES)
+	$(CXX) -std=c++20 -Wall -Wextra -Werror $(LEANFRAN_CPP_CPPFLAGS) -I'$(RUNTIME)/include' -DARGUMENT=$(ARGUMENT) \
+		$^ '$(LIBRARY)' -o $@
+.PHONY: main
+MK
+            make -s -f build.mk CXX="${CXX:-c++}" RUNTIME="$root/langs/Cpp" LIBRARY="$cpp_runtime" ARGUMENT="$1" || return
             ./main
             ;;
     esac

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>
+# Check when the generated code of a Lean block is out of date, in a new project: test-freshness.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|cpp>
 set -euo pipefail
 
-usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin>'
+usage='usage: maint/test-freshness.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|cpp>'
 leanfran=$(realpath "${1:?$usage}")
 lang=${2:?$usage}
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,7 +86,7 @@ case $lang in
         kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -module-name leanfran-kotlin \
             -cp "$package/test-out/leanfran-java.jar" -d "$package/test-out/leanfran-kotlin.jar" "$package/src/main/kotlin"
         ;;
-    c) ;;
+    c|cpp) ;;
 esac
 
 write "$text"
@@ -99,7 +99,7 @@ cp leanfran.manifest.json manifest.json
 sed -i.bak 's|\("compiler": "\)[^/"]*/[^"]*|\1none/none|' leanfran.manifest.json
 rm leanfran.manifest.json.bak
 if cmp -s manifest.json leanfran.manifest.json; then fail 'the manifest has no version'; fi
-if [[ $lang != c ]]; then depend "$package"; fi
+if [[ $lang != c && $lang != cpp ]]; then depend "$package"; fi
 runs 'with the generated code of another version'
 depend "$root/langs/$(ls "$root/langs" | grep -ix "$lang")"
 expect 1 status

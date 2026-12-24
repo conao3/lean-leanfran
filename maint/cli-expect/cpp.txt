@@ -1,0 +1,70 @@
+# leanfran --lang cpp. The fields are described in maint/cli-expect/lib.sh.
+leanfran		stderr	252	usage: leanfran --lang cpp <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang cpp <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang cpp <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	help	stderr	252	leanfran: unknown command 'help'
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	module	stderr	252	leanfran: unknown command 'module'
+leanfran	module frob	stderr	252	leanfran: unknown command 'module frob'
+leanfran	project generate	stderr	252	leanfran: unknown command 'project'
+leanfran	generate	stderr	252	leanfran: unknown command 'generate'
+leanfran	build	stderr	252	leanfran: unknown command 'build'
+leanfran	translate	stderr	252	leanfran: unknown command 'translate'
+leanfran	--lean-version	stderr	252	leanfran: unknown command '--lean-version'
+leanfran	module generate --help	stdout	0	usage: leanfran --lang cpp module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang cpp module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name A	stderr	252	leanfran: --output-dir is required
+leanfran	module generate --module-name A --output-dir out	stderr	252	leanfran: --cpp-namespace is required
+leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
+leanfran	module generate --out-dir out	stderr	252	leanfran: unknown option '--out-dir' for module generate
+leanfran	module generate --output-file a.cpp	stderr	252	leanfran: unknown option '--output-file' for module generate
+leanfran	module generate --package p	stderr	252	leanfran: unknown option '--package' for module generate
+leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
+leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'
+leanfran	module generate --module-name A --module-name B	stderr	252	leanfran: duplicate option '--module-name'
+leanfran	module generate --module-name A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name A --output-dir out --cpp-namespace std	stderr	252	leanfran: invalid C++ namespace: std
+leanfran	module generate --module-name A --output-dir out --cpp-namespace leanfran::x	stderr	252	leanfran: invalid C++ namespace: leanfran::x
+leanfran	module generate --module-name A --output-dir out --cpp-namespace a::class	stderr	252	leanfran: invalid C++ namespace: a::class
+leanfran	module generate --module-name A --output-dir out --cpp-namespace a::	stderr	252	leanfran: invalid C++ namespace: a::
+leanfran	module generate --module-name A --output-dir out --cpp-namespace demo --as class	stderr	252	leanfran: invalid C++ module name: class
+leanfran	module generate --module-name A --output-dir out --cpp-namespace demo --type-module A=b	stderr	252	leanfran: invalid C++ binding: b; expected <header>#<namespace>
+leanfran	module generate --batch a.json --roots A.f	stderr	252	leanfran: '--roots' cannot be used with '--batch'
+leanfran	module generate --batch a.json --cpp-namespace a	stderr	252	leanfran: '--cpp-namespace' cannot be used with '--batch'
+leanfran	module generate --batch missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected an array of jobs	{}
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: expected at least one job	[]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: unknown key 'output_fil'	[{"module": "A", "output_fil": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'roots' must be an array of strings	[{"module": "A", "output_dir": "a", "path": "demo", "roots": "A.f"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 2: 'module' is required	[{"module": "A", "output_dir": "a", "path": "demo"}, {"output_dir": "a", "path": "demo"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'block' and 'block_hash' must be supplied together	[{"module": "A", "output_dir": "a", "path": "demo", "block": "a"}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'block_source' needs 'block' and 'block_hash'	[{"module": "A", "output_dir": "a", "path": "demo", "block_source": ""}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: 'block_source' must be a string	[{"module": "A", "output_dir": "a", "path": "demo", "block": "a", "block_hash": "0", "block_source": 1}]
+leanfran	module generate --batch /dev/stdin	stderr	252	leanfran: /dev/stdin: job 1: invalid Lean block name: a-b	[{"module": "A", "output_dir": "a", "path": "demo", "block": "a-b", "block_hash": "0", "block_source": ""}]
+leanfran	module generate --batch /dev/stdin	stderr	254	leanfran: no .olean for Missing in the search path	[{"module": "Missing", "output_dir": "a", "path": "demo"}]
+leanfran	module generate --module-name Missing --output-dir out --cpp-namespace demo	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	sync --help	stdout	0	usage: leanfran --lang cpp sync [options]
+leanfran	check --help	stdout	0	usage: leanfran --lang cpp check [options]
+leanfran	status --help	stdout	0	usage: leanfran --lang cpp status [options]
+leanfran	sync --package .	stderr	252	leanfran: unknown option '--package' for sync
+leanfran	sync --dir missing	stderr	254	leanfran: not a directory: missing
+leanfran	status	stderr	254	leanfran: no leanfran.toml or CMakeLists.txt in {any} or a directory above it
+leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
+leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	status --output	stderr	252	leanfran: missing value for '--output'
+leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	obligations check --help	stdout	0	usage: leanfran --lang cpp obligations check [options]
+leanfran	obligations check	stderr	252	leanfran: --modules is required
+leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required
+leanfran	obligations check --bogus	stderr	252	leanfran: unknown option '--bogus' for obligations check
+leanfran	obligations check --modules Missing --obligations missing.json	stderr	254	leanfran: missing.json: no such file
+leanfran	theorems check --help	stdout	0	usage: leanfran --lang cpp theorems check [options]
+leanfran	theorems check	stderr	252	leanfran: --modules is required
+leanfran	theorems check --modules «	stderr	252	leanfran: '--modules': '«' is not a Lean name
+leanfran	theorems check --modules A --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	theorems check --modules Missing	stderr	254	leanfran: no .olean for Missing in the search path
+leanfran	theorems check --modules Init.Prelude --output json	stdout	0	[]
+leanfran	theorems check --modules A --bogus	stderr	252	leanfran: unknown option '--bogus' for theorems check
