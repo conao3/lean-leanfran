@@ -20,6 +20,7 @@ jobs:
     outputs:
       backends: ${{ steps.select.outputs.backends }}
       verilog: ${{ steps.select.outputs.verilog }}
+      sql: ${{ steps.select.outputs.sql }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -37,19 +38,23 @@ jobs:
              git diff --name-only --no-renames -z HEAD^1 HEAD > "$paths"; then
             backends=$(bash maint/ci-backends.sh < "$paths")
             verilog=$(bash maint/ci-backends.sh --verilog < "$paths")
+            sql=$(bash maint/ci-backends.sh --sql < "$paths")
           elif [[ $GITHUB_EVENT_NAME == push ]] &&
                [[ -n $BEFORE && $BEFORE != 0000000000000000000000000000000000000000 ]] &&
                git rev-parse --verify "${BEFORE}^{commit}" >/dev/null 2>&1 &&
                git diff --name-only --no-renames -z "$BEFORE" HEAD > "$paths"; then
             backends=$(bash maint/ci-backends.sh < "$paths")
             verilog=$(bash maint/ci-backends.sh --verilog < "$paths")
+            sql=$(bash maint/ci-backends.sh --sql < "$paths")
           else
             backends=$(bash maint/ci-backends.sh --all)
             verilog=true
+            sql=true
           fi
-          echo "Selected backends: $backends, Verilog: $verilog"
+          echo "Selected backends: $backends, Verilog: $verilog, SQL: $sql"
           echo "backends=$backends" >> "$GITHUB_OUTPUT"
           echo "verilog=$verilog" >> "$GITHUB_OUTPUT"
+          echo "sql=$sql" >> "$GITHUB_OUTPUT"
 
   build-compiler-linux:
     name: Build leanfran (ubuntu-latest)
@@ -194,6 +199,21 @@ jobs:
           path: .lake/build
           key: *lake-build-key
       - run: make test-verilog
+
+  check-sql:
+    name: SQL
+    needs: [changes, build-compiler-linux]
+    if: needs.changes.outputs.sql == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .lake/build
+          key: *lake-build-key
+      - run: make test-sql
 
   check-compiler-linux:
     name: leanfran (all languages, ubuntu-latest)

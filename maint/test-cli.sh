@@ -24,10 +24,10 @@ same() {
     fi
 }
 
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin cpp; do
+for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql cpp; do
     same "$lang" --version
 done
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin cpp; do
+for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql cpp; do
     printed=$("$leanfran" --lang "$lang" --generator-version)
     [[ $printed =~ ^[0-9]+$ ]] || cli_expect_fail "--lang $lang --generator-version printed '$printed'"
     same "$lang" --generator-version
@@ -117,7 +117,7 @@ config_check || cli_expect_fail "config check: expected a read-only validation s
 
 cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
 skipped=()
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin cpp; do
+for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql cpp; do
     if [[ -f $here/cli-expect/$lang.txt ]]; then
         cli_expect_run "$here/cli-expect/$lang.txt" leanfran "$leanfran" --lang "$lang"
     else

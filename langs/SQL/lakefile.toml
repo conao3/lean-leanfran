@@ -1,0 +1,42 @@
+name = "leanfran-sql"
+defaultTargets = ["LeanSql"]
+
+[[lean_lib]]
+name = "LeanSql"
+
+[[lean_lib]]
+name = "Leanfran"
+srcDir = "../.."
+
+[[lean_lib]]
+name = "LeanSqlTest"
+
+[[lean_exe]]
+name = "sql-core-test"
+root = "LeanSqlTest.CoreTestMain"
+
+[[lean_exe]]
+name = "sql-l3-gen"
+root = "LeanSqlTest.L3GenMain"
+
+[[lean_exe]]
+name = "leanfran-sql-dev"
+root = "LeanSqlDevMain"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "sql-oracle"
+root = "LeanSqlTest.OracleMain"
+
+[[lean_exe]]
+name = "sql-e2e-test"
+root = "LeanSqlTest.EndToEndTestMain"
+supportInterpreter = true
+
+[[lean_lib]]
+name = "Orders"
+srcDir = "samples/orders"
+
+[[lean_exe]]
+name = "sql-samples-oracle"
+root = "LeanSqlTest.SamplesMain"

@@ -25,10 +25,13 @@ build check format format-check:
 		if [ "$$status" -ne 0 ]; then exit "$$status"; fi; \
 	done
 
-.PHONY: test-verilog
+.PHONY: test-verilog test-sql
 
 test-verilog:
 	nix develop .#verilog -c $(MAKE) -C langs/Verilog check
+
+test-sql:
+	nix develop .#sql -c $(MAKE) -C langs/SQL check
 
 .PHONY: build-wasm-compiler test-wasm test-wasm-browser test-wasm-sample
 SAMPLE ?= ../sample

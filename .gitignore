@@ -83,6 +83,10 @@
 /langs/Verilog/test-out/
 /langs/Verilog/samples/**/.lake/
 
+/langs/SQL/.lake/
+/langs/SQL/test-out/
+/langs/SQL/samples/**/.lake/
+
 /langs/Elixir/**/.lake/
 /langs/Elixir/_build/
 /langs/Elixir/deps/

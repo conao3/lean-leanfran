@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Print the host backends that the NUL-terminated paths of the standard input affect: ci-backends.sh [--all]
-# With --verilog, print whether they affect the Verilog target.
+# With --verilog or --sql, print whether they affect that synthesis target.
 set -euo pipefail
 
 verilog=false
+sql=false
 if [[ ${1:-} == --verilog ]]; then verilog=true; fi
+if [[ ${1:-} == --sql ]]; then sql=true; fi
 all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Cpp"]'
 if [[ ${1:-} == --all ]]; then
     printf '%s\n' "$all"
@@ -12,7 +14,7 @@ if [[ ${1:-} == --all ]]; then
 fi
 
 everything() {
-    if $verilog; then echo true; else printf '%s\n' "$all"; fi
+    if $verilog || $sql; then echo true; else printf '%s\n' "$all"; fi
     exit
 }
 
@@ -34,6 +36,7 @@ while IFS= read -r -d '' path; do
         docs/kotlin-guide.md | docs/kotlin-development.md) selected[Kotlin]=1 ;;
         docs/cpp-guide.md | docs/cpp-development.md) selected[Cpp]=1 ;;
         docs/verilog-*.md | langs/Verilog/* | maint/Verilog/*) selected[Verilog]=1 ;;
+        docs/sql-*.md | langs/SQL/* | maint/SQL/*) selected[SQL]=1 ;;
         langs/Rust/Cargo.toml)
             # flake.nix reads the shared release version from this file.
             everything
@@ -59,6 +62,10 @@ done
 
 if $verilog; then
     if [[ ${selected[Verilog]:-} ]]; then echo true; else echo false; fi
+    exit
+fi
+if $sql; then
+    if [[ ${selected[SQL]:-} ]]; then echo true; else echo false; fi
     exit
 fi
 
