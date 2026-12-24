@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Leanfran.Cli.Exit
+import Leanfran.Sha256
 
 open Lean System
 
@@ -32,18 +33,8 @@ def Failure.report (failure : Failure) : IO Unit := do
   unless output.isEmpty do IO.eprintln output
   unless failure.message.isEmpty do Cli.Exit.message failure.message
 
-def sha256Tool : String := if Platform.isOSX then "shasum" else "sha256sum"
-
-def sha256Args : Array String := if Platform.isOSX then #["-a", "256"] else #[]
-
-def sha256Missing : IO (Option String) := do
-  let probe ← (IO.Process.output {cmd := sha256Tool, args := sha256Args.push "/dev/null"}).toBaseIO
-  if probe.toOption.any (·.exitCode == 0) then return none
-  return some s!"{sha256Tool} is not on PATH; leanfran runs it to compute sha256 hashes"
-
-def sha256 (text : String) : IO String := do
-  let output ← IO.Process.run {cmd := sha256Tool, args := sha256Args} (some text)
-  return (output.splitOn " ").head!
+/-- The SHA-256 of the UTF-8 bytes of `text` in lowercase hexadecimal. -/
+def sha256 (text : String) : String := Sha256.hex text.toUTF8
 
 abbrev Packages := Array (String × Array (String × String))
 
@@ -51,7 +42,7 @@ private def Settings.hashWith (settings : Settings) (packages : Packages) (check
     (hash : String) : IO String := do
   if check.isEmpty && settings.require.isEmpty && settings.config == Json.mkObj [] then return hash
   let packages := if packages.isEmpty then [] else [("packages", toJson packages)]
-  sha256 (Json.compress (Json.mkObj ([("config", settings.config), ("require", toJson settings.require),
+  return sha256 (Json.compress (Json.mkObj ([("config", settings.config), ("require", toJson settings.require),
     ("hash", toJson hash)] ++ packages ++ check)))
 
 def Settings.inputs (settings : Settings) (packages : Packages) (hash : String) : IO String :=
@@ -187,7 +178,7 @@ structure Context where
   deriving Inhabited
 
 def filesHash (files : Array WorkspaceFile) : IO String :=
-  sha256 (Json.compress (toJson (files.map fun f => (f.path, f.text))))
+  return sha256 (Json.compress (toJson (files.map fun f => (f.path, f.text))))
 
 structure ProjectFile where
   path : String

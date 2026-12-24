@@ -176,7 +176,8 @@ struct Models {
   func rows(_ blocks: [Object]) throws -> [Object] {
     try roots.map { id in
       let f = functions[id]!, c = f.contract!
-      var inputs = reachable(id).map { [$0] + functions[$0]!.source }
+      var inputs = [["translator", translatorVersion]]
+      inputs += reachable(id).map { [$0] + functions[$0]!.source }
       var seen = Set<String>()
       func include(_ name: String) {
         guard seen.insert(name).inserted,

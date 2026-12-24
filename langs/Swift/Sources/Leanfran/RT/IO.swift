@@ -271,17 +271,52 @@ extension RT {
     return ctor(1, [string(v)])
   }
   public static func lean_st_mk_ref(_ a: [LeanVal]) -> LeanVal { ctor(0, [a[0]]) }
-  public static func lean_st_ref_get(_ a: [LeanVal]) -> LeanVal { inc(a[0].obj!.fields[0]) }
+  // A reference that a task shares is persistent. Its value is persistent too, so that no thread
+  // changes a reference count of it, and the condition orders the reads and writes of the field.
+  // `modify` takes the value and puts another: until then, the other threads wait, as in Lean.
+  public static func lean_st_ref_get(_ a: [LeanVal]) -> LeanVal {
+    let ref = a[0].obj!
+    guard ref.rc == 0 else { return inc(ref.fields[0]) }
+    return sharedRef(ref) { ref.fields[0] }
+  }
   public static func lean_st_ref_swap(_ a: [LeanVal]) -> LeanVal {
-    let old = a[0].obj!.fields[0]
-    a[0].obj!.fields[0] = a[1]
-    return old
+    let ref = a[0].obj!
+    guard ref.rc == 0 else { return exchange(ref, a[1]) }
+    let value = persistent(a[1])
+    return sharedRef(ref) { exchange(ref, value) }
   }
   public static func lean_st_ref_take(_ a: [LeanVal]) -> LeanVal {
-    lean_st_ref_swap([a[0], LeanVal()])
+    let ref = a[0].obj!
+    guard ref.rc == 0 else { return exchange(ref, LeanVal()) }
+    return sharedRef(ref) {
+      ref.resource = TakenRef.shared
+      return exchange(ref, LeanVal())
+    }
   }
   public static func lean_st_ref_put(_ a: [LeanVal]) -> LeanVal {
-    dec(lean_st_ref_swap(a)); return LeanVal()
+    let ref = a[0].obj!
+    guard ref.rc == 0 else {
+      dec(exchange(ref, a[1]))
+      return LeanVal()
+    }
+    let value = persistent(a[1])
+    sharedRefs.lock()
+    defer { sharedRefs.unlock() }
+    _ = exchange(ref, value)
+    ref.resource = nil
+    sharedRefs.broadcast()
+    return LeanVal()
+  }
+  private static func exchange(_ ref: LeanObj, _ value: LeanVal) -> LeanVal {
+    let old = ref.fields[0]
+    ref.fields[0] = value
+    return old
+  }
+  private static func sharedRef(_ ref: LeanObj, _ body: () -> LeanVal) -> LeanVal {
+    sharedRefs.lock()
+    defer { sharedRefs.unlock() }
+    while ref.resource != nil { sharedRefs.wait() }
+    return body()
   }
 
   public static func lean_io_prim_handle_mk(_ a: [LeanVal]) -> LeanVal {
@@ -470,25 +505,45 @@ extension RT {
   }
 }
 
+private let sharedRefs = NSCondition()
+
+/// The `resource` of a shared reference between `take` and `put`.
+private final class TakenRef: Sendable { static let shared = TakenRef() }
+
 // Process.output drains stdout on a dedicated task while the caller reads stderr.
-// Publish an immutable graph at both ends of the handoff. The group synchronizes
-// the single result write with all consumers, including repeated Task.get calls.
+// Publish an immutable graph at both ends of the handoff. The condition orders the action,
+// the single result write and all consumers, including repeated Task.get calls.
 private final class IOJob: @unchecked Sendable {
-  private let done = DispatchGroup()
-  private var result = LeanVal()
+  private let condition = NSCondition()
+  private var action: LeanVal
+  private var result: LeanVal?
 
   init(action: LeanVal) {
-    let shared = RT.persistent(action)
-    done.enter()
-    DispatchQueue.global().async {
-      self.result = RT.persistent(RT.apply(shared, [LeanVal()]))
-      self.done.leave()
-    }
+    self.action = RT.persistent(action)
+    condition.lock()
+    defer { condition.unlock() }
+    DispatchQueue.global().async { self.run() }
+  }
+
+  private func run() {
+    condition.lock()
+    let action = self.action
+    self.action = LeanVal()
+    condition.unlock()
+    let value = RT.persistent(RT.apply(action, [LeanVal()]))
+    condition.lock()
+    result = value
+    condition.broadcast()
+    condition.unlock()
   }
 
   func get() -> LeanVal {
-    done.wait()
-    return result
+    condition.lock()
+    defer { condition.unlock() }
+    while true {
+      if let result { return result }
+      condition.wait()
+    }
   }
 }
 

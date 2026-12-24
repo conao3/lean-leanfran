@@ -34,6 +34,8 @@ jobs:
       - run: bash maint/check-version.sh
       - run: bash maint/test-push-release.sh
       - run: python3 maint/check-docs.py
+      - run: python3 maint/check-actions.py
+      - run: bash maint/test-release-run.sh
       - id: select
         shell: bash
         env:
@@ -138,7 +140,6 @@ jobs:
       matrix:
         include:
           - dir: Rust
-            nix-shells: rust
           - dir: Python
           - dir: Clojure
             maven: true
@@ -147,6 +148,11 @@ jobs:
             maven: true
             suffix: ', verification'
             target: check-verify
+          - dir: Clojure
+            maven: true
+            suffix: ' (JDK 21)'
+            target: check-secondary
+            nix-shell: clojure21
           - dir: PHP
             nix-shells: php php85
           - dir: Go

@@ -247,7 +247,7 @@ private def merge (root : FilePath) (blocks : Array Block) (outputs : Array Veri
     let specBlocks := match spec? with
       | .ok spec => blockClosure blocks spec.block
       | .error _ => #[]
-    let hash ← sha256 (Json.compress (.arr #[toJson id,
+    let hash := sha256 (Json.compress (.arr #[toJson id,
       match spec? with | .ok spec => toJson spec | .error message => toJson message,
       toJson (specBlocks.map fun b => (b.name, b.uses, b.text)),
       if problem?.isSome then .null

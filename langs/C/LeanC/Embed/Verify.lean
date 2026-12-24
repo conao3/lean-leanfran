@@ -288,7 +288,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let usedTypes : Std.HashSet String := .ofArray ((closureDefs ++ usedRecords records closureDefs).flatMap typeNames)
     let usedSizes := (sizes.filter usedTypes.contains).qsort (· < ·)
     let modelSource := if specBlocks.any (modelBlocks.contains ·.name) then modelSource else ""
-    let hash ← sha256 (Json.compress (Lean.toJson (#[
+    let hash := sha256 (Json.compress (Lean.toJson (#[
       Json.str (Json.compress (Lean.toJson (attrs.map Lean.toJson))), Json.arr asts, Json.arr recordJson,
       Lean.toJson (specBlocks.map fun b => (b.name, b.uses, b.source)), Json.str modelSource,
       Lean.toJson flags.target, Lean.toJson (flags.float.filter fun _ => closureDefs.any Verify.usesDouble),
@@ -311,7 +311,7 @@ private def discoverFile (root : FilePath) (command : CompileCommand) (extra : A
     let block := match parseModel (attrs[0]!.extract 1 attrs[0]!.size) with
       | .ok (some spec, _, _) => spec
       | _ => (localBlocks[0]?.map (·.name)).getD ""
-    let hash ← sha256 (Json.compress (Lean.toJson #[Lean.toJson name, Lean.toJson attrs]))
+    let hash := sha256 (Json.compress (Lean.toJson #[Lean.toJson name, Lean.toJson attrs]))
     let error : ModelError := {
       file := relative, line := line, column := node.location.column
       message := "LF_MODEL function has no definition in the configured sources"}

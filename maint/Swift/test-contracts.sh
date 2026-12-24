@@ -125,3 +125,49 @@ def ok [BEq α] (v : Swift.M α) (expected : α) : Bool :=
 #guard ok (total 2 3) 5
 LEAN
 lean Translated.lean
+# Swift compares strings by canonical equivalence and Lean by code points: only the views are compared.
+cat >main.swift <<'SWIFT'
+// leanfran:model refines=facts.input
+public func same(_ a: String, _ b: String) -> Bool { a == b }
+// leanfran:model refines=facts.input
+public func before(_ a: String, _ b: String) -> Bool { a < b }
+// leanfran:model refines=facts.input
+public func literal(_ a: String) -> Bool { a != "x" }
+// leanfran:model refines=facts.input
+public func lists(_ a: [String], _ b: [String]) -> Bool { a == b }
+// leanfran:model refines=facts.input
+public func item(_ a: [String]) -> Bool { a[0] == a[1] }
+// leanfran:model refines=facts.input
+public func option(_ a: String?, _ b: String) -> Bool { a == b }
+// leanfran:model refines=facts.input
+public func bound(_ a: String) -> Bool {
+  let b = a
+  return b == a
+}
+// leanfran:model refines=facts.input
+public func chosen(_ a: String) -> Int {
+  switch a {
+    case "x": return 1
+    default: return 0
+  }
+}
+// leanfran:model refines=facts.input
+public func scalars(_ a: String, _ b: String) -> Bool { a.unicodeScalars == b.unicodeScalars }
+// leanfran:model refines=facts.input
+public func bytes(_ a: String, _ b: String) -> Bool { a.utf8 == b.utf8 }
+// leanfran:model refines=facts.input
+public func absent(_ a: String?) -> Bool { a == nil }
+// leanfran:model refines=facts.input
+public func lengths(_ a: String, _ b: String) -> Bool { a.utf8.count < b.utf8.count }
+SWIFT
+python3 - <<'PY'
+import json, os, subprocess
+request = json.dumps(dict(root=os.getcwd(),blocks={})).encode()
+result = json.loads(subprocess.check_output([os.environ["LEANFRAN_SWIFT_CLI"],"translate"],input=request))
+errors = {row['id']: row['error']['message'] for row in result['functions'] if 'error' in row}
+rejected = {'same', 'before', 'literal', 'lists', 'item', 'option', 'bound', 'chosen'}
+assert set(errors) == rejected, errors
+assert all('unsupported comparison of' in message and 'unicodeScalars or utf8' in message for message in errors.values()), errors
+assert 'unsupported comparison of [String]' in errors['lists'], errors
+assert 'unsupported comparison of String?' in errors['option'], errors
+PY

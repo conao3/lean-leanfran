@@ -215,6 +215,8 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 | Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C, UBSan in C++, and Charon/Aeneas in Rust). |
 | Calling contract & subset limits | **Documented** | Listed per backend in each language guide (for example [C proof scope](docs/c-guide.md#c-subset-and-proof-scope) and [Go proof scope](docs/go-guide.md#go-subset-and-proof-scope)). |
 
+`sync`, `check` and `status` read the sources of the project. Treat a project as trusted code before running them: the scans of Python (`import` of the modules), TypeScript (`import` of the modules), Clojure (`require` of the namespaces) and PHP (the Composer autoloader and reflection) load the project's code, and Rust's `check` translates the models with Charon, which builds the crate with Cargo and so runs its build scripts and procedural macros. The scans of Go, C, C++, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart and Zig read the syntax and run no code of the project. The model tests of every language run the functions they test.
+
 ## Get started
 
 Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
@@ -250,7 +252,7 @@ Match the compiler release and the host package release.
 
 Omit `--lang` on `sync`, `check`, or `status` to run across every `[embed.<language>]` table in `leanfran.toml` (see the [generate guide](docs/generate-guide.md#settings-of-sync-check-and-status)). Commit generated files, `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore` (C keeps its generated output directory out of git because link settings store absolute paths).
 
-Exit codes: `0` success, `1` stale/missing/unproved/failed obligation, `252` invalid CLI arguments, `254` Lean or project error (reported at host `<file>:<line>:<column>`), `255` missing tool or compiler/package version mismatch (`sha256sum` on Linux or `shasum` on macOS is required).
+Exit codes: `0` success, `1` stale/missing/unproved/failed obligation, `252` invalid CLI arguments, `254` Lean or project error (reported at host `<file>:<line>:<column>`), `255` missing tool or compiler/package version mismatch.
 
 ## Ecosystem
 

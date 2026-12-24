@@ -788,6 +788,33 @@ def _float_div_big(m, e):
     return float(Fraction(m, 10**e))
 
 
+def _round(x):
+    """``x`` rounded to an integer, halves away from zero. ``abs(x) + 0.5`` is not exact for every ``x``."""
+    if not math.isfinite(x):
+        return x
+    fraction, whole = math.modf(abs(x))
+    return math.copysign(whole + (fraction >= 0.5), x)
+
+
+def _fma(x, y, z):
+    """``x * y + z`` rounded once. ``math.fma`` is new in Python 3.13."""
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return x * y + z
+    if not math.isfinite(z):
+        return z
+    if x == 0 or y == 0:
+        return x * y + z
+    from fractions import Fraction
+
+    exact = Fraction(x) * Fraction(y) + Fraction(z)
+    try:
+        rounded = float(exact)
+    except OverflowError:
+        return math.inf if exact > 0 else -math.inf
+    # A result that is too small keeps the sign of the exact one.
+    return -0.0 if rounded == 0 and exact < 0 else rounded
+
+
 for _name, _f in (
     ("sin", math.sin),
     ("cos", math.cos),
@@ -810,12 +837,12 @@ for _name, _f in (
     ("pow", math.pow),
     ("sqrt", math.sqrt),
     ("cbrt", math.cbrt),
-    ("ceil", lambda x: float(math.ceil(x)) if math.isfinite(x) else x),
-    ("floor", lambda x: float(math.floor(x)) if math.isfinite(x) else x),
-    ("round", lambda x: float(math.floor(abs(x) + 0.5)) * math.copysign(1.0, x) if math.isfinite(x) else x),
+    ("ceil", lambda x: math.copysign(math.ceil(x), x) if math.isfinite(x) else x),
+    ("floor", lambda x: math.copysign(math.floor(x), x) if math.isfinite(x) else x),
+    ("round", _round),
     ("fabs", math.fabs),
     ("fmod", math.fmod),
-    ("fma", math.fma),
+    ("fma", _fma),
 ):
     globals()[_name] = _libm(_f)
     globals()[_name + "f"] = _libm32(_libm(_f))

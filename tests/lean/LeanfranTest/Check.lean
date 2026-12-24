@@ -140,6 +140,7 @@ run_meta do
   let judge ← Judge.new {library := #[], models := #[]} (← findSysroot) (← getEnv)
   let path := "LeanfranTest/Check/Theorems.lean"
   expect "theorems" ((← unprovedTheorems judge module).map (·.text)) #[
+    s!"{path}:5:6: error: assumption: axioms: {module}.assumption",
     s!"{path}:9:8: error: assumed: axioms: {module}.assumption",
     s!"{path}:12:16: error: hidden: sorry",
     s!"{path}:14:8: error: rests: sorry",
@@ -170,11 +171,11 @@ run_meta do
   expect "proved" (← run (["--modules", "LeanfranTest.Check.Library", "--search-path"] ++ dirs)) (0, "", "")
   let modules := ["--modules", "LeanfranTest.Check.Library", "LeanfranTest.Check.Theorems"]
   let (code, out, err) ← run (modules ++ ["--search-path"] ++ dirs)
-  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 12, "")
+  expect "unproved" (code, (out.splitOn "\n").length, err) (1, 13, "")
   let (code, out, err) ← run (modules ++ ["--output", "json", "--search-path"] ++ dirs)
   let rows := (Json.parse out >>= fromJson? (α := Array Json)).toOption.getD #[]
-  expect "json" (code, rows.size, err) (1, 11, "")
-  expect "row" (rows[0]?.map (·.compress)) (some ("{\"axioms\":[\"LeanfranTest.Check.Theorems.assumption\"],\"column\":8," ++
+  expect "json" (code, rows.size, err) (1, 12, "")
+  expect "row" (rows[1]?.map (·.compress)) (some ("{\"axioms\":[\"LeanfranTest.Check.Theorems.assumption\"],\"column\":8," ++
     "\"line\":9,\"module\":\"LeanfranTest.Check.Theorems\",\"name\":\"assumed\",\"status\":\"axioms\"}"))
   expect "json without rows" (← run (["--modules", "LeanfranTest.Check.Library", "--output", "json", "--search-path"] ++ dirs)) (0, "[]\n", "")
   let (code, _, err) ← run (["--modules", "LeanfranTest.Check.Library", "LeanfranTest.Check.Missing", "--search-path"] ++ dirs)

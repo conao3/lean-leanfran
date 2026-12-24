@@ -19,6 +19,7 @@ import LeanZig.Cli
 import LeanCpp.Cli
 import Leanfran.Cli
 import Leanfran.Version
+import Leanfran.Doctor
 import Leanfran.Generate
 import Leanfran.Embed.All
 
@@ -72,8 +73,8 @@ unsafe def program : Program := {
   name := "leanfran"
   synopsis := #[s!"leanfran --lang <{"|".intercalate languages}> <command> [options]",
     "leanfran <command> [options]", "leanfran --version"]
-  commands := #[Leanfran.Generate.command generateBackends, Leanfran.Generate.configCheck generateBackends] ++
-    Leanfran.Embed.All.commands runLanguage
+  commands := #[Leanfran.Generate.command generateBackends, Leanfran.Generate.configCheck generateBackends,
+    Leanfran.Doctor.command] ++ Leanfran.Embed.All.commands runLanguage
   notes := "--lang selects the language to generate and may appear anywhere in the arguments.\n" ++
     "`leanfran --lang <language> --help` prints the commands of that language." }
 

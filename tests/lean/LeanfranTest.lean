@@ -7,4 +7,5 @@ import LeanfranTest.Lock
 import LeanfranTest.Marshal
 import LeanfranTest.Module
 import LeanfranTest.Names
+import LeanfranTest.Sha256
 import LeanfranTest.Syntax

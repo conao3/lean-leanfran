@@ -68,6 +68,7 @@ endif
 check-cli: build
 	$(MAINT)/../run-parallel.sh \
 	    "$(MAINT)/../test-theorems.sh $(CLI) zig" \
+	    "$(MAINT)/../test-numeric.sh $(CLI) zig" \
 	    "$(MAINT)/../test-freshness.sh $(CLI) zig" \
 	    "$(MAINT)/../test-host.sh $(CLI) zig"
 	$(MAINT)/test-scan.sh

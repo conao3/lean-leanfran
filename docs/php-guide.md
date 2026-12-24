@@ -229,7 +229,7 @@ Run the `leanfran` executable with `--lang php` from the application directory. 
 
 The executable reads the package with `php vendor/conao3/leanfran/bin/leanfran scan` and, during `check`, `translate`. These two commands print JSON and write no file; the executable builds the Lean workspace, generates the PHP and installs it. If the project root has no `vendor/conao3/leanfran`, the executable prints how to install the package and exits 255. The Composer package installs no `leanfran` command. The release version, generator version and Lean version of the executable must match the installed Composer package, and `lean` and `lake` on PATH must have the executable's Lean version, Lean 4.35.0. A `lean-toolchain` at the project root must name the same version. A mismatch exits 255. The executable reads `Lean::VERSION` of `vendor/conao3/leanfran` before it runs the package and, for another release, exits 255 with `composer require conao3/leanfran:<version>` for its own release. The package exits 255 and names the compiler release to install when an older executable passes it `sync`, `check` or `status`.
 
-You can run `leanfran --lang php status` in a job with PHP, `sha256sum` or `shasum` and the `leanfran` executable but no Lean toolchain to check freshness of committed outputs and proof results. Run `check` after editing proof files to refresh their results and enforce the `proved` policy.
+You can run `leanfran --lang php status` in a job with PHP and the `leanfran` executable but no Lean toolchain to check freshness of committed outputs and proof results. Run `check` after editing proof files to refresh their results and enforce the `proved` policy.
 
 ### `module generate`
 

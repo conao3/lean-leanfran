@@ -21,7 +21,7 @@
         {
           "id": "Pricing.clamp",
           "source": "Sources/Example/main.swift",
-          "hash": "8d9c5ffcb96ca2435a31dd4c6a38e565e52e032c79fb97e8a7b49579c7952dfe",
+          "hash": "bd227b1b4b2c470ad6ea0d13e8d970ef84efe1edef4fb50f0fe7992888bdfcdb",
           "model": "LeanSwiftModel.Pricing.clamp",
           "dependencies": [],
           "obligations": [

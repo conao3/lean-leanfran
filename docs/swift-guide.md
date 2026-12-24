@@ -86,7 +86,7 @@ Use `try Pricing.LineItem.fromJson(text)` to decode a record and `item.toJson()`
 
 ## Generated code
 
-SwiftPM compiles `Sources/Example/_Lean/RangeCheck.swift` in the same target as the block. At first use the wrapper checks the source hash when the source file is present and throws `StaleError` if the block changed. Deployed binaries run without the source tree. `LEANFRAN_AUTO_SYNC=1` opts into one sync attempt using `LEANFRAN_CLI` or `leanfran`. Rebuild to pick up changed Swift code.
+SwiftPM compiles `Sources/Example/_Lean/RangeCheck.swift` in the same target as the block. At first use the wrapper checks the source hash when the source file is present and throws `StaleError` if the block changed. Deployed binaries run without the source tree. `LEANFRAN_AUTO_SYNC=1` opts into one sync attempt using `LEANFRAN_CLI` or `leanfran`. The process continues with the Swift code that it was built with and writes `leanfran: regenerated the Lean block <name>; the generated code takes effect when the program is built again` to the standard error, so rebuild to pick up the changed Swift code. A build with the compilation condition `LEANFRAN_NO_FRESHNESS` (`swift build -Xswiftc -DLEANFRAN_NO_FRESHNESS`) leaves the check out of the `Leanfran` module, for a release whose generated code `leanfran --lang swift status` has checked.
 
 The runtime keeps scalars unboxed and reuses uniquely owned buffers. Self tail calls use loops and mutual tail calls use a trampoline. Ordinary recursion can still consume stack space.
 
@@ -183,6 +183,6 @@ LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example
 
 ## Limits
 
-Keep models pure. Use explicit parameter types, local bindings, conditionals and supported arithmetic. Checked integer overflow can fail a model, while `&+`, `&-` and `&*` wrap. Recursive helpers and unsupported calls can prevent translation. A proof covers the translated operations under the declared preconditions. It relies on the translator, compiler and runtime preserving their semantics.
+Keep models pure. Use explicit parameter types, local bindings, conditionals and supported arithmetic. Swift compares strings by canonical equivalence and Lean by code points, so the translation rejects `==`, `!=`, `<`, `>`, `<=`, `>=` and `switch` on a `String`, a `[String]` or a `String?` with `unsupported comparison of String`: compare the `unicodeScalars` or the `utf8` of the strings. A comparison with `nil` is translated. Checked integer overflow can fail a model, while `&+`, `&-` and `&*` wrap. Recursive helpers and unsupported calls can prevent translation. A proof covers the translated operations under the declared preconditions. It relies on the translator, compiler and runtime preserving their semantics.
 
 Standalone generation skips unsupported public signatures such as higher-order inputs and undecidable proof fields. The runtime implements Lean's externs for fixed-width integers, `Nat`, `Int`, `Float`, `Float32`, arrays, byte arrays and strings with the semantics of Lean's C runtime. Generation stops with the names of any reachable extern outside the list in `langs/Swift/LeanSwift/RuntimeExterns.lean`.

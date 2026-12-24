@@ -1580,7 +1580,7 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
       return (function, state, definition)
     match result with
     | .ok (function, state, definition) =>
-      let hash ← Leanfran.Embed.sha256 (hashInputs env e definition function state).compress
+      let hash := Leanfran.Embed.sha256 (hashInputs env e definition function state).compress
       let function := {function with hash, marks := marks.map (·.call)}
       functions := functions.push function
       env := {env with functions := env.functions.insert key function}

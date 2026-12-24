@@ -31,7 +31,7 @@ def State.blocks (state : State) : Array Block := state.sources.blocks
 private def Block.convert (config : Config) (specs : Array String) (hosts : List (String × Json)) (b : Block) :
     IO Leanfran.Embed.Block := do
   let content := toJson (b.origin.file, b.uses, b.text)
-  let hash ← Leanfran.Embed.sha256 (Json.compress (if specs.isEmpty then content else .arr #[content, toJson specs]))
+  let hash := Leanfran.Embed.sha256 (Json.compress (if specs.isEmpty then content else .arr #[content, toJson specs]))
   return {
     name := b.name, module := s!"LeanCppEmbed.{b.name}", path := s!"LeanCppEmbed/{b.name}.lean"
     prelude := String.join (b.uses.toList.map (s!"import LeanCppEmbed.{·}\n")), text := b.text, postlude := ""

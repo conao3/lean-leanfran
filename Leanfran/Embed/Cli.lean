@@ -81,7 +81,6 @@ def syncCommand (backend : Backend) (ctx : Context) (check require : Bool) : Exc
   return max outcome.code Cli.Exit.unmet
 
 def execute (backend : Backend) (command : String) (parsed : Cli.Parsed) : IO UInt32 := do
-  if let some message ← sha256Missing then return ← Cli.Exit.fail Cli.Exit.environment message
   let fail := fun (failure : Failure) => do
     failure.report
     return failure.code

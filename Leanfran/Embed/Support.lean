@@ -63,9 +63,7 @@ private def removeTree (path : FilePath) : IO Unit := do
 
 /-- The lines `<sha256>  <file>` of the files under `dir`. -/
 private def sums (dir : FilePath) (files : Array String) : IO (Array String) := do
-  if files.isEmpty then return #[]
-  let output ← IO.Process.run {cmd := sha256Tool, args := sha256Args ++ files, cwd := some dir}
-  return (output.trimAsciiEnd.toString.splitOn "\n").toArray
+  files.mapM fun (file : String) => return s!"{Sha256.hex (← IO.FS.readBinFile (dir / file))}  {file}"
 
 private def fileOf (line : String) : String := (line.drop 66).toString
 
@@ -139,11 +137,11 @@ private def toolchain (ctx : Context) : IO String :=
 
 private def seedFrom (ctx : Context) (directory : FilePath) : IO Unit := do
   let marker := ctx.workspace / ".lake" / "build" / "leanfran-support"
-  let source ← sha256 (Json.compress (toJson (Lean.versionString, ctx.lakefile, ctx.support.map fun f => (f.path, f.text))))
+  let source := sha256 (Json.compress (toJson (Lean.versionString, ctx.lakefile, ctx.support.map fun f => (f.path, f.text))))
   if (← (IO.FS.readFile marker).toBaseIO).toOption == some source then return
   let files ← closed ctx.support
   unless ← used ctx.workspace files do return
-  let entry := directory / s!"{ctx.lang}-{← sha256 (source ++ (← toolchain ctx))}"
+  let entry := directory / s!"{ctx.lang}-{sha256 (source ++ (← toolchain ctx))}"
   let build := do
     unless ← build ctx files entry do throw (IO.userError "lake could not build the support library")
     place entry (ctx.workspace / ".lake" / "build")

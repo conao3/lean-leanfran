@@ -36,7 +36,7 @@ def blocks (backend : Backend) (root : FilePath) (scan : Scan) : IO (Except Fail
   for block in (scan.blocks.filter (·.theorems)).qsort (·.name < ·.name) do
     let used := (scan.closure block).map fun b => (b.name, recorded.getD b.name "")
     let ownProofs := if late.any (·.name == block.name) then proofs else #[]
-    let hash ← sha256 (Json.compress (toJson
+    let hash := sha256 (Json.compress (toJson
       ((backend.compiler, library, scan.theoremInputs), toJson scan.require, used, ownProofs)))
     result := result.push {name := block.name, source := block.origin.file, hash}
   return .ok result

@@ -18,5 +18,6 @@ check-cli: test-blocks
 test-blocks: build
 	../../maint/run-parallel.sh \
 	    "../../maint/test-theorems.sh $(CLI) elixir" \
+	    "../../maint/test-numeric.sh $(CLI) elixir" \
 	    "../../maint/test-freshness.sh $(CLI) elixir" \
 	    "../../maint/test-host.sh $(CLI) elixir"

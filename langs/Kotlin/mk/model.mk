@@ -59,4 +59,5 @@ check-shared: build
 	    "../../maint/test-isolation.sh $(CLI) kotlin" \
 	    "../../maint/test-property-parity.sh $(CLI) kotlin" \
 	    "../../maint/test-theorems.sh $(CLI) kotlin" \
+	    "../../maint/test-numeric.sh $(CLI) kotlin" \
 	    "../../maint/test-freshness.sh $(CLI) kotlin"

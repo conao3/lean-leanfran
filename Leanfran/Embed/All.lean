@@ -4,10 +4,28 @@ open Lean System Leanfran
 
 namespace Leanfran.Embed.All
 
-private def captured (action : IO UInt32) : IO (UInt32 × String) := do
-  let buffer ← IO.mkRef {}
-  let code ← IO.withStdout (.ofBuffer buffer) action
-  return (code, (String.fromUTF8? (← buffer.get).data).getD "")
+private def text (buffer : IO.Ref IO.FS.Stream.Buffer) : IO String :=
+  return (String.fromUTF8? (← buffer.get).data).getD ""
+
+/-- The status of `action` with what it printed and what it wrote to the standard error, which is passed on. -/
+private def captured (action : IO UInt32) : IO (UInt32 × String × String) := do
+  let out ← IO.mkRef {}
+  let err ← IO.mkRef {}
+  let code ← IO.withStdout (.ofBuffer out) (IO.withStderr (.ofBuffer err) action)
+  let errors ← text err
+  IO.eprint errors
+  return (code, ← text out, errors)
+
+/-- The value of a language in the JSON of all languages: what its command printed, or
+    `{"error": {"code", "message"}}` with its status and the last line of its messages when it printed no JSON. -/
+def row (code : UInt32) (printed errors : String) : Json :=
+  match Json.parse printed with
+  | .ok value => value
+  | .error _ =>
+    let lines := (errors.splitOn "\n").map (·.trimAscii.toString) |>.filter (!·.isEmpty)
+    let last := lines.getLast?.getD "the command printed no JSON"
+    let message := ((last.dropPrefix? "leanfran: ").map (·.toString)).getD last
+    Json.mkObj [("error", Json.mkObj [("code", toJson code.toNat), ("message", toJson message)])]
 
 def execute (languages : Array Config.Language) (run : String → List String → IO UInt32) (command : String)
     (parsed : Cli.Parsed) : IO UInt32 := do
@@ -32,8 +50,8 @@ def execute (languages : Array Config.Language) (run : String → List String �
   let mut rows := #[]
   for embed in config.embed do
     let status ← if json then
-        let (status, printed) ← captured (run embed.lang (command :: args.toList))
-        if let .ok value := Json.parse printed then rows := rows.push (embed.lang, value)
+        let (status, printed, errors) ← captured (run embed.lang (command :: args.toList))
+        rows := rows.push (embed.lang, row status printed errors)
         pure status
       else run embed.lang (command :: args.toList)
     code := max code status

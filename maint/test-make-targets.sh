@@ -42,7 +42,7 @@ for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp El
     fi
 done
 
-secondary_backends=(PHP Go Java Ruby Elixir Kotlin Cpp)
+secondary_backends=(Python TypeScript Clojure PHP Go Java Ruby Elixir Kotlin Cpp)
 for backend in "${secondary_backends[@]}"; do
     if ! make -C "$root/langs/$backend" -n check-secondary >/dev/null 2>&1; then
         printf 'test-make-targets.sh: langs/%s/Makefile has no target check-secondary\n' "$backend" >&2

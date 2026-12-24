@@ -397,7 +397,7 @@
       (edit! core "(clojure sum-to-fast)\n" "(clojure sum-to-fast)\n  \"theorem unfinished : sumToFast 2 = 3 := sorry\n   axiom cheat : 1 = 2\n   theorem assumed : sumToFast 1 = 2 := absurd cheat (by decide)\"\n")
       (t/is (str/includes? (:err (sync! dir)) "src/app/core.clj:8:12: warning: (lean block app.core/sums, Lean 3:8) declaration uses `sorry`"))
       (doseq [command ["check" "status"]]
-        (t/is (= [1 (str "app.core/sums [assumed]: axioms\napp.core/sums [unfinished]: sorry\n" judged)] (rows command)))))))
+        (t/is (= [1 (str "app.core/sums [assumed]: axioms\napp.core/sums [cheat]: axioms\napp.core/sums [unfinished]: sorry\n" judged)] (rows command)))))))
 
 
 (t/deftest auto-sync-generates-the-blocks-that-need-no-functions

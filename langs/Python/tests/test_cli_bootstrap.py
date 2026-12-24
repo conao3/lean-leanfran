@@ -108,6 +108,34 @@ def test_setup_rejects_checksum_mismatch(tmp_path: Path, monkeypatch: pytest.Mon
         server.shutdown()
 
 
+def test_packaged_checksums_take_the_place_of_the_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    target = bootstrap.detect_target()
+    assert target is not None
+    ver = bootstrap.package_version()
+    archive_name, archive_bytes, sums = _make_fake_archive(ver, target, "#!/usr/bin/env sh\necho hi\n")
+    replaced = f"{'0' * 64}  {archive_name}\n"
+    server = _serve({archive_name: archive_bytes, "SHA256SUMS.txt": sums.encode()})
+    packaged = tmp_path / "release-checksums.txt"
+    monkeypatch.setattr(bootstrap, "CHECKSUMS", packaged)
+    monkeypatch.delenv("LEANFRAN_NO_AUTO_INSTALL", raising=False)
+    monkeypatch.setenv("LEANFRAN_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("LEANFRAN_RELEASE_BASE_URL", f"http://127.0.0.1:{server.server_address[1]}")
+    try:
+        packaged.write_text(replaced)
+        with pytest.raises(RuntimeError, match="checksum mismatch"):
+            bootstrap.install_prebuilt(ver)
+        packaged.write_text(f"{'0' * 64}  another.tar.gz\n")
+        with pytest.raises(RuntimeError, match=f"no prebuilt binary for {target}"):
+            bootstrap.install_prebuilt(ver)
+        packaged.write_text(sums)
+        assert bootstrap.install_prebuilt(ver).is_file()
+        assert bootstrap.packaged_checksums("0.0.1") is None
+    finally:
+        server.shutdown()
+
+
 def test_no_auto_install_env_disables_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     monkeypatch.delenv("LEANFRAN_CLI", raising=False)
     monkeypatch.setenv("LEANFRAN_NO_AUTO_INSTALL", "1")

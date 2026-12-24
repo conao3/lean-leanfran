@@ -15,6 +15,7 @@ check-embed-project: build
 check-embed-blocks: build
 	../../maint/run-parallel.sh \
 	    "../../maint/test-theorems.sh $(CLI) cpp" \
+	    "../../maint/test-numeric.sh $(CLI) cpp" \
 	    "../../maint/test-freshness.sh $(CLI) cpp"
 
 # The command line of C++. maint/test-cli.sh checks those of every language.

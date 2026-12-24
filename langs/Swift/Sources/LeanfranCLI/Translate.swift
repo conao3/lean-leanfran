@@ -1,6 +1,9 @@
 import Foundation
 @_spi(Embed) import Leanfran
 
+/// Part of the hash of every model: raise it when the translation of an unchanged function changes.
+let translatorVersion = "2"
+
 func leanType(_ t: String) throws -> String {
   if t.hasSuffix("?") { return "(Option \(try leanType(String(t.dropLast()))))" }
   if t.hasPrefix("[") && t.hasSuffix("]") {
@@ -31,8 +34,32 @@ final class Parser {
   var depth = 0
   var locals: Set<String>
   var mutable = [String]()
+  /// The Swift types of the locals whose type is known.
+  var types: [String: String]
+  /// The Swift type of the last expression, when it is known. `nil` has the type "nil".
+  var type: String?
   init(_ f: Function, _ functions: [String: Function]) {
     self.f = f; self.functions = functions; locals = Set(f.params.map(\.name))
+    types = Dictionary(f.params.map { ($0.name, $0.type) }, uniquingKeysWith: { a, _ in a })
+  }
+  static func element(_ t: String?) -> String? {
+    guard let t, t.hasPrefix("["), t.hasSuffix("]") else { return nil }
+    return String(t.dropFirst().dropLast())
+  }
+  static func unwrapped(_ t: String?) -> String? {
+    guard let t, t.hasSuffix("?") else { return t }
+    return String(t.dropLast())
+  }
+  /// Swift compares strings by canonical equivalence of extended grapheme clusters and Lean by
+  /// code points, so a model compares the `unicodeScalars` or `utf8` view.
+  func comparable(_ a: String?, _ b: String?) throws {
+    if a == "nil" || b == "nil" { return }
+    for t in [a, b] {
+      if let t, t.contains("String"), !t.hasSuffix("View") {
+        throw SourceError(
+          "unsupported comparison of \(t): compare the unicodeScalars or utf8 of the strings")
+      }
+    }
   }
   var token: String { i < f.body.count ? f.body[i] : "" }
   func take(_ s: String) -> Bool { if token != s { return false }; i += 1; return true }
@@ -68,26 +95,35 @@ final class Parser {
     depth += 1
     defer { depth -= 1 }
     var a = token
+    var t: String? = nil
+    defer { type = t }
     if take("(") {
       a = "(\(try expression()))"; try require(")")
+      t = type
     } else if take("!") {
       a = "(!\(try expression(7)))"
+      t = "Bool"
     } else if take("-") {
       a = "(← Swift.neg \(try expression(7)))"
+      t = type
     } else if take("nil") {
       a = "none"
+      t = "nil"
     } else if UInt64(a) != nil, i + 2 < f.body.count, f.body[i + 1] == ".",
       UInt64(f.body[i + 2]) != nil
     {
       a += "." + f.body[i + 2]; i += 3
     } else if ["true", "false"].contains(a) || UInt64(a) != nil {
+      if UInt64(a) == nil { t = "Bool" }
       i += 1
     } else if a.first == "\"", !a.contains("\\"), !a.contains("\n") {
+      t = "String"
       i += 1
     } else {
       var n = try name()
       if locals.contains(n) {
         a = "v_" + n
+        t = types[n]
       } else {
         if take(".") { n += "." + (try name()) }
         try require("(")
@@ -102,29 +138,47 @@ final class Parser {
           try require(")")
         }
         a = "(← \(model(id)) \(args.joined(separator:" ")))"
+        t = functions[id]?.result
       }
     }
     while true {
       if take("[") {
         a = "(← Swift.get \(a) \(try expression()))"; try require("]")
+        t = Self.element(t)
       } else if take("!") {
         a = "(← Swift.present \(a))"
+        t = Self.unwrapped(t)
       } else if take(".") {
         let member = try name()
         guard let m = ["count": "count", "unicodeScalars": "scalars", "utf8": "utf8"][member] else {
           throw SourceError("unsupported member \(member)")
         }
         a = "(Swift.\(m) \(a))"
+        t =
+          [
+            "count": "Int", "unicodeScalars": "String.UnicodeScalarView", "utf8": "String.UTF8View",
+          ][member]
       } else if let prec = Self.precedence[token], prec >= min {
         let op = token; i += 1
-        a = binary(op, a, try expression(op == "??" ? prec : prec + 1))
+        let rhs = try expression(op == "??" ? prec : prec + 1)
+        if prec == 3 { try comparable(t, type) }
+        a = binary(op, a, rhs)
+        if prec <= 3 {
+          t = "Bool"
+        } else if op == "??" {
+          t = t == "nil" ? type : Self.unwrapped(t)
+        } else {
+          t = t ?? type
+        }
       } else {
         break
       }
     }
     if min == 0 && take("?") {
       let yes = try expression(); try require(":")
+      let yesType = type
       a = "(← if \(a) then (do return \(yes)) else (do return \(try expression())))"
+      t = yesType == "nil" ? type : yesType
     }
     return a
   }
@@ -135,8 +189,8 @@ final class Parser {
     return body
   }
   func statements(_ indent: String) throws -> String {
-    let old = locals, vars = mutable
-    defer { locals = old; mutable = vars }
+    let old = locals, vars = mutable, known = types
+    defer { locals = old; mutable = vars; types = known }
     var lines = [String]()
     while !["", "}", "case", "default"].contains(token) {
       if take(";") { continue }
@@ -149,9 +203,11 @@ final class Parser {
         try require("else"); line += try block(indent)
       } else if take("switch") {
         let value = try expression(); try require("{")
+        let valueType = type
         var first = true
         while take("case") {
           let pattern = try expression(); try require(":")
+          try comparable(valueType, type)
           line +=
             (first ? "" : "\n\(indent)else ") + "if \(value) == \(pattern) then\n"
             + (try statements(indent + "  "))
@@ -163,8 +219,9 @@ final class Parser {
       } else if take("for") {
         let n = try name(); try require("in")
         var seq = try expression()
-        if take("..<") { seq = "(← Swift.range \(seq) \(try expression()))" }
-        locals.insert(n)
+        var item = Self.element(type)
+        if take("..<") { seq = "(← Swift.range \(seq) \(try expression()))"; item = "Int" }
+        locals.insert(n); types[n] = item
         line = "for v_\(n) in \(seq) do\n\(try block(indent))"
         locals.remove(n)
       } else if take("while") {
@@ -178,7 +235,8 @@ final class Parser {
       } else if token == "let" || token == "var" {
         let mut = token == "var"; i += 1
         let n = try name()
-        var ty = take(":") ? " : " + (try leanType(name())) : ""
+        let declared = take(":") ? try name() : nil
+        var ty = try declared.map { " : " + (try leanType($0)) } ?? ""
         try require("=")
         if ty.isEmpty, Int(token) != nil, i + 1 < f.body.count,
           [";", "while", "for", "if", "return"].contains(f.body[i + 1])
@@ -187,6 +245,7 @@ final class Parser {
         }
         line = "let \(mut ? "mut " : "")v_\(n)\(ty) := \(try expression())"
         locals.insert(n); if mut { mutable.append(n) }
+        types[n] = declared ?? (type == "nil" ? nil : type)
       } else if mutable.contains(token), i + 1 < f.body.count,
         ["=", "+=", "-=", "*="].contains(f.body[i + 1])
       {

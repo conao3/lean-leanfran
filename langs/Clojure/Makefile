@@ -45,6 +45,7 @@ check-verify-scripts: build
 	    "../../maint/test-isolation.sh $(LEANFRAN_CLI) clojure" \
 	    "../../maint/test-property-parity.sh $(LEANFRAN_CLI) clojure" \
 	    "../../maint/test-theorems.sh $(LEANFRAN_CLI) clojure" \
+	    "../../maint/test-numeric.sh $(LEANFRAN_CLI) clojure" \
 	    "../../maint/test-freshness.sh $(LEANFRAN_CLI) clojure"
 
 .PHONY: check-verify
@@ -74,6 +75,9 @@ check-fast: build format-check externs-check
 
 .PHONY: check
 check: check-core check-verify
+
+.PHONY: check-secondary
+check-secondary: test test-generate check-cli check-samples check-verify
 
 .PHONY: check-core-tests
 check-core-tests: format-check lint test test-generate check-cli

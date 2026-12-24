@@ -50,7 +50,8 @@ public final class Lean {
      * Checks the compiled block against the hash recorded by the generator.
      * Generated methods call this on entry, never during class initialization.
      * With {@code LEANFRAN_AUTO_SYNC=1}, a mismatch triggers source regeneration,
-     * not reloading of the running code.
+     * not reloading of the running code, and a message on the standard error that
+     * the program has to be built again.
      *
      * @param owner class declaring the block
      * @param name qualified block name for diagnostics
@@ -69,6 +70,8 @@ public final class Lean {
                             + " is out of date; run 'leanfran --lang java sync'");
                 }
                 sync();
+                System.err.println("leanfran: regenerated the Lean block " + name
+                        + "; the generated code takes effect when the program is built again");
             }
             state.checked = hash;
         }

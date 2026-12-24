@@ -31,8 +31,27 @@ def generated (backend : Backend) (root : FilePath) (path : String) : IO Bool :=
   let .ok text ← (IO.FS.readFile file).toBaseIO | return false
   return backend.recognizes path text
 
-def owned (backend : Backend) (root : FilePath) (known : Std.HashSet String) (path : String) : IO Bool := do
-  if !(← (root / path).pathExists) || known.contains path then return true
+/-- Whether the content starts with the line of `Header`, as an output in a format with comments does. -/
+def Placement.headed (placement : Placement) : IO Bool := do
+  match placement.content with
+  | .text text => return (Header.find? text).isSome
+  | .file path =>
+    let read : IO String := do
+      let handle ← IO.FS.Handle.mk path .read
+      return (← handle.getLine) ++ (← handle.getLine)
+    return ((← read.toBaseIO).toOption.bind Header.find?).isSome
+
+/-- Whether every output with the extension of `path` starts with the line of `Header`. -/
+def headedPath (path : String) : Bool :=
+  (FilePath.mk path).extension.any (#["clj", "cs", "dart", "ex", "go", "java", "kt", "php", "py", "rb", "rs", "swift",
+    "ts", "zig"].contains ·)
+
+/-- Whether `sync` may replace or remove `path`. A file of the manifest `known` that `sync` writes with the
+    line of `Header` (`headed`) still has to start with that line, so a file that the user wrote at its path is kept. -/
+def owned (backend : Backend) (root : FilePath) (known : Std.HashSet String) (path : String)
+    (headed : Bool := false) : IO Bool := do
+  if !(← (root / path).pathExists) then return true
+  if known.contains path && !headed then return true
   generated backend root path
 
 private inductive Action where

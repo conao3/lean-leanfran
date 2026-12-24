@@ -906,7 +906,7 @@ def initializer? (env : Environment) (decls : Array Decl) : Option Name := Id.ru
 def generate (env : Environment) (roots : Array Name) (options : Options) : Except String Output := do
   let exports := exportedFns env
   let targets := roots.map (leanTarget env)
-  let base ← collect env exports (targets ++ options.internal.map (leanTarget env))
+  let base ← collect env exports (targets ++ options.internal.map (leanTarget env)) (checkInits := false)
   if let some n := initializer? env base then
     throw s!"initializer: {n} gets its value from an 'initialize' declaration, which has no counterpart in Zig"
   -- Replaced functions and all their callers keep a copy that runs only Lean code.

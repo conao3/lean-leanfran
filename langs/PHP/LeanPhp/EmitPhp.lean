@@ -461,6 +461,7 @@ def generate (env : Environment) (mod : Name) (roots : Array Name) (main? : Opti
   let subst : Std.HashMap Name Name := bridges.foldl (fun m b => m.insert b.spec b.target) {}
   let starts := roots ++ roots.map (leanTarget env) ++ main?.toArray ++ inits.roots
   let original ← collect env exports (all ++ all.map (leanTarget env) ++ main?.toArray ++ inits.roots ++ bridges.map (·.spec))
+  if let some reason := Leanfran.IRAnalysis.uninitialized? env original inits.globals then throw reason
   let specs := reaches original subst
   let replaced ← if subst.isEmpty then pure original
     else collect env exports (starts.map fun n => subst.getD n n) subst

@@ -31,7 +31,16 @@ public enum Leanfran {
   }
 
   // The compiler stores this result in a thread-safe static let per block.
+  // A build with the compilation condition LEANFRAN_NO_FRESHNESS leaves the check out.
   public static func ensureFresh(block: String, expectedHash: String, sourceFile: (String, String))
+    throws
+  {
+    #if !LEANFRAN_NO_FRESHNESS
+      try checkFresh(block: block, expectedHash: expectedHash, sourceFile: sourceFile)
+    #endif
+  }
+
+  private static func checkFresh(block: String, expectedHash: String, sourceFile: (String, String))
     throws
   {
     let dir = parentDir(parentDir(sourceFile.0))
@@ -69,5 +78,9 @@ public enum Leanfran {
       throw StaleError(
         "leanfran: \(command) --dir \(dir) failed (exit \(process.terminationStatus))")
     }
+    FileHandle.standardError.write(
+      Data(
+        "leanfran: regenerated the Lean block \(block); the generated code takes effect when the program is built again\n"
+          .utf8))
   }
 }

@@ -96,11 +96,11 @@ sql true langs/Rust/Cargo.toml
 sql false langs/Python/src/fixture.py maint/Go/test-diff.sh docs/c-guide.md
 sql false langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-guide.md
 
-all_secondary='["PHP","Go","Java","Ruby","Elixir","Kotlin","Cpp"]'
+all_secondary='["Python","TypeScript","Clojure","PHP","Go","Java","Ruby","Elixir","Kotlin","Cpp"]'
 test "$(bash maint/ci-backends.sh --secondary --all)" = "$all_secondary"
 test "$(bash maint/ci-backends.sh --secondary </dev/null)" = '[]'
 # One backend, by each of its directories and guides.
-for backend in PHP Go Ruby Elixir Kotlin Cpp; do
+for backend in Python TypeScript Clojure PHP Go Ruby Elixir Kotlin Cpp; do
     for path in "langs/$backend/Makefile" "maint/$backend/test.sh" "docs/${backend,,}-guide.md" "docs/${backend,,}-development.md"; do
         secondary "[\"$backend\"]" "$path"
     done
@@ -110,9 +110,10 @@ secondary '["Java","Kotlin"]' langs/Java/pom.xml
 secondary '["Java","Kotlin"]' maint/Java/gen-externs
 secondary '["Ruby","Cpp"]' langs/Cpp/src/rt_core.cpp $'langs/Ruby/file with\nnewline.rb'
 # Backends without a second version, and inputs of another backend.
-secondary '[]' langs/Rust/crates/example.rs langs/Python/src/fixture.py docs/c-guide.md
+secondary '[]' langs/Rust/crates/example.rs langs/CSharp/src/File.cs docs/c-guide.md
 secondary '["PHP"]' langs/PHP/LeanPhp/RuntimeExterns.lean
-secondary '[]' langs/TypeScript/src/mcp.ts langs/Python/LeanPython/RuntimeExterns.lean langs/C/LeanC/Verify/Flags.lean
+secondary '["Python","TypeScript"]' langs/TypeScript/src/mcp.ts langs/Python/LeanPython/RuntimeExterns.lean
+secondary '[]' langs/CSharp/src/File.cs langs/C/LeanC/Verify/Flags.lean
 # Shared and unknown files run the first version of every backend.
 for path in Leanfran/Header.lean maint/test-csimp.sh Makefile docs/add-language.md unknown langs/New/Makefile langs/Rust/Cargo.toml .github/workflows/ci.yml; do
     check "$all" "$path"

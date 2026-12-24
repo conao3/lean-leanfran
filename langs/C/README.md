@@ -10,7 +10,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`), or build from a release tag clone with `lake build leanfran`. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, a C11 compiler, and `sha256sum` (`shasum` on macOS). Projects using `LF_STRUCT` or `LF_MODEL` also require `clang` on `PATH`.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`), or build from a release tag clone with `lake build leanfran`. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, and a C11 compiler. The freshness check of a build runs `sha256sum` (`shasum` on macOS). Projects using `LF_STRUCT` or `LF_MODEL` also require `clang` on `PATH`.
 
 ## First Lean block
 

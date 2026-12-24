@@ -250,7 +250,7 @@ When the Lean build or the generation fails, the previous generated files stay i
 
 ### Check generated files in CI
 
-The freshness check for committed files requires Go, the `leanfran` compiler, and `sha256sum` (`shasum` on macOS) on PATH.
+The freshness check for committed files requires Go and the `leanfran` compiler on PATH.
 
 ```sh
 leanfran --lang go status

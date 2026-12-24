@@ -312,8 +312,7 @@ The compiler runs `sync`, `check` and `status`: it writes the Lake workspace `.l
   `<module>:<name>: missing <path>` for a deleted generated file and `<path>: removed` for a
   file `sync` would remove (`src/arith.ts:arith: stale`, `src/_lean/extra.ts: removed`), prints
   nothing for a current block and exits with 1 when it prints a block line. It hashes the
-  files with `sha256sum` (`shasum -a 256` on macOS), so that command must be on PATH; without
-  it `sync`, `check` and `status` exit with 255.
+  files in the compiler and runs no other command for that.
 
 ### `module generate`
 
@@ -357,7 +356,7 @@ array of jobs against one environment (`leanfran --lang typescript sync` and
 `sync`, `check` and `status`: 0 success, 1 a `stale`, `missing <path>` or `removed` line of `status`, an
 `unextracted` or `failed` obligation of `check` or `status` or an unmet `--require proved`, 252 an argument the
 command cannot read, 254 an error in the project (the sources, `leanfran.toml`, a Lean diagnostic, a file in the way
-that leanfran did not generate), 255 an error of the environment (the npm package, `lake`, `lean`, `sha256sum`, a
+that leanfran did not generate), 255 an error of the environment (the npm package, `lake`, `lean`, a
 version that does not match).
 
 `module generate` and `obligations check`: 0 success, 252 invalid parameters (also an invalid `--tag-key` or

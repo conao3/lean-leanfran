@@ -28,6 +28,7 @@ test-generate: build oracle
 	$(MAINT)/../test-generate.sh $(CLI) swift
 
 test: test-generate
+	$(MAINT)/test-tasks.sh
 	$(MAINT)/test-depth.sh
 	$(MAINT)/test-complexity.sh
 
@@ -46,10 +47,12 @@ check-verify: build
 check-cli: build
 	$(MAINT)/../run-parallel.sh \
 	    "$(MAINT)/../test-theorems.sh $(CLI) swift" \
+	    "$(MAINT)/../test-numeric.sh $(CLI) swift" \
 	    "$(MAINT)/../test-freshness.sh $(CLI) swift" \
 	    "$(MAINT)/../test-host.sh $(CLI) swift"
 	$(MAINT)/test-scan.sh
 	$(MAINT)/test-launch.sh
+	$(MAINT)/test-no-freshness.sh
 	$(MAINT)/test-publish.sh
 	$(CLI) --lang swift module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanSwift/Generate.lean)" && test -n "$$expected" && $(CLI) --lang swift --generator-version | grep -Fx "$$expected"

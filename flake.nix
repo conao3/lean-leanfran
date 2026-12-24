@@ -60,47 +60,52 @@
           pnpm = pkgs.pnpm.override { nodejs-slim = pkgs.nodejs-slim_26; };
           jdk = pkgs.jdk25;
           clojure = pkgs.clojure.override { inherit jdk; };
-          vp = pkgs.writeShellApplication {
-            name = "vp";
-            runtimeInputs = [
-              nodejs
-              pnpm
-            ];
-            text = ''
-              workspace_root="$PWD"
-              while [[ "$workspace_root" != / && ! -f "$workspace_root/pnpm-workspace.yaml" ]]; do
-                workspace_root="$(dirname "$workspace_root")"
-              done
-              if [[ ! -f "$workspace_root/pnpm-workspace.yaml" ]]; then
-                echo "vp must run inside the TypeScript workspace" >&2
-                exit 1
-              fi
-              if [[ "''${1:-}" == install ]]; then
-                shift
-                exec pnpm install "$@"
-              fi
-              vp_cli="$workspace_root/node_modules/vite-plus/bin/vp"
-              if [[ ! -f "$vp_cli" ]]; then
-                echo "The local Vite+ CLI is missing; run 'vp install' first" >&2
-                exit 1
-              fi
-              export PATH="${nodejs}/bin:$workspace_root/node_modules/.bin:$PATH"
-              ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-                # Keep tsrs beside its type libraries without modifying pnpm's hard-linked binary.
-                tsrs="$workspace_root/node_modules/.pnpm/node_modules/@tsrs/linux-x64-gnu/tsrs"
-                if [[ -f "$tsrs" && -z "''${TSRS_BINARY:-}" ]]; then
-                  export TSRS_BINARY="$tsrs-${builtins.baseNameOf pkgs.stdenv.cc.cc.lib.outPath}"
-                  if [[ ! -x "$TSRS_BINARY" || "$tsrs" -nt "$TSRS_BINARY" ]]; then
-                    ${pkgs.patchelf}/bin/patchelf --set-interpreter ${pkgs.stdenv.cc.bintools.dynamicLinker} \
-                      --set-rpath ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc ]} \
-                      --output "$TSRS_BINARY.$$" "$tsrs"
-                    mv "$TSRS_BINARY.$$" "$TSRS_BINARY"
-                  fi
+          mkVp =
+            nodejs: pnpm:
+            pkgs.writeShellApplication {
+              name = "vp";
+              runtimeInputs = [
+                nodejs
+                pnpm
+              ];
+              text = ''
+                workspace_root="$PWD"
+                while [[ "$workspace_root" != / && ! -f "$workspace_root/pnpm-workspace.yaml" ]]; do
+                  workspace_root="$(dirname "$workspace_root")"
+                done
+                if [[ ! -f "$workspace_root/pnpm-workspace.yaml" ]]; then
+                  echo "vp must run inside the TypeScript workspace" >&2
+                  exit 1
                 fi
-              ''}
-              exec ${nodejs}/bin/node "$vp_cli" "$@"
-            '';
-          };
+                if [[ "''${1:-}" == install ]]; then
+                  shift
+                  exec pnpm install "$@"
+                fi
+                vp_cli="$workspace_root/node_modules/vite-plus/bin/vp"
+                if [[ ! -f "$vp_cli" ]]; then
+                  echo "The local Vite+ CLI is missing; run 'vp install' first" >&2
+                  exit 1
+                fi
+                export PATH="${nodejs}/bin:$workspace_root/node_modules/.bin:$PATH"
+                ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+                  # Keep tsrs beside its type libraries without modifying pnpm's hard-linked binary.
+                  tsrs="$workspace_root/node_modules/.pnpm/node_modules/@tsrs/linux-x64-gnu/tsrs"
+                  if [[ -f "$tsrs" && -z "''${TSRS_BINARY:-}" ]]; then
+                    export TSRS_BINARY="$tsrs-${builtins.baseNameOf pkgs.stdenv.cc.cc.lib.outPath}"
+                    if [[ ! -x "$TSRS_BINARY" || "$tsrs" -nt "$TSRS_BINARY" ]]; then
+                      ${pkgs.patchelf}/bin/patchelf --set-interpreter ${pkgs.stdenv.cc.bintools.dynamicLinker} \
+                        --set-rpath ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc ]} \
+                        --output "$TSRS_BINARY.$$" "$tsrs"
+                      mv "$TSRS_BINARY.$$" "$TSRS_BINARY"
+                    fi
+                  fi
+                ''}
+                exec ${nodejs}/bin/node "$vp_cli" "$@"
+              '';
+            };
+          vp = mkVp nodejs pnpm;
+          nodejs22 = pkgs.nodejs_22;
+          pnpm22 = pkgs.pnpm.override { nodejs-slim = pkgs.nodejs-slim_22; };
           wasmBinaryen = inputs.wasm-tools.legacyPackages.${system}.binaryen;
           wasmRuntime =
             pkgs.runCommand "leanfran-wasm-runtime"
@@ -133,7 +138,7 @@
           common = [ pkgs.lean4 ];
           # The formatter of nix fmt brings rustc: only for the shells whose Makefile runs treefmt.
           treefmt = [ config.treefmt.build.wrapper ];
-          rustTools = [
+          rustCoreTools = [
             pkgs.elan
             pkgs.rustc
             pkgs.cargo
@@ -143,26 +148,29 @@
             pkgs.gcc
             pkgs.lld
             nodejs
-            inputs.aeneas.packages.${system}.default
           ];
-          pythonTools = [
-            pkgs.python314
+          rustTools = rustCoreTools ++ [ inputs.aeneas.packages.${system}.default ];
+          pythonToolsFor = python: [
+            python
             pkgs.uv
             pkgs.ruff
             pkgs.gcc
           ];
-          typescriptTools = [
+          pythonTools = pythonToolsFor pkgs.python314;
+          typescriptToolsFor = nodejs: pnpm: [
             nodejs
             pnpm
-            vp
+            (mkVp nodejs pnpm)
             pkgs.gcc
           ];
-          clojureTools = [
+          typescriptTools = typescriptToolsFor nodejs pnpm;
+          clojureToolsFor = jdk: [
             jdk
-            clojure
+            (pkgs.clojure.override { inherit jdk; })
             pkgs.clj-kondo
             pkgs.cljstyle
           ];
+          clojureTools = clojureToolsFor jdk;
           phpTools = php: [
             php
             php.packages.composer
@@ -283,10 +291,11 @@
             (pkgs.python3.withPackages (p: [ p.jsonschema ]))
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
-          pythonEnv = {
+          pythonEnvFor = python: {
             UV_PYTHON_DOWNLOADS = "never";
-            UV_PYTHON = "${pkgs.python314}/bin/python3";
+            UV_PYTHON = "${python}/bin/python3";
           };
+          pythonEnv = pythonEnvFor pkgs.python314;
         in
         {
           packages = {
@@ -434,12 +443,21 @@
               env = pythonEnv // dotnetEnv // elixirBuild;
             };
             rust = pkgs.mkShell { packages = common ++ treefmt ++ rustTools; };
+            rust-core = pkgs.mkShell { packages = common ++ treefmt ++ rustCoreTools; };
             python = pkgs.mkShell {
               packages = common ++ treefmt ++ pythonTools;
               env = pythonEnv;
             };
+            python312 = pkgs.mkShell {
+              packages = common ++ pythonToolsFor pkgs.python312;
+              env = pythonEnvFor pkgs.python312 // {
+                UV_PROJECT_ENVIRONMENT = ".venv-312";
+              };
+            };
             typescript = pkgs.mkShell { packages = common ++ treefmt ++ typescriptTools; };
+            node22 = pkgs.mkShell { packages = common ++ typescriptToolsFor nodejs22 pnpm22; };
             clojure = pkgs.mkShell { packages = common ++ treefmt ++ clojureTools; };
+            clojure21 = pkgs.mkShell { packages = common ++ clojureToolsFor pkgs.jdk21; };
             php = pkgs.mkShell { packages = common ++ phpTools pkgs.php84; };
             php85 = pkgs.mkShell { packages = common ++ phpTools pkgs.php85; };
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };

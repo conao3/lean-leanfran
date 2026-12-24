@@ -21,6 +21,7 @@ import {
   detectTarget,
   findExternalOnPath,
   installPrebuilt,
+  packagedChecksums,
   packageVersion,
   runBin,
 } from "../src/bootstrap.ts"
@@ -155,6 +156,42 @@ describe("leanfran CLI bootstrapper", () => {
           process.env["LEANFRAN_RELEASE_BASE_URL"] = baseUrl
 
           expect(await runBin(["setup"])).toBe(EXIT_ENVIRONMENT)
+        },
+      )
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  test("packaged checksums take the place of the release", async () => {
+    saveEnv()
+    const target = detectTarget()
+    const ver = packageVersion()
+    const workDir = mkdtempSync(join(tmpdir(), "leanfran-ts-packaged-"))
+    try {
+      const { archiveName, archiveBytes, sumsText } = makeFakeArchive(
+        workDir,
+        ver,
+        target!,
+        "#!/usr/bin/env sh\necho hi\n",
+      )
+      await withHttpServer(
+        { [archiveName]: archiveBytes, "SHA256SUMS.txt": Buffer.from(sumsText, "utf8") },
+        async (baseUrl) => {
+          delete process.env["LEANFRAN_NO_AUTO_INSTALL"]
+          process.env["LEANFRAN_CACHE_DIR"] = join(workDir, "cache")
+          process.env["LEANFRAN_RELEASE_BASE_URL"] = baseUrl
+          const wrong = "0".repeat(64)
+          await expect(installPrebuilt(ver, `${wrong}  ${archiveName}\n`)).rejects.toThrow(
+            /checksum mismatch/u,
+          )
+          await expect(installPrebuilt(ver, `${wrong}  another.tar.gz\n`)).rejects.toThrow(
+            /has no prebuilt binary for/u,
+          )
+          const file = join(workDir, "release-checksums.txt")
+          writeFileSync(file, sumsText)
+          expect(packagedChecksums("0.0.1", file)).toBeNull()
+          expect(existsSync(await installPrebuilt(ver, packagedChecksums(ver, file)))).toBe(true)
         },
       )
     } finally {

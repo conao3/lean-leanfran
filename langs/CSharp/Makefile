@@ -67,6 +67,7 @@ check-verify: build
 check-cli: build
 	$(MAINT)/../run-parallel.sh \
 	    "$(MAINT)/../test-theorems.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-numeric.sh $(CLI) csharp" \
 	    "$(MAINT)/../test-freshness.sh $(CLI) csharp" \
 	    "$(MAINT)/../test-host.sh $(CLI) csharp"
 	$(MAINT)/test-scan.sh

@@ -130,9 +130,19 @@ def collectWith (roots : Array Name) (resolve : Name → Option Decl)
         unless seen.contains c do stack := stack.push c
   return out
 
+/-- The reason to reject `decls` when one of them gets its value from an `initialize` declaration that is not in
+    `slots`, those that the backend initializes. Its IR has no value: code generated from it fails on first use. -/
+def uninitialized? (env : Environment) (decls : Array Decl) (slots : Std.HashSet Name := {}) : Option String :=
+  (decls.find? fun d => (getInitFnNameFor? env d.name).isSome && !slots.contains d.name).map fun d =>
+    s!"{d.name} gets its value from an 'initialize' declaration, which the generated code does not run"
+
+/-- The declarations that `roots` reach. With `checkInits`, an `initialize` value among them is an error. -/
 def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name)
-    (subst : Std.HashMap Name Name := {}) : Except String (Array Decl) :=
-  collectWith roots (fun n => (findEnvDecl env n).map (Csimp.substDecl subst))
+    (subst : Std.HashMap Name Name := {}) (checkInits : Bool := true) : Except String (Array Decl) := do
+  let decls ← collectWith roots (fun n => (findEnvDecl env n).map (Csimp.substDecl subst))
     (fun f => (externSymbol env f).bind (exports[·]?))
+  if checkInits then
+    if let some reason := uninitialized? env decls then throw reason
+  return decls
 
 end Leanfran.IRAnalysis

@@ -40,7 +40,7 @@ for lang in "${languages[@]}"; do
         fi
         . "$root/maint/block-project.sh"
         write "$text"
-        printf '%s [assumed]: axioms\n%s [unfinished]: sorry\n' "$block" "$block"
+        printf '%s [assumed]: axioms\n%s [cheat]: axioms\n%s [unfinished]: sorry\n' "$block" "$block" "$block"
         if [[ $lang == go ]]; then printf 'paths = ["go-project"]\n' >>leanfran.toml; fi
         mv leanfran.toml "$work/$lang.toml"
     ) >>"$work/rows"
@@ -88,7 +88,7 @@ node --input-type=module -e '
         assert.equal(manifest[lang].blocks.length, 1, lang);
         assert.deepEqual(status[lang].blocks, [], lang);
         assert.deepEqual(status[lang].functions, [], lang);
-        assert.equal(lock[lang].theorems.length, 2, lang);
+        assert.equal(lock[lang].theorems.length, 3, lang);
     }
 ' "$work/status.json" "${files[@]}" "${languages[@]}"
 cp "${files[@]}" "$work/"

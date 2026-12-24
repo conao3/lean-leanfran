@@ -277,7 +277,7 @@ Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default
 - `leanfran --lang c sync` writes the headers, the library, and the link settings. A failed proof stops the build, and a `sorry` gives a warning; [`check`](generate-guide.md#theorems-of-the-blocks) reports it. Lean diagnostics use the C file and line, as in `src/pricing.c:12:5: error: (lean block pricing, Lean 3:4) …`. A failure leaves the previous outputs unchanged.
 - `leanfran --lang c status` prints `<block>: stale` for each block whose Lean changed and for every block after a change of `[embed.c]`, `[[require]]`, or `[check]` in `leanfran.toml`, the `LF_STRUCT` inputs, or the compiler's generator version or Lean version, `<block>: missing <file>` for a missing block header, `c: missing <file>` for another missing output file, and `<block>: removed` for a block that is gone. It then prints the saved state of each `LF_MODEL` obligation, as described in [Obligations and proof status](#obligations-and-proof-status), and exits with status 1 when it prints a block row or a `stale`, `failed`, or `unextracted` obligation. Otherwise it exits with status 0. `status` runs neither Lean nor Lake.
 - `leanfran --lang c check` runs `sync` and checks the [theorems of the blocks](generate-guide.md#theorems-of-the-blocks) and the `LF_MODEL` obligations described in [Verifying C functions](#verifying-c-functions).
-- `sync`, `status`, and `check` hash the blocks and inputs with `sha256sum`, or `shasum -a 256` on macOS, so put that command on PATH. Without it they exit with 255.
+- `sync`, `status`, and `check` hash the blocks and inputs in the compiler. Only `leanfran-check.sh` runs `sha256sum`, or `shasum` on macOS.
 
 ### `module generate` and `build`
 

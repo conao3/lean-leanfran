@@ -48,6 +48,7 @@ test-embed: build
 	    "bash $(MAINT)/test-launch.sh $(abspath $(CLI))" \
 	    "bash $(MAINT)/test-freshness.sh $(abspath $(CLI))" \
 	    "bash ../../maint/test-theorems.sh $(abspath $(CLI)) dart" \
+	    "bash ../../maint/test-numeric.sh $(abspath $(CLI)) dart" \
 	    "bash ../../maint/test-freshness.sh $(abspath $(CLI)) dart"
 
 check-samples: build

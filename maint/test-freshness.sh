@@ -130,6 +130,12 @@ case $lang in
     *) first=9 ;;
 esac
 [[ $(head -1 out) == "$first" ]] || fail 'unexpected result during automatic sync'
+case $lang in
+    go|java|swift)
+        grep -Fq 'takes effect when the program is built again' err ||
+            fail 'a compiled program does not say that an automatic sync needs another build'
+        ;;
+esac
 runs 'after an automatic sync' 9
 expect 0 status
 echo "test-freshness.sh: $lang passed"

@@ -10,7 +10,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`), or build from a release tag clone with `lake build leanfran`. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, a C++20 compiler (GCC 14+ or Clang 17+ / Apple Clang) with C++ exceptions enabled on a 64-bit LP64 IEEE 754 platform, and `sha256sum` (`shasum` on macOS). Projects using `LEANFRAN_MODEL` also require `clang++` on `PATH`.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`), or build from a release tag clone with `lake build leanfran`. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`, a C++20 compiler (GCC 14+ or Clang 17+ / Apple Clang) with C++ exceptions enabled on a 64-bit LP64 IEEE 754 platform. Projects using `LEANFRAN_MODEL` also require `clang++` on `PATH`.
 
 Fetch the `leanfran::cpp` runtime with CMake `FetchContent`:
 

@@ -14,4 +14,5 @@ check-verify: test-verify-pbt
 	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran php" \
 	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran php" \
 	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran php" \
+	    "../../maint/test-numeric.sh ../../.lake/build/bin/leanfran php" \
 	    "../../maint/test-freshness.sh ../../.lake/build/bin/leanfran php"

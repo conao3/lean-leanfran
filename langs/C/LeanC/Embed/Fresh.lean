@@ -115,7 +115,7 @@ def sources (root : FilePath) (config : Config) (models : Models) : IO Sources :
     let part := if wholeFiles.contains file then (lines source).toArray else blockLines source
     unless part.isEmpty do text := text ++ s!"== {file}\n" ++ String.join (part.toList.map (· ++ "\n"))
   return {
-    blocks := alternatives (config.sources.map regex), out, digest := ← Leanfran.Embed.sha256 text
+    blocks := alternatives (config.sources.map regex), out, digest := Leanfran.Embed.sha256 text
     whole := alternatives (config.leanFiles.map regex ++ extra.map fun file => String.join (file.toList.map regexChar))}
 
 private def globChar (c : Char) : String :=

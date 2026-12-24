@@ -21,7 +21,6 @@ Requirements:
 - `-std=c++20` and C++ exceptions enabled. Compiling with `-fno-exceptions` stops with `#error`; use [`leanfran --lang c`](c-guide.md) for `-fno-exceptions` builds. `-fno-rtti` is supported.
 - A 64-bit LP64 platform with 8-bit bytes and IEEE 754 `float` and `double` (`sizeof(void *) == 8`, `sizeof(std::size_t) == 8`, `sizeof(std::ptrdiff_t) == 8`).
 - `clang++` on `PATH` (or configured via `clang` in `[embed.cpp]`) for projects that use `LEANFRAN_MODEL`.
-- `sha256sum` on Linux or `shasum` on macOS.
 
 ### Runtime installation
 
@@ -330,7 +329,7 @@ Set `LEANFRAN_CLI` to select the compiler executable used by `leanfran-sync.sh` 
 - `1`: `status` found stale, missing, or removed outputs, or `check`/`status` found an unproved, stale, failed, or unextracted obligation (or unproved block theorem under `--require proved`).
 - `252`: invalid CLI arguments or missing `leanfran.toml` for top-level commands.
 - `254`: project error (Lean diagnostic mapped to C++ `<file>:<line>:<column>`, invalid block or `LEANFRAN_MODEL`, invalid `leanfran.toml`, or C++ parse error during `check`).
-- `255`: environment error (missing `lake`, `lean`, `clang++`, or `sha256sum`/`shasum`, or version mismatch).
+- `255`: environment error (missing `lake`, `lean`, or `clang++`, or version mismatch).
 
 ## Configuration
 

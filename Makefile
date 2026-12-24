@@ -16,6 +16,10 @@ build check check-primary check-fast format format-check:
 	@set -eu; for backend in $(BACKENDS); do \
 		case "$$backend" in Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift|CSharp|Elixir|Kotlin|Dart|Zig|Cpp) ;; *) echo "Unknown backend: $$backend" >&2; exit 2 ;; esac; \
 		shells=$$(printf '%s' "$$backend" | tr '[:upper:]' '[:lower:]'); \
+		if [ "$$backend" = Rust ]; then shells="rust-core"; fi; \
+		if [ "$$backend:$@" = Python:check ]; then shells="python python312"; fi; \
+		if [ "$$backend:$@" = TypeScript:check ]; then shells="typescript node22"; fi; \
+		if [ "$$backend:$@" = Clojure:check ]; then shells="clojure clojure21"; fi; \
 		if [ "$$backend:$@" = PHP:check ]; then shells="php php85"; fi; \
 		if [ "$$backend:$@" = Go:check ]; then shells="go go126"; fi; \
 		if [ "$$backend:$@" = Java:check ]; then shells="java java25"; fi; \

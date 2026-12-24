@@ -574,6 +574,10 @@ function against its model.
 ## Limits
 
 - Objects use non-atomic reference counts; `Task`s run synchronously where they are created.
+- A constant of a module is evaluated on its first use in each thread and kept for that thread, so
+  two threads hold two values of it. A definition that reads the value of an `initialize`
+  declaration, which Lean sets once for the process, is rejected with a message that names it:
+  pass the state as an argument instead.
 - The runtime builds on Unix (Linux and macOS) and on `wasm32-unknown-unknown` (see
   [WebAssembly](#webassembly)).
 - `IO` follows the C runtime: files, directories, the environment, child processes (`fork` and

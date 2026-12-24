@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#python -c make check`.
 
-.PHONY: build gen-externs externs-check check-fast test test-generate check-samples check-verify check-cli format format-check bench check
+.PHONY: build gen-externs externs-check check-fast test test-generate check-samples check-verify check-cli format format-check bench check check-secondary
 
 build:
 	lake --dir ../.. build leanfran
@@ -27,6 +27,7 @@ check-verify: build
 	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran python" \
 	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran python" \
 	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran python" \
+	    "../../maint/test-numeric.sh ../../.lake/build/bin/leanfran python" \
 	    "../../maint/test-freshness.sh ../../.lake/build/bin/leanfran python"
 
 test-generate: build
@@ -53,3 +54,5 @@ check-fast: build format-check externs-check
 	../../maint/Python/test-diff.sh
 
 check: format-check externs-check test check-verify check-samples test-generate check-cli
+
+check-secondary: externs-check test check-verify check-samples test-generate check-cli

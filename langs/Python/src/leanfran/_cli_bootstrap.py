@@ -4,8 +4,8 @@ Resolves the matching release of the `leanfran` compiler binary in order:
 1. `LEANFRAN_CLI` environment variable (explicit override)
 2. An external `leanfran` binary on `PATH` whose `--version` matches this package
 3. Cached prebuilt binary in `~/.cache/leanfran/v<version>/bin/leanfran`
-4. On-demand download from GitHub Releases with SHA-256 verification (disabled when
-   `LEANFRAN_NO_AUTO_INSTALL=1`)
+4. On-demand download from GitHub Releases (disabled when `LEANFRAN_NO_AUTO_INSTALL=1`), verified with
+   the SHA-256 in `release-checksums.txt` of a published package, or else in `SHA256SUMS.txt` of the release
 
 Also provides `leanfran doctor [--json]` and `leanfran setup`.
 """
@@ -36,6 +36,16 @@ EXIT_ENVIRONMENT = 255
 _PROBE_TIMEOUT: float = 10
 _PROBE_ENV_VAR = "LEANFRAN_BOOTSTRAP_PROBE"
 _WRAPPER_MARKERS = (b"leanfran._cli_bootstrap", b"dist/bootstrap.js")
+
+
+CHECKSUMS = Path(__file__).with_name("release-checksums.txt")
+
+
+def packaged_checksums(version: str) -> str | None:
+    """The `SHA256SUMS.txt` of the release that `Publish` put into this package, for its own version."""
+    if version != package_version() or not CHECKSUMS.is_file():
+        return None
+    return CHECKSUMS.read_text("utf-8")
 
 
 def package_version() -> str:
@@ -212,9 +222,15 @@ def install_prebuilt(version: str | None = None) -> Path:
         repo = os.environ.get("LEANFRAN_REPO", REPO)
         base_url = f"https://github.com/{repo}/releases/download/{tag}"
 
+    packaged = packaged_checksums(ver)
+    if packaged is not None and not _parse_checksum(packaged, archive):
+        raise RuntimeError(
+            f"release {tag} has no prebuilt binary for {target}; "
+            "build from source with 'lake build leanfran' and set LEANFRAN_CLI"
+        )
     print(f"leanfran: downloading prebuilt compiler {archive}...", file=sys.stderr)
     try:
-        checksums_raw = _download_bytes(f"{base_url}/SHA256SUMS.txt").decode("utf-8")
+        checksums_raw = packaged or _download_bytes(f"{base_url}/SHA256SUMS.txt").decode("utf-8")
         archive_bytes = _download_bytes(f"{base_url}/{archive}")
     except (urllib.error.URLError, OSError) as exc:
         raise RuntimeError(

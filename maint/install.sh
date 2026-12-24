@@ -180,13 +180,13 @@ main() {
   trap 'cleanup; trap - EXIT; exit 129' HUP
 
   printf 'Downloading %s (%s)...\n' "$archive" "$tag" >&2
-  curl --proto '=https' --tlsv1.2 -fsSL "${download_root}/${archive}" -o "${TMP_DIR}/${archive}" \
-    || die "failed to download ${download_root}/${archive}"
   curl --proto '=https' --tlsv1.2 -fsSL "${download_root}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" \
     || die "failed to download ${download_root}/SHA256SUMS.txt"
-
   expected=$(awk -v file="$archive" '$2 == file || $2 == "*" file { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")
-  [ -n "$expected" ] || die "checksum entry for ${archive} not found in SHA256SUMS.txt"
+  [ -n "$expected" ] ||
+    die "release ${tag} has no prebuilt binary for ${target} (build from source with 'lake build leanfran', or install with Nix)"
+  curl --proto '=https' --tlsv1.2 -fsSL "${download_root}/${archive}" -o "${TMP_DIR}/${archive}" \
+    || die "failed to download ${download_root}/${archive}"
   actual=$(sha256_file "${TMP_DIR}/${archive}")
   if [ "$actual" != "$expected" ]; then
     die "checksum mismatch for ${archive}: expected ${expected}, got ${actual}"

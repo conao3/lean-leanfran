@@ -36,6 +36,7 @@ check-verify: build
 	    "../../maint/test-isolation.sh $(CLI) ruby" \
 	    "../../maint/test-property-parity.sh $(CLI) ruby" \
 	    "../../maint/test-theorems.sh $(CLI) ruby" \
+	    "../../maint/test-numeric.sh $(CLI) ruby" \
 	    "../../maint/test-freshness.sh $(CLI) ruby" \
 	    "../../maint/test-host.sh $(CLI) ruby"
 	ruby -Ilib $(MAINT)/test-scan.rb

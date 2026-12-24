@@ -23,6 +23,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     continue-on-error: ${{ matrix.optional || false }}
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -163,6 +167,15 @@ jobs:
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/dist/${pkg}.tar.gz" "$pkg"
           ls -lh "$RUNNER_TEMP/dist/${pkg}.tar.gz"
 
+      - name: Check the packaged compiler
+        shell: bash
+        run: bash maint/test-cli.sh "$RUNNER_TEMP/leanfran-${TAG}-${TARGET}/bin/leanfran"
+
+      - name: Attest the archive
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/dist/leanfran-${{ inputs.tag }}-${{ matrix.target }}.tar.gz
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-binary-${{ matrix.target }}
@@ -190,7 +203,20 @@ jobs:
           path: ${{ runner.temp }}/assets
           merge-multiple: true
 
+      # The packages on PyPI and npm have the checksums of these archives, so another run keeps them.
+      - id: existing
+        name: Look for the archives of an earlier run
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/checksums"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null |
+             grep -Fxq SHA256SUMS.txt; then
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D "$RUNNER_TEMP/checksums"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prepare checksums and installer
+        if: steps.existing.outputs.found != 'true'
         shell: bash
         run: |
           for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin; do
@@ -205,9 +231,11 @@ jobs:
             cd "$RUNNER_TEMP/assets"
             sha256sum leanfran-*.tar.gz install.sh > SHA256SUMS.txt
           )
+          cp "$RUNNER_TEMP/assets/SHA256SUMS.txt" "$RUNNER_TEMP/checksums/"
           cat "$RUNNER_TEMP/assets/SHA256SUMS.txt"
 
       - name: Upload assets to GitHub Release
+        if: steps.existing.outputs.found != 'true'
         shell: bash
         run: |
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -215,5 +243,12 @@ jobs:
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
             "$RUNNER_TEMP"/assets/leanfran-*.tar.gz \
-            "$RUNNER_TEMP"/assets/install.sh \
-            "$RUNNER_TEMP"/assets/SHA256SUMS.txt
+            "$RUNNER_TEMP"/assets/install.sh
+          # The checksums mark the assets as complete.
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/assets/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-checksums
+          path: ${{ runner.temp }}/checksums/SHA256SUMS.txt
+          overwrite: true

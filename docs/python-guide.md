@@ -292,9 +292,8 @@ and checks that the generated files exist, then compares the functions with the 
 pydantic models of its types, the blocks of its specifications (with the blocks they use), a `@model` function
 that it calls or a proof changed, and `<id>: removed` for a locked function that the project no longer has. It prints no
 row for a fresh block. `status` exits 1 when it prints a block row, a `stale` or `removed` function, or an
-`unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. It hashes with
-`sha256sum` (`shasum` on macOS), so that command must be on `PATH`; without it `sync`, `check`
-and `status` exit 255.
+`unextracted` or `failed` obligation, and with `--require proved` when an obligation is not `proved`. The compiler computes the hashes
+and runs no other command for that.
 
 Run `leanfran` where `python3` imports the project's `leanfran`, for example
 `uv run leanfran --lang python sync`; otherwise it prints that example and

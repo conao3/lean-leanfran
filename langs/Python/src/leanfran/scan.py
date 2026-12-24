@@ -345,6 +345,21 @@ def spec_blocks(root, spec, by_name):
     return found
 
 
+def dump_tree(node):
+    """``ast.dump(node)`` of Python 3.13 and later on every version: 3.12 also writes the empty fields."""
+    if isinstance(node, list):
+        return f"[{', '.join(map(dump_tree, node))}]"
+    if not isinstance(node, ast.AST):
+        return repr(node)
+    fields = []
+    for name in node._fields:
+        value = getattr(node, name, None)
+        literal = name == "value" and isinstance(node, ast.Constant | ast.MatchSingleton)
+        if literal or not (value is None or value == []):
+            fields.append(f"{name}={dump_tree(value)}")
+    return f"{type(node).__name__}({', '.join(fields)})"
+
+
 def function_hash(root, spec, by_name, registry):
     """The hash of what one function depends on: its source, its global names, the models of its types and its blocks."""
     classes = function_classes(spec)
@@ -354,7 +369,7 @@ def function_hash(root, spec, by_name, registry):
         "models": sources if problem is None else problem,
         "names": translate.global_names(spec.fn),
         "hidden": sorted(f"{c.__qualname__}.{n}" for c in classes for n in translate.hidden_fields(c)),
-        "source": ast.dump(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
+        "source": dump_tree(ast.parse(textwrap.dedent(inspect.getsource(spec.fn)))),
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 

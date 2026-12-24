@@ -205,6 +205,8 @@ Link the generated `.cpp` files against `leanfran::cpp` (`libleanfran_cpp.a`). S
 
 ## Validate the project file
 
+Run `leanfran doctor [--dir <dir>] [--output json|text]` to see what the commands would use: the versions of `leanfran`, `lean` and `lake`, and the nearest `leanfran.toml` with its `[embed.<language>]` tables. It exits with 255 when `lean` or `lake` is not on PATH, when `lean` is not the version that `leanfran` was built with, or when `leanfran.toml` is invalid, and it builds and writes nothing.
+
 Run `leanfran config check [--dir <dir>] [--output json|text]` to check the shared settings, `[embed.<language>]` tables, and `[[generate]]` entries without running Lake, loading any host-language packages, or writing generated files. Like `status`, it searches from `--dir` (default: the working directory) upwards for the nearest `leanfran.toml`. A configuration with no embed or generate entries is valid.
 
 On success, JSON output includes the configured languages in file order, with one `generate` item per table: `{"embed":["python","typescript"],"generate":["go"]}`. A missing file exits with 252; an invalid file exits with 254 and prints a file, line, and column diagnostic on standard error. The normal `sync`, `check`, and `generate` commands still check that source paths and modules exist, that globs match, and that code can be generated.
@@ -385,13 +387,13 @@ app.facts:facts [unfinished]: sorry
 | Status | Meaning |
 |---|---|
 | `sorry` | The declaration has a `sorry`, or is a theorem that rests on one |
-| `axioms` | It rests on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one) |
+| `axioms` | It is an `axiom` of the block, or rests on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one) |
 | `failed` | The kernel rejects the theorem or a declaration that it uses |
 | `stale` | `status` only, as `<block> [theorems]: stale`: the block, a block that it uses, or a setting changed after the last `check` |
 
-A definition is listed when its own value has a `sorry` or an axiom, or a proof that rests on one; a definition that calls it is not. An `example` is not a declaration, so it only gives the warning.
+A definition is listed when its own value has a `sorry` or an axiom, or a proof that rests on one; a definition that calls it is not. An `axiom` that a block declares is listed even when no theorem uses it. An `example` is not a declaration, so it only gives the warning.
 
-`check` writes the judged blocks and the rows to `blocks` and `theorems` of the language in `leanfran.lock`, and `status` prints them without running Lean. A `failed` or a `stale` row exits with 1, and with `--require proved` or `[check] require = "proved"` every row does. `status --require proved` also prints `stale` for the blocks of a project without a lock; without it, such a project has no rows.
+`check` writes the judged blocks and the rows to `blocks` and `theorems` of the language in `leanfran.lock`, and `status` prints them without running Lean. A `failed` or a `stale` row exits with 1, and with `--require proved` or `[check] require = "proved"` every row does. `status --require proved` also prints `stale` for the blocks of a project without a lock; without it, such a project has no rows. `status --require proved` is the gate for a CI job without Lean: it reads the committed `leanfran.manifest.json` and `leanfran.lock`, and exits with 1 unless the generated files are current and every theorem and obligation is recorded as `proved`. It trusts the committed lock, so run `check --require proved` in the job that has Lean to build the proofs again.
 
 `leanfran --lang <language> theorems check --modules <Name> ...` judges Lean modules of the search path.
 
@@ -448,7 +450,7 @@ A generated Clojure function does not check its arguments, so a spec that comput
 {"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}],"theorems":[{"block":"app:arith","name":"unfinished","status":"sorry"}]}
 ```
 
-A row of `blocks` has the status `stale` (with `"changed":true` when the content of the block differs, and without it when only a setting or a version does), `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`; a language whose command fails has none.
+A row of `blocks` has the status `stale` (with `"changed":true` when the content of the block differs, and without it when only a setting or a version does), `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`. A language whose command prints no rows because it fails has `{"error":{"code":255,"message":"..."}}` instead, with the exit code of its command and the last line of its message, so every `[embed.<language>]` table has a key.
 
 ### The proofs
 
@@ -457,6 +459,10 @@ The proofs of all languages are in `lean/Proofs/`. The `check` of a language doe
 - a file that imports a Lean library of another language (such as `LeanPythonModel` or `LeanRustGen`), directly or through other proofs;
 - a file that imports no library of this language, and that only files of the previous kind import, such as a lemma of a Rust proof that imports Mathlib;
 - a file that imports no library of this language, that no proof of this language uses, and that imports a package which the Lean toolchain does not have. This applies when the lock has a section of another language and there is no `[[require]]`.
+
+### Global state
+
+Lean runs an `initialize` declaration once when a program starts. Generated modules have no such start, except in C, C++, Go and the programs that `--main` of TypeScript and PHP emits. Elsewhere, a definition that reads the value of an `initialize` declaration, such as a global `IO.Ref`, stops the generation with `<name> gets its value from an 'initialize' declaration, which the generated code does not run`. Pass the reference as an argument instead.
 
 ## Shared types
 

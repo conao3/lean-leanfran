@@ -41,6 +41,7 @@ private theorem rests : twice 3 = 6 := unfinished
 def unwritten (n : UInt32) : UInt32 := if n = 0 then 1 else sorry
 example : twice 4 = 8 := sorry'
 expected="$block [assumed]: axioms
+$block [cheat]: axioms
 $block [first]: sorry
 $block [rests]: sorry
 $block [unfinished]: sorry

@@ -373,6 +373,7 @@ def command (lang : String) (policy : Policy) : Cli.Command := {
     "\"specs\" has the {\"spec\", \"module\"} of the specs that the generated code may replace when the obligation is proved."
   run := run lang policy }
 
+/-- A declaration of a module. `theorems` has its theorems and the axioms that it declares. -/
 structure Declaration where
   name : Name
   position : Position
@@ -383,14 +384,15 @@ private def lastPart : Name → String
   | .str _ part => part
   | _ => ""
 
-def declarations (module : Name) : MetaM (Array Declaration) := do
+/-- The declarations of `module` with theorems or values, and with `axioms` those that are axioms. -/
+def declarations (module : Name) (axioms : Bool := true) : MetaM (Array Declaration) := do
   let env ← getEnv
   let some idx := env.getModuleIdx? module | return #[]
   let some data := env.header.moduleData[idx.toNat]? | return #[]
   let mut found : Std.HashMap Name Declaration := {}
   for constant in data.constNames do
     let some info := env.find? constant | continue
-    let isTheorem := info matches .thmInfo _
+    let isTheorem := info matches .thmInfo _ || (axioms && info matches .axiomInfo _)
     unless isTheorem || info matches .defnInfo _ | .opaqueInfo _ do continue
     let mut name := constant
     if !isTheorem || (lastPart constant).startsWith "_proof_" then
@@ -448,7 +450,7 @@ def checkDeclaration (judge : Judge) (module : Name) (d : Declaration) : MetaM (
   return some {module, name, status, axioms, position := d.position}
 
 def unprovedTheorems (judge : Judge) (module : Name) : MetaM (Array TheoremJudgement) := do
-  (← declarations module).filterMapM (checkDeclaration judge module)
+  (← declarations module (axioms := !judge.toolchain.contains module)).filterMapM (checkDeclaration judge module)
 
 private def judgeModules (policy : Policy) (sysroot : FilePath) (env : Environment) (modules : Array Name) :
     IO (Array TheoremJudgement) := do
@@ -487,7 +489,7 @@ def runTheorems (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UIn
 
 def theoremsCommand (lang : String) (policy : Policy) : Cli.Command := {
   name := "theorems check"
-  summary := "Check that the theorems of Lean modules, and the proofs inside their definitions, are proved."
+  summary := "Check that the theorems of Lean modules, and the proofs inside their definitions, are proved and that the modules declare no axiom."
   options := #[
     {name := "--modules", arity := .many, metavar := "<Name>", required := true, description := "Lean modules with the theorems."},
     {name := "--output", choices := #["json", "text"], default? := some "text", description := "The form of the output."},

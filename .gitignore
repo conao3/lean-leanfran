@@ -13,6 +13,7 @@
 /langs/Python/**/.leanfran/
 /langs/Python/**/__pycache__/
 /langs/Python/.venv/
+/langs/Python/.venv-312/
 /langs/Python/dist/
 /langs/TypeScript/.lake
 /langs/TypeScript/**/*.olean

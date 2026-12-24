@@ -1406,6 +1406,7 @@ def renderModule (env : Environment) (roots : Array Name) (main? : Option Name) 
   let mut errors : Array String := #[]
   for r in roots ++ main?.toArray do
     if (findEnvDecl env r).isNone then errors := errors.push s!"{r}: no IR (not a compiled definition)"
+  if let some reason := Leanfran.IRAnalysis.uninitialized? env decls initGlobals then errors := errors.push reason
   let mut externMap : Std.HashMap Name String := {}
   let mut required : Std.HashSet String := {}
   let mut masks : Std.HashMap Name (Array Bool) := {}

@@ -53,6 +53,7 @@ check-verify: build
 	    "../../maint/test-isolation.sh $(CLI) java" \
 	    "../../maint/test-property-parity.sh $(CLI) java" \
 	    "../../maint/test-theorems.sh $(CLI) java" \
+	    "../../maint/test-numeric.sh $(CLI) java" \
 	    "../../maint/test-freshness.sh $(CLI) java"
 	$(MAKE) -C samples verify
 

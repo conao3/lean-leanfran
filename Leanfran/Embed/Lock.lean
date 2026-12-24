@@ -46,7 +46,7 @@ def proofSources (root : FilePath) : IO (Except Failure (Array (String × String
 def inputs (backend : Backend) (scan : Scan) (proofs : Array (String × String × String)) : IO LockInputs := do
   return {
     compiler := backend.compiler, library := ← filesHash backend.supportFiles, host := scan.proofInputs
-    proofs := ← sha256 (Json.compress (toJson (proofs.map fun (_, path, text) => (path, text))))}
+    proofs := sha256 (Json.compress (toJson (proofs.map fun (_, path, text) => (path, text))))}
 
 structure Row where
   id : String

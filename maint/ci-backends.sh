@@ -6,7 +6,7 @@
 set -euo pipefail
 
 if [[ ${1:-} == --secondary ]]; then
-    secondary=(PHP Go Java Ruby Elixir Kotlin Cpp)
+    secondary=(Python TypeScript Clojure PHP Go Java Ruby Elixir Kotlin Cpp)
     declare -A own=()
     if [[ ${2:-} == --all ]]; then
         for backend in "${secondary[@]}"; do own[$backend]=1; done

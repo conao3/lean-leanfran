@@ -1,0 +1,49 @@
+name: Verify (Rust)
+
+on:
+  schedule:
+    - cron: '17 20 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-verify:
+    name: make check-verify (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+      - id: nix-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ runner.temp }}/nix-cache
+          key: nix-store-v2-${{ runner.os }}-Rust-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-keys: nix-store-v2-${{ runner.os }}-Rust-
+      - run: maint/ci-nix-cache.sh restore "$RUNNER_TEMP/nix-cache" rust
+      - if: steps.nix-cache.outputs.cache-hit != 'true'
+        run: maint/ci-nix-cache.sh save "$RUNNER_TEMP/nix-cache" rust
+      - if: steps.nix-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ runner.temp }}/nix-cache
+          key: ${{ steps.nix-cache.outputs.cache-primary-key }}
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .lake/build
+          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', '**/*.lean', 'langs/C/support/**') }}
+          restore-keys: |
+            lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-
+      - name: Restore the Lake packages of Aeneas and Mathlib
+        uses: actions/cache@v6.1.0
+        with:
+          path: langs/Rust/.lake-aeneas/packages
+          key: aeneas-packages-${{ runner.os }}-${{ hashFiles('flake.lock', 'lean-toolchain') }}
+          restore-keys: aeneas-packages-${{ runner.os }}-
+      - run: nix develop .#rust -c make -C langs/Rust check-verify

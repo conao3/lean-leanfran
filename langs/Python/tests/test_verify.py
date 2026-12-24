@@ -567,7 +567,7 @@ def right(x: int, lo: int, hi: int) -> int:
 def never(x: int, lo: int, hi: int) -> int:
     return x
 
-@model(refines=spec.clampSpec, requires=lambda x, lo, hi: 1 // 0)
+@model(refines=spec.clampSpec, requires=lambda x, lo, hi: [].pop())
 def broken(x: int, lo: int, hi: int) -> int:
     return x
 
@@ -583,7 +583,7 @@ print(failure(broken))
     assert r.stdout == (
         "True True\n50\n__main__:never: only 0 of 3 inputs satisfied requires (seed 1)\n"
         "__main__:broken [requires]: the spec failed (seed 1, run 0)\n"
-        "  input: x=0, lo=0, hi=0\n  error: ZeroDivisionError: division by zero\n"
+        "  input: x=0, lo=0, hi=0\n  error: IndexError: pop from empty list\n"
     ), r.stdout + r.stderr
 
 

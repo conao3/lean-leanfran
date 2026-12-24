@@ -76,7 +76,7 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
       let deps := block.uses.map Block.moduleName
       let deps := if models.blocks.contains block.name then deps.push "LeanfranModels" else deps
       let content := if models.blocks.contains block.name then #[block.source, models.source] else #[block.source]
-      let hash ← Leanfran.Embed.sha256 (Json.compress (toJson (block.uses, content)))
+      let hash := Leanfran.Embed.sha256 (Json.compress (toJson (block.uses, content)))
       let entry : Leanfran.Embed.Block := {
         name := block.name, module := Block.moduleName block.name, path := s!"LeanfranBlocks/{block.name}.lean"
         prelude := imports deps, text := block.source, postlude := "", map := lineMap block
@@ -85,10 +85,10 @@ private def scanProject (ctx : Leanfran.Embed.Context) :
       converted := converted.push entry
     let mut inputs := #[models.source]
     for path in models.inputs do
-      inputs := inputs.push s!"{relative root path}:{← Leanfran.Embed.sha256 (← IO.FS.readFile path)}"
+      inputs := inputs.push s!"{relative root path}:{Leanfran.Embed.sha256 (← IO.FS.readFile path)}"
     let built ← IO.mkRef none
     let state : State := {config, blocks, models, verified, functions, built}
-    let modelHash ← Leanfran.Embed.sha256 (Json.compress (toJson inputs))
+    let modelHash := Leanfran.Embed.sha256 (Json.compress (toJson inputs))
     let scan : Leanfran.Embed.Scan := {
       inputs := modelHash
       blocks := converted

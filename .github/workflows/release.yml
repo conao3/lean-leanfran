@@ -302,7 +302,6 @@ jobs:
       matrix:
         include:
           - dir: Rust
-            nix-shells: rust
           - dir: Python
           - dir: TypeScript
           - dir: Clojure
@@ -312,6 +311,10 @@ jobs:
             suffix: ', verification'
             target: check-verify
             nix-shell: clojure
+          - dir: Clojure
+            suffix: ' (JDK 21)'
+            target: check-secondary
+            nix-shell: clojure21
           - dir: PHP
             nix-shells: php php85
           - dir: Go
@@ -427,9 +430,19 @@ jobs:
         if: matrix.dir == 'C' && !matrix.target
         run: nix develop .#wasm -c make test-wasm-browser CHROMIUM=google-chrome
 
+  passed:
+    # maint/check-release-run.sh of Publish looks for this name.
+    name: Checks passed (v${{ needs.version.outputs.version }})
+    needs: [version, check, check-compiler-linux, check-synthesis]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo "Every check of the tag passed"
+
   publish:
     name: Start the publish
-    needs: [version, check, check-compiler-linux, check-synthesis]
+    needs: [version, passed]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -252,7 +252,34 @@ export function parseChecksum(checksumsText: string, filename: string): string |
   return null
 }
 
-export async function installPrebuilt(version: string = packageVersion()): Promise<string> {
+/** The `SHA256SUMS.txt` of the release that `Publish` put into this package, for its own version. */
+export function packagedChecksums(
+  version: string,
+  file: string = resolve(dirname(fileURLToPath(import.meta.url)), "release-checksums.txt"),
+): string | null {
+  return version === packageVersion() && existsSync(file) ? readFileSync(file, "utf8") : null
+}
+
+async function releaseChecksums(
+  baseUrl: string,
+  releaseUrl: string,
+  version: string,
+): Promise<string> {
+  const sumsRes = await fetch(`${baseUrl}/SHA256SUMS.txt`, {
+    headers: { "User-Agent": `leanfran-ts/${version}` },
+  })
+  if (!sumsRes.ok) {
+    throw new Error(
+      `failed to download ${baseUrl}/SHA256SUMS.txt (HTTP ${sumsRes.status}); install from ${releaseUrl} or set LEANFRAN_CLI`,
+    )
+  }
+  return sumsRes.text()
+}
+
+export async function installPrebuilt(
+  version: string = packageVersion(),
+  packaged: string | null = packagedChecksums(version),
+): Promise<string> {
   if (process.env["LEANFRAN_NO_AUTO_INSTALL"] === "1") {
     throw new Error(
       `leanfran ${version} compiler not found and LEANFRAN_NO_AUTO_INSTALL=1 is set; install leanfran v${version} or set LEANFRAN_CLI`,
@@ -271,16 +298,15 @@ export async function installPrebuilt(version: string = packageVersion()): Promi
   const baseUrl =
     baseOverride.length > 0 ? baseOverride : `https://github.com/${repo}/releases/download/${tag}`
 
-  process.stderr.write(`leanfran: downloading prebuilt compiler ${archive}...\n`)
-  const sumsRes = await fetch(`${baseUrl}/SHA256SUMS.txt`, {
-    headers: { "User-Agent": `leanfran-ts/${version}` },
-  })
-  if (!sumsRes.ok) {
+  if (packaged !== null && !parseChecksum(packaged, archive)) {
     throw new Error(
-      `failed to download ${baseUrl}/SHA256SUMS.txt (HTTP ${sumsRes.status}); install from https://github.com/${repo}/releases/tag/${tag} or set LEANFRAN_CLI`,
+      `release ${tag} has no prebuilt binary for ${target}; build from source with 'lake build leanfran' and set LEANFRAN_CLI`,
     )
   }
-  const sumsText = await sumsRes.text()
+  process.stderr.write(`leanfran: downloading prebuilt compiler ${archive}...\n`)
+  const sumsText =
+    packaged ??
+    (await releaseChecksums(baseUrl, `https://github.com/${repo}/releases/tag/${tag}`, version))
   const expected = parseChecksum(sumsText, archive)
   if (!expected) {
     throw new Error(`SHA256SUMS.txt does not list ${archive}`)
