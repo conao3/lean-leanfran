@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Write one version into the backends, each with its own tools: set-version.sh X.Y.Z [backend...]
-# Without backends it sets all of them. Release runs one job per backend. Every run also writes the version of
-# the compiler in Leanfran/Version.lean; apply-version.sh applies the patches without that file and writes it once.
+# Without backends it sets all of them. Release runs one job per backend that needs its tools and one job for the
+# plain backends with multiple arguments. Every run also writes the version of the compiler in Leanfran/Version.lean;
+# apply-version.sh applies the patches without that file and writes it once.
 set -euo pipefail
 v="$1"
 shift

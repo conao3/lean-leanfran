@@ -42,6 +42,10 @@ jobs:
             exit 1
           fi
           bash maint/check-version.sh "$version"
+      - name: Check the publish prerequisites
+        run: bash maint/check-release-prereqs.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   rust:
     name: Publish the crates to crates.io

@@ -10,6 +10,12 @@ cp -- "$root/lean-toolchain" "$work/lean-toolchain"
 PYTHONPATH="$root/langs/C/support/wasm" python3 -B "$root/maint/C/test-wasm-link.py"
 cd -- "$work"
 echo "Wasm test workspace: $work"
+# Emscripten locks its cache and adds missing libraries, so it needs a writable copy.
+if [[ -n ${LEANFRAN_WASM_EM_CACHE:-} ]]; then
+  cp -R -- "$LEANFRAN_WASM_EM_CACHE" "$work/em-cache"
+  chmod -R u+w -- "$work/em-cache"
+  export EM_CACHE="$work/em-cache"
+fi
 "$bin" --help | grep -- 'wasm'
 "$bin" --lang wasm build --help | grep -- '--roots'
 "$bin" --lang c --help | grep -- 'module generate'
