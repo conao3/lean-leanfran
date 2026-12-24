@@ -1,6 +1,6 @@
 # Host Model and Verification Syntax Reference
 
-Quick reference for all 13 languages supported by `leanfran`.
+Quick reference for all 14 languages supported by `leanfran`.
 
 | Language | Embedded Lean block | Host function verification | Boundary schema | Random model test command |
 | --- | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Quick reference for all 13 languages supported by `leanfran`.
 | C# | `Lean.Block("facts", """...""")` | `[LeanModel(Refines = "facts.clamp", Requires = ...)]`, `[LeanEnsure("label", "facts.post")]` on a `public static` method | Sealed records, `JsonSchema()`, `ToJson`, `FromJson` and `ValidationException.Path` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dotnet run` with `LeanfranModelTests.Run()` |
 | Elixir | `use Leanfran`, `lean :facts, ~S"""..."""` | `use Leanfran.Verify`, `model :clamp, params: [x: :int], returns: :int, refines: "facts.clamp", requires: ..., ensures: [label: "facts.post"]` | Structs with `new/1`, `validate/1`, `to_json/1`, `from_json/1`, `json_schema/0` and `Leanfran.ValidationError` with a `path` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 mix test` with `Leanfran.Testing.check_models(MyApp.Pricing)` |
 | Kotlin | `@LeanBlock("facts", """...""")` on a `private class Blocks` | `@Model(refines = "clamp", requires = ...)`, `@Ensure("label", "post")` on a top-level function | Classes with checked constructors, `jsonSchema()`, `toJson`, `fromJson` and `ValidationException.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1` with a program or test that calls `LeanfranModelTests.run()` |
+| Zig | `pub const facts = leanfran.lean(@import("_lean/facts.zig"), \\...)` | `// leanfran:model refines=facts.clamp requires=... ensures=label:facts.post` above a file-level `pub fn` | Structs, enums and tagged unions with `leanfran.validate`, `toJson`, `fromJson`, `jsonSchema` and `Diagnostics.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 zig build run` with `leanfran_model_tests.run(io, gpa)` |
 | Java | `@LeanBlock("""…""")` | `@Model(refines = ..., requires = ..., ensures = {@Ensure(...)})` | Records / enums / sealed interfaces with JSON Schema (`jsonSchema`), `toJson`, `fromJson` and `ValidationException.path()` | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester` |
 | C | `/* leanfran:lean name ... */` | `LF_MODEL(...)` | C11 structs + generated headers + ASan model test | `LEANFRAN_RUNS=500 LEANFRAN_SEED=1 make test` |
 
@@ -49,6 +50,9 @@ paths = ["lib"]
 
 [embed.kotlin]
 paths = ["src/main/kotlin"]
+
+[embed.zig]
+paths = ["src"]
 
 [embed.python]
 paths = ["src/myapp"]

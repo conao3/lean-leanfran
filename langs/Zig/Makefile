@@ -14,10 +14,18 @@ FORMATTED = build.zig build.zig.zon src cli \
         $(shell git ls-files -co --exclude-standard -- 'tests/*.zig' 'tests/*.zon' 'samples/*.zig' 'samples/*.zon' \
           | grep -v -e /_lean/ -e '^tests/cli/project/')
 
-cli:
+CLI_BIN := test-out/leanfran-zig
+CLI_SOURCES := build.zig build.zig.zon src/version.zig $(shell find cli -name '*.zig' | LC_ALL=C sort)
+
+test-out/cli-inputs: FORCE
+	$(call write-inputs,command -v zig; zig version; printf '%s\n' $(CLI_SOURCES))
+
+cli: $(CLI_BIN)
+
+$(CLI_BIN): test-out/cli-inputs $(CLI_SOURCES) Makefile
 	mkdir -p "$(ZIG_GLOBAL_CACHE_DIR)" test-out
 	zig build leanfran-cli --prefix "$(abspath test-out/cli-prefix)"
-	cp test-out/cli-prefix/bin/leanfran-zig test-out/leanfran-zig
+	cp test-out/cli-prefix/bin/leanfran-zig $(CLI_BIN)
 
 build: cli
 	lake -d ../.. build leanfran
@@ -45,8 +53,11 @@ test: test-generate
 check-samples: build
 	$(MAKE) -C samples test
 
+# test-model.sh uses system calls of Linux.
 check-verify: build
+ifeq ($(shell uname -s),Linux)
 	$(MAINT)/test-model.sh
+endif
 	$(MAINT)/test-contracts.sh
 	$(MAINT)/../test-isolation.sh $(CLI) zig
 	$(MAINT)/../test-property-parity.sh $(CLI) zig
@@ -57,6 +68,7 @@ check-cli: build
 	$(MAINT)/../test-host.sh $(CLI) zig
 	$(MAINT)/test-scan.sh
 	$(MAINT)/test-launch.sh
+	$(MAINT)/test-publish.sh
 	$(MAINT)/../test-theorems.sh $(CLI) zig
 	$(MAINT)/../test-freshness.sh $(CLI) zig
 	$(CLI) --lang zig module generate --help

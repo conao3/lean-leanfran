@@ -1,6 +1,6 @@
 ---
 name: leanfran-verify
-description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, or Kotlin) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
+description: Formally verify host-language functions (Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, or Zig) against Lean 4 specifications using leanfran, shrink counterexamples before proving, replace proved specs with native host functions via csimp, enforce proof hygiene with leankeel, and audit theorem strength with lean-leanassay. Use when adding or checking formal proofs, model tests, or specification contracts in a project using leanfran.
 ---
 
 # Verifying Host Functions with leanfran
@@ -19,7 +19,7 @@ Use this workflow when writing, editing, or auditing verified host-language func
 
 Place the Lean specification and invariants next to the host code. Put boundary constraints as proof fields on structures or inductive constructors (for example `(h : p ≤ 100)`) so generated Pydantic, Standard Schema / Zod, or Malli validators enforce them at runtime.
 
-See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 13 languages.
+See [references/host-model-syntax.md](references/host-model-syntax.md) for the exact block and model syntax in all 14 languages.
 
 ### 2. Bind the host function and run `sync`
 
@@ -399,3 +399,57 @@ end LeanKotlinModel.shop
 ```
 
 Run `leanfran --lang kotlin check --require proved` and rebuild. `requires = "ordered"` adds a precondition and `@Ensure("inside", "inside")` a postcondition. Use `@Nat Int`, `@Nat Long` or `@Nat BigInteger` as the type of a parameter for a spec of `Nat`, and return `BigInteger`. Only a proved `refines` without `requires`, on a `public` or `internal` function with a parameter and no overload, replaces its spec. Rerun `sync` after each edit of a function, because a build does not notice a stale replacement.
+
+## Zig 0.17.1
+
+Add the [package](https://github.com/conao3/lean-leanfran/blob/master/docs/zig-guide.md#install) `leanfran` of the compiler version, call its `setup` in `build.zig`, and use `[embed.zig]` with `paths = ["src"]`. Save this as `src/main.zig`. The directive has two slashes and is directly above a file-level `pub fn`, and the block is in the same directory.
+
+```zig
+const std = @import("std");
+const leanfran = @import("leanfran");
+const leanfran_model_tests = @import("_lean/leanfran_model_tests.zig");
+
+pub const facts = leanfran.lean(@import("_lean/facts.zig"),
+    \\@[noinline] def clamp (x lo hi : Int64) : Int64 :=
+    \\  if x < lo then lo else if x > hi then hi else x
+    \\def twice (x : Int64) : Int64 := 2 * clamp x 0 100
+);
+
+// leanfran:model refines=facts.clamp
+pub fn clamp(x: i64, lo: i64, hi: i64) i64 {
+    if (x < lo) return lo;
+    if (x > hi) return hi;
+    return x;
+}
+
+pub fn main(init: std.process.Init) !void {
+    if (try facts.twice(.{ .gpa = init.gpa }, 5) != 10) return error.UnexpectedValue;
+    if (!leanfran_model_tests.run(init.io, init.gpa)) return error.ModelTestsFailed;
+
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &.{});
+    try stdout.interface.writeAll("verified clamp passed\n");
+}
+```
+
+Run `leanfran --lang zig sync`, then test against the original Lean body. Build in Debug or ReleaseSafe.
+
+```sh
+LEANFRAN_RUNS=500 LEANFRAN_SEED=1 zig build run
+```
+
+Run `leanfran --lang zig check` to see the missing obligation. Save `lean/Proofs/Clamp.lean`.
+
+```lean
+import LeanZigModels
+
+namespace LeanZigModel.src.main
+
+theorem clamp.proof.refines : clamp.obligation.refines := by
+  intro x lo hi
+  simp only [clamp, _root_.clamp]
+  grind
+
+end LeanZigModel.src.main
+```
+
+Run `leanfran --lang zig check --require proved` and rebuild. `requires=facts.ordered` adds a precondition and `ensures=inside:facts.inside` a postcondition, on the same line. Models take `bool` and integers from `u8` and `i8` to `u64` and `i64`, not `usize`, with the type of every local written out. `+` traps on overflow, `+%` wraps and `+|` saturates. Only a proved `refines` without `requires`, on a function with a parameter and the types of the spec, replaces its spec. After an edit of a function, run `sync` and `check` again.

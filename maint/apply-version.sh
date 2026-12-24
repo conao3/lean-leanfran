@@ -99,3 +99,9 @@ for doc in langs/Kotlin/README.md docs/kotlin-guide.md; do
   check_version "$doc" 's@^  <version>([^<]*)</version>$@\1@p'
   check_version "$doc" 's/^    implementation\("io\.github\.conao3:leanfran-kotlin:([^"]*)"\)$/\1/p'
 done
+check_version langs/Zig/build.zig.zon 's/^    \.version = "([^"]*)",$/\1/p'
+check_version langs/Zig/src/version.zig 's/^pub const version = "([^"]*)";$/\1/p'
+for doc in langs/Zig/README.md docs/zig-guide.md; do
+  check_version "$doc" 's/.*This example targets ([0-9.]+)\.$/\1/p'
+  check_version "$doc" 's@.*zig fetch --save git\+https://github\.com/conao3/leanfran-zig#v([0-9.]+).*@\1@p'
+done
