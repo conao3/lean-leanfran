@@ -37,3 +37,5 @@ jobs:
         run: nix develop .#c -c make -C langs/C test test-generate
       - name: Check Swift
         run: nix develop .#swift -c make -C langs/Swift check
+      - name: Check Dart
+        run: nix develop .#dart -c make -C langs/Dart check

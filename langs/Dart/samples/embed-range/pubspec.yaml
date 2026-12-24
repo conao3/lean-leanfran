@@ -1,0 +1,6 @@
+name: embed_range
+publish_to: none
+environment:
+  sdk: ^3.14.3
+dependencies:
+  leanfran: { path: ../.. }

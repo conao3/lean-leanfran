@@ -1,0 +1,21 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "dart": {
+      "compiler": "1/4.35.0",
+      "require": [],
+      "inputs": "843ef73fc24b5d47eded8eb7935d2565935fb5b9bcdcd0a66e99d45fc03ddad2",
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "lib/pricing.dart",
+          "hash": "8f91cc6e7f75a17a4aba8b6b9ec72099e5a90c4405478ba4c5c903d7a7e7c4e6",
+          "support": "66da7d4de9c6c72167e325aa360e065bdf22783b7c83d232f61f8fd69100e4ed",
+          "files": ["lib/_lean/facts.dart"]
+        }
+      ],
+      "files": ["lib/_lean/leanfran_model_tests.dart"]
+    }
+  }
+}

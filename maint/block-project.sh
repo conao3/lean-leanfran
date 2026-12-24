@@ -40,6 +40,12 @@ end
 EX
             ;;
         java) export LEANFRAN_JAVA_CLASSPATH="$1/test-out/leanfran-java.jar" ;;
+        dart)
+            # Without a run of pub, which needs a writable home directory.
+            mkdir -p .dart_tool
+            printf '{"configVersion": 2, "packages": [\n  {"name": "leanfran", "rootUri": "file://%s", "packageUri": "lib/", "languageVersion": "3.14"},\n  {"name": "app", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.14"}\n]}\n' \
+                "$1" >.dart_tool/package_config.json
+            ;;
         kotlin) export LEANFRAN_KOTLIN_CLASSPATH="$1/test-out/leanfran-kotlin.jar:$1/test-out/leanfran-java.jar" ;;
         python) export PYTHONPATH="$1/src:src" ;;
         typescript)
@@ -150,6 +156,15 @@ Facts = Leanfran.lean('facts', <<~'LEAN')"
         before=$'package app\n\nimport io.github.conao3.leanfran.kotlin.LeanBlock\n\n@LeanBlock(\n    "facts",\n    """'
         after=$'\n""",\n)\nprivate class Blocks'
         ;;
+    dart)
+        printf 'name: app\nenvironment:\n  sdk: ^3.14.3\n' >pubspec.yaml
+        depend "$root/langs/Dart"
+        mkdir -p lib bin
+        printf "import 'package:app/_lean/facts.dart';\n\nvoid main(List<String> args) {\n  print(Facts.twice(3));\n  Facts.unwritten(int.parse(args.single));\n}\n" >bin/main.dart
+        file=lib/facts.dart block=facts
+        before=$'import \'package:leanfran/leanfran.dart\';\n\nconst facts = LeanBlock(\'facts\', r\'\'\''
+        after=$'\n\'\'\');'
+        ;;
     c)
         mkdir -p src
         printf 'sources = ["src/**/*.c"]\n' >>leanfran.toml
@@ -233,6 +248,7 @@ KT
             java -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" \
                 app.MainKt "$1"
             ;;
+        dart) dart bin/main.dart "$1" ;;
         c)
             printf '#include "facts.h"\n#include <stdio.h>\n\nint main(void) {\n    uint32_t r;\n    lf_error e = {0};\n    if (leanfran_init(&e) != LF_OK || facts_twice(3, &r, &e) != LF_OK) return 2;\n    printf("%%u\\n", r);\n    fflush(stdout);\n    return facts_unwritten(%s, &r, &e) != LF_OK;\n}\n' "$1" >main.c
             out=$(find . -name leanfran.pc -exec dirname {} \; | head -1)

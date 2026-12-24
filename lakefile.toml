@@ -163,3 +163,13 @@ needs = ["elixirLib"]
 name = "elixirLib"
 path = "langs/Elixir/lib/leanfran/lean/LeanElixirLib"
 text = true
+
+[[lean_lib]]
+name = "LeanDart"
+srcDir = "langs/Dart"
+needs = ["dartLib"]
+
+[[input_dir]]
+name = "dartLib"
+path = "langs/Dart/lean/LeanDartLib"
+text = true

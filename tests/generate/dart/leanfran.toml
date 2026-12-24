@@ -1,0 +1,16 @@
+[[generate]]
+lang = "dart"
+lake-dir = "."
+output-dir = "dart/external"
+modules = ["Choice", "Settings", "Deep", "Deep.Inner"]
+
+[[generate]]
+lang = "dart"
+lake-dir = "."
+output-dir = "dart/generated"
+modules = [{ name = "Report", bind = { "Choice" = "../external/choice.dart", "Shapes.Area" = "area.dart" } }, "Shapes.Area", { name = "Shapes", as = "shapes_api" }, "Choice", "Same", "Nested"]
+
+[generate.bind]
+"Settings" = "../external/settings.dart"
+"Deep" = "../external/deep.dart"
+"Deep.Inner" = "../external/inner.dart"

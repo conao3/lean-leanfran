@@ -1,0 +1,135 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "dart": {
+      "inputs": {
+        "compiler": "1/4.35.0",
+        "library": "6a1e7159315de88031bffe34254b41f3a3ca2056aa29b80564fa32c381dc9a42",
+        "host": "c4ce524f2d361f058545092c6112bc743a285e1f706db2ae7ec77b1fd3fbd56f",
+        "proofs": "fbd451edcf1301d5988b42acc53fb0a9cdc0eceaf735c97e83bd898f4bb616d7"
+      },
+      "blocks": [
+        {
+          "name": "facts",
+          "source": "lib/pricing.dart",
+          "hash": "d7a065121e132989a186eda86481929a6ef7fb9b6acbf88cdd55706d3985891b"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "lib/pricing.dart:clamp",
+          "source": "lib/pricing.dart",
+          "hash": "30e58180514e0c4649e1adc21c1ff9279154968973695d876dd326aec3de540b",
+          "model": "LeanDartModel.lib.pricing.clamp",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "clamp",
+              "module": "LeanDartEmbed.Facts",
+              "extern": "dart:package:verified_clamp/pricing.dart#clamp"
+            }
+          ],
+          "data": {
+            "parameters": [
+              {
+                "name": "x",
+                "nat": false,
+                "type": "int"
+              },
+              {
+                "name": "lo",
+                "nat": false,
+                "type": "int"
+              },
+              {
+                "name": "hi",
+                "nat": false,
+                "type": "int"
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib/pricing.dart:limit",
+          "source": "lib/pricing.dart",
+          "hash": "354fd37e3be38dd7cfbe7451376b6e7de3b364be6e6c69b3c34279f0a4c7d98c",
+          "model": "LeanDartModel.lib.pricing.limit",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "inside",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 9
+            }
+          ],
+          "data": {
+            "parameters": [
+              {
+                "name": "x",
+                "nat": false,
+                "type": "int"
+              },
+              {
+                "name": "lo",
+                "nat": false,
+                "type": "int"
+              },
+              {
+                "name": "hi",
+                "nat": false,
+                "type": "int"
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib/pricing.dart:sumTo",
+          "source": "lib/pricing.dart",
+          "hash": "af5cb62cf5a428029161f1a71249130a297c44c5600c7b6ed8516f189c75d039",
+          "model": "LeanDartModel.lib.pricing.sumTo",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
+              "file": "lean/Proofs/Pricing.lean",
+              "line": 16
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "sumTo",
+              "module": "LeanDartEmbed.Facts",
+              "extern": "dart:package:verified_clamp/pricing.dart#sumTo"
+            }
+          ],
+          "data": {
+            "parameters": [
+              {
+                "name": "n",
+                "nat": true,
+                "type": "BigInt"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

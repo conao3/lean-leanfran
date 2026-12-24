@@ -14,6 +14,7 @@ import LeanVerilog.Cli
 import LeanSql.Cli
 import LeanElixir.Cli
 import LeanKotlin.Cli
+import LeanDart.Cli
 import Leanfran.Cli
 import Leanfran.Version
 import Leanfran.Generate
@@ -21,7 +22,7 @@ import Leanfran.Embed.All
 
 open Leanfran.Cli
 
-def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c", "java", "wasm", "ruby", "swift", "csharp", "verilog", "elixir", "kotlin", "sql"]
+def languages : List String := ["rust", "python", "typescript", "clojure", "php", "go", "c", "java", "wasm", "ruby", "swift", "csharp", "verilog", "elixir", "kotlin", "sql", "dart"]
 
 unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   match lang with
@@ -41,6 +42,7 @@ unsafe def runLanguage (lang : String) (args : List String) : IO UInt32 :=
   | "sql" => LeanSql.Cli.main args
   | "elixir" => LeanElixir.Cli.main args
   | "kotlin" => LeanKotlin.Cli.main args
+  | "dart" => LeanDart.Cli.main args
   | _ => Exit.usageError "leanfran" s!"expected '--lang {"|".intercalate languages}', got '--lang {lang}'"
 
 unsafe def program : Program := {
