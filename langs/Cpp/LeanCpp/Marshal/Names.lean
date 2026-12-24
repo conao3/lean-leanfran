@@ -35,6 +35,7 @@ def validIdentifier (s : String) : Bool :=
     else if c == '_' && (match cs with | d :: _ => ('A' ≤ d && d ≤ 'Z') || d == '_' | [] => true) then false
     else !cppKeywords.contains s
 
+/-- C++ reserves the names that start with `_` in the global namespace, so only the inner parts can start with it. -/
 def validNamespace (s : String) : Bool :=
   if s.isEmpty then false
   else
@@ -42,7 +43,7 @@ def validNamespace (s : String) : Bool :=
     match parts with
     | [] => false
     | first :: _ =>
-      first != "std" && first != "leanfran" && parts.all validIdentifier
+      first != "std" && first != "leanfran" && !first.startsWith "_" && parts.all validIdentifier
 
 def validHeaderPath (s : String) : Bool :=
   if s.isEmpty || (FilePath.mk s).isAbsolute then false
