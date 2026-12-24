@@ -210,7 +210,9 @@ git -C "$tmp/apply-version" init -q --initial-branch=master
 git -C "$tmp/apply-version" add .
 git -C "$tmp/apply-version" commit -qm "init 1.2.2"
 mkdir "$tmp/apply-version/maint"
-cp "$maint_dir/apply-version.sh" "$maint_dir/set-core-version.sh" "$maint_dir/check-version.sh" "$tmp/apply-version/maint/"
+cp "$maint_dir/apply-version.sh" "$maint_dir/set-core-version.sh" "$maint_dir/check-version.sh" \
+    "$maint_dir/version.py" "$tmp/apply-version/maint/"
+cp -R "$maint_dir/targets" "$tmp/apply-version/maint/"
 chmod +x "$tmp/apply-version/maint/"*.sh
 cp -a "$tmp/tpl-release/." "$tmp/apply-version/"
 find "$tmp/apply-version" -type f -not -path '*/.git/*' -exec touch -t 200001010000 {} +

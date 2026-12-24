@@ -1,0 +1,39 @@
+id = "cpp"
+dir = "Cpp"
+kind = "host"
+order = 190
+lean_lib = "LeanCpp"
+shells = ["cpp", "cpp14"]
+secondary = ["cpp14"]
+ci_depends = ["langs/C/LeanC/Verify/Flags.lean"]
+guide = "docs/cpp-guide.md"
+publish = "cpp"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Cpp/LeanCpp/Generate.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Cpp/include/leanfran/version.hpp", pattern = '^#define LEANFRAN_CPP_GENERATOR_VERSION {generator}$' }
+
+[[version]]
+file = "langs/Cpp/CMakeLists.txt"
+pattern = '^project\(leanfran_cpp VERSION {version} LANGUAGES CXX\)$'
+count = 1
+replacement = 'project(leanfran_cpp VERSION {version} LANGUAGES CXX)'
+
+[[version]]
+file = "langs/Cpp/include/leanfran/version.hpp"
+pattern = '^#define LEANFRAN_CPP_VERSION "{version}"$'
+count = 1
+replacement = '#define LEANFRAN_CPP_VERSION "{version}"'
+
+[[version]]
+file = "langs/Cpp/README.md"
+pattern = '^[ \t]*GIT_TAG v{version}$'
+count = 1
+replacement = '  GIT_TAG v{version}'
+
+[[version]]
+file = "docs/cpp-guide.md"
+pattern = '^[ \t]*GIT_TAG v{version}$'
+count = 1
+replacement = '  GIT_TAG v{version}'

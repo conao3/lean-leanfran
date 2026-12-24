@@ -27,6 +27,35 @@
         }:
         let
           version = (builtins.fromTOML (builtins.readFile ./langs/Rust/Cargo.toml)).workspace.package.version;
+          # The sources of the compiler, from the tables of lakefile.toml. The libraries of tests/ are not part of it.
+          compilerSources =
+            let
+              inherit (pkgs.lib) fileset;
+              lakefile = builtins.fromTOML (builtins.readFile ./lakefile.toml);
+              path = file: ./. + "/${file}";
+              libraries = builtins.filter (
+                library: !(pkgs.lib.hasPrefix "tests/" (library.srcDir or ""))
+              ) lakefile.lean_lib;
+              librarySources =
+                library:
+                let
+                  root = path "${library.srcDir or "."}/${library.name}";
+                in
+                [
+                  root
+                  (fileset.maybeMissing (root + ".lean"))
+                ];
+            in
+            fileset.unions (
+              [
+                ./lean-toolchain
+                ./lakefile.toml
+                ./lake-manifest.json
+                ./Main.lean
+              ]
+              ++ builtins.concatMap librarySources libraries
+              ++ map (input: path input.path) (lakefile.input_dir ++ lakefile.input_file)
+            );
           nodejs = pkgs.nodejs_26;
           pnpm = pkgs.pnpm.override { nodejs-slim = pkgs.nodejs-slim_26; };
           jdk = pkgs.jdk25;
@@ -159,6 +188,7 @@
             pkgs.clang-tools
             pkgs.cmake
             pkgs.pkg-config
+            pkgs.python3
           ]
           ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             pkgs.gcc
@@ -265,66 +295,7 @@
               inherit version;
               src = pkgs.lib.fileset.toSource {
                 root = ./.;
-                fileset = pkgs.lib.fileset.unions [
-                  ./lean-toolchain
-                  ./lakefile.toml
-                  ./lake-manifest.json
-                  ./Main.lean
-                  ./Leanfran
-                  ./langs/Rust/LeanRust.lean
-                  ./langs/Rust/LeanRust
-                  ./langs/Python/LeanPython.lean
-                  ./langs/Python/LeanPython
-                  ./langs/Python/src/leanfran/lean/LeanPythonLib
-                  ./langs/TypeScript/LeanTs.lean
-                  ./langs/TypeScript/LeanTs
-                  ./langs/TypeScript/src/lean/LeanTsLib
-                  ./langs/Clojure/LeanClj.lean
-                  ./langs/Clojure/LeanClj
-                  ./langs/Clojure/resources/leanfran/lean
-                  ./langs/PHP/LeanPhp.lean
-                  ./langs/PHP/LeanPhp
-                  ./langs/PHP/src/lean/LeanPhpLib
-                  ./langs/Go/LeanGo.lean
-                  ./langs/Go/LeanGo
-                  ./langs/Go/lean/LeanGoLib
-                  ./langs/C/LeanC.lean
-                  ./langs/C/LeanC
-                  ./langs/C/support
-                  ./langs/C/lean/LeanfranC
-                  ./langs/C/lean/LeanCLib
-                  ./langs/Java/LeanJava.lean
-                  ./langs/Java/LeanJava
-                  ./langs/Java/lean/LeanJavaLib
-                  ./langs/Ruby/LeanRuby.lean
-                  ./langs/Ruby/LeanRuby
-                  ./langs/Swift/LeanSwift.lean
-                  ./langs/Swift/LeanSwift
-                  ./langs/Swift/Sources/Leanfran/lean/LeanSwiftLib
-                  ./langs/Verilog/LeanVerilog.lean
-                  ./langs/Verilog/LeanVerilog
-                  ./langs/SQL/LeanSql.lean
-                  ./langs/SQL/LeanSql
-                  ./langs/Ruby/lib/leanfran/lean/LeanRubyLib
-                  ./langs/CSharp/LeanCSharp.lean
-                  ./langs/CSharp/LeanCSharp
-                  ./langs/CSharp/src/Leanfran/lean/LeanCSharpLib
-                  ./langs/Elixir/LeanElixir.lean
-                  ./langs/Elixir/LeanElixir
-                  ./langs/Elixir/lib/leanfran/lean/LeanElixirLib
-                  ./langs/Kotlin/LeanKotlin.lean
-                  ./langs/Kotlin/LeanKotlin
-                  ./langs/Kotlin/lean/LeanKotlinLib
-                  ./langs/Dart/LeanDart.lean
-                  ./langs/Dart/LeanDart
-                  ./langs/Dart/lean/LeanDartLib
-                  ./langs/Zig/LeanZig.lean
-                  ./langs/Zig/LeanZig
-                  ./langs/Zig/src/lean/LeanZigLib
-                  ./langs/Cpp/LeanCpp.lean
-                  ./langs/Cpp/LeanCpp
-                  ./langs/Cpp/lean/LeanCppLib
-                ];
+                fileset = compilerSources;
               };
               nativeBuildInputs = [
                 pkgs.lean4

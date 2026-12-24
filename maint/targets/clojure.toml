@@ -1,0 +1,33 @@
+id = "clojure"
+dir = "Clojure"
+kind = "host"
+order = 40
+lean_lib = "LeanClj"
+shells = ["clojure"]
+secondary = []
+ci_depends = []
+guide = "docs/clojure-guide.md"
+publish = "clojure"
+plain = false
+
+[generator_version]
+lean = { file = "langs/Clojure/LeanClj/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Clojure/src/leanfran/core.clj", pattern = '^\(def generator-version\n(?:  [^\n]*\n)*?  "{generator}"\)$' }
+
+[[version]]
+file = "langs/Clojure/deps.edn"
+pattern = '^(?P<head>[ \t]*):version "{version}"$'
+count = 1
+replacement = '\g<head>:version "{version}"'
+
+[[version]]
+file = "langs/Clojure/src/leanfran/cli.clj"
+pattern = '^\(def version\n  "The release of the library\."\n  "{version}"\)$'
+count = 1
+replacement = '(def version\n  "The release of the library."\n  "{version}")'
+
+[[version]]
+file = "langs/Clojure/README.md"
+pattern = '\{:mvn/version "{version}"\}'
+count = 1
+replacement = '{:mvn/version "{version}"}'

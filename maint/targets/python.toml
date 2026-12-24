@@ -1,0 +1,27 @@
+id = "python"
+dir = "Python"
+kind = "host"
+order = 20
+lean_lib = "LeanPython"
+shells = ["python"]
+secondary = []
+ci_depends = []
+guide = "docs/python-guide.md"
+publish = "python"
+plain = false
+
+[generator_version]
+lean = { file = "langs/Python/LeanPython/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Python/src/leanfran/embed.py", pattern = '^GENERATOR_VERSION = "{generator}"$' }
+
+[[version]]
+file = "langs/Python/pyproject.toml"
+pattern = '^version = "{version}"$'
+count = 1
+replacement = 'version = "{version}"'
+
+[[version]]
+file = "langs/Python/uv.lock"
+pattern = '^name = "leanfran"\nversion = "{version}"$'
+count = 1
+replacement = 'name = "leanfran"\nversion = "{version}"'

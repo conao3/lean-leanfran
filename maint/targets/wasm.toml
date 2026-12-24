@@ -1,0 +1,11 @@
+id = "wasm"
+dir = "C"
+kind = "synthesis"
+owner = "c"
+order = 90
+lean_lib = "LeanC"
+shells = ["wasm"]
+guide = "docs/wasm-guide.md"
+
+[generator_version]
+lean = { file = "langs/C/LeanC/Wasm.lean", pattern = '^private def generatorVersion : String := "{generator}"$' }

@@ -1,0 +1,45 @@
+id = "swift"
+dir = "Swift"
+kind = "host"
+order = 110
+lean_lib = "LeanSwift"
+shells = ["swift"]
+secondary = []
+ci_depends = []
+guide = "docs/swift-guide.md"
+publish = "swift"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Swift/LeanSwift/Generate.lean", pattern = '^def generatorVersion := "{generator}"$' }
+host = { file = "langs/Swift/Sources/Leanfran/Version.swift", pattern = '^  public static let generator = "{generator}"$' }
+
+[[version]]
+file = "langs/Swift/Sources/Leanfran/Version.swift"
+pattern = '^  public static let version = "{version}"$'
+count = 1
+replacement = '  public static let version = "{version}"'
+
+[[version]]
+file = "langs/Swift/README.md"
+pattern = 'This example targets {version}\.$'
+count = 1
+replacement = 'This example targets {version}.'
+
+[[version]]
+file = "langs/Swift/README.md"
+pattern = '\.package\(url: "https://github\.com/conao3/leanfran-swift", exact: "{version}"'
+count = 1
+replacement = '.package(url: "https://github.com/conao3/leanfran-swift", exact: "{version}"'
+
+[[version]]
+file = "docs/swift-guide.md"
+pattern = 'This example targets {version}\.$'
+count = 1
+replacement = 'This example targets {version}.'
+
+[[version]]
+file = "docs/swift-guide.md"
+pattern = '\.package\(url: "https://github\.com/conao3/leanfran-swift", exact: "{version}"'
+count = 1
+replacement = '.package(url: "https://github.com/conao3/leanfran-swift", exact: "{version}"'

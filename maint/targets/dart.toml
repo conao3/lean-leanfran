@@ -1,0 +1,57 @@
+id = "dart"
+dir = "Dart"
+kind = "host"
+order = 170
+lean_lib = "LeanDart"
+shells = ["dart"]
+secondary = []
+ci_depends = []
+guide = "docs/dart-guide.md"
+publish = "pubdev"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Dart/LeanDart/Generate.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Dart/lib/src/version.dart", pattern = '''^const String generatorVersion = '{generator}';$''' }
+
+[[version]]
+file = "langs/Dart/pubspec.yaml"
+pattern = '^version: {version}$'
+count = 1
+replacement = 'version: {version}'
+
+[[version]]
+file = "langs/Dart/lib/src/version.dart"
+pattern = '''^const String leanfranVersion = '{version}';$'''
+count = 1
+replacement = '''const String leanfranVersion = '{version}';'''
+
+[[version]]
+file = "langs/Dart/CHANGELOG.md"
+pattern = '^## {version}$'
+count = 1
+replacement = '## {version}'
+
+[[version]]
+file = "langs/Dart/CHANGELOG.md"
+pattern = '^See the \[release notes\]\(https://github\.com/conao3/lean-leanfran/releases/tag/v{version}\) of leanfran '
+count = 1
+replacement = 'See the [release notes](https://github.com/conao3/lean-leanfran/releases/tag/v{version}) of leanfran '
+
+[[version]]
+file = "langs/Dart/CHANGELOG.md"
+pattern = '\) of leanfran {version}\.$'
+count = 1
+replacement = ') of leanfran {version}.'
+
+[[version]]
+file = "langs/Dart/README.md"
+pattern = '^dart pub add leanfran:{version}$'
+count = 1
+replacement = 'dart pub add leanfran:{version}'
+
+[[version]]
+file = "docs/dart-guide.md"
+pattern = '^dart pub add leanfran:{version}$'
+count = 1
+replacement = 'dart pub add leanfran:{version}'

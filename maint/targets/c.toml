@@ -1,0 +1,26 @@
+id = "c"
+dir = "C"
+kind = "host"
+order = 70
+lean_lib = "LeanC"
+shells = ["c"]
+secondary = []
+ci_depends = ["langs/Go/"]
+guide = "docs/c-guide.md"
+publish = "c"
+plain = true
+
+[generator_version]
+lean = { file = "langs/C/LeanC/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+
+[[version]]
+file = "langs/C/lakefile.toml"
+pattern = '^version = "{version}"$'
+count = 1
+replacement = 'version = "{version}"'
+
+[[version]]
+file = "langs/C/support/leanfran.h"
+pattern = '^#define LEANFRAN_VERSION "{version}"$'
+count = 1
+replacement = '#define LEANFRAN_VERSION "{version}"'

@@ -10,9 +10,12 @@ compare its public calls with the native Lean oracle. Put its command line in th
 `Lean<X>.Cli`: a command table of `Leanfran.Cli` with `module generate`, which
 `Leanfran.Module.command` runs with the `emit` function of a `Leanfran.Module.Language` value,
 and `obligations check` and `theorems check`, which `Leanfran.Check.command` and
-`Leanfran.Check.theoremsCommand` run with a policy. Add its library to
-the root `lakefile.toml` and to the `leanfran` package of `flake.nix`, and its `--lang` value to
-the root `Main.lean` and to `maint/test-cli.sh`. Write
+`Leanfran.Check.theoremsCommand` run with a policy. Add its library and the `input_dir` of its Lean files to
+the root `lakefile.toml`, from which `flake.nix` takes the sources of the `leanfran` package, and its `--lang`
+value to the root `Main.lean` and to `maint/test-cli.sh`. Describe the target in `maint/targets/<language>.toml`:
+its directory, shells, guide and `Publish` job, the places of the release version, and the generator version in
+Lean and in the package. `python3 maint/targets.py check` names each file that does not register the target, and
+`maint/check-version.sh` compares the versions. Write
 the expected command-line output of the language in `maint/cli-expect/<language>.txt` (the format is in
 `maint/cli-expect/lib.sh`). Add host-language tests, runnable examples
 and documentation covering setup, usage and supported features.

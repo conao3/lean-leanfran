@@ -1,0 +1,21 @@
+id = "php"
+dir = "PHP"
+kind = "host"
+order = 50
+lean_lib = "LeanPhp"
+shells = ["php", "php85"]
+secondary = ["php85"]
+ci_depends = ["langs/Python/LeanPython/RuntimeExterns.lean"]
+guide = "docs/php-guide.md"
+publish = "php"
+plain = true
+
+[generator_version]
+lean = { file = "langs/PHP/LeanPhp/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/PHP/src/Lean.php", pattern = '''^    public const GENERATOR_VERSION = '{generator}';$''' }
+
+[[version]]
+file = "langs/PHP/src/Lean.php"
+pattern = '''^    public const VERSION = '{version}';$'''
+count = 1
+replacement = '''    public const VERSION = '{version}';'''

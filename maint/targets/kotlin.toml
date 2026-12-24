@@ -1,0 +1,55 @@
+id = "kotlin"
+dir = "Kotlin"
+kind = "host"
+order = 150
+lean_lib = "LeanKotlin"
+shells = ["kotlin", "kotlin25"]
+secondary = ["kotlin25"]
+ci_depends = ["langs/Java/", "maint/Java/"]
+guide = "docs/kotlin-guide.md"
+publish = "kotlin"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Kotlin/LeanKotlin/Generate.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Kotlin/src/main/kotlin/io/github/conao3/leanfran/kotlin/Lean.kt", pattern = '^    public const val GENERATOR_VERSION: String = "{generator}"$' }
+
+[[version]]
+file = "langs/Kotlin/pom.xml"
+pattern = '^  <version>{version}</version>$'
+count = 1
+replacement = '  <version>{version}</version>'
+
+[[version]]
+file = "langs/Kotlin/src/main/kotlin/io/github/conao3/leanfran/kotlin/Lean.kt"
+pattern = '^    public const val VERSION: String = "{version}"$'
+count = 1
+replacement = '    public const val VERSION: String = "{version}"'
+
+[[version]]
+file = "langs/Kotlin/README.md"
+pattern = '^  <version>{version}</version>$'
+count = 1
+replacement = '  <version>{version}</version>'
+optional = true
+
+[[version]]
+file = "langs/Kotlin/README.md"
+pattern = '^    implementation\("io\.github\.conao3:leanfran-kotlin:{version}"\)$'
+count = 1
+replacement = '    implementation("io.github.conao3:leanfran-kotlin:{version}")'
+optional = true
+
+[[version]]
+file = "docs/kotlin-guide.md"
+pattern = '^  <version>{version}</version>$'
+count = 1
+replacement = '  <version>{version}</version>'
+optional = true
+
+[[version]]
+file = "docs/kotlin-guide.md"
+pattern = '^    implementation\("io\.github\.conao3:leanfran-kotlin:{version}"\)$'
+count = 1
+replacement = '    implementation("io.github.conao3:leanfran-kotlin:{version}")'
+optional = true

@@ -1,0 +1,10 @@
+id = "sql"
+dir = "SQL"
+kind = "synthesis"
+order = 160
+lean_lib = "LeanSql"
+shells = ["sql"]
+guide = "docs/sql-guide.md"
+
+[generator_version]
+lean = { file = "langs/SQL/LeanSql/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
