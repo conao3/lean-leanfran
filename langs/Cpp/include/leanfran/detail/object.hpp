@@ -40,7 +40,7 @@ struct alignas(8) Object {
 
 static_assert(sizeof(Object) == 8);
 
-inline constexpr ::std::uint8_t kMaxCtorTag = 244;
+inline constexpr ::std::uint8_t kMaxCtorTag = 243;
 inline constexpr ::std::uint8_t kTagClosure = 245;
 inline constexpr ::std::uint8_t kTagArray = 246;
 inline constexpr ::std::uint8_t kTagScalarArray = 248;

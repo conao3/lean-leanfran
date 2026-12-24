@@ -298,9 +298,22 @@ def targetProblem (command : Command) (macros : Std.HashMap String String) : Opt
     else some s!"__cplusplus is {if version.isEmpty then "undefined" else version}, the translation needs C++20 (202002L); add -std=c++20"
   size <|> language <|> standard
 
-/-- Flags that name files with more flags, which the other checks do not see, and flags that change the tokens of the
-    source, which `Lex` does not read. This check needs no run of the compiler. -/
-def hiddenProblem (flags : Array String) : Option String := flags.findSome? fun flag =>
+/-- The first flag that makes `clang` load a plugin, with the `-Xclang` before it. -/
+private def pluginFlag? (flags : Array String) : Option String := Id.run do
+  for (flag, i) in flags.zipIdx do
+    if ["-fplugin=", "-fpass-plugin="].any (fun name => flag.startsWith name) then return some flag
+    if flag == "-Xclang" then
+      if let some option := flags[i + 1]? then
+        if ["-load", "-add-plugin", "-plugin"].contains option then return some s!"-Xclang {option}"
+  return none
+
+/-- Flags that name files with more flags, which the other checks do not see, flags that change the tokens of the
+    source, which `Lex` does not read, and flags that load a plugin, which can change the declarations. This check needs
+    no run of the compiler. -/
+def hiddenProblem (flags : Array String) : Option String :=
+  (pluginFlag? flags).map (fun flag =>
+    s!"compiled with {flag}, which loads a compiler plugin; the translation does not support plugins") <|>
+  flags.findSome? fun flag =>
   if flag.startsWith "@" || ["--config", "--config-system-dir", "--config-user-dir"].any fun name =>
       flag == name || flag.startsWith (name ++ "=") then
     some s!"the translation cannot read the flags of {flag}; write them in the compile command"

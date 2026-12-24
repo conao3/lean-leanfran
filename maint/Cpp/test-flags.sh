@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compares the flags that LeanCpp/Clang.lean rejects with those of langs/C/LeanC/Verify/Flags.lean.
+# Compares the flags that LeanCpp/Clang.lean rejects with those of langs/C/LeanC/Verify/Flags.lean, and checks the
+# messages for the flags that hide other flags or load a plugin.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -50,9 +51,16 @@ fi
     for flag in @flags.rsp --config --config=more.cfg --config-system-dir=/etc --config-user-dir=/etc; do
         printf '%s\t%s\n' "-O2 $flag" "the translation cannot read the flags of $flag; write them in the compile command"
     done
+    for flag in -fplugin=plugin.so -fpass-plugin=plugin.so '-Xclang -load' '-Xclang -add-plugin' '-Xclang -plugin'; do
+        printf '%s\t%s\n' "-O2 $flag -Xclang name" \
+            "compiled with $flag, which loads a compiler plugin; the translation does not support plugins"
+    done
+    printf '%s\t%s\n' '-Xclang -fpass-plugin=plugin.so' \
+        'compiled with -fpass-plugin=plugin.so, which loads a compiler plugin; the translation does not support plugins'
     printf '%s\t%s\n' -trigraphs '-trigraphs is not supported'
     printf '%s\t%s\n' '-x c' 'compiled with -x c, the translation needs C++20'
-    for flags in -fwrapv -fno-strict-overflow -fno-wrapv '-fsanitize=undefined -fno-sanitize-recover=all' '-x c++' -Werror; do
+    for flags in -fwrapv -fno-strict-overflow -fno-wrapv '-fsanitize=undefined -fno-sanitize-recover=all' '-x c++' -Werror \
+        '-Xclang -fno-pch-timestamp' '-O2 -Xclang'; do
         printf '%s\t%s\n' "$flags" accepted
     done
 } >"$scratch/cases.txt"
