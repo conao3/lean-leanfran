@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Runs tail calls and frees values that are 100,000 levels deep on a stack of 256 KiB.
 set -euo pipefail
-cd "$(dirname "$0")/../../langs/Cpp"
+# shellcheck source=maint/Cpp/lib.sh
+source "$(dirname "$0")/lib.sh"
+cd "$cpp_backend"
 out=test-out/depth
 mkdir -p "$out"
 
@@ -13,21 +15,21 @@ lake env lean --run LeanCppTest/Core/Emit.lean "$stress" "$out/depth.gen.cpp" \
   "free_deep=$stress.freeDeep" "free_shared=$stress.freeShared"
 
 build() {
-  local name=$1
+  local name=$1 runtime json
+  local flags=(-std=c++20 -Wall -Wextra -Werror -fno-rtti -Iinclude)
   shift
-  "$@" -std=c++20 -Wall -Wextra -Werror -fno-rtti -Iinclude "$out/depth.gen.cpp" tests/core/depth.cpp \
-    src/rt_{version,core,object,string,array,float,io,extern,bignum}.cpp -o "$out/$name"
+  runtime_objects "$@" "${flags[@]}"
+  "$@" "${flags[@]}" "$out/depth.gen.cpp" tests/core/depth.cpp "${runtime[@]}" -o "$out/$name"
 }
-pids=()
-if [[ $(uname -s) == Linux ]]; then
-  build gcc g++ -O2 & pids+=($!)
+if [[ $os == Linux ]]; then
+  start_pair build gcc g++ -O2
   # Without optimization the compiler removes no tail call. Nix adds _FORTIFY_SOURCE, which needs one.
-  NIX_HARDENING_ENABLE='' build gcc-debug g++ -O0 & pids+=($!)
+  NIX_HARDENING_ENABLE='' start_pair build gcc-debug g++ -O0
 fi
-NIX_HARDENING_ENABLE='' build clang-debug clang++ -O0 & pids+=($!)
-for pid in "${pids[@]}"; do wait "$pid"; done
+NIX_HARDENING_ENABLE='' start_pair build clang-debug clang++ -O0
+finish
 names=(clang-debug)
-if [[ $(uname -s) == Linux ]]; then names=(gcc gcc-debug clang-debug); fi
+if [[ $os == Linux ]]; then names=(gcc gcc-debug clang-debug); fi
 for name in "${names[@]}"; do
   "$out/$name" > "$out/$name.txt"
   echo "test-depth: $name passed $(wc -l < "$out/$name.txt") cases"
