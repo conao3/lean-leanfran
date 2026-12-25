@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
+# Run sync, check and status in one project with every language, for all languages at once and for one language at a time
+# in two orders, and compare the manifests, the locks and the rows of the three runs.
+# JOBS sets the number of runs at a time (3 by default).
 set -euo pipefail
 
 usage='usage: maint/test-all-languages.sh <path to leanfran> (in the integration or default Nix shell, with the language packages built)'
 leanfran=$(realpath "${1:?$usage}")
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d)
-trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+base=$(mktemp -d)
+trap 'chmod -R u+w "$base"; rm -rf "$base"' EXIT
 
 languages=(rust python typescript clojure php go c java ruby swift csharp elixir kotlin dart zig cpp)
 reverse=(cpp zig dart kotlin elixir csharp swift ruby java c go php clojure typescript python rust)
@@ -30,8 +33,8 @@ theorem unfinished : twice 3 = 6 := sorry
 axiom cheat : 1 = 2
 theorem assumed : twice 1 = 3 := absurd cheat (by decide)'
 
-mkdir "$work/source"
-cd "$work/source"
+mkdir "$base/source"
+cd "$base/source"
 for lang in "${languages[@]}"; do
     (
         if [[ $lang == go ]]; then
@@ -42,15 +45,17 @@ for lang in "${languages[@]}"; do
         write "$text"
         printf '%s [assumed]: axioms\n%s [cheat]: axioms\n%s [unfinished]: sorry\n' "$block" "$block" "$block"
         if [[ $lang == go ]]; then printf 'paths = ["go-project"]\n' >>leanfran.toml; fi
-        mv leanfran.toml "$work/$lang.toml"
-    ) >>"$work/rows"
+        mv leanfran.toml "$base/$lang.toml"
+    ) >>"$base/rows"
 done
 for lang in "${languages[@]}"; do
-    cat "$work/$lang.toml"
+    cat "$base/$lang.toml"
     printf '\n'
 done >leanfran.toml
-LC_ALL=C sort -o "$work/rows" "$work/rows"
+LC_ALL=C sort -o "$base/rows" "$base/rows"
 
+# Each run has a project of its own in $base/<run>. The functions run in the processes of run-parallel.sh, which has a
+# variable `work` of its own.
 expect() {
     local expected=$1 status=0
     shift
@@ -61,18 +66,51 @@ expect() {
     fi
 }
 
-cp -a "$work/source" "$work/project"
-cd "$work/project"
-expect 0 sync
-expect 0 check >"$work/check"
-expect 0 status >"$work/status"
-expect 1 status --require proved >"$work/required"
-for command in check status required; do
-    LC_ALL=C sort "$work/$command" | diff -u "$work/rows" -
-done
-expect 0 status --output json >"$work/status.json"
+# begin <run>: the new project of the run is the current directory, and $out is the directory of its outputs.
+begin() {
+    set -euo pipefail
+    out="$base/$1"
+    mkdir "$out"
+    cp -a "$base/source" "$out/project"
+    cd "$out/project"
+}
+
+# check_together <run>: every command runs once for all languages.
+check_together() {
+    begin "$1"
+    local command
+    expect 0 sync
+    expect 0 check >"$out/check"
+    expect 0 status >"$out/status"
+    expect 1 status --require proved >"$out/required"
+    for command in check status required; do
+        LC_ALL=C sort "$out/$command" | diff -u "$base/rows" -
+    done
+    expect 0 status --output json >"$out/status.json"
+}
+
+# check_order <run> <language>...: every command runs for one language at a time, in the given order.
+check_order() {
+    begin "$1"
+    shift
+    local lang
+    for lang; do expect 0 --lang "$lang" sync; done
+    for lang; do expect 0 --lang "$lang" check; done >"$out/check"
+    for lang; do expect 0 --lang "$lang" status; done >"$out/status"
+    LC_ALL=C sort "$out/check" | diff -u "$base/rows" -
+    LC_ALL=C sort "$out/status" | diff -u "$base/rows" -
+    expect 0 status --output json >"$out/status.json"
+}
+
+export root leanfran base
+export -f expect begin check_together check_order
+"$root/maint/run-parallel.sh" --jobs "${JOBS:-3}" \
+    'check_together together' \
+    "check_order forward ${languages[*]}" \
+    "check_order reverse ${reverse[*]}"
 
 files=(leanfran.manifest.json leanfran.lock)
+cd "$base/together/project"
 node --input-type=module -e '
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
@@ -90,25 +128,9 @@ node --input-type=module -e '
         assert.deepEqual(status[lang].functions, [], lang);
         assert.equal(lock[lang].theorems.length, 3, lang);
     }
-' "$work/status.json" "${files[@]}" "${languages[@]}"
-cp "${files[@]}" "$work/"
-
-check_order() {
-    cd "$work"
-    chmod -R u+w project
-    rm -rf project
-    cp -a source project
-    cd project
-    local lang file
-    for lang; do expect 0 --lang "$lang" sync; done
-    for lang; do expect 0 --lang "$lang" check; done >"$work/check-ordered"
-    for lang; do expect 0 --lang "$lang" status; done >"$work/status-ordered"
-    LC_ALL=C sort "$work/check-ordered" | diff -u "$work/rows" -
-    LC_ALL=C sort "$work/status-ordered" | diff -u "$work/rows" -
-    for file in "${files[@]}"; do diff -u "$work/$file" "$file"; done
-    expect 0 status --output json | diff -u "$work/status.json" -
-}
-
-check_order "${languages[@]}"
-check_order "${reverse[@]}"
+' "$base/together/status.json" "${files[@]}" "${languages[@]}"
+for run in forward reverse; do
+    for file in "${files[@]}"; do diff -u "$file" "$base/$run/project/$file"; done
+    diff -u "$base/together/status.json" "$base/$run/status.json"
+done
 printf 'test-all-languages.sh: %s languages passed in one root\n' "${#languages[@]}"
