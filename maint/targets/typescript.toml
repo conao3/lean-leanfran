@@ -1,0 +1,21 @@
+id = "typescript"
+dir = "TypeScript"
+kind = "host"
+order = 30
+lean_lib = "LeanTs"
+shells = ["typescript"]
+secondary = []
+ci_depends = []
+guide = "docs/typescript-guide.md"
+publish = "typescript"
+plain = false
+
+[generator_version]
+lean = { file = "langs/TypeScript/LeanTs/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/TypeScript/src/embed.ts", pattern = '^export const GENERATOR_VERSION: string = "{generator}"$' }
+
+[[version]]
+file = "langs/TypeScript/package.json"
+pattern = '^  "version": "{version}",$'
+count = 1
+replacement = '  "version": "{version}",'

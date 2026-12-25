@@ -1,0 +1,45 @@
+id = "ruby"
+dir = "Ruby"
+kind = "host"
+order = 100
+lean_lib = "LeanRuby"
+shells = ["ruby", "ruby40"]
+secondary = ["ruby40"]
+ci_depends = []
+guide = "docs/ruby-guide.md"
+publish = "ruby"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Ruby/LeanRuby/Generate.lean", pattern = '^def generatorVersion := "{generator}"$' }
+host = { file = "langs/Ruby/lib/leanfran/version.rb", pattern = '''^  GENERATOR_VERSION = '{generator}'$''' }
+
+[[version]]
+file = "langs/Ruby/lib/leanfran/version.rb"
+pattern = '''^  VERSION = '{version}'$'''
+count = 1
+replacement = '''  VERSION = '{version}''''
+
+[[version]]
+file = "langs/Ruby/README.md"
+pattern = '^gem "leanfran", "{version}"$'
+count = 1
+replacement = 'gem "leanfran", "{version}"'
+
+[[version]]
+file = "langs/Ruby/README.md"
+pattern = '^gem install leanfran -v {version}$'
+count = 1
+replacement = 'gem install leanfran -v {version}'
+
+[[version]]
+file = "docs/ruby-guide.md"
+pattern = '^gem "leanfran", "{version}"$'
+count = 1
+replacement = 'gem "leanfran", "{version}"'
+
+[[version]]
+file = "docs/ruby-guide.md"
+pattern = '^gem install leanfran -v {version}$'
+count = 1
+replacement = 'gem install leanfran -v {version}'

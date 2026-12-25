@@ -1,0 +1,27 @@
+id = "go"
+dir = "Go"
+kind = "host"
+order = 60
+lean_lib = "LeanGo"
+shells = ["go", "go126"]
+secondary = ["go126"]
+ci_depends = ["langs/PHP/", "langs/TypeScript/"]
+guide = "docs/go-guide.md"
+publish = "go"
+plain = false
+
+[generator_version]
+lean = { file = "langs/Go/LeanGo/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Go/leanfran.go", pattern = '^const GeneratorVersion = {generator}$' }
+
+[[version]]
+file = "langs/Go/leanfran.go"
+pattern = '^const Version = "{version}"$'
+count = 1
+replacement = 'const Version = "{version}"'
+
+[[version]]
+tracked = ["langs/Go/samples/*/go.mod", "langs/Go/testdata/*/go.mod"]
+pattern = '^(?P<head>require[ \t]+|[ \t]+)github\.com/conao3/leanfran-go v{version}(?=[ \t]|$)'
+count = 1
+replacement = '\g<head>github.com/conao3/leanfran-go v{version}'

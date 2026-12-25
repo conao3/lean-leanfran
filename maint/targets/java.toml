@@ -1,0 +1,51 @@
+id = "java"
+dir = "Java"
+kind = "host"
+order = 80
+lean_lib = "LeanJava"
+shells = ["java", "java25"]
+secondary = ["java25"]
+ci_depends = []
+guide = "docs/java-guide.md"
+publish = "java"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Java/LeanJava/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java", pattern = '^    public static final String GENERATOR_VERSION = "{generator}";$' }
+
+[[version]]
+file = "langs/Java/pom.xml"
+pattern = '^  <version>{version}</version>$'
+count = 1
+replacement = '  <version>{version}</version>'
+
+[[version]]
+file = "langs/Java/src/main/java/io/github/conao3/leanfran/Lean.java"
+pattern = '^    public static final String VERSION = "{version}";$'
+count = 1
+replacement = '    public static final String VERSION = "{version}";'
+
+[[version]]
+file = "langs/Java/README.md"
+pattern = '^  <version>{version}</version>$'
+count = 1
+replacement = '  <version>{version}</version>'
+
+[[version]]
+file = "langs/Java/README.md"
+pattern = '^    implementation\("io\.github\.conao3:leanfran-java:{version}"\)$'
+count = 1
+replacement = '    implementation("io.github.conao3:leanfran-java:{version}")'
+
+[[version]]
+file = "docs/java-guide.md"
+pattern = '^  <version>{version}</version>$'
+count = 1
+replacement = '  <version>{version}</version>'
+
+[[version]]
+file = "docs/java-guide.md"
+pattern = '^    implementation\("io\.github\.conao3:leanfran-java:{version}"\)$'
+count = 1
+replacement = '    implementation("io.github.conao3:leanfran-java:{version}")'

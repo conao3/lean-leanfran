@@ -1,0 +1,51 @@
+id = "rust"
+dir = "Rust"
+kind = "host"
+order = 10
+lean_lib = "LeanRust"
+shells = ["rust"]
+secondary = []
+ci_depends = []
+guide = "docs/rust-guide.md"
+publish = "rust"
+plain = false
+
+[generator_version]
+lean = { file = "langs/Rust/LeanRust/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Rust/crates/leanfran-build/src/lib.rs", pattern = '^pub const GENERATOR_VERSION: &str = "{generator}";$' }
+
+[[version]]
+file = "langs/Rust/Cargo.toml"
+pattern = '^(?P<head>\[workspace\.package\]\n(?:[^\[\n][^\n]*\n)*?)version = "{version}"$'
+count = 1
+replacement = '\g<head>version = "{version}"'
+
+[[version]]
+glob = "langs/Rust/crates/*/Cargo.toml"
+pattern = '^(?P<head>leanfran-[a-z]+ = \{ path = "[^"\n]*", version = "){version}"'
+replacement = '\g<head>{version}"'
+
+[[version]]
+file = "langs/Rust/Cargo.lock"
+members = ["langs/Rust/crates/*/Cargo.toml", "langs/Rust/tests/*/Cargo.toml"]
+pattern = '^name = "{member}"\nversion = "{version}"$'
+count = 1
+replacement = 'name = "{member}"\nversion = "{version}"'
+
+[[version]]
+file = "langs/Rust/README.md"
+pattern = '^(?P<head>leanfran = (?:\{ version = )?"){version}"'
+count = 1
+replacement = '\g<head>{version}"'
+
+[[version]]
+file = "langs/Rust/README.md"
+pattern = '^leanfran-build = "{version}"$'
+count = 1
+replacement = 'leanfran-build = "{version}"'
+
+[[version]]
+file = "docs/rust-guide.md"
+pattern = '^leanfran = \{ version = "{version}"'
+count = 1
+replacement = 'leanfran = { version = "{version}"'

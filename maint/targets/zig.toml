@@ -1,0 +1,51 @@
+id = "zig"
+dir = "Zig"
+kind = "host"
+order = 180
+lean_lib = "LeanZig"
+shells = ["zig"]
+secondary = []
+ci_depends = []
+guide = "docs/zig-guide.md"
+publish = "zig"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Zig/LeanZig/Generate.lean", pattern = '^def generatorVersion : String := "{generator}"$' }
+host = { file = "langs/Zig/src/version.zig", pattern = '^pub const generator_version: u32 = {generator};$' }
+
+[[version]]
+file = "langs/Zig/build.zig.zon"
+pattern = '^    \.version = "{version}",$'
+count = 1
+replacement = '    .version = "{version}",'
+
+[[version]]
+file = "langs/Zig/src/version.zig"
+pattern = '^pub const version = "{version}";$'
+count = 1
+replacement = 'pub const version = "{version}";'
+
+[[version]]
+file = "langs/Zig/README.md"
+pattern = 'This example targets {version}\.$'
+count = 1
+replacement = 'This example targets {version}.'
+
+[[version]]
+file = "langs/Zig/README.md"
+pattern = 'zig fetch --save git\+https://github\.com/conao3/leanfran-zig#v{version}$'
+count = 1
+replacement = 'zig fetch --save git+https://github.com/conao3/leanfran-zig#v{version}'
+
+[[version]]
+file = "docs/zig-guide.md"
+pattern = 'This example targets {version}\.$'
+count = 1
+replacement = 'This example targets {version}.'
+
+[[version]]
+file = "docs/zig-guide.md"
+pattern = 'zig fetch --save git\+https://github\.com/conao3/leanfran-zig#v{version}$'
+count = 1
+replacement = 'zig fetch --save git+https://github.com/conao3/leanfran-zig#v{version}'

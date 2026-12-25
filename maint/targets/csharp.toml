@@ -1,0 +1,39 @@
+id = "csharp"
+dir = "CSharp"
+kind = "host"
+order = 120
+lean_lib = "LeanCSharp"
+shells = ["csharp"]
+secondary = []
+ci_depends = []
+guide = "docs/csharp-guide.md"
+publish = "nuget"
+plain = true
+
+[generator_version]
+lean = { file = "langs/CSharp/LeanCSharp/Generate.lean", pattern = '^def generatorVersion := "{generator}"$' }
+host = { file = "langs/CSharp/src/Leanfran/LeanfranVersion.cs", pattern = '^    public const string GeneratorVersion = "{generator}";$' }
+
+[[version]]
+file = "langs/CSharp/src/Leanfran/Leanfran.csproj"
+pattern = '^    <Version>{version}</Version>$'
+count = 1
+replacement = '    <Version>{version}</Version>'
+
+[[version]]
+file = "langs/CSharp/src/Leanfran/LeanfranVersion.cs"
+pattern = '^    public const string Version = "{version}";$'
+count = 1
+replacement = '    public const string Version = "{version}";'
+
+[[version]]
+file = "langs/CSharp/README.md"
+pattern = '^dotnet add package Leanfran --version {version}$'
+count = 1
+replacement = 'dotnet add package Leanfran --version {version}'
+
+[[version]]
+file = "docs/csharp-guide.md"
+pattern = '^dotnet add package Leanfran --version {version}$'
+count = 1
+replacement = 'dotnet add package Leanfran --version {version}'

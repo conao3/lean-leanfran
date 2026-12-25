@@ -1,0 +1,19 @@
+# The version of the compiler and of the plugin manifests.
+
+[[version]]
+file = "Leanfran/Version.lean"
+pattern = '^def version : String := "{version}"$'
+count = 1
+replacement = 'def version : String := "{version}"'
+
+[[version]]
+file = ".claude-plugin/plugin.json"
+pattern = '^  "version": "{version}",$'
+count = 1
+replacement = '  "version": "{version}",'
+
+[[version]]
+file = ".claude-plugin/marketplace.json"
+pattern = '^  "version": "{version}",$'
+count = 1
+replacement = '  "version": "{version}",'

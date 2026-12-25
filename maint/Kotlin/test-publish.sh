@@ -169,13 +169,15 @@ fun main() {{
     assert result["modules"], result
 
 
-# The script finds the files from its own path, so a copy of the tree is enough.
+# The scripts find the files from their own path, so a copy of the tree is enough.
 def bump():
     new = "987.65.4"
     maven = ("<dependency>\n  <groupId>io.github.conao3</groupId>\n  <artifactId>leanfran-kotlin</artifactId>\n"
              f"  <version>{version}</version>\n</dependency>\n")
     gradle = f'dependencies {{\n    implementation("io.github.conao3:leanfran-kotlin:{version}")\n}}\n'
     docs = ("langs/Kotlin/README.md", "docs/kotlin-guide.md")
+    targets = (p.relative_to(root).as_posix() for p in (root / "maint/targets").glob("*.toml"))
+    scripts = ("maint/Kotlin/bump-version.sh", "maint/version.py", *targets)
 
     def prepare(name, texts):
         copy = work / name
@@ -183,8 +185,10 @@ def bump():
         for path, text in files.items():
             (copy / path).parent.mkdir(parents=True, exist_ok=True)
             (copy / path).write_text(text)
-        (copy / "maint/Kotlin").mkdir(parents=True)
-        shutil.copy(root / "maint/Kotlin/bump-version.sh", copy / "maint/Kotlin")
+        (copy / "maint").mkdir()
+        for path in scripts:
+            (copy / path).parent.mkdir(exist_ok=True)
+            shutil.copy(root / path, copy / path)
         return copy, files
 
     # The documents as they are, without them, and with both forms of the dependency.
@@ -196,7 +200,7 @@ def bump():
             changed = [(a, b) for a, b in zip(text.splitlines(), (copy / path).read_text().splitlines(), strict=True) if a != b]
             assert len(changed) == (2 if path in docs else 1), (path, changed)
             assert all(b == a.replace(version, new) for a, b in changed), (path, changed)
-        assert {p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file()} == {*files, "maint/Kotlin/bump-version.sh"}
+        assert {p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file()} == {*files, *scripts}
     copy, _ = prepare("incomplete", {docs[0]: gradle})
     assert "README.md" in run(["bash", copy / "maint/Kotlin/bump-version.sh", new], code=1).stderr
     run(["bash", copy / "maint/Kotlin/bump-version.sh", "1.2"], code=2)

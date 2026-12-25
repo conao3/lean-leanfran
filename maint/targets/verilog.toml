@@ -1,0 +1,10 @@
+id = "verilog"
+dir = "Verilog"
+kind = "synthesis"
+order = 130
+lean_lib = "LeanVerilog"
+shells = ["verilog"]
+guide = "docs/verilog-guide.md"
+
+[generator_version]
+lean = { file = "langs/Verilog/LeanVerilog/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }

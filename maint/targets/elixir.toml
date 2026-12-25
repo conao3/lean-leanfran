@@ -1,0 +1,39 @@
+id = "elixir"
+dir = "Elixir"
+kind = "host"
+order = 140
+lean_lib = "LeanElixir"
+shells = ["elixir", "elixir120"]
+secondary = ["elixir120"]
+ci_depends = []
+guide = "docs/elixir-guide.md"
+publish = "hex"
+plain = true
+
+[generator_version]
+lean = { file = "langs/Elixir/LeanElixir/Generate.lean", pattern = '^def generatorVersion := "{generator}"$' }
+host = { file = "langs/Elixir/lib/leanfran/version.ex", pattern = '^  def generator_version, do: {generator}$' }
+
+[[version]]
+file = "langs/Elixir/mix.exs"
+pattern = '^  @version "{version}"$'
+count = 1
+replacement = '  @version "{version}"'
+
+[[version]]
+file = "langs/Elixir/lib/leanfran/version.ex"
+pattern = '^  def version, do: "{version}"$'
+count = 1
+replacement = '  def version, do: "{version}"'
+
+[[version]]
+file = "langs/Elixir/README.md"
+pattern = '^    \{:leanfran, "{version}"\}$'
+count = 1
+replacement = '    {:leanfran, "{version}"}'
+
+[[version]]
+file = "docs/elixir-guide.md"
+pattern = '^    \{:leanfran, "{version}"\}$'
+count = 1
+replacement = '    {:leanfran, "{version}"}'
