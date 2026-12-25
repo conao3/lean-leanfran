@@ -510,6 +510,7 @@ class Checker:
             if job != summary and "build-compiler-linux" in needs[job]
         }
         first = {job for job in lanes if needs[job] == gate}
+        nix_heads = {"check-nix-package", "check-c-nix-install"}
         if len(first) != LANES:
             self.fail(file, f"expected {LANES} lanes, found {len(first)}")
         followed: set[str] = set()
@@ -517,18 +518,18 @@ class Checker:
             before = needs[job][len(gate) :]
             if needs[job][: len(gate)] != gate or len(before) != 1:
                 self.fail(file, f"{job}: expected the needs of a lane")
-            elif before[0] not in first or before[0] in followed:
+            elif before[0] not in (first | nix_heads) or before[0] in followed:
                 self.fail(file, f"{job}: {before[0]} is not the end of a lane")
             followed.update(before)
             if f"    if: ${{{{ {guard}" not in jobs[job]:
                 self.fail(file, f"{job}: does not run after a failure of its lane")
         others = set(jobs) - lanes - set(gate)
-        # These two run beside the lanes. The summary waits for one of them.
+        # These two run beside the lanes and may hand off to one follow-on job each. The summary waits for one of them.
         self.same(
             file,
             "jobs outside the lanes",
             others,
-            {"check-nix-package", "check-c-nix-install", summary},
+            nix_heads | {summary},
         )
         parts = {job for job in jobs if job.startswith("check-c-")} - {summary}
         self.same(file, f"needs of {summary}", set(needs[summary]), {*gate, *parts})
