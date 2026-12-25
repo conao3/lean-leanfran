@@ -358,6 +358,8 @@ clang = "clang++"
 | `cxxflags` | `[]` | Compiler flags passed to `clang++` when a source file has no entry in `compile_commands.json`, and passed to `leanfran-model-test`. |
 | `clang` | `"clang++"` | Executable name or path of `clang++` used to parse `LEANFRAN_MODEL` functions. |
 
+`leanfran.toml` and `compile_commands.json` are trusted input: `clang` names a program that `check` and `sync` run, and the flags of `cxxflags` and of the compilation database are passed to it. Run these commands only on projects whose files you trust.
+
 For standalone Lake packages using `leanfran generate`:
 
 ```toml

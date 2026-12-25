@@ -20,8 +20,10 @@ the expected command-line output of the language in `maint/cli-expect/<language>
 `maint/cli-expect/lib.sh`). Add host-language tests, runnable examples
 and documentation covering setup, usage and supported features.
 
-Declare a `Leanfran` library with `srcDir = "../.."` in the backend's `lakefile.toml`.
-Build `Lean<X>.Cli` from that project as well as the compiler from the repository root.
+Require the root package in the backend's `lakefile.toml`, as `langs/Elixir/lakefile.toml` does: a `[[require]]`
+table with `name = "leanfran"` and `path = "../.."`. Lake then reuses the root `.lake/build`, which has `Leanfran`
+and `Lean<X>`, and builds only the test libraries and the oracles of the backend, so declare no library for the
+sources of the root package. Outside `lake env`, pass `../../.lake/build/lib/lean` to `--search-path` as well.
 
 Use the shared compiler modules for the parts of generation that depend on Lean.
 
@@ -138,12 +140,15 @@ and build integration it supplies. See the [C development guide](c-development.m
 for checks covering wrappers, initialization, ownership and linking.
 
 Give the backend's Makefile the targets `build`, `test`, `test-generate`, `check-samples`,
-`check-verify`, `check-cli`, `check`, `format`, `format-check` and `gen-externs`; a target
-without work in this backend has no recipe. `check` runs the checks and `format-check`.
+`check-verify`, `check-cli`, `check`, `check-fast`, `format`, `format-check`, `gen-externs` and
+`externs-check`; a target without work in this backend has no recipe. `check` runs the checks and
+`format-check`, and `check-fast` runs `build`, `format-check`, `externs-check` and the comparison with
+Lean's C backend. Run the shared scripts, which work in directories of their own, with
+`maint/run-parallel.sh`, and scripts that measure time and the samples on their own.
 Each `samples/Makefile` exposes `test` to run the samples and `verify` to run
 `leanfran --lang <language> check --require proved` in the verified projects and use
 `git diff --exit-code` to check their committed outputs, manifests and locks.
-`maint/test-make-targets.sh` checks both sets of target names. List the expected command lines of
+`maint/test-make-targets.sh` checks these rules. List the expected command lines of
 `leanfran --lang <language>` and of the language package in
 `maint/cli-expect/<language>.txt`, and add the language to `maint/test-cli.sh`,
 `maint/test-host.sh` (`check-cli`) and `maint/test-generate.sh` (`test-generate`).
