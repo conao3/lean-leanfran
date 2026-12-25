@@ -6,6 +6,11 @@
 JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
 JAR := test-out/leanfran-java.jar
 CLI := ../../.lake/build/bin/leanfran
+
+# The number of commands that maint/run-parallel.sh runs at a time.
+JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
+export JOBS
+
 MAINT := ../../maint/Java
 JAVA_SOURCES := $(shell find src/main/java -name '*.java' | LC_ALL=C sort)
 
@@ -45,11 +50,15 @@ test-generate: build
 check-samples: build
 	$(MAKE) -C samples test
 
+# The first version compares the replaced definitions in a new project. The other version runs them in the samples
+# whose lock lists functions that replace their specs.
+CSIMP = "../../maint/test-csimp.sh $(CLI) java"
+check-secondary: CSIMP =
+
 check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh $(CLI) java" \
+	../../maint/run-parallel.sh $(CSIMP) \
 	    "../../maint/test-isolation.sh $(CLI) java" \
 	    "../../maint/test-property-parity.sh $(CLI) java" \
 	    "../../maint/test-theorems.sh $(CLI) java" \
