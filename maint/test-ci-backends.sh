@@ -138,7 +138,7 @@ changed() { repo diff --name-only --no-renames -z "$1" "$2" | bash maint/ci-back
 test "$(changed HEAD~2 HEAD~1)" = '["Ruby","Elixir"]'
 test "$(changed HEAD~2 HEAD~1 --secondary)" = '["Ruby","Elixir"]'
 test "$(changed HEAD~1 HEAD --secondary)" = '["Go"]'
-if [[ $(grep -c 'git diff --name-only --no-renames -z' .github/workflows/ci.yml) != 2 ]]; then
+if [[ $(grep -c 'git diff --name-only --no-renames -z' .github/workflows/ci.yml) != 1 ]]; then
     echo 'ci.yml does not read the changed paths as this test does' >&2
     exit 1
 fi
