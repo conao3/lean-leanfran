@@ -64,7 +64,7 @@ VERSION_SOURCES = {"file", "glob", "tracked"}
 # Directories of maint/ that belong to no target.
 SHARED_MAINT = {"cli-expect", "targets"}
 # The chains of jobs in ci.yml that need the build of the compiler.
-LANES = 16
+LANES = 18
 
 
 class Checker:
