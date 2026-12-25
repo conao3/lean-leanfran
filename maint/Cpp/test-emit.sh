@@ -2,7 +2,9 @@
 # Checks the form of the generated C++, and that a program has no symbol of Lean's
 # runtime, mimalloc, GMP or libuv.
 set -euo pipefail
-cd "$(dirname "$0")/../../langs/Cpp"
+# shellcheck source=maint/Cpp/lib.sh
+source "$(dirname "$0")/lib.sh"
+cd "$cpp_backend"
 out=test-out/emit
 mkdir -p "$out"
 
@@ -80,21 +82,17 @@ print(f"test-emit: {functions} prototypes and definitions are noexcept")
 PY
 
 build() {
-  local compiler=$1
-  compile() {
-    "$compiler" -std=c++20 -O1 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
-      -fno-rtti -Iinclude "$@" \
-      src/rt_{version,core,object,string,array,float,io,extern,bignum}.cpp
-  }
-  compile "$out/main.gen.cpp" tests/core/run_main.cpp -o "$out/$compiler"
-  compile "$out/replaced.gen.cpp" tests/core/replaced.cpp -o "$out/replaced-$compiler"
+  local compiler=$1 runtime json
+  # The flags of the externs builds of test-core.sh, which have the same runtime.
+  local flags=(-O1 -std=c++20 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wsign-conversion
+    -fno-rtti -Iinclude)
+  runtime_objects "$compiler" "${flags[@]}"
+  "$compiler" "${flags[@]}" "$out/main.gen.cpp" tests/core/run_main.cpp "${runtime[@]}" -o "$out/$compiler"
+  "$compiler" "${flags[@]}" "$out/replaced.gen.cpp" tests/core/replaced.cpp "${runtime[@]}" -o "$out/replaced-$compiler"
   "$out/replaced-$compiler"
 }
-pids=()
-compilers=(clang++)
-if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); fi
-for compiler in "${compilers[@]}"; do build "$compiler" & pids+=($!); done
-for pid in "${pids[@]}"; do wait "$pid"; done
+for compiler in "${compilers[@]}"; do start build "$compiler"; done
+finish
 
 for compiler in "${compilers[@]}"; do
   program=$out/$compiler
@@ -104,7 +102,7 @@ for compiler in "${compilers[@]}"; do
     exit 1
   fi
   # macOS has no ldd; otool -L lists the linked libraries.
-  if [[ $(uname -s) == Darwin ]]; then
+  if [[ $os == Darwin ]]; then
     otool -L "$program" > "$program.libraries"
   else
     ldd "$program" > "$program.libraries"

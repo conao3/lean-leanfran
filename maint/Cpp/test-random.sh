@@ -3,15 +3,15 @@
 # AddressSanitizer and LeakSanitizer, and the reports of the failing functions. Run it after `make build`.
 set -euo pipefail
 
-backend=$(cd "$(dirname "$0")/../../langs/Cpp" && pwd)
+# shellcheck source=maint/Cpp/lib.sh
+source "$(dirname "$0")/lib.sh"
+backend=$cpp_backend
 leanfran=$(cd "$backend/../.." && pwd)/.lake/build/bin/leanfran
 unset LEANFRAN_AUTO_SYNC LEANFRAN_RUNS LEANFRAN_SEED LEANFRAN_MODEL_ISOLATE MAKEFLAGS MAKELEVEL
 # The compilers of Nix define the overflow of signed integers by default, and the sanitizers do not report it then.
 export NIX_HARDENING_ENABLE=""
 work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
-compilers=(clang++)
-if [[ $(uname -s) == Linux ]]; then compilers+=(g++); fi
 expected=$backend/tests/verify/random/failing/expected.txt
 
 fail() { # <message> <log>...
@@ -20,22 +20,11 @@ fail() { # <message> <log>...
     cat "$@" >&2
     exit 1
 }
-pids=()
-start() { "$@" & pids+=($!); }
-finish() {
-    local failed=0 pid
-    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-    pids=()
-    [[ $failed == 0 ]] || exit 1
-}
 
 runtime() { # <name> <compiler> <flag>...
-    local out=$work/runtime-$1 compiler=$2
+    local name=$1 compiler=$2
     shift 2
-    mkdir "$out"
-    (cd "$out" && printf '%s\0' "$backend"/src/*.cpp |
-        xargs -0 -n 1 -P 2 "$compiler" -std=c++20 -O1 -I "$backend/include" "$@" -c)
-    ar rcs "$out/libleanfran_cpp.a" "$out"/*.o
+    "$cpp_maint/rt-archive.sh" "$compiler" -std=c++20 -O1 -I "$backend/include" "$@" >"$work/runtime-$name"
 }
 sync() { # <project>
     cp -R "$backend/tests/verify/random/$1" "$work/$1"
@@ -47,7 +36,7 @@ sync() { # <project>
 tests() { # <exit code> <name> <project> <compiler> <runtime> <flags>
     local status=0
     make -s -C "$work/$3" -f leanfran-cpp/leanfran.mk CXX="$4" CXXFLAGS="-Wno-exceptions $6" \
-        LDLIBS="$work/runtime-$5/libleanfran_cpp.a" LEANFRAN_CPP_MODEL_TEST="$work/$2" leanfran-model-test \
+        LDLIBS="$(cat "$work/runtime-$5")" LEANFRAN_CPP_MODEL_TEST="$work/$2" leanfran-model-test \
         >"$work/$2.out" 2>"$work/$2.err" || status=$?
     # Make exits with 2 when a command fails.
     [[ $((status != 0)) == "$1" ]] || fail "$2: unexpected status $status" "$work/$2.out" "$work/$2.err"
@@ -83,14 +72,14 @@ internal: skipped: put the function in a named namespace'
 # One process that exits normally, so that LeakSanitizer looks for leaks.
 in_process() {
     export LEANFRAN_MODEL_ISOLATE=0
-    if [[ $(uname -s) == Linux ]]; then export ASAN_OPTIONS=detect_leaks=1; fi
+    if [[ $os == Linux ]]; then export ASAN_OPTIONS=detect_leaks=1; fi
     tests 0 asan passing clang++ asan -fsanitize=address
     [[ ! -s $work/asan.err ]] || fail 'a report of a sanitizer' "$work/asan.err"
     [[ $(grep -c ': 200 inputs passed (seed 1)$' "$work/asan.out") == 21 ]] || fail 'the tests in one process' "$work/asan.out"
 }
 # The same check of a function that leaks finds the leak.
 leaks() {
-    [[ $(uname -s) == Linux ]] || return 0
+    [[ $os == Linux ]] || return 0
     export LEANFRAN_MODEL_ISOLATE=0 ASAN_OPTIONS=detect_leaks=1
     cp -R "$work/passing" "$work/leaking"
     sed 's/^std::int8_t s8(std::int8_t x) noexcept {/& static int *volatile kept; kept = new int(x); kept = nullptr;/' \
@@ -111,11 +100,15 @@ for compiler in "${compilers[@]}"; do start runtime "$compiler" "$compiler"; don
 start sync passing
 start sync failing
 finish
-start runtime asan clang++ -fsanitize=address,undefined -fno-sanitize-recover=all
+if has clang++; then start runtime asan clang++ -fsanitize=address,undefined -fno-sanitize-recover=all; fi
 for compiler in "${compilers[@]}"; do start passing "$compiler"; done
 finish
 for compiler in "${compilers[@]}"; do start failing "$compiler"; done
-start in_process
-start leaks
+isolation='in child processes'
+if has clang++; then
+    start in_process
+    start leaks
+    isolation+=' and in one process without leaks'
+fi
 finish
-echo "test-random.sh: ${compilers[*]}: 21 functions in child processes and in one process without leaks, and the reports of 20 functions passed"
+echo "test-random.sh: ${compilers[*]}: 21 functions $isolation, and the reports of 20 functions passed"

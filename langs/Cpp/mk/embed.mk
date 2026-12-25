@@ -1,6 +1,6 @@
 .PHONY: check-embed check-embed-scan check-embed-project check-embed-freshness check-embed-theorems check-cli-common
 
-check check-secondary: check-embed
+check secondary: check-embed
 check-cli: check-cli-common
 
 check-embed: check-embed-scan check-embed-project check-embed-freshness check-embed-theorems
@@ -17,6 +17,6 @@ check-embed-freshness: build
 check-embed-theorems: build
 	../../maint/test-theorems.sh $(CLI) cpp
 
-# The command lines of every language in maint/cli-expect.
+# The command line of C++. maint/test-cli.sh checks those of every language.
 check-cli-common: build
-	../../maint/test-cli.sh $(CLI)
+	$(MAINT)/test-cli.sh $(CLI)

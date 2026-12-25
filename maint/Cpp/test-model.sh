@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-backend="$(cd "$(dirname "$0")/../../langs/Cpp" && pwd)"
+# shellcheck source=maint/Cpp/lib.sh
+source "$(dirname "$0")/lib.sh"
+backend=$cpp_backend
 mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/model.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -13,10 +15,6 @@ source_file=tests/translation/model.cpp
 export NIX_HARDENING_ENABLE=""
 flags=(-std=c++20 -Wall -Wextra -Werror -pedantic)
 sanitize=(-fno-wrapv -fsanitize=undefined -fno-sanitize-recover=all)
-# macOS has no g++: the compiler of the inputs and the compilers compared with Lean.
-compilers=(clang++)
-single=clang++
-if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); single=g++; fi
 
 "$single" "${flags[@]}" "$source_file" -o "$scratch/inputs"
 "$scratch/inputs" --inputs >"$scratch/inputs.txt"

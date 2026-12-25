@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build check check-secondary test test-generate check-samples check-verify check-cli \
+.PHONY: build check check-secondary secondary test test-generate check-samples check-verify check-cli \
         format format-check gen-externs externs-check
 
 CLI := ../../.lake/build/bin/leanfran
@@ -37,13 +37,15 @@ check-verify: build
 	$(MAKE) -C samples verify
 
 check-cli: build
-	$(CLI) --lang cpp module generate --help
-	version=$$(sed -n 's/^#define LEANFRAN_CPP_GENERATOR_VERSION //p' include/leanfran/version.hpp); \
-		test -n "$$version" && $(CLI) --lang cpp --generator-version | grep -Fx "$$version"
 
 check: format-check test test-generate check-samples check-verify check-cli
 
-check-secondary: test test-generate check-samples check-verify check-cli
+# The checks with the GCC of another shell. The builds of Clang are those of `check` when both shells have one Clang.
+check-secondary:
+	$(MAINT)/clang-identity.sh
+	LEANFRAN_CPP_SECONDARY=1 $(MAKE) secondary
+
+secondary: test test-generate check-samples check-verify check-cli
 
 format:
 	@if [ -n "$(strip $(CPP_SOURCES))" ]; then $(CLANG_FORMAT) -i $(CPP_SOURCES); fi

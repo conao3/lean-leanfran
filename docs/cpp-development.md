@@ -52,13 +52,20 @@ make check BACKENDS=Cpp
 make format BACKENDS=Cpp
 ```
 
-`make check BACKENDS=Cpp` runs `check` in `.#cpp` (GCC 16 + Clang 21) and `check-secondary` (skipping `format-check`, `externs-check`, and `check-publish`) in `.#cpp14` (GCC 14 + Clang 21). `CI (macOS)` runs `test`, `test-generate`, and `check-samples` on macOS arm64 weekly and on manual dispatch. For Lean-side checks, run `lake build leanfran leanfran-embed-test LeanfranTest` from the repository root.
+`make check BACKENDS=Cpp` runs `check` in `.#cpp` (GCC 16 + Clang 21) and `check-secondary` (skipping `format-check`, `externs-check`, and `check-publish`) in `.#cpp14` (GCC 14 + Clang 21). `check-secondary` first compares the `clang++` of the two shells: the path in the Nix store, the include directories and the hardening flags. When they are the same, `test-core.sh`, `test-emit.sh`, `test-types.sh`, `test-model.sh`, `test-translate.sh`, `test-random.sh` and `test-embed.sh` build with `g++` only, because `check` runs the same builds with that `clang++`. Otherwise they build with both compilers. `CI (macOS)` runs `test`, `test-generate`, and `check-samples` on macOS arm64 weekly and on manual dispatch. For Lean-side checks, run `lake build leanfran leanfran-embed-test LeanfranTest` from the repository root.
+
+`JOBS` sets the number of compiler processes of the scripts that build with the runtime of `rt-archive.sh` (default 4): two programs build at a time (four in `test-depth.sh` and `test-depth-types.sh`) and share them equally, with at least one each. `langs/Cpp/test-out/rt-cache/<key>/` holds the compiled runtime of each compiler and set of flags, and `langs/Cpp/test-out/types-fixture/` holds the generated code that `test-types.sh` and `test-depth-types.sh` read.
 
 `maint/test-host.sh` is not applicable to C++ because `scan` and `translate` run inside the `leanfran` compiler binary (like C) rather than in an external host CLI.
 
 | Script in `maint/Cpp/` | Subject |
 | --- | --- |
 | `gen-externs` | Regenerates (`--check` verifies) `LeanCpp/RuntimeExterns.lean` from `langs/Cpp/include/leanfran/rt.hpp`. |
+| `lib.sh` | Sourced by the scripts below: the compilers of a run, background jobs, and the objects of the compiled runtime. |
+| `rt-archive.sh` | Compiles `src/rt_*.cpp` once for each compiler, set of flags, environment of the compiler and content of the headers, and prints the path of the archive. |
+| `clang-identity.sh` | Compares the `clang++` of the shell with that of `.#cpp` for `check-secondary`. |
+| `types-fixture.sh` | Generates the C++ of `tests/types/` for `test-types.sh` and `test-depth-types.sh`. |
+| `test-cli.sh` | Command line of `leanfran --lang cpp` (`maint/cli-expect/cpp.txt`) and the generator version of `version.hpp`. |
 | `test-core.sh` | Native-oracle differential tests across GCC, Clang, ASan+LSan+UBSan, TSan, and FMA builds. |
 | `test-emit.sh` | Emitted C++ compilation, symbol visibility, library dependencies, and replacement emission under GCC and Clang. |
 | `test-depth.sh` | Deep recursion, tail-call trampoline, and iterative object destruction without stack overflow. |
@@ -77,7 +84,7 @@ make format BACKENDS=Cpp
 | `csimp.sh` | C++ fixture sourced by `maint/test-csimp.sh` to verify `csimp` replacement and unreplaced spec copies. |
 | `test-publish.sh` | CMake install, `find_package(leanfran_cpp CONFIG REQUIRED)`, `pkg-config`, `FetchContent` consumer check, and `bump-version.sh` dry run. |
 
-The `Makefile` also runs the shared repository checks `maint/test-cli.sh`, `maint/test-generate.sh`, `maint/test-freshness.sh`, `maint/test-theorems.sh`, `maint/test-isolation.sh`, `maint/test-property-parity.sh`, and `maint/test-csimp.sh` for `cpp`.
+The `Makefile` also runs the shared repository checks `maint/test-generate.sh`, `maint/test-freshness.sh`, `maint/test-theorems.sh`, `maint/test-isolation.sh`, `maint/test-property-parity.sh`, and `maint/test-csimp.sh` for `cpp`.
 
 ## Publishing
 

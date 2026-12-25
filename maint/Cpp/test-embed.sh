@@ -4,7 +4,9 @@
 # block at compile time, and LEANFRAN_AUTO_SYNC=1 with the number of its checks. Run it after `make build`.
 set -euo pipefail
 
-backend=$(cd "$(dirname "$0")/../../langs/Cpp" && pwd)
+# shellcheck source=maint/Cpp/lib.sh
+source "$(dirname "$0")/lib.sh"
+backend=$cpp_backend
 leanfran=$(cd "$backend/../.." && pwd)/.lake/build/bin/leanfran
 work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
@@ -17,18 +19,6 @@ fail() {
     exit 1
 }
 log=$work/log
-# macOS has no g++: the compilers of the checks.
-compilers=(clang++)
-if [[ $(uname -s) == Linux ]]; then compilers=(g++ clang++); fi
-
-pids=()
-start() { "$@" & pids+=($!); }
-finish() {
-    local failed=0 pid
-    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-    pids=()
-    return "$failed"
-}
 
 # edit <file> <sed script>
 edit() {
@@ -225,7 +215,7 @@ variant() { # variant <make|Ninja|Unix Makefiles> <compiler>
     fi
     echo "test-embed.sh: $kind with $compiler passed"
 }
-if [[ $(uname -s) == Linux ]]; then
+if ((${#compilers[@]} == 2)); then
     start variant make g++
     start variant Ninja clang++
     start variant 'Unix Makefiles' g++
@@ -235,9 +225,9 @@ if [[ $(uname -s) == Linux ]]; then
     start variant 'Unix Makefiles' clang++
     finish
 else
-    start variant make clang++
-    start variant Ninja clang++
-    start variant 'Unix Makefiles' clang++
+    start variant make "${compilers[0]}"
+    start variant Ninja "${compilers[0]}"
+    start variant 'Unix Makefiles' "${compilers[0]}"
     finish
 fi
 echo 'test-embed.sh: passed'
