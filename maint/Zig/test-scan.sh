@@ -16,6 +16,7 @@ pids=($!)
 (
     export LEAN_PATH=$work/lib
     lean -R "$root" "$root/Leanfran/Cli/Exit.lean" -o "$work/lib/Leanfran/Cli/Exit.olean"
+    lean -R "$root" "$root/Leanfran/Sha256.lean" -o "$work/lib/Leanfran/Sha256.olean"
     lean -R "$root" "$root/Leanfran/Embed/Types.lean" -o "$work/lib/Leanfran/Embed/Types.olean"
 ) &
 pids+=($!)

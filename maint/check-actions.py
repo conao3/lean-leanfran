@@ -104,7 +104,9 @@ def main() -> int:
             versions.setdefault(repo, set()).add(version)
             commit = commits.get(action)
             if commit is None:
-                errors.append(f"{name}: {action} is missing from dependencies in actions.lock")
+                errors.append(
+                    f"{name}: {action} is missing from dependencies in actions.lock"
+                )
             elif not COMMIT.match(commit):
                 errors.append(
                     f"{name}: {action} has the invalid commit {commit} in actions.lock"

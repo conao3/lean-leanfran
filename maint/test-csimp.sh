@@ -11,6 +11,8 @@ trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 cd "$work"
 mkdir -p lean/Proofs
 
+py=()
+
 fail() {
     printf 'test-csimp.sh: %s: %s\n' "$lang" "$*" >&2
     cat out err >&2
@@ -20,7 +22,7 @@ fail() {
 expect() {
     local expected=$1 status=0
     shift
-    "$leanfran" --lang "$lang" "$@" >out 2>err || status=$?
+    ${py[@]+"${py[@]}"} "$leanfran" --lang "$lang" "$@" >out 2>err || status=$?
     [[ $status == "$expected" ]] || fail "$*: expected status $expected, found $status"
 }
 
@@ -164,7 +166,8 @@ case $lang in
         printf '[project]\nname = "app"\nversion = "0"\n' >pyproject.toml
         mkdir -p src/app
         touch src/app/__init__.py
-        export PATH="$root/langs/Python/.venv/bin:$PATH" PYTHONPATH="$work/src" PYTHONDONTWRITEBYTECODE=1
+        export PYTHONPATH="$root/langs/Python/src:$work/src" PYTHONDONTWRITEBYTECODE=1
+        py=(uv run --no-sync --project "$root/langs/Python")
         moved_range='range 1152921504606847978 9007199254741992 1001'
         structure='structure Point where
   x : Int
@@ -301,7 +304,7 @@ print("succ", spec.succ(41), spec.succTwice(40))
 print("range", spec.succ(2**60 + 1), spec.succ(2**53 - 1), spec.firstOr([1], 2**60 + 1))
 print("label", other.label("a"), other.labels("a"))
 PY
-            python3 program.py
+            "${py[@]}" python program.py
         }
         models() {
             cat >models.py <<'PY'
@@ -314,7 +317,7 @@ for fn in (sums.sum_to, sums.first_or, sums.norm, sums.succ, other.label):
     except PropertyFailure as e:
         print(str(e).split("(seed")[0])
 PY
-            python3 models.py
+            "${py[@]}" python models.py
         }
         typed() {
             local d=''
@@ -387,7 +390,7 @@ print("nested", str(types.nestedOf(False)).lower())
 print("counted", types.counted([7, 8]))
 print("small", types.small(5))
 PY
-            python3 typed.py
+            "${py[@]}" python typed.py
         }
         wrong_functions() {
             block wrong '' "$wrong" >src/app/wrong.py
@@ -437,7 +440,7 @@ for module in (types, wrong):
         except PropertyFailure as e:
             print(str(e).split(" (seed")[0])
 PY
-            python3 models.py
+            "${py[@]}" python models.py
         }
         typed_failures='app.types:wrapped [refines]: mismatch
 app.types:unwrapped [refines]: the spec failed'
