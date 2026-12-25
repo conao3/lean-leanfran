@@ -2,6 +2,7 @@ import LeanfranTest.Check
 import LeanfranTest.Cli
 import LeanfranTest.Config
 import LeanfranTest.Header
+import LeanfranTest.Host
 import LeanfranTest.IR
 import LeanfranTest.Lock
 import LeanfranTest.Marshal
