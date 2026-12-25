@@ -16,9 +16,13 @@ test-contracts: build
 verify-samples: build
 	$(MAKE) -C samples -j2 verify
 
+# The first version compares the replaced definitions in a new project. The other version runs them in the samples
+# whose lock lists functions that replace their specs.
+CSIMP = "../../maint/test-csimp.sh $(CLI) elixir"
+check-secondary: CSIMP =
+
 # The scripts that every language shares.
 test-proofs: build
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh $(CLI) elixir" \
+	../../maint/run-parallel.sh $(CSIMP) \
 	    "../../maint/test-isolation.sh $(CLI) elixir" \
 	    "../../maint/test-property-parity.sh $(CLI) elixir"

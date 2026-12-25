@@ -11,12 +11,12 @@ from leanfran import Err, Ok
 
 
 @pytest.fixture(scope="module")
-def js():
+def js(tmp_path_factory):
     roots = [
         f"LeanPythonTest.Json.{n}"
         for n in ("outers", "shapes", "tokens", "colors", "trees", "names", "results", "outcomes")
     ]
-    return generate("LeanPythonTest.Json", ROOT / "test-out/json_types.py", roots)
+    return generate("LeanPythonTest.Json", tmp_path_factory.mktemp("json") / "json_types.py", roots)
 
 
 @pytest.fixture(scope="module")

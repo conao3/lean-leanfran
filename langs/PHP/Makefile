@@ -17,9 +17,9 @@ build:
 check-fast: build format-check externs-check
 	bash ../../maint/PHP/test-diff.sh
 
-check: format-check externs-check test test-numeric test-runtime $(CHECK_TARGETS) check-samples
+check: format-check externs-check test test-projects test-runtime $(CHECK_TARGETS) check-samples
 
-check-secondary: test test-numeric test-runtime test-public test-public-json test-public-names test-public-skipped test-public-diff test-io test-complexity test-depth test-ir-coverage fuzz test-embed-scan test-embed check-samples
+check-secondary: test test-projects test-runtime test-public test-public-json test-public-names test-public-skipped test-public-diff test-io test-complexity test-depth test-ir-coverage fuzz test-embed-scan test-embed check-samples
 
 format:
 	mago format src tests samples/sum-to/main.php samples/pricing/main.php $(sample-sources) ../../maint/PHP ../../tests/generate/php/check.php

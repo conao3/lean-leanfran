@@ -5,11 +5,11 @@ CHECK_TARGETS += check-verify
 
 check-verify: build
 	go test ./leanfrantest
-	bash ../../maint/Go/test-verify.sh
-	bash ../../maint/Go/test-verify-random.sh
-	bash ../../maint/Go/test-verify-replace.sh
 	../../maint/run-parallel.sh \
+	    "bash ../../maint/Go/test-verify.sh" \
 	    "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran go" \
+	    "bash ../../maint/Go/test-verify-replace.sh" \
+	    "bash ../../maint/Go/test-verify-random.sh" \
 	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran go" \
 	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran go" \
 	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran go" \
