@@ -33,7 +33,7 @@ test-out/compiler-inputs: FORCE
 
 build: jar
 	lake -d ../.. build leanfran
-	lake build LeanKotlin LeanKotlin.Cli LeanKotlinLib
+	lake build LeanKotlinLib
 
 jar: $(JAR)
 

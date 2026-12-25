@@ -64,17 +64,25 @@ def requirements (root : FilePath) (require : Array Json) : String := Id.run do
       out := out ++ s!"{tomlKey key} = {tomlValue value}\n"
   return out
 
+/-- The output of `<cmd> --version` in a directory, where elan selects the toolchain. One process runs each probe once. -/
+private initialize versionTexts : IO.Ref (Std.HashMap (String × Option String) String) ← IO.mkRef {}
+
+private def versionText? (cmd : String) (cwd : Option FilePath) : IO (Option String) := do
+  let key := (cmd, cwd.map (·.toString))
+  if let some text := (← versionTexts.get)[key]? then return some text
+  let .ok output ← (IO.Process.output {cmd, args := #["--version"], cwd}).toBaseIO | return none
+  if output.exitCode != 0 then return none
+  let text := output.stdout.trimAscii.toString
+  versionTexts.modify (·.insert key text)
+  return some text
+
 private def versionOf (cmd : String) (marker : String) (cwd : Option FilePath := none) : IO (Except Failure Unit) := do
-  let missing : Failure := .environment s!"could not run {cmd} --version; leanfran needs Lean {Lean.versionString}"
-  match ← (IO.Process.output {cmd, args := #["--version"], cwd}).toBaseIO with
-  | .error _ => return .error missing
-  | .ok output =>
-    let text := output.stdout.trimAscii.toString
-    if output.exitCode != 0 then return .error missing
-    unless (text.splitOn marker).length > 1 do
-      return .error (.environment
-        s!"{cmd} --version printed '{text}'; leanfran was built with Lean {Lean.versionString}, so put that Lean on PATH")
-    return .ok ()
+  let some text ← versionText? cmd cwd
+    | return .error (.environment s!"could not run {cmd} --version; leanfran needs Lean {Lean.versionString}")
+  unless (text.splitOn marker).length > 1 do
+    return .error (.environment
+      s!"{cmd} --version printed '{text}'; leanfran was built with Lean {Lean.versionString}, so put that Lean on PATH")
+  return .ok ()
 
 def checkLake (lake : String) (cwd : Option FilePath := none) : IO (Except Failure Unit) :=
   versionOf lake s!"Lean version {Lean.versionString})" cwd

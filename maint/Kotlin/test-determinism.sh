@@ -21,7 +21,7 @@ generate() {
     shift 2
     for name in "$@"; do roots+=("LeanKotlinTest.$module.$name"); done
     "$compiler" --lang kotlin module generate --module-name "LeanKotlinTest.$module" \
-        --search-path .lake/build/lib/lean --output-dir "$directory" --kotlin-package "leantest.${module,,}" \
+        --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --output-dir "$directory" --kotlin-package "leantest.${module,,}" \
         --roots "${roots[@]}" >"$out/$module.json"
     grep -Fq '"skipped":[]' "$out/$module.json" || fail "a function of $module was skipped"
 }
@@ -36,7 +36,7 @@ diff -r "$out/first" "$out/repeat"
 diff -r "$out/first" "$out/reorder"
 
 status=0
-"$compiler" --lang kotlin module generate --module-name LeanKotlinTest.Unsupported --search-path .lake/build/lib/lean \
+"$compiler" --lang kotlin module generate --module-name LeanKotlinTest.Unsupported --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
     --output-dir "$out/unsupported" --kotlin-package leantest --roots LeanKotlinTest.Unsupported.unknownExtern \
     >"$out/unsupported.json" 2>&1 || status=$?
 [[ $status == 254 ]] || fail "expected exit 254 for an unknown extern, got $status"

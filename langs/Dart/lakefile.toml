@@ -1,13 +1,9 @@
 name = "leanfran-dart"
-defaultTargets = ["LeanDart"]
+defaultTargets = ["LeanDartTest"]
 
-[[lean_lib]]
-name = "LeanDart"
-needs = ["dartLib"]
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanDartTest"
@@ -15,8 +11,3 @@ name = "LeanDartTest"
 [[lean_exe]]
 name = "dart-oracle"
 root = "LeanDartTest.OracleMain"
-
-[[input_dir]]
-name = "dartLib"
-path = "lean/LeanDartLib"
-text = true
