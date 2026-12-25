@@ -2,13 +2,13 @@ export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
 VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test leanfran.refused-test leanfran.inline-contract-test
 
-# The tests that a worker of its own runs. The last worker of a suite runs all the others, new ones included.
+# The tests of the workers. The last worker of a suite runs all the others, new ones included. Those of VERIFY_TESTS
+# are whole namespaces: kaocha skips nothing in a namespace that --focus names.
 CORE_1 := leanfran.embed-test/functions-with-verification-marks
 CORE_2 := leanfran.embed-test/functions-and-blocks-that-use-each-other leanfran.embed-test/sync-reports-the-functions-that-have-no-model
 CORE_3 := leanfran.embed-test/auto-sync-generates-the-blocks-that-need-no-functions leanfran.embed-test/functions-call-those-of-other-namespaces
 VERIFY_1 := leanfran.csimp-test
 VERIFY_2 := leanfran.refused-test
-VERIFY_3 := leanfran.core-model-test
 
 RUN_PARALLEL := ../../maint/run-parallel.sh --jobs 4
 KAOCHA := ../../maint/Clojure/test-kaocha.sh
@@ -19,9 +19,8 @@ CORE_WORKERS := "$(KAOCHA) core-1 $(addprefix --focus ,$(CORE_1))" \
 CHECK_CORE_WORKERS := $(KAOCHA) --check --skip "$(VERIFY_TESTS)" core-1 core-2 core-3 core-4
 VERIFY_WORKERS := "$(KAOCHA) verify-1 $(addprefix --focus ,$(VERIFY_1))" \
 	"$(KAOCHA) verify-2 $(addprefix --focus ,$(VERIFY_2))" \
-	"$(KAOCHA) verify-3 $(addprefix --focus ,$(VERIFY_3))" \
-	"$(KAOCHA) verify-4 $(addprefix --focus ,$(VERIFY_TESTS)) $(addprefix --skip ,$(VERIFY_1) $(VERIFY_2) $(VERIFY_3))"
-CHECK_VERIFY_WORKERS := $(KAOCHA) --check --focus "$(VERIFY_TESTS)" verify-1 verify-2 verify-3 verify-4
+	"$(KAOCHA) verify-3 $(addprefix --focus ,$(filter-out $(VERIFY_1) $(VERIFY_2),$(VERIFY_TESTS)))"
+CHECK_VERIFY_WORKERS := $(KAOCHA) --check --focus "$(VERIFY_TESTS)" verify-1 verify-2 verify-3
 
 TEST_CSIMP := "../../maint/test-csimp.sh $(LEANFRAN_CLI) clojure"
 VERIFY_SCRIPTS := "../../maint/test-isolation.sh $(LEANFRAN_CLI) clojure" \
