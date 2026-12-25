@@ -10,7 +10,7 @@ mkdir -p "$out"
 
 generate() {
     ../../.lake/build/bin/leanfran --lang go module generate --module-name "$module" --roots "$@" \
-        --search-path .lake/build/lib/lean --internal-only --output text --output-file "$out/vectors.go"
+        --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only --output text --output-file "$out/vectors.go"
 }
 
 roots=("$module.run" LeanGoTest.ControlIr.impossible)

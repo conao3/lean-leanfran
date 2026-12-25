@@ -6,7 +6,7 @@ dir=test-out/public/stale
 mkdir -p "$dir"
 printf '<?php\n' > "$dir/UserFile.php"
 gen() {
-    "$cli" --lang php module generate --search-path .lake/build/lib/lean --module-name LeanPhpTest.Public \
+    "$cli" --lang php module generate --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --module-name LeanPhpTest.Public \
         --php-namespace 'App\Lean\Stale' --output-dir "$dir" "$@"
 }
 gen --roots LeanPhpTest.Public.total > "$dir/first.json"
@@ -25,7 +25,7 @@ exit($same ? 0 : 1);
 grep -Fxq '// Files: Discount.php, DiscountNone.php, DiscountPercent.php, DiscountFixed.php, DiscountLimited.php, Public_.php, Internal/LeanLeanPhpTest_Public.php' "$dir/Internal/LeanLeanPhpTest_Public.php"
 for file in One:LeanPhpTest.Public:One Two:LeanPhpTest.PublicNames:Two Internal/Three:LeanPhpTest.Public:Three; do
     IFS=: read -r path module class <<< "$file"
-    "$cli" --lang php module generate --search-path .lake/build/lib/lean --module-name "$module" \
+    "$cli" --lang php module generate --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --module-name "$module" \
         --class "App\\Lean\\Stale\\$class" --output-file "$dir/$path.php" > /dev/null
     cp "$dir/$path.php" "$dir/$class.saved"
 done
@@ -51,7 +51,7 @@ test -f "$dir/Range.php"
 cmp "$dir/UserFile.php" <(printf '<?php\n')
 
 set +e
-"$cli" --lang php module generate --search-path .lake/build/lib/lean --module-name LeanPhpTest.PublicNames \
+"$cli" --lang php module generate --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --module-name LeanPhpTest.PublicNames \
     --php-namespace 'App\Lean\Clashing' --facade Name_2 --output-dir "$dir" \
     > "$dir/name-collision.json" 2> "$dir/name-collision.log"
 status=$?

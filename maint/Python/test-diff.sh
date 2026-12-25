@@ -12,7 +12,7 @@ mkdir -p test-out
 generate() {
   ../../.lake/build/bin/leanfran --lang python module generate \
     --module-name "$1" --roots "$2" \
-    --search-path .lake/build/lib/lean \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
     --output-file "$3" --output text --internal-only
 }
 generate LeanPythonTest.Vectors LeanPythonTest.Vectors.report test-out/vectors.py

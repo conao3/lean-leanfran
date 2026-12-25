@@ -11,7 +11,7 @@ printf 'control input\n' > test-out/diff.in
 compiler=../../.lake/build/bin/leanfran
 "$compiler" --lang php module generate --module-name LeanPhpTest.Vectors \
     --roots LeanPhpTest.Vectors.run LeanPhpTest.ControlIr.impossible --main LeanPhpTest.Vectors.run \
-    --search-path .lake/build/lib/lean --internal-only --output text \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only --output text \
     --output-file test-out/Vectors.php
 php -l test-out/Vectors.php
 
@@ -55,7 +55,7 @@ done
 
 status=0
 "$compiler" --lang php module generate --module-name LeanPhpTest.Unsupported \
-    --roots LeanPhpTest.Unsupported.run --search-path .lake/build/lib/lean \
+    --roots LeanPhpTest.Unsupported.run --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
     --internal-only --output text > test-out/unsupported.out 2> test-out/unsupported.err || status=$?
 if [[ "$status" != 254 || -s test-out/unsupported.out ]]; then
     cat test-out/unsupported.err >&2

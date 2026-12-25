@@ -29,7 +29,6 @@ $(CLI_BIN): test-out/cli-inputs $(CLI_SOURCES) Makefile
 
 build: cli
 	lake -d ../.. build leanfran
-	lake build LeanZig LeanZig.Cli
 
 oracle:
 	lake build LeanZigTest zig-oracle

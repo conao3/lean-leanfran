@@ -18,7 +18,7 @@ fixture_root=$(mktemp -d "$PWD/test-out/io.XXXXXX")
 trap 'rm -rf -- "$fixture_root"' EXIT
 
 "$compiler" --lang php module generate --module-name LeanPhpTest.Io --roots "$root" --main "$root" \
-    --search-path .lake/build/lib/lean --internal-only --output text \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only --output text \
     --output-file "$fixture_root/Io.php"
 php -l "$fixture_root/Io.php"
 

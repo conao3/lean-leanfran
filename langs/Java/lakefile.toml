@@ -1,18 +1,9 @@
 name = "leanfran-java"
-defaultTargets = ["LeanJava"]
+defaultTargets = ["LeanJavaTest"]
 
-[[lean_lib]]
-name = "LeanJava"
-needs = ["javaLib"]
-
-[[input_dir]]
-name = "javaLib"
-path = "lean/LeanJavaLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanJavaTest"

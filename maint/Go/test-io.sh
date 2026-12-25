@@ -16,7 +16,7 @@ fixture_root=$(mktemp -d "$PWD/test-out/_io.XXXXXX")
 trap 'rm -rf -- "$fixture_root"' EXIT
 
 "$compiler" --lang go module generate --module-name LeanGoTest.Io --roots "$root" --main "$root" \
-    --search-path .lake/build/lib/lean --internal-only --output text \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only --output text \
     --output-file "$fixture_root/main.go"
 test -z "$(gofmt -l "$fixture_root/main.go")"
 go vet "$fixture_root/main.go"

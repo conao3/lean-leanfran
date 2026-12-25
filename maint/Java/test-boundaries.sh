@@ -4,7 +4,7 @@ source "$(dirname "$0")/test-common.sh"
 
 lake build LeanJavaTest.Boundaries
 "$compiler" --lang java module generate --module-name LeanJavaTest.Boundaries \
-    --search-path .lake/build/lib/lean --output-dir "$out/gen" \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --output-dir "$out/gen" \
     --java-package boundary --facade Extra > "$out/boundaries.json"
 grep -Eq '"name":"LeanJavaTest.Boundaries.unsupportedIO","reason":"[^"]*IO' "$out/boundaries.json"
 grep -Fq '"lean":"LeanJavaTest.Boundaries.bytes","name":"bytes"' "$out/boundaries.json"

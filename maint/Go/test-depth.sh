@@ -8,7 +8,7 @@ mkdir -p "$out"
 lake --dir ../.. build leanfran
 lake build oracle-control-depth
 ../../.lake/build/bin/leanfran --lang go module generate --module-name "$module" --roots "$module.run" \
-    --main "$module.run" --search-path .lake/build/lib/lean --internal-only --output text \
+    --main "$module.run" --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only --output text \
     --output-file "$out/main.go"
 test -z "$(gofmt -l "$out/main.go")"
 grep -Fq 'rt.TailCall(frame, tail_L_LeanGoTest_ControlDepth_evenStep,' "$out/main.go"

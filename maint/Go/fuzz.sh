@@ -17,7 +17,7 @@ go run ../../maint/Go/fuzz-gen/main.go "$seed" "$count" > "$run/rows.tsv"
 lake --dir ../.. build leanfran
 lake build oracle-fuzz
 ../../.lake/build/bin/leanfran --lang go module generate --module-name LeanGoTest.FuzzMain \
-    --roots main --main main --search-path .lake/build/lib/lean --internal-only \
+    --roots main --main main --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only \
     --output text --output-file "$run/main.go"
 test -z "$(gofmt -l "$run/main.go")"
 go vet "$run/main.go"
