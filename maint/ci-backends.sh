@@ -1,7 +1,38 @@
 #!/usr/bin/env bash
 # Print the host backends that the NUL-terminated paths of the standard input affect: ci-backends.sh [--all]
 # With --verilog or --sql, print whether they affect that synthesis target.
+# With --secondary [--all], print the backends whose `check-secondary` a pull request runs: those with a change of
+# their own files and, after a change of the flake, all of them. Other shared files select the first version only.
 set -euo pipefail
+
+if [[ ${1:-} == --secondary ]]; then
+    secondary=(PHP Go Java Ruby Elixir Kotlin Cpp)
+    declare -A own=()
+    if [[ ${2:-} == --all ]]; then
+        for backend in "${secondary[@]}"; do own[$backend]=1; done
+    else
+        while IFS= read -r -d '' path; do
+            for backend in "${secondary[@]}"; do
+                case "$path" in
+                    flake.nix | flake.lock | "langs/$backend/"* | "maint/$backend/"* | "docs/${backend,,}-"*.md) own[$backend]=1 ;;
+                esac
+            done
+            case "$path" in
+                langs/Java/* | maint/Java/*) own[Kotlin]=1 ;; # Kotlin builds on the runtime and the externs of Java.
+            esac
+        done
+    fi
+    separator=
+    printf '['
+    for backend in "${secondary[@]}"; do
+        if [[ ${own[$backend]:-} ]]; then
+            printf '%s"%s"' "$separator" "$backend"
+            separator=,
+        fi
+    done
+    printf ']\n'
+    exit
+fi
 
 verilog=false
 sql=false

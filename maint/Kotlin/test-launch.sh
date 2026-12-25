@@ -31,7 +31,7 @@ CLEAN |= {"PATH": str(nowhere), "HOME": str(nowhere)}
 
 
 def run(main, data, env):
-    return subprocess.run([java, "-XX:TieredStopAtLevel=1", "-cp", CLASSPATH, f"{API}.cli.{main[0]}", *main[1:]],
+    return subprocess.run([java, "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData", "-cp", CLASSPATH, f"{API}.cli.{main[0]}", *main[1:]],
                           input=json.dumps(data), text=True, capture_output=True, env=env)
 
 

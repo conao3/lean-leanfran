@@ -1,6 +1,5 @@
 # The translation of Kotlin functions and its checks. Included by ../Makefile.
-.PHONY: translate check-translate-deps check-model check-launch check-contracts check-isolation \
-        check-csimp check-parity
+.PHONY: translate check-translate-deps check-model check-launch check-contracts check-shared
 
 EXTRACTOR_CLASSES := test-out/extractor-classes
 EXTRACTOR := test-out/extractor.jar
@@ -48,16 +47,16 @@ check-model: build
 check-launch: build
 	$(MAINT)/test-launch.sh $(CLI)
 
-check-verify: check-contracts check-isolation check-csimp check-parity
+check-verify: check-contracts check-shared
 
 check-contracts: build
 	$(MAINT)/test-contracts.sh $(CLI)
 
-check-isolation: build
-	../../maint/test-isolation.sh $(CLI) kotlin
-
-check-csimp: build
-	../../maint/test-csimp.sh $(CLI) kotlin
-
-check-parity: build
-	../../maint/test-property-parity.sh $(CLI) kotlin
+# The scripts that every language shares.
+check-shared: build
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh $(CLI) kotlin" \
+	    "../../maint/test-isolation.sh $(CLI) kotlin" \
+	    "../../maint/test-property-parity.sh $(CLI) kotlin" \
+	    "../../maint/test-theorems.sh $(CLI) kotlin" \
+	    "../../maint/test-freshness.sh $(CLI) kotlin"

@@ -34,7 +34,7 @@ case "$lang" in
     clojure)
         class_path=$(cd "$root/langs/Clojure" && clojure -Spath)
         class_path=$(tr : '\n' <<<"$class_path" | sed "s|^[^/]|$root/langs/Clojure/&|" | paste -sd :)
-        command=(java -XX:TieredStopAtLevel=1 -cp "$class_path" clojure.main -m leanfran.cli)
+        command=(java -XX:-UsePerfData -XX:TieredStopAtLevel=1 -cp "$class_path" clojure.main -m leanfran.cli)
         ;;
     php)
         mkdir -p "$work/vendor/conao3"
@@ -52,11 +52,11 @@ case "$lang" in
         [[ $build == /* ]] || build=$root/langs/Elixir/$build
         command=(elixir -pa "$build/dev/lib/leanfran/ebin" -e "Leanfran.CLI.main(System.argv())" --)
         ;;
-    java) command=(java -cp "$root/langs/Java/test-out/leanfran-java.jar" io.github.conao3.leanfran.cli.Main) ;;
+    java) command=(java -XX:-UsePerfData -cp "$root/langs/Java/test-out/leanfran-java.jar" io.github.conao3.leanfran.cli.Main) ;;
     kotlin)
         # Without kotlin-stdlib, as leanfran starts it.
         jars=$root/langs/Kotlin/test-out
-        command=(java -cp "$jars/leanfran-kotlin.jar:$jars/leanfran-java.jar" io.github.conao3.leanfran.kotlin.cli.Main)
+        command=(java -XX:-UsePerfData -cp "$jars/leanfran-kotlin.jar:$jars/leanfran-java.jar" io.github.conao3.leanfran.kotlin.cli.Main)
         ;;
     go)
         (cd "$root/langs/Go" && go build -o "$work/leanfran-go" ./cmd/leanfran-go)

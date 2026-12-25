@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build gen-externs test check check-cli check-models check-model check-translate check-fuzz check-verify check-integration check-random check-samples test-generate format format-check
+.PHONY: build gen-externs externs-check test check check-fast check-cli check-models check-model check-translate check-fuzz check-verify check-integration check-random check-samples test-generate format format-check
 
 c_sources := $(wildcard support/*.c support/*.h support/wasm/*.c tests/*.c tests/link/*.c tests/types/*.c \
 	tests/embed/app/src/*.c tests/embed/app/src/*.h tests/embed/app/src/nested/*.h \
@@ -15,6 +15,10 @@ VERIFY_TARGET ?= check-verify
 build:
 	lake --dir ../.. build leanfran
 	lake build LeanCLib
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check
+	../../maint/C/test-diff.sh
 
 check: check-models $(VERIFY_TARGET) check-integration test-generate check-cli
 
@@ -42,10 +46,11 @@ check-verify: build
 	../../maint/C/test-verify.sh
 	../../maint/C/test-csimp.sh
 	../../maint/C/test-types.sh
-	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c
-	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran c
-	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran c
-	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran c
+	../../maint/run-parallel.sh \
+	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran c" \
+	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran c" \
+	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c" \
+	    "../../maint/test-freshness.sh ../../.lake/build/bin/leanfran c"
 
 check-random: build
 	../../maint/C/test-random.sh
@@ -56,7 +61,7 @@ check-samples: build
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran c
 
-check-cli gen-externs:
+check-cli gen-externs externs-check:
 
 format:
 	$(clang_format) -i $(c_sources)

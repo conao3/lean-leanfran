@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import re
 import subprocess
 import sys
@@ -319,7 +320,22 @@ class Checker:
             return rows
 
         everything = f"[{','.join(json_name(t) for t in self.hosts)}]\n"
-        rows = [("--all", run("--all"), everything)]
+        secondary = [t for t in self.hosts if t["secondary"]]
+        rows = [
+            ("--all", run("--all"), everything),
+            (
+                "--secondary --all",
+                run("--secondary", "--all"),
+                f"[{','.join(json_name(t) for t in secondary)}]\n",
+            ),
+        ]
+        for target in self.hosts:
+            for path in own(target):
+                found = json.loads(
+                    run("--secondary", path=path + "probe" * path.endswith("/"))
+                )
+                if (target["dir"] in found) != bool(target["secondary"]):
+                    self.fail(file, f"--secondary of {path}: got {found}")
         with ThreadPoolExecutor(8) as pool:
             for result in pool.map(check, probes):
                 rows += result
@@ -355,16 +371,23 @@ class Checker:
 
         file = "maint/test-cli.sh"
         ids = [t["id"] for t in self.targets]
-        loops = re.findall(
-            r"^for lang in ([a-z0-9 ]+); do$", self.text(file), re.MULTILINE
+        self.same(
+            file,
+            "all_langs",
+            self.words(file, "all_langs", r'^all_langs="(.*?)"$'),
+            ids,
         )
-        fallback = re.findall(
-            r'^    help_langs="([a-z0-9 ]+)"$', self.text(file), re.MULTILINE
-        )
-        if len(loops) != 2 or len(fallback) != 1:
-            self.fail(file, "expected two loops over the languages and one fallback")
-        for found in [*loops, *fallback]:
-            self.same(file, "languages", found.split(), ids)
+        # The groups of the plan: the flags of every language, and the lines of the languages of --help.
+        for line in (
+            r'for lang in \$all_langs; do echo "2 flags-\$lang" >>"\$work/plan"; done',
+            r"    help_langs=\$all_langs",
+            r"for lang in \$help_langs; do",
+        ):
+            found = re.findall(rf"^{line}$", self.text(file), re.MULTILINE)
+            if len(found) != 1:
+                self.fail(
+                    file, f"expected one line {line!r} of the plan, found {len(found)}"
+                )
         found = {p.stem for p in (self.repo / "maint/cli-expect").glob("*.txt")}
         self.same("maint/cli-expect/", "files", found - {"leanfran"}, ids)
 
@@ -425,17 +448,43 @@ class Checker:
 
     # The workflows
 
-    def check_matrix(self, file: str, ungrouped: set[str]) -> None:
-        """The jobs of the hosts, except for those in `ungrouped`, which have their own jobs."""
+    def check_matrix(self, file: str, jobs: list[str], ungrouped: set[str]) -> None:
+        """The matrix jobs of the hosts, except for those in `ungrouped`, which have their own jobs."""
         shells: dict[str, set[str]] = {}
-        for indent, name, rest in re.findall(
-            r"^( +)- dir: (\w+)\n((?:\1  [^\n]*\n)*)", self.text(file), re.MULTILINE
+        secondary = {t["dir"]: t["secondary"] for t in self.hosts}
+        found_jobs = []
+        names: list[str] = []
+        for job, body in re.findall(
+            r"^  ([\w-]+):\n((?:    [^\n]*\n|\n)*)", self.text(file), re.MULTILINE
         ):
-            row = dict(re.findall(r"^\s+([\w-]+): (.*?)$", rest, re.MULTILINE))
-            covered = shells.setdefault(name, set())
-            if "target" not in row:
-                covered.add("*")  # `make check` enters every shell.
-            covered.add(row.get("nix-shell", ""))
+            rows = re.findall(
+                r"^( +)- dir: (\w+)\n((?:\1  [^\n]*\n)*)", body, re.MULTILINE
+            )
+            if not rows:
+                continue
+            found_jobs.append(job)
+            # The jobs share the name of a check and the steps, so a row can move from one to another.
+            title = "    name: make check (${{ matrix.dir }}${{ matrix.suffix }})\n"
+            if title not in body:
+                self.fail(file, f"the job {job} has no line {title.strip()!r}")
+            first = job == jobs[0]
+            if not first and "    steps: *check-steps\n" not in body:
+                self.fail(file, f"the job {job} does not have the steps of {jobs[0]}")
+            for _, name, rest in rows:
+                row = dict(re.findall(r"^\s+([\w-]+): (.*?)$", rest, re.MULTILINE))
+                names.append(name + row.get("suffix", "").strip("'"))
+                covered = shells.setdefault(name, set())
+                shell = row.get("nix-shell", "")
+                if "target" not in row:
+                    covered.add("*")  # `make check` enters every shell.
+                elif (row["target"] == "check-secondary") != (
+                    shell in secondary.get(name, [])
+                ):
+                    self.fail(file, f"{names[-1]}: {row['target']} in {shell!r}")
+                covered.add(shell)
+        self.same(file, "matrix jobs", found_jobs, jobs)
+        for name in {n for n in names if names.count(n) > 1}:
+            self.fail(file, f"two checks have the name {name}")
         expected = {t["dir"] for t in self.hosts} - ungrouped
         self.same(file, "matrix", set(shells), expected)
         for target in self.hosts:
@@ -446,7 +495,7 @@ class Checker:
 
     def check_ci(self) -> None:
         file = ".github/workflows/ci.yml"
-        self.check_matrix(file, {"C"})
+        self.check_matrix(file, ["check", "check-late"], {"C"})
         text = self.text(file)
         if "make -C langs/C check" not in text:
             self.fail(file, "no check of langs/C")
@@ -456,7 +505,7 @@ class Checker:
 
     def check_release(self) -> None:
         file = ".github/workflows/release.yml"
-        self.check_matrix(file, set())
+        self.check_matrix(file, ["check"], set())
         tools = self.words(file, "set", r"^ +dir: \[([\w, ]+)\]$", r"[\s,]+")
         self.same(file, "set", tools, [t["dir"] for t in self.hosts if not t["plain"]])
         plain = self.words(

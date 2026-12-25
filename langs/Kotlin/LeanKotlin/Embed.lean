@@ -42,7 +42,8 @@ def launch : Host.Launch := fun ctx => do
     s!"or run '{install}'"
   let some cp ← classpath ctx
     | return .error (.environment s!"no leanfran-kotlin and leanfran-java {Leanfran.version} in ~/.m2/repository; {setup}")
-  let args := #["-cp", cp, "io.github.conao3.leanfran.kotlin.cli.Main"]
+  -- Without its performance file, a JVM that starts with others prints no warning on the standard output.
+  let args := #["-XX:-UsePerfData", "-cp", cp, "io.github.conao3.leanfran.kotlin.cli.Main"]
   match ← (IO.Process.output {cmd := "java", args := args.push "--version", cwd := some ctx.root}).toBaseIO with
   | .error e => return .error (.environment s!"could not run java ({e}); put JDK 21 or later on PATH")
   | .ok result =>

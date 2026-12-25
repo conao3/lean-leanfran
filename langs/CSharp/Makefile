@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build test test-generate check-samples check-verify check-cli check \
+.PHONY: build test test-generate check-samples check-verify check-cli check check-fast \
         format format-check gen-externs externs-check oracle
 
 export DOTNET_NOLOGO := 1
@@ -58,20 +58,26 @@ check-samples: build
 check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
-	$(MAINT)/../test-isolation.sh $(CLI) csharp
-	$(MAINT)/../test-property-parity.sh $(CLI) csharp
-	$(MAINT)/../test-csimp.sh $(CLI) csharp
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/../test-csimp.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-isolation.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-property-parity.sh $(CLI) csharp"
 	$(MAKE) -C samples verify
 
 check-cli: build
-	$(MAINT)/../test-host.sh $(CLI) csharp
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/../test-theorems.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-freshness.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-host.sh $(CLI) csharp"
 	$(MAINT)/test-scan.sh
 	$(MAINT)/test-launch.sh
 	$(MAINT)/test-publish.sh
-	$(MAINT)/../test-theorems.sh $(CLI) csharp
-	$(MAINT)/../test-freshness.sh $(CLI) csharp
 	$(CLI) --lang csharp module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanCSharp/Generate.lean)" && test -n "$$expected" && $(CLI) --lang csharp --generator-version | grep -Fx "$$expected"
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check externs-check test check-samples check-verify check-cli
 

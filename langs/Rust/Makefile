@@ -2,7 +2,7 @@
 
 export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
-.PHONY: build leanfran gen-externs externs-check test test-generate check-samples check-cli format format-check lint wasm check check-verify
+.PHONY: build leanfran gen-externs externs-check check-fast test test-generate check-samples check-cli format format-check lint wasm check check-verify
 
 build: leanfran
 	lake build oracle LeanRustTest
@@ -28,9 +28,10 @@ test: leanfran
 	tests/embed/test.sh
 	tests/embed/sync.sh
 	tests/project/test.sh
-	../../maint/test-theorems.sh "$(LEANFRAN_CLI)" rust
-	../../maint/test-freshness.sh "$(LEANFRAN_CLI)" rust
-	../../maint/test-property-parity.sh "$(LEANFRAN_CLI)" rust
+	../../maint/run-parallel.sh \
+	    '../../maint/test-theorems.sh "$(LEANFRAN_CLI)" rust' \
+	    '../../maint/test-freshness.sh "$(LEANFRAN_CLI)" rust' \
+	    '../../maint/test-property-parity.sh "$(LEANFRAN_CLI)" rust'
 
 test-generate: leanfran
 	../../maint/test-generate.sh "$(LEANFRAN_CLI)" rust
@@ -55,10 +56,15 @@ wasm: leanfran
 	cargo clippy -p leanfran-runtime -p leanfran --no-default-features --target wasm32-unknown-unknown -- -D warnings
 	tests/wasm/test.sh
 
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check
+	../../maint/Rust/test-diff.sh
+
 check: format-check externs-check lint wasm test test-generate check-samples check-cli
 
 # The translation and the proofs with Charon, Aeneas and Mathlib, whose Lake packages (7.9 GB) the
-# projects of tests/ and samples/ share (packages-dir of leanfran.toml). `check` leaves it out.
+# projects of tests/ and samples/ share (packages-dir of leanfran.toml), so the scripts run one after another.
+# `check` leaves it out.
 check-verify: leanfran
 	tests/verify/test.sh
 	tests/embed/late.sh

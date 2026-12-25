@@ -32,6 +32,16 @@ sql() {
     fi
 }
 
+secondary() {
+    local expected=$1 actual
+    shift
+    actual=$(printf '%s\0' "$@" | bash maint/ci-backends.sh --secondary)
+    if [[ $actual != "$expected" ]]; then
+        printf 'Expected the secondary versions %s, got %s for [%s]\n' "$expected" "$actual" "$*" >&2
+        exit 1
+    fi
+}
+
 all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart","Zig","Cpp"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
@@ -86,6 +96,52 @@ sql true langs/Rust/Cargo.toml
 sql false langs/Python/src/fixture.py maint/Go/test-diff.sh docs/c-guide.md
 sql false langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-guide.md
 
+all_secondary='["PHP","Go","Java","Ruby","Elixir","Kotlin","Cpp"]'
+test "$(bash maint/ci-backends.sh --secondary --all)" = "$all_secondary"
+test "$(bash maint/ci-backends.sh --secondary </dev/null)" = '[]'
+# One backend, by each of its directories and guides.
+for backend in PHP Go Ruby Elixir Kotlin Cpp; do
+    for path in "langs/$backend/Makefile" "maint/$backend/test.sh" "docs/${backend,,}-guide.md" "docs/${backend,,}-development.md"; do
+        secondary "[\"$backend\"]" "$path"
+    done
+done
+secondary '["Java"]' docs/java-guide.md docs/java-development.md
+secondary '["Java","Kotlin"]' langs/Java/pom.xml
+secondary '["Java","Kotlin"]' maint/Java/gen-externs
+secondary '["Ruby","Cpp"]' langs/Cpp/src/rt_core.cpp $'langs/Ruby/file with\nnewline.rb'
+# Backends without a second version, and inputs of another backend.
+secondary '[]' langs/Rust/crates/example.rs langs/Python/src/fixture.py docs/c-guide.md
+secondary '["PHP"]' langs/PHP/LeanPhp/RuntimeExterns.lean
+secondary '[]' langs/TypeScript/src/mcp.ts langs/Python/LeanPython/RuntimeExterns.lean langs/C/LeanC/Verify/Flags.lean
+# Shared and unknown files run the first version of every backend.
+for path in Leanfran/Header.lean maint/test-csimp.sh Makefile docs/add-language.md unknown langs/New/Makefile langs/Rust/Cargo.toml .github/workflows/ci.yml; do
+    check "$all" "$path"
+    secondary '[]' "$path"
+done
+secondary '["Ruby"]' Leanfran/Header.lean langs/Ruby/lib/leanfran/rt.rb
+secondary "$all_secondary" flake.nix
+secondary "$all_secondary" langs/Rust/crates/example.rs flake.lock
+
+# The workflow reads the paths of a rename and of a deletion from git diff.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+repo() { git -C "$work" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+repo init -q
+mkdir -p "$work/langs/Ruby" "$work/langs/Elixir" "$work/langs/Go"
+seq 100 >"$work/langs/Ruby/moved"
+seq 200 >"$work/langs/Go/deleted"
+repo add . && repo commit -qm base
+repo mv langs/Ruby/moved langs/Elixir/moved && repo commit -qm rename
+repo rm -q langs/Go/deleted && repo commit -qm delete
+changed() { repo diff --name-only --no-renames -z "$1" "$2" | bash maint/ci-backends.sh "${@:3}"; }
+test "$(changed HEAD~2 HEAD~1)" = '["Ruby","Elixir"]'
+test "$(changed HEAD~2 HEAD~1 --secondary)" = '["Ruby","Elixir"]'
+test "$(changed HEAD~1 HEAD --secondary)" = '["Go"]'
+if [[ $(grep -c 'git diff --name-only --no-renames -z' .github/workflows/ci.yml) != 2 ]]; then
+    echo 'ci.yml does not read the changed paths as this test does' >&2
+    exit 1
+fi
+
 # A backend that the selection or the job matrix omits would pass CI without running a check.
 for makefile in langs/*/Makefile; do
     backend=$(basename "$(dirname "$makefile")")
@@ -112,4 +168,4 @@ if ! grep -qx ' *- run: make test-sql' .github/workflows/ci.yml; then
     echo 'ci.yml has no check of langs/SQL' >&2
     exit 1
 fi
-echo "ci-backends-test: registration, selection, cross-backend inputs and full-check fallback passed"
+echo "ci-backends-test: registration, selection, secondary versions, cross-backend inputs and full-check fallback passed"

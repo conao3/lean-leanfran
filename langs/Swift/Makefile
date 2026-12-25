@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build test test-generate check-samples check-verify check-cli check \
+.PHONY: build test test-generate check-samples check-verify check-cli check check-fast \
         format format-check gen-externs externs-check oracle
 
 MAINT := ../../maint/Swift
@@ -37,20 +37,26 @@ check-samples: build
 check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
-	$(MAINT)/../test-isolation.sh $(CLI) swift
-	$(MAINT)/../test-property-parity.sh $(CLI) swift
-	$(MAINT)/../test-csimp.sh $(CLI) swift
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/../test-csimp.sh $(CLI) swift" \
+	    "$(MAINT)/../test-isolation.sh $(CLI) swift" \
+	    "$(MAINT)/../test-property-parity.sh $(CLI) swift"
 	$(MAKE) -C samples verify
 
 check-cli: build
-	$(MAINT)/../test-host.sh $(CLI) swift
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/../test-theorems.sh $(CLI) swift" \
+	    "$(MAINT)/../test-freshness.sh $(CLI) swift" \
+	    "$(MAINT)/../test-host.sh $(CLI) swift"
 	$(MAINT)/test-scan.sh
 	$(MAINT)/test-launch.sh
 	$(MAINT)/test-publish.sh
-	$(MAINT)/../test-theorems.sh $(CLI) swift
-	$(MAINT)/../test-freshness.sh $(CLI) swift
 	$(CLI) --lang swift module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanSwift/Generate.lean)" && test -n "$$expected" && $(CLI) --lang swift --generator-version | grep -Fx "$$expected"
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check externs-check test check-samples check-verify check-cli
 

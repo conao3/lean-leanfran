@@ -11,15 +11,12 @@ test-launch: build
 	$(MAINT)/test-launch.sh
 
 # The scripts that every language shares.
-.PHONY: test-host test-theorems test-freshness
+.PHONY: test-blocks
 
-check-cli: test-host test-theorems test-freshness
+check-cli: test-blocks
 
-test-host: build
-	bash ../../maint/test-host.sh $(CLI) elixir
-
-test-theorems: build
-	bash ../../maint/test-theorems.sh $(CLI) elixir
-
-test-freshness: build
-	bash ../../maint/test-freshness.sh $(CLI) elixir
+test-blocks: build
+	../../maint/run-parallel.sh \
+	    "../../maint/test-theorems.sh $(CLI) elixir" \
+	    "../../maint/test-freshness.sh $(CLI) elixir" \
+	    "../../maint/test-host.sh $(CLI) elixir"

@@ -21,6 +21,27 @@ for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp El
     done
 done
 
+# The edit loop of the host backends, and the scripts that run at the same time as others: those that measure time
+# and the samples, which write in the repository, run on their own.
+for backend in Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin Dart Zig Cpp; do
+    for target in externs-check check-fast; do
+        if ! make -C "$root/langs/$backend" -n "$target" >/dev/null 2>&1; then
+            printf 'test-make-targets.sh: langs/%s/Makefile has no target %s\n' "$backend" "$target" >&2
+            failed=1
+        fi
+    done
+    parallel=$(make -C "$root/langs/$backend" -n check check-verify 2>/dev/null |
+        awk '/run-parallel\.sh/ { inside = 1 } inside { print } !/\\$/ { inside = 0 }')
+    if [[ $parallel != *test-theorems.sh* ]]; then
+        printf 'test-make-targets.sh: langs/%s does not run test-theorems.sh with run-parallel.sh\n' "$backend" >&2
+        failed=1
+    fi
+    if grep -E 'test-(complexity|[a-z-]*cost|[a-z-]*samples)|-C samples' <<<"$parallel" >&2; then
+        printf 'test-make-targets.sh: langs/%s runs these commands with run-parallel.sh\n' "$backend" >&2
+        failed=1
+    fi
+done
+
 secondary_backends=(PHP Go Java Ruby Elixir Kotlin Cpp)
 for backend in "${secondary_backends[@]}"; do
     if ! make -C "$root/langs/$backend" -n check-secondary >/dev/null 2>&1; then
@@ -215,4 +236,4 @@ PY
 fi
 
 if [[ $failed != 0 ]]; then exit 1; fi
-echo "test-make-targets.sh: ${#targets[@]} shared backend targets, 2 sample targets, ${#secondary_backends[@]} secondary targets, lakefile needs, and Lean toolchain sync passed"
+echo "test-make-targets.sh: ${#targets[@]} shared backend targets, 2 sample targets, the edit loop and the parallel scripts of the hosts, ${#secondary_backends[@]} secondary targets, lakefile needs, and Lean toolchain sync passed"

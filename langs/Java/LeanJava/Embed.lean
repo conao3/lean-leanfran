@@ -31,7 +31,8 @@ private def classpath (ctx : Context) : IO (Option String) := do
 def launch : Host.Launch := fun ctx => do
   let setup := "set LEANFRAN_JAVA_CLASSPATH or [embed.java] classpath to the leanfran-java JAR, or run 'mvn install' in langs/Java"
   let some cp ← classpath ctx | return .error (.environment setup)
-  let args := #["-cp", cp, "io.github.conao3.leanfran.cli.Main"]
+  -- Without its performance file, a JVM that starts with others prints no warning on the standard output.
+  let args := #["-XX:-UsePerfData", "-cp", cp, "io.github.conao3.leanfran.cli.Main"]
   match ← (IO.Process.output {cmd := "java", args := args.push "--version", cwd := some ctx.root}).toBaseIO with
   | .error e => return .error (.environment s!"could not run java ({e}); put JDK 21 or later on PATH")
   | .ok result =>

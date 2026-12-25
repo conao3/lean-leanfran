@@ -384,11 +384,19 @@ jobs:
         if: steps.lake.outputs.restored != 'true'
         run: nix develop .#c -c lake build leanfran leanfran-embed-test LeanfranTest
       - if: matrix.nix-shells
+        id: nix-key
+        run: |
+          read -r -a shells <<< "$SHELLS"
+          key=$(maint/ci-nix-cache.sh key "${shells[@]}")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+        env:
+          SHELLS: ${{ matrix.nix-shells }}
+      - if: matrix.nix-shells
         id: nix-cache
         uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ runner.temp }}/nix-cache
-          key: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          key: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-${{ steps.nix-key.outputs.key }}
           restore-keys: nix-store-v2-${{ runner.os }}-${{ matrix.dir }}-
       - if: matrix.nix-shells
         run: |

@@ -142,7 +142,7 @@ build() {
     fi
 }
 
-kotlin_run() { java -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH:$stdlib" "$@"; }
+kotlin_run() { java -XX:-UsePerfData -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH:$stdlib" "$@"; }
 
 models_main='package app
 

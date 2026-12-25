@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build check check-secondary test test-generate check-samples check-verify check-cli \
+.PHONY: build check check-fast check-secondary test test-generate check-samples check-verify check-cli \
         format format-check gen-externs externs-check jar oracle
 
 JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
@@ -48,11 +48,12 @@ check-samples: build
 check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
-	../../maint/test-isolation.sh $(CLI) java
-	../../maint/test-csimp.sh $(CLI) java
-	../../maint/test-property-parity.sh $(CLI) java
-	../../maint/test-theorems.sh $(CLI) java
-	../../maint/test-freshness.sh $(CLI) java
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh $(CLI) java" \
+	    "../../maint/test-isolation.sh $(CLI) java" \
+	    "../../maint/test-property-parity.sh $(CLI) java" \
+	    "../../maint/test-theorems.sh $(CLI) java" \
+	    "../../maint/test-freshness.sh $(CLI) java"
 	$(MAKE) -C samples verify
 
 check-cli: build
@@ -61,6 +62,10 @@ check-cli: build
 	$(MAINT)/test-launch.sh
 	cd test-out/classes && jdeps --print-module-deps io/github/conao3/leanfran/*.class io/github/conao3/leanfran/rt | grep -Fx java.base
 	cd test-out/classes && jdeps --print-module-deps --class-path . io/github/conao3/leanfran/cli | grep -Fx java.base,jdk.compiler
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build check check-secondary secondary test test-generate check-samples check-verify check-cli \
+.PHONY: build check check-fast check-secondary secondary test test-generate check-samples check-verify check-cli \
         format format-check gen-externs externs-check
 
 CLI := ../../.lake/build/bin/leanfran
@@ -37,6 +37,9 @@ check-verify: build
 	$(MAKE) -C samples verify
 
 check-cli: build
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check test-core test-emit
 
 check: format-check test test-generate check-samples check-verify check-cli
 

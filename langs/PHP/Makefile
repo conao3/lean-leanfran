@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: build check check-secondary format format-check test test-numeric test-runtime gen-externs externs-check check-samples
+.PHONY: build check check-fast check-secondary format format-check test test-numeric test-runtime gen-externs externs-check check-samples
 
 sample-sources := $(wildcard samples/embed-*/main.php samples/embed-*/src/*.php \
 	samples/verified-*/main.php samples/verified-*/src/*.php)
@@ -12,6 +12,10 @@ CHECK_TARGETS :=
 
 build:
 	lake --dir ../.. build leanfran
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check
+	bash ../../maint/PHP/test-diff.sh
 
 check: format-check externs-check test test-numeric test-runtime $(CHECK_TARGETS) check-samples
 

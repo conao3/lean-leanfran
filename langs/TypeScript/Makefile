@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#typescript -c make check`.
 
-.PHONY: install build pack gen-externs externs-check test test-public test-generate check-cli fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture check-verify check-samples bench check
+.PHONY: install build pack gen-externs externs-check check-fast test test-public test-generate check-cli fuzz typecheck-generated embed-links embed-fixture status test-embed format format-check verify-links verify-fixture check-verify check-samples bench check
 
 LEANFRAN := ../../.lake/build/bin/leanfran --lang typescript
 PACK_SOURCES := $(shell find src -type f | LC_ALL=C sort) package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json vite.config.ts
@@ -79,11 +79,12 @@ verify-fixture: build pack verify-links
 
 check-verify: build pack
 	test/verify/test.sh
-	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran typescript
-	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran typescript
-	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran typescript
-	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran typescript
-	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran typescript
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran typescript" \
+	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran typescript" \
+	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran typescript" \
+	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran typescript" \
+	    "../../maint/test-freshness.sh ../../.lake/build/bin/leanfran typescript"
 
 check-samples: build pack
 	$(MAKE) -C samples status
@@ -103,6 +104,9 @@ format:
 format-check: install
 	treefmt --ci
 	vp fmt --check
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check test
 
 check: format-check externs-check test test-public test-generate check-cli fuzz typecheck-generated status build pack verify-links check-verify check-samples
 	node --test test/oracle-node.test.mjs
