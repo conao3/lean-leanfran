@@ -9,7 +9,11 @@ mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/schema.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
-cd "$backend/tests/types"
+# A copy, because test-diff.sh builds tests/types and can run at the same time.
+types="$scratch/project"
+mkdir "$types"
+cp "$backend/tests/types/"{lakefile.toml,lake-manifest.json,PublicTypes.lean} "$types"
+cd "$types"
 lake build PublicTypes
 for spec in schema:Schema.sample range:Checked.echo mixed:Typed.mixed; do
     name=${spec%%:*}
@@ -28,7 +32,7 @@ for schema in '"small":{"maximum":255,"minimum":0,' '"wrapped":{"maximum":44,"mi
 done
 
 "$compiler" --lang go module generate --module-name PublicTypes \
-    --search-path "$backend/tests/types/.lake/build/lib/lean" \
+    --search-path "$types/.lake/build/lib/lean" \
     --roots Schema.sample Checked.echo Typed.mixed Checked.limits --go-package schematest --output-dir "$scratch" --output text
 
 cd "$scratch"
