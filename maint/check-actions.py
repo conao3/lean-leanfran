@@ -11,9 +11,12 @@ USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(?:\s+#\s*(\S+))?\s*$")
 TAG = re.compile(r"^([\w.-]+/[\w.-]+)(?:/[\w./-]+)?@(v\d+\.\d+\.\d+)$")
 ENTRY = re.compile(r"^        - '([^']+)'$")
 KEY = re.compile(r"^    '([^']+)':$")
-FIELD = re.compile(r"^        (ref|commit): '([^']+)'$")
+FIELD = re.compile(
+    r"^        (ref|commit): '([^']+)'$|^        (owner_id|repo_id): (.+)$"
+)
 VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 COMMIT = re.compile(r"^sha1-[0-9a-f]{40}$")
+INTEGER = re.compile(r"^[0-9]+$")
 
 
 def normalize(action: str, ref: str | None = None) -> str:
@@ -64,6 +67,12 @@ def locked() -> tuple[dict[str, set[str]], dict[str, str], list[str]]:
             errors.append(
                 f"actions.lock: {key}: commit {commit!r} is not a 40-hex sha1 commit"
             )
+        for name in ("owner_id", "repo_id"):
+            value = fields.get(name, "")
+            if not INTEGER.match(value):
+                errors.append(
+                    f"actions.lock: {key}: {name} {value!r} is not an integer"
+                )
         commits[normalize(key, ref)] = commit
 
     for line in (WORKFLOWS / "actions.lock").read_text().splitlines():
@@ -81,7 +90,7 @@ def locked() -> tuple[dict[str, set[str]], dict[str, str], list[str]]:
         elif section == "workflows" and (match := ENTRY.match(line)):
             workflows[key].add(normalize(match.group(1)))
         elif section == "dependencies" and (match := FIELD.match(line)):
-            fields[match.group(1)] = match.group(2)
+            fields[match.group(1) or match.group(3)] = match.group(2) or match.group(4)
     finish()
     return workflows, commits, errors
 
