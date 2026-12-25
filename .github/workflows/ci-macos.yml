@@ -20,14 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: cachix/install-nix-action@v32.1.1
+      - id: toolchain
+        name: Fingerprint the Lean and C toolchain
+        run: |
+          key=$(maint/ci-lake-key.sh)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache/restore@v6.1.0
         with:
           path: .lake/build
-          # Lake may reuse executables linked against a previous Nix store loader.
-          key: lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', '**/*.lean', 'langs/C/support/**') }}
-          restore-keys: |
-            lake-build-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'lean-toolchain') }}-
+          key: lake-build-${{ runner.os }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', '**/*.lean', 'langs/C/support/**') }}
+          restore-keys: lake-build-${{ runner.os }}-${{ steps.toolchain.outputs.key }}-
       - name: Build leanfran
         id: build
         run: nix develop .#c -c lake build leanfran

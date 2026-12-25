@@ -21,13 +21,16 @@ jobs:
       backends: ${{ steps.select.outputs.backends }}
       verilog: ${{ steps.select.outputs.verilog }}
       sql: ${{ steps.select.outputs.sql }}
+      secondary: ${{ steps.select.outputs.secondary }}
       c_publish_via: ${{ steps.select.outputs.c_publish_via }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - run: bash maint/test-ci-backends.sh
+      - run: python3 maint/targets.py check
       - run: bash maint/test-make-targets.sh
+      - run: bash maint/test-run-parallel.sh
       - run: bash maint/check-version.sh
       - run: bash maint/test-push-release.sh
       - run: python3 maint/check-docs.py
@@ -49,6 +52,8 @@ jobs:
             echo lake
           }
           c_publish_via=all
+          # A pull request checks the second version of a language after a change of its backend or of the flake.
+          secondary=$(bash maint/ci-backends.sh --secondary --all)
           paths=$(mktemp)
           if [[ $GITHUB_EVENT_NAME == pull_request ]] &&
              git rev-parse --verify HEAD^2 >/dev/null 2>&1 &&
@@ -56,6 +61,7 @@ jobs:
             backends=$(bash maint/ci-backends.sh < "$paths")
             verilog=$(bash maint/ci-backends.sh --verilog < "$paths")
             sql=$(bash maint/ci-backends.sh --sql < "$paths")
+            secondary=$(bash maint/ci-backends.sh --secondary < "$paths")
             c_publish_via=$(c_publish_via < "$paths")
           elif [[ $GITHUB_EVENT_NAME == push ]] &&
                [[ -n $BEFORE && $BEFORE != 0000000000000000000000000000000000000000 ]] &&
@@ -69,11 +75,12 @@ jobs:
             verilog=true
             sql=true
           fi
-          echo "Selected backends: $backends, Verilog: $verilog, SQL: $sql"
+          echo "Selected backends: $backends, secondary versions: $secondary, Verilog: $verilog, SQL: $sql"
           {
             echo "backends=$backends"
             echo "verilog=$verilog"
             echo "sql=$sql"
+            echo "secondary=$secondary"
             echo "c_publish_via=$c_publish_via"
           } >> "$GITHUB_OUTPUT"
 
@@ -86,20 +93,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: cachix/install-nix-action@v32.1.1
-      # Lake may reuse executables linked against a previous Nix store loader. The store paths of
-      # the programs that Lake runs fix the compiler, the linker, the loader and the C library.
       - id: toolchain
         name: Fingerprint the Lean and C toolchain
         run: |
-          paths=$(nix develop .#c -c lake env bash -euc '
-            for tool in "$LEAN" lake leanc "$LEAN_CC" "$LEAN_AR" cc ld; do
-              path=$(command -v "$tool")
-              printf "%s %s\n" "$tool" "$(realpath "$path")"
-            done
-            printf "NIX_CC %s\nNIX_BINTOOLS %s\n" "$NIX_CC" "$NIX_BINTOOLS"
-          ')
-          printf '%s\n' "$paths"
-          key=$({ printf '%s\n' "$paths"; cat lean-toolchain; } | sha256sum | cut -c1-32)
+          key=$(maint/ci-lake-key.sh)
           echo "key=$key" >> "$GITHUB_OUTPUT"
       - id: lake-cache
         uses: actions/cache/restore@v6.1.0
@@ -132,8 +129,10 @@ jobs:
     needs: [changes, build-compiler-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      RUN_BACKEND: ${{ contains(fromJSON(needs.changes.outputs.backends), matrix.dir) }}
+    env: &check-env
+      RUN_BACKEND: ${{ contains(fromJSON(needs.changes.outputs.backends), matrix.dir) && (matrix.target != 'check-secondary' || contains(fromJSON(needs.changes.outputs.secondary), matrix.dir)) }}
+      # The rows without a target enter every shell of the backend, or only the first one.
+      ROOT_TARGET: ${{ github.event_name == 'pull_request' && !contains(fromJSON(needs.changes.outputs.secondary), matrix.dir) && 'check-primary' || 'check' }}
     strategy:
       fail-fast: false
       matrix:
@@ -141,7 +140,6 @@ jobs:
           - dir: Rust
             nix-shells: rust
           - dir: Python
-          - dir: TypeScript
           - dir: Clojure
             maven: true
             target: check-core
@@ -152,29 +150,10 @@ jobs:
           - dir: PHP
             nix-shells: php php85
           - dir: Go
-          - dir: Java
-            target: check
-            nix-shell: java
-          - dir: Java
-            suffix: ' 25'
-            target: check-secondary
-            nix-shell: java25
-          - dir: Ruby
-            target: check
-            nix-shell: ruby
-          - dir: Ruby
-            suffix: ' 4.0'
-            target: check-secondary
-            nix-shell: ruby40
-          - dir: Swift
           - dir: CSharp
           - dir: Elixir
             target: check
             nix-shell: elixir
-          - dir: Elixir
-            suffix: ' 1.20'
-            target: check-secondary
-            nix-shell: elixir120
           - dir: Kotlin
             target: check
             nix-shell: kotlin
@@ -191,7 +170,7 @@ jobs:
             suffix: ' (GCC 14)'
             target: check-secondary
             nix-shell: cpp14
-    steps:
+    steps: &check-steps
       - uses: actions/checkout@v7.0.1
         if: env.RUN_BACKEND == 'true'
       - uses: cachix/install-nix-action@v32.1.1
@@ -267,7 +246,7 @@ jobs:
           key: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
           restore-keys: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
       - if: env.RUN_BACKEND == 'true' && !matrix.target
-        run: make check BACKENDS=${{ matrix.dir }}
+        run: make "$ROOT_TARGET" BACKENDS=${{ matrix.dir }}
       - if: env.RUN_BACKEND == 'true' && matrix.target
         run: nix develop ".#$NIX_SHELL" -c make -C "langs/$BACKEND" "$TARGET"
         env:
@@ -279,6 +258,40 @@ jobs:
         with:
           path: *zig-cache-path
           key: ${{ steps.zig-cache.outputs.cache-primary-key }}
+
+  # The account runs 20 jobs at a time. These short checks wait for SQL, so that the long ones above start first.
+  check-late:
+    name: make check (${{ matrix.dir }}${{ matrix.suffix }})
+    needs: [changes, build-compiler-linux, check-sql]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: *check-env
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dir: TypeScript
+          - dir: Java
+            target: check
+            nix-shell: java
+          - dir: Java
+            suffix: ' 25'
+            target: check-secondary
+            nix-shell: java25
+          - dir: Ruby
+            target: check
+            nix-shell: ruby
+          - dir: Ruby
+            suffix: ' 4.0'
+            target: check-secondary
+            nix-shell: ruby40
+          - dir: Swift
+          - dir: Elixir
+            suffix: ' 1.20'
+            target: check-secondary
+            nix-shell: elixir120
+    steps: *check-steps
 
   check-verilog:
     name: Verilog
