@@ -266,7 +266,7 @@ jobs:
           BACKEND: ${{ matrix.dir }}
           NIX_SHELL: ${{ matrix.nix-shell || 'clojure' }}
           TARGET: ${{ matrix.target }}
-      - if: env.RUN_BACKEND == 'true' && matrix.dir == 'Zig' && steps.zig-cache.outputs.cache-hit != 'true'
+      - if: env.RUN_BACKEND == 'true' && matrix.dir == 'Zig' && github.ref == 'refs/heads/master' && steps.zig-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
         with:
           path: *zig-cache-path
@@ -348,7 +348,7 @@ jobs:
       - run: maint/check-compiler-integration.sh
       # Only the caches of the default branch are visible to every other branch.
       - name: Export .#leanfran
-        if: steps.leanfran-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/master' && steps.leanfran-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           dir=$RUNNER_TEMP/leanfran-nix
@@ -358,12 +358,12 @@ jobs:
           nix-store --query --references "$out" | { grep -vxF "$out" || true; } > "$dir/references"
           nix-store --export "$out" | zstd -T0 -q -o "$dir/store.nar.zst"
           du -h "$dir/store.nar.zst"
-      - if: steps.leanfran-cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/master' && steps.leanfran-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
         with:
           path: ${{ runner.temp }}/leanfran-nix
           key: ${{ steps.leanfran-cache.outputs.cache-primary-key }}
-      - if: steps.zig-cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/master' && steps.zig-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
         with:
           path: *zig-cache-path
