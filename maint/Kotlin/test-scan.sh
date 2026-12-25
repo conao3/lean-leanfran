@@ -26,7 +26,7 @@ pool = concurrent.futures.ThreadPoolExecutor(min(4, os.cpu_count()))
 
 
 def host(command, data, code=0):
-    p = subprocess.run(["java", "-XX:TieredStopAtLevel=1", "-cp", ":".join(jars), f"{API}.cli.Main", command],
+    p = subprocess.run(["java", "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData", "-cp", ":".join(jars), f"{API}.cli.Main", command],
                        input=json.dumps(data), text=True, capture_output=True, env=os.environ | {"LC_ALL": "C.UTF-8"})
     assert p.returncode == code, (code, p)
     assert not (p.stdout if code else p.stderr), p

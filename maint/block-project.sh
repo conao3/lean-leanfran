@@ -277,7 +277,7 @@ call() {
         rust) CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/$(basename "$0" .sh)" cargo run -q -- "$1" ;;
         python) "${run[@]}" python -c "from app.facts import facts; print(facts.twice(3)); facts.unwritten($1)" ;;
         typescript) node --input-type=module -e "import * as facts from './src/_lean/facts.ts'; import './src/facts.ts'; console.log(facts.twice(3)); facts.unwritten($1)" ;;
-        clojure) clojure -M -e "(require 'app.facts) (println (app.facts/twice 3)) (app.facts/unwritten $1)" ;;
+        clojure) clojure -J-XX:-UsePerfData -M -e "(require 'app.facts) (println (app.facts/twice 3)) (app.facts/unwritten $1)" ;;
         php)
             php -r "require 'vendor/autoload.php'; foreach (glob('src/Facts/{,Internal/}*.php', GLOB_BRACE) as \$f) require \$f;
                 require 'src/Facts.php'; echo App\\Facts::twice(3), PHP_EOL; App\\Facts::unwritten($1);"
@@ -317,7 +317,7 @@ public class Main {
 JAVA
             javac --release 21 -encoding UTF-8 -Xlint:all -Werror -cp "$LEANFRAN_JAVA_CLASSPATH" \
                 -d build "$file" src/app/facts/*.java Main.java || return
-            java -cp "build:$LEANFRAN_JAVA_CLASSPATH" Main "$1"
+            java -XX:-UsePerfData -cp "build:$LEANFRAN_JAVA_CLASSPATH" Main "$1"
             ;;
         kotlin)
             cat > src/main/kotlin/app/Main.kt <<'KT'
@@ -331,7 +331,7 @@ KT
             rm -rf build
             kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -Werror \
                 -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d build src/main/kotlin >&2 || return
-            java -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" \
+            java -XX:-UsePerfData -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" \
                 app.MainKt "$1"
             ;;
         dart) dart bin/main.dart "$1" ;;

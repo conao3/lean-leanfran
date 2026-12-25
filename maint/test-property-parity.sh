@@ -380,7 +380,7 @@ KT
                 kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 -Werror -Wextra \
                     -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d build src/main/kotlin || return
             fi
-            java -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" app.CalcKt
+            java -XX:-UsePerfData -cp "build:$LEANFRAN_KOTLIN_CLASSPATH:$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar" app.CalcKt
         }
         ;;
     dart)
@@ -515,7 +515,7 @@ public final class Calc {
     }
 }
 JAVA
-        test_models() { java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester; }
+        test_models() { java -XX:-UsePerfData -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester; }
         ;;
     c)
         cat >>"$file" <<'C'

@@ -31,7 +31,7 @@ def run(command, **options):
 def translate(name, edit=lambda scan: None):
     root = work / name
     shutil.copytree(fixtures / name, root / "src/main/kotlin")
-    java = ["java", "-XX:TieredStopAtLevel=1", "-cp", CLASSPATH]
+    java = ["java", "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData", "-cp", CLASSPATH]
     scan = json.loads(run([*java, API + ".cli.Main", "scan"], input=json.dumps({"root": str(root), "config": {}})).stdout)
     edit(scan)
     p = run([*java, API + ".cli.Main", "translate"],

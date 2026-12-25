@@ -40,7 +40,7 @@ check-verify-tests: build
 
 .PHONY: check-verify-scripts
 check-verify-scripts: build
-	../../maint/run-parallel.sh --jobs $${JOBS:-5} \
+	../../maint/run-parallel.sh \
 	    "../../maint/test-csimp.sh $(LEANFRAN_CLI) clojure" \
 	    "../../maint/test-isolation.sh $(LEANFRAN_CLI) clojure" \
 	    "../../maint/test-property-parity.sh $(LEANFRAN_CLI) clojure" \

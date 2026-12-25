@@ -112,7 +112,7 @@ JAVA
 compile_program() {
     javac --release 21 -encoding UTF-8 -Xlint:all -Werror -cp "$LEANFRAN_JAVA_CLASSPATH" \
         -d build $(find src -name '*.java' | LC_ALL=C sort) Program.java || return
-    java -cp "build:$LEANFRAN_JAVA_CLASSPATH" Program
+    java -XX:-UsePerfData -cp "build:$LEANFRAN_JAVA_CLASSPATH" Program
 }
 
 program() {
@@ -141,7 +141,7 @@ JAVA
 
 models() {
     local status=0
-    java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester >model-log 2>&1 || status=$?
+    java -XX:-UsePerfData -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester >model-log 2>&1 || status=$?
     cat model-log >&2
     if ((status != 0)) && ! grep -q '(seed ' model-log; then return "$status"; fi
     sed -n 's/ (seed .*//p' model-log
