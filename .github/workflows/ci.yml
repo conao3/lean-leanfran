@@ -292,40 +292,29 @@ jobs:
     steps: *check-steps
 
   # Lane 4
-  check-zig:
-    name: make check (Zig)
+  check-c-models:
+    name: C Linux (models and packaging)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Zig')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'C')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      BACKEND: Zig
     steps:
       - *checkout
       - *install-nix
       - *restore-lake-build
-      - *zig-host
-      - id: zig-cache
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: *zig-cache-path
-          key: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
-          restore-keys: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
-      - *run-backend
-      - if: github.ref == 'refs/heads/master' && steps.zig-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: *zig-cache-path
-          key: ${{ steps.zig-cache.outputs.cache-primary-key }}
+      - run: nix develop .#c -c make -C langs/C check-models
+      - run: nix develop .#c -c maint/C/test-publish.sh --via lake
+        env:
+          LEANFRAN_PUBLISH_SEED: .lake/build
 
-  check-ruby:
-    name: make check (Ruby)
-    needs: [changes, build-compiler-linux, check-zig]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Ruby') }}
+  check-rust:
+    name: make check (Rust)
+    needs: [changes, build-compiler-linux, check-c-models]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Rust') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BACKEND: Ruby
+      BACKEND: Rust
     steps: *check-steps
 
   # Lane 5
@@ -364,47 +353,19 @@ jobs:
           key: ${{ steps.nix-cache.outputs.cache-primary-key }}
       - run: nix develop .#wasm -c make test-wasm-browser CHROMIUM=google-chrome
 
-  check-sql:
-    name: SQL
+  check-cpp14-runtime:
+    name: make check (Cpp (GCC 14))
     needs: [changes, build-compiler-linux, check-c-integration]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && needs.changes.outputs.sql == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      - run: make test-sql
-
-  # Lane 6
-  check-c-models:
-    name: C Linux (models and packaging)
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'C')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      - run: nix develop .#c -c make -C langs/C check-models
-      - run: nix develop .#c -c maint/C/test-publish.sh --via lake
-        env:
-          LEANFRAN_PUBLISH_SEED: .lake/build
-
-  check-kotlin:
-    name: make check (Kotlin)
-    needs: [changes, build-compiler-linux, check-c-models]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Kotlin') }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BACKEND: Kotlin
-      TARGET: check
-      NIX_SHELL: kotlin
+      BACKEND: Cpp
+      TARGET: check-secondary-runtime
+      NIX_SHELL: cpp14
     steps: *check-steps
 
-  # Lane 7
+  # Lane 6
   check-c-verification:
     name: C Linux (verification)
     needs: [changes, build-compiler-linux]
@@ -417,16 +378,16 @@ jobs:
       - *restore-lake-build
       - run: nix develop .#c -c make -C langs/C check-verify
 
-  check-clojure21-verification:
-    name: make check (Clojure (JDK 21, verification))
+  check-clojure:
+    name: make check (Clojure)
     needs: [changes, build-compiler-linux, check-c-verification]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       BACKEND: Clojure
-      TARGET: check-secondary-verify
-      NIX_SHELL: clojure21
+      TARGET: check-core
+      NIX_SHELL: clojure
     steps: &clojure-steps
       - *checkout
       - *install-nix
@@ -440,30 +401,67 @@ jobs:
           restore-keys: maven-${{ runner.os }}-
       - *run-backend
 
-  # Lane 8
-  check-kotlin25:
-    name: make check (Kotlin 25)
+  # Lane 7
+  check-kotlin:
+    name: make check (Kotlin)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.secondary), 'Kotlin')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Kotlin')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       BACKEND: Kotlin
-      TARGET: check-secondary
-      NIX_SHELL: kotlin25
+      TARGET: check
+      NIX_SHELL: kotlin
     steps: *check-steps
 
-  check-embed:
-    name: core embed
-    needs: [changes, build-compiler-linux, check-kotlin25]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' }}
+  check-sql:
+    name: SQL
+    needs: [changes, build-compiler-linux, check-kotlin]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && needs.changes.outputs.sql == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - *checkout
       - *install-nix
       - *restore-lake-build
-      - run: nix develop .#c -c bash maint/test-embed.sh
+      - run: make test-sql
+
+  # Lane 8
+  check-zig:
+    name: make check (Zig)
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Zig')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKEND: Zig
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - *zig-host
+      - id: zig-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: *zig-cache-path
+          key: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
+          restore-keys: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
+      - *run-backend
+      - if: github.ref == 'refs/heads/master' && steps.zig-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: *zig-cache-path
+          key: ${{ steps.zig-cache.outputs.cache-primary-key }}
+
+  check-ruby:
+    name: make check (Ruby)
+    needs: [changes, build-compiler-linux, check-zig]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Ruby') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKEND: Ruby
+    steps: *check-steps
 
   # Lane 9
   check-clojure-verification:
@@ -491,44 +489,46 @@ jobs:
     steps: *check-steps
 
   # Lane 10
-  check-clojure:
-    name: make check (Clojure)
+  check-cpp-runtime:
+    name: make check (Cpp)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      BACKEND: Clojure
-      TARGET: check-core
-      NIX_SHELL: clojure
-    steps: *clojure-steps
-
-  check-cpp14-verification:
-    name: make check (Cpp (GCC 14, verification))
-    needs: [changes, build-compiler-linux, check-clojure]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       BACKEND: Cpp
-      TARGET: check-secondary-verify
-      NIX_SHELL: cpp14
+      TARGET: check-runtime
+      NIX_SHELL: cpp
     steps: *check-steps
 
+  check-embed:
+    name: core embed
+    needs: [changes, build-compiler-linux, check-cpp-runtime]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - run: nix develop .#c -c bash maint/test-embed.sh
+
   # Lane 11
-  check-swift:
-    name: make check (Swift)
+  check-kotlin25:
+    name: make check (Kotlin 25)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Swift')
+    if: contains(fromJSON(needs.changes.outputs.secondary), 'Kotlin')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BACKEND: Swift
+      BACKEND: Kotlin
+      TARGET: check-secondary
+      NIX_SHELL: kotlin25
     steps: *check-steps
 
   check-verilog:
     name: Verilog
-    needs: [changes, build-compiler-linux, check-swift]
+    needs: [changes, build-compiler-linux, check-kotlin25]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && needs.changes.outputs.verilog == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -539,27 +539,6 @@ jobs:
       - run: make test-verilog
 
   # Lane 12
-  check-rust:
-    name: make check (Rust)
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Rust')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      BACKEND: Rust
-    steps: *check-steps
-
-  check-csharp:
-    name: make check (CSharp)
-    needs: [changes, build-compiler-linux, check-rust]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'CSharp') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      BACKEND: CSharp
-    steps: *check-steps
-
-  # Lane 13
   check-dart:
     name: make check (Dart)
     needs: [changes, build-compiler-linux]
@@ -582,32 +561,28 @@ jobs:
       NIX_SHELL: elixir
     steps: *check-steps
 
-  # Lane 14
-  check-cpp-runtime:
-    name: make check (Cpp)
+  # Lane 13
+  check-swift:
+    name: make check (Swift)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Swift')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BACKEND: Cpp
-      TARGET: check-runtime
-      NIX_SHELL: cpp
+      BACKEND: Swift
     steps: *check-steps
 
-  check-cpp14-runtime:
-    name: make check (Cpp (GCC 14))
-    needs: [changes, build-compiler-linux, check-cpp-runtime]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
+  check-java:
+    name: make check (Java)
+    needs: [changes, build-compiler-linux, check-swift]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Java') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BACKEND: Cpp
-      TARGET: check-secondary-runtime
-      NIX_SHELL: cpp14
+      BACKEND: Java
     steps: *check-steps
 
-  # Lane 15
+  # Lane 14
   check-cpp-verification:
     name: make check (Cpp, verification)
     needs: [changes, build-compiler-linux]
@@ -630,21 +605,34 @@ jobs:
       BACKEND: Python
     steps: *check-steps
 
-  # Lane 16
-  check-java:
-    name: make check (Java)
+  # Lane 15
+  check-csharp:
+    name: make check (CSharp)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Java')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'CSharp')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BACKEND: Java
+      BACKEND: CSharp
     steps: *check-steps
 
+  check-clojure21-verification:
+    name: make check (Clojure (JDK 21, verification))
+    needs: [changes, build-compiler-linux, check-csharp]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKEND: Clojure
+      TARGET: check-secondary-verify
+      NIX_SHELL: clojure21
+    steps: *clojure-steps
+
+  # Lane 16
   check-clojure21:
     name: make check (Clojure (JDK 21))
-    needs: [changes, build-compiler-linux, check-java]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.secondary), 'Clojure')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -652,6 +640,18 @@ jobs:
       TARGET: check-secondary-core
       NIX_SHELL: clojure21
     steps: *clojure-steps
+
+  check-cpp14-verification:
+    name: make check (Cpp (GCC 14, verification))
+    needs: [changes, build-compiler-linux, check-clojure21]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKEND: Cpp
+      TARGET: check-secondary-verify
+      NIX_SHELL: cpp14
+    steps: *check-steps
 
   check-c-linux:
     name: make check (C)
