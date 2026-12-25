@@ -191,6 +191,11 @@
               pkgs.gnumake
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          # In this order, `cc` is GCC, and `CC` and `NIX_CC`, which Lake reads, are Clang.
+          cCompilers = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            pkgs.gcc
+            pkgs.clang
+          ];
           cTools = [
             pkgs.go
             pkgs.clang-tools
@@ -198,10 +203,7 @@
             pkgs.pkg-config
             pkgs.python3
           ]
-          ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-            pkgs.gcc
-            pkgs.clang
-          ];
+          ++ cCompilers;
           cppTools =
             gcc:
             [
@@ -462,6 +464,8 @@
             php85 = pkgs.mkShell { packages = common ++ phpTools pkgs.php85; };
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };
             go126 = pkgs.mkShell { packages = common ++ goTools pkgs.go_1_26; };
+            # The part of `c` that builds the compiler. maint/ci-lake-key.sh gives the same key in both shells.
+            compiler = pkgs.mkShell { packages = common ++ cCompilers; };
             c = pkgs.mkShell { packages = common ++ cTools; };
             wasm = pkgs.mkShell {
               packages = common ++ [
