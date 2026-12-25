@@ -53,8 +53,9 @@ runtime_objects() {
 # imports and the version of Lean, so the scripts generate the file once for each state of the emitter.
 core_main() {
     local cache=$cpp_backend/test-out/core-main traces=$cpp_backend/.lake/build/lib/lean/LeanCppTest/Core key
-    key=$(sed -n 's/^.*"depHash": *"\([0-9a-f]*\)".*$/\1/p' "$traces/Main.trace" "$traces/Emit.trace" | tr '\n' '-')
-    [[ $key =~ ^[0-9a-f]+-[0-9a-f]+-$ ]] || { echo "lib.sh: no hashes of LeanCppTest.Core in $traces" >&2; return 1; }
+    key=$(sed -n 's/^.*"depHash": *"\([0-9a-f]*\)".*$/\1/p' "$traces/Main.trace" "$traces/Emit.trace")
+    key=${key//$'\n'/-}
+    [[ $key =~ ^[0-9a-f]+-[0-9a-f]+$ ]] || { echo "lib.sh: no hashes of LeanCppTest.Core in $traces" >&2; return 1; }
     mkdir -p "$cache"
     with_lock "$cache.lock" core_main_once "$cache" "$key" || return 1
     cp "$cache/main.gen.cpp" "$1"
