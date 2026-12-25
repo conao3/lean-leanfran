@@ -2,6 +2,8 @@
 # Destroys public values that are 100,000 levels deep on a stack of 256 KiB, and converts values at the
 # limit of 10,000 levels.
 set -euo pipefail
+# The builds are small, so all of them run at a time.
+export CPP_BUILDS=4
 # shellcheck source=maint/Cpp/lib.sh
 source "$(dirname "$0")/lib.sh"
 cd "$cpp_backend"
@@ -19,9 +21,9 @@ run() {
   echo "test-depth-types: $name passed $(wc -l < "$out/$name.txt") cases"
 }
 if [[ $os == Linux ]]; then
-  start_pair run gcc g++ -std=c++20 -O2
-  start_pair run gcc-debug g++ -std=c++20 -O0
+  start_build run gcc g++ -std=c++20 -O2
+  start_build run gcc-debug g++ -std=c++20 -O0
 fi
-start_pair run clang-debug clang++ -std=c++20 -O0
-start_pair run clang-asan clang++ -std=c++20 -O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all
+start_build run clang-debug clang++ -std=c++20 -O0
+start_build run clang-asan clang++ -std=c++20 -O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all
 finish

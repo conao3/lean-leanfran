@@ -24,25 +24,25 @@ if "$single" -std=c++20 -Iinclude -I"$types_fixture/generated" -MM "$types_fixtu
 fi
 
 sanitizers=(-O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all)
-start_pair build_types "$out" native tests/types/main.cpp "$single" -std=c++20 -O2
+start_build build_types "$out" native tests/types/main.cpp "$single" -std=c++20 -O2
 names=(native)
 if has clang++; then
-  start_pair build_types "$out" clang-asan tests/types/main.cpp clang++ -std=c++20 "${sanitizers[@]}"
+  start_build build_types "$out" clang-asan tests/types/main.cpp clang++ -std=c++20 "${sanitizers[@]}"
   names+=(clang-asan)
 fi
 if has g++; then
-  start_pair build_types "$out" gcc-asan tests/types/main.cpp g++ -std=c++20 -fno-rtti "${sanitizers[@]}"
+  start_build build_types "$out" gcc-asan tests/types/main.cpp g++ -std=c++20 -fno-rtti "${sanitizers[@]}"
   names+=(gcc-asan)
 fi
 if has clang++; then
-  start_pair build_types "$out" tsan tests/types/threads.cpp clang++ -std=c++20 -O1 -g1 -fsanitize=thread
+  start_build build_types "$out" tsan tests/types/threads.cpp clang++ -std=c++20 -O1 -g1 -fsanitize=thread
 fi
 if has g++; then
-  start_pair build_types "$out" gcc-23 tests/types/main.cpp g++ -std=c++23 -O0
+  start_build build_types "$out" gcc-23 tests/types/main.cpp g++ -std=c++23 -O0
   names+=(gcc-23)
 fi
 if has clang++; then
-  start_pair build_types "$out" clang-23 tests/types/main.cpp clang++ -std=c++23 -fno-rtti -O0
+  start_build build_types "$out" clang-23 tests/types/main.cpp clang++ -std=c++23 -fno-rtti -O0
   names+=(clang-23)
 fi
 finish

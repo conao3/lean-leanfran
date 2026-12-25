@@ -13,14 +13,14 @@ if [[ $os == Linux ]]; then
     compilers=(g++ clang++)
     if [[ ${LEANFRAN_CPP_SECONDARY:-} == 1 && $(cat "$cpp_backend/test-out/clang-identity" 2>/dev/null) == same ]]; then
         compilers=(g++)
-        echo "$(basename "$0"): the clang++ of \`make check\`: only the builds of ${compilers[*]}"
     fi
 fi
 # has <compiler>: whether the run has the builds of the compiler
 has() { [[ " ${compilers[*]} " == *" $1 "* ]]; }
 
-# JOBS is the number of compiler processes of a script that builds two programs at a time.
-compile_jobs=$((${JOBS:-4} / 2))
+# JOBS is the number of compiler processes of a script, and CPP_BUILDS that of the programs that it builds at a time.
+builds=${CPP_BUILDS:-2}
+compile_jobs=$((${JOBS:-4} / builds))
 if ((compile_jobs < 1)); then compile_jobs=1; fi
 
 pids=()
@@ -31,10 +31,10 @@ finish() {
     pids=()
     return "$failed"
 }
-# start_pair <command>...: starts a command, and waits for it and the previous one after every second command
-start_pair() {
+# start_build <command>...: starts a command when fewer than <builds> are running
+start_build() {
+    while (($(jobs -rp | wc -l) >= builds)); do sleep 0.05; done
     start "$@"
-    if ((${#pids[@]} >= 2)); then finish; fi
 }
 
 # runtime_objects <compiler> <flag>...: sets <runtime> to the objects of the runtime without rt_json, and <json> to

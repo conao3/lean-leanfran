@@ -51,19 +51,22 @@ else
 fi
 externs=$out/externs.gen.cpp,tests/core/link_externs.cpp
 floats=$out/floats.gen.cpp,tests/core/run_main.cpp
-if has g++; then start_pair build gcc "$main" g++ -O2; fi
+# Builds with one compiled runtime are apart from each other, so that none waits for another.
+if has g++; then start_build build gcc "$main" g++ -O2; fi
 if has clang++; then
-  start_pair build asan "$main" clang++ "${sanitizers[@]}"
-  start_pair build tsan "$out/threads.gen.cpp,tests/core/threads.cpp" clang++ -O1 -g1 -fsanitize=thread
-  start_pair build types tests/core/types.cpp clang++ "${sanitizers[@]}"
+  start_build build asan "$main" clang++ "${sanitizers[@]}"
+  start_build build tsan "$out/threads.gen.cpp,tests/core/threads.cpp" clang++ -O1 -g1 -fsanitize=thread
 fi
-start_pair build runtime tests/core/runtime.cpp "$single" -O2
-if has g++; then start_pair build externs-gcc "$externs" g++ -O1; fi
-if has clang++; then start_pair build externs-clang "$externs" clang++ -O1; fi
+if has g++; then start_build build externs-gcc "$externs" g++ -O1; fi
+if has clang++; then
+  start_build build externs-clang "$externs" clang++ -O1
+  start_build build types tests/core/types.cpp clang++ "${sanitizers[@]}"
+fi
+start_build build runtime tests/core/runtime.cpp "$single" -O2
 for name in "${fused[@]}"; do
   case $name in
-    gcc-fma) start_pair build "$name" "$floats" g++ -O2 -mfma ;;
-    clang-fma) start_pair build "$name" "$floats" clang++ -O2 -mfma ;;
+    gcc-fma) start_build build "$name" "$floats" g++ -O2 -mfma ;;
+    clang-fma) start_build build "$name" "$floats" clang++ -O2 -mfma ;;
   esac
 done
 finish
