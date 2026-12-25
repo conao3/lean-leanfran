@@ -240,19 +240,8 @@ jobs:
           PHP_MIRROR_DEPLOY_KEY: ${{ secrets.PHP_MIRROR_DEPLOY_KEY }}
         run: |
           : "${TAG:?TAG is required}" "${RUNNER_TEMP:?RUNNER_TEMP is required}"
-          : "${PHP_MIRROR_DEPLOY_KEY:?PHP_MIRROR_DEPLOY_KEY is required}"
-          ssh_dir=$(mktemp -d "$RUNNER_TEMP/php-mirror-ssh.XXXXXXXX")
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          trap 'exit 130' INT
-          trap 'exit 143' TERM
-          (umask 077; printf '%s\n' "$PHP_MIRROR_DEPLOY_KEY" > "$ssh_dir/deploy-key")
-          unset PHP_MIRROR_DEPLOY_KEY
-          ssh-keygen -y -P '' -f "$ssh_dir/deploy-key" > /dev/null
-          cat > "$ssh_dir/known_hosts" <<'EOF'
-          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
-          EOF
-          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$ssh_dir/deploy-key\" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=\"$ssh_dir/known_hosts\" -o HostKeyAlgorithms=ssh-ed25519"
-          nix shell --inputs-from . nixpkgs#php84 nixpkgs#php84Packages.composer -c bash maint/PHP/mirror-push.sh "$TAG" "$RUNNER_TEMP/php-mirror-snapshot" git@github.com:conao3/leanfran-php.git
+          maint/mirror-ssh.sh PHP_MIRROR_DEPLOY_KEY \
+            nix shell --inputs-from . nixpkgs#php84 nixpkgs#php84Packages.composer -c bash maint/PHP/mirror-push.sh "$TAG" "$RUNNER_TEMP/php-mirror-snapshot" git@github.com:conao3/leanfran-php.git
       - name: Request a Packagist update
         if: steps.packagist.outputs.published == 'false'
         env:
@@ -307,19 +296,8 @@ jobs:
         env:
           GO_MIRROR_DEPLOY_KEY: ${{ secrets.GO_MIRROR_DEPLOY_KEY }}
         run: |
-          : "${GO_MIRROR_DEPLOY_KEY:?GO_MIRROR_DEPLOY_KEY is required}"
-          ssh_dir=$(mktemp -d "$RUNNER_TEMP/go-mirror-ssh.XXXXXXXX")
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          trap 'exit 130' INT
-          trap 'exit 143' TERM
-          (umask 077; printf '%s\n' "$GO_MIRROR_DEPLOY_KEY" > "$ssh_dir/deploy-key")
-          unset GO_MIRROR_DEPLOY_KEY
-          ssh-keygen -y -P '' -f "$ssh_dir/deploy-key" > /dev/null
-          cat > "$ssh_dir/known_hosts" <<'KEY'
-          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
-          KEY
-          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$ssh_dir/deploy-key\" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=\"$ssh_dir/known_hosts\" -o HostKeyAlgorithms=ssh-ed25519"
-          bash maint/Go/mirror-push.sh "$TAG" "$RUNNER_TEMP/go-mirror-snapshot" git@github.com:conao3/leanfran-go.git
+          maint/mirror-ssh.sh GO_MIRROR_DEPLOY_KEY \
+            bash maint/Go/mirror-push.sh "$TAG" "$RUNNER_TEMP/go-mirror-snapshot" git@github.com:conao3/leanfran-go.git
       - name: Verify the tagged Go module
         env:
           GOPROXY: direct
@@ -514,19 +492,8 @@ jobs:
         env:
           SWIFT_MIRROR_DEPLOY_KEY: ${{ secrets.SWIFT_MIRROR_DEPLOY_KEY }}
         run: |
-          : "${SWIFT_MIRROR_DEPLOY_KEY:?SWIFT_MIRROR_DEPLOY_KEY is required}"
-          ssh_dir=$(mktemp -d "$RUNNER_TEMP/swift-mirror-ssh.XXXXXXXX")
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          trap 'exit 130' INT
-          trap 'exit 143' TERM
-          (umask 077; printf '%s\n' "$SWIFT_MIRROR_DEPLOY_KEY" > "$ssh_dir/deploy-key")
-          unset SWIFT_MIRROR_DEPLOY_KEY
-          ssh-keygen -y -P '' -f "$ssh_dir/deploy-key" > /dev/null
-          cat > "$ssh_dir/known_hosts" <<'KEY'
-          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
-          KEY
-          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$ssh_dir/deploy-key\" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=\"$ssh_dir/known_hosts\" -o HostKeyAlgorithms=ssh-ed25519"
-          bash maint/Swift/mirror-push.sh "$TAG" "$RUNNER_TEMP/swift-mirror-snapshot" git@github.com:conao3/leanfran-swift.git
+          maint/mirror-ssh.sh SWIFT_MIRROR_DEPLOY_KEY \
+            bash maint/Swift/mirror-push.sh "$TAG" "$RUNNER_TEMP/swift-mirror-snapshot" git@github.com:conao3/leanfran-swift.git
       - name: Verify the tagged Swift package
         run: |
           for attempt in {1..6}; do
@@ -811,19 +778,8 @@ jobs:
         env:
           ZIG_MIRROR_DEPLOY_KEY: ${{ secrets.ZIG_MIRROR_DEPLOY_KEY }}
         run: |
-          : "${ZIG_MIRROR_DEPLOY_KEY:?ZIG_MIRROR_DEPLOY_KEY is required}"
-          ssh_dir=$(mktemp -d "$RUNNER_TEMP/zig-mirror-ssh.XXXXXXXX")
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          trap 'exit 130' INT
-          trap 'exit 143' TERM
-          (umask 077; printf '%s\n' "$ZIG_MIRROR_DEPLOY_KEY" > "$ssh_dir/deploy-key")
-          unset ZIG_MIRROR_DEPLOY_KEY
-          ssh-keygen -y -P '' -f "$ssh_dir/deploy-key" > /dev/null
-          cat > "$ssh_dir/known_hosts" <<'KEY'
-          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
-          KEY
-          export GIT_SSH_COMMAND="ssh -F /dev/null -i \"$ssh_dir/deploy-key\" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=\"$ssh_dir/known_hosts\" -o HostKeyAlgorithms=ssh-ed25519"
-          bash maint/Zig/mirror-push.sh "$TAG" "$RUNNER_TEMP/zig-mirror-snapshot" git@github.com:conao3/leanfran-zig.git
+          maint/mirror-ssh.sh ZIG_MIRROR_DEPLOY_KEY \
+            bash maint/Zig/mirror-push.sh "$TAG" "$RUNNER_TEMP/zig-mirror-snapshot" git@github.com:conao3/leanfran-zig.git
       - name: Verify the tagged Zig package
         run: |
           expected=$(nix develop .#zig -c zig fetch "$RUNNER_TEMP/zig-mirror-snapshot")

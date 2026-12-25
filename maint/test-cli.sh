@@ -2,6 +2,7 @@
 # Compare the command line of leanfran with maint/cli-expect: test-cli.sh <path to leanfran>
 # maint/cli-expect/leanfran.txt holds the lines without --lang and maint/cli-expect/<language>.txt the lines of
 # `leanfran --lang <language>`; every language supported by --lang must have an expectation file.
+# JOBS sets the number of parallel workers (4 by default). The script also runs with Bash 3.2 of macOS.
 set -euo pipefail
 
 leanfran=${1:?usage: maint/test-cli.sh <path to leanfran>}
@@ -10,6 +11,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 cli_expect_name=test-cli.sh
 # shellcheck source=cli-expect/lib.sh
 source "$here/cli-expect/lib.sh"
+workers=${JOBS:-4}
+[[ $workers =~ ^[1-9][0-9]*$ ]] || { echo "test-cli.sh: JOBS must be a positive integer, found '$workers'" >&2; exit 2; }
+all_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp"
+minimum_cases=1075
 
 # The output of --lang <language> <flag> and <flag> --lang <language> must be the same.
 same() {
@@ -24,14 +29,13 @@ same() {
     fi
 }
 
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp; do
+flags_check() {
+    local lang=$1 printed
     same "$lang" --version
-done
-for lang in rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp; do
     printed=$("$leanfran" --lang "$lang" --generator-version)
     [[ $printed =~ ^[0-9]+$ ]] || cli_expect_fail "--lang $lang --generator-version printed '$printed'"
     same "$lang" --generator-version
-done
+}
 
 config_check() (
     local work config status=0
@@ -112,25 +116,99 @@ EOF
     [[ $status == 252 && ! -s failed.out ]] || return 1
     [[ $(cat errors) == "leanfran: no leanfran.toml in "*"/app or a directory above it" ]]
 )
-cli_expect_count=$((cli_expect_count + 1))
-config_check || cli_expect_fail "config check: expected a read-only validation summary or a file diagnostic"
+# run_group <group>: the checks of one group. The groups are independent of each other.
+run_group() {
+    case "$1" in
+        config)
+            cli_expect_count=$((cli_expect_count + 1))
+            config_check || cli_expect_fail "config check: expected a read-only validation summary or a file diagnostic"
+            ;;
+        flags-*) flags_check "${1#flags-}" ;;
+        leanfran) cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran" ;;
+        *) cli_expect_run "$here/cli-expect/$1.txt" leanfran "$leanfran" --lang "$1" ;;
+    esac
+}
 
-cli_expect_run "$here/cli-expect/leanfran.txt" leanfran "$leanfran"
+work=$(mktemp -d)
+pids=()
+finish() {
+    local pid
+    for pid in ${pids[@]+"${pids[@]}"}; do kill "$pid" 2>/dev/null || true; done
+    rm -rf "$work"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 help_langs=$("$leanfran" --help | sed -En '1s/^usage: leanfran --lang <([^>]+)>.*/\1/p' | tr '|' ' ')
 if [[ -z $help_langs ]]; then
     cli_expect_fail "could not parse --lang list from 'leanfran --help'"
-    help_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp"
+    help_langs=$all_langs
 fi
+
+# plan: the number of cases and the name of each group.
+echo "1 config" >"$work/plan"
+for lang in $all_langs; do echo "2 flags-$lang" >>"$work/plan"; done
+echo "$(cli_expect_cases "$here/cli-expect/leanfran.txt" leanfran) leanfran" >>"$work/plan"
 skipped=()
 for lang in $help_langs; do
     if [[ -f $here/cli-expect/$lang.txt ]]; then
-        cli_expect_run "$here/cli-expect/$lang.txt" leanfran "$leanfran" --lang "$lang"
+        echo "$(cli_expect_cases "$here/cli-expect/$lang.txt" leanfran) $lang" >>"$work/plan"
     else
         skipped+=("$lang")
     fi
 done
 if [[ ${#skipped[@]} -gt 0 ]]; then
     cli_expect_fail "missing expectation file(s) in maint/cli-expect: ${skipped[*]}"
+fi
+
+# Give each group, the largest first, to the worker with the fewest cases.
+sort -k1,1nr -k2,2 "$work/plan" | awk -v workers="$workers" '{
+    least = 0
+    for (i = 1; i < workers; i++) if (load[i] + 0 < load[least] + 0) least = i
+    load[least] += $1
+    print least, $2
+}' >"$work/assignment"
+
+# A worker writes the messages of a group to <group>.log and "<cases> <failures>" to <group>.result.
+mkdir "$work/results"
+worker() {
+    local index=$1 owner group
+    export TMPDIR=$work/worker-$index
+    mkdir "$TMPDIR"
+    while read -r owner group; do
+        [[ $owner == "$index" ]] || continue
+        cli_expect_count=0
+        cli_expect_failures=0
+        run_group "$group" >"$work/results/$group.log" 2>&1 </dev/null
+        echo "$cli_expect_count $cli_expect_failures" >"$work/results/$group.result"
+    done <"$work/assignment"
+}
+index=0
+while [[ $index -lt $workers ]]; do
+    worker "$index" &
+    pids+=("$!")
+    index=$((index + 1))
+done
+index=0
+for pid in "${pids[@]}"; do
+    status=0
+    wait "$pid" || status=$?
+    [[ $status == 0 ]] || cli_expect_fail "worker $index exited with status $status"
+    index=$((index + 1))
+done
+pids=()
+
+while read -r planned group; do
+    if [[ -f $work/results/$group.log ]]; then cat "$work/results/$group.log" >&2; fi
+    count=0 failures=0
+    if [[ -f $work/results/$group.result ]]; then read -r count failures <"$work/results/$group.result"; fi
+    cli_expect_count=$((cli_expect_count + count))
+    cli_expect_failures=$((cli_expect_failures + failures))
+    [[ $count == "$planned" ]] || cli_expect_fail "$group: ran $count of $planned cases"
+done <"$work/plan"
+if [[ $cli_expect_count -lt $minimum_cases ]]; then
+    cli_expect_fail "ran $cli_expect_count cases, expected at least $minimum_cases"
 fi
 
 if [[ $cli_expect_failures -gt 0 ]]; then
