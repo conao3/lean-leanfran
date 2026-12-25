@@ -35,10 +35,15 @@ test: test-generate
 check-samples: build
 	$(MAKE) -C samples test
 
-check-verify: build
-	$(MAINT)/test-model.sh
-	$(MAINT)/test-contracts.sh
+# The scripts below link this library, so one build of it comes first. Other scripts compile the runtime with other flags.
+.PHONY: block-library
+block-library: cli
+	$(MAINT)/build-block-library.sh
+
+check-verify: build block-library
 	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/test-model.sh" \
+	    "$(MAINT)/test-contracts.sh" \
 	    "$(MAINT)/../test-csimp.sh $(CLI) swift" \
 	    "$(MAINT)/../test-isolation.sh $(CLI) swift" \
 	    "$(MAINT)/../test-property-parity.sh $(CLI) swift"

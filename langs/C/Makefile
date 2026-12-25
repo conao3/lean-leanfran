@@ -1,5 +1,6 @@
+.NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build gen-externs externs-check test check check-fast check-cli check-models check-model check-translate check-fuzz check-verify check-integration check-random check-samples test-generate format format-check
+.PHONY: build gen-externs externs-check test check check-fast check-cli check-models check-model check-translate check-fuzz check-verify check-integration check-lanes check-random check-samples test-generate format format-check
 
 c_sources := $(wildcard support/*.c support/*.h support/wasm/*.c tests/*.c tests/link/*.c tests/types/*.c \
 	tests/embed/app/src/*.c tests/embed/app/src/*.h tests/embed/app/src/nested/*.h \
@@ -11,6 +12,15 @@ c_sources := $(wildcard support/*.c support/*.h support/wasm/*.c tests/*.c tests
 	samples/pricing/*.c samples/verified-clamp/src/*.c ../../tests/generate/c/*.c ../../tests/generate/c/src/*.c)
 clang_format := clang-format --style='{BasedOnStyle: LLVM, IndentWidth: 4}'
 VERIFY_TARGET ?= check-verify
+
+# At most four commands run at a time, and fewer with a lower JOBS.
+run_parallel := ../../maint/run-parallel.sh --jobs $(or $(filter 1 2 3,$(JOBS)),4)
+verify_projects := states records trust header files dead
+# The scripts of a lane run in order: test-diff.sh and test-link.sh build in tests/cases.
+link_lane := ../../maint/C/test-diff.sh && ../../maint/C/test-link.sh
+embed_lane := ../../maint/C/test-embed.sh
+fresh_lane := ../../maint/C/test-fresh.sh && ../../maint/C/test-schema.sh
+generate_test := ../../maint/test-generate.sh ../../.lake/build/bin/leanfran c
 
 build:
 	lake --dir ../.. build leanfran
@@ -24,14 +34,20 @@ check: check-models $(VERIFY_TARGET) check-integration test-generate check-cli
 
 check-models: build format-check check-model check-translate check-fuzz
 
-check-integration: test check-random check-samples
+# test-random.sh measures time, so it runs on its own after the lanes.
+check-integration: check-lanes check-random check-samples
+
+check-lanes: build
+	$(eval generate_done := yes)
+	$(run_parallel) \
+	    "$(embed_lane)" \
+	    "$(link_lane)" \
+	    "$(fresh_lane) && $(generate_test)"
 
 test: build
-	../../maint/C/test-diff.sh
-	../../maint/C/test-link.sh
-	../../maint/C/test-embed.sh
-	../../maint/C/test-fresh.sh
-	../../maint/C/test-schema.sh
+	$(link_lane)
+	$(embed_lane)
+	$(fresh_lane)
 
 check-model: build
 	../../maint/C/test-model.sh
@@ -43,10 +59,10 @@ check-fuzz: build
 	../../maint/C/test-fuzz.sh
 
 check-verify: build
-	../../maint/C/test-verify.sh
-	../../maint/C/test-csimp.sh
-	../../maint/C/test-types.sh
-	../../maint/run-parallel.sh \
+	$(run_parallel) \
+	    "../../maint/C/test-csimp.sh" \
+	    $(foreach project,$(verify_projects),"../../maint/C/test-verify.sh $(project)") \
+	    "../../maint/C/test-types.sh" \
 	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran c" \
 	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran c" \
 	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran c" \
@@ -59,8 +75,9 @@ check-random: build
 check-samples: build
 	../../maint/C/test-samples.sh
 
+# check-lanes runs this test, and a make with both targets runs it once.
 test-generate: build
-	../../maint/test-generate.sh ../../.lake/build/bin/leanfran c
+	$(if $(generate_done),,$(generate_test))
 
 check-cli gen-externs externs-check:
 

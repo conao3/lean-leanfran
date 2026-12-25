@@ -174,12 +174,7 @@ end LeanSwiftModel
 LEAN
 "$leanfran" --lang swift check --require proved
 swift_lib="$root/langs/Swift/test-out/block"
-mkdir -p "$swift_lib"
-if [[ ! -f $swift_lib/libLeanfran.a ]] || find "$root/langs/Swift/Sources/Leanfran" -newer "$swift_lib/libLeanfran.a" -print -quit | grep -q .; then
-  swiftc -swift-version 6 -emit-library -static -emit-module -module-name Leanfran \
-    -emit-module-path "$swift_lib/Leanfran.swiftmodule" "$root"/langs/Swift/Sources/Leanfran/{,RT/}*.swift \
-    -o "$swift_lib/libLeanfran.a"
-fi
+"$root/maint/Swift/build-block-library.sh"
 swiftc -swift-version 6 -warnings-as-errors -I "$swift_lib" -L "$swift_lib" -lLeanfran \
   "$PWD/main.swift" "$PWD/_Lean/Facts.swift" -o verify-app
 ./verify-app

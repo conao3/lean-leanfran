@@ -1,4 +1,3 @@
-CHECK_TARGETS += test-generate
 .PHONY: test-generate
 
 test-generate: build vendor/autoload.php

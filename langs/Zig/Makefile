@@ -35,13 +35,14 @@ oracle:
 	lake build LeanZigTest zig-oracle
 
 test-generate: build oracle
-	$(MAINT)/test-diff.sh
-	$(MAINT)/test-determinism.sh
-	$(MAINT)/test-boundaries.sh
-	$(MAINT)/test-limits.sh
-	$(MAINT)/test-io.sh
-	$(MAINT)/test-json.sh
-	$(MAINT)/../test-generate.sh $(CLI) zig
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/test-diff.sh" \
+	    "$(MAINT)/test-boundaries.sh" \
+	    "$(MAINT)/../test-generate.sh $(CLI) zig" \
+	    "$(MAINT)/test-io.sh" \
+	    "$(MAINT)/test-json.sh" \
+	    "$(MAINT)/test-determinism.sh" \
+	    "$(MAINT)/test-limits.sh"
 
 test: test-generate
 	zig build test
@@ -54,12 +55,11 @@ check-samples: build
 	$(MAKE) -C samples test
 
 # test-model.sh uses system calls of Linux.
+MODEL := $(if $(filter Linux,$(shell uname -s)),"$(MAINT)/test-model.sh")
+
 check-verify: build
-ifeq ($(shell uname -s),Linux)
-	$(MAINT)/test-model.sh
-endif
-	$(MAINT)/test-contracts.sh
-	$(MAINT)/../run-parallel.sh \
+	$(MAINT)/../run-parallel.sh $(MODEL) \
+	    "$(MAINT)/test-contracts.sh" \
 	    "$(MAINT)/../test-csimp.sh $(CLI) zig" \
 	    "$(MAINT)/../test-isolation.sh $(CLI) zig" \
 	    "$(MAINT)/../test-property-parity.sh $(CLI) zig"

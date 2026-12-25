@@ -34,7 +34,7 @@ $(TRANSLATE_CLASSES).built: $(COMPILERS) $(JAVA_JAR) $(EXTRACTOR) $(CLI_SOURCES)
 
 translate: jar
 
-check-verify: check-translate-deps check-model check-launch
+check-verify: check-translate-deps check-launch
 
 # The embeddable compiler has the classes of com.intellij in another package.
 check-translate-deps: build
@@ -47,15 +47,22 @@ check-model: build
 check-launch: build
 	$(MAINT)/test-launch.sh $(CLI)
 
-check-verify: check-contracts check-shared
-
 check-contracts: build
 	$(MAINT)/test-contracts.sh $(CLI)
 
-# The scripts that every language shares.
+check-verify: check-shared
+
+# The first version compares the replaced definitions in a new project. The other version runs them in the samples
+# whose lock lists functions that replace their specs.
+CSIMP = "../../maint/test-csimp.sh $(CLI) kotlin"
+check-secondary: CSIMP =
+
+# The scripts of the blocks and the models, and those that every language shares, each in a directory of its own.
 check-shared: build
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh $(CLI) kotlin" \
+	../../maint/run-parallel.sh $(CSIMP) \
+	    "$(MAINT)/test-contracts.sh $(CLI)" \
+	    "$(MAINT)/test-embed.sh $(CLI)" \
+	    "$(MAINT)/test-model.sh $(CLI)" \
 	    "../../maint/test-isolation.sh $(CLI) kotlin" \
 	    "../../maint/test-property-parity.sh $(CLI) kotlin" \
 	    "../../maint/test-theorems.sh $(CLI) kotlin" \

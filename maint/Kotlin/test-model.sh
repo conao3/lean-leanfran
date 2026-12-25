@@ -249,7 +249,7 @@ def accepted():
         run(["kotlinc", "-J-Xmx1024m", "-J-XX:TieredStopAtLevel=1", "-jvm-target", "21", "-nowarn", "-cp", CLASSPATH, "-d", str(work / "classes"),
              str(work / "Main.kt"), str(fixtures / "accepted")])
         lib = pathlib.Path(shutil.which("kotlinc")).resolve().parent.parent / "lib"
-        return run(["java", "-Dstdout.encoding=UTF-8", "-cp", f"{work / 'classes'}:{lib / 'kotlin-stdlib.jar'}", "model.MainKt"]).stdout
+        return run(["java", "-XX:-UsePerfData", "-Dstdout.encoding=UTF-8", "-cp", f"{work / 'classes'}:{lib / 'kotlin-stdlib.jar'}", "model.MainKt"]).stdout
 
     def model():
         result = translate("accepted")
