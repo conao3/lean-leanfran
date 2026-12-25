@@ -6,7 +6,7 @@
 
   <PropertyGroup>
     <PackageId>Leanfran</PackageId>
-    <Version>0.28.1</Version>
+    <Version>0.29.0</Version>
     <Authors>conao3</Authors>
     <Description>Runtime and command line of leanfran for C#: Lean 4 blocks in C# sources.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

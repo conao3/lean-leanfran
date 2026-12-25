@@ -7,7 +7,7 @@ Compile a Lean block to a Dart library and call its functions. [leanfran](https:
 Use Dart 3.14.3 or later on a 64-bit Linux or macOS system, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Match the package version to `leanfran --version`.
 
 ```sh
-dart pub add leanfran:0.28.1
+dart pub add leanfran:0.29.0
 ```
 
 To run from a source checkout, build the compiler in the checkout and use a path dependency on its directory `langs/Dart`.

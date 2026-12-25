@@ -7,7 +7,7 @@ Compile a Lean block into C# and call it from a .NET project. Lean and Lake run 
 Use the .NET 10 SDK or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Match the NuGet package version to `leanfran --version`.
 
 ```sh
-dotnet add package Leanfran --version 0.28.1
+dotnet add package Leanfran --version 0.29.0
 ```
 
 The package contains the runtime and `Leanfran.Cli`, which reads C# sources using Roslyn from the installed SDK. It has no dependencies. Run `dotnet restore` before the first `sync` in a new checkout.

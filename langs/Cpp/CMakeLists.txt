@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(leanfran_cpp VERSION 0.28.1 LANGUAGES CXX)
+project(leanfran_cpp VERSION 0.29.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)

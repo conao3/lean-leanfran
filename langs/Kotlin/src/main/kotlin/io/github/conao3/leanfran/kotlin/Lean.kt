@@ -16,7 +16,7 @@ public typealias ValidationException = io.github.conao3.leanfran.ValidationExcep
 /** Versions and checks shared by the generated Lean APIs. */
 public object Lean {
     /** Release shared with the leanfran compiler. */
-    public const val VERSION: String = "0.28.1"
+    public const val VERSION: String = "0.29.0"
 
     /** Kotlin generator compatibility version. */
     public const val GENERATOR_VERSION: String = "1"
