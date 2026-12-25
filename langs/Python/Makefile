@@ -2,6 +2,9 @@
 
 .PHONY: build gen-externs externs-check check-fast test test-generate check-samples check-verify check-cli format format-check bench check check-secondary
 
+# Several processes run the tests, so none keeps the cache of pytest. A new file belongs to the second group of `test`.
+PYTEST := uv run pytest -q -p no:cacheprovider
+
 build:
 	lake --dir ../.. build leanfran
 	lake build oracle oracle-io oracle-json oracle-bench LeanPythonTest
@@ -18,12 +21,17 @@ externs-check:
 
 test: build
 	../../maint/Python/test-diff.sh
-	uv run pytest -q --ignore=tests/test_verify.py
+	../../maint/run-parallel.sh \
+	    "$(PYTEST) tests/test_project.py" \
+	    "$(PYTEST) --ignore=tests/test_project.py --ignore=tests/test_verify.py"
+
+# The first version compares the replaced definitions in a new project. The other version runs them in the samples
+# whose lock lists functions that replace their specs.
+CSIMP = "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran python"
+check-secondary: CSIMP =
 
 check-verify: build
-	uv run pytest -q tests/test_verify.py
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran python" \
+	../../maint/run-parallel.sh "$(PYTEST) tests/test_verify.py" $(CSIMP) \
 	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran python" \
 	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran python" \
 	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran python" \
