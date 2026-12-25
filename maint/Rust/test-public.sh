@@ -7,7 +7,7 @@ lake build LeanRustTest
 mkdir -p test-out
 ../../.lake/build/bin/leanfran --lang rust module generate \
   --module-name LeanRustTest.Public \
-  --search-path .lake/build/lib/lean \
+  --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
   --output-file test-out/public.rs --output text
 cargo nextest run -p leanfran-public-test
 # The release build uses the small object pool of the runtime.

@@ -12,7 +12,7 @@ mkdir -p test-out
 generate() {
   ../../.lake/build/bin/leanfran --lang rust module generate \
     --module-name "$1" --roots "$2" \
-    --search-path .lake/build/lib/lean --runtime-path ::leanfran_runtime \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --runtime-path ::leanfran_runtime \
     --output-file "$3" --output text --internal-only
 }
 generate LeanRustTest.Vectors LeanRustTest.Vectors.report test-out/vectors.rs

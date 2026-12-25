@@ -18,7 +18,7 @@ include ../../maint/inputs.mk
 # The library that the consumers of the package link, also a check of the CMake build.
 build: test-out/cmake-build/libleanfran_cpp.a
 	lake --dir ../.. build leanfran
-	lake build LeanCpp LeanCpp.Cli LeanCppLib
+	lake build LeanCppLib
 
 test-out/cmake-build/runtime.inputs: FORCE
 	$(call write-inputs,command -v cmake; $${CXX:-c++} --version; cmake --version; printf '%s\n' $(CMAKE_SOURCES))

@@ -17,7 +17,7 @@ php ../../maint/PHP/fuzz-gen.php "$seed" "$count" > "$input/rows.tsv"
 lake --dir ../.. build leanfran
 lake build oracle-fuzz
 ../../.lake/build/bin/leanfran --lang php module generate --module-name LeanPhpTest.Fuzz \
-    --roots LeanPhpTest.Fuzz.evalRow --class 'Leanfran\Generated\Fuzz' --search-path .lake/build/lib/lean \
+    --roots LeanPhpTest.Fuzz.evalRow --class 'Leanfran\Generated\Fuzz' --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
     --internal-only --output text --output-file "$input/Fuzz.php"
 
 native_status=0

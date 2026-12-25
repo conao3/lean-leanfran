@@ -1,18 +1,9 @@
 name = "leanfran-ruby"
-defaultTargets = ["LeanRuby"]
+defaultTargets = ["LeanRubyTest"]
 
-[[lean_lib]]
-name = "LeanRuby"
-needs = ["rubyLib"]
-
-[[input_dir]]
-name = "rubyLib"
-path = "lib/leanfran/lean/LeanRubyLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanRubyTest"

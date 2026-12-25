@@ -1,18 +1,9 @@
 name = "leanfran-swift"
-defaultTargets = ["LeanSwift"]
+defaultTargets = ["LeanSwiftTest"]
 
-[[lean_lib]]
-name = "LeanSwift"
-needs = ["swiftLib"]
-
-[[input_dir]]
-name = "swiftLib"
-path = "Sources/Leanfran/lean/LeanSwiftLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanSwiftTest"

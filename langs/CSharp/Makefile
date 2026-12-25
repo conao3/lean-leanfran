@@ -36,7 +36,6 @@ $(RUNTIME): test-out/dotnet-inputs $(DOTNET_SOURCES) Makefile
 
 build: cli $(RUNTIME)
 	lake -d ../.. build leanfran
-	lake build LeanCSharp LeanCSharp.Cli
 
 oracle:
 	lake build LeanCSharpTest csharp-oracle

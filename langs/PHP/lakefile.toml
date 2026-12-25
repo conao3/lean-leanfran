@@ -1,18 +1,9 @@
 name = "leanfran-php"
-defaultTargets = ["LeanPhp"]
+defaultTargets = ["LeanPhpTest"]
 
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
-
-[[lean_lib]]
-name = "LeanPhp"
-needs = ["phpLib"]
-
-[[input_dir]]
-name = "phpLib"
-path = "src/lean/LeanPhpLib"
-text = true
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanPhpTest"

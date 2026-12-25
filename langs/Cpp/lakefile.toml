@@ -1,13 +1,9 @@
 name = "leanfran-cpp"
-defaultTargets = ["LeanCpp"]
+defaultTargets = ["LeanCppTest"]
 
-[[lean_lib]]
-name = "LeanCpp"
-needs = ["cppLib"]
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanCppLib"
@@ -17,8 +13,3 @@ globs = ["LeanCppLib.+"]
 [[lean_lib]]
 name = "LeanCppTest"
 globs = ["LeanCppTest.+"]
-
-[[input_dir]]
-name = "cppLib"
-path = "lean/LeanCppLib"
-text = true

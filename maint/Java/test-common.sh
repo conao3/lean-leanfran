@@ -15,7 +15,7 @@ generate_java() {
     local -a roots=()
     for name in "$@"; do roots+=("$module.$name"); done
     "$compiler" --lang java module generate --module-name "$module" \
-        --search-path .lake/build/lib/lean --output-dir "$directory" \
+        --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --output-dir "$directory" \
         --java-package "$package" --facade Api --roots "${roots[@]}"
 }
 
