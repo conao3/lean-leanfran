@@ -63,6 +63,8 @@ VERSION_KEYS = {"pattern", "count", "replacement", "members", "optional"}
 VERSION_SOURCES = {"file", "glob", "tracked"}
 # Directories of maint/ that belong to no target.
 SHARED_MAINT = {"cli-expect", "targets"}
+# The chains of jobs in ci.yml that need the build of the compiler.
+LANES = 16
 
 
 class Checker:
@@ -448,64 +450,165 @@ class Checker:
 
     # The workflows
 
-    def check_matrix(self, file: str, jobs: list[str], ungrouped: set[str]) -> None:
-        """The matrix jobs of the hosts, except for those in `ungrouped`, which have their own jobs."""
-        shells: dict[str, set[str]] = {}
-        secondary = {t["dir"]: t["secondary"] for t in self.hosts}
-        found_jobs = []
-        names: list[str] = []
-        for job, body in re.findall(
-            r"^  ([\w-]+):\n((?:    [^\n]*\n|\n)*)", self.text(file), re.MULTILINE
-        ):
-            rows = re.findall(
-                r"^( +)- dir: (\w+)\n((?:\1  [^\n]*\n)*)", body, re.MULTILINE
-            )
-            if not rows:
-                continue
-            found_jobs.append(job)
-            # The jobs share the name of a check and the steps, so a row can move from one to another.
-            title = "    name: make check (${{ matrix.dir }}${{ matrix.suffix }})\n"
-            if title not in body:
-                self.fail(file, f"the job {job} has no line {title.strip()!r}")
-            first = job == jobs[0]
-            if not first and "    steps: *check-steps\n" not in body:
-                self.fail(file, f"the job {job} does not have the steps of {jobs[0]}")
-            for _, name, rest in rows:
-                row = dict(re.findall(r"^\s+([\w-]+): (.*?)$", rest, re.MULTILINE))
-                names.append(name + row.get("suffix", "").strip("'"))
-                covered = shells.setdefault(name, set())
-                shell = row.get("nix-shell", "")
-                if "target" not in row:
-                    covered.add("*")  # `make check` enters every shell.
-                elif (row["target"] == "check-secondary") != (
-                    shell in secondary.get(name, [])
-                ):
-                    self.fail(file, f"{names[-1]}: {row['target']} in {shell!r}")
-                covered.add(shell)
-        self.same(file, "matrix jobs", found_jobs, jobs)
-        for name in {n for n in names if names.count(n) > 1}:
+    def parts(self, directory: str, target: str) -> set[str]:
+        """The targets that `target` of a Makefile runs, as those that a job can run on its own."""
+        text = self.text(f"langs/{directory}/Makefile")
+        # `check-secondary` of C++ sets a variable and runs `secondary`, and its parts are named in the same way.
+        for name, prefix in ((target, ""), (target.removeprefix("check-"), "check-")):
+            found = re.search(rf"^{name}: (.+)$", text, re.MULTILINE)
+            if found:
+                return {prefix + word for word in found[1].split()}
+        return set()
+
+    def check_rows(
+        self, file: str, rows: list[tuple[str, str, str, str]], ungrouped: set[str]
+    ) -> None:
+        """The checks of the hosts, as (name, directory, target, shell). A check without a target enters every shell."""
+        names = [name for name, *_ in rows]
+        for name in sorted({n for n in names if names.count(n) > 1}):
             self.fail(file, f"two checks have the name {name}")
         expected = {t["dir"] for t in self.hosts} - ungrouped
-        self.same(file, "matrix", set(shells), expected)
-        for target in self.hosts:
-            covered = shells.get(target["dir"], {"*"})
-            for shell in target["secondary"]:
-                if not covered & {"*", shell}:
-                    self.fail(file, f"no check of {target['dir']} in the shell {shell}")
+        self.same(file, "checks", {row[1] for row in rows}, expected)
+        for host in self.hosts:
+            if host["dir"] in ungrouped:
+                continue
+            found: dict[str, set[str]] = {}
+            for _, directory, target, shell in rows:
+                if directory == host["dir"]:
+                    found.setdefault(shell, set()).add(target)
+            if found.pop("", None):
+                if found:
+                    self.fail(file, f"{host['dir']}: a check runs in every shell")
+                continue
+            wanted = {host["shells"][0]: "check"}
+            wanted |= dict.fromkeys(host["secondary"], "check-secondary")
+            self.same(file, f"shells of {host['dir']}", set(found), wanted)
+            for shell in found.keys() & wanted.keys():
+                whole = wanted[shell]
+                if found[shell] not in ({whole}, self.parts(host["dir"], whole)):
+                    self.fail(
+                        file,
+                        f"{host['dir']} in {shell}: {sorted(found[shell])} is not {whole}",
+                    )
+
+    def check_lanes(self, file: str, jobs: dict[str, str]) -> None:
+        """The jobs that need .lake/build are chains of at most two, so that no job waits for one of the 20 places."""
+        gate = ["changes", "build-compiler-linux"]
+        guard = "!cancelled() && " + " && ".join(
+            f"needs.{job}.result == 'success'" for job in gate
+        )
+        needs = {
+            job: re.split(r"[\s,]+", found[1])
+            if (found := re.search(r"^    needs: \[(.*?)\]$", body, re.MULTILINE))
+            else []
+            for job, body in jobs.items()
+        }
+        summary = "check-c-linux"
+        lanes = {
+            job
+            for job in jobs
+            if job != summary and "build-compiler-linux" in needs[job]
+        }
+        first = {job for job in lanes if needs[job] == gate}
+        if len(first) != LANES:
+            self.fail(file, f"expected {LANES} lanes, found {len(first)}")
+        followed: set[str] = set()
+        for job in sorted(lanes - first):
+            before = needs[job][len(gate) :]
+            if needs[job][: len(gate)] != gate or len(before) != 1:
+                self.fail(file, f"{job}: expected the needs of a lane")
+            elif before[0] not in first or before[0] in followed:
+                self.fail(file, f"{job}: {before[0]} is not the end of a lane")
+            followed.update(before)
+            if f"    if: ${{{{ {guard}" not in jobs[job]:
+                self.fail(file, f"{job}: does not run after a failure of its lane")
+        others = set(jobs) - lanes - set(gate)
+        # These two run beside the lanes. The summary waits for one of them.
+        self.same(
+            file,
+            "jobs outside the lanes",
+            others,
+            {"check-nix-package", "check-c-nix-install", summary},
+        )
+        parts = {job for job in jobs if job.startswith("check-c-")} - {summary}
+        self.same(file, f"needs of {summary}", set(needs[summary]), {*gate, *parts})
+        for job in sorted(parts & lanes - first):
+            self.fail(file, f"{job}: {summary} waits for the second job of a lane")
 
     def check_ci(self) -> None:
         file = ".github/workflows/ci.yml"
-        self.check_matrix(file, ["check", "check-late"], {"C"})
-        text = self.text(file)
-        if "make -C langs/C check" not in text:
-            self.fail(file, "no check of langs/C")
-        for target in self.synthesis:
-            if f"make test-{target['id']}" not in text:
-                self.fail(file, f"no make test-{target['id']}")
+        jobs = self.jobs(file)
+        rows = []
+        secondary = {s for t in self.hosts for s in t["secondary"]}
+        for job, body in jobs.items():
+            env = dict(re.findall(r"^      ([A-Z_]+): (\S+)$", body, re.MULTILINE))
+            if "BACKEND" not in env:
+                continue
+            name = re.search(r"^    name: make check \((.*)\)$", body, re.MULTILINE)
+            shell = env.get("NIX_SHELL", "")
+            if name is None or ("TARGET" in env) != bool(shell):
+                self.fail(file, f"{job}: malformed check of a backend")
+                continue
+            rows.append((name[1], env["BACKEND"], env.get("TARGET", ""), shell))
+            output = "secondary" if shell in secondary else "backends"
+            selection = f"contains(fromJSON(needs.changes.outputs.{output}), '{env['BACKEND']}')"
+            condition = re.search(r"^    if: (.*)$", body, re.MULTILINE)
+            if condition is None or not re.search(
+                rf"(^|&& ){re.escape(selection)}( }}}})?$", condition[1]
+            ):
+                self.fail(file, f"{job}: does not run when {selection}")
+            steps = re.search(r"^    steps: \*([\w-]+)$", body, re.MULTILINE)
+            if steps is None:
+                shared = body
+            else:
+                shared = next(
+                    b for b in jobs.values() if f"    steps: &{steps[1]}\n" in b
+                )
+            if "&run-backend\n" not in shared and "- *run-backend\n" not in shared:
+                self.fail(file, f"{job}: does not run maint/ci-run-backend.sh")
+        self.check_rows(file, rows, {"C"})
+        self.check_lanes(file, jobs)
+        # The commands of the other jobs.
+        for job, command in [
+            ("check-c-models", "make -C langs/C check-models"),
+            ("check-c-models", "maint/C/test-publish.sh --via lake"),
+            ("check-c-nix-install", "maint/C/test-publish.sh --via nix"),
+            ("check-c-verification", "make -C langs/C check-verify"),
+            ("check-c-integration", "make -C langs/C check-integration test-generate"),
+            ("check-nix-package", "maint/check-compiler-integration.sh --skip-embed"),
+            ("check-embed", "maint/test-embed.sh"),
+            *(
+                ("check-c-integration", f"make test-{t['id']}")
+                if "owner" in t
+                else (f"check-{t['id']}", f"make test-{t['id']}")
+                for t in self.synthesis
+            ),
+        ]:
+            if command not in jobs.get(job, ""):
+                self.fail(file, f"{job}: no {command}")
+
+    def jobs(self, file: str) -> dict[str, str]:
+        text = self.text(file).partition("\njobs:\n")[2]
+        return dict(
+            re.findall(r"^  ([\w-]+):\n((?:    [^\n]*\n|\n)*)", text, re.MULTILINE)
+        )
+
+    def check_matrix(self, file: str, job: str) -> None:
+        body = self.jobs(file).get(job, "")
+        if "    name: make check (${{ matrix.dir }}${{ matrix.suffix }})\n" not in body:
+            self.fail(file, f"the job {job} does not have the name of its row")
+        rows = []
+        for _, name, rest in re.findall(
+            r"^( +)- dir: (\w+)\n((?:\1  [^\n]*\n)*)", body, re.MULTILINE
+        ):
+            row = dict(re.findall(r"^\s+([\w-]+): (.*?)$", rest, re.MULTILINE))
+            label = name + row.get("suffix", "").strip("'")
+            rows.append((label, name, row.get("target", ""), row.get("nix-shell", "")))
+        self.check_rows(file, rows, set())
 
     def check_release(self) -> None:
         file = ".github/workflows/release.yml"
-        self.check_matrix(file, ["check"], set())
+        self.check_matrix(file, "check")
         tools = self.words(file, "set", r"^ +dir: \[([\w, ]+)\]$", r"[\s,]+")
         self.same(file, "set", tools, [t["dir"] for t in self.hosts if not t["plain"]])
         plain = self.words(

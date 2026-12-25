@@ -33,7 +33,7 @@ jobs:
           restore-keys: lake-build-${{ runner.os }}-${{ steps.toolchain.outputs.key }}-
       - name: Build leanfran
         id: build
-        run: nix develop .#c -c lake build leanfran
+        run: nix develop .#compiler -c lake build leanfran
       - name: Save the build of leanfran
         if: steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0

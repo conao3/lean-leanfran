@@ -50,6 +50,46 @@ for backend in "${secondary_backends[@]}"; do
     fi
 done
 
+# replacement <backend> <directory> <command> [<script> <command>]: `make check-secondary` runs a sample whose lock has
+# a proved function in the place of its specification. The commands are regular expressions for a line of `make -n`
+# and for one of the script that the line runs.
+replaced=()
+replacement() {
+    local backend=$1 sample=langs/$1/$2 command=$3 script=${4:-} text=${5:-}
+    replaced+=("$backend")
+    if [[ $backend != PHP ]] && ! git -C "$root" grep -q '"csimp"' -- "$sample/leanfran.lock"; then
+        printf 'test-make-targets.sh: %s/leanfran.lock has no replaced function\n' "$sample" >&2
+        failed=1
+    fi
+    if ! grep -Eq -- "$command" <<<"$(make -C "$root/langs/$backend" -n check-secondary 2>/dev/null)" ||
+        { [[ -n $script ]] && ! grep -Eq -- "$text" "$root/$script"; }; then
+        printf 'test-make-targets.sh: check-secondary of langs/%s does not run %s\n' "$backend" "$sample" >&2
+        failed=1
+    fi
+}
+replacement Python samples/verified-python 'maint/Python/test-samples\.sh' \
+    maint/Python/test-samples.sh '^    LEANFRAN_CLI=\$cli samples/run\.sh "\$s"$'
+replacement TypeScript samples/verified-typescript '^for s in .* verified-typescript.*; do \./run\.sh \$s '
+replacement Clojure samples/verified-clojure 'make -C verified-clojure test$' \
+    langs/Clojure/samples/verified-clojure/test.sh 'clojure .*verified\.main'
+# The lock of the PHP fixture is written by the script.
+replacement PHP tests/fixtures/replaced 'maint/PHP/test-replaced\.sh' \
+    maint/PHP/test-replaced.sh '^diff -u before\.txt <\(php main\.php\)$'
+replacement Go samples/verified-nibble 'maint/Go/test-verify-samples\.sh' \
+    maint/Go/test-verify-samples.sh '^for sample in .*verified-nibble'
+replacement Java samples/verified-clamp 'maint/Java/test-samples\.sh' \
+    maint/Java/test-samples.sh '^compile_java samples/verified-clamp/src$'
+replacement Ruby samples/verified-clamp '^cd verified-clamp && .* && ruby .*main\.rb$'
+replacement Elixir samples/verified-clamp '/verified-clamp" && .* && mix test'
+replacement Kotlin samples/verified-clamp '^java .*/verified-clamp/classes.*\.MainKt'
+replacement Cpp samples/verified-clamp 'maint/Cpp/test-samples\.sh' \
+    maint/Cpp/test-samples.sh '&::pricing::clamp\);'
+if [[ ${replaced[*]} != "${secondary_backends[*]}" ]]; then
+    printf 'test-make-targets.sh: the replaced samples of [%s] are not those of [%s]\n' \
+        "${replaced[*]}" "${secondary_backends[*]}" >&2
+    failed=1
+fi
+
 # Ensure root Makefile secondary-shell backends match secondary_backends above.
 while IFS= read -r mf_backend; do
     [[ -n "$mf_backend" ]] || continue
@@ -236,4 +276,4 @@ PY
 fi
 
 if [[ $failed != 0 ]]; then exit 1; fi
-echo "test-make-targets.sh: ${#targets[@]} shared backend targets, 2 sample targets, the edit loop and the parallel scripts of the hosts, ${#secondary_backends[@]} secondary targets, lakefile needs, and Lean toolchain sync passed"
+echo "test-make-targets.sh: ${#targets[@]} shared backend targets, 2 sample targets, the edit loop and the parallel scripts of the hosts, ${#secondary_backends[@]} secondary targets with a replaced sample, lakefile needs, and Lean toolchain sync passed"

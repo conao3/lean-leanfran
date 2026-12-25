@@ -313,7 +313,11 @@ jobs:
             nix-shell: clojure
           - dir: Clojure
             suffix: ' (JDK 21)'
-            target: check-secondary
+            target: check-secondary-core
+            nix-shell: clojure21
+          - dir: Clojure
+            suffix: ' (JDK 21, verification)'
+            target: check-secondary-verify
             nix-shell: clojure21
           - dir: PHP
             nix-shells: php php85
@@ -328,11 +332,19 @@ jobs:
           - dir: Dart
           - dir: Zig
           - dir: Cpp
-            target: check
+            target: check-runtime
+            nix-shell: cpp
+          - dir: Cpp
+            suffix: ', verification'
+            target: check-verify-suite
             nix-shell: cpp
           - dir: Cpp
             suffix: ' (GCC 14)'
-            target: check-secondary
+            target: check-secondary-runtime
+            nix-shell: cpp14
+          - dir: Cpp
+            suffix: ' (GCC 14, verification)'
+            target: check-secondary-verify
             nix-shell: cpp14
     steps:
       - uses: actions/checkout@v7.0.1

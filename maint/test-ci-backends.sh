@@ -143,7 +143,30 @@ if [[ $(grep -c 'git diff --name-only --no-renames -z' .github/workflows/ci.yml)
     exit 1
 fi
 
-# A backend that the selection or the job matrix omits would pass CI without running a check.
+# The command that maint/ci-run-backend.sh runs for the variables of a job.
+mkdir "$work/bin"
+for command in make nix; do
+    printf '#!/bin/sh\necho "%s $*"\n' "$command" >"$work/bin/$command"
+    chmod +x "$work/bin/$command"
+done
+run_backend() {
+    local expected=$1 actual
+    shift
+    actual=$(env -u BACKEND -u TARGET -u NIX_SHELL -u SECONDARY "$@" PATH="$work/bin:$PATH" maint/ci-run-backend.sh)
+    if [[ $actual != "$expected" ]]; then
+        printf 'Expected the command %s, got %s for [%s]\n' "$expected" "$actual" "$*" >&2
+        exit 1
+    fi
+}
+run_backend 'make check BACKENDS=Java' GITHUB_EVENT_NAME=push SECONDARY="$all_secondary" BACKEND=Java
+run_backend 'make check BACKENDS=Rust' GITHUB_EVENT_NAME=push SECONDARY="$all_secondary" BACKEND=Rust
+run_backend 'make check BACKENDS=Java' GITHUB_EVENT_NAME=pull_request SECONDARY='["Java","Kotlin"]' BACKEND=Java
+run_backend 'make check-primary BACKENDS=Java' GITHUB_EVENT_NAME=pull_request SECONDARY='["Ruby"]' BACKEND=Java
+run_backend 'make check-primary BACKENDS=Go' GITHUB_EVENT_NAME=pull_request SECONDARY='[]' BACKEND=Go
+run_backend 'nix develop .#cpp14 -c make -C langs/Cpp check-secondary-runtime' \
+    GITHUB_EVENT_NAME=pull_request SECONDARY='["Cpp"]' BACKEND=Cpp TARGET=check-secondary-runtime NIX_SHELL=cpp14
+
+# A backend that the selection or the jobs omit would pass CI without running a check.
 for makefile in langs/*/Makefile; do
     backend=$(basename "$(dirname "$makefile")")
     if [[ $backend == Verilog || $backend == SQL ]]; then continue; fi # Synthesis targets have their own jobs.
@@ -156,7 +179,7 @@ for makefile in langs/*/Makefile; do
         exit 1
     fi
     # The C checks are separate jobs.
-    if [[ $backend != C ]] && ! grep -qx " *- dir: $backend" .github/workflows/ci.yml; then
+    if [[ $backend != C ]] && ! grep -qx " *BACKEND: $backend" .github/workflows/ci.yml; then
         printf 'ci.yml has no check of langs/%s\n' "$backend" >&2
         exit 1
     fi
@@ -169,4 +192,4 @@ if ! grep -qx ' *- run: make test-sql' .github/workflows/ci.yml; then
     echo 'ci.yml has no check of langs/SQL' >&2
     exit 1
 fi
-echo "ci-backends-test: registration, selection, secondary versions, cross-backend inputs and full-check fallback passed"
+echo "ci-backends-test: registration, selection, secondary versions, cross-backend inputs, full-check fallback and the commands of the jobs passed"
