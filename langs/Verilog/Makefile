@@ -7,7 +7,7 @@ CLI := ../../.lake/build/bin/leanfran
 
 build:
 	lake -d ../.. build leanfran
-	lake build LeanVerilog LeanVerilog.Cli LeanVerilogTest verilog-oracle
+	lake build LeanVerilogTest verilog-oracle
 
 test-diff test-xz test-determinism test-synth: build
 	$(MAINT)/$@.sh

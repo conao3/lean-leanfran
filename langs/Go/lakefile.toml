@@ -1,18 +1,9 @@
 name = "leanfran-go"
-defaultTargets = ["LeanGo"]
+defaultTargets = ["LeanGoTest"]
 
-[[lean_lib]]
-name = "LeanGo"
-needs = ["goLib"]
-
-[[input_dir]]
-name = "goLib"
-path = "lean/LeanGoLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanGoTest"

@@ -14,7 +14,6 @@ cli:
 
 build: cli
 	lake -d ../.. build leanfran
-	lake build LeanSwift LeanSwift.Cli
 	swift build -Xswiftc -warnings-as-errors
 
 oracle:

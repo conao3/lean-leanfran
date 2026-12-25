@@ -13,7 +13,6 @@ include ../../maint/inputs.mk
 
 build: jar
 	lake -d ../.. build leanfran
-	lake build LeanJava LeanJava.Cli
 
 jar: $(JAR)
 

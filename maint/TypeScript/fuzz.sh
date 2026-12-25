@@ -14,7 +14,7 @@ lake build LeanTsTest oracle-fuzz
 ORACLE=.lake/build/bin
 mkdir -p test-out
 ../../.lake/build/bin/leanfran --lang typescript module generate --module-name LeanTsTest.Fuzz \
-  --search-path .lake/build/lib/lean --runtime-path ../src/runtime/index.ts \
+  --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --runtime-path ../src/runtime/index.ts \
   --output-file test-out/fuzz.ts --output text --internal-only
 
 IN=test-out/fuzz.in

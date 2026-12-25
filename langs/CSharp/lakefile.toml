@@ -1,18 +1,9 @@
 name = "leanfran-csharp"
-defaultTargets = ["LeanCSharp"]
+defaultTargets = ["LeanCSharpTest"]
 
-[[lean_lib]]
-name = "LeanCSharp"
-needs = ["csharpLib"]
-
-[[input_dir]]
-name = "csharpLib"
-path = "src/Leanfran/lean/LeanCSharpLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanCSharpTest"

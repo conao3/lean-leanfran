@@ -1,18 +1,9 @@
 name = "leanfran-python"
-defaultTargets = ["LeanPython"]
+defaultTargets = ["LeanPythonTest"]
 
-[[lean_lib]]
-name = "LeanPython"
-needs = ["pythonLib"]
-
-[[input_dir]]
-name = "pythonLib"
-path = "src/leanfran/lean/LeanPythonLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanPythonTest"

@@ -13,7 +13,7 @@ generate() {
     local mod=$1
     local path=$2
     shift 2
-    "$compiler" --lang go module generate --module-name "LeanGoTest.$mod"         --search-path "$search" --output-dir "$path" "$@"
+    "$compiler" --lang go module generate --module-name "LeanGoTest.$mod"         --search-path "$search" ../../.lake/build/lib/lean --output-dir "$path" "$@"
 }
 
 generate Public "$out/public" > "$out/public.summary.json"
@@ -22,8 +22,8 @@ generate Allocations "$out/allocations" > "$out/allocations.summary.json"
 generate PublicClient "$out/client" --go-package client     --type-module LeanGoTest.Public=github.com/conao3/leanfran-go/test-out/_generated/public/public     > "$out/client.summary.json"
 
 mkdir -p "$out/repeat"
-"$compiler" --lang go module generate --module-name LeanGoTest.Public --search-path "$search" --output-file "$out/repeat/one.go" > /dev/null
-"$compiler" --lang go module generate --module-name LeanGoTest.Json --search-path "$search" --output-file "$out/repeat/two.go" > /dev/null
+"$compiler" --lang go module generate --module-name LeanGoTest.Public --search-path "$search" ../../.lake/build/lib/lean --output-file "$out/repeat/one.go" > /dev/null
+"$compiler" --lang go module generate --module-name LeanGoTest.Json --search-path "$search" ../../.lake/build/lib/lean --output-file "$out/repeat/two.go" > /dev/null
 cp "$out/repeat/one.go" "$out/repeat/two.go" "$out/"
 printf 'package public\n' > "$out/repeat/user.go"
 generate Public "$out/repeat" > "$out/repeat.summary.json"
@@ -125,8 +125,8 @@ set -euo pipefail
 compiler=$1
 out=$2
 search=$3
-"$compiler" --lang typescript module generate --module-name LeanGoTest.Public --namespace LeanGoTest.Public     --roots LeanGoTest.Public.total LeanGoTest.Public.packedEcho LeanGoTest.Public.rangeEcho     --search-path "$search" --runtime-path ../../../../TypeScript/src/runtime/index.ts     --output-file "$out/Public.ts" > "$out/typescript-public.summary.json"
-"$compiler" --lang typescript module generate --module-name LeanGoTest.Json --namespace LeanGoTest.Json     --roots LeanGoTest.Json.{big,bigEcho,data,shapes,colors,trees}     --search-path "$search" --runtime-path ../../../../TypeScript/src/runtime/index.ts     --output-file "$out/Json.ts" > "$out/typescript-json.summary.json"
+"$compiler" --lang typescript module generate --module-name LeanGoTest.Public --namespace LeanGoTest.Public     --roots LeanGoTest.Public.total LeanGoTest.Public.packedEcho LeanGoTest.Public.rangeEcho     --search-path "$search" ../../.lake/build/lib/lean --runtime-path ../../../../TypeScript/src/runtime/index.ts     --output-file "$out/Public.ts" > "$out/typescript-public.summary.json"
+"$compiler" --lang typescript module generate --module-name LeanGoTest.Json --namespace LeanGoTest.Json     --roots LeanGoTest.Json.{big,bigEcho,data,shapes,colors,trees}     --search-path "$search" ../../.lake/build/lib/lean --runtime-path ../../../../TypeScript/src/runtime/index.ts     --output-file "$out/Json.ts" > "$out/typescript-json.summary.json"
 cp ../../maint/Go/schema-oracle.mjs "$out"
 node "$out/schema-oracle.mjs" > "$out/typescript-schema.json"
 TYPESCRIPT

@@ -16,7 +16,7 @@ generate() {
   local out=$1
   shift
   ../../.lake/build/bin/leanfran --lang typescript module generate \
-    --search-path .lake/build/lib/lean --runtime-path ../src/runtime/index.ts \
+    --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --runtime-path ../src/runtime/index.ts \
     --output-file "test-out/$out" --output text --internal-only "$@"
 }
 generate vectors.ts --module-name LeanTsTest.Vectors

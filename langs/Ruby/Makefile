@@ -9,7 +9,6 @@ HANDWRITTEN := lib test $(MAINT)/gen-externs
 
 build:
 	lake -d ../.. build leanfran
-	lake build LeanRuby LeanRuby.Cli
 
 oracle:
 	lake build LeanRubyTest ruby-oracle

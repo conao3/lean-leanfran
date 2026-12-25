@@ -13,7 +13,7 @@ for module in Public Json; do
         roots=(--roots LeanPhpTest.Json.{big,bigEcho,data,shapes,colors,trees})
     fi
     "$compiler" --lang typescript module generate --module-name "LeanPhpTest.$module" \
-        --namespace "LeanPhpTest.$module" --search-path .lake/build/lib/lean \
+        --namespace "LeanPhpTest.$module" --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
         --runtime-path ../../../TypeScript/src/runtime/index.ts \
         --output-file "test-out/schema/$module.ts" "${roots[@]}" > "test-out/schema/$module.summary.json"
 done

@@ -1,12 +1,9 @@
 name = "leanfran-verilog"
-defaultTargets = ["LeanVerilog"]
+defaultTargets = ["LeanVerilogTest"]
 
-[[lean_lib]]
-name = "LeanVerilog"
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanVerilogTest"

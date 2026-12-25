@@ -9,7 +9,7 @@ mkdir -p test-out/_generated
 
 compiler=../../.lake/build/bin/leanfran
 generate() {
-    "$compiler" --lang go module generate --search-path .lake/build/lib/lean --internal-only "$@"
+    "$compiler" --lang go module generate --search-path .lake/build/lib/lean ../../.lake/build/lib/lean --internal-only "$@"
 }
 
 generate --module-name LeanGoTest.OracleMain --roots main LeanGoTest.ControlIr.impossible \
