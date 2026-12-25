@@ -2,6 +2,7 @@
   (:require
     [clojure.java.io :as io]
     [clojure.test :as t]
+    [leanfran.fixture :as fixture]
     [leanfran.load :as load]
     [leanfran.malli :as malli]
     [leanfran.scan :as scan]
@@ -36,7 +37,7 @@
 
 
 (t/deftest reads-the-loaded-registration
-  (let [root (io/file "test-out" "malli-compat")
+  (let [root (io/file fixture/out "malli-compat")
         file (io/file root "src/malli_compat_fixture.clj")
         prefix (str "(ns malli-compat-fixture (:require [leanfran.typed :as lt] [malli.core :as m]))\n"
                     "(defn f [x] x)\n"

@@ -5,7 +5,8 @@
     [clojure.java.shell]
     [clojure.string :as str]
     [clojure.test :as t]
-    [leanfran.core :as lean]))
+    [leanfran.core :as lean]
+    [leanfran.fixture :as fixture]))
 
 
 (lean/deflean arith
@@ -137,7 +138,7 @@
 
 
 (t/deftest the-cli-generates-a-lake-project
-  (let [out (io/file "test-out/project")
+  (let [out (io/file fixture/out "project")
         lean-dir (io/file out "lean")]
     (.mkdirs lean-dir)
     (doseq [file ["Roman.lean" "lake-manifest.json" "lakefile.toml" "lean-toolchain"]]

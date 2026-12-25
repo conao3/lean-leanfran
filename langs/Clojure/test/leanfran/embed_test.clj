@@ -5,26 +5,14 @@
     [clojure.java.shell :as sh]
     [clojure.string :as str]
     [clojure.test :as t]
-    [leanfran.core :as lean]))
-
-
-(defn- fresh-dir
-  [name]
-  (let [dir (io/file "test-out" name)]
-    (run! io/delete-file (reverse (filter #(.exists ^java.io.File %) (file-seq dir))))
-    (.mkdirs dir)
-    (.getAbsoluteFile dir)))
+    [leanfran.core :as lean]
+    [leanfran.fixture :as fixture]))
 
 
 (defn- write!
   [dir path text]
   (io/make-parents (io/file dir path))
   (spit (io/file dir path) text))
-
-
-(def ^:private deps
-  (str "{:paths [\"src\"]\n :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}\n"
-       "        io.github.conao3/leanfran {:local/root " (pr-str (.getCanonicalPath (io/file "."))) "}}}\n"))
 
 
 (def ^:private base
@@ -42,8 +30,8 @@
 
 (defn- project
   [name]
-  (let [dir (fresh-dir name)]
-    (write! dir "deps.edn" deps)
+  (let [dir (fixture/fresh-dir name)]
+    (write! dir "deps.edn" fixture/deps)
     (write! dir "src/app/base_types.clj" base)
     (write! dir "src/app/core.clj" (sum "+"))
     dir))
@@ -70,7 +58,7 @@
 
 (defn- run-without-lean
   [dir]
-  (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-M" "-m" "app.core"
+  (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData" "-M" "-m" "app.core"
          :dir (str dir)
          :env (assoc (into {} (System/getenv)) "LEANFRAN_CLI" "/nonexistent/leanfran" "LAKE" "/nonexistent/lake")))
 
@@ -146,7 +134,7 @@
         fresh (fn [] (t/is (= [0 ""] ((juxt :exit :out) (leanfran dir "status")))))
         stale (fn [] (:out (leanfran dir "status")))
         run (fn [& args]
-              (:out (apply sh/sh (concat ["clojure" "-J-XX:TieredStopAtLevel=1" "-M" "-m" "app.core"] args [:dir (str dir)]))))]
+              (:out (apply sh/sh (concat ["clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData" "-M" "-m" "app.core"] args [:dir (str dir)]))))]
     (io/delete-file (io/file dir "src/app/base_types.clj"))
     (write-two! "(quot n 2)" generic-count twice-g)
     (t/testing "a block that names a function that calls another such block"
@@ -169,7 +157,7 @@
       (write-two! "(quot n 4)" generic-count twice-g)
       (t/is (= "app.core/b1: stale\napp.core/b2: stale\napp.core/leanfran.typed: stale\n" (stale)))
       (t/is (= "1 3 6 nil\n" (run)))
-      (let [{:keys [exit err]} (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-M" "-m" "app.core" "check" :dir (str dir))]
+      (let [{:keys [exit err]} (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData" "-M" "-m" "app.core" "check" :dir (str dir))]
         (t/is (not (zero? exit)))
         (t/is (str/includes? err (out-of-date "app.core/leanfran.typed"))))
       (t/is (zero? (:exit (leanfran dir "check" "--require" "proved"))))
@@ -321,7 +309,7 @@
 (t/deftest functions-with-verification-marks
   (let [dir (project "embed-marks")
         rows (fn [& args] ((juxt :exit :out) (apply leanfran dir args)))
-        run (fn [& args] (str/split-lines (:out (apply sh/sh (concat ["clojure" "-J-XX:TieredStopAtLevel=1" "-M" "-m" "app.core"] args [:dir (str dir)])))))
+        run (fn [& args] (str/split-lines (:out (apply sh/sh (concat ["clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData" "-M" "-m" "app.core"] args [:dir (str dir)])))))
         edit! (fn [path & args] (write! dir path (apply str/replace (slurp (io/file dir path)) args)))
         core "src/app/core.clj"
         judged (str "app.core/bad-label [model]: unextracted\n"
@@ -403,7 +391,7 @@
 (t/deftest auto-sync-generates-the-blocks-that-need-no-functions
   (let [dir (project "embed-auto")
         load (fn [env]
-               (let [{:keys [out err]} (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-M" "-m" "app.core" :dir (str dir)
+               (let [{:keys [out err]} (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData" "-M" "-m" "app.core" :dir (str dir)
                                               :env (merge (into {} (System/getenv)) {"LEANFRAN_AUTO_SYNC" "1"} env))]
                  (str out (last (re-seq #"(?m)^leanfran: (?:the|LEAN|`).*$" err)))))]
     (t/is (= "7 {:x 0, :y 0}\n" (load {})))
@@ -472,7 +460,7 @@
 (defn- generate!
   "Write the code of a block that the block's source generates in the test."
   [ns block opts src forms]
-  (write! "test-out" (lean/generated-path ns block)
+  (write! fixture/out (lean/generated-path ns block)
           (str ";; header\n;; leanfran: block " (lean/block-hash ns block opts src) "\n" forms "\n")))
 
 
@@ -489,7 +477,7 @@
                     @(ns-resolve ns 'a-block-value)
                     (catch clojure.lang.Compiler$CompilerException e (ex-message (ex-cause e))))))
         stopped (out-of-date "leanfran.embed-test.generated-code/a-block")]
-    (fresh-dir "leanfran/embed_test")
+    (fixture/fresh-dir "leanfran/embed_test")
     (t/is (= stopped (value)))
     (generate! 'leanfran.embed-test.generated-code 'a-block opts source "(def a-block-value :read)")
     (t/is (= :read (value)))

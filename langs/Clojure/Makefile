@@ -2,6 +2,38 @@ export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 
 VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test leanfran.refused-test leanfran.inline-contract-test
 
+# The tests that a worker of its own runs. The last worker of a suite runs all the others, new ones included.
+CORE_1 := leanfran.embed-test/functions-with-verification-marks leanfran.embed-test/sync-reports-the-functions-that-have-no-model
+CORE_2 := leanfran.embed-test/functions-and-blocks-that-use-each-other leanfran.embed-test/auto-sync-generates-the-blocks-that-need-no-functions
+CORE_3 := leanfran.values-test leanfran.core-test
+VERIFY_1 := leanfran.csimp-test
+VERIFY_2 := leanfran.refused-test
+VERIFY_3 := leanfran.core-model-test
+
+RUN_PARALLEL := ../../maint/run-parallel.sh --jobs 4
+KAOCHA := ../../maint/Clojure/test-kaocha.sh
+CORE_WORKERS := "$(KAOCHA) core-1 $(addprefix --focus ,$(CORE_1))" \
+	"$(KAOCHA) core-2 $(addprefix --focus ,$(CORE_2))" \
+	"$(KAOCHA) core-3 $(addprefix --focus ,$(CORE_3))" \
+	"$(KAOCHA) core-4 $(addprefix --skip ,$(VERIFY_TESTS) $(CORE_1) $(CORE_2) $(CORE_3))"
+CHECK_CORE_WORKERS := $(KAOCHA) --check --skip "$(VERIFY_TESTS)" core-1 core-2 core-3 core-4
+VERIFY_WORKERS := "$(KAOCHA) verify-1 $(addprefix --focus ,$(VERIFY_1))" \
+	"$(KAOCHA) verify-2 $(addprefix --focus ,$(VERIFY_2))" \
+	"$(KAOCHA) verify-3 $(addprefix --focus ,$(VERIFY_3))" \
+	"$(KAOCHA) verify-4 $(addprefix --focus ,$(VERIFY_TESTS)) $(addprefix --skip ,$(VERIFY_1) $(VERIFY_2) $(VERIFY_3))"
+CHECK_VERIFY_WORKERS := $(KAOCHA) --check --focus "$(VERIFY_TESTS)" verify-1 verify-2 verify-3 verify-4
+
+TEST_CSIMP := "../../maint/test-csimp.sh $(LEANFRAN_CLI) clojure"
+VERIFY_SCRIPTS := "../../maint/test-isolation.sh $(LEANFRAN_CLI) clojure" \
+	"../../maint/test-property-parity.sh $(LEANFRAN_CLI) clojure" \
+	"../../maint/test-theorems.sh $(LEANFRAN_CLI) clojure" \
+	"../../maint/test-numeric.sh $(LEANFRAN_CLI) clojure" \
+	"../../maint/test-freshness.sh $(LEANFRAN_CLI) clojure"
+
+# The JVMs of the tests are many and short: that of the CLI, which computes class paths, and those that it starts.
+export CLJ_JVM_OPTS := -XX:TieredStopAtLevel=1 -XX:-UsePerfData
+export JAVA_OPTS := $(CLJ_JVM_OPTS)
+
 .PHONY: all
 all: build
 
@@ -28,34 +60,37 @@ lint:
 sync: build
 	$(LEANFRAN_CLI) --lang clojure check --dir test
 
+# The classes of leanfran.cli for the projects of the tests.
+.PHONY: cli-classes
+cli-classes:
+	clojure -P -M:test
+	../../maint/Clojure/compile-cli.sh
+
 .PHONY: test
-test: build
+test: build cli-classes
 	$(LEANFRAN_CLI) --lang clojure status --dir test
-	../../maint/Clojure/test-diff.sh
-	clojure -M:test $(addprefix --skip ,$(VERIFY_TESTS))
+	$(RUN_PARALLEL) $(CORE_WORKERS) "../../maint/Clojure/test-diff.sh"
+	$(CHECK_CORE_WORKERS)
 
 .PHONY: check-verify-tests
-check-verify-tests: build
-	clojure -M:test $(addprefix --focus ,$(VERIFY_TESTS))
+check-verify-tests: build cli-classes
+	$(RUN_PARALLEL) $(VERIFY_WORKERS)
+	$(CHECK_VERIFY_WORKERS)
 
 .PHONY: check-verify-scripts
 check-verify-scripts: build
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh $(LEANFRAN_CLI) clojure" \
-	    "../../maint/test-isolation.sh $(LEANFRAN_CLI) clojure" \
-	    "../../maint/test-property-parity.sh $(LEANFRAN_CLI) clojure" \
-	    "../../maint/test-theorems.sh $(LEANFRAN_CLI) clojure" \
-	    "../../maint/test-numeric.sh $(LEANFRAN_CLI) clojure" \
-	    "../../maint/test-freshness.sh $(LEANFRAN_CLI) clojure"
+	$(RUN_PARALLEL) $(TEST_CSIMP) $(VERIFY_SCRIPTS)
 
+# check-verify-tests and check-verify-scripts at the same time.
 .PHONY: check-verify
-check-verify: check-verify-tests check-verify-scripts
+check-verify: build cli-classes
+	$(RUN_PARALLEL) $(TEST_CSIMP) $(VERIFY_WORKERS) $(VERIFY_SCRIPTS)
+	$(CHECK_VERIFY_WORKERS)
 
 .PHONY: check-samples
 check-samples: build
-	$(MAKE) -C samples status verify
+	$(MAKE) -C samples check
 	test -z "$$(git status --porcelain --untracked-files=all -- samples)"
-	$(MAKE) -C samples test
 
 .PHONY: check-cli
 check-cli: build
@@ -76,14 +111,33 @@ check-fast: build format-check externs-check
 .PHONY: check
 check: check-core check-verify
 
-.PHONY: check-secondary
-check-secondary: test test-generate check-cli check-samples check-verify
+# test, test-generate and check-cli at the same time.
+.PHONY: check-tests
+check-tests: build cli-classes
+	$(LEANFRAN_CLI) --lang clojure status --dir test
+	$(RUN_PARALLEL) $(CORE_WORKERS) "../../maint/Clojure/test-diff.sh" \
+	    "../../maint/test-generate.sh ../../.lake/build/bin/leanfran clojure" \
+	    "../../maint/test-host.sh $(LEANFRAN_CLI) clojure"
+	$(CHECK_CORE_WORKERS)
 
 .PHONY: check-core-tests
-check-core-tests: format-check lint test test-generate check-cli
+check-core-tests: format-check lint check-tests
 
 .PHONY: check-core
 check-core: check-core-tests check-samples
+
+# The checks on the lowest JDK: those of check without the tools that do not depend on the JDK, and without
+# test-csimp.sh, whose replaced functions leanfran.csimp-test also runs.
+.PHONY: check-secondary
+check-secondary: check-secondary-core check-secondary-verify
+
+.PHONY: check-secondary-core
+check-secondary-core: check-tests check-samples
+
+.PHONY: check-secondary-verify
+check-secondary-verify: build cli-classes
+	$(RUN_PARALLEL) $(VERIFY_WORKERS) $(VERIFY_SCRIPTS)
+	$(CHECK_VERIFY_WORKERS)
 
 .PHONY: jar
 jar:
