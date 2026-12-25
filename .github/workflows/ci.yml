@@ -246,7 +246,15 @@ jobs:
           key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
           restore-keys: maven-${{ runner.os }}-
       # langs/Zig/Makefile and the Zig scripts set ZIG_GLOBAL_CACHE_DIR to this directory. Its entries are addressed by
-      # their content. The list leaves out `p`, the fetched packages, which maint/Zig/test-publish.sh has to fetch itself.
+      # their content and by the target. The CLI is built for the processor and the kernel of the host, which differ
+      # between runners. The list leaves out `p`, the fetched packages, which maint/Zig/test-publish.sh fetches itself.
+      - if: env.RUN_BACKEND == 'true' && matrix.dir == 'Zig'
+        id: zig-host
+        name: Fingerprint the processor and the kernel
+        run: |
+          grep -m1 '^model name' /proc/cpuinfo
+          key=$({ uname -r; grep -m1 '^model name' /proc/cpuinfo; grep -m1 '^flags' /proc/cpuinfo; } | sha256sum | cut -c1-16)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
       - if: env.RUN_BACKEND == 'true' && matrix.dir == 'Zig'
         id: zig-cache
         uses: actions/cache/restore@v6.1.0
@@ -256,8 +264,8 @@ jobs:
             langs/Zig/test-out/zig-global-cache/h
             langs/Zig/test-out/zig-global-cache/o
             langs/Zig/test-out/zig-global-cache/z
-          key: zig-global-v1-${{ runner.os }}-check-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
-          restore-keys: zig-global-v1-${{ runner.os }}-check-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
+          key: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
+          restore-keys: zig-global-v1-${{ runner.os }}-check-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
       - if: env.RUN_BACKEND == 'true' && !matrix.target
         run: make check BACKENDS=${{ matrix.dir }}
       - if: env.RUN_BACKEND == 'true' && matrix.target
@@ -339,12 +347,18 @@ jobs:
           else
             echo "::warning::Could not import .#leanfran; it is built from the sources"
           fi
+      - id: zig-host
+        name: Fingerprint the processor and the kernel
+        run: |
+          grep -m1 '^model name' /proc/cpuinfo
+          key=$({ uname -r; grep -m1 '^model name' /proc/cpuinfo; grep -m1 '^flags' /proc/cpuinfo; } | sha256sum | cut -c1-16)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
       - id: zig-cache
         uses: actions/cache/restore@v6.1.0
         with:
           path: *zig-cache-path
-          key: zig-global-v1-${{ runner.os }}-integration-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
-          restore-keys: zig-global-v1-${{ runner.os }}-integration-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
+          key: zig-global-v1-${{ runner.os }}-integration-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-${{ hashFiles('langs/Zig/cli/**', 'langs/Zig/src/**') }}
+          restore-keys: zig-global-v1-${{ runner.os }}-integration-${{ steps.zig-host.outputs.key }}-${{ hashFiles('flake.lock', 'langs/Zig/build.zig', 'langs/Zig/build.zig.zon') }}-
       - run: maint/check-compiler-integration.sh
       # Only the caches of the default branch are visible to every other branch.
       - name: Export .#leanfran
