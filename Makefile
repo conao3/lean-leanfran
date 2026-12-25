@@ -1,9 +1,18 @@
 BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin Dart Zig Cpp
 
 .DEFAULT_GOAL := check
-.PHONY: build check format format-check
 
-build check format format-check:
+# The number of commands that maint/run-parallel.sh and the test scripts run at a time.
+JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
+export JOBS
+# Where `sync` and `check` keep the support libraries that they build.
+LEANFRAN_CACHE_DIR ?= $(abspath .lake/leanfran-cache)
+export LEANFRAN_CACHE_DIR
+
+# `check` enters every shell of a backend, and the other targets only the first one.
+.PHONY: build check check-primary check-fast format format-check
+
+build check check-primary check-fast format format-check:
 	@set -eu; for backend in $(BACKENDS); do \
 		case "$$backend" in Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift|CSharp|Elixir|Kotlin|Dart|Zig|Cpp) ;; *) echo "Unknown backend: $$backend" >&2; exit 2 ;; esac; \
 		shells=$$(printf '%s' "$$backend" | tr '[:upper:]' '[:lower:]'); \
@@ -17,13 +26,32 @@ build check format format-check:
 		status=0; \
 		first=1; \
 		for shell in $$shells; do \
-			target="$@"; \
+			case "$@" in check-primary) target=check ;; *) target="$@" ;; esac; \
 			if [ "$$first" -eq 0 ]; then target="check-secondary"; fi; \
 			first=0; \
 			nix develop ".#$$shell" -c $(MAKE) -C "langs/$$backend" "$$target" || status=$$?; \
 		done; \
 		if [ "$$status" -ne 0 ]; then exit "$$status"; fi; \
+		case "$@" in \
+			check-primary) echo "check-primary: $$backend passed in .#$$shells. Skipped: the secondary shells of 'make check BACKENDS=$$backend'." ;; \
+			check-fast) echo "check-fast: $$backend passed build, format-check, externs-check and the comparison with Lean's C backend in .#$$shells. Skipped: secondary shells, publish, samples, full csimp and the other checks of 'make check BACKENDS=$$backend'." ;; \
+		esac; \
 	done
+
+# `make check-Ruby` builds the compiler, then checks the backend. `make -j2 check-Ruby check-Java` builds it once.
+.PHONY: build-compiler
+build-compiler:
+	nix develop .#c -c lake build leanfran
+
+check-%: build-compiler
+	@$(MAKE) --no-print-directory check BACKENDS="$*"
+
+# `make run BACKEND=Ruby TARGET=test` runs a target of langs/Ruby/Makefile in the first shell of the backend.
+.PHONY: run
+run:
+	@test -n "$(TARGET)" && test -f "langs/$(BACKEND)/Makefile" || \
+		{ echo "usage: make run BACKEND=<directory of langs/> TARGET=<target>" >&2; exit 2; }
+	nix develop ".#$$(printf '%s' "$(BACKEND)" | tr '[:upper:]' '[:lower:]')" -c $(MAKE) -C "langs/$(BACKEND)" $(TARGET)
 
 .PHONY: test-verilog test-sql
 

@@ -1,6 +1,6 @@
-.PHONY: check-verify-project check-random check-isolation check-parity check-csimp
+.PHONY: check-verify-project check-random check-proofs
 
-check-verify: check-verify-project check-random check-isolation check-parity check-csimp
+check-verify: check-verify-project check-random check-proofs
 
 check-verify-project: build
 	$(MAINT)/test-verify.sh
@@ -8,11 +8,9 @@ check-verify-project: build
 check-random: build
 	$(MAINT)/test-random.sh
 
-check-isolation: build
-	../../maint/test-isolation.sh $(CLI) cpp
-
-check-parity: build
-	../../maint/test-property-parity.sh $(CLI) cpp
-
-check-csimp: build
-	../../maint/test-csimp.sh $(CLI) cpp
+# The scripts that every language shares.
+check-proofs: build
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh $(CLI) cpp" \
+	    "../../maint/test-isolation.sh $(CLI) cpp" \
+	    "../../maint/test-property-parity.sh $(CLI) cpp"

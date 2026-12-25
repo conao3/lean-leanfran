@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build test test-generate check-samples check-verify check-cli check check-secondary \
+.PHONY: build test test-generate check-samples check-verify check-cli check check-fast check-secondary \
         format format-check gen-externs externs-check oracle
 
 MAINT := ../../maint/Elixir
@@ -32,6 +32,10 @@ check-verify: build
 check-cli: build
 	$(CLI) --lang elixir module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanElixir/Generate.lean)" && test -n "$$expected" && $(CLI) --lang elixir --generator-version | grep -Fx "$$expected"
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check check-secondary
 

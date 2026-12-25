@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build test test-generate check-samples check-verify check-cli check check-secondary \
+.PHONY: build test test-generate check-samples check-verify check-cli check check-fast check-secondary \
         format format-check gen-externs externs-check oracle gem
 
 MAINT := ../../maint/Ruby
@@ -31,14 +31,15 @@ check-samples: build
 check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
-	../../maint/test-isolation.sh $(CLI) ruby
-	../../maint/test-csimp.sh $(CLI) ruby
-	../../maint/test-property-parity.sh $(CLI) ruby
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh $(CLI) ruby" \
+	    "../../maint/test-isolation.sh $(CLI) ruby" \
+	    "../../maint/test-property-parity.sh $(CLI) ruby" \
+	    "../../maint/test-theorems.sh $(CLI) ruby" \
+	    "../../maint/test-freshness.sh $(CLI) ruby" \
+	    "../../maint/test-host.sh $(CLI) ruby"
 	ruby -Ilib $(MAINT)/test-scan.rb
 	$(MAINT)/test-launch.sh $(CLI)
-	../../maint/test-host.sh $(CLI) ruby
-	../../maint/test-theorems.sh $(CLI) ruby
-	../../maint/test-freshness.sh $(CLI) ruby
 	$(MAKE) -C samples verify
 
 check-cli: build
@@ -48,6 +49,10 @@ check-cli: build
 
 gem:
 	$(MAINT)/build-gem.sh
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 

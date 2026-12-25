@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build pub test test-generate test-embed check-samples check-verify check-cli test-publish test-publish-script check format format-check \
+.PHONY: build pub test test-generate test-embed check-samples check-verify check-cli test-publish test-publish-script check check-fast format format-check \
         gen-externs externs-check oracle
 
 MAINT := ../../maint/Dart
@@ -35,52 +35,33 @@ test: test-generate test-embed
 	dart --enable-asserts test/rt_test.dart
 	bash $(MAINT)/test-scan.sh
 
-# The scripts are independent of each other, so they run at the same time. test-complexity.sh measures time, so it runs alone.
+# test-complexity.sh measures time, so it runs alone.
 GENERATE_TESTS := diff determinism depth boundaries consumer bypass
 
 test-generate: externs-check oracle
-	mkdir -p test-out
-	@pids=; for t in $(GENERATE_TESTS); do \
-	  bash $(MAINT)/test-$$t.sh > test-out/test-$$t.log 2>&1 & pids="$$pids $$!"; \
-	done; \
-	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
-	for t in $(GENERATE_TESTS); do cat test-out/test-$$t.log; done; \
-	exit $$status
+	../../maint/run-parallel.sh $(foreach t,$(GENERATE_TESTS),"bash $(MAINT)/test-$(t).sh")
 	bash $(MAINT)/test-complexity.sh
 	bash ../../maint/test-generate.sh "$(abspath $(CLI))" dart
 
-# The scripts work in directories of their own, so they run at the same time.
 test-embed: build
-	mkdir -p test-out
-	@pids=; \
-	run() { log=$$1; shift; bash "$$@" > test-out/$$log.log 2>&1 & pids="$$pids $$!"; }; \
-	run test-launch $(MAINT)/test-launch.sh "$(abspath $(CLI))"; \
-	run test-freshness $(MAINT)/test-freshness.sh "$(abspath $(CLI))"; \
-	run test-theorems ../../maint/test-theorems.sh "$(abspath $(CLI))" dart; \
-	run test-freshness-shared ../../maint/test-freshness.sh "$(abspath $(CLI))" dart; \
-	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
-	cat test-out/test-launch.log test-out/test-freshness.log test-out/test-theorems.log test-out/test-freshness-shared.log; \
-	exit $$status
+	../../maint/run-parallel.sh \
+	    "bash $(MAINT)/test-launch.sh $(abspath $(CLI))" \
+	    "bash $(MAINT)/test-freshness.sh $(abspath $(CLI))" \
+	    "bash ../../maint/test-theorems.sh $(abspath $(CLI)) dart" \
+	    "bash ../../maint/test-freshness.sh $(abspath $(CLI)) dart"
 
 check-samples: build
 	$(MAKE) -C samples test
 
-# The scripts work in directories of their own, so they run at the same time.
 check-verify: build
 	$(MAKE) -C samples verify
-	mkdir -p test-out
-	@pids=; \
-	run() { log=$$1; shift; bash "$$@" > test-out/$$log.log 2>&1 & pids="$$pids $$!"; }; \
-	run test-model $(MAINT)/test-model.sh; \
-	run test-closed $(MAINT)/test-closed.sh; \
-	run test-contracts $(MAINT)/test-contracts.sh "$(abspath $(CLI))"; \
-	run test-isolation ../../maint/test-isolation.sh "$(abspath $(CLI))" dart; \
-	run test-csimp ../../maint/test-csimp.sh "$(abspath $(CLI))" dart; \
-	run test-property-parity ../../maint/test-property-parity.sh "$(abspath $(CLI))" dart; \
-	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
-	cat test-out/test-model.log test-out/test-closed.log test-out/test-contracts.log test-out/test-isolation.log \
-	  test-out/test-csimp.log test-out/test-property-parity.log; \
-	exit $$status
+	../../maint/run-parallel.sh \
+	    "bash $(MAINT)/test-model.sh" \
+	    "bash $(MAINT)/test-closed.sh" \
+	    "bash $(MAINT)/test-contracts.sh $(abspath $(CLI))" \
+	    "bash ../../maint/test-csimp.sh $(abspath $(CLI)) dart" \
+	    "bash ../../maint/test-isolation.sh $(abspath $(CLI)) dart" \
+	    "bash ../../maint/test-property-parity.sh $(abspath $(CLI)) dart"
 
 check-cli: build test-publish test-publish-script
 	bash -euc 'cli_expect_name=check-cli; source ../../maint/cli-expect/lib.sh; \
@@ -93,6 +74,10 @@ test-publish: build
 
 test-publish-script:
 	bash $(MAINT)/test-publish-script.sh
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	bash $(MAINT)/test-diff.sh
 
 check: format-check test check-samples check-verify check-cli
 

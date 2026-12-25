@@ -1,6 +1,6 @@
-.PHONY: check-model test-models test-contracts verify-samples test-isolation test-csimp test-property-parity
+.PHONY: check-model test-models test-contracts verify-samples test-proofs
 
-check-verify: check-model test-models test-contracts verify-samples test-isolation test-csimp test-property-parity
+check-verify: check-model test-models test-contracts verify-samples test-proofs
 
 check-model: build
 	$(MAINT)/test-model.sh
@@ -17,11 +17,8 @@ verify-samples: build
 	$(MAKE) -C samples -j2 verify
 
 # The scripts that every language shares.
-test-isolation: build
-	bash ../../maint/test-isolation.sh $(CLI) elixir
-
-test-csimp: build
-	bash ../../maint/test-csimp.sh $(CLI) elixir
-
-test-property-parity: build
-	bash ../../maint/test-property-parity.sh $(CLI) elixir
+test-proofs: build
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh $(CLI) elixir" \
+	    "../../maint/test-isolation.sh $(CLI) elixir" \
+	    "../../maint/test-property-parity.sh $(CLI) elixir"

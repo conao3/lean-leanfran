@@ -1,6 +1,6 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build check check-secondary test test-generate check-samples check-verify check-cli \
+.PHONY: build check check-fast check-secondary test test-generate check-samples check-verify check-cli \
         format format-check gen-externs externs-check jar
 
 JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
@@ -71,6 +71,10 @@ check-verify: build
 check-cli: build
 	$(CLI) --lang kotlin module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanKotlin/Generate.lean)" && test -n "$$expected" && $(CLI) --lang kotlin --generator-version | grep -Fx "$$expected"
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check externs-check test test-generate check-samples check-verify check-cli
 

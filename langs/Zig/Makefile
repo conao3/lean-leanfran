@@ -2,7 +2,7 @@ include ../../maint/inputs.mk
 
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build cli oracle test test-generate check-samples check-verify check-cli check \
+.PHONY: build cli oracle test test-generate check-samples check-verify check-cli check check-fast \
         format format-check gen-externs externs-check gen-reserved reserved-check
 
 MAINT := ../../maint/Zig
@@ -59,20 +59,26 @@ ifeq ($(shell uname -s),Linux)
 	$(MAINT)/test-model.sh
 endif
 	$(MAINT)/test-contracts.sh
-	$(MAINT)/../test-isolation.sh $(CLI) zig
-	$(MAINT)/../test-property-parity.sh $(CLI) zig
-	$(MAINT)/../test-csimp.sh $(CLI) zig
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/../test-csimp.sh $(CLI) zig" \
+	    "$(MAINT)/../test-isolation.sh $(CLI) zig" \
+	    "$(MAINT)/../test-property-parity.sh $(CLI) zig"
 	$(MAKE) -C samples verify
 
 check-cli: build
-	$(MAINT)/../test-host.sh $(CLI) zig
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/../test-theorems.sh $(CLI) zig" \
+	    "$(MAINT)/../test-freshness.sh $(CLI) zig" \
+	    "$(MAINT)/../test-host.sh $(CLI) zig"
 	$(MAINT)/test-scan.sh
 	$(MAINT)/test-launch.sh
 	$(MAINT)/test-publish.sh
-	$(MAINT)/../test-theorems.sh $(CLI) zig
-	$(MAINT)/../test-freshness.sh $(CLI) zig
 	$(CLI) --lang zig module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanZig/Generate.lean)" && test -n "$$expected" && $(CLI) --lang zig --generator-version | grep -Fx "$$expected"
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check reserved-check oracle
+	$(MAINT)/test-diff.sh
 
 check: format-check externs-check reserved-check test check-samples check-verify check-cli
 

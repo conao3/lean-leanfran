@@ -40,21 +40,12 @@ check-verify-tests: build
 
 .PHONY: check-verify-scripts
 check-verify-scripts: build
-	@bash -euo pipefail -c '\
-	  dir=$$(mktemp -d); trap "rm -rf \"$$dir\"" EXIT; \
-	  scripts=(test-theorems.sh test-isolation.sh test-freshness.sh test-property-parity.sh test-csimp.sh); \
-	  pids=(); \
-	  for s in "$${scripts[@]}"; do \
-	    ../../maint/"$$s" ../../.lake/build/bin/leanfran clojure >"$$dir/$$s.log" 2>&1 & \
-	    pids+=("$$!"); \
-	  done; \
-	  status=0; \
-	  for i in "$${!scripts[@]}"; do \
-	    s="$${scripts[$$i]}"; \
-	    if ! wait "$${pids[$$i]}"; then status=1; fi; \
-	    cat "$$dir/$$s.log"; \
-	  done; \
-	  exit "$$status"'
+	../../maint/run-parallel.sh --jobs $${JOBS:-5} \
+	    "../../maint/test-csimp.sh $(LEANFRAN_CLI) clojure" \
+	    "../../maint/test-isolation.sh $(LEANFRAN_CLI) clojure" \
+	    "../../maint/test-property-parity.sh $(LEANFRAN_CLI) clojure" \
+	    "../../maint/test-theorems.sh $(LEANFRAN_CLI) clojure" \
+	    "../../maint/test-freshness.sh $(LEANFRAN_CLI) clojure"
 
 .PHONY: check-verify
 check-verify: check-verify-tests check-verify-scripts
@@ -69,12 +60,17 @@ check-samples: build
 check-cli: build
 	../../maint/test-host.sh $(LEANFRAN_CLI) clojure
 
-.PHONY: gen-externs
-gen-externs:
+.PHONY: gen-externs externs-check
+gen-externs externs-check:
 
 .PHONY: test-generate
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran clojure
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+.PHONY: check-fast
+check-fast: build format-check externs-check
+	../../maint/Clojure/test-diff.sh
 
 .PHONY: check
 check: check-core check-verify

@@ -68,7 +68,7 @@ RUST
         sed -i.bak '/^fn main()/,$d' src/main.rs
         rm src/main.rs.bak
         mv src/main.rs src/lib.rs
-        test_models() { CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/target" cargo test -q -- --test-threads=1; }
+        test_models() { CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/test-property-parity" cargo test -q -- --test-threads=1; }
         ;;
     python)
         cat >>"$file" <<'PYTHON'

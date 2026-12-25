@@ -1,6 +1,6 @@
 # Run the targets inside the dev shell: `nix develop ../..#python -c make check`.
 
-.PHONY: build gen-externs externs-check test test-generate check-samples check-verify check-cli format format-check bench check
+.PHONY: build gen-externs externs-check check-fast test test-generate check-samples check-verify check-cli format format-check bench check
 
 build:
 	lake --dir ../.. build leanfran
@@ -22,11 +22,12 @@ test: build
 
 check-verify: build
 	uv run pytest -q tests/test_verify.py
-	../../maint/test-theorems.sh ../../.lake/build/bin/leanfran python
-	../../maint/test-isolation.sh ../../.lake/build/bin/leanfran python
-	../../maint/test-freshness.sh ../../.lake/build/bin/leanfran python
-	../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran python
-	../../maint/test-csimp.sh ../../.lake/build/bin/leanfran python
+	../../maint/run-parallel.sh \
+	    "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran python" \
+	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran python" \
+	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran python" \
+	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran python" \
+	    "../../maint/test-freshness.sh ../../.lake/build/bin/leanfran python"
 
 test-generate: build
 	../../maint/test-generate.sh ../../.lake/build/bin/leanfran python
@@ -46,5 +47,9 @@ format-check:
 
 bench: build
 	uv run python samples/bench/bench.py
+
+# The checks of the edit loop: the sources and the comparison with Lean's C backend.
+check-fast: build format-check externs-check
+	../../maint/Python/test-diff.sh
 
 check: format-check externs-check test check-verify check-samples test-generate check-cli

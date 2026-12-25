@@ -12,9 +12,14 @@ depend() {
             swift_lib="$1/test-out/block"
             mkdir -p "$swift_lib"
             if [[ ! -f $swift_lib/libLeanfran.a ]] || find "$1/Sources" -newer "$swift_lib/libLeanfran.a" -print -quit | grep -q .; then
+                # Scripts that run at the same time replace the files as a whole, the archive last.
+                swift_build=$(mktemp -d "$swift_lib/build.XXXXXX")
                 swiftc -swift-version 6 -emit-library -static -emit-module -module-name Leanfran \
-                    -emit-module-path "$swift_lib/Leanfran.swiftmodule" "$1"/Sources/Leanfran/{,RT/}*.swift \
-                    -o "$swift_lib/libLeanfran.a"
+                    -emit-module-path "$swift_build/Leanfran.swiftmodule" "$1"/Sources/Leanfran/{,RT/}*.swift \
+                    -o "$swift_build/libLeanfran.a"
+                mv "$swift_build"/Leanfran.* "$swift_lib/"
+                mv "$swift_build/libLeanfran.a" "$swift_lib/"
+                rm -r "$swift_build"
             fi
             ;;
         csharp)
@@ -268,7 +273,8 @@ write() {
 
 call() {
     case $lang in
-        rust) CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/target" cargo run -q -- "$1" ;;
+        # The program is target/debug/app in every script, so each script has a target directory.
+        rust) CARGO_TARGET_DIR="$root/langs/Rust/test-out/fixtures/$(basename "$0" .sh)" cargo run -q -- "$1" ;;
         python) "${run[@]}" python -c "from app.facts import facts; print(facts.twice(3)); facts.unwritten($1)" ;;
         typescript) node --input-type=module -e "import * as facts from './src/_lean/facts.ts'; import './src/facts.ts'; console.log(facts.twice(3)); facts.unwritten($1)" ;;
         clojure) clojure -M -e "(require 'app.facts) (println (app.facts/twice 3)) (app.facts/unwritten $1)" ;;
