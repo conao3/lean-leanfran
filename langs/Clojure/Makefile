@@ -3,9 +3,9 @@ export LEANFRAN_CLI := $(abspath ../../.lake/build/bin/leanfran)
 VERIFY_TESTS := leanfran.verify-test leanfran.translate-test leanfran.translate-more-test leanfran.core-model-test leanfran.csimp-test leanfran.refused-test leanfran.inline-contract-test
 
 # The tests that a worker of its own runs. The last worker of a suite runs all the others, new ones included.
-CORE_1 := leanfran.embed-test/functions-with-verification-marks leanfran.embed-test/sync-reports-the-functions-that-have-no-model
-CORE_2 := leanfran.embed-test/functions-and-blocks-that-use-each-other leanfran.embed-test/auto-sync-generates-the-blocks-that-need-no-functions
-CORE_3 := leanfran.values-test leanfran.core-test
+CORE_1 := leanfran.embed-test/functions-with-verification-marks
+CORE_2 := leanfran.embed-test/functions-and-blocks-that-use-each-other leanfran.embed-test/sync-reports-the-functions-that-have-no-model
+CORE_3 := leanfran.embed-test/auto-sync-generates-the-blocks-that-need-no-functions leanfran.embed-test/functions-call-those-of-other-namespaces
 VERIFY_1 := leanfran.csimp-test
 VERIFY_2 := leanfran.refused-test
 VERIFY_3 := leanfran.core-model-test
