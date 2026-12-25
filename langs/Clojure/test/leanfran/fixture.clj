@@ -29,6 +29,16 @@
        "        io.github.conao3/leanfran {:local/root " (pr-str (.getCanonicalPath (io/file "."))) "}}}\n"))
 
 
+(defn load-namespaces
+  "The hook of `tests.edn` that limits the test namespaces that kaocha loads to
+  those of the property `leanfran.test-namespaces`, separated by spaces."
+  [config]
+  (if-let [namespaces (System/getProperty "leanfran.test-namespaces")]
+    (let [patterns (mapv #(str "^" (java.util.regex.Pattern/quote %) "$") (str/split namespaces #" "))]
+      (update config :kaocha/tests (partial mapv #(assoc % :kaocha/ns-patterns patterns))))
+    config))
+
+
 (defn- tests
   "`run <test>` or `skipped <test>` for each test var of `testable`."
   [testable skipped?]

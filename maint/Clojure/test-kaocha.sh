@@ -19,11 +19,16 @@ if [[ ${1:-} == --check ]]; then
         read -r count _ asserted _ < <(grep -E '^[0-9]+ tests?, [0-9]+ assertions?, ' "$workers/$worker/output.txt")
         tests=$((tests + count)) assertions=$((assertions + asserted))
     done
-    # Every worker loads all test namespaces, so each record lists the tests of all of them.
+    # A record lists the tests of all namespaces that its worker loaded. A worker without --focus loads all of them.
     sed 's/^[a-z]* //' "${records[@]}" | sort -u | awk -F/ -v mode="$mode" -v namespaces="$namespaces" '
         BEGIN { count = split(namespaces, names, " "); for (i = 1; i <= count; i++) listed[names[i]] = 1 }
         (mode == "--focus") == ($1 in listed)' >"$work/expected"
     sed -n 's/^run //p' "${records[@]}" | sort >"$work/run"
+    if [[ $mode == --focus ]]; then
+        for namespace in $namespaces; do
+            grep -q "^$namespace/" "$work/expected" || { echo "test-kaocha.sh: no worker loads $namespace" >&2; exit 1; }
+        done
+    fi
     if [[ ! -s $work/expected ]] || ! diff -u "$work/expected" "$work/run" >&2; then
         echo "test-kaocha.sh: the workers $* do not run each of their tests exactly once" >&2
         exit 1
@@ -41,7 +46,16 @@ mkdir -p "$out"
 TMPDIR=$(mktemp -d)
 export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
+# kaocha loads all test namespaces, also those without a test of --focus.
+focused=()
+previous=
+for argument in "$@"; do
+    if [[ $previous == --focus ]]; then focused+=("${argument%%/*}"); fi
+    previous=$argument
+done
+options=()
+if [[ ${#focused[@]} -gt 0 ]]; then options=("-J-Dleanfran.test-namespaces=${focused[*]}"); fi
 class_path=$(clojure -Spath -M:test)
 # The tests compare long runs of generated code in this JVM, so it keeps the optimizing compiler.
 clojure -J-Xmx1536m -J-XX:TieredStopAtLevel=4 -J-XX:-UsePerfData -J-Dleanfran.test-out="$out" -J-Djava.io.tmpdir="$TMPDIR" \
-    -Scp "$out:$class_path" -M -m kaocha.runner --no-color --profiling-count 10 "$@" | tee "$out/output.txt"
+    "${options[@]}" -Scp "$out:$class_path" -M -m kaocha.runner --no-color --profiling-count 10 "$@" | tee "$out/output.txt"
