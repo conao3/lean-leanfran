@@ -7,8 +7,8 @@ set -euo pipefail
 usage='usage: maint/test-all-languages.sh <path to leanfran> (in the integration or default Nix shell, with the language packages built)'
 leanfran=$(realpath "${1:?$usage}")
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d)
-trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+base=$(mktemp -d)
+trap 'chmod -R u+w "$base"; rm -rf "$base"' EXIT
 
 languages=(rust python typescript clojure php go c java ruby swift csharp elixir kotlin dart zig cpp)
 reverse=(cpp zig dart kotlin elixir csharp swift ruby java c go php clojure typescript python rust)
@@ -33,8 +33,8 @@ theorem unfinished : twice 3 = 6 := sorry
 axiom cheat : 1 = 2
 theorem assumed : twice 1 = 3 := absurd cheat (by decide)'
 
-mkdir "$work/source"
-cd "$work/source"
+mkdir "$base/source"
+cd "$base/source"
 for lang in "${languages[@]}"; do
     (
         if [[ $lang == go ]]; then
@@ -45,16 +45,17 @@ for lang in "${languages[@]}"; do
         write "$text"
         printf '%s [assumed]: axioms\n%s [cheat]: axioms\n%s [unfinished]: sorry\n' "$block" "$block" "$block"
         if [[ $lang == go ]]; then printf 'paths = ["go-project"]\n' >>leanfran.toml; fi
-        mv leanfran.toml "$work/$lang.toml"
-    ) >>"$work/rows"
+        mv leanfran.toml "$base/$lang.toml"
+    ) >>"$base/rows"
 done
 for lang in "${languages[@]}"; do
-    cat "$work/$lang.toml"
+    cat "$base/$lang.toml"
     printf '\n'
 done >leanfran.toml
-LC_ALL=C sort -o "$work/rows" "$work/rows"
+LC_ALL=C sort -o "$base/rows" "$base/rows"
 
-# Each run has a project of its own in $work/<run>: the functions below run in the processes of run-parallel.sh.
+# Each run has a project of its own in $base/<run>. The functions run in the processes of run-parallel.sh, which has a
+# variable `work` of its own.
 expect() {
     local expected=$1 status=0
     shift
@@ -68,9 +69,9 @@ expect() {
 # begin <run>: the new project of the run is the current directory, and $out is the directory of its outputs.
 begin() {
     set -euo pipefail
-    out="$work/$1"
+    out="$base/$1"
     mkdir "$out"
-    cp -a "$work/source" "$out/project"
+    cp -a "$base/source" "$out/project"
     cd "$out/project"
 }
 
@@ -83,7 +84,7 @@ check_together() {
     expect 0 status >"$out/status"
     expect 1 status --require proved >"$out/required"
     for command in check status required; do
-        LC_ALL=C sort "$out/$command" | diff -u "$work/rows" -
+        LC_ALL=C sort "$out/$command" | diff -u "$base/rows" -
     done
     expect 0 status --output json >"$out/status.json"
 }
@@ -96,12 +97,12 @@ check_order() {
     for lang; do expect 0 --lang "$lang" sync; done
     for lang; do expect 0 --lang "$lang" check; done >"$out/check"
     for lang; do expect 0 --lang "$lang" status; done >"$out/status"
-    LC_ALL=C sort "$out/check" | diff -u "$work/rows" -
-    LC_ALL=C sort "$out/status" | diff -u "$work/rows" -
+    LC_ALL=C sort "$out/check" | diff -u "$base/rows" -
+    LC_ALL=C sort "$out/status" | diff -u "$base/rows" -
     expect 0 status --output json >"$out/status.json"
 }
 
-export root leanfran work
+export root leanfran base
 export -f expect begin check_together check_order
 "$root/maint/run-parallel.sh" --jobs "${JOBS:-3}" \
     'check_together together' \
@@ -109,7 +110,7 @@ export -f expect begin check_together check_order
     "check_order reverse ${reverse[*]}"
 
 files=(leanfran.manifest.json leanfran.lock)
-cd "$work/together/project"
+cd "$base/together/project"
 node --input-type=module -e '
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
@@ -127,9 +128,9 @@ node --input-type=module -e '
         assert.deepEqual(status[lang].functions, [], lang);
         assert.equal(lock[lang].theorems.length, 3, lang);
     }
-' "$work/together/status.json" "${files[@]}" "${languages[@]}"
+' "$base/together/status.json" "${files[@]}" "${languages[@]}"
 for run in forward reverse; do
-    for file in "${files[@]}"; do diff -u "$file" "$work/$run/project/$file"; done
-    diff -u "$work/together/status.json" "$work/$run/status.json"
+    for file in "${files[@]}"; do diff -u "$file" "$base/$run/project/$file"; done
+    diff -u "$base/together/status.json" "$base/$run/status.json"
 done
 printf 'test-all-languages.sh: %s languages passed in one root\n' "${#languages[@]}"
