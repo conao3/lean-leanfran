@@ -5,7 +5,8 @@ set -euo pipefail
 leanfran=$(realpath "${1:?usage: maint/Dart/test-contracts.sh <path to leanfran>}")
 root=$(cd "$(dirname "$0")/../.." && pwd)
 package=$root/langs/Dart
-export LEANFRAN_DART_CLI=$package/bin/leanfran.dart
+# `make check-verify` passes the kernel file of the CLI.
+export LEANFRAN_DART_CLI=${LEANFRAN_DART_CLI:-$package/bin/leanfran.dart}
 unset LEANFRAN_AUTO_SYNC LEANFRAN_RUNS LEANFRAN_SEED
 work=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$work"' EXIT

@@ -10,6 +10,8 @@ export HOME := $(CURDIR)/test-out/home
 export PUB_CACHE := $(CURDIR)/test-out/pub-cache
 DART := dart --suppress-analytics
 
+include ../../maint/inputs.mk
+
 build: pub
 	lake -d ../.. build leanfran
 	lake env lean lean/LeanDartLib/Dart.lean
@@ -19,6 +21,17 @@ pub: .dart_tool/package_config.json
 .dart_tool/package_config.json: pubspec.yaml
 	mkdir -p "$(HOME)" "$(PUB_CACHE)"
 	$(DART) pub get --offline --no-example
+
+# The CLI without the compilation of its sources at every start, for the scripts that run it many times. The other
+# scripts and the samples run bin/leanfran.dart.
+DILL := test-out/leanfran.dill
+DILL_SOURCES := $(shell find bin lib -name '*.dart' | LC_ALL=C sort)
+
+test-out/dill-inputs: FORCE
+	$(call write-inputs,command -v dart; $(DART) --version; printf '%s\n' $(DILL_SOURCES))
+
+$(DILL): test-out/dill-inputs $(DILL_SOURCES) .dart_tool/package_config.json Makefile
+	$(DART) compile kernel bin/leanfran.dart -o $@
 
 oracle: build
 	lake build LeanDartTest dart-oracle
@@ -54,13 +67,13 @@ test-embed: build
 check-samples: build
 	$(MAKE) -C samples test
 
-check-verify: build
+check-verify: build $(DILL)
 	$(MAKE) -C samples verify
 	../../maint/run-parallel.sh \
 	    "bash $(MAINT)/test-model.sh" \
 	    "bash $(MAINT)/test-closed.sh" \
-	    "bash $(MAINT)/test-contracts.sh $(abspath $(CLI))" \
-	    "bash ../../maint/test-csimp.sh $(abspath $(CLI)) dart" \
+	    "LEANFRAN_DART_CLI=$(abspath $(DILL)) bash $(MAINT)/test-contracts.sh $(abspath $(CLI))" \
+	    "LEANFRAN_DART_CLI=$(abspath $(DILL)) bash ../../maint/test-csimp.sh $(abspath $(CLI)) dart" \
 	    "bash ../../maint/test-isolation.sh $(abspath $(CLI)) dart" \
 	    "bash ../../maint/test-property-parity.sh $(abspath $(CLI)) dart"
 

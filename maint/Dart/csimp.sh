@@ -1,7 +1,8 @@
 # Sourced by maint/test-csimp.sh in a fresh directory. An `int` has the type Int64 in Lean, and a `BigInt` the type Int.
 # The patterns of the shared script have characters outside of ASCII.
 export LC_ALL=C.UTF-8
-export LEANFRAN_DART_CLI=$root/langs/Dart/bin/leanfran.dart
+# `make check-verify` passes the kernel file of the CLI.
+export LEANFRAN_DART_CLI=${LEANFRAN_DART_CLI:-$root/langs/Dart/bin/leanfran.dart}
 mkdir -p lib bin .dart_tool
 printf 'name: app\nenvironment:\n  sdk: ^3.14.3\n' >pubspec.yaml
 printf '{"configVersion": 2, "packages": [\n  {"name": "leanfran", "rootUri": "file://%s", "packageUri": "lib/", "languageVersion": "3.14"},\n  {"name": "app", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.14"}\n]}\n' \
