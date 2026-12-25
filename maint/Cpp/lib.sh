@@ -48,6 +48,26 @@ runtime_objects() {
     json=$dir/rt_json.o
 }
 
+# core_main <file>: writes the generated C++ of LeanCppTest.Core.Main, which test-core.sh and test-emit.sh compile. Run
+# it after `lake build LeanCppTest.Core.Main LeanCppTest.Core.Emit`. Lake's hashes of the two modules cover their
+# imports and the version of Lean, so the scripts generate the file once for each state of the emitter.
+core_main() {
+    local cache=$cpp_backend/test-out/core-main traces=$cpp_backend/.lake/build/lib/lean/LeanCppTest/Core key
+    key=$(sed -n 's/^.*"depHash": *"\([0-9a-f]*\)".*$/\1/p' "$traces/Main.trace" "$traces/Emit.trace" | tr '\n' '-')
+    [[ $key =~ ^[0-9a-f]+-[0-9a-f]+-$ ]] || { echo "lib.sh: no hashes of LeanCppTest.Core in $traces" >&2; return 1; }
+    mkdir -p "$cache"
+    with_lock "$cache.lock" core_main_once "$cache" "$key" || return 1
+    cp "$cache/main.gen.cpp" "$1"
+}
+core_main_once() { # <directory> <key>
+    if [[ $(cat "$1/key" 2>/dev/null) == "$2" ]]; then return; fi
+    rm -f "$1/key"
+    (cd "$cpp_backend" &&
+        lake env lean --run LeanCppTest/Core/Emit.lean LeanCppTest.Core.Main "$1/main.gen.cpp" run=main) || return 1
+    # The last file marks a complete output.
+    printf '%s\n' "$2" >"$1/key"
+}
+
 # with_lock <directory> <command>...: runs a command while the directory exists, which one process creates. It takes
 # the lock of a process that has ended.
 with_lock() (

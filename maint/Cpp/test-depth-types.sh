@@ -12,7 +12,7 @@ mkdir -p "$out"
 # shellcheck source=langs/Cpp/tests/types/fixture.sh
 source tests/types/fixture.sh
 generate_types
-probe_leaks
+if has clang++; then probe_leaks; fi
 
 run() {
   local name=$1
@@ -20,10 +20,12 @@ run() {
   "$out/$name" > "$out/$name.txt"
   echo "test-depth-types: $name passed $(wc -l < "$out/$name.txt") cases"
 }
-if [[ $os == Linux ]]; then
+if has g++; then
   start_build run gcc g++ -std=c++20 -O2
   start_build run gcc-debug g++ -std=c++20 -O0
 fi
-start_build run clang-debug clang++ -std=c++20 -O0
-start_build run clang-asan clang++ -std=c++20 -O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all
+if has clang++; then
+  start_build run clang-debug clang++ -std=c++20 -O0
+  start_build run clang-asan clang++ -std=c++20 -O1 -g1 -fsanitize=address,undefined -fno-sanitize-recover=all
+fi
 finish

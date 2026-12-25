@@ -25,15 +25,18 @@ build() {
     -fno-rtti -Iinclude
   "$@" "${flags[@]}" "$out/depth.gen.cpp" tests/core/depth.cpp "${runtime[@]}" -o "$out/$name"
 }
-if [[ $os == Linux ]]; then
+names=()
+if has g++; then
+  names+=(gcc gcc-debug)
   start_build build gcc g++ -O2
   # Without optimization the compiler removes no tail call. Nix adds _FORTIFY_SOURCE, which needs one.
   NIX_HARDENING_ENABLE='' start_build build gcc-debug g++ -O0
 fi
-NIX_HARDENING_ENABLE='' start_build build clang-debug clang++ -O0
+if has clang++; then
+  names+=(clang-debug)
+  NIX_HARDENING_ENABLE='' start_build build clang-debug clang++ -O0
+fi
 finish
-names=(clang-debug)
-if [[ $os == Linux ]]; then names=(gcc gcc-debug clang-debug); fi
 for name in "${names[@]}"; do
   "$out/$name" > "$out/$name.txt"
   echo "test-depth: $name passed $(wc -l < "$out/$name.txt") cases"
