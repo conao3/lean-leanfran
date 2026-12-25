@@ -68,4 +68,20 @@ CMAKE
 grep -Fq '100% tests passed' "$work/cmake.log" || fail 'no random test with CMake'
 
 grep -Fq '&::pricing::clamp);' leanfran-cpp/facts.cpp || fail 'verified-clamp does not call the proved function'
+
+# The generated code selects the proved function by its type: a changed signature does not compile, and an overload does.
+cp src/clamp.hpp "$work/clamp.hpp"
+replacement() { # <sed script>: compiles the call of the function with a changed header
+    sed "$1" "$work/clamp.hpp" >src/clamp.hpp
+    if cmp -s src/clamp.hpp "$work/clamp.hpp"; then fail "nothing to edit in clamp.hpp: $1"; fi
+    "$CXX" -std=c++20 -I "$backend/include" -fsyntax-only leanfran-cpp/facts.cpp 2>"$work/replacement.err"
+}
+for script in 's/clamp(std::int32_t x/clamp(std::int64_t x/' 's/^std::int32_t clamp/std::int64_t clamp/' 's/ noexcept;/;/'; do
+    if replacement "$script"; then fail "a changed signature compiles without sync: $script"; fi
+    grep -q 'leanfran-cpp/facts.cpp:.*error: .*static_cast' "$work/replacement.err" ||
+        { cat "$work/replacement.err" >&2; fail "no error at the cast: $script"; }
+done
+replacement 's/^std::int32_t clamp.*/&\
+std::int64_t clamp(std::int64_t x, std::int64_t lo, std::int64_t hi) noexcept;/' ||
+    { cat "$work/replacement.err" >&2; fail 'an overload of the proved function'; }
 echo 'test-samples.sh: pricing and verified-clamp passed'

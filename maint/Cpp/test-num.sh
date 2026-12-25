@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Compares the arbitrary-precision runtime with compiled Lean under GCC and Clang.
 set -euo pipefail
-cd "$(dirname "$0")/../../langs/Cpp"
+# shellcheck source=maint/Cpp/lib.sh
+source "$(dirname "$0")/lib.sh"
+cd "$cpp_backend"
 out=test-out/num
 mkdir -p "$out"
 
@@ -13,23 +15,22 @@ oracle() {
     leanc -O1 -o "$out/oracle" "$out/oracle.c"
     "$out/oracle" > "$out/vectors"
 }
+build() { # <name> <compiler> <flag>...
+    local name=$1
+    shift
+    "$@" "${warnings[@]}" -Iinclude "${sources[@]}" -o "$out/runner-$name"
+}
+compare() { "$out/runner-$1" "$out/vectors" > "$out/$1.log" 2>&1; }
 
-jobs=()
-oracle & jobs+=($!)
-if [[ $(uname -s) == Linux ]]; then
-    g++ "${warnings[@]}" -O2 -Iinclude "${sources[@]}" -o "$out/runner-gcc" & jobs+=($!)
-fi
-clang++ "${warnings[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -Iinclude "${sources[@]}" -o "$out/runner-clang" & jobs+=($!)
-for job in "${jobs[@]}"; do wait "$job"; done
+start oracle
+if has g++; then start build gcc g++ -O2; fi
+if has clang++; then start build clang clang++ -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all; fi
+finish
 
-jobs=()
-if [[ $(uname -s) == Linux ]]; then
-    "$out/runner-gcc" "$out/vectors" > "$out/gcc.log" 2>&1 & jobs+=($!)
-fi
-"$out/runner-clang" "$out/vectors" > "$out/clang.log" 2>&1 & jobs+=($!)
+if has g++; then start compare gcc; fi
+if has clang++; then start compare clang; fi
 status=0
-for job in "${jobs[@]}"; do wait "$job" || status=1; done
-if [[ -f $out/gcc.log ]]; then sed 's/^/gcc -O2: /' "$out/gcc.log"; fi
-sed 's/^/clang asan+ubsan: /' "$out/clang.log"
+finish || status=1
+if has g++; then sed 's/^/gcc -O2: /' "$out/gcc.log"; fi
+if has clang++; then sed 's/^/clang asan+ubsan: /' "$out/clang.log"; fi
 exit "$status"
