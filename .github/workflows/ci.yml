@@ -38,8 +38,6 @@ jobs:
       - run: bash maint/test-release-run.sh
       - id: select
         shell: bash
-        env:
-          BEFORE: ${{ github.event.before }}
         run: |
           # The Nix installation of the C compiler depends on these files; other pull requests check the Lake one.
           c_publish_via() {
@@ -65,13 +63,6 @@ jobs:
             sql=$(bash maint/ci-backends.sh --sql < "$paths")
             secondary=$(bash maint/ci-backends.sh --secondary < "$paths")
             c_publish_via=$(c_publish_via < "$paths")
-          elif [[ $GITHUB_EVENT_NAME == push ]] &&
-               [[ -n $BEFORE && $BEFORE != 0000000000000000000000000000000000000000 ]] &&
-               git rev-parse --verify "${BEFORE}^{commit}" >/dev/null 2>&1 &&
-               git diff --name-only --no-renames -z "$BEFORE" HEAD > "$paths"; then
-            backends=$(bash maint/ci-backends.sh < "$paths")
-            verilog=$(bash maint/ci-backends.sh --verilog < "$paths")
-            sql=$(bash maint/ci-backends.sh --sql < "$paths")
           else
             backends=$(bash maint/ci-backends.sh --all)
             verilog=true

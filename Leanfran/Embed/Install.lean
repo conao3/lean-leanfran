@@ -43,8 +43,8 @@ def Placement.headed (placement : Placement) : IO Bool := do
 
 /-- Whether every output with the extension of `path` starts with the line of `Header`. -/
 def headedPath (path : String) : Bool :=
-  (FilePath.mk path).extension.any (#["clj", "cs", "dart", "ex", "go", "java", "kt", "php", "py", "rb", "rs", "swift",
-    "ts", "zig"].contains ·)
+  (FilePath.mk path).extension.any (#["c", "clj", "cpp", "cs", "dart", "ex", "go", "h", "hpp", "java", "kt", "php",
+    "py", "rb", "rs", "swift", "ts", "zig"].contains ·)
 
 /-- Whether `sync` may replace or remove `path`. A file of the manifest `known` that `sync` writes with the
     line of `Header` (`headed`) still has to start with that line, so a file that the user wrote at its path is kept. -/
