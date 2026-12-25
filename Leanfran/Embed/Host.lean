@@ -43,12 +43,13 @@ private def dependencies (ctx : Context) : IO (Array (String × ByteArray)) := d
         found := found.push ((dir / name).toString, content)
   return found
 
-/-- The time and the size of every file that a command, which runs in `root`, names, also in a class path. -/
+/-- The time and the size of every file that a command, which runs in `root`, names, also in a class path. The time
+    of a directory is left out, since `sync` writes in the directories of the project. -/
 private def installed (root : FilePath) (command : String × Array String) :
     IO (Array (Option (IO.FS.SystemTime × UInt64))) :=
   ((#[command.1] ++ command.2).flatMap (·.splitOn ":" |>.toArray)).mapM fun (path : String) => do
     let info := (← (root / path).metadata.toBaseIO).toOption
-    return info.map fun info => (info.modified, info.byteSize)
+    return info.bind fun info => if info.type == .file then some (info.modified, info.byteSize) else none
 
 /-- A launch that succeeded, and what it depended on. -/
 structure Launched where

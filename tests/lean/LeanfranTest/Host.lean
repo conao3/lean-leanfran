@@ -10,10 +10,10 @@ def counts : IO (Array Nat) := IO.FS.withTempDir fun dir => do
   let fails ← IO.mkRef true
   let launches ← IO.mkRef {}
   let package := dir / "package.jar"
-  let launch : Host.Launch := fun _ => do
+  let launch : Host.Launch := fun ctx => do
     count.modify (· + 1)
     if ← fails.get then return .error (.environment "no package")
-    return .ok ("run", #["-cp", s!"{dir / "missing.jar"}:../package.jar"])
+    return .ok ("run", #["-C", ctx.root.toString, "-cp", s!"{dir / "missing.jar"}:../package.jar"])
   let context (root : FilePath) (config : Json := Json.mkObj []) (lang : String := "java") : Context :=
     {(default : Context) with lang, root, settings := {config}}
   let root := dir / "project"
