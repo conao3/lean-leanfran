@@ -2,6 +2,7 @@
   (:require
     [clojure.java.io :as io]
     [clojure.test :as t]
+    [leanfran.fixture :as fixture]
     [leanfran.malli :as malli]
     [leanfran.scan :as scan]
     [malli.core :as m]))
@@ -45,7 +46,7 @@
 
 
 (t/deftest keeps-the-ordinary-var-and-malli-registration
-  (let [dir (doto (io/file "test-out" "verify-macro") .mkdirs)
+  (let [dir (doto (io/file fixture/out "verify-macro") .mkdirs)
         file (io/file dir "verify_fixture.clj")]
     (spit file (str source
                     "(clojure.core/defn f \"Identity.\" [[x]] x)\n"
@@ -73,7 +74,7 @@
 
 
 (t/deftest scans-the-definition-and-contract-but-not-same-name-calls
-  (let [root (doto (io/file "test-out" "verify-macro" "project") .mkdirs)
+  (let [root (doto (io/file fixture/out "verify-macro" "project") .mkdirs)
         file (io/file root "src/verify_fixture.clj")
         scan! (fn [body]
                 (spit file (str source body))

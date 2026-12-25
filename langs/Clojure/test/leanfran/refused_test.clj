@@ -6,6 +6,7 @@
     [clojure.java.shell :as sh]
     [clojure.string :as str]
     [clojure.test :as t]
+    [leanfran.fixture :as fixture]
     [leanfran.translate :as translate]))
 
 
@@ -340,19 +341,10 @@ instance : Clj.Arith UInt8 where
 "))
 
 
-(defn- fresh-dir
-  [name]
-  (let [dir (io/file "test-out" name)]
-    (run! io/delete-file (reverse (filter #(.exists ^java.io.File %) (file-seq dir))))
-    (.mkdirs dir)
-    (.getAbsoluteFile dir)))
-
-
 (t/deftest functions-whose-models-would-return-other-values-have-none
-  (let [dir (fresh-dir "refused")
+  (let [dir (fixture/fresh-dir "refused")
         write! (fn [path text] (io/make-parents (io/file dir path)) (spit (io/file dir path) text))
-        _ (write! "deps.edn" (str "{:paths [\"src\"]\n :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}\n"
-                                  "        io.github.conao3/leanfran {:local/root " (pr-str (.getCanonicalPath (io/file "."))) "}}}\n"))
+        _ (write! "deps.edn" fixture/deps)
         _ (write! "src/app/types.clj" types-source)
         _ (write! "src/app/unchecked.clj" unchecked-source)
         _ (write! "src/app/later.clj" later-source)
@@ -368,7 +360,7 @@ instance : Clj.Arith UInt8 where
     (doseq [[name _ _ _ reason] refused]
       (t/is (str/includes? out (str "app.core/" name " [ok]: unextracted\n")) name)
       (t/is (re-find (re-pattern reason) (reason-of name)) (str name "\n" (reason-of name))))
-    (let [{:keys [exit out err]} (sh/sh "clojure" "-M" "-m" "app.core" :dir (str dir))]
+    (let [{:keys [exit out err]} (sh/sh "clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData" "-M" "-m" "app.core" :dir (str dir))]
       (t/is (zero? exit) err)
       (t/is (= "" out)))))
 

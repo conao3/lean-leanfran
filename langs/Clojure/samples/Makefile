@@ -21,3 +21,21 @@ verify:
 .PHONY: test
 test:
 	for s in $(SAMPLES); do $(MAKE) -C $$s test || exit 1; done
+
+# status, verify and test of each sample in this order, with SAMPLE_JOBS samples at the same time.
+SAMPLE_JOBS ?= 4
+CHECKS := $(addprefix check-,$(SAMPLES))
+
+.PHONY: check $(CHECKS)
+check:
+	$(MAKE) --jobs=$(SAMPLE_JOBS) --output-sync=target $(CHECKS)
+	git diff --exit-code -- $(SAMPLES)
+
+$(addprefix check-,$(EMBEDDED)): check-%:
+	$(LEANFRAN) status --dir $*
+	$(LEANFRAN) check --require proved --dir $*
+	$(MAKE) -C $* test
+
+check-roman-numerals:
+	$(MAKE) -C roman-numerals verify
+	$(MAKE) -C roman-numerals test
