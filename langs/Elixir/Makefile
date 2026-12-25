@@ -3,10 +3,6 @@
 .PHONY: build test test-generate check-samples check-verify check-cli check check-fast check-secondary \
         format format-check gen-externs externs-check oracle
 
-# The number of commands that maint/run-parallel.sh runs at a time.
-JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-export JOBS
-
 MAINT := ../../maint/Elixir
 CLI := ../../.lake/build/bin/leanfran
 

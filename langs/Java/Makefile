@@ -6,11 +6,6 @@
 JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
 JAR := test-out/leanfran-java.jar
 CLI := ../../.lake/build/bin/leanfran
-
-# The number of commands that maint/run-parallel.sh runs at a time.
-JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-export JOBS
-
 MAINT := ../../maint/Java
 JAVA_SOURCES := $(shell find src/main/java -name '*.java' | LC_ALL=C sort)
 
