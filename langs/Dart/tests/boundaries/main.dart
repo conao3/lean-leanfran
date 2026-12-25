@@ -624,18 +624,15 @@ void randomValues() {
   }
 }
 
-/// The descriptors of this process that refer to [path], on systems that list them.
-int descriptors(String path) {
-  final directory = Directory('/proc/self/fd');
-  if (!directory.existsSync()) return 0;
+/// The number of open files of this process below 1024, on Linux and macOS.
+///
+/// A listing of /dev/fd fails on macOS, because the event queue of the VM has no
+/// type there. `typeSync` counts such a descriptor as absent.
+int openFiles() {
   var count = 0;
-  for (final entry in directory.listSync(followLinks: false)) {
-    try {
-      if (Link(entry.path).targetSync() == path) count++;
-    } on FileSystemException {
-      // The descriptor of the directory itself is closed by now.
-      continue;
-    }
+  for (var fd = 0; fd < 1024; fd++) {
+    final type = FileSystemEntity.typeSync('/dev/fd/$fd', followLinks: false);
+    if (type != FileSystemEntityType.notFound) count++;
   }
   return count;
 }
@@ -657,6 +654,7 @@ void effects(Directory folder) {
     ).message,
     'expected',
   );
+  final before = openFiles();
   final large = [for (var i = 0; i < 200000; i++) i * 31 & 0xff];
   for (final bytes in [
     data,
@@ -682,11 +680,9 @@ void effects(Directory folder) {
     () => Boundaries.readText(path),
   );
   check(encoding.message.isNotEmpty, 'no message');
-  equal(descriptors(path), 0);
+  equal(openFiles(), before);
 
   // The exceptions leave the code with an open file.
-  final open = File(path).openSync();
-  check(!Platform.isLinux || descriptors(path) == 1, 'the open file');
   for (var i = 0; i < 3; i++) {
     equal(
       throws<LeanIOException>(
@@ -703,9 +699,12 @@ void effects(Directory folder) {
       'panicWith',
       () => Boundaries.panicWith(path, []),
     );
-    check(!Platform.isLinux || descriptors(path) == 1, 'a file stays open');
+    equal(openFiles(), before);
   }
+  final open = File(path).openSync();
+  equal(openFiles(), before + 1);
   open.closeSync();
+  equal(openFiles(), before);
   equal(Boundaries.overflowWith(path, n(10)), n(10));
   equal(File(path).readAsStringSync(), '10\n');
   Boundaries.say('dart-io');

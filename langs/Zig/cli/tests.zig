@@ -108,6 +108,25 @@ test "an import of leanfran has the scope of its constant" {
     try fixture.blockError("const S = struct {\n    fn a() void {\n        data.lean(1);\n    }\n    const data = @import(\"leanfran\");\n};", "src/calc.zig:3:9: " ++ message);
 }
 
+test "a second name for the package" {
+    var fixture: Fixture = undefined;
+    fixture.init();
+    defer fixture.arena.deinit();
+    const lf = "const lf = @import(\"leanfran\");\n";
+    const call = "pub const x = lf2.lean(@import(\"_lean/x.zig\"), \"\");";
+    const message = "error: lf2 is a second name for leanfran; import it with 'const lf2 = @import(\"leanfran\");'";
+    try fixture.blockError(lf ++ "const lf2 = lf;\n" ++ call, "src/calc.zig:2:13: " ++ message);
+    try fixture.blockError(lf ++ "const lf2: type = ((lf));\n" ++ call, "src/calc.zig:2:21: " ++ message);
+    try fixture.blockError("const lf2 = lf;\n" ++ lf ++ call, "src/calc.zig:1:13: " ++ message);
+    try fixture.blockError(lf ++ "const lf3 = lf2;\nconst lf2 = lf;\npub const x = lf3.lean(@import(\"_lean/x.zig\"), \"\");", "src/calc.zig:3:13: " ++ message);
+    try fixture.blockError(lf ++ "const S = struct {\n    const lf2 = lf;\n};\npub const x = S.lf2.lean(@import(\"_lean/x.zig\"), \"\");", "src/calc.zig:3:17: " ++ message);
+    try fixture.blockError(lf ++ "pub const x = (lf).lean(@import(\"_lean/x.zig\"), \"\");", "src/calc.zig:2:15: error: import leanfran with 'const leanfran = @import(\"leanfran\");' at the top of the file");
+    // Another import is a name that the scanner knows, and the parts of the package can have names.
+    try testing.expectEqual(1, try fixture.blockCount(lf ++ "const lf2 = @import(\"leanfran\");\nconst rt = lf.rt;\n" ++ call));
+    // `data` is the package only in `S`.
+    try testing.expectEqual(0, try fixture.blockCount("const S = struct {\n    const data = @import(\"leanfran\");\n};\nconst T = struct {\n    const data = @import(\"other\");\n    const x = data;\n};"));
+}
+
 test "the imports of a block" {
     const imports = @import("blocks.zig").importsOf;
     for ([_][]const u8{

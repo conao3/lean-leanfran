@@ -89,7 +89,7 @@ The repository has four samples. Run `make -C langs/Zig/samples test` in `nix de
 
 ## Lean blocks
 
-A Lean block is a file-level `pub const` with a call of `leanfran.lean`. The first argument imports the generated code, and the second is a string literal with the Lean source. A multiline literal needs no escapes. Import the package with `const leanfran = @import("leanfran");` in the same file.
+A Lean block is a file-level `pub const` with a call of `leanfran.lean`. The first argument imports the generated code, and the second is a string literal with the Lean source. A multiline literal needs no escapes. Import the package with `const leanfran = @import("leanfran");` in the same file. A constant with the value of that constant, such as `const lf = leanfran;`, is an error.
 
 The name of the constant is the name of the block. Its generated code is `_lean/<name in snake case>.zig` beside the source, and the `@import` must name that file. `leanfran.leanWith` names the blocks that a block uses:
 

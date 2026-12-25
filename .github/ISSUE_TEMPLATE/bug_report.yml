@@ -5,7 +5,7 @@ body:
   - type: dropdown
     id: backend
     attributes:
-      label: Backend / Area
+      label: Backend / Target / Area
       options:
         - Core CLI / leanfran.toml / Embed
         - Rust
@@ -24,6 +24,9 @@ body:
         - Dart
         - Zig
         - C++
+        - Wasm (synthesis target)
+        - Verilog (synthesis target)
+        - SQL (synthesis target)
         - Agent Skills / MCP
         - Packaging / Installer
     validations:

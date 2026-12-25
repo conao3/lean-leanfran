@@ -178,11 +178,19 @@ const Reader = struct {
         return false;
     }
 
+    /// The expression inside the parentheses of `node`.
+    fn ungrouped(self: *const Reader, node: Ast.Node.Index) Ast.Node.Index {
+        var out = node;
+        while (self.source.tree.nodeTag(out) == .grouped_expression) out = self.source.tree.nodeData(out).node_and_token[0];
+        return out;
+    }
+
     /// The method of the package that a field access names.
     fn method(self: *Reader, node: Ast.Node.Index) Fail!?Method {
         const tree = &self.source.tree;
         if (tree.nodeTag(node) != .field_access) return null;
-        const lhs, const name = tree.nodeData(node).node_and_token;
+        const base, const name = tree.nodeData(node).node_and_token;
+        const lhs = self.ungrouped(base);
         const found = std.meta.stringToEnum(Method, tree.tokenSlice(name)) orelse return null;
         if (tree.nodeTag(lhs) == .identifier) {
             return if (self.isAlias(tree.nodeMainToken(lhs))) found else null;
@@ -360,6 +368,15 @@ fn readSource(ctx: *Context, source: *const Source, out: *std.ArrayList(Block)) 
         const init = decl.ast.init_node.unwrap() orelse continue;
         const name = try imported(ctx, source, init) orelse continue;
         if (std.mem.eql(u8, name, "leanfran")) try reader.addAlias(decl.ast.mut_token, tree.tokenSlice(decl.ast.mut_token + 1));
+    }
+    // `method` finds a call by the name of the import, so a second name for it would hide a block.
+    for (0..tree.nodes.len) |i| {
+        const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
+        const decl = tree.fullVarDecl(node) orelse continue;
+        const init = reader.ungrouped(decl.ast.init_node.unwrap() orelse continue);
+        if (tree.nodeTag(init) != .identifier or !reader.isAlias(tree.nodeMainToken(init))) continue;
+        const name = tree.tokenSlice(decl.ast.mut_token + 1);
+        return ctx.failAt(source.nodePosition(init), "{s} is a second name for leanfran; import it with 'const {s} = @import(\"leanfran\");'", .{ name, name });
     }
     var claimed: std.AutoHashMapUnmanaged(Ast.Node.Index, void) = .empty;
     for (tree.rootDecls()) |node| {
