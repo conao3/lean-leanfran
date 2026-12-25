@@ -2284,7 +2284,7 @@ functions base
 proofs
 calling
 code=0
-"$leanfran" --lang "$lang" check >out 2>err || code=$?
+${py[@]+"${py[@]}"} "$leanfran" --lang "$lang" check >out 2>err || code=$?
 [[ $code == "$called_code" ]] || fail "check of a function that calls generated code: status $code"
 grep -Fxq "$(function_rows sums calls) [refines]: $called" out || fail 'the row of a function that calls generated code'
 if [[ $called != missing ]] && grep -Eq '"spec": "[^"]*[.«]calls»?"' leanfran.lock; then fail 'the lock replaces the spec of a function that calls generated code'; fi
