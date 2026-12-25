@@ -32,7 +32,7 @@ build() {
 
 lake build LeanCppTest.Core.Main LeanCppTest.Core.Stress LeanCppTest.Core.Emit
 stress=LeanCppTest.Core.Stress
-start emit LeanCppTest.Core.Main "$out/main.gen.cpp" run=main
+start core_main "$out/main.gen.cpp"
 start emit "$stress" "$out/threads.gen.cpp" "work=$stress.work" "current=$stress.current"
 start emit LeanCppTest.Core.Main "$out/floats.gen.cpp" run=LeanCppTest.Core.Externs.program
 start emit --externs "$out/externs.gen.cpp"

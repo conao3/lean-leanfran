@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := check
-.PHONY: build check check-fast check-secondary secondary test test-generate check-samples check-verify check-cli \
-        format format-check gen-externs externs-check
+.PHONY: build check check-runtime check-verify-suite check-fast check-secondary check-secondary-runtime \
+        check-secondary-verify secondary secondary-runtime secondary-verify test test-generate check-samples \
+        check-verify check-cli check-embed check-publish format format-check gen-externs externs-check
 
 CLI := ../../.lake/build/bin/leanfran
 MAINT := ../../maint/Cpp
@@ -41,14 +42,26 @@ check-cli: build
 # The checks of the edit loop: the sources and the comparison with Lean's C backend.
 check-fast: build format-check externs-check test-core test-emit
 
-check: format-check test test-generate check-samples check-verify check-cli
+# The two halves of `check` take about the same time, and each can run on a machine of its own.
+check: check-runtime check-verify-suite
 
-# The checks with the GCC of another shell. The builds of Clang are those of `check` when both shells have one Clang.
-check-secondary:
+# The sources, the runtime and the generated code.
+check-runtime: build format-check externs-check test test-generate
+
+# The samples, the blocks, the translation and the proofs of C++ functions, the command line and the package.
+check-verify-suite: build check-samples check-verify check-cli check-embed check-publish
+
+# The checks with the GCC of another shell, whole or in the same halves. The builds of Clang are those of `check` when
+# both shells have one Clang.
+check-secondary check-secondary-runtime check-secondary-verify:
 	$(MAINT)/clang-identity.sh
-	LEANFRAN_CPP_SECONDARY=1 $(MAKE) secondary
+	LEANFRAN_CPP_SECONDARY=1 $(MAKE) $(@:check-%=%)
 
-secondary: test test-generate check-samples check-verify check-cli
+secondary: secondary-runtime secondary-verify
+
+secondary-runtime: build test test-generate
+
+secondary-verify: build check-samples check-verify check-cli check-embed
 
 format:
 	@if [ -n "$(strip $(CPP_SOURCES))" ]; then $(CLANG_FORMAT) -i $(CPP_SOURCES); fi

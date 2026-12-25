@@ -9,7 +9,7 @@ out=test-out/emit
 mkdir -p "$out"
 
 lake build LeanCppTest.Core.Main LeanCppTest.Core.Replacement LeanCppTest.Core.Emit
-lake env lean --run LeanCppTest/Core/Emit.lean LeanCppTest.Core.Main "$out/main.gen.cpp" run=main
+core_main "$out/main.gen.cpp"
 lake env lean --run LeanCppTest/Core/Emit.lean LeanCppTest.Core.Replacement "$out/replaced.gen.cpp" \
   caller=LeanCppTest.Core.Replaced.caller direct=LeanCppTest.Core.Replaced.direct
 

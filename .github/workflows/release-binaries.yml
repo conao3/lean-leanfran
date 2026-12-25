@@ -128,17 +128,26 @@ jobs:
 
           python3 - "$stage/bin/leanfran" <<'PY'
           import pathlib, sys
-          wrapper = """#!/usr/bin/env sh
+          wrapper = """#!/bin/sh
           set -eu
           self="$0"
-          while [ -L "$self" ]; do
+          while [ -L "$self" ] && command -v readlink >/dev/null 2>&1; do
             link=$(readlink "$self")
             case "$link" in
               /*) self="$link" ;;
-              *) self="$(dirname "$self")/$link" ;;
+              *)
+                case "$self" in
+                  */*) self="${self%/*}/$link" ;;
+                  *) self="$link" ;;
+                esac
+                ;;
             esac
           done
-          dir=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
+          case "$self" in
+            */*) dir="${self%/*}" ;;
+            *) dir="." ;;
+          esac
+          dir=$(CDPATH= cd -- "${dir:-/}" && pwd)
           export PATH="$dir:$PATH"
           if [ -z "${LEAN_SYSROOT:-}" ]; then
             if command -v lean >/dev/null 2>&1; then
@@ -146,7 +155,8 @@ jobs:
             elif command -v elan >/dev/null 2>&1; then
               lean_bin=$(elan which lean 2>/dev/null || true)
               if [ -n "$lean_bin" ]; then
-                LEAN_SYSROOT=$(dirname "$(dirname "$lean_bin")")
+                LEAN_SYSROOT="${lean_bin%/*}"
+                LEAN_SYSROOT="${LEAN_SYSROOT%/*}"
               fi
             fi
             if [ -n "${LEAN_SYSROOT:-}" ]; then

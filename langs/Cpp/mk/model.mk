@@ -1,7 +1,6 @@
 .PHONY: check-lex check-model check-translate check-flags
 
-check-verify: check-lex check-model check-translate check-flags
-
+# Single scripts of `check-verify`, which verify.mk runs together.
 check-lex:
 	$(MAINT)/test-lex.sh
 
