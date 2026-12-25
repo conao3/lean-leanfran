@@ -5,6 +5,7 @@ import LeanC.Embed.Csimp
 import LeanC.Embed.Fresh
 import Leanfran.Embed.Batch
 import Leanfran.Embed.Diagnostics
+import Leanfran.Sha256
 import Leanfran.Version
 
 open Lean Lake System
@@ -74,8 +75,7 @@ private def objectCache? (dir cc : FilePath) : IO (Option ObjectCache) := do
   let read : IO ObjectCache := do
     let path ← IO.Process.run {cmd := "sh", args := #["-c", "command -v \"$1\"", "sh", cc.toString]}
     let path ← IO.FS.realPath path.trimAscii.toString
-    let sum ← IO.Process.run {
-      cmd := Leanfran.Embed.sha256Tool, args := Leanfran.Embed.sha256Args.push path.toString}
+    let sum := Leanfran.Sha256.hex (← IO.FS.readBinFile path)
     let version ← IO.Process.run {cmd := cc.toString, args := #["--version"]}
     let variables := ((← IO.Process.run {cmd := "env", args := #["-0"]}).splitOn "\x00").filter changesCompiler
     return {dir, compiler := (toJson (sum :: version :: variables.mergeSort)).compress}
@@ -99,7 +99,7 @@ private def ObjectCache.key (cache : ObjectCache) (cc scratch source : FilePath)
     seen := seen.insert file
     files := files.push file
   let contents ← files.mapM fun file => return #[relocate file, ← IO.FS.readFile (FilePath.mk file)]
-  Leanfran.Embed.sha256 (toJson (#[#[cache.compiler], args.map relocate, lines] ++ contents)).compress
+  return Leanfran.Embed.sha256 (toJson (#[#[cache.compiler], args.map relocate, lines] ++ contents)).compress
 
 /-- Compiles `source`, or copies the object of an earlier compilation with the same inputs. An object whose
     compilation printed messages is not kept, so that they appear again. -/
