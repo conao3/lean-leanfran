@@ -8,13 +8,13 @@ BIN := .lake/build/bin
 
 build:
 	lake -d ../.. build leanfran
-	lake build LeanSql LeanSqlTest sql-core-test sql-l3-gen leanfran-sql-dev sql-oracle sql-e2e-test sql-samples-oracle
+	lake build LeanSqlTest sql-core-test sql-l3-gen leanfran-sql-dev sql-oracle sql-e2e-test sql-samples-oracle
 
 test-core: build
 	$(BIN)/sql-core-test
 
 test-e2e: build
-	$(BIN)/sql-e2e-test
+	lake env $(BIN)/sql-e2e-test
 
 test-l3: build
 	$(MAINT)/test-l3.sh

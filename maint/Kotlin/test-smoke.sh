@@ -17,7 +17,7 @@ fail() {
 generate() {
     local module=$1 package=$2 directory=$3
     shift 3
-    "$compiler" --lang kotlin module generate --module-name "$module" --search-path .lake/build/lib/lean \
+    "$compiler" --lang kotlin module generate --module-name "$module" --search-path .lake/build/lib/lean ../../.lake/build/lib/lean \
         --output-dir "$directory" --kotlin-package "$package" "$@"
 }
 

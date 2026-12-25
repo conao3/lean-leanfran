@@ -1,18 +1,9 @@
 name = "leanfran-elixir"
-defaultTargets = ["LeanElixir"]
+defaultTargets = ["LeanElixirTest"]
 
-[[lean_lib]]
-name = "LeanElixir"
-needs = ["elixirLib"]
-
-[[input_dir]]
-name = "elixirLib"
-path = "lib/leanfran/lean/LeanElixirLib"
-text = true
-
-[[lean_lib]]
-name = "Leanfran"
-srcDir = "../.."
+[[require]]
+name = "leanfran"
+path = "../.."
 
 [[lean_lib]]
 name = "LeanElixirTest"
