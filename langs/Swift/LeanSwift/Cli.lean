@@ -1,6 +1,7 @@
 import LeanSwift
 import LeanSwift.Embed
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -51,6 +52,27 @@ def policy : Check.Policy := {
     let mod := env.header.moduleNames[idx.toNat]!
     let api ← (collectPublic mod mod #[] #[spec] "App.Block").run'
     return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
+
+/-- The namespace of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}.{m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "swift"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := some { kind := "Swift module", name := target }
+  validateEntry := fun e => do
+    unless validIdentifier e.path do Leanfran.Config.failAt e.ref s!"invalid Swift module: {e.path}"
+    e.checkNames validIdentifier (s!"invalid Swift namespace: {·}")
+    e.checkBindings validBinding (s!"invalid Swift binding: {·}")
+  defaultOutput := outputName
+  validateOutput := fun m => unless validIdentifier m.output do throw s!"invalid Swift namespace: {m.output}"
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.swift")
+  jobPath? := fun e _ => some e.path
+  jobFields := fun _ _ m => [("as", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

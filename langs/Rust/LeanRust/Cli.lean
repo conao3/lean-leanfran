@@ -1,3 +1,4 @@
+import Leanfran.Generate.Backend
 import Leanfran.Header
 import LeanRust
 import LeanRust.Embed
@@ -98,15 +99,6 @@ def moduleGenerate : Language Data := {
 def rustModName (m : Name) : String :=
   rustIdent ("_".intercalate (m.components.map fun c => sanitize (snakeCase (componentString c))))
 
-partial def oleanModules (root : System.FilePath) (dir : System.FilePath) (pre : Name) : IO (Array Name) := do
-  let mut out := #[]
-  for e in ← dir.readDir do
-    if ← e.path.isDir then
-      out := out ++ (← oleanModules root e.path (pre.str e.fileName))
-    else if e.fileName.endsWith ".olean" then
-      out := out.push (pre.str (e.path.fileStem.getD ""))
-  return out
-
 /-- `mod.rs` declaring the generated modules of a directory. -/
 def modRs (names : Array String) : String :=
   firstLine none ++ "\n" ++
@@ -114,6 +106,22 @@ def modRs (names : Array String) : String :=
       s!"#[allow(dead_code, non_snake_case, non_camel_case_types, unused_imports, unused_parens, unused_qualifications, unsafe_op_in_unsafe_fn, clippy::all)]\npub mod {name};\n")
 
 def policy : Check.Policy := {library := #[`Aeneas, `Mathlib], models := #[`LeanRustGen], ok := #[`Aeneas.Std.Result.ok]}
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "rust"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := false
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := rustModName
+  validateOutput := fun _ => pure ()
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.rs")
+  ownedPaths := fun e modules => (modules.map fun m => e.outDir / s!"{m.output}.rs").push (e.outDir / "mod.rs")
+  jobPath? := fun e m => some s!"{e.path}::{m.output}"
+  jobFields := fun _ _ _ => []
+  afterBatch := fun e modules => IO.FS.writeFile (e.outDir / "mod.rs") (modRs (modules.map (·.output))) }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

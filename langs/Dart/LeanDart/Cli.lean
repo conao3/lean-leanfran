@@ -1,5 +1,6 @@
 import LeanDart
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -79,6 +80,23 @@ def policy : Check.Policy := {
     let mod := env.header.moduleNames[idx.toNat]!
     let api ← collectPublic mod mod "Block" #[] #[spec] #[] {}
     return api.functions[0]?.any (·.replaceable) && api.state.deciders.isEmpty }
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "dart"
+  pathPolicy := .rejected "generated libraries import each other by relative URI"
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := none
+  validateEntry := fun e => do
+    e.checkNames validOutput (s!"invalid Dart output name: {·}; supply a snake_case name with 'as'")
+    e.checkBindings validBinding (s!"invalid Dart library in 'bind': {·}")
+  defaultOutput := fun module => snakeCase (componentString module)
+  validateOutput := fun m => unless validOutput m.output do
+    throw s!"invalid Dart output name: {m.output}; supply a snake_case name with 'as'"
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.dart")
+  jobPath? := fun _ _ => none
+  jobFields := fun _ _ m => [("facade", toJson (capitalizeIdent m.output))] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

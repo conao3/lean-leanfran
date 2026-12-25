@@ -1,5 +1,6 @@
 import LeanKotlin
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -58,6 +59,28 @@ def policy : Check.Policy := {
     let api ← collectPublic mod mod #[] #[spec] "app.Block"
     let some f := api.functions[0]? | return false
     return f.replaceable && api.state.proofBodies.isEmpty }
+
+/-- The object of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}.{m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "kotlin"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := some { kind := "Kotlin object", name := target }
+  validateEntry := fun e => do
+    unless validPackage e.path do Leanfran.Config.failAt e.pathRef s!"invalid Kotlin package name: {e.path}"
+    e.checkNames validIdentifier (s!"invalid Kotlin object name: {·}")
+    e.checkBindings validBinding (s!"invalid Kotlin binding: {·}")
+  defaultOutput := outputName
+  validateOutput := fun m => unless validIdentifier m.output do throw s!"invalid Kotlin object name: {m.output}"
+  outputOf := fun e _ => .dir e.outDir
+  ownedPaths := fun e modules => modules.map fun m => e.outDir / s!"{m.output}.kt"
+  jobPath? := fun e _ => some e.path
+  jobFields := fun _ _ m => [("facade", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

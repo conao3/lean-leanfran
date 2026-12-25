@@ -1,6 +1,7 @@
 import LeanJava
 import LeanJava.Embed
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Version
 
 open Lean Leanfran
@@ -55,6 +56,30 @@ def policy : Check.Policy := {
     let mod := env.header.moduleNames[idx.toNat]!
     let api ← collectPublic mod mod #[] #[spec] "app" "Api"
     return api.functions.size == 1 && api.functions.all (!·.sig.effectful) && api.state.proofBodies.isEmpty }
+
+/-- The package of a module of a table. -/
+private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
+  s!"{e.path}.{m.output}"
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "java"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := true
+  constant? := none
+  validateEntry := fun e => do
+    unless validPackage e.path do Leanfran.Config.failAt e.pathRef s!"invalid Java package name: {e.path}"
+    e.checkNames validIdentifier (s!"invalid Java package segment: {·}")
+    e.checkBindings validPackage (s!"invalid Java package in 'bind': {·}")
+  defaultOutput := fun
+    | .str _ s => s.toLower
+    | module => module.toString
+  validateOutput := fun m => unless validIdentifier m.output do
+    throw s!"'{m.output}' is not a Java package segment; supply one with 'as' for module '{m.name}'"
+  outputOf := fun e m => .dir (e.outDir / (target e m).replace "." "/")
+  jobPath? := fun e m => some (target e m)
+  jobFields := fun _ _ _ => [] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

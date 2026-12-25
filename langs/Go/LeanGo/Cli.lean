@@ -1,6 +1,7 @@
 import LeanGo
 import LeanGo.Embed
 import Leanfran.Check
+import Leanfran.Generate.Backend
 import Leanfran.Module
 import Leanfran.Version
 
@@ -220,6 +221,22 @@ def moduleGenerate : Language Data := {
   emit := fun _ => return emit (← IO.mkRef {}) }
 
 def policy : Check.Policy := {library := #[`LeanGoLib], models := #[`LeanGoModel]}
+
+def generateBackend : Leanfran.Generate.Backend := {
+  lang := "go"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := false
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := fun
+    | .str _ s => s.toLower
+    | module => module.toString
+  validateOutput := fun _ => pure ()
+  outputOf := fun e m => .dir (e.outDir / m.output)
+  jobPath? := fun e m => some s!"{e.path}/{m.output}"
+  jobFields := fun _ _ m => [("package", toJson m.output)] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

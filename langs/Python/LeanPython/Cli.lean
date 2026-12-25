@@ -1,3 +1,4 @@
+import Leanfran.Generate.Backend
 import Leanfran.Header
 import LeanPython
 import LeanPython.Embed
@@ -85,6 +86,21 @@ def moduleGenerate : Language Data := {
   emit := fun parsed => return emit (parsed.flag "--internal-only") (← IO.mkRef {}) }
 
 def policy : Check.Policy := {library := #[`LeanPythonLib], models := #[`LeanPythonModel]}
+
+/-- The module names of a table are those of Rust, which `Main.lean` passes. -/
+def generateBackend (defaultOutput : Name → String) : Leanfran.Generate.Backend := {
+  lang := "python"
+  pathPolicy := .required
+  bindPolicy := .allowed
+  allowTagKey := false
+  caseInsensitiveOutput := false
+  constant? := none
+  validateEntry := fun _ => pure ()
+  defaultOutput := defaultOutput
+  validateOutput := fun _ => pure ()
+  outputOf := fun e m => .file (e.outDir / s!"{m.output}.py")
+  jobPath? := fun e m => some s!"{e.path}.{m.output}"
+  jobFields := fun _ _ _ => [] }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
