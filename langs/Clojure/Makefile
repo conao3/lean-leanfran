@@ -80,10 +80,11 @@ check-verify-tests: build cli-classes
 check-verify-scripts: build
 	$(RUN_PARALLEL) $(TEST_CSIMP) $(VERIFY_SCRIPTS)
 
-# check-verify-tests and check-verify-scripts at the same time.
+# check-verify-tests and check-verify-scripts at the same time. test-csimp.sh takes the longest, so the others leave
+# the processors to it.
 .PHONY: check-verify
 check-verify: build cli-classes
-	$(RUN_PARALLEL) $(TEST_CSIMP) $(VERIFY_WORKERS) $(VERIFY_SCRIPTS)
+	$(RUN_PARALLEL) $(TEST_CSIMP) $(subst "../../maint,"nice ../../maint,$(VERIFY_WORKERS) $(VERIFY_SCRIPTS))
 	$(CHECK_VERIFY_WORKERS)
 
 .PHONY: check-samples
