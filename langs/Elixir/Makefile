@@ -37,9 +37,11 @@ check-cli: build
 check-fast: build format-check externs-check oracle
 	$(MAINT)/test-diff.sh
 
-check: format-check check-secondary
+CHECK_TARGETS := externs-check test test-generate check-samples check-verify check-cli
 
-check-secondary: externs-check test test-generate check-samples check-verify check-cli
+check: format-check $(CHECK_TARGETS)
+
+check-secondary: $(CHECK_TARGETS)
 
 format:
 	mix format

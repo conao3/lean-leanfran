@@ -34,7 +34,7 @@ compile() {
 # run <classes or JAR> <fresh|stale>, in a directory without sources
 run() {
     mkdir -p "$out/empty"
-    (cd "$out/empty" && java -cp "$1:$runtime:$stdlib" app.MainKt "$2") >"$out/log" 2>&1 || fail "the $2 run failed"
+    (cd "$out/empty" && java -XX:-UsePerfData -cp "$1:$runtime:$stdlib" app.MainKt "$2") >"$out/log" 2>&1 || fail "the $2 run failed"
     [[ $(<"$out/log") == "$2" ]] || fail "unexpected output of the $2 run"
 }
 

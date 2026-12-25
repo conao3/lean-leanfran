@@ -4,21 +4,14 @@
     [clojure.string :as str]
     [clojure.test :as t]
     [leanfran.core :as lean]
+    [leanfran.fixture :as fixture]
     [leanfran.scan :as scan]))
-
-
-(defn- fresh-dir
-  [name]
-  (let [dir (io/file "test-out" name)]
-    (run! io/delete-file (reverse (filter #(.exists ^java.io.File %) (file-seq dir))))
-    (.mkdirs dir)
-    (.getAbsoluteFile dir)))
 
 
 (defn- project
   "A project with the files of `sources`, by path."
   [sources]
-  (let [dir (fresh-dir "scan")]
+  (let [dir (fixture/fresh-dir "scan")]
     (doseq [[path text] sources]
       (io/make-parents (io/file dir path))
       (spit (io/file dir path) text))

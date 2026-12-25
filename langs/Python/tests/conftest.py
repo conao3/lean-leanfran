@@ -37,5 +37,5 @@ def generate(module, out, roots=()):
 
 
 @pytest.fixture(scope="session")
-def pub():
-    return generate("LeanPythonTest.Public", ROOT / "test-out/public.py")
+def pub(tmp_path_factory):
+    return generate("LeanPythonTest.Public", tmp_path_factory.mktemp("public") / "public.py")

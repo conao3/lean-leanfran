@@ -6,6 +6,7 @@
     [clojure.java.shell :as sh]
     [clojure.string :as str]
     [clojure.test :as t]
+    [leanfran.fixture :as fixture]
     [leanfran.runtime :as runtime]))
 
 
@@ -136,14 +137,6 @@ theorem LeanCljModel.App." ns ".twofoldFast.proof.refines : LeanCljModel.App." n
 ")))))
 
 
-(defn- fresh-dir
-  [name]
-  (let [dir (io/file "test-out" name)]
-    (run! io/delete-file (reverse (filter #(.exists ^java.io.File %) (file-seq dir))))
-    (.mkdirs dir)
-    (.getAbsoluteFile dir)))
-
-
 (defn- write!
   [dir path text]
   (io/make-parents (io/file dir path))
@@ -158,7 +151,7 @@ theorem LeanCljModel.App." ns ".twofoldFast.proof.refines : LeanCljModel.App." n
 (defn- run
   "The lines that the form `code` prints in `dir`."
   [dir code & options]
-  (let [{:keys [out err]} (apply sh/sh (concat ["clojure"] options ["-M" "-e" (pr-str code) :dir (str dir)]))]
+  (let [{:keys [out err]} (apply sh/sh (concat ["clojure" "-J-XX:TieredStopAtLevel=1" "-J-XX:-UsePerfData"] options ["-M" "-e" (pr-str code) :dir (str dir)]))]
     (str/split-lines (str out err))))
 
 
@@ -172,7 +165,7 @@ theorem LeanCljModel.App." ns ".twofoldFast.proof.refines : LeanCljModel.App." n
 
 
 (t/deftest proved-functions-replace-their-specs
-  (let [dir (fresh-dir "csimp")
+  (let [dir (fixture/fresh-dir "csimp")
         lean ["15 30 (1 3) 10 20 30"]
         clojure ["1015 2030 (1001 1003) 1010 2020 30"]]
     (write! dir "deps.edn"

@@ -45,11 +45,15 @@ test-generate: build
 check-samples: build
 	$(MAKE) -C samples test
 
+# The first version compares the replaced definitions in a new project. The other version runs them in the samples
+# whose lock lists functions that replace their specs.
+CSIMP = "../../maint/test-csimp.sh $(CLI) java"
+check-secondary: CSIMP =
+
 check-verify: build
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh $(CLI) java" \
+	../../maint/run-parallel.sh $(CSIMP) \
 	    "../../maint/test-isolation.sh $(CLI) java" \
 	    "../../maint/test-property-parity.sh $(CLI) java" \
 	    "../../maint/test-theorems.sh $(CLI) java" \

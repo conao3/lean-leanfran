@@ -77,10 +77,13 @@ verify-links: install
 verify-fixture: build pack verify-links
 	$(LEANFRAN) check --dir test/verify/app
 
+# The first version compares the replaced definitions in a new project. The other version runs them in the samples
+# whose lock lists functions that replace their specs.
+CSIMP = "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran typescript"
+check-secondary: CSIMP =
+
 check-verify: build pack
-	test/verify/test.sh
-	../../maint/run-parallel.sh \
-	    "../../maint/test-csimp.sh ../../.lake/build/bin/leanfran typescript" \
+	../../maint/run-parallel.sh test/verify/test.sh $(CSIMP) \
 	    "../../maint/test-isolation.sh ../../.lake/build/bin/leanfran typescript" \
 	    "../../maint/test-property-parity.sh ../../.lake/build/bin/leanfran typescript" \
 	    "../../maint/test-theorems.sh ../../.lake/build/bin/leanfran typescript" \

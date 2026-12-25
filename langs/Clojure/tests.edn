@@ -1,2 +1,3 @@
 #kaocha/v1
-{}
+{:plugins [:kaocha.plugin/profiling :kaocha.plugin/hooks]
+ :kaocha.hooks/post-run [leanfran.fixture/record-tests]}

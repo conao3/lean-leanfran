@@ -264,7 +264,7 @@ KT
     # The tests need no translation: the first sync does not run the Kotlin compiler.
     LEANFRAN_KOTLIN_COMPILER=no-such expect 0 sync
     compile -Werror -Wextra -cp "$LEANFRAN_KOTLIN_CLASSPATH" -d classes src/main/kotlin
-    tests() { java -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH:$stdlib" app.ValuesKt >out 2>err || fail 'the random tests'; }
+    tests() { java -XX:-UsePerfData -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH:$stdlib" app.ValuesKt >out 2>err || fail 'the random tests'; }
     tests
     [[ $(<out) == false && $(wc -l <many) == 200 && $(sort -u many | wc -l) -gt 150 ]] || fail 'the inputs of many'
     diff -u - err <<'ROWS' || fail 'the counterexamples'
@@ -283,7 +283,7 @@ ROWS
     cp err first
     tests
     cmp err first || fail 'a second run with other counterexamples'
-    LEANFRAN_SEED=x LEANFRAN_RUNS=1 java -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH:$stdlib" app.ValuesKt >out 2>err && fail 'an invalid seed'
+    LEANFRAN_SEED=x LEANFRAN_RUNS=1 java -XX:-UsePerfData -cp "classes:$LEANFRAN_KOTLIN_CLASSPATH:$stdlib" app.ValuesKt >out 2>err && fail 'an invalid seed'
     grep -Fq 'LEANFRAN_SEED is not a valid number: x' err || fail 'the message for an invalid seed'
 }
 
