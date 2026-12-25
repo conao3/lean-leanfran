@@ -3,6 +3,10 @@
 .PHONY: build check check-fast check-secondary test test-generate check-samples check-verify check-cli \
         format format-check gen-externs externs-check jar
 
+# The number of commands that maint/run-parallel.sh runs at a time.
+JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
+export JOBS
+
 JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
 KFLAGS := -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 \
           -language-version 2.3 -api-version 2.3 -module-name leanfran-kotlin -Werror

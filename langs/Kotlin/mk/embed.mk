@@ -32,7 +32,6 @@ check-deps: build
 	grep -Fq -- '-> kotlin.jvm.internal ' test-out/api-deps
 	! grep -E -- '-> (kotlin\.reflect|com\.intellij|org\.jetbrains\.kotlin|io\.github\.conao3\.leanfran\.kotlin\.cli)[. ]' test-out/api-deps
 
-check-verify: check-blocks
-
+# check-shared runs this script with others.
 check-blocks: build
 	$(MAINT)/test-embed.sh $(CLI)
