@@ -33,3 +33,28 @@ def main : IO Unit := do
   IO.println (match Example.flip .red with | .red => "red" | .blue => "blue")
   IO.println (readToken (token n))
   IO.println (advance n 17)
+  for k in [0, 1, 3, 50] do IO.println (composed k 5)
+  for x in [0, 9, 10, 127, 128, n] do IO.println (describe x (-(x : Int)) (x > 10))
+  for (a, b) in [(0, 0), (0, 6), (12, 18), (n, n * 7), (n + 1, 12)] do IO.println (Example.gcd a b)
+  for x in [0, 1, 2, 2 ^ 61 - 1, 2 ^ 61, 2 ^ 100 - 1] do IO.println (Example.log2 x)
+  for x in [-(n : Int), -7, 0, 7] do
+    for y in [-3, 0, 3] do
+      for f in [Example.tdiv, Example.tmod, Example.fdiv, Example.fmod] do IO.println (f x y)
+    IO.println (split x)
+  for b in [0, 3, 100] do
+    for x in bits n b do IO.println x
+  for (a, b) in [("", "a"), ("b", "a"), ("λ", "🙂"), ("a", "a")] do IO.println (before a b)
+  IO.println (bytes "aλ雪🙂")
+  IO.println (Example.join [])
+  IO.println (Example.join ["a", "λ", "b"])
+  IO.println symbols
+  IO.println (sumUntil [1, 5, 2, 9, 4])
+  for m in [Mix.none, .mixed true n false, .text "é"] do
+    match mix m with
+    | .none => IO.println "none"
+    | .mixed a k b => IO.println s!"mixed {a} {k} {b}"
+    | .text s => IO.println s!"text {s}"
+  for limits in [none, some (1, n)] do
+    let c := update ⟨"host", [3, 1, 2], limits, true, true⟩
+    IO.println s!"{c.name} {c.ports[0]!} {c.active} {c.hidden}"
+    if let some (a, b) := c.limits then IO.println s!"{a} {b}"

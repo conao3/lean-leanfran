@@ -15,6 +15,14 @@ def generatorVersion : String := "1"
 private def validSymbol (s : String) : Bool :=
   s.toList.head?.any Char.isAlpha && s.toList.all fun c => c.isAlphanum || "-_+".contains c
 
+/-- The declarations that `roots` reach. A function with a builtin has no body to visit. -/
+private def reachable (env : Environment) (roots : Array Name) : Except String (Array IR.Decl) := do
+  let resolve f := (IR.findEnvDecl env f).map fun d =>
+    if (builtin? f).isSome then .extern f d.params d.resultType {entries := []} else d
+  let decls ← collectWith roots resolve fun _ => none
+  if let some reason := uninitialized? env decls then throw reason
+  return decls
+
 private def generate (job : Job Unit) : MarshalM (String × Summary) := do
   let env ← getEnv
   let mod := job.module
@@ -39,7 +47,7 @@ private def generate (job : Job Unit) : MarshalM (String × Summary) := do
       set saved
       if !job.roots.isEmpty then throw e
       skipped := skipped.push ({name := f.toString, reason := ← e.toMessageData.toString} : Module.Skipped)
-  let decls ← ofExcept (collect env {} roots)
+  let decls ← ofExcept (reachable env roots)
   let arities := decls.foldl (fun m d => m.insert d.name d.params.size) ({} : Std.HashMap Name Nat)
   let mut forms := #[]
   let mut externs := #[]
@@ -47,6 +55,9 @@ private def generate (job : Job Unit) : MarshalM (String × Summary) := do
     match d with
     | .fdecl f ps _ b _ => forms := forms.push (← ofExcept (function arities f ps b))
     | .extern f ps .. =>
+      if let some host := builtin? f then
+        forms := forms.push (defun (internal f) (params ps) (call host (params ps)))
+        continue
       let some sym := getExternNameFor env `elisp f <|> externSymbol env f
         | throwError "missing extern symbol for {f}"
       if !externs.contains sym then externs := externs.push sym
@@ -60,7 +71,8 @@ private def generate (job : Job Unit) : MarshalM (String × Summary) := do
         forms := forms.push (defun (internal f) (params ps) (← ofExcept (primitive sym xs)))
   let header : Header := {lang := "elisp", generator := generatorVersion, module? := some mod.toString}
   let code := ";;; -*- lexical-binding: t; -*-\n;; " ++ header.text ++ "\n\n" ++
-    "\n".intercalate ((← get).forms ++ forms ++ publics).toList
+    "\n".intercalate ((← get).forms ++ forms ++ publics).toList ++
+    s!"\n(provide '{kebab mod})\n"
   return (code, {module := mod.toString, externs, skipped
                  functions := (roots.zip names).map fun (f,n) => {lean := f.toString, name := n}})
 
