@@ -43,6 +43,9 @@ def primitive (sym : String) (xs : List String) : Except String String := do
   | "lean_nat_mod", [a,b] | "lean_int_mod", [a,b] => return s!"(if (zerop {b}) {a} (% {a} {b}))"
   | "lean_int_emod", [a,b] => return s!"(if (zerop {b}) {a} (mod {a} (abs {b})))"
   | "lean_int_ediv", [a,b] => return s!"(if (zerop {b}) 0 (/ (- {a} (mod {a} (abs {b}))) {b}))"
+  | "lean_nat_gcd", [a,b] =>
+    return s!"(let ((a {a}) (b {b})) (while (> b 0) (setq a (prog1 b (setq b (% a b))))) a)"
+  | "lean_nat_log2", [a] => return s!"(if (zerop {a}) 0 (logb {a}))"
   | "lean_nat_land", _ => return call "logand" xs
   | "lean_nat_lor", _ => return call "logior" xs
   | "lean_nat_lxor", _ => return call "logxor" xs
@@ -65,6 +68,11 @@ def primitive (sym : String) (xs : List String) : Except String String := do
   | "lean_string_isempty", [a] => return pred s!"(zerop (length {a}))"
   | _, _ => throw s!"unsupported Elisp extern '{sym}'"
 
+/-- Functions with an Elisp builtin in place of their Lean body. -/
+def builtin? : Name → Option String
+  | ``Nat.repr | ``Nat.reprFast => some "number-to-string"
+  | _ => none
+
 structure Context where
   self : Name
   arities : Std.HashMap Name Nat
@@ -85,8 +93,13 @@ def expression : IR.Expr → EmitM String
   | .pap f ys => do
     let n := (← read).arities.getD f 0
     let rest := (List.range (n - ys.size)).map fun i => s!"lf-a{i}"
-    let body := call (internal f) (ys.toList.map arg ++ rest)
-    return rest.foldr (fun a b => s!"(lambda ({a}) {b})") body
+    -- A self tail call assigns to the parameters, so the closure needs its own bindings.
+    let captured := ys.toList.zipIdx.map fun (y, i) => (s!"lf-c{i}", arg y)
+    let body := call (internal f) (captured.map (·.1) ++ rest)
+    let closure := rest.foldr (fun a b => s!"(lambda ({a}) {b})") body
+    if captured.isEmpty then return closure
+    let bindings := captured.map fun (c, y) => s!"({c} {y})"
+    return s!"(let ({String.intercalate " " bindings}) {closure})"
   | .ap x ys => return ys.foldl (fun b y => s!"(funcall {b} {arg y})") (variableName x)
 
 partial def skipRc : FnBody → FnBody

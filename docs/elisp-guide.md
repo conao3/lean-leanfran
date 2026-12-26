@@ -21,6 +21,8 @@ definitions skipped for unsupported signatures. Explicitly selecting such a defi
 For project generation use [leanfran.toml](../langs/Elisp/leanfran.toml) and run `leanfran generate`.
 The output name defaults to the module name in kebab case with an `.el` extension.
 Public function names start with the module name followed by the Lean name in kebab case.
+The file ends with `(provide 'example)`, so `(require 'example)` loads it from `load-path`
+when the file has the default name.
 The generator removes the leading Lean namespace specified by `--namespace` (by default the module)
 before adding the module prefix. For example, `Example.move` becomes `example-move`.
 
@@ -62,4 +64,13 @@ opaque adjust : Bool → List Int → List Int
 
 Public functions require concrete, pure signatures. Indexed families, proof fields, IO and
 higher-order public values are unsupported. Generation fails for reachable externs without a
-mapping. Self tail calls use a loop. Other recursion uses the Emacs stack.
+mapping. Self tail calls use a loop. Other recursion and nested closures use the Emacs stack,
+which `max-lisp-eval-depth` limits.
+
+Emacs signals `overflow-error` for an integer of more than `integer-width` bits (65536 by default).
+Bind the variable to a larger value around a call that needs wider integers.
+
+```elisp
+(let ((integer-width 200000))
+  (example-power 100000))
+```

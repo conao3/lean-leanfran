@@ -7,6 +7,9 @@ Emacs on PATH. The [guide](elisp-guide.md) describes the public interface.
 - `LeanElisp/Emit.lean` translates Lean IR into lexical Elisp. Tag-only values are integers.
   Allocated constructors use vectors with the tag at slot 0, scalar storage at slot 1 and
   object fields starting at slot 2. The emitter treats objects as shared to preserve aliases.
+  A closure copies its captured arguments, because a self tail call assigns to the parameters.
+  `primitive` maps the extern symbols of Lean, and `builtin?` replaces a Lean function with an
+  Elisp function, such as `Nat.repr` with `number-to-string`.
 - `LeanElisp/Marshal.lean` reads compiler layouts and emits conversions for public calls and externs.
   Recursive types register their conversion functions before visiting their fields.
 
