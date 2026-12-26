@@ -42,7 +42,7 @@ secondary() {
     fi
 }
 
-all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart","Zig","Cpp"]'
+all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart","Zig","Cpp","Elisp"]'
 test "$(bash maint/ci-backends.sh --all)" = "$all"
 test "$(bash maint/ci-backends.sh </dev/null)" = '[]'
 check '["Rust"]' langs/Rust/crates/example.rs
@@ -71,6 +71,7 @@ check '["Kotlin"]' langs/Kotlin/LeanKotlin.lean maint/Kotlin/test-smoke.sh docs/
 check '["Dart"]' langs/Dart/LeanDart.lean maint/Dart/test-diff.sh docs/dart-guide.md docs/dart-development.md
 check '["Zig"]' langs/Zig/LeanZig.lean maint/Zig/test-diff.sh docs/zig-guide.md docs/zig-development.md
 check '["Cpp"]' langs/Cpp/LeanCpp.lean maint/Cpp/test-core.sh docs/cpp-guide.md docs/cpp-development.md
+check '["Elisp"]' langs/Elisp/LeanElisp.lean maint/Elisp/test.sh docs/elisp-guide.md docs/elisp-development.md
 check '["C","Cpp"]' langs/C/LeanC/Verify/Flags.lean
 check '[]' langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-development.md
 check '["Python"]' langs/Verilog/LeanVerilog.lean langs/Python/src/fixture.py
