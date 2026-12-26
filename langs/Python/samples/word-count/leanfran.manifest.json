@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.35.0",
       "require": [],
       "inputs": "5e029e0699f001251700ff6b61c56241cb897d17b3d78fbf3bfc124c05e3d5ea",
       "blocks": [
@@ -11,10 +11,10 @@
           "name": "wordcount.count:wc",
           "source": "wordcount/count.py",
           "hash": "bf433e3e810cbf5a8970df9466fdb14818dc3882833b373cb708ac2bd3fed35a",
-          "files": ["wordcount/_lean/wordcount__count__wc.py"]
+          "files": ["wordcount/_lean/wordcount__count__wc.py", "wordcount/_lean/wordcount__count__wc.pyi"]
         }
       ],
-      "files": ["wordcount/_lean/__init__.py", "wordcount/_lean/blocks.json"]
+      "files": ["wordcount/_lean/__init__.py", "wordcount/_lean/blocks.json", "wordcount/_lean/py.typed"]
     }
   }
 }

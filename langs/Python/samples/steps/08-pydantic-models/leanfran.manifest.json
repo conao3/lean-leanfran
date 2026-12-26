@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.35.0",
       "require": [],
       "inputs": "",
       "blocks": [
@@ -11,10 +11,10 @@
           "name": "step08.code:bank",
           "source": "step08/code.py",
           "hash": "e9c486b1f74115d6dae3fe8bc6f18d89f04b58bf4014a52725623c64f6bd08ed",
-          "files": ["step08/_lean/step08__code__bank.py"]
+          "files": ["step08/_lean/step08__code__bank.py", "step08/_lean/step08__code__bank.pyi"]
         }
       ],
-      "files": ["step08/_lean/__init__.py", "step08/_lean/blocks.json"]
+      "files": ["step08/_lean/__init__.py", "step08/_lean/blocks.json", "step08/_lean/py.typed"]
     }
   }
 }

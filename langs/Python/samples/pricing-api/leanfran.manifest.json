@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.35.0",
       "require": [],
       "inputs": "8b9606258c4a5da1fbc5bd0bb783e9d97c1f325a6d0a3fe1bea3f6d99c926113",
       "blocks": [
@@ -11,10 +11,10 @@
           "name": "pricing.api:pricing",
           "source": "pricing/api.py",
           "hash": "2375a04d24c7fc5100f1c1fc56a68f67d5f008418e19a6c61032359663f675ec",
-          "files": ["pricing/_lean/pricing__api__pricing.py"]
+          "files": ["pricing/_lean/pricing__api__pricing.py", "pricing/_lean/pricing__api__pricing.pyi"]
         }
       ],
-      "files": ["pricing/_lean/__init__.py", "pricing/_lean/blocks.json"]
+      "files": ["pricing/_lean/__init__.py", "pricing/_lean/blocks.json", "pricing/_lean/py.typed"]
     }
   }
 }

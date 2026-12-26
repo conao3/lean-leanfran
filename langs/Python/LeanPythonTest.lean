@@ -5,3 +5,4 @@ import LeanPythonTest.Public
 import LeanPythonTest.Json
 import LeanPythonTest.Bench
 import LeanPythonTest.Marshal
+import LeanPythonTest.Typed

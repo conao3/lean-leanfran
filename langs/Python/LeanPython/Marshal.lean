@@ -75,7 +75,10 @@ partial def Desc.pyType : Desc → String
   | .named py => py
   | .model _ qualname => qualname
 
-partial def Desc.pyDesc : Desc → String
+/-- Extern results must have the declared Python shapes, without public input coercions. -/
+partial def Desc.code (d : Desc) (strict : Bool) : String :=
+  let check := if strict then ", strict=True" else ""
+  match d with
   | .nat => "_m.NAT"
   | .int => "_m.INT"
   | .bool => "_m.BOOL"
@@ -86,14 +89,16 @@ partial def Desc.pyDesc : Desc → String
   | .unit => "_m.UNIT"
   | .uint b => s!"_m.UIntD({b})"
   | .sint b => s!"_m.SIntD({b})"
-  | .list d => s!"_m.ListD({d.pyDesc})"
-  | .array d => s!"_m.ArrayD({d.pyDesc})"
-  | .option d => s!"_m.OptionD({d.pyDesc})"
-  | .prod a b => s!"_m.ProdD({a.pyDesc}, {b.pyDesc})"
-  | .except e a => s!"_m.ExceptD(globals(), {e.pyDesc}, {a.pyDesc}, {quoteString e.pyType}, {quoteString a.pyType})"
+  | .list d => s!"_m.ListD({d.code strict}{check})"
+  | .array d => s!"_m.ArrayD({d.code strict}{check})"
+  | .option d => s!"_m.OptionD({d.code strict})"
+  | .prod a b => s!"_m.ProdD({a.code strict}, {b.code strict}{check})"
+  | .except e a => s!"_m.ExceptD(globals(), {e.code strict}, {a.code strict}, {quoteString e.pyType}, {quoteString a.pyType}{check})"
   | .fin n => s!"_m.FinD({n})"
   | .named py => s!"_m.NamedD(globals(), {quoteString py})"
-  | .model module qualname => s!"_m.ModelD({quoteString module}, {quoteString qualname})"
+  | .model module qualname => s!"_m.ModelD({quoteString module}, {quoteString qualname}{check})"
+
+def Desc.pyDesc (d : Desc) : String := d.code false
 
 /-- Where a constructor field lives in the object. -/
 inductive FieldLoc where
@@ -392,7 +397,7 @@ def bridge (p : Plan) (d : Decl) (tbl : DescTable) : MarshalM (String × DescTab
     let x := if param.ty.isVoid then "0" else varName param.x
     args := args.push s!"_m.to_py({dn}, {x})"
     unless param.ty.isVoid || param.borrow || !isObjType param.ty do owned := owned.push s!"    lean_dec({x})\n"
-  let (rn, t) := tbl.get sig.result.pyDesc
+  let (rn, t) := tbl.get (sig.result.code true)
   let params := paramList d.params
   let persistent (call : String) := if d.params.isEmpty then s!"lean_mark_persistent({call})" else call
   let fallback := match spec? with
@@ -403,7 +408,7 @@ def bridge (p : Plan) (d : Decl) (tbl : DescTable) : MarshalM (String × DescTab
   return (s!"def {fnName d.name}({params}):\n" ++
     s!"    __f = lean_py_extern({quoteString module}, {quoteString qualname})\n" ++
     s!"    if __f is None:\n        {fallback}\n" ++ String.join (converted ++ owned).toList ++
-    s!"    return {persistent s!"_m.to_lean({rn}, {call}, {quoteString qualname})"}\n", t)
+    s!"    return {persistent s!"_m.to_lean({rn}, {call}, {quoteString (sym ++ " return")})"}\n", t)
 
 def fieldDescs (fs : Array Field) : String :=
   ", ".intercalate (fs.toList.map fun f =>

@@ -106,7 +106,9 @@ def isPyExtern (sym : String) : Bool := sym.startsWith "py:"
 /-- The module and the qualified name of the function of a `py:` extern. -/
 def parsePyExtern (sym : String) : Option (String × String) :=
   match (sym.drop 3).toString.splitOn "#" with
-  | [module, qualname] => some (module, qualname)
+  | [module, qualname] =>
+    if (module.splitOn "." ++ qualname.splitOn ".").any String.isEmpty then none
+    else some (module, qualname)
   | _ => none
 
 def isConst (d : Decl) : Bool :=

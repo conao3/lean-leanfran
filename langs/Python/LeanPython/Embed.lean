@@ -58,7 +58,10 @@ def backend (version generatorVersion : String) : Backend := {
   csimp := "LeanPythonCsimp"
   ownedDirs := #["LeanPythonEmbed", "LeanPythonModels"], verificationDir := "."
   columnUnit := .codePoint, recognizes
-  generate := fun ctx _ _ blocks => Batch.run #[] ctx blocks
+  -- The scanner owns the package marker, shared by all blocks in the directory.
+  generate := fun ctx _ _ blocks => do
+    return (← Batch.run #[] ctx blocks).map fun outputs =>
+      outputs.map fun g => {g with files := g.files.filter (· != "py.typed")}
   extraOutputs := fun _ _ _ _ => pure (.ok #[])}
 
 end LeanPython.Embed

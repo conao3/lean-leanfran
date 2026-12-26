@@ -1,6 +1,6 @@
 import Lean
 import LeanPython.EmitPy
-import LeanPython.Marshal
+import LeanPython.Stub
 
 /-! # Generation of a Python module: internal functions, public types and wrappers -/
 
@@ -15,6 +15,7 @@ structure Skipped where
 structure GenOutput where
   items : String
   publicItems : String := ""
+  stub : String := ""
   externs : Array String
   decls : Array IR.Decl
   bridged : Bool := false
@@ -167,6 +168,7 @@ def generate (roots : Array Name) (strip : Name) (internalOnly : Bool)
     let shared := pythonPath.map (fun path =>
       st.defined.fold (fun types name ty => types.insert ty (path, name)) shared) |>.getD shared
     return .ok { items := out.items, publicItems := pub, externs := out.externs, decls := out.decls, bridged := out.bridged,
+                 stub := Stub.emit st (publics.map fun f => ⟨f.path, f.sig⟩),
                  publics := publics.map fun f => (f.lean, ".".intercalate f.path.toList), skipped, shared }
 
 end LeanPython

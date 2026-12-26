@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.35.0",
       "require": [],
       "inputs": "a27c312b9144ff6a58b80999039eed8eec724ee963255511a6f4693b8fc90f53",
       "blocks": [
@@ -11,10 +11,10 @@
           "name": "roman.numerals:roman",
           "source": "roman/numerals.py",
           "hash": "f2dd6be77534fbe57444f1c4c1ce60cd17ef3eb8a7c7e09f80b658c7976d214e",
-          "files": ["roman/_lean/roman__numerals__roman.py"]
+          "files": ["roman/_lean/roman__numerals__roman.py", "roman/_lean/roman__numerals__roman.pyi"]
         }
       ],
-      "files": ["roman/_lean/__init__.py", "roman/_lean/blocks.json"]
+      "files": ["roman/_lean/__init__.py", "roman/_lean/blocks.json", "roman/_lean/py.typed"]
     }
   }
 }

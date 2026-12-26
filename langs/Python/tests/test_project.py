@@ -48,15 +48,17 @@ def manifest(root):
 def test_packages_of_a_project(two):
     m = manifest(two)
     assert [(b["name"], b["files"]) for b in m["blocks"]] == [
-        ("a.m:m", ["a/_lean/a__m__m.py"]),
-        ("b.m:m", ["src/b/_lean/b__m__m.py"]),
-        ("b.m:n", ["src/b/_lean/b__m__n.py"]),
+        ("a.m:m", ["a/_lean/a__m__m.py", "a/_lean/a__m__m.pyi"]),
+        ("b.m:m", ["src/b/_lean/b__m__m.py", "src/b/_lean/b__m__m.pyi"]),
+        ("b.m:n", ["src/b/_lean/b__m__n.py", "src/b/_lean/b__m__n.pyi"]),
     ]
     assert m["files"] == [
         "a/_lean/__init__.py",
         "a/_lean/blocks.json",
+        "a/_lean/py.typed",
         "src/b/_lean/__init__.py",
         "src/b/_lean/blocks.json",
+        "src/b/_lean/py.typed",
     ]
     assert list(json.loads((two / "src/b/_lean/blocks.json").read_text())) == ["b.m:m", "b.m:n"]
     code = "from b.m import m, n; from a.m import m as a; print(a.fa(1), m.fb(1), n.g(1))"
@@ -95,6 +97,7 @@ def test_removed_block(two):
     r = run(["sync"], two)
     assert r.returncode == 0, r.stderr
     assert not (two / "src/b/_lean/b__m__m.py").exists()
+    assert not (two / "src/b/_lean/b__m__m.pyi").exists()
     assert (two / "a/_lean/a__m__m.py").exists()
     assert [b["name"] for b in manifest(two)["blocks"]] == ["a.m:m"]
 
@@ -172,7 +175,11 @@ def test_project_file_below_the_root(tmp_path):
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "python/src/p/_lean/p__m__m.py").is_file()
     assert not (tmp_path / "python/leanfran.manifest.json").exists()
-    assert manifest(tmp_path)["files"] == ["python/src/p/_lean/__init__.py", "python/src/p/_lean/blocks.json"]
+    assert manifest(tmp_path)["files"] == [
+        "python/src/p/_lean/__init__.py",
+        "python/src/p/_lean/blocks.json",
+        "python/src/p/_lean/py.typed",
+    ]
     for directory in (tmp_path, tmp_path / "python", tmp_path / "python/src/p"):
         r = run(["status"], directory)
         assert (r.returncode, r.stdout) == (0, ""), r.stderr

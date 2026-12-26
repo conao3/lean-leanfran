@@ -213,14 +213,15 @@ def _at(i, f):
 
 
 class ListD(Desc):
-    def __init__(self, d):
+    def __init__(self, d, *, strict=False):
+        self.strict = strict
         self.d = d
 
     def key(self):
         return (self.__class__, self.d.key())
 
     def _items(self, v):
-        if not isinstance(v, (list, tuple)):
+        if not isinstance(v, list if self.strict else (list, tuple)):
             _fail("expected a list", v)
         out = []
         for i, x in enumerate(v):
@@ -264,7 +265,8 @@ class OptionD(Desc):
 
 
 class ProdD(Desc):
-    def __init__(self, a, b):
+    def __init__(self, a, b, *, strict=False):
+        self.strict = strict
         self.a = a
         self.b = b
 
@@ -272,7 +274,7 @@ class ProdD(Desc):
         return (ProdD, self.a.key(), self.b.key())
 
     def to_lean(self, v):
-        if not isinstance(v, (tuple, list)) or len(v) != 2:
+        if not isinstance(v, tuple if self.strict else (tuple, list)) or len(v) != 2:
             _fail("expected a pair", v)
         try:
             a = self.a.to_lean(v[0])
@@ -321,21 +323,28 @@ class ModelD(Desc):
     """A user's pydantic model, found when a value crosses: a replaced specification may be called while
     the module of the model is imported."""
 
-    def __init__(self, module, qualname):
+    def __init__(self, module, qualname, *, strict=False):
+        self.strict = strict
         self.module = module
         self.qualname = qualname
 
-    def info(self):
+    def model(self):
         cls = importlib.import_module(self.module)
         for name in self.qualname.split("."):
             cls = getattr(cls, name)
-        return cls.__lean__
+        return cls
+
+    def info(self):
+        return self.model().__lean__
 
     def key(self):
         return (NamedD, id(self.info()))
 
     def to_lean(self, v):
-        return self.info().to_lean(v)
+        cls = self.model()
+        if self.strict and not isinstance(v, cls):
+            _fail(f"expected an instance of {self.module}.{self.qualname}", v)
+        return cls.__lean__.to_lean(v)
 
     def to_py(self, x):
         return self.info().to_py(x)
@@ -801,7 +810,8 @@ class ExceptD(Desc):
     """Lean `Except ε α`. ``err_type`` and ``ok_type`` are the Python types of `ε` and `α`, as
     source evaluated in the generated module ``g`` (they may name types defined later)."""
 
-    def __init__(self, g, err, ok, err_type, ok_type):
+    def __init__(self, g, err, ok, err_type, ok_type, *, strict=False):
+        self.strict = strict
         self.g = g
         self.err = err
         self.ok = ok
@@ -821,6 +831,8 @@ class ExceptD(Desc):
 
     def to_lean(self, v):
         if not isinstance(v, (Ok, Err)):
+            if self.strict:
+                _fail("expected Ok or Err", v)
             try:
                 v = self.classes()[2].validate_python(v)
             except ValidationError as e:

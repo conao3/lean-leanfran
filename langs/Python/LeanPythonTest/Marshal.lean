@@ -19,4 +19,9 @@ abbrev Refined := { x : MaybeNat // x ≠ none }
   let t ← mkAppM ``List #[mkConst ``MaybeNat]
   unless (← describe t) == .list (.option .nat) do throwError "unexpected list descriptor"
 
+#guard parsePyExtern "py:pkg.mod#Cls.method" == some ("pkg.mod", "Cls.method")
+#guard parsePyExtern "py:#fn" == none
+#guard parsePyExtern "py:pkg#Cls." == none
+#guard parsePyExtern "py:pkg..mod#fn" == none
+
 end LeanPythonTest.Marshal

@@ -306,6 +306,8 @@ def lean_py_extern(module, qualname):
         return None
     for name in qualname.split("."):
         found = getattr(found, name, None)
+    if found is not None and not callable(found):
+        raise TypeError(f"py:{module}#{qualname} is not callable")
     return found
 
 

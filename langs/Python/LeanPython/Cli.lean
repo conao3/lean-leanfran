@@ -14,14 +14,17 @@ namespace LeanPython.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes; `leanfran --lang python sync`
     checks it and puts it into its cache keys. -/
-def generatorVersion : String := "8"
+def generatorVersion : String := "9"
 
 structure Data where
   modelModules : Array TypeModule
 
-def header (mod : Name) : String :=
+def generatedLine (mod : Name) : String :=
   let line := ({lang := "python", generator := generatorVersion, module? := some mod.toString} : Leanfran.Header).text
-  s!"# {line}\n# ruff: noqa\n__lean_module__ = \"{mod}\"\n"
+  s!"# {line}\n"
+
+def header (mod : Name) : String :=
+  generatedLine mod ++ s!"# ruff: noqa\n__lean_module__ = \"{mod}\"\n"
 
 /-- The type modules and the model modules, longer namespaces first; the flag marks a model module. -/
 def typeModules (job : Job Data) : Array (Name × String × Bool) :=
@@ -33,7 +36,7 @@ def emit (internalOnly : Bool) (groups : IO.Ref (Std.HashMap String SharedTypes)
   let failed (message : String) : Summary := .failure job.module Leanfran.Cli.Exit.content message
   let some idx := env.getModuleIdx? job.module | return failed s!"module not imported: {job.module}"
   let roots := if job.roots.isEmpty then Module.defaultRoots env job.module else job.roots
-  let declaredTypes := if job.path?.isNone then #[] else Module.declaredTypes env idx
+  let declaredTypes := if job.path?.isSome || job.roots.isEmpty then Module.declaredTypes env idx else #[]
   let shared ← match job.typeGroup? with
     | some group => pure ((← groups.get).getD group {})
     | none => pure {}
@@ -46,7 +49,23 @@ def emit (internalOnly : Bool) (groups : IO.Ref (Std.HashMap String SharedTypes)
     let missing := out.externs.filter (!runtimeExterns.contains ·)
     unless missing.isEmpty do
       return failed s!"externs not in the runtime: {", ".intercalate missing.toList}"
-    let files ← job.write (header job.module ++ moduleHeader out.externs out.bridged ++ "\n" ++ out.items ++ out.publicItems)
+    -- A caller names the .py output explicitly. Protect handwritten sibling stubs.
+    let stub? := job.output?.bind fun
+      | .file path => if !internalOnly && path.extension == some "py" then some (path.withExtension "pyi") else none
+      | .dir _ => none
+    if let some stub := stub? then
+      if ← stub.pathExists then
+        let line ← (← IO.FS.Handle.mk stub .read).getLine
+        unless (Header.find? line).any (·.lang == "python") do
+          return failed s!"refusing to overwrite {stub}, which leanfran did not generate"
+    let mut files ← job.write (header job.module ++ moduleHeader out.externs out.bridged ++ "\n" ++ out.items ++ out.publicItems)
+    if let some stub := stub? then
+      IO.FS.writeFile stub (generatedLine job.module ++ out.stub)
+      files := files.push stub.toString
+      let marker := (stub.parent.getD ".") / "py.typed"
+      unless ← marker.pathExists do
+        IO.FS.writeFile marker ""
+        files := files.push marker.toString
     if let some group := job.typeGroup? then groups.modify (·.insert group out.shared)
     return {
       module := job.module.toString, files
@@ -99,6 +118,8 @@ def generateBackend (defaultOutput : Name → String) : Leanfran.Generate.Backen
   defaultOutput := defaultOutput
   validateOutput := fun _ => pure ()
   outputOf := fun e m => .file (e.outDir / s!"{m.output}.py")
+  ownedPaths := fun e modules => modules.flatMap fun m =>
+    #[e.outDir / s!"{m.output}.py", e.outDir / s!"{m.output}.pyi"]
   jobPath? := fun e m => some s!"{e.path}.{m.output}"
   jobFields := fun _ _ _ => [] }
 

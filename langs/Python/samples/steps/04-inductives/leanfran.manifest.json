@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.35.0",
       "require": [],
       "inputs": "",
       "blocks": [
@@ -11,10 +11,10 @@
           "name": "step04.code:m",
           "source": "step04/code.py",
           "hash": "fb68978771506ab2ac2473a4d6478cc2c062f9ac1d1a53c5a63bb3e3b9da6a73",
-          "files": ["step04/_lean/step04__code__m.py"]
+          "files": ["step04/_lean/step04__code__m.py", "step04/_lean/step04__code__m.pyi"]
         }
       ],
-      "files": ["step04/_lean/__init__.py", "step04/_lean/blocks.json"]
+      "files": ["step04/_lean/__init__.py", "step04/_lean/blocks.json", "step04/_lean/py.typed"]
     }
   }
 }

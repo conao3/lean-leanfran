@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.35.0",
       "require": [],
       "inputs": "8cbba4360dd14a12631e4b483f4d1db46440c0a32787911aaa4d10899e799445",
       "blocks": [
@@ -11,10 +11,10 @@
           "name": "todo.model:todos",
           "source": "todo/model.py",
           "hash": "8b4f030f8f5d9d2ff294addfbed9c17c2978c6d0a889319f6931d10cb4f375ca",
-          "files": ["todo/_lean/todo__model__todos.py"]
+          "files": ["todo/_lean/todo__model__todos.py", "todo/_lean/todo__model__todos.pyi"]
         }
       ],
-      "files": ["todo/_lean/__init__.py", "todo/_lean/blocks.json"]
+      "files": ["todo/_lean/__init__.py", "todo/_lean/blocks.json", "todo/_lean/py.typed"]
     }
   }
 }

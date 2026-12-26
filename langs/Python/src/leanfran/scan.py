@@ -530,6 +530,7 @@ def scan(root, config):
     for pkg_dir in packages:
         own = {b.qualname: registry[b.qualname] for b in blocks if b.top_package == pkg_dir.name}
         files.append({"path": lean_path(root, pkg_dir, "__init__.py"), "text": INIT_TEXT})
+        files.append({"path": lean_path(root, pkg_dir, "py.typed"), "text": INIT_TEXT})
         files.append(
             {
                 "path": lean_path(root, pkg_dir, "blocks.json"),

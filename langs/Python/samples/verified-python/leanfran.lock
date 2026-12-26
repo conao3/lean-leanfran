@@ -4,7 +4,7 @@
   "languages": {
     "python": {
       "inputs": {
-        "compiler": "8/4.35.0",
+        "compiler": "9/4.35.0",
         "library": "35f601e8c5bf8144e0ab29e2da5ea6f1cac572ca9626105d8d8f20cb392884e3",
         "host": "cbdf222ce9555573d957c7e10ecc3f0aec860dd8d8fd727358f134ef6815b98b",
         "proofs": "84f7cc141af29bfd44721f86a2745ba3249d658fe49824baeb83432fe0723f2a"
@@ -13,7 +13,7 @@
         {
           "name": "verified_python.invert:spec",
           "source": "verified_python/invert.py",
-          "hash": "ada1e26f46251d99cea67e25139a4a00d5394acd03714beec399cdb104a7e275"
+          "hash": "b6a20e3cba2f7f15b781c5405c181b4e508c38cb908c14ae0197bee07b6cdc0d"
         }
       ],
       "theorems": [],

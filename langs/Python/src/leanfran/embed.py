@@ -14,9 +14,10 @@ import shutil
 import subprocess
 import sys
 import typing
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-GENERATOR_VERSION = "8"
+GENERATOR_VERSION = "9"
 LEAN_VERSION = "4.35.0"
 
 
@@ -130,7 +131,14 @@ def _fresh(pkg, block):
     return importlib.util.find_spec(f"{pkg}._lean.{block.stem}") is not None
 
 
-def lean(name, source, *, imports=(), uses=(), models=()):
+def lean(
+    name: str,
+    source: str,
+    *,
+    imports: Iterable[str] = (),
+    uses: Iterable[str] = (),
+    models: Iterable[type] = (),
+) -> typing.Any:
     """Defines the Lean block ``name`` of the calling module; returns its generated module."""
     frame = sys._getframe(1)
     block = Block(

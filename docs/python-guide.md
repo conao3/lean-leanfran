@@ -334,6 +334,26 @@ those that `--import` adds, apply to the roots; a lemma whose other side is an `
 definition applies to every call. These commands use the
 exit codes 0 success, 252 invalid parameters, 254 input that cannot be converted, 255 other errors.
 
+### Static typing
+
+For a public output `calc.py`, the compiler writes `calc.pyi` alongside it and creates
+`py.typed` in the same directory if absent. Include both files when packaging the module.
+Standard output and `--internal-only` emit only Python code. For embedded blocks, `sync`
+tracks each stub and the shared marker in the generated `_lean` package.
+
+Import the generated module directly for static checking. For example, the
+[structures sample](../langs/Python/samples/steps/03-structures/) exposes its definitions in
+`step03._lean.step03__code__m`. A dynamic call to `lean(...)` does not tell a type checker
+which module it loads. Stubs describe ordinary Python calls and the generated pydantic
+models. They omit internal IR functions and dynamically attached handle and specification
+attributes. Proof fields and numeric bounds are enforced at runtime.
+
+A `py:` extern receives Python values and must return the declared Python representation.
+Use a list for a Lean list or array, a tuple for a pair, an `Ok` or `Err` instance for
+`Except`, and the declared model class for a model. A return value that fails conversion
+raises a pydantic `ValidationError` with the extern symbol and the path to the invalid
+value. The Python function's own exceptions propagate to the caller.
+
 ### Exit codes
 
 `sync`, `check` and `status` exit 0 on success, 1 for the rows and states described in
