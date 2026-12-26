@@ -1,0 +1,676 @@
+leanfran 0.29.0 (Lean 4.35.0)
+exit codes: 0 success, 1 out-of-date output or unmet obligations (status, check), 252 invalid parameters, 254 input that cannot be converted, 255 other errors
+Global flags: --help, -h, --version. Each --lang also accepts --generator-version.
+C translate requires <file.c> and accepts -- followed by clang arguments.
+leanfran
+  generate
+    --dir <dir> [default=.]
+    --output json|text [default=text]
+  config check
+    --dir <dir> [default=.]
+    --output json|text [default=text]
+  doctor
+    --dir <dir> [default=.]
+    --output json|text [default=text]
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang rust
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --type-module <Name>=<path> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --model-namespace <Name>
+    --runtime-path <path> [default=::leanfran::runtime]
+    --facade-path <path> [default=::leanfran]
+    --internal-only
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang python
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --type-module <Name>=<module> ...
+    --model-module <Name>=<module> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --internal-only
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang typescript
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --ts-root <specifier>
+    --output-file <path>
+    --type-module <Name>=<specifier> ...
+    --main <Name>
+    --model-module <Name>=<key> ...
+    --tag-key <key>
+    --option null|undefined
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --runtime-path <specifier> [default=leanfran/runtime]
+    --internal-only
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang clojure
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --clojure-namespace <ns>
+    --output-file <path>
+    --tag-key <key>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --forms-only
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang php
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --php-namespace <NS>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<NS> ...
+    --facade <Name>
+    --facade-kind class|trait
+    --class <NS\Name>
+    --main <Name>
+    --internal-only
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang go
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<import path> ...
+    --go-package <name>
+    --main <Name>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --internal-only
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang c
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --output-dir <dir>
+    --prefix <prefix>
+    --rename <Name>=<c_name> ...
+    --allow-sorry
+    --allow-lean-import
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  build
+    --output-dir <dir> [required]
+    --shared
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+  translate
+    --block <name> [required]
+    --out <file.lean> [required]
+    --import <Name> ...
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+leanfran --lang java
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --java-package <package>
+    --output-dir <dir>
+    --type-module <Name>=<package> ...
+    --facade <Class>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang ruby
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --ruby-module <Module::Path>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<target> ...
+    --as <snake_case>
+    --hidden-roots <Name> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang swift
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --swift-module <Module>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<target> ...
+    --as <Output>
+    --hidden-roots <Name> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang csharp
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --csharp-namespace <Namespace>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<target> ...
+    --as <Class>
+    --hidden-roots <Name> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang verilog
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --sequential <Name> ...
+    --init <Name> ...
+    --allow-comb-div
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+leanfran --lang sql
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --dialect postgresql|sqlite
+    --mode function|check|expr
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+leanfran --lang elixir
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --elixir-module <Module.Path>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<target> ...
+    --as <snake_case>
+    --hidden-roots <Name> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang kotlin
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --kotlin-package <package>
+    --output-dir <dir>
+    --type-module <Name>=<package> ...
+    --facade <Object>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang dart
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --type-module <Name>=<URI> ...
+    --facade <Class>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang zig
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --output-dir <dir>
+    --type-module <Name>=<target> ...
+    --as <name>
+    --hidden-roots <Name> ...
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang cpp
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --cpp-namespace <namespace>
+    --output-dir <dir>
+    --type-module <Name>=<namespace> ...
+    --as <name>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+  sync
+    --dir <dir> [default=.]
+    --verbose
+  check
+    --dir <dir> [default=.]
+    --verbose
+    --require proved
+  status
+    --dir <dir> [default=.]
+    --require proved
+    --output json|text [default=text]
+leanfran --lang elisp
+  module generate
+    --module-name <Name>
+    --roots <Name> ...
+    --namespace <Name>
+    --output-file <path>
+    --batch <file>
+    --import <Name> ...
+    --search-path <dir> ...
+    --output json|text [default=json]
+  obligations check
+    --modules <Name> ... [required]
+    --obligations <file> [required]
+    --rejected <Name>=<file> ...
+    --search-path <dir> ...
+  theorems check
+    --modules <Name> ... [required]
+    --output json|text [default=text]
+    --search-path <dir> ...
+usage: leanfran --lang wasm build [options]
+
+Build a Wasm module from pure Lean definitions with scalar, string or typed array signatures.
+
+options:
+  --module-name <module> (required)
+      Lake module to build.
+  --roots <name> ... ... (required)
+      Public, pure Lean definitions with scalar or typed array signatures. The first is engine.run.
+  --output-dir <dir> (required)
+      New directory for engine.mjs and Wasm.
+  --allow-lean-import
+      Allow importing Lean; only pure code can run.
+  --help, -h
+      Print this help.
+
+exit codes: 0 success, 1 out-of-date output or unmet obligations (status, check), 252 invalid parameters, 254 input that cannot be converted, 255 other errors
+
+Project file leanfran.toml (Leanfran/Config.lean)
+[check] require
+[lake] packages-dir
+[[require]] Lake dependencies
+[[generate]] backend-specific module generation
+[embed.rust] paths (paths)
+[embed.python] paths (paths)
+[embed.typescript] paths (paths), tag-key (string), option (null or undefined)
+[embed.clojure] paths (paths), tag-key (string)
+[embed.php] paths (paths)
+[embed.go] paths (paths)
+[embed.c] sources (patterns), lean-files (patterns), cflags (strings), output-dir (outputDir)
+[embed.java] paths (paths), classpath (string)
+[embed.ruby] paths (paths)
+[embed.swift] paths (paths)
+[embed.csharp] paths (paths), cli (string)
+[embed.elixir] paths (paths), ebin (string)
+[embed.kotlin] paths (paths), classpath (string), compiler (string), libraries (strings), language-version (string)
+[embed.dart] paths (paths), cli (string)
+[embed.zig] paths (paths), cli (string)
+[embed.cpp] sources (patterns), output-dir (outputDir), namespace (string), compile-commands (string), cxxflags (strings), clang (string)
+
+Stdio MCP (langs/TypeScript/src/mcp.ts)
+lang uses the 16 embed languages above. Additional properties disallowed.
+leanfran_doctor()
+leanfran_status(dir?: string, lang?: enum)
+leanfran_sync(dir?: string, lang?: enum)
+leanfran_check(dir?: string, lang?: enum, requireProved?: boolean)
+leanfran_counterexample(lang: enum, dir?: string, runs?: integer 1..100000, seed?: integer >= 0)
+
+Python package root exports (langs/Python/src/leanfran/__init__.py)
+Err, Lean, LeanBlockStale, LeanType, Local, Nat, Ok, lean

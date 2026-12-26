@@ -1,0 +1,47 @@
+{
+  "base": "4a0e31d4c08dbb6980aa7ef90dca9ce57e32a599",
+  "stage": 1,
+  "status": "awaiting independent verification",
+  "findings": [
+    {
+      "id": "A1",
+      "category": "incorrect diagnostics",
+      "file": "langs/Python/src/leanfran/scan.py",
+      "lines": [120, 202, 294],
+      "evidence": "A Python comment containing U+2028 shifts the next line in splitlines(). The AST and tokenizer keep the comment on one physical line. For the fixture in audit.md the call column is 4 instead of 5 and the map starts at 4 instead of 11.",
+      "verify": "Compare with LF-only splitting after universal newline conversion. Include CRLF, Unicode separators in comments and literal concatenation."
+    },
+    {
+      "id": "A2",
+      "category": "false test failure",
+      "file": "maint/test-run-parallel.sh",
+      "lines": [60],
+      "evidence": "kill -0 succeeded for PID 11567, PPID 1, state Z, command sleep immediately before the assertion failed. The process had exited.",
+      "verify": "Run under a non-reaping PID 1 and under a subreaper. Distinguish live descendants from exited ones and retain a negative control with a live child."
+    },
+    {
+      "id": "A3",
+      "category": "duplicate assertion with insufficient coverage",
+      "file": "langs/TypeScript/test/public.test.ts",
+      "lines": [257, 258, 259, 260],
+      "evidence": "Two equal primitive bigint results cannot establish the claimed single evaluation. A function recomputing 42n each time satisfies both.",
+      "verify": "Use a counting fixture and disable memoization to check that the test fails. Keep public value coverage. Compare the object identity check in test/difftest/vectors.mjs:370."
+    },
+    {
+      "id": "A4",
+      "category": "redundant option metadata",
+      "file": "langs/C/LeanC/Wasm.lean",
+      "lines": [158],
+      "evidence": "The metavar includes an ellipsis and Leanfran/Cli/Usage.lean:11 adds another for .many. The rendered help contains --roots <name> ... ... (required).",
+      "verify": "Compare wasm build --help with the other variadic options. Preserve .many and required."
+    },
+    {
+      "id": "A5",
+      "category": "excess test delay",
+      "file": "maint/test-run-parallel.sh",
+      "lines": [35, 37, 44],
+      "evidence": "Ten worker-count waves hold markers for 5 scheduled seconds. Five paired trials with a 100 ms hold saved a median 4.172326705 seconds. All job counts matched.",
+      "verify": "See ci-wins.md. Exercise a bounded barrier under saturation. Leave the interrupt victim and ordering probes alone."
+    }
+  ]
+}

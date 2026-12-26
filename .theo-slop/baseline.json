@@ -1,0 +1,78 @@
+{
+  "base": "4a0e31d4c08dbb6980aa7ef90dca9ce57e32a599",
+  "command": "lake build LeanfranTest",
+  "environment": "Linux x86_64, Lean 4.35.0, Lake 5.0.0, CPU quota 4",
+  "scope": "Root Lean library tests only. Warm dependencies, move LeanfranTest.trace and LeanfranTest/**/*.trace outside build before each run. Serial runs timed with perf_counter_ns. No Nix backend matrices.",
+  "counts_per_run": {
+    "#guard": 193,
+    "run_meta": 14,
+    "#eval": 6,
+    "total_top_level_test_commands": 213
+  },
+  "count_rule": "Count column-zero directives in tests/lean. Count the #guard_msgs-wrapped #eval once. Blocks can contain multiple assertions.",
+  "flakes": 0,
+  "failures": 0,
+  "median_wall_ns": 26980884590.0,
+  "runs": [
+    {
+      "run": 1,
+      "wall_ns": 24489251588,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 2,
+      "wall_ns": 26378768491,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 3,
+      "wall_ns": 25891518996,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 4,
+      "wall_ns": 27515844942,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 5,
+      "wall_ns": 26445924238,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 6,
+      "wall_ns": 22838360069,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 7,
+      "wall_ns": 28172218338,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 8,
+      "wall_ns": 30289028705,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 9,
+      "wall_ns": 34056612776,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    },
+    {
+      "run": 10,
+      "wall_ns": 29688517095,
+      "exit": 0,
+      "test_modules_rebuilt": 22
+    }
+  ]
+}
