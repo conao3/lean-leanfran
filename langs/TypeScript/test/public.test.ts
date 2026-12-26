@@ -258,6 +258,16 @@ describe("constants", () => {
     expect(P.answer()).toBe(42n)
     expect(P.answer()).toBe(42n)
     expect(P.big()).toBe(2n ** 100n)
+
+    let evaluations = 0
+    const answer = L.lazy(() => {
+      evaluations++
+      return 42n
+    })
+    expect(evaluations).toBe(0)
+    expect(answer()).toBe(42n)
+    expect(answer()).toBe(42n)
+    expect(evaluations).toBe(1)
   })
 })
 

@@ -5,9 +5,26 @@ import pathlib
 import shutil
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from conftest import CLI, ROOT
+
+from leanfran import scan
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\f"])
+def test_source_map_physical_lines(tmp_path, newline, separator):
+    path = tmp_path / "blocks.py"
+    line = 'é = lean("a" "bc")'
+    path.write_text(f"# x{separator}abc{newline}{line}{newline}")
+    block = SimpleNamespace(file=path, line=2, source="abc")
+    assert scan._source_line(path, 2) == line
+    assert scan.source_map(tmp_path, block) == (
+        {"file": "blocks.py", "line": 2, "column": 5},
+        [[0, 2, 11], [1, 2, 15]],
+    )
 
 
 def run(cmd, cwd, **kw):

@@ -155,7 +155,7 @@ private unsafe def buildCommand : Leanfran.Cli.Command := {
   summary := "Build a Wasm module from pure Lean definitions with scalar, string or typed array signatures."
   options := #[
     {name := "--module-name", required := true, metavar := "<module>", description := "Lake module to build."},
-    {name := "--roots", arity := .many, required := true, metavar := "<name> ...",
+    {name := "--roots", arity := .many, required := true, metavar := "<name>",
       description := "Public, pure Lean definitions with scalar or typed array signatures. The first is engine.run."},
     {name := "--output-dir", required := true, metavar := "<dir>", description := "New directory for engine.mjs and Wasm."},
     {name := "--allow-lean-import", arity := .flag, description := "Allow importing Lean; only pure code can run."}]

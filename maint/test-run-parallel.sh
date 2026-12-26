@@ -57,6 +57,24 @@ kill -TERM "$pid"
 status=0
 wait "$pid" || status=$?
 [[ $status == 143 ]] || fail "expected status 143 after TERM, found $status"
-if kill -0 "$(cat child)" 2>/dev/null; then fail 'a child of a command still runs'; fi
+child=$(cat child)
+[[ $child =~ ^[1-9][0-9]*$ ]] || fail 'missing child PID'
+# An orphan can remain a zombie until its new parent reaps it.
+check_stopped() {
+    local state
+    for _ in $(seq 50); do
+        if ! kill -0 "$child" 2>/dev/null; then return; fi
+        if state=$(ps -p "$child" -o state=); then
+            if [[ $state == Z* ]]; then return; fi
+        elif kill -0 "$child" 2>/dev/null; then
+            fail 'cannot determine child state'
+        else
+            return 0
+        fi
+        sleep 0.02
+    done
+    fail 'a child of a command still runs'
+}
+check_stopped
 
 echo 'test-run-parallel.sh: order, failures, number of jobs and interruption passed'

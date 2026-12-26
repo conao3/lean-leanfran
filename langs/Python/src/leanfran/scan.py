@@ -6,6 +6,7 @@ project.
 """
 
 import ast
+import functools
 import hashlib
 import importlib
 import inspect
@@ -117,7 +118,7 @@ def import_error(root, packages, module_path, error):
 
 def _source_line(file, line):
     try:
-        lines = pathlib.Path(file).read_text().splitlines()
+        lines = pathlib.Path(file).read_text().split("\n")
     except (OSError, ValueError):
         return ""
     return lines[line - 1] if line <= len(lines) else ""
@@ -183,32 +184,40 @@ def _char_column(line, byte_offset):
     return len(line.encode()[:byte_offset].decode(errors="replace")) + 1
 
 
-def _literal_call(tree, block):
+class _Source:
+    def __init__(self, text):
+        # read_text normalizes physical newlines. Other separators can occur in comments.
+        self.lines = text.split("\n")
+        self.calls = [node for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Call)]
+        self.text = text
+
+    @functools.cached_property
+    def strings(self):
+        # AST offsets count UTF-8 bytes, while tokenize counts characters.
+        strings = []
+        for tok in tokenize.generate_tokens(io.StringIO(self.text).readline):
+            if tok.type == tokenize.STRING:
+                line, column = tok.start
+                strings.append(((line, len(self.lines[line - 1][:column].encode())), tok))
+        return strings
+
+    def string_tokens(self, literal):
+        start = (literal.lineno, literal.col_offset)
+        end = (literal.end_lineno, literal.end_col_offset)
+        return (tok for pos, tok in self.strings if start <= pos < end)
+
+
+def _literal_call(calls, block):
     """The innermost call on the block's line whose string argument is the block's source."""
     best = None
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not node.lineno <= block.line <= (node.end_lineno or node.lineno):
+    for node in calls:
+        if not node.lineno <= block.line <= (node.end_lineno or node.lineno):
             continue
         for a in [*node.args, *(k.value for k in node.keywords if k.arg == "source")]:
             later = best is None or (node.lineno, node.col_offset) >= (best[0].lineno, best[0].col_offset)
             if isinstance(a, ast.Constant) and a.value == block.source and later:
                 best = (node, a)
     return best
-
-
-def _string_tokens(text, literal):
-    start = (literal.lineno, literal.col_offset)
-    end = (literal.end_lineno, literal.end_col_offset)
-    lines = text.splitlines(keepends=True)
-    found = []
-    for tok in tokenize.generate_tokens(io.StringIO(text).readline):
-        if tok.type != tokenize.STRING:
-            continue
-        line = lines[tok.start[0] - 1]
-        pos = (tok.start[0], len(line[: tok.start[1]].encode()))
-        if start <= pos < end:
-            found.append(tok)
-    return found
 
 
 def _escape_length(body, i):
@@ -280,23 +289,25 @@ def _token_entries(tok, value_offset, entries):
 
 def source_map(root, block):
     """The origin of the block's call and the map from its source's byte offsets to the Python file."""
+    return _source_map(root, block, _Source)
+
+
+def _source_map(root, block, parse):
     file = relative(root, block.file)
     fallback_origin = {"file": file, "line": block.line, "column": 1}
     try:
-        text = pathlib.Path(block.file).read_text()
-        tree = ast.parse(text)
+        source = parse(pathlib.Path(block.file).read_text())
     except (OSError, SyntaxError, ValueError):
         return fallback_origin, _line_map(block.source, block.line, 1)
-    found = _literal_call(tree, block)
+    found = _literal_call(source.calls, block)
     if found is None:
         return fallback_origin, _line_map(block.source, block.line, 1)
     call, literal = found
-    lines = text.splitlines()
-    origin = {"file": file, "line": call.lineno, "column": _char_column(lines[call.lineno - 1], call.col_offset)}
+    origin = {"file": file, "line": call.lineno, "column": _char_column(source.lines[call.lineno - 1], call.col_offset)}
     entries = []
     offset = 0
     try:
-        for tok in _string_tokens(text, literal):
+        for tok in source.string_tokens(literal):
             offset += _token_entries(tok, offset, entries)
     except (SyntaxError, ValueError, IndexError):
         return origin, _line_map(block.source, origin["line"], origin["column"])
@@ -472,11 +483,13 @@ def scan(root, config):
         for module, src in models.modules_source(list(function_models)).items():
             model_modules.setdefault(module, src)
 
+    # Reuse only the last unchanged source text for the duration of this scan.
+    parse = functools.lru_cache(maxsize=1)(_Source)
     out_blocks = []
     registry = {}
     for b in blocks:
         prelude, postlude = block_head(root, b, by_name)
-        origin, entries = source_map(root, b)
+        origin, entries = _source_map(root, b, parse)
         adopted = models.modules_source(list(b.models)) if b.models else {}
         used = {u.qualname: u for u in (resolve_use(root, b, use, by_name) for use in b.uses)}
         module = ".".join(b.lean_module)
