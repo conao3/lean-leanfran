@@ -52,7 +52,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp, elisp, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \
