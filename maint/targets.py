@@ -130,7 +130,11 @@ class Checker:
                 self.fail(where, f"unknown kind {target.get('kind')!r}")
             keys = COMMON_KEYS | (HOST_KEYS if host else {"owner": str})
             if host and target.get("standalone"):
-                keys = COMMON_KEYS | {"secondary": list, "ci_depends": list, "standalone": bool}
+                keys = COMMON_KEYS | {
+                    "secondary": list,
+                    "ci_depends": list,
+                    "standalone": bool,
+                }
             for key, value in target.items():
                 if key not in keys:
                     self.fail(where, f"unknown key {key!r}")
@@ -616,7 +620,9 @@ class Checker:
         file = ".github/workflows/release.yml"
         self.check_matrix(file, "check")
         tools = self.words(file, "set", r"^ +dir: \[([\w, ]+)\]$", r"[\s,]+")
-        self.same(file, "set", tools, [t["dir"] for t in self.packages if not t["plain"]])
+        self.same(
+            file, "set", tools, [t["dir"] for t in self.packages if not t["plain"]]
+        )
         plain = self.words(
             file, "set-plain", r'maint/set-version\.sh "\$VERSION" ([A-Z][\w ]*)$'
         )
