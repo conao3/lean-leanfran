@@ -262,7 +262,7 @@ Use `--output-dir` together with `--php-namespace`. Options for single-file outp
 
 ### Exit codes
 
-`sync`, `check`, and `status` exit 0 on success. They exit 1 when `status` prints a stale, missing, or removed output or a stale or removed function, when `check` or `status` reports an `unextracted` or `failed` obligation, or when an obligation is not `proved` under `--require proved`. They exit 252 for an argument they cannot read, 254 for an error in the package (a Lean diagnostic, a scan error, a file leanfran did not generate at a path that `sync` writes) and 255 for an error in the environment (a missing package or tool such as `sha256sum`, `shasum` on macOS, a version mismatch).
+`sync`, `check`, and `status` exit 0 on success. They exit 1 when `status` prints a stale, missing, or removed output or a stale or removed function, when `check` or `status` reports an `unextracted` or `failed` obligation, or when an obligation is not `proved` under `--require proved`. They exit 252 for an argument they cannot read, 254 for an error in the package (a Lean diagnostic, a scan error, a file leanfran did not generate at a path that `sync` writes) and 255 for an error in the environment (a missing package or tool, or a version mismatch).
 
 The other commands of `leanfran --lang php` use these codes.
 

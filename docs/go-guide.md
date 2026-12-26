@@ -332,7 +332,7 @@ The JSON summary on the standard output is an array with one object per job: `mo
 
 ### Exit codes
 
-The commands exit with status 0 on success and 1 when `status` prints a `stale`, `missing`, `removed`, `failed`, or `unextracted` row or obligations do not pass `check` or `--require proved`. They exit with 252 for invalid arguments, 254 for an error in the project (a Lean diagnostic, a scan error such as an invalid block or `Models` type, or a file that leanfran did not generate), and 255 when Go, the module tool, `lake`, `lean`, or `sha256sum` is missing or a version differs.
+The commands exit with status 0 on success and 1 when `status` prints a `stale`, `missing`, `removed`, `failed`, or `unextracted` row or obligations do not pass `check` or `--require proved`. They exit with 252 for invalid arguments, 254 for an error in the project (a Lean diagnostic, a scan error such as an invalid block or `Models` type, or a file that leanfran did not generate), and 255 when Go, the module tool, `lake`, or `lean` is missing or a version differs.
 
 `module generate` and `obligations check` exit with 0, 252, 254 for input that cannot be converted, and 255 for other errors.
 
@@ -426,7 +426,7 @@ leanfran --lang go status
 | `unextracted` | The translator or Lean could not produce the obligation. Diagnostics include a Go source location and one of the [reasons](generate-guide.md#functions-that-a-tool-rejects). |
 | `stale` | `status` needs a fresh lock after a change to the function, a Go declaration that it names (also through other declarations), the block of its specs or a block that it uses, a proof, `go.mod`, `go.sum`, the configuration, or the model library. |
 
-`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go and `sha256sum` (`shasum` on macOS) without Lean or Lake.
+`check --require proved` exits with status 1 if any obligation has a state other than `proved`. Ordinary `check` exits with status 1 when a function is `unextracted` or a proof is `failed`. `status` prints the saved state of each obligation in the same form, prints `<id>: removed` for a function that is gone, and exits with status 1 when an obligation is `stale`, `failed`, or `unextracted` or, with `--require proved`, not `proved`. It runs Go without Lean or Lake.
 
 #### Functions that replace their specs
 
