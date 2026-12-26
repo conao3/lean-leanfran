@@ -45,6 +45,8 @@
 
 leanfran brings Lean 4 to Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, and C++. Embed Lean definitions, proof-bearing boundary types, and theorems directly in host source files and compile them to your language. All sixteen backends can also verify host-language implementations against Lean specifications. Lean checks proofs at build time and erases them; the generated code runs in production without Lean installed.
 
+[Emacs Lisp](docs/elisp-guide.md) is the seventeenth host language. It generates standalone files for Emacs 27+ and calls host functions through typed externs.
+
 Three more targets compile Lean without a host-language package:
 
 - The [WebAssembly target](docs/wasm-guide.md) builds pure Lean functions for Node, browsers, and module Workers. It generates an ES module and TypeScript declarations with exact integers, Unicode strings, and typed arrays. Run `nix run github:conao3/lean-leanfran#wasm -- build --help` for the options.

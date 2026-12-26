@@ -13,7 +13,7 @@ cli_expect_name=test-cli.sh
 source "$here/cli-expect/lib.sh"
 workers=${JOBS:-4}
 [[ $workers =~ ^[1-9][0-9]*$ ]] || { echo "test-cli.sh: JOBS must be a positive integer, found '$workers'" >&2; exit 2; }
-all_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp"
+all_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp elisp"
 minimum_cases=1075
 
 # The output of --lang <language> <flag> and <flag> --lang <language> must be the same.

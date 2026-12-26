@@ -1,0 +1,5 @@
+[[generate]]
+lang = "elisp"
+lake-dir = "."
+output-dir = ".lake/generated"
+modules = ["Example"]

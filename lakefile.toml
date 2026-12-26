@@ -200,3 +200,7 @@ needs = ["cppLib"]
 name = "cppLib"
 path = "langs/Cpp/lean/LeanCppLib"
 text = true
+
+[[lean_lib]]
+name = "LeanElisp"
+srcDir = "langs/Elisp"

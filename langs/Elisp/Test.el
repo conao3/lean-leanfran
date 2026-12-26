@@ -1,0 +1,56 @@
+;;; -*- lexical-binding: t; -*-
+
+(defun test-line (x)
+  (princ x)
+  (terpri))
+
+(defun test-bool (x)
+  (test-line (if x "true" "false")))
+
+(let ((n 1234567890123456789012345678901234567890))
+  (test-line (example-square n))
+  (test-line (example-sub 2 n))
+  (dolist (x (list (- n) -7 0 7))
+    (dolist (y '(-3 0 3))
+      (test-line (example-div x y))
+      (test-line (example-rem x y))))
+  (test-line (example-length "λ🙂"))
+  (test-line (example-quote "雪"))
+  (test-bool (example-bigger n 7))
+  (test-bool (example-bigger 7 n))
+  (test-line (example-total nil))
+  (test-line (example-total (example-offsets '(1 2 3) n)))
+  (test-line (example-total (number-sequence 0 4999)))
+  (let ((p (example-move '(:x -5 :visible nil :label "猫") (- n))))
+    (test-line (plist-get p :x))
+    (test-bool (plist-get p :visible))
+    (test-line (plist-get p :label)))
+  (test-line
+   (example-score
+    (list :tag :fork :_0 (example-choose t n)
+          :_1 (list :tag :fork :_0 (example-choose nil 3)
+                    :_1 '(:tag :leaf :_0 7))))))
+
+(defun example-adjust (enabled xs)
+  (unless (eq enabled t) (error "Expected t"))
+  (mapcar #'1+ xs))
+
+(unless (equal (bridge-run '(-2 3)) '(-1 4))
+  (error "Bridge conversion failed"))
+
+(dolist (invalid (list (lambda () (example-square -1))
+                       (lambda () (example-score '(:tag :missing)))))
+  (when (condition-case nil (progn (funcall invalid) t) (error nil))
+    (error "Invalid value accepted")))
+
+(test-line (example-count '(nil t nil)))
+(mapc #'test-line (example-reverse '("λ" "" "a")))
+(test-line (example-power 200))
+(dolist (d '(0 17))
+  (test-line (example-quotient (example-literal) d))
+  (test-line (example-residue (example-literal) d)))
+(test-line (example-magnitude (example-signed (example-literal))))
+(test-bool (plist-get (example-toggle '(:enabled t)) :enabled))
+(test-line (substring (symbol-name (plist-get (example-flip '(:tag :red)) :tag)) 1))
+(test-line (example-read-token (example-token (example-literal))))
+(test-line (example-advance (example-literal) 17))

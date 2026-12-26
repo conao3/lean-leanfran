@@ -7,7 +7,8 @@
 A target is a value of `leanfran --lang`. maint/targets/<id>.toml has these keys.
 
 - `id`: the value of `--lang`. `dir`: the directory below langs/ and maint/.
-- `kind`: `host` for a language with a package and embedded blocks, `synthesis` for the others.
+- `kind`: `host` for a host language, `synthesis` for the others.
+- `standalone`: a host with no package or embedded blocks.
 - `owner`: the target whose directory and library a synthesis target shares.
 - `order`: the position in every list of targets.
 - `lean_lib`: the library in the root lakefile.toml.
@@ -74,7 +75,9 @@ class Checker:
         self.files: set[str] = set()
         self.core, self.targets = load_registry(repo / "maint/targets")
         self.hosts = [t for t in self.targets if t.get("kind") == "host"]
+        self.packages = [t for t in self.hosts if not t.get("standalone")]
         self.synthesis = [t for t in self.targets if t.get("kind") == "synthesis"]
+        self.cli_only = self.synthesis + [t for t in self.hosts if t.get("standalone")]
 
     def fail(self, where: str, message: str) -> None:
         self.failures.append(f"{where}: {message}")
@@ -126,6 +129,8 @@ class Checker:
             if target.get("kind") not in ("host", "synthesis"):
                 self.fail(where, f"unknown kind {target.get('kind')!r}")
             keys = COMMON_KEYS | (HOST_KEYS if host else {"owner": str})
+            if host and target.get("standalone"):
+                keys = COMMON_KEYS | {"secondary": list, "ci_depends": list, "standalone": bool}
             for key, value in target.items():
                 if key not in keys:
                     self.fail(where, f"unknown key {key!r}")
@@ -234,7 +239,7 @@ class Checker:
         found = re.findall(
             r'^  \{name := "([^"]+)"', table[1] if table else "", re.MULTILINE
         )
-        self.same(file, "languages", found, [t["id"] for t in self.hosts])
+        self.same(file, "languages", found, [t["id"] for t in self.packages])
 
     # The build and the tests
 
@@ -349,7 +354,7 @@ class Checker:
 
     def check_set_version(self) -> None:
         file = "maint/set-version.sh"
-        dirs = [t["dir"] for t in self.hosts]
+        dirs = [t["dir"] for t in self.packages]
         default = self.words(
             file, "default", r"^\[\[ \$# -gt 0 \]\] \|\| set -- (.*?)$"
         )
@@ -357,7 +362,7 @@ class Checker:
         arms = re.findall(r"^    ([\w| ]+)\) ", self.text(file), re.MULTILINE)
         found = {name.strip() for arm in arms for name in arm.split("|")}
         self.same(file, "backends", found, dirs)
-        for target in self.hosts:
+        for target in self.packages:
             if not target["plain"]:
                 continue
             script = f"maint/{target['dir']}/bump-version.sh"
@@ -366,7 +371,7 @@ class Checker:
 
     def check_test_scripts(self) -> None:
         file = "maint/test-all-languages.sh"
-        hosts = [t["id"] for t in self.hosts]
+        hosts = [t["id"] for t in self.packages]
         for name, expected in (("languages", hosts), ("reverse", hosts[::-1])):
             found = self.words(file, name, rf"^{name}=\((.*?)\)$")
             self.same(file, name, found, expected)
@@ -403,7 +408,7 @@ class Checker:
             r"^export const SUPPORTED_LANGS = \[(.*?)\]",
             r"[\s,]+",
         )
-        hosts = [t["id"] for t in self.hosts]
+        hosts = [t["id"] for t in self.packages]
         self.same(file, "SUPPORTED_LANGS", [w.strip('"') for w in found], hosts)
 
     def constants(self, file: str) -> dict[str, Any]:
@@ -426,25 +431,25 @@ class Checker:
             file,
             "LANG_TO_DIR",
             [f"{k}: {v}" for k, v in values.get("LANG_TO_DIR", {}).items()],
-            [f"{t['id']}: {t['dir']}" for t in self.hosts],
+            [f"{t['id']}: {t['dir']}" for t in self.packages],
         )
         self.same(
             file,
-            "SYNTHESIS_READMES",
-            set(values.get("SYNTHESIS_READMES", [])),
-            {t["dir"] for t in self.synthesis if "owner" not in t},
+            "CLI_ONLY_READMES",
+            set(values.get("CLI_ONLY_READMES", [])),
+            {t["dir"] for t in self.cli_only if "owner" not in t},
         )
         self.same(
             file,
             "NON_HOST_GUIDES",
             set(values.get("NON_HOST_GUIDES", [])) - {"generate-guide.md"},
-            {t["guide"].removeprefix("docs/") for t in self.synthesis},
+            {t["guide"].removeprefix("docs/") for t in self.cli_only},
         )
         file = "maint/check-skills.py"
         values = self.constants(file)
         for name, targets in (
-            ("LANGUAGES", self.hosts),
-            ("CLI_ONLY_LANGUAGES", self.synthesis),
+            ("LANGUAGES", self.packages),
+            ("CLI_ONLY_LANGUAGES", self.cli_only),
         ):
             self.same(file, name, values.get(name, []), [t["id"] for t in targets])
 
@@ -611,12 +616,12 @@ class Checker:
         file = ".github/workflows/release.yml"
         self.check_matrix(file, "check")
         tools = self.words(file, "set", r"^ +dir: \[([\w, ]+)\]$", r"[\s,]+")
-        self.same(file, "set", tools, [t["dir"] for t in self.hosts if not t["plain"]])
+        self.same(file, "set", tools, [t["dir"] for t in self.packages if not t["plain"]])
         plain = self.words(
             file, "set-plain", r'maint/set-version\.sh "\$VERSION" ([A-Z][\w ]*)$'
         )
         self.same(
-            file, "set-plain", plain, [t["dir"] for t in self.hosts if t["plain"]]
+            file, "set-plain", plain, [t["dir"] for t in self.packages if t["plain"]]
         )
         for target in self.synthesis:
             if not re.search(rf"\btest-{target['id']}\b", self.text(file)):
@@ -625,7 +630,7 @@ class Checker:
     def check_publish(self) -> None:
         file = ".github/workflows/publish.yml"
         jobs = re.findall(r"^  ([\w-]+):$", self.text(file), re.MULTILINE)
-        for target in self.hosts:
+        for target in self.packages:
             if target["publish"] not in jobs:
                 self.fail(file, f"no job {target['publish']} of {target['id']}")
         # The last job must wait for every registry, directly or through other jobs.
@@ -644,7 +649,7 @@ class Checker:
                 if job not in waits:
                     waits.add(job)
                     pending.append(job)
-        for target in self.hosts:
+        for target in self.packages:
             if target["publish"] not in waits:
                 self.fail(file, f"release does not wait for {target['publish']}")
 

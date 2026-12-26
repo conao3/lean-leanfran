@@ -1,0 +1,17 @@
+name = "leanfran-elisp"
+defaultTargets = ["elisp-oracle"]
+
+[[require]]
+name = "leanfran"
+path = "../.."
+
+[[lean_lib]]
+name = "Example"
+srcDir = "samples"
+
+[[lean_exe]]
+name = "elisp-oracle"
+root = "Oracle"
+
+[[lean_lib]]
+name = "Bridge"

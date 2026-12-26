@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++, Verilog, and SQL";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++, Emacs Lisp, Verilog, and SQL";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -497,6 +497,7 @@
               };
             };
             verilog = pkgs.mkShell { packages = common ++ verilogTools; };
+            elisp = pkgs.mkShell { packages = common ++ [ pkgs.emacs-nox ]; };
             sql = pkgs.mkShell { packages = common ++ sqlTools; };
             ruby = pkgs.mkShell {
               packages = common ++ [

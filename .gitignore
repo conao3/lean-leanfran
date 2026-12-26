@@ -111,3 +111,5 @@
 /langs/Cpp/test-out/
 /langs/Cpp/**/.leanfran/
 /langs/Cpp/build/
+
+/langs/Elisp/.lake/

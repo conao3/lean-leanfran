@@ -1,7 +1,7 @@
 # leanfran without --lang. The fields are described in maint/cli-expect/lib.sh.
-leanfran		stderr	252	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp> <command> [options]
-leanfran	--help	stdout	0	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp> <command> [options]
-leanfran	-h	stdout	0	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp> <command> [options]
+leanfran		stderr	252	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp|elisp> <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp|elisp> <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang <rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp|elisp> <command> [options]
 leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
 leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
 leanfran	module generate	stderr	252	leanfran: unknown command 'module'
@@ -14,7 +14,7 @@ leanfran	config check --dir missing	stderr	254	leanfran: not a directory: missin
 leanfran	doctor --help	stdout	0	usage: leanfran doctor [options]
 leanfran	doctor --bogus	stderr	252	leanfran: unknown option '--bogus' for doctor
 leanfran	doctor --dir missing	stderr	254	leanfran: not a directory: missing
-leanfran	--lang no_such_lang module generate	stderr	252	leanfran: expected '--lang rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp', got '--lang no_such_lang'
+leanfran	--lang no_such_lang module generate	stderr	252	leanfran: expected '--lang rust|python|typescript|clojure|php|go|c|java|wasm|ruby|swift|csharp|verilog|elixir|kotlin|sql|dart|zig|cpp|elisp', got '--lang no_such_lang'
 leanfran	generate --help	stdout	0	usage: leanfran generate [options]
 leanfran	generate -h	stdout	0	usage: leanfran generate [options]
 leanfran	generate	stderr	252	leanfran: {any}/leanfran.toml not found

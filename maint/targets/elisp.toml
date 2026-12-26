@@ -1,0 +1,14 @@
+id = "elisp"
+dir = "Elisp"
+kind = "host"
+order = 200
+lean_lib = "LeanElisp"
+shells = ["elisp"]
+guide = "docs/elisp-guide.md"
+
+standalone = true
+secondary = []
+ci_depends = []
+
+[generator_version]
+lean = { file = "langs/Elisp/LeanElisp/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }

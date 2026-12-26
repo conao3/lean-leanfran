@@ -278,6 +278,18 @@ jobs:
       NIX_SHELL: kotlin
     steps: *check-steps
 
+  check-elisp:
+    name: make check (Elisp)
+    needs: [changes, build-compiler-linux, check-kotlin]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.build-compiler-linux.result == 'success' && contains(fromJSON(needs.changes.outputs.backends), 'Elisp') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BACKEND: Elisp
+      TARGET: check
+      NIX_SHELL: elisp
+    steps: *check-steps
+
   # Lane 3
   check-cpp-verification:
     name: make check (Cpp, verification)

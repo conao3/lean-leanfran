@@ -1,0 +1,11 @@
+# leanfran --lang elisp
+leanfran		stderr	252	usage: leanfran --lang elisp <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang elisp <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang elisp <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang elisp module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang elisp module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo --output-dir out	stderr	252	leanfran: unknown option '--output-dir' for module generate
+leanfran	module generate --module-name Demo --roots	stderr	252	leanfran: missing value for '--roots'

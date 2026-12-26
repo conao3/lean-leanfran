@@ -42,6 +42,7 @@ def ofLine? (line : String) : Option Header :=
 
 def find? (text : String) : Option Header :=
   match text.splitOn "\n" with
+  | ";;; -*- lexical-binding: t; -*-" :: line :: _ => ofLine? line
   | "<?php" :: line :: _ => ofLine? line
   | line :: _ => ofLine? line
   | [] => none

@@ -36,9 +36,10 @@ EXPECTED_SQL_README_SECTIONS = [
     "## First Lean module",
     "## Next steps",
 ]
-SYNTHESIS_READMES = {
+CLI_ONLY_READMES = {
     "Verilog": EXPECTED_VERILOG_README_SECTIONS,
     "SQL": EXPECTED_SQL_README_SECTIONS,
+    "Elisp": ["## Install", "## First Lean module", "## Next steps"],
 }
 EXPECTED_GUIDE_SECTIONS = [
     "## Install",
@@ -54,6 +55,7 @@ EXPECTED_GUIDE_SECTIONS = [
 NON_HOST_GUIDES = {
     "generate-guide.md",
     "sql-guide.md",
+    "elisp-guide.md",
     "verilog-guide.md",
     "wasm-guide.md",
 }
@@ -172,7 +174,7 @@ class DocChecker:
         actual_dirs = {
             p.parent.name for p in langs_dir.glob("*/README.md") if p.is_file()
         }
-        unexpected = actual_dirs - expected_dirs - set(SYNTHESIS_READMES)
+        unexpected = actual_dirs - expected_dirs - set(CLI_ONLY_READMES)
         for d in sorted(unexpected):
             self.fail(f"langs/{d}/README.md", f"unmapped backend directory {d!r}")
 
@@ -184,7 +186,7 @@ class DocChecker:
             readme = langs_dir / dir_name / "README.md"
             self._check_single_lang_readme(readme, EXPECTED_README_SECTIONS)
 
-        for dir_name, expected_sections in SYNTHESIS_READMES.items():
+        for dir_name, expected_sections in CLI_ONLY_READMES.items():
             readme = langs_dir / dir_name / "README.md"
             if readme.is_file():
                 self._check_single_lang_readme(readme, expected_sections)

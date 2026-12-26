@@ -331,6 +331,7 @@ jobs:
           - dir: Kotlin
           - dir: Dart
           - dir: Zig
+          - dir: Elisp
           - dir: Cpp
             target: check-runtime
             nix-shell: cpp

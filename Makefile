@@ -1,4 +1,4 @@
-BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin Dart Zig Cpp
+BACKENDS ?= Rust Python TypeScript Clojure PHP Go C Java Ruby Swift CSharp Elixir Kotlin Dart Zig Cpp Elisp
 
 .DEFAULT_GOAL := check
 
@@ -14,7 +14,7 @@ export LEANFRAN_CACHE_DIR
 
 build check check-primary check-fast format format-check:
 	@set -eu; for backend in $(BACKENDS); do \
-		case "$$backend" in Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift|CSharp|Elixir|Kotlin|Dart|Zig|Cpp) ;; *) echo "Unknown backend: $$backend" >&2; exit 2 ;; esac; \
+		case "$$backend" in Rust|Python|TypeScript|Clojure|PHP|Go|C|Java|Ruby|Swift|CSharp|Elixir|Kotlin|Dart|Zig|Cpp|Elisp) ;; *) echo "Unknown backend: $$backend" >&2; exit 2 ;; esac; \
 		shells=$$(printf '%s' "$$backend" | tr '[:upper:]' '[:lower:]'); \
 		if [ "$$backend" = Rust ]; then shells="rust-core"; fi; \
 		if [ "$$backend:$@" = Python:check ]; then shells="python python312"; fi; \
