@@ -58,6 +58,10 @@ jobs:
           ref: ${{ needs.version.outputs.base }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-release-set-${{ matrix.dir }}-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: maint/set-version.sh "$VERSION" "$DIR"
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -142,6 +146,10 @@ jobs:
         env:
           EXPECTED_SHA: ${{ needs.tag.outputs.sha }}
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-release-build-compiler-linux-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - uses: actions/cache@v6.1.0
         with:
           path: .lake/build
@@ -181,6 +189,10 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
       - run: python3 maint/check-docs.py
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-release-check-compiler-linux-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Download the Lake build artifact
         id: lake_artifact
         continue-on-error: true
@@ -244,6 +256,10 @@ jobs:
           ref: refs/tags/v${{ needs.version.outputs.version }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-release-check-synthesis-${{ matrix.target }}-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Download the Lake build artifact
         id: lake_artifact
         continue-on-error: true
@@ -353,6 +369,10 @@ jobs:
           ref: refs/tags/v${{ needs.version.outputs.version }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-release-check-${{ matrix.dir }}-${{ matrix.target }}-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Download the Lake build artifact
         id: lake_artifact
         continue-on-error: true

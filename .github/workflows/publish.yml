@@ -94,6 +94,10 @@ jobs:
             exit 1
           fi
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-rust-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: nix shell --inputs-from ../.. nixpkgs#cargo nixpkgs#rustc nixpkgs#gcc -c cargo publish --workspace --dry-run
       - uses: rust-lang/crates-io-auth-action@v1.0.6
         id: auth
@@ -130,6 +134,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-python-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)" = "$TAG"
         env:
           TAG: ${{ inputs.tag }}
@@ -164,6 +172,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-typescript-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: test "v$(jq -r .version package.json)" = "$TAG"
         env:
           TAG: ${{ inputs.tag }}
@@ -198,6 +210,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-clojure-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: test "v$(sed -n 's/.*:version "\([0-9.]*\)".*/\1/p' deps.edn)" = "$TAG"
         env:
           TAG: ${{ inputs.tag }}
@@ -256,6 +272,11 @@ jobs:
           fi
       - uses: cachix/install-nix-action@v32.1.1
         if: steps.packagist.outputs.published == 'false'
+      - if: steps.packagist.outputs.published == 'false'
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-php-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Prepare the mirror snapshot
         if: steps.packagist.outputs.published == 'false'
         run: |
@@ -317,6 +338,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-go-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Prepare the mirror snapshot
         run: nix develop .#go -c bash maint/Go/mirror-snapshot.sh "$TAG" "$RUNNER_TEMP/go-mirror-snapshot"
       - name: Push the snapshot and tag to the mirror
@@ -352,6 +377,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-c-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: nix develop .#c -c maint/C/test-publish.sh "$TAG"
         env:
           TAG: ${{ inputs.tag }}
@@ -367,6 +396,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-cpp-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: nix develop .#cpp -c maint/Cpp/test-publish.sh "$TAG"
         env:
           TAG: ${{ inputs.tag }}
@@ -413,6 +446,11 @@ jobs:
           esac
       - uses: cachix/install-nix-action@v32.1.1
         if: steps.central.outputs.published == 'false'
+      - if: steps.central.outputs.published == 'false'
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-java-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Configure Maven Central
         if: steps.central.outputs.published == 'false'
         run: |
@@ -513,6 +551,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-swift-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Prepare the mirror snapshot
         run: nix develop .#swift -c bash maint/Swift/mirror-snapshot.sh "$TAG" "$RUNNER_TEMP/swift-mirror-snapshot"
       - name: Push the snapshot and tag to the mirror
@@ -584,6 +626,11 @@ jobs:
           echo "published=$published" >> "$GITHUB_OUTPUT"
       - uses: cachix/install-nix-action@v32.1.1
         if: steps.registry.outputs.published == 'false'
+      - if: steps.registry.outputs.published == 'false'
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-nuget-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Pack the package
         if: steps.registry.outputs.published == 'false'
         run: |
@@ -646,6 +693,11 @@ jobs:
           esac
       - uses: cachix/install-nix-action@v32.1.1
         if: steps.registry.outputs.published == 'false'
+      - if: steps.registry.outputs.published == 'false'
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-hex-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Publish the package
         if: steps.registry.outputs.published == 'false'
         run: nix develop .#elixir -c maint/Elixir/publish.sh
@@ -692,6 +744,11 @@ jobs:
           esac
       - uses: cachix/install-nix-action@v32.1.1
         if: steps.central.outputs.published == 'false'
+      - if: steps.central.outputs.published == 'false'
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-kotlin-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Build and collect the classes
         if: steps.central.outputs.published == 'false'
         run: nix develop .#kotlin -c make -C langs/Kotlin jar-bundle
@@ -799,6 +856,10 @@ jobs:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-publish-zig-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - name: Prepare the mirror snapshot
         run: nix develop .#zig -c bash maint/Zig/mirror-snapshot.sh "$TAG" "$RUNNER_TEMP/zig-mirror-snapshot"
       - name: Push the snapshot and tag to the mirror
