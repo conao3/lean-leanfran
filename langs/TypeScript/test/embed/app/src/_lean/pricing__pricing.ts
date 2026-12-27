@@ -43,9 +43,9 @@ function l_LeanTsEmbed_pricing_pricing_total(x_1: Obj, x_2: Obj): Obj {
 function l_List_foldl__at__LeanTsEmbed_pricing_pricing_cheapest_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   let x_7!: Obj
   let x_9!: Obj
-  let x_15!: Obj
-  let x_16!: number
-  let x_18!: Obj
+  let x_14!: Obj
+  let x_15!: number
+  let x_16!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -85,20 +85,20 @@ function l_List_foldl__at__LeanTsEmbed_pricing_pricing_cheapest_spec_0__tc(x_1: 
                     continue
                   }
                   case 1: {
-                    const x_21: number = L.lean_is_shared(x_1)
-                    switch (x_21) {
+                    const x_19: number = L.lean_is_shared(x_1)
+                    switch (x_19) {
                       case 0: {
-                        const x_22: Obj = L.lean_ctor_get(x_1, 0)
-                        L.lean_dec(x_22)
-                        x_15 = x_1
-                        x_16 = x_21
+                        const x_20: Obj = L.lean_ctor_get(x_1, 0)
+                        L.lean_dec(x_20)
+                        x_14 = x_1
+                        x_15 = x_19
                         __blk = 1
                         continue
                       }
                       case 1: {
                         L.lean_dec(x_1)
-                        x_15 = undefined
-                        x_16 = x_21
+                        x_14 = undefined
+                        x_15 = x_19
                         __blk = 1
                         continue
                       }
@@ -124,16 +124,16 @@ function l_List_foldl__at__LeanTsEmbed_pricing_pricing_cheapest_spec_0__tc(x_1: 
       }
       case 1: {
         L.lean_inc(x_7)
-        switch (x_16) {
+        switch (x_15) {
           case 0: {
-            L.lean_ctor_set(x_15, 0, x_7)
-            x_18 = x_15
+            L.lean_ctor_set(x_14, 0, x_7)
+            x_16 = x_14
             __blk = 2
             continue
           }
           case 1: {
-            const x_20: Obj = L.lean_ctor(1, 1, 0, 0, x_7)
-            x_18 = x_20
+            const x_18: Obj = L.lean_ctor(1, 1, 0, 0, x_7)
+            x_16 = x_18
             __blk = 2
             continue
           }
@@ -143,7 +143,7 @@ function l_List_foldl__at__LeanTsEmbed_pricing_pricing_cheapest_spec_0__tc(x_1: 
         }
       }
       case 2: {
-        const t_1: Obj = x_18
+        const t_1: Obj = x_16
         const t_2: Obj = x_9
         x_1 = t_1
         x_2 = t_2
@@ -234,6 +234,7 @@ function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_qty_ge_decide(x_1: number,
 function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_qty_le_decide__redArg__tc(x_1: Obj): number | L.Bounce {
   const x_2: Obj = 9007199254740991n
   const x_3: number = L.lean_nat_dec_le(x_1, x_2)
+  L.lean_dec(x_2)
   return x_3
 }
 
@@ -312,6 +313,7 @@ function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_tags_max_items_decide(x_1:
 function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_unitPrice_le_decide__redArg__tc(x_1: Obj): number | L.Bounce {
   const x_2: Obj = 9007199254740991n
   const x_3: number = L.lean_nat_dec_le(x_1, x_2)
+  L.lean_dec(x_2)
   return x_3
 }
 

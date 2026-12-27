@@ -633,6 +633,21 @@ pub unsafe fn lean_uint32_to_nat(a: u32) -> Obj {
     lean_usize_to_nat(a as usize)
 }
 
+pub unsafe fn lean_uint32_mix_hash(h: u32, k: u32) -> u32 {
+    let mut k = k.wrapping_mul(0xcc9e2d51);
+    k ^= k >> 15;
+    let h = h ^ k.wrapping_mul(0x1b873593);
+    h.rotate_left(13).wrapping_mul(5).wrapping_add(0xe6546b64)
+}
+
+pub unsafe fn lean_uint64_mul_mod(a: u64, b: u64, m: u64) -> u64 {
+    if m == 0 {
+        a.wrapping_mul(b)
+    } else {
+        (a as u128 * b as u128 % m as u128) as u64
+    }
+}
+
 /// `mixHash` of two `UInt64`.
 #[inline]
 pub unsafe fn lean_uint64_mix_hash(h: u64, k: u64) -> u64 {

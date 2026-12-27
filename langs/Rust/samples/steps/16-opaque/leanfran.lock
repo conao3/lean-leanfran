@@ -4,21 +4,21 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "8/4.35.0",
+        "compiler": "8/4.37.1",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
-        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "host": "5f606d8c87f0f32c4fd349ec354177475d709189855f22d123765312e043855f",
         "proofs": "892c2b1355956df757fb47904ccaab15f37e8036ea7febe9f819ed5217340105"
       },
       "blocks": [
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "588f9db6c9e1085f7a048e1d66886e5a4bd0115284a3b55ef7df8cd6c9cea35f"
+          "hash": "4f0f90163fdf1239c1e42449018b2c7e2ab3b77265c6803610617b8dfbd3983c"
         },
         {
           "name": "step_16_opaque::spec::bar",
           "source": "src/lib.rs",
-          "hash": "8c75ce1dcf8bd8b7c8ac92eb00e98fc454370bc676a7b03aec5a3766fc02435c"
+          "hash": "dda88c516447381342a8484b9129ef3170a83492391f50d59f874b5f489a5f2c"
         }
       ],
       "theorems": [],

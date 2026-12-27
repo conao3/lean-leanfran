@@ -37,7 +37,7 @@
 
 (def lean-version
   "The version of Lean that the library works with."
-  "4.35.0")
+  "4.37.1")
 
 
 (defn module-name

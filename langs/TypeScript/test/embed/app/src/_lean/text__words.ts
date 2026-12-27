@@ -12,9 +12,9 @@ function l_LeanTsEmbed_text_words_wordCount__closed_0(): Obj {
 function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   let x_3!: Obj
   let x_4!: Obj
-  let x_6!: Obj
-  let x_7!: number
-  let x_9!: Obj
+  let x_5!: Obj
+  let x_6!: number
+  let x_7!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -26,11 +26,11 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
           case 1: {
             x_3 = L.lean_ctor_get(x_1, 0)
             x_4 = L.lean_ctor_get(x_1, 1)
-            const x_12: number = L.lean_is_shared(x_1)
-            switch (x_12) {
+            const x_10: number = L.lean_is_shared(x_1)
+            switch (x_10) {
               case 0: {
-                x_6 = x_1
-                x_7 = x_12
+                x_5 = x_1
+                x_6 = x_10
                 __blk = 1
                 continue
               }
@@ -38,8 +38,8 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
                 L.lean_inc(x_4)
                 L.lean_inc(x_3)
                 L.lean_dec(x_1)
-                x_6 = undefined
-                x_7 = x_12
+                x_5 = undefined
+                x_6 = x_10
                 __blk = 1
                 continue
               }
@@ -54,16 +54,16 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
         }
       }
       case 1: {
-        switch (x_7) {
+        switch (x_6) {
           case 0: {
-            L.lean_ctor_set(x_6, 1, x_2)
-            x_9 = x_6
+            L.lean_ctor_set(x_5, 1, x_2)
+            x_7 = x_5
             __blk = 2
             continue
           }
           case 1: {
-            const x_11: Obj = L.lean_ctor(1, 2, 0, 0, x_3, x_2)
-            x_9 = x_11
+            const x_9: Obj = L.lean_ctor(1, 2, 0, 0, x_3, x_2)
+            x_7 = x_9
             __blk = 2
             continue
           }
@@ -74,7 +74,7 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
       }
       case 2: {
         const t_1: Obj = x_4
-        const t_2: Obj = x_9
+        const t_2: Obj = x_7
         x_1 = t_1
         x_2 = t_2
         __blk = 0

@@ -9,7 +9,7 @@ and copy the results out of Wasm before returning.
 
 ## Build
 
-Use a Lake library on Lean 4.35.0. The Nix command below provides the
+Use a Lake library on Lean 4.37.1. The Nix command below provides the
 compiler, Emscripten, Python, and the matching wasm32 runtime. The first
 build prepares the runtime and indexes the standard library. Nix reuses
 both across builds and projects with the same inputs.
@@ -165,7 +165,7 @@ rejects further calls. Create a new instance to continue.
   run in Wasm. Treat Lake projects as trusted: their build-time Lean
   code can run natively even though the generated Wasm only invokes the
   selected pure exports.
-- The linker recognizes the output layout and ABI of Lean 4.35.0 only.
+- The linker recognizes the output layout and ABI of Lean 4.37.1 only.
   It uses the matching runtime and stage0 C, patches the wasm32 List.nil
   representation and two erased-world IO declarations in the private
   runtime copy, and uses Emscripten without a task manager. Reverify the

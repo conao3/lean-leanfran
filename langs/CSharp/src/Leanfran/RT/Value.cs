@@ -207,6 +207,7 @@ public static partial class RT
     public static LeanPanicException Unreachable => new("unreachable code has been reached");
 
     public static ulong Tag(LeanVal x) => x.Obj is null ? x.Scalar : x.Ctor.Tag;
+    public static LeanVal lean_obj_tag_nat(LeanVal[] a) => new(Tag(a[0]));
 
     public static LeanVal Shared(LeanVal x) => LeanVal.Bool(x.Obj?.Rc != 1);
 

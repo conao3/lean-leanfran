@@ -16,6 +16,30 @@ func Lean_float_sub(a, b float64) float64 { return float64(a - b) }
 func Lean_float_mul(a, b float64) float64 { return float64(a * b) }
 func Lean_float_div(a, b float64) float64 { return float64(a / b) }
 func Lean_float_negate(a float64) float64 { return -a }
+
+func Lean_float_minimum(a, b float64) float64 { return min(a, b) }
+func Lean_float_maximum(a, b float64) float64 { return max(a, b) }
+
+func Lean_float_minimum_number(a, b float64) float64 {
+	if a != a {
+		return b
+	}
+	if b != b {
+		return a
+	}
+	return min(a, b)
+}
+
+func Lean_float_maximum_number(a, b float64) float64 {
+	if a != a {
+		return b
+	}
+	if b != b {
+		return a
+	}
+	return max(a, b)
+}
+
 func Lean_float_beq(a, b float64) uint8   { return decision(a == b) }
 func Lean_float_decLt(a, b float64) uint8 { return decision(a < b) }
 func Lean_float_decLe(a, b float64) uint8 { return decision(a <= b) }
@@ -43,6 +67,30 @@ func Lean_float32_sub(a, b float32) float32 { return float32(a - b) }
 func Lean_float32_mul(a, b float32) float32 { return float32(a * b) }
 func Lean_float32_div(a, b float32) float32 { return float32(a / b) }
 func Lean_float32_negate(a float32) float32 { return -a }
+
+func Lean_float32_minimum(a, b float32) float32 { return min(a, b) }
+func Lean_float32_maximum(a, b float32) float32 { return max(a, b) }
+
+func Lean_float32_minimum_number(a, b float32) float32 {
+	if a != a {
+		return b
+	}
+	if b != b {
+		return a
+	}
+	return min(a, b)
+}
+
+func Lean_float32_maximum_number(a, b float32) float32 {
+	if a != a {
+		return b
+	}
+	if b != b {
+		return a
+	}
+	return max(a, b)
+}
+
 func Lean_float32_beq(a, b float32) uint8   { return decision(a == b) }
 func Lean_float32_decLt(a, b float32) uint8 { return decision(a < b) }
 func Lean_float32_decLe(a, b float32) uint8 { return decision(a <= b) }

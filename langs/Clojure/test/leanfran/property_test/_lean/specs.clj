@@ -201,11 +201,11 @@
                     [x_1 x_2]
                     (let [x_3 (leanfran.runtime/proj x_1 0)
                           x_4 (leanfran.runtime/proj x_1 1)]
-                      (letfn [(block_5 [x_6 x_7] (let [x_8 (leanfran.runtime/lean_nat_add x_4 x_2)] (letfn [(block_9 [x_10] x_10)] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_8) (block_9 x_6)) 1 (let [x_11 (leanfran.runtime/ctor 0 2 0 x_3 x_8)] (block_9 x_11)) (leanfran.runtime/unreachable)))))]
-                        (let [x_12 1]
-                          (case (long x_12)
-                            0 (block_5 x_1 x_12)
-                            1 (block_5 nil x_12)
+                      (letfn [(block_1 [x_5 x_6] (let [x_7 (leanfran.runtime/lean_nat_add x_4 x_2)] (letfn [(block_2 [x_8] x_8)] (case (long x_6) 0 (do (leanfran.runtime/set-obj! x_5 1 x_7) (block_2 x_5)) 1 (let [x_9 (leanfran.runtime/ctor 0 2 0 x_3 x_7)] (block_2 x_9)) (leanfran.runtime/unreachable)))))]
+                        (let [x_10 1]
+                          (case (long x_10)
+                            0 (block_1 x_1 x_10)
+                            1 (block_1 nil x_10)
                             (leanfran.runtime/unreachable))))))
 
 (def ^:private lean--LeanCljEmbed-Leanfran-PropertyTest-Specs-even-_closed_1
@@ -418,11 +418,11 @@
                                   1
                                     (let [x_3 (leanfran.runtime/proj x_1 0)
                                           x_4 (leanfran.runtime/proj x_1 1)]
-                                      (letfn [(block_5 [x_6 x_7] (letfn [(block_8 [x_9] (leanfran.runtime/restart x_4 x_9))] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_2) (block_8 x_6)) 1 (let [x_11 (leanfran.runtime/ctor 1 2 0 x_3 x_2)] (block_8 x_11)) (leanfran.runtime/unreachable))))]
-                                        (let [x_12 1]
-                                          (case (long x_12)
-                                            0 (block_5 x_1 x_12)
-                                            1 (block_5 nil x_12)
+                                      (letfn [(block_1 [x_5 x_6] (letfn [(block_2 [x_7] (leanfran.runtime/restart x_4 x_7))] (case (long x_6) 0 (do (leanfran.runtime/set-obj! x_5 1 x_2) (block_2 x_5)) 1 (let [x_9 (leanfran.runtime/ctor 1 2 0 x_3 x_2)] (block_2 x_9)) (leanfran.runtime/unreachable))))]
+                                        (let [x_10 1]
+                                          (case (long x_10)
+                                            0 (block_1 x_1 x_10)
+                                            1 (block_1 nil x_10)
                                             (leanfran.runtime/unreachable)))))
                                   (leanfran.runtime/unreachable))]
                         (if (leanfran.runtime/restart? r__)
@@ -443,11 +443,11 @@
                                   1
                                     (let [x_4 (leanfran.runtime/proj x_1 0)
                                           x_5 (leanfran.runtime/proj x_1 1)]
-                                      (letfn [(block_6 [x_7 x_8] (let [x_9 (leanfran.runtime/lean_usize_of_nat x_4) x_10 (leanfran.runtime/lean_string_of_usize x_9)] (letfn [(block_11 [x_12] (leanfran.runtime/restart x_5 x_12))] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_2) (leanfran.runtime/set-obj! x_7 0 x_10) (block_11 x_7)) 1 (let [x_14 (leanfran.runtime/ctor 1 2 0 x_10 x_2)] (block_11 x_14)) (leanfran.runtime/unreachable)))))]
-                                        (let [x_15 1]
-                                          (case (long x_15)
-                                            0 (block_6 x_1 x_15)
-                                            1 (block_6 nil x_15)
+                                      (letfn [(block_1 [x_6 x_7] (let [x_8 (leanfran.runtime/lean_usize_of_nat x_4) x_9 (leanfran.runtime/lean_string_of_usize x_8)] (letfn [(block_2 [x_10] (leanfran.runtime/restart x_5 x_10))] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_2) (leanfran.runtime/set-obj! x_6 0 x_9) (block_2 x_6)) 1 (let [x_12 (leanfran.runtime/ctor 1 2 0 x_9 x_2)] (block_2 x_12)) (leanfran.runtime/unreachable)))))]
+                                        (let [x_13 1]
+                                          (case (long x_13)
+                                            0 (block_1 x_1 x_13)
+                                            1 (block_1 nil x_13)
                                             (leanfran.runtime/unreachable)))))
                                   (leanfran.runtime/unreachable))]
                         (if (leanfran.runtime/restart? r__)

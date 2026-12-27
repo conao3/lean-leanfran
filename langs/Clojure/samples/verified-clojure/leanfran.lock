@@ -4,7 +4,7 @@
   "languages": {
     "clojure": {
       "inputs": {
-        "compiler": "3/4.35.0",
+        "compiler": "3/4.37.1",
         "library": "521611d090b9bb74519477c7049052a6a304dc4b56ea4529d798367f485e5158",
         "host": "",
         "proofs": "4e8ddfb858d8fc788649827f83df4d29264ebe64d1ba43bdefd089b14e80ec9b"
@@ -13,17 +13,17 @@
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "b54ff2a8a488059b2ae09997dc848a035cbc6a3ccfae27c8d74bc88207046b3e"
+          "hash": "5c675d027d1c82cf34f75c04e1099e42f49fff4ebf595ee94645c09e6f67b821"
         },
         {
           "name": "verified.sort/spec",
           "source": "src/verified/sort.clj",
-          "hash": "e558e60616a9091d3e16c6f0438a15531342cfc328438a105f6e479d15b0ee20"
+          "hash": "d98b07dfb9d29c4b22eab7f0d9291692fcfaa3ba9f67450aedd7a15368ab5a70"
         },
         {
           "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "75f52a6aad4d4b0f14d248394823f8ba927228dc54c8e04484f39299a1d8a3af"
+          "hash": "0ad4dd5eabcae0395788d6f44da413fe5468cd8f6ef4c47276c39f69d7ece3a3"
         }
       ],
       "theorems": [],
@@ -64,7 +64,7 @@
             {
               "label": "refines",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Sum.lean",
               "line": 12
             }

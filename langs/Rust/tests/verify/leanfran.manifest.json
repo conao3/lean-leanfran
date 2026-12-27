@@ -3,12 +3,12 @@
   "version": 1,
   "languages": {
     "rust": {
-      "compiler": "8/4.35.0",
+      "compiler": "8/4.37.1",
       "require": [
         {
           "git": "https://github.com/AeneasVerif/aeneas",
           "name": "aeneas",
-          "rev": "c5eb4a28cef65e0aa27743105308243e535a2a2b",
+          "rev": "5a1b6eb7abc81e3ec82724c23a4b027d5b7c0a91",
           "subDir": "backends/lean"
         }
       ],
@@ -17,42 +17,42 @@
         {
           "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
           "source": "src/effects.rs",
-          "hash": "ed66b0e47c464a1fef81da8a4a859739e40cfda06a7e64cfbfd38e9938402434",
+          "hash": "d1c1282b9a9a774aa6d07795427fd0662714c02c1128f134f8d043861da21c28",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/926eb0b43b2f6d35d0577a85e3fa5b126a3ff41721587f23ca7a66a7095cb04f.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::check [opaque]",
           "source": "src/effects.rs",
-          "hash": "46a1416af41ce7d3c221cc567837f922b064abd3347ecf82afbf06c1e53ef883",
+          "hash": "89bb9e27dfa770c8b0d14f5d6843e6b9f20116acd44ad491a7e53d65dcc2f967",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/5a34b4ecef7ae642e87106dc206f5242978bd74afe23d94cfbc99914dcf8b1b1.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::clamp [opaque]",
           "source": "src/effects.rs",
-          "hash": "19ec1908476523908f7e323c56491e00bb66db9a2b05828e023910a187e2c4d6",
+          "hash": "76e9b3dd94a3489ddc81f6841a48c4d5bb15ea488778bf8d3c5d4d947a728a84",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/8e2916f6b4b0aca2dc9dc4475ccd55c993dad585bc99799e9c42f90ce0810cd8.rs"]
         },
         {
           "name": "leanfran_verify_test::effects::trace [opaque]",
           "source": "src/effects.rs",
-          "hash": "333014d3cc34943fb34f93fb3a41126bd0416fb3f5d0e91554888ffe020491ff",
+          "hash": "e5abd0d8faf67c61573255d92fec3a6f60d77e50bc2686a75be731d8af45764d",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/6f10e4fc88d12c1def0397d7a1b2ee9021eab5b6dfbfcd6bee1b29466d41e666.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::calls",
           "source": "src/spec.rs",
-          "hash": "8c682b420943fde6065ef3c0e7d41dcd65c13003b1f7df51730b226906f2be70",
+          "hash": "ca171c8b7b8e0027957b6024640cbba30fb575fb3db4d8f35770c9de8904696c",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/0211f4a3b3c821d6eda6215c8147e751af6b6ae57ef8791a7c247ac0b056eebf.rs"]
         },
         {
           "name": "leanfran_verify_test::spec::counters",
           "source": "src/spec.rs",
-          "hash": "46ed1f495b7213f4f984809efca2d2d9b90c3ac5a5359081fb3eaf90c70438b8",
+          "hash": "bfa66da0e2b1531cbcdc16fed8c4e0b8ff56c1d564211ccaeebfa92cd71eb079",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/9fb6a214af69d124c7e09f412700f8309f533626b59eeae8b4458c5b9d142ee3.rs"]
         },
@@ -66,7 +66,7 @@
         {
           "name": "leanfran_verify_test::spec::pairs",
           "source": "src/spec.rs",
-          "hash": "5361b226c1f3a0f9d8fda21a25ef238cf84f0be3b23566f9cce43e2a20e8f732",
+          "hash": "0e3ef68b5014564c1975fc067a8763274b6559c003c29100a729edfb4170210f",
           "support": "814c1e951532324b462b84cab8d0b07bc7572e14eae78df85c35e60b68372a8d",
           "files": [".leanfran/rust/cache/11baa26375c8090f01e5e7b2dffc37fe398ea2a6b91c2d3d944b2b70f1f463d0.rs"]
         },

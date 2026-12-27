@@ -82,6 +82,21 @@ public static partial class RT
     public static LeanVal lean_nat_log2(LeanVal[] a) =>
         new((ulong)Math.Max((long)NatValue(a[0]).GetBitLength() - 1, 0));
     public static LeanVal lean_nat_pow(LeanVal[] a) => Nat(Power(NatValue(a[0]), a[1]));
+    private static LeanVal TrailingZeros(BigInteger n) =>
+        new(n.IsZero ? 0 : (ulong)(n & -n).GetBitLength() - 1);
+    public static LeanVal lean_nat_trailing_zeros(LeanVal[] a) => TrailingZeros(NatValue(a[0]));
+    public static LeanVal lean_int_trailing_zeros(LeanVal[] a) => TrailingZeros(BigInteger.Abs(IntValue(a[0])));
+    public static LeanVal lean_nat_extended_gcd(LeanVal[] a)
+    {
+        (BigInteger r, BigInteger s, BigInteger t) = (NatValue(a[0]), 1, 0);
+        (BigInteger lastR, BigInteger lastS, BigInteger lastT) = (NatValue(a[1]), 0, 1);
+        while (!r.IsZero)
+        {
+            BigInteger q = lastR / r;
+            (r, s, t, lastR, lastS, lastT) = (lastR - q * r, lastS - q * s, lastT - q * t, r, s, t);
+        }
+        return Ctor(0, [Nat(lastR), Int(lastS), Int(lastT)]);
+    }
     public static LeanVal lean_nat_powmod(LeanVal[] a)
     {
         BigInteger m = NatValue(a[2]);

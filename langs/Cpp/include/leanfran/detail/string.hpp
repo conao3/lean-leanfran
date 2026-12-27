@@ -101,6 +101,12 @@ lean_string_uget_byte_fast(Obj s, ::std::size_t pos) noexcept {
 [[nodiscard]] ::std::uint8_t lean_string_compare(Obj a, Obj b) noexcept;
 [[nodiscard]] ::std::uint8_t lean_string_memcmp(Obj a, Obj b, Obj a_start,
                                                 Obj b_start, Obj len) noexcept;
+[[nodiscard]] ::std::uint8_t
+lean_string_memcmp_lt(Obj a, Obj b, Obj a_start, Obj b_start, Obj len) noexcept;
+[[nodiscard]] ::std::uint8_t lean_string_memcmp_compare(Obj a, Obj b,
+                                                        Obj a_start,
+                                                        Obj b_start,
+                                                        Obj len) noexcept;
 [[nodiscard]] ::std::uint64_t hash_bytes(::std::string_view bytes,
                                          ::std::uint64_t seed) noexcept;
 [[nodiscard]] ::std::uint64_t lean_string_hash(Obj s) noexcept;

@@ -4,7 +4,7 @@
   "languages": {
     "elixir": {
       "inputs": {
-        "compiler": "1/4.35.0",
+        "compiler": "1/4.37.1",
         "library": "a4a569f460fe88d7092426eef00b3096814cae3416bac857bf3dc80c6edae764",
         "host": "4d1b0cfadcad42cf1275f20452d94b87bef4a24ed7adfd252db39348e6390e5a",
         "proofs": "5cc56c2b6308a5ba8168df1ff9f9a7ce655bfddfb96bee9bbbec1d61beecf1c1"
@@ -13,7 +13,7 @@
         {
           "name": "lib.facts",
           "source": "lib/pricing.ex",
-          "hash": "ac087cbca265b8e39b4329eb851ac06f83ac82b5570a93e0c4eb180982cb628c"
+          "hash": "213eb11a6d3c44106104eed2a948bf684c6f01edae0c3ccfd2e048b42108dd8a"
         }
       ],
       "theorems": [],

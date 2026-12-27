@@ -116,6 +116,8 @@ func Lean_is_exclusive(v V) bool      { return v.p != nil && v.p.rc == 1 }
 func Lean_is_exclusive_obj(v V) uint8 { return Bool(Lean_is_exclusive(v)) }
 func Lean_is_shared(v V) bool         { return v.p != nil && v.p.rc > 1 }
 
+func Lean_obj_tag_nat(v V) V { return Lean_box(Lean_obj_tag(v)) }
+
 func Lean_obj_tag(v V) uint64 {
 	if v.p == nil {
 		return v.n

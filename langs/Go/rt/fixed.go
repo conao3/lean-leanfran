@@ -365,6 +365,21 @@ func Lean_bool_to_int32(a uint8) uint32  { return uint32(a) }
 func Lean_bool_to_int64(a uint8) uint64  { return uint64(a) }
 func Lean_bool_to_isize(a uint8) uint64  { return uint64(a) }
 
+func Lean_uint32_mix_hash(h, k uint32) uint32 {
+	k *= 0xcc9e2d51
+	k ^= k >> 15
+	h ^= k * 0x1b873593
+	return bits.RotateLeft32(h, 13)*5 + 0xe6546b64
+}
+
+func Lean_uint64_mul_mod(a, b, m uint64) uint64 {
+	if m == 0 {
+		return a * b
+	}
+	high, low := bits.Mul64(a%m, b)
+	return bits.Rem64(high, low, m)
+}
+
 func Lean_uint64_mix_hash(h, k uint64) uint64 {
 	const m = 0xc6a4a7935bd1e995
 	k *= m

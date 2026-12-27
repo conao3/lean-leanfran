@@ -72,11 +72,11 @@
                         (let [x_4 (leanfran.runtime/proj x_3 0)
                               x_5 (leanfran.runtime/proj x_3 1)
                               x_6 (leanfran.runtime/proj x_3 2)]
-                          (letfn [(block_7 [x_8 x_9] (let [x_10 (leanfran.runtime/lean_string_dec_eq x_4 x_1)] (case (long x_10) 0 (let [x_11 (lean--Std-DHashMap-Internal-AssocList-replace-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_6-_redArg x_1 x_2 x_6)] (letfn [(block_12 [x_13] x_13)] (case (long x_9) 0 (do (leanfran.runtime/set-obj! x_8 2 x_11) (block_12 x_8)) 1 (let [x_14 (leanfran.runtime/ctor 1 3 0 x_4 x_5 x_11)] (block_12 x_14)) (leanfran.runtime/unreachable)))) 1 (letfn [(block_15 [x_16] x_16)] (case (long x_9) 0 (do (leanfran.runtime/set-obj! x_8 1 x_2) (leanfran.runtime/set-obj! x_8 0 x_1) (block_15 x_8)) 1 (let [x_17 (leanfran.runtime/ctor 1 3 0 x_1 x_2 x_6)] (block_15 x_17)) (leanfran.runtime/unreachable))) (leanfran.runtime/unreachable))))]
-                            (let [x_18 1]
-                              (case (long x_18)
-                                0 (block_7 x_3 x_18)
-                                1 (block_7 nil x_18)
+                          (letfn [(block_1 [x_7 x_8] (let [x_9 (leanfran.runtime/lean_string_dec_eq x_4 x_1)] (case (long x_9) 0 (let [x_10 (lean--Std-DHashMap-Internal-AssocList-replace-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_6-_redArg x_1 x_2 x_6)] (letfn [(block_2 [x_11] x_11)] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 2 x_10) (block_2 x_7)) 1 (let [x_12 (leanfran.runtime/ctor 1 3 0 x_4 x_5 x_10)] (block_2 x_12)) (leanfran.runtime/unreachable)))) 1 (letfn [(block_3 [x_13] x_13)] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_2) (leanfran.runtime/set-obj! x_7 0 x_1) (block_3 x_7)) 1 (let [x_14 (leanfran.runtime/ctor 1 3 0 x_1 x_2 x_6)] (block_3 x_14)) (leanfran.runtime/unreachable))) (leanfran.runtime/unreachable))))]
+                            (let [x_15 1]
+                              (case (long x_15)
+                                0 (block_1 x_3 x_15)
+                                1 (block_1 nil x_15)
                                 (leanfran.runtime/unreachable)))))
                       (leanfran.runtime/unreachable)))
 
@@ -90,11 +90,11 @@
                                     (let [x_3 (leanfran.runtime/proj x_2 0)
                                           x_4 (leanfran.runtime/proj x_2 1)
                                           x_5 (leanfran.runtime/proj x_2 2)]
-                                      (letfn [(block_6 [x_7 x_8] (let [x_9 (leanfran.runtime/lean_array_get_size x_1) x_10 (leanfran.runtime/lean_string_hash x_3) x_11 32 x_12 (leanfran.runtime/lean_uint64_shift_right x_10 x_11) x_13 (leanfran.runtime/lean_uint64_xor x_10 x_12) x_14 16 x_15 (leanfran.runtime/lean_uint64_shift_right x_13 x_14) x_16 (leanfran.runtime/lean_uint64_xor x_13 x_15) x_17 (leanfran.runtime/lean_uint64_to_usize x_16) x_18 (leanfran.runtime/lean_usize_of_nat x_9) x_19 1 x_20 (leanfran.runtime/lean_usize_sub x_18 x_19) x_21 (leanfran.runtime/lean_usize_land x_17 x_20) x_22 (leanfran.runtime/lean_array_uget_borrowed x_1 x_21)] (letfn [(block_23 [x_24] (let [x_25 (leanfran.runtime/lean_array_uset x_1 x_21 x_24)] (leanfran.runtime/restart x_25 x_5)))] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 2 x_22) (block_23 x_7)) 1 (let [x_27 (leanfran.runtime/ctor 1 3 0 x_3 x_4 x_22)] (block_23 x_27)) (leanfran.runtime/unreachable)))))]
-                                        (let [x_28 1]
-                                          (case (long x_28)
-                                            0 (block_6 x_2 x_28)
-                                            1 (block_6 nil x_28)
+                                      (letfn [(block_1 [x_6 x_7] (let [x_8 (leanfran.runtime/lean_array_get_size x_1) x_9 (leanfran.runtime/lean_string_hash x_3) x_10 32 x_11 (leanfran.runtime/lean_uint64_shift_right x_9 x_10) x_12 (leanfran.runtime/lean_uint64_xor x_9 x_11) x_13 16 x_14 (leanfran.runtime/lean_uint64_shift_right x_12 x_13) x_15 (leanfran.runtime/lean_uint64_xor x_12 x_14) x_16 (leanfran.runtime/lean_uint64_to_usize x_15) x_17 (leanfran.runtime/lean_usize_of_nat x_8) x_18 1 x_19 (leanfran.runtime/lean_usize_sub x_17 x_18) x_20 (leanfran.runtime/lean_usize_land x_16 x_19) x_21 (leanfran.runtime/lean_array_uget_borrowed x_1 x_20)] (letfn [(block_2 [x_22] (let [x_23 (leanfran.runtime/lean_array_uset x_1 x_20 x_22)] (leanfran.runtime/restart x_23 x_5)))] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 2 x_21) (block_2 x_6)) 1 (let [x_25 (leanfran.runtime/ctor 1 3 0 x_3 x_4 x_21)] (block_2 x_25)) (leanfran.runtime/unreachable)))))]
+                                        (let [x_26 1]
+                                          (case (long x_26)
+                                            0 (block_1 x_2 x_26)
+                                            1 (block_1 nil x_26)
                                             (leanfran.runtime/unreachable)))))
                                   (leanfran.runtime/unreachable))]
                         (if (leanfran.runtime/restart? r__)
@@ -152,11 +152,11 @@
                     [x_1 x_2 x_3]
                     (let [x_4 (leanfran.runtime/proj x_1 0)
                           x_5 (leanfran.runtime/proj x_1 1)]
-                      (letfn [(block_6 [x_7 x_8] (let [x_9 (leanfran.runtime/lean_array_get_size x_5) x_10 (leanfran.runtime/lean_string_hash x_2) x_11 32 x_12 (leanfran.runtime/lean_uint64_shift_right x_10 x_11) x_13 (leanfran.runtime/lean_uint64_xor x_10 x_12) x_14 16 x_15 (leanfran.runtime/lean_uint64_shift_right x_13 x_14) x_16 (leanfran.runtime/lean_uint64_xor x_13 x_15) x_17 (leanfran.runtime/lean_uint64_to_usize x_16) x_18 (leanfran.runtime/lean_usize_of_nat x_9) x_19 1 x_20 (leanfran.runtime/lean_usize_sub x_18 x_19) x_21 (leanfran.runtime/lean_usize_land x_17 x_20) x_22 (leanfran.runtime/lean_array_uget_borrowed x_5 x_21) x_23 (lean--Std-DHashMap-Internal-AssocList-contains-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_4-_redArg x_2 x_22)] (case (long x_23) 0 (let [x_24 1 x_25 (leanfran.runtime/lean_nat_add x_4 x_24) x_26 (leanfran.runtime/ctor 1 3 0 x_2 x_3 x_22) x_27 (leanfran.runtime/lean_array_uset x_5 x_21 x_26) x_28 4 x_29 (leanfran.runtime/lean_nat_mul x_25 x_28) x_30 3 x_31 (leanfran.runtime/lean_nat_div x_29 x_30) x_32 (leanfran.runtime/lean_array_get_size x_27) x_33 (leanfran.runtime/lean_nat_dec_le x_31 x_32)] (case (long x_33) 0 (let [x_34 (lean--Std-DHashMap-Internal-Raw_x8320_-expand-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_5-_redArg x_27)] (letfn [(block_35 [x_36] x_36)] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_34) (leanfran.runtime/set-obj! x_7 0 x_25) (block_35 x_7)) 1 (let [x_37 (leanfran.runtime/ctor 0 2 0 x_25 x_34)] (block_35 x_37)) (leanfran.runtime/unreachable)))) 1 (letfn [(block_38 [x_39] x_39)] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_27) (leanfran.runtime/set-obj! x_7 0 x_25) (block_38 x_7)) 1 (let [x_40 (leanfran.runtime/ctor 0 2 0 x_25 x_27)] (block_38 x_40)) (leanfran.runtime/unreachable))) (leanfran.runtime/unreachable))) 1 (let [x_41 0 x_42 (leanfran.runtime/lean_array_uset x_5 x_21 x_41) x_43 (lean--Std-DHashMap-Internal-AssocList-replace-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_6-_redArg x_2 x_3 x_22) x_44 (leanfran.runtime/lean_array_uset x_42 x_21 x_43)] (letfn [(block_45 [x_46] x_46)] (case (long x_8) 0 (do (leanfran.runtime/set-obj! x_7 1 x_44) (block_45 x_7)) 1 (let [x_47 (leanfran.runtime/ctor 0 2 0 x_4 x_44)] (block_45 x_47)) (leanfran.runtime/unreachable)))) (leanfran.runtime/unreachable))))]
-                        (let [x_48 1]
-                          (case (long x_48)
-                            0 (block_6 x_1 x_48)
-                            1 (block_6 nil x_48)
+                      (letfn [(block_1 [x_6 x_7] (let [x_8 (leanfran.runtime/lean_array_get_size x_5) x_9 (leanfran.runtime/lean_string_hash x_2) x_10 32 x_11 (leanfran.runtime/lean_uint64_shift_right x_9 x_10) x_12 (leanfran.runtime/lean_uint64_xor x_9 x_11) x_13 16 x_14 (leanfran.runtime/lean_uint64_shift_right x_12 x_13) x_15 (leanfran.runtime/lean_uint64_xor x_12 x_14) x_16 (leanfran.runtime/lean_uint64_to_usize x_15) x_17 (leanfran.runtime/lean_usize_of_nat x_8) x_18 1 x_19 (leanfran.runtime/lean_usize_sub x_17 x_18) x_20 (leanfran.runtime/lean_usize_land x_16 x_19) x_21 (leanfran.runtime/lean_array_uget_borrowed x_5 x_20) x_22 (lean--Std-DHashMap-Internal-AssocList-contains-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_4-_redArg x_2 x_21)] (case (long x_22) 0 (let [x_23 1 x_24 (leanfran.runtime/lean_nat_add x_4 x_23) x_25 (leanfran.runtime/ctor 1 3 0 x_2 x_3 x_21) x_26 (leanfran.runtime/lean_array_uset x_5 x_20 x_25) x_27 4 x_28 (leanfran.runtime/lean_nat_mul x_24 x_27) x_29 3 x_30 (leanfran.runtime/lean_nat_div x_28 x_29) x_31 (leanfran.runtime/lean_array_get_size x_26) x_32 (leanfran.runtime/lean_nat_dec_le x_30 x_31)] (case (long x_32) 0 (let [x_33 (lean--Std-DHashMap-Internal-Raw_x8320_-expand-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_5-_redArg x_26)] (letfn [(block_2 [x_34] x_34)] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_33) (leanfran.runtime/set-obj! x_6 0 x_24) (block_2 x_6)) 1 (let [x_35 (leanfran.runtime/ctor 0 2 0 x_24 x_33)] (block_2 x_35)) (leanfran.runtime/unreachable)))) 1 (letfn [(block_3 [x_36] x_36)] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_26) (leanfran.runtime/set-obj! x_6 0 x_24) (block_3 x_6)) 1 (let [x_37 (leanfran.runtime/ctor 0 2 0 x_24 x_26)] (block_3 x_37)) (leanfran.runtime/unreachable))) (leanfran.runtime/unreachable))) 1 (let [x_38 0 x_39 (leanfran.runtime/lean_array_uset x_5 x_20 x_38) x_40 (lean--Std-DHashMap-Internal-AssocList-replace-_at_-Std-DHashMap-Internal-Raw_x8320_-insert-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_2-spec_6-_redArg x_2 x_3 x_21) x_41 (leanfran.runtime/lean_array_uset x_39 x_20 x_40)] (letfn [(block_4 [x_42] x_42)] (case (long x_7) 0 (do (leanfran.runtime/set-obj! x_6 1 x_41) (block_4 x_6)) 1 (let [x_43 (leanfran.runtime/ctor 0 2 0 x_4 x_41)] (block_4 x_43)) (leanfran.runtime/unreachable)))) (leanfran.runtime/unreachable))))]
+                        (let [x_44 1]
+                          (case (long x_44)
+                            0 (block_1 x_1 x_44)
+                            1 (block_1 nil x_44)
                             (leanfran.runtime/unreachable))))))
 
 (clojure.core/defn- lean--Std-DHashMap-Internal-AssocList-getD-_at_-Std-DHashMap-Internal-Raw_x8320_-Const-getD-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_1-spec_2-_redArg
@@ -272,29 +272,29 @@
                            x_2 x_2
                            x_3 x_3
                            x_4 x_4]
-                      (let [r__ (letfn [(block_5 [x_6] (let [x_7 (leanfran.runtime/lean_array_fget x_6 x_4) x_8 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qpartition-loop-_at_-_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-spec_0-_redArg x_4 x_7 x_6 x_3 x_3) x_9 (leanfran.runtime/proj x_8 0) x_10 (leanfran.runtime/proj x_8 1) x_11 (leanfran.runtime/lean_nat_dec_le x_4 x_9)] (case (long x_11) 0 (let [x_12 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg x_1 x_10 x_3 x_9) x_13 1 x_14 (leanfran.runtime/lean_nat_add x_9 x_13)] (leanfran.runtime/restart x_1 x_12 x_14 x_4)) 1 x_10 (leanfran.runtime/unreachable))))]
-                                  (let [x_16 (leanfran.runtime/lean_nat_dec_lt x_3 x_4)]
-                                    (case (long x_16)
+                      (let [r__ (letfn [(block_1 [x_5] (let [x_6 (leanfran.runtime/lean_array_fget x_5 x_4) x_7 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qpartition-loop-_at_-_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-spec_0-_redArg x_4 x_6 x_5 x_3 x_3) x_8 (leanfran.runtime/proj x_7 0) x_9 (leanfran.runtime/proj x_7 1) x_10 (leanfran.runtime/lean_nat_dec_le x_4 x_8)] (case (long x_10) 0 (let [x_11 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg x_1 x_9 x_3 x_8) x_12 1 x_13 (leanfran.runtime/lean_nat_add x_8 x_12)] (leanfran.runtime/restart x_1 x_11 x_13 x_4)) 1 x_9 (leanfran.runtime/unreachable))))]
+                                  (let [x_15 (leanfran.runtime/lean_nat_dec_lt x_3 x_4)]
+                                    (case (long x_15)
                                       0 x_2
                                       1
-                                        (let [x_17 (leanfran.runtime/lean_nat_add x_3 x_4)
-                                              x_18 1
-                                              x_19 (leanfran.runtime/lean_nat_shiftr x_17 x_18)]
-                                          (letfn [(block_20 [x_21] (let [x_22 (leanfran.runtime/lean_array_fget_borrowed x_21 x_19) x_23 (leanfran.runtime/lean_array_fget_borrowed x_21 x_4) x_24 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg-_lam_0 x_22 x_23)] (case (long x_24) 0 (block_5 x_21) 1 (let [x_25 (leanfran.runtime/lean_array_fswap x_21 x_19 x_4)] (block_5 x_25)) (leanfran.runtime/unreachable))))]
-                                            (letfn [(block_26 [x_27] (let [x_28 (leanfran.runtime/lean_array_fget_borrowed x_27 x_4) x_29 (leanfran.runtime/lean_array_fget_borrowed x_27 x_3) x_30 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg-_lam_0 x_28 x_29)] (case (long x_30) 0 (block_20 x_27) 1 (let [x_31 (leanfran.runtime/lean_array_fswap x_27 x_3 x_4)] (block_20 x_31)) (leanfran.runtime/unreachable))))]
-                                              (let [x_32 (leanfran.runtime/lean_array_fget_borrowed x_2
-                                                                                                    x_19)
-                                                    x_33 (leanfran.runtime/lean_array_fget_borrowed x_2
+                                        (let [x_16 (leanfran.runtime/lean_nat_add x_3 x_4)
+                                              x_17 1
+                                              x_18 (leanfran.runtime/lean_nat_shiftr x_16 x_17)]
+                                          (letfn [(block_2 [x_19] (let [x_20 (leanfran.runtime/lean_array_fget_borrowed x_19 x_18) x_21 (leanfran.runtime/lean_array_fget_borrowed x_19 x_4) x_22 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg-_lam_0 x_20 x_21)] (case (long x_22) 0 (block_1 x_19) 1 (let [x_23 (leanfran.runtime/lean_array_fswap x_19 x_18 x_4)] (block_1 x_23)) (leanfran.runtime/unreachable))))]
+                                            (letfn [(block_3 [x_24] (let [x_25 (leanfran.runtime/lean_array_fget_borrowed x_24 x_4) x_26 (leanfran.runtime/lean_array_fget_borrowed x_24 x_3) x_27 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg-_lam_0 x_25 x_26)] (case (long x_27) 0 (block_2 x_24) 1 (let [x_28 (leanfran.runtime/lean_array_fswap x_24 x_3 x_4)] (block_2 x_28)) (leanfran.runtime/unreachable))))]
+                                              (let [x_29 (leanfran.runtime/lean_array_fget_borrowed x_2
+                                                                                                    x_18)
+                                                    x_30 (leanfran.runtime/lean_array_fget_borrowed x_2
                                                                                                     x_3)
-                                                    x_34 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg-_lam_0 x_32
-                                                                                                                                                                                                        x_33)]
-                                                (case (long x_34)
-                                                  0 (block_26 x_2)
+                                                    x_31 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg-_lam_0 x_29
+                                                                                                                                                                                                        x_30)]
+                                                (case (long x_31)
+                                                  0 (block_3 x_2)
                                                   1
-                                                    (let [x_35 (leanfran.runtime/lean_array_fswap x_2
+                                                    (let [x_32 (leanfran.runtime/lean_array_fswap x_2
                                                                                                   x_3
-                                                                                                  x_19)]
-                                                      (block_26 x_35))
+                                                                                                  x_18)]
+                                                      (block_3 x_32))
                                                   (leanfran.runtime/unreachable))))))
                                       (leanfran.runtime/unreachable))))]
                         (if (leanfran.runtime/restart? r__)
@@ -306,28 +306,28 @@
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-CoreTest-Collections-histogram
                     [x_1]
-                    (letfn [(block_2 [x_3 x_4 x_5 x_6] (let [x_7 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg x_5 x_3 x_4 x_6)] (leanfran.runtime/lean_array_to_list x_7)))]
-                      (letfn [(block_9 [x_10 x_11 x_12 x_13] (let [x_14 (leanfran.runtime/lean_nat_dec_le x_13 x_11)] (case (long x_14) 0 (block_2 x_10 x_13 x_12 x_13) 1 (block_2 x_10 x_13 x_12 x_11) (leanfran.runtime/unreachable))))]
-                        (letfn [(block_15 [x_16] (let [x_17 (leanfran.runtime/lean_array_get_size x_16) x_18 0 x_19 (leanfran.runtime/lean_nat_dec_eq x_17 x_18)] (case (long x_19) 0 (let [x_20 1 x_21 (leanfran.runtime/lean_nat_sub x_17 x_20) x_22 (leanfran.runtime/lean_nat_dec_le x_18 x_21)] (case (long x_22) 0 (block_9 x_16 x_21 x_17 x_21) 1 (block_9 x_16 x_21 x_17 x_18) (leanfran.runtime/unreachable))) 1 (leanfran.runtime/lean_array_to_list x_16) (leanfran.runtime/unreachable))))]
-                          (let [x_24 0
-                                x_25 (force lean--LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-_closed_1)
-                                x_26 (lean--List-foldl-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_3 x_25
+                    (letfn [(block_1 [x_2 x_3 x_4 x_5] (let [x_6 (lean--_private-Init-Data-Array-QSort-Basic-0-Array-qsort-sort-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_0-_redArg x_3 x_4 x_2 x_5)] (leanfran.runtime/lean_array_to_list x_6)))]
+                      (letfn [(block_2 [x_8 x_9 x_10 x_11] (let [x_12 (leanfran.runtime/lean_nat_dec_le x_11 x_8)] (case (long x_12) 0 (block_1 x_11 x_9 x_10 x_11) 1 (block_1 x_11 x_9 x_10 x_8) (leanfran.runtime/unreachable))))]
+                        (letfn [(block_3 [x_13] (let [x_14 (leanfran.runtime/lean_array_get_size x_13) x_15 0 x_16 (leanfran.runtime/lean_nat_dec_eq x_14 x_15)] (case (long x_16) 0 (let [x_17 1 x_18 (leanfran.runtime/lean_nat_sub x_14 x_17) x_19 (leanfran.runtime/lean_nat_dec_le x_15 x_18)] (case (long x_19) 0 (block_2 x_18 x_14 x_13 x_18) 1 (block_2 x_18 x_14 x_13 x_15) (leanfran.runtime/unreachable))) 1 (leanfran.runtime/lean_array_to_list x_13) (leanfran.runtime/unreachable))))]
+                          (let [x_21 0
+                                x_22 (force lean--LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-_closed_1)
+                                x_23 (lean--List-foldl-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_3 x_22
                                                                                                                         x_1)
-                                x_27 (leanfran.runtime/proj x_26 0)
-                                x_28 (leanfran.runtime/proj x_26 1)
-                                x_29 (leanfran.runtime/lean_mk_empty_array_with_capacity x_27)
-                                x_30 (leanfran.runtime/lean_array_get_size x_28)
-                                x_31 (leanfran.runtime/lean_nat_dec_lt x_24 x_30)]
-                            (case (long x_31)
-                              0 (block_15 x_29)
+                                x_24 (leanfran.runtime/proj x_23 0)
+                                x_25 (leanfran.runtime/proj x_23 1)
+                                x_26 (leanfran.runtime/lean_mk_empty_array_with_capacity x_24)
+                                x_27 (leanfran.runtime/lean_array_get_size x_25)
+                                x_28 (leanfran.runtime/lean_nat_dec_lt x_21 x_27)]
+                            (case (long x_28)
+                              0 (block_3 x_26)
                               1
-                                (let [x_32 0
-                                      x_33 (leanfran.runtime/lean_usize_of_nat x_30)
-                                      x_34 (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_5 x_28
-                                                                                                                                                                            x_32
-                                                                                                                                                                            x_33
-                                                                                                                                                                            x_29)]
-                                  (block_15 x_34))
+                                (let [x_29 0
+                                      x_30 (leanfran.runtime/lean_usize_of_nat x_27)
+                                      x_31 (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-CoreTest-Collections-histogram-spec_5 x_25
+                                                                                                                                                                            x_29
+                                                                                                                                                                            x_30
+                                                                                                                                                                            x_26)]
+                                  (block_3 x_31))
                               (leanfran.runtime/unreachable)))))))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-CoreTest-Collections-safeDiv

@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "php": {
-      "compiler": "8/4.35.0",
+      "compiler": "9/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [

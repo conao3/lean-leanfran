@@ -8,7 +8,7 @@
   <a href="https://github.com/conao3/lean-leanfran/tags"><img src="https://img.shields.io/github/v/tag/conao3/lean-leanfran?sort=semver&amp;label=release" alt="Latest release"></a>
   <a href="https://github.com/conao3/lean-leanfran/actions/workflows/ci.yml"><img src="https://github.com/conao3/lean-leanfran/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
-  <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-v4.35.0-0f4c81.svg" alt="Lean v4.35.0"></a>
+  <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-v4.37.1-0f4c81.svg" alt="Lean v4.37.1"></a>
   <a href="https://github.com/conao3/lean-leanfran/stargazers"><img src="https://img.shields.io/github/stars/conao3/lean-leanfran?style=flat" alt="GitHub stars"></a>
 </p>
 
@@ -122,7 +122,7 @@ model(fastTotal, { refines: pricing.total })
 
 ### 2. Sync proofs and catch host bugs with shrunk counterexamples
 
-`sync` verifies `total_le` in Lean 4.35.0 and emits native TypeScript types, Standard Schema validators, and functions:
+`sync` verifies `total_le` in Lean 4.37.1 and emits native TypeScript types, Standard Schema validators, and functions:
 
 ```console
 $ leanfran --lang typescript sync
@@ -212,7 +212,7 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 
 | Layer | Status | How leanfran checks it |
 | --- | --- | --- |
-| Lean 4 definitions & theorems | **Kernel-checked** | Verified by Lean 4.35.0 during `sync` and `check`; `sorry` rejected under `--require proved`. |
+| Lean 4 definitions & theorems | **Kernel-checked** | Verified by Lean 4.37.1 during `sync` and `check`; `sorry` rejected under `--require proved`. |
 | Code emitters & host runtimes | **Trusted (TCB)** | Continuously differential-tested and fuzzed against Lean's native C backend across the backends, with native-oracle comparisons for Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, and C++. |
 | Host-to-Lean translators | **Trusted (TCB)** | Cross-checked by seeded random model tests with counterexample shrinking (plus ASan in C, UBSan in C++, and Charon/Aeneas in Rust). |
 | Calling contract & subset limits | **Documented** | Listed per backend in each language guide (for example [C proof scope](docs/c-guide.md#c-subset-and-proof-scope) and [Go proof scope](docs/go-guide.md#go-subset-and-proof-scope)). |
@@ -221,7 +221,7 @@ Every formal tool has a trusted computing base (TCB). leanfran keeps the boundar
 
 ## Get started
 
-Install the compiler (`leanfran`) and Lean 4.35.0 (`lean` and `lake` on `PATH`):
+Install the compiler (`leanfran`) and Lean 4.37.1 (`lean` and `lake` on `PATH`):
 
 - **Prebuilt binaries (Linux x86_64/arm64, macOS arm64/x86_64):**
   ```sh

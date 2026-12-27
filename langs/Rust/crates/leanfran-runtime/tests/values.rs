@@ -292,6 +292,7 @@ fn string_lists_and_bytes() {
         let back = lean_string_mk(cs);
         assert_eq!(lean_string_dec_eq(s, back), 1);
         lean_dec(back);
+        lean_inc(s);
         let bytes = lean_string_to_utf8(s);
         assert_eq!(lean_unbox(lean_byte_array_size(bytes)), 6);
         assert_eq!(lean_string_validate_utf8(bytes), 1);

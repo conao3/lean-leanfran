@@ -25,6 +25,18 @@ defmodule Leanfran.RT.Integer do
   def lean_nat_gcd(x, y), do: Integer.gcd(x, y)
   def lean_nat_lxor(x, y), do: bxor(x, y)
   def lean_nat_log2(x), do: max(bit_length(x) - 1, 0)
+  def lean_nat_trailing_zeros(x), do: lean_nat_log2(x &&& -x)
+  def lean_int_trailing_zeros(x), do: lean_nat_log2(x &&& -x)
+  def lean_nat_extended_gcd(x, y), do: extended_gcd({x, 1, 0}, {y, 0, 1})
+
+  # Each row is a remainder with its coefficients.
+  defp extended_gcd({0, _, _}, {r, s, t}), do: {0, r, s, t}
+
+  defp extended_gcd({r, s, t} = row, {last_r, last_s, last_t}) do
+    q = div(last_r, r)
+    extended_gcd({last_r - q * r, last_s - q * s, last_t - q * t}, row)
+  end
+
   def lean_nat_to_int(x), do: x
   def lean_nat_abs(x), do: abs(x)
 

@@ -89,6 +89,7 @@ function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_qty_ge_decide(x_1: Obj): n
 function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_qty_le_decide(x_1: Obj): number {
   const x_2: Obj = 9007199254740991n
   const x_3: number = L.lean_nat_dec_le(x_1, x_2)
+  L.lean_dec(x_2)
   return x_3
 }
 
@@ -110,6 +111,7 @@ function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_sku_min_length_decide(x_1:
 function l_LeanTsGen_LeanTsModels_Pricing_LineItem_mk_unitPrice_le_decide__redArg__tc(x_1: Obj): number | L.Bounce {
   const x_2: Obj = 9007199254740991n
   const x_3: number = L.lean_nat_dec_le(x_1, x_2)
+  L.lean_dec(x_2)
   return x_3
 }
 

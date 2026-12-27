@@ -202,7 +202,7 @@ below is enforced by `../../maint/TypeScript/test-diff.sh` diffing node output a
   (`Uint8Array`), **`FloatArray`** (`Float64Array`: push/get!/set!/get/uget/fold/toList
   with native OOB conventions: `get!` gives `0.0`, `set!` leaves the array unchanged), `Std.HashMap`/
   `HashSet` with native-matching bucket-order iteration.
-- **Owned/borrowed externs**: Lean 4.35.0 emits four borrowed `@[extern]`
+- **Owned/borrowed externs**: Lean 4.37.1 emits four borrowed `@[extern]`
   variants: three for array element access (`lean_array_get_borrowed`,
   `lean_array_fget_borrowed`, `lean_array_uget_borrowed`) and `lean_panic_fn_borrowed`
   (`panicCore`, borrowed default). Each returns the element without the `inc` its

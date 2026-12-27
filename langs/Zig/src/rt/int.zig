@@ -43,6 +43,18 @@ pub inline fn floatToInt(comptime T: type, a: anytype) T {
 }
 
 /// `mixHash`.
+pub inline fn lean_uint32_mix_hash(a: u32, b: u32) u32 {
+    var k = b *% 0xcc9e2d51;
+    k ^= k >> 15;
+    k *%= 0x1b873593;
+    return std.math.rotl(u32, a ^ k, 13) *% 5 +% 0xe6546b64;
+}
+
+pub inline fn lean_uint64_mul_mod(a: u64, b: u64, m: u64) u64 {
+    if (m == 0) return a *% b;
+    return @intCast(@as(u128, a) * b % m);
+}
+
 pub inline fn lean_uint64_mix_hash(a: u64, b: u64) u64 {
     const m: u64 = 0xc6a4a7935bd1e995;
     var k = b *% m;

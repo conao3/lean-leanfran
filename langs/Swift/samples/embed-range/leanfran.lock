@@ -4,7 +4,7 @@
   "languages": {
     "swift": {
       "inputs": {
-        "compiler": "2/4.35.0",
+        "compiler": "2/4.37.1",
         "library": "d5be95882467879c4ea26900365234f61fa0ffc3267aa554ff22e9e8dbe62e9e",
         "host": "056d3909ed8afafb42a7608e8eef1a28c4cab00176bfc2056ab562f19339d482",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -13,7 +13,7 @@
         {
           "name": "Sources/Example/range_check",
           "source": "Sources/Example/main.swift",
-          "hash": "b301e45612f1b0b086b7bb604c0fd45e1da3abc8ed2d87eb51df31145a25cc72"
+          "hash": "4a77699c71a390751e74a6170cdb343b916ba870b416c3d95eb07a0bfb29ba3c"
         }
       ],
       "theorems": [],

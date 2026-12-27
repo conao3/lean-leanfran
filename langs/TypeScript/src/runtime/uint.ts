@@ -405,3 +405,14 @@ export function lean_uint32_to_uint64(a: number): bigint {
 export function lean_usize_to_uint64(a: bigint): bigint {
   return a
 }
+
+export function lean_uint64_mul_mod(a: bigint, b: bigint, m: bigint): bigint {
+  return m === 0n ? bm(64, a * b) : (a * b) % m
+}
+
+export function lean_uint32_mix_hash(h: number, k: number): number {
+  k = Math.imul(k, 0xcc9e2d51)
+  h ^= Math.imul(k ^ (k >>> 15), 0x1b873593)
+  h = (h << 13) | (h >>> 19)
+  return (Math.imul(h, 5) + 0xe6546b64) >>> 0
+}

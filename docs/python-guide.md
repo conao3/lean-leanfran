@@ -12,7 +12,7 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 ```
 
 `<version>` is the release of the Python package; the package and the compiler come from the same
-release. Put `lean` and `lake` of Lean 4.35.0 on `PATH`. Generated modules run with the Python package
+release. Put `lean` and `lake` of Lean 4.37.1 on `PATH`. Generated modules run with the Python package
 and pydantic alone.
 
 ## Quick start
@@ -302,7 +302,7 @@ Lean version of the executable must match the installed Python package, so insta
 same release. The executable reads the version of the installed `leanfran` distribution before it
 runs the package and, for another release, exits 255 with the command that installs the package of
 its release (`uv add leanfran==<version>`). The package exits 255 when an older executable passes
-it `sync`, `check` or `status`, and names the compiler release to install. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.35.0,
+it `sync`, `check` or `status`, and names the compiler release to install. `lean` and `lake` on `PATH` must have the executable's Lean version, Lean 4.37.1,
 and a `lean-toolchain` at the project root must name the same version for `sync` and `check`.
 A mismatch exits 255.
 

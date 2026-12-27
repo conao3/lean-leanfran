@@ -64,7 +64,7 @@ def test_setup_downloads_verifies_and_runs_compiler(tmp_path: Path, monkeypatch:
     target = bootstrap.detect_target()
     assert target is not None
     ver = bootstrap.package_version()
-    script = f"#!/usr/bin/env sh\necho 'leanfran {ver} (Lean 4.35.0)'\n"
+    script = f"#!/usr/bin/env sh\necho 'leanfran {ver} (Lean 4.37.1)'\n"
     archive_name, archive_bytes, sums = _make_fake_archive(ver, target, script)
     server = _serve({archive_name: archive_bytes, "SHA256SUMS.txt": sums.encode()})
     try:
@@ -150,7 +150,7 @@ def test_no_auto_install_env_disables_download(tmp_path: Path, monkeypatch: pyte
 def test_doctor_json_reports_explicit_compiler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     ver = bootstrap.package_version()
     fake = tmp_path / "leanfran"
-    fake.write_text(f"#!/usr/bin/env sh\necho 'leanfran {ver} (Lean 4.35.0)'\n")
+    fake.write_text(f"#!/usr/bin/env sh\necho 'leanfran {ver} (Lean 4.37.1)'\n")
     fake.chmod(0o755)
     monkeypatch.setenv("LEANFRAN_CLI", str(fake))
 
@@ -284,7 +284,7 @@ def test_concurrent_install_prebuilt_and_corrupt_cache_recovery(
     target = bootstrap.detect_target()
     assert target is not None
     ver = bootstrap.package_version()
-    script = f"#!/usr/bin/env sh\necho 'leanfran {ver} (Lean 4.35.0)'\n"
+    script = f"#!/usr/bin/env sh\necho 'leanfran {ver} (Lean 4.37.1)'\n"
     archive_name, archive_bytes, sums = _make_fake_archive(ver, target, script)
     server = _serve({archive_name: archive_bytes, "SHA256SUMS.txt": sums.encode()})
     try:
@@ -327,7 +327,7 @@ def test_concurrent_install_prebuilt_and_corrupt_cache_recovery(
         assert not (corrupt_root / "partial.txt").exists()
 
         monkeypatch.setenv("LEANFRAN_CACHE_DIR", str(cache_dir))
-        assert bootstrap._probe_compiler_version(Path(expected_bin)) == f"leanfran {ver} (Lean 4.35.0)"
+        assert bootstrap._probe_compiler_version(Path(expected_bin)) == f"leanfran {ver} (Lean 4.37.1)"
     finally:
         server.shutdown()
 

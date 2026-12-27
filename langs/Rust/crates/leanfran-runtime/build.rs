@@ -67,8 +67,8 @@ fn ident_at(s: &str) -> &str {
 }
 
 /// Collects `pub [unsafe] fn NAME` and the identifiers passed to the generating macros
-/// (`uint_ops!`, `sint_ops!`, `float_common!`, `ctor_scalar!`, `apply_k!`, `libm1!`, `libm2!`,
-/// `int_binop!`), keeping the names that are C names.
+/// (`uint_ops!`, `sint_ops!`, `float_common!`, `float_extrema!`, `ctor_scalar!`, `apply_k!`,
+/// `libm1!`, `libm2!`, `int_binop!`), keeping the names that are C names.
 fn scan(text: &str, names: &mut Vec<String>) {
     for line in text.lines() {
         let l = line.trim_start();
@@ -90,6 +90,7 @@ fn scan(text: &str, names: &mut Vec<String>) {
             "uint_ops!(",
             "sint_ops!(",
             "float_common!(",
+            "float_extrema!(",
             "ctor_scalar!(",
             "apply_k!(",
             "libm1!(",

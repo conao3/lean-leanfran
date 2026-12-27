@@ -5,7 +5,7 @@ const String leanfranVersion = '0.29.0';
 const String generatorVersion = '1';
 
 /// The version of Lean that the compiler uses.
-const String leanVersion = '4.35.0';
+const String leanVersion = '4.37.1';
 
 /// Raise this when the translation of an unchanged function changes.
 const String translatorVersion = '1';

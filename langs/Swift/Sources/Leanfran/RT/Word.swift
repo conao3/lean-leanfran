@@ -439,3 +439,139 @@ extension RT {
     LeanInt(LeanNat(UInt64(a[0].word(Int.self).magnitude)), a[0].word(Int.self) < 0).value
   }
 }
+
+// A conversion between words extends with the sign of its source, or truncates.
+extension RT {
+  static func cast<S: FixedWidthInteger, T: FixedWidthInteger>(
+    _ a: [LeanVal], _: S.Type, _: T.Type
+  ) -> LeanVal {
+    word(T(truncatingIfNeeded: a[0].word(S.self)))
+  }
+  public static func lean_bool_to_uint8(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_uint16(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_uint32(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_uint64(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_usize(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_uint8_to_uint16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt8.self, UInt16.self)
+  }
+  public static func lean_uint8_to_uint32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt8.self, UInt32.self)
+  }
+  public static func lean_uint8_to_uint64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt8.self, UInt64.self)
+  }
+  public static func lean_uint8_to_usize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt8.self, UInt64.self)
+  }
+  public static func lean_uint16_to_uint8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt16.self, UInt8.self)
+  }
+  public static func lean_uint16_to_uint32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt16.self, UInt32.self)
+  }
+  public static func lean_uint16_to_uint64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt16.self, UInt64.self)
+  }
+  public static func lean_uint16_to_usize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt16.self, UInt64.self)
+  }
+  public static func lean_uint32_to_uint8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt32.self, UInt8.self)
+  }
+  public static func lean_uint32_to_uint16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt32.self, UInt16.self)
+  }
+  public static func lean_uint32_to_uint64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt32.self, UInt64.self)
+  }
+  public static func lean_uint32_to_usize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt32.self, UInt64.self)
+  }
+  public static func lean_uint64_to_uint8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt8.self)
+  }
+  public static func lean_uint64_to_uint16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt16.self)
+  }
+  public static func lean_uint64_to_uint32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt32.self)
+  }
+  public static func lean_usize_to_uint8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt8.self)
+  }
+  public static func lean_usize_to_uint16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt16.self)
+  }
+  public static func lean_usize_to_uint32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt32.self)
+  }
+  public static func lean_usize_to_uint64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, UInt64.self, UInt64.self)
+  }
+  public static func lean_bool_to_int8(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_int16(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_int32(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_int64(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_bool_to_isize(_ a: [LeanVal]) -> LeanVal { a[0] }
+  public static func lean_int8_to_int16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int8.self, Int16.self)
+  }
+  public static func lean_int8_to_int32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int8.self, Int32.self)
+  }
+  public static func lean_int8_to_int64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int8.self, Int64.self)
+  }
+  public static func lean_int8_to_isize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int8.self, Int64.self)
+  }
+  public static func lean_int16_to_int8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int16.self, Int8.self)
+  }
+  public static func lean_int16_to_int32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int16.self, Int32.self)
+  }
+  public static func lean_int16_to_int64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int16.self, Int64.self)
+  }
+  public static func lean_int16_to_isize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int16.self, Int64.self)
+  }
+  public static func lean_int32_to_int8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int32.self, Int8.self)
+  }
+  public static func lean_int32_to_int16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int32.self, Int16.self)
+  }
+  public static func lean_int32_to_int64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int32.self, Int64.self)
+  }
+  public static func lean_int32_to_isize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int32.self, Int64.self)
+  }
+  public static func lean_int64_to_int8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int8.self)
+  }
+  public static func lean_int64_to_int16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int16.self)
+  }
+  public static func lean_int64_to_int32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int32.self)
+  }
+  public static func lean_int64_to_isize(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int64.self)
+  }
+  public static func lean_isize_to_int8(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int8.self)
+  }
+  public static func lean_isize_to_int16(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int16.self)
+  }
+  public static func lean_isize_to_int32(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int32.self)
+  }
+  public static func lean_isize_to_int64(_ a: [LeanVal]) -> LeanVal {
+    cast(a, Int64.self, Int64.self)
+  }
+}

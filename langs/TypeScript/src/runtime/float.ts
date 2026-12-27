@@ -511,3 +511,39 @@ export function lean_uint64_to_float(a: bigint): number {
 export function lean_uint32_to_float(a: number): number {
   return a
 }
+
+export function lean_float_minimum(a: number, b: number): number {
+  return Math.min(a, b)
+}
+
+export function lean_float_minimum_number(a: number, b: number): number {
+  if (Number.isNaN(a)) return b
+  return Number.isNaN(b) ? a : Math.min(a, b)
+}
+
+export function lean_float_maximum(a: number, b: number): number {
+  return Math.max(a, b)
+}
+
+export function lean_float_maximum_number(a: number, b: number): number {
+  if (Number.isNaN(a)) return b
+  return Number.isNaN(b) ? a : Math.max(a, b)
+}
+
+export function lean_float32_minimum(a: number, b: number): number {
+  return Math.min(a, b)
+}
+
+export function lean_float32_minimum_number(a: number, b: number): number {
+  if (Number.isNaN(a)) return b
+  return Number.isNaN(b) ? a : Math.min(a, b)
+}
+
+export function lean_float32_maximum(a: number, b: number): number {
+  return Math.max(a, b)
+}
+
+export function lean_float32_maximum_number(a: number, b: number): number {
+  if (Number.isNaN(a)) return b
+  return Number.isNaN(b) ? a : Math.max(a, b)
+}

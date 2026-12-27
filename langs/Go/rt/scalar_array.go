@@ -70,6 +70,14 @@ func Lean_byte_array_data(a V) V {
 	return array(fields)
 }
 
+func Lean_byte_array_dec_lt(a, b V) uint8 {
+	return Bool(bytes.Compare(byteData(a).values, byteData(b).values) < 0)
+}
+
+func Lean_byte_array_compare(a, b V) uint8 {
+	return uint8(bytes.Compare(byteData(a).values, byteData(b).values) + 1)
+}
+
 func Lean_byte_array_size(a V) V               { return Lean_box(uint64(len(byteData(a).values))) }
 func Lean_byte_array_uget(a V, i uint64) uint8 { return byteData(a).values[i] }
 func Lean_byte_array_fget(a, i V) uint8        { return Lean_byte_array_uget(a, i.n) }

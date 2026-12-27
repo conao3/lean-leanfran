@@ -131,6 +131,10 @@ export function lean_tag(x: Obj): number {
   return typeof x === "number" ? x : asCtor(x).tag
 }
 
+export function lean_obj_tag_nat(x: Obj): bigint {
+  return BigInt(lean_tag(x))
+}
+
 type Counted = Ctor | Arr | Bytes | Floats
 
 function counted(x: Obj): x is Counted {

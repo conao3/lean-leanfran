@@ -667,6 +667,7 @@ pub fn captured(decls: &[AeneasDecl], d: &AeneasDecl) -> Option<String> {
 const CLONES: &[&str] = &[
     "alloc.vec.Vec.resize",
     "alloc.vec.from_elem",
+    "alloc.vec.from_elem_global",
     "core.slice.Slice.fill",
 ];
 

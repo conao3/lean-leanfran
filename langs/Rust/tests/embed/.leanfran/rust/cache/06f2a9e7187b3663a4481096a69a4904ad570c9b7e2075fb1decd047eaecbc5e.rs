@@ -19,27 +19,27 @@ pub(crate) unsafe fn l_scaled_doubleBoth(mut x_1: Obj) -> Obj {
     __frame.own(x_1, 1);
     let mut x_2: Obj = rt::lean_box(0);
     let mut x_3: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: u8 = 0;
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
                 x_2 = rt::lean_ctor_get(x_1, 0);
                 x_3 = rt::lean_ctor_get(x_1, 1);
-                x_12 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                match x_12 as u32 {
+                x_10 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                match x_10 as u32 {
                     0 => {
                         {
                             let t_0 = x_1;
-                            let t_1 = x_12;
-                            x_5 = t_0;
-                            x_6 = t_1;
+                            let t_1 = x_10;
+                            x_4 = t_0;
+                            x_5 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -53,9 +53,9 @@ pub(crate) unsafe fn l_scaled_doubleBoth(mut x_1: Obj) -> Obj {
                         rt::lean_dec(x_1);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_12;
-                            x_5 = t_0;
-                            x_6 = t_1;
+                            let t_1 = x_10;
+                            x_4 = t_0;
+                            x_5 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -64,40 +64,40 @@ pub(crate) unsafe fn l_scaled_doubleBoth(mut x_1: Obj) -> Obj {
                 }
             }
             1 => {
-                x_7 = rt::lean_nat_add(x_2, x_2);
-                __frame.own(x_7, 1);
+                x_6 = rt::lean_nat_add(x_2, x_2);
+                __frame.own(x_6, 1);
                 rt::check_pending_panic();
                 __frame.transfer(x_2);
                 rt::lean_dec(x_2);
-                x_8 = rt::lean_nat_add(x_3, x_3);
-                __frame.own(x_8, 1);
+                x_7 = rt::lean_nat_add(x_3, x_3);
+                __frame.own(x_7, 1);
                 rt::check_pending_panic();
                 __frame.transfer(x_3);
                 rt::lean_dec(x_3);
-                match x_6 as u32 {
+                match x_5 as u32 {
                     0 => {
-                        __frame.transfer(x_8);
-                        rt::lean_ctor_set(x_5, 1, x_8);
                         __frame.transfer(x_7);
-                        rt::lean_ctor_set(x_5, 0, x_7);
+                        rt::lean_ctor_set(x_4, 1, x_7);
+                        __frame.transfer(x_6);
+                        rt::lean_ctor_set(x_4, 0, x_6);
                         {
-                            let t_0 = x_5;
-                            x_10 = t_0;
+                            let t_0 = x_4;
+                            x_8 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
+                        __frame.transfer(x_6);
                         __frame.transfer(x_7);
-                        __frame.transfer(x_8);
-                        x_11 =
+                        x_9 =
                             rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_11, 0, x_7);
-                        rt::lean_ctor_set(x_11, 1, x_8);
-                        __frame.own(x_11, 1);
+                        rt::lean_ctor_set(x_9, 0, x_6);
+                        rt::lean_ctor_set(x_9, 1, x_7);
+                        __frame.own(x_9, 1);
                         {
-                            let t_0 = x_11;
-                            x_10 = t_0;
+                            let t_0 = x_9;
+                            x_8 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -106,8 +106,8 @@ pub(crate) unsafe fn l_scaled_doubleBoth(mut x_1: Obj) -> Obj {
                 }
             }
             2 => {
-                __frame.transfer(x_10);
-                return x_10;
+                __frame.transfer(x_8);
+                return x_8;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -129,27 +129,27 @@ pub(crate) unsafe fn l_scaled_scale(mut x_1: Obj, mut x_2: Obj) -> Obj {
     __frame.own(x_1, 1);
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
                 x_3 = rt::lean_ctor_get(x_1, 0);
                 x_4 = rt::lean_ctor_get(x_1, 1);
-                x_13 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                match x_13 as u32 {
+                x_11 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                match x_11 as u32 {
                     0 => {
                         {
                             let t_0 = x_1;
-                            let t_1 = x_13;
-                            x_6 = t_0;
-                            x_7 = t_1;
+                            let t_1 = x_11;
+                            x_5 = t_0;
+                            x_6 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -163,9 +163,9 @@ pub(crate) unsafe fn l_scaled_scale(mut x_1: Obj, mut x_2: Obj) -> Obj {
                         rt::lean_dec(x_1);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_13;
-                            x_6 = t_0;
-                            x_7 = t_1;
+                            let t_1 = x_11;
+                            x_5 = t_0;
+                            x_6 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -174,40 +174,40 @@ pub(crate) unsafe fn l_scaled_scale(mut x_1: Obj, mut x_2: Obj) -> Obj {
                 }
             }
             1 => {
-                x_8 = rt::lean_nat_mul(x_3, x_2);
-                __frame.own(x_8, 1);
+                x_7 = rt::lean_nat_mul(x_3, x_2);
+                __frame.own(x_7, 1);
                 rt::check_pending_panic();
                 __frame.transfer(x_3);
                 rt::lean_dec(x_3);
-                x_9 = rt::lean_nat_mul(x_4, x_2);
-                __frame.own(x_9, 1);
+                x_8 = rt::lean_nat_mul(x_4, x_2);
+                __frame.own(x_8, 1);
                 rt::check_pending_panic();
                 __frame.transfer(x_4);
                 rt::lean_dec(x_4);
-                match x_7 as u32 {
+                match x_6 as u32 {
                     0 => {
-                        __frame.transfer(x_9);
-                        rt::lean_ctor_set(x_6, 1, x_9);
                         __frame.transfer(x_8);
-                        rt::lean_ctor_set(x_6, 0, x_8);
+                        rt::lean_ctor_set(x_5, 1, x_8);
+                        __frame.transfer(x_7);
+                        rt::lean_ctor_set(x_5, 0, x_7);
                         {
-                            let t_0 = x_6;
-                            x_11 = t_0;
+                            let t_0 = x_5;
+                            x_9 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
+                        __frame.transfer(x_7);
                         __frame.transfer(x_8);
-                        __frame.transfer(x_9);
-                        x_12 =
+                        x_10 =
                             rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_12, 0, x_8);
-                        rt::lean_ctor_set(x_12, 1, x_9);
-                        __frame.own(x_12, 1);
+                        rt::lean_ctor_set(x_10, 0, x_7);
+                        rt::lean_ctor_set(x_10, 1, x_8);
+                        __frame.own(x_10, 1);
                         {
-                            let t_0 = x_12;
-                            x_11 = t_0;
+                            let t_0 = x_10;
+                            x_9 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -216,8 +216,8 @@ pub(crate) unsafe fn l_scaled_scale(mut x_1: Obj, mut x_2: Obj) -> Obj {
                 }
             }
             2 => {
-                __frame.transfer(x_11);
-                return x_11;
+                __frame.transfer(x_9);
+                return x_9;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }

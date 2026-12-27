@@ -10,7 +10,7 @@ Install the prebuilt `leanfran` and `cargo-leanfran` binaries (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-You can also install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'` and `#cargo-leanfran`, or `#rust` to include Aeneas), or with `cargo binstall cargo-leanfran`. Use the same release version for the compiler and crates. Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. The crates require Rust 1.88, and `cargo-leanfran` requires Rust 1.89.
+You can also install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'` and `#cargo-leanfran`, or `#rust` to include Aeneas), or with `cargo binstall cargo-leanfran`. Use the same release version for the compiler and crates. Generation requires Lean 4.37.1 (`lean` and `lake`) on `PATH`. The crates require Rust 1.88, and `cargo-leanfran` requires Rust 1.89.
 
 Add the crates to `Cargo.toml`:
 

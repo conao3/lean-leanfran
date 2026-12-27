@@ -351,6 +351,17 @@ public static partial class RT
     public static LeanVal lean_bool_to_int64(LeanVal[] a) => a[0];
     public static LeanVal lean_bool_to_isize(LeanVal[] a) => a[0];
 
+    public static LeanVal lean_uint32_mix_hash(LeanVal[] a)
+    {
+        uint k = (uint)a[1].Scalar * 0xcc9e2d51;
+        k = (k ^ k >> 15) * 0x1b873593;
+        return new(BitOperations.RotateLeft((uint)a[0].Scalar ^ k, 13) * 5 + 0xe6546b64);
+    }
+    public static LeanVal lean_uint64_mul_mod(LeanVal[] a)
+    {
+        UInt128 product = (UInt128)a[0].Scalar * a[1].Scalar;
+        return new((ulong)(a[2].Scalar == 0 ? product : product % a[2].Scalar));
+    }
     public static LeanVal lean_uint64_mix_hash(LeanVal[] a)
     {
         const ulong m = 0xc6a4a7935bd1e995;

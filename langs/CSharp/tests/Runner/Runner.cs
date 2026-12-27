@@ -74,7 +74,7 @@ public static class Runner
             "int8Words", "int16Words", "int32Words", "int64Words", "isizeWords", "uint8Words", "uint16Words",
             "uint32Words", "uint64Words", "usizeWords", "natBits", "arrays", "strings", "positions", "slices",
             "arrayOps", "floats", "casts", "fields", "shapes", "effects", "names", "numbers", "signedNumbers",
-            "bounded" })
+            "bounded", "recent" })
         {
             Console.WriteLine(RT.Text(Call(name, Word(0))));
         }

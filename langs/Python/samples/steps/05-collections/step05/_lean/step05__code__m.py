@@ -132,17 +132,17 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_step05_code_m_evens_spec__0(x_
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_18 = lean_is_shared(x_1)
-                __t = x_18
+                x_16 = lean_is_shared(x_1)
+                __t = x_16
                 if __t == 0:
-                    x_7, x_8 = x_1, x_18
+                    x_6, x_7 = x_1, x_16
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_18
+                    x_6, x_7 = 0, x_16
                     __blk = 1
                     continue
                 else:
@@ -150,27 +150,27 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_step05_code_m_evens_spec__0(x_
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = 2
-            x_10 = lean_nat_mod(x_4, x_9)
-            x_11 = 0
-            x_12 = lean_nat_dec_eq(x_10, x_11)
-            lean_dec(x_10)
-            __t = x_12
+            x_8 = 2
+            x_9 = lean_nat_mod(x_4, x_8)
+            x_10 = 0
+            x_11 = lean_nat_dec_eq(x_9, x_10)
+            lean_dec(x_9)
+            __t = x_11
             if __t == 0:
                 lean_dec(x_4)
                 x_1, x_2 = x_5, x_2
                 __blk = 0
                 continue
             elif __t == 1:
-                __t = x_8
+                __t = x_7
                 if __t == 0:
-                    x_7.objs[1] = x_2
-                    x_15 = x_7
+                    x_6.objs[1] = x_2
+                    x_13 = x_6
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_17 = Ctor(1, [x_4, x_2])
-                    x_15 = x_17
+                    x_15 = Ctor(1, [x_4, x_2])
+                    x_13 = x_15
                     __blk = 2
                     continue
                 else:
@@ -178,7 +178,7 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_step05_code_m_evens_spec__0(x_
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_15
+            x_1, x_2 = x_5, x_13
             __blk = 0
             continue
         else:
@@ -199,17 +199,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -217,21 +217,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:

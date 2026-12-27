@@ -3,5 +3,5 @@
 module Leanfran
   VERSION = '0.29.0'
   GENERATOR_VERSION = '1'
-  LEAN_VERSION = '4.35.0'
+  LEAN_VERSION = '4.37.1'
 end

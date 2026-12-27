@@ -310,6 +310,10 @@ fn big_emod(n: &BigInt, d: &BigInt) -> BigInt {
 }
 
 #[inline]
+pub unsafe fn lean_int_trailing_zeros(a: Obj) -> Obj {
+    lean_box(int_value(a).trailing_zeros().unwrap_or(0) as usize)
+}
+
 pub unsafe fn lean_int_neg(a: Obj) -> Obj {
     if lean_is_scalar(a) {
         lean_int64_to_int(-lean_scalar_to_int64(a))

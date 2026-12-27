@@ -1,5 +1,5 @@
 import type { Obj } from "./object.ts"
-import { asNat, lean_bool } from "./object.ts"
+import { asNat, lean_bool, lean_ctor } from "./object.ts"
 
 // ---- Nat (bigint, total: /0 and %0 -> 0/lhs; sub is truncated monus) ----
 export function lean_nat_add(a: Obj, b: Obj): bigint {
@@ -43,6 +43,21 @@ export function lean_nat_gcd(a: Obj, b: Obj): bigint {
     ;[x, y] = [y, x % y]
   }
   return x
+}
+
+export function lean_nat_extended_gcd(a: Obj, b: Obj): Obj {
+  let [r, s, t] = [asNat(a), 1n, 0n]
+  let [lastR, lastS, lastT] = [asNat(b), 0n, 1n]
+  while (r) {
+    const q = lastR / r
+    ;[r, s, t, lastR, lastS, lastT] = [lastR - q * r, lastS - q * s, lastT - q * t, r, s, t]
+  }
+  return lean_ctor(0, 3, 0, 0, lastR, lastS, lastT)
+}
+
+export function lean_nat_trailing_zeros(a: Obj): bigint {
+  const x = asNat(a)
+  return x ? BigInt((x & -x).toString(2).length - 1) : 0n
 }
 
 export function lean_nat_dec_eq(a: Obj, b: Obj): number {

@@ -228,6 +228,16 @@ function lean_byte_array_size(LByteArray $a): int
     return lean_sarray_size($a);
 }
 
+function lean_byte_array_dec_lt(LByteArray $a, LByteArray $b): int
+{
+    return (int) (strcmp($a->b, $b->b) < 0);
+}
+
+function lean_byte_array_compare(LByteArray $a, LByteArray $b): int
+{
+    return (strcmp($a->b, $b->b) <=> 0) + 1;
+}
+
 function lean_sarray_dec_eq(LByteArray $a, LByteArray $b): int
 {
     return (int) ($a->b === $b->b);

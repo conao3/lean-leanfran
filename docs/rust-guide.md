@@ -14,7 +14,7 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 
 `<version>` is the release of the crates. For embedded Lean blocks, install the Cargo command with `nix profile install 'github:conao3/lean-leanfran/v<version>#cargo-leanfran'` and use the Charon and Aeneas tools from the repository's `nix develop .#rust` environment.
 
-The crates need Rust 1.88, and `cargo-leanfran` needs Rust 1.89. Generation needs `lean` and `lake` of Lean 4.35.0 on `PATH`.
+The crates need Rust 1.88, and `cargo-leanfran` needs Rust 1.89. Generation needs `lean` and `lake` of Lean 4.37.1 on `PATH`.
 
 ## Quick start
 

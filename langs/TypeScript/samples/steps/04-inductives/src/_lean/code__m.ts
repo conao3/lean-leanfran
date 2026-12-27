@@ -36,18 +36,18 @@ const l_LeanTsEmbed_code_m_Expr_simp__closed_1: () => Obj = L.lazy((): Obj => {
 function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
   let x_2!: Obj
   let x_3!: Obj
-  let x_5!: Obj
-  let x_6!: number
-  let x_11!: Obj
-  let x_25!: Obj
-  let x_26!: Obj
+  let x_4!: Obj
+  let x_5!: number
+  let x_8!: Obj
+  let x_22!: Obj
+  let x_23!: Obj
+  let x_24!: Obj
+  let x_25!: number
   let x_28!: Obj
-  let x_29!: number
-  let x_34!: Obj
-  let x_48!: Obj
-  let x_50!: Obj
-  let x_51!: number
-  let x_54!: Obj
+  let x_42!: Obj
+  let x_43!: Obj
+  let x_44!: number
+  let x_46!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -56,11 +56,11 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
           case 1: {
             x_2 = L.lean_ctor_get(x_1, 0)
             x_3 = L.lean_ctor_get(x_1, 1)
-            const x_24: number = L.lean_is_shared(x_1)
-            switch (x_24) {
+            const x_21: number = L.lean_is_shared(x_1)
+            switch (x_21) {
               case 0: {
-                x_5 = x_1
-                x_6 = x_24
+                x_4 = x_1
+                x_5 = x_21
                 __blk = 1
                 continue
               }
@@ -68,8 +68,8 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
                 L.lean_inc(x_3)
                 L.lean_inc(x_2)
                 L.lean_dec(x_1)
-                x_5 = undefined
-                x_6 = x_24
+                x_4 = undefined
+                x_5 = x_21
                 __blk = 1
                 continue
               }
@@ -79,22 +79,22 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
             }
           }
           case 2: {
-            x_25 = L.lean_ctor_get(x_1, 0)
-            x_26 = L.lean_ctor_get(x_1, 1)
-            const x_47: number = L.lean_is_shared(x_1)
-            switch (x_47) {
+            x_22 = L.lean_ctor_get(x_1, 0)
+            x_23 = L.lean_ctor_get(x_1, 1)
+            const x_41: number = L.lean_is_shared(x_1)
+            switch (x_41) {
               case 0: {
-                x_28 = x_1
-                x_29 = x_47
+                x_24 = x_1
+                x_25 = x_41
                 __blk = 4
                 continue
               }
               case 1: {
-                L.lean_inc(x_26)
-                L.lean_inc(x_25)
+                L.lean_inc(x_23)
+                L.lean_inc(x_22)
                 L.lean_dec(x_1)
-                x_28 = undefined
-                x_29 = x_47
+                x_24 = undefined
+                x_25 = x_41
                 __blk = 4
                 continue
               }
@@ -104,20 +104,20 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
             }
           }
           case 3: {
-            x_48 = L.lean_ctor_get(x_1, 0)
-            const x_56: number = L.lean_is_shared(x_1)
-            switch (x_56) {
+            x_42 = L.lean_ctor_get(x_1, 0)
+            const x_48: number = L.lean_is_shared(x_1)
+            switch (x_48) {
               case 0: {
-                x_50 = x_1
-                x_51 = x_56
+                x_43 = x_1
+                x_44 = x_48
                 __blk = 7
                 continue
               }
               case 1: {
-                L.lean_inc(x_48)
+                L.lean_inc(x_42)
                 L.lean_dec(x_1)
-                x_50 = undefined
-                x_51 = x_56
+                x_43 = undefined
+                x_44 = x_48
                 __blk = 7
                 continue
               }
@@ -134,16 +134,16 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
       case 1: {
         switch (L.lean_tag(x_2)) {
           case 0: {
-            const x_13: Obj = L.lean_ctor_get(x_2, 0)
-            const x_14: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_0()
-            const x_15: number = L.lean_int_dec_eq(x_13, x_14)
-            switch (x_15) {
+            const x_10: Obj = L.lean_ctor_get(x_2, 0)
+            const x_11: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_0()
+            const x_12: number = L.lean_int_dec_eq(x_10, x_11)
+            switch (x_12) {
               case 0: {
                 switch (L.lean_tag(x_3)) {
                   case 0: {
-                    const x_16: Obj = L.lean_ctor_get(x_3, 0)
-                    const x_17: number = L.lean_int_dec_eq(x_16, x_14)
-                    switch (x_17) {
+                    const x_13: Obj = L.lean_ctor_get(x_3, 0)
+                    const x_14: number = L.lean_int_dec_eq(x_13, x_11)
+                    switch (x_14) {
                       case 0: {
                         __blk = 2
                         continue
@@ -181,10 +181,10 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
           default: {
             switch (L.lean_tag(x_3)) {
               case 0: {
-                const x_20: Obj = L.lean_ctor_get(x_3, 0)
-                const x_21: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_0()
-                const x_22: number = L.lean_int_dec_eq(x_20, x_21)
-                switch (x_22) {
+                const x_17: Obj = L.lean_ctor_get(x_3, 0)
+                const x_18: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_0()
+                const x_19: number = L.lean_int_dec_eq(x_17, x_18)
+                switch (x_19) {
                   case 0: {
                     __blk = 2
                     continue
@@ -210,19 +210,19 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 2: {
-        const x_8: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_2)
-        const x_9: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_3)
-        switch (x_6) {
+        const x_6: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_2)
+        const x_7: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_3)
+        switch (x_5) {
           case 0: {
-            L.lean_ctor_set(x_5, 1, x_9)
-            L.lean_ctor_set(x_5, 0, x_8)
-            x_11 = x_5
+            L.lean_ctor_set(x_4, 1, x_7)
+            L.lean_ctor_set(x_4, 0, x_6)
+            x_8 = x_4
             __blk = 3
             continue
           }
           case 1: {
-            const x_12: Obj = L.lean_ctor(1, 2, 0, 0, x_8, x_9)
-            x_11 = x_12
+            const x_9: Obj = L.lean_ctor(1, 2, 0, 0, x_6, x_7)
+            x_8 = x_9
             __blk = 3
             continue
           }
@@ -232,28 +232,28 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 3: {
-        return x_11
+        return x_8
       }
       case 4: {
-        switch (L.lean_tag(x_25)) {
+        switch (L.lean_tag(x_22)) {
           case 0: {
-            const x_36: Obj = L.lean_ctor_get(x_25, 0)
-            const x_37: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_1()
-            const x_38: number = L.lean_int_dec_eq(x_36, x_37)
-            switch (x_38) {
+            const x_30: Obj = L.lean_ctor_get(x_22, 0)
+            const x_31: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_1()
+            const x_32: number = L.lean_int_dec_eq(x_30, x_31)
+            switch (x_32) {
               case 0: {
-                switch (L.lean_tag(x_26)) {
+                switch (L.lean_tag(x_23)) {
                   case 0: {
-                    const x_39: Obj = L.lean_ctor_get(x_26, 0)
-                    const x_40: number = L.lean_int_dec_eq(x_39, x_37)
-                    switch (x_40) {
+                    const x_33: Obj = L.lean_ctor_get(x_23, 0)
+                    const x_34: number = L.lean_int_dec_eq(x_33, x_31)
+                    switch (x_34) {
                       case 0: {
                         __blk = 5
                         continue
                       }
                       case 1: {
-                        L.lean_dec(x_26)
-                        const t_1: Obj = x_25
+                        L.lean_dec(x_23)
+                        const t_1: Obj = x_22
                         x_1 = t_1
                         __blk = 0
                         continue
@@ -270,8 +270,8 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
                 }
               }
               case 1: {
-                L.lean_dec(x_25)
-                const t_1: Obj = x_26
+                L.lean_dec(x_22)
+                const t_1: Obj = x_23
                 x_1 = t_1
                 __blk = 0
                 continue
@@ -282,19 +282,19 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
             }
           }
           default: {
-            switch (L.lean_tag(x_26)) {
+            switch (L.lean_tag(x_23)) {
               case 0: {
-                const x_43: Obj = L.lean_ctor_get(x_26, 0)
-                const x_44: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_1()
-                const x_45: number = L.lean_int_dec_eq(x_43, x_44)
-                switch (x_45) {
+                const x_37: Obj = L.lean_ctor_get(x_23, 0)
+                const x_38: Obj = l_LeanTsEmbed_code_m_Expr_simp__closed_1()
+                const x_39: number = L.lean_int_dec_eq(x_37, x_38)
+                switch (x_39) {
                   case 0: {
                     __blk = 5
                     continue
                   }
                   case 1: {
-                    L.lean_dec(x_26)
-                    const t_1: Obj = x_25
+                    L.lean_dec(x_23)
+                    const t_1: Obj = x_22
                     x_1 = t_1
                     __blk = 0
                     continue
@@ -313,19 +313,19 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 5: {
-        const x_31: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_25)
-        const x_32: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_26)
-        switch (x_29) {
+        const x_26: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_22)
+        const x_27: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_23)
+        switch (x_25) {
           case 0: {
-            L.lean_ctor_set(x_28, 1, x_32)
-            L.lean_ctor_set(x_28, 0, x_31)
-            x_34 = x_28
+            L.lean_ctor_set(x_24, 1, x_27)
+            L.lean_ctor_set(x_24, 0, x_26)
+            x_28 = x_24
             __blk = 6
             continue
           }
           case 1: {
-            const x_35: Obj = L.lean_ctor(2, 2, 0, 0, x_31, x_32)
-            x_34 = x_35
+            const x_29: Obj = L.lean_ctor(2, 2, 0, 0, x_26, x_27)
+            x_28 = x_29
             __blk = 6
             continue
           }
@@ -335,20 +335,20 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 6: {
-        return x_34
+        return x_28
       }
       case 7: {
-        const x_52: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_48)
-        switch (x_51) {
+        const x_45: Obj = l_LeanTsEmbed_code_m_Expr_simp(x_42)
+        switch (x_44) {
           case 0: {
-            L.lean_ctor_set(x_50, 0, x_52)
-            x_54 = x_50
+            L.lean_ctor_set(x_43, 0, x_45)
+            x_46 = x_43
             __blk = 8
             continue
           }
           case 1: {
-            const x_55: Obj = L.lean_ctor(3, 1, 0, 0, x_52)
-            x_54 = x_55
+            const x_47: Obj = L.lean_ctor(3, 1, 0, 0, x_45)
+            x_46 = x_47
             __blk = 8
             continue
           }
@@ -358,7 +358,7 @@ function l_LeanTsEmbed_code_m_Expr_simp__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 8: {
-        return x_54
+        return x_46
       }
       default: {
         return L.lean_internal_panic_unreachable()

@@ -113,7 +113,7 @@ describe("leanfran CLI bootstrapper", () => {
         workDir,
         ver,
         target!,
-        `#!/usr/bin/env sh\necho 'leanfran ${ver} (Lean 4.35.0)'\n`,
+        `#!/usr/bin/env sh\necho 'leanfran ${ver} (Lean 4.37.1)'\n`,
       )
       await withHttpServer(
         { [archiveName]: archiveBytes, "SHA256SUMS.txt": Buffer.from(sumsText, "utf8") },
@@ -306,7 +306,7 @@ describe("leanfran CLI bootstrapper", () => {
         workDir,
         ver,
         target!,
-        `#!/usr/bin/env sh\necho 'leanfran ${ver} (Lean 4.35.0)'\n`,
+        `#!/usr/bin/env sh\necho 'leanfran ${ver} (Lean 4.37.1)'\n`,
       )
       await withHttpServer(
         { [archiveName]: archiveBytes, "SHA256SUMS.txt": Buffer.from(sumsText, "utf8") },

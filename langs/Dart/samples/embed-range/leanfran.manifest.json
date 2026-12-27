@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "dart": {
-      "compiler": "1/4.35.0",
+      "compiler": "1/4.37.1",
       "require": [],
       "inputs": "843ef73fc24b5d47eded8eb7935d2565935fb5b9bcdcd0a66e99d45fc03ddad2",
       "blocks": [

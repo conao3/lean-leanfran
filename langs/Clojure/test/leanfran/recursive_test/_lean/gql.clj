@@ -2,16 +2,14 @@
 ;; leanfran: block aaee27ed2b80bf9c3373c8f3798db2611e0a6ba3970e739608e80b2bc920f8a0
 (leanfran.runtime/check-symbols! ["lean_string_length" "lean_nat_mul" "lean_isize_add"
                                   "lean_int32_to_int64" "lean_int64_of_nat" "lean_array_get_size"
-                                  "lean_nat_dec_lt" "lean_nat_dec_le" "lean_usize_of_nat"
-                                  "lean_usize_dec_eq" "lean_array_uget_borrowed" "lean_int64_add"
-                                  "lean_usize_add" "lean_int16_add" "lean_nat_add" "lean_int32_add"
+                                  "lean_nat_dec_lt" "lean_usize_of_nat" "lean_usize_dec_eq"
+                                  "lean_array_uget_borrowed" "lean_int64_add" "lean_usize_add"
+                                  "lean_int16_add" "lean_nat_add" "lean_int32_add"
                                   "lean_uint16_to_nat" "lean_nat_sub" "lean_int8_add" "lean_nat_div"
-                                  "lean_uint16_dec_le"])
+                                  "lean_nat_dec_le" "lean_uint16_dec_le"])
 
 (declare lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-ctorElim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-ctorElim-_redArg
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Discount-ctorIdx
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Mode-ctorIdx
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-nonEmptyLen
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-nonNull-elim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-posDouble
@@ -29,10 +27,8 @@
          lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_0
          lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_1
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-addI16
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-ctorIdx
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-int-elim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoU8
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-nonDecidableSub
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-unboxPos
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-list-elim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-ctorElim
@@ -42,11 +38,9 @@
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-obj-elim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoFin10
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoU64
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Selection-ctorIdx
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Discount-ctorElim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-named-elim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Mode-ctorElim
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-ctorIdx
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-addI32
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Selection-ctorElim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Selection-ctorElim-_redArg
@@ -98,24 +92,6 @@
                                                      [:ref
                                                       "LeanCljEmbed.Leanfran.RecursiveTest.Gql.TypeRef"]]]}]})
 
-(leanfran.runtime/register-type! "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount"
-                                 {:kind :sum
-                                  :module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"
-                                  :ctors [{:name :none :tag 0 :size 0 :ssize 0 :fields []}
-                                          {:name :percent
-                                           :tag 1
-                                           :size 1
-                                           :ssize 0
-                                           :fields [[:p [:obj 0] :nat]]
-                                           :invariants [[#'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d0
-                                                         [0]
-                                                         "p ≤ 100"]]}
-                                          {:name :fixed
-                                           :tag 2
-                                           :size 1
-                                           :ssize 0
-                                           :fields [[:amount [:obj 0] :nat]]}]})
-
 (leanfran.runtime/register-type! "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Mode"
                                  {:kind :enum
                                   :module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"
@@ -155,6 +131,24 @@
                                                        :string
                                                        [:ref
                                                         "LeanCljEmbed.Leanfran.RecursiveTest.Gql.GqlVal"]]]]]}]})
+
+(leanfran.runtime/register-type! "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount"
+                                 {:kind :sum
+                                  :module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"
+                                  :ctors [{:name :none :tag 0 :size 0 :ssize 0 :fields []}
+                                          {:name :percent
+                                           :tag 1
+                                           :size 1
+                                           :ssize 0
+                                           :fields [[:p [:obj 0] :nat]]
+                                           :invariants [[#'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d2
+                                                         [0]
+                                                         "p ≤ 100"]]}
+                                          {:name :fixed
+                                           :tag 2
+                                           :size 1
+                                           :ssize 0
+                                           :fields [[:amount [:obj 0] :nat]]}]})
 
 (leanfran.runtime/register-type! "LeanCljEmbed.Leanfran.RecursiveTest.Gql.FieldSel"
                                  {:kind :struct
@@ -219,17 +213,17 @@
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d2
                     [x_1]
-                    (let [x_2 0] (leanfran.runtime/lean_nat_dec_lt x_2 x_1)))
+                    (let [x_2 100] (leanfran.runtime/lean_nat_dec_le x_1 x_2)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d1
+                    [x_1]
+                    (let [x_2 0] (leanfran.runtime/lean_nat_dec_lt x_2 x_1)))
+
+(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d0
                     [x_1]
                     (let [x_2 0
                           x_3 (leanfran.runtime/lean_string_length x_1)]
                       (leanfran.runtime/lean_nat_dec_lt x_2 x_3)))
-
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d0
-                    [x_1]
-                    (let [x_2 100] (leanfran.runtime/lean_nat_dec_le x_1 x_2)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-addI64
                     [x_1 x_2]
@@ -308,29 +302,13 @@
                         0 (let [x_6 1] x_6)
                         1
                           (let [x_7 1
-                                x_8 (leanfran.runtime/lean_nat_dec_le x_4 x_4)]
-                            (case (long x_8)
-                              0
-                                (case (long x_5)
-                                  0 x_7
-                                  1
-                                    (let [x_9 0
-                                          x_10 (leanfran.runtime/lean_usize_of_nat x_4)
-                                          x_11 (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-treeNodes-spec_0 x_2
-                                                                                                                                                                             x_9
-                                                                                                                                                                             x_10
-                                                                                                                                                                             x_3)]
-                                      (leanfran.runtime/lean_nat_add x_7 x_11))
-                                  (leanfran.runtime/unreachable))
-                              1
-                                (let [x_13 0
-                                      x_14 (leanfran.runtime/lean_usize_of_nat x_4)
-                                      x_15 (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-treeNodes-spec_0 x_2
-                                                                                                                                                                         x_13
-                                                                                                                                                                         x_14
-                                                                                                                                                                         x_3)]
-                                  (leanfran.runtime/lean_nat_add x_7 x_15))
-                              (leanfran.runtime/unreachable)))
+                                x_8 0
+                                x_9 (leanfran.runtime/lean_usize_of_nat x_4)
+                                x_10 (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-treeNodes-spec_0 x_2
+                                                                                                                                                                   x_8
+                                                                                                                                                                   x_9
+                                                                                                                                                                   x_3)]
+                            (leanfran.runtime/lean_nat_add x_7 x_10))
                         (leanfran.runtime/unreachable))))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-firstAlias
@@ -342,12 +320,12 @@
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-typeDepth
                     [x_1]
                     (case (leanfran.runtime/tag x_1)
-                      0 (let [x_7 1] x_7)
-                      (let [x_8 (leanfran.runtime/proj x_1 0)]
-                        (let [x_3 x_8]
-                          (let [x_4 1
-                                x_5 (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-typeDepth x_3)]
-                            (leanfran.runtime/lean_nat_add x_4 x_5))))))
+                      0 (let [x_6 1] x_6)
+                      (let [x_7 (leanfran.runtime/proj x_1 0)]
+                        (let [x_2 x_7]
+                          (let [x_3 1
+                                x_4 (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-typeDepth x_2)]
+                            (leanfran.runtime/lean_nat_add x_3 x_4))))))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Discount-percent-elim
                     [x_1 x_2 x_3 x_4]
@@ -382,14 +360,6 @@
                     [x_1 x_2]
                     (leanfran.runtime/lean_int32_add x_1 x_2))
 
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-ctorIdx
-                    [x_1]
-                    (case (leanfran.runtime/tag x_1)
-                      0 (let [x_2 0] x_2)
-                      1 (let [x_3 1] x_3)
-                      2 (let [x_4 2] x_4)
-                      (leanfran.runtime/unreachable)))
-
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Mode-ctorElim
                     [x_1 x_2 x_3 x_4 x_5]
                     x_5)
@@ -402,13 +372,6 @@
                     [x_1 x_2 x_3 x_4 x_5]
                     (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Discount-ctorElim-_redArg x_3
                                                                                              x_5))
-
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Selection-ctorIdx
-                    [x_1]
-                    (case (leanfran.runtime/tag x_1)
-                      0 (let [x_2 0] x_2)
-                      1 (let [x_3 1] x_3)
-                      (leanfran.runtime/unreachable)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoU64 [x_1] x_1)
 
@@ -445,27 +408,12 @@
                       (case (long x_5)
                         0 x_3
                         1
-                          (let [x_6 (leanfran.runtime/lean_nat_dec_le x_4 x_4)]
-                            (case (long x_6)
-                              0
-                                (case (long x_5)
-                                  0 x_3
-                                  1
-                                    (let [x_7 0
-                                          x_8 (leanfran.runtime/lean_usize_of_nat x_4)]
-                                      (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-countField-spec_1 x_2
-                                                                                                                                                                     x_7
-                                                                                                                                                                     x_8
-                                                                                                                                                                     x_3))
-                                  (leanfran.runtime/unreachable))
-                              1
-                                (let [x_10 0
-                                      x_11 (leanfran.runtime/lean_usize_of_nat x_4)]
-                                  (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-countField-spec_1 x_2
-                                                                                                                                                                 x_10
-                                                                                                                                                                 x_11
-                                                                                                                                                                 x_3))
-                              (leanfran.runtime/unreachable)))
+                          (let [x_6 0
+                                x_7 (leanfran.runtime/lean_usize_of_nat x_4)]
+                            (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-countField-spec_1 x_2
+                                                                                                                                                           x_6
+                                                                                                                                                           x_7
+                                                                                                                                                           x_3))
                         (leanfran.runtime/unreachable))))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-countSelections
@@ -489,23 +437,11 @@
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-unboxPos [x_1] x_1)
 
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-nonDecidableSub [x_1] x_1)
-
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoU8 [x_1] x_1)
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-int-elim
                     [x_1 x_2 x_3 x_4]
                     (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-ctorElim-_redArg x_2 x_4))
-
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-ctorIdx
-                    [x_1]
-                    (case (leanfran.runtime/tag x_1)
-                      0 (let [x_2 0] x_2)
-                      1 (let [x_3 1] x_3)
-                      2 (let [x_4 2] x_4)
-                      3 (let [x_5 3] x_5)
-                      4 (let [x_6 4] x_6)
-                      (leanfran.runtime/unreachable)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-addI16
                     [x_1 x_2]
@@ -566,58 +502,28 @@
                           (case (long x_8)
                             0 x_6
                             1
-                              (let [x_9 (leanfran.runtime/lean_nat_dec_le x_7 x_7)]
-                                (case (long x_9)
-                                  0
-                                    (case (long x_8)
-                                      0 x_6
-                                      1
-                                        (let [x_10 0
-                                              x_11 (leanfran.runtime/lean_usize_of_nat x_7)]
-                                          (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_0 x_4
-                                                                                                                                                                      x_10
-                                                                                                                                                                      x_11
-                                                                                                                                                                      x_6))
-                                      (leanfran.runtime/unreachable))
-                                  1
-                                    (let [x_13 0
-                                          x_14 (leanfran.runtime/lean_usize_of_nat x_7)]
-                                      (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_0 x_4
-                                                                                                                                                                  x_13
-                                                                                                                                                                  x_14
-                                                                                                                                                                  x_6))
-                                  (leanfran.runtime/unreachable)))
+                              (let [x_9 0
+                                    x_10 (leanfran.runtime/lean_usize_of_nat x_7)]
+                                (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_0 x_4
+                                                                                                                                                            x_9
+                                                                                                                                                            x_10
+                                                                                                                                                            x_6))
                             (leanfran.runtime/unreachable)))
                       4
-                        (let [x_16 (leanfran.runtime/proj x_1 0)
-                              x_17 0
-                              x_18 (force lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-_closed_0)
-                              x_19 (leanfran.runtime/lean_array_get_size x_16)
-                              x_20 (leanfran.runtime/lean_nat_dec_lt x_17 x_19)]
-                          (case (long x_20)
-                            0 x_18
+                        (let [x_12 (leanfran.runtime/proj x_1 0)
+                              x_13 0
+                              x_14 (force lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-_closed_0)
+                              x_15 (leanfran.runtime/lean_array_get_size x_12)
+                              x_16 (leanfran.runtime/lean_nat_dec_lt x_13 x_15)]
+                          (case (long x_16)
+                            0 x_14
                             1
-                              (let [x_21 (leanfran.runtime/lean_nat_dec_le x_19 x_19)]
-                                (case (long x_21)
-                                  0
-                                    (case (long x_20)
-                                      0 x_18
-                                      1
-                                        (let [x_22 0
-                                              x_23 (leanfran.runtime/lean_usize_of_nat x_19)]
-                                          (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_1 x_16
-                                                                                                                                                                      x_22
-                                                                                                                                                                      x_23
-                                                                                                                                                                      x_18))
-                                      (leanfran.runtime/unreachable))
-                                  1
-                                    (let [x_25 0
-                                          x_26 (leanfran.runtime/lean_usize_of_nat x_19)]
-                                      (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_1 x_16
-                                                                                                                                                                  x_25
-                                                                                                                                                                  x_26
-                                                                                                                                                                  x_18))
-                                  (leanfran.runtime/unreachable)))
+                              (let [x_17 0
+                                    x_18 (leanfran.runtime/lean_usize_of_nat x_15)]
+                                (lean--_private-Init-Data-Array-Basic-0-Array-foldlMUnsafe-fold-_at_-LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-spec_1 x_12
+                                                                                                                                                            x_17
+                                                                                                                                                            x_18
+                                                                                                                                                            x_14))
                             (leanfran.runtime/unreachable)))
                       (force lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-sumInts-_closed_0)))
 
@@ -685,22 +591,6 @@
                     [x_1]
                     (leanfran.runtime/lean_string_length x_1))
 
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Mode-ctorIdx
-                    [x_1]
-                    (case (long x_1)
-                      0 (let [x_2 0] x_2)
-                      1 (let [x_3 1] x_3)
-                      2 (let [x_4 2] x_4)
-                      (leanfran.runtime/unreachable)))
-
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Discount-ctorIdx
-                    [x_1]
-                    (case (leanfran.runtime/tag x_1)
-                      0 (let [x_2 0] x_2)
-                      1 (let [x_3 1] x_3)
-                      2 (let [x_4 2] x_4)
-                      (leanfran.runtime/unreachable)))
-
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-ctorElim-_redArg
                     [x_1 x_2]
                     (let [x_3 (leanfran.runtime/proj x_1 0)
@@ -724,26 +614,12 @@
                                                                                                             (leanfran.runtime/from-clj :raw
                                                                                                                                        a4))))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount.ctorIdx" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} discount-ctor-idx
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Discount-ctorIdx (leanfran.runtime/from-clj [:ref
-                                                                                                                                        "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount"]
-                                                                                                                                       a0))))
-
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Mode.ctorIdx" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Mode"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} mode-ctor-idx
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Mode-ctorIdx (leanfran.runtime/from-clj [:ref
-                                                                                                                                    "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Mode"]
-                                                                                                                                   a0))))
-
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.nonEmptyLen" :lean/params [[:subtype :string #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d1 "s.length > 0"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} non-empty-len
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.nonEmptyLen" :lean/params [[:subtype :string #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d0 "s.length > 0"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} non-empty-len
                    [a0]
                    (leanfran.runtime/to-clj :nat
                                             (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-nonEmptyLen (leanfran.runtime/from-clj [:subtype
                                                                                                                                    :string
-                                                                                                                                   #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d1
+                                                                                                                                   #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d0
                                                                                                                                    "s.length > 0"]
                                                                                                                                   a0))))
 
@@ -758,12 +634,12 @@
                                                                                                                 (leanfran.runtime/from-clj :raw
                                                                                                                                            a3))))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.posDouble" :lean/params [[:subtype :nat #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d2 "n > 0"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} pos-double
+(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.posDouble" :lean/params [[:subtype :nat #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d1 "n > 0"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} pos-double
                    [a0]
                    (leanfran.runtime/to-clj :nat
                                             (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-posDouble (leanfran.runtime/from-clj [:subtype
                                                                                                                                  :nat
-                                                                                                                                 #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d2
+                                                                                                                                 #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d1
                                                                                                                                  "n > 0"]
                                                                                                                                 a0))))
 
@@ -847,13 +723,6 @@
                                                                                                   (leanfran.runtime/from-clj :i16
                                                                                                                              a1))))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.GqlVal.ctorIdx" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.GqlVal"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} gql-val-ctor-idx
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-GqlVal-ctorIdx (leanfran.runtime/from-clj [:ref
-                                                                                                                                      "LeanCljEmbed.Leanfran.RecursiveTest.Gql.GqlVal"]
-                                                                                                                                     a0))))
-
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.GqlVal.int.elim" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.GqlVal"] :raw] :lean/result :raw :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} gql-val-int-elim
                    [a1 a3]
                    (leanfran.runtime/to-clj :raw
@@ -870,12 +739,6 @@
                    (leanfran.runtime/to-clj :u8
                                             (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoU8 (leanfran.runtime/from-clj :u8
                                                                                                                              a0))))
-
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.nonDecidableSub" :lean/params [:nat] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} non-decidable-sub
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-nonDecidableSub (leanfran.runtime/from-clj :nat
-                                                                                                                                      a0))))
 
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.unboxPos" :lean/params [[:field1 :val [:subtype :nat #'lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d3 "val > 0"]]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} unbox-pos
                    [a0]
@@ -943,13 +806,6 @@
                                             (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-echoU64 (leanfran.runtime/from-clj :u64
                                                                                                                               a0))))
 
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Selection.ctorIdx" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Selection"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} selection-ctor-idx
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-Selection-ctorIdx (leanfran.runtime/from-clj [:ref
-                                                                                                                                         "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Selection"]
-                                                                                                                                        a0))))
-
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount.ctorElim" :lean/params [:nat [:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.Discount"] :raw] :lean/result :raw :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} discount-ctor-elim
                    [a1 a2 a4]
                    (leanfran.runtime/to-clj :raw
@@ -986,13 +842,6 @@
                                                                                                          nil
                                                                                                          (leanfran.runtime/from-clj :raw
                                                                                                                                     a4))))
-
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.TypeRef.ctorIdx" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.Gql.TypeRef"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} type-ref-ctor-idx
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-TypeRef-ctorIdx (leanfran.runtime/from-clj [:ref
-                                                                                                                                       "LeanCljEmbed.Leanfran.RecursiveTest.Gql.TypeRef"]
-                                                                                                                                      a0))))
 
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.Gql.addI32" :lean/params [:i32 :i32] :lean/result :i32 :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.Gql"} add-i32
                    [a0 a1]

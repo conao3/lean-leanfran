@@ -12,7 +12,7 @@ open Leanfran.Module (Job Language Summary)
 
 namespace LeanC.Cli
 
-def generatorVersion : String := "3"
+def generatorVersion : String := "4"
 
 structure Data where
   prefix? : Option String

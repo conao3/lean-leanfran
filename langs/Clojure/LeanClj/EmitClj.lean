@@ -1,3 +1,4 @@
+import Leanfran.Marshal.Types
 import Leanfran.Marshal.Signature
 import Leanfran.Marshal.Invariant
 import Leanfran.IR.Analysis
@@ -590,7 +591,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
         let mut ctors : Array Sx := #[]
         for ctor in ind.ctors do
           let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
-          let layout ← Compiler.LCNF.getCtorLayout ctor
+          let layout ← Leanfran.Marshal.ctorLayout ctor
           let ctorTy ← instantiateForall ci.type args[:ci.numParams]
           let (names, descs, invs) ← forallTelescopeReducing ctorTy fun fs _ => do
             let mut ns : Array Name := #[]
@@ -630,7 +631,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
             | .object j _ => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
             | .usize j => fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
             | .scalar _ off _ => fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
-            | .erased | .void => pure ()
+            | .erased | .void | .spilled .. => pure ()
           let info := layout.ctorInfo
           let ctorMap := [.atom ":name", .atom s!":{kebab ctor.getString!}", .atom ":tag", .atom (toString info.cidx),
             .atom ":size", .atom (toString (info.size + info.usize)), .atom ":ssize", .atom (toString info.ssize),
@@ -644,7 +645,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
         return .ref key
       let [ctor] := ind.ctors | return .kw "raw"
       let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
-      let layout ← Compiler.LCNF.getCtorLayout ctor
+      let layout ← Leanfran.Marshal.ctorLayout ctor
       let fieldNames := getStructureFields env c
       let ctorTy ← instantiateForall ci.type args[:ci.numParams]
       let (fieldDescs, invs, rawInvs) ← forallTelescopeReducing ctorTy fun fs _ => do
@@ -683,7 +684,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
         | .object j _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
         | .usize j => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":obj", .atom (toString j)], d])
         | .scalar _ off _ => relevant := relevant + 1; fields := fields.push (.vec [name, .vec [.atom ":scalar", .atom (toString off)], d])
-        | .erased | .void => pure ()
+        | .erased | .void | .spilled .. => pure ()
       if relevant == 1 && !ind.isRec then
         for h : i in [0:layout.fieldInfo.size] do
           match layout.fieldInfo[i] with

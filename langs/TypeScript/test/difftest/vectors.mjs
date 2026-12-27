@@ -304,7 +304,7 @@ console.log(`ftoUSizeInf = ${show(uszToNat(ftoUSize(1.0 / 0.0)))}`)
 console.log(`f32toU64Inf = ${show(f32toU64(1.0 / 0.0))}`)
 
 // ---- Packed signed-scalar fields (Int8/16/32/64) + Float/Float32 in region S ----
-// Stored via the unsigned/float DataView setters (no signed IRType at 4.35.0);
+// Stored via the unsigned/float DataView setters (no signed IRType at 4.37.1);
 // the signed value is recovered at the toInt boundary (lean_int*_to_int), which
 // is exactly how Lean's compiled code reinterprets the raw uintN bytes. Floats
 // are exact. spackSum returns Int, so it reinterprets all four signed fields.

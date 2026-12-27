@@ -117,12 +117,21 @@ def processRun : IO Unit := do
   IO.println s!"piped: {piped} {← child.wait}"
   let code ← IO.Process.output { cmd := "true" }
   IO.println s!"true: {code.exitCode}"
-  let missing ← IO.Process.output { cmd := "leanfran-no-such-command" }
-  IO.println s!"missing: {missing.exitCode} {missing.stderr.trimAsciiEnd}"
+  showErr "missing" (IO.Process.output { cmd := "leanfran-no-such-command" })
+  showErr "missing path" (IO.Process.output { cmd := "./leanfran-no-such-command" })
+  showErr "empty command" (IO.Process.output { cmd := "" })
+  showErr "directory" (IO.Process.output { cmd := "/" })
+  showErr "bad cwd" (IO.Process.output { cmd := "sh", cwd := some "missing-dir" })
+  showErr "file as cwd" (IO.Process.output { cmd := "sh", cwd := some "/dev/null" })
+  showErr "embedded NUL" (IO.Process.output { cmd := "sh", args := #["a\x00b"] })
   let sleeper ← IO.Process.spawn { cmd := "sleep", args := #["10"] }
   IO.println s!"tryWait: {← sleeper.tryWait}"
   sleeper.kill
-  IO.println s!"kill: {← sleeper.wait}"
+  IO.println s!"kill: {← sleeper.wait} {← sleeper.wait} {← sleeper.tryWait}"
+  sleeper.kill
+  let sleeper ← IO.Process.spawn { cmd := "sleep", args := #["10"], setsid := true }
+  sleeper.kill (force := false)
+  IO.println s!"terminate: {decide (sleeper.pid > 0)} {← sleeper.wait}"
   showErr "run fails" (IO.Process.run { cmd := "false" })
 
 def promiseRun : IO Unit := do

@@ -259,6 +259,59 @@ fn frexp(a: f64) -> (f64, i32) {
     libm::frexp(a)
 }
 
+/* `minimum` and `maximum` give NaN for a NaN, and -0.0 is less than 0.0. */
+
+macro_rules! float_extrema {
+    ($t:ty, $min:ident, $max:ident, $min_number:ident, $max_number:ident) => {
+        pub unsafe fn $min(a: $t, b: $t) -> $t {
+            if a.is_nan() || b.is_nan() {
+                <$t>::NAN
+            } else if a == b {
+                if a.is_sign_negative() {
+                    a
+                } else {
+                    b
+                }
+            } else if a < b {
+                a
+            } else {
+                b
+            }
+        }
+        pub unsafe fn $max(a: $t, b: $t) -> $t {
+            -$min(-a, -b)
+        }
+        pub unsafe fn $min_number(a: $t, b: $t) -> $t {
+            if a.is_nan() {
+                b
+            } else if b.is_nan() {
+                a
+            } else {
+                $min(a, b)
+            }
+        }
+        pub unsafe fn $max_number(a: $t, b: $t) -> $t {
+            -$min_number(-a, -b)
+        }
+    };
+}
+
+float_extrema!(
+    f64,
+    lean_float_minimum,
+    lean_float_maximum,
+    lean_float_minimum_number,
+    lean_float_maximum_number
+);
+
+float_extrema!(
+    f32,
+    lean_float32_minimum,
+    lean_float32_maximum,
+    lean_float32_minimum_number,
+    lean_float32_maximum_number
+);
+
 /* `math.h` */
 
 macro_rules! libm1 {

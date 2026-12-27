@@ -47,6 +47,8 @@ bytes = RT.lean_byte_array_push(RT.lean_mk_empty_byte_array(0), 255)
 raise unless bytes.data.encoding == Encoding::BINARY && bytes.data.bytes == [255]
 
 puts invoke(:joined, 0)
+puts invoke(:recent, 0).data
+puts invoke(:casts, 0).data
 puts invoke(:joined, 10)
 list = invoke(:reverse, invoke(:buildList, 5, 0), 0)
 items = []

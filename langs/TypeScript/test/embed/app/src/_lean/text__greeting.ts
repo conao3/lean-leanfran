@@ -23,83 +23,41 @@ function l_LeanTsEmbed_text_greeting_greet(x_1: Obj): Obj {
   return x_5
 }
 
-function l_Char_utf8Size(x_1: number): Obj {
-  const x_2: number = 127
-  const x_3: number = L.lean_uint32_dec_le(x_1, x_2)
-  switch (x_3) {
-    case 0: {
-      const x_4: number = 2047
-      const x_5: number = L.lean_uint32_dec_le(x_1, x_4)
-      switch (x_5) {
-        case 0: {
-          const x_6: number = 65535
-          const x_7: number = L.lean_uint32_dec_le(x_1, x_6)
-          switch (x_7) {
-            case 0: {
-              const x_8: Obj = 4n
-              return x_8
-            }
-            case 1: {
-              const x_9: Obj = 3n
-              return x_9
-            }
-            default: {
-              throw new Error("no matching case")
-            }
-          }
-        }
-        case 1: {
-          const x_10: Obj = 2n
-          return x_10
-        }
-        default: {
-          throw new Error("no matching case")
-        }
-      }
-    }
-    case 1: {
-      const x_11: Obj = 1n
-      return x_11
-    }
-    default: {
-      throw new Error("no matching case")
-    }
-  }
-}
-
 function l_String_mapAux__at___private_Init_System_Uri_0_System_Uri_UriEscape_uriEscapeAsciiChar_uInt8ToHex_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
-  let x_4!: number
+  let x_3!: Obj
+  let x_4!: Obj
+  let x_7!: number
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
       case 0: {
-        const x_9: Obj = L.lean_string_utf8_byte_size(x_1)
-        const x_10: number = L.lean_nat_dec_eq(x_2, x_9)
-        switch (x_10) {
+        const x_19: Obj = L.lean_string_utf8_byte_size(x_1)
+        const x_20: number = L.lean_nat_dec_eq(x_2, x_19)
+        switch (x_20) {
           case 0: {
-            const x_11: number = L.lean_string_utf8_get_fast(x_1, x_2)
-            const x_12: number = 97
-            const x_13: number = L.lean_uint32_dec_le(x_12, x_11)
-            switch (x_13) {
+            const x_21: number = L.lean_string_utf8_get_fast(x_1, x_2)
+            const x_22: number = 97
+            const x_23: number = L.lean_uint32_dec_le(x_22, x_21)
+            switch (x_23) {
               case 0: {
-                x_4 = x_11
-                __blk = 1
+                x_7 = x_21
+                __blk = 2
                 continue
               }
               case 1: {
-                const x_14: number = 122
-                const x_15: number = L.lean_uint32_dec_le(x_11, x_14)
-                switch (x_15) {
+                const x_24: number = 122
+                const x_25: number = L.lean_uint32_dec_le(x_21, x_24)
+                switch (x_25) {
                   case 0: {
-                    x_4 = x_11
-                    __blk = 1
+                    x_7 = x_21
+                    __blk = 2
                     continue
                   }
                   case 1: {
-                    const x_16: number = 4294967264
-                    const x_17: number = L.lean_uint32_add(x_11, x_16)
-                    x_4 = x_17
-                    __blk = 1
+                    const x_26: number = 4294967264
+                    const x_27: number = L.lean_uint32_add(x_21, x_26)
+                    x_7 = x_27
+                    __blk = 2
                     continue
                   }
                   default: {
@@ -122,18 +80,71 @@ function l_String_mapAux__at___private_Init_System_Uri_0_System_Uri_UriEscape_ur
         }
       }
       case 1: {
-        L.lean_inc(x_2)
-        const x_5: Obj = L.lean_string_utf8_set(x_1, x_2, x_4)
-        const x_6: Obj = l_Char_utf8Size(x_4)
-        const x_7: Obj = L.lean_nat_add(x_2, x_6)
-        L.lean_dec(x_6)
+        const x_5: Obj = L.lean_nat_add(x_2, x_4)
         L.lean_dec(x_2)
-        const t_1: Obj = x_5
-        const t_2: Obj = x_7
+        const t_1: Obj = x_3
+        const t_2: Obj = x_5
         x_1 = t_1
         x_2 = t_2
         __blk = 0
         continue
+      }
+      case 2: {
+        L.lean_inc(x_2)
+        const x_8: Obj = L.lean_string_utf8_set(x_1, x_2, x_7)
+        const x_9: number = 127
+        const x_10: number = L.lean_uint32_dec_le(x_7, x_9)
+        switch (x_10) {
+          case 0: {
+            const x_11: number = 2047
+            const x_12: number = L.lean_uint32_dec_le(x_7, x_11)
+            switch (x_12) {
+              case 0: {
+                const x_13: number = 65535
+                const x_14: number = L.lean_uint32_dec_le(x_7, x_13)
+                switch (x_14) {
+                  case 0: {
+                    const x_15: Obj = 4n
+                    x_3 = x_8
+                    x_4 = x_15
+                    __blk = 1
+                    continue
+                  }
+                  case 1: {
+                    const x_16: Obj = 3n
+                    x_3 = x_8
+                    x_4 = x_16
+                    __blk = 1
+                    continue
+                  }
+                  default: {
+                    throw new Error("no matching case")
+                  }
+                }
+              }
+              case 1: {
+                const x_17: Obj = 2n
+                x_3 = x_8
+                x_4 = x_17
+                __blk = 1
+                continue
+              }
+              default: {
+                throw new Error("no matching case")
+              }
+            }
+          }
+          case 1: {
+            const x_18: Obj = 1n
+            x_3 = x_8
+            x_4 = x_18
+            __blk = 1
+            continue
+          }
+          default: {
+            throw new Error("no matching case")
+          }
+        }
       }
       default: {
         return L.lean_internal_panic_unreachable()

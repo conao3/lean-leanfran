@@ -373,9 +373,28 @@ Obj lean_string_utf8_extract_fast(Obj s, Obj begin, Obj end) noexcept {
 ::std::uint8_t lean_string_dec_lt(Obj a, Obj b) noexcept {
     return string_view_of(a) < string_view_of(b) ? 1 : 0;
 }
-::std::uint8_t lean_string_compare(Obj a, Obj b) noexcept {
-    const int c = string_view_of(a).compare(string_view_of(b));
+namespace {
+
+// The index of the constructor of `Ordering`.
+::std::uint8_t ordering(::std::string_view a, ::std::string_view b) noexcept {
+    const int c = a.compare(b);
     return c < 0 ? 0 : (c == 0 ? 1 : 2);
+}
+
+} // namespace
+
+::std::uint8_t lean_string_compare(Obj a, Obj b) noexcept {
+    return ordering(string_view_of(a), string_view_of(b));
+}
+::std::uint8_t lean_string_memcmp_compare(Obj a, Obj b, Obj a_start,
+                                          Obj b_start, Obj len) noexcept {
+    const ::std::size_t n = lean_unbox(len);
+    return ordering(string_view_of(a).substr(lean_unbox(a_start), n),
+                    string_view_of(b).substr(lean_unbox(b_start), n));
+}
+::std::uint8_t lean_string_memcmp_lt(Obj a, Obj b, Obj a_start, Obj b_start,
+                                     Obj len) noexcept {
+    return lean_string_memcmp_compare(a, b, a_start, b_start, len) == 0 ? 1 : 0;
 }
 ::std::uint8_t lean_string_memcmp(Obj a, Obj b, Obj a_start, Obj b_start,
                                   Obj len) noexcept {
@@ -431,7 +450,9 @@ Obj lean_string_of_usize(::std::size_t n) noexcept {
     return mk_string({buffer, size}, size);
 }
 Obj lean_string_to_utf8(Obj s) noexcept {
-    return mk_byte_array(string_view_of(s));
+    const Obj r = mk_byte_array(string_view_of(s));
+    lean_dec(s);
+    return r;
 }
 Obj lean_string_from_utf8_unchecked(Obj bytes) noexcept {
     const Obj r = mk_string(bytes_view(bytes));

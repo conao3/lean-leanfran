@@ -524,6 +524,51 @@ pub fn lean_nat_gcd(h: *Heap, a: V, b: V) Error!V {
     return r.finish(h, .nat);
 }
 
+pub fn lean_nat_extended_gcd(h: *Heap, a: V, b: V) Error!V {
+    // A remainder with its coefficients, and those of the step before.
+    var row: [3]V = .{ a, box(1), box(0) };
+    var last: [3]V = .{ b, box(0), box(1) };
+    object.lean_inc(a);
+    object.lean_inc(b);
+    while (row[0] != box(0)) {
+        const nat_q = try lean_nat_div(h, last[0], row[0]);
+        const r = try lean_nat_mod(h, last[0], row[0]);
+        h.dec(last[0]);
+        last[0] = row[0];
+        row[0] = r;
+        const q = try lean_nat_to_int(h, nat_q);
+        defer h.dec(q);
+        for (row[1..], last[1..]) |*x, *y| {
+            const p = try lean_int_mul(h, q, x.*);
+            defer h.dec(p);
+            const next = try lean_int_sub(h, y.*, p);
+            h.dec(y.*);
+            y.* = x.*;
+            x.* = next;
+        }
+    }
+    h.dec(row[1]);
+    h.dec(row[2]);
+    return object.ctor(h, 0, &last);
+}
+
+fn trailingZeros(c: Const) V {
+    for (c.limbs, 0..) |limb, i| {
+        if (limb != 0) return box(64 * i + @ctz(limb));
+    }
+    return box(0);
+}
+
+pub fn lean_nat_trailing_zeros(a: V) V {
+    var buf: [1]Limb = undefined;
+    return trailingZeros(natConst(a, &buf));
+}
+
+pub fn lean_int_trailing_zeros(a: V) V {
+    var buf: [1]Limb = undefined;
+    return trailingZeros(intConst(a, &buf));
+}
+
 pub fn lean_nat_log2(a: V) V {
     if (isScalar(a)) return box(if (unbox(a) == 0) 0 else 63 - @as(usize, @clz(unbox(a))));
     return box(mpzConst(a).bitCountAbs() - 1);

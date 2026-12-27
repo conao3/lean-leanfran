@@ -20,9 +20,9 @@ function l_LeanTsEmbed_code_m_Point_add(x_1: Obj, x_2: Obj): Obj {
   let x_4!: Obj
   let x_5!: Obj
   let x_6!: Obj
-  let x_8!: Obj
-  let x_9!: number
-  let x_13!: Obj
+  let x_7!: Obj
+  let x_8!: number
+  let x_11!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -31,11 +31,11 @@ function l_LeanTsEmbed_code_m_Point_add(x_1: Obj, x_2: Obj): Obj {
         x_4 = L.lean_ctor_get(x_1, 1)
         x_5 = L.lean_ctor_get(x_2, 0)
         x_6 = L.lean_ctor_get(x_2, 1)
-        const x_15: number = L.lean_is_shared(x_2)
-        switch (x_15) {
+        const x_13: number = L.lean_is_shared(x_2)
+        switch (x_13) {
           case 0: {
-            x_8 = x_2
-            x_9 = x_15
+            x_7 = x_2
+            x_8 = x_13
             __blk = 1
             continue
           }
@@ -43,8 +43,8 @@ function l_LeanTsEmbed_code_m_Point_add(x_1: Obj, x_2: Obj): Obj {
             L.lean_inc(x_6)
             L.lean_inc(x_5)
             L.lean_dec(x_2)
-            x_8 = undefined
-            x_9 = x_15
+            x_7 = undefined
+            x_8 = x_13
             __blk = 1
             continue
           }
@@ -54,88 +54,20 @@ function l_LeanTsEmbed_code_m_Point_add(x_1: Obj, x_2: Obj): Obj {
         }
       }
       case 1: {
-        const x_10: Obj = L.lean_int_add(x_3, x_5)
+        const x_9: Obj = L.lean_int_add(x_3, x_5)
         L.lean_dec(x_5)
-        const x_11: Obj = L.lean_int_add(x_4, x_6)
+        const x_10: Obj = L.lean_int_add(x_4, x_6)
         L.lean_dec(x_6)
-        switch (x_9) {
+        switch (x_8) {
           case 0: {
-            L.lean_ctor_set(x_8, 1, x_11)
-            L.lean_ctor_set(x_8, 0, x_10)
-            x_13 = x_8
+            L.lean_ctor_set(x_7, 1, x_10)
+            L.lean_ctor_set(x_7, 0, x_9)
+            x_11 = x_7
             __blk = 2
             continue
           }
           case 1: {
-            const x_14: Obj = L.lean_ctor(0, 2, 0, 0, x_10, x_11)
-            x_13 = x_14
-            __blk = 2
-            continue
-          }
-          default: {
-            throw new Error("no matching case")
-          }
-        }
-      }
-      case 2: {
-        return x_13
-      }
-      default: {
-        return L.lean_internal_panic_unreachable()
-      }
-    }
-  }
-}
-
-function l_LeanTsEmbed_code_m_Range_shift(x_1: Obj, x_2: Obj): Obj {
-  let x_3!: Obj
-  let x_4!: Obj
-  let x_6!: Obj
-  let x_7!: number
-  let x_11!: Obj
-  let __blk: number = 0
-  for (;;) {
-    switch (__blk) {
-      case 0: {
-        x_3 = L.lean_ctor_get(x_1, 0)
-        x_4 = L.lean_ctor_get(x_1, 1)
-        const x_13: number = L.lean_is_shared(x_1)
-        switch (x_13) {
-          case 0: {
-            x_6 = x_1
-            x_7 = x_13
-            __blk = 1
-            continue
-          }
-          case 1: {
-            L.lean_inc(x_4)
-            L.lean_inc(x_3)
-            L.lean_dec(x_1)
-            x_6 = undefined
-            x_7 = x_13
-            __blk = 1
-            continue
-          }
-          default: {
-            throw new Error("no matching case")
-          }
-        }
-      }
-      case 1: {
-        const x_8: Obj = L.lean_nat_add(x_3, x_2)
-        L.lean_dec(x_3)
-        const x_9: Obj = L.lean_nat_add(x_4, x_2)
-        L.lean_dec(x_4)
-        switch (x_7) {
-          case 0: {
-            L.lean_ctor_set(x_6, 1, x_9)
-            L.lean_ctor_set(x_6, 0, x_8)
-            x_11 = x_6
-            __blk = 2
-            continue
-          }
-          case 1: {
-            const x_12: Obj = L.lean_ctor(0, 2, 0, 0, x_8, x_9)
+            const x_12: Obj = L.lean_ctor(0, 2, 0, 0, x_9, x_10)
             x_11 = x_12
             __blk = 2
             continue
@@ -147,6 +79,74 @@ function l_LeanTsEmbed_code_m_Range_shift(x_1: Obj, x_2: Obj): Obj {
       }
       case 2: {
         return x_11
+      }
+      default: {
+        return L.lean_internal_panic_unreachable()
+      }
+    }
+  }
+}
+
+function l_LeanTsEmbed_code_m_Range_shift(x_1: Obj, x_2: Obj): Obj {
+  let x_3!: Obj
+  let x_4!: Obj
+  let x_5!: Obj
+  let x_6!: number
+  let x_9!: Obj
+  let __blk: number = 0
+  for (;;) {
+    switch (__blk) {
+      case 0: {
+        x_3 = L.lean_ctor_get(x_1, 0)
+        x_4 = L.lean_ctor_get(x_1, 1)
+        const x_11: number = L.lean_is_shared(x_1)
+        switch (x_11) {
+          case 0: {
+            x_5 = x_1
+            x_6 = x_11
+            __blk = 1
+            continue
+          }
+          case 1: {
+            L.lean_inc(x_4)
+            L.lean_inc(x_3)
+            L.lean_dec(x_1)
+            x_5 = undefined
+            x_6 = x_11
+            __blk = 1
+            continue
+          }
+          default: {
+            throw new Error("no matching case")
+          }
+        }
+      }
+      case 1: {
+        const x_7: Obj = L.lean_nat_add(x_3, x_2)
+        L.lean_dec(x_3)
+        const x_8: Obj = L.lean_nat_add(x_4, x_2)
+        L.lean_dec(x_4)
+        switch (x_6) {
+          case 0: {
+            L.lean_ctor_set(x_5, 1, x_8)
+            L.lean_ctor_set(x_5, 0, x_7)
+            x_9 = x_5
+            __blk = 2
+            continue
+          }
+          case 1: {
+            const x_10: Obj = L.lean_ctor(0, 2, 0, 0, x_7, x_8)
+            x_9 = x_10
+            __blk = 2
+            continue
+          }
+          default: {
+            throw new Error("no matching case")
+          }
+        }
+      }
+      case 2: {
+        return x_9
       }
       default: {
         return L.lean_internal_panic_unreachable()

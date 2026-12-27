@@ -77,7 +77,7 @@ const FLOAT64_ULP = ['exp2', 'log2'];
 
 $root = $argv[1];
 $dir = $argv[2];
-foreach (['object', 'string', 'io', 'nat', 'int', 'uint', 'sint', 'float'] as $file) {
+foreach (['object', 'string', 'io', 'nat', 'int', 'uint', 'sint', 'float', 'misc'] as $file) {
     require "$root/langs/PHP/src/Runtime/$file.php";
 }
 set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
@@ -205,6 +205,7 @@ function leanOutput(string $type, string $call): string
         'Float32' => "showFloat32 ($call)",
         'FloatPair' => "showFloatPair ($call)",
         'Float32Pair' => "showFloat32Pair ($call)",
+        'Nat.ExtendedGcdResult' => "(fun r => s!\"{r.gcd},{r.coeffA},{r.coeffB}\") ($call)",
         'String' => $call,
         'Nat', 'Int' => "toString ($call)",
         default => match (true) {
@@ -460,6 +461,7 @@ function encoded(string $type, mixed $result): string
         'Float' => sprintf('%u', L\lean_float_to_bits($result)),
         'Float32' => (string) L\lean_float32_to_bits($result),
         'FloatPair' => sprintf('%u,%s', L\lean_float_to_bits($result->objs[0]), $result->objs[1]),
+        'Nat.ExtendedGcdResult' => implode(',', $result->objs),
         'Float32Pair' => sprintf('%u,%s', L\lean_float32_to_bits($result->objs[0]), $result->objs[1]),
         'Bool', 'Decidable' => ($result === 0 || $result === 1)
             ? (string) $result

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -85,8 +84,6 @@ type process struct {
 	done     chan struct{}
 	exitCode V
 	waitErr  error
-	mu       sync.Mutex
-	waited   bool
 }
 
 func (p *process) reap() {
@@ -116,12 +113,6 @@ func (p *process) wait(try bool) V {
 	} else {
 		<-p.done
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.waited {
-		return ioResult(V{}, syscall.ECHILD)
-	}
-	p.waited = true
 	if p.waitErr != nil {
 		return ioResult(V{}, p.waitErr)
 	}
@@ -137,7 +128,7 @@ func processEnv(args V) []string {
 		env = os.Environ()
 	}
 	for _, edit := range Lean_ctor_get(args, 4).p.s().fs {
-		key := cString(Lean_ctor_get(edit, 0))
+		key := String(Lean_ctor_get(edit, 0))
 		if key == "" || strings.ContainsRune(key, '=') {
 			continue
 		}
@@ -153,40 +144,49 @@ func processEnv(args V) []string {
 				env = append(env[:i], env[i+1:]...)
 			}
 		case i == len(env):
-			env = append(env, prefix+cString(Lean_ctor_get(value, 0)))
+			env = append(env, prefix+String(Lean_ctor_get(value, 0)))
 		default:
-			env[i] = prefix + cString(Lean_ctor_get(value, 0))
+			env[i] = prefix + String(Lean_ctor_get(value, 0))
 		}
 	}
 	return env
 }
 
-func processExecutable(name, cwd string, env []string) string {
+// processCandidates returns the paths that execvp tries for a command.
+func processCandidates(name string, env []string) []string {
 	if strings.ContainsRune(name, '/') {
-		return name
+		return []string{name}
 	}
-	if name == "" {
-		return ""
-	}
-	path := "/bin:/usr/bin"
+	path := "/usr/bin:/bin"
 	for _, entry := range env {
 		if value, ok := strings.CutPrefix(entry, "PATH="); ok {
 			path = value
 			break
 		}
 	}
+	var candidates []string
 	for directory := range strings.SplitSeq(path, string(os.PathListSeparator)) {
-		candidate := filepath.Join(directory, name)
-		resolved := candidate
-		if !filepath.IsAbs(candidate) {
-			resolved = filepath.Join(cwd, candidate)
+		if directory == "" {
+			directory = "."
 		}
-		info, err := os.Stat(resolved)
-		if err == nil && !info.IsDir() && syscall.Access(resolved, 1) == nil {
-			return candidate
-		}
+		candidates = append(candidates, directory+"/"+name)
 	}
-	return ""
+	return candidates
+}
+
+// executable reports the error of execve for a file that cannot be executed.
+func executable(path, cwd string) error {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cwd, path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return withoutPath(err)
+	}
+	if info.IsDir() {
+		return syscall.EACCES
+	}
+	return syscall.Access(path, 1)
 }
 
 func childStreams(config V) (parent, child [3]*os.File, err error) {
@@ -227,62 +227,85 @@ func closeChildStreams(streams [3]*os.File) {
 }
 
 func launchChild(args V, streams [3]*os.File) (*exec.Cmd, bool, error) {
-	cmdName := cString(Lean_ctor_get(args, 1))
+	cmdName := String(Lean_ctor_get(args, 1))
 	argv := []string{cmdName}
 	for _, arg := range Lean_ctor_get(args, 2).p.s().fs {
-		argv = append(argv, cString(arg))
+		argv = append(argv, String(arg))
 	}
 	cwd := ""
-	badCwd := false
 	if value := Lean_ctor_get(args, 3); value.p != nil {
-		cwd = cString(Lean_ctor_get(value, 0))
-		info, err := os.Stat(cwd)
-		badCwd = err != nil || !info.IsDir() || syscall.Access(cwd, 1) != nil
+		cwd = String(Lean_ctor_get(value, 0))
+		if info, err := os.Stat(cwd); err != nil {
+			return nil, false, &os.PathError{Op: "chdir", Path: cwd, Err: withoutPath(err)}
+		} else if !info.IsDir() {
+			return nil, false, &os.PathError{Op: "chdir", Path: cwd, Err: syscall.ENOTDIR}
+		}
 	}
 	env := processEnv(args)
 	group := Lean_ctor_get_uint8(args, 41) != 0
-	newCommand := func(path string, arguments, environment []string, dir string) *exec.Cmd {
-		return &exec.Cmd{
-			Path: path, Args: arguments, Env: environment, Dir: dir,
+	start := func(path string, arguments []string) (*exec.Cmd, error) {
+		command := &exec.Cmd{
+			Path: path, Args: arguments, Env: env, Dir: cwd,
 			Stdin: streams[0], Stdout: streams[1], Stderr: streams[2],
 			SysProcAttr: &syscall.SysProcAttr{Setsid: group},
 		}
+		return command, withoutPath(command.Start())
 	}
-	if path := processExecutable(cmdName, cwd, env); !badCwd && path != "" {
-		command := newCommand(path, argv, env, cwd)
-		err := command.Start()
-		if errors.Is(err, syscall.ENOEXEC) {
-			command = newCommand("/bin/sh", append([]string{"sh", path}, argv[1:]...), env, cwd)
-			err = command.Start()
-		}
+	failure := func(err error) (*exec.Cmd, bool, error) {
+		return nil, false, &os.PathError{Op: "spawn", Path: cmdName, Err: err}
+	}
+	var last error = syscall.ENOENT
+	candidates := processCandidates(cmdName, env)
+	for _, path := range candidates {
+		err := executable(path, cwd)
 		if err == nil {
-			return command, group, nil
+			var command *exec.Cmd
+			command, err = start(path, argv)
+			if errors.Is(err, syscall.ENOEXEC) {
+				command, err = start("/bin/sh", append([]string{"/bin/sh", path}, argv[1:]...))
+			}
+			if err == nil {
+				return command, group, nil
+			}
 		}
-		var errno syscall.Errno
-		if !errors.As(err, &errno) || !execFailure(errno) {
-			return nil, false, err
+		switch {
+		case len(candidates) == 1:
+			return failure(err)
+		case errors.Is(err, syscall.EACCES):
+			last = err
+		case !errors.Is(err, syscall.ENOENT) && !errors.Is(err, syscall.ENOTDIR):
+			return failure(err)
 		}
 	}
-	diagnostic := fmt.Sprintf("could not execute external process '%s'", cmdName)
-	if badCwd {
-		diagnostic = "could not change directory to " + cwd
-	}
-	command := newCommand("/bin/sh", []string{"sh", "-c", `printf '%s\n' "$1" >&2; exit 255`, "sh", diagnostic}, []string{}, "")
-	return command, group, command.Start()
+	return failure(last)
 }
 
-func execFailure(errno syscall.Errno) bool {
-	switch errno {
-	case syscall.ENOENT, syscall.ENOTDIR, syscall.EACCES, syscall.EPERM, syscall.ELOOP,
-		syscall.EISDIR, syscall.ENAMETOOLONG, syscall.E2BIG, syscall.ETXTBSY:
-		return true
-	default:
-		return false
+// processNUL returns the first argument of spawn that contains a NUL character.
+func processNUL(args V) (V, bool) {
+	values := []V{Lean_ctor_get(args, 1)}
+	values = append(values, Lean_ctor_get(args, 2).p.s().fs...)
+	if cwd := Lean_ctor_get(args, 3); cwd.p != nil {
+		values = append(values, Lean_ctor_get(cwd, 0))
 	}
+	for _, edit := range Lean_ctor_get(args, 4).p.s().fs {
+		values = append(values, Lean_ctor_get(edit, 0))
+		if value := Lean_ctor_get(edit, 1); value.p != nil {
+			values = append(values, Lean_ctor_get(value, 0))
+		}
+	}
+	for _, value := range values {
+		if strings.ContainsRune(String(value), 0) {
+			return value, true
+		}
+	}
+	return V{}, false
 }
 
 func Lean_io_process_spawn(args V) V {
 	defer Lean_dec(args)
+	if value, ok := processNUL(args); ok {
+		return embeddedNUL(value)
+	}
 	parent, child, err := childStreams(Lean_ctor_get(args, 0))
 	defer closeChildStreams(child)
 	if err != nil {
@@ -292,7 +315,7 @@ func Lean_io_process_spawn(args V) V {
 	command, group, err := launchChild(args, child)
 	if err != nil {
 		closeChildStreams(parent)
-		return ioResult(V{}, withoutPath(err))
+		return ioResult(V{}, err)
 	}
 	state := &process{pid: command.Process.Pid, cmd: command, group: group, done: make(chan struct{})}
 	result := newCtorX3(state)
@@ -314,30 +337,26 @@ func Lean_io_process_child_wait(_, child V) V { return childProcess(child).wait(
 
 func Lean_io_process_child_try_wait(_, child V) V { return childProcess(child).wait(true) }
 
-func Lean_io_process_child_kill(_, child V) V {
+// Lean_io_process_child_kill does nothing for a child that has exited.
+func Lean_io_process_child_kill(_, child V, force uint8) V {
 	state := childProcess(child)
+	signal := syscall.SIGTERM
+	if force != 0 {
+		signal = syscall.SIGKILL
+	}
 	var err error
 	if state.group {
-		select {
-		case <-state.done:
-			err = syscall.ESRCH
-		default:
-			err = syscall.Kill(-state.pid, syscall.SIGKILL)
-		}
+		err = syscall.Kill(-state.pid, signal)
 	} else {
-		err = state.cmd.Process.Kill()
-		if errors.Is(err, os.ErrProcessDone) {
-			err = syscall.ESRCH
-		}
+		err = state.cmd.Process.Signal(signal)
+	}
+	if errors.Is(err, os.ErrProcessDone) || errors.Is(err, syscall.ESRCH) {
+		err = nil
 	}
 	return ioResult(V{}, err)
 }
 
-func Lean_io_process_child_pid(_, child V) uint32 {
-	pid := childProcess(child).pid
-	Lean_dec(child)
-	return uint32(pid)
-}
+func Lean_io_process_child_pid(_, child V) uint32 { return uint32(childProcess(child).pid) }
 
 func Lean_io_process_child_take_stdin(_, child V) V {
 	result := newCtorX3(childProcess(child))

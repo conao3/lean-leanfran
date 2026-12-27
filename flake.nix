@@ -7,7 +7,7 @@
     wasm-tools.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
     flake-parts.url = "github:hercules-ci/flake-parts";
     treefmt-nix.url = "github:numtide/treefmt-nix";
-    aeneas.url = "github:AeneasVerif/aeneas/c5eb4a28cef65e0aa27743105308243e535a2a2b";
+    aeneas.url = "github:AeneasVerif/aeneas/5a1b6eb7abc81e3ec82724c23a4b027d5b7c0a91";
   };
 
   outputs =
@@ -116,8 +116,8 @@
                 ];
                 UV_INCLUDE = "${pkgs.libuv.dev}/include";
                 LEANFRAN_WASM_LEAN_TARBALL = pkgs.fetchurl {
-                  url = "https://codeload.github.com/leanprover/lean4/tar.gz/refs/tags/v4.35.0";
-                  sha256 = "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b";
+                  url = "https://codeload.github.com/leanprover/lean4/tar.gz/refs/tags/v4.37.1";
+                  sha256 = "5f5bfdb0155cd36348c7f109ddd8a8600f585de61a1843c1032dcecfbeaeefed";
                 };
               }
               ''
@@ -191,14 +191,16 @@
               pkgs.gnumake
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          # The JSON dump of later versions of Clang does not name the namespace of an enum, which the C++ translation reads.
+          llvm = pkgs.llvmPackages_21;
           # In this order, `cc` is GCC, and `CC` and `NIX_CC`, which Lake reads, are Clang.
           cCompilers = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             pkgs.gcc
-            pkgs.clang
+            llvm.clang
           ];
           cTools = [
             pkgs.go
-            pkgs.clang-tools
+            llvm.clang-tools
             pkgs.cmake
             pkgs.pkg-config
             pkgs.python3
@@ -207,7 +209,7 @@
           cppTools =
             gcc:
             [
-              pkgs.clang-tools
+              llvm.clang-tools
               pkgs.cmake
               pkgs.ninja
               pkgs.pkg-config
@@ -215,7 +217,7 @@
             ]
             ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
               gcc
-              pkgs.clang
+              llvm.clang
             ];
           swiftTools = [
             pkgs.swift
@@ -234,10 +236,13 @@
             DOTNET_CLI_TELEMETRY_OPTOUT = "1";
             DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1";
           };
+          # Hex runs on the Elixir that builds it, so the scope replaces the default Elixir of nixpkgs.
+          beam118 = pkgs.beam27Packages.overrideScope (_: previous: { elixir = previous.elixir_1_18; });
+          beam120 = pkgs.beam29Packages.overrideScope (_: previous: { elixir = previous.elixir_1_20; });
           elixirTools =
-            beam: elixir:
+            beam:
             [
-              elixir
+              beam.elixir
               beam.hex
               (pkgs.python3.withPackages (p: [ p.jsonschema ]))
             ]
@@ -406,8 +411,8 @@
                 ++ zigTools
                 ++ [
                   pkgs.ruby_3_4
-                  pkgs.beam27Packages.elixir_1_18
-                  pkgs.beam27Packages.hex
+                  beam118.elixir
+                  beam118.hex
                   (pkgs.kotlin.override { jre = jdk; })
                   pkgs.dart
                 ]
@@ -433,15 +438,15 @@
                   pkgs.php84
                   pkgs.php84Packages.composer
                   pkgs.dotnet-sdk_10
-                  pkgs.beam27Packages.elixir_1_18
-                  pkgs.beam27Packages.hex
+                  beam118.elixir
+                  beam118.hex
                   pkgs.dart
                   pkgs.zig_0_17
                   pkgs.pkg-config
                   pkgs.cmake
                   pkgs.ninja
                 ]
-                ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.clang;
+                ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux llvm.clang;
               env = pythonEnv // dotnetEnv // elixirBuild;
             };
             rust = pkgs.mkShell { packages = common ++ treefmt ++ rustTools; };
@@ -487,11 +492,11 @@
               env = dotnetEnv;
             };
             elixir = pkgs.mkShell {
-              packages = common ++ elixirTools pkgs.beam27Packages pkgs.beam27Packages.elixir_1_18;
+              packages = common ++ elixirTools beam118;
               env = elixirEnv // elixirBuild;
             };
             elixir120 = pkgs.mkShell {
-              packages = common ++ elixirTools pkgs.beam29Packages pkgs.beam29Packages.elixir_1_20;
+              packages = common ++ elixirTools beam120;
               env = elixirEnv // {
                 MIX_BUILD_ROOT = "_build/e120";
               };

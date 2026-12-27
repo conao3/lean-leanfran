@@ -78,6 +78,8 @@ defmodule Leanfran.RT.Buffer do
   def lean_byte_array_mk(array), do: array |> :array.to_list() |> :erlang.list_to_binary()
   def lean_byte_array_data(bytes), do: bytes |> :binary.bin_to_list() |> :array.from_list()
   def lean_byte_array_size(bytes), do: byte_size(bytes)
+  def lean_byte_array_dec_lt(x, y), do: if(x < y, do: 1, else: 0)
+  def lean_byte_array_compare(x, y), do: Word.ordering(x, y)
   def lean_sarray_size(bytes), do: byte_size(bytes)
   def lean_byte_array_push(bytes, byte), do: <<bytes::binary, byte>>
   def lean_byte_array_fget(bytes, i), do: :binary.at(bytes, i)

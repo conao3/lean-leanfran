@@ -23,7 +23,7 @@ import { runContentMapper } from "./content-mapper.ts"
 import { runMcpServer } from "./mcp.ts"
 
 const REPO = "conao3/lean-leanfran"
-const EXPECTED_LEAN_VERSION = "4.35.0"
+const EXPECTED_LEAN_VERSION = "4.37.1"
 const PROBE_ENV_VAR = "LEANFRAN_BOOTSTRAP_PROBE"
 const WRAPPER_MARKERS = [
   "leanfran/dist/bootstrap.js",

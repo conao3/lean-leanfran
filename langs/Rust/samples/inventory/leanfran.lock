@@ -4,16 +4,16 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "8/4.35.0",
+        "compiler": "8/4.37.1",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
-        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "host": "5f606d8c87f0f32c4fd349ec354177475d709189855f22d123765312e043855f",
         "proofs": "d5f2c74de219c68ac6484b2b22e221da06034de452cbc8a14e2d57ea34da3245"
       },
       "blocks": [
         {
           "name": "inventory::spec::items",
           "source": "src/spec.rs",
-          "hash": "bf1f2d7e3f3740c752ed16ad88478235701fd52287fad0fbc17f9e6efde1b064"
+          "hash": "6192ff365b56c17fa8dc8f5b21f421f90f31f6b0210391f92563ed51b1d28d8f"
         }
       ],
       "theorems": [],

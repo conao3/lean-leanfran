@@ -113,6 +113,14 @@ abstract class RtFloats extends RtFixed {
         return Math.copySign(x - floor >= 0.5 ? floor + 1.0 : floor, a);
     }
     public static double lean_float_add(double a, double b) { return a + b; }
+    public static double lean_float_minimum(double a, double b) { return Math.min(a, b); }
+    public static double lean_float_maximum(double a, double b) { return Math.max(a, b); }
+    public static double lean_float_minimum_number(double a, double b) {
+        return Double.isNaN(a) ? b : Double.isNaN(b) ? a : Math.min(a, b);
+    }
+    public static double lean_float_maximum_number(double a, double b) {
+        return Double.isNaN(a) ? b : Double.isNaN(b) ? a : Math.max(a, b);
+    }
     public static double lean_float_sub(double a, double b) { return a - b; }
     public static double lean_float_mul(double a, double b) { return a * b; }
     public static double lean_float_div(double a, double b) { return a / b; }
@@ -151,6 +159,14 @@ abstract class RtFloats extends RtFixed {
         return Double.parseDouble(scientific(mantissa, negative, exponent, 325));
     }
     public static float lean_float32_add(float a, float b) { return a + b; }
+    public static float lean_float32_minimum(float a, float b) { return Math.min(a, b); }
+    public static float lean_float32_maximum(float a, float b) { return Math.max(a, b); }
+    public static float lean_float32_minimum_number(float a, float b) {
+        return Float.isNaN(a) ? b : Float.isNaN(b) ? a : Math.min(a, b);
+    }
+    public static float lean_float32_maximum_number(float a, float b) {
+        return Float.isNaN(a) ? b : Float.isNaN(b) ? a : Math.max(a, b);
+    }
     public static float lean_float32_sub(float a, float b) { return a - b; }
     public static float lean_float32_mul(float a, float b) { return a * b; }
     public static float lean_float32_div(float a, float b) { return a / b; }

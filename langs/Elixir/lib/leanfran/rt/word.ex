@@ -113,4 +113,16 @@ defmodule Leanfran.RT.Word do
     h = bxor(h, h >>> 47) * @multiplier &&& @mask64
     bxor(h, h >>> 47)
   end
+
+  def lean_uint32_mix_hash(h, k) do
+    k = k * 0xCC9E2D51 &&& 0xFFFFFFFF
+    h = bxor(h, bxor(k, k >>> 15) * 0x1B873593 &&& 0xFFFFFFFF)
+    ((h <<< 13 &&& 0xFFFFFFFF) ||| h >>> 19) * 5 + 0xE6546B64 &&& 0xFFFFFFFF
+  end
+
+  def lean_uint64_mul_mod(x, y, m), do: Int.lean_nat_mod(x * y, m) &&& @mask64
+
+  @doc "The index of the constructor of `Ordering` for two binaries."
+  def ordering(x, y) when x < y, do: 0
+  def ordering(x, y), do: if(x == y, do: 1, else: 2)
 end

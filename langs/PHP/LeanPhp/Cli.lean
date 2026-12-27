@@ -12,7 +12,7 @@ open Leanfran.Module (Fields Job Language Summary)
 
 namespace LeanPhp.Cli
 
-def generatorVersion : String := "8"
+def generatorVersion : String := "9"
 
 structure Data where
   class? : Option String := none

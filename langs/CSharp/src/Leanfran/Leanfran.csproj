@@ -1,7 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- A build with -p:CheckForOverflowUnderflow=true passes the setting to the projects that it references, but the
+     runtime needs the conversions without checks. -->
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="CheckForOverflowUnderflow">
   <PropertyGroup>
     <AssemblyName>Leanfran</AssemblyName>
     <RootNamespace>Leanfran</RootNamespace>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
   </PropertyGroup>
 
   <PropertyGroup>

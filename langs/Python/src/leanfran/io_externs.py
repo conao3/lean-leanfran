@@ -1,7 +1,7 @@
 """IO externs of the runtime: results, handles and streams, ``ST.Ref``, the file system, the
 environment of the process, child processes, promises and tasks of ``BaseIO`` actions.
 
-In Lean 4.35 an ``IO`` action returns an ``EST.Out`` (``ok`` = constructor 0, ``error`` =
+In Lean 4.37 an ``IO`` action returns an ``EST.Out`` (``ok`` = constructor 0, ``error`` =
 constructor 1, one object field), while a ``BaseIO``/``ST`` action returns its value itself.
 The world parameter has the IR type ``void`` and is not passed to externs; closures over IO
 actions receive it as ``0``. The behavior follows Lean's ``io.cpp`` and ``process.cpp``.
@@ -11,6 +11,7 @@ import errno as E
 import fcntl
 import os
 import signal
+import stat
 import sys
 import tempfile
 import threading
@@ -25,6 +26,7 @@ from leanfran.runtime import (
     lean_apply,
     lean_dec,
     lean_inc,
+    lean_inc_n,
     lean_internal_panic,
     lean_mark_persistent,
     register_external,
@@ -593,42 +595,34 @@ def lean_io_prim_handle_unlock(h):
 # Streams (``IO.FS.Stream.ofHandle``)
 
 
-def _stream_flush(h, _w):
-    return lean_io_prim_handle_flush(h)
+def _stream_method(primitive):
+    """The primitives borrow their arguments, and a closure owns them."""
+
+    def method(h, *args):
+        r = primitive(h, *args[:-1])
+        for a in (h, *args):
+            lean_dec(a)
+        return r
+
+    return method
 
 
-def _stream_read(h, n, _w):
-    return lean_io_prim_handle_read(h, n)
-
-
-def _stream_write(h, b, _w):
-    return lean_io_prim_handle_write(h, b)
-
-
-def _stream_get_line(h, _w):
-    return lean_io_prim_handle_get_line(h)
-
-
-def _stream_put_str(h, s, _w):
-    return lean_io_prim_handle_put_str(h, s)
-
-
-def _stream_is_tty(h, _w):
-    return lean_io_prim_handle_is_tty(h)
+_STREAM_METHODS = [
+    (_stream_method(primitive), arity)
+    for primitive, arity in (
+        (lean_io_prim_handle_flush, 2),
+        (lean_io_prim_handle_read, 3),
+        (lean_io_prim_handle_write, 3),
+        (lean_io_prim_handle_get_line, 2),
+        (lean_io_prim_handle_put_str, 3),
+        (lean_io_prim_handle_is_tty, 2),
+    )
+]
 
 
 def lean_stream_of_handle(h):
-    return Ctor(
-        0,
-        [
-            Closure(_stream_flush, 2, [h]),
-            Closure(_stream_read, 3, [h]),
-            Closure(_stream_write, 3, [h]),
-            Closure(_stream_get_line, 2, [h]),
-            Closure(_stream_put_str, 3, [h]),
-            Closure(_stream_is_tty, 2, [h]),
-        ],
-    )
+    lean_inc_n(h, len(_STREAM_METHODS) - 1)
+    return Ctor(0, [Closure(fn, arity, [h]) for fn, arity in _STREAM_METHODS])
 
 
 _streams = threading.local()
@@ -995,145 +989,221 @@ INHERIT = 1
 NULL = 2
 
 
-def _cstr(b):
-    i = b.find(b"\0")
-    return b if i < 0 else b[:i]
+class Process:
+    """A child process, with its exit code once it has been waited for."""
+
+    __slots__ = ("code", "lock", "pid", "rc", "setsid")
+
+    def __init__(self, pid, setsid):
+        self.rc = 1
+        self.pid = pid
+        self.setsid = setsid
+        self.code = None
+        self.lock = threading.Lock()
+
+    def poll(self, flags):
+        """The exit code, or ``None`` for a running child. The caller holds the lock."""
+        if self.code is None:
+            pid, status = os.waitpid(self.pid, flags)
+            if pid != 0:
+                self.code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else 128 + os.WTERMSIG(status)
+        return self.code
+
+    def release(self):
+        """Reaps a child that has exited but was never waited for."""
+        try:
+            self.poll(os.WNOHANG)
+        except OSError:
+            pass
+
+
+register_external(Process, Process.release)
+
+
+def _child_env(edits, inherit):
+    env = dict(os.environb) if inherit else {}
+    for name, value in edits:
+        if name == b"" or b"=" in name:
+            continue
+        if value is None:
+            env.pop(name, None)
+        else:
+            env[name] = value
+    return env
+
+
+def _candidates(cmd, env):
+    """The paths that ``execvp`` tries for ``cmd``."""
+    if b"/" in cmd:
+        return [cmd]
+    dirs = env.get(b"PATH", b"/usr/bin:/bin").split(b":")
+    return [(d or b".") + b"/" + cmd for d in dirs]
+
+
+def _exec(candidates, argv, env):
+    """Runs the first candidate that can be executed. Returns the error code if there is none."""
+    denied = False
+    for path in candidates:
+        try:
+            os.execve(path, argv, env)
+        except OSError as ex:
+            code = ex.errno
+        if code == E.ENOEXEC:
+            try:
+                os.execve(b"/bin/sh", [b"/bin/sh", path, *argv[1:]], env)
+            except OSError as ex:
+                return ex.errno
+        elif code == E.EACCES:
+            denied = True
+        elif code not in (E.ENOENT, E.ENOTDIR) or len(candidates) == 1:
+            return code
+    return E.EACCES if denied else E.ENOENT
+
+
+def _run_child(modes, pipes, cwd, setsid, candidates, argv, env):
+    """Turns the forked child into the command. Returns the error code on failure."""
+    try:
+        if setsid:
+            os.setsid()
+        for target, (mode, ends) in enumerate(zip(modes, pipes, strict=True)):
+            if ends is not None:
+                os.dup2(ends[0 if target == 0 else 1], target)
+            elif mode == NULL:
+                os.dup2(os.open(b"/dev/null", os.O_RDONLY if target == 0 else os.O_RDWR), target)
+        if cwd is not None:
+            os.chdir(cwd)
+        for sig in range(1, 32):
+            if sig not in (signal.SIGKILL, signal.SIGSTOP):
+                signal.signal(sig, signal.SIG_DFL)
+        signal.pthread_sigmask(signal.SIG_SETMASK, ())
+    except OSError as ex:
+        return ex.errno
+    return _exec(candidates, argv, env)
+
+
+def _spawn_error(code, cmd, cwd):
+    """The error names the working directory if that is what is missing."""
+    if cwd is not None:
+        try:
+            if not stat.S_ISDIR(os.stat(cwd).st_mode):
+                return io_error(decode_error(E.ENOTDIR, False, cwd))
+        except OSError as ex:
+            return _err(ex, cwd, False)
+    return io_error(decode_error(code, False, cmd))
 
 
 def lean_io_process_spawn(args):
     cfg = args.objs[0]
     modes = [cfg.sc.get(0, INHERIT), cfg.sc.get(1, INHERIT), cfg.sc.get(2, INHERIT)]
-    cmd = _cstr(args.objs[1])
-    argv = [cmd] + [_cstr(a) for a in args.objs[2].data]
-    cwd = args.objs[3]
-    env = args.objs[4]
+    cmd = args.objs[1]
+    # Python rejects an empty first argument. An empty command names a directory and never starts.
+    argv = [cmd or b"/", *args.objs[2].data]
+    cwd = None if isinstance(args.objs[3], int) else args.objs[3].objs[0]
+    edits = [
+        (pair.objs[0], None if isinstance(pair.objs[1], int) else pair.objs[1].objs[0]) for pair in args.objs[4].data
+    ]
     inherit_env = bool(args.sc.get(40, 1))
     do_setsid = bool(args.sc.get(41, 0))
+    for s in [*argv, cwd, *(s for edit in edits for s in edit)]:
+        if s is not None and b"\0" in s:
+            return io_error(_embedded_nul_error(s))
+    env = _child_env(edits, inherit_env)
+    candidates = _candidates(cmd, env)
     sys.stdout.flush()
     sys.stderr.flush()
 
     pipes = [None, None, None]
+    opened = []
     try:
         for i in range(3):
             if modes[i] == PIPED:
                 pipes[i] = os.pipe2(os.O_CLOEXEC)
-    except OSError as ex:
-        return _err(ex)
-
-    child_env = dict(os.environb) if inherit_env else {}
-    for pair in env.data:
-        k = _cstr(pair.objs[0])
-        v = pair.objs[1]
-        if isinstance(v, int):
-            child_env.pop(k, None)
-        else:
-            child_env[k] = _cstr(v.objs[0])
-    cwd_c = None if isinstance(cwd, int) else _cstr(cwd.objs[0])
-    cwd_msg = b"could not change directory to " + (cwd_c or b"") + b"\n"
-    exec_msg = b"could not execute external process '" + cmd + b"'\n"
-
-    try:
+                opened.extend(pipes[i])
+        # The child writes the code of its error here. The pipe closes when the command starts.
+        status_r, status_w = os.pipe2(os.O_CLOEXEC)
+        opened.extend((status_r, status_w))
         pid = os.fork()
     except OSError as ex:
-        for p in pipes:
-            if p:
-                os.close(p[0])
-                os.close(p[1])
-        return _err(ex)
+        for fd in opened:
+            os.close(fd)
+        return _err(ex, cmd)
     if pid == 0:
         try:
-            for i, target in enumerate((0, 1, 2)):
-                p = pipes[i]
-                if p is not None:
-                    r, w = p
-                    if target == 0:
-                        os.dup2(r, 0)
-                        os.close(w)
-                    else:
-                        os.dup2(w, target)
-                        os.close(r)
-                elif modes[i] == NULL:
-                    fd = os.open(b"/dev/null", os.O_RDONLY if target == 0 else os.O_WRONLY)
-                    os.dup2(fd, target)
-            if cwd_c is not None:
-                try:
-                    os.chdir(cwd_c)
-                except OSError:
-                    os.write(2, cwd_msg)
-                    os._exit(255)
-            if do_setsid:
-                os.setsid()
-            try:
-                os.execvpe(cmd, argv, child_env)
-            except OSError:
-                pass
-            os.write(2, exec_msg)
+            code = _run_child(modes, pipes, cwd, do_setsid, candidates, argv, env)
+            os.write(status_w, code.to_bytes(4, "little"))
         finally:
-            os._exit(255)
+            os._exit(127)
 
-    handles = []
-    for i, p in enumerate(pipes):
-        if p is None:
-            handles.append(0)
+    os.close(status_w)
+    failure = os.read(status_r, 4)
+    os.close(status_r)
+    if failure:
+        os.waitpid(pid, 0)
+        for ends in pipes:
+            if ends is not None:
+                os.close(ends[0])
+                os.close(ends[1])
+        return _spawn_error(int.from_bytes(failure, "little"), cmd, cwd)
+
+    fields = []
+    for i, ends in enumerate(pipes):
+        if ends is None:
+            fields.append(0)
             continue
-        r, w = p
+        r, w = ends
         ours, theirs = (w, r) if i == 0 else (r, w)
         os.close(theirs)
-        handles.append(Handle(fd=ours))
-    child = Ctor(0, handles)
-    child.sc[24] = pid
-    child.sc[28] = 1 if do_setsid else 0
-    return io_ok(child)
-
-
-def _exit_code(status):
-    if os.WIFEXITED(status):
-        return os.WEXITSTATUS(status)
-    return 128 + os.WTERMSIG(status)
+        fields.append(Handle(fd=ours))
+    return io_ok(Ctor(0, [*fields, Process(pid, do_setsid)]))
 
 
 def lean_io_process_child_wait(_cfg, child):
+    process = child.objs[3]
     try:
-        _, status = os.waitpid(child.sc[24], 0)
+        with process.lock:
+            return io_ok(process.poll(0))
     except OSError as ex:
         return _err(ex)
-    return io_ok(_exit_code(status))
 
 
 def lean_io_process_child_try_wait(_cfg, child):
+    process = child.objs[3]
+    if not process.lock.acquire(blocking=False):
+        return io_ok(0)  # another thread waits for the child
     try:
-        pid, status = os.waitpid(child.sc[24], os.WNOHANG)
+        code = process.poll(os.WNOHANG)
     except OSError as ex:
         return _err(ex)
-    if pid == 0:
-        return io_ok(0)
-    return io_ok(Ctor(1, [_exit_code(status)]))
+    finally:
+        process.lock.release()
+    return io_ok(0 if code is None else Ctor(1, [code]))
 
 
-def lean_io_process_child_kill(_cfg, child):
-    pid = child.sc[24]
+def lean_io_process_child_kill(_cfg, child, force):
+    process = child.objs[3]
+    sig = signal.SIGKILL if force else signal.SIGTERM
     try:
-        if child.sc.get(28, 0):
-            os.killpg(pid, signal.SIGKILL)
-        else:
-            os.kill(pid, signal.SIGKILL)
+        if process.setsid:
+            os.killpg(process.pid, sig)
+        elif process.code is None:
+            os.kill(process.pid, sig)
+    except ProcessLookupError:
+        pass
     except OSError as ex:
         return _err(ex)
     return io_ok(0)
 
 
 def lean_io_process_child_pid(_cfg, child):
-    return child.sc[24]
+    return child.objs[3].pid
 
 
 def lean_io_process_child_take_stdin(_cfg, child):
-    out, err = child.objs[1], child.objs[2]
+    stdin, out, err, process = child.objs
     lean_inc(out)
     lean_inc(err)
-    rest = Ctor(0, [0, out, err])
-    rest.sc[24] = child.sc[24]
-    rest.sc[28] = child.sc.get(28, 0)
-    stdin = child.objs[0]
+    lean_inc(process)
+    rest = Ctor(0, [0, out, err, process])
     lean_inc(stdin)
     lean_dec(child)
     return io_ok(Ctor(0, [stdin, rest]))

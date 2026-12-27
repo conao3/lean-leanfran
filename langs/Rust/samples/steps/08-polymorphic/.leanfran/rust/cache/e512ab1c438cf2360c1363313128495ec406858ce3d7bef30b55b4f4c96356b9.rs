@@ -102,9 +102,10 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
     let mut x_5: u8 = 0;
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: u8 = 0;
-    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
     let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -120,16 +121,18 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
                     x_4 = rt::lean_ctor_get(x_2, 1);
                     x_5 = rt::lean_string_compare(x_1, x_3);
                     rt::check_pending_panic();
-                    x_6 = l_Ordering_ctorIdx(x_5);
+                    x_6 = rt::lean_box(x_5 as usize);
                     __frame.own(x_6, 1);
-                    rt::check_pending_panic();
-                    x_7 = l_sorting_largest___redArg___lam__0___closed__0();
-                    rt::check_pending_panic();
-                    x_8 = rt::lean_nat_dec_eq(x_6, x_7);
+                    x_7 = rt::lean_obj_tag_nat(x_6);
+                    __frame.own(x_7, 1);
                     rt::check_pending_panic();
                     __frame.transfer(x_6);
                     rt::lean_dec(x_6);
-                    match x_8 as u32 {
+                    x_8 = rt::lean_unsigned_to_nat(0u32);
+                    __frame.own(x_8, 1);
+                    x_9 = rt::lean_nat_dec_eq(x_7, x_8);
+                    rt::check_pending_panic();
+                    match x_9 as u32 {
                         0 => {
                             {
                                 let t_0 = x_1;
@@ -158,75 +161,6 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
             _ => rt::lean_internal_panic_unreachable(),
         }
     }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_Ordering_ctorIdx(mut x_1: u8) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    match x_1 as u32 {
-        0 => {
-            x_2 = rt::lean_unsigned_to_nat(0u32);
-            __frame.own(x_2, 1);
-            __frame.transfer(x_2);
-            return x_2;
-        }
-        1 => {
-            x_3 = rt::lean_unsigned_to_nat(1u32);
-            __frame.own(x_3, 1);
-            __frame.transfer(x_3);
-            return x_3;
-        }
-        2 => {
-            x_4 = rt::lean_unsigned_to_nat(2u32);
-            __frame.own(x_4, 1);
-            __frame.transfer(x_4);
-            return x_4;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    clippy::all
-)]
-unsafe fn l_sorting_largest___redArg___lam__0___closed__0_init() -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_1: u8 = 0;
-    let mut x_2: Obj = rt::lean_box(0);
-    x_1 = 0u8;
-    x_2 = l_Ordering_ctorIdx(x_1);
-    __frame.own(x_2, 1);
-    rt::check_pending_panic();
-    __frame.transfer(x_2);
-    return x_2;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_sorting_largest___redArg___lam__0___closed__0() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_sorting_largest___redArg___lam__0___closed__0_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
 }
 
 #[allow(
@@ -293,7 +227,8 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
     let mut __frame = rt::PanicFrame::new();
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: u8 = 0;
@@ -328,7 +263,7 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
                                     x_14 = 2u8;
                                     {
                                         let t_0 = x_14;
-                                        x_6 = t_0;
+                                        x_5 = t_0;
                                     }
                                     __blk = 1;
                                     continue 'body;
@@ -337,7 +272,7 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
                                     x_15 = 1u8;
                                     {
                                         let t_0 = x_15;
-                                        x_6 = t_0;
+                                        x_5 = t_0;
                                     }
                                     __blk = 1;
                                     continue 'body;
@@ -349,7 +284,7 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
                             x_16 = 0u8;
                             {
                                 let t_0 = x_16;
-                                x_6 = t_0;
+                                x_5 = t_0;
                             }
                             __blk = 1;
                             continue 'body;
@@ -360,15 +295,17 @@ pub(crate) unsafe fn l_List_foldl___at___00sorting_largest___at___00sorting_larg
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_7 = l_Ordering_ctorIdx(x_6);
+                x_6 = rt::lean_box(x_5 as usize);
+                __frame.own(x_6, 1);
+                x_7 = rt::lean_obj_tag_nat(x_6);
                 __frame.own(x_7, 1);
                 rt::check_pending_panic();
-                x_8 = l_sorting_largest___redArg___lam__0___closed__0();
-                rt::check_pending_panic();
+                __frame.transfer(x_6);
+                rt::lean_dec(x_6);
+                x_8 = rt::lean_unsigned_to_nat(0u32);
+                __frame.own(x_8, 1);
                 x_9 = rt::lean_nat_dec_eq(x_7, x_8);
                 rt::check_pending_panic();
-                __frame.transfer(x_7);
-                rt::lean_dec(x_7);
                 match x_9 as u32 {
                     0 => {
                         {

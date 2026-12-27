@@ -16,31 +16,31 @@ func l_Int64_decLe(x_1 uint64, x_2 uint64) uint8 {
 }
 
 func l_LeanGoEmbed_B6578616d706c652e636f6d2f76657269666965642d636c616d70_clampSpec(x_1 uint64, x_2 uint64, x_3 uint64) uint64 {
-	var x_5 uint64
+	var x_4 uint64
+	_ = x_4
+	var x_5 uint8
 	_ = x_5
 	var x_6 uint8
 	_ = x_6
-	var x_7 uint8
-	_ = x_7
-	x_7 = l_Int64_decLe(x_3, x_1)
-	switch x_7 {
+	x_6 = l_Int64_decLe(x_3, x_1)
+	switch x_6 {
 	case 0:
-		x_5 = x_1
-		goto _jp_4
+		x_4 = x_1
+		goto _jp_1
 	case 1:
-		x_5 = x_3
-		goto _jp_4
+		x_4 = x_3
+		goto _jp_1
 	default:
 		rt.Lean_internal_panic_unreachable()
 		return 0
 	}
-_jp_4:
-	x_6 = l_Int64_decLe(x_2, x_5)
-	switch x_6 {
+_jp_1:
+	x_5 = l_Int64_decLe(x_2, x_4)
+	switch x_5 {
 	case 0:
 		return x_2
 	case 1:
-		return x_5
+		return x_4
 	default:
 		rt.Lean_internal_panic_unreachable()
 		return 0

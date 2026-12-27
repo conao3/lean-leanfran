@@ -127,6 +127,52 @@ extension RT {
   public static func lean_float32_to_float(_ a: [LeanVal]) -> LeanVal {
     LeanVal(Double(a[0].f32).bitPattern)
   }
+  public static func lean_uint32_mix_hash(_ a: [LeanVal]) -> LeanVal {
+    var k = UInt32(truncatingIfNeeded: a[1].scalar) &* 0xcc9e_2d51
+    k = (k ^ (k >> 15)) &* 0x1b87_3593
+    let h = UInt32(truncatingIfNeeded: a[0].scalar) ^ k
+    return LeanVal(UInt64(((h << 13) | (h >> 19)) &* 5 &+ 0xe654_6b64))
+  }
+  public static func lean_uint64_mul_mod(_ a: [LeanVal]) -> LeanVal {
+    let (x, y, m) = (a[0].scalar, a[1].scalar, a[2].scalar)
+    if m == 0 { return LeanVal(x &* y) }
+    let product = (x % m).multipliedFullWidth(by: y)
+    return LeanVal(m.dividingFullWidth(product).remainder)
+  }
+  // The smaller number, where -0.0 is less than 0.0, or NaN if there is one.
+  static func least<T: BinaryFloatingPoint>(_ x: T, _ y: T) -> T {
+    if x.isNaN || y.isNaN { return .nan }
+    if x == y { return x.sign == .minus ? x : y }
+    return x < y ? x : y
+  }
+  static func greatest<T: BinaryFloatingPoint>(_ x: T, _ y: T) -> T { -least(-x, -y) }
+  static func number<T: BinaryFloatingPoint>(_ x: T, _ y: T, _ select: (T, T) -> T) -> T {
+    x.isNaN ? y : y.isNaN ? x : select(x, y)
+  }
+  public static func lean_float_minimum(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(least(a[0].f64, a[1].f64).bitPattern))
+  }
+  public static func lean_float_minimum_number(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(number(a[0].f64, a[1].f64, least).bitPattern))
+  }
+  public static func lean_float_maximum(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(greatest(a[0].f64, a[1].f64).bitPattern))
+  }
+  public static func lean_float_maximum_number(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(number(a[0].f64, a[1].f64, greatest).bitPattern))
+  }
+  public static func lean_float32_minimum(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(least(a[0].f32, a[1].f32).bitPattern))
+  }
+  public static func lean_float32_minimum_number(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(number(a[0].f32, a[1].f32, least).bitPattern))
+  }
+  public static func lean_float32_maximum(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(greatest(a[0].f32, a[1].f32).bitPattern))
+  }
+  public static func lean_float32_maximum_number(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(UInt64(number(a[0].f32, a[1].f32, greatest).bitPattern))
+  }
   public static func lean_uint64_mix_hash(_ a: [LeanVal]) -> LeanVal {
     let m: UInt64 = 0xc6a4_a793_5bd1_e995
     let k = a[1].scalar &* m
@@ -156,6 +202,31 @@ extension RT {
   }
   public static func lean_nat_lxor(_ a: [LeanVal]) -> LeanVal {
     LeanNat.bitwise(a[0].nat, a[1].nat, ^).value
+  }
+  static func trailingZeros(_ n: LeanNat) -> LeanVal {
+    var (n, count) = (n, UInt64(0))
+    if n == LeanNat(0) { return LeanVal(0) }
+    while n.low == 0 {
+      n = n.shiftedRight(64)
+      count += 64
+    }
+    return LeanVal(count + UInt64(n.low.trailingZeroBitCount))
+  }
+  public static func lean_nat_trailing_zeros(_ a: [LeanVal]) -> LeanVal { trailingZeros(a[0].nat) }
+  public static func lean_int_trailing_zeros(_ a: [LeanVal]) -> LeanVal {
+    trailingZeros(a[0].int.magnitude)
+  }
+  public static func lean_nat_extended_gcd(_ a: [LeanVal]) -> LeanVal {
+    var (r, s, t) = (a[0].nat, LeanInt(LeanNat(1)), LeanInt(LeanNat(0)))
+    var last = (r: a[1].nat, s: LeanInt(LeanNat(0)), t: LeanInt(LeanNat(1)))
+    while r != LeanNat(0) {
+      let (q, rest) = last.r.divMod(r)
+      let k = -LeanInt(q)
+      let next = (rest, last.s + k * s, last.t + k * t)
+      last = (r, s, t)
+      (r, s, t) = next
+    }
+    return ctor(0, [last.r.value, last.s.value, last.t.value])
   }
   public static func lean_nat_log2(_ a: [LeanVal]) -> LeanVal {
     LeanVal(UInt64(max(a[0].nat.bitWidth - 1, 0)))

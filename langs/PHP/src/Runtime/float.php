@@ -401,6 +401,70 @@ function cbrt(float $a): float
     return $a < 0 ? -$result : $result;
 }
 
+function numericIsNegative(float $a): bool
+{
+    // The quotient by a zero tells its sign.
+    return $a < 0.0 || $a === 0.0 && fdiv(1.0, $a) < 0.0;
+}
+
+function lean_float_minimum(float $a, float $b): float
+{
+    if (is_nan($a) || is_nan($b)) {
+        return NAN;
+    }
+    if ($a === $b) {
+        return numericIsNegative($a) ? $a : $b;
+    }
+    return $a < $b ? $a : $b;
+}
+
+function lean_float_maximum(float $a, float $b): float
+{
+    return -lean_float_minimum(-$a, -$b);
+}
+
+function lean_float_minimum_number(float $a, float $b): float
+{
+    if (is_nan($a)) {
+        return $b;
+    }
+    return is_nan($b) ? $a : lean_float_minimum($a, $b);
+}
+
+function lean_float_maximum_number(float $a, float $b): float
+{
+    return -lean_float_minimum_number(-$a, -$b);
+}
+
+function lean_float32_minimum(float $a, float $b): float
+{
+    if (is_nan($a) || is_nan($b)) {
+        return NAN;
+    }
+    if ($a === $b) {
+        return numericIsNegative($a) ? $a : $b;
+    }
+    return $a < $b ? $a : $b;
+}
+
+function lean_float32_maximum(float $a, float $b): float
+{
+    return -lean_float32_minimum(-$a, -$b);
+}
+
+function lean_float32_minimum_number(float $a, float $b): float
+{
+    if (is_nan($a)) {
+        return $b;
+    }
+    return is_nan($b) ? $a : lean_float32_minimum($a, $b);
+}
+
+function lean_float32_maximum_number(float $a, float $b): float
+{
+    return -lean_float32_minimum_number(-$a, -$b);
+}
+
 function lean_float_add(float $a, float $b): float
 {
     return $a + $b;

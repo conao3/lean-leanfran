@@ -96,6 +96,34 @@ function lean_nat_gcd(int|\GMP $a, int|\GMP $b): int|\GMP
     return $a;
 }
 
+function lean_nat_extended_gcd(int|\GMP $a, int|\GMP $b): Ctor
+{
+    [$r, $s, $t] = [$a, 1, 0];
+    [$lastR, $lastS, $lastT] = [$b, 0, 1];
+    while ($r !== 0) {
+        $q = lean_nat_div($lastR, $r);
+        [$r, $s, $t, $lastR, $lastS, $lastT] = [
+            lean_nat_mod($lastR, $r),
+            lean_int_sub($lastS, lean_int_mul($q, $s)),
+            lean_int_sub($lastT, lean_int_mul($q, $t)),
+            $r,
+            $s,
+            $t,
+        ];
+    }
+    return new Ctor(0, [$lastR, $lastS, $lastT]);
+}
+
+function lean_nat_trailing_zeros(int|\GMP $a): int
+{
+    return $a === 0 ? 0 : gmp_scan1($a, 0);
+}
+
+function lean_int_trailing_zeros(int|\GMP $a): int
+{
+    return lean_nat_trailing_zeros($a);
+}
+
 function lean_nat_log2(int|\GMP $a): int
 {
     return strlen(is_int($a) ? decbin($a) : gmp_strval($a, 2)) - 1;

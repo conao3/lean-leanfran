@@ -11,6 +11,14 @@ module Leanfran
         ((h ^ k ^ (k >> 47) ^ HASH_MULTIPLIER) * HASH_MULTIPLIER) & MASK64
       end
 
+      def lean_uint32_mix_hash(h, k)
+        k = (k * 0xcc9e2d51) & 0xffffffff
+        h ^= ((k ^ (k >> 15)) * 0x1b873593) & 0xffffffff
+        ((((h << 13) | (h >> 19)) * 5) + 0xe6546b64) & 0xffffffff
+      end
+
+      def lean_uint64_mul_mod(x, y, m) = m.zero? ? (x * y) & MASK64 : (x * y) % m
+
       # Lean hashes the UTF-8 bytes with MurmurHash64A, seed 11.
       def lean_string_hash(value)
         bytes = value.data
@@ -53,6 +61,20 @@ module Leanfran
       def lean_nat_mod(x, y) = y.zero? ? x : x % y
       def lean_nat_gcd(x, y) = x.gcd(y)
       def lean_nat_log2(x) = [0, x.bit_length - 1].max
+      def lean_nat_trailing_zeros(x) = x.zero? ? 0 : (x & -x).bit_length - 1
+      alias lean_int_trailing_zeros lean_nat_trailing_zeros
+
+      # Each row is a remainder with its coefficients.
+      def lean_nat_extended_gcd(x, y)
+        row = [x, 1, 0]
+        last = [y, 0, 1]
+        until row[0].zero?
+          quotient = last[0] / row[0]
+          row, last = last.zip(row).map { |a, b| a - (quotient * b) }, row
+        end
+        Ctor.new(0, last)
+      end
+
       def lean_nat_shiftl(x, y) = x << y
       def lean_nat_shiftr(x, y) = x >> y
       def lean_nat_lxor(x, y) = x ^ y
@@ -96,10 +118,19 @@ module Leanfran
         { eq: :==, le: :<=, lt: :< }.each do |op, method|
           define_method("#{prefix}dec_#{op}") { |x, y| read.call(x).public_send(method, read.call(y)) ? 1 : 0 }
         end
+        # Conversions between words extend with the sign of their source, or truncate.
+        (sign.zero? ? %w[uint8 uint16 uint32 uint64 usize] : %w[int8 int16 int32 int64 isize]).each do |target|
+          next if target == type
+
+          target_mask = (1 << (target.end_with?('size') ? 64 : target[/\d+/].to_i)) - 1
+          define_method("#{prefix}to_#{target}") { |x| read.call(x) & target_mask }
+        end
+        define_method("lean_bool_to_#{type}") { |x| x }
         define_method("#{prefix}to_float") { |x| read.call(x).to_f }
         define_method("#{prefix}to_float32") { |x| f32(read.call(x)) }
       end
 
+      def lean_int64_to_int_sint(x) = lean_int64_to_int(x)
       def f32(x) = [x].pack('e').unpack1('e')
       def lean_float32_to_bits(x) = [x].pack('e').unpack1('L<')
       def lean_float32_of_bits(x) = [x].pack('L<').unpack1('e')
@@ -113,6 +144,20 @@ module Leanfran
           define_method("lean_#{type}_#{op}") do |x, y|
             value = x.public_send(method, y)
             type == 'float32' ? f32(value) : value
+          end
+        end
+        { minimum: -1, maximum: 1 }.each do |op, sign|
+          define_method("lean_#{type}_#{op}") do |x, y|
+            next Float::NAN if x.nan? || y.nan?
+
+            # The quotient by a zero tells its sign.
+            order = x == y && x.zero? ? (1 / x) <=> (1 / y) : x <=> y
+            order == sign ? x : y
+          end
+          define_method("lean_#{type}_#{op}_number") do |x, y|
+            next y if x.nan?
+
+            y.nan? ? x : public_send("lean_#{type}_#{op}", x, y)
           end
         end
         { beq: :==, decLe: :<=, decLt: :< }.each do |op, method|

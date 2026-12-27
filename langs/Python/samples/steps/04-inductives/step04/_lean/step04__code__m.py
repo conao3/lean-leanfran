@@ -43,51 +43,51 @@ def l_LeanPythonEmbed_step04_code_m_Expr_simp(x_1):
             if __t == 1:
                 x_2 = x_1.objs[0]
                 x_3 = x_1.objs[1]
-                x_24 = lean_is_shared(x_1)
-                __t = x_24
+                x_21 = lean_is_shared(x_1)
+                __t = x_21
                 if __t == 0:
-                    x_5, x_6 = x_1, x_24
+                    x_4, x_5 = x_1, x_21
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_3)
                     lean_inc(x_2)
                     lean_dec(x_1)
-                    x_5, x_6 = 0, x_24
+                    x_4, x_5 = 0, x_21
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 2:
-                x_25 = x_1.objs[0]
-                x_26 = x_1.objs[1]
-                x_47 = lean_is_shared(x_1)
-                __t = x_47
+                x_22 = x_1.objs[0]
+                x_23 = x_1.objs[1]
+                x_41 = lean_is_shared(x_1)
+                __t = x_41
                 if __t == 0:
-                    x_28, x_29 = x_1, x_47
+                    x_24, x_25 = x_1, x_41
                     __blk = 4
                     continue
                 elif __t == 1:
-                    lean_inc(x_26)
-                    lean_inc(x_25)
+                    lean_inc(x_23)
+                    lean_inc(x_22)
                     lean_dec(x_1)
-                    x_28, x_29 = 0, x_47
+                    x_24, x_25 = 0, x_41
                     __blk = 4
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 3:
-                x_48 = x_1.objs[0]
-                x_56 = lean_is_shared(x_1)
-                __t = x_56
+                x_42 = x_1.objs[0]
+                x_48 = lean_is_shared(x_1)
+                __t = x_48
                 if __t == 0:
-                    x_50, x_51 = x_1, x_56
+                    x_43, x_44 = x_1, x_48
                     __blk = 7
                     continue
                 elif __t == 1:
-                    lean_inc(x_48)
+                    lean_inc(x_42)
                     lean_dec(x_1)
-                    x_50, x_51 = 0, x_56
+                    x_43, x_44 = 0, x_48
                     __blk = 7
                     continue
                 else:
@@ -97,16 +97,16 @@ def l_LeanPythonEmbed_step04_code_m_Expr_simp(x_1):
         elif __blk == 1:
             __t = lean_obj_tag(x_2)
             if __t == 0:
-                x_13 = x_2.objs[0]
-                x_14 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__0()
-                x_15 = lean_int_dec_eq(x_13, x_14)
-                __t = x_15
+                x_10 = x_2.objs[0]
+                x_11 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__0()
+                x_12 = lean_int_dec_eq(x_10, x_11)
+                __t = x_12
                 if __t == 0:
                     __t = lean_obj_tag(x_3)
                     if __t == 0:
-                        x_16 = x_3.objs[0]
-                        x_17 = lean_int_dec_eq(x_16, x_14)
-                        __t = x_17
+                        x_13 = x_3.objs[0]
+                        x_14 = lean_int_dec_eq(x_13, x_11)
+                        __t = x_14
                         if __t == 0:
                             __blk = 2
                             continue
@@ -130,10 +130,10 @@ def l_LeanPythonEmbed_step04_code_m_Expr_simp(x_1):
             else:
                 __t = lean_obj_tag(x_3)
                 if __t == 0:
-                    x_20 = x_3.objs[0]
-                    x_21 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__0()
-                    x_22 = lean_int_dec_eq(x_20, x_21)
-                    __t = x_22
+                    x_17 = x_3.objs[0]
+                    x_18 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__0()
+                    x_19 = lean_int_dec_eq(x_17, x_18)
+                    __t = x_19
                     if __t == 0:
                         __blk = 2
                         continue
@@ -148,43 +148,43 @@ def l_LeanPythonEmbed_step04_code_m_Expr_simp(x_1):
                     __blk = 2
                     continue
         elif __blk == 2:
-            x_8 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_2)
-            x_9 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_3)
-            __t = x_6
+            x_6 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_2)
+            x_7 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_3)
+            __t = x_5
             if __t == 0:
-                x_5.objs[1] = x_9
-                x_5.objs[0] = x_8
-                x_11 = x_5
+                x_4.objs[1] = x_7
+                x_4.objs[0] = x_6
+                x_8 = x_4
                 __blk = 3
                 continue
             elif __t == 1:
-                x_12 = Ctor(1, [x_8, x_9])
-                x_11 = x_12
+                x_9 = Ctor(1, [x_6, x_7])
+                x_8 = x_9
                 __blk = 3
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            return x_11
+            return x_8
         elif __blk == 4:
-            __t = lean_obj_tag(x_25)
+            __t = lean_obj_tag(x_22)
             if __t == 0:
-                x_36 = x_25.objs[0]
-                x_37 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__1()
-                x_38 = lean_int_dec_eq(x_36, x_37)
-                __t = x_38
+                x_30 = x_22.objs[0]
+                x_31 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__1()
+                x_32 = lean_int_dec_eq(x_30, x_31)
+                __t = x_32
                 if __t == 0:
-                    __t = lean_obj_tag(x_26)
+                    __t = lean_obj_tag(x_23)
                     if __t == 0:
-                        x_39 = x_26.objs[0]
-                        x_40 = lean_int_dec_eq(x_39, x_37)
-                        __t = x_40
+                        x_33 = x_23.objs[0]
+                        x_34 = lean_int_dec_eq(x_33, x_31)
+                        __t = x_34
                         if __t == 0:
                             __blk = 5
                             continue
                         elif __t == 1:
-                            lean_dec(x_26)
-                            x_1 = x_25
+                            lean_dec(x_23)
+                            x_1 = x_22
                             __blk = 0
                             continue
                         else:
@@ -193,25 +193,25 @@ def l_LeanPythonEmbed_step04_code_m_Expr_simp(x_1):
                         __blk = 5
                         continue
                 elif __t == 1:
-                    lean_dec(x_25)
-                    x_1 = x_26
+                    lean_dec(x_22)
+                    x_1 = x_23
                     __blk = 0
                     continue
                 else:
                     lean_internal_panic_unreachable()
             else:
-                __t = lean_obj_tag(x_26)
+                __t = lean_obj_tag(x_23)
                 if __t == 0:
-                    x_43 = x_26.objs[0]
-                    x_44 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__1()
-                    x_45 = lean_int_dec_eq(x_43, x_44)
-                    __t = x_45
+                    x_37 = x_23.objs[0]
+                    x_38 = l_LeanPythonEmbed_step04_code_m_Expr_simp___closed__1()
+                    x_39 = lean_int_dec_eq(x_37, x_38)
+                    __t = x_39
                     if __t == 0:
                         __blk = 5
                         continue
                     elif __t == 1:
-                        lean_dec(x_26)
-                        x_1 = x_25
+                        lean_dec(x_23)
+                        x_1 = x_22
                         __blk = 0
                         continue
                     else:
@@ -220,41 +220,41 @@ def l_LeanPythonEmbed_step04_code_m_Expr_simp(x_1):
                     __blk = 5
                     continue
         elif __blk == 5:
-            x_31 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_25)
-            x_32 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_26)
-            __t = x_29
+            x_26 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_22)
+            x_27 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_23)
+            __t = x_25
             if __t == 0:
-                x_28.objs[1] = x_32
-                x_28.objs[0] = x_31
-                x_34 = x_28
+                x_24.objs[1] = x_27
+                x_24.objs[0] = x_26
+                x_28 = x_24
                 __blk = 6
                 continue
             elif __t == 1:
-                x_35 = Ctor(2, [x_31, x_32])
-                x_34 = x_35
+                x_29 = Ctor(2, [x_26, x_27])
+                x_28 = x_29
                 __blk = 6
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 6:
-            return x_34
+            return x_28
         elif __blk == 7:
-            x_52 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_48)
-            __t = x_51
+            x_45 = l_LeanPythonEmbed_step04_code_m_Expr_simp(x_42)
+            __t = x_44
             if __t == 0:
-                x_50.objs[0] = x_52
-                x_54 = x_50
+                x_43.objs[0] = x_45
+                x_46 = x_43
                 __blk = 8
                 continue
             elif __t == 1:
-                x_55 = Ctor(3, [x_52])
-                x_54 = x_55
+                x_47 = Ctor(3, [x_45])
+                x_46 = x_47
                 __blk = 8
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 8:
-            return x_54
+            return x_46
         else:
             lean_internal_panic_unreachable()
 

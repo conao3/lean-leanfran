@@ -34,6 +34,14 @@ defmodule Leanfran.RT.Floating do
     def unquote(:"lean_#{type}_mul")(x, y), do: unquote(round)(multiply(x, y))
     def unquote(:"lean_#{type}_div")(x, y), do: unquote(round)(divide(x, y))
     def unquote(:"lean_#{type}_negate")(x), do: negate(x)
+    def unquote(:"lean_#{type}_minimum")(x, y), do: minimum(x, y)
+    def unquote(:"lean_#{type}_maximum")(x, y), do: maximum(x, y)
+    def unquote(:"lean_#{type}_minimum_number")(:nan, y), do: y
+    def unquote(:"lean_#{type}_minimum_number")(x, :nan), do: x
+    def unquote(:"lean_#{type}_minimum_number")(x, y), do: minimum(x, y)
+    def unquote(:"lean_#{type}_maximum_number")(:nan, y), do: y
+    def unquote(:"lean_#{type}_maximum_number")(x, :nan), do: x
+    def unquote(:"lean_#{type}_maximum_number")(x, y), do: maximum(x, y)
     def unquote(:"lean_#{type}_beq")(x, y), do: if(x != :nan and x == y, do: 1, else: 0)
     def unquote(:"lean_#{type}_decLt")(x, y), do: if(less(x, y), do: 1, else: 0)
 
@@ -83,6 +91,18 @@ defmodule Leanfran.RT.Floating do
   defp negate(:infinity), do: :neg_infinity
   defp negate(:neg_infinity), do: :infinity
   defp negate(:nan), do: :nan
+
+  # -0.0 is less than 0.0, and a NaN gives a NaN.
+  defp minimum(x, y) do
+    cond do
+      x == :nan or y == :nan -> :nan
+      x == y -> if FloatBits.sign(x) == 1, do: x, else: y
+      less(x, y) -> x
+      true -> y
+    end
+  end
+
+  defp maximum(x, y), do: negate(minimum(negate(x), negate(y)))
 
   # The BEAM raises on overflow, where both terms of a sum have the same sign.
   defp add(x, y) when is_float(x) and is_float(y) do

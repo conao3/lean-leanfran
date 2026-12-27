@@ -59,8 +59,23 @@ function lean_string_lt(LString $a, LString $b): int
 
 function lean_string_memcmp(LString $a, LString $b, int|\GMP $left, int|\GMP $right, int|\GMP $length): int
 {
+    return (int) (stringCompareRanges($a, $b, $left, $right, $length) === 0);
+}
+
+function lean_string_memcmp_lt(LString $a, LString $b, int|\GMP $left, int|\GMP $right, int|\GMP $length): int
+{
+    return (int) (stringCompareRanges($a, $b, $left, $right, $length) < 0);
+}
+
+function lean_string_memcmp_compare(LString $a, LString $b, int|\GMP $left, int|\GMP $right, int|\GMP $length): int
+{
+    return stringCompareRanges($a, $b, $left, $right, $length) + 1;
+}
+
+function stringCompareRanges(LString $a, LString $b, int|\GMP $left, int|\GMP $right, int|\GMP $length): int
+{
     if ($length === 0) {
-        return 1;
+        return 0;
     }
     if (
         !is_int($left)
@@ -74,7 +89,7 @@ function lean_string_memcmp(LString $a, LString $b, int|\GMP $left, int|\GMP $ri
     ) {
         throw new \OutOfBoundsException('String comparison exceeds the available byte range.');
     }
-    return (int) (substr($a->s, $left, $length) === substr($b->s, $right, $length));
+    return strcmp(substr($a->s, $left, $length), substr($b->s, $right, $length)) <=> 0;
 }
 
 const LEAN_HASH_MULTIPLIER = -4132994306676758123;
@@ -83,6 +98,20 @@ function hashMixWord(int $word): int
 {
     $word = lean_uint64_mul($word, LEAN_HASH_MULTIPLIER);
     return $word ^ lean_uint64_shift_right($word, 47);
+}
+
+function lean_uint32_mix_hash(int $a, int $b): int
+{
+    $b = lean_uint32_mul($b, 0xcc9e2d51);
+    $a ^= lean_uint32_mul($b ^ ($b >> 15), 0x1b873593);
+    $a = (($a << 13) & 0xffffffff) | ($a >> 19);
+    return (($a * 5) + 0xe6546b64) & 0xffffffff;
+}
+
+function lean_uint64_mul_mod(int $a, int $b, int $modulus): int
+{
+    $product = lean_nat_mul(lean_uint64_to_nat($a), lean_uint64_to_nat($b));
+    return lean_uint64_of_nat(lean_nat_mod($product, lean_uint64_to_nat($modulus)));
 }
 
 function lean_uint64_mix_hash(int $a, int $b): int

@@ -4,7 +4,7 @@
   "languages": {
     "dart": {
       "inputs": {
-        "compiler": "1/4.35.0",
+        "compiler": "1/4.37.1",
         "library": "6a1e7159315de88031bffe34254b41f3a3ca2056aa29b80564fa32c381dc9a42",
         "host": "c4ce524f2d361f058545092c6112bc743a285e1f706db2ae7ec77b1fd3fbd56f",
         "proofs": "fbd451edcf1301d5988b42acc53fb0a9cdc0eceaf735c97e83bd898f4bb616d7"
@@ -13,7 +13,7 @@
         {
           "name": "facts",
           "source": "lib/pricing.dart",
-          "hash": "d7a065121e132989a186eda86481929a6ef7fb9b6acbf88cdd55706d3985891b"
+          "hash": "9c48892ef6a673e308d3971ca9fe585b19bc63e6b69b1fec4e20932110542d8f"
         }
       ],
       "theorems": [],

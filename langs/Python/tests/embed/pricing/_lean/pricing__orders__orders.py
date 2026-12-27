@@ -47,78 +47,78 @@ def l_LeanPythonEmbed_pricing_orders_orders_describe(x_1):
             lean_dec(x_1)
             __t = x_2
             if __t == 0:
-                x_44 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__9()
-                x_41 = x_44
+                x_41 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__9()
+                x_38 = x_41
                 __blk = 3
                 continue
             elif __t == 1:
-                x_45 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__10()
-                x_41 = x_45
+                x_42 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__10()
+                x_38 = x_42
                 __blk = 3
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_10 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__0()
-            lean_inc(x_8)
-            x_11 = lean_string_append(x_8, x_10)
-            x_12 = lean_string_append(x_11, x_7)
-            x_13 = lean_string_append(x_12, x_10)
-            x_14 = l_List_lengthTR___redArg(x_4)
+            x_9 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__0()
+            lean_inc(x_6)
+            x_10 = lean_string_append(x_6, x_9)
+            x_11 = lean_string_append(x_10, x_7)
+            x_12 = lean_string_append(x_11, x_9)
+            x_13 = l_List_lengthTR___redArg(x_4)
             lean_dec(x_4)
-            x_15 = l_Nat_reprFast(x_14)
-            x_16 = lean_string_append(x_13, x_15)
-            lean_dec(x_15)
-            x_17 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__1()
-            x_18 = lean_string_append(x_16, x_17)
-            x_19 = lean_string_append(x_18, x_9)
-            lean_dec(x_9)
-            return x_19
+            x_14 = l_Nat_reprFast(x_13)
+            x_15 = lean_string_append(x_12, x_14)
+            lean_dec(x_14)
+            x_16 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__1()
+            x_17 = lean_string_append(x_15, x_16)
+            x_18 = lean_string_append(x_17, x_8)
+            lean_dec(x_8)
+            return x_18
         elif __blk == 2:
             __t = lean_obj_tag(x_5)
             if __t == 0:
-                x_23 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__2()
-                x_7, x_8, x_9 = x_22, x_21, x_23
+                x_21 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__2()
+                x_6, x_7, x_8 = x_19, x_20, x_21
                 __blk = 1
                 continue
             elif __t == 1:
-                x_24 = x_5.objs[0]
-                lean_inc(x_24)
+                x_22 = x_5.objs[0]
+                lean_inc(x_22)
                 lean_dec(x_5)
-                __t = lean_obj_tag(x_24)
+                __t = lean_obj_tag(x_22)
                 if __t == 0:
-                    x_25 = x_24.objs[0]
+                    x_23 = x_22.objs[0]
+                    lean_inc(x_23)
+                    lean_dec(x_22)
+                    x_24 = x_23.objs[0]
+                    lean_inc(x_24)
+                    x_25 = x_23.objs[1]
                     lean_inc(x_25)
+                    lean_dec(x_23)
+                    x_26 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__3()
+                    x_27 = lean_string_append(x_26, x_24)
                     lean_dec(x_24)
-                    x_26 = x_25.objs[0]
-                    lean_inc(x_26)
-                    x_27 = x_25.objs[1]
-                    lean_inc(x_27)
-                    lean_dec(x_25)
-                    x_28 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__3()
-                    x_29 = lean_string_append(x_28, x_26)
-                    lean_dec(x_26)
-                    x_30 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__4()
+                    x_28 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__4()
+                    x_29 = lean_string_append(x_27, x_28)
+                    x_30 = l_Nat_reprFast(x_25)
                     x_31 = lean_string_append(x_29, x_30)
-                    x_32 = l_Nat_reprFast(x_27)
+                    lean_dec(x_30)
+                    x_32 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__5()
                     x_33 = lean_string_append(x_31, x_32)
-                    lean_dec(x_32)
-                    x_34 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__5()
-                    x_35 = lean_string_append(x_33, x_34)
-                    x_7, x_8, x_9 = x_22, x_21, x_35
+                    x_6, x_7, x_8 = x_19, x_20, x_33
                     __blk = 1
                     continue
                 elif __t == 1:
-                    x_36 = x_24.objs[0]
-                    lean_inc(x_36)
-                    lean_dec(x_24)
-                    x_37 = x_36.objs[0]
-                    lean_inc(x_37)
-                    lean_dec(x_36)
-                    x_38 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__6()
-                    x_39 = lean_string_append(x_38, x_37)
-                    lean_dec(x_37)
-                    x_7, x_8, x_9 = x_22, x_21, x_39
+                    x_34 = x_22.objs[0]
+                    lean_inc(x_34)
+                    lean_dec(x_22)
+                    x_35 = x_34.objs[0]
+                    lean_inc(x_35)
+                    lean_dec(x_34)
+                    x_36 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__6()
+                    x_37 = lean_string_append(x_36, x_35)
+                    lean_dec(x_35)
+                    x_6, x_7, x_8 = x_19, x_20, x_37
                     __blk = 1
                     continue
                 else:
@@ -128,13 +128,13 @@ def l_LeanPythonEmbed_pricing_orders_orders_describe(x_1):
         elif __blk == 3:
             __t = x_3
             if __t == 0:
-                x_42 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__7()
-                x_21, x_22 = x_41, x_42
+                x_39 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__7()
+                x_19, x_20 = x_38, x_39
                 __blk = 2
                 continue
             elif __t == 1:
-                x_43 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__8()
-                x_21, x_22 = x_41, x_43
+                x_40 = l_LeanPythonEmbed_pricing_orders_orders_describe___closed__8()
+                x_19, x_20 = x_38, x_40
                 __blk = 2
                 continue
             else:
@@ -290,17 +290,17 @@ def l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_15 = lean_is_shared(x_1)
-                __t = x_15
+                x_13 = lean_is_shared(x_1)
+                __t = x_13
                 if __t == 0:
-                    x_7, x_8 = x_1, x_15
+                    x_6, x_7 = x_1, x_13
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_15
+                    x_6, x_7 = 0, x_13
                     __blk = 1
                     continue
                 else:
@@ -308,25 +308,25 @@ def l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = lean_usize_of_nat(x_4)
+            x_8 = lean_usize_of_nat(x_4)
             lean_dec(x_4)
-            x_10 = lean_string_of_usize(x_9)
-            __t = x_8
+            x_9 = lean_string_of_usize(x_8)
+            __t = x_7
             if __t == 0:
-                x_7.objs[1] = x_2
-                x_7.objs[0] = x_10
-                x_12 = x_7
+                x_6.objs[1] = x_2
+                x_6.objs[0] = x_9
+                x_10 = x_6
                 __blk = 2
                 continue
             elif __t == 1:
-                x_14 = Ctor(1, [x_10, x_2])
-                x_12 = x_14
+                x_12 = Ctor(1, [x_9, x_2])
+                x_10 = x_12
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_12
+            x_1, x_2 = x_5, x_10
             __blk = 0
             continue
         else:
@@ -347,17 +347,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -365,21 +365,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:
@@ -731,42 +731,42 @@ def l_LeanPythonEmbed_pricing_orders_orders_close(x_1):
         if __blk == 0:
             x_2 = x_1.sc[17]
             x_3 = x_1.objs[0]
-            x_12 = lean_is_shared(x_1)
-            __t = x_12
+            x_10 = lean_is_shared(x_1)
+            __t = x_10
             if __t == 0:
-                x_13 = x_1.objs[1]
-                lean_dec(x_13)
-                x_5, x_6 = x_1, x_12
+                x_11 = x_1.objs[1]
+                lean_dec(x_11)
+                x_4, x_5 = x_1, x_10
                 __blk = 1
                 continue
             elif __t == 1:
                 lean_inc(x_3)
                 lean_dec(x_1)
-                x_5, x_6 = 0, x_12
+                x_4, x_5 = 0, x_10
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = 1
-            x_8 = 0
-            __t = x_6
+            x_6 = 1
+            x_7 = 0
+            __t = x_5
             if __t == 0:
-                x_5.objs[1] = x_8
-                x_10 = x_5
+                x_4.objs[1] = x_7
+                x_8 = x_4
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(0, [x_3, x_8])
-                x_11.sc[17] = x_2
-                x_10 = x_11
+                x_9 = Ctor(0, [x_3, x_7])
+                x_9.sc[17] = x_2
+                x_8 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_10.sc[16] = x_7
-            return x_10
+            x_8.sc[16] = x_6
+            return x_8
         else:
             lean_internal_panic_unreachable()
 

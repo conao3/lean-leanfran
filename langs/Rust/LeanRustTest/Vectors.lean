@@ -176,6 +176,37 @@ def tasks : List String :=
 def traced : List String :=
   [toString (dbgTrace "leanfran dbgTrace" fun _ => 11)]
 
+/-- The functions of the C runtime that Lean added after 4.35. -/
+def recent (k : Nat) : String := Id.run do
+  let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
+  let mut out : List String := []
+  let floats := [0.0, -0.0, 1.5, -2.0, 1.0 / 0.0, -1.0 / 0.0, 0.0 / 0.0].map fun x => x * (k + 1).toFloat
+  for x in floats do
+    for y in floats do
+      out := out ++ [s!"{x.minimum y} {x.maximum y} {x.minimumNumber y} {x.maximumNumber y}"]
+  let singles := floats.map Float.toFloat32
+  for x in singles do
+    for y in singles do
+      out := out ++ [s!"{x.minimum y} {x.maximum y} {x.minimumNumber y} {x.maximumNumber y}"]
+  let words := ["", "a", "ab", "b", "é", "猫", "🍎", "aé", "a\x00"].map fun w => toString k ++ w
+  for x in words do
+    for y in words do
+      let (s, t) := (x.toSlice.drop 1, y.toSlice.drop 1)
+      let (a, b) := (x.toByteArray, y.toByteArray)
+      out := out ++ [s!"{decide (s < t)} {order (compare s t)} {decide (a < b)} {order (compare a b)} {x}"]
+  for n in [0, 1, 6, 2 ^ 31, 2 ^ 63, 2 ^ 64, 3 * 2 ^ 70, 3 ^ 50] do
+    let n := n * (k + 1)
+    out := out ++ [s!"{n.trailingZeros} {(n : Int).trailingZeros} {(-n : Int).trailingZeros}"]
+    for m in [0, 1, 46, 2 ^ 64, 5 ^ 40] do
+      let r := n.extendedGcd m
+      out := out ++ [s!"{r.gcd} {r.coeffA} {r.coeffB}"]
+  let word := (2 ^ 64 - 1 - k).toUInt64
+  for x in [0, 1, 12345678901234567, word] do
+    for m in [0, 1, 1000000007, word - 58, word] do
+      out := out ++ [s!"{UInt64.mulMod x (word - 5) m}"]
+    out := out ++ [s!"{mixHash32 x.toUInt32 (word - x).toUInt32}"]
+  return "\n".intercalate (out ++ [s!"{(some k).ctorIdx} {(none : Option Nat).ctorIdx}"])
+
 def report (_ : Unit) : String :=
   let sections : List (String × List String) := [
     ("basic", [toString (double 21), reprStr (Point.add ⟨1, -5⟩ ⟨2, 3⟩), toString (listMapSum [1, 2, 3]),
@@ -186,7 +217,8 @@ def report (_ : Unit) : String :=
     ("uints", uints), ("floats", floats), ("chars", chars), ("lists", lists), ("arrays", arrays),
     ("options", options), ("mixed", mixed), ("shapes", shapes), ("strings", strings),
     ("recursion", recursion), ("float32s", float32s), ("byteArrays", byteArrays), ("floatArrays", floatArrays),
-    ("thunks", thunks), ("tasks", tasks), ("traced", traced)]
+    ("thunks", thunks), ("tasks", tasks), ("traced", traced),
+    ("recent", [recent 0])]
   "\n".intercalate (sections.map fun (k, vs) => "\n".intercalate (vs.map (s!"{k}: " ++ ·)))
 
 end LeanRustTest.Vectors

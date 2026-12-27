@@ -18,6 +18,25 @@ namespace rt {
     [[nodiscard]] inline F lean_##N##_mul(F a, F b) noexcept { return a * b; } \
     [[nodiscard]] inline F lean_##N##_div(F a, F b) noexcept { return a / b; } \
     [[nodiscard]] inline F lean_##N##_negate(F a) noexcept { return -a; }      \
+    /* -0.0 is less than 0.0, and a NaN gives a NaN. */                        \
+    [[nodiscard]] inline F lean_##N##_minimum(F a, F b) noexcept {             \
+        if (a != a || b != b) {                                                \
+            return a + b;                                                      \
+        }                                                                      \
+        if (a == b) {                                                          \
+            return ::std::signbit(a) ? a : b;                                  \
+        }                                                                      \
+        return a < b ? a : b;                                                  \
+    }                                                                          \
+    [[nodiscard]] inline F lean_##N##_maximum(F a, F b) noexcept {             \
+        return -lean_##N##_minimum(-a, -b);                                    \
+    }                                                                          \
+    [[nodiscard]] inline F lean_##N##_minimum_number(F a, F b) noexcept {      \
+        return a != a ? b : (b != b ? a : lean_##N##_minimum(a, b));           \
+    }                                                                          \
+    [[nodiscard]] inline F lean_##N##_maximum_number(F a, F b) noexcept {      \
+        return a != a ? b : (b != b ? a : lean_##N##_maximum(a, b));           \
+    }                                                                          \
     [[nodiscard]] inline ::std::uint8_t lean_##N##_beq(F a, F b) noexcept {    \
         return word::flag(a == b);                                             \
     }                                                                          \

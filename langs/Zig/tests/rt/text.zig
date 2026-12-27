@@ -90,6 +90,7 @@ test "comparison and hash" {
     try testing.expectEqual(13471000911841882655, s.lean_string_hash(a));
     try testing.expectEqual(9877294847684254529, s.lean_string_hash(e));
     try testing.expectEqual(10074661044560905498, s.lean_string_hash(c));
+    rt.object.lean_inc(c);
     const bytes = try s.lean_string_to_utf8(&h, c);
     try testing.expectEqual(10074661044560905498, rt.array.lean_byte_array_hash(bytes));
     try testing.expectEqual(1, s.lean_string_validate_utf8(bytes));

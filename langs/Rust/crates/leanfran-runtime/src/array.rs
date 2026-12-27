@@ -514,6 +514,21 @@ pub unsafe fn lean_byte_array_size(a: Obj) -> Obj {
     lean_box(lean_sarray_size(a))
 }
 
+unsafe fn compare_bytes(a: Obj, b: Obj) -> core::cmp::Ordering {
+    let x = core::slice::from_raw_parts(lean_sarray_cptr(a), lean_sarray_size(a));
+    let y = core::slice::from_raw_parts(lean_sarray_cptr(b), lean_sarray_size(b));
+    x.cmp(y)
+}
+
+pub unsafe fn lean_byte_array_dec_lt(a: Obj, b: Obj) -> u8 {
+    compare_bytes(a, b).is_lt() as u8
+}
+
+/// `compare` as an `Ordering` constructor index (0 lt, 1 eq, 2 gt).
+pub unsafe fn lean_byte_array_compare(a: Obj, b: Obj) -> u8 {
+    (compare_bytes(a, b) as i8 + 1) as u8
+}
+
 #[inline]
 pub unsafe fn lean_byte_array_uget(a: Obj, i: usize) -> u8 {
     *lean_sarray_cptr(a).add(i)

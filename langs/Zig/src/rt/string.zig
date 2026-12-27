@@ -375,7 +375,11 @@ pub fn lean_string_dec_lt(a: V, b: V) u8 {
 
 /// `compare` as the index of the constructor of `Ordering`.
 pub fn lean_string_compare(a: V, b: V) u8 {
-    return switch (std.mem.order(u8, bytes(a), bytes(b))) {
+    return ordering(bytes(a), bytes(b));
+}
+
+pub fn ordering(a: []const u8, b: []const u8) u8 {
+    return switch (std.mem.order(u8, a, b)) {
         .lt => 0,
         .eq => 1,
         .gt => 2,
@@ -385,6 +389,15 @@ pub fn lean_string_compare(a: V, b: V) u8 {
 pub fn lean_string_memcmp(a: V, b: V, a_start: V, b_start: V, len: V) u8 {
     const n = unbox(len);
     return @intFromBool(std.mem.eql(u8, bytes(a)[unbox(a_start)..][0..n], bytes(b)[unbox(b_start)..][0..n]));
+}
+
+pub fn lean_string_memcmp_compare(a: V, b: V, a_start: V, b_start: V, len: V) u8 {
+    const n = unbox(len);
+    return ordering(bytes(a)[unbox(a_start)..][0..n], bytes(b)[unbox(b_start)..][0..n]);
+}
+
+pub fn lean_string_memcmp_lt(a: V, b: V, a_start: V, b_start: V, len: V) u8 {
+    return @intFromBool(lean_string_memcmp_compare(a, b, a_start, b_start, len) == 0);
 }
 
 /// The hash of `hash_str` in the C runtime, MurmurHash64A.
@@ -426,7 +439,9 @@ pub fn lean_slice_dec_lt(a: V, b: V) u8 {
 
 // Byte arrays
 
+/// Consumes the string.
 pub fn lean_string_to_utf8(h: *Heap, s: V) Error!V {
+    defer h.dec(s);
     return array.mkBytes(h, bytes(s));
 }
 

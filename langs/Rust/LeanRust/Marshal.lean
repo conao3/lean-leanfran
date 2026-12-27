@@ -325,7 +325,7 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
         | .object j _ => pure (some (FieldLoc.obj j))
         | .usize j => pure (some (FieldLoc.usize j))
         | .scalar sz off ty => pure (some (FieldLoc.scalar off (scalarIRType sz ty)))
-        | .erased | .void => pure none
+        | .erased | .void | .spilled .. => pure none
       let some loc := loc | continue
       let some fty := ty? | continue
       let d ← descOf fty

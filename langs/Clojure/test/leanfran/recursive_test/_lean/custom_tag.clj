@@ -2,8 +2,7 @@
 ;; leanfran: block a43f216128091e15a62c63b22928447ab3e64e519da92d7da71159b430a24149
 (leanfran.runtime/check-symbols! ["lean_string_append"])
 
-(declare lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-Op-ctorIdx
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-opName
+(declare lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-opName
          lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-opName-_closed_0
          lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-Op-mutation-elim
          lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-Op-ctorElim-_redArg
@@ -72,20 +71,6 @@
                               x_6 (leanfran.runtime/lean_string_append x_3 x_5)]
                           (leanfran.runtime/lean_string_append x_6 x_4))
                       (leanfran.runtime/unreachable)))
-
-(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-Op-ctorIdx
-                    [x_1]
-                    (case (leanfran.runtime/tag x_1)
-                      0 (let [x_2 0] x_2)
-                      1 (let [x_3 1] x_3)
-                      (leanfran.runtime/unreachable)))
-
-(clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag.Op.ctorIdx" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag.Op"]] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag"} op-ctor-idx
-                   [a0]
-                   (leanfran.runtime/to-clj :nat
-                                            (lean--LeanCljEmbed-Leanfran-RecursiveTest-CustomTag-Op-ctorIdx (leanfran.runtime/from-clj [:ref
-                                                                                                                                        "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag.Op"]
-                                                                                                                                       a0))))
 
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag.opName" :lean/params [[:ref "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag.Op"]] :lean/result :string :lean/module "LeanCljEmbed.Leanfran.RecursiveTest.CustomTag"} op-name
                    [a0]

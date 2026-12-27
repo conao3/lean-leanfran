@@ -7,7 +7,8 @@
 
 (leanfran.runtime/check-symbols! ["lean_nat_add" "lean_nat_dec_eq" "lean_nat_sub" "lean_nat_dec_le"
                                   "lean_string_append" "lean_string_utf8_byte_size"
-                                  "lean_string_data" "lean_uint32_dec_eq" "lean_nat_dec_lt"])
+                                  "lean_string_get_byte_fast" "lean_uint8_land" "lean_uint8_dec_eq"
+                                  "lean_string_utf8_get_fast" "lean_uint32_dec_eq" "lean_nat_dec_lt"])
 
 
 (declare lean--Roman-toRoman
@@ -54,6 +55,11 @@
          lean--_private-Roman-0-Roman-toRomanAux
          lean--_private-Roman-0-Roman-toRomanAux-_closed_0
          lean--Roman-fromRoman
+         lean--String-toListImpl
+         lean--String-Slice-revPositions
+         lean--_private-Init-WFExtrinsicFix-0-WellFounded-opaqueFix_x8322_-_at_-String-toListImpl-spec_0-_redArg
+         lean--String-Slice-posLE
+         lean--String-Pos-Raw-isValidForSlice
          lean--_private-Roman-0-Roman-fromRomanAux
          lean--_private-Roman-0-Roman-fromRomanAux-_closed_0
          lean--_private-Roman-0-Roman-value)
@@ -139,31 +145,129 @@
                   0 x_14
                   1
                   (let [x_15 (leanfran.runtime/proj x_14 0)]
-                    (letfn [(block_16 [x_17 x_18] (let [x_19 (leanfran.runtime/lean_nat_add x_15 x_6)] (letfn [(block_20 [x_21] x_21)] (case (long x_18) 0 (do (leanfran.runtime/set-obj! x_17 0 x_19) (block_20 x_17)) 1 (let [x_22 (leanfran.runtime/ctor 1 1 0 x_19)] (block_20 x_22)) (leanfran.runtime/unreachable)))))]
-                      (let [x_23 1]
-                        (case (long x_23)
-                          0 (block_16 x_14 x_23)
-                          1 (block_16 nil x_23)
+                    (letfn [(block_1 [x_16 x_17] (let [x_18 (leanfran.runtime/lean_nat_add x_15 x_6)] (letfn [(block_2 [x_19] x_19)] (case (long x_17) 0 (do (leanfran.runtime/set-obj! x_16 0 x_18) (block_2 x_16)) 1 (let [x_20 (leanfran.runtime/ctor 1 1 0 x_18)] (block_2 x_20)) (leanfran.runtime/unreachable)))))]
+                      (let [x_21 1]
+                        (case (long x_21)
+                          0 (block_1 x_14 x_21)
+                          1 (block_1 nil x_21)
                           (leanfran.runtime/unreachable)))))
                   (leanfran.runtime/unreachable)))
               1
-              (let [x_24 (lean--_private-Roman-0-Roman-fromRomanAux x_4)]
-                (case (leanfran.runtime/tag x_24)
-                  0 x_24
+              (let [x_22 (lean--_private-Roman-0-Roman-fromRomanAux x_4)]
+                (case (leanfran.runtime/tag x_22)
+                  0 x_22
                   1
-                  (let [x_25 (leanfran.runtime/proj x_24 0)]
-                    (letfn [(block_26 [x_27 x_28] (let [x_29 (leanfran.runtime/lean_nat_sub x_25 x_6)] (letfn [(block_30 [x_31] x_31)] (case (long x_28) 0 (do (leanfran.runtime/set-obj! x_27 0 x_29) (block_30 x_27)) 1 (let [x_32 (leanfran.runtime/ctor 1 1 0 x_29)] (block_30 x_32)) (leanfran.runtime/unreachable)))))]
-                      (let [x_33 1]
-                        (case (long x_33)
-                          0 (block_26 x_24 x_33)
-                          1 (block_26 nil x_33)
+                  (let [x_23 (leanfran.runtime/proj x_22 0)]
+                    (letfn [(block_3 [x_24 x_25] (let [x_26 (leanfran.runtime/lean_nat_sub x_23 x_6)] (letfn [(block_4 [x_27] x_27)] (case (long x_25) 0 (do (leanfran.runtime/set-obj! x_24 0 x_26) (block_4 x_24)) 1 (let [x_28 (leanfran.runtime/ctor 1 1 0 x_26)] (block_4 x_28)) (leanfran.runtime/unreachable)))))]
+                      (let [x_29 1]
+                        (case (long x_29)
+                          0 (block_3 x_22 x_29)
+                          1 (block_3 nil x_29)
                           (leanfran.runtime/unreachable)))))
                   (leanfran.runtime/unreachable)))
               (leanfran.runtime/unreachable)))
           (leanfran.runtime/unreachable))
-        1 (let [x_34 0] x_34)
+        1 (let [x_30 0] x_30)
         (leanfran.runtime/unreachable)))
     (leanfran.runtime/unreachable)))
+
+
+(clojure.core/defn- lean--String-Pos-Raw-isValidForSlice
+  [x_1 x_2]
+  (let [x_3 (leanfran.runtime/proj x_1 0)
+        x_4 (leanfran.runtime/proj x_1 1)
+        x_5 (leanfran.runtime/proj x_1 2)
+        x_6 (leanfran.runtime/lean_nat_sub x_5 x_4)
+        x_7 1
+        x_8 (leanfran.runtime/lean_nat_add x_2 x_7)
+        x_9 (leanfran.runtime/lean_nat_dec_le x_8 x_6)]
+    (case (long x_9)
+      0 (leanfran.runtime/lean_nat_dec_eq x_2 x_6)
+      1
+      (let [x_11 (leanfran.runtime/lean_nat_add x_4 x_2)
+            x_12 (leanfran.runtime/lean_string_get_byte_fast x_3 x_11)
+            x_13 128
+            x_14 (leanfran.runtime/lean_uint8_land x_12 x_13)
+            x_15 0
+            x_16 (leanfran.runtime/lean_uint8_dec_eq x_14 x_15)]
+        (case (long x_16)
+          0
+          (let [x_17 224
+                x_18 (leanfran.runtime/lean_uint8_land x_12 x_17)
+                x_19 192
+                x_20 (leanfran.runtime/lean_uint8_dec_eq x_18 x_19)]
+            (case (long x_20)
+              0
+              (let [x_21 240
+                    x_22 (leanfran.runtime/lean_uint8_land x_12 x_21)
+                    x_23 (leanfran.runtime/lean_uint8_dec_eq x_22 x_17)]
+                (case (long x_23)
+                  0
+                  (let [x_24 248
+                        x_25 (leanfran.runtime/lean_uint8_land x_12 x_24)]
+                    (leanfran.runtime/lean_uint8_dec_eq x_25 x_21))
+                  1 x_23
+                  (leanfran.runtime/unreachable)))
+              1 x_20
+              (leanfran.runtime/unreachable)))
+          1 x_16
+          (leanfran.runtime/unreachable)))
+      (leanfran.runtime/unreachable))))
+
+
+(clojure.core/defn- lean--String-Slice-posLE
+  [x_1 x_2]
+  (loop [x_1 x_1
+         x_2 x_2]
+    (let [x_3 (lean--String-Pos-Raw-isValidForSlice x_1 x_2)]
+      (case (long x_3)
+        0
+        (let [x_4 1
+              x_5 (leanfran.runtime/lean_nat_sub x_2 x_4)]
+          (recur x_1 x_5))
+        1 x_2
+        (leanfran.runtime/unreachable)))))
+
+
+(clojure.core/defn- lean--_private-Init-WFExtrinsicFix-0-WellFounded-opaqueFix_x8322_-_at_-String-toListImpl-spec_0-_redArg
+  [x_1 x_2 x_3 x_4]
+  (loop [x_1 x_1
+         x_2 x_2
+         x_3 x_3
+         x_4 x_4]
+    (let [x_5 0
+          x_6 (leanfran.runtime/lean_nat_dec_eq x_3 x_5)]
+      (case (long x_6)
+        0
+        (let [x_7 1
+              x_8 (leanfran.runtime/lean_nat_sub x_3 x_7)
+              x_9 (lean--String-Slice-posLE x_1 x_8)
+              x_10 (leanfran.runtime/lean_string_utf8_get_fast x_2 x_9)
+              x_11 x_10
+              x_12 (leanfran.runtime/ctor 1 2 0 x_11 x_4)]
+          (recur x_1 x_2 x_9 x_12))
+        1 x_4
+        (leanfran.runtime/unreachable)))))
+
+
+(clojure.core/defn- lean--String-Slice-revPositions
+  [x_1]
+  (let [x_2 (leanfran.runtime/proj x_1 1)
+        x_3 (leanfran.runtime/proj x_1 2)]
+    (leanfran.runtime/lean_nat_sub x_3 x_2)))
+
+
+(clojure.core/defn- lean--String-toListImpl
+  [x_1]
+  (let [x_2 0
+        x_3 (leanfran.runtime/lean_string_utf8_byte_size x_1)
+        x_4 (leanfran.runtime/ctor 0 3 0 x_1 x_2 x_3)
+        x_5 (lean--String-Slice-revPositions x_4)
+        x_6 0]
+    (lean--_private-Init-WFExtrinsicFix-0-WellFounded-opaqueFix_x8322_-_at_-String-toListImpl-spec_0-_redArg x_4
+                                                                                                             x_1
+                                                                                                             x_5
+                                                                                                             x_6)))
 
 
 (clojure.core/defn- lean--Roman-fromRoman
@@ -173,7 +277,7 @@
         x_4 (leanfran.runtime/lean_nat_dec_eq x_2 x_3)]
     (case (long x_4)
       0
-      (let [x_5 (leanfran.runtime/lean_string_data x_1)]
+      (let [x_5 (lean--String-toListImpl x_1)]
         (lean--_private-Roman-0-Roman-fromRomanAux x_5))
       1 (let [x_7 0] x_7)
       (leanfran.runtime/unreachable))))

@@ -3,6 +3,7 @@
 /// a number has no reference count.
 library;
 
+import 'object.dart';
 import 'panic.dart';
 
 /// The number with the value [n].
@@ -76,6 +77,32 @@ Object? lean_nat_gcd(Object? a, Object? b) {
   if (a is int && b is int) return a.gcd(b);
   return integer(big(a).gcd(big(b)));
 }
+
+Object? lean_nat_extended_gcd(Object? a, Object? b) {
+  var (r, s, t) = (big(a), BigInt.one, BigInt.zero);
+  var (lastR, lastS, lastT) = (big(b), BigInt.zero, BigInt.one);
+  while (r != BigInt.zero) {
+    final q = lastR ~/ r;
+    (r, s, t, lastR, lastS, lastT) = (
+      lastR - q * r,
+      lastS - q * s,
+      lastT - q * t,
+      r,
+      s,
+      t,
+    );
+  }
+  return LeanCtor(0, [integer(lastR), integer(lastS), integer(lastT)]);
+}
+
+Object? lean_nat_trailing_zeros(Object? a) {
+  if (a == 0) return 0;
+  final x = big(a);
+  return (x & -x).bitLength - 1;
+}
+
+Object? lean_int_trailing_zeros(Object? a) =>
+    lean_nat_trailing_zeros(lean_nat_abs(a));
 
 Object? lean_nat_land(Object? a, Object? b) {
   if (a is int && b is int) return a & b;

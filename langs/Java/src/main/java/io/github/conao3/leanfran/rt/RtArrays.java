@@ -242,6 +242,13 @@ abstract class RtArrays extends RtFloats {
     }
 
     public static Object lean_byte_array_size(Object a) { return box(((LByteArray) a).size); }
+    private static int compareBytes(Object left, Object right) {
+        LByteArray a = (LByteArray) left;
+        LByteArray b = (LByteArray) right;
+        return Arrays.compareUnsigned(a.data, 0, a.size, b.data, 0, b.size);
+    }
+    public static int lean_byte_array_dec_lt(Object a, Object b) { return bool(compareBytes(a, b) < 0); }
+    public static int lean_byte_array_compare(Object a, Object b) { return Integer.signum(compareBytes(a, b)) + 1; }
     public static int lean_byte_array_uget(Object a, long i) {
         return Byte.toUnsignedInt(((LByteArray) a).data[Math.toIntExact(i)]);
     }

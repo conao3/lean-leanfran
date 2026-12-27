@@ -207,6 +207,12 @@ def emitVDecl (x : VarId) (ty : IRType) (e : IR.Expr) : EmitM Unit := do
   else
     emitLn s!"{xs} = {rhs};"
 
+/-- Whether a body, which only returns the result of a call, releases an argument after the call. -/
+partial def hasDec : FnBody → Bool
+  | .dec .. => true
+  | .inc _ _ _ _ k | .del _ k => hasDec k
+  | _ => false
+
 partial def tailReturns (x : VarId) : FnBody → Bool
   | .ret (.var r) => x == r
   | .inc y _ _ _ k => x != y && tailReturns x k
@@ -230,7 +236,12 @@ partial def emitBody (b : FnBody) : EmitM Unit := do
   let ctx ← read
   match b with
   | .vdecl x ty e k =>
-    if !ctx.constBody && tailReturns x k then
+    -- A tail call drops each `dec` that follows it. The boxed wrapper of an IO action releases its arguments, because
+    -- the action may hold the only reference to a handle whose end another process waits for, as in `IO.Process.output`.
+    let action := match e with
+      | .fap c _ => Compiler.LCNF.isBoxedName ctx.self && (ctx.decls[c]?.any fun d => d.params.any (·.ty.isVoid))
+      | _ => false
+    if !ctx.constBody && tailReturns x k && !(action && hasDec k) then
       match e with
       | .fap c ys =>
         if c == ctx.self then

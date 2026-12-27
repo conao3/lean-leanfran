@@ -74,7 +74,7 @@ inductive NamedType where
 
 def unsupportedNamed (c : Name) : Bool :=
   let unsupported := [``FloatArray, ``Thunk, ``Task, ``IO.Ref, ``Decidable,
-    ``String.Pos.Raw, ``Substring, ``String.Slice]
+    ``String.Pos.Raw, ``Substring.Raw, ``String.Slice]
   unsupported.contains c || [`Std, `Lean, `IO, `EStateM, `ST, `System].contains c.getRoot
 
 def resolveNamed (c : Name) (t : Expr) : MetaM NamedType := do
@@ -90,10 +90,18 @@ def resolveNamed (c : Name) (t : Expr) : MetaM NamedType := do
   | some (.inductInfo _) => return .named c t none
   | _ => throwError "unsupported type `{t}`"
 
+/-- The layout of a constructor whose fields a conversion can reach by an index. Lean stores the object fields that do
+    not fit into one constructor object in a chain of further objects, which no conversion reads. -/
+def ctorLayout (ctor : Name) : CoreM Compiler.LCNF.CtorLayout := do
+  let layout ← Compiler.LCNF.getCtorLayout ctor
+  if layout.fieldInfo.any (fun f => f matches .spilled ..) then
+    throwError "constructor `{ctor}` has more than {maxCtorNumObjs} object fields"
+  return layout
+
 def constructor (ctor : Name) (args : Array Expr) (levels? : Option (List Level) := none) :
     MetaM (Compiler.LCNF.CtorLayout × Expr) := do
   let some (.ctorInfo ci) := (← getEnv).find? ctor | throwError "unknown constructor {ctor}"
-  let layout ← Compiler.LCNF.getCtorLayout ctor
+  let layout ← ctorLayout ctor
   let type := match levels? with
     | none => ci.type
     | some levels => ci.type.instantiateLevelParams ci.levelParams levels

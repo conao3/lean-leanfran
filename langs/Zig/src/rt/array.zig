@@ -344,6 +344,13 @@ pub fn lean_byte_array_data(h: *Heap, a: V) Error!V {
 pub fn lean_mk_empty_byte_array(h: *Heap, capacity: V) Error!V {
     return scalarEmpty(h, u8, capacity);
 }
+/// `compare` as the index of the constructor of `Ordering`.
+pub fn lean_byte_array_compare(a: V, b: V) u8 {
+    return string.ordering(sarrayBytes(a), sarrayBytes(b));
+}
+pub fn lean_byte_array_dec_lt(a: V, b: V) u8 {
+    return @intFromBool(lean_byte_array_compare(a, b) == 0);
+}
 pub inline fn lean_byte_array_size(a: V) V {
     return box(sarr(a).size);
 }

@@ -52,77 +52,77 @@ def l_LeanPythonEmbed_step06_code_m_wordIndex(x_1):
     __blk = 0
     while True:
         if __blk == 0:
-            x_15 = 0
-            x_25 = l_LeanPythonEmbed_step06_code_m_wordIndex___closed__1()
-            x_26 = l_List_zipIdxTR___redArg(x_1, x_15)
-            x_27 = l_List_foldl___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__3(x_25, x_26)
-            x_28 = x_27.objs[1]
-            lean_inc(x_28)
-            lean_dec(x_27)
-            x_29 = 0
-            x_30 = lean_array_get_size(x_28)
-            x_31 = lean_nat_dec_lt(x_15, x_30)
-            __t = x_31
+            x_13 = 0
+            x_22 = l_LeanPythonEmbed_step06_code_m_wordIndex___closed__1()
+            x_23 = l_List_zipIdxTR___redArg(x_1, x_13)
+            x_24 = l_List_foldl___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__3(x_22, x_23)
+            x_25 = x_24.objs[1]
+            lean_inc(x_25)
+            lean_dec(x_24)
+            x_26 = 0
+            x_27 = lean_array_get_size(x_25)
+            x_28 = lean_nat_dec_lt(x_13, x_27)
+            __t = x_28
             if __t == 0:
-                lean_dec(x_28)
-                x_17 = x_29
+                lean_dec(x_25)
+                x_14 = x_26
                 __blk = 3
                 continue
             elif __t == 1:
-                x_32 = lean_usize_of_nat(x_30)
-                x_33 = 0
-                x_34 = l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__5(x_28, x_32, x_33, x_29)
-                lean_dec(x_28)
-                x_17 = x_34
+                x_29 = lean_usize_of_nat(x_27)
+                x_30 = 0
+                x_31 = l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__5(x_25, x_29, x_30, x_26)
+                lean_dec(x_25)
+                x_14 = x_31
                 __blk = 3
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg(x_5, x_4, x_3, x_6)
-            lean_dec(x_6)
+            x_6 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg(x_3, x_4, x_2, x_5)
             lean_dec(x_5)
-            x_8 = lean_array_to_list(x_7)
-            return x_8
+            lean_dec(x_3)
+            x_7 = lean_array_to_list(x_6)
+            return x_7
         elif __blk == 2:
-            x_14 = lean_nat_dec_le(x_13, x_10)
-            __t = x_14
+            x_12 = lean_nat_dec_le(x_11, x_10)
+            __t = x_12
             if __t == 0:
                 lean_dec(x_10)
-                lean_inc(x_13)
-                x_3, x_4, x_5, x_6 = x_13, x_11, x_12, x_13
+                lean_inc(x_11)
+                x_2, x_3, x_4, x_5 = x_11, x_8, x_9, x_11
                 __blk = 1
                 continue
             elif __t == 1:
-                x_3, x_4, x_5, x_6 = x_13, x_11, x_12, x_10
+                x_2, x_3, x_4, x_5 = x_11, x_8, x_9, x_10
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_18 = lean_array_mk(x_17)
-            x_19 = lean_array_get_size(x_18)
-            x_20 = lean_nat_dec_eq(x_19, x_15)
-            __t = x_20
+            x_15 = lean_array_mk(x_14)
+            x_16 = lean_array_get_size(x_15)
+            x_17 = lean_nat_dec_eq(x_16, x_13)
+            __t = x_17
             if __t == 0:
-                x_21 = 1
-                x_22 = lean_nat_sub(x_19, x_21)
-                x_23 = lean_nat_dec_le(x_15, x_22)
-                __t = x_23
+                x_18 = 1
+                x_19 = lean_nat_sub(x_16, x_18)
+                x_20 = lean_nat_dec_le(x_13, x_19)
+                __t = x_20
                 if __t == 0:
-                    lean_inc(x_22)
-                    x_10, x_11, x_12, x_13 = x_22, x_18, x_19, x_22
+                    lean_inc(x_19)
+                    x_8, x_9, x_10, x_11 = x_16, x_15, x_19, x_19
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_10, x_11, x_12, x_13 = x_22, x_18, x_19, x_15
+                    x_8, x_9, x_10, x_11 = x_16, x_15, x_19, x_13
                     __blk = 2
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_24 = lean_array_to_list(x_18)
-                return x_24
+                x_21 = lean_array_to_list(x_15)
+                return x_21
             else:
                 lean_internal_panic_unreachable()
         else:
@@ -132,27 +132,27 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPyt
     __blk = 0
     while True:
         if __blk == 0:
-            x_16 = lean_nat_dec_lt(x_3, x_4)
-            __t = x_16
+            x_15 = lean_nat_dec_lt(x_3, x_4)
+            __t = x_15
             if __t == 0:
                 lean_dec(x_3)
                 return x_2
             elif __t == 1:
-                x_17 = lean_nat_add(x_3, x_4)
-                x_18 = 1
-                x_19 = lean_nat_shiftr(x_17, x_18)
-                lean_dec(x_17)
-                x_32 = lean_array_fget_borrowed(x_2, x_19)
-                x_33 = lean_array_fget_borrowed(x_2, x_3)
-                x_34 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg___lam__0(x_32, x_33)
-                __t = x_34
+                x_16 = lean_nat_add(x_3, x_4)
+                x_17 = 1
+                x_18 = lean_nat_shiftr(x_16, x_17)
+                lean_dec(x_16)
+                x_29 = lean_array_fget_borrowed(x_2, x_18)
+                x_30 = lean_array_fget_borrowed(x_2, x_3)
+                x_31 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg___lam__0(x_29, x_30)
+                __t = x_31
                 if __t == 0:
-                    x_27 = x_2
+                    x_24 = x_2
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_35 = lean_array_fswap(x_2, x_3, x_19)
-                    x_27 = x_35
+                    x_32 = lean_array_fswap(x_2, x_3, x_18)
+                    x_24 = x_32
                     __blk = 3
                     continue
                 else:
@@ -160,61 +160,61 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPyt
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = lean_array_fget(x_6, x_4)
+            x_6 = lean_array_fget(x_5, x_4)
             lean_inc_n(x_3, 2)
-            x_8 = l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2_spec__6___redArg(x_4, x_7, x_6, x_3, x_3)
-            lean_dec(x_7)
-            x_9 = x_8.objs[0]
+            x_7 = l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2_spec__6___redArg(x_4, x_6, x_5, x_3, x_3)
+            lean_dec(x_6)
+            x_8 = x_7.objs[0]
+            lean_inc(x_8)
+            x_9 = x_7.objs[1]
             lean_inc(x_9)
-            x_10 = x_8.objs[1]
-            lean_inc(x_10)
-            lean_dec(x_8)
-            x_11 = lean_nat_dec_le(x_4, x_9)
-            __t = x_11
+            lean_dec(x_7)
+            x_10 = lean_nat_dec_le(x_4, x_8)
+            __t = x_10
             if __t == 0:
-                x_12 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg(x_1, x_10, x_3, x_9)
-                x_13 = 1
-                x_14 = lean_nat_add(x_9, x_13)
-                lean_dec(x_9)
-                x_1, x_2, x_3, x_4 = x_1, x_12, x_14, x_4
+                x_11 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg(x_1, x_9, x_3, x_8)
+                x_12 = 1
+                x_13 = lean_nat_add(x_8, x_12)
+                lean_dec(x_8)
+                x_1, x_2, x_3, x_4 = x_1, x_11, x_13, x_4
                 __blk = 0
                 continue
             elif __t == 1:
-                lean_dec(x_9)
+                lean_dec(x_8)
                 lean_dec(x_3)
-                return x_10
+                return x_9
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_22 = lean_array_fget_borrowed(x_21, x_19)
-            x_23 = lean_array_fget_borrowed(x_21, x_4)
-            x_24 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg___lam__0(x_22, x_23)
-            __t = x_24
+            x_20 = lean_array_fget_borrowed(x_19, x_18)
+            x_21 = lean_array_fget_borrowed(x_19, x_4)
+            x_22 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg___lam__0(x_20, x_21)
+            __t = x_22
             if __t == 0:
-                lean_dec(x_19)
-                x_6 = x_21
+                lean_dec(x_18)
+                x_5 = x_19
                 __blk = 1
                 continue
             elif __t == 1:
-                x_25 = lean_array_fswap(x_21, x_19, x_4)
-                lean_dec(x_19)
-                x_6 = x_25
+                x_23 = lean_array_fswap(x_19, x_18, x_4)
+                lean_dec(x_18)
+                x_5 = x_23
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_28 = lean_array_fget_borrowed(x_27, x_4)
-            x_29 = lean_array_fget_borrowed(x_27, x_3)
-            x_30 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg___lam__0(x_28, x_29)
-            __t = x_30
+            x_25 = lean_array_fget_borrowed(x_24, x_4)
+            x_26 = lean_array_fget_borrowed(x_24, x_3)
+            x_27 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__2___redArg___lam__0(x_25, x_26)
+            __t = x_27
             if __t == 0:
-                x_21 = x_27
+                x_19 = x_24
                 __blk = 2
                 continue
             elif __t == 1:
-                x_31 = lean_array_fswap(x_27, x_3, x_4)
-                x_21 = x_31
+                x_28 = lean_array_fswap(x_24, x_3, x_4)
+                x_19 = x_28
                 __blk = 2
                 continue
             else:
@@ -326,17 +326,17 @@ def l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00List_z
             if __t == 0:
                 x_6 = x_4.objs[0]
                 x_7 = x_4.objs[1]
-                x_22 = lean_is_shared(x_4)
-                __t = x_22
+                x_20 = lean_is_shared(x_4)
+                __t = x_20
                 if __t == 0:
-                    x_9, x_10 = x_4, x_22
+                    x_8, x_9 = x_4, x_20
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_7)
                     lean_inc(x_6)
                     lean_dec(x_4)
-                    x_9, x_10 = 0, x_22
+                    x_8, x_9 = 0, x_20
                     __blk = 1
                     continue
                 else:
@@ -346,32 +346,32 @@ def l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00List_z
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_11 = 1
-            x_12 = lean_usize_sub(x_2, x_11)
-            x_13 = lean_array_uget_borrowed(x_1, x_12)
-            x_14 = 1
-            x_15 = lean_nat_sub(x_6, x_14)
+            x_10 = 1
+            x_11 = lean_usize_sub(x_2, x_10)
+            x_12 = lean_array_uget_borrowed(x_1, x_11)
+            x_13 = 1
+            x_14 = lean_nat_sub(x_6, x_13)
             lean_dec(x_6)
-            lean_inc(x_15)
-            lean_inc(x_13)
-            __t = x_10
+            lean_inc(x_14)
+            lean_inc(x_12)
+            __t = x_9
             if __t == 0:
-                x_9.objs[1] = x_15
-                x_9.objs[0] = x_13
-                x_17 = x_9
+                x_8.objs[1] = x_14
+                x_8.objs[0] = x_12
+                x_15 = x_8
                 __blk = 2
                 continue
             elif __t == 1:
-                x_21 = Ctor(0, [x_13, x_15])
-                x_17 = x_21
+                x_19 = Ctor(0, [x_12, x_14])
+                x_15 = x_19
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_18 = Ctor(1, [x_17, x_7])
-            x_19 = Ctor(0, [x_15, x_18])
-            x_1, x_2, x_3, x_4 = x_1, x_12, x_3, x_19
+            x_16 = Ctor(1, [x_15, x_7])
+            x_17 = Ctor(0, [x_14, x_16])
+            x_1, x_2, x_3, x_4 = x_1, x_11, x_3, x_17
             __blk = 0
             continue
         else:
@@ -387,17 +387,17 @@ def l_List_foldl___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__3(x_1, x
             elif __t == 1:
                 x_3 = x_2.objs[0]
                 x_4 = x_2.objs[1]
-                x_18 = lean_is_shared(x_2)
-                __t = x_18
+                x_16 = lean_is_shared(x_2)
+                __t = x_16
                 if __t == 0:
-                    x_6, x_7 = x_2, x_18
+                    x_5, x_6 = x_2, x_16
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_2)
-                    x_6, x_7 = 0, x_18
+                    x_5, x_6 = 0, x_16
                     __blk = 1
                     continue
                 else:
@@ -405,31 +405,31 @@ def l_List_foldl___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__3(x_1, x
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_8 = x_3.objs[0]
+            x_7 = x_3.objs[0]
+            lean_inc(x_7)
+            x_8 = x_3.objs[1]
             lean_inc(x_8)
-            x_9 = x_3.objs[1]
-            lean_inc(x_9)
             lean_dec(x_3)
-            x_10 = 0
-            x_11 = l_Std_DHashMap_Internal_Raw_u2080_Const_getD___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__0___redArg(x_1, x_8, x_10)
-            __t = x_7
+            x_9 = 0
+            x_10 = l_Std_DHashMap_Internal_Raw_u2080_Const_getD___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__0___redArg(x_1, x_7, x_9)
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_10
-                x_6.objs[0] = x_9
-                x_13 = x_6
+                x_5.objs[1] = x_9
+                x_5.objs[0] = x_8
+                x_11 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_17 = Ctor(1, [x_9, x_10])
-                x_13 = x_17
+                x_15 = Ctor(1, [x_8, x_9])
+                x_11 = x_15
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_14 = l_List_appendTR___redArg(x_11, x_13)
-            x_15 = l_Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1___redArg(x_1, x_8, x_14)
-            x_1, x_2 = x_15, x_4
+            x_12 = l_List_appendTR___redArg(x_10, x_11)
+            x_13 = l_Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1___redArg(x_1, x_7, x_12)
+            x_1, x_2 = x_13, x_4
             __blk = 0
             continue
         else:
@@ -502,17 +502,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -520,21 +520,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:
@@ -546,81 +546,81 @@ def l_Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_cod
         if __blk == 0:
             x_4 = x_1.objs[0]
             x_5 = x_1.objs[1]
-            x_48 = lean_is_shared(x_1)
-            __t = x_48
+            x_44 = lean_is_shared(x_1)
+            __t = x_44
             if __t == 0:
-                x_7, x_8 = x_1, x_48
+                x_6, x_7 = x_1, x_44
                 __blk = 1
                 continue
             elif __t == 1:
                 lean_inc(x_5)
                 lean_inc(x_4)
                 lean_dec(x_1)
-                x_7, x_8 = 0, x_48
+                x_6, x_7 = 0, x_44
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = lean_array_get_size(x_5)
-            x_10 = lean_string_hash(x_2)
-            x_11 = 32
-            x_12 = lean_uint64_shift_right(x_10, x_11)
-            x_13 = lean_uint64_xor(x_10, x_12)
-            x_14 = 16
-            x_15 = lean_uint64_shift_right(x_13, x_14)
-            x_16 = lean_uint64_xor(x_13, x_15)
-            x_17 = lean_uint64_to_usize(x_16)
-            x_18 = lean_usize_of_nat(x_9)
-            x_19 = 1
-            x_20 = lean_usize_sub(x_18, x_19)
-            x_21 = lean_usize_land(x_17, x_20)
-            x_22 = lean_array_uget_borrowed(x_5, x_21)
-            x_23 = l_Std_DHashMap_Internal_AssocList_contains___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__2___redArg(x_2, x_22)
-            __t = x_23
+            x_8 = lean_array_get_size(x_5)
+            x_9 = lean_string_hash(x_2)
+            x_10 = 32
+            x_11 = lean_uint64_shift_right(x_9, x_10)
+            x_12 = lean_uint64_xor(x_9, x_11)
+            x_13 = 16
+            x_14 = lean_uint64_shift_right(x_12, x_13)
+            x_15 = lean_uint64_xor(x_12, x_14)
+            x_16 = lean_uint64_to_usize(x_15)
+            x_17 = lean_usize_of_nat(x_8)
+            x_18 = 1
+            x_19 = lean_usize_sub(x_17, x_18)
+            x_20 = lean_usize_land(x_16, x_19)
+            x_21 = lean_array_uget_borrowed(x_5, x_20)
+            x_22 = l_Std_DHashMap_Internal_AssocList_contains___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__2___redArg(x_2, x_21)
+            __t = x_22
             if __t == 0:
-                x_24 = 1
-                x_25 = lean_nat_add(x_4, x_24)
+                x_23 = 1
+                x_24 = lean_nat_add(x_4, x_23)
                 lean_dec(x_4)
-                lean_inc(x_22)
-                x_26 = Ctor(1, [x_2, x_3, x_22])
-                x_27 = lean_array_uset(x_5, x_21, x_26)
-                x_28 = 4
-                x_29 = lean_nat_mul(x_25, x_28)
-                x_30 = 3
-                x_31 = lean_nat_div(x_29, x_30)
-                lean_dec(x_29)
-                x_32 = lean_array_get_size(x_27)
-                x_33 = lean_nat_dec_le(x_31, x_32)
-                lean_dec(x_31)
-                __t = x_33
+                lean_inc(x_21)
+                x_25 = Ctor(1, [x_2, x_3, x_21])
+                x_26 = lean_array_uset(x_5, x_20, x_25)
+                x_27 = 4
+                x_28 = lean_nat_mul(x_24, x_27)
+                x_29 = 3
+                x_30 = lean_nat_div(x_28, x_29)
+                lean_dec(x_28)
+                x_31 = lean_array_get_size(x_26)
+                x_32 = lean_nat_dec_le(x_30, x_31)
+                lean_dec(x_30)
+                __t = x_32
                 if __t == 0:
-                    x_34 = l_Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__3___redArg(x_27)
-                    __t = x_8
+                    x_33 = l_Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__3___redArg(x_26)
+                    __t = x_7
                     if __t == 0:
-                        x_7.objs[1] = x_34
-                        x_7.objs[0] = x_25
-                        x_36 = x_7
+                        x_6.objs[1] = x_33
+                        x_6.objs[0] = x_24
+                        x_34 = x_6
                         __blk = 2
                         continue
                     elif __t == 1:
-                        x_37 = Ctor(0, [x_25, x_34])
-                        x_36 = x_37
+                        x_35 = Ctor(0, [x_24, x_33])
+                        x_34 = x_35
                         __blk = 2
                         continue
                     else:
                         lean_internal_panic_unreachable()
                 elif __t == 1:
-                    __t = x_8
+                    __t = x_7
                     if __t == 0:
-                        x_7.objs[1] = x_27
-                        x_7.objs[0] = x_25
-                        x_39 = x_7
+                        x_6.objs[1] = x_26
+                        x_6.objs[0] = x_24
+                        x_36 = x_6
                         __blk = 3
                         continue
                     elif __t == 1:
-                        x_40 = Ctor(0, [x_25, x_27])
-                        x_39 = x_40
+                        x_37 = Ctor(0, [x_24, x_26])
+                        x_36 = x_37
                         __blk = 3
                         continue
                     else:
@@ -628,20 +628,20 @@ def l_Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_cod
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                lean_inc(x_22)
-                x_41 = 0
-                x_42 = lean_array_uset(x_5, x_21, x_41)
-                x_43 = l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__4___redArg(x_2, x_3, x_22)
-                x_44 = lean_array_uset(x_42, x_21, x_43)
-                __t = x_8
+                lean_inc(x_21)
+                x_38 = 0
+                x_39 = lean_array_uset(x_5, x_20, x_38)
+                x_40 = l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__4___redArg(x_2, x_3, x_21)
+                x_41 = lean_array_uset(x_39, x_20, x_40)
+                __t = x_7
                 if __t == 0:
-                    x_7.objs[1] = x_44
-                    x_46 = x_7
+                    x_6.objs[1] = x_41
+                    x_42 = x_6
                     __blk = 4
                     continue
                 elif __t == 1:
-                    x_47 = Ctor(0, [x_4, x_44])
-                    x_46 = x_47
+                    x_43 = Ctor(0, [x_4, x_41])
+                    x_42 = x_43
                     __blk = 4
                     continue
                 else:
@@ -649,11 +649,11 @@ def l_Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_cod
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_36
+            return x_34
         elif __blk == 3:
-            return x_39
+            return x_36
         elif __blk == 4:
-            return x_46
+            return x_42
         else:
             lean_internal_panic_unreachable()
 
@@ -732,10 +732,10 @@ def l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMa
                 x_3 = x_2.objs[0]
                 x_4 = x_2.objs[1]
                 x_5 = x_2.objs[2]
-                x_28 = lean_is_shared(x_2)
-                __t = x_28
+                x_26 = lean_is_shared(x_2)
+                __t = x_26
                 if __t == 0:
-                    x_7, x_8 = x_2, x_28
+                    x_6, x_7 = x_2, x_26
                     __blk = 1
                     continue
                 elif __t == 1:
@@ -743,7 +743,7 @@ def l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMa
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_2)
-                    x_7, x_8 = 0, x_28
+                    x_6, x_7 = 0, x_26
                     __blk = 1
                     continue
                 else:
@@ -751,37 +751,37 @@ def l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMa
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = lean_array_get_size(x_1)
-            x_10 = lean_string_hash(x_3)
-            x_11 = 32
-            x_12 = lean_uint64_shift_right(x_10, x_11)
-            x_13 = lean_uint64_xor(x_10, x_12)
-            x_14 = 16
-            x_15 = lean_uint64_shift_right(x_13, x_14)
-            x_16 = lean_uint64_xor(x_13, x_15)
-            x_17 = lean_uint64_to_usize(x_16)
-            x_18 = lean_usize_of_nat(x_9)
-            x_19 = 1
-            x_20 = lean_usize_sub(x_18, x_19)
-            x_21 = lean_usize_land(x_17, x_20)
-            x_22 = lean_array_uget_borrowed(x_1, x_21)
-            lean_inc(x_22)
-            __t = x_8
+            x_8 = lean_array_get_size(x_1)
+            x_9 = lean_string_hash(x_3)
+            x_10 = 32
+            x_11 = lean_uint64_shift_right(x_9, x_10)
+            x_12 = lean_uint64_xor(x_9, x_11)
+            x_13 = 16
+            x_14 = lean_uint64_shift_right(x_12, x_13)
+            x_15 = lean_uint64_xor(x_12, x_14)
+            x_16 = lean_uint64_to_usize(x_15)
+            x_17 = lean_usize_of_nat(x_8)
+            x_18 = 1
+            x_19 = lean_usize_sub(x_17, x_18)
+            x_20 = lean_usize_land(x_16, x_19)
+            x_21 = lean_array_uget_borrowed(x_1, x_20)
+            lean_inc(x_21)
+            __t = x_7
             if __t == 0:
-                x_7.objs[2] = x_22
-                x_24 = x_7
+                x_6.objs[2] = x_21
+                x_22 = x_6
                 __blk = 2
                 continue
             elif __t == 1:
-                x_27 = Ctor(1, [x_3, x_4, x_22])
-                x_24 = x_27
+                x_25 = Ctor(1, [x_3, x_4, x_21])
+                x_22 = x_25
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_25 = lean_array_uset(x_1, x_21, x_24)
-            x_1, x_2 = x_25, x_5
+            x_23 = lean_array_uset(x_1, x_20, x_22)
+            x_1, x_2 = x_23, x_5
             __blk = 0
             continue
         else:
@@ -800,10 +800,10 @@ def l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw
                 x_4 = x_3.objs[0]
                 x_5 = x_3.objs[1]
                 x_6 = x_3.objs[2]
-                x_18 = lean_is_shared(x_3)
-                __t = x_18
+                x_15 = lean_is_shared(x_3)
+                __t = x_15
                 if __t == 0:
-                    x_8, x_9 = x_3, x_18
+                    x_7, x_8 = x_3, x_15
                     __blk = 1
                     continue
                 elif __t == 1:
@@ -811,7 +811,7 @@ def l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_3)
-                    x_8, x_9 = 0, x_18
+                    x_7, x_8 = 0, x_15
                     __blk = 1
                     continue
                 else:
@@ -819,19 +819,19 @@ def l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_10 = lean_string_dec_eq(x_4, x_1)
-            __t = x_10
+            x_9 = lean_string_dec_eq(x_4, x_1)
+            __t = x_9
             if __t == 0:
-                x_11 = l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__4___redArg(x_1, x_2, x_6)
-                __t = x_9
+                x_10 = l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00LeanPythonEmbed_step06_code_m_wordIndex_spec__1_spec__4___redArg(x_1, x_2, x_6)
+                __t = x_8
                 if __t == 0:
-                    x_8.objs[2] = x_11
-                    x_13 = x_8
+                    x_7.objs[2] = x_10
+                    x_11 = x_7
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_14 = Ctor(1, [x_4, x_5, x_11])
-                    x_13 = x_14
+                    x_12 = Ctor(1, [x_4, x_5, x_10])
+                    x_11 = x_12
                     __blk = 2
                     continue
                 else:
@@ -839,16 +839,16 @@ def l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw
             elif __t == 1:
                 lean_dec(x_5)
                 lean_dec(x_4)
-                __t = x_9
+                __t = x_8
                 if __t == 0:
-                    x_8.objs[1] = x_2
-                    x_8.objs[0] = x_1
-                    x_16 = x_8
+                    x_7.objs[1] = x_2
+                    x_7.objs[0] = x_1
+                    x_13 = x_7
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_17 = Ctor(1, [x_1, x_2, x_6])
-                    x_16 = x_17
+                    x_14 = Ctor(1, [x_1, x_2, x_6])
+                    x_13 = x_14
                     __blk = 3
                     continue
                 else:
@@ -856,9 +856,9 @@ def l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_13
+            return x_11
         elif __blk == 3:
-            return x_16
+            return x_13
         else:
             lean_internal_panic_unreachable()
 
@@ -906,77 +906,77 @@ def l_LeanPythonEmbed_step06_code_m_dedup(x_1):
     __blk = 0
     while True:
         if __blk == 0:
-            x_25 = 0
-            x_26 = l_LeanPythonEmbed_step06_code_m_dedup___closed__1()
-            x_27 = l_List_foldl___at___00LeanPythonEmbed_step06_code_m_dedup_spec__2(x_26, x_1)
-            x_28 = x_27.objs[1]
-            lean_inc(x_28)
-            lean_dec(x_27)
-            x_29 = 0
-            x_30 = lean_array_get_size(x_28)
-            x_31 = lean_nat_dec_lt(x_25, x_30)
-            __t = x_31
+            x_22 = 0
+            x_23 = l_LeanPythonEmbed_step06_code_m_dedup___closed__1()
+            x_24 = l_List_foldl___at___00LeanPythonEmbed_step06_code_m_dedup_spec__2(x_23, x_1)
+            x_25 = x_24.objs[1]
+            lean_inc(x_25)
+            lean_dec(x_24)
+            x_26 = 0
+            x_27 = lean_array_get_size(x_25)
+            x_28 = lean_nat_dec_lt(x_22, x_27)
+            __t = x_28
             if __t == 0:
-                lean_dec(x_28)
-                x_16 = x_29
+                lean_dec(x_25)
+                x_13 = x_26
                 __blk = 3
                 continue
             elif __t == 1:
-                x_32 = lean_usize_of_nat(x_30)
-                x_33 = 0
-                x_34 = l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00LeanPythonEmbed_step06_code_m_dedup_spec__4(x_28, x_32, x_33, x_29)
-                lean_dec(x_28)
-                x_16 = x_34
+                x_29 = lean_usize_of_nat(x_27)
+                x_30 = 0
+                x_31 = l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00LeanPythonEmbed_step06_code_m_dedup_spec__4(x_25, x_29, x_30, x_26)
+                lean_dec(x_25)
+                x_13 = x_31
                 __blk = 3
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_dedup_spec__0___redArg(x_3, x_5, x_4, x_6)
-            lean_dec(x_6)
-            lean_dec(x_3)
-            x_8 = lean_array_to_list(x_7)
-            return x_8
+            x_6 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_dedup_spec__0___redArg(x_4, x_3, x_2, x_5)
+            lean_dec(x_5)
+            lean_dec(x_4)
+            x_7 = lean_array_to_list(x_6)
+            return x_7
         elif __blk == 2:
-            x_14 = lean_nat_dec_le(x_13, x_11)
-            __t = x_14
+            x_12 = lean_nat_dec_le(x_11, x_10)
+            __t = x_12
             if __t == 0:
-                lean_dec(x_11)
-                lean_inc(x_13)
-                x_3, x_4, x_5, x_6 = x_10, x_13, x_12, x_13
+                lean_dec(x_10)
+                lean_inc(x_11)
+                x_2, x_3, x_4, x_5 = x_11, x_8, x_9, x_11
                 __blk = 1
                 continue
             elif __t == 1:
-                x_3, x_4, x_5, x_6 = x_10, x_13, x_12, x_11
+                x_2, x_3, x_4, x_5 = x_11, x_8, x_9, x_10
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_17 = lean_array_mk(x_16)
-            x_18 = lean_array_get_size(x_17)
-            x_19 = 0
-            x_20 = lean_nat_dec_eq(x_18, x_19)
-            __t = x_20
+            x_14 = lean_array_mk(x_13)
+            x_15 = lean_array_get_size(x_14)
+            x_16 = 0
+            x_17 = lean_nat_dec_eq(x_15, x_16)
+            __t = x_17
             if __t == 0:
-                x_21 = 1
-                x_22 = lean_nat_sub(x_18, x_21)
-                x_23 = lean_nat_dec_le(x_19, x_22)
-                __t = x_23
+                x_18 = 1
+                x_19 = lean_nat_sub(x_15, x_18)
+                x_20 = lean_nat_dec_le(x_16, x_19)
+                __t = x_20
                 if __t == 0:
-                    lean_inc(x_22)
-                    x_10, x_11, x_12, x_13 = x_18, x_22, x_17, x_22
+                    lean_inc(x_19)
+                    x_8, x_9, x_10, x_11 = x_14, x_15, x_19, x_19
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_10, x_11, x_12, x_13 = x_18, x_22, x_17, x_19
+                    x_8, x_9, x_10, x_11 = x_14, x_15, x_19, x_16
                     __blk = 2
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_24 = lean_array_to_list(x_17)
-                return x_24
+                x_21 = lean_array_to_list(x_14)
+                return x_21
             else:
                 lean_internal_panic_unreachable()
         else:
@@ -986,27 +986,27 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPyt
     __blk = 0
     while True:
         if __blk == 0:
-            x_16 = lean_nat_dec_lt(x_3, x_4)
-            __t = x_16
+            x_15 = lean_nat_dec_lt(x_3, x_4)
+            __t = x_15
             if __t == 0:
                 lean_dec(x_3)
                 return x_2
             elif __t == 1:
-                x_17 = lean_nat_add(x_3, x_4)
-                x_18 = 1
-                x_19 = lean_nat_shiftr(x_17, x_18)
-                lean_dec(x_17)
-                x_32 = lean_array_fget_borrowed(x_2, x_19)
-                x_33 = lean_array_fget_borrowed(x_2, x_3)
-                x_34 = lean_nat_dec_lt(x_32, x_33)
-                __t = x_34
+                x_16 = lean_nat_add(x_3, x_4)
+                x_17 = 1
+                x_18 = lean_nat_shiftr(x_16, x_17)
+                lean_dec(x_16)
+                x_29 = lean_array_fget_borrowed(x_2, x_18)
+                x_30 = lean_array_fget_borrowed(x_2, x_3)
+                x_31 = lean_nat_dec_lt(x_29, x_30)
+                __t = x_31
                 if __t == 0:
-                    x_27 = x_2
+                    x_24 = x_2
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_35 = lean_array_fswap(x_2, x_3, x_19)
-                    x_27 = x_35
+                    x_32 = lean_array_fswap(x_2, x_3, x_18)
+                    x_24 = x_32
                     __blk = 3
                     continue
                 else:
@@ -1014,61 +1014,61 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPyt
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = lean_array_fget(x_6, x_4)
+            x_6 = lean_array_fget(x_5, x_4)
             lean_inc_n(x_3, 2)
-            x_8 = l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_dedup_spec__0_spec__0___redArg(x_4, x_7, x_6, x_3, x_3)
-            lean_dec(x_7)
-            x_9 = x_8.objs[0]
+            x_7 = l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_dedup_spec__0_spec__0___redArg(x_4, x_6, x_5, x_3, x_3)
+            lean_dec(x_6)
+            x_8 = x_7.objs[0]
+            lean_inc(x_8)
+            x_9 = x_7.objs[1]
             lean_inc(x_9)
-            x_10 = x_8.objs[1]
-            lean_inc(x_10)
-            lean_dec(x_8)
-            x_11 = lean_nat_dec_le(x_4, x_9)
-            __t = x_11
+            lean_dec(x_7)
+            x_10 = lean_nat_dec_le(x_4, x_8)
+            __t = x_10
             if __t == 0:
-                x_12 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_dedup_spec__0___redArg(x_1, x_10, x_3, x_9)
-                x_13 = 1
-                x_14 = lean_nat_add(x_9, x_13)
-                lean_dec(x_9)
-                x_1, x_2, x_3, x_4 = x_1, x_12, x_14, x_4
+                x_11 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_step06_code_m_dedup_spec__0___redArg(x_1, x_9, x_3, x_8)
+                x_12 = 1
+                x_13 = lean_nat_add(x_8, x_12)
+                lean_dec(x_8)
+                x_1, x_2, x_3, x_4 = x_1, x_11, x_13, x_4
                 __blk = 0
                 continue
             elif __t == 1:
-                lean_dec(x_9)
+                lean_dec(x_8)
                 lean_dec(x_3)
-                return x_10
+                return x_9
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_22 = lean_array_fget_borrowed(x_21, x_19)
-            x_23 = lean_array_fget_borrowed(x_21, x_4)
-            x_24 = lean_nat_dec_lt(x_22, x_23)
-            __t = x_24
+            x_20 = lean_array_fget_borrowed(x_19, x_18)
+            x_21 = lean_array_fget_borrowed(x_19, x_4)
+            x_22 = lean_nat_dec_lt(x_20, x_21)
+            __t = x_22
             if __t == 0:
-                lean_dec(x_19)
-                x_6 = x_21
+                lean_dec(x_18)
+                x_5 = x_19
                 __blk = 1
                 continue
             elif __t == 1:
-                x_25 = lean_array_fswap(x_21, x_19, x_4)
-                lean_dec(x_19)
-                x_6 = x_25
+                x_23 = lean_array_fswap(x_19, x_18, x_4)
+                lean_dec(x_18)
+                x_5 = x_23
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_28 = lean_array_fget_borrowed(x_27, x_4)
-            x_29 = lean_array_fget_borrowed(x_27, x_3)
-            x_30 = lean_nat_dec_lt(x_28, x_29)
-            __t = x_30
+            x_25 = lean_array_fget_borrowed(x_24, x_4)
+            x_26 = lean_array_fget_borrowed(x_24, x_3)
+            x_27 = lean_nat_dec_lt(x_25, x_26)
+            __t = x_27
             if __t == 0:
-                x_21 = x_27
+                x_19 = x_24
                 __blk = 2
                 continue
             elif __t == 1:
-                x_31 = lean_array_fswap(x_27, x_3, x_4)
-                x_21 = x_31
+                x_28 = lean_array_fswap(x_24, x_3, x_4)
+                x_19 = x_28
                 __blk = 2
                 continue
             else:
@@ -1187,19 +1187,19 @@ def l_Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00LeanPythonEmbed_step0
             if __t == 0:
                 lean_inc(x_5)
                 lean_inc(x_4)
-                x_41 = lean_is_shared(x_1)
-                __t = x_41
+                x_38 = lean_is_shared(x_1)
+                __t = x_38
                 if __t == 0:
-                    x_42 = x_1.objs[1]
-                    lean_dec(x_42)
-                    x_43 = x_1.objs[0]
-                    lean_dec(x_43)
-                    x_22, x_23 = x_1, x_41
+                    x_39 = x_1.objs[1]
+                    lean_dec(x_39)
+                    x_40 = x_1.objs[0]
+                    lean_dec(x_40)
+                    x_21, x_22 = x_1, x_38
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_dec(x_1)
-                    x_22, x_23 = 0, x_41
+                    x_21, x_22 = 0, x_38
                     __blk = 1
                     continue
                 else:
@@ -1211,48 +1211,48 @@ def l_Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00LeanPythonEmbed_step0
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_24 = 1
-            x_25 = lean_nat_add(x_4, x_24)
+            x_23 = 1
+            x_24 = lean_nat_add(x_4, x_23)
             lean_dec(x_4)
             lean_inc(x_19)
-            x_26 = Ctor(1, [x_2, x_3, x_19])
-            x_27 = lean_array_uset(x_5, x_18, x_26)
-            x_28 = 4
-            x_29 = lean_nat_mul(x_25, x_28)
-            x_30 = 3
-            x_31 = lean_nat_div(x_29, x_30)
-            lean_dec(x_29)
-            x_32 = lean_array_get_size(x_27)
-            x_33 = lean_nat_dec_le(x_31, x_32)
-            lean_dec(x_31)
-            __t = x_33
+            x_25 = Ctor(1, [x_2, x_3, x_19])
+            x_26 = lean_array_uset(x_5, x_18, x_25)
+            x_27 = 4
+            x_28 = lean_nat_mul(x_24, x_27)
+            x_29 = 3
+            x_30 = lean_nat_div(x_28, x_29)
+            lean_dec(x_28)
+            x_31 = lean_array_get_size(x_26)
+            x_32 = lean_nat_dec_le(x_30, x_31)
+            lean_dec(x_30)
+            __t = x_32
             if __t == 0:
-                x_34 = l_Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00LeanPythonEmbed_step06_code_m_dedup_spec__1_spec__3___redArg(x_27)
-                __t = x_23
+                x_33 = l_Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00LeanPythonEmbed_step06_code_m_dedup_spec__1_spec__3___redArg(x_26)
+                __t = x_22
                 if __t == 0:
-                    x_22.objs[1] = x_34
-                    x_22.objs[0] = x_25
-                    x_36 = x_22
+                    x_21.objs[1] = x_33
+                    x_21.objs[0] = x_24
+                    x_34 = x_21
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_37 = Ctor(0, [x_25, x_34])
-                    x_36 = x_37
+                    x_35 = Ctor(0, [x_24, x_33])
+                    x_34 = x_35
                     __blk = 2
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                __t = x_23
+                __t = x_22
                 if __t == 0:
-                    x_22.objs[1] = x_27
-                    x_22.objs[0] = x_25
-                    x_39 = x_22
+                    x_21.objs[1] = x_26
+                    x_21.objs[0] = x_24
+                    x_36 = x_21
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_40 = Ctor(0, [x_25, x_27])
-                    x_39 = x_40
+                    x_37 = Ctor(0, [x_24, x_26])
+                    x_36 = x_37
                     __blk = 3
                     continue
                 else:
@@ -1260,9 +1260,9 @@ def l_Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00LeanPythonEmbed_step0
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_36
+            return x_34
         elif __blk == 3:
-            return x_39
+            return x_36
         else:
             lean_internal_panic_unreachable()
 
@@ -1341,10 +1341,10 @@ def l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMa
                 x_3 = x_2.objs[0]
                 x_4 = x_2.objs[1]
                 x_5 = x_2.objs[2]
-                x_28 = lean_is_shared(x_2)
-                __t = x_28
+                x_26 = lean_is_shared(x_2)
+                __t = x_26
                 if __t == 0:
-                    x_7, x_8 = x_2, x_28
+                    x_6, x_7 = x_2, x_26
                     __blk = 1
                     continue
                 elif __t == 1:
@@ -1352,7 +1352,7 @@ def l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMa
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_2)
-                    x_7, x_8 = 0, x_28
+                    x_6, x_7 = 0, x_26
                     __blk = 1
                     continue
                 else:
@@ -1360,37 +1360,37 @@ def l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMa
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = lean_array_get_size(x_1)
-            x_10 = lean_uint64_of_nat(x_3)
-            x_11 = 32
-            x_12 = lean_uint64_shift_right(x_10, x_11)
-            x_13 = lean_uint64_xor(x_10, x_12)
-            x_14 = 16
-            x_15 = lean_uint64_shift_right(x_13, x_14)
-            x_16 = lean_uint64_xor(x_13, x_15)
-            x_17 = lean_uint64_to_usize(x_16)
-            x_18 = lean_usize_of_nat(x_9)
-            x_19 = 1
-            x_20 = lean_usize_sub(x_18, x_19)
-            x_21 = lean_usize_land(x_17, x_20)
-            x_22 = lean_array_uget_borrowed(x_1, x_21)
-            lean_inc(x_22)
-            __t = x_8
+            x_8 = lean_array_get_size(x_1)
+            x_9 = lean_uint64_of_nat(x_3)
+            x_10 = 32
+            x_11 = lean_uint64_shift_right(x_9, x_10)
+            x_12 = lean_uint64_xor(x_9, x_11)
+            x_13 = 16
+            x_14 = lean_uint64_shift_right(x_12, x_13)
+            x_15 = lean_uint64_xor(x_12, x_14)
+            x_16 = lean_uint64_to_usize(x_15)
+            x_17 = lean_usize_of_nat(x_8)
+            x_18 = 1
+            x_19 = lean_usize_sub(x_17, x_18)
+            x_20 = lean_usize_land(x_16, x_19)
+            x_21 = lean_array_uget_borrowed(x_1, x_20)
+            lean_inc(x_21)
+            __t = x_7
             if __t == 0:
-                x_7.objs[2] = x_22
-                x_24 = x_7
+                x_6.objs[2] = x_21
+                x_22 = x_6
                 __blk = 2
                 continue
             elif __t == 1:
-                x_27 = Ctor(1, [x_3, x_4, x_22])
-                x_24 = x_27
+                x_25 = Ctor(1, [x_3, x_4, x_21])
+                x_22 = x_25
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_25 = lean_array_uset(x_1, x_21, x_24)
-            x_1, x_2 = x_25, x_5
+            x_23 = lean_array_uset(x_1, x_20, x_22)
+            x_1, x_2 = x_23, x_5
             __blk = 0
             continue
         else:

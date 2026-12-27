@@ -13,7 +13,6 @@ module Leanfran
 
     class << self
       def lean_system_platform_nbits(_unit) = 64
-      def lean_uint64_to_usize(value) = value
       def lean_string_of_usize(value) = string(value.to_s)
 
       def lean_array_mk(list)
@@ -161,15 +160,24 @@ module Leanfran
       alias lean_string_utf8_extract_fast lean_string_utf8_extract
       def lean_string_dec_eq(x, y) = x.data == y.data ? 1 : 0
       def lean_string_dec_lt(x, y) = x.data < y.data ? 1 : 0
+      def lean_string_memcmp_lt(x, y, i, j, size) = lean_string_memcmp_compare(x, y, i, j, size).zero? ? 1 : 0
+
+      def lean_string_memcmp_compare(x, y, i, j, size)
+        (x.data.byteslice(i, size).b <=> y.data.byteslice(j, size).b) + 1
+      end
 
       def lean_mk_empty_byte_array(_capacity) = Buffer.new(String.new(encoding: Encoding::BINARY))
       def lean_byte_array_size(x) = x.data.bytesize
+      def lean_byte_array_dec_lt(x, y) = x.data < y.data ? 1 : 0
+      def lean_byte_array_compare(x, y) = (x.data <=> y.data) + 1
       def lean_byte_array_fget(x, i) = x.data.getbyte(i)
       alias lean_byte_array_uget lean_byte_array_fget
       def lean_byte_array_push(x, byte) = lean_string_push(x, byte)
 
       def lean_string_to_utf8(x)
-        Buffer.new(x.data.b)
+        bytes = Buffer.new(x.data.b)
+        dec(x)
+        bytes
       end
     end
   end

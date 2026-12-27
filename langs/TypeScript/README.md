@@ -16,7 +16,7 @@ You can also install the compiler directly (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Generated code runs in Node 22.18+, Bun, and browsers with only the npm package, without Lean.
+Or with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.37.1 (`lean` and `lake`) on `PATH`. Generated code runs in Node 22.18+, Bun, and browsers with only the npm package, without Lean.
 
 ## First Lean block
 

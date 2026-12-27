@@ -4,7 +4,7 @@
   "languages": {
     "ruby": {
       "inputs": {
-        "compiler": "1/4.35.0",
+        "compiler": "1/4.37.1",
         "library": "9c5432e1a9d00c8bab75f918acf5ba92c884061097dbcb841c1fe651d38fe1c8",
         "host": "b020e7f8f77605c3563cf82da058a4b527034d95d19307b080e62eb26bfb9ddc",
         "proofs": "5c2754751e2d784bcc3a3189ec38782a8849f998ae3ed6f1124853de056b4934"
@@ -13,7 +13,7 @@
         {
           "name": "facts",
           "source": "main.rb",
-          "hash": "815a6b5acccbe5b334a22404799fca085ae0f11c16ad9d527d2d2461fc539739"
+          "hash": "4307738a8b787112b3e33cb34f58035c085065d18363f809668c9b16f58719b7"
         }
       ],
       "theorems": [],

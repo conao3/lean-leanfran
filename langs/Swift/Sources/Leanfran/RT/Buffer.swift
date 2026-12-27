@@ -50,13 +50,26 @@ extension RT {
     o.bytes.append(UInt8(a[1].scalar))
     return LeanVal(o)
   }
+  // The index of the constructor of `Ordering`.
+  static func ordering<T: Sequence<UInt8>>(_ x: T, _ y: T) -> LeanVal {
+    LeanVal(x.lexicographicallyPrecedes(y) ? 0 : y.lexicographicallyPrecedes(x) ? 2 : 1)
+  }
+  public static func lean_byte_array_compare(_ a: [LeanVal]) -> LeanVal {
+    ordering(a[0].obj!.bytes, a[1].obj!.bytes)
+  }
+  public static func lean_byte_array_dec_lt(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(lean_byte_array_compare(a).scalar == 0 ? 1 : 0)
+  }
   public static func lean_byte_array_size(_ a: [LeanVal]) -> LeanVal {
     LeanVal(UInt64(a[0].obj!.bytes.count))
   }
   public static func lean_byte_array_fget(_ a: [LeanVal]) -> LeanVal {
     LeanVal(UInt64(a[0].obj!.bytes[Int(a[1].scalar)]))
   }
-  public static func lean_string_to_utf8(_ a: [LeanVal]) -> LeanVal { bytes(a[0].obj!.utf8) }
+  public static func lean_string_to_utf8(_ a: [LeanVal]) -> LeanVal {
+    defer { dec(a[0]) }
+    return bytes(a[0].obj!.utf8)
+  }
   public static func lean_string_from_utf8_unchecked(_ a: [LeanVal]) -> LeanVal {
     let o = LeanObj()
     o.utf8 = a[0].obj!.bytes
@@ -223,5 +236,12 @@ extension RT {
   }
   public static func lean_string_dec_lt(_ a: [LeanVal]) -> LeanVal {
     LeanVal(a[0].obj!.utf8.lexicographicallyPrecedes(a[1].obj!.utf8) ? 1 : 0)
+  }
+  public static func lean_string_memcmp_compare(_ a: [LeanVal]) -> LeanVal {
+    let (i, j, n) = (Int(a[2].scalar), Int(a[3].scalar), Int(a[4].scalar))
+    return ordering(a[0].obj!.utf8[i..<i + n], a[1].obj!.utf8[j..<j + n])
+  }
+  public static func lean_string_memcmp_lt(_ a: [LeanVal]) -> LeanVal {
+    LeanVal(lean_string_memcmp_compare(a).scalar == 0 ? 1 : 0)
   }
 }

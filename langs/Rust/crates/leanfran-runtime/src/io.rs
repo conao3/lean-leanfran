@@ -1,7 +1,7 @@
 //! IO primitives: results (`EST.Out`), handles (the standard streams and files), streams,
 //! `ST.Ref` and the monotonic clocks.
 //!
-//! In Lean 4.35 an `IO` action returns an `EST.Out` (`ok` = constructor 0, `error` =
+//! In Lean 4.37 an `IO` action returns an `EST.Out` (`ok` = constructor 0, `error` =
 //! constructor 1, one object field), while a `BaseIO`/`ST` action returns its value itself. The
 //! world parameter has the IR type `void` and is not passed to externs.
 

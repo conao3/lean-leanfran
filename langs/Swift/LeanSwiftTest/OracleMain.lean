@@ -25,7 +25,7 @@ def main : IO Unit := do
   IO.println (reverse (buildList 5 []) [])
   for words in [int8Words, int16Words, int32Words, int64Words, isizeWords, uint8Words, uint16Words,
       uint32Words, uint64Words, usizeWords, natBits, floatBits, arrays,
-      strings] do
+      strings, recent, casts] do
     IO.println (words 0)
   IO.println ([0, 1, 2147483648, 4294967295].map double)
   for x in integers do

@@ -1,11 +1,11 @@
-"""Read declarations and initializers in Lean 4.35.0 compiler output."""
+"""Read declarations and initializers in Lean 4.37.1 compiler output."""
 
 import re
 from dataclasses import dataclass
 
-VERSION = "4.35.0"
+VERSION = "4.37.1"
 ARCHIVE = f"lean4-{VERSION}"
-SHA256 = "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b"
+SHA256 = "5f5bfdb0155cd36348c7f109ddd8a8600f585de61a1843c1032dcecfbeaeefed"
 URL = f"https://codeload.github.com/leanprover/lean4/tar.gz/refs/tags/v{VERSION}"
 
 

@@ -97,7 +97,7 @@ final class ProcessPipes
 
 final class IoProcess
 {
-    private bool $reaped = false;
+    private ?int $exitCode = null;
 
     /** @param resource $process */
     public function __construct(
@@ -110,46 +110,47 @@ final class IoProcess
     /** @return ($blocking is true ? int : int|null) */
     public function wait(bool $blocking): ?int
     {
-        if ($this->reaped && PHP_OS_FAMILY !== 'Windows') {
-            throw new IoFailure(ioDecodeError(10));
-        }
-        while (true) {
+        while ($this->exitCode === null) {
             $status = ioNative(fn() => proc_get_status($this->process));
             if (!$status['running']) {
-                $this->reaped = true;
-                return $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'];
+                $this->exitCode = $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'];
+                break;
             }
             if (!$blocking) {
                 return null;
             }
             $this->pipes->pump(timeoutMicros: 10000);
         }
+        return $this->exitCode;
     }
 
-    public function kill(): void
+    /** Does nothing if the process has exited. */
+    public function kill(bool $force): void
     {
+        $signal = $force ? 9 : 15;
         if ($this->setsid) {
-            ioNative(fn() => posix_kill(-$this->pid, 9), failure: 'ESRCH');
-        } elseif ($this->reaped && PHP_OS_FAMILY !== 'Windows') {
-            ioFailure('ESRCH');
-        } else {
-            ioNative(fn() => proc_terminate($this->process, 9), failure: 'ESRCH');
+            if (!posix_kill(-$this->pid, $signal) && posix_get_last_error() !== ioErrno('ESRCH', 3)) {
+                throw new IoFailure(ioDecodeError(posix_get_last_error()));
+            }
+        } elseif ($this->wait(false) === null) {
+            ioNative(fn() => proc_terminate($this->process, $signal), failure: 'ESRCH');
         }
     }
 }
 
 function ioProcessString(LString $value): string
 {
-    return explode("\0", $value->s, 2)[0];
+    if (str_contains($value->s, "\0")) {
+        ioFailure('EINVAL', $value, 'string contains NUL bytes');
+    }
+    return $value->s;
 }
 
 /** @param array<string, string> $environment */
-function ioProcessExecutable(string $command, string $cwd, array $environment): ?string
+function ioProcessExecutable(string $command, string $cwd, array $environment): string
 {
-    if ($command === '') {
-        return null;
-    }
-    $paths = str_contains($command, '/') ? [''] : explode(PATH_SEPARATOR, $environment['PATH'] ?? '/bin:/usr/bin');
+    $denied = false;
+    $paths = str_contains($command, '/') ? [''] : explode(PATH_SEPARATOR, $environment['PATH'] ?? '/usr/bin:/bin');
     foreach ($paths as $directory) {
         $path = $directory === '' ? $command : $directory . '/' . $command;
         if (!str_starts_with($path, '/')) {
@@ -159,36 +160,29 @@ function ioProcessExecutable(string $command, string $cwd, array $environment): 
         if (@is_file($path) && @is_executable($path)) {
             return $path;
         }
+        $denied = $denied || @file_exists($path);
     }
-    return null;
+    ioFailure($denied ? 'EACCES' : 'ENOENT', new LString($command));
 }
 
 /**
  * @param non-empty-list<string> $argv
  * @param array<string, string> $environment
- * @return array{non-empty-list<string>, ?string}
+ * @return non-empty-list<string>
  */
 function ioProcessLaunch(array $argv, ?string $cwd, array $environment, bool $setsid): array
 {
+    if ($cwd !== null && !@is_dir($cwd)) {
+        ioFailure(@file_exists($cwd) ? 'ENOTDIR' : 'ENOENT', new LString($cwd));
+    }
     if (PHP_OS_FAMILY === 'Windows') {
-        return [$argv, $cwd];
+        return $argv;
     }
-
-    $effectiveCwd = $cwd === null ? @getcwd() : @realpath($cwd);
-    $failure = null;
-    if ($effectiveCwd === false || !@is_dir($effectiveCwd) || !@is_executable($effectiveCwd)) {
-        $failure = 'could not change directory to ' . $cwd;
-    } else {
-        $executable = ioProcessExecutable($argv[0], $effectiveCwd, $environment);
-        if ($executable === null) {
-            $failure = "could not execute external process '" . $argv[0] . "'";
-        } else {
-            $argv[0] = $executable;
-        }
+    $effectiveCwd = ioNative(static fn() => $cwd === null ? getcwd() : realpath($cwd), failure: 'ENOENT');
+    if (!@is_executable($effectiveCwd)) {
+        ioFailure('EACCES', new LString($argv[0]));
     }
-    if ($failure !== null) {
-        return [[PHP_BINARY, '-n', '-r', 'fwrite(STDERR, $argv[1] . "\\n"); exit(255);', '--', $failure], null];
-    }
+    $argv[0] = ioProcessExecutable($argv[0], $effectiveCwd, $environment);
     if ($setsid) {
         if (!function_exists('posix_setsid') || !function_exists('pcntl_exec')) {
             ioFailure('ENOSYS');
@@ -204,7 +198,7 @@ function ioProcessLaunch(array $argv, ?string $cwd, array $environment, bool $se
             CODE;
         $argv = [PHP_BINARY, '-r', $script, '--', ...$argv];
     }
-    return [$argv, $cwd];
+    return $argv;
 }
 
 function lean_io_process_spawn(Ctor $args): Ctor
@@ -220,11 +214,14 @@ function lean_io_process_spawn(Ctor $args): Ctor
             $edit = requireRuntimeObject($pair, Ctor::class);
             $key = ioProcessString(requireRuntimeObject($edit->objs[0], LString::class));
             $value = $edit->objs[1];
-            if ($value instanceof Ctor) {
-                if ($key === '' || str_contains($key, '=')) {
-                    ioFailure('EINVAL');
-                }
-                $environment[$key] = ioProcessString(requireRuntimeObject($value->objs[0], LString::class));
+            $setting = $value instanceof Ctor
+                ? ioProcessString(requireRuntimeObject($value->objs[0], LString::class))
+                : null;
+            if ($key === '' || str_contains($key, '=')) {
+                continue;
+            }
+            if ($setting !== null) {
+                $environment[$key] = $setting;
             } else {
                 unset($environment[$key]);
             }
@@ -237,7 +234,7 @@ function lean_io_process_spawn(Ctor $args): Ctor
             ? ioProcessString(requireRuntimeObject($workdir->objs[0], LString::class))
             : null;
         $setsid = $args->sc[41] === 1 && PHP_OS_FAMILY !== 'Windows';
-        [$argv, $cwd] = ioProcessLaunch($argv, $cwd, $environment, $setsid);
+        $argv = ioProcessLaunch($argv, $cwd, $environment, $setsid);
         $descriptors = [];
         foreach ([STDIN, STDOUT, STDERR] as $fd => $std) {
             $descriptors[$fd] = match ($config->sc[$fd]) {
@@ -261,6 +258,11 @@ function lean_io_process_spawn(Ctor $args): Ctor
                 $objects[$fd] = ioHandle($stream, $fd !== 0, $fd === 0, true, $pipes, $fd);
             }
             $status = ioNative(static fn() => proc_get_status($process));
+            // A signal to the group reaches the child only after it has started its session.
+            while ($setsid && $status['running'] && posix_getsid($status['pid']) !== $status['pid']) {
+                usleep(1000);
+                $status = ioNative(static fn() => proc_get_status($process));
+            }
         } catch (IoFailure $error) {
             foreach ($piped as $stream) {
                 @fclose($stream);
@@ -289,20 +291,17 @@ function lean_io_process_child_try_wait(Ctor $config, Ctor $child): Ctor
     });
 }
 
-function lean_io_process_child_kill(Ctor $config, Ctor $child): Ctor
+function lean_io_process_child_kill(Ctor $config, Ctor $child, int $force): Ctor
 {
-    return ioAttempt(static function () use ($child): int {
-        requireRuntimeObject($child->objs[3], IoProcess::class)->kill();
+    return ioAttempt(static function () use ($child, $force): int {
+        requireRuntimeObject($child->objs[3], IoProcess::class)->kill($force !== 0);
         return 0;
     });
 }
 
 function lean_io_process_child_pid(Ctor $config, Ctor $child): int
 {
-    $pid = requireRuntimeObject($child->objs[3], IoProcess::class)->pid;
-    lean_dec($child);
-    lean_dec($config);
-    return $pid;
+    return requireRuntimeObject($child->objs[3], IoProcess::class)->pid;
 }
 
 function lean_io_process_child_take_stdin(Ctor $config, Ctor $child): Ctor

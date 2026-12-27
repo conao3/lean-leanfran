@@ -26,27 +26,27 @@ def l_LeanPythonEmbed_step02_code_m_clamp(x_1, x_2, x_3):
     __blk = 0
     while True:
         if __blk == 0:
-            x_7 = lean_int_dec_le(x_2, x_3)
-            __t = x_7
+            x_6 = lean_int_dec_le(x_2, x_3)
+            __t = x_6
             if __t == 0:
-                x_5 = x_3
+                x_4 = x_3
                 __blk = 1
                 continue
             elif __t == 1:
-                x_5 = x_2
+                x_4 = x_2
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_6 = lean_int_dec_le(x_1, x_5)
-            __t = x_6
+            x_5 = lean_int_dec_le(x_1, x_4)
+            __t = x_5
             if __t == 0:
                 lean_inc(x_1)
                 return x_1
             elif __t == 1:
-                lean_inc(x_5)
-                return x_5
+                lean_inc(x_4)
+                return x_4
             else:
                 lean_internal_panic_unreachable()
         else:

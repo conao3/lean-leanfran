@@ -10,7 +10,7 @@ namespace LeanC.Wasm
 
 -- Wasm bindings have their own format. The native C API is unchanged.
 private def generatorVersion : String := "2"
-private def version : String := "4.35.0"
+private def version : String := "4.37.1"
 private def wasmPrefix : String := "wasm_export"
 
 private def support : Array (String × String) := #[

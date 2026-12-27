@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "13/4.35.0",
+        "compiler": "13/4.37.1",
         "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "df9b6e294843a81987d388fbc225c7c6cc7e5d82a434d0965298102516add8c5"
@@ -13,17 +13,17 @@
         {
           "name": "src/calc.ts:spec",
           "source": "src/calc.ts",
-          "hash": "58a8bb0858ce7fd38e19aa8d82d0967cda8f6ed738a94e5a984b1ec23e80f1fb"
+          "hash": "b92115e655e5621a7045978fbd38415a071d93aa0d40746c8ca2072350e1a5b0"
         },
         {
           "name": "src/more.ts:more",
           "source": "src/more.ts",
-          "hash": "faf94139d7bf4730ff06c6cd431e59d85c59112621d72d67561460fee4529679"
+          "hash": "1ef79684478d06db6d1489f258c1a5a88c53eb53584c3d1cddbab2e721e8c68c"
         },
         {
           "name": "src/orders.ts:orders",
           "source": "src/orders.ts",
-          "hash": "11167a903ced5b24eac28bdc6c45a8e4b93d142b0eaac561364f2cbf09b89b1e"
+          "hash": "6ae10eb35db629d48ef25f2318b591ba9cb255cb6d53ce78e46405f14da04ec6"
         }
       ],
       "theorems": [],
@@ -70,7 +70,7 @@
             {
               "label": "refines",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Calc.lean",
               "line": 5
             }
@@ -87,7 +87,7 @@
             {
               "label": "refines",
               "status": "proved",
-              "axioms": ["propext"],
+              "axioms": ["Classical.choice", "propext"],
               "file": "lean/Proofs/Calc.lean",
               "line": 17
             }
@@ -112,7 +112,7 @@
             {
               "label": "nonneg",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Calc.lean",
               "line": 33
             }
@@ -208,7 +208,7 @@
             {
               "label": "refines",
               "status": "proved",
-              "axioms": ["propext"],
+              "axioms": ["Classical.choice", "propext"],
               "file": "lean/Proofs/More.lean",
               "line": 5
             }
@@ -545,7 +545,7 @@
             {
               "label": "positive",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Orders.lean",
               "line": 9
             }

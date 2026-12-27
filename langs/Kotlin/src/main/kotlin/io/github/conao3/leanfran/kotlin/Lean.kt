@@ -22,7 +22,7 @@ public object Lean {
     public const val GENERATOR_VERSION: String = "1"
 
     /** Lean toolchain version supported by this runtime. */
-    public const val LEAN_VERSION: String = "4.35.0"
+    public const val LEAN_VERSION: String = "4.37.1"
 
     @Volatile private var javaChecked = false
 

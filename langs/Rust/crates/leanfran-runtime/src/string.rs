@@ -584,6 +584,34 @@ pub unsafe fn lean_string_of_usize(n: usize) -> Obj {
     lean_mk_ascii_string_unchecked(&n.to_string())
 }
 
+unsafe fn compare_ranges(
+    s1: Obj,
+    s2: Obj,
+    lstart: Obj,
+    rstart: Obj,
+    len: Obj,
+) -> core::cmp::Ordering {
+    let (l, r, n) = (lean_unbox(lstart), lean_unbox(rstart), lean_unbox(len));
+    let a = core::slice::from_raw_parts(lean_string_cstr(s1).add(l), n);
+    let b = core::slice::from_raw_parts(lean_string_cstr(s2).add(r), n);
+    a.cmp(b)
+}
+
+pub unsafe fn lean_string_memcmp_lt(s1: Obj, s2: Obj, lstart: Obj, rstart: Obj, len: Obj) -> u8 {
+    compare_ranges(s1, s2, lstart, rstart, len).is_lt() as u8
+}
+
+/// An `Ordering` constructor index (0 lt, 1 eq, 2 gt).
+pub unsafe fn lean_string_memcmp_compare(
+    s1: Obj,
+    s2: Obj,
+    lstart: Obj,
+    rstart: Obj,
+    len: Obj,
+) -> u8 {
+    (compare_ranges(s1, s2, lstart, rstart, len) as i8 + 1) as u8
+}
+
 pub unsafe fn lean_string_memcmp(s1: Obj, s2: Obj, lstart: Obj, rstart: Obj, len: Obj) -> u8 {
     let (l, r, n) = (lean_unbox(lstart), lean_unbox(rstart), lean_unbox(len));
     let a = core::slice::from_raw_parts(lean_string_cstr(s1).add(l), n);
@@ -593,10 +621,12 @@ pub unsafe fn lean_string_memcmp(s1: Obj, s2: Obj, lstart: Obj, rstart: Obj, len
 
 /* Conversions with `ByteArray` */
 
+/// Consumes the string.
 pub unsafe fn lean_string_to_utf8(s: Obj) -> Obj {
     let b = lean_string_bytes(s);
     let r = lean_alloc_sarray(1, b.len(), b.len());
     ptr::copy_nonoverlapping(b.as_ptr(), crate::array::lean_sarray_cptr(r), b.len());
+    lean_dec(s);
     r
 }
 

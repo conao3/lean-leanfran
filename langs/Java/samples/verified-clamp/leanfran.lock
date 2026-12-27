@@ -4,7 +4,7 @@
   "languages": {
     "java": {
       "inputs": {
-        "compiler": "3/4.35.0",
+        "compiler": "3/4.37.1",
         "library": "c4129453233b16c8d290b11307053871543839535659c2bbb782c3af6f07af95",
         "host": "986f9d7fbd26cc09b789981d7ba5ce290ffd9ab4c6e9682f017caaa2f3b9a370",
         "proofs": "081b4dd024ee829e9e6e42c7810f1557e72b592466694ccc599070df3ab35f5d"
@@ -13,7 +13,7 @@
         {
           "name": "app.Facts",
           "source": "src/app/Facts.java",
-          "hash": "a5a9a287743634e35876db0191d39aebb8f8455c54ef2f0bbe066f90690265ec"
+          "hash": "17e59da9ffd3cd7c1f609198550a38df029ec463dc7d490e5a46b62d9a88771b"
         }
       ],
       "theorems": [],

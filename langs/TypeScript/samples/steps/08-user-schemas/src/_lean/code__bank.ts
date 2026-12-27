@@ -10,12 +10,12 @@ function l_LeanTsEmbed_code_bank_transfer(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
   let x_5!: Obj
   let x_9!: Obj
   let x_10!: Obj
-  let x_15!: Obj
-  let x_16!: number
-  let x_18!: Obj
-  let x_19!: number
-  let x_22!: Obj
-  let x_24!: Obj
+  let x_14!: Obj
+  let x_15!: number
+  let x_16!: Obj
+  let x_17!: number
+  let x_19!: Obj
+  let x_20!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -44,22 +44,22 @@ function l_LeanTsEmbed_code_bank_transfer(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
                 L.lean_inc(x_9)
                 L.lean_inc(x_5)
                 L.lean_inc(x_4)
-                const x_31: number = L.lean_is_shared(x_1)
-                switch (x_31) {
+                const x_27: number = L.lean_is_shared(x_1)
+                switch (x_27) {
                   case 0: {
-                    const x_32: Obj = L.lean_ctor_get(x_1, 1)
-                    L.lean_dec(x_32)
-                    const x_33: Obj = L.lean_ctor_get(x_1, 0)
-                    L.lean_dec(x_33)
-                    x_15 = x_1
-                    x_16 = x_31
+                    const x_28: Obj = L.lean_ctor_get(x_1, 1)
+                    L.lean_dec(x_28)
+                    const x_29: Obj = L.lean_ctor_get(x_1, 0)
+                    L.lean_dec(x_29)
+                    x_14 = x_1
+                    x_15 = x_27
                     __blk = 1
                     continue
                   }
                   case 1: {
                     L.lean_dec(x_1)
-                    x_15 = undefined
-                    x_16 = x_31
+                    x_14 = undefined
+                    x_15 = x_27
                     __blk = 1
                     continue
                   }
@@ -79,22 +79,22 @@ function l_LeanTsEmbed_code_bank_transfer(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
         }
       }
       case 1: {
-        const x_28: number = L.lean_is_shared(x_2)
-        switch (x_28) {
+        const x_24: number = L.lean_is_shared(x_2)
+        switch (x_24) {
           case 0: {
-            const x_29: Obj = L.lean_ctor_get(x_2, 1)
-            L.lean_dec(x_29)
-            const x_30: Obj = L.lean_ctor_get(x_2, 0)
-            L.lean_dec(x_30)
-            x_18 = x_2
-            x_19 = x_28
+            const x_25: Obj = L.lean_ctor_get(x_2, 1)
+            L.lean_dec(x_25)
+            const x_26: Obj = L.lean_ctor_get(x_2, 0)
+            L.lean_dec(x_26)
+            x_16 = x_2
+            x_17 = x_24
             __blk = 2
             continue
           }
           case 1: {
             L.lean_dec(x_2)
-            x_18 = undefined
-            x_19 = x_28
+            x_16 = undefined
+            x_17 = x_24
             __blk = 2
             continue
           }
@@ -104,19 +104,19 @@ function l_LeanTsEmbed_code_bank_transfer(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
         }
       }
       case 2: {
-        const x_20: Obj = L.lean_nat_sub(x_4, x_3)
+        const x_18: Obj = L.lean_nat_sub(x_4, x_3)
         L.lean_dec(x_4)
-        switch (x_19) {
+        switch (x_17) {
           case 0: {
-            L.lean_ctor_set(x_18, 1, x_5)
-            L.lean_ctor_set(x_18, 0, x_20)
-            x_22 = x_18
+            L.lean_ctor_set(x_16, 1, x_5)
+            L.lean_ctor_set(x_16, 0, x_18)
+            x_19 = x_16
             __blk = 3
             continue
           }
           case 1: {
-            const x_27: Obj = L.lean_ctor(0, 2, 0, 0, x_20, x_5)
-            x_22 = x_27
+            const x_23: Obj = L.lean_ctor(0, 2, 0, 0, x_18, x_5)
+            x_19 = x_23
             __blk = 3
             continue
           }
@@ -126,17 +126,17 @@ function l_LeanTsEmbed_code_bank_transfer(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
         }
       }
       case 3: {
-        switch (x_16) {
+        switch (x_15) {
           case 0: {
-            L.lean_ctor_set(x_15, 1, x_9)
-            L.lean_ctor_set(x_15, 0, x_10)
-            x_24 = x_15
+            L.lean_ctor_set(x_14, 1, x_9)
+            L.lean_ctor_set(x_14, 0, x_10)
+            x_20 = x_14
             __blk = 4
             continue
           }
           case 1: {
-            const x_26: Obj = L.lean_ctor(0, 2, 0, 0, x_10, x_9)
-            x_24 = x_26
+            const x_22: Obj = L.lean_ctor(0, 2, 0, 0, x_10, x_9)
+            x_20 = x_22
             __blk = 4
             continue
           }
@@ -146,8 +146,8 @@ function l_LeanTsEmbed_code_bank_transfer(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
         }
       }
       case 4: {
-        const x_25: Obj = L.lean_ctor(0, 2, 0, 0, x_22, x_24)
-        return x_25
+        const x_21: Obj = L.lean_ctor(0, 2, 0, 0, x_19, x_20)
+        return x_21
       }
       default: {
         return L.lean_internal_panic_unreachable()

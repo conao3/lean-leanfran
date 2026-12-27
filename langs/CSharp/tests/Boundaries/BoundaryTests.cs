@@ -251,12 +251,15 @@ internal static class BoundaryTests
         Check(Descriptors(path) == 0, "every handle is closed");
         Closed(path);
 
-        Check(Api.Child() == 7 && Api.Killed() == 137, "exit codes");
+        Check(Api.Child() == 7 && Api.Killed(true) == 137 && Api.Killed(false) == 143, "exit codes");
         Check(Api.Pipe("猫\n") == "猫\n", "pipe");
         const string script = "echo $ADDED$LEANFRAN_CSHARP_TEST; pwd; head -c 300000 /dev/zero | tr '\\0' e >&2; exit 3";
         (uint code, (string output, string error)) = Api.Output("sh", ["-c", script], LeanOption.Some("/"));
         Check(code == 3 && output == "yes\n/\n" && error == new string('e', 300_000), $"{code} {output} {error.Length}");
-        Throws<LeanIOException>("a missing program", () => Api.Output("leanfran-missing", [], default));
+        string program = Throws<LeanIOException>("a missing program", () => Api.Output("leanfran-missing", [], default)).Message;
+        Check(program == "no such file or directory (error code: 2)\n  file: leanfran-missing", program);
+        string start = Throws<LeanIOException>("a missing directory", () => Api.Output("sh", [], LeanOption.Some(path + ".missing"))).Message;
+        Check(start == $"no such file or directory (error code: 2)\n  file: {path}.missing", start);
         Api.Say("csharp-io");
     }
 

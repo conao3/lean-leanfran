@@ -1,3 +1,4 @@
+import Leanfran.Marshal.Types
 import LeanElisp.Emit
 import Leanfran.Marshal.Signature
 
@@ -60,7 +61,7 @@ partial def describe (t : Expr) : MarshalM Codec := do
     let mut tags := #[]
     for ctor in ind.ctors do
       let some (.ctorInfo ci) := env.find? ctor | throwError "missing constructor {ctor}"
-      let layout ← Compiler.LCNF.getCtorLayout ctor
+      let layout ← Leanfran.Marshal.ctorLayout ctor
       let info := layout.ctorInfo
       let label := ":" ++ kebab (.mkSimple ctor.getString!)
       if tags.contains label then throwError "duplicate Elisp constructor {label}"

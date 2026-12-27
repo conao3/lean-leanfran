@@ -4,7 +4,7 @@ Generate PostgreSQL functions and SQLite expressions from Lean functions. The ge
 
 ## Install
 
-Install Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). In a checkout of this repository, `nix develop` provides Lean, and `lake build leanfran` builds the compiler in `.lake/build/bin`. The generator does not connect to a database.
+Install Lean 4.37.1 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). In a checkout of this repository, `nix develop` provides Lean, and `lake build leanfran` builds the compiler in `.lake/build/bin`. The generator does not connect to a database.
 
 ## First Lean module
 

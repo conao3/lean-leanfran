@@ -279,6 +279,18 @@ LEANFRAN_WORD_SIZE_CAST(64, ::std::uint64_t)
     return lean_int64_to_int(a);
 }
 
+[[nodiscard]] inline ::std::uint32_t
+lean_uint32_mix_hash(::std::uint32_t h, ::std::uint32_t k) noexcept {
+    k *= 0xcc9e2d51U;
+    k ^= k >> 15U;
+    h ^= k * 0x1b873593U;
+    return ::std::rotl(h, 13) * 5U + 0xe6546b64U;
+}
+
+[[nodiscard]] ::std::uint64_t
+lean_uint64_mul_mod(::std::uint64_t a, ::std::uint64_t b,
+                    ::std::uint64_t modulus) noexcept;
+
 [[nodiscard]] inline ::std::uint64_t
 lean_uint64_mix_hash(::std::uint64_t h, ::std::uint64_t k) noexcept {
     constexpr ::std::uint64_t kMul = 0xc6a4a7935bd1e995U;

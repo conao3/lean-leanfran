@@ -11,5 +11,5 @@ defmodule Leanfran.Version do
 
   @doc "The version of Lean."
   @spec lean_version() :: String.t()
-  def lean_version, do: "4.35.0"
+  def lean_version, do: "4.37.1"
 end

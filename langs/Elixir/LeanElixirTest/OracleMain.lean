@@ -27,7 +27,7 @@ def main : IO Unit := do
   for words in [int8Words, int16Words, int32Words, int64Words, isizeWords, uint8Words, uint16Words,
       uint32Words, uint64Words, usizeWords, natBits, arrays, strings, positions,
       slices, arrayOps, floats, casts, fields, shapes, effects, names, numbers, signedNumbers,
-      bounded, floatBits, singleRounding, manyCalls, applications] do
+      bounded, floatBits, singleRounding, manyCalls, applications, recent] do
     IO.println (words 0)
   IO.println ([0, 1, 2147483648, 4294967295].map double)
   for x in integers do

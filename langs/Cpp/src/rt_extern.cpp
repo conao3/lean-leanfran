@@ -241,6 +241,63 @@ Obj lean_nat_gcd(Obj a, Obj b) noexcept {
     return mk_nat(bignum::gcd(nat_value(a), nat_value(b)));
 }
 
+Obj lean_nat_extended_gcd(Obj a, Obj b) noexcept {
+    // A remainder with its coefficients, and those of the step before.
+    bignum::BigInt row[3] = {
+        {false, nat_value(a)}, bignum::from_i64(1), bignum::BigInt{}};
+    bignum::BigInt last[3] = {
+        {false, nat_value(b)}, bignum::BigInt{}, bignum::from_i64(1)};
+    while (!row[0].is_zero()) {
+        const bignum::BigInt q = bignum::tdiv(last[0], row[0]);
+        for (::std::size_t i = 0; i < 3; ++i) {
+            last[i] = ::std::exchange(
+                row[i], bignum::sub(last[i], bignum::mul(q, row[i])));
+        }
+    }
+    const Obj r = lean_alloc_ctor(0, 3, 0);
+    lean_ctor_set(r, 0, mk_nat(::std::move(last[0].mag)));
+    lean_ctor_set(r, 1, mk_int(::std::move(last[1])));
+    lean_ctor_set(r, 2, mk_int(::std::move(last[2])));
+    return r;
+}
+
+namespace {
+
+Obj trailing_zeros(const bignum::BigUInt &v) noexcept {
+    ::std::size_t count = 0;
+    for (const auto limb : v.limbs) {
+        const int zeros = ::std::countr_zero(limb);
+        count += static_cast<::std::size_t>(zeros);
+        if (limb != 0) {
+            return lean_box(count);
+        }
+    }
+    return lean_box(0);
+}
+
+} // namespace
+
+Obj lean_nat_trailing_zeros(Obj a) noexcept {
+    return trailing_zeros(*NatRef(a));
+}
+Obj lean_int_trailing_zeros(Obj a) noexcept {
+    return trailing_zeros((*IntRef(a)).mag);
+}
+
+::std::uint64_t lean_uint64_mul_mod(::std::uint64_t a, ::std::uint64_t b,
+                                    ::std::uint64_t modulus) noexcept {
+    if (modulus == 0) {
+        return a * b;
+    }
+    bignum::BigUInt q;
+    bignum::BigUInt r;
+    bignum::divmod(bignum::mul(bignum::from_u64(a), bignum::from_u64(b)),
+                   bignum::from_u64(modulus), q, r);
+    ::std::uint64_t result = 0;
+    static_cast<void>(bignum::to_u64(r, result));
+    return result;
+}
+
 Obj lean_nat_log2(Obj a) noexcept {
     if (lean_is_scalar(a)) {
         const ::std::size_t v = lean_unbox(a);

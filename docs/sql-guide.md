@@ -12,7 +12,7 @@ tested against Lean's C backend, not formally verified. See [Limits](#limits).
 
 ## Install
 
-You need Lean 4.35.0 with Lake and the [leanfran
+You need Lean 4.37.1 with Lake and the [leanfran
 compiler](../README.md#get-started). A repository checkout with Nix provides
 both:
 

@@ -113,6 +113,9 @@ inline constexpr ::std::size_t kMaxSmallNat = SIZE_MAX >> 1U;
 [[nodiscard]] Obj lean_nat_powmod(Obj base, Obj exp, Obj modulus) noexcept;
 [[nodiscard]] Obj lean_nat_gcd(Obj a, Obj b) noexcept;
 [[nodiscard]] Obj lean_nat_log2(Obj a) noexcept;
+[[nodiscard]] Obj lean_nat_extended_gcd(Obj a, Obj b) noexcept;
+[[nodiscard]] Obj lean_nat_trailing_zeros(Obj a) noexcept;
+[[nodiscard]] Obj lean_int_trailing_zeros(Obj a) noexcept;
 
 /* Int */
 

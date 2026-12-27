@@ -142,6 +142,18 @@ double lean_float_sub(double a, double b) => a - b;
 double lean_float_mul(double a, double b) => a * b;
 double lean_float_div(double a, double b) => a / b;
 double lean_float_negate(double a) => -a;
+double lean_float_minimum(double a, double b) => math.min(a, b);
+double lean_float_minimum_number(double a, double b) => a.isNaN
+    ? b
+    : b.isNaN
+    ? a
+    : math.min(a, b);
+double lean_float_maximum(double a, double b) => math.max(a, b);
+double lean_float_maximum_number(double a, double b) => a.isNaN
+    ? b
+    : b.isNaN
+    ? a
+    : math.max(a, b);
 int lean_float_beq(double a, double b) => a == b ? 1 : 0;
 int lean_float_decLe(double a, double b) => a <= b ? 1 : 0;
 int lean_float_decLt(double a, double b) => a < b ? 1 : 0;
@@ -156,6 +168,18 @@ double lean_float32_sub(double a, double b) => single(a - b);
 double lean_float32_mul(double a, double b) => single(a * b);
 double lean_float32_div(double a, double b) => single(a / b);
 double lean_float32_negate(double a) => -a;
+double lean_float32_minimum(double a, double b) => math.min(a, b);
+double lean_float32_minimum_number(double a, double b) => a.isNaN
+    ? b
+    : b.isNaN
+    ? a
+    : math.min(a, b);
+double lean_float32_maximum(double a, double b) => math.max(a, b);
+double lean_float32_maximum_number(double a, double b) => a.isNaN
+    ? b
+    : b.isNaN
+    ? a
+    : math.max(a, b);
 int lean_float32_beq(double a, double b) => a == b ? 1 : 0;
 int lean_float32_decLe(double a, double b) => a <= b ? 1 : 0;
 int lean_float32_decLt(double a, double b) => a < b ? 1 : 0;

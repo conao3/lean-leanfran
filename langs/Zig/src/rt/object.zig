@@ -173,6 +173,10 @@ pub inline fn lean_obj_tag(v: V) u32 {
     return if (isScalar(v)) @truncate(unbox(v)) else ptr(v).tag;
 }
 
+pub inline fn lean_obj_tag_nat(v: V) V {
+    return box(lean_obj_tag(v));
+}
+
 // Constructor objects
 
 /// A constructor object with `num_objs` object fields, which the caller must set before the next

@@ -29,20 +29,20 @@ function l_LeanTsEmbed_code_m_sumTo(x_1: Obj): Obj {
 }
 
 function l_LeanTsEmbed_code_m_clamp(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
-  let x_5!: Obj
+  let x_4!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
       case 0: {
-        const x_7: number = L.lean_int_dec_le(x_2, x_3)
-        switch (x_7) {
+        const x_6: number = L.lean_int_dec_le(x_2, x_3)
+        switch (x_6) {
           case 0: {
-            x_5 = x_3
+            x_4 = x_3
             __blk = 1
             continue
           }
           case 1: {
-            x_5 = x_2
+            x_4 = x_2
             __blk = 1
             continue
           }
@@ -52,15 +52,15 @@ function l_LeanTsEmbed_code_m_clamp(x_1: Obj, x_2: Obj, x_3: Obj): Obj {
         }
       }
       case 1: {
-        const x_6: number = L.lean_int_dec_le(x_1, x_5)
-        switch (x_6) {
+        const x_5: number = L.lean_int_dec_le(x_1, x_4)
+        switch (x_5) {
           case 0: {
             L.lean_inc(x_1)
             return x_1
           }
           case 1: {
-            L.lean_inc(x_5)
-            return x_5
+            L.lean_inc(x_4)
+            return x_4
           }
           default: {
             throw new Error("no matching case")

@@ -322,6 +322,7 @@ abstract class RtCore {
     public static int lean_is_exclusive_obj(Object x) { return isExclusive(x); }
     public static int lean_is_shared(Object x) { return bool(x instanceof RC object && object.rc > 1); }
     public static long lean_obj_tag(Object x) { return tag(x); }
+    public static Object lean_obj_tag_nat(Object x) { return box(tag(x)); }
     public static Object lean_mark_persistent(Object x) { return persistent(x); }
     public static Object lean_runtime_mark_persistent(Object x) { return persistent(x); }
     public static Object lean_runtime_mark_multi_threaded(Object x) { return persistent(x); }

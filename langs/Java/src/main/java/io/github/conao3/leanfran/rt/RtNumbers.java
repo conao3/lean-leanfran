@@ -113,6 +113,23 @@ abstract class RtNumbers extends RtCore {
     public static Object lean_nat_gcd(Object a, Object b) {
         return integer(asBigInteger(a).gcd(asBigInteger(b)));
     }
+    public static Object lean_nat_extended_gcd(Object a, Object b) {
+        BigInteger[] row = {asBigInteger(a), BigInteger.ONE, BigInteger.ZERO};
+        BigInteger[] last = {asBigInteger(b), BigInteger.ZERO, BigInteger.ONE};
+        while (row[0].signum() != 0) {
+            BigInteger q = last[0].divide(row[0]);
+            for (int i = 0; i < 3; i++) {
+                BigInteger next = last[i].subtract(q.multiply(row[i]));
+                last[i] = row[i];
+                row[i] = next;
+            }
+        }
+        return construct(0, integer(last[0]), integer(last[1]), integer(last[2]));
+    }
+    public static Object lean_nat_trailing_zeros(Object a) {
+        return zero(a) ? ZERO : box(asBigInteger(a).getLowestSetBit());
+    }
+    public static Object lean_int_trailing_zeros(Object a) { return lean_nat_trailing_zeros(a); }
     public static Object lean_nat_lcm(Object a, Object b) {
         if (zero(a) || zero(b)) {
             return ZERO;
@@ -233,6 +250,18 @@ abstract class RtNumbers extends RtCore {
     public static Object lean_unsigned_to_nat(int n) { return box(Integer.toUnsignedLong(n)); }
     public static Object lean_big_usize_to_nat(long n) { return unsigned(n); }
     public static Object lean_int64_to_int(long n) { return box(n); }
+    public static int lean_uint32_mix_hash(int h, int k) {
+        k *= 0xcc9e2d51;
+        k = (k ^ (k >>> 15)) * 0x1b873593;
+        return Integer.rotateLeft(h ^ k, 13) * 5 + 0xe6546b64;
+    }
+    public static long lean_uint64_mul_mod(long a, long b, long m) {
+        if (m == 0) {
+            return a * b;
+        }
+        BigInteger product = asBigInteger(unsigned(a)).multiply(asBigInteger(unsigned(b)));
+        return product.mod(asBigInteger(unsigned(m))).longValue();
+    }
     public static long lean_uint64_mix_hash(long h, long k) {
         long multiplier = 0xc6a4a7935bd1e995L;
         long mixed = k * multiplier;

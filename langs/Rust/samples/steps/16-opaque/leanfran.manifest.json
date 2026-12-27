@@ -3,12 +3,12 @@
   "version": 1,
   "languages": {
     "rust": {
-      "compiler": "8/4.35.0",
+      "compiler": "8/4.37.1",
       "require": [
         {
           "git": "https://github.com/AeneasVerif/aeneas",
           "name": "aeneas",
-          "rev": "c5eb4a28cef65e0aa27743105308243e535a2a2b",
+          "rev": "5a1b6eb7abc81e3ec82724c23a4b027d5b7c0a91",
           "subDir": "backends/lean"
         }
       ],
@@ -17,7 +17,7 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "d9d43b5d91f1f9a0a5a89ce194ee3567814ab335635ffaa525dcffe401456397",
+          "hash": "7b7b542317744faf34136e222ae07c0f660f882c5a80954319956e605848aeff",
           "files": [".leanfran/rust/cache/686c16d198f993107f2fc0829b15c94b7ee447ce06d51c3ff1dd92da7cf96655.rs"]
         },
         {

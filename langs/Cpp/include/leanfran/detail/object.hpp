@@ -201,6 +201,9 @@ inline Obj persistent(Obj o) noexcept {
     return lean_is_scalar(o) ? static_cast<::std::uint32_t>(lean_unbox(o))
                              : ::std::uint32_t{header(o)->m_tag};
 }
+[[nodiscard]] inline Obj lean_obj_tag_nat(Obj o) noexcept {
+    return lean_box(lean_obj_tag(o));
+}
 [[nodiscard]] inline Obj *ctor_fields(Obj o) noexcept {
     return reinterpret_cast<Obj *>(o.bits + sizeof(Object));
 }

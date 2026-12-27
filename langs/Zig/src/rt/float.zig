@@ -241,6 +241,50 @@ pub fn lean_float32_of_scientific(h: *Heap, m: V, negative: u8, e: V) Error!f32 
     return ofScientific(f32, h, m, negative != 0, e);
 }
 
+/// The smaller number, where -0.0 is less than 0.0, or NaN if there is one.
+fn minimum(a: anytype, b: @TypeOf(a)) @TypeOf(a) {
+    if (math.isNan(a) or math.isNan(b)) return math.nan(@TypeOf(a));
+    if (a == b) return if (math.signbit(a)) a else b;
+    return if (a < b) a else b;
+}
+
+fn minimumNumber(a: anytype, b: @TypeOf(a)) @TypeOf(a) {
+    if (math.isNan(a)) return b;
+    return if (math.isNan(b)) a else minimum(a, b);
+}
+
+pub fn lean_float_minimum(a: f64, b: f64) f64 {
+    return minimum(a, b);
+}
+
+pub fn lean_float_minimum_number(a: f64, b: f64) f64 {
+    return minimumNumber(a, b);
+}
+
+pub fn lean_float_maximum(a: f64, b: f64) f64 {
+    return -minimum(-a, -b);
+}
+
+pub fn lean_float_maximum_number(a: f64, b: f64) f64 {
+    return -minimumNumber(-a, -b);
+}
+
+pub fn lean_float32_minimum(a: f32, b: f32) f32 {
+    return minimum(a, b);
+}
+
+pub fn lean_float32_minimum_number(a: f32, b: f32) f32 {
+    return minimumNumber(a, b);
+}
+
+pub fn lean_float32_maximum(a: f32, b: f32) f32 {
+    return -minimum(-a, -b);
+}
+
+pub fn lean_float32_maximum_number(a: f32, b: f32) f32 {
+    return -minimumNumber(-a, -b);
+}
+
 // float
 
 pub inline fn lean_float_add(a: f64, b: f64) f64 {

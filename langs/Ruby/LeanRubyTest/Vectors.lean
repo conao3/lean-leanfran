@@ -151,4 +151,68 @@ def ioVectors (dir : String) (checkReadOnly : Bool) : BaseIO String := do
   | .error e => rows := rows ++ [ioErrorSummary e]
   return "\n".intercalate rows
 
+/-- The functions of the C runtime that Lean added after 4.35. -/
+def recent (k : Nat) : String := Id.run do
+  let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
+  let mut out : List String := []
+  -- The bits of 0.0, -0.0, 1.5, -2.0, the infinities and a NaN.
+  let singles : List Float32 := [0, 0x80000000, 0x3fc00000, 0xc0000000, 0x7f800000, 0xff800000, 0x7fc00000].map
+    fun bits => .ofBits (bits + k.toUInt32)
+  let floats := singles.map Float32.toFloat
+  let single : Float32 → String := fun x => if x == x then toString x.toBits.toNat else "nan"
+  let double : Float → String := fun x => single x.toFloat32
+  for x in floats do
+    for y in floats do
+      out := out ++ [s!"{double (x.minimum y)} {double (x.maximum y)} {double (x.minimumNumber y)} {double (x.maximumNumber y)}"]
+  for x in singles do
+    for y in singles do
+      out := out ++ [s!"{single (x.minimum y)} {single (x.maximum y)} {single (x.minimumNumber y)} {single (x.maximumNumber y)}"]
+  let words := ["", "a", "ab", "b", "é", "猫", "🍎", "aé", "a\x00"].map fun w => toString k ++ w
+  for x in words do
+    for y in words do
+      let (s, t) := (x.toSlice.drop 1, y.toSlice.drop 1)
+      let (a, b) := (x.toByteArray, y.toByteArray)
+      out := out ++ [s!"{decide (s < t)} {order (compare s t)} {decide (a < b)} {order (compare a b)} {x}"]
+  for n in [0, 1, 6, 2 ^ 31, 2 ^ 63, 2 ^ 64, 3 * 2 ^ 70, 3 ^ 50] do
+    let n := n * (k + 1)
+    out := out ++ [s!"{n.trailingZeros} {(n : Int).trailingZeros} {(-n : Int).trailingZeros}"]
+    for m in [0, 1, 46, 2 ^ 64, 5 ^ 40] do
+      let r := n.extendedGcd m
+      out := out ++ [s!"{r.gcd} {r.coeffA} {r.coeffB}"]
+  let word := (2 ^ 64 - 1 - k).toUInt64
+  for x in [0, 1, 12345678901234567, word] do
+    for m in [0, 1, 1000000007, word - 58, word] do
+      out := out ++ [s!"{UInt64.mulMod x (word - 5) m}"]
+    out := out ++ [s!"{mixHash32 x.toUInt32 (word - x).toUInt32}"]
+  return "\n".intercalate (out ++ [s!"{(some k).ctorIdx} {(none : Option Nat).ctorIdx}"])
+
+/-- The conversions between words, of values on both sides of each sign bit. -/
+def casts (k : Nat) : String := Id.run do
+  let mut out : List String := []
+  for n in [0, 1, 0x7f, 0x80, 0xff, 0x7fff, 0x8000, 0x7fffffff, 0x80000000, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 64 - 1] do
+    let n := n + k
+    let x := UInt8.ofNat n
+    out := out ++ [s!"{x.toUInt16} {x.toUInt32} {x.toUInt64} {x.toUSize}"]
+    let x := UInt16.ofNat n
+    out := out ++ [s!"{x.toUInt8} {x.toUInt32} {x.toUInt64} {x.toUSize}"]
+    let x := UInt32.ofNat n
+    out := out ++ [s!"{x.toUInt8} {x.toUInt16} {x.toUInt64} {x.toUSize}"]
+    let x := UInt64.ofNat n
+    out := out ++ [s!"{x.toUInt8} {x.toUInt16} {x.toUInt32} {x.toUSize}"]
+    let x := USize.ofNat n
+    out := out ++ [s!"{x.toUInt8} {x.toUInt16} {x.toUInt32} {x.toUInt64}"]
+    let x := Int8.ofNat n
+    out := out ++ [s!"{x.toInt16} {x.toInt32} {x.toInt64} {x.toISize}"]
+    let x := Int16.ofNat n
+    out := out ++ [s!"{x.toInt8} {x.toInt32} {x.toInt64} {x.toISize}"]
+    let x := Int32.ofNat n
+    out := out ++ [s!"{x.toInt8} {x.toInt16} {x.toInt64} {x.toISize}"]
+    let x := Int64.ofNat n
+    out := out ++ [s!"{x.toInt8} {x.toInt16} {x.toInt32} {x.toISize}"]
+    let x := ISize.ofNat n
+    out := out ++ [s!"{x.toInt8} {x.toInt16} {x.toInt32} {x.toInt64}"]
+    let b := n % 2 == 1
+    out := out ++ [s!"{b.toUInt8} {b.toUInt16} {b.toUInt32} {b.toUInt64} {b.toUSize} {b.toInt8} {b.toInt16} {b.toInt32} {b.toInt64} {b.toISize}"]
+  return "\n".intercalate out
+
 end Vectors

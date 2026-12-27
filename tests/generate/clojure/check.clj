@@ -36,7 +36,7 @@
 
 
 (check! true (report/boolean {:payload true}))
-(check! 1 (shapes/status-ctor-idx :busy))
+(check! 1 (shapes/status-busy-elim :busy 1))
 
 (check! {:enabled true} (area/main-flag {:enabled true}))
 (check! {:enabled false} (report/external-flag {:enabled false}))

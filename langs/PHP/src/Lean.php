@@ -11,8 +11,8 @@ use Attribute;
 final readonly class Lean
 {
     public const VERSION = '0.29.0';
-    public const GENERATOR_VERSION = '8';
-    public const LEAN_VERSION = '4.35.0';
+    public const GENERATOR_VERSION = '9';
+    public const LEAN_VERSION = '4.37.1';
 
     /**
      * @param list<string> $imports

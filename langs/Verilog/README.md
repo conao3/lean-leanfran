@@ -4,7 +4,7 @@ Generate synthesizable Verilog-2001 modules from Lean functions. The generated f
 
 ## Install
 
-Install Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Any Verilog-2001 tool can read the generated files. In a checkout of this repository, `nix develop .#verilog` provides Lean, Verilator, Icarus Verilog, and Yosys, and `lake build leanfran` builds the compiler in `.lake/build/bin`.
+Install Lean 4.37.1 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Any Verilog-2001 tool can read the generated files. In a checkout of this repository, `nix develop .#verilog` provides Lean, Verilator, Icarus Verilog, and Yosys, and `lake build leanfran` builds the compiler in `.lake/build/bin`.
 
 ## First Lean module
 

@@ -92,23 +92,16 @@ def prepare(work, native_include, uv):
     (include / "githash.h").write_text(
         f'#define LEAN_GITHASH "v{VERSION}"\n', encoding="utf-8"
     )
-
-    # These adjustments are only valid for the pinned wasm32 runtime.
-    # UInt32 is heap boxed on wasm32, but List.nil must be the scalar tag 0.
-    obj = src / "runtime" / "object.cpp"
-    obj.write_text(
-        replace_one(
-            obj.read_text(),
-            "obj_res  r = lean_box_uint32(0);",
-            "obj_res  r = lean_box(0);",
-            obj,
-        )
-    )
+    # Emscripten has the C function and its flags, but neither the system call nor the Linux headers.
     io = src / "runtime" / "io.cpp"
-    code = io.read_text()
-    for name in ("lean_io_create_tempfile", "lean_io_create_tempdir"):
-        code = replace_one(code, f"{name}(lean_object * /* w */)", f"{name}()", io)
-    io.write_text(code)
+    code = io.read_text(encoding="utf-8")
+    for old, new in (
+        ("#include <linux/fs.h> // RENAME_NOREPLACE", ""),
+        ("syscall(SYS_renameat2, ", "renameat2("),
+    ):
+        code = replace_one(code, old, new, io)
+    io.write_text(code, encoding="utf-8")
+
     objects = work / "objects"
     objects.mkdir()
 

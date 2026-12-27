@@ -61,8 +61,20 @@ func Lean_dbg_trace_if_shared(message, v V) V {
 func Lean_string_lt(a, b V) uint8 { return Lean_string_dec_lt(a, b) }
 
 func Lean_string_memcmp(a, b, left, right, length V) uint8 {
+	return Bool(compareRanges(a, b, left, right, length) == 0)
+}
+
+func Lean_string_memcmp_lt(a, b, left, right, length V) uint8 {
+	return Bool(compareRanges(a, b, left, right, length) < 0)
+}
+
+func Lean_string_memcmp_compare(a, b, left, right, length V) uint8 {
+	return uint8(compareRanges(a, b, left, right, length) + 1)
+}
+
+func compareRanges(a, b, left, right, length V) int {
 	if length.n == 0 && length.p == nil {
-		return 1
+		return 0
 	}
 	x, y := stringData(a).data, stringData(b).data
 	if left.p != nil || right.p != nil || length.p != nil ||
@@ -70,7 +82,7 @@ func Lean_string_memcmp(a, b, left, right, length V) uint8 {
 		length.n > uint64(len(x))-left.n || length.n > uint64(len(y))-right.n {
 		Lean_internal_panic("String comparison exceeds the available byte range")
 	}
-	return Bool(bytes.Equal(x[left.n:left.n+length.n], y[right.n:right.n+length.n]))
+	return bytes.Compare(x[left.n:left.n+length.n], y[right.n:right.n+length.n])
 }
 
 func hashBytes(data []byte) uint64 {

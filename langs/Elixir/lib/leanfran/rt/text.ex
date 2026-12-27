@@ -38,6 +38,14 @@ defmodule Leanfran.RT.Text do
     if binary_part(x, start, size) == binary_part(y, other, size), do: 1, else: 0
   end
 
+  def lean_string_memcmp_lt(x, y, start, other, size) do
+    if binary_part(x, start, size) < binary_part(y, other, size), do: 1, else: 0
+  end
+
+  def lean_string_memcmp_compare(x, y, start, other, size) do
+    Word.ordering(binary_part(x, start, size), binary_part(y, other, size))
+  end
+
   def lean_string_to_utf8(text), do: text
   def lean_string_from_utf8_unchecked(bytes), do: bytes
   def lean_string_validate_utf8(bytes), do: if(String.valid?(bytes), do: 1, else: 0)

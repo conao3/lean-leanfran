@@ -30,15 +30,19 @@ from leanfran.runtime import (  # noqa: F401
     lean_nat_dec_lt,
     lean_nat_shiftr,
     lean_nat_sub,
-    lean_string_data,
     lean_string_dec_eq,
     lean_string_dec_lt,
+    lean_string_get_byte_fast,
     lean_string_length,
     lean_string_utf8_at_end,
+    lean_string_utf8_byte_size,
     lean_string_utf8_extract,
     lean_string_utf8_get,
+    lean_string_utf8_get_fast,
     lean_string_utf8_next,
     lean_uint32_dec_eq,
+    lean_uint8_dec_eq,
+    lean_uint8_land,
 )
 
 def l_LeanPythonEmbed_wordcount_count_wc_insertCount(x_1, x_2):
@@ -54,17 +58,17 @@ def l_LeanPythonEmbed_wordcount_count_wc_insertCount(x_1, x_2):
             elif __t == 1:
                 x_6 = x_2.objs[0]
                 x_7 = x_2.objs[1]
-                x_32 = lean_is_shared(x_2)
-                __t = x_32
+                x_27 = lean_is_shared(x_2)
+                __t = x_27
                 if __t == 0:
-                    x_9, x_10 = x_2, x_32
+                    x_8, x_9 = x_2, x_27
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_7)
                     lean_inc(x_6)
                     lean_dec(x_2)
-                    x_9, x_10 = 0, x_32
+                    x_8, x_9 = 0, x_27
                     __blk = 1
                     continue
                 else:
@@ -72,42 +76,42 @@ def l_LeanPythonEmbed_wordcount_count_wc_insertCount(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_11 = x_6.objs[0]
-            x_12 = x_6.objs[1]
-            x_13 = lean_string_dec_eq(x_11, x_1)
-            __t = x_13
+            x_10 = x_6.objs[0]
+            x_11 = x_6.objs[1]
+            x_12 = lean_string_dec_eq(x_10, x_1)
+            __t = x_12
             if __t == 0:
-                x_14 = l_LeanPythonEmbed_wordcount_count_wc_insertCount(x_1, x_7)
-                __t = x_10
+                x_13 = l_LeanPythonEmbed_wordcount_count_wc_insertCount(x_1, x_7)
+                __t = x_9
                 if __t == 0:
-                    x_9.objs[1] = x_14
-                    x_16 = x_9
+                    x_8.objs[1] = x_13
+                    x_14 = x_8
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_17 = Ctor(1, [x_6, x_14])
-                    x_16 = x_17
+                    x_15 = Ctor(1, [x_6, x_13])
+                    x_14 = x_15
                     __blk = 2
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                lean_inc(x_12)
                 lean_inc(x_11)
+                lean_inc(x_10)
                 lean_dec(x_1)
-                x_29 = lean_is_shared(x_6)
-                __t = x_29
+                x_24 = lean_is_shared(x_6)
+                __t = x_24
                 if __t == 0:
-                    x_30 = x_6.objs[1]
-                    lean_dec(x_30)
-                    x_31 = x_6.objs[0]
-                    lean_dec(x_31)
-                    x_19, x_20 = x_6, x_29
+                    x_25 = x_6.objs[1]
+                    lean_dec(x_25)
+                    x_26 = x_6.objs[0]
+                    lean_dec(x_26)
+                    x_16, x_17 = x_6, x_24
                     __blk = 3
                     continue
                 elif __t == 1:
                     lean_dec(x_6)
-                    x_19, x_20 = 0, x_29
+                    x_16, x_17 = 0, x_24
                     __blk = 3
                     continue
                 else:
@@ -115,46 +119,46 @@ def l_LeanPythonEmbed_wordcount_count_wc_insertCount(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_16
+            return x_14
         elif __blk == 3:
-            x_21 = 1
-            x_22 = lean_nat_add(x_12, x_21)
-            lean_dec(x_12)
-            __t = x_20
+            x_18 = 1
+            x_19 = lean_nat_add(x_11, x_18)
+            lean_dec(x_11)
+            __t = x_17
             if __t == 0:
-                x_19.objs[1] = x_22
-                x_24 = x_19
+                x_16.objs[1] = x_19
+                x_20 = x_16
                 __blk = 4
                 continue
             elif __t == 1:
-                x_28 = Ctor(0, [x_11, x_22])
-                x_24 = x_28
+                x_23 = Ctor(0, [x_10, x_19])
+                x_20 = x_23
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            __t = x_10
+            __t = x_9
             if __t == 0:
-                x_9.objs[0] = x_24
-                x_26 = x_9
+                x_8.objs[0] = x_20
+                x_21 = x_8
                 __blk = 5
                 continue
             elif __t == 1:
-                x_27 = Ctor(1, [x_24, x_7])
-                x_26 = x_27
+                x_22 = Ctor(1, [x_20, x_7])
+                x_21 = x_22
                 __blk = 5
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 5:
-            return x_26
+            return x_21
         else:
             lean_internal_panic_unreachable()
 
 def l_LeanPythonEmbed_wordcount_count_wc_count(x_1):
     lean_inc(x_1)
-    x_2 = lean_string_data(x_1)
+    x_2 = l_String_toListImpl(x_1)
     x_3 = 0
     x_4 = l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_count_spec__0(x_2, x_3)
     x_5 = l_List_lengthTR___redArg(x_4)
@@ -167,6 +171,124 @@ def l_LeanPythonEmbed_wordcount_count_wc_count(x_1):
     x_9 = Ctor(0, [x_5, x_7, x_8])
     return x_9
 
+def l_String_toListImpl(x_1):
+    x_2 = 0
+    x_3 = lean_string_utf8_byte_size(x_1)
+    lean_inc(x_1)
+    x_4 = Ctor(0, [x_1, x_2, x_3])
+    x_5 = l_String_Slice_revPositions(x_4)
+    x_6 = 0
+    x_7 = l___private_Init_WFExtrinsicFix_0__WellFounded_opaqueFix_u2082___at___00String_toListImpl_spec__0___redArg(x_4, x_1, x_5, x_6)
+    lean_dec(x_1)
+    lean_dec(x_4)
+    return x_7
+
+def l_String_Slice_revPositions(x_1):
+    x_2 = x_1.objs[1]
+    x_3 = x_1.objs[2]
+    x_4 = lean_nat_sub(x_3, x_2)
+    return x_4
+
+def l___private_Init_WFExtrinsicFix_0__WellFounded_opaqueFix_u2082___at___00String_toListImpl_spec__0___redArg(x_1, x_2, x_3, x_4):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_5 = 0
+            x_6 = lean_nat_dec_eq(x_3, x_5)
+            __t = x_6
+            if __t == 0:
+                x_7 = 1
+                x_8 = lean_nat_sub(x_3, x_7)
+                lean_dec(x_3)
+                x_9 = l_String_Slice_posLE(x_1, x_8)
+                x_10 = lean_string_utf8_get_fast(x_2, x_9)
+                x_11 = x_10
+                x_12 = Ctor(1, [x_11, x_4])
+                x_1, x_2, x_3, x_4 = x_1, x_2, x_9, x_12
+                __blk = 0
+                continue
+            elif __t == 1:
+                lean_dec(x_3)
+                return x_4
+            else:
+                lean_internal_panic_unreachable()
+        else:
+            lean_internal_panic_unreachable()
+
+def l_String_Slice_posLE(x_1, x_2):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_3 = l_String_Pos_Raw_isValidForSlice(x_1, x_2)
+            __t = x_3
+            if __t == 0:
+                x_4 = 1
+                x_5 = lean_nat_sub(x_2, x_4)
+                lean_dec(x_2)
+                x_1, x_2 = x_1, x_5
+                __blk = 0
+                continue
+            elif __t == 1:
+                return x_2
+            else:
+                lean_internal_panic_unreachable()
+        else:
+            lean_internal_panic_unreachable()
+
+def l_String_Pos_Raw_isValidForSlice(x_1, x_2):
+    x_3 = x_1.objs[0]
+    x_4 = x_1.objs[1]
+    x_5 = x_1.objs[2]
+    x_6 = lean_nat_sub(x_5, x_4)
+    x_7 = 1
+    x_8 = lean_nat_add(x_2, x_7)
+    x_9 = lean_nat_dec_le(x_8, x_6)
+    lean_dec(x_8)
+    __t = x_9
+    if __t == 0:
+        x_10 = lean_nat_dec_eq(x_2, x_6)
+        lean_dec(x_6)
+        return x_10
+    elif __t == 1:
+        lean_dec(x_6)
+        x_11 = lean_nat_add(x_4, x_2)
+        x_12 = lean_string_get_byte_fast(x_3, x_11)
+        x_13 = 128
+        x_14 = lean_uint8_land(x_12, x_13)
+        x_15 = 0
+        x_16 = lean_uint8_dec_eq(x_14, x_15)
+        __t = x_16
+        if __t == 0:
+            x_17 = 224
+            x_18 = lean_uint8_land(x_12, x_17)
+            x_19 = 192
+            x_20 = lean_uint8_dec_eq(x_18, x_19)
+            __t = x_20
+            if __t == 0:
+                x_21 = 240
+                x_22 = lean_uint8_land(x_12, x_21)
+                x_23 = lean_uint8_dec_eq(x_22, x_17)
+                __t = x_23
+                if __t == 0:
+                    x_24 = 248
+                    x_25 = lean_uint8_land(x_12, x_24)
+                    x_26 = lean_uint8_dec_eq(x_25, x_21)
+                    return x_26
+                elif __t == 1:
+                    return x_23
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                return x_20
+            else:
+                lean_internal_panic_unreachable()
+        elif __t == 1:
+            return x_16
+        else:
+            lean_internal_panic_unreachable()
+    else:
+        lean_internal_panic_unreachable()
+
 def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_count_spec__0(x_1, x_2):
     __blk = 0
     while True:
@@ -178,17 +300,17 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_count_spec_
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_17 = lean_is_shared(x_1)
-                __t = x_17
+                x_15 = lean_is_shared(x_1)
+                __t = x_15
                 if __t == 0:
-                    x_7, x_8 = x_1, x_17
+                    x_6, x_7 = x_1, x_15
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_17
+                    x_6, x_7 = 0, x_15
                     __blk = 1
                     continue
                 else:
@@ -196,25 +318,25 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_count_spec_
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = 10
-            x_10 = x_4
-            x_11 = lean_uint32_dec_eq(x_10, x_9)
-            __t = x_11
+            x_8 = 10
+            x_9 = x_4
+            x_10 = lean_uint32_dec_eq(x_9, x_8)
+            __t = x_10
             if __t == 0:
                 lean_dec(x_4)
                 x_1, x_2 = x_5, x_2
                 __blk = 0
                 continue
             elif __t == 1:
-                __t = x_8
+                __t = x_7
                 if __t == 0:
-                    x_7.objs[1] = x_2
-                    x_14 = x_7
+                    x_6.objs[1] = x_2
+                    x_12 = x_6
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_16 = Ctor(1, [x_4, x_2])
-                    x_14 = x_16
+                    x_14 = Ctor(1, [x_4, x_2])
+                    x_12 = x_14
                     __blk = 2
                     continue
                 else:
@@ -222,7 +344,7 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_count_spec_
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_14
+            x_1, x_2 = x_5, x_12
             __blk = 0
             continue
         else:
@@ -243,17 +365,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -261,21 +383,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:
@@ -466,17 +588,17 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_words_spec_
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_16 = lean_is_shared(x_1)
-                __t = x_16
+                x_14 = lean_is_shared(x_1)
+                __t = x_14
                 if __t == 0:
-                    x_7, x_8 = x_1, x_16
+                    x_6, x_7 = x_1, x_14
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_16
+                    x_6, x_7 = 0, x_14
                     __blk = 1
                     continue
                 else:
@@ -484,19 +606,19 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_words_spec_
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_words_spec__1___closed__0()
-            x_10 = lean_string_dec_eq(x_4, x_9)
-            __t = x_10
+            x_8 = l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_words_spec__1___closed__0()
+            x_9 = lean_string_dec_eq(x_4, x_8)
+            __t = x_9
             if __t == 0:
-                __t = x_8
+                __t = x_7
                 if __t == 0:
-                    x_7.objs[1] = x_2
-                    x_12 = x_7
+                    x_6.objs[1] = x_2
+                    x_10 = x_6
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_14 = Ctor(1, [x_4, x_2])
-                    x_12 = x_14
+                    x_12 = Ctor(1, [x_4, x_2])
+                    x_10 = x_12
                     __blk = 2
                     continue
                 else:
@@ -509,7 +631,7 @@ def l_List_filterTR_loop___at___00LeanPythonEmbed_wordcount_count_wc_words_spec_
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_12
+            x_1, x_2 = x_5, x_10
             __blk = 0
             continue
         else:
@@ -557,58 +679,58 @@ def l_LeanPythonEmbed_wordcount_count_wc_top(x_1, x_2):
     __blk = 0
     while True:
         if __blk == 0:
-            x_8 = l_LeanPythonEmbed_wordcount_count_wc_frequencies(x_1)
-            x_9 = lean_array_mk(x_8)
-            x_10 = lean_array_get_size(x_9)
-            x_15 = 0
-            x_16 = lean_nat_dec_eq(x_10, x_15)
-            __t = x_16
+            x_7 = l_LeanPythonEmbed_wordcount_count_wc_frequencies(x_1)
+            x_8 = lean_array_mk(x_7)
+            x_9 = lean_array_get_size(x_8)
+            x_13 = 0
+            x_14 = lean_nat_dec_eq(x_9, x_13)
+            __t = x_14
             if __t == 0:
-                x_17 = 1
-                x_18 = lean_nat_sub(x_10, x_17)
-                x_22 = lean_nat_dec_le(x_15, x_18)
-                __t = x_22
+                x_15 = 1
+                x_16 = lean_nat_sub(x_9, x_15)
+                x_19 = lean_nat_dec_le(x_13, x_16)
+                __t = x_19
                 if __t == 0:
-                    lean_inc(x_18)
-                    x_20 = x_18
+                    lean_inc(x_16)
+                    x_17 = x_16
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_20 = x_15
+                    x_17 = x_13
                     __blk = 3
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_4 = x_9
+                x_3 = x_8
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_5 = lean_array_to_list(x_4)
-            x_6 = l_LeanPythonEmbed_wordcount_count_wc_top___closed__0()
-            lean_inc(x_5)
-            x_7 = l___private_Init_Data_List_Impl_0__List_takeTR_go___redArg(x_5, x_5, x_2, x_6)
-            lean_dec(x_5)
-            return x_7
+            x_4 = lean_array_to_list(x_3)
+            x_5 = l_LeanPythonEmbed_wordcount_count_wc_top___closed__0()
+            lean_inc(x_4)
+            x_6 = l___private_Init_Data_List_Impl_0__List_takeTR_go___redArg(x_4, x_4, x_2, x_5)
+            lean_dec(x_4)
+            return x_6
         elif __blk == 2:
-            x_14 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg(x_10, x_9, x_12, x_13)
-            lean_dec(x_13)
-            x_4 = x_14
+            x_12 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg(x_9, x_8, x_10, x_11)
+            lean_dec(x_11)
+            x_3 = x_12
             __blk = 1
             continue
         elif __blk == 3:
-            x_21 = lean_nat_dec_le(x_20, x_18)
-            __t = x_21
+            x_18 = lean_nat_dec_le(x_17, x_16)
+            __t = x_18
             if __t == 0:
-                lean_dec(x_18)
-                lean_inc(x_20)
-                x_12, x_13 = x_20, x_20
+                lean_dec(x_16)
+                lean_inc(x_17)
+                x_10, x_11 = x_17, x_17
                 __blk = 2
                 continue
             elif __t == 1:
-                x_12, x_13 = x_20, x_18
+                x_10, x_11 = x_17, x_16
                 __blk = 2
                 continue
             else:
@@ -671,27 +793,27 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPyt
     __blk = 0
     while True:
         if __blk == 0:
-            x_16 = lean_nat_dec_lt(x_3, x_4)
-            __t = x_16
+            x_15 = lean_nat_dec_lt(x_3, x_4)
+            __t = x_15
             if __t == 0:
                 lean_dec(x_3)
                 return x_2
             elif __t == 1:
-                x_17 = lean_nat_add(x_3, x_4)
-                x_18 = 1
-                x_19 = lean_nat_shiftr(x_17, x_18)
-                lean_dec(x_17)
-                x_32 = lean_array_fget_borrowed(x_2, x_19)
-                x_33 = lean_array_fget_borrowed(x_2, x_3)
-                x_34 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg___lam__0(x_32, x_33)
-                __t = x_34
+                x_16 = lean_nat_add(x_3, x_4)
+                x_17 = 1
+                x_18 = lean_nat_shiftr(x_16, x_17)
+                lean_dec(x_16)
+                x_29 = lean_array_fget_borrowed(x_2, x_18)
+                x_30 = lean_array_fget_borrowed(x_2, x_3)
+                x_31 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg___lam__0(x_29, x_30)
+                __t = x_31
                 if __t == 0:
-                    x_27 = x_2
+                    x_24 = x_2
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_35 = lean_array_fswap(x_2, x_3, x_19)
-                    x_27 = x_35
+                    x_32 = lean_array_fswap(x_2, x_3, x_18)
+                    x_24 = x_32
                     __blk = 3
                     continue
                 else:
@@ -699,61 +821,61 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPyt
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = lean_array_fget(x_6, x_4)
+            x_6 = lean_array_fget(x_5, x_4)
             lean_inc_n(x_3, 2)
-            x_8 = l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0_spec__0___redArg(x_4, x_7, x_6, x_3, x_3)
-            lean_dec(x_7)
-            x_9 = x_8.objs[0]
+            x_7 = l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0_spec__0___redArg(x_4, x_6, x_5, x_3, x_3)
+            lean_dec(x_6)
+            x_8 = x_7.objs[0]
+            lean_inc(x_8)
+            x_9 = x_7.objs[1]
             lean_inc(x_9)
-            x_10 = x_8.objs[1]
-            lean_inc(x_10)
-            lean_dec(x_8)
-            x_11 = lean_nat_dec_le(x_4, x_9)
-            __t = x_11
+            lean_dec(x_7)
+            x_10 = lean_nat_dec_le(x_4, x_8)
+            __t = x_10
             if __t == 0:
-                x_12 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg(x_1, x_10, x_3, x_9)
-                x_13 = 1
-                x_14 = lean_nat_add(x_9, x_13)
-                lean_dec(x_9)
-                x_1, x_2, x_3, x_4 = x_1, x_12, x_14, x_4
+                x_11 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg(x_1, x_9, x_3, x_8)
+                x_12 = 1
+                x_13 = lean_nat_add(x_8, x_12)
+                lean_dec(x_8)
+                x_1, x_2, x_3, x_4 = x_1, x_11, x_13, x_4
                 __blk = 0
                 continue
             elif __t == 1:
-                lean_dec(x_9)
+                lean_dec(x_8)
                 lean_dec(x_3)
-                return x_10
+                return x_9
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_22 = lean_array_fget_borrowed(x_21, x_19)
-            x_23 = lean_array_fget_borrowed(x_21, x_4)
-            x_24 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg___lam__0(x_22, x_23)
-            __t = x_24
+            x_20 = lean_array_fget_borrowed(x_19, x_18)
+            x_21 = lean_array_fget_borrowed(x_19, x_4)
+            x_22 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg___lam__0(x_20, x_21)
+            __t = x_22
             if __t == 0:
-                lean_dec(x_19)
-                x_6 = x_21
+                lean_dec(x_18)
+                x_5 = x_19
                 __blk = 1
                 continue
             elif __t == 1:
-                x_25 = lean_array_fswap(x_21, x_19, x_4)
-                lean_dec(x_19)
-                x_6 = x_25
+                x_23 = lean_array_fswap(x_19, x_18, x_4)
+                lean_dec(x_18)
+                x_5 = x_23
                 __blk = 1
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_28 = lean_array_fget_borrowed(x_27, x_4)
-            x_29 = lean_array_fget_borrowed(x_27, x_3)
-            x_30 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg___lam__0(x_28, x_29)
-            __t = x_30
+            x_25 = lean_array_fget_borrowed(x_24, x_4)
+            x_26 = lean_array_fget_borrowed(x_24, x_3)
+            x_27 = l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00LeanPythonEmbed_wordcount_count_wc_top_spec__0___redArg___lam__0(x_25, x_26)
+            __t = x_27
             if __t == 0:
-                x_21 = x_27
+                x_19 = x_24
                 __blk = 2
                 continue
             elif __t == 1:
-                x_31 = lean_array_fswap(x_27, x_3, x_4)
-                x_21 = x_31
+                x_28 = lean_array_fswap(x_24, x_3, x_4)
+                x_19 = x_28
                 __blk = 2
                 continue
             else:
@@ -765,30 +887,30 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__
     __blk = 0
     while True:
         if __blk == 0:
-            x_16 = lean_nat_dec_lt(x_5, x_1)
-            __t = x_16
+            x_14 = lean_nat_dec_lt(x_5, x_1)
+            __t = x_14
             if __t == 0:
                 lean_dec(x_5)
-                x_17 = lean_array_fswap(x_3, x_4, x_1)
-                x_18 = Ctor(0, [x_4, x_17])
-                return x_18
+                x_15 = lean_array_fswap(x_3, x_4, x_1)
+                x_16 = Ctor(0, [x_4, x_15])
+                return x_16
             elif __t == 1:
-                x_19 = x_2.objs[0]
-                x_20 = x_2.objs[1]
-                x_21 = lean_array_fget_borrowed(x_3, x_5)
-                x_22 = x_21.objs[0]
-                x_23 = x_21.objs[1]
-                x_24 = lean_nat_dec_lt(x_20, x_23)
-                __t = x_24
+                x_17 = x_2.objs[0]
+                x_18 = x_2.objs[1]
+                x_19 = lean_array_fget_borrowed(x_3, x_5)
+                x_20 = x_19.objs[0]
+                x_21 = x_19.objs[1]
+                x_22 = lean_nat_dec_lt(x_18, x_21)
+                __t = x_22
                 if __t == 0:
-                    x_25 = lean_nat_dec_eq(x_23, x_20)
-                    __t = x_25
+                    x_23 = lean_nat_dec_eq(x_21, x_18)
+                    __t = x_23
                     if __t == 0:
                         __blk = 2
                         continue
                     elif __t == 1:
-                        x_26 = lean_string_dec_lt(x_22, x_19)
-                        __t = x_26
+                        x_24 = lean_string_dec_lt(x_20, x_17)
+                        __t = x_24
                         if __t == 0:
                             __blk = 2
                             continue
@@ -807,20 +929,20 @@ def l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = lean_array_fswap(x_3, x_4, x_5)
-            x_8 = 1
-            x_9 = lean_nat_add(x_4, x_8)
+            x_6 = lean_array_fswap(x_3, x_4, x_5)
+            x_7 = 1
+            x_8 = lean_nat_add(x_4, x_7)
             lean_dec(x_4)
-            x_10 = lean_nat_add(x_5, x_8)
+            x_9 = lean_nat_add(x_5, x_7)
             lean_dec(x_5)
-            x_1, x_2, x_3, x_4, x_5 = x_1, x_2, x_7, x_9, x_10
+            x_1, x_2, x_3, x_4, x_5 = x_1, x_2, x_6, x_8, x_9
             __blk = 0
             continue
         elif __blk == 2:
-            x_13 = 1
-            x_14 = lean_nat_add(x_5, x_13)
+            x_11 = 1
+            x_12 = lean_nat_add(x_5, x_11)
             lean_dec(x_5)
-            x_1, x_2, x_3, x_4, x_5 = x_1, x_2, x_3, x_4, x_14
+            x_1, x_2, x_3, x_4, x_5 = x_1, x_2, x_3, x_4, x_12
             __blk = 0
             continue
         else:

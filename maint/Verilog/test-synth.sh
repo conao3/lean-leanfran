@@ -20,7 +20,7 @@ rejects() {
         echo "test-synth.sh: $1 passed the checks" >&2
         exit 1
     fi
-    if ! cat "$out/$1.log" "$out/$1"/*.log | grep -Eq "$2"; then
+    if ! grep -Eq "$2" "$out/$1.log" "$out/$1"/*.log; then
         cat "$out/$1.log" >&2
         echo "test-synth.sh: $1 failed for another reason" >&2
         exit 1

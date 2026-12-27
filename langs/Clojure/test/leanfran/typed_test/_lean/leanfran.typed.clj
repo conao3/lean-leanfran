@@ -20,11 +20,11 @@
 
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-TypedTest-clamp
                     [x_1 x_2 x_3]
-                    (letfn [(block_4 [x_5] (let [x_6 (leanfran.runtime/lean_int_dec_le x_1 x_5)] (case (long x_6) 0 x_1 1 x_5 (leanfran.runtime/unreachable))))]
-                      (let [x_7 (leanfran.runtime/lean_int_dec_le x_2 x_3)]
-                        (case (long x_7)
-                          0 (block_4 x_3)
-                          1 (block_4 x_2)
+                    (letfn [(block_1 [x_4] (let [x_5 (leanfran.runtime/lean_int_dec_le x_1 x_4)] (case (long x_5) 0 x_1 1 x_4 (leanfran.runtime/unreachable))))]
+                      (let [x_6 (leanfran.runtime/lean_int_dec_le x_2 x_3)]
+                        (case (long x_6)
+                          0 (block_1 x_3)
+                          1 (block_1 x_2)
                           (leanfran.runtime/unreachable)))))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-TypedTest-Leanfran-typed-ca1a9f2d070cbe064

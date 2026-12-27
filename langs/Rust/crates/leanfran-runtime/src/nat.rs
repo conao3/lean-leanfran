@@ -394,6 +394,26 @@ pub unsafe fn lean_nat_gcd(a1: Obj, a2: Obj) -> Obj {
     mk_nat(nat_value(a1).gcd(&nat_value(a2)))
 }
 
+pub unsafe fn lean_nat_extended_gcd(a: Obj, b: Obj) -> Obj {
+    let (mut r, mut s, mut t) = (nat_value(a), BigInt::from(1), BigInt::zero());
+    let (mut last_r, mut last_s, mut last_t) = (nat_value(b), BigInt::zero(), BigInt::from(1));
+    while !r.is_zero() {
+        let q = &last_r / &r;
+        let next = (last_r - &q * &r, last_s - &q * &s, last_t - &q * &t);
+        (last_r, last_s, last_t) = (r, s, t);
+        (r, s, t) = next;
+    }
+    let result = lean_alloc_ctor(0, 3, 0);
+    lean_ctor_set(result, 0, mk_nat(last_r));
+    lean_ctor_set(result, 1, crate::int::mk_int(last_s));
+    lean_ctor_set(result, 2, crate::int::mk_int(last_t));
+    result
+}
+
+pub unsafe fn lean_nat_trailing_zeros(a: Obj) -> Obj {
+    lean_box(nat_value(a).trailing_zeros().unwrap_or(0) as usize)
+}
+
 pub unsafe fn lean_nat_lcm(a1: Obj, a2: Obj) -> Obj {
     mk_nat(nat_value(a1).lcm(&nat_value(a2)))
 }

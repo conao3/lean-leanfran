@@ -4,56 +4,56 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "8/4.35.0",
+        "compiler": "8/4.37.1",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
-        "host": "33b3c9307c6f549c93bae157530da2bafab6260685e04f16e87bb5deb0300904",
+        "host": "5f606d8c87f0f32c4fd349ec354177475d709189855f22d123765312e043855f",
         "proofs": "4a190522982109a0cf6478beffcd43e73847fcd34baf73808b62b3a004d95f57"
       },
       "blocks": [
         {
           "name": "leanfran_verify_test::effects::Meter::lesser [opaque]",
           "source": "src/effects.rs",
-          "hash": "97b59cf2b808026b542607d75a27b39319d6cc0bbf73ea1f28c081c8988771e9"
+          "hash": "f56cb3c966c4e7f2a09cf835fc05e24fa7643f889aa7302e5a9e621f58501d7d"
         },
         {
           "name": "leanfran_verify_test::effects::check [opaque]",
           "source": "src/effects.rs",
-          "hash": "703c7f212e0b1feac17eeb31a637f8f79d98d7a62b068fab90cbb114b9a32760"
+          "hash": "803e00f68efb936ed9ce061a47acb4f4d0c525801e108d07130fa15c07464fa5"
         },
         {
           "name": "leanfran_verify_test::effects::clamp [opaque]",
           "source": "src/effects.rs",
-          "hash": "962dcf6b0f6973031b685ebf3681a6d598758cd731deb61971b293d5c3fcddbc"
+          "hash": "5568a8e91c010f933d8d238a9d2baa1451c817db7626340b51cbef53ba3f0a80"
         },
         {
           "name": "leanfran_verify_test::effects::trace [opaque]",
           "source": "src/effects.rs",
-          "hash": "1db0c9e9b17c4ae80a1cca602a257082923fd68d23b48f2ec55315c0338037fd"
+          "hash": "88adb05377cddee41cd6168d0bea32f008c4b200f3a2047f5a07d6735ee4cbff"
         },
         {
           "name": "leanfran_verify_test::spec::calls",
           "source": "src/spec.rs",
-          "hash": "170ec2eb96be176ce3b8b9867ea3de460fb98a6037ba7c050b291a25bbb03ffa"
+          "hash": "750048ae24ea1413ba5ce0d1961c4bed15eb83d78dd3a502cc8e1482d2a856e5"
         },
         {
           "name": "leanfran_verify_test::spec::counters",
           "source": "src/spec.rs",
-          "hash": "bc80e8317a68e4eaee4e21a66f24d95be64248b9761379444ed738408f9c5968"
+          "hash": "da4836b2e90dd99592d998c1843c7f4c7bb3f59f6b851c1fa2a2409f3e1050e0"
         },
         {
           "name": "leanfran_verify_test::spec::generic_specs",
           "source": "src/spec.rs",
-          "hash": "bd4aeb6550441b1e10a3d0ee2062ff09b7eaacf86410b831ffe2ca233ff94735"
+          "hash": "d130fe8332b1303aac37d577c3cf50a971385c91359bfab71fb37490a1f8cec6"
         },
         {
           "name": "leanfran_verify_test::spec::pairs",
           "source": "src/spec.rs",
-          "hash": "b8439d6b972729996ecc32e7551700ea7ab20c49317fd393bbc6d6c3b31aabd3"
+          "hash": "f568d3bf50e610adf0bc13c0223a86c92d3cd752edab78b8a176dcaed8fc7f19"
         },
         {
           "name": "leanfran_verify_test::spec::specs",
           "source": "src/spec.rs",
-          "hash": "1f08cbf93b196a3b19695d658b0a053af26ee620f377808a64632965b14a3095"
+          "hash": "67d3efa79c4e31f7b274721d41113aee171d92b35326586c596aae80ef393aa1"
         }
       ],
       "theorems": [],

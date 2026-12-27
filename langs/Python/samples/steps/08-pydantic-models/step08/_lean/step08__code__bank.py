@@ -36,19 +36,19 @@ def l_LeanPythonEmbed_step08_code_bank_transfer(x_1, x_2, x_3):
             elif __t == 1:
                 lean_inc(x_5)
                 lean_inc(x_4)
-                x_26 = lean_is_shared(x_1)
-                __t = x_26
+                x_22 = lean_is_shared(x_1)
+                __t = x_22
                 if __t == 0:
-                    x_27 = x_1.objs[1]
-                    lean_dec(x_27)
-                    x_28 = x_1.objs[0]
-                    lean_dec(x_28)
-                    x_9, x_10 = x_1, x_26
+                    x_23 = x_1.objs[1]
+                    lean_dec(x_23)
+                    x_24 = x_1.objs[0]
+                    lean_dec(x_24)
+                    x_8, x_9 = x_1, x_22
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_dec(x_1)
-                    x_9, x_10 = 0, x_26
+                    x_8, x_9 = 0, x_22
                     __blk = 1
                     continue
                 else:
@@ -56,60 +56,60 @@ def l_LeanPythonEmbed_step08_code_bank_transfer(x_1, x_2, x_3):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_11 = x_2.objs[0]
-            x_12 = x_2.objs[1]
-            x_25 = lean_is_shared(x_2)
-            __t = x_25
+            x_10 = x_2.objs[0]
+            x_11 = x_2.objs[1]
+            x_21 = lean_is_shared(x_2)
+            __t = x_21
             if __t == 0:
-                x_14, x_15 = x_2, x_25
+                x_12, x_13 = x_2, x_21
                 __blk = 2
                 continue
             elif __t == 1:
-                lean_inc(x_12)
                 lean_inc(x_11)
+                lean_inc(x_10)
                 lean_dec(x_2)
-                x_14, x_15 = 0, x_25
+                x_12, x_13 = 0, x_21
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_16 = lean_nat_sub(x_5, x_3)
+            x_14 = lean_nat_sub(x_5, x_3)
             lean_dec(x_5)
-            __t = x_15
+            __t = x_13
             if __t == 0:
-                x_14.objs[1] = x_16
-                x_14.objs[0] = x_4
-                x_18 = x_14
+                x_12.objs[1] = x_14
+                x_12.objs[0] = x_4
+                x_15 = x_12
                 __blk = 3
                 continue
             elif __t == 1:
-                x_24 = Ctor(0, [x_4, x_16])
-                x_18 = x_24
+                x_20 = Ctor(0, [x_4, x_14])
+                x_15 = x_20
                 __blk = 3
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_19 = lean_nat_add(x_12, x_3)
-            lean_dec(x_12)
-            __t = x_10
+            x_16 = lean_nat_add(x_11, x_3)
+            lean_dec(x_11)
+            __t = x_9
             if __t == 0:
-                x_9.objs[1] = x_19
-                x_9.objs[0] = x_11
-                x_21 = x_9
+                x_8.objs[1] = x_16
+                x_8.objs[0] = x_10
+                x_17 = x_8
                 __blk = 4
                 continue
             elif __t == 1:
-                x_23 = Ctor(0, [x_11, x_19])
-                x_21 = x_23
+                x_19 = Ctor(0, [x_10, x_16])
+                x_17 = x_19
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            x_22 = Ctor(0, [x_18, x_21])
-            return x_22
+            x_18 = Ctor(0, [x_15, x_17])
+            return x_18
         else:
             lean_internal_panic_unreachable()
 

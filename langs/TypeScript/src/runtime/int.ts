@@ -1,3 +1,4 @@
+import { lean_nat_trailing_zeros } from "./nat.ts"
 import type { Obj } from "./object.ts"
 import { asNat, lean_bool } from "./object.ts"
 
@@ -16,6 +17,11 @@ export function lean_int_mul(a: Obj, b: Obj): bigint {
 
 export function lean_int_neg(a: Obj): bigint {
   return -asNat(a)
+}
+
+export function lean_int_trailing_zeros(a: Obj): bigint {
+  const x = asNat(a)
+  return lean_nat_trailing_zeros(x < 0n ? -x : x)
 }
 
 export function lean_int_div(a: Obj, b: Obj): bigint {

@@ -188,6 +188,8 @@ int isShared(Object? x) => x is LeanObj && x.rc == 1 ? 0 : 1;
 @pragma('vm:prefer-inline')
 int tag(Object? x) => x is int ? x : (x as LeanCtor).tag;
 
+Object? lean_obj_tag_nat(Object? x) => tag(x);
+
 @pragma('vm:prefer-inline')
 Object? proj(Object? x, int i) => (x as LeanCtor).fields[i];
 

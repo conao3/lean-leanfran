@@ -1,3 +1,4 @@
+import Leanfran.Marshal.Types
 import Leanfran.Marshal.Bounds
 import Leanfran.Names
 import Lean.Compiler.LCNF.ToImpureType
@@ -301,7 +302,7 @@ partial def readType (cPrefix : String) (renames : Renames) (type : Expr)
       for ctorName in ind.ctors do
         let info ← getConstInfoCtor ctorName
         let ty ← Meta.instantiateForall (info.type.instantiateLevelParams info.levelParams levels) params
-        let layout ← getCtorLayout ctorName
+        let layout ← Leanfran.Marshal.ctorLayout ctorName
         let (fields, positional, invariants) ← forallTelescopeReducing ty fun fields _ => do
           let mut result := #[]
           let mut invariants := #[]

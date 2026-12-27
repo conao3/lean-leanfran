@@ -69,9 +69,10 @@ class LFloatArray:
 
 
 class Closure:
-    __slots__ = ("arity", "fixed", "fn")
+    __slots__ = ("arity", "fixed", "fn", "rc")
 
     def __init__(self, fn, arity, fixed):
+        self.rc = 1
         self.fn = fn
         self.arity = arity
         self.fixed = fixed
@@ -100,7 +101,7 @@ class Ref:
         self.value = value
 
 
-_RC = (Ctor, LArray, LByteArray, LFloatArray)
+_RC = (Ctor, LArray, LByteArray, LFloatArray, Closure)
 
 # Classes of external objects with a reference count, and what to do when it reaches 0.
 _FINALIZERS = {}
@@ -147,6 +148,8 @@ def _free(x):
             children = o.objs
         elif o.__class__ is LArray:
             children = o.data
+        elif o.__class__ is Closure:
+            children = o.fixed
         else:
             fin = _FINALIZERS.get(o.__class__)
             if fin is not None:
@@ -179,6 +182,10 @@ def lean_mark_persistent(x):
             if o.rc != PERSISTENT:
                 o.rc = PERSISTENT
                 stack.extend(o.data)
+        elif o.__class__ is Closure:
+            if o.rc != PERSISTENT:
+                o.rc = PERSISTENT
+                stack.extend(o.fixed)
         elif o.__class__ in _RC:
             o.rc = PERSISTENT
     return x
@@ -188,6 +195,10 @@ def lean_obj_tag(x):
     if isinstance(x, int):
         return x
     return x.tag
+
+
+def lean_obj_tag_nat(x):
+    return lean_obj_tag(x)
 
 
 def lean_reset(y, n):
@@ -283,10 +294,13 @@ def lean_dbg_trace_if_shared(s, a):
 
 
 def lean_apply(f, args):
+    """Consumes the closure and the arguments."""
     while True:
         fixed = f.fixed
-        for a in fixed:
-            lean_inc(a)
+        if f.rc != 1:
+            for a in fixed:
+                lean_inc(a)
+        f.rc -= 1
         need = f.arity - len(fixed)
         n = len(args)
         if n < need:
@@ -368,6 +382,22 @@ def lean_nat_lcm(a, b):
 
 def lean_nat_log2(a):
     return a.bit_length() - 1 if a > 0 else 0
+
+
+def lean_nat_trailing_zeros(a):
+    return (a & -a).bit_length() - 1 if a else 0
+
+
+def lean_int_trailing_zeros(a):
+    return lean_nat_trailing_zeros(a)
+
+
+def lean_nat_extended_gcd(a, b):
+    row, last = (a, 1, 0), (b, 0, 1)
+    while row[0]:
+        q = last[0] // row[0]
+        row, last = tuple(y - q * x for x, y in zip(row, last, strict=True)), row
+    return Ctor(0, list(last))
 
 
 def lean_nat_land(a, b):
@@ -704,6 +734,10 @@ def _define_float(p, rnd):
     g[f"lean_{p}_mul"] = lambda a, b: rnd(a * b)
     g[f"lean_{p}_div"] = lambda a, b: rnd(_div(a, b))
     g[f"lean_{p}_negate"] = lambda a: -a
+    g[f"lean_{p}_minimum"] = _minimum
+    g[f"lean_{p}_maximum"] = _maximum
+    g[f"lean_{p}_minimum_number"] = lambda a, b: _number(a, b, _minimum)
+    g[f"lean_{p}_maximum_number"] = lambda a, b: _number(a, b, _maximum)
     g[f"lean_{p}_beq"] = lambda a, b: a == b
     g[f"lean_{p}_decLt"] = lambda a, b: a < b
     g[f"lean_{p}_decLe"] = lambda a, b: a <= b
@@ -718,6 +752,25 @@ def _define_float(p, rnd):
         g[f"lean_{p}_to_{name}"] = lambda a, bits=bits: _to_int(a, bits)
     g[f"lean_{p}_scaleb"] = lambda a, b: rnd(_scaleb(a, b))
     g[f"lean_{p}_frexp"] = lambda a: Ctor(0, [rnd(_frexp(a)[0]), _frexp(a)[1]])
+
+
+def _minimum(a, b):
+    """The smaller number, where -0.0 is less than 0.0, or NaN if there is one."""
+    if math.isnan(a) or math.isnan(b):
+        return math.nan
+    if a == b:
+        return a if math.copysign(1, a) < 0 else b
+    return min(a, b)
+
+
+def _maximum(a, b):
+    return -_minimum(-a, -b)
+
+
+def _number(a, b, select):
+    if math.isnan(a):
+        return b
+    return a if math.isnan(b) else select(a, b)
 
 
 def _nat_to_float(a):
@@ -1040,6 +1093,19 @@ def lean_string_memcmp(s1, s2, lstart, rstart, length):
     return s1[lstart : lstart + length] == s2[rstart : rstart + length]
 
 
+def lean_string_memcmp_lt(s1, s2, lstart, rstart, length):
+    return s1[lstart : lstart + length] < s2[rstart : rstart + length]
+
+
+def lean_string_memcmp_compare(s1, s2, lstart, rstart, length):
+    return _ordering(s1[lstart : lstart + length], s2[rstart : rstart + length])
+
+
+def _ordering(a, b):
+    """The index of the constructor of ``Ordering``."""
+    return (a > b) - (a < b) + 1
+
+
 def lean_string_of_usize(n):
     return str(n).encode()
 
@@ -1089,6 +1155,18 @@ def _murmur64a(data, seed):
 
 def lean_string_hash(s):
     return _murmur64a(s, 11)
+
+
+def lean_uint32_mix_hash(h, k):
+    k = (k * 0xCC9E2D51) & 0xFFFFFFFF
+    k ^= k >> 15
+    h ^= (k * 0x1B873593) & 0xFFFFFFFF
+    h = ((h << 13) & 0xFFFFFFFF) | (h >> 19)
+    return (h * 5 + 0xE6546B64) & 0xFFFFFFFF
+
+
+def lean_uint64_mul_mod(a, b, m):
+    return (a * b) & _M64 if m == 0 else a * b % m
 
 
 def lean_uint64_mix_hash(a, b):
@@ -1288,6 +1366,14 @@ def lean_mk_empty_byte_array(cap):
 
 def lean_byte_array_size(a):
     return len(a.data)
+
+
+def lean_byte_array_dec_lt(a, b):
+    return a.data < b.data
+
+
+def lean_byte_array_compare(a, b):
+    return _ordering(a.data, b.data)
 
 
 def lean_sarray_size(a):

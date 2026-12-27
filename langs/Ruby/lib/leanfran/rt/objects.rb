@@ -27,6 +27,7 @@ module Leanfran
 
     class << self
       def tag(x) = x.is_a?(Ctor) ? x.tag : x
+      def lean_obj_tag_nat(x) = tag(x)
       def shared(x) = x.is_a?(Ref) && x.rc == 1 ? 0 : 1
 
       def inc(x, n = 1)

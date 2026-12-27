@@ -22,9 +22,12 @@ from leanfran.runtime import (  # noqa: F401
     lean_nat_dec_lt,
     lean_nat_sub,
     lean_string_append,
-    lean_string_data,
+    lean_string_get_byte_fast,
     lean_string_utf8_byte_size,
+    lean_string_utf8_get_fast,
     lean_uint32_dec_eq,
+    lean_uint8_dec_eq,
+    lean_uint8_land,
 )
 
 def l_LeanPythonEmbed_roman_numerals_roman_fromRoman(x_1):
@@ -33,7 +36,7 @@ def l_LeanPythonEmbed_roman_numerals_roman_fromRoman(x_1):
     x_4 = lean_nat_dec_eq(x_2, x_3)
     __t = x_4
     if __t == 0:
-        x_5 = lean_string_data(x_1)
+        x_5 = l_String_toListImpl(x_1)
         x_6 = l___private_LeanPythonEmbed_roman_numerals_roman_0__LeanPythonEmbed_roman_numerals_roman_fromRomanAux(x_5)
         lean_dec(x_5)
         return x_6
@@ -41,6 +44,124 @@ def l_LeanPythonEmbed_roman_numerals_roman_fromRoman(x_1):
         lean_dec(x_1)
         x_7 = 0
         return x_7
+    else:
+        lean_internal_panic_unreachable()
+
+def l_String_toListImpl(x_1):
+    x_2 = 0
+    x_3 = lean_string_utf8_byte_size(x_1)
+    lean_inc(x_1)
+    x_4 = Ctor(0, [x_1, x_2, x_3])
+    x_5 = l_String_Slice_revPositions(x_4)
+    x_6 = 0
+    x_7 = l___private_Init_WFExtrinsicFix_0__WellFounded_opaqueFix_u2082___at___00String_toListImpl_spec__0___redArg(x_4, x_1, x_5, x_6)
+    lean_dec(x_1)
+    lean_dec(x_4)
+    return x_7
+
+def l_String_Slice_revPositions(x_1):
+    x_2 = x_1.objs[1]
+    x_3 = x_1.objs[2]
+    x_4 = lean_nat_sub(x_3, x_2)
+    return x_4
+
+def l___private_Init_WFExtrinsicFix_0__WellFounded_opaqueFix_u2082___at___00String_toListImpl_spec__0___redArg(x_1, x_2, x_3, x_4):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_5 = 0
+            x_6 = lean_nat_dec_eq(x_3, x_5)
+            __t = x_6
+            if __t == 0:
+                x_7 = 1
+                x_8 = lean_nat_sub(x_3, x_7)
+                lean_dec(x_3)
+                x_9 = l_String_Slice_posLE(x_1, x_8)
+                x_10 = lean_string_utf8_get_fast(x_2, x_9)
+                x_11 = x_10
+                x_12 = Ctor(1, [x_11, x_4])
+                x_1, x_2, x_3, x_4 = x_1, x_2, x_9, x_12
+                __blk = 0
+                continue
+            elif __t == 1:
+                lean_dec(x_3)
+                return x_4
+            else:
+                lean_internal_panic_unreachable()
+        else:
+            lean_internal_panic_unreachable()
+
+def l_String_Slice_posLE(x_1, x_2):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_3 = l_String_Pos_Raw_isValidForSlice(x_1, x_2)
+            __t = x_3
+            if __t == 0:
+                x_4 = 1
+                x_5 = lean_nat_sub(x_2, x_4)
+                lean_dec(x_2)
+                x_1, x_2 = x_1, x_5
+                __blk = 0
+                continue
+            elif __t == 1:
+                return x_2
+            else:
+                lean_internal_panic_unreachable()
+        else:
+            lean_internal_panic_unreachable()
+
+def l_String_Pos_Raw_isValidForSlice(x_1, x_2):
+    x_3 = x_1.objs[0]
+    x_4 = x_1.objs[1]
+    x_5 = x_1.objs[2]
+    x_6 = lean_nat_sub(x_5, x_4)
+    x_7 = 1
+    x_8 = lean_nat_add(x_2, x_7)
+    x_9 = lean_nat_dec_le(x_8, x_6)
+    lean_dec(x_8)
+    __t = x_9
+    if __t == 0:
+        x_10 = lean_nat_dec_eq(x_2, x_6)
+        lean_dec(x_6)
+        return x_10
+    elif __t == 1:
+        lean_dec(x_6)
+        x_11 = lean_nat_add(x_4, x_2)
+        x_12 = lean_string_get_byte_fast(x_3, x_11)
+        x_13 = 128
+        x_14 = lean_uint8_land(x_12, x_13)
+        x_15 = 0
+        x_16 = lean_uint8_dec_eq(x_14, x_15)
+        __t = x_16
+        if __t == 0:
+            x_17 = 224
+            x_18 = lean_uint8_land(x_12, x_17)
+            x_19 = 192
+            x_20 = lean_uint8_dec_eq(x_18, x_19)
+            __t = x_20
+            if __t == 0:
+                x_21 = 240
+                x_22 = lean_uint8_land(x_12, x_21)
+                x_23 = lean_uint8_dec_eq(x_22, x_17)
+                __t = x_23
+                if __t == 0:
+                    x_24 = 248
+                    x_25 = lean_uint8_land(x_12, x_24)
+                    x_26 = lean_uint8_dec_eq(x_25, x_21)
+                    return x_26
+                elif __t == 1:
+                    return x_23
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                return x_20
+            else:
+                lean_internal_panic_unreachable()
+        elif __t == 1:
+            return x_16
+        else:
+            lean_internal_panic_unreachable()
     else:
         lean_internal_panic_unreachable()
 
@@ -80,16 +201,16 @@ def l___private_LeanPythonEmbed_roman_numerals_roman_0__LeanPythonEmbed_roman_nu
                                 return x_14
                             elif __t == 1:
                                 x_15 = x_14.objs[0]
-                                x_23 = lean_is_shared(x_14)
-                                __t = x_23
+                                x_21 = lean_is_shared(x_14)
+                                __t = x_21
                                 if __t == 0:
-                                    x_17, x_18 = x_14, x_23
+                                    x_16, x_17 = x_14, x_21
                                     __blk = 1
                                     continue
                                 elif __t == 1:
                                     lean_inc(x_15)
                                     lean_dec(x_14)
-                                    x_17, x_18 = 0, x_23
+                                    x_16, x_17 = 0, x_21
                                     __blk = 1
                                     continue
                                 else:
@@ -97,23 +218,23 @@ def l___private_LeanPythonEmbed_roman_numerals_roman_0__LeanPythonEmbed_roman_nu
                             else:
                                 lean_internal_panic_unreachable()
                         elif __t == 1:
-                            x_24 = l___private_LeanPythonEmbed_roman_numerals_roman_0__LeanPythonEmbed_roman_numerals_roman_fromRomanAux(x_4)
-                            __t = lean_obj_tag(x_24)
+                            x_22 = l___private_LeanPythonEmbed_roman_numerals_roman_0__LeanPythonEmbed_roman_numerals_roman_fromRomanAux(x_4)
+                            __t = lean_obj_tag(x_22)
                             if __t == 0:
                                 lean_dec(x_6)
-                                return x_24
+                                return x_22
                             elif __t == 1:
-                                x_25 = x_24.objs[0]
-                                x_33 = lean_is_shared(x_24)
-                                __t = x_33
+                                x_23 = x_22.objs[0]
+                                x_29 = lean_is_shared(x_22)
+                                __t = x_29
                                 if __t == 0:
-                                    x_27, x_28 = x_24, x_33
+                                    x_24, x_25 = x_22, x_29
                                     __blk = 3
                                     continue
                                 elif __t == 1:
-                                    lean_inc(x_25)
-                                    lean_dec(x_24)
-                                    x_27, x_28 = 0, x_33
+                                    lean_inc(x_23)
+                                    lean_dec(x_22)
+                                    x_24, x_25 = 0, x_29
                                     __blk = 3
                                     continue
                                 else:
@@ -126,50 +247,50 @@ def l___private_LeanPythonEmbed_roman_numerals_roman_0__LeanPythonEmbed_roman_nu
                         lean_internal_panic_unreachable()
                 elif __t == 1:
                     lean_dec(x_6)
-                    x_34 = 0
-                    return x_34
+                    x_30 = 0
+                    return x_30
                 else:
                     lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_19 = lean_nat_add(x_15, x_6)
+            x_18 = lean_nat_add(x_15, x_6)
             lean_dec(x_6)
             lean_dec(x_15)
-            __t = x_18
+            __t = x_17
             if __t == 0:
-                x_17.objs[0] = x_19
-                x_21 = x_17
+                x_16.objs[0] = x_18
+                x_19 = x_16
                 __blk = 2
                 continue
             elif __t == 1:
-                x_22 = Ctor(1, [x_19])
-                x_21 = x_22
+                x_20 = Ctor(1, [x_18])
+                x_19 = x_20
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_21
+            return x_19
         elif __blk == 3:
-            x_29 = lean_nat_sub(x_25, x_6)
+            x_26 = lean_nat_sub(x_23, x_6)
             lean_dec(x_6)
-            lean_dec(x_25)
-            __t = x_28
+            lean_dec(x_23)
+            __t = x_25
             if __t == 0:
-                x_27.objs[0] = x_29
-                x_31 = x_27
+                x_24.objs[0] = x_26
+                x_27 = x_24
                 __blk = 4
                 continue
             elif __t == 1:
-                x_32 = Ctor(1, [x_29])
-                x_31 = x_32
+                x_28 = Ctor(1, [x_26])
+                x_27 = x_28
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            return x_31
+            return x_27
         else:
             lean_internal_panic_unreachable()
 

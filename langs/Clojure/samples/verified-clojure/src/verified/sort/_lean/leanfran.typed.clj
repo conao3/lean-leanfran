@@ -70,15 +70,15 @@
                         0 (let [x_4 0 x_5 (leanfran.runtime/ctor 1 2 0 x_1 x_4)] x_5)
                         1
                           (let [x_6 (leanfran.runtime/proj x_3 0)]
-                            (letfn [(block_7 [x_8] (let [x_9 (lean--LeanCljCheck-Verified-Sort-insertSorted x_1 x_8) x_10 (leanfran.runtime/ctor 1 2 0 x_6 x_9)] x_10))]
-                              (let [x_11 (leanfran.runtime/lean_int_dec_le x_1 x_6)]
-                                (case (long x_11)
+                            (letfn [(block_1 [x_7] (let [x_8 (lean--LeanCljCheck-Verified-Sort-insertSorted x_1 x_7) x_9 (leanfran.runtime/ctor 1 2 0 x_6 x_8)] x_9))]
+                              (let [x_10 (leanfran.runtime/lean_int_dec_le x_1 x_6)]
+                                (case (long x_10)
                                   0
                                     (case (leanfran.runtime/tag x_2)
-                                      0 (block_7 x_2)
-                                      1 (let [x_12 (leanfran.runtime/proj x_2 1)] (block_7 x_12))
+                                      0 (block_1 x_2)
+                                      1 (let [x_11 (leanfran.runtime/proj x_2 1)] (block_1 x_11))
                                       (leanfran.runtime/unreachable))
-                                  1 (let [x_13 (leanfran.runtime/ctor 1 2 0 x_1 x_2)] x_13)
+                                  1 (let [x_12 (leanfran.runtime/ctor 1 2 0 x_1 x_2)] x_12)
                                   (leanfran.runtime/unreachable)))))
                         (leanfran.runtime/unreachable))))
 

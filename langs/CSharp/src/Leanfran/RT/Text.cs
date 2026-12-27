@@ -100,6 +100,15 @@ public static partial class RT
     }
     public static LeanVal lean_string_utf8_byte_size(LeanVal[] a) => new((ulong)Utf8(a[0]).Length);
     public static LeanVal lean_string_dec_eq(LeanVal[] a) => LeanVal.Bool(Utf8(a[0]).SequenceEqual(Utf8(a[1])));
+    private static int CompareRanges(LeanVal[] a) =>
+        Utf8(a[0]).Slice((int)a[2].Scalar, (int)a[4].Scalar)
+            .SequenceCompareTo(Utf8(a[1]).Slice((int)a[3].Scalar, (int)a[4].Scalar));
+    public static LeanVal lean_string_memcmp_lt(LeanVal[] a) => LeanVal.Bool(CompareRanges(a) < 0);
+    public static LeanVal lean_string_memcmp_compare(LeanVal[] a) => Ordering(CompareRanges(a));
+
+    // The index of the constructor of Ordering.
+    private static LeanVal Ordering(int comparison) => new((ulong)(Math.Sign(comparison) + 1));
+
     public static LeanVal lean_string_dec_lt(LeanVal[] a) =>
         LeanVal.Bool(Utf8(a[0]).SequenceCompareTo(Utf8(a[1])) < 0);
     public static LeanVal lean_string_compare(LeanVal[] a) =>

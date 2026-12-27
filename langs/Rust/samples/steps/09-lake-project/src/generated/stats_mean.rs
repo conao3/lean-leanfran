@@ -16,6 +16,7 @@ use rt::Obj;
 )]
 pub(crate) unsafe fn l_Stats_mean(mut x_1: Obj) -> Obj {
     let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
     let mut x_2: u8 = 0;
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
@@ -25,12 +26,17 @@ pub(crate) unsafe fn l_Stats_mean(mut x_1: Obj) -> Obj {
     rt::check_pending_panic();
     match x_2 as u32 {
         0 => {
-            x_3 = l_List_sum___at___00Stats_mean_spec__0(x_1);
+            rt::lean_inc(x_1);
+            __frame.own(x_1, 1);
+            __frame.transfer(x_1);
+            x_3 = l_List_sumTR___at___00Stats_mean_spec__0(x_1);
             __frame.own(x_3, 1);
             rt::check_pending_panic();
             x_4 = l_List_lengthTR___redArg(x_1);
             __frame.own(x_4, 1);
             rt::check_pending_panic();
+            __frame.transfer(x_1);
+            rt::lean_dec(x_1);
             x_5 = rt::lean_nat_div(x_3, x_4);
             __frame.own(x_5, 1);
             rt::check_pending_panic();
@@ -42,6 +48,8 @@ pub(crate) unsafe fn l_Stats_mean(mut x_1: Obj) -> Obj {
             return x_5;
         }
         1 => {
+            __frame.transfer(x_1);
+            rt::lean_dec(x_1);
             x_6 = rt::lean_unsigned_to_nat(0u32);
             __frame.own(x_6, 1);
             __frame.transfer(x_6);
@@ -88,13 +96,16 @@ pub(crate) unsafe fn l_List_isEmpty___redArg(mut x_1: Obj) -> u8 {
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_List_sum___at___00Stats_mean_spec__0(mut x_1: Obj) -> Obj {
+pub(crate) unsafe fn l_List_sumTR___at___00Stats_mean_spec__0(mut x_1: Obj) -> Obj {
     let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
     let mut x_2: Obj = rt::lean_box(0);
     let mut x_3: Obj = rt::lean_box(0);
     x_2 = rt::lean_unsigned_to_nat(0u32);
     __frame.own(x_2, 1);
-    x_3 = l_List_foldr___at___00List_sum___at___00Stats_mean_spec__0_spec__0(x_2, x_1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_1);
+    x_3 = l_List_foldrTR___at___00List_sumTR___at___00Stats_mean_spec__0_spec__0(x_2, x_1);
     __frame.own(x_3, 1);
     rt::check_pending_panic();
     __frame.transfer(x_3);
@@ -111,37 +122,119 @@ pub(crate) unsafe fn l_List_sum___at___00Stats_mean_spec__0(mut x_1: Obj) -> Obj
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_List_foldr___at___00List_sum___at___00Stats_mean_spec__0_spec__0(
+pub(crate) unsafe fn l_List_foldrTR___at___00List_sumTR___at___00Stats_mean_spec__0_spec__0(
     mut x_1: Obj,
     mut x_2: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    match rt::lean_obj_tag(x_2) {
+    let mut x_6: u8 = 0;
+    let mut x_7: usize = 0;
+    let mut x_8: usize = 0;
+    let mut x_9: Obj = rt::lean_box(0);
+    __frame.transfer(x_2);
+    x_3 = rt::lean_array_mk(x_2);
+    __frame.own(x_3, 1);
+    rt::check_pending_panic();
+    x_4 = rt::lean_array_get_size(x_3);
+    __frame.own(x_4, 1);
+    rt::check_pending_panic();
+    x_5 = rt::lean_unsigned_to_nat(0u32);
+    __frame.own(x_5, 1);
+    x_6 = rt::lean_nat_dec_lt(x_5, x_4);
+    rt::check_pending_panic();
+    match x_6 as u32 {
         0 => {
-            rt::lean_inc(x_1);
-            __frame.own(x_1, 1);
+            __frame.transfer(x_3);
+            rt::lean_dec_ref(x_3);
             __frame.transfer(x_1);
             return x_1;
         }
         1 => {
-            x_3 = rt::lean_ctor_get(x_2, 0);
-            x_4 = rt::lean_ctor_get(x_2, 1);
-            x_5 = l_List_foldr___at___00List_sum___at___00Stats_mean_spec__0_spec__0(x_1, x_4);
-            __frame.own(x_5, 1);
+            x_7 = rt::lean_usize_of_nat(x_4);
             rt::check_pending_panic();
-            x_6 = rt::lean_nat_add(x_3, x_5);
-            __frame.own(x_6, 1);
+            x_8 = 0usize;
+            __frame.transfer(x_1);
+            x_9 = l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00List_foldrTR___at___00List_sumTR___at___00Stats_mean_spec__0_spec__0_spec__1(x_3, x_7, x_8, x_1);
+            __frame.own(x_9, 1);
             rt::check_pending_panic();
-            __frame.transfer(x_5);
-            rt::lean_dec(x_5);
-            __frame.transfer(x_6);
-            return x_6;
+            __frame.transfer(x_3);
+            rt::lean_dec_ref(x_3);
+            __frame.transfer(x_9);
+            return x_9;
         }
         _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00List_foldrTR___at___00List_sumTR___at___00Stats_mean_spec__0_spec__0_spec__1(
+    mut x_1: Obj,
+    mut x_2: usize,
+    mut x_3: usize,
+    mut x_4: Obj,
+) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_4, 1);
+    let mut x_5: u8 = 0;
+    let mut x_6: usize = 0;
+    let mut x_7: usize = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_5 = rt::lean_usize_dec_eq(x_2, x_3);
+                rt::check_pending_panic();
+                match x_5 as u32 {
+                    0 => {
+                        x_6 = 1usize;
+                        x_7 = rt::lean_usize_sub(x_2, x_6);
+                        rt::check_pending_panic();
+                        x_8 = rt::lean_array_uget_borrowed(x_1, x_7);
+                        rt::check_pending_panic();
+                        x_9 = rt::lean_nat_add(x_8, x_4);
+                        __frame.own(x_9, 1);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_4);
+                        rt::lean_dec(x_4);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_7;
+                            let t_2 = x_3;
+                            let t_3 = x_9;
+                            x_1 = t_0;
+                            x_2 = t_1;
+                            x_3 = t_2;
+                            x_4 = t_3;
+                        }
+                        __blk = 0;
+                        continue 'body;
+                    }
+                    1 => {
+                        __frame.transfer(x_4);
+                        return x_4;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
     }
 }
 
@@ -226,10 +319,9 @@ pub fn stats_mean(xs: Vec<rt::Nat>) -> rt::Nat {
         let mut __frame = rt::PanicFrame::new();
         let __a0: Obj = rt::list_to_lean(xs, |v0| rt::ToLean::to_lean(v0));
         __frame.own(__a0, 1);
+        __frame.transfer(__a0);
         let __r: Obj = l_Stats_mean(__a0);
         __frame.own(__r, 1);
-        __frame.transfer(__a0);
-        rt::lean_dec(__a0);
         let __v = <rt::Nat as rt::FromLean>::from_lean(__r);
         __frame.transfer(__r);
         rt::lean_dec(__r);
@@ -247,9 +339,8 @@ pub mod lean {
             let mut __frame = rt::PanicFrame::new();
             let __a0: Obj = rt::IntoLean::<rt::List<rt::Nat>>::into_obj(xs);
             __frame.own(__a0, 1);
-            let __r: Obj = l_Stats_mean(__a0);
             __frame.transfer(__a0);
-            rt::lean_dec(__a0);
+            let __r: Obj = l_Stats_mean(__a0);
             rt::Lean::from_owned(__r)
         }
     }
@@ -265,9 +356,8 @@ pub mod local {
             let mut __frame = rt::PanicFrame::new();
             let __a0: Obj = rt::IntoLean::<rt::List<rt::Nat>>::into_obj(xs);
             __frame.own(__a0, 1);
-            let __r: Obj = l_Stats_mean(__a0);
             __frame.transfer(__a0);
-            rt::lean_dec(__a0);
+            let __r: Obj = l_Stats_mean(__a0);
             rt::Local::from_owned(__r)
         }
     }

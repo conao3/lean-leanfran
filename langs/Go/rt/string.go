@@ -199,7 +199,9 @@ func Lean_string_utf8_set(v, i V, c uint32) V {
 func Lean_string_of_usize(n uint64) V { return Lean_mk_string(strconv.FormatUint(n, 10)) }
 
 func Lean_string_to_utf8(v V) V {
-	return byteArray(bytes.Clone(stringData(v).data))
+	data := bytes.Clone(stringData(v).data)
+	Lean_dec(v)
+	return byteArray(data)
 }
 
 func Lean_string_validate_utf8(v V) uint8 { return Bool(utf8.Valid(byteData(v).values)) }

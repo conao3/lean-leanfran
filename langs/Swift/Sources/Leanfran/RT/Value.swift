@@ -52,6 +52,7 @@ public struct LeanException: Error {
 
 public enum RT {
   public static func tag(_ x: LeanVal) -> UInt64 { x.obj?.tag ?? x.scalar }
+  public static func lean_obj_tag_nat(_ a: [LeanVal]) -> LeanVal { LeanVal(tag(a[0])) }
   public static func shared(_ x: LeanVal) -> LeanVal { LeanVal(x.obj?.rc == 1 ? 0 : 1) }
 
   @discardableResult public static func inc(_ x: LeanVal, _ n: Int = 1) -> LeanVal {

@@ -9,7 +9,7 @@ Source paths below are relative to `langs/Clojure/`.
 Add the dependency to `deps.edn` (see the [Clojure quick start](../langs/Clojure/README.md#install)) and install
 the compiler with `nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`, where `<version>` is
 the release of the library. Clojure 1.12 and JDK 21 or later are required, and `sync` needs `lean` and `lake` of
-Lean 4.35.0 on `PATH`. The generated code runs without Lean and without the compiler.
+Lean 4.37.1 on `PATH`. The generated code runs without Lean and without the compiler.
 
 ## Quick start
 

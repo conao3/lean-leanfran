@@ -198,6 +198,8 @@ func leanOutput(typ, call string) string {
 		return call
 	case "Nat", "Int":
 		return "toString (" + call + ")"
+	case "Nat.ExtendedGcdResult":
+		return "(fun r => s!\"{r.gcd},{r.coeffA},{r.coeffB}\") (" + call + ")"
 	}
 	if strings.HasPrefix(typ, "U") {
 		return "toString ((" + call + ").toNat)"
@@ -246,6 +248,8 @@ func goOutput(typ, call string) string {
 		return "natString(" + call + ")"
 	case "Int":
 		return "intString(" + call + ")"
+	case "Nat.ExtendedGcdResult":
+		return "extendedGcdString(" + call + ")"
 	}
 	if strings.HasPrefix(typ, "U") {
 		return "strconv.FormatUint(uint64(" + call + "), 10)"
@@ -306,6 +310,10 @@ func pairString(value rt.V, single bool) string {
 		return fmt.Sprintf("%d,%s", rt.Lean_float32_to_bits(rt.Lean_unbox_float32(fraction)), rt.IntString(exponent))
 	}
 	return fmt.Sprintf("%d,%s", rt.Lean_float_to_bits(rt.Lean_unbox_float(fraction)), rt.IntString(exponent))
+}
+
+func extendedGcdString(value rt.V) string {
+	return natString(rt.Lean_ctor_get(value, 0)) + "," + intString(rt.Lean_ctor_get(value, 1)) + "," + intString(rt.Lean_ctor_get(value, 2))
 }
 
 func main() {
@@ -586,16 +594,23 @@ func transcendental(symbol string) bool {
 	}
 }
 
-func ulpLimit(symbol string) uint64 {
+// ulpLimit is the largest accepted distance of a result from Lean's result. The package math of Go reduces the argument
+// of sin, cos and tan with an absolute error below 2^-53. The derivative of the function scales this error, so its
+// size in ULP has no bound near a zero of the function and near a pole of tan.
+func ulpLimit(symbol, oracle string) uint64 {
 	switch symbol {
+	case "sin", "cos", "tan":
+		result := math.Abs(math.Float64frombits(bitsOf(oracle)))
+		derivative := 1.0
+		if symbol == "tan" {
+			derivative += result * result
+		}
+		ulp := math.Nextafter(result, math.Inf(1)) - result
+		return 2 + uint64(math.Ceil(min(derivative*0x1p-53/ulp, 1<<52)))
 	case "acos":
 		return 8
 	case "cbrt", "log", "log10", "log2", "pow":
 		return 4
-	case "cos":
-		return 128
-	case "sin", "tan":
-		return 32
 	case "sinh":
 		return 2
 	default:
@@ -665,7 +680,7 @@ func compare(dir string, ops []operation) {
 				}
 			}
 			measurements[key] = stats
-			if compatible && expected != actual && distance <= ulpLimit(key) {
+			if compatible && expected != actual && distance <= ulpLimit(key, expected) {
 				approximate++
 				continue
 			}

@@ -1,4 +1,4 @@
-/-! The behavior of `IO.FS.Handle`, as cases with the results of Lean 4.35.0. A backend with files compiles this module
+/-! The behavior of `IO.FS.Handle`, as cases with the results of Lean 4.37.1. A backend with files compiles this module
 and prints `report cases` in an empty directory, and compares the output with that of Lean's C backend. Elaborating the
 module runs every case, so `lean tests/io/Handles.lean` checks the expected results.
 

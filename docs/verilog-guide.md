@@ -15,7 +15,7 @@ compare the modules with Lean's C backend, and the
 
 ## Install
 
-You need Lean 4.35.0 with Lake and the [leanfran
+You need Lean 4.37.1 with Lake and the [leanfran
 compiler](../README.md#get-started). Building from a repository checkout with
 Nix provides both, along with Verilator, Icarus Verilog, Yosys, a C++ compiler,
 and GNU Make:

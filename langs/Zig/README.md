@@ -4,7 +4,7 @@ Compile a Lean block into Zig and call it from a Zig program. Lean and Lake run 
 
 ## Install
 
-Use Zig 0.17.1, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). The package supports x86_64 and aarch64 on Linux and macOS. Match its version to `leanfran --version`. This example targets 0.29.0.
+Use Zig 0.17.1, Lean 4.37.1 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). The package supports x86_64 and aarch64 on Linux and macOS. Match its version to `leanfran --version`. This example targets 0.29.0.
 
 ```sh
 zig init --minimal

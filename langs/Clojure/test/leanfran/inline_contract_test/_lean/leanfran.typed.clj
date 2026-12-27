@@ -14,14 +14,14 @@
          lean--List-get?Internal-_redArg
          lean--LeanCljEmbed-Leanfran-InlineContractTest-Leanfran-typed-c9c73ea54f0a2d6f6Predicate
          lean--LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches
-         lean--Option-instBEq-beq-_at_-Clj-eq-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches-spec_0-spec_0
+         lean--instBEqOption-beq-_at_-Clj-eq-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches-spec_0-spec_0
          lean--LeanCljEmbed-Leanfran-InlineContractTest-Leanfran-typed-c62c944991d2a73ac)
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-InlineContractTest-Leanfran-typed-c62c944991d2a73ac
                     [x_1]
                     x_1)
 
-(clojure.core/defn- lean--Option-instBEq-beq-_at_-Clj-eq-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches-spec_0-spec_0
+(clojure.core/defn- lean--instBEqOption-beq-_at_-Clj-eq-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches-spec_0-spec_0
                     [x_1 x_2]
                     (case (leanfran.runtime/tag x_1)
                       0
@@ -42,8 +42,8 @@
 (clojure.core/defn- lean--LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches
                     [x_1 x_2]
                     (let [x_3 (lean--Clj-elem-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-spec_0-_redArg x_1)]
-                      (lean--Option-instBEq-beq-_at_-Clj-eq-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches-spec_0-spec_0 x_3
-                                                                                                                                                    x_2)))
+                      (lean--instBEqOption-beq-_at_-Clj-eq-_at_-LeanCljCheck-Leanfran-InlineContractTest-destructured-inline-matches-spec_0-spec_0 x_3
+                                                                                                                                                   x_2)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-InlineContractTest-Leanfran-typed-c9c73ea54f0a2d6f6Predicate
                     [x_1 x_2]

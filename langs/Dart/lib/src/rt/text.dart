@@ -110,16 +110,6 @@ Object? lean_string_mk(Object? chars) {
   return result;
 }
 
-Object? lean_string_data(Object? x) {
-  final s = x as LeanString;
-  Object? list = 0;
-  for (var i = s.size - 1; i >= 0; i--) {
-    if (!_isContinuation(s.data[i])) list = LeanCtor(1, [_runeAt(s, i), list]);
-  }
-  dec(s);
-  return list;
-}
-
 Object? lean_string_push(Object? x, int rune) => _own(x)..addRune(rune);
 
 Object? lean_string_append(Object? x, Object? y) {
@@ -160,6 +150,33 @@ int _compare(Object? x, Object? y) {
   return compareBytes(s.data, 0, s.size, t.data, 0, t.size);
 }
 
+int _compareRanges(Object? x, Object? y, int i, int j, int length) =>
+    compareBytes(
+      (x as LeanString).data,
+      i,
+      i + length,
+      (y as LeanString).data,
+      j,
+      j + length,
+    );
+
+int lean_string_memcmp_lt(
+  Object? x,
+  Object? y,
+  Object? i,
+  Object? j,
+  Object? length,
+) => _compareRanges(x, y, i as int, j as int, length as int) < 0 ? 1 : 0;
+
+/// The constructors of `Ordering` are `lt`, `eq` and `gt`.
+int lean_string_memcmp_compare(
+  Object? x,
+  Object? y,
+  Object? i,
+  Object? j,
+  Object? length,
+) => _compareRanges(x, y, i as int, j as int, length as int).sign + 1;
+
 /// Compares [length] bytes from [i] and [j], which are in bounds.
 int lean_string_memcmp(
   Object? x,
@@ -178,10 +195,12 @@ int lean_string_memcmp(
     ? 1
     : 0;
 
-/// `String.toUTF8` lends its argument and `String.toByteArray` gives it away, but C has one function
-/// for both, which does not release it. A reference that stays only costs a later copy.
-Object? lean_string_to_utf8(Object? x) =>
-    LeanByteArray(Uint8List.fromList((x as LeanString).bytes));
+/// Consumes the string.
+Object? lean_string_to_utf8(Object? x) {
+  final bytes = LeanByteArray(Uint8List.fromList((x as LeanString).bytes));
+  dec(x);
+  return bytes;
+}
 
 Object? lean_string_from_utf8_unchecked(Object? x) {
   final bytes = Uint8List.fromList((x as LeanByteArray).bytes);
@@ -292,12 +311,6 @@ Object? lean_string_utf8_extract_fast(Object? x, Object? start, Object? end) {
 int lean_slice_hash(Object? slice) {
   final (s, start, end) = _bounds(slice);
   return hashBytes(s.data, start, end);
-}
-
-int lean_slice_dec_lt(Object? x, Object? y) {
-  final (s, i, j) = _bounds(x);
-  final (t, k, l) = _bounds(y);
-  return compareBytes(s.data, i, j, t.data, k, l) < 0 ? 1 : 0;
 }
 
 /// Constructors: `anonymous`, `str prefix string` and `num prefix nat`.

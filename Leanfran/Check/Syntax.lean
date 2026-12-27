@@ -60,7 +60,7 @@ where
 
 private def parsers (env : Environment) (index : ModuleIdx) : Array (Name × Name) :=
   (Parser.parserExtension.ext.getModuleEntries env index).filterMap fun e => match entryOf e with
-    | .parser category decl _ => some (category, decl)
+    | .parser category decl .. => some (category, decl)
     | _ => none
 
 private def descr (env : Environment) (decl : Name) : Bool × Option (List String) :=

@@ -76,7 +76,6 @@ def literal (ty : IRType) : LitVal → Except String String
 def unreleasedParams (sym : String) (d : Decl) : List Nat :=
   let borrowed := match sym with
     | "lean_string_get_byte_fast" => [0, 1]
-    | "lean_string_to_utf8" => [0]
     | "lean_string_utf8_set" => [1]
     | _ => []
   let ps := d.params.filter liveParam

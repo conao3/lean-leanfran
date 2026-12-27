@@ -13,7 +13,7 @@ nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'
 
 `<version>` is the release of the npm package. Run `leanfran --lang typescript` with the compiler executable on PATH.
 
-Generation needs `lean` and `lake` of Lean 4.35.0 on PATH. Generated modules run in Node 22.18 or later, Bun and browsers with the npm package.
+Generation needs `lean` and `lake` of Lean 4.37.1 on PATH. Generated modules run in Node 22.18 or later, Bun and browsers with the npm package.
 
 ## Quick start
 

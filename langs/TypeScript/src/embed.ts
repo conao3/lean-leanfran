@@ -5,7 +5,7 @@ import { type BlockEntry, blockRegistry } from "./runtime/block.ts"
 
 export const GENERATOR_VERSION: string = "13"
 
-export const LEAN_VERSION: string = "4.35.0"
+export const LEAN_VERSION: string = "4.37.1"
 
 export type LeanModel = StandardSchemaV1 & StandardJSONSchemaV1
 

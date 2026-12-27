@@ -18,7 +18,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 GENERATOR_VERSION = "9"
-LEAN_VERSION = "4.35.0"
+LEAN_VERSION = "4.37.1"
 
 
 class LeanBlockStale(RuntimeError):

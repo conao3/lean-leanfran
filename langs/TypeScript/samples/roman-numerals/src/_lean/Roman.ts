@@ -382,6 +382,160 @@ function l_Roman_toRoman(x_1: Obj): Obj {
   return L.lean_trampoline(l_Roman_toRoman__tc(x_1))
 }
 
+function l_String_Slice_revPositions(x_1: Obj): Obj {
+  const x_2: Obj = L.lean_ctor_get(x_1, 1)
+  const x_3: Obj = L.lean_ctor_get(x_1, 2)
+  const x_4: Obj = L.lean_nat_sub(x_3, x_2)
+  return x_4
+}
+
+function l_String_Pos_Raw_isValidForSlice(x_1: Obj, x_2: Obj): number {
+  const x_3: Obj = L.lean_ctor_get(x_1, 0)
+  const x_4: Obj = L.lean_ctor_get(x_1, 1)
+  const x_5: Obj = L.lean_ctor_get(x_1, 2)
+  const x_6: Obj = L.lean_nat_sub(x_5, x_4)
+  const x_7: Obj = 1n
+  const x_8: Obj = L.lean_nat_add(x_2, x_7)
+  const x_9: number = L.lean_nat_dec_le(x_8, x_6)
+  L.lean_dec(x_8)
+  switch (x_9) {
+    case 0: {
+      const x_10: number = L.lean_nat_dec_eq(x_2, x_6)
+      L.lean_dec(x_6)
+      return x_10
+    }
+    case 1: {
+      L.lean_dec(x_6)
+      const x_11: Obj = L.lean_nat_add(x_4, x_2)
+      const x_12: number = L.lean_string_get_byte_fast(x_3, x_11)
+      const x_13: number = 128
+      const x_14: number = L.lean_uint8_land(x_12, x_13)
+      const x_15: number = 0
+      const x_16: number = L.lean_uint8_dec_eq(x_14, x_15)
+      switch (x_16) {
+        case 0: {
+          const x_17: number = 224
+          const x_18: number = L.lean_uint8_land(x_12, x_17)
+          const x_19: number = 192
+          const x_20: number = L.lean_uint8_dec_eq(x_18, x_19)
+          switch (x_20) {
+            case 0: {
+              const x_21: number = 240
+              const x_22: number = L.lean_uint8_land(x_12, x_21)
+              const x_23: number = L.lean_uint8_dec_eq(x_22, x_17)
+              switch (x_23) {
+                case 0: {
+                  const x_24: number = 248
+                  const x_25: number = L.lean_uint8_land(x_12, x_24)
+                  const x_26: number = L.lean_uint8_dec_eq(x_25, x_21)
+                  return x_26
+                }
+                case 1: {
+                  return x_23
+                }
+                default: {
+                  throw new Error("no matching case")
+                }
+              }
+            }
+            case 1: {
+              return x_20
+            }
+            default: {
+              throw new Error("no matching case")
+            }
+          }
+        }
+        case 1: {
+          return x_16
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_String_Slice_posLE__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  for (;;) {
+    const x_3: number = l_String_Pos_Raw_isValidForSlice(x_1, x_2)
+    switch (x_3) {
+      case 0: {
+        const x_4: Obj = 1n
+        const x_5: Obj = L.lean_nat_sub(x_2, x_4)
+        L.lean_dec(x_2)
+        const t_1: Obj = x_1
+        const t_2: Obj = x_5
+        x_1 = t_1
+        x_2 = t_2
+        continue
+      }
+      case 1: {
+        return x_2
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_String_Slice_posLE(x_1: Obj, x_2: Obj): Obj {
+  return L.lean_trampoline(l_String_Slice_posLE__tc(x_1, x_2))
+}
+
+function l__private_Init_WFExtrinsicFix_0_WellFounded_opaqueFix_x8322___at__String_toListImpl_spec_0__redArg__tc(x_1: Obj, x_2: Obj, x_3: Obj, x_4: Obj): Obj | L.Bounce {
+  for (;;) {
+    const x_5: Obj = 0n
+    const x_6: number = L.lean_nat_dec_eq(x_3, x_5)
+    switch (x_6) {
+      case 0: {
+        const x_7: Obj = 1n
+        const x_8: Obj = L.lean_nat_sub(x_3, x_7)
+        L.lean_dec(x_3)
+        const x_9: Obj = l_String_Slice_posLE(x_1, x_8)
+        const x_10: number = L.lean_string_utf8_get_fast(x_2, x_9)
+        const x_11: Obj = x_10
+        const x_12: Obj = L.lean_ctor(1, 2, 0, 0, x_11, x_4)
+        const t_1: Obj = x_1
+        const t_2: Obj = x_2
+        const t_3: Obj = x_9
+        const t_4: Obj = x_12
+        x_1 = t_1
+        x_2 = t_2
+        x_3 = t_3
+        x_4 = t_4
+        continue
+      }
+      case 1: {
+        L.lean_dec(x_3)
+        return x_4
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_String_toListImpl__tc(x_1: Obj): Obj | L.Bounce {
+  const x_2: Obj = 0n
+  const x_3: Obj = L.lean_string_utf8_byte_size(x_1)
+  L.lean_inc(x_1)
+  const x_4: Obj = L.lean_ctor(0, 3, 0, 0, x_1, x_2, x_3)
+  const x_5: Obj = l_String_Slice_revPositions(x_4)
+  const x_6: Obj = 0
+  return { tc: 1, f: l__private_Init_WFExtrinsicFix_0_WellFounded_opaqueFix_x8322___at__String_toListImpl_spec_0__redArg__tc, a: [x_4, x_1, x_5, x_6] }
+}
+
+function l_String_toListImpl(x_1: Obj): Obj {
+  return L.lean_trampoline(l_String_toListImpl__tc(x_1))
+}
+
 const l__private_Roman_0_Roman_fromRomanAux__closed_0: () => Obj = L.lazy((): Obj => {
   const x_1: Obj = 0n
   const x_2: Obj = L.lean_ctor(1, 1, 0, 0, x_1)
@@ -487,13 +641,13 @@ function l__private_Roman_0_Roman_value(x_1: number): Obj {
 function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
   let x_6!: Obj
   let x_15!: Obj
-  let x_17!: Obj
-  let x_18!: number
-  let x_21!: Obj
-  let x_25!: Obj
+  let x_16!: Obj
+  let x_17!: number
+  let x_19!: Obj
+  let x_23!: Obj
+  let x_24!: Obj
+  let x_25!: number
   let x_27!: Obj
-  let x_28!: number
-  let x_31!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -534,19 +688,19 @@ function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
                           }
                           case 1: {
                             x_15 = L.lean_ctor_get(x_14, 0)
-                            const x_23: number = L.lean_is_shared(x_14)
-                            switch (x_23) {
+                            const x_21: number = L.lean_is_shared(x_14)
+                            switch (x_21) {
                               case 0: {
-                                x_17 = x_14
-                                x_18 = x_23
+                                x_16 = x_14
+                                x_17 = x_21
                                 __blk = 1
                                 continue
                               }
                               case 1: {
                                 L.lean_inc(x_15)
                                 L.lean_dec(x_14)
-                                x_17 = undefined
-                                x_18 = x_23
+                                x_16 = undefined
+                                x_17 = x_21
                                 __blk = 1
                                 continue
                               }
@@ -561,27 +715,27 @@ function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
                         }
                       }
                       case 1: {
-                        const x_24: Obj = l__private_Roman_0_Roman_fromRomanAux(x_4)
-                        switch (L.lean_tag(x_24)) {
+                        const x_22: Obj = l__private_Roman_0_Roman_fromRomanAux(x_4)
+                        switch (L.lean_tag(x_22)) {
                           case 0: {
                             L.lean_dec(x_6)
-                            return x_24
+                            return x_22
                           }
                           case 1: {
-                            x_25 = L.lean_ctor_get(x_24, 0)
-                            const x_33: number = L.lean_is_shared(x_24)
-                            switch (x_33) {
+                            x_23 = L.lean_ctor_get(x_22, 0)
+                            const x_29: number = L.lean_is_shared(x_22)
+                            switch (x_29) {
                               case 0: {
-                                x_27 = x_24
-                                x_28 = x_33
+                                x_24 = x_22
+                                x_25 = x_29
                                 __blk = 3
                                 continue
                               }
                               case 1: {
-                                L.lean_inc(x_25)
-                                L.lean_dec(x_24)
-                                x_27 = undefined
-                                x_28 = x_33
+                                L.lean_inc(x_23)
+                                L.lean_dec(x_22)
+                                x_24 = undefined
+                                x_25 = x_29
                                 __blk = 3
                                 continue
                               }
@@ -607,8 +761,8 @@ function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
               }
               case 1: {
                 L.lean_dec(x_6)
-                const x_34: Obj = 0
-                return x_34
+                const x_30: Obj = 0
+                return x_30
               }
               default: {
                 throw new Error("no matching case")
@@ -621,19 +775,19 @@ function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 1: {
-        const x_19: Obj = L.lean_nat_add(x_15, x_6)
+        const x_18: Obj = L.lean_nat_add(x_15, x_6)
         L.lean_dec(x_6)
         L.lean_dec(x_15)
-        switch (x_18) {
+        switch (x_17) {
           case 0: {
-            L.lean_ctor_set(x_17, 0, x_19)
-            x_21 = x_17
+            L.lean_ctor_set(x_16, 0, x_18)
+            x_19 = x_16
             __blk = 2
             continue
           }
           case 1: {
-            const x_22: Obj = L.lean_ctor(1, 1, 0, 0, x_19)
-            x_21 = x_22
+            const x_20: Obj = L.lean_ctor(1, 1, 0, 0, x_18)
+            x_19 = x_20
             __blk = 2
             continue
           }
@@ -643,22 +797,22 @@ function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 2: {
-        return x_21
+        return x_19
       }
       case 3: {
-        const x_29: Obj = L.lean_nat_sub(x_25, x_6)
+        const x_26: Obj = L.lean_nat_sub(x_23, x_6)
         L.lean_dec(x_6)
-        L.lean_dec(x_25)
-        switch (x_28) {
+        L.lean_dec(x_23)
+        switch (x_25) {
           case 0: {
-            L.lean_ctor_set(x_27, 0, x_29)
-            x_31 = x_27
+            L.lean_ctor_set(x_24, 0, x_26)
+            x_27 = x_24
             __blk = 4
             continue
           }
           case 1: {
-            const x_32: Obj = L.lean_ctor(1, 1, 0, 0, x_29)
-            x_31 = x_32
+            const x_28: Obj = L.lean_ctor(1, 1, 0, 0, x_26)
+            x_27 = x_28
             __blk = 4
             continue
           }
@@ -668,7 +822,7 @@ function l__private_Roman_0_Roman_fromRomanAux__tc(x_1: Obj): Obj | L.Bounce {
         }
       }
       case 4: {
-        return x_31
+        return x_27
       }
       default: {
         return L.lean_internal_panic_unreachable()
@@ -687,7 +841,7 @@ function l_Roman_fromRoman__tc(x_1: Obj): Obj | L.Bounce {
   const x_4: number = L.lean_nat_dec_eq(x_2, x_3)
   switch (x_4) {
     case 0: {
-      const x_5: Obj = L.lean_string_data(x_1)
+      const x_5: Obj = l_String_toListImpl(x_1)
       return { tc: 1, f: l__private_Roman_0_Roman_fromRomanAux__tc, a: [x_5] }
     }
     case 1: {

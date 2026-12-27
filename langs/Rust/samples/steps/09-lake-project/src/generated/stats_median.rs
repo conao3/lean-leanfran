@@ -368,11 +368,11 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo___redArg(
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: u8 = 0;
-    let mut x_13: Obj = rt::lean_box(0);
-    let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: u8 = 0;
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -394,14 +394,14 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo___redArg(
                 rt::check_pending_panic();
                 x_7 = rt::lean_ctor_get(x_6, 0);
                 x_8 = rt::lean_ctor_get(x_6, 1);
-                x_15 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_6)) as u8;
-                match x_15 as u32 {
+                x_13 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_6)) as u8;
+                match x_13 as u32 {
                     0 => {
                         {
                             let t_0 = x_6;
-                            let t_1 = x_15;
-                            x_10 = t_0;
-                            x_11 = t_1;
+                            let t_1 = x_13;
+                            x_9 = t_0;
+                            x_10 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -415,9 +415,9 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo___redArg(
                         rt::lean_dec(x_6);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_15;
-                            x_10 = t_0;
-                            x_11 = t_1;
+                            let t_1 = x_13;
+                            x_9 = t_0;
+                            x_10 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -425,11 +425,11 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo___redArg(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => match x_11 as u32 {
+            1 => match x_10 as u32 {
                 0 => {
                     {
-                        let t_0 = x_10;
-                        x_13 = t_0;
+                        let t_0 = x_9;
+                        x_11 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -437,13 +437,13 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo___redArg(
                 1 => {
                     __frame.transfer(x_7);
                     __frame.transfer(x_8);
-                    x_14 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_14, 0, x_7);
-                    rt::lean_ctor_set(x_14, 1, x_8);
-                    __frame.own(x_14, 1);
+                    x_12 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_12, 0, x_7);
+                    rt::lean_ctor_set(x_12, 1, x_8);
+                    __frame.own(x_12, 1);
                     {
-                        let t_0 = x_14;
-                        x_13 = t_0;
+                        let t_0 = x_12;
+                        x_11 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -451,8 +451,8 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo___redArg(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             2 => {
-                __frame.transfer(x_13);
-                return x_13;
+                __frame.transfer(x_11);
+                return x_11;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -515,18 +515,18 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: u8 = 0;
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_15: u8 = 0;
     let mut x_16: Obj = rt::lean_box(0);
-    let mut x_17: u8 = 0;
+    let mut x_17: Obj = rt::lean_box(0);
     let mut x_18: Obj = rt::lean_box(0);
     let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -544,20 +544,20 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                             __frame.own(x_5, 1);
                             rt::lean_inc(x_4);
                             __frame.own(x_4, 1);
-                            x_17 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                            match x_17 as u32 {
+                            x_15 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                            match x_15 as u32 {
                                 0 => {
-                                    x_18 = rt::lean_ctor_get(x_1, 1);
-                                    __frame.transfer(x_18);
-                                    rt::lean_dec(x_18);
-                                    x_19 = rt::lean_ctor_get(x_1, 0);
-                                    __frame.transfer(x_19);
-                                    rt::lean_dec(x_19);
+                                    x_16 = rt::lean_ctor_get(x_1, 1);
+                                    __frame.transfer(x_16);
+                                    rt::lean_dec(x_16);
+                                    x_17 = rt::lean_ctor_get(x_1, 0);
+                                    __frame.transfer(x_17);
+                                    rt::lean_dec(x_17);
                                     {
                                         let t_0 = x_1;
-                                        let t_1 = x_17;
-                                        x_9 = t_0;
-                                        x_10 = t_1;
+                                        let t_1 = x_15;
+                                        x_8 = t_0;
+                                        x_9 = t_1;
                                     }
                                     __blk = 1;
                                     continue 'body;
@@ -567,9 +567,9 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                                     rt::lean_dec(x_1);
                                     {
                                         let t_0 = rt::lean_box(0);
-                                        let t_1 = x_17;
-                                        x_9 = t_0;
-                                        x_10 = t_1;
+                                        let t_1 = x_15;
+                                        x_8 = t_0;
+                                        x_9 = t_1;
                                     }
                                     __blk = 1;
                                     continue 'body;
@@ -582,16 +582,16 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                             rt::lean_dec(x_2);
                             __frame.transfer(x_3);
                             __frame.transfer(x_1);
-                            x_20 = rt::lean_alloc_ctor(
+                            x_18 = rt::lean_alloc_ctor(
                                 0,
                                 2,
                                 0 * core::mem::size_of::<usize>() as u32 + 0,
                             );
-                            rt::lean_ctor_set(x_20, 0, x_3);
-                            rt::lean_ctor_set(x_20, 1, x_1);
-                            __frame.own(x_20, 1);
-                            __frame.transfer(x_20);
-                            return x_20;
+                            rt::lean_ctor_set(x_18, 0, x_3);
+                            rt::lean_ctor_set(x_18, 1, x_1);
+                            __frame.own(x_18, 1);
+                            __frame.transfer(x_18);
+                            return x_18;
                         }
                     }
                 }
@@ -600,29 +600,29 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                     rt::lean_dec(x_2);
                     __frame.transfer(x_3);
                     __frame.transfer(x_1);
-                    x_21 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_21, 0, x_3);
-                    rt::lean_ctor_set(x_21, 1, x_1);
-                    __frame.own(x_21, 1);
-                    __frame.transfer(x_21);
-                    return x_21;
+                    x_19 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_19, 0, x_3);
+                    rt::lean_ctor_set(x_19, 1, x_1);
+                    __frame.own(x_19, 1);
+                    __frame.transfer(x_19);
+                    return x_19;
                 }
             },
             1 => {
-                x_11 = rt::lean_unsigned_to_nat(1u32);
+                x_10 = rt::lean_unsigned_to_nat(1u32);
+                __frame.own(x_10, 1);
+                x_11 = rt::lean_nat_sub(x_2, x_10);
                 __frame.own(x_11, 1);
-                x_12 = rt::lean_nat_sub(x_2, x_11);
-                __frame.own(x_12, 1);
                 rt::check_pending_panic();
                 __frame.transfer(x_2);
                 rt::lean_dec(x_2);
-                match x_10 as u32 {
+                match x_9 as u32 {
                     0 => {
                         __frame.transfer(x_3);
-                        rt::lean_ctor_set(x_9, 1, x_3);
+                        rt::lean_ctor_set(x_8, 1, x_3);
                         {
-                            let t_0 = x_9;
-                            x_14 = t_0;
+                            let t_0 = x_8;
+                            x_12 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -630,14 +630,14 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                     1 => {
                         __frame.transfer(x_4);
                         __frame.transfer(x_3);
-                        x_16 =
+                        x_14 =
                             rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_16, 0, x_4);
-                        rt::lean_ctor_set(x_16, 1, x_3);
-                        __frame.own(x_16, 1);
+                        rt::lean_ctor_set(x_14, 0, x_4);
+                        rt::lean_ctor_set(x_14, 1, x_3);
+                        __frame.own(x_14, 1);
                         {
-                            let t_0 = x_16;
-                            x_14 = t_0;
+                            let t_0 = x_14;
+                            x_12 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -648,8 +648,8 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
             2 => {
                 {
                     let t_0 = x_5;
-                    let t_1 = x_12;
-                    let t_2 = x_14;
+                    let t_1 = x_11;
+                    let t_2 = x_12;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
@@ -816,11 +816,11 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo_x27___redArg(
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: Obj = rt::lean_box(0);
-    let mut x_14: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -837,14 +837,14 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo_x27___redArg(
                 rt::check_pending_panic();
                 x_6 = rt::lean_ctor_get(x_5, 0);
                 x_7 = rt::lean_ctor_get(x_5, 1);
-                x_14 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_5)) as u8;
-                match x_14 as u32 {
+                x_12 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_5)) as u8;
+                match x_12 as u32 {
                     0 => {
                         {
                             let t_0 = x_5;
-                            let t_1 = x_14;
-                            x_9 = t_0;
-                            x_10 = t_1;
+                            let t_1 = x_12;
+                            x_8 = t_0;
+                            x_9 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -858,9 +858,9 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo_x27___redArg(
                         rt::lean_dec(x_5);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_14;
-                            x_9 = t_0;
-                            x_10 = t_1;
+                            let t_1 = x_12;
+                            x_8 = t_0;
+                            x_9 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -868,11 +868,11 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo_x27___redArg(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => match x_10 as u32 {
+            1 => match x_9 as u32 {
                 0 => {
                     {
-                        let t_0 = x_9;
-                        x_12 = t_0;
+                        let t_0 = x_8;
+                        x_10 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -880,13 +880,13 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo_x27___redArg(
                 1 => {
                     __frame.transfer(x_6);
                     __frame.transfer(x_7);
-                    x_13 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_13, 0, x_6);
-                    rt::lean_ctor_set(x_13, 1, x_7);
-                    __frame.own(x_13, 1);
+                    x_11 = rt::lean_alloc_ctor(0, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_11, 0, x_6);
+                    rt::lean_ctor_set(x_11, 1, x_7);
+                    __frame.own(x_11, 1);
                     {
-                        let t_0 = x_13;
-                        x_12 = t_0;
+                        let t_0 = x_11;
+                        x_10 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -894,8 +894,8 @@ pub(crate) unsafe fn l_List_MergeSort_Internal_splitRevInTwo_x27___redArg(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             2 => {
-                __frame.transfer(x_12);
-                return x_12;
+                __frame.transfer(x_10);
+                return x_10;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -967,22 +967,22 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
     let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: u8 = 0;
-    let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: u8 = 0;
+    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_14: u8 = 0;
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
     let mut x_17: Obj = rt::lean_box(0);
-    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
     let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: u8 = 0;
+    let mut x_20: Obj = rt::lean_box(0);
     let mut x_21: Obj = rt::lean_box(0);
-    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_22: u8 = 0;
+    let mut x_23: Obj = rt::lean_box(0);
     let mut x_24: Obj = rt::lean_box(0);
-    let mut x_25: u8 = 0;
+    let mut x_25: Obj = rt::lean_box(0);
+    let mut x_26: u8 = 0;
     let mut x_27: Obj = rt::lean_box(0);
     let mut x_28: Obj = rt::lean_box(0);
-    let mut x_29: Obj = rt::lean_box(0);
-    let mut x_30: u8 = 0;
-    let mut x_31: Obj = rt::lean_box(0);
-    let mut x_32: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -1034,21 +1034,21 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                                 __frame.own(x_10, 1);
                                 rt::lean_inc(x_9);
                                 __frame.own(x_9, 1);
-                                x_20 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3))
+                                x_18 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3))
                                     as u8;
-                                match x_20 as u32 {
+                                match x_18 as u32 {
                                     0 => {
-                                        x_21 = rt::lean_ctor_get(x_3, 1);
-                                        __frame.transfer(x_21);
-                                        rt::lean_dec(x_21);
-                                        x_22 = rt::lean_ctor_get(x_3, 0);
-                                        __frame.transfer(x_22);
-                                        rt::lean_dec(x_22);
+                                        x_19 = rt::lean_ctor_get(x_3, 1);
+                                        __frame.transfer(x_19);
+                                        rt::lean_dec(x_19);
+                                        x_20 = rt::lean_ctor_get(x_3, 0);
+                                        __frame.transfer(x_20);
+                                        rt::lean_dec(x_20);
                                         {
                                             let t_0 = x_3;
-                                            let t_1 = x_20;
-                                            x_14 = t_0;
-                                            x_15 = t_1;
+                                            let t_1 = x_18;
+                                            x_13 = t_0;
+                                            x_14 = t_1;
                                         }
                                         __blk = 1;
                                         continue 'body;
@@ -1058,9 +1058,9 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                                         rt::lean_dec(x_3);
                                         {
                                             let t_0 = rt::lean_box(0);
-                                            let t_1 = x_20;
-                                            x_14 = t_0;
-                                            x_15 = t_1;
+                                            let t_1 = x_18;
+                                            x_13 = t_0;
+                                            x_14 = t_1;
                                         }
                                         __blk = 1;
                                         continue 'body;
@@ -1073,21 +1073,21 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                                 __frame.own(x_8, 1);
                                 rt::lean_inc(x_7);
                                 __frame.own(x_7, 1);
-                                x_30 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2))
+                                x_26 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2))
                                     as u8;
-                                match x_30 as u32 {
+                                match x_26 as u32 {
                                     0 => {
-                                        x_31 = rt::lean_ctor_get(x_2, 1);
-                                        __frame.transfer(x_31);
-                                        rt::lean_dec(x_31);
-                                        x_32 = rt::lean_ctor_get(x_2, 0);
-                                        __frame.transfer(x_32);
-                                        rt::lean_dec(x_32);
+                                        x_27 = rt::lean_ctor_get(x_2, 1);
+                                        __frame.transfer(x_27);
+                                        rt::lean_dec(x_27);
+                                        x_28 = rt::lean_ctor_get(x_2, 0);
+                                        __frame.transfer(x_28);
+                                        rt::lean_dec(x_28);
                                         {
                                             let t_0 = x_2;
-                                            let t_1 = x_30;
-                                            x_24 = t_0;
-                                            x_25 = t_1;
+                                            let t_1 = x_26;
+                                            x_21 = t_0;
+                                            x_22 = t_1;
                                         }
                                         __blk = 3;
                                         continue 'body;
@@ -1097,9 +1097,9 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                                         rt::lean_dec(x_2);
                                         {
                                             let t_0 = rt::lean_box(0);
-                                            let t_1 = x_30;
-                                            x_24 = t_0;
-                                            x_25 = t_1;
+                                            let t_1 = x_26;
+                                            x_21 = t_0;
+                                            x_22 = t_1;
                                         }
                                         __blk = 3;
                                         continue 'body;
@@ -1114,13 +1114,13 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                 },
                 _ => rt::lean_internal_panic_unreachable(),
             },
-            1 => match x_15 as u32 {
+            1 => match x_14 as u32 {
                 0 => {
                     __frame.transfer(x_4);
-                    rt::lean_ctor_set(x_14, 1, x_4);
+                    rt::lean_ctor_set(x_13, 1, x_4);
                     {
-                        let t_0 = x_14;
-                        x_17 = t_0;
+                        let t_0 = x_13;
+                        x_15 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -1128,13 +1128,13 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                 1 => {
                     __frame.transfer(x_9);
                     __frame.transfer(x_4);
-                    x_19 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_19, 0, x_9);
-                    rt::lean_ctor_set(x_19, 1, x_4);
-                    __frame.own(x_19, 1);
+                    x_17 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_17, 0, x_9);
+                    rt::lean_ctor_set(x_17, 1, x_4);
+                    __frame.own(x_17, 1);
                     {
-                        let t_0 = x_19;
-                        x_17 = t_0;
+                        let t_0 = x_17;
+                        x_15 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -1146,7 +1146,7 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                     let t_0 = x_1;
                     let t_1 = x_2;
                     let t_2 = x_10;
-                    let t_3 = x_17;
+                    let t_3 = x_15;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
@@ -1155,13 +1155,13 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                 __blk = 0;
                 continue 'body;
             }
-            3 => match x_25 as u32 {
+            3 => match x_22 as u32 {
                 0 => {
                     __frame.transfer(x_4);
-                    rt::lean_ctor_set(x_24, 1, x_4);
+                    rt::lean_ctor_set(x_21, 1, x_4);
                     {
-                        let t_0 = x_24;
-                        x_27 = t_0;
+                        let t_0 = x_21;
+                        x_23 = t_0;
                     }
                     __blk = 4;
                     continue 'body;
@@ -1169,13 +1169,13 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                 1 => {
                     __frame.transfer(x_7);
                     __frame.transfer(x_4);
-                    x_29 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_29, 0, x_7);
-                    rt::lean_ctor_set(x_29, 1, x_4);
-                    __frame.own(x_29, 1);
+                    x_25 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_25, 0, x_7);
+                    rt::lean_ctor_set(x_25, 1, x_4);
+                    __frame.own(x_25, 1);
                     {
-                        let t_0 = x_29;
-                        x_27 = t_0;
+                        let t_0 = x_25;
+                        x_23 = t_0;
                     }
                     __blk = 4;
                     continue 'body;
@@ -1187,7 +1187,7 @@ pub(crate) unsafe fn l___private_Init_Data_List_Sort_Impl_0__List_MergeSort_Inte
                     let t_0 = x_1;
                     let t_1 = x_8;
                     let t_2 = x_3;
-                    let t_3 = x_27;
+                    let t_3 = x_23;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
@@ -1217,12 +1217,12 @@ pub(crate) unsafe fn l_List_reverseAux___redArg(mut x_1: Obj, mut x_2: Obj) -> O
     __frame.own(x_2, 1);
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: u8 = 0;
+    let mut x_10: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -1234,14 +1234,14 @@ pub(crate) unsafe fn l_List_reverseAux___redArg(mut x_1: Obj, mut x_2: Obj) -> O
                 1 => {
                     x_3 = rt::lean_ctor_get(x_1, 0);
                     x_4 = rt::lean_ctor_get(x_1, 1);
-                    x_12 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                    match x_12 as u32 {
+                    x_10 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                    match x_10 as u32 {
                         0 => {
                             {
                                 let t_0 = x_1;
-                                let t_1 = x_12;
-                                x_6 = t_0;
-                                x_7 = t_1;
+                                let t_1 = x_10;
+                                x_5 = t_0;
+                                x_6 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -1255,9 +1255,9 @@ pub(crate) unsafe fn l_List_reverseAux___redArg(mut x_1: Obj, mut x_2: Obj) -> O
                             rt::lean_dec(x_1);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_12;
-                                x_6 = t_0;
-                                x_7 = t_1;
+                                let t_1 = x_10;
+                                x_5 = t_0;
+                                x_6 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -1267,13 +1267,13 @@ pub(crate) unsafe fn l_List_reverseAux___redArg(mut x_1: Obj, mut x_2: Obj) -> O
                 }
                 _ => rt::lean_internal_panic_unreachable(),
             },
-            1 => match x_7 as u32 {
+            1 => match x_6 as u32 {
                 0 => {
                     __frame.transfer(x_2);
-                    rt::lean_ctor_set(x_6, 1, x_2);
+                    rt::lean_ctor_set(x_5, 1, x_2);
                     {
-                        let t_0 = x_6;
-                        x_9 = t_0;
+                        let t_0 = x_5;
+                        x_7 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -1281,13 +1281,13 @@ pub(crate) unsafe fn l_List_reverseAux___redArg(mut x_1: Obj, mut x_2: Obj) -> O
                 1 => {
                     __frame.transfer(x_3);
                     __frame.transfer(x_2);
-                    x_11 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_11, 0, x_3);
-                    rt::lean_ctor_set(x_11, 1, x_2);
-                    __frame.own(x_11, 1);
+                    x_9 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_9, 0, x_3);
+                    rt::lean_ctor_set(x_9, 1, x_2);
+                    __frame.own(x_9, 1);
                     {
-                        let t_0 = x_11;
-                        x_9 = t_0;
+                        let t_0 = x_9;
+                        x_7 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -1297,7 +1297,7 @@ pub(crate) unsafe fn l_List_reverseAux___redArg(mut x_1: Obj, mut x_2: Obj) -> O
             2 => {
                 {
                     let t_0 = x_4;
-                    let t_1 = x_9;
+                    let t_1 = x_7;
                     x_1 = t_0;
                     x_2 = t_1;
                 }

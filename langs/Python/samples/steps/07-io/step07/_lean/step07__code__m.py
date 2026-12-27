@@ -28,6 +28,7 @@ from leanfran.runtime import (  # noqa: F401
     lean_io_prim_handle_mk,
     lean_io_prim_handle_put_str,
     lean_io_prim_handle_read,
+    lean_io_prim_handle_write,
     lean_io_process_child_take_stdin,
     lean_io_process_child_wait,
     lean_io_process_spawn,
@@ -47,6 +48,7 @@ from leanfran.runtime import (  # noqa: F401
     lean_string_mk,
     lean_string_of_usize,
     lean_string_push,
+    lean_string_to_utf8,
     lean_string_utf8_at_end,
     lean_string_utf8_byte_size,
     lean_string_utf8_extract,
@@ -58,6 +60,7 @@ from leanfran.runtime import (  # noqa: F401
     lean_string_validate_utf8,
     lean_system_platform_nbits,
     lean_task_get_own,
+    lean_task_pure,
     lean_uint32_add,
     lean_uint32_dec_eq,
     lean_uint32_dec_le,
@@ -77,32 +80,32 @@ def l_LeanPythonEmbed_step07_code_m_countLines(x_1):
             __t = lean_obj_tag(x_3)
             if __t == 0:
                 x_4 = x_3.objs[0]
-                x_18 = lean_is_shared(x_3)
-                __t = x_18
+                x_16 = lean_is_shared(x_3)
+                __t = x_16
                 if __t == 0:
-                    x_6, x_7 = x_3, x_18
+                    x_5, x_6 = x_3, x_16
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_dec(x_3)
-                    x_6, x_7 = 0, x_18
+                    x_5, x_6 = 0, x_16
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_19 = x_3.objs[0]
-                x_26 = lean_is_shared(x_3)
-                __t = x_26
+                x_17 = x_3.objs[0]
+                x_22 = lean_is_shared(x_3)
+                __t = x_22
                 if __t == 0:
-                    x_21, x_22 = x_3, x_26
+                    x_18, x_19 = x_3, x_22
                     __blk = 3
                     continue
                 elif __t == 1:
-                    lean_inc(x_19)
+                    lean_inc(x_17)
                     lean_dec(x_3)
-                    x_21, x_22 = 0, x_26
+                    x_18, x_19 = 0, x_22
                     __blk = 3
                     continue
                 else:
@@ -110,46 +113,46 @@ def l_LeanPythonEmbed_step07_code_m_countLines(x_1):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_8 = l_LeanPythonEmbed_step07_code_m_countLines___closed__0()
+            x_7 = l_LeanPythonEmbed_step07_code_m_countLines___closed__0()
+            x_8 = 0
             x_9 = 0
-            x_10 = 0
-            x_11 = l_String_splitOnAux(x_4, x_8, x_9, x_9, x_9, x_10)
+            x_10 = l_String_splitOnAux(x_4, x_7, x_8, x_8, x_8, x_9)
             lean_dec(x_4)
-            x_12 = l_List_lengthTR___redArg(x_11)
+            x_11 = l_List_lengthTR___redArg(x_10)
+            lean_dec(x_10)
+            x_12 = 1
+            x_13 = lean_nat_sub(x_11, x_12)
             lean_dec(x_11)
-            x_13 = 1
-            x_14 = lean_nat_sub(x_12, x_13)
-            lean_dec(x_12)
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[0] = x_14
-                x_16 = x_6
+                x_5.objs[0] = x_13
+                x_14 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_17 = Ctor(0, [x_14])
-                x_16 = x_17
+                x_15 = Ctor(0, [x_13])
+                x_14 = x_15
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_16
+            return x_14
         elif __blk == 3:
-            __t = x_22
+            __t = x_19
             if __t == 0:
-                x_24 = x_21
+                x_20 = x_18
                 __blk = 4
                 continue
             elif __t == 1:
-                x_25 = Ctor(1, [x_19])
-                x_24 = x_25
+                x_21 = Ctor(1, [x_17])
+                x_20 = x_21
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            return x_24
+            return x_20
         else:
             lean_internal_panic_unreachable()
 
@@ -161,32 +164,32 @@ def l_IO_FS_readFile(x_1):
             __t = lean_obj_tag(x_3)
             if __t == 0:
                 x_4 = x_3.objs[0]
-                x_21 = lean_is_shared(x_3)
-                __t = x_21
+                x_18 = lean_is_shared(x_3)
+                __t = x_18
                 if __t == 0:
-                    x_6, x_7 = x_3, x_21
+                    x_5, x_6 = x_3, x_18
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_dec(x_3)
-                    x_6, x_7 = 0, x_21
+                    x_5, x_6 = 0, x_18
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_22 = x_3.objs[0]
-                x_29 = lean_is_shared(x_3)
-                __t = x_29
+                x_19 = x_3.objs[0]
+                x_24 = lean_is_shared(x_3)
+                __t = x_24
                 if __t == 0:
-                    x_24, x_25 = x_3, x_29
+                    x_20, x_21 = x_3, x_24
                     __blk = 4
                     continue
                 elif __t == 1:
-                    lean_inc(x_22)
+                    lean_inc(x_19)
                     lean_dec(x_3)
-                    x_24, x_25 = 0, x_29
+                    x_20, x_21 = 0, x_24
                     __blk = 4
                     continue
                 else:
@@ -194,40 +197,40 @@ def l_IO_FS_readFile(x_1):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_8 = lean_string_validate_utf8(x_4)
-            __t = x_8
+            x_7 = lean_string_validate_utf8(x_4)
+            __t = x_7
             if __t == 0:
                 lean_dec(x_4)
-                x_9 = l_IO_FS_readFile___closed__0()
-                x_10 = lean_string_append(x_9, x_1)
-                x_11 = l_IO_FS_readFile___closed__1()
-                x_12 = lean_string_append(x_10, x_11)
-                x_13 = Ctor(18, [x_12])
-                __t = x_7
+                x_8 = l_IO_FS_readFile___closed__0()
+                x_9 = lean_string_append(x_8, x_1)
+                x_10 = l_IO_FS_readFile___closed__1()
+                x_11 = lean_string_append(x_9, x_10)
+                x_12 = Ctor(18, [x_11])
+                __t = x_6
                 if __t == 0:
-                    x_6.tag = 1
-                    x_6.objs[0] = x_13
-                    x_15 = x_6
+                    x_5.tag = 1
+                    x_5.objs[0] = x_12
+                    x_13 = x_5
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_16 = Ctor(1, [x_13])
-                    x_15 = x_16
+                    x_14 = Ctor(1, [x_12])
+                    x_13 = x_14
                     __blk = 2
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_17 = lean_string_from_utf8_unchecked(x_4)
-                __t = x_7
+                x_15 = lean_string_from_utf8_unchecked(x_4)
+                __t = x_6
                 if __t == 0:
-                    x_6.objs[0] = x_17
-                    x_19 = x_6
+                    x_5.objs[0] = x_15
+                    x_16 = x_5
                     __blk = 3
                     continue
                 elif __t == 1:
-                    x_20 = Ctor(0, [x_17])
-                    x_19 = x_20
+                    x_17 = Ctor(0, [x_15])
+                    x_16 = x_17
                     __blk = 3
                     continue
                 else:
@@ -235,24 +238,24 @@ def l_IO_FS_readFile(x_1):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_15
+            return x_13
         elif __blk == 3:
-            return x_19
+            return x_16
         elif __blk == 4:
-            __t = x_25
+            __t = x_21
             if __t == 0:
-                x_27 = x_24
+                x_22 = x_20
                 __blk = 5
                 continue
             elif __t == 1:
-                x_28 = Ctor(1, [x_22])
-                x_27 = x_28
+                x_23 = Ctor(1, [x_19])
+                x_22 = x_23
                 __blk = 5
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 5:
-            return x_27
+            return x_22
         else:
             lean_internal_panic_unreachable()
 
@@ -303,16 +306,16 @@ def l_IO_FS_readBinFile(x_1):
                         lean_internal_panic_unreachable()
                 elif __t == 1:
                     x_17 = x_8.objs[0]
-                    x_24 = lean_is_shared(x_8)
-                    __t = x_24
+                    x_22 = lean_is_shared(x_8)
+                    __t = x_22
                     if __t == 0:
-                        x_19, x_20 = x_8, x_24
+                        x_18, x_19 = x_8, x_22
                         __blk = 1
                         continue
                     elif __t == 1:
                         lean_inc(x_17)
                         lean_dec(x_8)
-                        x_19, x_20 = 0, x_24
+                        x_18, x_19 = 0, x_22
                         __blk = 1
                         continue
                     else:
@@ -320,17 +323,17 @@ def l_IO_FS_readBinFile(x_1):
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_25 = x_3.objs[0]
-                x_32 = lean_is_shared(x_3)
-                __t = x_32
+                x_23 = x_3.objs[0]
+                x_28 = lean_is_shared(x_3)
+                __t = x_28
                 if __t == 0:
-                    x_27, x_28 = x_3, x_32
+                    x_24, x_25 = x_3, x_28
                     __blk = 3
                     continue
                 elif __t == 1:
-                    lean_inc(x_25)
+                    lean_inc(x_23)
                     lean_dec(x_3)
-                    x_27, x_28 = 0, x_32
+                    x_24, x_25 = 0, x_28
                     __blk = 3
                     continue
                 else:
@@ -338,35 +341,35 @@ def l_IO_FS_readBinFile(x_1):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_20
+            __t = x_19
             if __t == 0:
-                x_22 = x_19
+                x_20 = x_18
                 __blk = 2
                 continue
             elif __t == 1:
-                x_23 = Ctor(1, [x_17])
-                x_22 = x_23
+                x_21 = Ctor(1, [x_17])
+                x_20 = x_21
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_22
+            return x_20
         elif __blk == 3:
-            __t = x_28
+            __t = x_25
             if __t == 0:
-                x_30 = x_27
+                x_26 = x_24
                 __blk = 4
                 continue
             elif __t == 1:
-                x_31 = Ctor(1, [x_25])
-                x_30 = x_31
+                x_27 = Ctor(1, [x_23])
+                x_26 = x_27
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            return x_30
+            return x_26
         else:
             lean_internal_panic_unreachable()
 
@@ -390,16 +393,16 @@ def l___private_Init_System_IO_0__IO_FS_Handle_readBinToEndInto_loop(x_1, x_2):
             __t = lean_obj_tag(x_5)
             if __t == 0:
                 x_6 = x_5.objs[0]
-                x_19 = lean_is_shared(x_5)
-                __t = x_19
+                x_17 = lean_is_shared(x_5)
+                __t = x_17
                 if __t == 0:
-                    x_8, x_9 = x_5, x_19
+                    x_7, x_8 = x_5, x_17
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_6)
                     lean_dec(x_5)
-                    x_8, x_9 = 0, x_19
+                    x_7, x_8 = 0, x_17
                     __blk = 1
                     continue
                 else:
@@ -410,28 +413,28 @@ def l___private_Init_System_IO_0__IO_FS_Handle_readBinToEndInto_loop(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_10 = l_ByteArray_isEmpty(x_6)
-            __t = x_10
+            x_9 = l_ByteArray_isEmpty(x_6)
+            __t = x_9
             if __t == 0:
-                x_11 = 0
-                x_12 = lean_byte_array_size(x_2)
-                x_13 = lean_byte_array_size(x_6)
-                x_14 = lean_byte_array_copy_slice(x_6, x_11, x_2, x_12, x_13, x_10)
+                x_10 = 0
+                x_11 = lean_byte_array_size(x_2)
+                x_12 = lean_byte_array_size(x_6)
+                x_13 = lean_byte_array_copy_slice(x_6, x_10, x_2, x_11, x_12, x_9)
                 lean_dec(x_6)
-                x_1, x_2 = x_1, x_14
+                x_1, x_2 = x_1, x_13
                 __blk = 0
                 continue
             elif __t == 1:
                 lean_dec(x_6)
-                __t = x_9
+                __t = x_8
                 if __t == 0:
-                    x_8.objs[0] = x_2
-                    x_17 = x_8
+                    x_7.objs[0] = x_2
+                    x_15 = x_7
                     __blk = 2
                     continue
                 elif __t == 1:
-                    x_18 = Ctor(0, [x_2])
-                    x_17 = x_18
+                    x_16 = Ctor(0, [x_2])
+                    x_15 = x_16
                     __blk = 2
                     continue
                 else:
@@ -439,7 +442,7 @@ def l___private_Init_System_IO_0__IO_FS_Handle_readBinToEndInto_loop(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_17
+            return x_15
         else:
             lean_internal_panic_unreachable()
 
@@ -555,17 +558,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -573,21 +576,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:
@@ -639,32 +642,32 @@ def l_LeanPythonEmbed_step07_code_m_runEcho(x_1):
             __t = lean_obj_tag(x_14)
             if __t == 0:
                 x_15 = x_14.objs[0]
-                x_28 = lean_is_shared(x_14)
-                __t = x_28
+                x_26 = lean_is_shared(x_14)
+                __t = x_26
                 if __t == 0:
-                    x_17, x_18 = x_14, x_28
+                    x_16, x_17 = x_14, x_26
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_15)
                     lean_dec(x_14)
-                    x_17, x_18 = 0, x_28
+                    x_16, x_17 = 0, x_26
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_29 = x_14.objs[0]
-                x_36 = lean_is_shared(x_14)
-                __t = x_36
+                x_27 = x_14.objs[0]
+                x_32 = lean_is_shared(x_14)
+                __t = x_32
                 if __t == 0:
-                    x_31, x_32 = x_14, x_36
+                    x_28, x_29 = x_14, x_32
                     __blk = 3
                     continue
                 elif __t == 1:
-                    lean_inc(x_29)
+                    lean_inc(x_27)
                     lean_dec(x_14)
-                    x_31, x_32 = 0, x_36
+                    x_28, x_29 = 0, x_32
                     __blk = 3
                     continue
                 else:
@@ -672,46 +675,46 @@ def l_LeanPythonEmbed_step07_code_m_runEcho(x_1):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_19 = x_15.objs[0]
-            lean_inc_n(x_19, 2)
+            x_18 = x_15.objs[0]
+            lean_inc_n(x_18, 2)
             lean_dec(x_15)
-            x_20 = lean_string_utf8_byte_size(x_19)
-            x_21 = Ctor(0, [x_19, x_9, x_20])
-            x_22 = l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimRight_spec__0(x_21, x_20)
-            lean_dec(x_21)
-            x_23 = Ctor(0, [x_19, x_9, x_22])
-            x_24 = l_String_Slice_toString(x_23)
-            lean_dec(x_23)
-            __t = x_18
+            x_19 = lean_string_utf8_byte_size(x_18)
+            x_20 = Ctor(0, [x_18, x_9, x_19])
+            x_21 = l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimRight_spec__0(x_20, x_19)
+            lean_dec(x_20)
+            x_22 = Ctor(0, [x_18, x_9, x_21])
+            x_23 = l_String_Slice_toString(x_22)
+            lean_dec(x_22)
+            __t = x_17
             if __t == 0:
-                x_17.objs[0] = x_24
-                x_26 = x_17
+                x_16.objs[0] = x_23
+                x_24 = x_16
                 __blk = 2
                 continue
             elif __t == 1:
-                x_27 = Ctor(0, [x_24])
-                x_26 = x_27
+                x_25 = Ctor(0, [x_23])
+                x_24 = x_25
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_26
+            return x_24
         elif __blk == 3:
-            __t = x_32
+            __t = x_29
             if __t == 0:
-                x_34 = x_31
+                x_30 = x_28
                 __blk = 4
                 continue
             elif __t == 1:
-                x_35 = Ctor(1, [x_29])
-                x_34 = x_35
+                x_31 = Ctor(1, [x_27])
+                x_30 = x_31
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            return x_34
+            return x_30
         else:
             lean_internal_panic_unreachable()
 
@@ -755,135 +758,118 @@ def l_IO_Process_output(x_1, x_2):
     while True:
         if __blk == 0:
             __t = lean_obj_tag(x_2)
-            if __t == 1:
-                x_52 = x_2.objs[0]
-                x_53 = l_IO_Process_output___closed__1()
-                x_54 = x_1.objs[1]
-                x_55 = x_1.objs[2]
-                x_56 = x_1.objs[3]
-                x_57 = x_1.objs[4]
-                x_58 = x_1.sc[40]
-                x_59 = x_1.sc[41]
-                x_106 = lean_is_shared(x_1)
-                __t = x_106
+            if __t == 0:
+                x_45 = 0
+                x_4 = x_45
+                __blk = 1
+                continue
+            elif __t == 1:
+                x_46 = x_2.objs[0]
+                x_52 = lean_is_shared(x_2)
+                __t = x_52
                 if __t == 0:
-                    x_107 = x_1.objs[0]
-                    lean_dec(x_107)
-                    x_61, x_62 = x_1, x_106
+                    x_47, x_48 = x_2, x_52
+                    __blk = 12
+                    continue
+                elif __t == 1:
+                    lean_inc(x_46)
+                    lean_dec(x_2)
+                    x_47, x_48 = 0, x_52
+                    __blk = 12
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 1:
+            lean_inc(x_1)
+            x_5 = l_IO_Process_binOutput(x_1, x_4)
+            __t = lean_obj_tag(x_5)
+            if __t == 0:
+                x_6 = x_5.objs[0]
+                lean_inc(x_6)
+                lean_dec(x_5)
+                x_7 = x_1.objs[1]
+                lean_inc(x_7)
+                lean_dec(x_1)
+                x_8 = x_6.sc[16]
+                x_9 = x_6.objs[0]
+                x_10 = x_6.objs[1]
+                x_38 = lean_is_shared(x_6)
+                __t = x_38
+                if __t == 0:
+                    x_11, x_12 = x_6, x_38
+                    __blk = 2
+                    continue
+                elif __t == 1:
+                    lean_inc(x_10)
+                    lean_inc(x_9)
+                    lean_dec(x_6)
+                    x_11, x_12 = 0, x_38
+                    __blk = 2
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                lean_dec(x_1)
+                x_39 = x_5.objs[0]
+                x_44 = lean_is_shared(x_5)
+                __t = x_44
+                if __t == 0:
+                    x_40, x_41 = x_5, x_44
                     __blk = 10
                     continue
                 elif __t == 1:
-                    lean_inc(x_57)
-                    lean_inc(x_56)
-                    lean_inc(x_55)
-                    lean_inc(x_54)
-                    lean_dec(x_1)
-                    x_61, x_62 = 0, x_106
+                    lean_inc(x_39)
+                    lean_dec(x_5)
+                    x_40, x_41 = 0, x_44
                     __blk = 10
                     continue
                 else:
                     lean_internal_panic_unreachable()
             else:
-                x_108 = l_IO_Process_output___closed__0()
-                x_109 = x_1.objs[1]
-                x_110 = x_1.objs[2]
-                x_111 = x_1.objs[3]
-                x_112 = x_1.objs[4]
-                x_113 = x_1.sc[40]
-                x_114 = x_1.sc[41]
-                x_131 = lean_is_shared(x_1)
-                __t = x_131
-                if __t == 0:
-                    x_132 = x_1.objs[0]
-                    lean_dec(x_132)
-                    x_116, x_117 = x_1, x_131
-                    __blk = 20
-                    continue
-                elif __t == 1:
-                    lean_inc(x_112)
-                    lean_inc(x_111)
-                    lean_inc(x_110)
-                    lean_inc(x_109)
-                    lean_dec(x_1)
-                    x_116, x_117 = 0, x_131
-                    __blk = 20
-                    continue
-                else:
-                    lean_internal_panic_unreachable()
-        elif __blk == 1:
-            x_6 = x_5.objs[1]
-            x_7 = x_5.objs[2]
-            lean_inc(x_6)
-            x_8 = Closure(l_IO_Process_output___lam__0___boxed, 2, [x_6])
-            x_9 = 9
-            x_10 = lean_io_as_task(x_8, x_9)
-            x_11 = l_IO_FS_Handle_readToEnd(x_7)
-            __t = lean_obj_tag(x_11)
+                lean_internal_panic_unreachable()
+        elif __blk == 2:
+            x_13 = l_IO_Process_output___closed__0()
+            x_14 = l___private_Init_System_IO_0__IO_Process_decodeOutput(x_7, x_13, x_9)
+            __t = lean_obj_tag(x_14)
             if __t == 0:
-                x_12 = x_11.objs[0]
-                lean_inc(x_12)
-                lean_dec(x_11)
-                x_13 = l_IO_Process_output___closed__0()
-                x_14 = lean_io_process_child_wait(x_13, x_5)
-                lean_dec(x_5)
-                __t = lean_obj_tag(x_14)
+                x_15 = x_14.objs[0]
+                lean_inc(x_15)
+                lean_dec(x_14)
+                x_16 = l_IO_Process_output___closed__1()
+                x_17 = l___private_Init_System_IO_0__IO_Process_decodeOutput(x_7, x_16, x_10)
+                lean_dec(x_7)
+                __t = lean_obj_tag(x_17)
                 if __t == 0:
-                    x_15 = x_14.objs[0]
-                    lean_inc(x_15)
-                    lean_dec(x_14)
-                    x_16 = lean_task_get_own(x_10)
-                    x_17 = l_IO_ofExcept___at___00IO_Process_output_spec__0___redArg(x_16)
-                    __t = lean_obj_tag(x_17)
+                    x_18 = x_17.objs[0]
+                    x_25 = lean_is_shared(x_17)
+                    __t = x_25
                     if __t == 0:
-                        x_18 = x_17.objs[0]
-                        x_27 = lean_is_shared(x_17)
-                        __t = x_27
-                        if __t == 0:
-                            x_20, x_21 = x_17, x_27
-                            __blk = 2
-                            continue
-                        elif __t == 1:
-                            lean_inc(x_18)
-                            lean_dec(x_17)
-                            x_20, x_21 = 0, x_27
-                            __blk = 2
-                            continue
-                        else:
-                            lean_internal_panic_unreachable()
+                        x_19, x_20 = x_17, x_25
+                        __blk = 3
+                        continue
                     elif __t == 1:
-                        lean_dec(x_15)
-                        lean_dec(x_12)
-                        x_28 = x_17.objs[0]
-                        x_35 = lean_is_shared(x_17)
-                        __t = x_35
-                        if __t == 0:
-                            x_30, x_31 = x_17, x_35
-                            __blk = 4
-                            continue
-                        elif __t == 1:
-                            lean_inc(x_28)
-                            lean_dec(x_17)
-                            x_30, x_31 = 0, x_35
-                            __blk = 4
-                            continue
-                        else:
-                            lean_internal_panic_unreachable()
+                        lean_inc(x_18)
+                        lean_dec(x_17)
+                        x_19, x_20 = 0, x_25
+                        __blk = 3
+                        continue
                     else:
                         lean_internal_panic_unreachable()
                 elif __t == 1:
-                    lean_dec(x_12)
-                    lean_dec(x_10)
-                    x_36 = x_14.objs[0]
-                    x_43 = lean_is_shared(x_14)
-                    __t = x_43
+                    lean_dec(x_15)
+                    x_26 = x_17.objs[0]
+                    x_31 = lean_is_shared(x_17)
+                    __t = x_31
                     if __t == 0:
-                        x_38, x_39 = x_14, x_43
+                        x_27, x_28 = x_17, x_31
                         __blk = 6
                         continue
                     elif __t == 1:
-                        lean_inc(x_36)
-                        lean_dec(x_14)
-                        x_38, x_39 = 0, x_43
+                        lean_inc(x_26)
+                        lean_dec(x_17)
+                        x_27, x_28 = 0, x_31
                         __blk = 6
                         continue
                     else:
@@ -892,371 +878,685 @@ def l_IO_Process_output(x_1, x_2):
                     lean_internal_panic_unreachable()
             elif __t == 1:
                 lean_dec(x_10)
-                lean_dec(x_5)
-                x_44 = x_11.objs[0]
-                x_51 = lean_is_shared(x_11)
-                __t = x_51
+                lean_dec(x_7)
+                x_32 = x_14.objs[0]
+                x_37 = lean_is_shared(x_14)
+                __t = x_37
                 if __t == 0:
-                    x_46, x_47 = x_11, x_51
+                    x_33, x_34 = x_14, x_37
                     __blk = 8
                     continue
                 elif __t == 1:
-                    lean_inc(x_44)
-                    lean_dec(x_11)
-                    x_46, x_47 = 0, x_51
+                    lean_inc(x_32)
+                    lean_dec(x_14)
+                    x_33, x_34 = 0, x_37
                     __blk = 8
                     continue
                 else:
                     lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
-        elif __blk == 2:
-            x_22 = Ctor(0, [x_18, x_12])
-            x_23 = x_15
-            lean_dec(x_15)
-            x_22.sc[16] = x_23
-            __t = x_21
+        elif __blk == 3:
+            __t = x_12
             if __t == 0:
-                x_20.objs[0] = x_22
-                x_25 = x_20
-                __blk = 3
+                x_11.objs[1] = x_18
+                x_11.objs[0] = x_15
+                x_21 = x_11
+                __blk = 4
                 continue
             elif __t == 1:
-                x_26 = Ctor(0, [x_22])
-                x_25 = x_26
-                __blk = 3
+                x_24 = Ctor(0, [x_15, x_18])
+                x_24.sc[16] = x_8
+                x_21 = x_24
+                __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
-        elif __blk == 3:
-            return x_25
         elif __blk == 4:
-            __t = x_31
+            __t = x_20
             if __t == 0:
-                x_33 = x_30
+                x_19.objs[0] = x_21
+                x_22 = x_19
                 __blk = 5
                 continue
             elif __t == 1:
-                x_34 = Ctor(1, [x_28])
-                x_33 = x_34
+                x_23 = Ctor(0, [x_21])
+                x_22 = x_23
                 __blk = 5
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 5:
-            return x_33
+            return x_22
         elif __blk == 6:
-            __t = x_39
+            __t = x_28
             if __t == 0:
-                x_41 = x_38
+                x_29 = x_27
                 __blk = 7
                 continue
             elif __t == 1:
-                x_42 = Ctor(1, [x_36])
-                x_41 = x_42
+                x_30 = Ctor(1, [x_26])
+                x_29 = x_30
                 __blk = 7
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 7:
-            return x_41
+            return x_29
         elif __blk == 8:
-            __t = x_47
+            __t = x_34
             if __t == 0:
-                x_49 = x_46
+                x_35 = x_33
                 __blk = 9
                 continue
             elif __t == 1:
-                x_50 = Ctor(1, [x_44])
-                x_49 = x_50
+                x_36 = Ctor(1, [x_32])
+                x_35 = x_36
                 __blk = 9
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 9:
-            return x_49
+            return x_35
         elif __blk == 10:
-            __t = x_62
+            __t = x_41
             if __t == 0:
-                x_61.objs[0] = x_53
-                x_64 = x_61
+                x_42 = x_40
                 __blk = 11
                 continue
             elif __t == 1:
-                x_105 = Ctor(0, [x_53, x_54, x_55, x_56, x_57])
-                x_105.sc[40] = x_58
-                x_105.sc[41] = x_59
-                x_64 = x_105
+                x_43 = Ctor(1, [x_39])
+                x_42 = x_43
                 __blk = 11
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 11:
-            x_65 = lean_io_process_spawn(x_64)
-            __t = lean_obj_tag(x_65)
+            return x_42
+        elif __blk == 12:
+            x_49 = lean_string_to_utf8(x_46)
+            __t = x_48
             if __t == 0:
-                x_66 = x_65.objs[0]
-                lean_inc(x_66)
-                lean_dec(x_65)
-                x_67 = lean_io_process_child_take_stdin(x_53, x_66)
-                __t = lean_obj_tag(x_67)
+                x_47.objs[0] = x_49
+                x_50 = x_47
+                __blk = 13
+                continue
+            elif __t == 1:
+                x_51 = Ctor(1, [x_49])
+                x_50 = x_51
+                __blk = 13
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 13:
+            x_4 = x_50
+            __blk = 1
+            continue
+        else:
+            lean_internal_panic_unreachable()
+
+def l_IO_Process_binOutput(x_1, x_2):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            __t = lean_obj_tag(x_2)
+            if __t == 1:
+                x_69 = x_2.objs[0]
+                lean_inc(x_69)
+                lean_dec(x_2)
+                x_70 = l_IO_Process_binOutput___closed__1()
+                x_71 = x_1.objs[1]
+                x_72 = x_1.objs[2]
+                x_73 = x_1.objs[3]
+                x_74 = x_1.objs[4]
+                x_75 = x_1.sc[40]
+                x_76 = x_1.sc[41]
+                x_102 = lean_is_shared(x_1)
+                __t = x_102
                 if __t == 0:
-                    x_68 = x_67.objs[0]
-                    lean_inc(x_68)
-                    lean_dec(x_67)
-                    x_69 = x_68.objs[0]
-                    lean_inc(x_69)
-                    x_70 = x_68.objs[1]
-                    lean_inc(x_70)
-                    lean_dec(x_68)
-                    x_71 = lean_io_prim_handle_put_str(x_69, x_52)
-                    __t = lean_obj_tag(x_71)
+                    x_103 = x_1.objs[0]
+                    lean_dec(x_103)
+                    x_77, x_78 = x_1, x_102
+                    __blk = 17
+                    continue
+                elif __t == 1:
+                    lean_inc(x_74)
+                    lean_inc(x_73)
+                    lean_inc(x_72)
+                    lean_inc(x_71)
+                    lean_dec(x_1)
+                    x_77, x_78 = 0, x_102
+                    __blk = 17
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+            else:
+                lean_dec(x_2)
+                x_104 = l_IO_Process_binOutput___closed__0()
+                x_105 = x_1.objs[1]
+                x_106 = x_1.objs[2]
+                x_107 = x_1.objs[3]
+                x_108 = x_1.objs[4]
+                x_109 = x_1.sc[40]
+                x_110 = x_1.sc[41]
+                x_124 = lean_is_shared(x_1)
+                __t = x_124
+                if __t == 0:
+                    x_125 = x_1.objs[0]
+                    lean_dec(x_125)
+                    x_111, x_112 = x_1, x_124
+                    __blk = 23
+                    continue
+                elif __t == 1:
+                    lean_inc(x_108)
+                    lean_inc(x_107)
+                    lean_inc(x_106)
+                    lean_inc(x_105)
+                    lean_dec(x_1)
+                    x_111, x_112 = 0, x_124
+                    __blk = 23
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+        elif __blk == 1:
+            x_8 = l_IO_Process_binOutput___closed__0()
+            x_9 = lean_io_process_child_wait(x_8, x_5)
+            lean_dec(x_5)
+            __t = lean_obj_tag(x_9)
+            if __t == 0:
+                x_10 = x_9.objs[0]
+                lean_inc(x_10)
+                lean_dec(x_9)
+                x_11 = lean_task_get_own(x_4)
+                x_12 = l_MonadExcept_ofExcept___at___00IO_Process_binOutput_spec__0___redArg(x_11)
+                __t = lean_obj_tag(x_12)
+                if __t == 0:
+                    lean_dec(x_12)
+                    x_13 = lean_task_get_own(x_6)
+                    x_14 = l_MonadExcept_ofExcept___at___00IO_Process_binOutput_spec__0___redArg(x_13)
+                    __t = lean_obj_tag(x_14)
                     if __t == 0:
-                        lean_dec(x_71)
-                        x_72 = lean_io_prim_handle_flush(x_69)
-                        lean_dec(x_69)
-                        __t = lean_obj_tag(x_72)
+                        x_15 = x_14.objs[0]
+                        lean_inc(x_15)
+                        lean_dec(x_14)
+                        x_16 = l_MonadExcept_ofExcept___at___00IO_Process_binOutput_spec__0___redArg(x_7)
+                        __t = lean_obj_tag(x_16)
                         if __t == 0:
-                            lean_dec(x_72)
-                            x_5 = x_70
-                            __blk = 1
-                            continue
-                        elif __t == 1:
-                            lean_dec(x_70)
-                            x_73 = x_72.objs[0]
-                            x_80 = lean_is_shared(x_72)
-                            __t = x_80
+                            x_17 = x_16.objs[0]
+                            x_24 = lean_is_shared(x_16)
+                            __t = x_24
                             if __t == 0:
-                                x_75, x_76 = x_72, x_80
-                                __blk = 12
+                                x_18, x_19 = x_16, x_24
+                                __blk = 2
                                 continue
                             elif __t == 1:
-                                lean_inc(x_73)
-                                lean_dec(x_72)
-                                x_75, x_76 = 0, x_80
-                                __blk = 12
+                                lean_inc(x_17)
+                                lean_dec(x_16)
+                                x_18, x_19 = 0, x_24
+                                __blk = 2
+                                continue
+                            else:
+                                lean_internal_panic_unreachable()
+                        elif __t == 1:
+                            lean_dec(x_15)
+                            lean_dec(x_10)
+                            x_25 = x_16.objs[0]
+                            x_30 = lean_is_shared(x_16)
+                            __t = x_30
+                            if __t == 0:
+                                x_26, x_27 = x_16, x_30
+                                __blk = 4
+                                continue
+                            elif __t == 1:
+                                lean_inc(x_25)
+                                lean_dec(x_16)
+                                x_26, x_27 = 0, x_30
+                                __blk = 4
                                 continue
                             else:
                                 lean_internal_panic_unreachable()
                         else:
                             lean_internal_panic_unreachable()
                     elif __t == 1:
-                        lean_dec(x_70)
-                        lean_dec(x_69)
-                        x_81 = x_71.objs[0]
-                        x_88 = lean_is_shared(x_71)
-                        __t = x_88
+                        lean_dec(x_10)
+                        lean_dec(x_7)
+                        x_31 = x_14.objs[0]
+                        x_36 = lean_is_shared(x_14)
+                        __t = x_36
                         if __t == 0:
-                            x_83, x_84 = x_71, x_88
-                            __blk = 14
+                            x_32, x_33 = x_14, x_36
+                            __blk = 6
                             continue
                         elif __t == 1:
-                            lean_inc(x_81)
-                            lean_dec(x_71)
-                            x_83, x_84 = 0, x_88
-                            __blk = 14
+                            lean_inc(x_31)
+                            lean_dec(x_14)
+                            x_32, x_33 = 0, x_36
+                            __blk = 6
                             continue
                         else:
                             lean_internal_panic_unreachable()
                     else:
                         lean_internal_panic_unreachable()
                 elif __t == 1:
-                    x_89 = x_67.objs[0]
-                    x_96 = lean_is_shared(x_67)
-                    __t = x_96
+                    lean_dec(x_10)
+                    lean_dec(x_7)
+                    lean_dec(x_6)
+                    x_37 = x_12.objs[0]
+                    x_42 = lean_is_shared(x_12)
+                    __t = x_42
                     if __t == 0:
-                        x_91, x_92 = x_67, x_96
-                        __blk = 16
+                        x_38, x_39 = x_12, x_42
+                        __blk = 8
                         continue
                     elif __t == 1:
-                        lean_inc(x_89)
-                        lean_dec(x_67)
-                        x_91, x_92 = 0, x_96
-                        __blk = 16
+                        lean_inc(x_37)
+                        lean_dec(x_12)
+                        x_38, x_39 = 0, x_42
+                        __blk = 8
                         continue
                     else:
                         lean_internal_panic_unreachable()
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_97 = x_65.objs[0]
-                x_104 = lean_is_shared(x_65)
-                __t = x_104
+                lean_dec(x_7)
+                lean_dec(x_6)
+                lean_dec(x_4)
+                x_43 = x_9.objs[0]
+                x_48 = lean_is_shared(x_9)
+                __t = x_48
                 if __t == 0:
-                    x_99, x_100 = x_65, x_104
-                    __blk = 18
+                    x_44, x_45 = x_9, x_48
+                    __blk = 10
                     continue
                 elif __t == 1:
-                    lean_inc(x_97)
-                    lean_dec(x_65)
-                    x_99, x_100 = 0, x_104
-                    __blk = 18
+                    lean_inc(x_43)
+                    lean_dec(x_9)
+                    x_44, x_45 = 0, x_48
+                    __blk = 10
                     continue
                 else:
                     lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
-        elif __blk == 12:
-            __t = x_76
+        elif __blk == 2:
+            x_20 = Ctor(0, [x_15, x_17])
+            x_21 = x_10
+            lean_dec(x_10)
+            x_20.sc[16] = x_21
+            __t = x_19
             if __t == 0:
-                x_78 = x_75
-                __blk = 13
+                x_18.objs[0] = x_20
+                x_22 = x_18
+                __blk = 3
                 continue
             elif __t == 1:
-                x_79 = Ctor(1, [x_73])
-                x_78 = x_79
-                __blk = 13
+                x_23 = Ctor(0, [x_20])
+                x_22 = x_23
+                __blk = 3
                 continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 3:
+            return x_22
+        elif __blk == 4:
+            __t = x_27
+            if __t == 0:
+                x_28 = x_26
+                __blk = 5
+                continue
+            elif __t == 1:
+                x_29 = Ctor(1, [x_25])
+                x_28 = x_29
+                __blk = 5
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 5:
+            return x_28
+        elif __blk == 6:
+            __t = x_33
+            if __t == 0:
+                x_34 = x_32
+                __blk = 7
+                continue
+            elif __t == 1:
+                x_35 = Ctor(1, [x_31])
+                x_34 = x_35
+                __blk = 7
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 7:
+            return x_34
+        elif __blk == 8:
+            __t = x_39
+            if __t == 0:
+                x_40 = x_38
+                __blk = 9
+                continue
+            elif __t == 1:
+                x_41 = Ctor(1, [x_37])
+                x_40 = x_41
+                __blk = 9
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 9:
+            return x_40
+        elif __blk == 10:
+            __t = x_45
+            if __t == 0:
+                x_46 = x_44
+                __blk = 11
+                continue
+            elif __t == 1:
+                x_47 = Ctor(1, [x_43])
+                x_46 = x_47
+                __blk = 11
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 11:
+            return x_46
+        elif __blk == 12:
+            x_51 = x_49.objs[1]
+            x_52 = x_49.objs[2]
+            lean_inc(x_51)
+            x_53 = Closure(l_IO_Process_binOutput___lam__0___boxed, 2, [x_51])
+            x_54 = 9
+            x_55 = lean_io_as_task(x_53, x_54)
+            x_56 = l_IO_FS_Handle_readBinToEnd(x_52)
+            __t = lean_obj_tag(x_56)
+            if __t == 0:
+                x_57 = x_56.objs[0]
+                x_62 = lean_is_shared(x_56)
+                __t = x_62
+                if __t == 0:
+                    x_58, x_59 = x_56, x_62
+                    __blk = 13
+                    continue
+                elif __t == 1:
+                    lean_inc(x_57)
+                    lean_dec(x_56)
+                    x_58, x_59 = 0, x_62
+                    __blk = 13
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                x_63 = x_56.objs[0]
+                x_68 = lean_is_shared(x_56)
+                __t = x_68
+                if __t == 0:
+                    x_64, x_65 = x_56, x_68
+                    __blk = 15
+                    continue
+                elif __t == 1:
+                    lean_inc(x_63)
+                    lean_dec(x_56)
+                    x_64, x_65 = 0, x_68
+                    __blk = 15
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 13:
-            return x_78
+            __t = x_59
+            if __t == 0:
+                x_58.tag = 1
+                x_60 = x_58
+                __blk = 14
+                continue
+            elif __t == 1:
+                x_61 = Ctor(1, [x_57])
+                x_60 = x_61
+                __blk = 14
+                continue
+            else:
+                lean_internal_panic_unreachable()
         elif __blk == 14:
-            __t = x_84
-            if __t == 0:
-                x_86 = x_83
-                __blk = 15
-                continue
-            elif __t == 1:
-                x_87 = Ctor(1, [x_81])
-                x_86 = x_87
-                __blk = 15
-                continue
-            else:
-                lean_internal_panic_unreachable()
+            x_4, x_5, x_6, x_7 = x_50, x_49, x_55, x_60
+            __blk = 1
+            continue
         elif __blk == 15:
-            return x_86
-        elif __blk == 16:
-            __t = x_92
+            __t = x_65
             if __t == 0:
-                x_94 = x_91
-                __blk = 17
+                x_64.tag = 0
+                x_66 = x_64
+                __blk = 16
                 continue
             elif __t == 1:
-                x_95 = Ctor(1, [x_89])
-                x_94 = x_95
-                __blk = 17
+                x_67 = Ctor(0, [x_63])
+                x_66 = x_67
+                __blk = 16
                 continue
             else:
                 lean_internal_panic_unreachable()
+        elif __blk == 16:
+            x_4, x_5, x_6, x_7 = x_50, x_49, x_55, x_66
+            __blk = 1
+            continue
         elif __blk == 17:
-            return x_94
-        elif __blk == 18:
-            __t = x_100
+            __t = x_78
             if __t == 0:
-                x_102 = x_99
-                __blk = 19
+                x_77.objs[0] = x_70
+                x_79 = x_77
+                __blk = 18
                 continue
             elif __t == 1:
-                x_103 = Ctor(1, [x_97])
-                x_102 = x_103
-                __blk = 19
+                x_101 = Ctor(0, [x_70, x_71, x_72, x_73, x_74])
+                x_101.sc[40] = x_75
+                x_101.sc[41] = x_76
+                x_79 = x_101
+                __blk = 18
                 continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 18:
+            x_80 = lean_io_process_spawn(x_79)
+            __t = lean_obj_tag(x_80)
+            if __t == 0:
+                x_81 = x_80.objs[0]
+                lean_inc(x_81)
+                lean_dec(x_80)
+                x_82 = lean_io_process_child_take_stdin(x_70, x_81)
+                __t = lean_obj_tag(x_82)
+                if __t == 0:
+                    x_83 = x_82.objs[0]
+                    lean_inc(x_83)
+                    lean_dec(x_82)
+                    x_84 = x_83.objs[0]
+                    lean_inc(x_84)
+                    x_85 = x_83.objs[1]
+                    lean_inc(x_85)
+                    lean_dec(x_83)
+                    x_86 = Closure(l_IO_Process_binOutput___lam__1___boxed, 3, [x_84, x_69])
+                    x_87 = 9
+                    x_88 = lean_io_as_task(x_86, x_87)
+                    x_49, x_50 = x_85, x_88
+                    __blk = 12
+                    continue
+                elif __t == 1:
+                    lean_dec(x_69)
+                    x_89 = x_82.objs[0]
+                    x_94 = lean_is_shared(x_82)
+                    __t = x_94
+                    if __t == 0:
+                        x_90, x_91 = x_82, x_94
+                        __blk = 19
+                        continue
+                    elif __t == 1:
+                        lean_inc(x_89)
+                        lean_dec(x_82)
+                        x_90, x_91 = 0, x_94
+                        __blk = 19
+                        continue
+                    else:
+                        lean_internal_panic_unreachable()
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                lean_dec(x_69)
+                x_95 = x_80.objs[0]
+                x_100 = lean_is_shared(x_80)
+                __t = x_100
+                if __t == 0:
+                    x_96, x_97 = x_80, x_100
+                    __blk = 21
+                    continue
+                elif __t == 1:
+                    lean_inc(x_95)
+                    lean_dec(x_80)
+                    x_96, x_97 = 0, x_100
+                    __blk = 21
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 19:
-            return x_102
-        elif __blk == 20:
-            __t = x_117
+            __t = x_91
             if __t == 0:
-                x_116.objs[0] = x_108
-                x_119 = x_116
-                __blk = 21
+                x_92 = x_90
+                __blk = 20
                 continue
             elif __t == 1:
-                x_130 = Ctor(0, [x_108, x_109, x_110, x_111, x_112])
-                x_130.sc[40] = x_113
-                x_130.sc[41] = x_114
-                x_119 = x_130
-                __blk = 21
+                x_93 = Ctor(1, [x_89])
+                x_92 = x_93
+                __blk = 20
                 continue
             else:
                 lean_internal_panic_unreachable()
+        elif __blk == 20:
+            return x_92
         elif __blk == 21:
-            x_120 = lean_io_process_spawn(x_119)
-            __t = lean_obj_tag(x_120)
+            __t = x_97
             if __t == 0:
-                x_121 = x_120.objs[0]
-                lean_inc(x_121)
-                lean_dec(x_120)
-                x_5 = x_121
-                __blk = 1
+                x_98 = x_96
+                __blk = 22
                 continue
             elif __t == 1:
-                x_122 = x_120.objs[0]
-                x_129 = lean_is_shared(x_120)
-                __t = x_129
-                if __t == 0:
-                    x_124, x_125 = x_120, x_129
-                    __blk = 22
-                    continue
-                elif __t == 1:
-                    lean_inc(x_122)
-                    lean_dec(x_120)
-                    x_124, x_125 = 0, x_129
-                    __blk = 22
-                    continue
-                else:
-                    lean_internal_panic_unreachable()
+                x_99 = Ctor(1, [x_95])
+                x_98 = x_99
+                __blk = 22
+                continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 22:
-            __t = x_125
+            return x_98
+        elif __blk == 23:
+            __t = x_112
             if __t == 0:
-                x_127 = x_124
-                __blk = 23
+                x_111.objs[0] = x_104
+                x_113 = x_111
+                __blk = 24
                 continue
             elif __t == 1:
-                x_128 = Ctor(1, [x_122])
-                x_127 = x_128
-                __blk = 23
+                x_123 = Ctor(0, [x_104, x_105, x_106, x_107, x_108])
+                x_123.sc[40] = x_109
+                x_123.sc[41] = x_110
+                x_113 = x_123
+                __blk = 24
                 continue
             else:
                 lean_internal_panic_unreachable()
-        elif __blk == 23:
-            return x_127
+        elif __blk == 24:
+            x_114 = lean_io_process_spawn(x_113)
+            __t = lean_obj_tag(x_114)
+            if __t == 0:
+                x_115 = x_114.objs[0]
+                lean_inc(x_115)
+                lean_dec(x_114)
+                x_116 = l_IO_Process_binOutput___closed__3()
+                x_49, x_50 = x_115, x_116
+                __blk = 12
+                continue
+            elif __t == 1:
+                x_117 = x_114.objs[0]
+                x_122 = lean_is_shared(x_114)
+                __t = x_122
+                if __t == 0:
+                    x_118, x_119 = x_114, x_122
+                    __blk = 25
+                    continue
+                elif __t == 1:
+                    lean_inc(x_117)
+                    lean_dec(x_114)
+                    x_118, x_119 = 0, x_122
+                    __blk = 25
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 25:
+            __t = x_119
+            if __t == 0:
+                x_120 = x_118
+                __blk = 26
+                continue
+            elif __t == 1:
+                x_121 = Ctor(1, [x_117])
+                x_120 = x_121
+                __blk = 26
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 26:
+            return x_120
         else:
             lean_internal_panic_unreachable()
 
-def l_IO_Process_output___lam__0___boxed(x_1, x_2):
-    x_3 = l_IO_Process_output___lam__0(x_1)
-    lean_dec(x_1)
+def l_IO_Process_binOutput___closed__0__init():
+    x_1 = 0
+    x_2 = 2
+    x_3 = Ctor(0, [])
+    x_3.sc[0] = x_2
+    x_3.sc[1] = x_1
+    x_3.sc[2] = x_1
     return x_3
+l_IO_Process_binOutput___closed__0__cell = []
+def l_IO_Process_binOutput___closed__0():
+    c = l_IO_Process_binOutput___closed__0__cell
+    if not c:
+        c.append(lean_mark_persistent(l_IO_Process_binOutput___closed__0__init()))
+    return c[0]
 
-def l_IO_Process_output___lam__0(x_1):
+def l_MonadExcept_ofExcept___at___00IO_Process_binOutput_spec__0___redArg(x_1):
     __blk = 0
     while True:
         if __blk == 0:
-            x_3 = l_IO_FS_Handle_readToEnd(x_1)
-            __t = lean_obj_tag(x_3)
+            __t = lean_obj_tag(x_1)
             if __t == 0:
-                x_4 = x_3.objs[0]
-                x_11 = lean_is_shared(x_3)
-                __t = x_11
+                x_3 = x_1.objs[0]
+                x_8 = lean_is_shared(x_1)
+                __t = x_8
                 if __t == 0:
-                    x_6, x_7 = x_3, x_11
+                    x_4, x_5 = x_1, x_8
                     __blk = 1
                     continue
                 elif __t == 1:
-                    lean_inc(x_4)
-                    lean_dec(x_3)
-                    x_6, x_7 = 0, x_11
+                    lean_inc(x_3)
+                    lean_dec(x_1)
+                    x_4, x_5 = 0, x_8
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_12 = x_3.objs[0]
-                x_19 = lean_is_shared(x_3)
-                __t = x_19
+                x_9 = x_1.objs[0]
+                x_14 = lean_is_shared(x_1)
+                __t = x_14
                 if __t == 0:
-                    x_14, x_15 = x_3, x_19
+                    x_10, x_11 = x_1, x_14
                     __blk = 3
                     continue
                 elif __t == 1:
-                    lean_inc(x_12)
-                    lean_dec(x_3)
-                    x_14, x_15 = 0, x_19
+                    lean_inc(x_9)
+                    lean_dec(x_1)
+                    x_10, x_11 = 0, x_14
                     __blk = 3
                     continue
                 else:
@@ -1264,41 +1564,46 @@ def l_IO_Process_output___lam__0(x_1):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_5
             if __t == 0:
-                x_6.tag = 1
-                x_9 = x_6
+                x_4.tag = 1
+                x_6 = x_4
                 __blk = 2
                 continue
             elif __t == 1:
-                x_10 = Ctor(1, [x_4])
-                x_9 = x_10
+                x_7 = Ctor(1, [x_3])
+                x_6 = x_7
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_9
+            return x_6
         elif __blk == 3:
-            __t = x_15
+            __t = x_11
             if __t == 0:
-                x_14.tag = 0
-                x_17 = x_14
+                x_10.tag = 0
+                x_12 = x_10
                 __blk = 4
                 continue
             elif __t == 1:
-                x_18 = Ctor(0, [x_12])
-                x_17 = x_18
+                x_13 = Ctor(0, [x_9])
+                x_12 = x_13
                 __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 4:
-            return x_17
+            return x_12
         else:
             lean_internal_panic_unreachable()
 
-def l_IO_FS_Handle_readToEnd(x_1):
+def l_IO_Process_binOutput___lam__0___boxed(x_1, x_2):
+    x_3 = l_IO_Process_binOutput___lam__0(x_1)
+    lean_dec(x_1)
+    return x_3
+
+def l_IO_Process_binOutput___lam__0(x_1):
     __blk = 0
     while True:
         if __blk == 0:
@@ -1306,94 +1611,70 @@ def l_IO_FS_Handle_readToEnd(x_1):
             __t = lean_obj_tag(x_3)
             if __t == 0:
                 x_4 = x_3.objs[0]
-                x_17 = lean_is_shared(x_3)
-                __t = x_17
+                x_9 = lean_is_shared(x_3)
+                __t = x_9
                 if __t == 0:
-                    x_6, x_7 = x_3, x_17
+                    x_5, x_6 = x_3, x_9
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_dec(x_3)
-                    x_6, x_7 = 0, x_17
+                    x_5, x_6 = 0, x_9
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_18 = x_3.objs[0]
-                x_25 = lean_is_shared(x_3)
-                __t = x_25
+                x_10 = x_3.objs[0]
+                x_15 = lean_is_shared(x_3)
+                __t = x_15
                 if __t == 0:
-                    x_20, x_21 = x_3, x_25
-                    __blk = 4
+                    x_11, x_12 = x_3, x_15
+                    __blk = 3
                     continue
                 elif __t == 1:
-                    lean_inc(x_18)
+                    lean_inc(x_10)
                     lean_dec(x_3)
-                    x_20, x_21 = 0, x_25
-                    __blk = 4
+                    x_11, x_12 = 0, x_15
+                    __blk = 3
                     continue
                 else:
                     lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_8 = lean_string_validate_utf8(x_4)
-            __t = x_8
+            __t = x_6
             if __t == 0:
-                lean_dec(x_4)
-                x_9 = l_IO_FS_Handle_readToEnd___closed__1()
-                __t = x_7
-                if __t == 0:
-                    x_6.tag = 1
-                    x_6.objs[0] = x_9
-                    x_11 = x_6
-                    __blk = 2
-                    continue
-                elif __t == 1:
-                    x_12 = Ctor(1, [x_9])
-                    x_11 = x_12
-                    __blk = 2
-                    continue
-                else:
-                    lean_internal_panic_unreachable()
+                x_5.tag = 1
+                x_7 = x_5
+                __blk = 2
+                continue
             elif __t == 1:
-                x_13 = lean_string_from_utf8_unchecked(x_4)
-                __t = x_7
-                if __t == 0:
-                    x_6.objs[0] = x_13
-                    x_15 = x_6
-                    __blk = 3
-                    continue
-                elif __t == 1:
-                    x_16 = Ctor(0, [x_13])
-                    x_15 = x_16
-                    __blk = 3
-                    continue
-                else:
-                    lean_internal_panic_unreachable()
+                x_8 = Ctor(1, [x_4])
+                x_7 = x_8
+                __blk = 2
+                continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_11
+            return x_7
         elif __blk == 3:
-            return x_15
-        elif __blk == 4:
-            __t = x_21
+            __t = x_12
             if __t == 0:
-                x_23 = x_20
-                __blk = 5
+                x_11.tag = 0
+                x_13 = x_11
+                __blk = 4
                 continue
             elif __t == 1:
-                x_24 = Ctor(1, [x_18])
-                x_23 = x_24
-                __blk = 5
+                x_14 = Ctor(0, [x_10])
+                x_13 = x_14
+                __blk = 4
                 continue
             else:
                 lean_internal_panic_unreachable()
-        elif __blk == 5:
-            return x_23
+        elif __blk == 4:
+            return x_13
         else:
             lean_internal_panic_unreachable()
 
@@ -1423,35 +1704,109 @@ def l_ByteArray_empty___closed__0():
         c.append(lean_mark_persistent(l_ByteArray_empty___closed__0__init()))
     return c[0]
 
-def l_IO_FS_Handle_readToEnd___closed__1__init():
-    x_1 = l_IO_FS_Handle_readToEnd___closed__0()
-    x_2 = Ctor(18, [x_1])
+def l_IO_Process_binOutput___closed__1__init():
+    x_1 = 0
+    x_2 = Ctor(0, [])
+    x_2.sc[0] = x_1
+    x_2.sc[1] = x_1
+    x_2.sc[2] = x_1
     return x_2
-l_IO_FS_Handle_readToEnd___closed__1__cell = []
-def l_IO_FS_Handle_readToEnd___closed__1():
-    c = l_IO_FS_Handle_readToEnd___closed__1__cell
+l_IO_Process_binOutput___closed__1__cell = []
+def l_IO_Process_binOutput___closed__1():
+    c = l_IO_Process_binOutput___closed__1__cell
     if not c:
-        c.append(lean_mark_persistent(l_IO_FS_Handle_readToEnd___closed__1__init()))
+        c.append(lean_mark_persistent(l_IO_Process_binOutput___closed__1__init()))
     return c[0]
 
-def l_IO_FS_Handle_readToEnd___closed__0__init():
-    x_1 = b"Tried to read from handle containing non UTF-8 data."
-    return x_1
-l_IO_FS_Handle_readToEnd___closed__0__cell = []
-def l_IO_FS_Handle_readToEnd___closed__0():
-    c = l_IO_FS_Handle_readToEnd___closed__0__cell
+def l_IO_Process_binOutput___lam__1___boxed(x_1, x_2, x_3):
+    x_4 = l_IO_Process_binOutput___lam__1(x_1, x_2)
+    lean_dec(x_2)
+    lean_dec(x_1)
+    return x_4
+
+def l_IO_Process_binOutput___lam__1(x_1, x_2):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_10 = lean_io_prim_handle_write(x_1, x_2)
+            __t = lean_obj_tag(x_10)
+            if __t == 0:
+                lean_dec(x_10)
+                x_11 = lean_io_prim_handle_flush(x_1)
+                __t = lean_obj_tag(x_11)
+                if __t == 0:
+                    x_12 = x_11.objs[0]
+                    lean_inc(x_12)
+                    lean_dec(x_11)
+                    x_4 = x_12
+                    __blk = 1
+                    continue
+                elif __t == 1:
+                    x_13 = x_11.objs[0]
+                    lean_inc(x_13)
+                    lean_dec(x_11)
+                    x_6 = x_13
+                    __blk = 2
+                    continue
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                x_14 = x_10.objs[0]
+                lean_inc(x_14)
+                lean_dec(x_10)
+                x_6 = x_14
+                __blk = 2
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 1:
+            x_5 = Ctor(1, [x_4])
+            return x_5
+        elif __blk == 2:
+            __t = lean_obj_tag(x_6)
+            if __t == 3:
+                lean_dec(x_6)
+                x_7 = 0
+                x_4 = x_7
+                __blk = 1
+                continue
+            elif __t == 12:
+                lean_dec(x_6)
+                x_8 = 0
+                x_4 = x_8
+                __blk = 1
+                continue
+            else:
+                x_9 = Ctor(0, [x_6])
+                return x_9
+        else:
+            lean_internal_panic_unreachable()
+
+def l_IO_Process_binOutput___closed__3__init():
+    x_1 = l_IO_Process_binOutput___closed__2()
+    x_2 = lean_task_pure(x_1)
+    return x_2
+l_IO_Process_binOutput___closed__3__cell = []
+def l_IO_Process_binOutput___closed__3():
+    c = l_IO_Process_binOutput___closed__3__cell
     if not c:
-        c.append(lean_mark_persistent(l_IO_FS_Handle_readToEnd___closed__0__init()))
+        c.append(lean_mark_persistent(l_IO_Process_binOutput___closed__3__init()))
+    return c[0]
+
+def l_IO_Process_binOutput___closed__2__init():
+    x_1 = 0
+    x_2 = Ctor(1, [x_1])
+    return x_2
+l_IO_Process_binOutput___closed__2__cell = []
+def l_IO_Process_binOutput___closed__2():
+    c = l_IO_Process_binOutput___closed__2__cell
+    if not c:
+        c.append(lean_mark_persistent(l_IO_Process_binOutput___closed__2__init()))
     return c[0]
 
 def l_IO_Process_output___closed__0__init():
-    x_1 = 0
-    x_2 = 2
-    x_3 = Ctor(0, [])
-    x_3.sc[0] = x_2
-    x_3.sc[1] = x_1
-    x_3.sc[2] = x_1
-    return x_3
+    x_1 = b"standard output"
+    return x_1
 l_IO_Process_output___closed__0__cell = []
 def l_IO_Process_output___closed__0():
     c = l_IO_Process_output___closed__0__cell
@@ -1459,82 +1814,283 @@ def l_IO_Process_output___closed__0():
         c.append(lean_mark_persistent(l_IO_Process_output___closed__0__init()))
     return c[0]
 
-def l_IO_ofExcept___at___00IO_Process_output_spec__0___redArg(x_1):
+def l___private_Init_System_IO_0__IO_Process_decodeOutput(x_1, x_2, x_3):
+    x_5 = lean_string_validate_utf8(x_3)
+    __t = x_5
+    if __t == 0:
+        lean_dec(x_3)
+        x_6 = l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__0()
+        x_7 = lean_string_append(x_6, x_1)
+        x_8 = l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__1()
+        x_9 = lean_string_append(x_7, x_8)
+        x_10 = lean_string_append(x_9, x_2)
+        x_11 = l_IO_userError(x_10)
+        x_12 = Ctor(1, [x_11])
+        return x_12
+    elif __t == 1:
+        x_13 = lean_string_from_utf8_unchecked(x_3)
+        x_14 = Ctor(0, [x_13])
+        return x_14
+    else:
+        lean_internal_panic_unreachable()
+
+def l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__0__init():
+    x_1 = b"process '"
+    return x_1
+l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__0__cell = []
+def l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__0():
+    c = l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__0__cell
+    if not c:
+        c.append(lean_mark_persistent(l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__0__init()))
+    return c[0]
+
+def l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__1__init():
+    x_1 = b"' wrote non-UTF-8 data to its "
+    return x_1
+l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__1__cell = []
+def l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__1():
+    c = l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__1__cell
+    if not c:
+        c.append(lean_mark_persistent(l___private_Init_System_IO_0__IO_Process_decodeOutput___closed__1__init()))
+    return c[0]
+
+def l_IO_userError(x_1):
+    x_2 = Ctor(18, [x_1])
+    return x_2
+
+def l_IO_Process_output___closed__1__init():
+    x_1 = b"standard error"
+    return x_1
+l_IO_Process_output___closed__1__cell = []
+def l_IO_Process_output___closed__1():
+    c = l_IO_Process_output___closed__1__cell
+    if not c:
+        c.append(lean_mark_persistent(l_IO_Process_output___closed__1__init()))
+    return c[0]
+
+def l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimRight_spec__0(x_1, x_2):
     __blk = 0
     while True:
         if __blk == 0:
-            __t = lean_obj_tag(x_1)
+            x_3 = x_1.objs[0]
+            x_4 = x_1.objs[1]
+            x_5 = lean_nat_add(x_4, x_2)
+            x_6 = lean_nat_sub(x_5, x_4)
+            x_7 = 0
+            x_8 = lean_nat_dec_eq(x_6, x_7)
+            __t = x_8
             if __t == 0:
-                x_3 = x_1.objs[0]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                lean_inc(x_4)
+                lean_inc(x_3)
+                x_9 = Ctor(0, [x_3, x_4, x_5])
+                x_10 = 1
+                x_11 = lean_nat_sub(x_6, x_10)
+                lean_dec(x_6)
+                x_12 = l_String_Slice_posLE(x_9, x_11)
+                lean_dec(x_9)
+                x_16 = lean_nat_add(x_4, x_12)
+                x_17 = lean_string_utf8_get_fast(x_3, x_16)
+                lean_dec(x_16)
+                x_18 = 32
+                x_19 = lean_uint32_dec_eq(x_17, x_18)
+                __t = x_19
                 if __t == 0:
-                    x_5, x_6 = x_1, x_12
-                    __blk = 1
-                    continue
+                    x_20 = 9
+                    x_21 = lean_uint32_dec_eq(x_17, x_20)
+                    __t = x_21
+                    if __t == 0:
+                        x_22 = 13
+                        x_23 = lean_uint32_dec_eq(x_17, x_22)
+                        __t = x_23
+                        if __t == 0:
+                            x_24 = 10
+                            x_25 = lean_uint32_dec_eq(x_17, x_24)
+                            __t = x_25
+                            if __t == 0:
+                                lean_dec(x_12)
+                                return x_2
+                            elif __t == 1:
+                                __blk = 1
+                                continue
+                            else:
+                                lean_internal_panic_unreachable()
+                        elif __t == 1:
+                            __blk = 1
+                            continue
+                        else:
+                            lean_internal_panic_unreachable()
+                    elif __t == 1:
+                        __blk = 1
+                        continue
+                    else:
+                        lean_internal_panic_unreachable()
                 elif __t == 1:
-                    lean_inc(x_3)
-                    lean_dec(x_1)
-                    x_5, x_6 = 0, x_12
                     __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_13 = x_1.objs[0]
-                x_20 = lean_is_shared(x_1)
-                __t = x_20
+                lean_dec(x_6)
+                lean_dec(x_5)
+                return x_2
+            else:
+                lean_internal_panic_unreachable()
+        elif __blk == 1:
+            x_13 = lean_nat_add(x_12, x_10)
+            x_14 = lean_nat_dec_le(x_13, x_2)
+            lean_dec(x_13)
+            __t = x_14
+            if __t == 0:
+                lean_dec(x_12)
+                return x_2
+            elif __t == 1:
+                lean_dec(x_2)
+                x_1, x_2 = x_1, x_12
+                __blk = 0
+                continue
+            else:
+                lean_internal_panic_unreachable()
+        else:
+            lean_internal_panic_unreachable()
+
+def l_String_Slice_posLE(x_1, x_2):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_3 = l_String_Pos_Raw_isValidForSlice(x_1, x_2)
+            __t = x_3
+            if __t == 0:
+                x_4 = 1
+                x_5 = lean_nat_sub(x_2, x_4)
+                lean_dec(x_2)
+                x_1, x_2 = x_1, x_5
+                __blk = 0
+                continue
+            elif __t == 1:
+                return x_2
+            else:
+                lean_internal_panic_unreachable()
+        else:
+            lean_internal_panic_unreachable()
+
+def l_String_Pos_Raw_isValidForSlice(x_1, x_2):
+    x_3 = x_1.objs[0]
+    x_4 = x_1.objs[1]
+    x_5 = x_1.objs[2]
+    x_6 = lean_nat_sub(x_5, x_4)
+    x_7 = 1
+    x_8 = lean_nat_add(x_2, x_7)
+    x_9 = lean_nat_dec_le(x_8, x_6)
+    lean_dec(x_8)
+    __t = x_9
+    if __t == 0:
+        x_10 = lean_nat_dec_eq(x_2, x_6)
+        lean_dec(x_6)
+        return x_10
+    elif __t == 1:
+        lean_dec(x_6)
+        x_11 = lean_nat_add(x_4, x_2)
+        x_12 = lean_string_get_byte_fast(x_3, x_11)
+        x_13 = 128
+        x_14 = lean_uint8_land(x_12, x_13)
+        x_15 = 0
+        x_16 = lean_uint8_dec_eq(x_14, x_15)
+        __t = x_16
+        if __t == 0:
+            x_17 = 224
+            x_18 = lean_uint8_land(x_12, x_17)
+            x_19 = 192
+            x_20 = lean_uint8_dec_eq(x_18, x_19)
+            __t = x_20
+            if __t == 0:
+                x_21 = 240
+                x_22 = lean_uint8_land(x_12, x_21)
+                x_23 = lean_uint8_dec_eq(x_22, x_17)
+                __t = x_23
                 if __t == 0:
-                    x_15, x_16 = x_1, x_20
-                    __blk = 3
+                    x_24 = 248
+                    x_25 = lean_uint8_land(x_12, x_24)
+                    x_26 = lean_uint8_dec_eq(x_25, x_21)
+                    return x_26
+                elif __t == 1:
+                    return x_23
+                else:
+                    lean_internal_panic_unreachable()
+            elif __t == 1:
+                return x_20
+            else:
+                lean_internal_panic_unreachable()
+        elif __t == 1:
+            return x_16
+        else:
+            lean_internal_panic_unreachable()
+    else:
+        lean_internal_panic_unreachable()
+
+def l_String_Slice_toString(x_1):
+    x_2 = x_1.objs[0]
+    x_3 = x_1.objs[1]
+    x_4 = x_1.objs[2]
+    x_5 = lean_string_utf8_extract_fast(x_2, x_3, x_4)
+    return x_5
+
+def l_LeanPythonEmbed_step07_code_m_appendLine(x_1, x_2):
+    __blk = 0
+    while True:
+        if __blk == 0:
+            x_4 = 4
+            x_5 = lean_io_prim_handle_mk(x_1, x_4)
+            __t = lean_obj_tag(x_5)
+            if __t == 0:
+                x_6 = x_5.objs[0]
+                lean_inc(x_6)
+                lean_dec(x_5)
+                x_7 = l_IO_FS_Handle_putStrLn(x_6, x_2)
+                lean_dec(x_6)
+                return x_7
+            elif __t == 1:
+                lean_dec(x_2)
+                x_8 = x_5.objs[0]
+                x_13 = lean_is_shared(x_5)
+                __t = x_13
+                if __t == 0:
+                    x_9, x_10 = x_5, x_13
+                    __blk = 1
                     continue
                 elif __t == 1:
-                    lean_inc(x_13)
-                    lean_dec(x_1)
-                    x_15, x_16 = 0, x_20
-                    __blk = 3
+                    lean_inc(x_8)
+                    lean_dec(x_5)
+                    x_9, x_10 = 0, x_13
+                    __blk = 1
                     continue
                 else:
                     lean_internal_panic_unreachable()
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_7 = l_IO_Error_toString(x_3)
-            x_8 = l_IO_userError(x_7)
-            __t = x_6
+            __t = x_10
             if __t == 0:
-                x_5.tag = 1
-                x_5.objs[0] = x_8
-                x_10 = x_5
+                x_11 = x_9
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_8])
-                x_10 = x_11
+                x_12 = Ctor(1, [x_8])
+                x_11 = x_12
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            return x_10
-        elif __blk == 3:
-            __t = x_16
-            if __t == 0:
-                x_15.tag = 0
-                x_18 = x_15
-                __blk = 4
-                continue
-            elif __t == 1:
-                x_19 = Ctor(0, [x_13])
-                x_18 = x_19
-                __blk = 4
-                continue
-            else:
-                lean_internal_panic_unreachable()
-        elif __blk == 4:
-            return x_18
+            return x_11
         else:
             lean_internal_panic_unreachable()
+
+def l_IO_FS_Handle_putStrLn(x_1, x_2):
+    x_4 = 10
+    x_5 = lean_string_push(x_2, x_4)
+    x_6 = lean_io_prim_handle_put_str(x_1, x_5)
+    lean_dec(x_5)
+    return x_6
 
 def l_IO_Error_toString(x_1):
     __blk = 0
@@ -1542,34 +2098,34 @@ def l_IO_Error_toString(x_1):
         if __blk == 0:
             __t = lean_obj_tag(x_1)
             if __t == 0:
-                x_7 = x_1.objs[0]
-                lean_inc(x_7)
-                __t = lean_obj_tag(x_7)
+                x_6 = x_1.objs[0]
+                lean_inc(x_6)
+                __t = lean_obj_tag(x_6)
                 if __t == 0:
-                    x_8 = x_1.sc[16]
-                    x_9 = x_1.objs[1]
-                    lean_inc(x_9)
+                    x_7 = x_1.sc[16]
+                    x_8 = x_1.objs[1]
+                    lean_inc(x_8)
                     lean_dec(x_1)
-                    x_10 = l_IO_Error_toString___closed__0()
-                    x_11 = Ctor(1, [x_9])
-                    x_12 = l_IO_Error_otherErrorToString(x_10, x_8, x_11)
-                    return x_12
+                    x_9 = l_IO_Error_toString___closed__0()
+                    x_10 = Ctor(1, [x_8])
+                    x_11 = l_IO_Error_otherErrorToString(x_9, x_7, x_10)
+                    return x_11
                 elif __t == 1:
-                    x_13 = x_1.sc[16]
-                    x_14 = x_1.objs[1]
-                    lean_inc(x_14)
+                    x_12 = x_1.sc[16]
+                    x_13 = x_1.objs[1]
+                    lean_inc(x_13)
                     lean_dec(x_1)
-                    x_15 = x_7.objs[0]
-                    x_24 = lean_is_shared(x_7)
-                    __t = x_24
+                    x_14 = x_6.objs[0]
+                    x_21 = lean_is_shared(x_6)
+                    __t = x_21
                     if __t == 0:
-                        x_17, x_18 = x_7, x_24
+                        x_15, x_16 = x_6, x_21
                         __blk = 2
                         continue
                     elif __t == 1:
-                        lean_inc(x_15)
-                        lean_dec(x_7)
-                        x_17, x_18 = 0, x_24
+                        lean_inc(x_14)
+                        lean_dec(x_6)
+                        x_15, x_16 = 0, x_21
                         __blk = 2
                         continue
                     else:
@@ -1577,132 +2133,132 @@ def l_IO_Error_toString(x_1):
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 1:
-                x_25 = x_1.sc[8]
-                x_26 = x_1.objs[0]
-                lean_inc(x_26)
+                x_22 = x_1.sc[8]
+                x_23 = x_1.objs[0]
+                lean_inc(x_23)
                 lean_dec(x_1)
-                x_3, x_4 = x_25, x_26
+                x_2, x_3 = x_22, x_23
                 __blk = 1
                 continue
             elif __t == 2:
-                x_27 = x_1.sc[8]
-                x_28 = x_1.objs[0]
-                lean_inc(x_28)
+                x_24 = x_1.sc[8]
+                x_25 = x_1.objs[0]
+                lean_inc(x_25)
                 lean_dec(x_1)
-                x_29 = l_IO_Error_toString___closed__1()
-                x_30 = Ctor(1, [x_28])
-                x_31 = l_IO_Error_otherErrorToString(x_29, x_27, x_30)
-                return x_31
+                x_26 = l_IO_Error_toString___closed__1()
+                x_27 = Ctor(1, [x_25])
+                x_28 = l_IO_Error_otherErrorToString(x_26, x_24, x_27)
+                return x_28
             elif __t == 3:
-                x_32 = x_1.sc[8]
-                x_33 = x_1.objs[0]
-                lean_inc(x_33)
+                x_29 = x_1.sc[8]
+                x_30 = x_1.objs[0]
+                lean_inc(x_30)
                 lean_dec(x_1)
-                x_34 = l_IO_Error_toString___closed__2()
-                x_35 = Ctor(1, [x_33])
-                x_36 = l_IO_Error_otherErrorToString(x_34, x_32, x_35)
-                return x_36
+                x_31 = l_IO_Error_toString___closed__2()
+                x_32 = Ctor(1, [x_30])
+                x_33 = l_IO_Error_otherErrorToString(x_31, x_29, x_32)
+                return x_33
             elif __t == 4:
-                x_37 = x_1.sc[8]
-                x_38 = x_1.objs[0]
-                lean_inc(x_38)
+                x_34 = x_1.sc[8]
+                x_35 = x_1.objs[0]
+                lean_inc(x_35)
                 lean_dec(x_1)
-                x_39 = l_IO_Error_toString___closed__3()
-                x_40 = Ctor(1, [x_38])
-                x_41 = l_IO_Error_otherErrorToString(x_39, x_37, x_40)
-                return x_41
+                x_36 = l_IO_Error_toString___closed__3()
+                x_37 = Ctor(1, [x_35])
+                x_38 = l_IO_Error_otherErrorToString(x_36, x_34, x_37)
+                return x_38
             elif __t == 5:
-                x_42 = x_1.sc[8]
+                x_39 = x_1.sc[8]
                 lean_dec(x_1)
-                x_43 = l_IO_Error_toString___closed__4()
-                x_44 = 0
-                x_45 = l_IO_Error_otherErrorToString(x_43, x_42, x_44)
-                return x_45
+                x_40 = l_IO_Error_toString___closed__4()
+                x_41 = 0
+                x_42 = l_IO_Error_otherErrorToString(x_40, x_39, x_41)
+                return x_42
             elif __t == 6:
-                x_46 = x_1.sc[8]
+                x_43 = x_1.sc[8]
                 lean_dec(x_1)
-                x_47 = l_IO_Error_toString___closed__5()
-                x_48 = 0
-                x_49 = l_IO_Error_otherErrorToString(x_47, x_46, x_48)
-                return x_49
+                x_44 = l_IO_Error_toString___closed__5()
+                x_45 = 0
+                x_46 = l_IO_Error_otherErrorToString(x_44, x_43, x_45)
+                return x_46
             elif __t == 7:
-                x_50 = x_1.sc[8]
-                x_51 = x_1.objs[0]
-                lean_inc(x_51)
+                x_47 = x_1.sc[8]
+                x_48 = x_1.objs[0]
+                lean_inc(x_48)
                 lean_dec(x_1)
-                x_52 = l_IO_Error_toString___closed__6()
-                x_53 = Ctor(1, [x_51])
-                x_54 = l_IO_Error_otherErrorToString(x_52, x_50, x_53)
-                return x_54
+                x_49 = l_IO_Error_toString___closed__6()
+                x_50 = Ctor(1, [x_48])
+                x_51 = l_IO_Error_otherErrorToString(x_49, x_47, x_50)
+                return x_51
             elif __t == 8:
-                x_55 = x_1.sc[8]
-                x_56 = x_1.objs[0]
-                lean_inc(x_56)
+                x_52 = x_1.sc[8]
+                x_53 = x_1.objs[0]
+                lean_inc(x_53)
                 lean_dec(x_1)
-                x_57 = l_IO_Error_toString___closed__7()
-                x_58 = Ctor(1, [x_56])
-                x_59 = l_IO_Error_otherErrorToString(x_57, x_55, x_58)
-                return x_59
+                x_54 = l_IO_Error_toString___closed__7()
+                x_55 = Ctor(1, [x_53])
+                x_56 = l_IO_Error_otherErrorToString(x_54, x_52, x_55)
+                return x_56
             elif __t == 9:
-                x_60 = x_1.sc[8]
-                x_61 = x_1.objs[0]
-                lean_inc(x_61)
+                x_57 = x_1.sc[8]
+                x_58 = x_1.objs[0]
+                lean_inc(x_58)
                 lean_dec(x_1)
-                x_62 = l_IO_Error_toString___closed__8()
-                x_63 = Ctor(1, [x_61])
-                x_64 = l_IO_Error_otherErrorToString(x_62, x_60, x_63)
-                return x_64
+                x_59 = l_IO_Error_toString___closed__8()
+                x_60 = Ctor(1, [x_58])
+                x_61 = l_IO_Error_otherErrorToString(x_59, x_57, x_60)
+                return x_61
             elif __t == 10:
-                x_65 = x_1.objs[0]
-                lean_inc(x_65)
-                x_66 = x_1.sc[16]
-                x_67 = x_1.objs[1]
-                lean_inc(x_67)
+                x_62 = x_1.objs[0]
+                lean_inc(x_62)
+                x_63 = x_1.sc[16]
+                x_64 = x_1.objs[1]
+                lean_inc(x_64)
                 lean_dec(x_1)
-                x_68 = l_IO_Error_toString___closed__9()
-                x_69 = Ctor(1, [x_67])
-                x_70 = l_IO_Error_fopenErrorToString(x_68, x_65, x_66, x_69)
-                lean_dec(x_65)
-                return x_70
+                x_65 = l_IO_Error_toString___closed__9()
+                x_66 = Ctor(1, [x_64])
+                x_67 = l_IO_Error_fopenErrorToString(x_65, x_62, x_63, x_66)
+                lean_dec(x_62)
+                return x_67
             elif __t == 11:
-                x_71 = x_1.objs[0]
-                lean_inc(x_71)
-                x_72 = x_1.sc[16]
+                x_68 = x_1.objs[0]
+                lean_inc(x_68)
+                x_69 = x_1.sc[16]
                 lean_dec(x_1)
-                x_73 = l_IO_Error_toString___closed__10()
-                x_74 = 0
-                x_75 = l_IO_Error_fopenErrorToString(x_73, x_71, x_72, x_74)
-                lean_dec(x_71)
-                return x_75
+                x_70 = l_IO_Error_toString___closed__10()
+                x_71 = 0
+                x_72 = l_IO_Error_fopenErrorToString(x_70, x_68, x_69, x_71)
+                lean_dec(x_68)
+                return x_72
             elif __t == 12:
-                x_76 = x_1.objs[0]
-                lean_inc(x_76)
-                __t = lean_obj_tag(x_76)
+                x_73 = x_1.objs[0]
+                lean_inc(x_73)
+                __t = lean_obj_tag(x_73)
                 if __t == 0:
-                    x_77 = x_1.sc[16]
-                    x_78 = x_1.objs[1]
-                    lean_inc(x_78)
+                    x_74 = x_1.sc[16]
+                    x_75 = x_1.objs[1]
+                    lean_inc(x_75)
                     lean_dec(x_1)
-                    x_79 = l_IO_Error_toString___closed__11()
-                    x_80 = Ctor(1, [x_78])
-                    x_81 = l_IO_Error_otherErrorToString(x_79, x_77, x_80)
-                    return x_81
+                    x_76 = l_IO_Error_toString___closed__11()
+                    x_77 = Ctor(1, [x_75])
+                    x_78 = l_IO_Error_otherErrorToString(x_76, x_74, x_77)
+                    return x_78
                 elif __t == 1:
-                    x_82 = x_1.sc[16]
-                    x_83 = x_1.objs[1]
-                    lean_inc(x_83)
+                    x_79 = x_1.sc[16]
+                    x_80 = x_1.objs[1]
+                    lean_inc(x_80)
                     lean_dec(x_1)
-                    x_84 = x_76.objs[0]
-                    x_93 = lean_is_shared(x_76)
-                    __t = x_93
+                    x_81 = x_73.objs[0]
+                    x_88 = lean_is_shared(x_73)
+                    __t = x_88
                     if __t == 0:
-                        x_86, x_87 = x_76, x_93
+                        x_82, x_83 = x_73, x_88
                         __blk = 4
                         continue
                     elif __t == 1:
-                        lean_inc(x_84)
-                        lean_dec(x_76)
-                        x_86, x_87 = 0, x_93
+                        lean_inc(x_81)
+                        lean_dec(x_73)
+                        x_82, x_83 = 0, x_88
                         __blk = 4
                         continue
                     else:
@@ -1710,60 +2266,60 @@ def l_IO_Error_toString(x_1):
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 13:
-                x_94 = x_1.objs[0]
-                __t = lean_obj_tag(x_94)
+                x_89 = x_1.objs[0]
+                __t = lean_obj_tag(x_89)
                 if __t == 0:
-                    x_95 = x_1.sc[16]
-                    x_96 = x_1.objs[1]
-                    lean_inc(x_96)
+                    x_90 = x_1.sc[16]
+                    x_91 = x_1.objs[1]
+                    lean_inc(x_91)
                     lean_dec(x_1)
-                    x_3, x_4 = x_95, x_96
+                    x_2, x_3 = x_90, x_91
                     __blk = 1
                     continue
                 elif __t == 1:
-                    lean_inc(x_94)
-                    x_97 = x_1.sc[16]
-                    x_98 = x_1.objs[1]
-                    lean_inc(x_98)
+                    lean_inc(x_89)
+                    x_92 = x_1.sc[16]
+                    x_93 = x_1.objs[1]
+                    lean_inc(x_93)
                     lean_dec(x_1)
-                    x_99 = x_94.objs[0]
-                    lean_inc(x_99)
+                    x_94 = x_89.objs[0]
+                    lean_inc(x_94)
+                    lean_dec(x_89)
+                    x_95 = 0
+                    x_96 = l_IO_Error_fopenErrorToString(x_93, x_94, x_92, x_95)
                     lean_dec(x_94)
-                    x_100 = 0
-                    x_101 = l_IO_Error_fopenErrorToString(x_98, x_99, x_97, x_100)
-                    lean_dec(x_99)
-                    return x_101
+                    return x_96
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 14:
-                x_102 = x_1.objs[0]
-                lean_inc(x_102)
-                __t = lean_obj_tag(x_102)
+                x_97 = x_1.objs[0]
+                lean_inc(x_97)
+                __t = lean_obj_tag(x_97)
                 if __t == 0:
+                    x_98 = x_1.sc[16]
+                    x_99 = x_1.objs[1]
+                    lean_inc(x_99)
+                    lean_dec(x_1)
+                    x_100 = l_IO_Error_toString___closed__12()
+                    x_101 = Ctor(1, [x_99])
+                    x_102 = l_IO_Error_otherErrorToString(x_100, x_98, x_101)
+                    return x_102
+                elif __t == 1:
                     x_103 = x_1.sc[16]
                     x_104 = x_1.objs[1]
                     lean_inc(x_104)
                     lean_dec(x_1)
-                    x_105 = l_IO_Error_toString___closed__12()
-                    x_106 = Ctor(1, [x_104])
-                    x_107 = l_IO_Error_otherErrorToString(x_105, x_103, x_106)
-                    return x_107
-                elif __t == 1:
-                    x_108 = x_1.sc[16]
-                    x_109 = x_1.objs[1]
-                    lean_inc(x_109)
-                    lean_dec(x_1)
-                    x_110 = x_102.objs[0]
-                    x_119 = lean_is_shared(x_102)
-                    __t = x_119
+                    x_105 = x_97.objs[0]
+                    x_112 = lean_is_shared(x_97)
+                    __t = x_112
                     if __t == 0:
-                        x_112, x_113 = x_102, x_119
+                        x_106, x_107 = x_97, x_112
                         __blk = 6
                         continue
                     elif __t == 1:
-                        lean_inc(x_110)
-                        lean_dec(x_102)
-                        x_112, x_113 = 0, x_119
+                        lean_inc(x_105)
+                        lean_dec(x_97)
+                        x_106, x_107 = 0, x_112
                         __blk = 6
                         continue
                     else:
@@ -1771,34 +2327,34 @@ def l_IO_Error_toString(x_1):
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 15:
-                x_120 = x_1.objs[0]
-                lean_inc(x_120)
-                __t = lean_obj_tag(x_120)
+                x_113 = x_1.objs[0]
+                lean_inc(x_113)
+                __t = lean_obj_tag(x_113)
                 if __t == 0:
-                    x_121 = x_1.sc[16]
-                    x_122 = x_1.objs[1]
-                    lean_inc(x_122)
+                    x_114 = x_1.sc[16]
+                    x_115 = x_1.objs[1]
+                    lean_inc(x_115)
                     lean_dec(x_1)
-                    x_123 = l_IO_Error_toString___closed__13()
-                    x_124 = Ctor(1, [x_122])
-                    x_125 = l_IO_Error_otherErrorToString(x_123, x_121, x_124)
-                    return x_125
+                    x_116 = l_IO_Error_toString___closed__13()
+                    x_117 = Ctor(1, [x_115])
+                    x_118 = l_IO_Error_otherErrorToString(x_116, x_114, x_117)
+                    return x_118
                 elif __t == 1:
-                    x_126 = x_1.sc[16]
-                    x_127 = x_1.objs[1]
-                    lean_inc(x_127)
+                    x_119 = x_1.sc[16]
+                    x_120 = x_1.objs[1]
+                    lean_inc(x_120)
                     lean_dec(x_1)
-                    x_128 = x_120.objs[0]
-                    x_137 = lean_is_shared(x_120)
-                    __t = x_137
+                    x_121 = x_113.objs[0]
+                    x_128 = lean_is_shared(x_113)
+                    __t = x_128
                     if __t == 0:
-                        x_130, x_131 = x_120, x_137
+                        x_122, x_123 = x_113, x_128
                         __blk = 8
                         continue
                     elif __t == 1:
-                        lean_inc(x_128)
-                        lean_dec(x_120)
-                        x_130, x_131 = 0, x_137
+                        lean_inc(x_121)
+                        lean_dec(x_113)
+                        x_122, x_123 = 0, x_128
                         __blk = 8
                         continue
                     else:
@@ -1806,34 +2362,34 @@ def l_IO_Error_toString(x_1):
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 16:
-                x_138 = x_1.objs[0]
-                lean_inc(x_138)
-                __t = lean_obj_tag(x_138)
+                x_129 = x_1.objs[0]
+                lean_inc(x_129)
+                __t = lean_obj_tag(x_129)
                 if __t == 0:
-                    x_139 = x_1.sc[16]
-                    x_140 = x_1.objs[1]
-                    lean_inc(x_140)
+                    x_130 = x_1.sc[16]
+                    x_131 = x_1.objs[1]
+                    lean_inc(x_131)
                     lean_dec(x_1)
-                    x_141 = l_IO_Error_toString___closed__14()
-                    x_142 = Ctor(1, [x_140])
-                    x_143 = l_IO_Error_otherErrorToString(x_141, x_139, x_142)
-                    return x_143
+                    x_132 = l_IO_Error_toString___closed__14()
+                    x_133 = Ctor(1, [x_131])
+                    x_134 = l_IO_Error_otherErrorToString(x_132, x_130, x_133)
+                    return x_134
                 elif __t == 1:
-                    x_144 = x_1.sc[16]
-                    x_145 = x_1.objs[1]
-                    lean_inc(x_145)
+                    x_135 = x_1.sc[16]
+                    x_136 = x_1.objs[1]
+                    lean_inc(x_136)
                     lean_dec(x_1)
-                    x_146 = x_138.objs[0]
-                    x_155 = lean_is_shared(x_138)
-                    __t = x_155
+                    x_137 = x_129.objs[0]
+                    x_144 = lean_is_shared(x_129)
+                    __t = x_144
                     if __t == 0:
-                        x_148, x_149 = x_138, x_155
+                        x_138, x_139 = x_129, x_144
                         __blk = 10
                         continue
                     elif __t == 1:
-                        lean_inc(x_146)
-                        lean_dec(x_138)
-                        x_148, x_149 = 0, x_155
+                        lean_inc(x_137)
+                        lean_dec(x_129)
+                        x_138, x_139 = 0, x_144
                         __blk = 10
                         continue
                     else:
@@ -1841,114 +2397,114 @@ def l_IO_Error_toString(x_1):
                 else:
                     lean_internal_panic_unreachable()
             elif __t == 17:
-                x_156 = l_IO_Error_toString___closed__15()
-                return x_156
+                x_145 = l_IO_Error_toString___closed__15()
+                return x_145
             elif __t == 18:
-                x_157 = x_1.objs[0]
-                lean_inc(x_157)
+                x_146 = x_1.objs[0]
+                lean_inc(x_146)
                 lean_dec(x_1)
-                return x_157
+                return x_146
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_5 = 0
-            x_6 = l_IO_Error_otherErrorToString(x_4, x_3, x_5)
-            return x_6
+            x_4 = 0
+            x_5 = l_IO_Error_otherErrorToString(x_3, x_2, x_4)
+            return x_5
         elif __blk == 2:
-            x_19 = l_IO_Error_toString___closed__0()
-            __t = x_18
+            x_17 = l_IO_Error_toString___closed__0()
+            __t = x_16
             if __t == 0:
-                x_17.objs[0] = x_14
-                x_21 = x_17
+                x_15.objs[0] = x_13
+                x_18 = x_15
                 __blk = 3
                 continue
             elif __t == 1:
-                x_23 = Ctor(1, [x_14])
-                x_21 = x_23
+                x_20 = Ctor(1, [x_13])
+                x_18 = x_20
                 __blk = 3
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 3:
-            x_22 = l_IO_Error_fopenErrorToString(x_19, x_15, x_13, x_21)
-            lean_dec(x_15)
-            return x_22
+            x_19 = l_IO_Error_fopenErrorToString(x_17, x_14, x_12, x_18)
+            lean_dec(x_14)
+            return x_19
         elif __blk == 4:
-            x_88 = l_IO_Error_toString___closed__11()
-            __t = x_87
+            x_84 = l_IO_Error_toString___closed__11()
+            __t = x_83
             if __t == 0:
-                x_86.objs[0] = x_83
-                x_90 = x_86
+                x_82.objs[0] = x_80
+                x_85 = x_82
                 __blk = 5
                 continue
             elif __t == 1:
-                x_92 = Ctor(1, [x_83])
-                x_90 = x_92
+                x_87 = Ctor(1, [x_80])
+                x_85 = x_87
                 __blk = 5
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 5:
-            x_91 = l_IO_Error_fopenErrorToString(x_88, x_84, x_82, x_90)
-            lean_dec(x_84)
-            return x_91
+            x_86 = l_IO_Error_fopenErrorToString(x_84, x_81, x_79, x_85)
+            lean_dec(x_81)
+            return x_86
         elif __blk == 6:
-            x_114 = l_IO_Error_toString___closed__12()
-            __t = x_113
+            x_108 = l_IO_Error_toString___closed__12()
+            __t = x_107
             if __t == 0:
-                x_112.objs[0] = x_109
-                x_116 = x_112
+                x_106.objs[0] = x_104
+                x_109 = x_106
                 __blk = 7
                 continue
             elif __t == 1:
-                x_118 = Ctor(1, [x_109])
-                x_116 = x_118
+                x_111 = Ctor(1, [x_104])
+                x_109 = x_111
                 __blk = 7
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 7:
-            x_117 = l_IO_Error_fopenErrorToString(x_114, x_110, x_108, x_116)
-            lean_dec(x_110)
-            return x_117
+            x_110 = l_IO_Error_fopenErrorToString(x_108, x_105, x_103, x_109)
+            lean_dec(x_105)
+            return x_110
         elif __blk == 8:
-            x_132 = l_IO_Error_toString___closed__13()
-            __t = x_131
+            x_124 = l_IO_Error_toString___closed__13()
+            __t = x_123
             if __t == 0:
-                x_130.objs[0] = x_127
-                x_134 = x_130
+                x_122.objs[0] = x_120
+                x_125 = x_122
                 __blk = 9
                 continue
             elif __t == 1:
-                x_136 = Ctor(1, [x_127])
-                x_134 = x_136
+                x_127 = Ctor(1, [x_120])
+                x_125 = x_127
                 __blk = 9
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 9:
-            x_135 = l_IO_Error_fopenErrorToString(x_132, x_128, x_126, x_134)
-            lean_dec(x_128)
-            return x_135
+            x_126 = l_IO_Error_fopenErrorToString(x_124, x_121, x_119, x_125)
+            lean_dec(x_121)
+            return x_126
         elif __blk == 10:
-            x_150 = l_IO_Error_toString___closed__14()
-            __t = x_149
+            x_140 = l_IO_Error_toString___closed__14()
+            __t = x_139
             if __t == 0:
-                x_148.objs[0] = x_145
-                x_152 = x_148
+                x_138.objs[0] = x_136
+                x_141 = x_138
                 __blk = 11
                 continue
             elif __t == 1:
-                x_154 = Ctor(1, [x_145])
-                x_152 = x_154
+                x_143 = Ctor(1, [x_136])
+                x_141 = x_143
                 __blk = 11
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 11:
-            x_153 = l_IO_Error_fopenErrorToString(x_150, x_146, x_144, x_152)
-            lean_dec(x_146)
-            return x_153
+            x_142 = l_IO_Error_fopenErrorToString(x_140, x_137, x_135, x_141)
+            lean_dec(x_137)
+            return x_142
         else:
             lean_internal_panic_unreachable()
 
@@ -2136,17 +2692,17 @@ def l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_15 = lean_is_shared(x_1)
-                __t = x_15
+                x_13 = lean_is_shared(x_1)
+                __t = x_13
                 if __t == 0:
-                    x_7, x_8 = x_1, x_15
+                    x_6, x_7 = x_1, x_13
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_15
+                    x_6, x_7 = 0, x_13
                     __blk = 1
                     continue
                 else:
@@ -2154,25 +2710,25 @@ def l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = lean_usize_of_nat(x_4)
+            x_8 = lean_usize_of_nat(x_4)
             lean_dec(x_4)
-            x_10 = lean_string_of_usize(x_9)
-            __t = x_8
+            x_9 = lean_string_of_usize(x_8)
+            __t = x_7
             if __t == 0:
-                x_7.objs[1] = x_2
-                x_7.objs[0] = x_10
-                x_12 = x_7
+                x_6.objs[1] = x_2
+                x_6.objs[0] = x_9
+                x_10 = x_6
                 __blk = 2
                 continue
             elif __t == 1:
-                x_14 = Ctor(1, [x_10, x_2])
-                x_12 = x_14
+                x_12 = Ctor(1, [x_9, x_2])
+                x_10 = x_12
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_12
+            x_1, x_2 = x_5, x_10
             __blk = 0
             continue
         else:
@@ -2644,248 +3200,6 @@ def l_IO_Error_toString___closed__15():
     if not c:
         c.append(lean_mark_persistent(l_IO_Error_toString___closed__15__init()))
     return c[0]
-
-def l_IO_userError(x_1):
-    x_2 = Ctor(18, [x_1])
-    return x_2
-
-def l_IO_Process_output___closed__1__init():
-    x_1 = 0
-    x_2 = Ctor(0, [])
-    x_2.sc[0] = x_1
-    x_2.sc[1] = x_1
-    x_2.sc[2] = x_1
-    return x_2
-l_IO_Process_output___closed__1__cell = []
-def l_IO_Process_output___closed__1():
-    c = l_IO_Process_output___closed__1__cell
-    if not c:
-        c.append(lean_mark_persistent(l_IO_Process_output___closed__1__init()))
-    return c[0]
-
-def l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimRight_spec__0(x_1, x_2):
-    __blk = 0
-    while True:
-        if __blk == 0:
-            x_3 = x_1.objs[0]
-            x_4 = x_1.objs[1]
-            x_5 = lean_nat_add(x_4, x_2)
-            x_6 = lean_nat_sub(x_5, x_4)
-            x_7 = 0
-            x_8 = lean_nat_dec_eq(x_6, x_7)
-            __t = x_8
-            if __t == 0:
-                lean_inc(x_4)
-                lean_inc(x_3)
-                x_9 = Ctor(0, [x_3, x_4, x_5])
-                x_10 = 1
-                x_11 = lean_nat_sub(x_6, x_10)
-                lean_dec(x_6)
-                x_12 = l_String_Slice_posLE(x_9, x_11)
-                lean_dec(x_9)
-                x_17 = lean_nat_add(x_4, x_12)
-                x_18 = lean_string_utf8_get_fast(x_3, x_17)
-                lean_dec(x_17)
-                x_19 = 32
-                x_20 = lean_uint32_dec_eq(x_18, x_19)
-                __t = x_20
-                if __t == 0:
-                    x_21 = 9
-                    x_22 = lean_uint32_dec_eq(x_18, x_21)
-                    __t = x_22
-                    if __t == 0:
-                        x_23 = 13
-                        x_24 = lean_uint32_dec_eq(x_18, x_23)
-                        __t = x_24
-                        if __t == 0:
-                            x_25 = 10
-                            x_26 = lean_uint32_dec_eq(x_18, x_25)
-                            __t = x_26
-                            if __t == 0:
-                                lean_dec(x_12)
-                                return x_2
-                            elif __t == 1:
-                                __blk = 1
-                                continue
-                            else:
-                                lean_internal_panic_unreachable()
-                        elif __t == 1:
-                            __blk = 1
-                            continue
-                        else:
-                            lean_internal_panic_unreachable()
-                    elif __t == 1:
-                        __blk = 1
-                        continue
-                    else:
-                        lean_internal_panic_unreachable()
-                elif __t == 1:
-                    __blk = 1
-                    continue
-                else:
-                    lean_internal_panic_unreachable()
-            elif __t == 1:
-                lean_dec(x_6)
-                lean_dec(x_5)
-                return x_2
-            else:
-                lean_internal_panic_unreachable()
-        elif __blk == 1:
-            x_14 = lean_nat_add(x_12, x_10)
-            x_15 = lean_nat_dec_le(x_14, x_2)
-            lean_dec(x_14)
-            __t = x_15
-            if __t == 0:
-                lean_dec(x_12)
-                return x_2
-            elif __t == 1:
-                lean_dec(x_2)
-                x_1, x_2 = x_1, x_12
-                __blk = 0
-                continue
-            else:
-                lean_internal_panic_unreachable()
-        else:
-            lean_internal_panic_unreachable()
-
-def l_String_Slice_posLE(x_1, x_2):
-    __blk = 0
-    while True:
-        if __blk == 0:
-            x_3 = l_String_Pos_Raw_isValidForSlice(x_1, x_2)
-            __t = x_3
-            if __t == 0:
-                x_4 = 1
-                x_5 = lean_nat_sub(x_2, x_4)
-                lean_dec(x_2)
-                x_1, x_2 = x_1, x_5
-                __blk = 0
-                continue
-            elif __t == 1:
-                return x_2
-            else:
-                lean_internal_panic_unreachable()
-        else:
-            lean_internal_panic_unreachable()
-
-def l_String_Pos_Raw_isValidForSlice(x_1, x_2):
-    x_3 = x_1.objs[0]
-    x_4 = x_1.objs[1]
-    x_5 = x_1.objs[2]
-    x_6 = lean_nat_sub(x_5, x_4)
-    x_7 = 1
-    x_8 = lean_nat_add(x_2, x_7)
-    x_9 = lean_nat_dec_le(x_8, x_6)
-    lean_dec(x_8)
-    __t = x_9
-    if __t == 0:
-        x_10 = lean_nat_dec_eq(x_2, x_6)
-        lean_dec(x_6)
-        return x_10
-    elif __t == 1:
-        lean_dec(x_6)
-        x_11 = lean_nat_add(x_4, x_2)
-        x_12 = lean_string_get_byte_fast(x_3, x_11)
-        x_13 = 128
-        x_14 = lean_uint8_land(x_12, x_13)
-        x_15 = 0
-        x_16 = lean_uint8_dec_eq(x_14, x_15)
-        __t = x_16
-        if __t == 0:
-            x_17 = 224
-            x_18 = lean_uint8_land(x_12, x_17)
-            x_19 = 192
-            x_20 = lean_uint8_dec_eq(x_18, x_19)
-            __t = x_20
-            if __t == 0:
-                x_21 = 240
-                x_22 = lean_uint8_land(x_12, x_21)
-                x_23 = lean_uint8_dec_eq(x_22, x_17)
-                __t = x_23
-                if __t == 0:
-                    x_24 = 248
-                    x_25 = lean_uint8_land(x_12, x_24)
-                    x_26 = lean_uint8_dec_eq(x_25, x_21)
-                    return x_26
-                elif __t == 1:
-                    return x_23
-                else:
-                    lean_internal_panic_unreachable()
-            elif __t == 1:
-                return x_20
-            else:
-                lean_internal_panic_unreachable()
-        elif __t == 1:
-            return x_16
-        else:
-            lean_internal_panic_unreachable()
-    else:
-        lean_internal_panic_unreachable()
-
-def l_String_Slice_toString(x_1):
-    x_2 = x_1.objs[0]
-    x_3 = x_1.objs[1]
-    x_4 = x_1.objs[2]
-    x_5 = lean_string_utf8_extract_fast(x_2, x_3, x_4)
-    return x_5
-
-def l_LeanPythonEmbed_step07_code_m_appendLine(x_1, x_2):
-    __blk = 0
-    while True:
-        if __blk == 0:
-            x_4 = 4
-            x_5 = lean_io_prim_handle_mk(x_1, x_4)
-            __t = lean_obj_tag(x_5)
-            if __t == 0:
-                x_6 = x_5.objs[0]
-                lean_inc(x_6)
-                lean_dec(x_5)
-                x_7 = l_IO_FS_Handle_putStrLn(x_6, x_2)
-                lean_dec(x_6)
-                return x_7
-            elif __t == 1:
-                lean_dec(x_2)
-                x_8 = x_5.objs[0]
-                x_15 = lean_is_shared(x_5)
-                __t = x_15
-                if __t == 0:
-                    x_10, x_11 = x_5, x_15
-                    __blk = 1
-                    continue
-                elif __t == 1:
-                    lean_inc(x_8)
-                    lean_dec(x_5)
-                    x_10, x_11 = 0, x_15
-                    __blk = 1
-                    continue
-                else:
-                    lean_internal_panic_unreachable()
-            else:
-                lean_internal_panic_unreachable()
-        elif __blk == 1:
-            __t = x_11
-            if __t == 0:
-                x_13 = x_10
-                __blk = 2
-                continue
-            elif __t == 1:
-                x_14 = Ctor(1, [x_8])
-                x_13 = x_14
-                __blk = 2
-                continue
-            else:
-                lean_internal_panic_unreachable()
-        elif __blk == 2:
-            return x_13
-        else:
-            lean_internal_panic_unreachable()
-
-def l_IO_FS_Handle_putStrLn(x_1, x_2):
-    x_4 = 10
-    x_5 = lean_string_push(x_2, x_4)
-    x_6 = lean_io_prim_handle_put_str(x_1, x_5)
-    lean_dec(x_5)
-    return x_6
 
 
 # Public types and functions

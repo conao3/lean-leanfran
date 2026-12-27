@@ -316,7 +316,7 @@ def rejections : List Rejection := [
   both `doLet "uses `Int32.shiftRight`, but bitwise operations",
   both `casesAbsorb "eliminating a proposition with data fields is not supported",
   both `accAbsorb "eliminating a proposition with data fields is not supported",
-  both `fixAbsorb "eliminating a proposition with data fields is not supported",
+  both `fixAbsorb "uses the axiom `Classical.choice`, which has no value",
   both `startsWith "uses `String.startsWith`, but only comparisons",
   both `stringExtract "uses `String.Pos.Raw.extract`, but only comparisons",
   both `stringPosition "but only comparisons",

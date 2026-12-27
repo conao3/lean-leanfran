@@ -11,7 +11,7 @@ curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/inst
 composer require conao3/leanfran
 ```
 
-You can also install the compiler with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.35.0 (`lean` and `lake`) on `PATH`. Match the compiler and Composer package releases; generated code runs with PHP alone.
+You can also install the compiler with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.37.1 (`lean` and `lake`) on `PATH`. Match the compiler and Composer package releases; generated code runs with PHP alone.
 
 ## First Lean block
 

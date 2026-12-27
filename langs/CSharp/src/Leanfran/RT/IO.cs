@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,6 +42,12 @@ internal sealed class LeanHandle : LeanObj
         {
         }
     }
+}
+
+/// <summary>The fourth field of a Lean child.</summary>
+internal sealed class LeanProcess(Process process) : LeanObj
+{
+    internal Process Process => process;
 }
 
 internal sealed class LeanTask(Task<LeanVal> task) : LeanObj
@@ -225,21 +231,20 @@ public static partial class RT
     public static LeanVal lean_get_stdout(LeanVal[] a) => Output(Console.OpenStandardOutput, () => Console.IsOutputRedirected);
     public static LeanVal lean_get_stderr(LeanVal[] a) => Output(Console.OpenStandardError, () => Console.IsErrorRedirected);
 
-    /// <summary>The children that no <c>wait</c> has seen end. A Lean child holds the process ID.</summary>
-    private static readonly ConcurrentDictionary<int, Process> Children = new();
-
     /// <summary>The program that <c>execvp</c> would run. .NET would search its own directory and the current one first.</summary>
     [UnsupportedOSPlatform("windows")]
-    private static string Program(string command, string? directory)
+    private static string Program(string command, string? directory, string? path)
     {
-        if (command.Contains('/')) return Path.GetFullPath(command, Path.GetFullPath(directory ?? "."));
-        foreach (string folder in (Environment.GetEnvironmentVariable("PATH") ?? "/bin:/usr/bin").Split(':'))
+        const UnixFileMode executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+        bool denied = false;
+        string[] folders = command.Contains('/') ? ["."] : (path ?? "/usr/bin:/bin").Split(':');
+        foreach (string folder in folders)
         {
-            const UnixFileMode executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
-            string file = Path.GetFullPath(Path.Combine(folder, command));
+            string file = Path.GetFullPath(Path.Combine(folder, command), Path.GetFullPath(directory ?? "."));
             if (System.IO.File.Exists(file) && (System.IO.File.GetUnixFileMode(file) & executable) != 0) return file;
+            denied |= Path.Exists(file);
         }
-        throw new FileNotFoundException($"no program '{command}' in PATH", command);
+        throw denied ? new Win32Exception(13) : new FileNotFoundException($"no program '{command}' in PATH", command);
     }
 
     // The fields of SpawnArgs: the three streams, cmd, args, cwd and env, then the scalars inheritEnv and setsid.
@@ -247,13 +252,14 @@ public static partial class RT
     {
         LeanCtor config = a[0].Ctor;
         string command = Text(config.Fields[1]);
+        string? directory = config.Fields[3].Obj is LeanCtor some ? Text(some.Fields[0]) : null;
+        if (directory is not null && !Directory.Exists(directory)) return Ctor(1, [Error(new DirectoryNotFoundException(), directory)]);
         return Try(() =>
         {
             if (config.Load(41, 1).Scalar != 0) throw new NotSupportedException("setsid is not supported");
-            string? directory = config.Fields[3].Obj is LeanCtor some ? Text(some.Fields[0]) : null;
             // The order of Stdio: piped, inherit and null.
             ulong[] modes = [.. Enumerable.Range(0, 3).Select(i => config.Fields[0].Ctor.Load(i, 1).Scalar)];
-            ProcessStartInfo info = new(OperatingSystem.IsWindows() ? command : Program(command, directory))
+            ProcessStartInfo info = new(command)
             {
                 WorkingDirectory = directory ?? "",
                 RedirectStandardInput = modes[0] != 1,
@@ -265,18 +271,18 @@ public static partial class RT
             foreach (LeanVal pair in Items(config.Fields[4]))
             {
                 string name = Text(pair.Ctor.Fields[0]);
+                if (name.Length == 0 || name.Contains('=')) continue; // It would set another variable or none.
                 if (pair.Ctor.Fields[1].Obj is LeanCtor value) info.Environment[name] = Text(value.Fields[0]);
                 else info.Environment.Remove(name);
             }
+            if (!OperatingSystem.IsWindows()) info.FileName = Program(command, directory, info.Environment.TryGetValue("PATH", out string? path) ? path : null);
             Process process = Process.Start(info)!;
-            Children[process.Id] = process;
-            LeanVal child = Ctor(0, [
+            return Ctor(0, [
                 Pipe(modes[0], () => process.StandardInput.BaseStream, stream => stream.Dispose()),
                 Pipe(modes[1], () => process.StandardOutput.BaseStream, Drain),
                 Pipe(modes[2], () => process.StandardError.BaseStream, Drain),
-            ], 5);
-            child.Ctor.Store(24, 4, new((ulong)process.Id));
-            return child;
+                new(new LeanProcess(process)),
+            ]);
         }, command);
     }
 
@@ -289,17 +295,10 @@ public static partial class RT
     }
     private static void Drain(Stream stream) => stream.CopyToAsync(Stream.Null);
 
-    private static uint ProcessId(LeanVal child) => (uint)child.Ctor.Load(24, 4).Scalar;
-
-    private static Process Child(LeanVal child) =>
-        Children.TryGetValue((int)ProcessId(child), out Process? process) ? process : throw new InvalidOperationException("the process has already ended");
+    private static Process Child(LeanVal child) => ((LeanProcess)child.Ctor.Fields[3].Obj!).Process;
 
     /// <summary>The exit code, or 128 plus the number of the signal.</summary>
-    private static LeanVal Status(Process process)
-    {
-        Children.TryRemove(process.Id, out _);
-        return new((uint)process.ExitCode);
-    }
+    private static LeanVal Status(Process process) => new((uint)process.ExitCode);
     public static LeanVal lean_io_process_child_wait(LeanVal[] a) => Try(() =>
     {
         Process process = Child(a[^1]);
@@ -311,34 +310,55 @@ public static partial class RT
         Process process = Child(a[^1]);
         return process.HasExited ? Some(Status(process)) : default;
     });
+
+    /// <summary>Sends SIGKILL, or SIGTERM without <c>force</c>. Windows has only the first. A child that has exited is left alone.</summary>
     public static LeanVal lean_io_process_child_kill(LeanVal[] a) => Try(() =>
     {
-        Child(a[^1]).Kill();
+        const int noSuchProcess = 3, terminate = 15;
+        Process process = Child(a[^2]);
+        if (process.HasExited) return default;
+        if (a[^1].Scalar != 0 || OperatingSystem.IsWindows()) process.Kill();
+        else if (SendSignal(process.Id, terminate) != 0 && Marshal.GetLastPInvokeError() is var error and not noSuchProcess) throw new Win32Exception(error);
         return default;
     });
-    public static LeanVal lean_io_process_child_pid(LeanVal[] a)
-    {
-        LeanVal id = new(ProcessId(a[^1]));
-        Dec(a[^1]);
-        return id;
-    }
+
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    [UnsupportedOSPlatform("windows")]
+    private static extern int SendSignal(int process, int signal);
+
+    public static LeanVal lean_io_process_child_pid(LeanVal[] a) => new((uint)Child(a[^1]).Id);
     public static LeanVal lean_io_process_child_take_stdin(LeanVal[] a) => Try(() =>
     {
         LeanCtor child = a[^1].Ctor;
-        LeanVal rest = Ctor(0, [default, Inc(child.Fields[1]), Inc(child.Fields[2])], 5);
-        rest.Ctor.Store(24, 5, child.Load(24, 5));
+        LeanVal rest = Ctor(0, [default, Inc(child.Fields[1]), Inc(child.Fields[2]), Inc(child.Fields[3])]);
         LeanVal stdin = Inc(child.Fields[0]);
         Dec(a[^1]);
         return Ctor(0, [stdin, rest]);
     });
 
-    /// <summary>The task shares the graph of its action, so both the graph and the result are persistent.</summary>
+    /// <summary>
+    /// The task takes over an action whose graph has no other owner, so that it closes the handles
+    /// of the action, as <c>IO.Process.output</c> needs to end the input of a child. It shares any
+    /// other graph, which is persistent, like the result.
+    /// </summary>
     public static LeanVal lean_io_as_task(LeanVal[] a)
     {
-        LeanVal action = Persistent(a[0]);
+        LeanVal action = Unshared(a[0]) ? a[0] : Persistent(a[0]);
         return new(new LeanTask(Task.Factory.StartNew(
             () => Persistent(Effect(args => Apply(action, args), [default])),
             CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
     }
+    private static bool Unshared(LeanVal x)
+    {
+        Stack<LeanVal> pending = new([x]);
+        while (pending.TryPop(out LeanVal next))
+        {
+            if (next.Obj is not { Rc: not 0 } o) continue;
+            if (o.Rc != 1) return false;
+            foreach (LeanVal child in o.Children) pending.Push(child);
+        }
+        return true;
+    }
+    public static LeanVal lean_task_pure(LeanVal[] a) => new(new LeanTask(Task.FromResult(Persistent(a[0]))));
     public static LeanVal lean_task_get_own(LeanVal[] a) => ((LeanTask)a[0].Obj!).Result;
 }

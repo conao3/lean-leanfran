@@ -140,27 +140,6 @@ abstract class RtStrings extends RtArrays {
         return s;
     }
 
-    public static Object lean_string_data(Object value) {
-        LString a = (LString) value;
-        Object result = ZERO;
-        for (int i = a.size; i > 0;) {
-            int start = i - 1;
-            while (start > 0 && continuation(a.data[start])) {
-                start--;
-            }
-            int n = validWidth(a.data, start, i);
-            if (n != i - start) {
-                result = construct(1, box(0xfffd), result);
-                i--;
-            } else {
-                result = construct(1, box(decode(a.data, start, n)), result);
-                i = start;
-            }
-        }
-        dec(a);
-        return result;
-    }
-
     public static int lean_string_dec_eq(Object left, Object right) {
         LString a = (LString) left;
         LString b = (LString) right;
@@ -280,7 +259,9 @@ abstract class RtStrings extends RtArrays {
 
     public static Object lean_string_to_utf8(Object value) {
         LString a = (LString) value;
-        return new LByteArray(Arrays.copyOf(a.data, a.size), a.size);
+        LByteArray bytes = new LByteArray(Arrays.copyOf(a.data, a.size), a.size);
+        dec(value);
+        return bytes;
     }
 
     public static int lean_string_validate_utf8(Object value) {
@@ -306,6 +287,24 @@ abstract class RtStrings extends RtArrays {
         }
         dec(a);
         return new LString(data, a.size, count);
+    }
+
+    private static int compareRanges(Object left, Object right, Object leftOffset, Object rightOffset,
+                                     Object length) {
+        int x = capacity(leftOffset);
+        int y = capacity(rightOffset);
+        int n = capacity(length);
+        return Arrays.compareUnsigned(((LString) left).data, x, x + n, ((LString) right).data, y, y + n);
+    }
+
+    public static int lean_string_memcmp_lt(Object left, Object right, Object leftOffset, Object rightOffset,
+                                            Object length) {
+        return bool(compareRanges(left, right, leftOffset, rightOffset, length) < 0);
+    }
+
+    public static int lean_string_memcmp_compare(Object left, Object right, Object leftOffset,
+                                                 Object rightOffset, Object length) {
+        return Integer.signum(compareRanges(left, right, leftOffset, rightOffset, length)) + 1;
     }
 
     public static int lean_string_memcmp(Object left, Object right, Object leftOffset, Object rightOffset,

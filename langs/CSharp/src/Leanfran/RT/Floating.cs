@@ -52,6 +52,10 @@ public static partial class RT
     public static LeanVal lean_float_mul(LeanVal[] a) => F64(F64(a[0]) * F64(a[1]));
     public static LeanVal lean_float_div(LeanVal[] a) => F64(F64(a[0]) / F64(a[1]));
     public static LeanVal lean_float_negate(LeanVal[] a) => F64(-F64(a[0]));
+    public static LeanVal lean_float_minimum(LeanVal[] a) => F64(Math.Min(F64(a[0]), F64(a[1])));
+    public static LeanVal lean_float_maximum(LeanVal[] a) => F64(Math.Max(F64(a[0]), F64(a[1])));
+    public static LeanVal lean_float_minimum_number(LeanVal[] a) => F64(double.MinNumber(F64(a[0]), F64(a[1])));
+    public static LeanVal lean_float_maximum_number(LeanVal[] a) => F64(double.MaxNumber(F64(a[0]), F64(a[1])));
     public static LeanVal lean_float_beq(LeanVal[] a) => LeanVal.Bool(F64(a[0]) == F64(a[1]));
     public static LeanVal lean_float_decLe(LeanVal[] a) => LeanVal.Bool(F64(a[0]) <= F64(a[1]));
     public static LeanVal lean_float_decLt(LeanVal[] a) => LeanVal.Bool(F64(a[0]) < F64(a[1]));
@@ -81,6 +85,10 @@ public static partial class RT
     public static LeanVal lean_float32_mul(LeanVal[] a) => F32(F32(a[0]) * F32(a[1]));
     public static LeanVal lean_float32_div(LeanVal[] a) => F32(F32(a[0]) / F32(a[1]));
     public static LeanVal lean_float32_negate(LeanVal[] a) => F32(-F32(a[0]));
+    public static LeanVal lean_float32_minimum(LeanVal[] a) => F32(MathF.Min(F32(a[0]), F32(a[1])));
+    public static LeanVal lean_float32_maximum(LeanVal[] a) => F32(MathF.Max(F32(a[0]), F32(a[1])));
+    public static LeanVal lean_float32_minimum_number(LeanVal[] a) => F32(float.MinNumber(F32(a[0]), F32(a[1])));
+    public static LeanVal lean_float32_maximum_number(LeanVal[] a) => F32(float.MaxNumber(F32(a[0]), F32(a[1])));
     public static LeanVal lean_float32_beq(LeanVal[] a) => LeanVal.Bool(F32(a[0]) == F32(a[1]));
     public static LeanVal lean_float32_decLe(LeanVal[] a) => LeanVal.Bool(F32(a[0]) <= F32(a[1]));
     public static LeanVal lean_float32_decLt(LeanVal[] a) => LeanVal.Bool(F32(a[0]) < F32(a[1]));

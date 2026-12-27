@@ -178,14 +178,21 @@ private def processes : IO Unit := do
   let bytes ← child.stdout.read 3
   let eof ← child.stdout.read 1
   IO.println s!"spawn: {repr line} {bytes.toList} {eof.isEmpty} {← child.wait}"
-  let missing ← IO.Process.output { cmd := "leanfran-io-no-such-command" }
-  IO.println s!"missing: {missing.exitCode} {repr missing.stderr}"
-  let dir ← IO.Process.output { cmd := "sh", cwd := some "missing-dir" }
-  IO.println s!"bad cwd: {dir.exitCode} {repr dir.stderr}"
+  showError "missing" (IO.Process.output { cmd := "leanfran-io-no-such-command" })
+  showError "missing path" (IO.Process.output { cmd := "./leanfran-io-no-such-command" })
+  showError "empty command" (IO.Process.output { cmd := "" })
+  showError "directory" (IO.Process.output { cmd := "/" })
+  showError "bad cwd" (IO.Process.output { cmd := "sh", cwd := some "missing-dir" })
+  showError "file as cwd" (IO.Process.output { cmd := "sh", cwd := some "/dev/null" })
+  showError "embedded NUL" (IO.Process.output { cmd := "sh", args := #["a\x00b"] })
   let sleeper ← IO.Process.spawn { cmd := "sleep", args := #["30"] }
   IO.println s!"tryWait: {decide (sleeper.pid > 0)} {← sleeper.tryWait}"
   sleeper.kill
-  IO.println s!"kill: {← sleeper.wait}"
+  IO.println s!"kill: {← sleeper.wait} {← sleeper.wait} {← sleeper.tryWait}"
+  sleeper.kill
+  let sleeper ← IO.Process.spawn { cmd := "sleep", args := #["30"], setsid := true }
+  sleeper.kill (force := false)
+  IO.println s!"terminate: {decide (sleeper.pid > 0)} {← sleeper.wait}"
 
 private def largeProcess : IO Unit := do
   let script := "head -c 1048576 /dev/zero | tr '\\000' E >&2; head -c 1048576 /dev/zero | tr '\\000' O"

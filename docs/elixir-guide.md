@@ -4,7 +4,7 @@ Compile a Lean block to an Elixir module and call its functions. The generated c
 
 ## Install
 
-Use Elixir 1.18 or later on a 64-bit Erlang/OTP 27 or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). The package has no dependencies. Give the exact version that `leanfran --version` prints, since the compiler rejects a package of another version. For a published version, add the package to the dependencies in `mix.exs`.
+Use Elixir 1.18 or later on a 64-bit Erlang/OTP 27 or later, Lean 4.37.1 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). The package has no dependencies. Give the exact version that `leanfran --version` prints, since the compiler rejects a package of another version. For a published version, add the package to the dependencies in `mix.exs`.
 
 ```elixir
 defp deps do

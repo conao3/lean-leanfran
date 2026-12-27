@@ -52,7 +52,7 @@ def hostBody (env : Environment) (repl : Replacements) (d : Decl) : Option Decl 
   body := .vdecl result d.resultType (.fap spec.name (d.params.map (.var ·.x))) body
   for (p, q) in d.params.zip spec.params do
     if p.ty.isPossibleRef && p.borrow && !q.borrow then body := .inc p.x 1 true false body
-  return .fdecl d.name d.params d.resultType body {}
+  return .fdecl d.name d.params d.resultType body { maxVar := result.idx, maxJp := 0 }
 
 def Replacements.find (repl : Replacements) (env : Environment) (n : Name) : Option Decl := do
   if let some d := repl.copies[n]? then return d

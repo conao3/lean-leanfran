@@ -358,16 +358,40 @@ export function lean_string_memcmp(lhs: Obj, rhs: Obj, lstart: Obj, rstart: Obj,
   return 1
 }
 
-export function lean_string_lt(a: Obj, b: Obj): number {
-  const x = utf8View(a).bytes
-  const y = utf8View(b).bytes
+export function compareBytes(x: Uint8Array, y: Uint8Array): number {
   const n = Math.min(x.length, y.length)
   for (let i = 0; i < n; i++) {
     const p = x[i] ?? 0
     const q = y[i] ?? 0
-    if (p !== q) return lean_bool(p < q)
+    if (p !== q) return p - q
   }
-  return lean_bool(x.length < y.length)
+  return x.length - y.length
+}
+
+function compareRanges(a: Obj, b: Obj, lstart: Obj, rstart: Obj, len: Obj): number {
+  const l = Number(asNat(lstart))
+  const r = Number(asNat(rstart))
+  const n = Number(asNat(len))
+  return compareBytes(utf8View(a).bytes.subarray(l, l + n), utf8View(b).bytes.subarray(r, r + n))
+}
+
+export function lean_string_memcmp_lt(a: Obj, b: Obj, lstart: Obj, rstart: Obj, len: Obj): number {
+  return lean_bool(compareRanges(a, b, lstart, rstart, len) < 0)
+}
+
+// The result is the index of the constructor of `Ordering`.
+export function lean_string_memcmp_compare(
+  a: Obj,
+  b: Obj,
+  lstart: Obj,
+  rstart: Obj,
+  len: Obj,
+): number {
+  return Math.sign(compareRanges(a, b, lstart, rstart, len)) + 1
+}
+
+export function lean_string_lt(a: Obj, b: Obj): number {
+  return lean_bool(compareBytes(utf8View(a).bytes, utf8View(b).bytes) < 0)
 }
 
 export function lean_string_dec_lt(a: Obj, b: Obj): number {

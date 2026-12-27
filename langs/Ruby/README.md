@@ -10,7 +10,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Use Ruby 3.4 or later, Lean 4.35.0 (`lean` and `lake`) and the [leanfran compiler](https://github.com/conao3/lean-leanfran/blob/master/README.md#get-started). Match the gem version to `leanfran --version`. For a published version, add this to your `Gemfile` and run `bundle install`:
+Use Ruby 3.4 or later, Lean 4.37.1 (`lean` and `lake`) and the [leanfran compiler](https://github.com/conao3/lean-leanfran/blob/master/README.md#get-started). Match the gem version to `leanfran --version`. For a published version, add this to your `Gemfile` and run `bundle install`:
 
 ```ruby
 gem "leanfran", "0.29.0"

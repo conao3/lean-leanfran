@@ -317,6 +317,19 @@ int lean_bool_to_int32(int a) => a;
 int lean_bool_to_int64(int a) => a;
 int lean_bool_to_isize(int a) => a;
 
+int lean_uint32_mix_hash(int h, int k) {
+  k = (k * 0xcc9e2d51) & 0xffffffff;
+  h ^= ((k ^ (k >> 15)) * 0x1b873593) & 0xffffffff;
+  h = ((h << 13) & 0xffffffff) | (h >> 19);
+  return (h * 5 + 0xe6546b64) & 0xffffffff;
+}
+
+int lean_uint64_mul_mod(int a, int b, int m) {
+  if (m == 0) return a * b;
+  final product = big(lean_uint64_to_nat(a)) * big(lean_uint64_to_nat(b));
+  return lean_uint64_of_nat(integer(product % big(lean_uint64_to_nat(m))));
+}
+
 int lean_uint64_mix_hash(int h, int k) {
   // The product of 64-bit integers keeps the low bits, as in C.
   const m = 0xc6a4a7935bd1e995;

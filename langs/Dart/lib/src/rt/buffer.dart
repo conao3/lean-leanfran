@@ -311,6 +311,19 @@ Object? lean_byte_array_push(Object? x, int value) {
 
 Object? lean_byte_array_size(Object? a) => (a as LeanByteArray).size;
 
+int _compareByteArrays(Object? x, Object? y) {
+  final a = x as LeanByteArray;
+  final b = y as LeanByteArray;
+  return compareBytes(a.data, 0, a.size, b.data, 0, b.size);
+}
+
+int lean_byte_array_dec_lt(Object? x, Object? y) =>
+    _compareByteArrays(x, y) < 0 ? 1 : 0;
+
+/// The constructors of `Ordering` are `lt`, `eq` and `gt`.
+int lean_byte_array_compare(Object? x, Object? y) =>
+    _compareByteArrays(x, y).sign + 1;
+
 /// The size of a `ByteArray` or a `FloatArray`.
 int lean_sarray_size(Object? a) =>
     a is LeanFloatArray ? a.size : (a as LeanByteArray).size;

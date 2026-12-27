@@ -7,6 +7,7 @@ defmodule Leanfran.RT.System do
   def lean_panic_fn(_, message), do: raise(PanicError, message: message)
   def lean_panic_fn_borrowed(_, message), do: raise(PanicError, message: message)
   def lean_system_platform_nbits(_), do: 64
+  def lean_obj_tag_nat(x), do: RT.tag(x)
   def lean_runtime_mark_persistent(x), do: x
   def lean_void_mk(_), do: 0
   def lean_strict_and(x, y), do: Bitwise.band(x, y)

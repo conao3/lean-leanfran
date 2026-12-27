@@ -144,6 +144,16 @@ struct ArrayObject {
 [[nodiscard]] Obj lean_byte_array_data(Obj a) noexcept;
 [[nodiscard]] Obj lean_mk_empty_byte_array(Obj capacity) noexcept;
 [[nodiscard]] ::std::uint64_t lean_byte_array_hash(Obj a) noexcept;
+[[nodiscard]] inline ::std::uint8_t lean_byte_array_dec_lt(Obj a,
+                                                           Obj b) noexcept {
+    return bytes_view(a) < bytes_view(b) ? 1 : 0;
+}
+// `compare` as the index of the constructor of `Ordering`.
+[[nodiscard]] inline ::std::uint8_t lean_byte_array_compare(Obj a,
+                                                            Obj b) noexcept {
+    const int c = bytes_view(a).compare(bytes_view(b));
+    return c < 0 ? 0 : (c == 0 ? 1 : 2);
+}
 [[nodiscard]] inline Obj lean_byte_array_size(Obj a) noexcept {
     return lean_box(array_size(a));
 }

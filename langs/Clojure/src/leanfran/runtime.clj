@@ -73,6 +73,11 @@
   (if (instance? Ctor x) (.getTag ^Ctor x) (long x)))
 
 
+(defn lean_obj_tag_nat
+  [x]
+  (tag x))
+
+
 (defn proj
   [^Ctor x i]
   (aget ^objects (.objs x) (int i)))
@@ -257,6 +262,26 @@
 (defn lean_nat_gcd
   [a b]
   (norm (bigint (.gcd (big a) (big b)))))
+
+
+(defn lean_nat_extended_gcd
+  [a b]
+  (loop [r (num a) s (num 1) t (num 0) last-r (num b) last-s (num 0) last-t (num 1)]
+    (if (zero? r)
+      (ctor 0 3 0 last-r last-s last-t)
+      (let [q (lean_nat_div last-r r)
+            step (fn [last x] (norm (-' last (*' q x))))]
+        (recur (step last-r r) (step last-s s) (step last-t t) r s t)))))
+
+
+(defn lean_nat_trailing_zeros
+  [a]
+  (if (zero? a) 0 (.getLowestSetBit (big a))))
+
+
+(defn lean_int_trailing_zeros
+  [a]
+  (lean_nat_trailing_zeros a))
 
 
 (defn lean_nat_lcm
@@ -706,6 +731,32 @@
   (/ (double a) (double b)))
 
 
+(defn lean_float_minimum
+  [a b]
+  (double (Math/min (double a) (double b))))
+
+
+(defn lean_float_minimum_number
+  [a b]
+  (cond
+    (Double/isNaN (double a)) b
+    (Double/isNaN (double b)) a
+    :else (lean_float_minimum a b)))
+
+
+(defn lean_float_maximum
+  [a b]
+  (double (Math/max (double a) (double b))))
+
+
+(defn lean_float_maximum_number
+  [a b]
+  (cond
+    (Double/isNaN (double a)) b
+    (Double/isNaN (double b)) a
+    :else (lean_float_maximum a b)))
+
+
 (defn lean_float_negate
   [a]
   (- (double a)))
@@ -1042,6 +1093,22 @@
     (bit-xor h (unsigned-bit-shift-right h r))))
 
 
+(defn lean_uint64_mul_mod
+  [a b m]
+  (let [product (*' (u64->nat a) (u64->nat b))]
+    (low64 (lean_nat_mod product (u64->nat m)))))
+
+
+(defn lean_uint32_mix_hash
+  [h k]
+  (let [mask 0xffffffff
+        k (bit-and mask (unchecked-multiply (long k) 0xcc9e2d51))
+        k (bit-and mask (unchecked-multiply (bit-xor k (bit-shift-right k 15)) 0x1b873593))
+        h (bit-xor (long h) k)
+        h (bit-and mask (bit-or (bit-shift-left h 13) (bit-shift-right h 19)))]
+    (bit-and mask (+ (* h 5) 0xe6546b64))))
+
+
 (defn lean_uint64_mix_hash
   [h k]
   (let [m -4132994306676758123
@@ -1113,6 +1180,23 @@
         (str (if (.-ascii v) (.substring s 0 (int idx)) (String. bs 0 (int idx) StandardCharsets/UTF_8))
              (String. (Character/toChars (int c)))
              (if (.-ascii v) (.substring s (int end) n) (String. bs (int end) (int (- n end)) StandardCharsets/UTF_8)))))))
+
+
+(defn- compare-ranges
+  [^String a ^String b ls rs len]
+  (let [x (utf8 a) y (utf8 b) ls (long ls) rs (long rs) len (long len)]
+    (java.util.Arrays/compareUnsigned x (int ls) (int (+ ls len)) y (int rs) (int (+ rs len)))))
+
+
+(defn lean_string_memcmp_lt
+  [a b ls rs len]
+  (bool (neg? (int (compare-ranges a b ls rs len)))))
+
+
+;; The result is the index of the constructor of Ordering.
+(defn lean_string_memcmp_compare
+  [a b ls rs len]
+  (inc (Integer/signum (int (compare-ranges a b ls rs len)))))
 
 
 (defn lean_string_memcmp
@@ -1293,6 +1377,32 @@
   (f32 (/ (double a) (double b))))
 
 
+(defn lean_float32_minimum
+  [a b]
+  (f32 (Math/min (double a) (double b))))
+
+
+(defn lean_float32_minimum_number
+  [a b]
+  (cond
+    (Double/isNaN (double a)) b
+    (Double/isNaN (double b)) a
+    :else (lean_float32_minimum a b)))
+
+
+(defn lean_float32_maximum
+  [a b]
+  (f32 (Math/max (double a) (double b))))
+
+
+(defn lean_float32_maximum_number
+  [a b]
+  (cond
+    (Double/isNaN (double a)) b
+    (Double/isNaN (double b)) a
+    :else (lean_float32_maximum a b)))
+
+
 (defn sqrtf
   [a]
   (f32 (Math/sqrt (double a))))
@@ -1336,6 +1446,27 @@
 (defn lean_byte_array_size
   [a]
   (count a))
+
+
+(defn- compare-bytes
+  ^long [a b]
+  (let [n (min (count a) (count b))]
+    (loop [i 0]
+      (if (= i n)
+        (Long/compare (count a) (count b))
+        (let [c (Long/compare (nth a i) (nth b i))]
+          (if (zero? c) (recur (inc i)) c))))))
+
+
+(defn lean_byte_array_dec_lt
+  [a b]
+  (bool (neg? (compare-bytes a b))))
+
+
+;; The result is the index of the constructor of Ordering.
+(defn lean_byte_array_compare
+  [a b]
+  (inc (compare-bytes a b)))
 
 
 (defn lean_byte_array_push

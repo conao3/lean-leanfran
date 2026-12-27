@@ -10,7 +10,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). JDK 21 or later and Lean 4.35.0 (`lean` and `lake`) on `PATH` are required for generation. Add `io.github.conao3:leanfran-java` from [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) at the same version as `leanfran --version`.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). JDK 21 or later and Lean 4.37.1 (`lean` and `lake`) on `PATH` are required for generation. Add `io.github.conao3:leanfran-java` from [Maven Central](https://central.sonatype.com/artifact/io.github.conao3/leanfran-java) at the same version as `leanfran --version`.
 
 Maven (`pom.xml`):
 

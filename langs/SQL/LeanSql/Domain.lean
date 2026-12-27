@@ -1,7 +1,7 @@
 import LeanSql.Machine
 import Leanfran.Names
 
-/-! The operations of Lean 4.35.0 that become nodes of the graph, and the reasons for those that do not.
+/-! The operations of Lean 4.37.1 that become nodes of the graph, and the reasons for those that do not.
 
 The table has only concrete functions such as `Int32.add`, never `HAdd.hAdd` or another method of a class. The machine
 unfolds a method to the function of its instance, so an instance of the user is evaluated by its own definition. -/
@@ -186,7 +186,8 @@ def reason? (name : Name) : Option String :=
     let root := root.toString
     let op := (rest.head?.map (·.toString)).getD ""
     match root with
-    | "String" | "Substring" => some noText
+    -- The machine evaluates the comparison.
+    | "String" | "Substring" => if root == "String" && op == "compare" then none else some noText
     | "Char" => some "a `Char` has no SQL representation"
     | "BitVec" =>
       -- The code of such a match reads the number in the `BitVec`.
@@ -262,9 +263,17 @@ partial def reachable (env : Environment) (isLibrary : Name → Bool) (roots : L
         | _ => []
       reachable env isLibrary (value name ++ value (Compiler.mkUnsafeRecName name) ++ roots) (seen.insert name)
 
+/-- Whether `impl` is the function that Lean made for `T.ctorIdx`: it reads the number of the constructor from the value. -/
+private def readsConstructor (env : Environment) (name impl : Name) : Bool :=
+  isCtorIdxCore? env name |>.any fun _ =>
+    impl == .str name "_impl" && match env.find? impl with
+      | some (.defnInfo d) => d.value.getForallBody.getLambdaBody.getAppFn.isConstOf ``getObjTagNat
+      | _ => false
+
 /-- Why the compiled code of a function of the user is not its definition. -/
 private def substituted? (env : Environment) (name : Name) : Option String :=
-  if (Compiler.getImplementedBy? env name).isSome then some "`implemented_by` replaces it in compiled code"
+  if let some impl := Compiler.getImplementedBy? env name then
+    if readsConstructor env name impl then none else some "`implemented_by` replaces it in compiled code"
   else if (getExternAttrData? env name).isSome then some "it is an `extern` function"
   else none
 

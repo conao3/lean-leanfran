@@ -16,7 +16,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.35.0 (`lean` and `lake`), Clojure 1.12, and JDK 21 or later. Generated code runs on the JVM without Lean.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.37.1 (`lean` and `lake`), Clojure 1.12, and JDK 21 or later. Generated code runs on the JVM without Lean.
 
 ## First Lean block
 

@@ -4,7 +4,7 @@
   "languages": {
     "clojure": {
       "inputs": {
-        "compiler": "3/4.35.0",
+        "compiler": "3/4.37.1",
         "library": "521611d090b9bb74519477c7049052a6a304dc4b56ea4529d798367f485e5158",
         "host": "",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -13,7 +13,7 @@
         {
           "name": "inventory.core/proofs",
           "source": "src/inventory/core.clj",
-          "hash": "6ce4d4cd21dbf7efb83404b397b9ed37fe30879775b9d502554e1004c91869db"
+          "hash": "2069b5f1d99500f9a81e72a592392c35ddc58cb6f94105ab44f0f2c3a91bd9b3"
         }
       ],
       "theorems": [],

@@ -10,7 +10,6 @@ use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
 use std::any::type_name;
 use std::cell::Cell;
-use std::convert::Infallible;
 use std::ops::Mul;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -62,12 +61,17 @@ impl<S: Mul<A>, A> CallMatching for Call<S, A> {
     }
 }
 
+/// The result of a spec that takes other types, which returns nothing. It is no `Infallible`, which is the type `!` in new
+/// versions of Rust: the code after a value of `!` has no types to choose [`CompareOther`] by.
+#[derive(Debug)]
+pub enum NoResult {}
+
 pub trait CallOther {
-    fn call(&self, params: &[&str]) -> Result<Infallible, String>;
+    fn call(&self, params: &[&str]) -> Result<NoResult, String>;
 }
 
 impl<S, A> CallOther for &Call<S, A> {
-    fn call(&self, params: &[&str]) -> Result<Infallible, String> {
+    fn call(&self, params: &[&str]) -> Result<NoResult, String> {
         Err(other_types(params, type_name::<A>()))
     }
 }

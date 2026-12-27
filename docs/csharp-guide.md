@@ -4,7 +4,7 @@ Compile a Lean block into C# and call it from a .NET project. Lean and Lake run 
 
 ## Install
 
-Use the .NET 10 SDK or later, Lean 4.35.0 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Target `net10.0` or later, and match the NuGet package version to `leanfran --version`.
+Use the .NET 10 SDK or later, Lean 4.37.1 with Lake and the [leanfran compiler](https://github.com/conao3/lean-leanfran#get-started). Target `net10.0` or later, and match the NuGet package version to `leanfran --version`.
 
 ```sh
 dotnet add package Leanfran --version 0.29.0

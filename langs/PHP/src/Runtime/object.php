@@ -230,6 +230,11 @@ function lean_obj_tag(Ctor|int $x): int
     return is_int($x) ? $x : $x->tag;
 }
 
+function lean_obj_tag_nat(Ctor|int $x): int
+{
+    return lean_obj_tag($x);
+}
+
 function lean_ctor_get(Ctor $x, int $i): mixed
 {
     return $x->objs[$i];

@@ -10,7 +10,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Go 1.26 or later and Lean 4.35.0 (`lean` and `lake`) on `PATH` are required for generation. Add the Go module and module tool matching the compiler release:
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Go 1.26 or later and Lean 4.37.1 (`lean` and `lake`) on `PATH` are required for generation. Add the Go module and module tool matching the compiler release:
 
 ```sh
 go get github.com/conao3/leanfran-go

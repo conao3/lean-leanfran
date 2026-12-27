@@ -50,7 +50,7 @@ fn usages() {
     );
     prints(
         &["--version"],
-        concat!("leanfran ", env!("CARGO_PKG_VERSION"), " (Lean 4.35.0)"),
+        concat!("leanfran ", env!("CARGO_PKG_VERSION"), " (Lean 4.37.1)"),
     );
     let r = run(&[]);
     assert_eq!(r.code, 252);

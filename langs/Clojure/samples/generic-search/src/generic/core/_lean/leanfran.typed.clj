@@ -51,11 +51,11 @@
 
 (clojure.core/defn- lean--LeanCljCheck-Generic-Core-clamp-arity3
                     [x_1 x_2 x_3]
-                    (letfn [(block_4 [x_5] (let [x_6 (leanfran.runtime/lean_int_dec_le x_2 x_5)] (case (long x_6) 0 x_2 1 x_5 (leanfran.runtime/unreachable))))]
-                      (let [x_7 (leanfran.runtime/lean_int_dec_le x_3 x_1)]
-                        (case (long x_7)
-                          0 (block_4 x_1)
-                          1 (block_4 x_3)
+                    (letfn [(block_1 [x_4] (let [x_5 (leanfran.runtime/lean_int_dec_le x_2 x_4)] (case (long x_5) 0 x_2 1 x_4 (leanfran.runtime/unreachable))))]
+                      (let [x_6 (leanfran.runtime/lean_int_dec_le x_3 x_1)]
+                        (case (long x_6)
+                          0 (block_1 x_1)
+                          1 (block_1 x_3)
                           (leanfran.runtime/unreachable)))))
 
 (def ^:private lean--LeanCljCheck-Generic-Core-clamp-arity1-_closed_1

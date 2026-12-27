@@ -118,10 +118,12 @@ def pipe (input : String) : IO String := IO.Process.run {cmd := "cat"} (some inp
 def output (cmd : String) (args : Array String) (cwd : Option String) : IO (UInt32 × String × String) := do
   let out ← IO.Process.output {cmd, args, cwd := cwd.map (⟨·⟩), env := #[("ADDED", some "yes"), ("LEANFRAN_CSHARP_TEST", none)]}
   return (out.exitCode, out.stdout, out.stderr)
-def killed : IO UInt32 := do
+def killed (force : Bool) : IO UInt32 := do
   let proc ← IO.Process.spawn {cmd := "sleep", args := #["60"], stdout := .null, stdin := .null}
+  proc.kill force
+  let code ← proc.wait
   proc.kill
-  proc.wait
+  return if (← proc.wait) == code && (← proc.tryWait) == some code then code else 0
 
 /-- The handle is still open when the panic ends the call. -/
 def panicWithFile (path : String) : IO Nat := do

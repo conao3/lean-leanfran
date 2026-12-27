@@ -7,13 +7,13 @@ use serde_json::{json, Map, Value};
 use std::path::{Component, Path, PathBuf};
 
 /// The Lean version of this release.
-pub const LEAN_VERSION: &str = "4.35.0";
+pub const LEAN_VERSION: &str = "4.37.1";
 
 /// The rev of Aeneas whose library the models import.
-pub const AENEAS_REV: &str = "c5eb4a28cef65e0aa27743105308243e535a2a2b";
+pub const AENEAS_REV: &str = "5a1b6eb7abc81e3ec82724c23a4b027d5b7c0a91";
 
 /// The version of the Charon bundled with that Aeneas.
-pub const CHARON_VERSION: &str = "0.1.313";
+pub const CHARON_VERSION: &str = "0.1.343";
 
 /// Compares the compiler that runs this command with the crates of this release.
 pub fn check_versions() -> Result<(), Error> {

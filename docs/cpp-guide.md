@@ -2,7 +2,7 @@
 
 [leanfran](../README.md) | [C++ quick start](../langs/Cpp/README.md) | [Generate from the project file](generate-guide.md)
 
-`leanfran --lang cpp` builds Lean blocks in C++20 sources, generates standalone C++20 headers and sources backed by a pure C++20 runtime (`libleanfran_cpp.a`), and verifies C++ functions against Lean 4.35.0 specifications.
+`leanfran --lang cpp` builds Lean blocks in C++20 sources, generates standalone C++20 headers and sources backed by a pure C++20 runtime (`libleanfran_cpp.a`), and verifies C++ functions against Lean 4.37.1 specifications.
 
 ## Install
 
@@ -16,7 +16,7 @@ Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version
 
 Requirements:
 
-- Lean 4.35.0 (`lean` and `lake`) on `PATH` for `sync`, `check`, and `generate`.
+- Lean 4.37.1 (`lean` and `lake`) on `PATH` for `sync`, `check`, and `generate`.
 - A C++20 compiler with floating-point `std::to_chars` (GCC 14+ or Clang 17+): GCC 14.4, GCC 16.2, Clang 21.1.8, and Apple Clang on macOS 15 are tested. macOS builds need a deployment target of 13.3 or later for floating-point `std::to_chars`.
 - `-std=c++20` and C++ exceptions enabled. Compiling with `-fno-exceptions` stops with `#error`; use [`leanfran --lang c`](c-guide.md) for `-fno-exceptions` builds. `-fno-rtti` is supported.
 - A 64-bit LP64 platform with 8-bit bytes and IEEE 754 `float` and `double` (`sizeof(void *) == 8`, `sizeof(std::size_t) == 8`, `sizeof(std::ptrdiff_t) == 8`).

@@ -410,30 +410,35 @@ extension RT {
     let command = fields[1].text
     return io(command) {
       try checkPath(command)
-      let process = Process()
       let argv = fields[2].obj!.fields.map { $0.text }
       for arg in argv { try checkPath(arg) }
-      let direct = command.contains("/")
-      process.executableURL = URL(fileURLWithPath: direct ? command : "/usr/bin/env")
-      process.arguments = direct ? argv : [command] + argv
-      if let cwd = fields[3].obj {
-        let dir = cwd.fields[0].text
-        try checkPath(dir)
-        process.currentDirectoryURL = URL(fileURLWithPath: dir)
-      }
+      let cwd = fields[3].obj?.fields[0].text
+      if let cwd { try checkPath(cwd) }
       var env = args.scalars[40]?.scalar == 0 ? [:] : ProcessInfo.processInfo.environment
       for pair in fields[4].obj!.fields {
         let p = pair.obj!.fields
         let key = p[0].text
         try checkPath(key)
-        if let val = p[1].obj?.fields[0].text {
-          try checkPath(val)
-          env[key] = val
-        } else {
-          env[key] = nil
-        }
+        let val = p[1].obj?.fields[0].text
+        if let val { try checkPath(val) }
+        // As an entry, such a name would set a different variable or none.
+        if !key.isEmpty && !key.contains("=") { env[key] = val }
       }
-      process.environment = env
+      let executable = try findExecutable(command, cwd: cwd, path: env["PATH"])
+      var stdio = [Any?](repeating: nil, count: 3)
+      func launch(_ file: String, _ arguments: [String]) throws -> Process {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: file)
+        process.arguments = arguments
+        process.environment = env
+        if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
+        if let endpoint = stdio[0] { process.standardInput = endpoint }
+        if let endpoint = stdio[1] { process.standardOutput = endpoint }
+        if let endpoint = stdio[2] { process.standardError = endpoint }
+        try process.run()
+        return process
+      }
+      let process: Process
       // The parent keeps its pipe ends as Handles and closes the child ends
       // after the launch, so the child sees EOF when the parent closes stdin.
       var parent = [Int32](), childEnds = [Int32]()
@@ -451,11 +456,13 @@ extension RT {
           } else {
             parent.append(-1)
           }
-          if i == 0 { process.standardInput = endpoint }
-          if i == 1 { process.standardOutput = endpoint }
-          if i == 2 { process.standardError = endpoint }
+          stdio[i] = endpoint
         }
-        try process.run()
+        do {
+          process = try launch(executable, argv)
+        } catch let e where errorCode(e) == ENOEXEC {
+          process = try launch("/bin/sh", [URL(fileURLWithPath: executable).path] + argv)
+        }
       } catch {
         for fd in parent where fd >= 0 { _ = close(fd) }
         throw error
@@ -469,29 +476,64 @@ extension RT {
       return child
     }
   }
-  private static func process(_ a: [LeanVal]) -> Process { a.last!.obj!.resource as! Process }
+  /// The file that `execvp` runs for `command`, or the error of the working directory.
+  private static func findExecutable(_ command: String, cwd: String?, path: String?) throws
+    -> String
+  {
+    if let cwd {
+      var info = stat()
+      guard stat(cwd, &info) == 0 else { throw osError(path: cwd) }
+      guard info.st_mode & S_IFMT == S_IFDIR else { throw osError(path: cwd, code: ENOTDIR) }
+    }
+    let direct = command.contains("/")
+    let dirs = (path ?? "/usr/bin:/bin").split(separator: ":", omittingEmptySubsequences: false)
+    let candidates = direct ? [command] : dirs.map { ($0.isEmpty ? "." : $0) + "/" + command }
+    var code = ENOENT
+    for candidate in candidates {
+      let absolute = candidate.hasPrefix("/") || cwd == nil
+      let file = absolute ? candidate : cwd! + "/" + candidate
+      var info = stat()
+      if stat(file, &info) != 0 {
+        if direct || errno == EACCES { code = errno }
+      } else if info.st_mode & S_IFMT == S_IFDIR || access(file, X_OK) != 0 {
+        code = EACCES
+      } else {
+        return file
+      }
+    }
+    throw osError(path: command, code: code)
+  }
+  private static func errorCode(_ error: Error) -> Int32? {
+    let ns = error as NSError
+    let under = ns.userInfo[NSUnderlyingErrorKey] as? NSError
+    return [ns, under].compactMap { $0 }.first { $0.domain == NSPOSIXErrorDomain }.map {
+      Int32($0.code)
+    }
+  }
+  private static func process(_ child: LeanVal) -> Process { child.obj!.resource as! Process }
   private static func status(_ p: Process) -> LeanVal {
     LeanVal(UInt64(p.terminationStatus) + (p.terminationReason == .exit ? 0 : 128))
   }
   public static func lean_io_process_child_wait(_ a: [LeanVal]) -> LeanVal {
     io {
-      let p = process(a); p.waitUntilExit(); return status(p)
+      let p = process(a.last!); p.waitUntilExit(); return status(p)
     }
   }
   public static func lean_io_process_child_try_wait(_ a: [LeanVal]) -> LeanVal {
     io {
-      let p = process(a); return p.isRunning ? LeanVal() : ctor(1, [status(p)])
+      let p = process(a.last!); return p.isRunning ? LeanVal() : ctor(1, [status(p)])
     }
   }
   public static func lean_io_process_child_pid(_ a: [LeanVal]) -> LeanVal {
-    defer { dec(a.last!) }
-    return LeanVal(UInt64(process(a).processIdentifier))
+    LeanVal(UInt64(process(a.last!).processIdentifier))
   }
   public static func lean_io_process_child_kill(_ a: [LeanVal]) -> LeanVal {
     io {
-      let p = process(a)
-      guard p.isRunning, kill(p.processIdentifier, SIGKILL) == 0 else {
-        throw osError(code: p.isRunning ? errno : ESRCH)
+      // Nothing happens to a process that has exited.
+      let p = process(a[a.count - 2])
+      let signal = a.last!.scalar == 0 ? SIGTERM : SIGKILL
+      if p.isRunning && kill(p.processIdentifier, signal) != 0 && errno != ESRCH {
+        throw osError()
       }
       return LeanVal()
     }
@@ -511,18 +553,35 @@ private let sharedRefs = NSCondition()
 private final class TakenRef: Sendable { static let shared = TakenRef() }
 
 // Process.output drains stdout on a dedicated task while the caller reads stderr.
-// Publish an immutable graph at both ends of the handoff. The condition orders the action,
-// the single result write and all consumers, including repeated Task.get calls.
+// The task takes over an action whose graph has no other owner, so that it closes the handles of
+// the action, as Process.output needs to end the input of a child. It publishes any other graph,
+// and the result, as immutable. The condition orders the action, the single result write and all
+// consumers, including repeated Task.get calls.
 private final class IOJob: @unchecked Sendable {
   private let condition = NSCondition()
   private var action: LeanVal
   private var result: LeanVal?
 
+  init(value: LeanVal) {
+    action = LeanVal()
+    result = RT.persistent(value)
+  }
+
   init(action: LeanVal) {
-    self.action = RT.persistent(action)
+    self.action = Self.unshared(action) ? action : RT.persistent(action)
     condition.lock()
     defer { condition.unlock() }
     DispatchQueue.global().async { self.run() }
+  }
+
+  private static func unshared(_ x: LeanVal) -> Bool {
+    var todo = [x]
+    while let v = todo.popLast() {
+      guard let o = v.obj, o.rc != 0 else { continue }
+      if o.rc != 1 { return false }
+      todo += o.fields
+    }
+    return true
   }
 
   private func run() {
@@ -548,6 +607,12 @@ private final class IOJob: @unchecked Sendable {
 }
 
 extension RT {
+  public static func lean_task_pure(_ a: [LeanVal]) -> LeanVal {
+    let o = LeanObj()
+    o.resource = IOJob(value: a[0])
+    return LeanVal(o)
+  }
+
   public static func lean_io_as_task(_ a: [LeanVal]) -> LeanVal {
     let o = LeanObj()
     o.resource = IOJob(action: a[0])

@@ -1,6 +1,6 @@
 # Language Embedding Quickstarts
 
-Setup and embedded Lean block notes across all 16 `leanfran` host languages. Match the host package version to `leanfran --version` and ensure Lean 4.35.0 (`lean` and `lake`) is on `PATH` when running `sync` or `check`.
+Setup and embedded Lean block notes across all 16 `leanfran` host languages. Match the host package version to `leanfran --version` and ensure Lean 4.37.1 (`lean` and `lake`) is on `PATH` when running `sync` or `check`.
 
 ## Summary Matrix
 

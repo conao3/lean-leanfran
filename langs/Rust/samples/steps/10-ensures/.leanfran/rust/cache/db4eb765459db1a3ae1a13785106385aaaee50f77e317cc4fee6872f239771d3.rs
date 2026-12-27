@@ -203,20 +203,20 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     let mut x_3: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
-    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
     let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
-    let mut x_17: Obj = rt::lean_box(0);
-    let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: u8 = 0;
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -225,14 +225,14 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
                     __frame.transfer(x_1);
                     rt::lean_dec(x_1);
                     x_3 = rt::lean_ctor_get(x_2, 0);
-                    x_10 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_10 as u32 {
+                    x_8 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
+                    match x_8 as u32 {
                         0 => {
                             {
                                 let t_0 = x_2;
-                                let t_1 = x_10;
-                                x_5 = t_0;
-                                x_6 = t_1;
+                                let t_1 = x_8;
+                                x_4 = t_0;
+                                x_5 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -244,9 +244,9 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
                             rt::lean_dec(x_2);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_10;
-                                x_5 = t_0;
-                                x_6 = t_1;
+                                let t_1 = x_8;
+                                x_4 = t_0;
+                                x_5 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -257,38 +257,38 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
                 1 => {
                     __frame.transfer(x_1);
                     rt::lean_dec(x_1);
-                    x_11 = rt::lean_box(1);
-                    __frame.own(x_11, 1);
-                    __frame.transfer(x_11);
-                    return x_11;
+                    x_9 = rt::lean_box(1);
+                    __frame.own(x_9, 1);
+                    __frame.transfer(x_9);
+                    return x_9;
                 }
                 2 => {
-                    x_12 = rt::lean_ctor_get(x_2, 0);
-                    x_13 = rt::lean_ctor_get(x_2, 1);
-                    x_21 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_21 as u32 {
+                    x_10 = rt::lean_ctor_get(x_2, 0);
+                    x_11 = rt::lean_ctor_get(x_2, 1);
+                    x_17 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
+                    match x_17 as u32 {
                         0 => {
                             {
                                 let t_0 = x_2;
-                                let t_1 = x_21;
-                                x_15 = t_0;
-                                x_16 = t_1;
+                                let t_1 = x_17;
+                                x_12 = t_0;
+                                x_13 = t_1;
                             }
                             __blk = 3;
                             continue 'body;
                         }
                         1 => {
-                            rt::lean_inc(x_13);
-                            __frame.own(x_13, 1);
-                            rt::lean_inc(x_12);
-                            __frame.own(x_12, 1);
+                            rt::lean_inc(x_11);
+                            __frame.own(x_11, 1);
+                            rt::lean_inc(x_10);
+                            __frame.own(x_10, 1);
                             __frame.transfer(x_2);
                             rt::lean_dec(x_2);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_21;
-                                x_15 = t_0;
-                                x_16 = t_1;
+                                let t_1 = x_17;
+                                x_12 = t_0;
+                                x_13 = t_1;
                             }
                             __blk = 3;
                             continue 'body;
@@ -298,23 +298,23 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
                 }
                 _ => rt::lean_internal_panic_unreachable(),
             },
-            1 => match x_6 as u32 {
+            1 => match x_5 as u32 {
                 0 => {
                     {
-                        let t_0 = x_5;
-                        x_8 = t_0;
+                        let t_0 = x_4;
+                        x_6 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
                 }
                 1 => {
                     __frame.transfer(x_3);
-                    x_9 = rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_9, 0, x_3);
-                    __frame.own(x_9, 1);
+                    x_7 = rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_7, 0, x_3);
+                    __frame.own(x_7, 1);
                     {
-                        let t_0 = x_9;
-                        x_8 = t_0;
+                        let t_0 = x_7;
+                        x_6 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -322,38 +322,38 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
                 _ => rt::lean_internal_panic_unreachable(),
             },
             2 => {
-                __frame.transfer(x_8);
-                return x_8;
+                __frame.transfer(x_6);
+                return x_6;
             }
             3 => {
-                __frame.transfer(x_13);
+                __frame.transfer(x_11);
                 __frame.transfer(x_1);
-                x_17 = rt::lean_alloc_closure(l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coinductive_CoInd_fold___at___00Aeneas_Data_Coinductive_ITree_fold_spec__0_spec__0___redArg___lam__0 as *const (), 3, 2);
-                rt::lean_closure_set(x_17, 0, x_13);
-                rt::lean_closure_set(x_17, 1, x_1);
-                __frame.own(x_17, 1);
-                match x_16 as u32 {
+                x_14 = rt::lean_alloc_closure(l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coinductive_CoInd_fold___at___00Aeneas_Data_Coinductive_ITree_fold_spec__0_spec__0___redArg___lam__0 as *const (), 3, 2);
+                rt::lean_closure_set(x_14, 0, x_11);
+                rt::lean_closure_set(x_14, 1, x_1);
+                __frame.own(x_14, 1);
+                match x_13 as u32 {
                     0 => {
-                        __frame.transfer(x_17);
-                        rt::lean_ctor_set(x_15, 1, x_17);
+                        __frame.transfer(x_14);
+                        rt::lean_ctor_set(x_12, 1, x_14);
                         {
-                            let t_0 = x_15;
-                            x_19 = t_0;
+                            let t_0 = x_12;
+                            x_15 = t_0;
                         }
                         __blk = 4;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_12);
-                        __frame.transfer(x_17);
-                        x_20 =
+                        __frame.transfer(x_10);
+                        __frame.transfer(x_14);
+                        x_16 =
                             rt::lean_alloc_ctor(2, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_20, 0, x_12);
-                        rt::lean_ctor_set(x_20, 1, x_17);
-                        __frame.own(x_20, 1);
+                        rt::lean_ctor_set(x_16, 0, x_10);
+                        rt::lean_ctor_set(x_16, 1, x_14);
+                        __frame.own(x_16, 1);
                         {
-                            let t_0 = x_20;
-                            x_19 = t_0;
+                            let t_0 = x_16;
+                            x_15 = t_0;
                         }
                         __blk = 4;
                         continue 'body;
@@ -362,8 +362,8 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_PF_map___at___00Aeneas_Data_Coind
                 }
             }
             4 => {
-                __frame.transfer(x_19);
-                return x_19;
+                __frame.transfer(x_15);
+                return x_15;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -697,20 +697,20 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
     let mut x_2: Obj = rt::lean_box(0);
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
-    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
     let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
-    let mut x_17: Obj = rt::lean_box(0);
-    let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: u8 = 0;
-    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: u8 = 0;
+    let mut x_18: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -729,14 +729,14 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
                         __frame.transfer(x_1);
                         rt::lean_dec(x_1);
                         x_4 = rt::lean_ctor_get(x_3, 0);
-                        x_11 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                        match x_11 as u32 {
+                        x_9 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                        match x_9 as u32 {
                             0 => {
                                 {
                                     let t_0 = x_3;
-                                    let t_1 = x_11;
-                                    x_6 = t_0;
-                                    x_7 = t_1;
+                                    let t_1 = x_9;
+                                    x_5 = t_0;
+                                    x_6 = t_1;
                                 }
                                 __blk = 1;
                                 continue 'body;
@@ -748,9 +748,9 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
                                 rt::lean_dec(x_3);
                                 {
                                     let t_0 = rt::lean_box(0);
-                                    let t_1 = x_11;
-                                    x_6 = t_0;
-                                    x_7 = t_1;
+                                    let t_1 = x_9;
+                                    x_5 = t_0;
+                                    x_6 = t_1;
                                 }
                                 __blk = 1;
                                 continue 'body;
@@ -761,38 +761,38 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
                     1 => {
                         __frame.transfer(x_1);
                         rt::lean_dec(x_1);
-                        x_12 = rt::lean_box(1);
-                        __frame.own(x_12, 1);
-                        __frame.transfer(x_12);
-                        return x_12;
+                        x_10 = rt::lean_box(1);
+                        __frame.own(x_10, 1);
+                        __frame.transfer(x_10);
+                        return x_10;
                     }
                     2 => {
-                        x_13 = rt::lean_ctor_get(x_3, 0);
-                        x_21 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                        match x_21 as u32 {
+                        x_11 = rt::lean_ctor_get(x_3, 0);
+                        x_17 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                        match x_17 as u32 {
                             0 => {
-                                x_22 = rt::lean_ctor_get(x_3, 1);
-                                __frame.transfer(x_22);
-                                rt::lean_dec(x_22);
+                                x_18 = rt::lean_ctor_get(x_3, 1);
+                                __frame.transfer(x_18);
+                                rt::lean_dec(x_18);
                                 {
                                     let t_0 = x_3;
-                                    let t_1 = x_21;
-                                    x_15 = t_0;
-                                    x_16 = t_1;
+                                    let t_1 = x_17;
+                                    x_12 = t_0;
+                                    x_13 = t_1;
                                 }
                                 __blk = 3;
                                 continue 'body;
                             }
                             1 => {
-                                rt::lean_inc(x_13);
-                                __frame.own(x_13, 1);
+                                rt::lean_inc(x_11);
+                                __frame.own(x_11, 1);
                                 __frame.transfer(x_3);
                                 rt::lean_dec(x_3);
                                 {
                                     let t_0 = rt::lean_box(0);
-                                    let t_1 = x_21;
-                                    x_15 = t_0;
-                                    x_16 = t_1;
+                                    let t_1 = x_17;
+                                    x_12 = t_0;
+                                    x_13 = t_1;
                                 }
                                 __blk = 3;
                                 continue 'body;
@@ -803,23 +803,23 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => match x_7 as u32 {
+            1 => match x_6 as u32 {
                 0 => {
                     {
-                        let t_0 = x_6;
-                        x_9 = t_0;
+                        let t_0 = x_5;
+                        x_7 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
                 }
                 1 => {
                     __frame.transfer(x_4);
-                    x_10 = rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_10, 0, x_4);
-                    __frame.own(x_10, 1);
+                    x_8 = rt::lean_alloc_ctor(0, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_8, 0, x_4);
+                    __frame.own(x_8, 1);
                     {
-                        let t_0 = x_10;
-                        x_9 = t_0;
+                        let t_0 = x_8;
+                        x_7 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -827,36 +827,36 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
                 _ => rt::lean_internal_panic_unreachable(),
             },
             2 => {
-                __frame.transfer(x_9);
-                return x_9;
+                __frame.transfer(x_7);
+                return x_7;
             }
             3 => {
                 __frame.transfer(x_1);
-                x_17 = rt::lean_alloc_closure(l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data_Coinductive_ITree_unfold_spec__0___redArg___lam__0___boxed as *const (), 3, 1);
-                rt::lean_closure_set(x_17, 0, x_1);
-                __frame.own(x_17, 1);
-                match x_16 as u32 {
+                x_14 = rt::lean_alloc_closure(l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data_Coinductive_ITree_unfold_spec__0___redArg___lam__0___boxed as *const (), 3, 1);
+                rt::lean_closure_set(x_14, 0, x_1);
+                __frame.own(x_14, 1);
+                match x_13 as u32 {
                     0 => {
-                        __frame.transfer(x_17);
-                        rt::lean_ctor_set(x_15, 1, x_17);
+                        __frame.transfer(x_14);
+                        rt::lean_ctor_set(x_12, 1, x_14);
                         {
-                            let t_0 = x_15;
-                            x_19 = t_0;
+                            let t_0 = x_12;
+                            x_15 = t_0;
                         }
                         __blk = 4;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_13);
-                        __frame.transfer(x_17);
-                        x_20 =
+                        __frame.transfer(x_11);
+                        __frame.transfer(x_14);
+                        x_16 =
                             rt::lean_alloc_ctor(2, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_20, 0, x_13);
-                        rt::lean_ctor_set(x_20, 1, x_17);
-                        __frame.own(x_20, 1);
+                        rt::lean_ctor_set(x_16, 0, x_11);
+                        rt::lean_ctor_set(x_16, 1, x_14);
+                        __frame.own(x_16, 1);
                         {
-                            let t_0 = x_20;
-                            x_19 = t_0;
+                            let t_0 = x_16;
+                            x_15 = t_0;
                         }
                         __blk = 4;
                         continue 'body;
@@ -865,8 +865,8 @@ pub(crate) unsafe fn l_Aeneas_Data_Coinductive_CoInd_unfold___at___00Aeneas_Data
                 }
             }
             4 => {
-                __frame.transfer(x_19);
-                return x_19;
+                __frame.transfer(x_15);
+                return x_15;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }

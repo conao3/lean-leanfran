@@ -33,7 +33,7 @@ print(items(call("reverse", [call("buildList", [5, 0]), 0])))
 for name <- ~w(int8Words int16Words int32Words int64Words isizeWords uint8Words uint16Words
       uint32Words uint64Words usizeWords natBits arrays strings positions slices arrayOps floats casts
       fields shapes effects names numbers signedNumbers bounded floatBits singleRounding manyCalls
-      applications) do
+      applications recent) do
   print(scope(fn -> call(name, [0]) end))
 end
 

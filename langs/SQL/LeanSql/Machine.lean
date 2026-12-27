@@ -682,7 +682,8 @@ mutual
     joined (args.extract first (first + matcher.numAlts)) fun joins =>
       run body [] (args.extract 0 first ++ joins ++ args.extract (first + matcher.numAlts) args.size)
 
-  /-- Functions with a rule of their own: eliminators, and fixed points of well-founded recursion. -/
+  /-- Functions with a rule of their own: eliminators, fixed points of well-founded recursion, and the comparison of
+  strings. -/
   partial def eliminate? (name : Name) (args : Array Value) : Eval (Option Outcome) := do
     let {env, scope, ..} ← read
     match name with
@@ -690,6 +691,13 @@ mutual
     | ``WellFounded.Nat.fix => return ← fixpoint 3
     -- The definition composes a function for each step, and the equal `foldlTR` counts.
     | ``Fin.foldl => return ← constant ``Fin.foldlTR args
+    -- The definition compares the bytes. The `==` of strings uses it too.
+    | ``String.compare =>
+      if args.size < 2 then return some (returns (.partialApp name args scope))
+      let a ← argument name .str args[0]!
+      let b ← argument name .str args[1]!
+      let ordering := #[(← Build.strLt a b, 0, #[]), (← Build.strEq a b, 1, #[]), (← Build.strLt b a, 2, #[])]
+      return some (returns (.data ordering))
     | _ => pure ()
     unless isCasesOnRecursor env name do return none
     let some (.inductInfo info) := env.find? name.getPrefix | return none

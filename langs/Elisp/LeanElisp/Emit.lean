@@ -32,6 +32,7 @@ def tag (x : String) := s!"(if (vectorp {x}) (aref {x} 0) {x})"
 def primitive (sym : String) (xs : List String) : Except String String := do
   let pred (test : String) := s!"(if {test} 1 0)"
   match sym, xs with
+  | "lean_obj_tag_nat", [a] => return tag a
   | "lean_nat_add", _ | "lean_int_add", _ => return call "+" xs
   | "lean_nat_mul", _ | "lean_int_mul", _ => return call "*" xs
   | "lean_nat_sub", [a,b] => return s!"(max 0 (- {a} {b}))"

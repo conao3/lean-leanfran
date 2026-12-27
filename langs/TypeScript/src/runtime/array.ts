@@ -5,6 +5,7 @@ import {
   asCtor,
   asFloats,
   asNat,
+  lean_bool,
   lean_ctor,
   lean_dec,
   lean_inc,
@@ -13,6 +14,7 @@ import {
   lean_unbox,
 } from "./object.ts"
 import { lean_panic_fn } from "./io.ts"
+import { compareBytes } from "./string.ts"
 
 // ---- ByteArray: a Uint8Array (matches IO read buffers). Setters update an
 // exclusive array in place and copy a shared one, like Array. ----
@@ -70,6 +72,15 @@ export function lean_mk_empty_byte_array(_cap: Obj): Uint8Array {
 
 export function lean_byte_array_size(a: Obj): bigint {
   return BigInt(asBytes(a).length)
+}
+
+export function lean_byte_array_dec_lt(a: Obj, b: Obj): number {
+  return lean_bool(compareBytes(asBytes(a), asBytes(b)) < 0)
+}
+
+// The result is the index of the constructor of `Ordering`.
+export function lean_byte_array_compare(a: Obj, b: Obj): number {
+  return Math.sign(compareBytes(asBytes(a), asBytes(b))) + 1
 }
 
 export function lean_sarray_size(a: Obj): bigint {

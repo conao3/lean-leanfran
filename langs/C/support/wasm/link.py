@@ -1,4 +1,4 @@
-"""Private linker for Lean 4.35.0's emitted C. No project C files are globbed."""
+"""Private linker for Lean 4.37.1's emitted C. No project C files are globbed."""
 
 import graphlib
 import json

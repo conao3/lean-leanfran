@@ -17,7 +17,7 @@ import (
 	"github.com/conao3/leanfran-go/internal/verify"
 )
 
-const LeanVersion = "4.35.0"
+const LeanVersion = "4.37.1"
 
 const (
 	runtimePath  = "github.com/conao3/leanfran-go"

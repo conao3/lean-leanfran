@@ -40,17 +40,17 @@ def l_List_mapTR_loop___at___00LeanPythonEmbed_step09_code_report_totalArea_spec
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_14 = lean_is_shared(x_1)
-                __t = x_14
+                x_12 = lean_is_shared(x_1)
+                __t = x_12
                 if __t == 0:
-                    x_7, x_8 = x_1, x_14
+                    x_6, x_7 = x_1, x_12
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_14
+                    x_6, x_7 = 0, x_12
                     __blk = 1
                     continue
                 else:
@@ -58,24 +58,24 @@ def l_List_mapTR_loop___at___00LeanPythonEmbed_step09_code_report_totalArea_spec
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = l_LeanPythonEmbed_step09_code_shapes_Shape_area(x_4)
+            x_8 = l_LeanPythonEmbed_step09_code_shapes_Shape_area(x_4)
             lean_dec(x_4)
-            __t = x_8
+            __t = x_7
             if __t == 0:
-                x_7.objs[1] = x_2
-                x_7.objs[0] = x_9
-                x_11 = x_7
+                x_6.objs[1] = x_2
+                x_6.objs[0] = x_8
+                x_9 = x_6
                 __blk = 2
                 continue
             elif __t == 1:
-                x_13 = Ctor(1, [x_9, x_2])
-                x_11 = x_13
+                x_11 = Ctor(1, [x_8, x_2])
+                x_9 = x_11
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_11
+            x_1, x_2 = x_5, x_9
             __blk = 0
             continue
         else:
@@ -96,17 +96,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -114,21 +114,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:
@@ -205,17 +205,17 @@ def l_List_foldl___at___00LeanPythonEmbed_step09_code_report_largest_spec__0(x_1
                         __blk = 0
                         continue
                     elif __t == 1:
-                        x_21 = lean_is_shared(x_1)
-                        __t = x_21
+                        x_19 = lean_is_shared(x_1)
+                        __t = x_19
                         if __t == 0:
-                            x_22 = x_1.objs[0]
-                            lean_dec(x_22)
-                            x_15, x_16 = x_1, x_21
+                            x_20 = x_1.objs[0]
+                            lean_dec(x_20)
+                            x_14, x_15 = x_1, x_19
                             __blk = 1
                             continue
                         elif __t == 1:
                             lean_dec(x_1)
-                            x_15, x_16 = 0, x_21
+                            x_14, x_15 = 0, x_19
                             __blk = 1
                             continue
                         else:
@@ -228,21 +228,21 @@ def l_List_foldl___at___00LeanPythonEmbed_step09_code_report_largest_spec__0(x_1
                 lean_internal_panic_unreachable()
         elif __blk == 1:
             lean_inc(x_7)
-            __t = x_16
+            __t = x_15
             if __t == 0:
-                x_15.objs[0] = x_7
-                x_18 = x_15
+                x_14.objs[0] = x_7
+                x_16 = x_14
                 __blk = 2
                 continue
             elif __t == 1:
-                x_20 = Ctor(1, [x_7])
-                x_18 = x_20
+                x_18 = Ctor(1, [x_7])
+                x_16 = x_18
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_18, x_8
+            x_1, x_2 = x_16, x_8
             __blk = 0
             continue
         else:

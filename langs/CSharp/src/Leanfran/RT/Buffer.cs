@@ -213,6 +213,10 @@ public static partial class RT
         return new(o);
     }
     public static LeanVal lean_byte_array_size(LeanVal[] a) => new((ulong)ByteItems(a[0]).Length);
+    public static LeanVal lean_byte_array_dec_lt(LeanVal[] a) =>
+        LeanVal.Bool(ByteItems(a[0]).SequenceCompareTo(ByteItems(a[1])) < 0);
+    public static LeanVal lean_byte_array_compare(LeanVal[] a) =>
+        Ordering(ByteItems(a[0]).SequenceCompareTo(ByteItems(a[1])));
     public static LeanVal lean_sarray_size(LeanVal[] a) => lean_byte_array_size(a);
     public static LeanVal lean_byte_array_fget(LeanVal[] a) => new(ByteItems(a[0])[(int)a[1].Scalar]);
     public static LeanVal lean_byte_array_uget(LeanVal[] a) => lean_byte_array_fget(a);

@@ -166,10 +166,12 @@ private def number : Parser JsonNumber := do
 private def keyword (word : String) : Parser Unit :=
   word.toList.forM expect
 
-private def uniqueFields (fields : List (String × Json)) : List (String × Json) :=
+/-- The fields in the order of their keys. As in `Lean.Json.parse`, a repeated key is an error. -/
+private def uniqueFields (fields : List (String × Json)) : Except String (List (String × Json)) := do
   let sorted := fields.mergeSort (fun a b => a.1 <= b.1)
-  (sorted.foldl (fun out field =>
-    if out.head?.any (·.1 == field.1) then out else field :: out) []).reverse
+  for (field, next) in sorted.zip sorted.tail do
+    if field.1 == next.1 then throw s!"Duplicate JSON object key {quote "" field.1}"
+  return sorted
 
 mutual
   private partial def value (depth : Nat) : Parser Json := do
@@ -208,7 +210,7 @@ mutual
     let item ← value depth
     let fields := (key, item) :: fields
     whitespace
-    if ← accept '}' then return .obj (uniqueFields fields)
+    if ← accept '}' then return .obj (← uniqueFields fields)
     expect ','
     object depth fields
 end

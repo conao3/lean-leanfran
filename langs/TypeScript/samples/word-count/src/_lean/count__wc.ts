@@ -66,32 +66,32 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qpartition_loop__at___pr
   for (;;) {
     switch (__blk) {
       case 0: {
-        const x_16: number = L.lean_nat_dec_lt(x_5, x_1)
-        switch (x_16) {
+        const x_14: number = L.lean_nat_dec_lt(x_5, x_1)
+        switch (x_14) {
           case 0: {
             L.lean_dec(x_5)
-            const x_17: Obj = L.lean_array_swap(x_3, x_4, x_1)
-            const x_18: Obj = L.lean_ctor(0, 2, 0, 0, x_4, x_17)
-            return x_18
+            const x_15: Obj = L.lean_array_swap(x_3, x_4, x_1)
+            const x_16: Obj = L.lean_ctor(0, 2, 0, 0, x_4, x_15)
+            return x_16
           }
           case 1: {
-            const x_19: Obj = L.lean_ctor_get(x_2, 0)
-            const x_20: Obj = L.lean_ctor_get(x_2, 1)
-            const x_21: Obj = L.lean_array_fget_borrowed(x_3, x_5)
-            const x_22: Obj = L.lean_ctor_get(x_21, 0)
-            const x_23: Obj = L.lean_ctor_get(x_21, 1)
-            const x_24: number = L.lean_nat_dec_lt(x_20, x_23)
-            switch (x_24) {
+            const x_17: Obj = L.lean_ctor_get(x_2, 0)
+            const x_18: Obj = L.lean_ctor_get(x_2, 1)
+            const x_19: Obj = L.lean_array_fget_borrowed(x_3, x_5)
+            const x_20: Obj = L.lean_ctor_get(x_19, 0)
+            const x_21: Obj = L.lean_ctor_get(x_19, 1)
+            const x_22: number = L.lean_nat_dec_lt(x_18, x_21)
+            switch (x_22) {
               case 0: {
-                const x_25: number = L.lean_nat_dec_eq(x_23, x_20)
-                switch (x_25) {
+                const x_23: number = L.lean_nat_dec_eq(x_21, x_18)
+                switch (x_23) {
                   case 0: {
                     __blk = 2
                     continue
                   }
                   case 1: {
-                    const x_26: number = L.lean_string_dec_lt(x_22, x_19)
-                    switch (x_26) {
+                    const x_24: number = L.lean_string_dec_lt(x_20, x_17)
+                    switch (x_24) {
                       case 0: {
                         __blk = 2
                         continue
@@ -125,17 +125,17 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qpartition_loop__at___pr
         }
       }
       case 1: {
-        const x_7: Obj = L.lean_array_swap(x_3, x_4, x_5)
-        const x_8: Obj = 1n
-        const x_9: Obj = L.lean_nat_add(x_4, x_8)
+        const x_6: Obj = L.lean_array_swap(x_3, x_4, x_5)
+        const x_7: Obj = 1n
+        const x_8: Obj = L.lean_nat_add(x_4, x_7)
         L.lean_dec(x_4)
-        const x_10: Obj = L.lean_nat_add(x_5, x_8)
+        const x_9: Obj = L.lean_nat_add(x_5, x_7)
         L.lean_dec(x_5)
         const t_1: Obj = x_1
         const t_2: Obj = x_2
-        const t_3: Obj = x_7
-        const t_4: Obj = x_9
-        const t_5: Obj = x_10
+        const t_3: Obj = x_6
+        const t_4: Obj = x_8
+        const t_5: Obj = x_9
         x_1 = t_1
         x_2 = t_2
         x_3 = t_3
@@ -145,14 +145,14 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qpartition_loop__at___pr
         continue
       }
       case 2: {
-        const x_13: Obj = 1n
-        const x_14: Obj = L.lean_nat_add(x_5, x_13)
+        const x_11: Obj = 1n
+        const x_12: Obj = L.lean_nat_add(x_5, x_11)
         L.lean_dec(x_5)
         const t_1: Obj = x_1
         const t_2: Obj = x_2
         const t_3: Obj = x_3
         const t_4: Obj = x_4
-        const t_5: Obj = x_14
+        const t_5: Obj = x_12
         x_1 = t_1
         x_2 = t_2
         x_3 = t_3
@@ -204,37 +204,37 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEm
 }
 
 function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__tc(x_1: Obj, x_2: Obj, x_3: Obj, x_4: Obj): Obj | L.Bounce {
-  let x_6!: Obj
+  let x_5!: Obj
+  let x_18!: Obj
   let x_19!: Obj
-  let x_21!: Obj
-  let x_27!: Obj
+  let x_24!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
       case 0: {
-        const x_16: number = L.lean_nat_dec_lt(x_3, x_4)
-        switch (x_16) {
+        const x_15: number = L.lean_nat_dec_lt(x_3, x_4)
+        switch (x_15) {
           case 0: {
             L.lean_dec(x_3)
             return x_2
           }
           case 1: {
-            const x_17: Obj = L.lean_nat_add(x_3, x_4)
-            const x_18: Obj = 1n
-            x_19 = L.lean_nat_shift_right(x_17, x_18)
-            L.lean_dec(x_17)
-            const x_32: Obj = L.lean_array_fget_borrowed(x_2, x_19)
-            const x_33: Obj = L.lean_array_fget_borrowed(x_2, x_3)
-            const x_34: number = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__lam_0(x_32, x_33)
-            switch (x_34) {
+            const x_16: Obj = L.lean_nat_add(x_3, x_4)
+            const x_17: Obj = 1n
+            x_18 = L.lean_nat_shift_right(x_16, x_17)
+            L.lean_dec(x_16)
+            const x_29: Obj = L.lean_array_fget_borrowed(x_2, x_18)
+            const x_30: Obj = L.lean_array_fget_borrowed(x_2, x_3)
+            const x_31: number = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__lam_0(x_29, x_30)
+            switch (x_31) {
               case 0: {
-                x_27 = x_2
+                x_24 = x_2
                 __blk = 3
                 continue
               }
               case 1: {
-                const x_35: Obj = L.lean_array_swap(x_2, x_3, x_19)
-                x_27 = x_35
+                const x_32: Obj = L.lean_array_swap(x_2, x_3, x_18)
+                x_24 = x_32
                 __blk = 3
                 continue
               }
@@ -249,25 +249,25 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEm
         }
       }
       case 1: {
-        const x_7: Obj = L.lean_array_fget(x_6, x_4)
+        const x_6: Obj = L.lean_array_fget(x_5, x_4)
         L.lean_inc_n(x_3, 2)
-        const x_8: Obj = l__private_Init_Data_Array_QSort_Basic_0_Array_qpartition_loop__at___private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0_spec_0__redArg(x_4, x_7, x_6, x_3, x_3)
-        L.lean_dec(x_7)
-        const x_9: Obj = L.lean_ctor_get(x_8, 0)
+        const x_7: Obj = l__private_Init_Data_Array_QSort_Basic_0_Array_qpartition_loop__at___private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0_spec_0__redArg(x_4, x_6, x_5, x_3, x_3)
+        L.lean_dec(x_6)
+        const x_8: Obj = L.lean_ctor_get(x_7, 0)
+        L.lean_inc(x_8)
+        const x_9: Obj = L.lean_ctor_get(x_7, 1)
         L.lean_inc(x_9)
-        const x_10: Obj = L.lean_ctor_get(x_8, 1)
-        L.lean_inc(x_10)
-        L.lean_dec(x_8)
-        const x_11: number = L.lean_nat_dec_le(x_4, x_9)
-        switch (x_11) {
+        L.lean_dec(x_7)
+        const x_10: number = L.lean_nat_dec_le(x_4, x_8)
+        switch (x_10) {
           case 0: {
-            const x_12: Obj = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg(x_1, x_10, x_3, x_9)
-            const x_13: Obj = 1n
-            const x_14: Obj = L.lean_nat_add(x_9, x_13)
-            L.lean_dec(x_9)
+            const x_11: Obj = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg(x_1, x_9, x_3, x_8)
+            const x_12: Obj = 1n
+            const x_13: Obj = L.lean_nat_add(x_8, x_12)
+            L.lean_dec(x_8)
             const t_1: Obj = x_1
-            const t_2: Obj = x_12
-            const t_3: Obj = x_14
+            const t_2: Obj = x_11
+            const t_3: Obj = x_13
             const t_4: Obj = x_4
             x_1 = t_1
             x_2 = t_2
@@ -277,9 +277,9 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEm
             continue
           }
           case 1: {
-            L.lean_dec(x_9)
+            L.lean_dec(x_8)
             L.lean_dec(x_3)
-            return x_10
+            return x_9
           }
           default: {
             throw new Error("no matching case")
@@ -287,20 +287,20 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEm
         }
       }
       case 2: {
-        const x_22: Obj = L.lean_array_fget_borrowed(x_21, x_19)
-        const x_23: Obj = L.lean_array_fget_borrowed(x_21, x_4)
-        const x_24: number = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__lam_0(x_22, x_23)
-        switch (x_24) {
+        const x_20: Obj = L.lean_array_fget_borrowed(x_19, x_18)
+        const x_21: Obj = L.lean_array_fget_borrowed(x_19, x_4)
+        const x_22: number = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__lam_0(x_20, x_21)
+        switch (x_22) {
           case 0: {
-            L.lean_dec(x_19)
-            x_6 = x_21
+            L.lean_dec(x_18)
+            x_5 = x_19
             __blk = 1
             continue
           }
           case 1: {
-            const x_25: Obj = L.lean_array_swap(x_21, x_19, x_4)
-            L.lean_dec(x_19)
-            x_6 = x_25
+            const x_23: Obj = L.lean_array_swap(x_19, x_18, x_4)
+            L.lean_dec(x_18)
+            x_5 = x_23
             __blk = 1
             continue
           }
@@ -310,18 +310,18 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEm
         }
       }
       case 3: {
-        const x_28: Obj = L.lean_array_fget_borrowed(x_27, x_4)
-        const x_29: Obj = L.lean_array_fget_borrowed(x_27, x_3)
-        const x_30: number = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__lam_0(x_28, x_29)
-        switch (x_30) {
+        const x_25: Obj = L.lean_array_fget_borrowed(x_24, x_4)
+        const x_26: Obj = L.lean_array_fget_borrowed(x_24, x_3)
+        const x_27: number = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg__lam_0(x_25, x_26)
+        switch (x_27) {
           case 0: {
-            x_21 = x_27
+            x_19 = x_24
             __blk = 2
             continue
           }
           case 1: {
-            const x_31: Obj = L.lean_array_swap(x_27, x_3, x_4)
-            x_21 = x_31
+            const x_28: Obj = L.lean_array_swap(x_24, x_3, x_4)
+            x_19 = x_28
             __blk = 2
             continue
           }
@@ -342,36 +342,36 @@ function l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEm
 }
 
 function l_LeanTsEmbed_count_wc_top__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
-  let x_4!: Obj
+  let x_3!: Obj
+  let x_8!: Obj
   let x_9!: Obj
   let x_10!: Obj
-  let x_12!: Obj
-  let x_13!: Obj
-  let x_18!: Obj
-  let x_20!: Obj
+  let x_11!: Obj
+  let x_16!: Obj
+  let x_17!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
       case 0: {
-        const x_8: Obj = l_LeanTsEmbed_count_wc_frequencies(x_1)
-        x_9 = L.lean_array_mk(x_8)
-        x_10 = L.lean_array_get_size(x_9)
-        const x_15: Obj = 0n
-        const x_16: number = L.lean_nat_dec_eq(x_10, x_15)
-        switch (x_16) {
+        const x_7: Obj = l_LeanTsEmbed_count_wc_frequencies(x_1)
+        x_8 = L.lean_array_mk(x_7)
+        x_9 = L.lean_array_get_size(x_8)
+        const x_13: Obj = 0n
+        const x_14: number = L.lean_nat_dec_eq(x_9, x_13)
+        switch (x_14) {
           case 0: {
-            const x_17: Obj = 1n
-            x_18 = L.lean_nat_sub(x_10, x_17)
-            const x_22: number = L.lean_nat_dec_le(x_15, x_18)
-            switch (x_22) {
+            const x_15: Obj = 1n
+            x_16 = L.lean_nat_sub(x_9, x_15)
+            const x_19: number = L.lean_nat_dec_le(x_13, x_16)
+            switch (x_19) {
               case 0: {
-                L.lean_inc(x_18)
-                x_20 = x_18
+                L.lean_inc(x_16)
+                x_17 = x_16
                 __blk = 3
                 continue
               }
               case 1: {
-                x_20 = x_15
+                x_17 = x_13
                 __blk = 3
                 continue
               }
@@ -381,7 +381,7 @@ function l_LeanTsEmbed_count_wc_top__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
             }
           }
           case 1: {
-            x_4 = x_9
+            x_3 = x_8
             __blk = 1
             continue
           }
@@ -391,33 +391,33 @@ function l_LeanTsEmbed_count_wc_top__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
         }
       }
       case 1: {
-        const x_5: Obj = L.lean_array_to_list(x_4)
-        const x_6: Obj = l_LeanTsEmbed_count_wc_top__closed_0()
-        L.lean_inc(x_6)
+        const x_4: Obj = L.lean_array_to_list(x_3)
+        const x_5: Obj = l_LeanTsEmbed_count_wc_top__closed_0()
         L.lean_inc(x_5)
-        return { tc: 1, f: l__private_Init_Data_List_Impl_0_List_takeTR_go__redArg__tc, a: [x_5, x_5, x_2, x_6] }
+        L.lean_inc(x_4)
+        return { tc: 1, f: l__private_Init_Data_List_Impl_0_List_takeTR_go__redArg__tc, a: [x_4, x_4, x_2, x_5] }
       }
       case 2: {
-        const x_14: Obj = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg(x_10, x_9, x_12, x_13)
-        L.lean_dec(x_13)
-        x_4 = x_14
+        const x_12: Obj = l__private_Init_Data_Array_QSort_Basic_0_Array_qsort_sort__at__LeanTsEmbed_count_wc_top_spec_0__redArg(x_9, x_8, x_10, x_11)
+        L.lean_dec(x_11)
+        x_3 = x_12
         __blk = 1
         continue
       }
       case 3: {
-        const x_21: number = L.lean_nat_dec_le(x_20, x_18)
-        switch (x_21) {
+        const x_18: number = L.lean_nat_dec_le(x_17, x_16)
+        switch (x_18) {
           case 0: {
-            L.lean_dec(x_18)
-            L.lean_inc(x_20)
-            x_12 = x_20
-            x_13 = x_20
+            L.lean_dec(x_16)
+            L.lean_inc(x_17)
+            x_10 = x_17
+            x_11 = x_17
             __blk = 2
             continue
           }
           case 1: {
-            x_12 = x_20
-            x_13 = x_18
+            x_10 = x_17
+            x_11 = x_16
             __blk = 2
             continue
           }
@@ -437,12 +437,166 @@ function l_LeanTsEmbed_count_wc_top(x_1: Obj, x_2: Obj): Obj {
   return L.lean_trampoline(l_LeanTsEmbed_count_wc_top__tc(x_1, x_2))
 }
 
+function l_String_Slice_revPositions(x_1: Obj): Obj {
+  const x_2: Obj = L.lean_ctor_get(x_1, 1)
+  const x_3: Obj = L.lean_ctor_get(x_1, 2)
+  const x_4: Obj = L.lean_nat_sub(x_3, x_2)
+  return x_4
+}
+
+function l_String_Pos_Raw_isValidForSlice(x_1: Obj, x_2: Obj): number {
+  const x_3: Obj = L.lean_ctor_get(x_1, 0)
+  const x_4: Obj = L.lean_ctor_get(x_1, 1)
+  const x_5: Obj = L.lean_ctor_get(x_1, 2)
+  const x_6: Obj = L.lean_nat_sub(x_5, x_4)
+  const x_7: Obj = 1n
+  const x_8: Obj = L.lean_nat_add(x_2, x_7)
+  const x_9: number = L.lean_nat_dec_le(x_8, x_6)
+  L.lean_dec(x_8)
+  switch (x_9) {
+    case 0: {
+      const x_10: number = L.lean_nat_dec_eq(x_2, x_6)
+      L.lean_dec(x_6)
+      return x_10
+    }
+    case 1: {
+      L.lean_dec(x_6)
+      const x_11: Obj = L.lean_nat_add(x_4, x_2)
+      const x_12: number = L.lean_string_get_byte_fast(x_3, x_11)
+      const x_13: number = 128
+      const x_14: number = L.lean_uint8_land(x_12, x_13)
+      const x_15: number = 0
+      const x_16: number = L.lean_uint8_dec_eq(x_14, x_15)
+      switch (x_16) {
+        case 0: {
+          const x_17: number = 224
+          const x_18: number = L.lean_uint8_land(x_12, x_17)
+          const x_19: number = 192
+          const x_20: number = L.lean_uint8_dec_eq(x_18, x_19)
+          switch (x_20) {
+            case 0: {
+              const x_21: number = 240
+              const x_22: number = L.lean_uint8_land(x_12, x_21)
+              const x_23: number = L.lean_uint8_dec_eq(x_22, x_17)
+              switch (x_23) {
+                case 0: {
+                  const x_24: number = 248
+                  const x_25: number = L.lean_uint8_land(x_12, x_24)
+                  const x_26: number = L.lean_uint8_dec_eq(x_25, x_21)
+                  return x_26
+                }
+                case 1: {
+                  return x_23
+                }
+                default: {
+                  throw new Error("no matching case")
+                }
+              }
+            }
+            case 1: {
+              return x_20
+            }
+            default: {
+              throw new Error("no matching case")
+            }
+          }
+        }
+        case 1: {
+          return x_16
+        }
+        default: {
+          throw new Error("no matching case")
+        }
+      }
+    }
+    default: {
+      throw new Error("no matching case")
+    }
+  }
+}
+
+function l_String_Slice_posLE__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
+  for (;;) {
+    const x_3: number = l_String_Pos_Raw_isValidForSlice(x_1, x_2)
+    switch (x_3) {
+      case 0: {
+        const x_4: Obj = 1n
+        const x_5: Obj = L.lean_nat_sub(x_2, x_4)
+        L.lean_dec(x_2)
+        const t_1: Obj = x_1
+        const t_2: Obj = x_5
+        x_1 = t_1
+        x_2 = t_2
+        continue
+      }
+      case 1: {
+        return x_2
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_String_Slice_posLE(x_1: Obj, x_2: Obj): Obj {
+  return L.lean_trampoline(l_String_Slice_posLE__tc(x_1, x_2))
+}
+
+function l__private_Init_WFExtrinsicFix_0_WellFounded_opaqueFix_x8322___at__String_toListImpl_spec_0__redArg__tc(x_1: Obj, x_2: Obj, x_3: Obj, x_4: Obj): Obj | L.Bounce {
+  for (;;) {
+    const x_5: Obj = 0n
+    const x_6: number = L.lean_nat_dec_eq(x_3, x_5)
+    switch (x_6) {
+      case 0: {
+        const x_7: Obj = 1n
+        const x_8: Obj = L.lean_nat_sub(x_3, x_7)
+        L.lean_dec(x_3)
+        const x_9: Obj = l_String_Slice_posLE(x_1, x_8)
+        const x_10: number = L.lean_string_utf8_get_fast(x_2, x_9)
+        const x_11: Obj = x_10
+        const x_12: Obj = L.lean_ctor(1, 2, 0, 0, x_11, x_4)
+        const t_1: Obj = x_1
+        const t_2: Obj = x_2
+        const t_3: Obj = x_9
+        const t_4: Obj = x_12
+        x_1 = t_1
+        x_2 = t_2
+        x_3 = t_3
+        x_4 = t_4
+        continue
+      }
+      case 1: {
+        L.lean_dec(x_3)
+        return x_4
+      }
+      default: {
+        throw new Error("no matching case")
+      }
+    }
+  }
+}
+
+function l_String_toListImpl__tc(x_1: Obj): Obj | L.Bounce {
+  const x_2: Obj = 0n
+  const x_3: Obj = L.lean_string_utf8_byte_size(x_1)
+  L.lean_inc(x_1)
+  const x_4: Obj = L.lean_ctor(0, 3, 0, 0, x_1, x_2, x_3)
+  const x_5: Obj = l_String_Slice_revPositions(x_4)
+  const x_6: Obj = 0
+  return { tc: 1, f: l__private_Init_WFExtrinsicFix_0_WellFounded_opaqueFix_x8322___at__String_toListImpl_spec_0__redArg__tc, a: [x_4, x_1, x_5, x_6] }
+}
+
+function l_String_toListImpl(x_1: Obj): Obj {
+  return L.lean_trampoline(l_String_toListImpl__tc(x_1))
+}
+
 function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   let x_4!: Obj
   let x_5!: Obj
-  let x_7!: Obj
-  let x_8!: number
-  let x_14!: Obj
+  let x_6!: Obj
+  let x_7!: number
+  let x_12!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -454,11 +608,11 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0__tc(x_1: Ob
           case 1: {
             x_4 = L.lean_ctor_get(x_1, 0)
             x_5 = L.lean_ctor_get(x_1, 1)
-            const x_17: number = L.lean_is_shared(x_1)
-            switch (x_17) {
+            const x_15: number = L.lean_is_shared(x_1)
+            switch (x_15) {
               case 0: {
-                x_7 = x_1
-                x_8 = x_17
+                x_6 = x_1
+                x_7 = x_15
                 __blk = 1
                 continue
               }
@@ -466,8 +620,8 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0__tc(x_1: Ob
                 L.lean_inc(x_5)
                 L.lean_inc(x_4)
                 L.lean_dec(x_1)
-                x_7 = undefined
-                x_8 = x_17
+                x_6 = undefined
+                x_7 = x_15
                 __blk = 1
                 continue
               }
@@ -482,10 +636,10 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0__tc(x_1: Ob
         }
       }
       case 1: {
-        const x_9: number = 10
-        const x_10: number = L.lean_unbox(x_4)
-        const x_11: number = L.lean_uint32_dec_eq(x_10, x_9)
-        switch (x_11) {
+        const x_8: number = 10
+        const x_9: number = L.lean_unbox(x_4)
+        const x_10: number = L.lean_uint32_dec_eq(x_9, x_8)
+        switch (x_10) {
           case 0: {
             L.lean_dec(x_4)
             const t_1: Obj = x_5
@@ -496,16 +650,16 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0__tc(x_1: Ob
             continue
           }
           case 1: {
-            switch (x_8) {
+            switch (x_7) {
               case 0: {
-                L.lean_ctor_set(x_7, 1, x_2)
-                x_14 = x_7
+                L.lean_ctor_set(x_6, 1, x_2)
+                x_12 = x_6
                 __blk = 2
                 continue
               }
               case 1: {
-                const x_16: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
-                x_14 = x_16
+                const x_14: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
+                x_12 = x_14
                 __blk = 2
                 continue
               }
@@ -521,7 +675,7 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0__tc(x_1: Ob
       }
       case 2: {
         const t_1: Obj = x_5
-        const t_2: Obj = x_14
+        const t_2: Obj = x_12
         x_1 = t_1
         x_2 = t_2
         __blk = 0
@@ -573,7 +727,7 @@ function l_List_lengthTR__redArg(x_1: Obj): Obj {
 
 function l_LeanTsEmbed_count_wc_count(x_1: Obj): Obj {
   L.lean_inc(x_1)
-  const x_2: Obj = L.lean_string_data(x_1)
+  const x_2: Obj = l_String_toListImpl(x_1)
   const x_3: Obj = 0
   const x_4: Obj = l_List_filterTR_loop__at__LeanTsEmbed_count_wc_count_spec_0(x_2, x_3)
   const x_5: Obj = l_List_lengthTR__redArg(x_4)
@@ -771,9 +925,9 @@ function l__private_Init_Data_List_Impl_0_List_flatMapTR_go__at__LeanTsEmbed_cou
 function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   let x_3!: Obj
   let x_4!: Obj
-  let x_6!: Obj
-  let x_7!: number
-  let x_9!: Obj
+  let x_5!: Obj
+  let x_6!: number
+  let x_7!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -785,11 +939,11 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
           case 1: {
             x_3 = L.lean_ctor_get(x_1, 0)
             x_4 = L.lean_ctor_get(x_1, 1)
-            const x_12: number = L.lean_is_shared(x_1)
-            switch (x_12) {
+            const x_10: number = L.lean_is_shared(x_1)
+            switch (x_10) {
               case 0: {
-                x_6 = x_1
-                x_7 = x_12
+                x_5 = x_1
+                x_6 = x_10
                 __blk = 1
                 continue
               }
@@ -797,8 +951,8 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
                 L.lean_inc(x_4)
                 L.lean_inc(x_3)
                 L.lean_dec(x_1)
-                x_6 = undefined
-                x_7 = x_12
+                x_5 = undefined
+                x_6 = x_10
                 __blk = 1
                 continue
               }
@@ -813,16 +967,16 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
         }
       }
       case 1: {
-        switch (x_7) {
+        switch (x_6) {
           case 0: {
-            L.lean_ctor_set(x_6, 1, x_2)
-            x_9 = x_6
+            L.lean_ctor_set(x_5, 1, x_2)
+            x_7 = x_5
             __blk = 2
             continue
           }
           case 1: {
-            const x_11: Obj = L.lean_ctor(1, 2, 0, 0, x_3, x_2)
-            x_9 = x_11
+            const x_9: Obj = L.lean_ctor(1, 2, 0, 0, x_3, x_2)
+            x_7 = x_9
             __blk = 2
             continue
           }
@@ -833,7 +987,7 @@ function l_List_reverseAux__redArg__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
       }
       case 2: {
         const t_1: Obj = x_4
-        const t_2: Obj = x_9
+        const t_2: Obj = x_7
         x_1 = t_1
         x_2 = t_2
         __blk = 0
@@ -859,9 +1013,9 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__closed_0()
 function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__tc(x_1: Obj, x_2: Obj): Obj | L.Bounce {
   let x_4!: Obj
   let x_5!: Obj
-  let x_7!: Obj
-  let x_8!: number
-  let x_12!: Obj
+  let x_6!: Obj
+  let x_7!: number
+  let x_10!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -873,11 +1027,11 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__tc(x_1: Ob
           case 1: {
             x_4 = L.lean_ctor_get(x_1, 0)
             x_5 = L.lean_ctor_get(x_1, 1)
-            const x_16: number = L.lean_is_shared(x_1)
-            switch (x_16) {
+            const x_14: number = L.lean_is_shared(x_1)
+            switch (x_14) {
               case 0: {
-                x_7 = x_1
-                x_8 = x_16
+                x_6 = x_1
+                x_7 = x_14
                 __blk = 1
                 continue
               }
@@ -885,8 +1039,8 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__tc(x_1: Ob
                 L.lean_inc(x_5)
                 L.lean_inc(x_4)
                 L.lean_dec(x_1)
-                x_7 = undefined
-                x_8 = x_16
+                x_6 = undefined
+                x_7 = x_14
                 __blk = 1
                 continue
               }
@@ -901,20 +1055,20 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__tc(x_1: Ob
         }
       }
       case 1: {
-        const x_9: Obj = l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__closed_0()
-        const x_10: number = L.lean_string_dec_eq(x_4, x_9)
-        switch (x_10) {
+        const x_8: Obj = l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__closed_0()
+        const x_9: number = L.lean_string_dec_eq(x_4, x_8)
+        switch (x_9) {
           case 0: {
-            switch (x_8) {
+            switch (x_7) {
               case 0: {
-                L.lean_ctor_set(x_7, 1, x_2)
-                x_12 = x_7
+                L.lean_ctor_set(x_6, 1, x_2)
+                x_10 = x_6
                 __blk = 2
                 continue
               }
               case 1: {
-                const x_14: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
-                x_12 = x_14
+                const x_12: Obj = L.lean_ctor(1, 2, 0, 0, x_4, x_2)
+                x_10 = x_12
                 __blk = 2
                 continue
               }
@@ -939,7 +1093,7 @@ function l_List_filterTR_loop__at__LeanTsEmbed_count_wc_words_spec_1__tc(x_1: Ob
       }
       case 2: {
         const t_1: Obj = x_5
-        const t_2: Obj = x_12
+        const t_2: Obj = x_10
         x_1 = t_1
         x_2 = t_2
         __blk = 0
@@ -971,15 +1125,15 @@ function l_LeanTsEmbed_count_wc_words(x_1: Obj): Obj {
 function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
   let x_6!: Obj
   let x_7!: Obj
-  let x_9!: Obj
-  let x_10!: number
+  let x_8!: Obj
+  let x_9!: number
+  let x_10!: Obj
   let x_11!: Obj
-  let x_12!: Obj
+  let x_14!: Obj
   let x_16!: Obj
-  let x_19!: Obj
-  let x_20!: number
-  let x_24!: Obj
-  let x_26!: Obj
+  let x_17!: number
+  let x_20!: Obj
+  let x_21!: Obj
   let __blk: number = 0
   for (;;) {
     switch (__blk) {
@@ -994,11 +1148,11 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
           case 1: {
             x_6 = L.lean_ctor_get(x_2, 0)
             x_7 = L.lean_ctor_get(x_2, 1)
-            const x_32: number = L.lean_is_shared(x_2)
-            switch (x_32) {
+            const x_27: number = L.lean_is_shared(x_2)
+            switch (x_27) {
               case 0: {
-                x_9 = x_2
-                x_10 = x_32
+                x_8 = x_2
+                x_9 = x_27
                 __blk = 1
                 continue
               }
@@ -1006,8 +1160,8 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
                 L.lean_inc(x_7)
                 L.lean_inc(x_6)
                 L.lean_dec(x_2)
-                x_9 = undefined
-                x_10 = x_32
+                x_8 = undefined
+                x_9 = x_27
                 __blk = 1
                 continue
               }
@@ -1022,22 +1176,22 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
         }
       }
       case 1: {
-        x_11 = L.lean_ctor_get(x_6, 0)
-        x_12 = L.lean_ctor_get(x_6, 1)
-        const x_13: number = L.lean_string_dec_eq(x_11, x_1)
-        switch (x_13) {
+        x_10 = L.lean_ctor_get(x_6, 0)
+        x_11 = L.lean_ctor_get(x_6, 1)
+        const x_12: number = L.lean_string_dec_eq(x_10, x_1)
+        switch (x_12) {
           case 0: {
-            const x_14: Obj = l_LeanTsEmbed_count_wc_insertCount(x_1, x_7)
-            switch (x_10) {
+            const x_13: Obj = l_LeanTsEmbed_count_wc_insertCount(x_1, x_7)
+            switch (x_9) {
               case 0: {
-                L.lean_ctor_set(x_9, 1, x_14)
-                x_16 = x_9
+                L.lean_ctor_set(x_8, 1, x_13)
+                x_14 = x_8
                 __blk = 2
                 continue
               }
               case 1: {
-                const x_17: Obj = L.lean_ctor(1, 2, 0, 0, x_6, x_14)
-                x_16 = x_17
+                const x_15: Obj = L.lean_ctor(1, 2, 0, 0, x_6, x_13)
+                x_14 = x_15
                 __blk = 2
                 continue
               }
@@ -1047,25 +1201,25 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
             }
           }
           case 1: {
-            L.lean_inc(x_12)
             L.lean_inc(x_11)
+            L.lean_inc(x_10)
             L.lean_dec(x_1)
-            const x_29: number = L.lean_is_shared(x_6)
-            switch (x_29) {
+            const x_24: number = L.lean_is_shared(x_6)
+            switch (x_24) {
               case 0: {
-                const x_30: Obj = L.lean_ctor_get(x_6, 1)
-                L.lean_dec(x_30)
-                const x_31: Obj = L.lean_ctor_get(x_6, 0)
-                L.lean_dec(x_31)
-                x_19 = x_6
-                x_20 = x_29
+                const x_25: Obj = L.lean_ctor_get(x_6, 1)
+                L.lean_dec(x_25)
+                const x_26: Obj = L.lean_ctor_get(x_6, 0)
+                L.lean_dec(x_26)
+                x_16 = x_6
+                x_17 = x_24
                 __blk = 3
                 continue
               }
               case 1: {
                 L.lean_dec(x_6)
-                x_19 = undefined
-                x_20 = x_29
+                x_16 = undefined
+                x_17 = x_24
                 __blk = 3
                 continue
               }
@@ -1080,22 +1234,22 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
         }
       }
       case 2: {
-        return x_16
+        return x_14
       }
       case 3: {
-        const x_21: Obj = 1n
-        const x_22: Obj = L.lean_nat_add(x_12, x_21)
-        L.lean_dec(x_12)
-        switch (x_20) {
+        const x_18: Obj = 1n
+        const x_19: Obj = L.lean_nat_add(x_11, x_18)
+        L.lean_dec(x_11)
+        switch (x_17) {
           case 0: {
-            L.lean_ctor_set(x_19, 1, x_22)
-            x_24 = x_19
+            L.lean_ctor_set(x_16, 1, x_19)
+            x_20 = x_16
             __blk = 4
             continue
           }
           case 1: {
-            const x_28: Obj = L.lean_ctor(0, 2, 0, 0, x_11, x_22)
-            x_24 = x_28
+            const x_23: Obj = L.lean_ctor(0, 2, 0, 0, x_10, x_19)
+            x_20 = x_23
             __blk = 4
             continue
           }
@@ -1105,16 +1259,16 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
         }
       }
       case 4: {
-        switch (x_10) {
+        switch (x_9) {
           case 0: {
-            L.lean_ctor_set(x_9, 0, x_24)
-            x_26 = x_9
+            L.lean_ctor_set(x_8, 0, x_20)
+            x_21 = x_8
             __blk = 5
             continue
           }
           case 1: {
-            const x_27: Obj = L.lean_ctor(1, 2, 0, 0, x_24, x_7)
-            x_26 = x_27
+            const x_22: Obj = L.lean_ctor(1, 2, 0, 0, x_20, x_7)
+            x_21 = x_22
             __blk = 5
             continue
           }
@@ -1124,7 +1278,7 @@ function l_LeanTsEmbed_count_wc_insertCount(x_1: Obj, x_2: Obj): Obj {
         }
       }
       case 5: {
-        return x_26
+        return x_21
       }
       default: {
         return L.lean_internal_panic_unreachable()

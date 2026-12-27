@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "13/4.35.0",
+        "compiler": "13/4.37.1",
         "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "87d2f8372db60aeddf34045024ae73d3195055ccf5c847cd234d78e4fd522148"
@@ -13,7 +13,7 @@
         {
           "name": "src/sums.ts:spec",
           "source": "src/sums.ts",
-          "hash": "f92b7de89d261c1e41ddfead8613b5c5b4f87cb29ed08128d06867325980a114"
+          "hash": "774ced7319e8070d76d07908dd314c1227a611e927e8bbabaea73c5231b78e3d"
         }
       ],
       "theorems": [],
@@ -28,7 +28,7 @@
             {
               "label": "nonneg",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Sums.lean",
               "line": 35
             }
@@ -45,14 +45,14 @@
             {
               "label": "refines",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Sums.lean",
               "line": 15
             },
             {
               "label": "returns_nat",
               "status": "proved",
-              "axioms": ["Quot.sound", "propext"],
+              "axioms": ["Classical.choice", "Quot.sound", "propext"],
               "file": "lean/Proofs/Sums.lean",
               "line": 21
             }

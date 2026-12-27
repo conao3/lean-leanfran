@@ -4,7 +4,7 @@
   "languages": {
     "swift": {
       "inputs": {
-        "compiler": "2/4.35.0",
+        "compiler": "2/4.37.1",
         "library": "d5be95882467879c4ea26900365234f61fa0ffc3267aa554ff22e9e8dbe62e9e",
         "host": "9a736b909c11f84865eea0c7da11becc08c63058edf8f80c4414593c434a8065",
         "proofs": "365ff15fb19b9eda2071cfa52090b8c3f40bf379f8a495e2e098310883267dc1"
@@ -13,7 +13,7 @@
         {
           "name": "Sources/Example/facts",
           "source": "Sources/Example/main.swift",
-          "hash": "17a2acb932c56f51df4c3c1b9131eefefb1b555c0c72f681e3d525703a99add7"
+          "hash": "72233799b939309b8752c9f2d32141e0af6b2ed9b95b0cc190404db6a28c7c5b"
         }
       ],
       "theorems": [],

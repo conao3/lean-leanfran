@@ -253,6 +253,22 @@ func Lean_nat_gcd(a, b V) V {
 	return natValue(new(big.Int).GCD(nil, nil, natBig(a), natBig(b)))
 }
 
+func Lean_nat_extended_gcd(a, b V) V {
+	row := [3]*big.Int{natBig(a), big.NewInt(1), new(big.Int)}
+	last := [3]*big.Int{natBig(b), new(big.Int), big.NewInt(1)}
+	for row[0].Sign() != 0 {
+		q := new(big.Int).Quo(last[0], row[0])
+		for i := range row {
+			p := new(big.Int).Mul(q, row[i])
+			row[i], last[i] = p.Sub(last[i], p), row[i]
+		}
+	}
+	return ctor(0, natValue(last[0]), intValue(last[1]), intValue(last[2]))
+}
+
+func Lean_nat_trailing_zeros(a V) V { return V{n: uint64(natBig(a).TrailingZeroBits())} }
+func Lean_int_trailing_zeros(a V) V { return V{n: uint64(intBig(a).TrailingZeroBits())} }
+
 func Lean_nat_lcm(a, b V) V {
 	if a == (V{}) || b == (V{}) {
 		return V{}

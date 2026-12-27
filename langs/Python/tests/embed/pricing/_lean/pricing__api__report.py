@@ -180,17 +180,17 @@ def l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0
             elif __t == 1:
                 x_4 = x_1.objs[0]
                 x_5 = x_1.objs[1]
-                x_15 = lean_is_shared(x_1)
-                __t = x_15
+                x_13 = lean_is_shared(x_1)
+                __t = x_13
                 if __t == 0:
-                    x_7, x_8 = x_1, x_15
+                    x_6, x_7 = x_1, x_13
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_5)
                     lean_inc(x_4)
                     lean_dec(x_1)
-                    x_7, x_8 = 0, x_15
+                    x_6, x_7 = 0, x_13
                     __blk = 1
                     continue
                 else:
@@ -198,25 +198,25 @@ def l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            x_9 = lean_usize_of_nat(x_4)
+            x_8 = lean_usize_of_nat(x_4)
             lean_dec(x_4)
-            x_10 = lean_string_of_usize(x_9)
-            __t = x_8
+            x_9 = lean_string_of_usize(x_8)
+            __t = x_7
             if __t == 0:
-                x_7.objs[1] = x_2
-                x_7.objs[0] = x_10
-                x_12 = x_7
+                x_6.objs[1] = x_2
+                x_6.objs[0] = x_9
+                x_10 = x_6
                 __blk = 2
                 continue
             elif __t == 1:
-                x_14 = Ctor(1, [x_10, x_2])
-                x_12 = x_14
+                x_12 = Ctor(1, [x_9, x_2])
+                x_10 = x_12
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_5, x_12
+            x_1, x_2 = x_5, x_10
             __blk = 0
             continue
         else:
@@ -237,17 +237,17 @@ def l_List_reverseAux___redArg(x_1, x_2):
             elif __t == 1:
                 x_3 = x_1.objs[0]
                 x_4 = x_1.objs[1]
-                x_12 = lean_is_shared(x_1)
-                __t = x_12
+                x_10 = lean_is_shared(x_1)
+                __t = x_10
                 if __t == 0:
-                    x_6, x_7 = x_1, x_12
+                    x_5, x_6 = x_1, x_10
                     __blk = 1
                     continue
                 elif __t == 1:
                     lean_inc(x_4)
                     lean_inc(x_3)
                     lean_dec(x_1)
-                    x_6, x_7 = 0, x_12
+                    x_5, x_6 = 0, x_10
                     __blk = 1
                     continue
                 else:
@@ -255,21 +255,21 @@ def l_List_reverseAux___redArg(x_1, x_2):
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 1:
-            __t = x_7
+            __t = x_6
             if __t == 0:
-                x_6.objs[1] = x_2
-                x_9 = x_6
+                x_5.objs[1] = x_2
+                x_7 = x_5
                 __blk = 2
                 continue
             elif __t == 1:
-                x_11 = Ctor(1, [x_3, x_2])
-                x_9 = x_11
+                x_9 = Ctor(1, [x_3, x_2])
+                x_7 = x_9
                 __blk = 2
                 continue
             else:
                 lean_internal_panic_unreachable()
         elif __blk == 2:
-            x_1, x_2 = x_4, x_9
+            x_1, x_2 = x_4, x_7
             __blk = 0
             continue
         else:

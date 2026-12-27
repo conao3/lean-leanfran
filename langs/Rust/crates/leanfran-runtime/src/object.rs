@@ -742,6 +742,11 @@ pub unsafe fn lean_obj_tag(o: Obj) -> u32 {
 }
 
 #[inline]
+pub unsafe fn lean_obj_tag_nat(o: Obj) -> Obj {
+    lean_box(lean_obj_tag(o) as usize)
+}
+
+#[inline]
 pub unsafe fn lean_is_exclusive(o: Obj) -> bool {
     if lean_is_scalar(o) {
         return false;

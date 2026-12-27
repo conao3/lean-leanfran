@@ -5,7 +5,7 @@
 #   sh maint/install.sh [--version <version>] [--prefix ~/.local] [--no-elan-check]
 set -eu
 
-LEAN_TOOLCHAIN="leanprover/lean4:v4.35.0"
+LEAN_TOOLCHAIN="leanprover/lean4:v4.37.1"
 TMP_DIR=""
 
 usage() {
