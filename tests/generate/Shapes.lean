@@ -8,6 +8,10 @@ inductive Status where
   | ready
   | busy
 
+def Status.code : Status → Nat
+  | .ready => 0
+  | .busy => 1
+
 structure Counter where
   value : UInt64
 

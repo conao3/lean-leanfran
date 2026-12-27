@@ -478,7 +478,7 @@ def manyCalls (k : Nat) : String :=
 
 def applications (k : Nat) : String := toString (applyTwice adder k, applyTwice adder (k + 1))
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

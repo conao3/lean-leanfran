@@ -594,19 +594,31 @@ func transcendental(symbol string) bool {
 	}
 }
 
-// ulpLimit is the largest accepted distance of a result from Lean's result. The package math of Go reduces the argument
-// of sin, cos and tan with an absolute error below 2^-53. The derivative of the function scales this error, so its
-// size in ULP has no bound near a zero of the function and near a pole of tan.
-func ulpLimit(symbol, oracle string) uint64 {
+// withinTolerance reports whether Go's transcendental result matches Lean's within the accepted error bound. The
+// package math of Go reduces the argument of sin, cos and tan with an absolute error below 2^-53; scaling by the
+// derivative bounds the absolute difference near zeros and poles without allowing large relative errors.
+func withinTolerance(symbol, oracle, runtime string, distance uint64) bool {
 	switch symbol {
 	case "sin", "cos", "tan":
-		result := math.Abs(math.Float64frombits(bitsOf(oracle)))
+		expected := math.Float64frombits(bitsOf(oracle))
+		actual := math.Float64frombits(bitsOf(runtime))
+		if math.IsNaN(expected) && math.IsNaN(actual) {
+			return true
+		}
 		derivative := 1.0
 		if symbol == "tan" {
-			derivative += result * result
+			derivative += expected * expected
 		}
-		ulp := math.Nextafter(result, math.Inf(1)) - result
-		return 2 + uint64(math.Ceil(min(derivative*0x1p-53/ulp, 1<<52)))
+		absExpected := math.Abs(expected)
+		ulp := math.Nextafter(absExpected, math.Inf(1)) - absExpected
+		return math.Abs(actual-expected) <= 2*ulp+derivative*0x1p-53
+	default:
+		return distance <= ulpLimit(symbol)
+	}
+}
+
+func ulpLimit(symbol string) uint64 {
+	switch symbol {
 	case "acos":
 		return 8
 	case "cbrt", "log", "log10", "log2", "pow":
@@ -680,7 +692,7 @@ func compare(dir string, ops []operation) {
 				}
 			}
 			measurements[key] = stats
-			if compatible && expected != actual && distance <= ulpLimit(key, expected) {
+			if compatible && expected != actual && withinTolerance(key, expected, actual, distance) {
 				approximate++
 				continue
 			}

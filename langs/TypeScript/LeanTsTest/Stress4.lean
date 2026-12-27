@@ -70,7 +70,7 @@ def thunkProg (n : Nat) : IO Unit := do
 def constProg : IO Unit := do
   IO.println s!"const = {readConst 1} {readConst 2} {tracedConst.push 9} {tracedConst}"
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

@@ -407,7 +407,7 @@ def bounded (k : Nat) : String := Id.run do
 /-- A constant that reads one whose name sorts after it. -/
 def aConstant : Array Nat := zConstant.map (· * 2)
 where zConstant : Array Nat := (List.range 5).toArray
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

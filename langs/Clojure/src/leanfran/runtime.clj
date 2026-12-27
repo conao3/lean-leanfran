@@ -1466,7 +1466,7 @@
 ;; The result is the index of the constructor of Ordering.
 (defn lean_byte_array_compare
   [a b]
-  (inc (compare-bytes a b)))
+  (inc (Integer/signum (compare-bytes a b))))
 
 
 (defn lean_byte_array_push

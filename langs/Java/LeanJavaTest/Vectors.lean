@@ -228,7 +228,7 @@ def frexp32 (x : Float32) : String := let (m, e) := x.frExp; s!"{m.toBits} {e}"
       {x.exp} {x.exp2} {x.log} {x.log2} {x.log10} {x.cbrt} {Float32.pow x 1.25}"
   "\n".intercalate (exactBits :: rows)
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

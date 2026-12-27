@@ -161,7 +161,7 @@ def renderSize (thread round : UInt32) : UInt32 := (render thread round).utf8Byt
 
 def renderByte (thread round i : UInt32) : UInt32 := ((render thread round).toUTF8.get! i.toNat).toUInt32
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

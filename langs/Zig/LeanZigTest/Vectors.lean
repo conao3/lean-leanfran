@@ -459,7 +459,7 @@ def monads (k : Nat) : String := Id.run do
   | .error e => out := out ++ [e]
   return "\n".intercalate out
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

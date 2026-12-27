@@ -216,7 +216,7 @@ def tasks : List String :=
 def traced : List String :=
   [toString (dbgTrace "leanfran dbgTrace" fun _ => 11)]
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []

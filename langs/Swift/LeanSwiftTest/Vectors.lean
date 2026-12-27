@@ -336,7 +336,7 @@ def ioVectors (dir : String) (checkReadOnly : Bool) : BaseIO String := do
   | .error e => rows := rows.push (ioErrorSummary e)
   return "\n".intercalate rows.toList
 
-/-- The functions of the C runtime that Lean added after 4.35. -/
+/-- Unsigned, integer, float, string and byte-array runtime functions. -/
 def recent (k : Nat) : String := Id.run do
   let order : Ordering → String := fun | .lt => "<" | .eq => "=" | .gt => ">"
   let mut out : List String := []
