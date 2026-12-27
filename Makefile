@@ -50,6 +50,11 @@ build-compiler:
 check-%: build-compiler
 	@$(MAKE) --no-print-directory check BACKENDS="$*"
 
+# `make check-all` runs the checks of CI on this computer, several at a time, each in a worktree of its own.
+.PHONY: check-all
+check-all:
+	bash maint/check-all.sh --jobs "$(JOBS)"
+
 # `make run BACKEND=Ruby TARGET=test` runs a target of langs/Ruby/Makefile in the first shell of the backend.
 .PHONY: run
 run:
@@ -69,7 +74,9 @@ test-sql:
 SAMPLE ?= ../sample
 
 build-wasm-compiler:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake build leanfran
+endif
 
 test-wasm: build-wasm-compiler
 	bash maint/C/test-wasm.sh

@@ -1,5 +1,6 @@
 /result
 /.lake/
+/tests/generate/.lake/
 /.claude-dev/
 /langs/Rust/result
 /langs/Rust/**/.lake/

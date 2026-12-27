@@ -144,16 +144,26 @@ if [[ $(grep -c 'git diff --name-only --no-renames -z' .github/workflows/ci.yml)
     exit 1
 fi
 
-# The command that maint/ci-run-backend.sh runs for the variables of a job.
-mkdir "$work/bin"
+# The command that maint/ci-run-backend.sh runs for the variables of a check, in a directory without a build.
+mkdir -p "$work/bin" "$work/tree/maint"
+cp maint/ci-run-backend.sh "$work/tree/maint/"
 for command in make nix; do
-    printf '#!/bin/sh\necho "%s $*"\n' "$command" >"$work/bin/$command"
+    cat >"$work/bin/$command" <<EOF
+#!/bin/sh
+echo "$command \$*"
+echo "jobs=\$JOBS cache=\$LEANFRAN_CACHE_DIR built=\${LEANFRAN_COMPILER_BUILT:-} seed=\${LEANFRAN_GENERATE_SEED:-}" >"$work/variables"
+exit "\${STATUS:-0}"
+EOF
     chmod +x "$work/bin/$command"
 done
+backend_script() {
+    env -u BACKEND -u TARGET -u NIX_SHELL -u SECONDARY -u JOBS -u LEANFRAN_CACHE_DIR -u LEANFRAN_COMPILER_BUILT \
+        -u LEANFRAN_GENERATE_SEED "$@" PATH="$work/bin:$PATH" bash "$work/tree/maint/ci-run-backend.sh" 2>"$work/report"
+}
 run_backend() {
     local expected=$1 actual
     shift
-    actual=$(env -u BACKEND -u TARGET -u NIX_SHELL -u SECONDARY "$@" PATH="$work/bin:$PATH" maint/ci-run-backend.sh)
+    actual=$(backend_script "$@")
     if [[ $actual != "$expected" ]]; then
         printf 'Expected the command %s, got %s for [%s]\n' "$expected" "$actual" "$*" >&2
         exit 1
@@ -167,10 +177,39 @@ run_backend 'make check-primary BACKENDS=Go' GITHUB_EVENT_NAME=pull_request SECO
 run_backend 'nix develop .#cpp14 -c make -C langs/Cpp check-secondary-runtime' \
     GITHUB_EVENT_NAME=pull_request SECONDARY='["Cpp"]' BACKEND=Cpp TARGET=check-secondary-runtime NIX_SHELL=cpp14
 
+# The variables of the check, its status and the report.
+variables() {
+    local expected=$1
+    shift
+    backend_script BACKEND=Kotlin TARGET=check NIX_SHELL=kotlin "$@" >/dev/null
+    if [[ $(<"$work/variables") != "$expected" ]]; then
+        printf 'Expected the variables %s, got %s for [%s]\n' "$expected" "$(<"$work/variables")" "$*" >&2
+        exit 1
+    fi
+}
+cache=$work/tree/.lake/leanfran-cache
+variables "jobs=$(nproc 2>/dev/null || echo 2) cache=$cache built= seed="
+variables "jobs=3 cache=/cache built= seed=" JOBS=3 LEANFRAN_CACHE_DIR=/cache
+mkdir -p "$work/tree/.lake/build/bin" "$work/tree/tests/generate/.lake/build"
+touch "$work/tree/.lake/build/bin/leanfran"
+variables "jobs=3 cache=$cache built= seed=$work/tree/tests/generate" JOBS=3
+chmod +x "$work/tree/.lake/build/bin/leanfran"
+variables "jobs=3 cache=$cache built=1 seed=$work/tree/tests/generate" JOBS=3
+for expected in 0 2 143; do
+    status=0
+    backend_script BACKEND=Kotlin TARGET=check NIX_SHELL=kotlin JOBS=3 STATUS="$expected" >/dev/null || status=$?
+    if [[ $status != "$expected" ]] ||
+        ! grep -Eq "^ci-run-backend\.sh: Kotlin check: status $expected after [0-9]+s, processor time [0-9ms.]+ user and [0-9ms.]+ system, largest process ([0-9]+ MB|unknown), JOBS=3\$" "$work/report"; then
+        printf 'ci-run-backend.sh: expected the status %s, got %s with the report:\n' "$expected" "$status" >&2
+        cat "$work/report" >&2
+        exit 1
+    fi
+done
+
 # A backend that the selection or the jobs omit would pass CI without running a check.
 for makefile in langs/*/Makefile; do
     backend=$(basename "$(dirname "$makefile")")
-    if [[ $backend == Verilog || $backend == SQL ]]; then continue; fi # Synthesis targets have their own jobs.
+    if [[ $backend == Verilog || $backend == SQL ]]; then continue; fi # Synthesis targets have their own steps.
     if [[ $all != *"\"$backend\""* ]]; then
         printf 'langs/%s is not a CI backend\n' "$backend" >&2
         exit 1
@@ -179,18 +218,18 @@ for makefile in langs/*/Makefile; do
         printf 'A change in langs/%s does not select its check\n' "$backend" >&2
         exit 1
     fi
-    # The C checks are separate jobs.
+    # The C checks are steps of their own.
     if [[ $backend != C ]] && ! grep -qx " *BACKEND: $backend" .github/workflows/ci.yml; then
         printf 'ci.yml has no check of langs/%s\n' "$backend" >&2
         exit 1
     fi
 done
-if ! grep -qx ' *- run: make test-verilog' .github/workflows/ci.yml; then
+if ! grep -Eqx ' +(- )?run: make test-verilog' .github/workflows/ci.yml; then
     echo 'ci.yml has no check of langs/Verilog' >&2
     exit 1
 fi
-if ! grep -qx ' *- run: make test-sql' .github/workflows/ci.yml; then
+if ! grep -Eqx ' +(- )?run: make test-sql' .github/workflows/ci.yml; then
     echo 'ci.yml has no check of langs/SQL' >&2
     exit 1
 fi
-echo "ci-backends-test: registration, selection, secondary versions, cross-backend inputs, full-check fallback and the commands of the jobs passed"
+echo "ci-backends-test: registration, selection, secondary versions, cross-backend inputs, full-check fallback and the commands, variables and statuses of the checks passed"

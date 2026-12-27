@@ -18,7 +18,7 @@ The single JAR `leanfran-kotlin` has three layers, which are compiled apart from
 | Host commands | `src/main/java/`, package `cli` | `javac --release 21` | The JDK and the two leanfran JARs. Only `cli.translate.Extract` needs a Kotlin compiler |
 | Extractor | `src/extractor/`, a compiler plugin | `kotlinc` at language version 2.5 and JVM target 21 | The Kotlin compiler of the user |
 
-The extractor is a JAR inside the JAR, at `META-INF/leanfran-kotlin/extractor.jar`. Its `META-INF/services` entry would load the plugin in every compiler that has `leanfran-kotlin` on its class path, so it must stay out of the outer JAR. `translate` unpacks the extractor below `.leanfran/kotlin/tmp/`, passes it to the compiler with `-Xplugin` and removes it.
+The extractor is a JAR inside the JAR, at `META-INF/leanfran-kotlin/extractor.jar`. Its `META-INF/services` entry would load the plugin in every compiler that has `leanfran-kotlin` on its class path, so it must stay out of the outer JAR. `translate` unpacks the extractor to `.leanfran/kotlin/extractor-<sha256>.jar`, named after the hash of its bytes, passes it to the compiler with `-Xplugin` and keeps it for the next run.
 
 The low-level runtime `io.github.conao3.leanfran.rt` comes from `leanfran-java`. `make -C langs/Kotlin jar` compiles `langs/Java/src/main/java` to `langs/Kotlin/test-out/leanfran-java.jar`, and a change of the Java backend selects the Kotlin checks in CI.
 
@@ -45,7 +45,7 @@ make build BACKENDS=Kotlin
 make check BACKENDS=Kotlin
 ```
 
-`make check` runs `check` on JDK 21 and `check-secondary`, which leaves out the format and the extern list, on JDK 25. The checks use `kotlinc`, `javac`, `jar` and `java`, without Maven, Gradle and a network. `make format BACKENDS=Kotlin` formats the handwritten sources.
+`make check` runs `check` on JDK 21 and `check-secondary`, which leaves out the format and the extern list, on JDK 25. The checks use `kotlinc`, `javac`, `jar` and `java`, without Maven, Gradle and a network. `JOBS` sets how many scripts run at a time. CI sets 3 on its runners with four processors, because each script starts JVMs of its own. `make format BACKENDS=Kotlin` formats the handwritten sources.
 
 Extend these scripts with the part that you change. Build first, then run a script in `nix develop .#kotlin`. `test-model.sh` and `test-launch.sh` need `make -C langs/Kotlin translate`, and `test-publish.sh` needs `make -C langs/Kotlin jar-bundle`.
 

@@ -464,7 +464,7 @@
             php85 = pkgs.mkShell { packages = common ++ phpTools pkgs.php85; };
             go = pkgs.mkShell { packages = common ++ goTools pkgs.go; };
             go126 = pkgs.mkShell { packages = common ++ goTools pkgs.go_1_26; };
-            # The part of `c` that builds the compiler. maint/ci-lake-key.sh gives the same key in both shells.
+            # The part of `c` that builds the compiler.
             compiler = pkgs.mkShell { packages = common ++ cCompilers; };
             c = pkgs.mkShell { packages = common ++ cTools; };
             wasm = pkgs.mkShell {

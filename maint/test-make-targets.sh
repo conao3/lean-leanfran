@@ -90,6 +90,32 @@ if [[ ${replaced[*]} != "${secondary_backends[*]}" ]]; then
     failed=1
 fi
 
+# `make check-secondary` of C++ leaves out the scripts that start no compiler of GCC, and only when clang-identity.sh has
+# found the Clang of `make check`. The Makefile reads the result of that script, so this check uses a copy of links with
+# a result of its own.
+clang_scripts=(test-cli.sh test-flags.sh test-lex.sh test-scan.sh test-verify.sh)
+cpp=$(mktemp -d)
+trap 'rm -rf "$cpp"' EXIT
+mkdir -p "$cpp/langs/Cpp/test-out"
+ln -s "$root/maint" "$cpp/maint"
+for file in "$root/langs/Cpp/"*; do
+    if [[ $file != */test-out ]]; then ln -s "$file" "$cpp/langs/Cpp/"; fi
+done
+# cpp_scripts <same|different>: the scripts of maint/Cpp/ in `check-secondary-verify` after that result.
+cpp_scripts() {
+    echo "$1" >"$cpp/langs/Cpp/test-out/clang-identity"
+    LEANFRAN_CPP_SECONDARY=1 make -C "$cpp/langs/Cpp" -n check-secondary-verify 2>/dev/null |
+        grep -Eo 'maint/Cpp/test-[a-z-]+\.sh' | sed 's|.*/||' | LC_ALL=C sort -u
+}
+different=$(cpp_scripts different)
+same=$(cpp_scripts same)
+if [[ -z $same || $(LC_ALL=C comm -23 <(echo "$different") <(echo "$same")) != "$(printf '%s\n' "${clang_scripts[@]}")" ||
+    -n $(LC_ALL=C comm -13 <(echo "$different") <(echo "$same")) ]]; then
+    printf 'test-make-targets.sh: check-secondary-verify of langs/Cpp runs [%s] with another Clang and [%s] with the same one; the difference is not [%s]\n' \
+        "${different//$'\n'/ }" "${same//$'\n'/ }" "${clang_scripts[*]}" >&2
+    failed=1
+fi
+
 # Ensure root Makefile secondary-shell backends match secondary_backends above.
 while IFS= read -r mf_backend; do
     [[ -n "$mf_backend" ]] || continue
@@ -276,4 +302,4 @@ PY
 fi
 
 if [[ $failed != 0 ]]; then exit 1; fi
-echo "test-make-targets.sh: ${#targets[@]} shared backend targets, 2 sample targets, the edit loop and the parallel scripts of the hosts, ${#secondary_backends[@]} secondary targets with a replaced sample, lakefile needs, and Lean toolchain sync passed"
+echo "test-make-targets.sh: ${#targets[@]} shared backend targets, 2 sample targets, the edit loop and the parallel scripts of the hosts, ${#secondary_backends[@]} secondary targets with a replaced sample, the scripts of C++ with another Clang, lakefile needs, and Lean toolchain sync passed"
