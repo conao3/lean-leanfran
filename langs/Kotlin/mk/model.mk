@@ -71,10 +71,15 @@ SHARED_SCRIPTS = $(CSIMP) \
 check-shared: build
 	../../maint/run-parallel.sh $(SHARED_SCRIPTS)
 
-# The scripts of the other targets are one command, since most of them run several Kotlin compilers at a time. They are
-# also the only ones that run Lake in this directory. Every script writes to a new directory. The files that they read
-# from test-out/ and .lake/ are built before.
-SCRIPTS = $(EMIT_SCRIPTS) && $(TYPES_SCRIPTS) && $(SMOKE_SCRIPTS) && $(PROJECT_SCRIPTS) && $(LAUNCH_SCRIPTS) && \
-    $(HOST_SCRIPTS) && $(SCAN_SCRIPTS) && $(PUBLISH_SCRIPTS)
+# Only the emit and smoke scripts run Lake in this directory, so they stay in one entry. Every other script writes to
+# a fresh directory of its own and reads only files built by build, oracle and jar-bundle before the batch starts.
 check-scripts: build oracle jar-bundle
-	../../maint/run-parallel.sh "$(SCRIPTS)" $(SHARED_SCRIPTS)
+	../../maint/run-parallel.sh \
+	    "$(EMIT_SCRIPTS) && $(SMOKE_SCRIPTS)" \
+	    "$(TYPES_SCRIPTS)" \
+	    "$(PROJECT_SCRIPTS)" \
+	    "$(LAUNCH_SCRIPTS)" \
+	    "$(HOST_SCRIPTS)" \
+	    "$(SCAN_SCRIPTS)" \
+	    "$(PUBLISH_SCRIPTS)" \
+	    $(SHARED_SCRIPTS)

@@ -296,67 +296,7 @@ jobs:
           JOBS: 3
 
   lane-03:
-    name: Lane 03 (Go; Ruby)
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Go') || contains(fromJSON(needs.changes.outputs.backends), 'Ruby')
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      # The output of the numeric oracle. test-numeric.sh finds an entry by a hash of all of its inputs, so an old cache
-      # costs time only. An exact key alone restores it, so that entries do not pile up. Runs of master save it.
-      - id: numeric-cache
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Go') }}
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: langs/Go/test-out/numeric-cache
-          key: numeric-v1-${{ runner.os }}-Go-${{ hashFiles('flake.lock', 'lean-toolchain', 'maint/Go/test-numeric.sh', 'maint/Go/numeric/**', 'langs/Go/LeanGoTest/NumericOracle*.lean') }}
-      - name: make check (Go)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Go') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Go
-          SECONDARY: ${{ needs.changes.outputs.secondary }}
-          JOBS: 4
-      - if: github.ref == 'refs/heads/master' && steps.numeric-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: langs/Go/test-out/numeric-cache
-          key: ${{ steps.numeric-cache.outputs.cache-primary-key }}
-      - *clean
-      - name: make check (Ruby)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Ruby') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Ruby
-          SECONDARY: ${{ needs.changes.outputs.secondary }}
-          JOBS: 4
-
-  lane-04:
-    name: Lane 04 (Rust; core embed)
-    needs: [changes, build-compiler-linux]
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      - name: make check (Rust)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Rust') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Rust
-          SECONDARY: ${{ needs.changes.outputs.secondary }}
-          JOBS: 4
-      - *clean
-      - name: core embed
-        if: ${{ !cancelled() }}
-        run: nix develop .#compiler -c bash maint/test-embed.sh
-
-  lane-05:
-    name: Lane 05 (PHP; Clojure, verification tests)
+    name: Lane 03 (PHP; Clojure, verification scripts)
     needs: [changes, build-compiler-linux]
     if: contains(fromJSON(needs.changes.outputs.backends), 'PHP') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
     runs-on: ubuntu-latest
@@ -392,6 +332,8 @@ jobs:
         with:
           path: ${{ runner.temp }}/nix-cache
           key: ${{ steps.nix-cache.outputs.cache-primary-key }}
+      # The output of the numeric oracle. test-numeric.sh finds an entry by a hash of all of its inputs, so an old cache
+      # costs time only. An exact key alone restores it, so that entries do not pile up. Runs of master save it.
       - id: numeric-cache
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'PHP') }}
         uses: actions/cache/restore@v6.1.0
@@ -419,19 +361,19 @@ jobs:
             ~/.gitlibs
           key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
           restore-keys: maven-${{ runner.os }}-
-      - name: make check (Clojure, verification tests)
+      - name: make check (Clojure, verification scripts)
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
         run: maint/ci-run-backend.sh
         env:
           BACKEND: Clojure
-          TARGET: check-verify-tests
+          TARGET: check-verify-scripts
           NIX_SHELL: clojure
           JOBS: 4
 
-  lane-06:
-    name: Lane 06 (Python; Elixir 1.20)
+  lane-04:
+    name: Lane 04 (Python; Cpp (GCC 14, verification))
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Python') || contains(fromJSON(needs.changes.outputs.secondary), 'Elixir')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Python') || contains(fromJSON(needs.changes.outputs.secondary), 'Cpp')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -446,21 +388,131 @@ jobs:
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
       - *clean
-      - name: make check (Elixir 1.20)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Elixir') }}
+      - name: make check (Cpp (GCC 14, verification))
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
         run: maint/ci-run-backend.sh
         env:
-          BACKEND: Elixir
-          TARGET: check-secondary
-          NIX_SHELL: elixir120
+          BACKEND: Cpp
+          TARGET: check-secondary-verify
+          NIX_SHELL: cpp14
+          JOBS: 3
+          LEANFRAN_CPP_SECONDARY: 1
+
+  lane-05:
+    name: Lane 05 (Dart; Verilog)
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Dart') || needs.changes.outputs.verilog == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - name: make check (Dart)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Dart') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Dart
+          SECONDARY: ${{ needs.changes.outputs.secondary }}
+          JOBS: 4
+      - *clean
+      - name: Verilog
+        if: ${{ !cancelled() && needs.changes.outputs.verilog == 'true' }}
+        run: make test-verilog
+        env:
+          LEANFRAN_COMPILER_BUILT: 1
+
+  lane-06:
+    name: Lane 06 (Rust; Clojure, verification tests)
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Rust') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - name: make check (Rust)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Rust') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Rust
+          SECONDARY: ${{ needs.changes.outputs.secondary }}
+          JOBS: 4
+      - *clean
+      - uses: actions/cache@v6.1.0
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
+        with:
+          path: *maven-path
+          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
+          restore-keys: maven-${{ runner.os }}-
+      - name: make check (Clojure, verification tests)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Clojure
+          TARGET: check-verify-tests
+          NIX_SHELL: clojure
           JOBS: 4
 
   lane-07:
-    name: Lane 07 (Zig; SQL)
+    name: Lane 07 (C verification; Cpp (GCC 14))
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Zig') || needs.changes.outputs.sql == 'true'
+    if: contains(fromJSON(needs.changes.outputs.backends), 'C') || contains(fromJSON(needs.changes.outputs.secondary), 'Cpp')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      verification: ${{ steps.c-verification.outcome == 'success' && 'success' || 'failure' }}
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - name: C Linux (verification)
+        id: c-verification
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c make -C langs/C check-verify
+        env:
+          LEANFRAN_COMPILER_BUILT: 1
+      - *clean
+      - name: make check (Cpp (GCC 14))
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Cpp
+          TARGET: check-secondary-runtime
+          NIX_SHELL: cpp14
+          JOBS: 4
+
+  lane-08:
+    name: Lane 08 (Kotlin 25; core embed)
+    needs: [changes, build-compiler-linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - name: make check (Kotlin 25)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Kotlin') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Kotlin
+          TARGET: check-secondary
+          NIX_SHELL: kotlin25
+          JOBS: 3
+      - *clean
+      - name: core embed
+        if: ${{ !cancelled() }}
+        run: nix develop .#compiler -c bash maint/test-embed.sh
+
+  lane-09:
+    name: Lane 09 (Zig; C models and packaging)
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Zig') || contains(fromJSON(needs.changes.outputs.backends), 'C')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      models: ${{ steps.c-models.outcome == 'success' && steps.c-publish.outcome == 'success' && 'success' || 'failure' }}
     steps:
       - *checkout
       - *install-nix
@@ -489,16 +541,23 @@ jobs:
           path: *zig-cache-path
           key: ${{ steps.zig-cache.outputs.cache-primary-key }}
       - *clean
-      - name: SQL
-        if: ${{ !cancelled() && needs.changes.outputs.sql == 'true' }}
-        run: make test-sql
+      - name: C Linux (models)
+        id: c-models
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c make -C langs/C check-models
         env:
           LEANFRAN_COMPILER_BUILT: 1
+      - name: C Linux (packaging)
+        id: c-publish
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c maint/C/test-publish.sh --via lake
+        env:
+          LEANFRAN_PUBLISH_SEED: .lake/build
 
-  lane-08:
-    name: Lane 08 (TypeScript; Cpp (GCC 14))
+  lane-10:
+    name: Lane 10 (TypeScript; Clojure (JDK 21, verification))
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'TypeScript') || contains(fromJSON(needs.changes.outputs.secondary), 'Cpp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'TypeScript') || contains(fromJSON(needs.changes.outputs.secondary), 'Clojure')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -513,19 +572,25 @@ jobs:
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
       - *clean
-      - name: make check (Cpp (GCC 14))
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
+      - uses: actions/cache@v6.1.0
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
+        with:
+          path: *maven-path
+          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
+          restore-keys: maven-${{ runner.os }}-
+      - name: make check (Clojure (JDK 21, verification))
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
         run: maint/ci-run-backend.sh
         env:
-          BACKEND: Cpp
-          TARGET: check-secondary-runtime
-          NIX_SHELL: cpp14
+          BACKEND: Clojure
+          TARGET: check-secondary-verify
+          NIX_SHELL: clojure21
           JOBS: 4
 
-  lane-09:
-    name: Lane 09 (C integration; Verilog)
+  lane-11:
+    name: Lane 11 (C integration; Ruby)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'C') || needs.changes.outputs.verilog == 'true'
+    if: contains(fromJSON(needs.changes.outputs.backends), 'C') || contains(fromJSON(needs.changes.outputs.backends), 'Ruby')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -572,16 +637,18 @@ jobs:
         env:
           LEANFRAN_COMPILER_BUILT: 1
       - *clean
-      - name: Verilog
-        if: ${{ !cancelled() && needs.changes.outputs.verilog == 'true' }}
-        run: make test-verilog
+      - name: make check (Ruby)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Ruby') }}
+        run: maint/ci-run-backend.sh
         env:
-          LEANFRAN_COMPILER_BUILT: 1
+          BACKEND: Ruby
+          SECONDARY: ${{ needs.changes.outputs.secondary }}
+          JOBS: 4
 
-  lane-10:
-    name: Lane 10 (Swift; Elixir)
+  lane-12:
+    name: Lane 12 (Swift; Clojure (JDK 21))
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Swift') || contains(fromJSON(needs.changes.outputs.backends), 'Elixir')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Swift') || contains(fromJSON(needs.changes.outputs.secondary), 'Clojure')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -596,19 +663,60 @@ jobs:
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
       - *clean
-      - name: make check (Elixir)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Elixir') }}
+      - uses: actions/cache@v6.1.0
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
+        with:
+          path: *maven-path
+          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
+          restore-keys: maven-${{ runner.os }}-
+      - name: make check (Clojure (JDK 21))
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
         run: maint/ci-run-backend.sh
         env:
-          BACKEND: Elixir
-          TARGET: check
-          NIX_SHELL: elixir
+          BACKEND: Clojure
+          TARGET: check-secondary-core
+          NIX_SHELL: clojure21
           JOBS: 4
 
-  lane-11:
-    name: Lane 11 (Clojure; Clojure (JDK 21))
+  lane-13:
+    name: Lane 13 (Go; SQL)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Clojure') || contains(fromJSON(needs.changes.outputs.secondary), 'Clojure')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Go') || needs.changes.outputs.sql == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - id: numeric-cache
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Go') }}
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: langs/Go/test-out/numeric-cache
+          key: numeric-v1-${{ runner.os }}-Go-${{ hashFiles('flake.lock', 'lean-toolchain', 'maint/Go/test-numeric.sh', 'maint/Go/numeric/**', 'langs/Go/LeanGoTest/NumericOracle*.lean') }}
+      - name: make check (Go)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Go') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Go
+          SECONDARY: ${{ needs.changes.outputs.secondary }}
+          JOBS: 4
+      - if: github.ref == 'refs/heads/master' && steps.numeric-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: langs/Go/test-out/numeric-cache
+          key: ${{ steps.numeric-cache.outputs.cache-primary-key }}
+      - *clean
+      - name: SQL
+        if: ${{ !cancelled() && needs.changes.outputs.sql == 'true' }}
+        run: make test-sql
+        env:
+          LEANFRAN_COMPILER_BUILT: 1
+
+  lane-14:
+    name: Lane 14 (Clojure; Java)
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Clojure') || contains(fromJSON(needs.changes.outputs.backends), 'Java')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -616,7 +724,7 @@ jobs:
       - *install-nix
       - *restore-lake-build
       - uses: actions/cache@v6.1.0
-        if: ${{ !cancelled() && (contains(fromJSON(needs.changes.outputs.backends), 'Clojure') || contains(fromJSON(needs.changes.outputs.secondary), 'Clojure')) }}
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
         with:
           path: *maven-path
           key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
@@ -630,47 +738,18 @@ jobs:
           NIX_SHELL: clojure
           JOBS: 4
       - *clean
-      - name: make check (Clojure (JDK 21))
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
+      - name: make check (Java)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Java') }}
         run: maint/ci-run-backend.sh
         env:
-          BACKEND: Clojure
-          TARGET: check-secondary-core
-          NIX_SHELL: clojure21
-          JOBS: 4
-
-  lane-12:
-    name: Lane 12 (Dart; Cpp (GCC 14, verification))
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Dart') || contains(fromJSON(needs.changes.outputs.secondary), 'Cpp')
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      - name: make check (Dart)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Dart') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Dart
+          BACKEND: Java
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
-      - *clean
-      - name: make check (Cpp (GCC 14, verification))
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Cpp
-          TARGET: check-secondary-verify
-          NIX_SHELL: cpp14
-          JOBS: 3
-          LEANFRAN_CPP_SECONDARY: 1
 
-  lane-13:
-    name: Lane 13 (Cpp; Clojure (JDK 21, verification))
+  lane-15:
+    name: Lane 15 (Cpp; CSharp)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.secondary), 'Clojure')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'CSharp')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -686,31 +765,6 @@ jobs:
           NIX_SHELL: cpp
           JOBS: 4
       - *clean
-      - uses: actions/cache@v6.1.0
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
-        with:
-          path: *maven-path
-          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
-          restore-keys: maven-${{ runner.os }}-
-      - name: make check (Clojure (JDK 21, verification))
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Clojure') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Clojure
-          TARGET: check-secondary-verify
-          NIX_SHELL: clojure21
-          JOBS: 4
-
-  lane-14:
-    name: Lane 14 (CSharp; Java)
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'CSharp') || contains(fromJSON(needs.changes.outputs.backends), 'Java')
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
       - name: make check (CSharp)
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'CSharp') }}
         run: maint/ci-run-backend.sh
@@ -718,86 +772,38 @@ jobs:
           BACKEND: CSharp
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
-      - *clean
-      - name: make check (Java)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Java') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Java
-          SECONDARY: ${{ needs.changes.outputs.secondary }}
-          JOBS: 4
-
-  lane-15:
-    name: Lane 15 (C verification; Kotlin 25)
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'C') || contains(fromJSON(needs.changes.outputs.secondary), 'Kotlin')
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    outputs:
-      verification: ${{ steps.c-verification.outcome == 'success' && 'success' || 'failure' }}
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      - name: C Linux (verification)
-        id: c-verification
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c make -C langs/C check-verify
-        env:
-          LEANFRAN_COMPILER_BUILT: 1
-      - *clean
-      - name: make check (Kotlin 25)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Kotlin') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Kotlin
-          TARGET: check-secondary
-          NIX_SHELL: kotlin25
-          JOBS: 3
 
   lane-16:
-    name: Lane 16 (C models and packaging; Clojure, verification scripts)
+    name: Lane 16 (Elixir; Elixir 1.20)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'C') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Elixir') || contains(fromJSON(needs.changes.outputs.secondary), 'Elixir')
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs:
-      models: ${{ steps.c-models.outcome == 'success' && steps.c-publish.outcome == 'success' && 'success' || 'failure' }}
     steps:
       - *checkout
       - *install-nix
       - *restore-lake-build
-      - name: C Linux (models)
-        id: c-models
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c make -C langs/C check-models
-        env:
-          LEANFRAN_COMPILER_BUILT: 1
-      - name: C Linux (packaging)
-        id: c-publish
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c maint/C/test-publish.sh --via lake
-        env:
-          LEANFRAN_PUBLISH_SEED: .lake/build
-      - *clean
-      - uses: actions/cache@v6.1.0
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
-        with:
-          path: *maven-path
-          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
-          restore-keys: maven-${{ runner.os }}-
-      - name: make check (Clojure, verification scripts)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
+      - name: make check (Elixir)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Elixir') }}
         run: maint/ci-run-backend.sh
         env:
-          BACKEND: Clojure
-          TARGET: check-verify-scripts
-          NIX_SHELL: clojure
+          BACKEND: Elixir
+          TARGET: check
+          NIX_SHELL: elixir
+          JOBS: 4
+      - *clean
+      - name: make check (Elixir 1.20)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Elixir') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Elixir
+          TARGET: check-secondary
+          NIX_SHELL: elixir120
           JOBS: 4
 
   check-c-linux:
     name: make check (C)
-    needs: [changes, build-compiler-linux, lane-16, lane-15, lane-09, check-c-nix-install]
+    needs: [changes, build-compiler-linux, lane-09, lane-07, lane-11, check-c-nix-install]
     if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -809,8 +815,8 @@ jobs:
           test "$INTEGRATION_RESULT" = success
           test "$NIX_INSTALL_RESULT" = "$NIX_INSTALL_EXPECTED"
         env:
-          MODELS_RESULT: ${{ needs.lane-16.outputs.models }}
-          VERIFICATION_RESULT: ${{ needs.lane-15.outputs.verification }}
-          INTEGRATION_RESULT: ${{ needs.lane-09.outputs.integration }}
+          MODELS_RESULT: ${{ needs.lane-09.outputs.models }}
+          VERIFICATION_RESULT: ${{ needs.lane-07.outputs.verification }}
+          INTEGRATION_RESULT: ${{ needs.lane-11.outputs.integration }}
           NIX_INSTALL_RESULT: ${{ needs.check-c-nix-install.result }}
           NIX_INSTALL_EXPECTED: ${{ needs.changes.outputs.c_publish_via == 'all' && 'success' || 'skipped' }}
