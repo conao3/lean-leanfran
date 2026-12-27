@@ -83,6 +83,7 @@ begin() {
     set -euo pipefail
     out="$base/$1"
     mkdir "$out"
+    export CLJ_CONFIG="$out/clj-config"
     cp -a "$base/source" "$out/project"
     cd "$out/project"
 }
