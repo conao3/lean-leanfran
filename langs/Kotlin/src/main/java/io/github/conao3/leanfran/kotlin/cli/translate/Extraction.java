@@ -7,8 +7,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -23,14 +28,11 @@ final class Extraction {
 
     static NeutralTree run(Path root, List<Path> sources, Options options) throws IOException {
         var compiler = CompilerLocator.locate(root, options.compiler(), System.getenv());
-        Path parent = Files.createDirectories(root.resolve(".leanfran").resolve("kotlin").resolve("tmp"));
+        Path state = root.resolve(".leanfran").resolve("kotlin");
+        Path parent = Files.createDirectories(state.resolve("tmp"));
         Path work = Files.createTempDirectory(parent, "translate-");
         try {
-            Path plugin = work.resolve("extractor.jar");
-            try (var stream = Extraction.class.getResourceAsStream(EXTRACTOR)) {
-                if (stream == null) throw new EnvironmentException("the leanfran-kotlin JAR has no extractor");
-                Files.copy(stream, plugin);
-            }
+            Path plugin = plugin(state, work);
             Path tree = work.resolve("tree.jsonl");
             Files.createFile(tree);
             String own = System.getProperty("java.class.path");
@@ -43,7 +45,8 @@ final class Extraction {
             sources.forEach(source -> arguments.add(source.toString()));
 
             var command = new ArrayList<String>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-Xmx1024m", "-XX:TieredStopAtLevel=1",
+                    // JVMs that start at the same time can print warnings about their performance data.
+                    "-Xmx1024m", "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData",
                     // One function with a deep expression would end the compiler for the others.
                     "-Xss64m"));
             // The compiler uses methods for which these versions print a warning.
@@ -84,6 +87,29 @@ final class Extraction {
             try (var files = Files.walk(work)) {
                 for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
             }
+        }
+    }
+
+    /**
+     * The extractor as a file of {@code state}, with the hash of its bytes in the name. A process writes it in its own
+     * directory {@code work} and renames it, so that another process never reads a part of it.
+     */
+    static Path plugin(Path state, Path work) throws IOException {
+        byte[] bytes;
+        try (var stream = Extraction.class.getResourceAsStream(EXTRACTOR)) {
+            if (stream == null) throw new EnvironmentException("the leanfran-kotlin JAR has no extractor");
+            bytes = stream.readAllBytes();
+        }
+        Path plugin = state.resolve("extractor-" + sha256(bytes) + ".jar");
+        if (Files.isRegularFile(plugin) && Arrays.equals(Files.readAllBytes(plugin), bytes)) return plugin;
+        return Files.move(Files.write(work.resolve("extractor.jar"), bytes), plugin, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
         }
     }
 }

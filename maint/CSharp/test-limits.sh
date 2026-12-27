@@ -25,7 +25,10 @@ done
 for target in Bad App.class System.Text; do reject "invalid C# binding: $target" --type-module "Foo=$target"; done
 
 module=LeanCSharpTest.Boundaries
-lake build "$module"
+olean=.lake/build/lib/lean/LeanCSharpTest/Boundaries.olean
+if [[ ! -f $olean ]] || find LeanCSharpTest/Boundaries.lean ../../lean-toolchain -newer "$olean" -print -quit | grep -q .; then
+    lake build "$module"
+fi
 lake env "$cli" --lang csharp module generate --module-name "$module" --csharp-namespace App.Models --as System \
     --roots "$module.base" --hidden-roots "$module.bump" --output-dir test-out/limits > test-out/limits/summary.json
 grep -Fxq 'namespace App.Models;' test-out/limits/System.g.cs

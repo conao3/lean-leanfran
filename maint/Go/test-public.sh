@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../langs/Go"
 
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 lake build oracle-public +LeanGoTest.PublicClient +LeanGoTest.Allocations
 out=test-out/_generated/public
 mkdir -p "$out"

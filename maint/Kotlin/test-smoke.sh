@@ -73,7 +73,7 @@ fi
 stdlib=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar
 [[ -f $stdlib ]] || fail "no kotlin-stdlib.jar beside kotlinc: $stdlib"
 for version in 2.3 2.5; do
-    java -cp "$out/$version:$runtime:$stdlib" MainKt | diff -u "$out/expected" -
+    java -XX:-UsePerfData -cp "$out/$version:$runtime:$stdlib" MainKt | diff -u "$out/expected" -
 done
 
 # A different leanfran-java must stop the program before any generated function runs.
@@ -87,7 +87,7 @@ public final class Lean {
 JAVA
 javac --release 21 -d "$out/other-classes" "$out/other/io/github/conao3/leanfran/Lean.java"
 status=0
-java -cp "$out/other-classes:$out/2.5:$runtime:$stdlib" MainKt >"$out/other.out" 2>"$out/other.err" || status=$?
+java -XX:-UsePerfData -cp "$out/other-classes:$out/2.5:$runtime:$stdlib" MainKt >"$out/other.out" 2>"$out/other.err" || status=$?
 if [[ $status == 0 || -s $out/other.out ]] || ! grep -Eq 'requires leanfran-java [0-9.]+, found 0\.0\.0$' "$out/other.err"; then
     cat "$out/other.out" "$out/other.err" >&2
     fail 'another version of leanfran-java was accepted'

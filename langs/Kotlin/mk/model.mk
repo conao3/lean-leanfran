@@ -1,5 +1,5 @@
 # The translation of Kotlin functions and its checks. Included by ../Makefile.
-.PHONY: translate check-translate-deps check-model check-launch check-contracts check-shared
+.PHONY: translate check-translate-deps check-model check-launch check-contracts check-shared check-scripts
 
 EXTRACTOR_CLASSES := test-out/extractor-classes
 EXTRACTOR := test-out/extractor.jar
@@ -44,8 +44,9 @@ check-translate-deps: build
 check-model: build
 	$(MAINT)/test-model.sh $(CLI)
 
+LAUNCH_SCRIPTS = $(MAINT)/test-launch.sh $(CLI)
 check-launch: build
-	$(MAINT)/test-launch.sh $(CLI)
+	$(LAUNCH_SCRIPTS)
 
 check-contracts: build
 	$(MAINT)/test-contracts.sh $(CLI)
@@ -58,13 +59,22 @@ CSIMP = "../../maint/test-csimp.sh $(CLI) kotlin"
 check-secondary: CSIMP =
 
 # The scripts of the blocks and the models, and those that every language shares, each in a directory of its own.
+SHARED_SCRIPTS = $(CSIMP) \
+    "$(MAINT)/test-contracts.sh $(CLI)" \
+    "$(MAINT)/test-embed.sh $(CLI)" \
+    "$(MAINT)/test-model.sh $(CLI)" \
+    "../../maint/test-isolation.sh $(CLI) kotlin" \
+    "../../maint/test-property-parity.sh $(CLI) kotlin" \
+    "../../maint/test-theorems.sh $(CLI) kotlin" \
+    "../../maint/test-numeric.sh $(CLI) kotlin" \
+    "../../maint/test-freshness.sh $(CLI) kotlin"
 check-shared: build
-	../../maint/run-parallel.sh $(CSIMP) \
-	    "$(MAINT)/test-contracts.sh $(CLI)" \
-	    "$(MAINT)/test-embed.sh $(CLI)" \
-	    "$(MAINT)/test-model.sh $(CLI)" \
-	    "../../maint/test-isolation.sh $(CLI) kotlin" \
-	    "../../maint/test-property-parity.sh $(CLI) kotlin" \
-	    "../../maint/test-theorems.sh $(CLI) kotlin" \
-	    "../../maint/test-numeric.sh $(CLI) kotlin" \
-	    "../../maint/test-freshness.sh $(CLI) kotlin"
+	../../maint/run-parallel.sh $(SHARED_SCRIPTS)
+
+# The scripts of the other targets are one command, since most of them run several Kotlin compilers at a time. They are
+# also the only ones that run Lake in this directory. Every script writes to a new directory. The files that they read
+# from test-out/ and .lake/ are built before.
+SCRIPTS = $(EMIT_SCRIPTS) && $(TYPES_SCRIPTS) && $(SMOKE_SCRIPTS) && $(PROJECT_SCRIPTS) && $(LAUNCH_SCRIPTS) && \
+    $(HOST_SCRIPTS) && $(SCAN_SCRIPTS) && $(PUBLISH_SCRIPTS)
+check-scripts: build oracle jar-bundle
+	../../maint/run-parallel.sh "$(SCRIPTS)" $(SHARED_SCRIPTS)

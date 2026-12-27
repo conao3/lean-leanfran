@@ -2,7 +2,11 @@
 # Check the public types, JSON and IO of generated code in a project with the settings of a user.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-lake build LeanCSharpTest.Boundaries
+module=LeanCSharpTest.Boundaries
+olean=.lake/build/lib/lean/LeanCSharpTest/Boundaries.olean
+if [[ ! -f $olean ]] || find LeanCSharpTest/Boundaries.lean ../../lean-toolchain -newer "$olean" -print -quit | grep -q .; then
+    lake build "$module"
+fi
 rm -rf test-out/boundaries
 mkdir -p test-out/boundaries/files
 generated="$PWD/test-out/boundaries/Boundaries.g.cs"

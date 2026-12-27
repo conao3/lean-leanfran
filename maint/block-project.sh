@@ -58,7 +58,12 @@ EX
             rm -f node_modules/leanfran
             ln -s "$1" node_modules/leanfran
             ;;
-        clojure) printf '{:paths ["src"] :deps {io.github.conao3/leanfran {:local/root "%s"}}}\n' "$1" >deps.edn ;;
+        clojure)
+            # The classes of maint/Clojure/compile-cli.sh start faster. Clojure reads a source that is newer than its class.
+            clojure_classes=
+            if [[ -d $1/test-out/cli-classes ]]; then clojure_classes=" \"$1/test-out/cli-classes\""; fi
+            printf '{:paths ["src"%s] :deps {io.github.conao3/leanfran {:local/root "%s"}}}\n' "$clojure_classes" "$1" >deps.edn
+            ;;
         php)
             mkdir -p vendor/conao3
             rm -f vendor/conao3/leanfran vendor/autoload.php
@@ -260,8 +265,8 @@ pub fn main(init: std.process.Init) !void {
 esac
 
 write() {
-    # Mix compares the times of files in seconds.
-    if [[ $lang == elixir ]]; then sleep 1.1; fi
+    # Mix compares the times of files in seconds, so a change of a file waits for the next second.
+    if [[ $lang == elixir && -e $file ]]; then sleep 1.1; fi
     if [[ $lang == java ]]; then
         { printf '%s\n' "$before"; printf '%s\n' "$1" | sed 's/^/    /'; printf '%s\n' "$after"; } >"$file"
     elif [[ $lang == zig ]]; then

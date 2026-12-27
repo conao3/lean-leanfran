@@ -1,7 +1,7 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
 .PHONY: build test test-generate check-samples check-verify check-cli check check-fast \
-        format format-check gen-externs externs-check oracle
+        check-parallel check-serial format format-check gen-externs externs-check oracle
 
 export DOTNET_NOLOGO := 1
 export DOTNET_CLI_TELEMETRY_OPTOUT := 1
@@ -35,7 +35,9 @@ $(RUNTIME): test-out/dotnet-inputs $(DOTNET_SOURCES) Makefile
 	touch $@
 
 build: cli $(RUNTIME)
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 
 oracle:
 	lake build LeanCSharpTest csharp-oracle
@@ -79,7 +81,36 @@ check-cli: build
 check-fast: build format-check externs-check oracle
 	$(MAINT)/test-diff.sh
 
-check: format-check externs-check test check-samples check-verify check-cli
+# The untimed checks run at the same time after the compiler, the runtime and the oracle are ready.
+check-parallel: build oracle
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/test-diff.sh && $(MAINT)/test-determinism.sh" \
+	    "$(MAINT)/test-boundaries.sh" \
+	    "$(MAINT)/test-limits.sh" \
+	    "$(MAINT)/../test-generate.sh $(CLI) csharp" \
+	    "$(MAINT)/test-model.sh" \
+	    "$(MAINT)/test-contracts.sh" \
+	    "$(MAINT)/../test-csimp.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-isolation.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-property-parity.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-theorems.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-numeric.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-freshness.sh $(CLI) csharp" \
+	    "$(MAINT)/../test-host.sh $(CLI) csharp" \
+	    "$(MAINT)/test-scan.sh" \
+	    "$(MAINT)/test-launch.sh" \
+	    "$(MAINT)/test-publish.sh"
+
+# The timing checks and the samples need the files of the chain and run one after another.
+check-serial: check-parallel
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
+	$(MAKE) -C samples test
+	$(MAKE) -C samples verify
+	$(CLI) --lang csharp module generate --help
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanCSharp/Generate.lean)" && test -n "$$expected" && $(CLI) --lang csharp --generator-version | grep -Fx "$$expected"
+
+check: format-check externs-check check-serial
 
 # Folder mode reads the handwritten files without a restore or a build.
 format:

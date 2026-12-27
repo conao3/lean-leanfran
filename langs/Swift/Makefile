@@ -1,7 +1,7 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
 .PHONY: build test test-generate check-samples check-verify check-cli check check-fast \
-        format format-check gen-externs externs-check oracle
+        check-parallel check-serial format format-check gen-externs externs-check oracle
 
 MAINT := ../../maint/Swift
 CLI := ../../.lake/build/bin/leanfran
@@ -13,7 +13,9 @@ cli:
 	cp "$$(swift build --show-bin-path)/leanfran-swift" test-out/
 
 build: cli
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 	swift build -Xswiftc -warnings-as-errors
 
 oracle:
@@ -65,7 +67,35 @@ check-cli: build
 check-fast: build format-check externs-check oracle
 	$(MAINT)/test-diff.sh
 
-check: format-check externs-check test check-samples check-verify check-cli
+# The untimed checks run at the same time after the compiler, the oracle and the block library are ready.
+check-parallel: build oracle block-library
+	$(MAINT)/../run-parallel.sh \
+	    "$(MAINT)/test-diff.sh && $(MAINT)/test-determinism.sh && $(MAINT)/test-boundaries.sh && $(MAINT)/test-limits.sh && $(MAINT)/../test-generate.sh $(CLI) swift" \
+	    "$(MAINT)/test-model.sh" \
+	    "$(MAINT)/test-contracts.sh" \
+	    "$(MAINT)/../test-csimp.sh $(CLI) swift" \
+	    "$(MAINT)/../test-isolation.sh $(CLI) swift" \
+	    "$(MAINT)/../test-property-parity.sh $(CLI) swift" \
+	    "$(MAINT)/../test-theorems.sh $(CLI) swift" \
+	    "$(MAINT)/../test-numeric.sh $(CLI) swift" \
+	    "$(MAINT)/../test-freshness.sh $(CLI) swift" \
+	    "$(MAINT)/../test-host.sh $(CLI) swift" \
+	    "$(MAINT)/test-scan.sh" \
+	    "$(MAINT)/test-launch.sh" \
+	    "$(MAINT)/test-no-freshness.sh" \
+	    "$(MAINT)/test-publish.sh"
+
+# The timing checks and the samples need the files of the chain and run one after another.
+check-serial: check-parallel
+	$(MAINT)/test-tasks.sh
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
+	$(MAKE) -C samples test
+	$(MAKE) -C samples verify
+	$(CLI) --lang swift module generate --help
+	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanSwift/Generate.lean)" && test -n "$$expected" && $(CLI) --lang swift --generator-version | grep -Fx "$$expected"
+
+check: format-check externs-check check-serial
 
 format:
 	swift-format format -i -r Sources Tests

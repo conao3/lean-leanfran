@@ -6,7 +6,7 @@ export LEAN_BACKTRACE=0
 export LEANFRAN_GO_IO_VALUE='parent environment'
 unset LEANFRAN_GO_IO_UNSET
 
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 lake build oracle-io
 mkdir -p test-out
 compiler="$PWD/../../.lake/build/bin/leanfran"

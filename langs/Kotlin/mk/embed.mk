@@ -16,11 +16,13 @@ $(CLI_CLASSES).built: $(COMPILERS) $(JAVA_JAR) $(API_CLASSES).built $(TRANSLATE_
 
 check-cli: check-host check-scan check-deps
 
+HOST_SCRIPTS = ../../maint/test-host.sh $(CLI) kotlin
 check-host: build
-	../../maint/test-host.sh $(CLI) kotlin
+	$(HOST_SCRIPTS)
 
+SCAN_SCRIPTS = $(MAINT)/test-scan.sh $(CLI)
 check-scan: build
-	$(MAINT)/test-scan.sh $(CLI)
+	$(SCAN_SCRIPTS)
 
 # The CLI runs without kotlin-stdlib and a compiler.
 # The public API refers to neither the CLI, kotlin-reflect nor a compiler. test-scan.sh reads the constant pools.

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../langs/Go"
 
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 out=test-out/samples
 source=test-out/_generated/samples
 mkdir -p "$out" "$source"

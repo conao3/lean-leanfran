@@ -87,7 +87,7 @@ for name in vectors externs; do
     (cd "$out/native-$name" && ../../../.lake/build/bin/kotlin-oracle "$name" >"$out/native-$name.out" 2>"$out/native-$name.err")
     for version in 2.3 2.5; do
         mkdir "$out/run-$name-$version"
-        (cd "$out/run-$name-$version" && java -Dfile.encoding=UTF-8 -cp "$out/$name-$version:$runtime:$stdlib" "${name^}Kt" \
+        (cd "$out/run-$name-$version" && java -XX:-UsePerfData -Dfile.encoding=UTF-8 -cp "$out/$name-$version:$runtime:$stdlib" "${name^}Kt" \
             >"$out/$name-$version.out" 2>"$out/$name-$version.err") || {
             cat "$out/$name-$version.err" >&2
             fail "$name failed on language version $version"

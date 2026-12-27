@@ -15,9 +15,22 @@ CMAKE_SOURCES = $(shell git ls-files --cached --others --exclude-standard -- \
 
 include ../../maint/inputs.mk
 
-# The library that the consumers of the package link, also a check of the CMake build.
+# 1 in `check-secondary` when clang-identity.sh found the Clang of `check` in the shell. The scripts that start no
+# compiler of GCC would then repeat the run of `check`, so the variable leaves them out: test-verify.sh, test-lex.sh,
+# test-flags.sh, test-scan.sh and test-cli.sh. Each has failing stand-ins for GCC on PATH, and fails when one runs.
+CPP_SAME_CLANG :=
+ifeq ($(LEANFRAN_CPP_SECONDARY),1)
+ifeq ($(shell cat test-out/clang-identity 2>/dev/null),same)
+CPP_SAME_CLANG := 1
+endif
+endif
+
+# The library that the consumers of the package link, also a check of the CMake build. With LEANFRAN_COMPILER_BUILT the
+# caller has built the compiler.
 build: test-out/cmake-build/libleanfran_cpp.a
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 	lake build LeanCppLib
 
 test-out/cmake-build/runtime.inputs: FORCE

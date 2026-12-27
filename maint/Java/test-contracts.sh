@@ -41,7 +41,7 @@ theorem LeanJavaModel.app.Source.guarded.proof.result : guarded.obligation.resul
   intro x _; simp [guarded, LeanJavaModel.app.Source.identity, correct]
 LEAN
 
-models() { java -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester; }
+models() { java -XX:-UsePerfData -cp "$LEANFRAN_JAVA_CLASSPATH" io.github.conao3.leanfran.cli.ModelTester; }
 cli() { "$LEANFRAN_CLI" --lang java "$@"; }
 if models >out 2>&1; then exit 1; fi
 grep -Fq 'missing or stale Lean block' out

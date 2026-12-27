@@ -19,17 +19,24 @@ ifeq ($(LEANFRAN_CPP_SECONDARY),1)
 CSIMP_SCRIPT =
 endif
 
-# Two scripts at a time: test-verify.sh runs four cases at a time and takes the longest, and the scripts beside it
-# mostly run one process. The scripts of maint/ are those that every language shares.
+# These scripts start no compiler of GCC.
+VERIFY_SCRIPT = "$(MAINT)/test-verify.sh"
+CLANG_SCRIPTS = "$(MAINT)/test-lex.sh" "$(MAINT)/test-flags.sh"
+ifeq ($(CPP_SAME_CLANG),1)
+VERIFY_SCRIPT =
+CLANG_SCRIPTS =
+endif
+
+# JOBS sets the number of scripts at a time, and that of the cases of test-verify.sh, which takes the longest. The
+# scripts of maint/ are those that every language shares.
 check-verify-scripts: build
 	lake build $(VERIFY_MODULES)
-	../../maint/run-parallel.sh --jobs 2 \
-	    "$(MAINT)/test-verify.sh" \
+	../../maint/run-parallel.sh --jobs $(or $(JOBS),3) \
+	    $(VERIFY_SCRIPT) \
 	    $(CSIMP_SCRIPT) \
 	    "../../maint/test-isolation.sh $(CLI) cpp" \
 	    "../../maint/test-property-parity.sh $(CLI) cpp" \
 	    "$(MAINT)/test-random.sh" \
 	    "$(MAINT)/test-translate.sh" \
 	    "$(MAINT)/test-model.sh" \
-	    "$(MAINT)/test-lex.sh" \
-	    "$(MAINT)/test-flags.sh"
+	    $(CLANG_SCRIPTS)

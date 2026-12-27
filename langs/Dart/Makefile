@@ -13,7 +13,9 @@ DART := dart --suppress-analytics
 include ../../maint/inputs.mk
 
 build: pub
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 	lake env lean lean/LeanDartLib/Dart.lean
 
 pub: .dart_tool/package_config.json

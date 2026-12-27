@@ -8,7 +8,9 @@ CLI := ../../.lake/build/bin/leanfran
 HANDWRITTEN := lib test $(MAINT)/gen-externs
 
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 
 oracle:
 	lake build LeanRubyTest ruby-oracle

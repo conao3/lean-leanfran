@@ -23,7 +23,9 @@ fresh_lane := ../../maint/C/test-fresh.sh && ../../maint/C/test-schema.sh
 generate_test := ../../maint/test-generate.sh ../../.lake/build/bin/leanfran c
 
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 	lake build LeanCLib
 
 # The checks of the edit loop: the sources and the comparison with Lean's C backend.

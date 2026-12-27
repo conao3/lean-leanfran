@@ -8,7 +8,9 @@ CLI := ../../.lake/build/bin/leanfran
 
 build:
 	mix compile --warnings-as-errors
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 	lake env lean lib/leanfran/lean/LeanElixirLib/Elixir.lean
 
 oracle:

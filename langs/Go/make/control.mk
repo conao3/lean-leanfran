@@ -1,7 +1,7 @@
 .PHONY: test-depth test-complexity test-ir-coverage test-race
 
 GO_SOURCES += testdata/control
-CHECK_TARGETS += test-depth test-complexity test-ir-coverage test-race
+CHECK_TARGETS += test-complexity test-race
 
 test-depth:
 	bash ../../maint/Go/test-depth.sh

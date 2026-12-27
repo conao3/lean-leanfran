@@ -8,6 +8,10 @@ mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/lex.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
+# shellcheck source=maint/Cpp/no-gcc.sh
+source "$backend/../../maint/Cpp/no-gcc.sh"
+no_gcc "$scratch/no-gcc"
+
 cd "$backend"
 lake build LeanCppTest.Lex.Main
 read_files() { PATH="$scratch/bin:$PATH" lake env lean --run LeanCppTest/Lex/Main.lean "$@"; }
@@ -39,4 +43,5 @@ wait
 diff -u tests/lex/expected.txt "$scratch/crlf.txt"
 diff -u tests/lex/expected.txt "$scratch/bom.txt"
 test ! -e "$scratch/started"
+if no_gcc_started; then exit 1; fi
 echo "lex: $(find tests/lex -name '*.cxx' | wc -l) files matched in LF, CRLF and with a byte order mark"

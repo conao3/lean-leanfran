@@ -2,7 +2,9 @@
         format format-check gen-externs externs-check
 
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 	lake build elisp-oracle Bridge
 
 check check-fast: format-check test

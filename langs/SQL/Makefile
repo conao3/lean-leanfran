@@ -7,7 +7,9 @@ CLI := ../../.lake/build/bin/leanfran
 BIN := .lake/build/bin
 
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 	lake build LeanSqlTest sql-core-test sql-l3-gen leanfran-sql-dev sql-oracle sql-e2e-test sql-samples-oracle
 
 test-core: build

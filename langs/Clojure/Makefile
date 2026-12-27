@@ -38,7 +38,9 @@ all: build
 
 .PHONY: build
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 
 .PHONY: format
 format:
@@ -59,7 +61,7 @@ lint:
 sync: build
 	$(LEANFRAN_CLI) --lang clojure check --dir test
 
-# The classes of leanfran.cli for the projects of the tests.
+# The classes of the library namespaces for the projects of the tests.
 .PHONY: cli-classes
 cli-classes:
 	clojure -P -M:test
@@ -77,15 +79,12 @@ check-verify-tests: build cli-classes
 	$(CHECK_VERIFY_WORKERS)
 
 .PHONY: check-verify-scripts
-check-verify-scripts: build
+check-verify-scripts: build cli-classes
 	$(RUN_PARALLEL) $(TEST_CSIMP) $(VERIFY_SCRIPTS)
 
-# check-verify-tests and check-verify-scripts at the same time. test-csimp.sh takes the longest, so the others leave
-# the processors to it.
+# Both parts of the verification, which CI may run in separate lanes.
 .PHONY: check-verify
-check-verify: build cli-classes
-	$(RUN_PARALLEL) $(TEST_CSIMP) $(subst "../../maint,"nice ../../maint,$(VERIFY_WORKERS) $(VERIFY_SCRIPTS))
-	$(CHECK_VERIFY_WORKERS)
+check-verify: check-verify-tests check-verify-scripts
 
 .PHONY: check-samples
 check-samples: build

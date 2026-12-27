@@ -736,8 +736,13 @@ src/types.ts:unwrapped [refines]: the spec failed'
         moved_range='range 1152921504606846978 9007199254740992 1'
         ;;
     clojure)
+        # The classes of maint/Clojure/compile-cli.sh start faster. Clojure reads a source that is newer than its class.
+        clojure_classes=
+        if [[ -d $root/langs/Clojure/test-out/cli-classes ]]; then
+            clojure_classes=" \"$root/langs/Clojure/test-out/cli-classes\""
+        fi
         cat >deps.edn <<EDN
-{:paths ["src"]
+{:paths ["src"$clojure_classes]
  :deps {org.clojure/clojure {:mvn/version "1.12.7"}
         io.github.conao3/leanfran {:local/root "$root/langs/Clojure"}}}
 EDN

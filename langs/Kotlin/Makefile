@@ -1,7 +1,7 @@
 .NOTPARALLEL:
 .DEFAULT_GOAL := check
 .PHONY: build check check-fast check-secondary test test-generate check-samples check-verify check-cli \
-        format format-check gen-externs externs-check jar
+        test-smoke test-serial verify-samples check-commands format format-check gen-externs externs-check jar
 
 JFLAGS := --release 21 -encoding UTF-8 -Xlint:all -Werror
 KFLAGS := -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target 21 -Xjdk-release=21 \
@@ -31,8 +31,11 @@ test-out/compiler-inputs: FORCE
 	$(call write-inputs,realpath "$$(command -v javac)" "$$(command -v kotlinc)"; javac --version; \
 	    printf '%s\n' $(JAVA_SOURCES) $(API_SOURCES) $(CLI_SOURCES) $(EXTRACTOR_SOURCES))
 
+# LEANFRAN_COMPILER_BUILT is set by a caller that has built the compiler.
 build: jar
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 	lake build LeanKotlinLib
 
 jar: $(JAR)
@@ -57,18 +60,30 @@ $(JAR): $(API_CLASSES).built $(CLI_CLASSES).built $(TRANSLATE_CLASSES).built
 	printf 'Automatic-Module-Name: io.github.conao3.leanfran.kotlin\n' > test-out/manifest
 	jar --create --file $(JAR) --manifest test-out/manifest -C $(API_CLASSES) . -C $(CLI_CLASSES) . -C $(TRANSLATE_CLASSES) .
 
-test: build
-	$(MAINT)/test-smoke.sh
+test: test-smoke test-serial
+
+SMOKE_SCRIPTS = $(MAINT)/test-smoke.sh
+test-smoke: build oracle
+	$(SMOKE_SCRIPTS)
+
+# The time and the stack depth, which no other script may disturb.
+test-serial: build oracle
+	$(MAINT)/test-depth.sh
+	$(MAINT)/test-complexity.sh
 
 test-generate: build
 
 check-samples: build
 	$(MAKE) -C samples test
 
-check-verify: build
+check-verify: verify-samples
+
+verify-samples: build
 	$(MAKE) -C samples verify
 
-check-cli: build
+check-cli: check-commands
+
+check-commands: build
 	$(CLI) --lang kotlin module generate --help
 	expected="$$(sed -En 's/^def generatorVersion[[:space:]]*(:[[:space:]]*String[[:space:]]*)?:=[[:space:]]*"([0-9]+)"$$/\2/p' LeanKotlin/Generate.lean)" && test -n "$$expected" && $(CLI) --lang kotlin --generator-version | grep -Fx "$$expected"
 
@@ -76,9 +91,11 @@ check-cli: build
 check-fast: build format-check externs-check oracle
 	$(MAINT)/test-diff.sh
 
-check: format-check externs-check test test-generate check-samples check-verify check-cli
+# check-scripts runs the scripts of test, test-generate, check-verify and check-cli that others may run beside. The
+# remaining targets run one at a time.
+check: format-check externs-check check-scripts test-serial check-samples check-translate-deps verify-samples check-deps check-commands
 
-check-secondary: test test-generate check-samples check-verify check-cli
+check-secondary: check-scripts test-serial check-samples check-translate-deps verify-samples check-deps check-commands
 
 format:
 	$(KTFMT) $(KOTLIN_SOURCES)

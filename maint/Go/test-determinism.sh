@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../langs/Go"
 
 module=LeanGoTest.Vectors
 out=test-out/_generated/determinism
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 lake build "$module"
 mkdir -p "$out"
 

@@ -589,9 +589,13 @@ evaluate_panics() {
 }
 
 # The oracle runs with the loader and the libraries of its toolchain, so the paths of lean and leanc are in the key.
+# leanc links with LEAN_CC if it is set, and the C library chooses its math functions by the features of the processor.
+# The hash of this script covers the flags of leanc. An entry can therefore serve later runs and other machines.
+features=$(grep -owEm 1 'avx2|fma|fma4' /proc/cpuinfo 2>/dev/null | sort -u | tr '\n' ' ') || true
 key=$({
   "$lean" --version &&
   realpath "$lean" "$leanc" &&
+  printf 'LEAN_CC=%s features=%s\n' "${LEAN_CC:-}" "$features" &&
   sha256sum < "$script" &&
   (cd "$tmp" && sha256sum "${oracle_inputs[@]}")
 } | sha256sum | cut -d ' ' -f 1)

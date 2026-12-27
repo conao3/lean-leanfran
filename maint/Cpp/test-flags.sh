@@ -8,6 +8,9 @@ backend="$root/langs/Cpp"
 mkdir -p "$backend/test-out"
 scratch=$(mktemp -d "$backend/test-out/flags.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
+# shellcheck source=maint/Cpp/no-gcc.sh
+source "$root/maint/Cpp/no-gcc.sh"
+no_gcc "$scratch/no-gcc"
 
 # The string literals of the definition $2 of the file $1, up to its message.
 strings() {
@@ -68,4 +71,5 @@ cd "$backend"
 lake build LeanCppTest.Verify.Flags
 cut -f 1 "$scratch/cases.txt" | lake env lean --run LeanCppTest/Verify/Flags.lean >"$scratch/actual.txt"
 diff -u <(cut -f 2 "$scratch/cases.txt") "$scratch/actual.txt"
+if no_gcc_started; then exit 1; fi
 echo "flags: $(wc -l <"$scratch/stoppingSanitizers.c") sanitizers and $(wc -l <"$scratch/layoutProblem.c") layout flags of LeanC are rejected, $(wc -l <"$scratch/cases.txt") cases"

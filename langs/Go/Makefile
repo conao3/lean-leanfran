@@ -7,15 +7,20 @@ CHECK_TARGETS :=
 
 include make/*.mk
 
+# LEANFRAN_COMPILER_BUILT=1 says that .lake/build of the repository holds the compiler of these sources.
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 
 # The checks of the edit loop: the sources and the comparison with Lean's C backend.
 check-fast: build format-check externs-check test-diff
 
-check: format-check externs-check $(CHECK_TARGETS) check-cli test-generate
+# test-runtime and lint read every package below this directory, also those that scripts write to test-out for a moment,
+# so they run before the parallel scripts. CHECK_TARGETS measure time or memory, or write in samples/, and run alone.
+check: format-check externs-check test-runtime lint test-embed-scan test-leanfrantest check-scripts $(CHECK_TARGETS)
 
-check-secondary: test-runtime test-diff test-numeric test-public test-io test-panic test-depth test-complexity test-ir-coverage test-race test-kernel test-value-cost test-value-regions test-value-misuse test-array-cost fuzz test-embed-scan test-embed check-samples
+check-secondary: test-runtime test-embed-scan check-secondary-scripts test-complexity test-race test-kernel test-value-cost test-value-regions test-value-misuse test-array-cost check-samples
 
 check-cli: build
 	../../maint/test-host.sh ../../.lake/build/bin/leanfran go

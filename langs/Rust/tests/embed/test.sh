@@ -5,6 +5,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
+export CARGO_TARGET_DIR="$root/test-out/embed-target"
 
 fail() {
   echo "embed-test: $*" >&2
@@ -52,7 +53,7 @@ fn main() {
     leanfran_build::Builder::new().compile().unwrap();
 }
 RS
-export CARGO_TARGET_DIR="$root/test-out/fixtures/target"
+export CARGO_TARGET_DIR="$root/test-out/embed-fixtures-target"
 manifest="$work/Cargo.toml"
 cached build -q --manifest-path "$manifest"
 

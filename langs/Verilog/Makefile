@@ -6,7 +6,9 @@ MAINT := ../../maint/Verilog
 CLI := ../../.lake/build/bin/leanfran
 
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 	lake build LeanVerilogTest verilog-oracle
 
 test-diff test-xz test-determinism test-synth: build

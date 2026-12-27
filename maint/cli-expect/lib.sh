@@ -16,18 +16,37 @@ cli_expect_lean=$(sed -n 's|^leanprover/lean4:v||p' "$cli_expect_root/lean-toolc
 cli_expect_failures=0
 cli_expect_count=0
 
+# cli_expect_regex <first line>: set $cli_expect_pattern to the regular expression of the line. A run compares more than
+# a thousand lines, so this and cli_expect_run start no process of their own for a line that passes.
 cli_expect_regex() {
-    local text=${1//"{version}"/$cli_expect_version}
+    local text=${1//"{version}"/$cli_expect_version} char index
     text=${text//"{lean}"/$cli_expect_lean}
-    text=${text//"{int}"/$'\x01'}
+    text=${text//"{int}"/$'\x03'}
     text=${text//"{any}"/$'\x02'}
-    text=$(printf '%s' "$text" | sed -e 's#[][\.*^$+?(){}|]#\\&#g' -e $'s#\x01#[0-9]+#g' -e $'s#\x02#.*#g')
-    printf '^%s$' "$text"
+    cli_expect_pattern='^'
+    for ((index = 0; index < ${#text}; index++)); do
+        char=${text:index:1}
+        case $char in
+            $'\x03') cli_expect_pattern+='[0-9]+' ;;
+            $'\x02') cli_expect_pattern+='.*' ;;
+            '[' | ']' | \\ | . | '*' | '^' | '$' | '+' | '?' | '(' | ')' | '{' | '}' | '|') cli_expect_pattern+="\\$char" ;;
+            *) cli_expect_pattern+=$char ;;
+        esac
+    done
+    cli_expect_pattern+='$'
 }
 
 cli_expect_fail() {
     printf '%s: %s\n' "$cli_expect_name" "$*" >&2
     cli_expect_failures=$((cli_expect_failures + 1))
+}
+
+# cli_expect_shown <args> <command...>: the command line of a message.
+cli_expect_shown() {
+    local args=$1
+    shift
+    # shellcheck disable=SC2086
+    echo "$(basename "$1")" ${2+"${@:2}"} $args
 }
 
 # cli_expect_cases <expectation file> <where>: the number of lines that cli_expect_run runs.
@@ -39,7 +58,7 @@ cli_expect_cases() {
 cli_expect_run() {
     local file=$1 where=$2 line kind args stream status first input rest
     shift 2
-    local work
+    local work code main other got cli_expect_pattern
     work=$(mktemp -d)
     mkdir "$work/cwd"
     while IFS= read -r line || [[ -n $line ]]; do
@@ -70,23 +89,22 @@ cli_expect_run() {
             fi
         done
         argv=(${words[@]+"${words[@]}"})
-        local code=0
+        code=0
         (cd "$work/cwd" && printf '%s' "$input" | env ${env[@]+"${env[@]}"} "$@" ${argv[@]+"${argv[@]}"} >"$work/.out" 2>"$work/.err") || code=$?
         cli_expect_count=$((cli_expect_count + 1))
-        local shown
-        shown=$(echo "$(basename "$1")" ${2+"${@:2}"} $args)
-        local main=$work/.out other=$work/.err
+        main=$work/.out other=$work/.err
         if [[ $stream == stderr ]]; then main=$work/.err other=$work/.out; fi
-        local got
-        got=$(head -n 1 "$main")
+        got=
+        IFS= read -r got <"$main" || true
+        cli_expect_regex "$first"
         if [[ $code != "$status" ]]; then
-            cli_expect_fail "$shown: expected status $status, found $code"
+            cli_expect_fail "$(cli_expect_shown "$args" "$@"): expected status $status, found $code"
         fi
-        if ! [[ $got =~ $(cli_expect_regex "$first") ]]; then
-            cli_expect_fail "$shown: expected '$first' on $stream, found '$got'"
+        if ! [[ $got =~ $cli_expect_pattern ]]; then
+            cli_expect_fail "$(cli_expect_shown "$args" "$@"): expected '$first' on $stream, found '$got'"
         fi
         if [[ -s $other ]]; then
-            cli_expect_fail "$shown: expected nothing on the other stream, found '$(head -n 1 "$other")'"
+            cli_expect_fail "$(cli_expect_shown "$args" "$@"): expected nothing on the other stream, found '$(head -n 1 "$other")'"
         fi
     done <"$file"
     rm -rf "$work"

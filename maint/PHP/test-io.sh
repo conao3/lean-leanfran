@@ -7,7 +7,7 @@ export LEANFRAN_PHP_IO_VALUE='parent environment'
 unset LEANFRAN_PHP_IO_UNSET
 
 php -d error_reporting=E_ALL -d display_errors=1 ../../maint/PHP/extern-gap.php
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 lake build oracle-io
 mkdir -p test-out
 compiler="../../.lake/build/bin/leanfran"

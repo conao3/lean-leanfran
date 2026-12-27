@@ -29,6 +29,7 @@ compile_java() {
         -cp "$runtime" -d "$out/classes" "${sources[@]}" "$@"
 }
 
+# JVMs that start at the same time can print warnings about their performance data to the standard output.
 run_java() {
-    "$java_bin" -Dfile.encoding=UTF-8 -cp "$runtime:$out/classes" "$@"
+    "$java_bin" -XX:-UsePerfData -Dfile.encoding=UTF-8 -cp "$runtime:$out/classes" "$@"
 }

@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Generate the code of the Lake package tests/generate with `leanfran generate` and `leanfran module generate`, build it
+# and run it in one language: test-generate.sh <path to leanfran> <language>
+# LEANFRAN_GENERATE_SEED names a directory whose .lake/build is a build of tests/generate, such as tests/generate itself
+# after `lake build`. The script starts from a copy, and Lake builds again what differs from the sources. Without the
+# variable, or with a build of another package or Lean version, Lake builds everything.
 set -euo pipefail
 
 leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>}")
@@ -27,11 +32,40 @@ case "$lang" in
 esac
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 cp "$fixtures/"*.lean "$fixtures/"{lakefile.toml,lake-manifest.json,lean-toolchain} "$work/"
 cp -R "$fixtures/Deep" "$fixtures/Shapes" "$fixtures/$lang" "$work/"
 if [[ $lang == php ]]; then
     cp "$fixtures/php/Inheritance.lean" "$work/"
+fi
+
+# use_seed <directory>: copy the build of the directory to the work directory. The copy leaves the seed as it is.
+use_seed() {
+    local seed=$1 file
+    if [[ ! -d $seed/.lake/build/lib/lean ]]; then
+        echo "it has no .lake/build of tests/generate"
+        return 1
+    fi
+    for file in lakefile.toml lake-manifest.json lean-toolchain; do
+        if ! cmp -s "$seed/$file" "$fixtures/$file"; then
+            echo "its $file differs from that of tests/generate"
+            return 1
+        fi
+    done
+    mkdir -p "$work/.lake"
+    if ! cp -Rp "$seed/.lake/build" "$work/.lake/build" || ! chmod -R u+w "$work/.lake"; then
+        chmod -R u+w "$work/.lake"
+        rm -rf "$work/.lake"
+        echo "a copy failed"
+        return 1
+    fi
+}
+if [[ -n ${LEANFRAN_GENERATE_SEED:-} ]]; then
+    if reason=$(use_seed "$LEANFRAN_GENERATE_SEED"); then
+        echo "test-generate.sh: the build starts from $LEANFRAN_GENERATE_SEED"
+    else
+        echo "test-generate.sh: LEANFRAN_GENERATE_SEED=$LEANFRAN_GENERATE_SEED is not used: $reason" >&2
+    fi
 fi
 cd "$work"
 

@@ -1,7 +1,5 @@
 .PHONY: test test-diff test-runtime lint test-determinism
 
-CHECK_TARGETS += test
-
 test: test-runtime lint test-diff test-determinism
 
 test-runtime:

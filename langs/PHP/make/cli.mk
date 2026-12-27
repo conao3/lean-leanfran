@@ -1,5 +1,3 @@
-CHECK_TARGETS += check-cli
-
 .PHONY: check-cli
 
 check-cli: build vendor/autoload.php

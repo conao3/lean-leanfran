@@ -65,5 +65,5 @@ public class Missing {
 JAVA
 javac --release 21 -encoding UTF-8 -Xlint:all -Werror -cp "$runtime" \
     -d classes src/app/Facts.java src/app/facts/*.java Missing.java
-LEANFRAN_AUTO_SYNC=0 java -cp "$runtime:classes" Missing
+LEANFRAN_AUTO_SYNC=0 java -XX:-UsePerfData -cp "$runtime:classes" Missing
 echo 'test-launch.sh: Java host discovery, release and missing annotation checks passed'

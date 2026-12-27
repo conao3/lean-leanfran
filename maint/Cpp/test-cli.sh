@@ -8,6 +8,11 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cli_expect_name=test-cli.sh
 # shellcheck source=maint/cli-expect/lib.sh
 source "$root/maint/cli-expect/lib.sh"
+# shellcheck source=maint/Cpp/no-gcc.sh
+source "$root/maint/Cpp/no-gcc.sh"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+no_gcc "$scratch/no-gcc"
 
 "$leanfran" --lang cpp module generate --help
 version=$(sed -n 's/^#define LEANFRAN_CPP_GENERATOR_VERSION //p' "$root/langs/Cpp/include/leanfran/version.hpp")
@@ -25,6 +30,7 @@ for flag in --version --generator-version --help; do
     fi
 done
 cli_expect_run "$root/maint/cli-expect/cpp.txt" leanfran "$leanfran" --lang cpp
+if no_gcc_started; then cli_expect_fail 'a command started a compiler of GCC'; fi
 
 if ((cli_expect_failures > 0)); then
     echo "test-cli.sh: $cli_expect_failures of $cli_expect_count checks failed" >&2

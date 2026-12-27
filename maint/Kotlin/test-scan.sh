@@ -200,7 +200,7 @@ p = compiled.result()
 assert p.returncode == 0, p.stderr
 classpath = ":".join([str(work / "classes"), *jars, stdlib])
 owners = [b["job"]["owner_class"] for b in result["blocks"]] + ["fresh.Blocks"]
-p = subprocess.run(["java", "-cp", classpath, work / "Read.java", *dict.fromkeys(owners)], text=True, capture_output=True)
+p = subprocess.run(["java", "-XX:-UsePerfData", "-cp", classpath, work / "Read.java", *dict.fromkeys(owners)], text=True, capture_output=True)
 assert p.returncode == 0, p.stderr
 values = {name: bytes.fromhex("".join(value)).decode() for name, *value in (line.split(" ") for line in p.stdout.splitlines())}
 assert values.keys() == set(found), values.keys()
@@ -218,7 +218,7 @@ empty_dir.mkdir()
 
 
 def fresh(*args, cwd=empty_dir, **env):
-    p = subprocess.run(["java", "-cp", ":".join([str(work / "app.jar"), *jars, stdlib]), "fresh.FreshKt", *args],
+    p = subprocess.run(["java", "-XX:-UsePerfData", "-cp", ":".join([str(work / "app.jar"), *jars, stdlib]), "fresh.FreshKt", *args],
                        text=True, capture_output=True, cwd=cwd, env=os.environ | env)
     assert p.returncode == 0, p
     return p.stdout.splitlines()

@@ -6,7 +6,9 @@ cd "$(dirname "$0")/../../langs/Rust"
 ulimit -s 65536
 export LEAN_BACKTRACE=0
 export LEANFRAN_TEST_VAR=from-the-environment
-lake --dir ../.. build leanfran
+if [[ -z ${LEANFRAN_COMPILER_BUILT:-} ]]; then
+    lake --dir ../.. build leanfran
+fi
 lake build oracle oracle-io LeanRustTest
 mkdir -p test-out
 generate() {

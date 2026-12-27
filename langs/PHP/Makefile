@@ -1,5 +1,6 @@
+.NOTPARALLEL:
 .DEFAULT_GOAL := check
-.PHONY: build check check-fast check-secondary format format-check test test-numeric test-runtime gen-externs externs-check check-samples
+.PHONY: build check check-fast check-secondary format format-check test test-diff test-sum-to test-numeric test-runtime gen-externs externs-check check-samples
 
 sample-sources := $(wildcard samples/embed-*/main.php samples/embed-*/src/*.php \
 	samples/verified-*/main.php samples/verified-*/src/*.php)
@@ -10,16 +11,21 @@ CHECK_TARGETS :=
 
 -include make/*.mk
 
+# LEANFRAN_COMPILER_BUILT=1 says that .lake/build of the repository holds the compiler of these sources.
 build:
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 
 # The checks of the edit loop: the sources and the comparison with Lean's C backend.
 check-fast: build format-check externs-check
 	bash ../../maint/PHP/test-diff.sh
 
-check: format-check externs-check test test-projects test-runtime $(CHECK_TARGETS) check-samples
+# CHECK_TARGETS measure time, need several gigabytes of memory, use the caches of PHPUnit or PHPStan, or write in samples/,
+# so they do not run beside the parallel scripts.
+check: format-check externs-check test-runtime test-embed-scan check-scripts test-sum-to $(CHECK_TARGETS) check-samples
 
-check-secondary: test test-projects test-runtime test-public test-public-json test-public-names test-public-skipped test-public-diff test-io test-complexity test-depth test-ir-coverage fuzz test-embed-scan test-embed check-samples
+check-secondary: test-runtime test-embed-scan check-secondary-scripts test-sum-to test-public test-public-json test-public-names test-public-skipped test-public-diff test-complexity check-samples
 
 format:
 	mago format src tests samples/sum-to/main.php samples/pricing/main.php $(sample-sources) ../../maint/PHP ../../tests/generate/php/check.php
@@ -43,10 +49,14 @@ externs-check: vendor/autoload.php
 	php ../../maint/PHP/gen-externs.php > test-out/RuntimeExterns.check.lean
 	diff -u LeanPhp/RuntimeExterns.lean test-out/RuntimeExterns.check.lean
 
-test: vendor/autoload.php build
-	lake build LeanPhpTest
+test: prepare-oracles test-diff test-sum-to
+
+test-diff: vendor/autoload.php build
 	$(show-php-version)
 	bash ../../maint/PHP/test-diff.sh
+
+test-sum-to: build
+	$(show-php-version)
 	cd samples/sum-to/lean && lake build
 	$(PHP_COMPILER) module generate --module-name SumTo --roots sumTo \
 		--search-path samples/sum-to/lean/.lake/build/lib/lean --internal-only \

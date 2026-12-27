@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../../langs/Go"
 module=LeanGoTest.ControlComplexity
 out=test-out/_generated/complexity
 mkdir -p "$out"
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 lake build "$module"
 roots=()
 for name in arrayPush arraySet stringPush stringAppend bytePush byteSet; do

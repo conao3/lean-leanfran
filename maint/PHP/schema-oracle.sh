@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../langs/PHP"
 
 mkdir -p test-out/schema
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 nix develop ../..#typescript -c bash -s -- "../../.lake/build/bin/leanfran" <<'TYPESCRIPT'
 set -euo pipefail
 compiler=$1

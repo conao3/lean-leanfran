@@ -28,7 +28,9 @@ $(CLI_BIN): test-out/cli-inputs $(CLI_SOURCES) Makefile
 	cp test-out/cli-prefix/bin/leanfran-zig $(CLI_BIN)
 
 build: cli
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake -d ../.. build leanfran
+endif
 
 oracle:
 	lake build LeanZigTest zig-oracle

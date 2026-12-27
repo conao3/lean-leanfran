@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../langs/Go"
 export LEAN_BACKTRACE=0
 unset LEANFRAN_GO_TEST_INIT_FAILURE
 
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 mkdir -p test-out/_generated
 tmp=$(mktemp -d "$PWD/test-out/_generated/panic.XXXXXXXX")
 trap 'rm -r "$tmp"' EXIT

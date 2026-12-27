@@ -3,12 +3,12 @@
 
 test: test-types
 
+TYPES_SCRIPTS = $(MAINT)/test-boundaries.sh && $(MAINT)/test-consumer.sh && $(MAINT)/test-bypass.sh
 test-types: build
-	$(MAINT)/test-boundaries.sh
-	$(MAINT)/test-consumer.sh
-	$(MAINT)/test-bypass.sh
+	$(TYPES_SCRIPTS)
 
 test-generate: test-project
 
+PROJECT_SCRIPTS = ../../maint/test-generate.sh $(CLI) kotlin
 test-project: build
-	../../maint/test-generate.sh $(CLI) kotlin
+	$(PROJECT_SCRIPTS)

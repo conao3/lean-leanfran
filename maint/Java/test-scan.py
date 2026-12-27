@@ -25,7 +25,14 @@ env["LEANFRAN_LEAN_VERSION"] = (
 
 def host(command, status=0, **data):
     proc = subprocess.run(
-        ["java", "-cp", jar, "io.github.conao3.leanfran.cli.Main", command],
+        [
+            "java",
+            "-XX:-UsePerfData",
+            "-cp",
+            jar,
+            "io.github.conao3.leanfran.cli.Main",
+            command,
+        ],
         input=json.dumps({"root": str(root), **data}),
         env=env,
         text=True,

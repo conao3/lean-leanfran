@@ -1,10 +1,6 @@
-CONTROL_CHECK_TARGETS := test-complexity test-depth test-ir-coverage fuzz
+CHECK_TARGETS += test-complexity
 
-CHECK_TARGETS += $(CONTROL_CHECK_TARGETS)
-
-.PHONY: $(CONTROL_CHECK_TARGETS)
-
-check: $(CONTROL_CHECK_TARGETS)
+.PHONY: test-complexity test-depth test-ir-coverage fuzz
 
 test-complexity: vendor/autoload.php
 	bash ../../maint/PHP/test-complexity.sh

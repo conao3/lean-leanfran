@@ -26,6 +26,14 @@ export LEANFRAN_ELIXIR_EBIN="$elixir_build/dev/lib/leanfran/ebin"
 export PATH="$root/langs/Rust/target/debug:$PATH"
 export PYTHONPATH="$root/langs/Python/src:src"
 unset LEANFRAN_AUTO_SYNC
+# The Python environment is on PATH for every command, as `uv run` puts it. Without one, `uv run` finds a Python.
+python_env=${UV_PROJECT_ENVIRONMENT:-.venv}
+[[ $python_env == /* ]] || python_env="$root/langs/Python/$python_env"
+uv_run=true
+if [[ -x $python_env/bin/python3 ]]; then
+    uv_run=false
+    export VIRTUAL_ENV=$python_env PATH="$python_env/bin:$PATH"
+fi
 
 text='def twice (n : UInt32) : UInt32 := n + n
 theorem twice_two : twice 2 = 4 := by decide
@@ -59,7 +67,11 @@ LC_ALL=C sort -o "$base/rows" "$base/rows"
 expect() {
     local expected=$1 status=0
     shift
-    uv run --no-sync --project "$root/langs/Python" "$leanfran" "$@" || status=$?
+    if $uv_run; then
+        uv run --no-sync --project "$root/langs/Python" "$leanfran" "$@" || status=$?
+    else
+        "$leanfran" "$@" || status=$?
+    fi
     if [[ $status != "$expected" ]]; then
         printf 'test-all-languages.sh: %s: expected exit %s, got %s\n' "$*" "$expected" "$status" >&2
         exit 1
@@ -102,7 +114,7 @@ check_order() {
     expect 0 status --output json >"$out/status.json"
 }
 
-export root leanfran base
+export root leanfran base uv_run
 export -f expect begin check_together check_order
 "$root/maint/run-parallel.sh" --jobs "${JOBS:-3}" \
     'check_together together' \

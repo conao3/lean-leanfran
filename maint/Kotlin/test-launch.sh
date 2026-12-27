@@ -11,7 +11,7 @@ export LEANFRAN_VERSION LEANFRAN_GENERATOR_VERSION LEANFRAN_LEAN_VERSION
 work=$(mktemp -d "$PWD/test-out/launch.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 python3 - "$work" <<'PY'
-import concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, zipfile
+import concurrent.futures, hashlib, json, os, pathlib, re, shutil, subprocess, sys, zipfile
 
 API = "io.github.conao3.leanfran.kotlin"
 CLASSPATH = ":".join(str(pathlib.Path("test-out", name).resolve())
@@ -164,9 +164,16 @@ def flag():
 
 for function in (without_functions, broken, flag):
     check(function)
+# The extractor stays below .leanfran/kotlin. A damaged file is replaced, also by runs at the same time.
+with zipfile.ZipFile("test-out/leanfran-kotlin.jar") as z:
+    extractor = z.read("META-INF/leanfran-kotlin/extractor.jar")
+cached = root / f".leanfran/kotlin/extractor-{hashlib.sha256(extractor).hexdigest()}.jar"
+cached.parent.mkdir(parents=True, exist_ok=True)
+cached.write_bytes(extractor[:100])
 with concurrent.futures.ThreadPoolExecutor(min(4, os.cpu_count())) as pool:
     for future in [pool.submit(function, *args, **env) for function, args, env in checks]:
         future.result()
 assert not list((root / ".leanfran/kotlin/tmp").iterdir())
+assert list(cached.parent.glob("*.jar")) == [cached] and cached.read_bytes() == extractor
 print(f"test-launch.sh: {len(checks)} runs with JDK {feature} passed")
 PY

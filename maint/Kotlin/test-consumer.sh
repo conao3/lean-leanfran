@@ -18,7 +18,7 @@ fail() {
 compile() {
     local version=$1 target=$2 classes=$3
     shift 3
-    kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -jvm-target "$target" -Xjdk-release="$target" -language-version "$version" \
+    kotlinc -J-Xmx1024m -J-XX:TieredStopAtLevel=1 -J-XX:-UsePerfData -jvm-target "$target" -Xjdk-release="$target" -language-version "$version" \
         -Werror -Wextra -cp "$runtime" -d "$classes" "$@" >"$classes.log" 2>&1
 }
 
@@ -41,6 +41,6 @@ for version in "${!jobs[@]}"; do
         fail "language version $version did not compile"
     }
     [[ ! -s $out/$version.log ]] || fail "language version $version printed $(<"$out/$version.log")"
-    java -Dfile.encoding=UTF-8 -cp "$out/$version:$runtime:$stdlib" MainKt | diff -u <(echo '1 green (3, 9) kotlin.Unit') -
+    java -XX:-UsePerfData -Dfile.encoding=UTF-8 -cp "$out/$version:$runtime:$stdlib" MainKt | diff -u <(echo '1 green (3, 9) kotlin.Unit') -
 done
 echo 'test-consumer.sh: two language versions compile and run without warnings'

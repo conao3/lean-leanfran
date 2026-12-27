@@ -1,5 +1,3 @@
-CHECK_TARGETS += test-embed-scan test-embed
-
 .PHONY: test-embed-scan test-embed
 
 test-embed-scan: vendor/autoload.php

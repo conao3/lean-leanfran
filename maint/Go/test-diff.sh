@@ -3,7 +3,7 @@ set -euo pipefail
 export LEAN_BACKTRACE=0
 cd "$(dirname "$0")/../../langs/Go"
 
-lake --dir ../.. build leanfran
+[[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
 lake build oracle LeanGoTest.Unsupported
 mkdir -p test-out/_generated
 

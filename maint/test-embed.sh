@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Check sync, check and status of Leanfran.Embed with a fake language package: test-embed.sh [--shard <name>]
-# The sections run in four shards at the same time. JOBS sets the number of shards at a time (4 by default). --shard
+# The sections run in five shards. JOBS sets the number of shards at a time (4 by default). --shard
 # runs one of them with the driver that `lake build leanfran-embed-test` has built.
 # A shard has its own $work. Sections that use the files or the functions of another section are in its shard, after it.
 set -euo pipefail
+# Some models stop Lean on purpose. Their core dumps have no reader.
+ulimit -c 0
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-shards=(parts csimp config project)
+shards=(parts two csimp config project)
 # The number of calls of expect, contains, lacks and line in all shards.
 minimum_checks=569
 
@@ -1581,23 +1583,21 @@ done
 rm lean-toolchain
 }
 
+# run <section>...: the sections of the shard, in order, with the seconds of each.
+run() {
+    local section section_start
+    for section; do
+        section_start=$SECONDS
+        "section_$section"
+        echo "test-embed.sh: $shard: section $section took $((SECONDS - section_start))s"
+    done
+}
 case $shard in
-    parts)
-        section_parts
-        section_two
-        ;;
-    csimp)
-        section_csimp
-        ;;
-    config)
-        section_config
-        section_path
-        section_theorems
-        ;;
-    project)
-        section_project
-        section_late
-        ;;
+    parts) run parts ;;
+    two) run two ;;
+    csimp) run csimp ;;
+    config) run config path theorems ;;
+    project) run project late ;;
 esac
 if [[ $shard != csimp ]]; then
     test ! -e "$LEANFRAN_CACHE_DIR/support" || fail 'a project without an import of the support library has built it'

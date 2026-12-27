@@ -42,7 +42,7 @@ compile 2.5 21 "$out/classes" tests/bypass/Main.kt || {
     head -c 20000 "$out/classes.log" >&2
     fail 'tests/bypass/Main.kt did not compile'
 }
-java -cp "$out/classes:$runtime:$stdlib" MainKt
+java -XX:-UsePerfData -cp "$out/classes:$runtime:$stdlib" MainKt
 
 # Every marked line of Rejected.kt has an error with the word of its comment, and no other line has one.
 if compile 2.5 21 "$out/rejected" tests/bypass/Rejected.kt; then fail 'the compiler accepted tests/bypass/Rejected.kt'; fi

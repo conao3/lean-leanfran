@@ -17,7 +17,7 @@ fail() {
 # The scan must start no compiler.
 mkdir "$work/bin"
 for tool in clang clang++ gcc g++ c++ cc; do
-    printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$work/started" >"$work/bin/$tool"
+    printf '#!/bin/sh\necho "%s" >>"%s"\nexit 1\n' "$tool" "$work/started" >"$work/bin/$tool"
     chmod +x "$work/bin/$tool"
 done
 export PATH="$work/bin:$PATH"
@@ -185,6 +185,6 @@ status=0
 [[ $status != 0 && ! -s out ]] || fail "a LEANFRAN_MODEL function: $status $(cat out err)"
 grep -Fq "LEANFRAN_MODEL needs clang++, which does not run; set 'clang' of [embed.cpp]" err ||
     fail "a LEANFRAN_MODEL function without clang++: $status $(cat out err)"
-[[ -e $work/started ]] || fail 'a LEANFRAN_MODEL function started no compiler'
+[[ $(sort -u "$work/started") == clang++ ]] || fail 'a LEANFRAN_MODEL function did not start clang++ alone'
 
 echo "test-scan.sh: $((checks + 2)) checks passed"

@@ -7,8 +7,16 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 export LEANFRAN_CLI="${LEANFRAN_CLI:-$root/../../.lake/build/bin/leanfran}"
-cargo build -q -p cargo-leanfran --manifest-path "$root/Cargo.toml"
-export PATH="$root/target/debug:$PATH"
+bin="$root/target/debug/cargo-leanfran"
+if [[ ! -x $bin ]] ||
+  find "$root/crates/leanfran" "$root/crates/leanfran-build" "$root/crates/leanfran-macros" "$root/crates/cargo-leanfran" \
+    "$root/Cargo.toml" "$root/Cargo.lock" -newer "$bin" -print -quit | grep -q .; then
+  export CARGO_TARGET_DIR="$root/test-out/project-tools"
+  cargo build -q -p cargo-leanfran --manifest-path "$root/Cargo.toml"
+  export PATH="$root/test-out/project-tools/debug:$PATH"
+else
+  export PATH="$root/target/debug:$PATH"
+fi
 if ! command -v clang >/dev/null; then
   PATH="$PATH:$(nix build --no-link --print-out-paths --inputs-from "$root/../.." nixpkgs#clang)/bin"
 fi

@@ -35,7 +35,7 @@ compile 2.5 21 "$out/classes" "$out/src" tests/boundaries || {
     fail 'the generated source did not compile'
 }
 mkdir "$out/files"
-LEANFRAN_KOTLIN_TEST=works java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$out/classes:$runtime:$stdlib" MainKt \
+LEANFRAN_KOTLIN_TEST=works java -XX:-UsePerfData -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$out/classes:$runtime:$stdlib" MainKt \
     "$out/files" >"$out/values"
 python3 tests/boundaries/schema.py "$out/values"
 echo "test-boundaries.sh: $(($(wc -l <"$out/values") - 1)) schemas accept their values and reject the changed ones"

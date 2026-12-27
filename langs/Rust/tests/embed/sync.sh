@@ -5,9 +5,17 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cli="$root/../../.lake/build/bin/leanfran"
-cargo build -q -p cargo-leanfran --manifest-path "$root/Cargo.toml"
-export PATH="$root/target/debug:$PATH"
-export CARGO_TARGET_DIR="$root/test-out/fixtures/target"
+bin="$root/target/debug/cargo-leanfran"
+if [[ ! -x $bin ]] ||
+  find "$root/crates/leanfran" "$root/crates/leanfran-build" "$root/crates/leanfran-macros" "$root/crates/cargo-leanfran" \
+    "$root/Cargo.toml" "$root/Cargo.lock" -newer "$bin" -print -quit | grep -q .; then
+  export CARGO_TARGET_DIR="$root/test-out/sync-tools"
+  cargo build -q -p cargo-leanfran --manifest-path "$root/Cargo.toml"
+  export PATH="$root/test-out/sync-tools/debug:$PATH"
+else
+  export PATH="$root/target/debug:$PATH"
+fi
+export CARGO_TARGET_DIR="$root/test-out/sync-target"
 fixtures="$root/tests/embed/fixtures"
 work="$root/test-out/sync"
 rm -rf "$work"

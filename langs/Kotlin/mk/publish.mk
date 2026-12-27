@@ -18,5 +18,6 @@ $(BUNDLE_JAVADOC).built: $(JAR) src/javadoc/README ../../LICENSE
 
 check-cli: check-publish
 
+PUBLISH_SCRIPTS = $(MAINT)/test-publish.sh
 check-publish: jar-bundle
-	$(MAINT)/test-publish.sh
+	$(PUBLISH_SCRIPTS)

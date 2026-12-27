@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # Checks the states of the obligations of tests/verify/states, what makes a proof stale, and the errors of the
-# project. Run it after `make build`.
+# project. Run it after `make build`. JOBS sets the number of cases that run at a time (3 by default).
 set -euo pipefail
 
 backend=$(cd "$(dirname "$0")/../../langs/Cpp" && pwd)
 leanfran=$(cd "$backend/../.." && pwd)/.lake/build/bin/leanfran
 unset LEANFRAN_AUTO_SYNC
+workers=${JOBS:-3}
+[[ $workers =~ ^[1-9][0-9]*$ ]] || { echo "test-verify.sh: JOBS must be a positive integer, found '$workers'" >&2; exit 2; }
 work=$(cd "$(mktemp -d)" && pwd -P)
-trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+# A failure outside the cases waits for those that still run in the directory.
+trap 'wait; chmod -R u+w "$work"; rm -rf "$work"' EXIT
+
+# shellcheck source=maint/Cpp/no-gcc.sh
+source "$backend/../../maint/Cpp/no-gcc.sh"
+no_gcc "$work/no-gcc"
 
 log=$work/app-log
 
@@ -36,7 +43,7 @@ stale() { # <names> <message>
     run 1 status
     [[ $(sed -n 's/^calc::\([a-z]*\) \[.*\]: stale$/\1/p' "$log.out" | sort -u | tr '\n' ' ') == "$1" ]] || fail "$2"
 }
-# Each case has a copy of the checked project, and four cases run at the same time.
+# Each case has a copy of the checked project and starts when fewer than <workers> cases run.
 pids=()
 cases=0
 finish() {
@@ -46,6 +53,7 @@ finish() {
     [[ $failed == 0 ]] || exit 1
 }
 start() { # <function> <argument>...
+    while (($(jobs -rp | wc -l) >= workers)); do sleep 0.05; done
     cases=$((cases + 1))
     (
         trap - EXIT
@@ -55,7 +63,6 @@ start() { # <function> <argument>...
         "$@"
     ) &
     pids+=($!)
-    if [[ ${#pids[@]} == 4 ]]; then finish; fi
 }
 edited() { # <names of the stale functions> <message> <file> <sed script>
     edit "$3" "$4"
@@ -255,4 +262,5 @@ auto_sync() {
 }
 start auto_sync
 finish
+if no_gcc_started; then exit 1; fi
 echo 'test-verify.sh: 8 states, 11 edits, 3 errors, 6 arguments, 10 conditions, a block with the models and the automatic sync passed'

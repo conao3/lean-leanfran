@@ -4,7 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../langs/Clojure"
 ulimit -s 65536
-lake --dir ../.. build leanfran
+if [[ -z ${LEANFRAN_COMPILER_BUILT:-} ]]; then
+    lake --dir ../.. build leanfran
+fi
 lake build oracle LeanCljTest
 mkdir -p test-out/leanfran_test
 ../../.lake/build/bin/leanfran --lang clojure module generate \

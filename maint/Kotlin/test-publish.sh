@@ -151,11 +151,11 @@ fun main() {{
 ''')
     run(["kotlinc", "-J-Xmx1024m", "-J-XX:TieredStopAtLevel=1", "-jvm-target", "21", "-Werror", "-cp", classpath,
          "-d", work / "classes", source])
-    main = run(["java", "-cp", os.pathsep.join([str(work / "classes"), classpath, str(lib / "kotlin-stdlib.jar")]), "app.MainKt"])
+    main = run(["java", "-XX:-UsePerfData", "-cp", os.pathsep.join([str(work / "classes"), classpath, str(lib / "kotlin-stdlib.jar")]), "app.MainKt"])
     assert main.stdout == f"{version} 2\n", main.stdout
 
     # The host commands, with the two JARs only: the extractor comes from the JAR.
-    java = ["java", "-XX:TieredStopAtLevel=1", "-cp", classpath]
+    java = ["java", "-XX:TieredStopAtLevel=1", "-XX:-UsePerfData", "-cp", classpath]
     assert run([*java, f"{API}.cli.Main", "--version"]).stdout == f"{version}\n"
     lean = (root / "lean-toolchain").read_text().strip().split(":v")[1]
     env = os.environ | {"LEANFRAN_VERSION": version, "LEANFRAN_LEAN_VERSION": lean, "LEANFRAN_GENERATOR_VERSION":

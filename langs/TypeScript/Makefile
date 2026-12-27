@@ -11,7 +11,9 @@ install:
 include ../../maint/inputs.mk
 
 build: install
+ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
+endif
 	lake build LeanTsTest
 
 pack: install dist/LICENSE
