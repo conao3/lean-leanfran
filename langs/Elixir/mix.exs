@@ -1,7 +1,7 @@
 defmodule Leanfran.MixProject do
   use Mix.Project
 
-  @version "0.29.0"
+  @version "0.30.0"
   @repository "https://github.com/conao3/lean-leanfran"
 
   def project do

@@ -31,7 +31,7 @@ include(FetchContent)
 FetchContent_Declare(
   leanfran_cpp
   GIT_REPOSITORY https://github.com/conao3/lean-leanfran.git
-  GIT_TAG v0.29.0
+  GIT_TAG v0.30.0
   SOURCE_SUBDIR langs/Cpp
 )
 FetchContent_MakeAvailable(leanfran_cpp)

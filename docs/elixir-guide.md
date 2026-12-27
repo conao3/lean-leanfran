@@ -9,7 +9,7 @@ Use Elixir 1.18 or later on a 64-bit Erlang/OTP 27 or later, Lean 4.37.1 with La
 ```elixir
 defp deps do
   [
-    {:leanfran, "0.29.0"}
+    {:leanfran, "0.30.0"}
   ]
 end
 ```
