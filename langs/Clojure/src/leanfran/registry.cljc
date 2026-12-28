@@ -7,7 +7,7 @@
     [leanfran.dsl :as dsl]))
 
 
-(set! *warn-on-reflection* true)
+#?(:clj (set! *warn-on-reflection* true))
 
 
 (defonce ^{:doc "Structures and enumerations by full Lean name:
@@ -106,7 +106,7 @@
   "A primitive type hint in `forms`, with which Clojure converts the numbers."
   [forms]
   (some #(let [tag (:tag (meta %))]
-           (primitives (cond (symbol? tag) tag (string? tag) (symbol tag) (class? tag) (symbol (.getName ^Class tag)))))
+           (primitives (cond (symbol? tag) tag (string? tag) (symbol tag) #?@(:clj [(class? tag) (symbol (.getName ^Class tag))]))))
         (tree-seq coll? seq forms)))
 
 

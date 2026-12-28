@@ -1,6 +1,6 @@
-SAMPLES := todo-cli word-count roman-numerals verified-clojure sorted-search inventory generic-search typed-schemas
+SAMPLES := todo-cli word-count roman-numerals verified-clojure sorted-search inventory generic-search typed-schemas portable
 
-EMBEDDED := todo-cli word-count verified-clojure sorted-search inventory generic-search typed-schemas
+EMBEDDED := todo-cli word-count verified-clojure sorted-search inventory generic-search typed-schemas portable
 LEANFRAN_CLI ?= $(abspath ../../../.lake/build/bin/leanfran)
 LEANFRAN := "$(LEANFRAN_CLI)" --lang clojure
 

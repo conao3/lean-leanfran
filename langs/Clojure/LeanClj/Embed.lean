@@ -37,7 +37,7 @@ def release? (root entry : FilePath) : IO (Option (Option String)) := do
   let jar := parts.reverse.drop 1
   if entry.extension == some "jar" && ((jar.drop 1).take dir.length).reverse == dir then return jar.head?.map some
   let src := (if entry.isAbsolute then entry else root / entry) / "leanfran"
-  unless ← (src / "core.clj").pathExists do return none
+  unless (← (src / "core.clj").pathExists) || (← (src / "core.cljc").pathExists) do return none
   let .ok text ← (IO.FS.readFile (src / "cli.clj")).toBaseIO | return some none
   let lines := (text.splitOn "\n").map (·.trimAscii.toString)
   let after := (lines.dropWhile (· != "(def version")).drop 2

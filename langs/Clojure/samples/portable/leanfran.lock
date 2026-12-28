@@ -1,0 +1,48 @@
+{
+  "format": "leanfran-lock",
+  "version": 2,
+  "languages": {
+    "clojure": {
+      "inputs": {
+        "compiler": "4/4.37.1",
+        "library": "521611d090b9bb74519477c7049052a6a304dc4b56ea4529d798367f485e5158",
+        "host": "90e1729ff94a7744efb06c0ed61a7cb720ae88a2d808c57ed90b3047ff97d12e",
+        "proofs": "ee14d25332b9673b8106024330513702538372c64a44e4ba0c690229b7bc38b2"
+      },
+      "blocks": [
+        {
+          "name": "demo.portable/spec",
+          "source": "src/demo/portable.cljc",
+          "hash": "017e3587a577a3a999170e4bf1df330ce0cd96f3e2c7087c439e3b77af920e37"
+        }
+      ],
+      "theorems": [],
+      "functions": [
+        {
+          "id": "demo.portable/double-n",
+          "source": "src/demo/portable.cljc",
+          "hash": "bfa75c01a40faf469890e276fd4f37657de99458edc3936b3538d82c32f9d457",
+          "model": "LeanCljModel.Demo.Portable.doubleN",
+          "dependencies": [],
+          "obligations": [
+            {
+              "label": "refines",
+              "status": "proved",
+              "file": "lean/Proofs/Portable.lean",
+              "line": 5
+            }
+          ],
+          "csimp": [
+            {
+              "label": "refines",
+              "spec": "LeanCljEmbed.Demo.Portable.Spec.twice",
+              "module": "LeanCljEmbed.Demo.Portable.Spec",
+              "extern": "clj:demo.portable/double-n"
+            }
+          ],
+          "data": {}
+        }
+      ]
+    }
+  }
+}

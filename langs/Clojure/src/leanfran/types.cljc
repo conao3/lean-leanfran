@@ -6,8 +6,8 @@
   Structures and enumerations are known by the Lean name they are written
   with in a `deflean` block (`register-commands!`)."
   (:require
-    [clojure.java.io :as io]
-    [clojure.pprint :as pprint]
+    #?(:clj [clojure.java.io :as io])
+    #?(:clj [clojure.pprint :as pprint])
     [clojure.string :as str]
     [clojure.test.check.generators :as gen]
     [clojure.walk :as walk]
@@ -16,7 +16,7 @@
     [leanfran.runtime :as runtime]))
 
 
-(set! *warn-on-reflection* true)
+#?(:clj (set! *warn-on-reflection* true))
 
 
 (def ^{:doc "Structures and enumerations by full Lean name:
@@ -26,23 +26,27 @@
   registry/types)
 
 
-(defn kebab
-  "Clojure name of a Lean name component, as the generated code writes it
+#?(:clj (defn kebab
+          "Clojure name of a Lean name component, as the generated code writes it
   (`ownerName` → `owner-name`)."
-  [^String s]
-  (let [n (count s)]
-    (loop [i 0 acc (StringBuilder.)]
-      (if (= i n)
-        (str acc)
-        (let [c (.charAt s i)
-              prev (when (pos? i) (.charAt s (dec i)))
-              nxt (when (< (inc i) n) (.charAt s (inc i)))]
-          (if (Character/isUpperCase c)
-            (do (when (or (and prev (or (Character/isLowerCase (char prev)) (Character/isDigit (char prev))))
-                          (and prev nxt (Character/isLowerCase (char nxt)) (Character/isUpperCase (char prev))))
-                  (.append acc \-))
-                (recur (inc i) (.append acc (Character/toLowerCase c))))
-            (recur (inc i) (.append acc c))))))))
+          [^String s]
+          (let [n (count s)]
+            (loop [i 0 acc (StringBuilder.)]
+              (if (= i n)
+                (str acc)
+                (let [c (.charAt s i)
+                      prev (when (pos? i) (.charAt s (dec i)))
+                      nxt (when (< (inc i) n) (.charAt s (inc i)))]
+                  (if (Character/isUpperCase c)
+                    (do (when (or (and prev (or (Character/isLowerCase (char prev)) (Character/isDigit (char prev))))
+                                  (and prev nxt (Character/isLowerCase (char nxt)) (Character/isUpperCase (char prev))))
+                          (.append acc \-))
+                        (recur (inc i) (.append acc (Character/toLowerCase c))))
+                    (recur (inc i) (.append acc c))))))))
+   :cljs (defn kebab
+           [s]
+           (-> s (str/replace #"([a-z0-9])([A-Z])" "$1-$2")
+               (str/replace #"([A-Z])([A-Z][a-z])" "$1-$2") str/lower-case)))
 
 
 (defn- field-key
@@ -54,6 +58,9 @@
   "Record the monomorphic structures and enumerations among the
   `leanfran.dsl` commands of the Lean module `module`."
   registry/register-commands!)
+
+
+(def ^:private integer-value? #?(:clj integer? :cljs runtime/integer-value?))
 
 
 (defn- desc-type
@@ -74,7 +81,7 @@
         :set (when-let [ta (desc-type a)] (list 'Set ta))
         :ref (when (string? a) (symbol a))
         :field1 (when-let [tb (desc-type b)] (list 'Field1 a tb))
-        :fin (when (integer? a) (list 'Fin a))
+        :fin (when (integer-value? a) (list 'Fin a))
         :subtype (list 'RuntimeSubtype a b (nth d 3 ""))
         :io (desc-type a)
         nil))))
@@ -166,28 +173,35 @@
   (throw (ex-info (str "leanfran.types: type " (pr-str t) " has no Clojure value form") {:type t})))
 
 
-(def ^:private big-nat
-  (gen/one-of [(gen/fmap #(+ (bigint Long/MAX_VALUE) 1 %) gen/nat)
-               (gen/elements [2147483647 2147483648 4294967295 4294967296 9007199254740991 9007199254740992 9007199254740993
-                              9223372036854775806 9223372036854775807 9223372036854775808N 18446744073709551616N])]))
+#?(:clj (do (def ^:private big-nat
+              (gen/one-of [(gen/fmap #(+ (bigint Long/MAX_VALUE) 1 %) gen/nat)
+                           (gen/elements [2147483647 2147483648 4294967295 4294967296 9007199254740991 9007199254740992 9007199254740993
+                                          9223372036854775806 9223372036854775807 9223372036854775808N 18446744073709551616N])]))
 
 
-(def ^:private big-neg
-  (gen/one-of [(gen/fmap #(- (bigint Long/MIN_VALUE) 1 %) gen/nat)
-               (gen/elements [-2147483648 -2147483649 -4294967296 -9007199254740993 -9223372036854775807 -9223372036854775808
-                              -9223372036854775809N])]))
+            (def ^:private big-neg
+              (gen/one-of [(gen/fmap #(- (bigint Long/MIN_VALUE) 1 %) gen/nat)
+                           (gen/elements [-2147483648 -2147483649 -4294967296 -9007199254740993 -9223372036854775807 -9223372036854775808
+                                          -9223372036854775809N])]))
 
 
-(def ^:private gen-float
-  (gen/frequency [[4 (gen/double* {:NaN? false :infinite? false})]
-                  [1 (gen/elements [0.0 -0.0 1.0 -1.0 0.5 ##NaN ##Inf ##-Inf Double/MIN_VALUE Double/MAX_VALUE
-                                    9007199254740991.0 9007199254740992.0 -9007199254740992.0 9007199254740994.0])]]))
+            (def ^:private gen-float
+              (gen/frequency [[4 (gen/double* {:NaN? false :infinite? false})]
+                              [1 (gen/elements [0.0 -0.0 1.0 -1.0 0.5 ##NaN ##Inf ##-Inf Double/MIN_VALUE Double/MAX_VALUE
+                                                9007199254740991.0 9007199254740992.0 -9007199254740992.0 9007199254740994.0])]]))
 
 
-(defn- gen-uint
-  [greatest]
-  (gen/frequency [[4 (gen/fmap bigint (gen/large-integer* {:min 0 :max (min Long/MAX_VALUE greatest)}))]
-                  [1 (gen/elements (map bigint [0 1 (quot greatest 2) (inc' (quot greatest 2)) (dec' greatest) greatest]))]]))
+            (defn- gen-uint
+              [greatest]
+              (gen/frequency [[4 (gen/fmap bigint (gen/large-integer* {:min 0 :max (min Long/MAX_VALUE greatest)}))]
+                              [1 (gen/elements (map bigint [0 1 (quot greatest 2) (inc' (quot greatest 2)) (dec' greatest) greatest]))]])))
+   :cljs (do
+           (def ^:private big-nat (gen/elements [(js/BigInt "9007199254740993") (runtime/u64-lit -1)]))
+           (def ^:private big-neg (gen/fmap - big-nat))
+           (def ^:private gen-float (gen/double* {}))
+           (defn- gen-uint
+             [hi]
+             (gen/one-of [(gen/choose 0 (min hi 2147483647)) (gen/elements [0 1 hi])]))))
 
 
 (defn- gen-items
@@ -202,22 +216,30 @@
   true)
 
 
-(def ^:private uint-max
-  '{UInt8 255 UInt16 65535 UInt32 4294967295 UInt64 18446744073709551615 USize 18446744073709551615})
+#?(:clj (do (def ^:private uint-max
+              '{UInt8 255 UInt16 65535 UInt32 4294967295 UInt64 18446744073709551615 USize 18446744073709551615})
 
 
-(def ^:private sint-bounds
-  '{Int8 [-128 127]
-    Int16 [-32768 32767]
-    Int32 [-2147483648 2147483647]
-    Int64 [-9223372036854775808 9223372036854775807]
-    ISize [-9223372036854775808 9223372036854775807]})
+            (def ^:private sint-bounds
+              '{Int8 [-128 127]
+                Int16 [-32768 32767]
+                Int32 [-2147483648 2147483647]
+                Int64 [-9223372036854775808 9223372036854775807]
+                ISize [-9223372036854775808 9223372036854775807]})
 
 
-(defn- gen-sint
-  [[lo hi]]
-  (gen/frequency [[4 (gen/large-integer* {:min lo :max hi})]
-                  [1 (gen/elements [lo (inc lo) -1 0 1 (dec hi) hi])]]))
+            (defn- gen-sint
+              [[lo hi]]
+              (gen/frequency [[4 (gen/large-integer* {:min lo :max hi})]
+                              [1 (gen/elements [lo (inc lo) -1 0 1 (dec hi) hi])]])))
+   :cljs (do
+           (def ^:private uint-max {'UInt8 255 'UInt16 65535 'UInt32 4294967295 'UInt64 (runtime/u64-lit -1) 'USize (runtime/u64-lit -1)})
+           (def ^:private sint-bounds
+             (let [wide [(js/BigInt "-9223372036854775808") (js/BigInt "9223372036854775807")]]
+               {'Int8 [-128 127] 'Int16 [-32768 32767] 'Int32 [-2147483648 2147483647] 'Int64 wide 'ISize wide}))
+           (defn- gen-sint
+             [[lo hi]]
+             (gen/one-of [(gen/choose (max lo -2147483648) (min hi 2147483647)) (gen/elements [lo -1 0 1 hi])]))))
 
 
 (def ^:private builtin-types
@@ -341,14 +363,14 @@
   "Strings of `gen-char` and of characters above U+FFFF, which are two `char`s."
   (gen/fmap #(apply str %)
             (gen/vector (gen/frequency [[9 gen-char]
-                                        [1 (gen/fmap #(String. (Character/toChars (int %)))
+                                        [1 (gen/fmap #?(:clj #(String. (Character/toChars (int %))) :cljs #(js/String.fromCodePoint %))
                                                      (gen/one-of [(gen/elements [0x1F600 0x10400])
                                                                   (gen/choose 0x10000 0x10FFFF)]))]]))))
 
 
 (defn- fin-bound
   [t]
-  (when (and (seq? t) (= 'Fin (first t)) (integer? (second t))) (second t)))
+  (when (and (seq? t) (= 'Fin (first t)) (integer-value? (second t))) (second t)))
 
 
 (defn- tagged
@@ -361,7 +383,7 @@
   [base-desc decider v]
   (try
     (not (zero? (long (decider (runtime/from-clj base-desc v)))))
-    (catch IllegalArgumentException _ false)))
+    (catch #?(:clj IllegalArgumentException :cljs :default) _ false)))
 
 
 (defn- gen*
@@ -421,7 +443,8 @@
                 (gen/return #{})
                 (let [g (gen/set (gen* a cyclic depth))]
                   (if (rec-arg? a) (bounded g) g)))
-          Fin (if-let [n (fin-bound t)] (gen/one-of [(gen/choose 0 (dec n)) (gen/elements [0 (dec n)])]) (unsupported t))
+          Fin (if-let [n (fin-bound t)] #?(:clj (gen/one-of [(gen/choose 0 (dec n)) (gen/elements [0 (dec n)])])
+                                           :cljs (gen-uint (runtime/to-clj :nat (runtime/lean_nat_pred (js/BigInt n))))) (unsupported t))
           Field1 (gen/fmap (fn [v] {a v}) (gen* b cyclic depth))
           RuntimeSubtype (gen/such-that #(subtype-passes? a b %) (gen* (desc-type a) cyclic depth) 100)
           (unsupported t)))
@@ -439,20 +462,25 @@
       (gen/sized (fn [size] (gen* t cyclic (min 3 (quot (+ (long size) 2) 2))))))))
 
 
-(defn- smaller-int
-  "The integers nearer to 0 than `x`, the nearest to 0 first, then the first
+#?(:clj (defn- smaller-int
+          "The integers nearer to 0 than `x`, the nearest to 0 first, then the first
   ones below it."
-  [x]
-  (when-not (zero? x)
-    (let [toward (if (neg? x) + -)
-          magnitude (if (neg? x) (- (bigint x)) (bigint x))
-          sign (if (neg? x) - identity)
-          normal (if (instance? Long x) long identity)]
-      (distinct
-        (map normal
-             (concat (map #(toward (bigint x) (sign (sign %)))
-                          (take-while pos? (iterate #(quot % 2) magnitude)))
-                     (map #(toward (bigint x) %) (filter #(< % magnitude) (range 2 17)))))))))
+          [x]
+          (when-not (zero? x)
+            (let [toward (if (neg? x) + -)
+                  magnitude (if (neg? x) (- (bigint x)) (bigint x))
+                  sign (if (neg? x) - identity)
+                  normal (if (instance? Long x) long identity)]
+              (distinct
+                (map normal
+                     (concat (map #(toward (bigint x) (sign (sign %)))
+                                  (take-while pos? (iterate #(quot % 2) magnitude)))
+                             (map #(toward (bigint x) %) (filter #(< % magnitude) (range 2 17)))))))))
+   :cljs (defn- smaller-int
+           [x]
+           (let [n (js/BigInt x)]
+             (map #(runtime/to-clj :int (- n %))
+                  (take-while #(not= (js/BigInt 0) %) (iterate #(/ % (js/BigInt 2)) n))))))
 
 
 (defn- shorter
@@ -500,13 +528,21 @@
       (Nat Int UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 ISize) (smaller-int x)
       Bool (when x [false])
       String (map #(apply str %)
-                  (smaller-items 'Char (mapv #(let [s (String. (Character/toChars (int %)))]
-                                                (if (= 1 (count s)) (first s) s))
-                                             (iterator-seq (.iterator (.codePoints ^String x))))))
+                  (smaller-items 'Char #?(:clj (mapv #(let [s (String. (Character/toChars (int %)))]
+                                                        (if (= 1 (count s)) (first s) s))
+                                                     (iterator-seq (.iterator (.codePoints ^String x))))
+                                          :cljs (vec (js/Array.from x)))))
+
+
+
       Char (when-not (= \a x) (if (or (char? x) (= "😀" x)) [\a] [\a "😀"]))
-      Float (when (and (Double/isFinite x) (not (zero? (double x))))
-              (let [whole (bigint x)]
-                (map double (distinct (concat [0N] (when-not (== x whole) [whole]) (smaller-int whole))))))
+      Float #?(:clj (when (and (Double/isFinite x) (not (zero? (double x))))
+                      (let [whole (bigint x)]
+                        (map double (distinct (concat [0N] (when-not (== x whole) [whole]) (smaller-int whole))))))
+               :cljs (when (and (js/Number.isFinite x) (not (zero? x))) (cons 0 (smaller-int (js/Math.trunc x)))))
+
+
+
       Unit nil
       (let [{:keys [kind fields ctors tag-key] :or {tag-key :tag}} (lookup t)]
         (case kind
@@ -545,15 +581,16 @@
   (cond
     (symbol? t)
     (case t
-      Nat (and (integer? x) (not (neg? x)))
-      Int (integer? x)
+      Nat (and (integer-value? x) (not (neg? x)))
+      Int (integer-value? x)
       Bool (boolean? x)
       String (and (string? x) (dsl/unicode? x))
-      Char (and (char? x) (dsl/unicode? x))
+      Char (and #?(:clj (char? x) :cljs (and (string? x) (= 1 (.-length (js/Array.from x)))))
+                (dsl/unicode? x))
       Float (double? x)
       Unit (nil? x)
-      (UInt8 UInt16 UInt32 UInt64 USize) (and (integer? x) (<= 0 x (uint-max t)))
-      (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] (and (integer? x) (<= lo x hi)))
+      (UInt8 UInt16 UInt32 UInt64 USize) (and (integer-value? x) (<= 0 x (uint-max t)))
+      (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] (and (integer-value? x) (<= lo x hi)))
       (let [{:keys [kind fields ctors tag-key] :or {tag-key :tag}} (lookup t)
             valid-fields (fn [fields m] (every? (fn [[f ft]] (valid? ft (get m (field-key f)))) fields))]
         (case kind
@@ -581,7 +618,7 @@
         Prod (and (vector? x) (= 2 (count x)) (valid? a (first x)) (valid? b (second x)))
         Map (and (map? x) (every? (fn [[k v]] (and (valid? a k) (valid? b v))) x))
         Set (and (set? x) (every? #(valid? a %) x))
-        Fin (if-let [n (fin-bound t)] (and (integer? x) (<= 0 x (dec n))) (unsupported t))
+        Fin (if-let [n (fin-bound t)] (and (integer-value? x) (<= 0 x) (< x n)) (unsupported t))
         Field1 (and (map? x) (not (record? x)) (= #{a} (set (keys x))) (valid? b (get x a)))
         RuntimeSubtype (and (valid? (desc-type a) x) (subtype-passes? a b x))
         (unsupported t)))
@@ -594,7 +631,7 @@
   `##NaN` is itself and `0.0` is not `-0.0`."
   [a b]
   (cond
-    (and (double? a) (double? b)) (.equals ^Double a b)
+    (and (double? a) (double? b)) #?(:clj (.equals ^Double a b) :cljs (js/Object.is a b))
     (and (sequential? a) (sequential? b)) (and (= (count a) (count b)) (every? true? (map same? a b)))
     (and (map? a) (map? b)) (or (and (= a b) (not-any? double? (tree-seq coll? seq a)))
                                 (and (= (count a) (count b))
@@ -626,6 +663,10 @@
                    [(tagged name) (into [:map {:closed true} [tag-key [:= (tagged name)]]] (entries fields))])))))
 
 
+(def ^:private integer-schema
+  #?(:clj 'integer? :cljs [:fn {:json-schema {:type "integer"}} runtime/integer-value?]))
+
+
 (defn- malli-schema*
   [t cyclic]
   (cond
@@ -633,15 +674,16 @@
 
     (symbol? t)
     (case t
-      Nat [:and 'integer? [:>= 0]]
-      Int 'integer?
+      Nat [:and integer-schema [:>= 0]]
+      Int integer-schema
       Bool :boolean
-      String [:and :string [:re #"\A\P{Cs}*\z"]]
-      Char [:and 'char? [:fn dsl/unicode?]]
+      String #?(:clj [:and :string [:re #"\A\P{Cs}*\z"]] :cljs [:and :string [:fn dsl/unicode?]])
+      Char #?(:clj [:and 'char? [:fn dsl/unicode?]]
+              :cljs [:and :string [:fn #(valid? 'Char %)]])
       Float :double
       Unit :nil
-      (UInt8 UInt16 UInt32 UInt64 USize) [:and 'integer? [:>= 0] [:<= (uint-max t)]]
-      (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] [:and 'integer? [:>= lo] [:<= hi]])
+      (UInt8 UInt16 UInt32 UInt64 USize) [:and integer-schema [:>= 0] [:<= (uint-max t)]]
+      (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] [:and integer-schema [:>= lo] [:<= hi]])
       (let [[nm e] (lookup-with-name t)]
         (if (contains? cyclic nm)
           [:ref nm]
@@ -659,7 +701,7 @@
         Prod [:tuple (malli-schema* a cyclic) (malli-schema* b cyclic)]
         Map [:map-of (malli-schema* a cyclic) (malli-schema* b cyclic)]
         Set [:set (malli-schema* a cyclic)]
-        Fin (if-let [n (fin-bound t)] [:and 'integer? [:>= 0] [:< n]] (unsupported t))
+        Fin (if-let [n (fin-bound t)] [:and integer-schema [:>= 0] [:< n]] (unsupported t))
         Field1 [:map {:closed true} (malli-field-entry #(malli-schema* % cyclic) a b)]
         RuntimeSubtype [:and (malli-schema* (desc-type a) cyclic)
                         [:fn {:error/message (str "invariant violated: " (nth t 3 ""))}
@@ -702,7 +744,7 @@
   `malli.core/=>`: `[:=> [:cat T ...] R]`, or `[:function ...]` of one per
   arity. Type variables become `:any`."
   [v]
-  (let [m (meta v)]
+  (let [m #?(:clj (meta v) :cljs (runtime/descriptor v))]
     (if-let [arities (:arities (:lean/sig m))]
       (let [schemas (for [{:keys [binders ret]} arities
                           :let [{:keys [params rest type-vars]} (binder-parts binders)
@@ -758,44 +800,44 @@
     :else (unsupported t)))
 
 
-(defn kondo-config
-  "clj-kondo `:type-mismatch` config of the `leanfran.typed/defn` and generated
+#?(:clj (do (defn kondo-config
+              "clj-kondo `:type-mismatch` config of the `leanfran.typed/defn` and generated
   Lean functions in the namespaces `nss`."
-  [nss]
-  {:linters
-   {:type-mismatch
-    {:namespaces
-     (into (sorted-map)
-           (for [ns nss]
-             [(ns-name ns)
-              (into (sorted-map)
-                    (for [[sym v] (ns-interns ns)
-                          :let [m (meta v)
-                                arities (:arities (:lean/sig m))
-                                gen-params (:lean/params m)]
-                          :when (or arities (some? gen-params))]
-                      [sym {:arities
-                            (if arities
-                              (into {}
-                                    (for [{:keys [binders ret]} arities
-                                          :let [{:keys [params rest type-vars]} (binder-parts binders)
-                                                k (partial with-vars kondo-type type-vars :any)
-                                                args (mapv (comp k second) params)]]
-                                      (if rest
-                                        [:varargs {:args (conj args {:op :rest :spec (k (second (second rest)))})
-                                                   :min-arity (count params)
-                                                   :ret (k ret)}]
-                                        [(count params) {:args args :ret (k ret)}])))
-                              {(count gen-params)
-                               {:args (mapv (comp kondo-type desc-type) gen-params)
-                                :ret (kondo-type (desc-type (:lean/result m)))}})}]))]))}}})
+              [nss]
+              {:linters
+               {:type-mismatch
+                {:namespaces
+                 (into (sorted-map)
+                       (for [ns nss]
+                         [(ns-name ns)
+                          (into (sorted-map)
+                                (for [[sym v] (ns-interns ns)
+                                      :let [m (meta v)
+                                            arities (:arities (:lean/sig m))
+                                            gen-params (:lean/params m)]
+                                      :when (or arities (some? gen-params))]
+                                  [sym {:arities
+                                        (if arities
+                                          (into {}
+                                                (for [{:keys [binders ret]} arities
+                                                      :let [{:keys [params rest type-vars]} (binder-parts binders)
+                                                            k (partial with-vars kondo-type type-vars :any)
+                                                            args (mapv (comp k second) params)]]
+                                                  (if rest
+                                                    [:varargs {:args (conj args {:op :rest :spec (k (second (second rest)))})
+                                                               :min-arity (count params)
+                                                               :ret (k ret)}]
+                                                    [(count params) {:args args :ret (k ret)}])))
+                                          {(count gen-params)
+                                           {:args (mapv (comp kondo-type desc-type) gen-params)
+                                            :ret (kondo-type (desc-type (:lean/result m)))}})}]))]))}}})
 
 
-(defn write-kondo-config!
-  "Write `kondo-config` of `nss` to `.clj-kondo/leanfran/types/config.edn`,
+            (defn write-kondo-config!
+              "Write `kondo-config` of `nss` to `.clj-kondo/leanfran/types/config.edn`,
   where clj-kondo picks it up."
-  [nss]
-  (let [f (io/file ".clj-kondo" "leanfran" "types" "config.edn")]
-    (io/make-parents f)
-    (spit f (with-out-str (pprint/pprint (kondo-config nss))))
-    (str f)))
+              [nss]
+              (let [f (io/file ".clj-kondo" "leanfran" "types" "config.edn")]
+                (io/make-parents f)
+                (spit f (with-out-str (pprint/pprint (kondo-config nss))))
+                (str f)))))

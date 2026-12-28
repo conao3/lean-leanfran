@@ -13,7 +13,7 @@
     [clojure.string :as str]))
 
 
-(set! *warn-on-reflection* true)
+#?(:clj (set! *warn-on-reflection* true))
 
 
 ;; Identifiers
@@ -70,20 +70,22 @@
 (defn- escaped
   "The character `c` in a Lean literal that ends with `end`."
   [end c]
-  (cond
-    (or (= end c) (= \\ c)) (str "\\" c)
-    (= \newline c) "\\n"
-    (= \tab c) "\\t"
-    (= \return c) "\\r"
-    (or (< (int c) 32) (= 127 (int c))) (format "\\x%02x" (int c))
-    :else (str c)))
+  (let [code #?(:clj (int c) :cljs (.charCodeAt c 0))]
+    (cond
+      (or (= end c) (= \\ c)) (str "\\" c)
+      (= \newline c) "\\n"
+      (= \tab c) "\\t"
+      (= \return c) "\\r"
+      (or (< code 32) (= 127 code))
+      #?(:clj (format "\\x%02x" (int c)) :cljs (str "\\x" (.padStart (.toString code 16) 2 "0")))
+      :else (str c))))
 
 
 (defn unicode?
   "Whether the character or string `x` has a Lean value: no half of a character
   above U+FFFF stands alone in it."
   [x]
-  (not-any? #(<= 0xD800 % 0xDFFF) (iterator-seq (.iterator (.codePoints (str x))))))
+  (not-any? #(<= 0xD800 % 0xDFFF) #?(:clj (iterator-seq (.iterator (.codePoints (str x)))) :cljs (map #(.codePointAt % 0) (js/Array.from (str x))))))
 
 
 (defn- literal
@@ -205,8 +207,8 @@
     (string? x) (literal \" x)
     (char? x) (literal \' x)
     (boolean? x) (str x)
-    (ratio? x) (throw (ex-info "leanfran.dsl: ratios have no Lean literal" {:value x}))
-    (number? x) (if (str/starts-with? (str x) "-") (str "(" x ")") (str x))
+    #?(:clj (ratio? x) :cljs false) (throw (ex-info "leanfran.dsl: ratios have no Lean literal" {:value x}))
+    #?(:clj (number? x) :cljs (or (number? x) (= "bigint" (js* "typeof ~{}" x)))) (if (str/starts-with? (str x) "-") (str "(" x ")") (str x))
     :else (throw (ex-info (str "leanfran.dsl: cannot render " (pr-str x)) {:value x}))))
 
 

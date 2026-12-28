@@ -6,35 +6,35 @@
     [leanfran.types :as types]))
 
 
-(set! *warn-on-reflection* true)
+#?(:clj (set! *warn-on-reflection* true))
 
 
-(defn register!
-  "Register the Malli function schema (`leanfran.types/fn-schema`) of each
+#?(:clj (do (defn register!
+              "Register the Malli function schema (`leanfran.types/fn-schema`) of each
   Lean-signed function in `nss` that has no registered schema. Returns the
   newly registered vars; leaves user registrations such as `malli.core/=>` intact."
-  [nss]
-  (let [register (requiring-resolve 'malli.core/-register-function-schema!)
-        schemas ((requiring-resolve 'malli.core/function-schemas))]
-    (vec (for [ns nss
-               :let [ns (the-ns ns)]
-               [sym v] (ns-interns ns)
-               :when (and (or (:lean/sig (meta v)) (contains? (meta v) :lean/params))
-                          (not (get-in schemas [(ns-name ns) sym])))]
-           (do (register (ns-name ns) sym (types/fn-schema v) {})
-               v)))))
+              [nss]
+              (let [register (requiring-resolve 'malli.core/-register-function-schema!)
+                    schemas ((requiring-resolve 'malli.core/function-schemas))]
+                (vec (for [ns nss
+                           :let [ns (the-ns ns)]
+                           [sym v] (ns-interns ns)
+                           :when (and (or (:lean/sig (meta v)) (contains? (meta v) :lean/params))
+                                      (not (get-in schemas [(ns-name ns) sym])))]
+                       (do (register (ns-name ns) sym (types/fn-schema v) {})
+                           v)))))
 
 
-(defn instrument!
-  "`register!` the functions of the namespaces `nss`, then instrument them with
+            (defn instrument!
+              "`register!` the functions of the namespaces `nss`, then instrument them with
   `malli.instrument/instrument!`, so that calls with arguments outside their
   Lean types throw. `opts` go to `instrument!` (`:report`, `:scope`)."
-  ([nss] (instrument! nss {}))
-  ([nss opts]
-   (register! nss)
-   ((requiring-resolve 'malli.instrument/instrument!)
-    (merge {:filters [(apply (requiring-resolve 'malli.instrument/-filter-ns) (map #(ns-name (the-ns %)) nss))]}
-           opts))))
+              ([nss] (instrument! nss {}))
+              ([nss opts]
+               (register! nss)
+               ((requiring-resolve 'malli.instrument/instrument!)
+                (merge {:filters [(apply (requiring-resolve 'malli.instrument/-filter-ns) (map #(ns-name (the-ns %)) nss))]}
+                       opts))))))
 
 
 (def ^:private scalars
@@ -103,32 +103,32 @@
                          (comparison ret lean-ret "result" false))))))
 
 
-(defn check-compatibility!
-  "Compare a loaded Var's Malli registration to its same-file declaration."
-  [v declarations origin fail]
-  (let [ns (find-ns 'malli.core)
-        id (symbol v)
-        entry (when ns (get-in ((ns-resolve ns 'function-schemas)) [(symbol (namespace id)) (symbol (name id))]))
-        report (fn [declaration level message]
-                 (let [{:keys [file line column]}
-                       (if declaration (assoc (meta (:form declaration)) :file (:file declaration)) origin)
-                       message (str "Malli schema of " id ": " message)]
-                   (case level
-                     :error (fail file line column message)
-                     :warning (binding [*out* *err*] (println (str file ":" line ":" column ": warning: " message))))))]
-    (cond
-      (next declarations)
-      (report (second declarations) :error "expected exactly one same-file m/=> declaration")
+#?(:clj (defn check-compatibility!
+          "Compare a loaded Var's Malli registration to its same-file declaration."
+          [v declarations origin fail]
+          (let [ns (find-ns 'malli.core)
+                id (symbol v)
+                entry (when ns (get-in ((ns-resolve ns 'function-schemas)) [(symbol (namespace id)) (symbol (name id))]))
+                report (fn [declaration level message]
+                         (let [{:keys [file line column]}
+                               (if declaration (assoc (meta (:form declaration)) :file (:file declaration)) origin)
+                               message (str "Malli schema of " id ": " message)]
+                           (case level
+                             :error (fail file line column message)
+                             :warning (binding [*out* *err*] (println (str file ":" line ":" column ": warning: " message))))))]
+            (cond
+              (next declarations)
+              (report (second declarations) :error "expected exactly one same-file m/=> declaration")
 
-      (seq declarations)
-      (let [{:keys [schema] :as declaration} (first declarations)
-            diagnostics (compatibility schema (:lean/sig (meta v)))]
-        (doseq [{:keys [level message]} diagnostics
-                :when (= :error level)]
-          (report declaration level message))
-        (when-not (and entry (= schema ((ns-resolve ns 'form) (:schema entry))))
-          (report declaration :error "the loaded registration differs from the literal m/=> declaration"))
-        (doseq [{:keys [level message]} diagnostics]
-          (report declaration level message)))
+              (seq declarations)
+              (let [{:keys [schema] :as declaration} (first declarations)
+                    diagnostics (compatibility schema (:lean/sig (meta v)))]
+                (doseq [{:keys [level message]} diagnostics
+                        :when (= :error level)]
+                  (report declaration level message))
+                (when-not (and entry (= schema ((ns-resolve ns 'form) (:schema entry))))
+                  (report declaration :error "the loaded registration differs from the literal m/=> declaration"))
+                (doseq [{:keys [level message]} diagnostics]
+                  (report declaration level message)))
 
-      entry (report nil :error "expected a literal m/=> declaration in the same source file"))))
+              entry (report nil :error "expected a literal m/=> declaration in the same source file")))))

@@ -32,7 +32,7 @@
 (def generator-version
   "The `leanfran --lang clojure --generator-version` that the library works
   with."
-  "3")
+  "4")
 
 
 (def lean-version
@@ -164,7 +164,8 @@
   "The text of the code that sync generated for a block, if it is the code of
   this source."
   [ns-name block opts src]
-  (let [text (some-> (io/resource (generated-path ns-name block)) slurp)
+  (let [path (generated-path ns-name block)
+        text (some-> (or (io/resource (str path "c")) (io/resource path)) slurp)
         [_ line] (some-> text (str/split #"\n" 3))]
     (when (= line (str ";; leanfran: block " (block-hash ns-name block opts src)))
       text)))
@@ -388,7 +389,9 @@
   `(clojure f ...)`."
   [block & args]
   (require 'leanfran.runtime)
-  (let [[opts body] (block-args args)
+  (let [cljs-ns (get-in &env [:ns :name])
+        *ns* (if cljs-ns (create-ns cljs-ns) *ns*)
+        [opts body] (block-args args)
         used (uses *ns* opts)
         opts (options *ns* block opts body)
         {:keys [source]} (render *ns* block body (:tag-key opts))
@@ -396,4 +399,11 @@
     (swap! used-namespaces assoc (module-name (ns-name *ns*) block) used)
     (note-expansion! (str (ns-name *ns*) "/" block) text)
     (when-not text (throw (out-of-date (ns-name *ns*) block)))
-    `(do (clojure.core/require 'leanfran.runtime) ~@(read-forms text))))
+    (if cljs-ns
+      (let [forms (read-forms text)
+            forwards (distinct (for [x (tree-seq coll? seq forms)
+                                     :when (and (seq? x) (= 'leanfran.runtime/bridge (first x))
+                                                (= cljs-ns (second (second x))))]
+                                 (second (nth x 2))))]
+        (list* 'do (concat (when (seq forwards) [(cons 'declare forwards)]) forms)))
+      `(do (clojure.core/require 'leanfran.runtime) ~@(read-forms text)))))

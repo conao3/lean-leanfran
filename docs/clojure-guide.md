@@ -30,8 +30,9 @@ Lean 4.37.1 on `PATH`. The generated code runs without Lean and without the comp
   (def deposit [a Account n Nat] Account
     (with a {:balance (+ (.balance a) n)})))
 
-(double 21)                                ;=> 42
-(deposit {:owner "ann" :balance 10} 5)     ;=> {:owner "ann", :balance 15}
+(defn -main [& _]
+  (println (double 21))
+  (prn (deposit {:owner "ann" :balance 10} 5)))
 ```
 
 Generate the code of the block, and load the namespace:
@@ -42,6 +43,34 @@ clojure -M -m demo.core
 ```
 
 If a proof in the block fails, `sync` stops and prints Lean's error messages at the positions in the Clojure file.
+
+### ClojureScript and Node.js
+
+Save the same namespace as `src/demo/core.cljc`. Add
+`org.clojure/clojurescript {:mvn/version "1.12.42"}` to the project's dependencies.
+In `leanfran.toml`, select the portable target.
+
+```toml
+[embed.clojure]
+target = "cljc"
+```
+
+Add `#?(:cljs (set! *main-cli-fn* -main))` after the definition of `-main`.
+With Node.js 22 or later, run these commands from the project root.
+
+```sh
+leanfran --lang clojure sync
+clojure -M -m demo.core
+clojure -M -m cljs.main -O advanced -t nodejs -o demo.js -c demo.core
+node demo.js
+```
+
+The compiler expands `deflean` from the generated forms at compile time. Require the namespaces
+of host functions in the source namespace so ClojureScript can resolve them statically.
+Keep the bodies of `typed/defn` and functions marked by `typed/verify` common to both platforms.
+A reader conditional inside a verified function gives a source diagnostic and exit status 254.
+Use conditionals outside those definitions for platform entry points and dependencies.
+The [portable sample](../langs/Clojure/samples/portable) runs the same seeded checks on both platforms.
 
 ### Samples
 
@@ -165,19 +194,34 @@ instance, `module generate` lists the definition in `skipped`. Naming it in
 Other types pass through in the runtime representation (`Ctor` objects, and
 `Closure` objects that also implement `IFn`).
 
-Inside generated code, `Nat` and `Int` are `Long`/`BigInt`, fixed-width
+Inside generated JVM code, `Nat` and `Int` are `Long`/`BigInt`, fixed-width
 integers and `Bool` are `Long`, `UInt64` holds the 64-bit pattern in a `Long`,
 `String` positions are UTF-8 byte offsets as in Lean, and `Array` is a
 persistent vector.
 
-At run time, only the JVM runs. Lean runs in `leanfran --lang clojure sync` and
+In JavaScript, `Nat`, `Int`, `UInt64`, `Int64`, `USize` and `ISize` use `BigInt` internally.
+Pass a safe integer or a JavaScript `BigInt` for integer arguments. Results in the safe range
+are numbers. Larger magnitudes are `BigInt`. Construct them from decimal strings, for example
+`(js/BigInt "9007199254740993")`. Narrow integers, code points, booleans and floats use numbers
+internally. Public characters are strings. The UTF-8 byte length of `"😀"` is four.
+Node streams supply standard IO and tasks run as delays.
+
+Lean runs in `leanfran --lang clojure sync` and
 when the CLI compiles a module, and `leanfran.runtime` replaces Lean's C
 runtime, so no Lean process, FFI, or second heap takes part. The values that
 cross between Clojure and generated code are immutable, and Lean's mutable
-state runs on Clojure's own: `IO.Ref` and `ST.Ref` are atoms, `Task` is a
+state on the JVM uses Clojure primitives. `IO.Ref` and `ST.Ref` are atoms, `Task` is a
 future, `Thunk` is a delay, a constant is a delay computed once per namespace,
 and the standard streams are `*out*`, `*err*`, and `*in*`, so `binding`
 redirects them.
+
+### JSON and JSON Schema
+
+With Malli on the classpath, `leanfran.json/write-str` and `read-str` encode and decode JSON
+with keyword object keys. Integer tokens retain their precision on Node.js 22 and later
+through `JSON.rawJSON` and the parser's original token text.
+`(leanfran.json/json-schema '(Array Nat))` derives a JSON Schema from the Malli schema.
+Use `(leanfran.types/fn-schema #'f)` for the argument and result schemas of a generated function.
 
 ### Derived schemas and generators
 
@@ -263,14 +307,15 @@ Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default
 leanfran --lang clojure --help | --version | --generator-version
 leanfran --lang clojure module generate (--module-name <Name> --clojure-namespace <ns> | --batch <file>)
          [--roots <Name> ...] [--namespace <Name>] [--import <Name> ...]
-         [--tag-key <key>] [--search-path <dir> ...] [--output-file <path>]
+         [--target clj|cljc] [--tag-key <key>] [--search-path <dir> ...] [--output-file <path>]
          [--forms-only] [--output json|text]
 ```
 
 `module generate` generates the Clojure namespace of one module, or with
 `--batch` the namespaces of the jobs of a JSON array. A job has the keys
 `module`, `output_file`, `path` (the Clojure namespace), `roots`, `namespace`,
-`tag_key`, and `type_group`. Without `--roots`, the public definitions of the module that
+`tag_key`, `target`, and `type_group`. The default target is `clj`. Use `--target cljc` or a job
+with `"target": "cljc"` and a matching `output_file`, such as `src/demo/core.cljc` for `demo.core`. Without `--roots`, the public definitions of the module that
 have a supported signature are generated, and the others are listed in the
 summary as skipped. `--search-path` adds directories of `.olean` files (in a
 lake package, `.lake/build/lib/lean`), and `--import` adds modules whose
@@ -316,8 +361,12 @@ scope = "leanprover-community"
 
 [embed.clojure]
 paths = ["src"]
+target = "clj"
 tag-key = "tag"
 ```
+
+`target` selects `clj` (default, `_lean/<block>.clj`) or `cljc` (shared JVM and ClojureScript
+forms in `_lean/<block>.cljc`). Regenerate and commit the outputs and manifest after choosing a target.
 
 `paths` are the directories of the classpath to scan (default: `["src"]`). `tag-key` sets the default discriminant
 keyword of sum types for blocks that do not override `:tag-key` (default: `"tag"`). `[[require]]` adds Lake packages to the
