@@ -32,6 +32,16 @@ sql() {
     fi
 }
 
+dynamodb() {
+    local expected=$1 actual
+    shift
+    actual=$(printf '%s\0' "$@" | bash maint/ci-backends.sh --dynamodb)
+    if [[ $actual != "$expected" ]]; then
+        printf 'Expected DynamoDB %s, got %s for [%s]\n' "$expected" "$actual" "$*" >&2
+        exit 1
+    fi
+}
+
 secondary() {
     local expected=$1 actual
     shift
@@ -96,6 +106,20 @@ sql true langs/Python/src/fixture.py flake.lock
 sql true langs/Rust/Cargo.toml
 sql false langs/Python/src/fixture.py maint/Go/test-diff.sh docs/c-guide.md
 sql false langs/Verilog/LeanVerilog.lean maint/Verilog/test-diff.sh docs/verilog-guide.md
+check '[]' langs/DynamoDB/LeanDynamo.lean maint/DynamoDB/test-diff.sh docs/dynamodb-development.md
+check '["Python"]' langs/DynamoDB/LeanDynamo.lean langs/Python/src/fixture.py
+verilog false langs/DynamoDB/LeanDynamo.lean maint/DynamoDB/test-diff.sh docs/dynamodb-guide.md
+sql false langs/DynamoDB/LeanDynamo.lean maint/DynamoDB/test-diff.sh docs/dynamodb-guide.md
+test "$(bash maint/ci-backends.sh --dynamodb </dev/null)" = false
+dynamodb true langs/DynamoDB/LeanDynamo.lean
+dynamodb true langs/Python/src/fixture.py maint/DynamoDB/test-diff.sh
+dynamodb true docs/dynamodb-guide.md
+dynamodb true docs/dynamodb-development.md
+dynamodb true Leanfran/Header.lean
+dynamodb true langs/Python/src/fixture.py flake.lock
+dynamodb true langs/Rust/Cargo.toml
+dynamodb false langs/Python/src/fixture.py maint/Go/test-diff.sh docs/c-guide.md
+dynamodb false langs/SQL/LeanSql.lean maint/SQL/test-diff.sh docs/sql-guide.md
 
 all_secondary='["Python","TypeScript","Clojure","PHP","Go","Java","Ruby","Elixir","Kotlin","Cpp"]'
 test "$(bash maint/ci-backends.sh --secondary --all)" = "$all_secondary"
@@ -209,7 +233,7 @@ done
 # A backend that the selection or the jobs omit would pass CI without running a check.
 for makefile in langs/*/Makefile; do
     backend=$(basename "$(dirname "$makefile")")
-    if [[ $backend == Verilog || $backend == SQL ]]; then continue; fi # Synthesis targets have their own steps.
+    if [[ $backend == Verilog || $backend == SQL || $backend == DynamoDB ]]; then continue; fi # Synthesis targets have their own steps.
     if [[ $all != *"\"$backend\""* ]]; then
         printf 'langs/%s is not a CI backend\n' "$backend" >&2
         exit 1
@@ -230,6 +254,10 @@ if ! grep -Eqx ' +(- )?run: make test-verilog' .github/workflows/ci.yml; then
 fi
 if ! grep -Eqx ' +(- )?run: make test-sql' .github/workflows/ci.yml; then
     echo 'ci.yml has no check of langs/SQL' >&2
+    exit 1
+fi
+if ! grep -Eqx ' +(- )?run: make test-dynamodb' .github/workflows/ci.yml; then
+    echo 'ci.yml has no check of langs/DynamoDB' >&2
     exit 1
 fi
 echo "ci-backends-test: registration, selection, secondary versions, cross-backend inputs, full-check fallback and the commands, variables and statuses of the checks passed"

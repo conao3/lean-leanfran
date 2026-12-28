@@ -137,7 +137,7 @@ pricing.Discount["~standard"].validate({ ctor: "percent", p: 120n })
 | Zig | [Mirror](https://github.com/conao3/leanfran-zig) \| [Quick start](langs/Zig/README.md) | `leanfran.lean`, `// leanfran:model` | Zig 0.17.1, tagged unions, explicit allocators | [Guide](docs/zig-guide.md) \| [Samples](langs/Zig/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
-Additional standalone targets: [Emacs Lisp](docs/elisp-guide.md) (Emacs 27+ with typed externs), [WebAssembly](docs/wasm-guide.md) (`nix run github:conao3/lean-leanfran#wasm -- build --help`), [Verilog-2001](docs/verilog-guide.md) ([quick start](langs/Verilog/README.md)), and [PostgreSQL / SQLite SQL](docs/sql-guide.md) ([quick start](langs/SQL/README.md)).
+Additional standalone targets: [Emacs Lisp](docs/elisp-guide.md) (Emacs 27+ with typed externs), [WebAssembly](docs/wasm-guide.md) (`nix run github:conao3/lean-leanfran#wasm -- build --help`), [Verilog-2001](docs/verilog-guide.md) ([quick start](langs/Verilog/README.md)), [PostgreSQL / SQLite SQL](docs/sql-guide.md) ([quick start](langs/SQL/README.md)), and [DynamoDB condition expressions](docs/dynamodb-guide.md) ([quick start](langs/DynamoDB/README.md)).
 
 ## Key capabilities
 

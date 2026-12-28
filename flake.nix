@@ -1,5 +1,5 @@
 {
-  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++, Emacs Lisp, Verilog, and SQL";
+  description = "leanfran: Lean 4 backends for Rust, Python, TypeScript, Clojure, PHP, Go, C, Java, Ruby, Swift, C#, Elixir, Kotlin, Dart, Zig, C++, Emacs Lisp, Verilog, SQL, and DynamoDB";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -294,6 +294,14 @@
             pkgs.gnumake
           ]
           ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
+          dynamodbTools = [
+            (pkgs.python3.withPackages (p: [
+              p.boto3
+              p.jsonschema
+              p.moto
+            ]))
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gcc;
           zigTools = [
             pkgs.zig_0_17
             (pkgs.python3.withPackages (p: [ p.jsonschema ]))
@@ -505,6 +513,7 @@
             verilog = pkgs.mkShell { packages = common ++ verilogTools; };
             elisp = pkgs.mkShell { packages = common ++ [ pkgs.emacs-nox ]; };
             sql = pkgs.mkShell { packages = common ++ sqlTools; };
+            dynamodb = pkgs.mkShell { packages = common ++ dynamodbTools; };
             ruby = pkgs.mkShell {
               packages = common ++ [
                 pkgs.ruby_3_4

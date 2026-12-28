@@ -1,0 +1,31 @@
+name = "leanfran-dynamodb"
+defaultTargets = ["LeanDynamoTest"]
+
+[[require]]
+name = "leanfran"
+path = "../.."
+
+[[lean_lib]]
+name = "LeanDynamoTest"
+
+[[lean_exe]]
+name = "leanfran-dynamodb-dev"
+root = "LeanDynamoDevMain"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "dynamodb-core-test"
+root = "LeanDynamoTest.CoreTestMain"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "dynamodb-oracle"
+root = "LeanDynamoTest.OracleMain"
+
+[[lean_lib]]
+name = "Quota"
+srcDir = "samples/quota"
+
+[[lean_exe]]
+name = "dynamodb-samples-oracle"
+root = "LeanDynamoTest.SamplesMain"

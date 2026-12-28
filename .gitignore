@@ -89,6 +89,12 @@
 /langs/SQL/test-out/
 /langs/SQL/samples/**/.lake/
 
+/langs/DynamoDB/.lake/
+/langs/DynamoDB/test-out/
+/langs/DynamoDB/samples/**/.lake/
+/langs/DynamoDB/samples/**/__pycache__/
+/maint/DynamoDB/__pycache__/
+
 /langs/Elixir/**/.lake/
 /langs/Elixir/_build/
 /langs/Elixir/deps/

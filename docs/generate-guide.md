@@ -36,19 +36,20 @@ modules = [
 
 | Key | Required | Meaning |
 |---|---|---|
-| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, `dart`, `zig`, `cpp`, `elisp`, `sql`, or `verilog` |
+| `lang` | yes | `rust`, `python`, `go`, `typescript`, `php`, `clojure`, `c`, `java`, `ruby`, `swift`, `csharp`, `elixir`, `kotlin`, `dart`, `zig`, `cpp`, `elisp`, `sql`, `verilog`, or `dynamodb` |
 | `lake-dir` | yes | The Lake package that holds the modules |
 | `output-dir` | yes | The directory of the generated code |
-| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. TypeScript, C, Dart, Zig, Emacs Lisp, SQL, and Verilog tables reject it |
+| `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. TypeScript, C, Dart, Zig, Emacs Lisp, SQL, Verilog, and DynamoDB tables reject it |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
-| `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure, C, Emacs Lisp, SQL, and Verilog tables reject it |
+| `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure, C, Emacs Lisp, SQL, Verilog, and DynamoDB tables reject it |
 | `target` | no | Clojure only. `"clj"` (default) or `"cljc"` for shared Clojure and ClojureScript output |
-| `roots` | no | SQL and Verilog only. An array of fully qualified Lean definitions. A module's array replaces the table's array |
+| `roots` | no | SQL, Verilog, and DynamoDB only. An array of fully qualified Lean definitions. A module's array replaces the table's array |
 | `dialect` | SQL | `"postgresql"` or `"sqlite"` |
 | `mode` | no | SQL only. PostgreSQL supports `"function"`. SQLite supports `"expr"` (default) and `"check"` |
 | `sequential` | no | Verilog only. An array of step functions of type `σ → ι → σ × ο` |
 | `init` | with `sequential` | Verilog only. One initial state definition per step function, in the same order |
 | `allow-comb-div` | no | Verilog only. Set to `true` to allow variable divisors wider than 16 bits. Defaults to `false` |
+| `attrs` | DynamoDB | An array of the Lean parameters that are attributes of the stored item. A module's array replaces the table's array, and one of them is required |
 
 An entry of `modules` is one of:
 
@@ -79,6 +80,7 @@ An entry of `modules` is one of:
 | Emacs Lisp | Kebab case, `Shop.LineItem` → `shop-line-item` | `<output-dir>/<name>.el` | None |
 | SQL | Snake case, `Shop.LineItem` → `shop_line_item` | `<output-dir>/<name>.sql` | None |
 | Verilog | Snake case, `Chip.LineItem` → `chip_line_item` | `<output-dir>/<name>.v` | None |
+| DynamoDB | Snake case, `Shop.LineItem` → `shop_line_item` | `<output-dir>/<name>.json` | None |
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
@@ -211,13 +213,15 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 
 Link the generated `.cpp` files against `leanfran::cpp` (`libleanfran_cpp.a`). See [C++ configuration](cpp-guide.md#configuration).
 
-Emacs Lisp, SQL, and Verilog reject `path`, `bind` (including module bindings), and `tag-key`. Set `as` to change the filename stem: SQL and Verilog accept ASCII letters, digits, underscores, and hyphens, while Emacs Lisp also accepts `+` and requires a letter first.
+Emacs Lisp, SQL, Verilog, and DynamoDB reject `path`, `bind` (including module bindings), and `tag-key`. Set `as` to change the filename stem: SQL, Verilog, and DynamoDB accept ASCII letters, digits, underscores, and hyphens, while Emacs Lisp also accepts `+` and requires a letter first.
 
 Each module needs a distinct destination. Emacs Lisp uses the Lean module name for the function prefix and the feature provided by the file.
 
 For `postgresql`, SQL generates PostgreSQL functions (`mode = "function"`). For `sqlite`, select one definition per module for an expression or a Boolean definition for a `CHECK` constraint. Without explicit roots, SQL uses the module's public definitions.
 
 Verilog generates combinational modules for `roots` and clocked modules for `sequential`. When both arrays are empty, it uses all public definitions as combinational roots.
+
+DynamoDB generates one JSON file per module with the conditions of `roots`, or of all public definitions with a `Bool` result. `attrs` names the parameters that are attributes of the stored item, and the others are parameters of the request. Each name in `attrs` must be a parameter of one of these definitions, so set `attrs` on a module whose names differ from those of the table.
 
 ```toml
 [[generate]]
@@ -251,6 +255,13 @@ roots = ["Chip.Counter.increment"]
 sequential = ["Chip.Counter.step"]
 init = ["Chip.Counter.zero"]
 allow-comb-div = false
+
+[[generate]]
+lang = "dynamodb"
+lake-dir = "."
+output-dir = "conditions"
+attrs = ["ops_count", "pk", "version"]
+modules = ["Quota", { name = "Shop.Stock", as = "stock", attrs = ["reserved"], roots = ["Shop.Stock.canReserve"] }]
 ```
 
 `leanfran.toml` also holds the [settings of `sync`, `check` and `status`](#settings-of-sync-check-and-status). `leanfran generate` runs only the `[[generate]]` tables. Keep the `output-dir` of each `[[generate]]` table out of the `sources` patterns of `[embed.c]` and `[embed.cpp]`, because `sync` scans every file that they match.
@@ -520,7 +531,7 @@ Lean runs an `initialize` declaration once when a program starts. Generated modu
 
 ## Shared types
 
-A `[[generate]]` table shares one definition of each supported Lean type, except in Clojure, C, Emacs Lisp, SQL, and Verilog. The module that declares a structure or inductive type without parameters generates its definition, even when the module has no public functions. A concrete type with parameters, such as `Packet Status`, goes in the first module that needs it. A type declared in a module outside the table follows the same rule.
+A `[[generate]]` table shares one definition of each supported Lean type, except in Clojure, C, Emacs Lisp, SQL, Verilog, and DynamoDB. The module that declares a structure or inductive type without parameters generates its definition, even when the module has no public functions. A concrete type with parameters, such as `Packet Status`, goes in the first module that needs it. A type declared in a module outside the table follows the same rule.
 
 The compiler generates modules in Lean's import order and uses the path and name of the definition already generated for each type. A module can use types from another module with a parent or child namespace. The module where Lean declares a type determines its ownership, regardless of the type's namespace.
 

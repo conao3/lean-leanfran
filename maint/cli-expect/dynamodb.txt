@@ -1,0 +1,17 @@
+# leanfran --lang dynamodb
+leanfran		stderr	252	usage: leanfran --lang dynamodb <command> [options]
+leanfran	--help	stdout	0	usage: leanfran --lang dynamodb <command> [options]
+leanfran	-h	stdout	0	usage: leanfran --lang dynamodb <command> [options]
+leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
+leanfran	--generator-version	stdout	0	{int}
+leanfran	module generate --help	stdout	0	usage: leanfran --lang dynamodb module generate [options]
+leanfran	module generate -h	stdout	0	usage: leanfran --lang dynamodb module generate [options]
+leanfran	module generate	stderr	252	leanfran: --module-name is required
+leanfran	module generate --module-name Demo	stderr	252	leanfran: --attrs is required
+leanfran	module generate --module-name Demo --attrs a --roots Demo.f Demo.f	stderr	252	leanfran: duplicate root 'Demo.f'
+leanfran	module generate --module-name Demo --attrs a --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
+leanfran	module generate --module-name NoSuchModule --attrs a	stderr	254	leanfran: no .olean for NoSuchModule in the search path
+leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
+leanfran	sync	stderr	252	leanfran: unknown command 'sync'
+leanfran	check	stderr	252	leanfran: unknown command 'check'
+leanfran	status	stderr	252	leanfran: unknown command 'status'

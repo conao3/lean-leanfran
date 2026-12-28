@@ -1,0 +1,5 @@
+name = "quota"
+defaultTargets = ["Quota"]
+
+[[lean_lib]]
+name = "Quota"

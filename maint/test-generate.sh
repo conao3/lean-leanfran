@@ -6,8 +6,8 @@
 # variable, or with a build of another package or Lean version, Lake builds everything.
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -27,7 +27,7 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
@@ -67,6 +67,16 @@ init = ["LogicTest.start"]
 allow-comb-div = true'
             args=(--roots LogicTest.quotient --sequential LogicTest.step --init LogicTest.start --allow-comb-div)
             ;;
+        dynamodb)
+            cat >> LogicTest.lean <<'EOF'
+def LogicTest.canAdd (stock : Option Nat) (qty limit : Nat) : Bool := stock.getD 0 + qty ≤ limit
+EOF
+            ext=json
+            options='attrs = ["a"]
+roots = ["LogicTest.flipBit"]'
+            modules='[{ name = "LogicTest", attrs = ["stock"], roots = ["LogicTest.canAdd"] }]'
+            args=(--attrs stock --roots LogicTest.canAdd)
+            ;;
     esac
     cat > base.toml <<EOF
 [[generate]]
@@ -105,6 +115,19 @@ EOF
             sed "$invalid" base.toml > leanfran.toml
             expect_status 254 "$leanfran" generate
         done
+    elif [[ $lang == dynamodb ]]; then
+        sed 's/^modules = .*/modules = ["LogicTest"]/' base.toml > leanfran.toml
+        "$leanfran" generate
+        "$leanfran" --lang dynamodb module generate --module-name LogicTest --search-path .lake/build/lib/lean \
+            --attrs a --roots LogicTest.flipBit --output-file direct.json
+        cmp out/logic_test.json direct.json
+        for invalid in 's/"stock"//' 's/"stock"/"stock", "stock"/' 's/"stock"/""/' 's/"stock"/"price"/' \
+            's/attrs = \["stock"\]/attrs = "stock"/' 's/attrs = \["stock"\], //'; do
+            sed "$invalid" base.toml > leanfran.toml
+            expect_status 254 "$leanfran" generate
+        done
+        sed '/^attrs/d;s/attrs = \["stock"\], //' base.toml > leanfran.toml
+        expect_status 254 "$leanfran" generate
     fi
     for invalid in 'path = "demo"' 'bind = { Test = "other" }' 'tag-key = "kind"'; do
         { cat base.toml; echo "$invalid"; } > leanfran.toml
@@ -119,7 +142,7 @@ EOF
 }
 
 case "$lang" in
-    elisp|sql|verilog) test_standalone; exit 0 ;;
+    elisp|sql|verilog|dynamodb) test_standalone; exit 0 ;;
 esac
 
 cp "$fixtures/"*.lean "$fixtures/"{lakefile.toml,lake-manifest.json,lean-toolchain} "$work/"
@@ -175,7 +198,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp, elisp, sql, verilog, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp, elisp, sql, verilog, dynamodb, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \

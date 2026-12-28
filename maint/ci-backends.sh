@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print the host backends that the NUL-terminated paths of the standard input affect: ci-backends.sh [--all]
-# With --verilog or --sql, print whether they affect that synthesis target.
+# With --verilog, --sql or --dynamodb, print whether they affect that synthesis target.
 # With --secondary [--all], print the backends whose `check-secondary` a pull request runs: those with a change of
 # their own files and, after a change of the flake, all of them. Other shared files select the first version only.
 set -euo pipefail
@@ -36,8 +36,10 @@ fi
 
 verilog=false
 sql=false
+dynamodb=false
 if [[ ${1:-} == --verilog ]]; then verilog=true; fi
 if [[ ${1:-} == --sql ]]; then sql=true; fi
+if [[ ${1:-} == --dynamodb ]]; then dynamodb=true; fi
 all='["Rust","Python","TypeScript","Clojure","PHP","Go","C","Java","Ruby","Swift","CSharp","Elixir","Kotlin","Dart","Zig","Cpp","Elisp"]'
 if [[ ${1:-} == --all ]]; then
     printf '%s\n' "$all"
@@ -45,7 +47,7 @@ if [[ ${1:-} == --all ]]; then
 fi
 
 everything() {
-    if $verilog || $sql; then echo true; else printf '%s\n' "$all"; fi
+    if $verilog || $sql || $dynamodb; then echo true; else printf '%s\n' "$all"; fi
     exit
 }
 
@@ -71,6 +73,7 @@ while IFS= read -r -d '' path; do
         docs/cpp-guide.md | docs/cpp-development.md) selected[Cpp]=1 ;;
         docs/verilog-*.md | langs/Verilog/* | maint/Verilog/*) selected[Verilog]=1 ;;
         docs/sql-*.md | langs/SQL/* | maint/SQL/*) selected[SQL]=1 ;;
+        docs/dynamodb-*.md | langs/DynamoDB/* | maint/DynamoDB/*) selected[DynamoDB]=1 ;;
         langs/Rust/Cargo.toml)
             # flake.nix reads the shared release version from this file.
             everything
@@ -100,6 +103,10 @@ if $verilog; then
 fi
 if $sql; then
     if [[ ${selected[SQL]:-} ]]; then echo true; else echo false; fi
+    exit
+fi
+if $dynamodb; then
+    if [[ ${selected[DynamoDB]:-} ]]; then echo true; else echo false; fi
     exit
 fi
 

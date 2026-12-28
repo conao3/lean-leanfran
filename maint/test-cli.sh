@@ -13,7 +13,7 @@ cli_expect_name=test-cli.sh
 source "$here/cli-expect/lib.sh"
 workers=${JOBS:-4}
 [[ $workers =~ ^[1-9][0-9]*$ ]] || { echo "test-cli.sh: JOBS must be a positive integer, found '$workers'" >&2; exit 2; }
-all_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp elisp"
+all_langs="rust python typescript clojure php go c java wasm ruby swift csharp verilog elixir kotlin sql dart zig cpp elisp dynamodb"
 minimum_cases=1075
 
 # The output of --lang <language> <flag> and <flag> --lang <language> must be the same.
@@ -87,12 +87,18 @@ output-dir = "out"
 modules = ["Example"]
 sequential = ["Example.step"]
 init = ["Example.start"]
+[[generate]]
+lang = "dynamodb"
+lake-dir = "missing"
+output-dir = "out"
+attrs = ["version"]
+modules = ["Example"]
 EOF
     "$leanfran" config check --dir app/src --output json > success.out 2> errors || return 1
-    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript","java","elisp","sql","verilog"]}' ]] || return 1
+    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript","java","elisp","sql","verilog","dynamodb"]}' ]] || return 1
     [[ ! -s errors && ! -e app/out && ! -e app/.leanfran && ! -e app/.lake ]] || return 1
     "$leanfran" config check --dir app > success.out 2> errors || return 1
-    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 6 generate)' ]] || return 1
+    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 7 generate)' ]] || return 1
 
     for invalid in 'modules = ["Shop.Cart"]' \
         'modules = ["Shop.Cart"]\npath = "org.class"' \

@@ -1,0 +1,98 @@
+{
+  "format": "leanfran.dynamodb.v1",
+  "generator": "1",
+  "module": "Quota",
+  "conditions": [
+    {
+      "name": "allowQuotaAdd",
+      "leanName": "Quota.allowQuotaAdd",
+      "itemAttributes": [{"name": "ops_count", "leanType": "Option Nat", "ddbType": "N", "optional": true}],
+      "requestParams": [
+        {"name": "delta", "leanType": "Nat", "ddbType": "N", "optional": false},
+        {"name": "maximum", "leanType": "Nat", "ddbType": "N", "optional": false}
+      ],
+      "branches": [
+        {
+          "when": {
+            "op": "and",
+            "args": [
+              {"op": "le", "args": [{"param": "delta"}, {"param": "maximum"}]},
+              {
+                "op": "lt",
+                "args": [
+                  {"op": "sub", "args": [{"param": "maximum"}, {"param": "delta"}]},
+                  {"const": {"N": "100000000000000000000000000000000000000"}}
+                ]
+              }
+            ]
+          },
+          "allow": true,
+          "conditionExpression": "attribute_not_exists(#ops_count) OR (attribute_type(#ops_count, :v0) AND #ops_count >= :v1 AND #ops_count <= :v2)",
+          "expressionAttributeNames": {"#ops_count": "ops_count"},
+          "expressionAttributeValues": {
+            ":v0": {"ddbType": "S", "expr": {"const": {"S": "N"}}},
+            ":v1": {"ddbType": "N", "expr": {"const": {"N": "0"}}},
+            ":v2": {
+              "ddbType": "N",
+              "expr": {"op": "sub", "args": [{"param": "maximum"}, {"param": "delta"}]}
+            }
+          }
+        },
+        {
+          "when": {"op": "lt", "args": [{"param": "maximum"}, {"param": "delta"}]},
+          "allow": false,
+          "conditionExpression": null,
+          "expressionAttributeNames": {},
+          "expressionAttributeValues": {}
+        }
+      ]
+    },
+    {
+      "name": "writeCondition",
+      "leanName": "Quota.writeCondition",
+      "itemAttributes": [
+        {"name": "pk", "leanType": "Option String", "ddbType": "S", "optional": true},
+        {"name": "version", "leanType": "Option Nat", "ddbType": "N", "optional": true}
+      ],
+      "requestParams": [{"name": "expected", "leanType": "Option Nat", "ddbType": "N", "optional": true}],
+      "branches": [
+        {
+          "when": {
+            "op": "and",
+            "args": [
+              {"op": "isSome", "args": [{"param": "expected"}]},
+              {
+                "op": "lt",
+                "args": [
+                  {"op": "getD", "args": [{"param": "expected"}, {"const": {"N": "0"}}]},
+                  {"const": {"N": "100000000000000000000000000000000000000"}}
+                ]
+              }
+            ]
+          },
+          "allow": true,
+          "conditionExpression": "attribute_type(#version, :v0) AND (attribute_not_exists(#pk) OR attribute_type(#pk, :v1)) AND #version = :v2",
+          "expressionAttributeNames": {"#version": "version", "#pk": "pk"},
+          "expressionAttributeValues": {
+            ":v0": {"ddbType": "S", "expr": {"const": {"S": "N"}}},
+            ":v1": {"ddbType": "S", "expr": {"const": {"S": "S"}}},
+            ":v2": {
+              "ddbType": "N",
+              "expr": {"op": "getD", "args": [{"param": "expected"}, {"const": {"N": "0"}}]}
+            }
+          }
+        },
+        {
+          "when": {"op": "not", "args": [{"op": "isSome", "args": [{"param": "expected"}]}]},
+          "allow": true,
+          "conditionExpression": "(attribute_not_exists(#version) OR (attribute_type(#version, :v0) AND #version >= :v1)) AND attribute_not_exists(#pk)",
+          "expressionAttributeNames": {"#version": "version", "#pk": "pk"},
+          "expressionAttributeValues": {
+            ":v0": {"ddbType": "S", "expr": {"const": {"S": "N"}}},
+            ":v1": {"ddbType": "N", "expr": {"const": {"N": "0"}}}
+          }
+        }
+      ]
+    }
+  ]
+}

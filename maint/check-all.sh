@@ -56,6 +56,7 @@ units=(
     'cpp14|4|249||nix develop .#cpp14 -c make -C langs/Cpp check-secondary-runtime'
     'cpp14-verification|4|440||nix develop .#cpp14 -c make -C langs/Cpp check-secondary-verify'
     'elisp|1|57||nix develop .#elisp -c make -C langs/Elisp check'
+    'dynamodb|2|120||make test-dynamodb'
 )
 
 usage() {

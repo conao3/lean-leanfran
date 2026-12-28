@@ -27,12 +27,13 @@ private def details (backends : Array Backend) : String :=
   bind = \{ \"<Namespace>\" = \"<path>\" }   (not for {alternatives (langs (·.bindPolicy.isRejected))})
   tag-key = \"<key>\"   ({alternatives (langs (·.allowTagKey))})
   target = \"clj\" | \"cljc\"   (clojure, default clj)
-  roots = [\"<Name>\"]   (sql, verilog, also on individual modules)
+  roots = [\"<Name>\"]   ({alternatives (langs fun b => b.allowRoots)}, also on individual modules)
   dialect = \"postgresql\" | \"sqlite\"   (required for sql)
   mode = \"function\" | \"expr\" | \"check\"   (sql, default function for postgresql and expr for sqlite)
   sequential = [\"<Name>\"]   (verilog)
   init = [\"<Name>\"]   (verilog, one per sequential function)
   allow-comb-div = false   (verilog)
+  attrs = [\"<parameter>\"]   (required for dynamodb, also on individual modules)
 
 An invalid leanfran.toml exits with 254."
 
@@ -59,18 +60,25 @@ private def roots? (t : Toml.Table) : Read (Option (Array Name)) := do
     let some name := Leanfran.Module.leanName text | failAt v.ref s!"invalid root '{text}'"
     return name)
 
+/-- The fields of a job from the keys of a table or of an item of `modules`. -/
+private def jobFields (keys : Array String) (t : Toml.Table) : List (String × Json) :=
+  keys.toList.filterMap fun key =>
+    (t.find? (.mkSimple key)).map fun value => (key.replace "-" "_", Config.json value)
+
 private def moduleSpec (backend : Backend) : Toml.Value → Read ModuleSpec
   | .string ref value =>
     pure <| if value.endsWith ".*" then { ref, name := (value.dropEnd 2).toString.toName, glob := some true }
     else if value.endsWith ".+" then { ref, name := (value.dropEnd 2).toString.toName, glob := some false }
     else { ref, name := value.toName }
   | .table ref t => do
-    known t (["name", "as", "bind"] ++ if backend.allowRoots then ["roots"] else [])
+    let keys := backend.moduleKeys.map fun key => key.replace "_" "-"
+    known t (["name", "as", "bind"] ++ keys.toList ++ if backend.allowRoots then ["roots"] else [])
     if let (some _, .rejected reason) := (t.find? `bind, backend.bindPolicy) then
       failAt ref s!"'bind' is not supported for {backend.lang}; {reason}"
     return {
       ref, roots? := ← roots? t, name := (← string ref t `name).toName,
-      as? := ← string? t `as, bind := ← bindings t `bind }
+      as? := ← string? t `as, bind := ← bindings t `bind
+      fields := jobFields keys t }
   | value => failAt value.ref "'modules' must contain module names or tables"
 
 private def table (backends : Array Backend) (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table) :
@@ -82,8 +90,7 @@ private def table (backends : Array Backend) (root : FilePath) (index : Nat) (re
   let keys := backend.fieldKeys.map (·.replace "_" "-")
   known t (["lang", "lake-dir", "output-dir", "path", "modules", "bind", "tag-key"] ++
     keys.toList ++ if backend.allowRoots then ["roots"] else [])
-  let fields := keys.toList.filterMap fun key =>
-    (t.find? (.mkSimple key)).map fun value => (key.replace "-" "_", Config.json value)
+  let fields := jobFields keys t
   let lakeDir ← string ref t `«lake-dir»
   inProject (((t.find? `«lake-dir»).map fun v => v.ref).getD ref) lakeDir true
   let outDir ← string ref t `«output-dir»
@@ -203,7 +210,7 @@ private def expand (backend : Backend) (e : Entry) (built : Array Name) : Read (
     for name in names do
       if out.any (fun p => p.2.name == name) then failAt spec.ref s!"module '{name}' is listed twice"
       let output := spec.as?.getD (backend.defaultOutput name)
-      let m : Module := { name, output, bind := spec.bind, roots := spec.roots?.getD e.roots }
+      let m : Module := { name, output, bind := spec.bind, roots := spec.roots?.getD e.roots, fields := spec.fields }
       if let .error message := backend.validateOutput m then failAt spec.ref message
       out := out.push (spec.ref, m)
   let modules := out.map fun p => p.2

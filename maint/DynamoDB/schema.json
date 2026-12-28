@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Conditions that leanfran --lang dynamodb generates",
+  "type": "object",
+  "properties": {
+    "format": {"const": "leanfran.dynamodb.v1"},
+    "generator": {"type": "string", "pattern": "^[0-9]+$"},
+    "module": {"type": "string", "minLength": 1},
+    "conditions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/condition"}}
+  },
+  "required": ["format", "generator", "module", "conditions"],
+  "additionalProperties": false,
+  "$defs": {
+    "ddbType": {"enum": ["N", "S", "BOOL"]},
+    "parameter": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "leanType": {"type": "string", "minLength": 1},
+        "ddbType": {"$ref": "#/$defs/ddbType"},
+        "optional": {"type": "boolean"}
+      },
+      "required": ["name", "leanType", "ddbType", "optional"],
+      "additionalProperties": false
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "leanName": {"type": "string", "minLength": 1},
+        "itemAttributes": {"type": "array", "items": {"$ref": "#/$defs/parameter"}},
+        "requestParams": {"type": "array", "items": {"$ref": "#/$defs/parameter"}},
+        "branches": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/branch"}}
+      },
+      "required": ["name", "leanName", "itemAttributes", "requestParams", "branches"],
+      "additionalProperties": false
+    },
+    "branch": {
+      "type": "object",
+      "properties": {
+        "when": {"$ref": "#/$defs/node"},
+        "allow": {"type": "boolean"},
+        "conditionExpression": {"anyOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 4096}]},
+        "expressionAttributeNames": {
+          "type": "object",
+          "propertyNames": {"pattern": "^#[A-Za-z0-9_]+$"},
+          "additionalProperties": {"type": "string", "minLength": 1}
+        },
+        "expressionAttributeValues": {
+          "type": "object",
+          "propertyNames": {"pattern": "^:v[0-9]+$"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {"ddbType": {"$ref": "#/$defs/ddbType"}, "expr": {"$ref": "#/$defs/node"}},
+            "required": ["ddbType", "expr"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["when", "allow", "conditionExpression", "expressionAttributeNames", "expressionAttributeValues"],
+      "additionalProperties": false,
+      "if": {"properties": {"conditionExpression": {"type": "null"}}},
+      "then": {
+        "properties": {
+          "expressionAttributeNames": {"maxProperties": 0},
+          "expressionAttributeValues": {"maxProperties": 0}
+        }
+      },
+      "else": {"properties": {"allow": {"const": true}, "expressionAttributeNames": {"minProperties": 1}}}
+    },
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"param": {"type": "string", "minLength": 1}},
+          "required": ["param"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "const": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {"N": {"type": "string", "pattern": "^-?[0-9]+$"}},
+                  "required": ["N"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {"S": {"type": "string"}},
+                  "required": ["S"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {"BOOL": {"type": "boolean"}},
+                  "required": ["BOOL"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["const"],
+          "additionalProperties": false
+        },
+        {"$ref": "#/$defs/unary"},
+        {"$ref": "#/$defs/binary"},
+        {"$ref": "#/$defs/connective"},
+        {"$ref": "#/$defs/conditional"},
+        {"$ref": "#/$defs/wrap"}
+      ]
+    },
+    "unary": {
+      "type": "object",
+      "properties": {
+        "op": {"enum": ["not", "neg", "isSome", "length", "utf8_byte_size"]},
+        "args": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/node"}}
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    },
+    "binary": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "enum": [
+            "eq", "ne", "lt", "le", "add", "sub", "mul", "min", "max", "tdiv", "tmod", "ediv", "emod",
+            "concat", "starts_with", "getD"
+          ]
+        },
+        "args": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/node"}}
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    },
+    "connective": {
+      "type": "object",
+      "properties": {
+        "op": {"enum": ["and", "or"]},
+        "args": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/node"}}
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    },
+    "conditional": {
+      "type": "object",
+      "properties": {
+        "op": {"const": "ite"},
+        "args": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/node"}}
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    },
+    "wrap": {
+      "type": "object",
+      "properties": {
+        "op": {"const": "wrap"},
+        "bits": {"enum": [8, 16, 32, 64]},
+        "signed": {"type": "boolean"},
+        "args": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/node"}}
+      },
+      "required": ["op", "bits", "signed", "args"],
+      "additionalProperties": false
+    }
+  }
+}

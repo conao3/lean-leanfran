@@ -162,6 +162,10 @@ name = "LeanSql"
 srcDir = "langs/SQL"
 
 [[lean_lib]]
+name = "LeanDynamo"
+srcDir = "langs/DynamoDB"
+
+[[lean_lib]]
 name = "LeanElixir"
 srcDir = "langs/Elixir"
 needs = ["elixirLib"]

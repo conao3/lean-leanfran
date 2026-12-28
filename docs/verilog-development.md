@@ -6,7 +6,7 @@ The [Verilog guide](verilog-guide.md) describes the types, ports, timing and lim
 
 - `langs/Verilog/LeanVerilog/Netlist.lean` is the netlist: operations on nodes of a fixed width and signedness. It shares equal nodes and folds constants.
 - `langs/Verilog/LeanVerilog/Analyze.lean` maps Lean types to hardware types and their ports, and gives the reasons for unsupported types.
-- `Leanfran/Synth/Machine.lean` evaluates kernel expressions for Verilog and SQL. `Leanfran/Synth/Audit.lean` checks the definitions against compiled Lean.
+- `Leanfran/Synth/Machine.lean` evaluates kernel expressions for Verilog, SQL and DynamoDB. `Leanfran/Synth/Audit.lean` checks the definitions against compiled Lean.
 - `langs/Verilog/LeanVerilog/Eval.lean` supplies the machine with netlist primitives, branch conditions, multiplexers and rules for erased values.
 - `langs/Verilog/LeanVerilog/EmitVerilog.lean` prints combinational and clocked modules, and `langs/Verilog/LeanVerilog/Cli.lean` holds the command line.
 - `langs/Verilog/LeanVerilogTest/` has the test definitions (`Vectors.lean`, `Dividers.lean`, `Machines.lean`) with their helpers (`Operations.lean`), the rejected definitions (`Rejected.lean`), and the oracles (`Oracle.lean`, `OracleMain.lean`, `SamplesMain.lean`).

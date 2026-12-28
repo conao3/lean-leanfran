@@ -38,6 +38,7 @@ CLI_ONLY_LANGUAGES = (
     "wasm",
     "verilog",
     "sql",
+    "dynamodb",
     "elisp",
 )
 ALL_CLI_LANGUAGES = LANGUAGES + CLI_ONLY_LANGUAGES

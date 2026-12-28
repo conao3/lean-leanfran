@@ -27,6 +27,7 @@ body:
         - Wasm (synthesis target)
         - Verilog (synthesis target)
         - SQL (synthesis target)
+        - DynamoDB (synthesis target)
         - Agent Skills / MCP
         - Packaging / Installer
     validations:

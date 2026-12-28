@@ -62,13 +62,16 @@ run:
 		{ echo "usage: make run BACKEND=<directory of langs/> TARGET=<target>" >&2; exit 2; }
 	nix develop ".#$$(printf '%s' "$(BACKEND)" | tr '[:upper:]' '[:lower:]')" -c $(MAKE) -C "langs/$(BACKEND)" $(TARGET)
 
-.PHONY: test-verilog test-sql
+.PHONY: test-verilog test-sql test-dynamodb
 
 test-verilog:
 	nix develop .#verilog -c $(MAKE) -C langs/Verilog check
 
 test-sql:
 	nix develop .#sql -c $(MAKE) -C langs/SQL check
+
+test-dynamodb:
+	nix develop .#dynamodb -c $(MAKE) -C langs/DynamoDB check
 
 .PHONY: build-wasm-compiler test-wasm test-wasm-browser test-wasm-sample
 SAMPLE ?= ../sample

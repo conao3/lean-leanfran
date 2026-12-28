@@ -22,6 +22,7 @@ jobs:
       backends: ${{ steps.select.outputs.backends }}
       verilog: ${{ steps.select.outputs.verilog }}
       sql: ${{ steps.select.outputs.sql }}
+      dynamodb: ${{ steps.select.outputs.dynamodb }}
       secondary: ${{ steps.select.outputs.secondary }}
       c_publish_via: ${{ steps.select.outputs.c_publish_via }}
     steps:
@@ -63,18 +64,21 @@ jobs:
             backends=$(bash maint/ci-backends.sh < "$paths")
             verilog=$(bash maint/ci-backends.sh --verilog < "$paths")
             sql=$(bash maint/ci-backends.sh --sql < "$paths")
+            dynamodb=$(bash maint/ci-backends.sh --dynamodb < "$paths")
             secondary=$(bash maint/ci-backends.sh --secondary < "$paths")
             c_publish_via=$(c_publish_via < "$paths")
           else
             backends=$(bash maint/ci-backends.sh --all)
             verilog=true
             sql=true
+            dynamodb=true
           fi
-          echo "Selected backends: $backends, secondary versions: $secondary, Verilog: $verilog, SQL: $sql"
+          echo "Selected backends: $backends, secondary versions: $secondary, Verilog: $verilog, SQL: $sql, DynamoDB: $dynamodb"
           {
             echo "backends=$backends"
             echo "verilog=$verilog"
             echo "sql=$sql"
+            echo "dynamodb=$dynamodb"
             echo "secondary=$secondary"
             echo "c_publish_via=$c_publish_via"
           } >> "$GITHUB_OUTPUT"
@@ -768,9 +772,9 @@ jobs:
           JOBS: 4
 
   lane-15:
-    name: Lane 15 (Cpp; CSharp)
+    name: Lane 15 (Cpp; CSharp; DynamoDB)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'CSharp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'CSharp') || needs.changes.outputs.dynamodb == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -794,6 +798,12 @@ jobs:
           BACKEND: CSharp
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
+      - *clean
+      - name: DynamoDB
+        if: ${{ !cancelled() && needs.changes.outputs.dynamodb == 'true' }}
+        run: make test-dynamodb
+        env:
+          LEANFRAN_COMPILER_BUILT: 1
 
   lane-16:
     name: Lane 16 (Elixir; Elixir 1.20)

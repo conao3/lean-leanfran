@@ -40,6 +40,7 @@ CLI_ONLY_READMES = {
     "Verilog": EXPECTED_VERILOG_README_SECTIONS,
     "SQL": EXPECTED_SQL_README_SECTIONS,
     "Elisp": ["## Install", "## First Lean module", "## Next steps"],
+    "DynamoDB": ["## Install", "## First Lean module", "## Next steps"],
 }
 EXPECTED_GUIDE_SECTIONS = [
     "## Install",
@@ -53,6 +54,7 @@ EXPECTED_GUIDE_SECTIONS = [
     "## Limits",
 ]
 NON_HOST_GUIDES = {
+    "dynamodb-guide.md",
     "generate-guide.md",
     "sql-guide.md",
     "elisp-guide.md",

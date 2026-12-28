@@ -249,7 +249,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [test-sql, test-verilog]
+        target: [test-dynamodb, test-sql, test-verilog]
     steps:
       - uses: actions/checkout@v7.0.1
         with:

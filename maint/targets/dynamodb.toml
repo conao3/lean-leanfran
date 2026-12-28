@@ -1,0 +1,10 @@
+id = "dynamodb"
+dir = "DynamoDB"
+kind = "synthesis"
+order = 210
+lean_lib = "LeanDynamo"
+shells = ["dynamodb"]
+guide = "docs/dynamodb-guide.md"
+
+[generator_version]
+lean = { file = "langs/DynamoDB/LeanDynamo/Cli.lean", pattern = '^def generatorVersion : String := "{generator}"$' }

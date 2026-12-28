@@ -19,6 +19,8 @@ structure ModuleSpec where
   glob : Option Bool := none
   as? : Option String := none
   bind : Array (Name × String) := #[]
+  /-- The keys of `Backend.moduleKeys`, which replace those of the table. -/
+  fields : List (String × Json) := []
 
 /-- A `[[generate]]` table. -/
 structure Entry where
@@ -43,6 +45,11 @@ structure Module where
   roots : Array Name := #[]
   output : String
   bind : Array (Name × String)
+  fields : List (String × Json) := []
+
+/-- The fields of a table with those of a module in their place. -/
+def Entry.fieldsWith (e : Entry) (own : List (String × Json)) : List (String × Json) :=
+  (e.fields.filter fun (key, _) => own.all fun (name, _) => name != key) ++ own
 
 /-- Whether a table has the key `path`. -/
 inductive PathPolicy where
@@ -76,6 +83,8 @@ structure Backend where
   bindPolicy : BindPolicy
   allowRoots : Bool := false
   fieldKeys : Array String := #[]
+  /-- The keys of `fieldKeys` that an item of `modules` can have too. -/
+  moduleKeys : Array String := #[]
   typeGroup : Bool := true
   allowTagKey : Bool
   /-- Whether outputs that differ only in letter case collide. -/
@@ -110,25 +119,32 @@ def Entry.checkBindings (e : Entry) (valid : String → Bool) (message : String 
     unless valid target do failAt e.ref (message target)
 
 /-- A single file per module with no shared types. Validate the options with the batch reader
-even during config check, before loading the Lake package. -/
-def fileBackend (language : Leanfran.Module.Language α) (extension : String) : Backend := {
+even during config check, before loading the Lake package. `moduleKeys` are the keys that an item of `modules`
+can have in the place of those of its table, and `validate` checks the options of a job further. -/
+def fileBackend (language : Leanfran.Module.Language α) (extension : String) (moduleKeys : Array String := #[])
+    (validate : α → Except String Unit := fun _ => pure ()) : Backend := {
   lang := language.lang
   pathPolicy := .rejected "each module writes a standalone file"
   bindPolicy := .rejected "modules do not import generated types"
   allowTagKey := false
   allowRoots := true
   fieldKeys := language.keys
+  moduleKeys
   typeGroup := false
   caseInsensitiveOutput := true
   constant? := none
   validateEntry := fun e => do
-    let fields ← match Leanfran.Module.Fields.ofJson (Json.mkObj e.fields) with
-      | .ok fields => pure fields
-      | .error message => failAt e.ref message
-    let data ← match language.read {} fields with
+    let read (ref : Syntax) (fields : List (String × Json)) : Read α := do
+      let data := do
+        let data ← language.read {} (← Leanfran.Module.Fields.ofJson (Json.mkObj fields))
+        validate data
+        return data
+      match data with
       | .ok data => pure data
-      | .error message => failAt e.ref message
+      | .error message => failAt ref message
+    if moduleKeys.isEmpty then discard <| read e.ref e.fields
     for spec in e.modules do
+      let data ← read (if spec.fields.isEmpty then e.ref else spec.ref) (e.fieldsWith spec.fields)
       let roots := spec.roots?.getD e.roots
       if let .error message := language.check {module := spec.name, roots, data} then
         failAt spec.ref message
@@ -139,6 +155,6 @@ def fileBackend (language : Leanfran.Module.Language α) (extension : String) : 
       throw s!"invalid {language.lang} output name '{m.output}'"
   outputOf := fun e m => .file (e.outDir / (m.output ++ extension))
   jobPath? := fun _ _ => none
-  jobFields := fun e _ _ => e.fields }
+  jobFields := fun e _ m => e.fieldsWith m.fields }
 
 end Leanfran.Generate
