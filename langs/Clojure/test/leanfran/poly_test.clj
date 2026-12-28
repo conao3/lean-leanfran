@@ -70,6 +70,22 @@
   (t/is (:pass? (lt/check-translation #'uses-member {:seed 2}))))
 
 
+(t/deftest every-arity-is-tested
+  (let [{:keys [compared out-of-domain reached]} (lt/check-translation #'clamp {:num-tests 200 :seed 2 :sometimes {:any (constantly true)}})]
+    (t/is (= [400 0 {:any 400}] [compared out-of-domain reached])))
+  (with-redefs [clamp (fn
+                        ([x] (+ Long/MAX_VALUE 1 (abs x)))
+                        ([x lo hi] (max lo (min hi x))))]
+    (t/is (= {:pass? false :verdict :unknown :reason :all-out-of-domain :arity 1 :num-tests 200 :seed 2
+              :compared 0 :out-of-domain 200
+              :message "leanfran.poly-test/clamp (arity 1): 0 of 200 inputs stayed within Long range (seed 2)"}
+             (lt/check-translation #'clamp {:num-tests 200 :seed 2}))))
+  (let [r (lt/check-translation #'clamp {:num-tests 200 :seed 2 :sometimes {:default (fn [& xs] (= 2 (count xs)))}})]
+    (t/is (= [:unreached-sometimes 3 200 {:default 0}] ((juxt :reason :arity :compared :reached) r)))
+    (t/is (= "leanfran.poly-test/clamp (arity 3) [default]: sometimes predicate was not reached in 200 inputs (seed 2)"
+             (:message r)))))
+
+
 (t/deftest exported-instances
   (t/is (= 1 (first-or-int [1 2] 0)))
   (t/is (= 0 (first-or-int [] 0)))

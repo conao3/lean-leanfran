@@ -320,6 +320,24 @@
     (t/is (:pass? (with-env unset #(lt/check #'half-wrong {:num-tests run}))))))
 
 
+(t/deftest sometimes-predicates-are-reached
+  (let [check (fn [v sometimes] (with-env unset #(lt/check v {:sometimes sometimes})))]
+    (t/is (= {:pass? true :num-tests 200 :seed 1} (check #'next-int {})))
+    (let [{:keys [reached] :as r} (check #'next-int {:even (fn [x _] (even? x)) :large (fn [x y] (< 100 x y))})]
+      (t/is (= {:pass? true :num-tests 200 :seed 1 :reached reached} r))
+      (t/is (= 200 (:even reached)))
+      (t/is (< 0 (:large reached) 200)))
+    (t/is (= {:pass? false :num-tests 200 :seed 1 :verdict :unknown :reason :unreached-sometimes
+              :unreached [:odd "same"] :reached {:odd 0 :even 200 "same" 0}
+              :message "leanfran.property-test/next-int [odd]: sometimes predicate was not reached in 200 inputs (seed 1)"}
+             (check #'next-int {:odd (fn [x _] (odd? x)) :even (fn [x _] (even? x)) "same" =})))
+    (let [r (check #'next-int {:broken (fn [x _] (assert (< x 100)))})]
+      (t/is (= [false :unknown :sometimes-failed] ((juxt :pass? :verdict :reason) r)))
+      (t/is (re-find #"^leanfran\.property-test/next-int \[broken\]: the sometimes predicate failed \(seed 1, run [0-9]+\)\n  input: x=[0-9]+\n  error: java\.lang\.AssertionError: "
+                     (:message r))))
+    (t/is (= (message #'half-wrong) (:message (check #'half-wrong {:never (constantly false)}))))))
+
+
 (t/deftest check-calls-a-function-with-its-rest-arguments
   (t/is (:pass? (lt/check #'rest-args))))
 

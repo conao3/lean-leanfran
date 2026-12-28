@@ -676,8 +676,9 @@ fails, the report says `the spec failed` and shows `error: <reason>`.
 runs the Lean code of the specifications that `sync` generated, also of those that a Clojure function
 [replaces](#running-clojure-from-lean). The options:
 `:num-tests`, the number of arguments that satisfy `:requires` (`LEANFRAN_RUNS`, or 200, from 1 to 2147483647), `:seed`
-(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:max-size`, and
-`:big-ints?` (integers on the bounds of `Long` and beyond). `(lt/defcheck name f opts)` defines a `clojure.test` test that runs it. The
+(`LEANFRAN_SEED`, or 1, from 0 to 9223372036854775807), `:gens` (generators by parameter name), `:max-size`,
+`:big-ints?` (integers on the bounds of `Long` and beyond), and `:sometimes` (predicates that some input must reach).
+`(lt/defcheck name f opts)` defines a `clojure.test` test that runs it. The
 result has `:pass?`, and a failure has a `:message`, which `defcheck` reports, with the seed, the number (from 0, of the
 arguments that satisfy `:requires`) of the run that failed first, and the arguments that were shrunk. A function that is wrong for
 `x > 100`, with a `:requires` that accepts even numbers:
@@ -698,10 +699,24 @@ shows `the spec failed` and `error: <exception>`; a Lean panic in a specificatio
 return type fails. `check` fails when it discards more than 100 arguments per run because they do not satisfy `:requires`.
 Functions that cannot be translated are tested like the others.
 
+`:sometimes` finds generators that miss a case. It is a map from labels to Clojure predicates that take the arguments and the
+result, like `:ensures`, and are called on the inputs that pass:
+
+```clojure
+(lt/check #'clamp {:sometimes {:below (fn [x lo _hi _result] (< x lo))}})
+```
+
+A result that passes has the number of inputs that reach each label in `:reached`. When no input reaches a label, the test
+fails with `:verdict :unknown`, `:reason :unreached-sometimes` and the labels in `:unreached`. A predicate that throws fails the
+test with `:reason :sometimes-failed`.
+
 `(lt/check-translation #'f opts)` compares each arity of `f` with its model instead, and also takes `:at`, the types of
 the type variables of a polymorphic function, which the `:at` metadata of the function lists. It finds mistakes of the translation, and works on
 functions without specifications: those with marks, those that a block names in `(clojure f ...)`, and those that they
-call. A call where `Long` arithmetic overflows is outside what the model describes and passes; another exception fails.
+call. A call where `Long` arithmetic overflows is outside what the model describes and is not compared; another exception fails.
+The result counts the inputs in `:compared` and `:out-of-domain`, and its `:verdict` is `:sampled`, `:violated` for an input
+that fails, or `:unknown`. An arity whose inputs all overflow fails with `:unknown` and `:reason :all-out-of-domain`; give
+`:gens` with smaller numbers. Each arity must reach the labels of `:sometimes`.
 It runs the model that `sync` generated, and stops when that is the model of another version of the function.
 
 The generators make values on the bounds of the types too: `##NaN`, `##Inf`, `-0.0` and the bounds of doubles, those of

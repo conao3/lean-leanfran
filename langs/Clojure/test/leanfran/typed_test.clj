@@ -188,7 +188,60 @@
 
 
 (t/deftest an-overflow-is-outside-the-model
-  (t/is (:pass? (lt/check-translation #'add-greatest {:seed 1 :gens {'n (gen/return 1)}}))))
+  (let [{:keys [pass? verdict compared out-of-domain]} (lt/check-translation #'add-greatest {:num-tests 200 :seed 1})]
+    (t/is pass?)
+    (t/is (= :sampled verdict))
+    (t/is (pos? compared))
+    (t/is (pos? out-of-domain))
+    (t/is (= 200 (+ compared out-of-domain)))))
+
+
+(t/deftest inputs-that-all-overflow-test-nothing
+  (t/is (= {:pass? false :verdict :unknown :reason :all-out-of-domain :arity 1 :num-tests 200 :seed 1
+            :compared 0 :out-of-domain 200
+            :message "leanfran.typed-test/add-greatest: 0 of 200 inputs stayed within Long range (seed 1)"}
+           (lt/check-translation #'add-greatest {:num-tests 200 :seed 1 :gens {'n (gen/return 1)}
+                                                 :sometimes {:any (constantly true)}}))))
+
+
+(t/deftest shrinking-adds-no-inputs-to-the-counts
+  (let [overflows (atom 0)]
+    (with-redefs [add-greatest (fn [n]
+                                 (when (<= 1 n 20) (swap! overflows inc))
+                                 (if (< 20 n) 0 (+ 9223372036854775807 n)))]
+      (let [check #(lt/check-translation #'add-greatest {:num-tests % :seed 1})
+            {:keys [verdict num-tests compared out-of-domain]} (check 200)
+            calls @overflows
+            before (check (dec num-tests))]
+        (t/is (= :violated verdict))
+        (t/is (< out-of-domain calls))
+        (t/is (:pass? before))
+        (t/is (= [(dec compared) out-of-domain] ((juxt :compared :out-of-domain) before)))))))
+
+
+(t/deftest check-translation-reaches-the-sometimes-predicates
+  (let [check #(lt/check-translation #'add-greatest {:num-tests 200 :seed 1 :sometimes %})
+        {:keys [pass? compared reached]} (check {:any (constantly true) "below" (fn [n r] (and (neg? n) (pos? r)))})]
+    (t/is pass?)
+    (t/is (= compared (:any reached)))
+    (t/is (pos? (reached "below")))
+    (let [r (check {:any (constantly true) :overflows (fn [n _] (pos? n)) :never (constantly nil)})]
+      (t/is (= {:pass? false :verdict :unknown :reason :unreached-sometimes :arity 1 :num-tests 200 :seed 1
+                :compared compared :out-of-domain (- 200 compared)
+                :unreached [:overflows :never] :reached {:any compared :overflows 0 :never 0}
+                :message (str "leanfran.typed-test/add-greatest [overflows]: sometimes predicate was not reached in "
+                              compared " inputs (seed 1)")}
+               r)))))
+
+
+(t/deftest a-sometimes-predicate-that-throws-fails
+  (let [r (lt/check-translation #'add-greatest {:num-tests 200 :seed 1 :gens {'n (gen/return -2)}
+                                                :sometimes {:broken (fn [_ _] (throw (ex-info "broken" {})))}})]
+    (t/is (= [false :unknown :sometimes-failed 200] ((juxt :pass? :verdict :reason :compared) r)))
+    (t/is (= (str "leanfran.typed-test/add-greatest [broken]: the sometimes predicate failed (seed 1, run 0)\n"
+                  "  input: n=-2\n"
+                  "  error: clojure.lang.ExceptionInfo: broken {}")
+             (:message r)))))
 
 
 (t/deftest another-exception-is-a-mismatch

@@ -128,14 +128,60 @@
 
 
 (defn- judge
-  "What the function does at `args`: `:rejected`, nil, or its failure."
+  "What the function does at `args`: `:rejected`, `[:accepted actual]` with its
+  result, or its failure."
   [{:keys [call requires] :as test} args]
   (let [[state accepted?] (if requires (call-spec requires args) [:value true])]
     (cond
       (= :failed state) (assoc (spec-failed "requires" accepted?) :args args)
       (not accepted?) :rejected
       :else (let [[_ actual :as result] (attempt #(let [x (call args) _ #?(:clj (hash x) :cljs nil)] x))]
-              (some-> (compared test args result) (assoc :args args :actual actual))))))
+              (if-let [failure (compared test args result)]
+                (assoc failure :args args :actual actual)
+                [:accepted actual])))))
+
+
+;; Predicates that some input reaches
+
+(defn zero-counts
+  "The count 0 by label of the predicates of `:sometimes`."
+  [sometimes]
+  (into {} (for [[label] sometimes] [label 0])))
+
+
+(defn- label-text
+  [label]
+  (if (ident? label) (name label) (str label)))
+
+
+(defn reach
+  "Adds the predicates of `:sometimes` that hold for the arguments `args` and the
+  result `actual` to the counts `reached`: `[reached failure]`, where `failure`
+  is that of the first predicate that throws, or nil."
+  [sometimes reached args actual]
+  (reduce (fn [[reached] [label pred]]
+            (let [[state x] (attempt #(binding [runtime/*raise-panics* true]
+                                        (apply pred (conj (vec args) actual))))]
+              (if (= :failed state)
+                (reduced [reached {:label (label-text label) :problem "the sometimes predicate failed"
+                                   :detail (str "error: " (shown-error x)) :args args :actual actual}])
+                [(cond-> reached x (update label inc)) nil])))
+          [reached nil]
+          sometimes))
+
+
+(defn reached-result
+  "The passing `result` of the test `id` on `compared` inputs with the counts
+  `reached` of `:sometimes`, or its failure when no input reaches a predicate."
+  [result id sometimes reached compared]
+  (let [labels (vec (for [[label] sometimes :when (zero? (get reached label))] label))]
+    (cond
+      (empty? sometimes) result
+      (empty? labels) (assoc result :reached reached)
+      :else (assoc result
+                   :pass? false :verdict :unknown :reason :unreached-sometimes :unreached labels :reached reached
+                   :message (str id " [" (label-text (first labels)) "]: sometimes predicate was not reached in "
+                                 compared " inputs (seed " (:seed result) ")")))))
 
 
 ;; Inputs
@@ -241,7 +287,8 @@
                               (spec s))]))}))
 
 
-(defn- failed
+(defn failed
+  "The result of a test whose input number `run` fails."
   [{:keys [id params]} seed run {:keys [label problem detail args] :as failure}]
   (merge {:pass? false :num-tests (inc run) :seed seed
           :counterexample (merge {:args args} (select-keys failure [:label :actual :expected]))
@@ -252,14 +299,14 @@
 (defn check
   "Run the random test of the function `v` with the options of
   `leanfran.typed/check`."
-  [v {:keys [num-tests max-size] seed' :seed :or {max-size 200} :as opts}]
+  [v {:keys [num-tests max-size sometimes] seed' :seed :or {max-size 200} :as opts}]
   (let [runs (runs num-tests)
         seed (seed seed')
         {:keys [id types generators] :as test} (property v opts)
         judge #(judge test %)]
-    (loop [accepted 0 rejected 0 rng (random/make-random seed) sizes (sizes max-size)]
+    (loop [accepted 0 rejected 0 reached (zero-counts sometimes) rng (random/make-random seed) sizes (sizes max-size)]
       (cond
-        (= accepted runs) {:pass? true :num-tests runs :seed seed}
+        (= accepted runs) (reached-result {:pass? true :num-tests runs :seed seed} id sometimes reached runs)
 
         (> rejected (* 100 runs))
         {:pass? false :num-tests accepted :seed seed
@@ -268,8 +315,13 @@
         :else
         (let [[r next] (random/split rng)
               trees (input generators types r (first sizes))
-              result (judge (mapv :value trees))]
-          (case result
-            nil (recur (inc accepted) rejected next (rest sizes))
-            :rejected (recur accepted (inc rejected) next (rest sizes))
-            (failed test seed accepted (shrink judge trees result))))))))
+              args (mapv :value trees)
+              result (judge args)]
+          (cond
+            (= :rejected result) (recur accepted (inc rejected) reached next (rest sizes))
+            (map? result) (failed test seed accepted (shrink judge trees result))
+            :else (let [[_ actual] result
+                        [reached failure] (reach sometimes reached args actual)]
+                    (if failure
+                      (assoc (failed test seed accepted failure) :verdict :unknown :reason :sometimes-failed)
+                      (recur (inc accepted) rejected reached next (rest sizes))))))))))

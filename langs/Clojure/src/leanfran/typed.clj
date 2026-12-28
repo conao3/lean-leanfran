@@ -340,17 +340,26 @@
   generated, for a function with verification marks, one that a `deflean` block
   names in `(clojure f ...)`, or one that such a function calls. A call where `Long`
   arithmetic of the Clojure function overflows is outside what the model describes
-  and passes; one that throws another exception, and a result that is not a value of
-  the return type, fail. The result is that of the
-  first arity that fails, or of the last.
+  and is not compared; one that throws another exception, and a result that is not a
+  value of the return type, fail. An arity whose inputs all overflow fails too. The
+  result is that of the first arity that fails, or of the last.
 
   Options: those of `check`, and `:at`, the types of the type variables of a
   polymorphic function (`{α Int}`, `Int` for the ones it leaves out; the
-  function lists other ones in its `:at` metadata).
+  function lists other ones in its `:at` metadata). Each arity must reach the
+  predicates of `:sometimes`.
 
-  A failure carries `:counterexample`: the arity, the shrunk arguments, and the
-  values of the function and of the model on them, and `:message`, which says
-  the same with the seed and the run."
+  The result has `:compared` and `:out-of-domain`, the numbers of inputs that were
+  compared and that overflowed, without those of shrinking, and `:verdict`:
+
+  - `:sampled`: every arity passes. The counts, with `:reached`, are of all arities.
+  - `:violated`: an input fails. `:counterexample` has the arity, the shrunk
+    arguments, and the values of the function and of the model on them. The counts are
+    of the arities up to this one.
+  - `:unknown`: the inputs do not test the arity `:arity`, whose counts the result has.
+    `:reason` is `:all-out-of-domain`, `:unreached-sometimes` or `:sometimes-failed`.
+
+  A failure has a `:message`, which says the same with the seed and the run."
   ([v] (check-translation v {}))
   ([v opts]
    (binding [types/*preferred-module-prefix* (module-prefix (:ns (:lean/sig (meta v))))]
@@ -358,16 +367,17 @@
 
 
 (clojure.core/defn- check-translation*
-  [v {:keys [num-tests seed gens big-ints? at max-size] :or {max-size 200}}]
+  [v {:keys [num-tests seed gens big-ints? at max-size sometimes] :or {max-size 200}}]
   (let [num-tests (property/runs num-tests)
         seed (property/seed seed)
         id (subs (str v) 2)
         arities (:arities (:lean/sig (meta v)))
         models (model-fns v at)
         f @v]
-    (clojure.core/loop [i 0 last-result nil]
+    (clojure.core/loop [i 0 last-result nil totals {:compared 0 :out-of-domain 0} all-reached (property/zero-counts sometimes)]
       (if (= i (count arities))
-        last-result
+        (cond-> (merge last-result totals {:verdict :sampled})
+          (seq sometimes) (assoc :reached all-reached))
         (let [a (arities i)
               inst (instantiation a at)
               {:keys [params rest]} (types/binder-parts (:binders a))
@@ -382,20 +392,50 @@
                            (let [args (conj (vec args) value)]
                              [(attempt #(apply (:clj inline) args))
                               (attempt #(apply (:lean inline) args))]))
-              agrees? (fn [args]
-                        (let [[problem actual] (try [nil (call args)] (catch Exception e [e nil]))]
-                          (cond
-                            (nil? problem) (and (types/valid? ret actual) (types/same? (apply model args) actual)
-                                                (or (not inline)
-                                                    (let [[clj lean] (predicates args actual)]
-                                                      (and (boolean? clj) (= clj lean)))))
-                            (overflow? problem) true
-                            :else (throw problem))))
-              r (apply tc/quick-check num-tests
-                       (prop/for-all [args (apply gen/tuple g)] (agrees? args))
-                       [:max-size max-size :seed seed])]
-          (if (:pass? r)
-            (recur (inc i) r)
+              agreement (fn [args]
+                          (let [[problem actual] (try [nil (call args)] (catch Exception e [e nil]))]
+                            (cond
+                              (nil? problem) (and (types/valid? ret actual) (types/same? (apply model args) actual)
+                                                  (or (not inline)
+                                                      (let [[clj lean] (predicates args actual)]
+                                                        (and (boolean? clj) (= clj lean))))
+                                                  {:actual actual})
+                              (overflow? problem) :out-of-domain
+                              :else (throw problem))))
+              trials (volatile! {:out-of-domain 0 :reached (property/zero-counts sometimes)})
+              report (fn [{:keys [type result num-tests] [args] :args}]
+                       (when (= :trial type)
+                         (if (= :out-of-domain result)
+                           (vswap! trials update :out-of-domain inc)
+                           (when-not (:failure @trials)
+                             (let [[reached failure] (property/reach sometimes (:reached @trials) args (:actual result))]
+                               (vswap! trials assoc :reached reached :failure failure :run (dec num-tests)))))))
+              r (tc/quick-check num-tests
+                                (prop/for-all [args (apply gen/tuple g)] (agreement args))
+                                :max-size max-size :seed seed :reporter-fn report)
+              {:keys [out-of-domain reached failure run]} @trials
+              counts {:compared (- (:num-tests r) out-of-domain) :out-of-domain out-of-domain}
+              totals (merge-with + totals counts)
+              arity-id (str id (when (> (count arities) 1) (str " (arity " (count ps) ")")))
+              unknown (merge {:pass? false :verdict :unknown :arity (count ps) :num-tests num-tests :seed seed} counts)
+              sampled (when (:pass? r)
+                        (cond
+                          (zero? (:compared counts))
+                          (assoc unknown
+                                 :reason :all-out-of-domain
+                                 :message (str arity-id ": 0 of " num-tests " inputs stayed within Long range (seed " seed ")"))
+
+                          failure
+                          (merge (property/failed {:id arity-id :params (map first ps)} seed run failure)
+                                 unknown
+                                 {:reason :sometimes-failed})
+
+                          :else
+                          (property/reached-result (assoc unknown :pass? true) arity-id sometimes reached (:compared counts))))]
+          (cond
+            (:pass? sampled) (recur (inc i) r totals (merge-with + all-reached reached))
+            sampled sampled
+            :else
             (let [args (first (get-in r [:shrunk :smallest]))
                   actual (attempt #(call args))
                   expected (attempt #(apply model args))
@@ -407,7 +447,8 @@
                                      (instance? Exception expected) ["the model failed" (str "error: " expected)]
                                      :else ["mismatch" (str "expected: " (pr-str expected) ", got: "
                                                             (if (instance? Exception actual) (str "failed: " actual) (pr-str actual)))])]
-              (assoc r
+              (assoc (merge r totals)
+                     :verdict :violated
                      :counterexample (cond-> {:arity (count ps) :args args :clojure actual :model expected}
                                        predicate? (assoc :predicate {:label (:label inline) :clojure clj :model lean}))
                      :message (str id ": " problem " (seed " seed ", run " (dec (:num-tests r)) ")\n"
@@ -426,8 +467,11 @@
   (`LEANFRAN_RUNS`, or 200), `:seed` (`LEANFRAN_SEED`, or 1), `:gens`, a map from
   parameter names to generators that replace the ones of their types,
   `:big-ints?`, to generate integers on the bounds of `Long` and beyond (which recursion on a `Nat`
-  would take that many steps to finish), and `:max-size`, the largest size of
-  generated collections (200).
+  would take that many steps to finish), `:max-size`, the largest size of
+  generated collections (200), and `:sometimes`, a map from labels to predicates that
+  take the arguments and the result, as `:ensures` do. `check` fails when no input
+  that passes reaches one of them, and otherwise gives the number of inputs that reach
+  each as `:reached`.
 
   The result has `:pass?`, `:num-tests` and `:seed`. A failure carries
   `:counterexample`, with the label and the shrunk arguments, and `:message`,
