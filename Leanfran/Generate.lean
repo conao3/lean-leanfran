@@ -26,6 +26,7 @@ private def details (backends : Array Backend) : String :=
   modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", \{ name = \"<Module>\", as = \"<name>\", bind = \{ \"<Namespace>\" = \"<path>\" } }]
   bind = \{ \"<Namespace>\" = \"<path>\" }   (not for {alternatives (langs (·.bindPolicy.isRejected))})
   tag-key = \"<key>\"   ({alternatives (langs (·.allowTagKey))})
+  target = \"clj\" | \"cljc\"   (clojure, default clj)
   roots = [\"<Name>\"]   (sql, verilog, also on individual modules)
   dialect = \"postgresql\" | \"sqlite\"   (required for sql)
   mode = \"function\" | \"expr\" | \"check\"   (sql, default function for postgresql and expr for sqlite)

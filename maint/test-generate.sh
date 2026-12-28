@@ -255,6 +255,9 @@ if [[ $lang == clojure ]]; then
         "leanfran.toml:6:12: error: 'bind' is not supported for clojure; generated namespaces pass values as maps"
     expect_error "$table"'path = "p"\nmodules = [{ name = "Choice", as = "1st" }]\n' \
         "leanfran.toml:6:12: error: '1st' is not a Clojure namespace; supply one with 'as' for module 'Choice'"
+    expect_error "$table"'path = "p"\ntarget = "js"\nmodules = ["Choice"]\n' \
+        "leanfran.toml:1:1: error: expected target 'clj' or 'cljc', got 'js'"
+    LAKE="$work/no-lake" expect_status 254 "$leanfran" config check
 fi
 if [[ $lang == c ]]; then
     table=${table/rust/c}
@@ -737,13 +740,41 @@ MANIFEST
                 --search-path "${search_path[@]}" --output-file "compare/$file" > /dev/null
             diff "compare/$file" "clojure/src/$file" || fail "$file differs from module generate"
         done
+        cat > cljc.toml <<'CLJC'
+[[generate]]
+lang = "clojure"
+target = "cljc"
+lake-dir = "."
+output-dir = "clojure-portable/src"
+path = "portable"
+modules = ["Same"]
+CLJC
+        cp cljc.toml leanfran.toml
+        LAKE="$work/no-lake" expect_status 0 "$leanfran" config check
+        "$leanfran" generate > /dev/null
+        "$leanfran" --lang clojure module generate --target cljc --module-name Same --clojure-namespace portable.same \
+            --search-path "${search_path[@]}" --output-file compare/portable/same.cljc > /dev/null
+        diff compare/portable/same.cljc clojure-portable/src/portable/same.cljc || fail "portable/same.cljc differs from module generate --target cljc"
+        cp clojure/leanfran.toml leanfran.toml
         cd clojure
         cat > deps.edn <<DEPS
-{:paths ["src" "."]
+{:paths ["src" "../clojure-portable/src" "."]
  :deps {org.clojure/clojure {:mvn/version "1.12.7"}
+        org.clojure/clojurescript {:mvn/version "1.12.42"}
         io.github.conao3/leanfran {:local/root "$root/langs/Clojure"}}}
 DEPS
-        clojure -M -e "(require 'check)"
+        clojure -M -e "(require 'check 'portable.same) (assert (= 3 (portable.same/twice 1)))"
+        cat > ../clojure-portable/src/portable/run.cljs <<'CLJS'
+(ns portable.run
+  (:require [portable.same :as same]))
+
+(defn -main [& _]
+  (assert (= 3 (same/twice 1))))
+
+(set! *main-cli-fn* -main)
+CLJS
+        clojure -M -m cljs.main -t nodejs -o ../clojure-portable/out.js -c portable.run
+        node ../clojure-portable/out.js
         ;;
     c)
         grep -Fq 'struct LF_LEAN("Shapes.Point") area_shapes_point' c/generated/area/area.h ||

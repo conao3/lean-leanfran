@@ -42,6 +42,7 @@ modules = [
 | `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. TypeScript, C, Dart, Zig, Emacs Lisp, SQL, and Verilog tables reject it |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
 | `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure, C, Emacs Lisp, SQL, and Verilog tables reject it |
+| `target` | no | Clojure only. `"clj"` (default) or `"cljc"` for shared Clojure and ClojureScript output |
 | `roots` | no | SQL and Verilog only. An array of fully qualified Lean definitions. A module's array replaces the table's array |
 | `dialect` | SQL | `"postgresql"` or `"sqlite"` |
 | `mode` | no | SQL only. PostgreSQL supports `"function"`. SQLite supports `"expr"` (default) and `"check"` |
@@ -64,7 +65,7 @@ An entry of `modules` is one of:
 | Go | The last component in lower case, `Shop.Cart` → `cart` | The package `<name>` in `<output-dir>/<name>/` | `<path>/<name>` |
 | TypeScript | Module components separated by slashes, `Shop.Cart` → `Shop/Cart` | `<output-dir>/<name>.ts` | A relative import between the generated files, including the `.ts` extension |
 | PHP | The last component, `Shop.Cart` → `Cart` | PSR-4 classes in `<output-dir>/<name>/` | `<path>\<name>` |
-| Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` | None: values are maps |
+| Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` (or `.cljc` with `target = "cljc"`) | None: values are maps |
 | C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<output-dir>/<name>/` | None: each module defines its own types |
 | Java | The last component in lower case, `Shop.Cart` → `cart` | Java sources in `<output-dir>/<full package as directories>/`, with a facade and one file per public type | `<path>.<name>` |
 | Ruby | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.rb` | `<path>::LineItem` |
@@ -81,7 +82,7 @@ An entry of `modules` is one of:
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
-For Clojure, `output-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A Clojure namespace passes structures as maps, so it does not define types and does not need `bind`.
+For Clojure, `output-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. Set `target = "cljc"` to emit `<name>.cljc` for shared JVM Clojure and ClojureScript namespaces (`--target cljc`). `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A Clojure namespace passes structures as maps, so it does not define types and does not need `bind`.
 
 For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <output-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <output-dir>/<name>`, as described in the [C guide](c-guide.md#module-generate-and-build). The table rejects `path`, because the name of a module is the prefix of its C names. `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
 
@@ -285,6 +286,7 @@ option = "null"
 
 [embed.clojure]
 paths = ["src"]
+target = "clj"
 tag-key = "kind"
 
 [embed.php]
@@ -369,6 +371,7 @@ clang = "clang++"
 | `paths` of [`[embed.java]`](java-guide.md#configuration) | `["src"]` if present, otherwise `["."]` | Directories containing Java sources with `@LeanBlock`, `@Model` and `@Ensure` |
 | `classpath` of `[embed.java]` | Matching local Maven JAR | Java host classpath, relative to the project root unless absolute; `LEANFRAN_JAVA_CLASSPATH` takes precedence |
 | `paths` of [`[embed.clojure]`](clojure-guide.md#configuration) | `["src"]` | The directories to scan |
+| `target` of `[embed.clojure]` | `"clj"` | `"clj"` for `_lean/<block>.clj` or `"cljc"` for shared Clojure and ClojureScript forms in `_lean/<block>.cljc` |
 | `tag-key` of `[embed.clojure]` | `"tag"` | The discriminant keyword name for generated Clojure sum-type maps |
 | `tag-key`, `option` of `[embed.typescript]` | `"ctor"`, `"null"` | The form of the generated TypeScript |
 | `sources` of [`[embed.c]`](c-guide.md#configuration) | `["**/*.c", "**/*.h"]` | The patterns of the C files to scan. The output directory and `.git`, `.lake` and `.leanfran` are left out |

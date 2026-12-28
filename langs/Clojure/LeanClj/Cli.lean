@@ -122,8 +122,8 @@ def moduleGenerate : Language Data := {
     | none => throw s!"{namespaceOption.name} is required"
   emit := fun parsed => return emit {formsOnly := parsed.flag "--forms-only"} }
 
-def namespacePath (ns : String) : System.FilePath :=
-  System.mkFilePath ((ns.replace "-" "_").splitOn ".") |>.addExtension "clj"
+def namespacePath (ns : String) (ext : String := "clj") : System.FilePath :=
+  System.mkFilePath ((ns.replace "-" "_").splitOn ".") |>.addExtension ext
 
 def policy : Check.Policy := {library := #[`Clj], models := #[`LeanCljModel], replaces := LeanClj.replaces}
 
@@ -137,20 +137,29 @@ private def validNamespace (s : String) : Bool :=
 private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
   s!"{e.path}.{m.output}"
 
+private def entryPortable (e : Leanfran.Generate.Entry) : Except String Bool := do
+  let fields ← Leanfran.Module.Fields.ofJson (Json.mkObj e.fields)
+  parseTarget ((← fields.string? "target").getD "clj")
+
 def generateBackend : Leanfran.Generate.Backend := {
   lang := "clojure"
   pathPolicy := .required
   bindPolicy := .rejected "generated namespaces pass values as maps"
+  fieldKeys := #["target"]
   allowTagKey := true
   caseInsensitiveOutput := false
   constant? := none
-  validateEntry := fun _ => pure ()
+  validateEntry := fun e => match entryPortable e with
+    | .ok _ => pure ()
+    | .error message => Leanfran.Config.failAt e.ref message
   defaultOutput := fun module => ".".intercalate (module.components.map fun c => kebab (c.toString (escape := false)))
   validateOutput := fun m => unless validNamespace m.output do
     throw s!"'{m.output}' is not a Clojure namespace; supply one with 'as' for module '{m.name}'"
-  outputOf := fun e m => .file (e.outDir / namespacePath (target e m))
+  outputOf := fun e m =>
+    let ext := if (entryPortable e).toOption == some true then "cljc" else "clj"
+    .file (e.outDir / namespacePath (target e m) ext)
   jobPath? := fun e m => some (target e m)
-  jobFields := fun e _ _ => (e.tagKey?.map fun key => ("tag_key", toJson key)).toList }
+  jobFields := fun e _ _ => e.fields ++ (e.tagKey?.map fun key => ("tag_key", toJson key)).toList }
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
