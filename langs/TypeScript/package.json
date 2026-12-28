@@ -76,13 +76,13 @@
     "src/lean"
   ],
   "devDependencies": {
-    "@hono/standard-validator": "0.4.2",
+    "@hono/standard-validator": "0.4.3",
     "@types/node": "^26.6.12",
     "@valibot/to-json-schema": "1.8.1",
     "arktype": "3.0.11",
-    "hono": "5.0.3",
+    "hono": "5.0.6",
     "valibot": "1.6.0",
-    "vite-plus": "1.11.1",
+    "vite-plus": "1.12.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {
@@ -95,6 +95,6 @@
   },
   "dependencies": {
     "@standard-schema/spec": "1.1.0",
-    "oxc-parser": "0.163.0"
+    "oxc-parser": "0.164.0"
   }
 }

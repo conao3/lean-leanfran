@@ -2,4 +2,4 @@
  :deps {io.github.conao3/leanfran {:local/root "../.."}
         metosin/malli {:mvn/version "0.20.4"}}
  :aliases {:test {:extra-paths ["test"]}
-           :cljs {:extra-deps {org.clojure/clojurescript {:mvn/version "1.12.42"}}}}}
+           :cljs {:extra-deps {org.clojure/clojurescript {:mvn/version "1.12.145"}}}}}
