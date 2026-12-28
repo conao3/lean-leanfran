@@ -45,16 +45,16 @@ endif
 .PHONY: format
 format:
 	treefmt
-	cljstyle fix src test resources samples
+	cljstyle fix src test resources samples cljs-test
 
 .PHONY: format-check
 format-check:
 	treefmt --ci
-	cljstyle check src test resources samples
+	cljstyle check src test resources samples cljs-test
 
 .PHONY: lint
 lint:
-	clj-kondo --lint src test resources samples/todo-cli/src samples/word-count/src samples/verified-clojure/src samples/sorted-search/src samples/typed-schemas/src samples/inventory/src samples/generic-search/src
+	clj-kondo --lint src test resources samples/todo-cli/src samples/word-count/src samples/verified-clojure/src samples/sorted-search/src samples/typed-schemas/src samples/inventory/src samples/generic-search/src samples/portable/src samples/portable/test cljs-test
 
 # Regenerate the code of the Lean blocks of the tests and the lock.
 .PHONY: sync
@@ -68,7 +68,7 @@ cli-classes:
 	../../maint/Clojure/compile-cli.sh
 
 .PHONY: test
-test: build cli-classes
+test: build cli-classes check-cljs
 	$(LEANFRAN_CLI) --lang clojure status --dir test
 	$(RUN_PARALLEL) $(CORE_WORKERS) "../../maint/Clojure/test-diff.sh"
 	$(CHECK_CORE_WORKERS)
@@ -120,7 +120,11 @@ check-tests: build cli-classes
 	$(CHECK_CORE_WORKERS)
 
 .PHONY: check-core-tests
-check-core-tests: format-check lint check-tests
+check-core-tests: format-check lint check-tests check-cljs
+
+.PHONY: check-cljs
+check-cljs: build
+	../../maint/Clojure/test-cljs.sh
 
 .PHONY: check-core
 check-core: check-core-tests check-samples

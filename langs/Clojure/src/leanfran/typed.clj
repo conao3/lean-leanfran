@@ -70,6 +70,17 @@
     definition))
 
 
+(clojure.core/defn- portable-signature
+  [nm sig]
+  (let [{:keys [marks arities]} sig
+        [label predicate] (marks/inline marks)
+        args (:args (types/binder-parts (:binders (first arities))))
+        specs (into {} (for [s (marks/specs marks)] [(list 'quote s) s]))]
+    `(leanfran.runtime/attach-descriptor!
+       ~nm {:lean/sig (assoc '~sig :specs ~specs)
+            :lean/inline-preds ~(when predicate {label `(fn [~@args ~'%] ~predicate)})})))
+
+
 (defmacro defn
   "Define a function with a Lean signature: `[x T y U] R` as in `deflean`.
 
@@ -102,11 +113,17 @@
                    (select-keys attrs model-keys))
         nm' (with-meta nm (assoc (apply dissoc attrs (concat model-keys marks/names))
                                  :lean/sig (list 'quote sig)))]
-    (with-inline
-      `(clojure.core/defn ~nm'
-         ~@(for [{:keys [binders body]} arities]
-             (list (:args (types/binder-parts binders)) body)))
-      nm arities marks)))
+    (if-let [ns-name (get-in &env [:ns :name])]
+      `(do
+         (clojure.core/defn ~nm
+           ~@(for [{:keys [binders body]} arities]
+               (list (:args (types/binder-parts binders)) body)))
+         ~(portable-signature nm (assoc sig :ns ns-name)))
+      (with-inline
+        `(clojure.core/defn ~nm'
+           ~@(for [{:keys [binders body]} arities]
+               (list (:args (types/binder-parts binders)) body)))
+        nm arities marks))))
 
 
 (clojure.core/defn attach-verification!
@@ -126,35 +143,44 @@
   "Give an ordinary defn in the same source file a Lean signature and marks.
   Use (verify f {:sig [[T1 T2 ...] R] :ensures {label spec}}) after the defn."
   [nm attrs]
-  (let [{:keys [line column]} (meta &form)
-        error #(scan/fail *file* (or line 1) (or column 1) (str "leanfran.typed/verify: " %))
-        disk (io/file *file*)
-        source (if (.isFile disk) disk (io/resource *file*))
-        ns (ns-name *ns*)
-        id (when (symbol? nm) (symbol (str ns) (name nm)))
-        {:keys [target form arity marks setting] :as declaration}
-        (when source (get (scan/verifications *file* (scan/read-source (slurp source))) id))]
-    (when-not (and declaration (= attrs (nth form 2)) (= nm (second form))
-                   (= [line column] ((juxt :line :column) (meta form))))
-      (error "expected a declaration after a defn in the same saved source file"))
-    (when (and (nil? setting) *unchecked-math*)
-      (error "the defn must not use *unchecked-math*"))
-    (let [^clojure.lang.Var v (ns-resolve *ns* (symbol (name nm)))
-          expected-class (str (munge (str ns)) "$" (munge (name nm)))]
-      (when-not (and (var? v) (= *ns* (:ns (meta v))) (= *file* (:file (meta v)))
-                     (= (:line (meta target)) (:line (meta v)))
-                     (= expected-class (some-> v .getRawRoot class .getName)))
-        (error "the Var is not bound to the preceding defn"))
-      (let [nm (symbol (name nm))]
-        (with-inline
-          `(attach-verification! (var ~nm)
-                                 '~(merge {:arities [arity]
-                                           :ns ns :name nm
-                                           :file *file* :line (:line (meta target))
-                                           :vars (vars-of nm [arity (marks/specs marks) (second (marks/inline marks))])}
-                                          (when marks {:marks marks})
-                                          (select-keys attrs model-keys)))
-          nm [arity] marks)))))
+  (if-let [ns-name (get-in &env [:ns :name])]
+    (let [[params ret] (:sig attrs)
+          info ((requiring-resolve 'cljs.analyzer.api/resolve) &env nm)
+          arglists (:arglists info)
+          args (first (if (= 'quote (first arglists)) (second arglists) arglists))]
+      (when-not (and (vector? args) (= (count args) (count params)))
+        (throw (ex-info "leanfran.typed/verify needs a matching fixed arity" {:name nm})))
+      (portable-signature nm {:name nm :ns ns-name :marks (marks/of attrs)
+                              :arities [{:binders (vec (interleave args params)) :ret ret}]}))
+    (let [{:keys [line column]} (meta &form)
+          error #(scan/fail *file* (or line 1) (or column 1) (str "leanfran.typed/verify: " %))
+          disk (io/file *file*)
+          source (if (.isFile disk) disk (io/resource *file*))
+          ns (ns-name *ns*)
+          id (when (symbol? nm) (symbol (str ns) (name nm)))
+          {:keys [target form arity marks setting] :as declaration}
+          (when source (get (scan/verifications *file* (scan/read-source (slurp source))) id))]
+      (when-not (and declaration (= attrs (nth form 2)) (= nm (second form))
+                     (= [line column] ((juxt :line :column) (meta form))))
+        (error "expected a declaration after a defn in the same saved source file"))
+      (when (and (nil? setting) *unchecked-math*)
+        (error "the defn must not use *unchecked-math*"))
+      (let [^clojure.lang.Var v (ns-resolve *ns* (symbol (name nm)))
+            expected-class (str (munge (str ns)) "$" (munge (name nm)))]
+        (when-not (and (var? v) (= *ns* (:ns (meta v))) (= *file* (:file (meta v)))
+                       (= (:line (meta target)) (:line (meta v)))
+                       (= expected-class (some-> v .getRawRoot class .getName)))
+          (error "the Var is not bound to the preceding defn"))
+        (let [nm (symbol (name nm))]
+          (with-inline
+            `(attach-verification! (var ~nm)
+                                   '~(merge {:arities [arity]
+                                             :ns ns :name nm
+                                             :file *file* :line (:line (meta target))
+                                             :vars (vars-of nm [arity (marks/specs marks) (second (marks/inline marks))])}
+                                            (when marks {:marks marks})
+                                            (select-keys attrs model-keys)))
+            nm [arity] marks))))))
 
 
 (defmacro loop

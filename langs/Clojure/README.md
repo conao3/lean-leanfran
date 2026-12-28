@@ -1,6 +1,6 @@
 # Clojure
 
-[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for Clojure: embed Lean 4 blocks with `deflean`, run generated JVM code as native Clojure values, integrate with Malli schemas, and verify Clojure functions against Lean specifications.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for Clojure: embed Lean 4 blocks with `deflean`, run generated Clojure and ClojureScript code as native Clojure values, integrate with Malli schemas, and verify Clojure functions against Lean specifications.
 
 ## Install
 
@@ -16,7 +16,7 @@ Install the prebuilt `leanfran` compiler (Linux and macOS):
 curl -fsSL https://github.com/conao3/lean-leanfran/releases/latest/download/install.sh | sh
 ```
 
-Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.37.1 (`lean` and `lake`), Clojure 1.12, and JDK 21 or later. Generated code runs on the JVM without Lean.
+Or install with Nix (`nix profile install 'github:conao3/lean-leanfran/v<version>#leanfran'`). Generation requires Lean 4.37.1 (`lean` and `lake`), Clojure 1.12, and JDK 21 or later. Generated code runs without Lean on the JVM or in JavaScript.
 
 ## First Lean block
 
@@ -46,6 +46,14 @@ Generate the code in `src/demo/core/_lean/` and commit it along with `leanfran.m
 ```sh
 leanfran --lang clojure sync
 ```
+
+### Running the same block in ClojureScript
+
+Use `src/demo/core.cljc` and set `target = "cljc"` under `[embed.clojure]` in `leanfran.toml`.
+Run `leanfran --lang clojure sync` and commit the generated `_lean/*.cljc` files.
+The [portable sample](https://github.com/conao3/lean-leanfran/tree/master/langs/Clojure/samples/portable) includes the ClojureScript dependency and Node.js
+commands. Run `make test` there to check one proof-backed function on both platforms.
+The default target `clj` produces JVM `.clj` files.
 
 ### Verifying Clojure functions
 

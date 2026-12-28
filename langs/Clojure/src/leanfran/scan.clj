@@ -134,7 +134,7 @@
     (resolveVar [_ _] nil)))
 
 
-(def ^:private read-options
+(def ^:dynamic ^:private read-options
   {:eof ::eof :read-cond :allow :features #{:clj}})
 
 
@@ -332,9 +332,12 @@
     (catch RuntimeException e (fail file line column (ex-message e)))))
 
 
+(def ^:dynamic ^:private *target* "clj")
+
+
 (defn- output-file
   [{:keys [dir ns block]}]
-  (str (when-not (= "." dir) (str dir "/")) (core/generated-path ns block)))
+  (str (when-not (= "." dir) (str dir "/")) (core/generated-path ns block) (when (= *target* "cljc") "c")))
 
 
 (defn- scanned
@@ -773,6 +776,20 @@
                            (fail file (or line 1) (or column 1) (ex-message (or (ex-cause e) e)))))))}))))
 
 
+(defn- check-portable!
+  [file text verifications]
+  (when (and (str/ends-with? file ".cljc") (str/includes? text "#?"))
+    (binding [read-options (assoc read-options :read-cond :preserve)]
+      (doseq [[env form] (read-source text)
+              :when (and (seq? form) (symbol? (second form)))
+              :let [head (resolve-head env (first form))]
+              :when (or (#{'leanfran.typed/defn 'leanfran.typed/verify} head)
+                        (and (definition-heads (definition-head env form))
+                             (contains? verifications (symbol (str (:ns env)) (name (second form))))))
+              :when (some reader-conditional? (tree-seq coll? seq form))]
+        (at file form "reader conditionals are not allowed in verified functions")))))
+
+
 (defn project
   "The project at `root` with the table `config` of `[embed.clojure]`: `:root`,
   `:files`, `:blocks`, the `deflean` blocks with their options, by module, and
@@ -789,6 +806,7 @@
                                              (assoc out id (assoc verified :file file)))
                                            out (verifications file forms)))
                               {} files)
+        _ (doseq [{:keys [file text]} files] (check-portable! file text verifications))
         definitions (into {} (for [{:keys [dir file forms]} files
                                    :let [malli (malli-declarations file forms)]
                                    [env form] forms
@@ -840,7 +858,7 @@
                 ns))))
 
 
-(defn scan
+(defn- scan-project
   "What `leanfran --lang clojure` reads of the project at `root` with the table
   `config` of `[embed.clojure]`."
   [root config]
@@ -869,3 +887,16 @@
                     (relative root f)))
      "functions" functions
      "proof_inputs" ""}))
+
+
+(defn scan
+  [root config]
+  (binding [*target* (get config "target" "clj")]
+    (when-not (#{"clj" "cljc"} *target*)
+      (throw (ex-info "leanfran.toml [embed.clojure] target must be clj or cljc" {::project true})))
+    (let [project (scan-project root config)]
+      (if (= *target* "cljc")
+        (-> project
+            (update "inputs" str "\ntarget=cljc")
+            (update "blocks" (fn [blocks] (mapv #(assoc-in % ["job" "target"] *target*) blocks))))
+        project))))

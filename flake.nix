@@ -165,6 +165,7 @@
           ];
           typescriptTools = typescriptToolsFor nodejs pnpm;
           clojureToolsFor = jdk: [
+            pkgs.nodejs
             jdk
             (pkgs.clojure.override { inherit jdk; })
             pkgs.clj-kondo

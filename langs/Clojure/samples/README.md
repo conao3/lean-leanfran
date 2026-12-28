@@ -17,6 +17,7 @@ committed, and the functions become Clojure functions of the namespace.
 
 | Sample | What it shows |
 |---|---|
+| [`portable`](portable) | One verified `.cljc` namespace with Malli, JSON and seeded checks on the JVM and Node.js |
 | [`todo-cli`](todo-cli) | `deflean` in S-expressions: structures and theorems about the list operations, behind a Clojure CLI |
 | [`word-count`](word-count) | `deflean` with `:imports` (`Std.HashMap`) and Lean source written as a string next to S-expressions, for `do` notation |
 

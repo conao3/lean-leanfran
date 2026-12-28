@@ -14,12 +14,13 @@ namespace LeanClj.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes, together with
     `leanfran.core/generator-version`, which the library checks and puts into its cache keys. -/
-def generatorVersion : String := "3"
+def generatorVersion : String := "4"
 
 structure Options where
   formsOnly : Bool
 
 structure Data where
+  portable : Bool := false
   ns : String
   tagKey : String := "tag"
 
@@ -66,14 +67,14 @@ def emit (o : Options) (job : Job Data) : CoreM Summary := do
   let generated : MetaM (Output × Array Leanfran.Module.Skipped) := do
     let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip) strip job.data.tagKey
       else pure (job.roots, #[])
-    return (← generate roots strip job.data.tagKey, skipped)
+    return (← generate roots strip job.data.tagKey job.data.portable, skipped)
   let result ← try Except.ok <$> generated.run' catch e => Except.error <$> e.toMessageData.toString
   match result with
   | .error e => return .failure job.module Leanfran.Cli.Exit.content e
   | .ok (out, skipped) =>
     let body := renderForms out.forms
     let files ← job.write <| header job.module ++ if o.formsOnly then body
-      else (nsForm job.data.ns (out.publics.map (·.2))).render 0 ++ "\n\n" ++ body
+      else (nsForm job.data.ns (out.publics.map (·.2)) out.hostNamespaces).render 0 ++ "\n\n" ++ body
     return {
       module := job.module.toString, files
       functions := out.functions.map fun f => {lean := f.toString, name := internalName f}
@@ -90,24 +91,34 @@ def parseTagKey (opt text : String) : Except String String :=
   if validTagKey text then pure text
   else throw s!"'{opt}' must be a Clojure keyword name (ASCII letters, digits, '-', '_', '?', '!'), got '{text}'"
 
+def parseTarget (s : String) : Except String Bool :=
+  match s with
+  | "clj" => pure false
+  | "cljc" => pure true
+  | _ => throw s!"expected target 'clj' or 'cljc', got '{s}'"
+
 def moduleGenerate : Language Data := {
   lang := "clojure"
   summary := "Generate a Clojure namespace for functions of a Lean module."
   shape := {typeModules := false}
   pathOption? := some namespaceOption
   jobOptions := #[
+    {name := "--target", metavar := "<clj|cljc>", description := "Output dialect (default: clj)."},
     {name := "--tag-key", metavar := "<key>"
      description := "Discriminant keyword of sum types (default: tag)."}]
   runOptions := #[
     {name := "--forms-only", arity := .flag, description := "Omit the `ns` form (used by deflean)."}]
   details := "The keys of a --batch job are module, output_file, path (the Clojure namespace), roots, namespace,\n" ++
-    "tag_key, and type_group."
-  keys := #["tag_key"]
+    "tag_key, target, and type_group."
+  keys := #["tag_key", "target"]
   read := fun _ fields => return {
+    portable := ← parseTarget ((← fields.string? "target").getD "clj")
     ns := ← fields.string "path"
     tagKey := ← parseTagKey "tag_key" ((← fields.string? "tag_key").getD "tag") }
   parse := fun parsed => match parsed.get? namespaceOption.name with
-    | some ns => return { ns, tagKey := ← parseTagKey "--tag-key" (parsed.getD "--tag-key" "tag") }
+    | some ns => return {
+        ns, portable := ← parseTarget (parsed.getD "--target" "clj")
+        tagKey := ← parseTagKey "--tag-key" (parsed.getD "--tag-key" "tag") }
     | none => throw s!"{namespaceOption.name} is required"
   emit := fun parsed => return emit {formsOnly := parsed.flag "--forms-only"} }
 

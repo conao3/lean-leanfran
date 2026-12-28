@@ -4,7 +4,7 @@
   "languages": {
     "clojure": {
       "inputs": {
-        "compiler": "3/4.37.1",
+        "compiler": "4/4.37.1",
         "library": "521611d090b9bb74519477c7049052a6a304dc4b56ea4529d798367f485e5158",
         "host": "",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -13,7 +13,7 @@
         {
           "name": "words.count/count",
           "source": "src/words/count.clj",
-          "hash": "18f34001c857c2cce742aed17a4568df6025e0d90d7e61ab8e16c463a4183be6"
+          "hash": "b8a7038b27c6e06ccf115f036b4b73e49f8aea6d6be8a496714d18f9e73bda97"
         }
       ],
       "theorems": [],

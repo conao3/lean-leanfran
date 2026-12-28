@@ -5,7 +5,7 @@
     [clojure.string :as str]))
 
 
-(set! *warn-on-reflection* true)
+#?(:clj (set! *warn-on-reflection* true))
 
 
 (def names

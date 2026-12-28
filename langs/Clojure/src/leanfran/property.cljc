@@ -7,19 +7,19 @@
     [clojure.test.check.random :as random]
     [clojure.test.check.rose-tree :as rose]
     [leanfran.core :as core]
-    [leanfran.marks :as marks]
+    #?(:clj [leanfran.marks :as marks])
     [leanfran.runtime :as runtime]
-    [leanfran.translate :as translate]
+    #?(:clj [leanfran.translate :as translate])
     [leanfran.types :as types]))
 
 
-(set! *warn-on-reflection* true)
+#?(:clj (set! *warn-on-reflection* true))
 
 
 (defn env
   "The environment variable `name`."
   ^String [name]
-  (System/getenv name))
+  #?(:clj (System/getenv name) :cljs (when (exists? js/process) (aget js/process "env" name))))
 
 
 (defn setting
@@ -40,13 +40,13 @@
 (defn runs
   "The number of inputs, given the option `:num-tests`."
   [value]
-  (setting value :num-tests "LEANFRAN_RUNS" 200 1 Integer/MAX_VALUE))
+  (setting value :num-tests "LEANFRAN_RUNS" 200 1 2147483647))
 
 
 (defn seed
   "The seed, given the option `:seed`."
   [value]
-  (setting value :seed "LEANFRAN_SEED" 1 0 Long/MAX_VALUE))
+  (setting value :seed "LEANFRAN_SEED" 1 0 #?(:clj Long/MAX_VALUE :cljs js/Number.MAX_SAFE_INTEGER)))
 
 
 (defn shown-input
@@ -73,9 +73,10 @@
   [f]
   (try
     [:value (f)]
-    (catch Exception e [:failed e])
-    (catch AssertionError e [:failed e])
-    (catch StackOverflowError e [:failed e])))
+    #?@(:clj [(catch Exception e [:failed e])
+              (catch AssertionError e [:failed e])
+              (catch StackOverflowError e [:failed e])]
+        :cljs [(catch :default e [:failed e])])))
 
 
 (defn- call-spec
@@ -133,7 +134,7 @@
     (cond
       (= :failed state) (assoc (spec-failed "requires" accepted?) :args args)
       (not accepted?) :rejected
-      :else (let [[_ actual :as result] (attempt #(let [x (call args) _ (hash x)] x))]
+      :else (let [[_ actual :as result] (attempt #(let [x (call args) _ #?(:clj (hash x) :cljs nil)] x))]
               (some-> (compared test args result) (assoc :args args :actual actual))))))
 
 
@@ -194,16 +195,19 @@
   (throw (ex-info (str "leanfran: " id ": " text) {:function id})))
 
 
-(defn- spec
-  "The specification that the symbol `s` of a mark names: its var and its name
+#?(:clj (defn- spec
+          "The specification that the symbol `s` of a mark names: its var and its name
   in its block. Loads the namespaces of the blocks that it uses, which stop when
   one is out of date."
-  [id sig s]
-  (let [{:keys [var name module]} (try
-                                    (translate/spec sig s)
-                                    (catch clojure.lang.ExceptionInfo e (fail id (ex-message e))))]
-    (core/load-used! module)
-    {:var var :name (marks/local-name name module)}))
+          [id sig s]
+          (let [{:keys [var name module]} (try
+                                            (translate/spec sig s)
+                                            (catch clojure.lang.ExceptionInfo e (fail id (ex-message e))))]
+            (core/load-used! module)
+            {:var var :name (marks/local-name name module)}))
+   :cljs (defn- spec
+           [_ sig s]
+           {:var (get (:specs sig) s) :name (str s)}))
 
 
 (defn- property
@@ -211,10 +215,11 @@
   specifications."
   [v {:keys [gens big-ints?]}]
   (let [id (subs (str v) 2)
-        {:keys [marks arities] :as sig} (:lean/sig (meta v))
+        descriptor #?(:clj (meta v) :cljs (runtime/descriptor v))
+        {:keys [marks arities] :as sig} (:lean/sig descriptor)
         _ (when-not marks
             (fail id "check needs :refines, :requires or :ensures; check-translation compares a function with its model"))
-        _ (when-let [problem (translate/marks-problem sig)] (fail id problem))
+        _ (when-let [problem #?(:clj (translate/marks-problem sig) :cljs (:problem marks))] (fail id problem))
         [{:keys [binders ret]}] arities
         {:keys [params rest]} (types/binder-parts binders)
         ps (cond-> params rest (conj rest))
@@ -225,12 +230,14 @@
      :generators (binding [types/*big-ints* (boolean big-ints?)]
                    (mapv (fn [[p t]] (or (get gens p) (types/gen t))) ps))
      :valid? #(types/valid? ret %)
-     :call (if rest #(apply @v (concat (butlast %) (last %))) #(apply @v %))
+     :call (fn [args]
+             (apply #?(:clj @v :cljs (if (var? v) @v v))
+                    (if rest (concat (butlast args) (last args)) args)))
      :refines (some-> (:refines marks) spec)
      :requires (some-> (:requires marks) spec)
      :ensures (vec (for [[label s] (:ensures marks)]
                      [label (if (seq? s)
-                              {:name label :pred (get-in (meta v) [:lean/inline-preds label])}
+                              {:name label :pred (get-in descriptor [:lean/inline-preds label])}
                               (spec s))]))}))
 
 

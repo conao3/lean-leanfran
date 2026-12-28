@@ -164,14 +164,17 @@ def emitFap (c : Name) (ys : Array Arg) : EmitM Sx := do
     else return call (.atom (internalName c)) (ys.toList.map argSx)
   | none => throw s!"function was not collected: {c}"
 
+/-- IR lowers signed words to unsigned bit patterns and constructs Int from Nat.
+    Keep even small object literals in the same numeric domain as their operands. -/
 def emitLit (ty : IRType) : LitVal → Sx
   | .str s => .atom (quoteString s)
   | .num v =>
     match ty with
     | .uint64 | .usize =>
-      if v ≥ 2 ^ 63 then .atom s!"-{2 ^ 64 - v}" else .atom (toString v)
+      rtCall "u64-lit" [.atom (quoteString (toString v))]
     | .float | .float32 => .atom s!"{v}.0"
-    | _ => if v < 2 ^ 63 then .atom (toString v) else .atom s!"{v}N"
+    | .uint8 | .uint16 | .uint32 => .atom (toString v)
+    | _ => rtCall "nat-lit" [.atom (quoteString (toString v))]
 
 def ctorSx (i : CtorInfo) (ys : Array Arg) : Sx :=
   if i.size == 0 && i.usize == 0 && i.ssize == 0 then .atom (toString i.cidx)
@@ -330,7 +333,7 @@ partial def emitBody (b : FnBody) : EmitM Sx := do
     return seqDo (rtCall "set-tag!" [.atom (varName x), .atom (toString cidx)]) (← emitBody k)
   | .inc _ _ _ _ k | .dec _ _ _ _ k | .del _ k => emitBody k
   | .case _ x xType alts =>
-    let scrut : Sx := if xType.isScalar then call (.atom "long") [.atom (varName x)] else rtCall "tag" [.atom (varName x)]
+    let scrut : Sx := if xType.isScalar then rtCall "case-tag" [.atom (varName x)] else rtCall "tag" [.atom (varName x)]
     let mut clauses : Array Sx := #[]
     let mut dflt : Option Sx := none
     for alt in alts do
@@ -444,9 +447,9 @@ partial def Desc.toSx : Desc → Sx
   | .map k v => .vec [.atom ":map", k.toSx, v.toSx]
   | .set d => .vec [.atom ":set", d.toSx]
   | .io d => .vec [.atom ":io", d.toSx]
-  | .fin n => .vec [.atom ":fin", .atom (toString n)]
+  | .fin n => .vec [.atom ":fin", if n > 9007199254740991 then rtCall "nat-lit" [.atom (quoteString (toString n))] else .atom (toString n)]
   | .subtype base decider prop =>
-    .vec [.atom ":subtype", base.toSx, .atom s!"#'{internalName decider}", .atom (quoteString prop)]
+    .vec [.atom ":subtype", base.toSx, .atom (internalName decider), .atom (quoteString prop)]
 
 /-- Whether `s` is a valid simple Clojure keyword name for a sum-type tag key. -/
 def validTagKey (s : String) : Bool :=
@@ -616,7 +619,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
                   let used := dataFields.filter fun (_, fv) => fty.containsFVar fv.fvarId!
                   let (decName, propStr) ← compileDecider (used.map (·.2)) fty
                   let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
-                  invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
+                  invs := invs.push (.vec [.atom (internalName decName), .vec idxs, .atom (quoteString propStr)])
             return (ns, ds, invs)
           let mut fields : Array Sx := #[]
           for h : i in [0:layout.fieldInfo.size] do
@@ -670,7 +673,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
               let used := dataFields.filter fun (_, fv) => fty.containsFVar fv.fvarId!
               let (decName, propStr) ← compileDecider (used.map (·.2)) fty
               let idxs := used.toList.map fun (idx, _) => Sx.atom (toString idx)
-              invs := invs.push (.vec [.atom s!"#'{internalName decName}", .vec idxs, .atom (quoteString propStr)])
+              invs := invs.push (.vec [.atom (internalName decName), .vec idxs, .atom (quoteString propStr)])
               if used.size == 1 then rawInvs := rawInvs.push (decName, propStr)
         return (ds, invs, rawInvs)
       let mut relevant := 0
@@ -748,7 +751,7 @@ def specVar (strip name : Name) : String := "lean-spec--" ++ publicName strip na
     `body?`, the Lean function that `var` replaces, when there is no such function or an argument is a `Char`
     that is no Clojure character. -/
 def emitBridge (decls : Std.HashMap Name Decl) (f : Name) (ps : Array Param) (var : CljVar) (sig : PublicSig)
-    (body? : Option Name) : Except String Sx := do
+    (body? : Option Name) (portable : Bool) : Except String Sx := do
   if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
   let quoted (s : String) := Sx.list [.atom "quote", .atom s]
   let fn := Sx.atom "f__"
@@ -756,7 +759,9 @@ def emitBridge (decls : Std.HashMap Name Decl) (f : Name) (ps : Array Param) (va
   let args := params.filterMap fun (d, x) => d.map fun d => rtCall "to-clj" [d.toSx, x]
   let host := rtCall "from-clj" [sig.result.toSx,
     .list (if var.variadic then .atom "clojure.core/apply" :: fn :: args else fn :: args)]
-  let find (runtime : String) := rtCall runtime [quoted var.ns, quoted var.name]
+  let find (runtime : String) :=
+    if portable then rtCall "bridge" [quoted var.ns, quoted var.name, .atom (toString body?.isSome)]
+    else rtCall runtime [quoted var.ns, quoted var.name]
   let body ← match body? with
     | none => pure host
     | some body =>
@@ -794,6 +799,7 @@ structure Output where
   publics : Array (Name × String)
   /-- The Lean functions with an emitted body. -/
   functions : Array Name
+  hostNamespaces : Array String
   externs : Array String
 
 /-- The specifications that Clojure functions replace, with the externs to the functions. -/
@@ -806,7 +812,7 @@ def replacements (env : Environment) : Std.HashMap Name Name := Id.run do
         found := found.insert spec target
   return found
 
-def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : MetaM Output := do
+def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (portable : Bool := false) : MetaM Output := do
   let env ← getEnv
   let subst := replacements env
   -- The Lean functions of the externs, which the compiler has put into the code that it compiled after a `@[csimp]` lemma.
@@ -837,7 +843,7 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : Me
           if let some var := cljVarOf env f then
             let body? := (bridged.find? (·.1 == f)).map fun (_, body) =>
               if specs.contains body then specName body else body
-            match emitBridge baseDeclMap f ps var (← publicSig f ps) body? with
+            match emitBridge baseDeclMap f ps var (← publicSig f ps) body? portable with
             | .ok sx => bridges := bridges.insert f sx
             | .error e => throwError e
       let mut acc := #[]
@@ -850,11 +856,14 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : Me
           acc := acc.push (emitPublic (.atom (specVar strip r)) baseDeclMap body sig "defn-")
         let spec := if hasSpec then s!" :lean/spec {specVar strip r}" else ""
         let paramsSx := Sx.vec (sig.params.toList.filterMap fun d => d.map Desc.toSx)
-        let metaStr := "^{:lean/name " ++ quoteString (toString r) ++ spec ++
+        let descriptor := "{:lean/name " ++ quoteString (toString r) ++ spec ++
           " :lean/params " ++ paramsSx.flat ++
           " :lean/result " ++ sig.result.toSx.flat ++
-          " :lean/module " ++ quoteString (moduleOf env r) ++ "} " ++ publicName strip r
+          " :lean/module " ++ quoteString (moduleOf env r) ++ "}"
+        let metaStr := "^" ++ descriptor ++ " " ++ publicName strip r
         acc := acc.push (emitPublic (.atom metaStr) baseDeclMap t sig)
+        if portable then
+          acc := acc.push (rtCall "describe!" [.atom (publicName strip r), .atom descriptor])
       let st ← get
       return (bridges, acc, st.types, st.deciders) : MarshalM _).run' { strip, tagKey }
   let env ← getEnv
@@ -883,10 +892,12 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : Me
     | .error e => throwError e
   let header : Array Sx := #[
     rtCall "check-symbols!" [.vec (externs.toList.map fun s => .atom (quoteString s))]] ++
-    (if names.isEmpty then #[] else #[.list (.atom "declare" :: names.toList)]) ++
+    (if names.isEmpty then #[] else #[.list (.atom "declare" :: names.toList)])
+  let registrations :=
     types.map (fun (k, sx) => rtCall "register-type!" [.atom (quoteString k), sx])
   return {
-    forms := header ++ body ++ pubForms
+    hostNamespaces := if portable then (decls.filterMap fun d => (cljVarOf env d.name).map (·.ns)).toList.eraseDups.toArray else #[]
+    forms := header ++ body ++ registrations ++ pubForms
     publics := roots.map fun r => (r, publicName strip r)
     functions := replaced.filterMap fun
       | .fdecl (f := f) .. => some f
@@ -896,8 +907,10 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") : Me
 def renderForms (forms : Array Sx) : String :=
   "\n\n".intercalate (forms.toList.map (·.render 0)) ++ "\n"
 
-def nsForm (ns : String) (publics : Array String) : Sx :=
+def nsForm (ns : String) (publics : Array String) (hostNamespaces : Array String := #[]) : Sx :=
   let refer := Sx.list [.atom ":refer-clojure", .atom ":exclude", .vec (publics.toList.map .atom)]
-  .list [.atom "ns", .atom ns, refer, .list [.atom ":require", .vec [.atom rtNs]]]
+  let deps := (hostNamespaces.toList.filter fun n => n != ns && n != rtNs && n != "clojure.core")
+  let imports := (rtNs :: deps).map fun n => Sx.vec [.atom n]
+  .list [.atom "ns", .atom ns, refer, .list (.atom ":require" :: imports)]
 
 end LeanClj

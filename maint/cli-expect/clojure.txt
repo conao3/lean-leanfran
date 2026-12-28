@@ -3,7 +3,8 @@ leanfran		stderr	252	usage: leanfran --lang clojure <command> [options]
 leanfran	--help	stdout	0	usage: leanfran --lang clojure <command> [options]
 leanfran	-h	stdout	0	usage: leanfran --lang clojure <command> [options]
 leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
-leanfran	--generator-version	stdout	0	{int}
+leanfran	--generator-version	stdout	0	4
+leanfran	module generate --module-name A --clojure-namespace a --target js	stderr	252	leanfran: expected target 'clj' or 'cljc', got 'js'
 leanfran	help	stderr	252	leanfran: unknown command 'help'
 leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
 leanfran	module	stderr	252	leanfran: unknown command 'module'
