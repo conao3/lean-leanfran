@@ -147,8 +147,8 @@ partial def input : Shape → Eval Value
   | .struct fields => do return .data #[(← Build.constBool true, 0, ← fields.mapM input)]
   | .leaf idx type => do
     let node ← Build.param idx type
-    let value := match type.scalar.sort with
-      | .bool => Value.irBool node
+    let value : Value := match type.scalar.sort with
+      | .bool => .irBool node
       | .int => .irInt node
       | .string => .irStr node
     unless type.nullable do return value

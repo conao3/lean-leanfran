@@ -120,4 +120,53 @@ def otherState (s : UInt8) (_ : UInt8) : UInt16 × UInt8 := (s.toUInt16, s)
 
 def accepted (x : UInt8) : UInt8 := x
 
+/-! Compiler substitutions and proof erasure, including arguments that the evaluator never forces. -/
+
+private def ignoreArg (_ : UInt8) : UInt8 := 3
+private def alternate (x : UInt8) : UInt8 := x + 1
+@[implemented_by alternate] def implemented (x : UInt8) : UInt8 := x
+@[extern "leanfran_external"] def external (x : UInt8) : UInt8 := x
+def unused (x : UInt8) : UInt8 := ignoreArg (external x)
+
+def simplified (x : UInt8) : UInt8 := x
+private def replacement (x : UInt8) : UInt8 := x
+@[csimp] theorem simplified_eq : @simplified = @replacement := rfl
+
+def scopedSource (x : UInt8) : UInt8 := x
+@[scoped csimp] theorem scoped_eq : @scopedSource = @replacement := rfl
+
+def localSource (x : UInt8) : UInt8 := x
+@[local csimp] private theorem local_eq : @localSource = @implemented := rfl
+def localCall (x : UInt8) : UInt8 := ignoreArg (localSource x)
+
+@[noinline] private def fastPlain (x : UInt8) : UInt8 := x + 4
+def plain (x : UInt8) : UInt8 := x + 4
+@[local csimp] private theorem plain_eq : @plain = @fastPlain := rfl
+def compiledCall (x : UInt8) : UInt8 := plain x
+
+def twin (x : UInt8) : UInt8 := x
+partial def twin._unsafe_rec (x : UInt8) : UInt8 := twin._unsafe_rec x
+
+set_option inductive.autoPromoteIndices false in
+inductive Witness : UInt8 → Prop where
+  | mk (n : UInt8) : Witness n
+noncomputable def proofData (x : UInt8) : UInt8 :=
+  Witness.casesOn (motive := fun _ _ => UInt8) (Witness.mk x) fun n => n
+noncomputable def unusedProof (x : UInt8) : UInt8 := ignoreArg (proofData x)
+
+@[extern "leanfran_initial"] def externalInit : UInt8 := 1
+def stepInit (s i : UInt8) : UInt8 × UInt8 := step s i
+@[implemented_by step] def replacedStep (s i : UInt8) : UInt8 × UInt8 := (s, i)
+
+def unusedInit : UInt8 := ignoreArg (external 0)
+def stepUnusedInit (s i : UInt8) : UInt8 × UInt8 := step s i
+def stepUnused (s i : UInt8) : UInt8 × UInt8 := (s, ignoreArg (implemented i))
+
+inductive Switch where
+  | off | on
+private def repeatToggle : Nat → Bool → Bool
+  | 0, b => b
+  | n + 1, b => repeatToggle n (!b)
+def recursiveTag (s : Switch) : Bool := repeatToggle 3 (s.ctorIdx == 1)
+
 end Rejected

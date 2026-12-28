@@ -1,4 +1,6 @@
-import LeanSql.Machine
+import LeanSql.Ir
+import Leanfran.Synth.Library
+import Leanfran.Synth.Audit
 import Leanfran.Names
 
 /-! The operations of Lean 4.37.1 that become nodes of the graph, and the reasons for those that do not.
@@ -8,7 +10,155 @@ unfolds a method to the function of its instance, so an instance of the user is 
 
 open Lean
 
-namespace LeanSql.Domain
+namespace LeanSql
+
+abbrev Library := Leanfran.Synth.Library
+abbrev ArgKind := Leanfran.Synth.ArgKind
+abbrev Primitive := Leanfran.Synth.Primitive IrSort NodeId Graph
+
+namespace Build
+
+def const? (id : NodeId) : Build (Option Val) := return match (← info id).op with
+  | .constBool b => some (.bool b)
+  | .constInt n => some (.int n)
+  | .constStr s => some (.str s)
+  | _ => none
+
+def constBool? (id : NodeId) : Build (Option Bool) := return match ← const? id with
+  | some (.bool b) => some b
+  | _ => none
+
+def constInt? (id : NodeId) : Build (Option Int) := return match ← const? id with
+  | some (.int n) => some n
+  | _ => none
+
+/-- `a` as a natural number: 0 instead of a negative number. -/
+def clampNat (a : NodeId) : Build NodeId := do
+  if (← info a).iv.lo ≥ 0 then return a
+  intMax a (← constInt 0)
+
+/-- Whether a number is a constant, or an `ite` with at most `fuel` nested branches that are constants. -/
+private def isTable (id : NodeId) : Nat → Build Bool
+  | 0 => return false
+  | fuel + 1 => do
+    match (← info id).op with
+    | .constInt _ => return true
+    | .ite _ t e => return (← isTable t fuel) && (← isTable e fuel)
+    | _ => return false
+
+/-- A comparison, or its value when the intervals of the operands decide it. -/
+def decideEq (a b : NodeId) : Build NodeId := do
+  let x := (← info a).iv
+  let y := (← info b).iv
+  if a == b then return ← constBool true
+  if x.hi < y.lo || y.hi < x.lo then return ← constBool false
+  intEq a b
+
+def decideLt (a b : NodeId) : Build NodeId := do
+  let x := (← info a).iv
+  let y := (← info b).iv
+  if x.hi < y.lo then return ← constBool true
+  if a == b || y.hi ≤ x.lo then return ← constBool false
+  intLt a b
+
+def decideLe (a b : NodeId) : Build NodeId := do
+  let x := (← info a).iv
+  let y := (← info b).iv
+  if a == b || x.hi ≤ y.lo then return ← constBool true
+  if y.hi < x.lo then return ← constBool false
+  intLe a b
+
+/-- The value of the Boolean `goal` where `fact` holds, if a search of the depth `fuel` finds it. Equalities of one
+operand with two constants exclude each other, as in a match on string literals. -/
+private def decided (fact goal : NodeId) : Nat → Build (Option Bool)
+  | 0 => return none
+  | fuel + 1 => do
+    if fact == goal then return some true
+    let exclusive (a b x y : NodeId) : Build (Option Bool) := do
+      let some c := ← const? b | return none
+      let some d := ← const? y | return none
+      return if a == x && c != d then some false else none
+    let factOp := (← info fact).op
+    match (← info goal).op with
+    | .not a => return (← decided fact a fuel).map (!·)
+    | .and a b => match ← decided fact a fuel, ← decided fact b fuel with
+      | some false, _ | _, some false => return some false
+      | some true, some true => return some true
+      | _, _ => pure ()
+    | .or a b => match ← decided fact a fuel, ← decided fact b fuel with
+      | some true, _ | _, some true => return some true
+      | some false, some false => return some false
+      | _, _ => pure ()
+    | .strEq x y => if let .strEq a b := factOp then return ← exclusive a b x y
+    | .intEq x y => if let .intEq a b := factOp then return ← exclusive a b x y
+    | _ => pure ()
+    match factOp with
+    | .not a => return if a == goal then some false else none
+    | .and a b => return (← decided a goal fuel) <|> (← decided b goal fuel)
+    | .or a b => match ← decided a goal fuel, ← decided b goal fuel with
+      | some x, some y => return if x == y then some x else none
+      | _, _ => return none
+    | _ => return none
+
+/-- The depth of the search of `decided`. -/
+private def searchDepth : Nat := 6
+
+/-- `a && b` without an operand that the other one implies. -/
+def conj (a b : NodeId) : Build NodeId := do
+  match ← decided b a searchDepth with
+  | some true => return b
+  | some false => return ← constBool false
+  | none => match ← decided a b searchDepth with
+    | some true => return a
+    | some false => constBool false
+    | none => and a b
+
+/-- `a || b` without an operand that implies the other one. -/
+def disj (a b : NodeId) : Build NodeId := do
+  if ← decided a b searchDepth <&> (· == some true) then return b
+  if ← decided b a searchDepth <&> (· == some true) then return a
+  or a b
+
+/-- `!a`, where a conjunction or a disjunction of negations becomes one without them. -/
+def negate (a : NodeId) (fuel : Nat := 64) : Build NodeId := do
+  match fuel, (← info a).op with
+  | fuel + 1, .and x y => if (← negated x) || (← negated y) then disj (← negate x fuel) (← negate y fuel) else not a
+  | fuel + 1, .or x y => if (← negated x) && (← negated y) then conj (← negate x fuel) (← negate y fuel) else not a
+  | _, _ => not a
+where
+  negated (a : NodeId) : Build Bool := return (← info a).op matches .not _
+
+/-- `if c then a else b` with the shorter forms on Booleans and those of a minimum and a maximum. -/
+partial def mux (c a b : NodeId) : Build NodeId := do
+  if let some c := ← constBool? c then return if c then a else b
+  if a == b then return a
+  match (← info c).op with
+  | .not c => return ← mux c b a
+  | .intLe x y | .intLt x y =>
+    if a == x && b == y then return ← intMin x y
+    if a == y && b == x then return ← intMax x y
+  | _ => pure ()
+  unless (← info a).sort == .bool do return ← ite c a b
+  match ← constBool? a, ← constBool? b with
+  | some true, some false => return c
+  | some false, some true => negate c
+  | some true, _ => disj c b
+  | some false, _ => conj (← negate c) b
+  | _, some false => conj c a
+  | _, some true => disj (← negate c) a
+  | none, none => ite c a b
+
+/-- `a == b`. A constructor number has a constant for each case, so a comparison with one becomes a condition. -/
+partial def equal (a b : NodeId) : Build NodeId := do
+  match (← info a).op, (← info b).op with
+  | .ite c t e, .constInt _ => if ← isTable a 16 then return ← mux c (← equal t b) (← equal e b)
+  | .constInt _, .ite .. => return ← equal b a
+  | _, _ => pure ()
+  decideEq a b
+
+end Build
+
+namespace Domain
 
 private def p (args : Array ArgKind) (result : IrSort) (build : Array NodeId → Build NodeId) : Primitive :=
   {args, result, build}
@@ -154,16 +304,10 @@ where
 private def signedWidths : List Nat := [8, 16, 32, 64]
 private def unsignedWidths : List Nat := [8, 16, 32]
 
-/-- Every primitive with its full name. -/
-def primitives : List (Name × Primitive) :=
-  let named (type : String) (entries : List (String × Primitive)) := entries.map fun (op, prim) =>
-    (Name.mkStr (Name.mkSimple type) op, prim)
-  named "Nat" natural ++ named "Int" integer ++ named "Bool" boolean ++ named "String" text ++ named "BitVec" bitVec ++
-    named "UInt64" [("ofBitVec", inMatcher (int1 pure))] ++
-    signedWidths.flatMap (fun w => named s!"Int{w}" (fixedWidth w true)) ++
-    unsignedWidths.flatMap (fun w => named s!"UInt{w}" (fixedWidth w false))
-
-private def table : Std.HashMap Name Primitive := .ofList primitives
+def table : Leanfran.Synth.Table IrSort NodeId Graph :=
+  Leanfran.Synth.primitiveTable {
+    natural, integer, boolean, text, bitVec, signedWidths, unsignedWidths, fixedWidth
+    extra := [("UInt64", [("ofBitVec", inMatcher (int1 pure))])] }
 
 private def signedTypes : List String := signedWidths.map (s!"Int{·}")
 private def unsignedTypes : List String := unsignedWidths.map (s!"UInt{·}")
@@ -225,143 +369,18 @@ def isOpaque (type : Name) : Bool :=
   signedTypes.contains name || unsignedTypes.contains name ||
     ["String", "Char", "BitVec", "UInt64", "USize", "ISize", "Float", "Float32", "Array", "ByteArray"].contains name
 
-/-- The modules of Lean's own library: those with the root `Init`, `Std` or `Lean` whose file is in the toolchain. A
-package can have a module with such a name too, and its definitions are the user's. -/
-private def libraryModules (env : Environment) : IO (Std.HashSet Nat) := do
-  let dir ← IO.FS.realPath (← getLibDir (← findSysroot))
-  let path ← searchPathRef.get
-  let mut modules := {}
-  for mod in env.header.moduleNames, idx in [0:env.header.moduleNames.size] do
-    unless [`Init, `Std, `Lean].contains mod.getRoot do continue
-    let some file ← path.findModuleWithExt "olean" mod | continue
-    if dir.components.isPrefixOf (← IO.FS.realPath file).components then modules := modules.insert idx
-  return modules
+export Leanfran.Synth.Audit (allowedAxioms)
 
-/-- The definition that the compiler made for the recursion of a function. Compiled code uses any definition with this
-name, so one that somebody wrote is a reason to reject the function. Only a written one has a position in a file. -/
-def twin? (env : Environment) (name : Name) : Except String (Option DefinitionVal) := do
-  let twin := Compiler.mkUnsafeRecName name
-  let some info := env.find? twin | return none
-  if let .defnInfo d := info then
-    let written := (declRangeExt.find? (level := .exported) env twin).isSome ||
-      (declRangeExt.find? (level := .server) env twin).isSome
-    if d.safety == .partial && !written && env.getModuleIdxFor? twin == env.getModuleIdxFor? name &&
-        (Compiler.getImplementedBy? env twin).isNone && (getExternAttrData? env twin).isNone then
-      return some d
-  throw "it uses a hand-written _unsafe_rec definition"
+def library : CoreM Library :=
+  Leanfran.Synth.Audit.library "SQL" (fun name matcher =>
+    (table.get? name).any fun p => matcher || !p.matcherOnly) reason? isOpaque fun s =>
+      if s.contains '\x00' then some "a string constant with the character U+0000 has no SQL value" else none
 
-/-- The definitions outside the library that the values of `roots` contain, with those of their values, and `roots`. -/
-partial def reachable (env : Environment) (isLibrary : Name → Bool) (roots : List Name) (seen : NameSet := {}) : NameSet :=
-  match roots with
-  | [] => seen
-  | name :: roots =>
-    if seen.contains name || isLibrary name then reachable env isLibrary roots seen
-    else
-      let value (name : Name) : List Name := match env.find? name with
-        -- The value of a mutual structural recursion does not name the other functions of its block.
-        | some (.defnInfo d) => d.all ++ d.value.getUsedConstants.toList
-        | _ => []
-      reachable env isLibrary (value name ++ value (Compiler.mkUnsafeRecName name) ++ roots) (seen.insert name)
+def checkPrimitives : CoreM Unit :=
+  Leanfran.Synth.checkPrimitives table (fun
+    | .bool => .bool
+    | .int => .int
+    | .string => .str) numberTypes
 
-/-- Whether `impl` is the function that Lean made for `T.ctorIdx`: it reads the number of the constructor from the value. -/
-private def readsConstructor (env : Environment) (name impl : Name) : Bool :=
-  isCtorIdxCore? env name |>.any fun _ =>
-    impl == .str name "_impl" && match env.find? impl with
-      | some (.defnInfo d) => d.value.getForallBody.getLambdaBody.getAppFn.isConstOf ``getObjTagNat
-      | _ => false
-
-/-- Why the compiled code of a function of the user is not its definition. -/
-private def substituted? (env : Environment) (name : Name) : Option String :=
-  if let some impl := Compiler.getImplementedBy? env name then
-    if readsConstructor env name impl then none else some "`implemented_by` replaces it in compiled code"
-  else if (getExternAttrData? env name).isSome then some "it is an `extern` function"
-  else none
-
-/-- The axioms that proofs of Lean's library use. They have no part in the evaluation. -/
-def allowedAxioms : List Name := [``propext, ``Quot.sound, ``Classical.choice]
-
-/-- The constants that a `csimp` lemma outside Lean's library replaces in compiled code, with the reason to reject them.
-
-Lean does not store a `local csimp` lemma, so every equation of two constants may be one. It is no problem while the
-compiled code of the other constant is its definition, because the two are equal then. -/
-private def replacedByCSimp (env : Environment) (isLibrary : Name → Bool) (modules : Std.HashSet Nat) :
-    CoreM (NameMap String) := do
-  let mut out : NameMap String := {}
-  let mut equations : Array (Name × Name × Name) := #[]
-  for data in env.header.moduleData, idx in [0:env.header.moduleData.size] do
-    if modules.contains idx then continue
-    for entry in Compiler.CSimp.ext.ext.getModuleEntries env idx do
-      match entry with
-      | .global e | .scoped _ e => out := out.insert e.fromDeclName "a `csimp` lemma replaces it in compiled code"
-    for name in data.constNames do
-      let some info := env.find? name | continue
-      if let some (_, .const a _, .const b _) := info.type.eq? then equations := equations.push (name, a, b)
-  let mut pending := equations
-  repeat
-    let mut rest := #[]
-    for (lemma, a, b) in pending do
-      if out.contains a then continue
-      let trusted (n : Name) : Bool := (substituted? env n).isNone && !out.contains n &&
-        (twin? env n matches .ok _) && !((env.find? n).any fun info => info.isUnsafe || info matches .opaqueInfo _)
-      let sound := (← collectAxioms lemma).all allowedAxioms.contains
-      if sound && (reachable env isLibrary [b]).toList.all trusted && !out.contains b then rest := rest.push (lemma, a, b)
-      else out := out.insert a s!"the lemma `{privateToUserName lemma}` may replace it in compiled code as a `csimp` lemma"
-    if rest.size == pending.size then break
-    pending := rest
-  return out
-
-/-- The knowledge about constants for the machine. A user's function whose compiled code is not its definition is
-rejected, because the tests and the theorems would be about different functions. The search path of Lean must be set. -/
-def library : CoreM Library := do
-  let env ← getEnv
-  let modules ← libraryModules env
-  let isLibrary (name : Name) : Bool := (env.getModuleIdxFor? name).any fun idx => modules.contains idx.toNat
-  let replaced ← replacedByCSimp env isLibrary modules
-  let isInstance := Meta.isInstanceCore env
-  let isMatcher (name : Name) : Bool := (Meta.Match.Extension.getMatcherInfo? env name).isSome
-  return {
-    primitive? := table.get?
-    view?
-    isOpaque
-    isLibrary
-    isMatcher
-    isGlue := fun name => isInstance name || env.isProjectionFn name || name.isInternalDetail || isMatcher name
-    isProjection := fun name =>
-      env.isProjectionFn name || ["toNat", "toBitVec", "toFin", "val"].contains (Leanfran.componentString name)
-    replaced? := replaced.find?
-    twin? := twin? env
-    rejected? := fun name =>
-      if let some reason := replaced.find? name then some reason
-      else if (env.find? name).any (·.isUnsafe) then some "it is `unsafe`"
-      else if isLibrary name then if isInstance name then none else reason? name
-      else substituted? env name }
-
-/-- Checks that every primitive is a constant whose explicit type agrees with the table. -/
-def checkPrimitives : CoreM Unit := do
-  for (name, prim) in primitives do
-    let some info := (← getEnv).find? name | throwError "the primitive `{name}` does not exist"
-    let check : MetaM Unit := Meta.forallBoundedTelescope info.type prim.args.size fun xs result => do
-      unless xs.size == prim.args.size do
-        throwError "the primitive `{name}` has {xs.size} arguments instead of {prim.args.size}"
-      for x in xs, kind in prim.args do
-        let type ← Meta.whnfR (← Meta.inferType x)
-        unless kindOf type == (if kind == .constant then .int else kind) do
-          throwError "the primitive `{name}` has an argument of the type `{type}`"
-      let result ← Meta.whnfR result
-      let sort := if result.isAppOf ``Decidable then ArgKind.bool else kindOf result
-      let expected : ArgKind := match prim.result with
-        | .bool => .bool
-        | .int => .int
-        | .string => .str
-      unless sort == expected do throwError "the primitive `{name}` has the result type `{result}`"
-    check.run'
-where
-  kindOf (type : Expr) : ArgKind :=
-    if type.isAppOfArity ``BitVec 1 || type.isConstOf ``UInt64 then .int else
-    match type.constName? with
-    | some ``Bool => .bool
-    | some ``String => .str
-    | some name => if numberTypes.contains name.toString then .int else .skip
-    | none => .skip
-
-end LeanSql.Domain
+end Domain
+end LeanSql

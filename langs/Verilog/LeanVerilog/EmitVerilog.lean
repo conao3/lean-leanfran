@@ -127,18 +127,18 @@ def moduleText (lean : Name) (name : String) (ports : Array Port) (body : String
   s!"\n// Lean definition: {lean}\nmodule {name} (\n" ++ ",\n".intercalate (ports.toList.map port) ++ "\n);\n" ++
     body ++ "endmodule\n"
 
-def evaluate (env : Environment) (allowDividers : Bool) (x : Eval α) : Except String (α × Netlist) := do
-  let ((value, _), netlist) ← ((ReaderT.run x {env}).run {}).run {allowDividers}
+def evaluate (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (x : Eval α) : Except String (α × Netlist) := do
+  let ((value, _), netlist) ← ((ReaderT.run x ctx).run {}).run {allowDividers}
   return (value, netlist)
 
-def combinational (env : Environment) (allowDividers : Bool) (lean : Name) (name : String) (sig : Signature) :
+def combinational (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (lean : Name) (name : String) (sig : Signature) :
     Except String VerilogModule := do
   let inputs := sig.params.flatMap fun (param, type) => ports param type
   let outputs := ports "out" sig.result .output
   let all := inputs ++ outputs
   let used ← claim {} all
   if outputs.isEmpty then throw "the result has no bits, so the module has no output"
-  let (roots, netlist) ← evaluate env allowDividers do
+  let (roots, netlist) ← evaluate ctx allowDividers do
     Eval.output sig.result (← Eval.call lean (← sig.params.mapM fun (param, type) => Eval.input param type))
   let (body, texts) := wires netlist used roots
   let assignments := (outputs.zip texts).map fun (p, text) => s!"    assign {p.name} = {text};\n"
@@ -158,7 +158,7 @@ private partial def registerName (used : Std.HashSet String) (type : HwType) (k 
 
 /-- A module of a step function with registered outputs. A rising edge of `clk` resets it while `rst_n` is low, and
     otherwise takes a step when `en` is high. -/
-def sequential (env : Environment) (allowDividers : Bool) (lean init : Name) (name : String) (sig : Signature) :
+def sequential (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (lean init : Name) (name : String) (sig : Signature) :
     Except String VerilogModule := do
   let #[(_, stateType), (param, inputType)] := sig.params | throw "a sequential module needs two arguments"
   let .struct #[_, (_, outputType)] := sig.result | throw "a sequential module needs a pair as its result"
@@ -171,8 +171,8 @@ def sequential (env : Environment) (allowDividers : Bool) (lean init : Name) (na
   let stateName := registerName used stateType
   let state := ports stateName stateType .register
   let used ← claim used state
-  let (initial, _) ← evaluate env allowDividers (initialState stateType init)
-  let (roots, netlist) ← evaluate env allowDividers do
+  let (initial, _) ← evaluate ctx allowDividers (initialState stateType init)
+  let (roots, netlist) ← evaluate ctx allowDividers do
     Eval.output sig.result (← Eval.call lean #[← Eval.input stateName stateType, ← Eval.input param inputType])
   let (body, texts) := wires netlist used roots
   let assign (p : Port) (value : String) := s!"            {p.name} <= {value};\n"
@@ -204,12 +204,19 @@ def generateModule (strip lean : Name) (init? : Option Name) (allowDividers : Bo
   try
     let sig ← types.run'
     if keywords.contains name then return .error s!"the module name `{name}` is a reserved word of Verilog"
-    -- A `sorry` in a proof has no part in the evaluation.
-    for root in #[lean] ++ init?.toArray do
+    let roots := #[lean] ++ init?.toArray
+    for root in roots do
       if (← collectAxioms root).contains ``sorryAx then return .error s!"`{root}` depends on `sorry`"
-    return match init? with
-      | some init => Emit.sequential env allowDividers lean init name sig
-      | none => Emit.combinational env allowDividers lean name sig
+    let library ← Eval.library
+    let ctx : Leanfran.Synth.Context := {env, library}
+    let result := match init? with
+      | some init => Emit.sequential ctx allowDividers lean init name sig
+      | none => Emit.combinational ctx allowDividers lean name sig
+    -- Keep the detailed evaluation errors, then check even arguments that were never forced.
+    if result.isOk then
+      for root in roots do
+        (Leanfran.Synth.Audit.check library root).run'
+    return result
   catch error => return .error (← error.toMessageData.toString)
 
 end LeanVerilog
