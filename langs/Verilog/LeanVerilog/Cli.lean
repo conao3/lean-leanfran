@@ -1,5 +1,6 @@
 import LeanVerilog.EmitVerilog
 import Leanfran.Cli
+import Leanfran.Generate.Backend
 import Leanfran.Module
 import Leanfran.Version
 
@@ -86,6 +87,8 @@ def moduleGenerate : Module.Language Options := {
       if job.output?.isSome && args.getD "--output" "json" == "json" then
         Cli.Exit.message s!"{summary.module}: {error.message}"
     return summary }
+
+def generateBackend : Generate.Backend := Generate.fileBackend moduleGenerate ".v"
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place

@@ -917,9 +917,9 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
 
-  release:
-    name: Mark the tag as published
-    needs: [binaries, rust, python, typescript, clojure, php, go, c, cpp, java, ruby, swift, nuget, hex, kotlin, pubdev, zig]
+  publish-github-release:
+    name: Publish the GitHub Release
+    needs: [binaries, python, typescript]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -949,3 +949,10 @@ jobs:
           else
             echo "GitHub Release $TAG is already published"
           fi
+
+  release:
+    name: Confirm publication of all packages
+    needs: [publish-github-release, binaries, rust, python, typescript, clojure, php, go, c, cpp, java, ruby, swift, nuget, hex, kotlin, pubdev, zig]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "GitHub Release and all packages published"

@@ -244,6 +244,27 @@ class Checker:
         libraries = {t["lean_lib"] for t in self.targets}
         self.same(file, "imports", imports - {"Leanfran"}, libraries)
 
+        block = re.search(r"^def generateBackends\b[^[]*\[(.*?)\]", text, re.M | re.S)
+        if not block:
+            self.fail(file, "missing generateBackends")
+            return
+        by_lib = {t["lean_lib"]: t["id"] for t in self.targets if "owner" not in t}
+        backends = {
+            by_lib.get(lib, lib)
+            for lib in re.findall(r"(\w+)\.Cli\.generateBackend\b", block[1])
+        }
+        guide = "docs/generate-guide.md"
+        doc = self.text(guide)
+        row = re.search(r"^\| `lang` \|[^|]*\|([^|]*)\|", doc, re.M)
+        langs = set(re.findall(r"`([^`]+)`", row[1])) if row else set()
+        self.same(guide, "lang row", langs, backends)
+        names = doc.partition("## Names and files\n")[2].partition("\n\n")
+        labels = {"c#": "csharp", "c++": "cpp", "emacs lisp": "elisp"}
+        rows = re.findall(r"^\| ([^|]+) \|", names[0].lower(), re.M)
+        self.same(
+            guide, "Names and files", {labels.get(r, r) for r in rows[1:]}, backends
+        )
+
     def check_config(self) -> None:
         file = "Leanfran/Config.lean"
         table = re.search(

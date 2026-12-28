@@ -70,7 +70,9 @@ def generateBackends : Array Leanfran.Generate.Backend := #[
   LeanDart.Cli.generateBackend,
   LeanZig.Cli.generateBackend,
   LeanCpp.Cli.generateBackend,
-  LeanElisp.Cli.generateBackend]
+  LeanElisp.Cli.generateBackend,
+  LeanSql.Cli.generateBackend,
+  LeanVerilog.Cli.generateBackend]
 
 unsafe def program : Program := {
   name := "leanfran"

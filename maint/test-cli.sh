@@ -69,12 +69,30 @@ lake-dir = "missing"
 output-dir = "out/java"
 path = "org.example"
 modules = [{ name = "Shop.Cart", as = "cart" }]
+[[generate]]
+lang = "elisp"
+lake-dir = "missing"
+output-dir = "out"
+modules = ["Example"]
+[[generate]]
+lang = "sql"
+lake-dir = "missing"
+output-dir = "out"
+modules = [{ name = "Example", roots = ["Example.f"] }]
+dialect = "sqlite"
+[[generate]]
+lang = "verilog"
+lake-dir = "missing"
+output-dir = "out"
+modules = ["Example"]
+sequential = ["Example.step"]
+init = ["Example.start"]
 EOF
     "$leanfran" config check --dir app/src --output json > success.out 2> errors || return 1
-    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript","java"]}' ]] || return 1
+    [[ $(cat success.out) == '{"embed":["typescript","python","c"],"generate":["go","typescript","java","elisp","sql","verilog"]}' ]] || return 1
     [[ ! -s errors && ! -e app/out && ! -e app/.leanfran && ! -e app/.lake ]] || return 1
     "$leanfran" config check --dir app > success.out 2> errors || return 1
-    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 3 generate)' ]] || return 1
+    [[ $(cat success.out) == 'leanfran: '*'/leanfran.toml is valid (3 embed, 6 generate)' ]] || return 1
 
     for invalid in 'modules = ["Shop.Cart"]' \
         'modules = ["Shop.Cart"]\npath = "org.class"' \

@@ -1,5 +1,6 @@
 import Leanfran.Config
-import Leanfran.Module.Job
+import Leanfran.Module.Run
+import Leanfran.Names
 
 /-! What `leanfran generate` needs to know about a language. `Lean<X>.Cli` defines the `Backend` of the
 language, and `Main.lean` lists them. -/
@@ -14,6 +15,7 @@ open Leanfran.Config (Read failAt)
 structure ModuleSpec where
   ref : Syntax
   name : Name
+  roots? : Option (Array Name) := none
   glob : Option Bool := none
   as? : Option String := none
   bind : Array (Name × String) := #[]
@@ -31,11 +33,14 @@ structure Entry where
   path : String
   modules : Array ModuleSpec
   bind : Array (Name × String)
+  roots : Array Name := #[]
+  fields : List (String × Json) := []
   tagKey? : Option String := none
 
 /-- A Lean module of a table, after the expansion of the globs. -/
 structure Module where
   name : Name
+  roots : Array Name := #[]
   output : String
   bind : Array (Name × String)
 
@@ -69,6 +74,9 @@ structure Backend where
   lang : String
   pathPolicy : PathPolicy
   bindPolicy : BindPolicy
+  allowRoots : Bool := false
+  fieldKeys : Array String := #[]
+  typeGroup : Bool := true
   allowTagKey : Bool
   /-- Whether outputs that differ only in letter case collide. -/
   caseInsensitiveOutput : Bool
@@ -100,5 +108,37 @@ def Entry.checkNames (e : Entry) (valid : String → Bool) (message : String →
 def Entry.checkBindings (e : Entry) (valid : String → Bool) (message : String → String) : Read Unit :=
   for (_, target) in e.bind ++ e.modules.flatMap (·.bind) do
     unless valid target do failAt e.ref (message target)
+
+/-- A single file per module with no shared types. Validate the options with the batch reader
+even during config check, before loading the Lake package. -/
+def fileBackend (language : Leanfran.Module.Language α) (extension : String) : Backend := {
+  lang := language.lang
+  pathPolicy := .rejected "each module writes a standalone file"
+  bindPolicy := .rejected "modules do not import generated types"
+  allowTagKey := false
+  allowRoots := true
+  fieldKeys := language.keys
+  typeGroup := false
+  caseInsensitiveOutput := true
+  constant? := none
+  validateEntry := fun e => do
+    let fields ← match Leanfran.Module.Fields.ofJson (Json.mkObj e.fields) with
+      | .ok fields => pure fields
+      | .error message => failAt e.ref message
+    let data ← match language.read {} fields with
+      | .ok data => pure data
+      | .error message => failAt e.ref message
+    for spec in e.modules do
+      let roots := spec.roots?.getD e.roots
+      if let .error message := language.check {module := spec.name, roots, data} then
+        failAt spec.ref message
+  defaultOutput := fun name =>
+    "_".intercalate (name.components.map fun c => snakeCase (sanitize (componentString c)))
+  validateOutput := fun m =>
+    unless !m.output.isEmpty && m.output.toList.all (fun c => c.isAlphanum || "_-".contains c) do
+      throw s!"invalid {language.lang} output name '{m.output}'"
+  outputOf := fun e m => .file (e.outDir / (m.output ++ extension))
+  jobPath? := fun _ _ => none
+  jobFields := fun e _ _ => e.fields }
 
 end Leanfran.Generate

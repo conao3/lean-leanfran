@@ -26,6 +26,12 @@ private def details (backends : Array Backend) : String :=
   modules = [\"<Module>\", \"<Module>.*\", \"<Module>.+\", \{ name = \"<Module>\", as = \"<name>\", bind = \{ \"<Namespace>\" = \"<path>\" } }]
   bind = \{ \"<Namespace>\" = \"<path>\" }   (not for {alternatives (langs (·.bindPolicy.isRejected))})
   tag-key = \"<key>\"   ({alternatives (langs (·.allowTagKey))})
+  roots = [\"<Name>\"]   (sql, verilog, also on individual modules)
+  dialect = \"postgresql\" | \"sqlite\"   (required for sql)
+  mode = \"function\" | \"expr\" | \"check\"   (sql, default function for postgresql and expr for sqlite)
+  sequential = [\"<Name>\"]   (verilog)
+  init = [\"<Name>\"]   (verilog, one per sequential function)
+  allow-comb-div = false   (verilog)
 
 An invalid leanfran.toml exits with 254."
 
@@ -44,23 +50,39 @@ private def bindings (table : Toml.Table) (key : Name) : Read (Array (Name × St
     | (ns, value) => failAt value.ref s!"'{keyString key}.\"{keyString ns}\"' must be a string"
   | some value => failAt value.ref s!"'{keyString key}' must be a table"
 
-private def moduleSpec : Toml.Value → Read ModuleSpec
+private def roots? (t : Toml.Table) : Read (Option (Array Name)) := do
+  let some value := t.find? `roots | return none
+  let .array _ values := value | failAt value.ref "'roots' must be an array"
+  return some (← values.mapM fun v => do
+    let .string _ text := v | failAt v.ref "'roots' must contain strings"
+    let some name := Leanfran.Module.leanName text | failAt v.ref s!"invalid root '{text}'"
+    return name)
+
+private def moduleSpec (backend : Backend) : Toml.Value → Read ModuleSpec
   | .string ref value =>
     pure <| if value.endsWith ".*" then { ref, name := (value.dropEnd 2).toString.toName, glob := some true }
     else if value.endsWith ".+" then { ref, name := (value.dropEnd 2).toString.toName, glob := some false }
     else { ref, name := value.toName }
   | .table ref t => do
-    known t ["name", "as", "bind"]
-    return { ref, name := (← string ref t `name).toName, as? := ← string? t `as, bind := ← bindings t `bind }
+    known t (["name", "as", "bind"] ++ if backend.allowRoots then ["roots"] else [])
+    if let (some _, .rejected reason) := (t.find? `bind, backend.bindPolicy) then
+      failAt ref s!"'bind' is not supported for {backend.lang}; {reason}"
+    return {
+      ref, roots? := ← roots? t, name := (← string ref t `name).toName,
+      as? := ← string? t `as, bind := ← bindings t `bind }
   | value => failAt value.ref "'modules' must contain module names or tables"
 
 private def table (backends : Array Backend) (root : FilePath) (index : Nat) (ref : Syntax) (t : Toml.Table) :
     Read Table := do
-  known t ["lang", "lake-dir", "output-dir", "path", "modules", "bind", "tag-key"]
   let lang ← string ref t `lang
   let some backend := backends.find? (·.lang == lang)
     | failAt (((t.find? `lang).map (·.ref)).getD ref)
         s!"'lang' must be one of {", ".intercalate (backends.map (·.lang)).toList}, got '{lang}'"
+  let keys := backend.fieldKeys.map (·.replace "_" "-")
+  known t (["lang", "lake-dir", "output-dir", "path", "modules", "bind", "tag-key"] ++
+    keys.toList ++ if backend.allowRoots then ["roots"] else [])
+  let fields := keys.toList.filterMap fun key =>
+    (t.find? (.mkSimple key)).map fun value => (key.replace "-" "_", Config.json value)
   let lakeDir ← string ref t `«lake-dir»
   inProject (((t.find? `«lake-dir»).map fun v => v.ref).getD ref) lakeDir true
   let outDir ← string ref t `«output-dir»
@@ -72,7 +94,7 @@ private def table (backends : Array Backend) (root : FilePath) (index : Nat) (re
       if (t.find? `path).isSome then failAt pathRef s!"'path' is not supported for {lang}; {reason}"
       pure ""
   let modules ← match t.find? `modules with
-    | some (.array _ values) => values.mapM moduleSpec
+    | some (.array _ values) => values.mapM (moduleSpec backend)
     | some value => failAt value.ref "'modules' must be an array"
     | none => failAt ref "'modules' is required"
   for spec in modules do
@@ -82,13 +104,13 @@ private def table (backends : Array Backend) (root : FilePath) (index : Nat) (re
           output.contains (Char.ofNat 0) then
         failAt spec.ref "'as' must name an output inside 'output-dir'"
   if modules.isEmpty then failAt (((t.find? `modules).map (·.ref)).getD ref) "'modules' is empty"
+  if let (some value, .rejected reason) := (t.find? `bind, backend.bindPolicy) then
+    failAt value.ref s!"'bind' is not supported for {lang}; {reason}"
   let bind ← bindings t `bind
-  let entry : Entry := { index, ref, pathRef, lakeDir := root / lakeDir, outDir := root / outDir, path, modules, bind }
+  let entry : Entry := {
+    index, ref, pathRef, lakeDir := root / lakeDir, outDir := root / outDir,
+    path, modules, bind, fields, roots := (← roots? t).getD #[] }
   backend.validateEntry entry
-  let bound? := if bind.isEmpty then (modules.find? (!·.bind.isEmpty)).map (·.ref)
-    else (t.find? `bind).map (·.ref)
-  if let (some bound, .rejected reason) := (bound?, backend.bindPolicy) then
-    failAt bound s!"'bind' is not supported for {lang}; {reason}"
   let tagKey? ← string? t `«tag-key»
   if tagKey?.isSome && !backend.allowTagKey then
     failAt (((t.find? `«tag-key»).map (·.ref)).getD ref) s!"'tag-key' is not supported for {lang}"
@@ -123,7 +145,8 @@ def job (backend : Backend) (e : Entry) (modules : Array Module) (m : Module) : 
     module := m.name
     output? := some (backend.outputOf e m)
     path? := backend.jobPath? e m
-    typeGroup? := some (toString e.index)
+    roots := m.roots
+    typeGroup? := if backend.typeGroup then some (toString e.index) else none
     typeModules := (bindingsOf e m).map fun (ns, target) => {ns, target} }
   job.json (backend.jobFields e modules m)
 
@@ -179,7 +202,7 @@ private def expand (backend : Backend) (e : Entry) (built : Array Name) : Read (
     for name in names do
       if out.any (fun p => p.2.name == name) then failAt spec.ref s!"module '{name}' is listed twice"
       let output := spec.as?.getD (backend.defaultOutput name)
-      let m : Module := { name, output, bind := spec.bind }
+      let m : Module := { name, output, bind := spec.bind, roots := spec.roots?.getD e.roots }
       if let .error message := backend.validateOutput m then failAt spec.ref message
       out := out.push (spec.ref, m)
   let modules := out.map fun p => p.2

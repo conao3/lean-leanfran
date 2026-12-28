@@ -6,8 +6,8 @@
 # variable, or with a build of another package or Lean version, Lake builds everything.
 set -euo pipefail
 
-leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>}
+leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog>}")
+lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -27,12 +27,101 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp) ;;
+    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+# These targets need only a Lake package and byte comparisons with the direct CLI.
+test_standalone() {
+    cd "$work"
+    cp "$fixtures/lean-toolchain" .
+    cat > lakefile.toml <<'EOF'
+name = "sample"
+[[lean_lib]]
+name = "LogicTest"
+EOF
+    echo 'def LogicTest.flipBit (a : Bool) : Bool := !a' > LogicTest.lean
+    local stem=logic_test ext=v options='' modules='["LogicTest"]' invalid
+    local args=()
+    case "$lang" in
+        elisp) stem=logic-test; ext=el ;;
+        sql)
+            echo 'def LogicTest.other (a : Bool) : Bool := a' >> LogicTest.lean
+            ext=sql
+            options='dialect = "sqlite"
+roots = ["LogicTest.other"]'
+            modules='[{ name = "LogicTest", roots = ["LogicTest.flipBit"] }]'
+            args=(--dialect sqlite --mode expr --roots LogicTest.flipBit)
+            ;;
+        verilog)
+            cat >> LogicTest.lean <<'EOF'
+def LogicTest.quotient (a b : UInt32) : UInt32 := a / b
+def LogicTest.start : UInt8 := 0
+def LogicTest.step (s i : UInt8) : UInt8 × UInt8 := (s + i, s)
+EOF
+            options='roots = ["LogicTest.quotient"]
+sequential = ["LogicTest.step"]
+init = ["LogicTest.start"]
+allow-comb-div = true'
+            args=(--roots LogicTest.quotient --sequential LogicTest.step --init LogicTest.start --allow-comb-div)
+            ;;
+    esac
+    cat > base.toml <<EOF
+[[generate]]
+lang = "$lang"
+lake-dir = "."
+output-dir = "out"
+modules = $modules
+EOF
+    echo "$options" >> base.toml
+    cp base.toml leanfran.toml
+    "$leanfran" generate
+    "$leanfran" --lang "$lang" module generate --module-name LogicTest --search-path .lake/build/lib/lean \
+        --output-file "direct.$ext" ${args[@]+"${args[@]}"}
+    cmp "out/$stem.$ext" "direct.$ext"
+    if [[ $lang == sql ]]; then
+        sed '/^roots =/d;s/sqlite/postgresql/;s/^modules = .*/modules = ["LogicTest"]/' base.toml > leanfran.toml
+        echo 'roots = ["LogicTest.flipBit"]' >> leanfran.toml
+        "$leanfran" generate
+        "$leanfran" --lang sql module generate --module-name LogicTest --search-path .lake/build/lib/lean \
+            --dialect postgresql --mode function --roots LogicTest.flipBit --output-file direct.sql
+        cmp out/logic_test.sql direct.sql
+        cp base.toml leanfran.toml
+        echo 'mode = "check"' >> leanfran.toml
+        "$leanfran" generate
+        "$leanfran" --lang sql module generate --module-name LogicTest --search-path .lake/build/lib/lean \
+            --dialect sqlite --mode check --roots LogicTest.flipBit --output-file direct.sql
+        cmp out/logic_test.sql direct.sql
+        { cat base.toml; echo 'mode = "function"'; } > leanfran.toml
+        expect_status 254 "$leanfran" generate
+        for invalid in '/dialect/d' 's/sqlite/mysql/' 's/flipBit/flipBit", "LogicTest.other/'; do
+            sed "$invalid" base.toml > leanfran.toml
+            expect_status 254 "$leanfran" generate
+        done
+    elif [[ $lang == verilog ]]; then
+        for invalid in '/^init/d' '/^sequential/d' 's/true/"yes"/' 's/quotient/step/' '/allow-comb-div/d'; do
+            sed "$invalid" base.toml > leanfran.toml
+            expect_status 254 "$leanfran" generate
+        done
+    fi
+    for invalid in 'path = "demo"' 'bind = { Test = "other" }' 'tag-key = "kind"'; do
+        { cat base.toml; echo "$invalid"; } > leanfran.toml
+        expect_status 254 "$leanfran" generate
+    done
+    { sed '/^roots =/d' base.toml; echo 'roots = 1'; } > leanfran.toml
+    expect_status 254 "$leanfran" generate
+    sed 's/^modules = .*/modules = [{ name = "LogicTest", bind = {} }]/' base.toml > leanfran.toml
+    expect_status 254 "$leanfran" generate
+    cat base.toml base.toml > leanfran.toml
+    expect_status 254 "$leanfran" generate
+}
+
+case "$lang" in
+    elisp|sql|verilog) test_standalone; exit 0 ;;
+esac
+
 cp "$fixtures/"*.lean "$fixtures/"{lakefile.toml,lake-manifest.json,lean-toolchain} "$work/"
 cp -R "$fixtures/Deep" "$fixtures/Shapes" "$fixtures/$lang" "$work/"
 if [[ $lang == php ]]; then
@@ -86,7 +175,7 @@ expect_error "$table"'path = "p"\nmodules = [""]\n' "leanfran.toml:6:12: error: 
 expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "../choice"}]\n' \
     "leanfran.toml:6:12: error: 'as' must name an output inside 'output-dir'"
 expect_error "${table/rust/no_such_lang}"'path = "p"\nmodules = ["A"]\n' \
-    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp, elisp, got 'no_such_lang'"
+    "leanfran.toml:2:8: error: 'lang' must be one of rust, python, go, typescript, php, clojure, c, java, ruby, swift, csharp, elixir, kotlin, dart, zig, cpp, elisp, sql, verilog, got 'no_such_lang'"
 expect_error "$table"'modules = ["A"]\n' "leanfran.toml:1:1: error: 'path' is required"
 expect_error "$table"'path = "p"\nmodules = ["A"]\nmodule = "A"\n' "leanfran.toml:7:1: error: unknown key 'module'"
 expect_error '[[generate]]\nlang = "rust"\nlake-dir = "."\nout-dir = "out"\npath = "p"\nmodules = ["A"]\n' \

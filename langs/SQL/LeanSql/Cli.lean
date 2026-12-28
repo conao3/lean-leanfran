@@ -1,5 +1,6 @@
 import LeanSql.Emit
 import Leanfran.Cli
+import Leanfran.Generate.Backend
 import Leanfran.Module
 import Leanfran.Version
 
@@ -160,6 +161,8 @@ private def command : Leanfran.Cli.Command :=
     if let (some file, none) := (parsed.get? "--batch", Module.batchConflict? moduleGenerate parsed) then
       if let some message := ← sameOutput? file then return ← Cli.Exit.fail Cli.Exit.usage message
     command.run parsed}
+
+def generateBackend : Generate.Backend := Generate.fileBackend moduleGenerate ".sql"
 
 def program : Leanfran.Cli.Program := {
   name := moduleGenerate.place
