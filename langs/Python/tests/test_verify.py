@@ -7,8 +7,10 @@ import re
 import shutil
 import subprocess
 import sys
+from typing import Annotated
 
 import pytest
+from annotated_types import Ge
 from conftest import CLI, ROOT
 
 from leanfran import verify
@@ -38,6 +40,29 @@ def test_wide_shrink_limits_spec_on_intermediate_inputs(monkeypatch):
     with pytest.raises(verify.PropertyFailure, match=rf"input: x={wide}\n"):
         check_model(wrong, max_examples=1)
     assert visits
+
+
+def test_specs_that_take_too_many_steps_fail(monkeypatch):
+    monkeypatch.setattr(verify, "STEPS", 100)
+
+    def spec(n):
+        for _ in range(1000):
+            pass
+        return n
+
+    @model(refines=spec)
+    def same(n: Annotated[int, Ge(10**15)]) -> int:
+        return n
+
+    @model(refines=spec, requires=lambda n: n % 2 == 0)
+    def even(n: Annotated[int, Ge(10**15)]) -> int:
+        return n
+
+    steps = "finished within 100 specification steps (seed 1)"
+    for fn, reason in ((same, steps), (even, f"satisfied requires and {steps}")):
+        message = f"{fn.__lean_model__.qualname}: only 0 of 3 inputs {reason}"
+        with pytest.raises(verify.PropertyFailure, match=f"^{re.escape(message)}$"):
+            check_model(fn, max_examples=3, seed=1)
 
 
 def execute(cmd, cwd):
@@ -858,3 +883,33 @@ check_model(wrong.doubled)
 check_model(wrong.looped)
 """
     assert program(d, code) == "True False\n"
+
+
+def test_lean_spec_that_never_finishes(operations):
+    d, _ = operations
+    (d / "ops/large.py").write_text(
+        """
+from typing import Annotated
+
+from annotated_types import Ge
+
+from leanfran.verify import model
+from ops.spec import wrong
+
+
+@model(refines=wrong.doubled)
+def doubled(n: Annotated[int, Ge(10**15)]) -> int:
+    return n + n
+"""
+    )
+    code = """
+from leanfran.verify import PropertyFailure, check_model
+from ops import large
+try:
+    check_model(large.doubled, max_examples=3, seed=1)
+except PropertyFailure as e:
+    print(e)
+"""
+    assert program(d, code) == (
+        "ops.large:doubled: only 0 of 3 inputs finished within 100000 specification steps (seed 1)\n"
+    )

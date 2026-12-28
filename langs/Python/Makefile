@@ -25,6 +25,7 @@ VERIFY_SHARD_1_TESTS := \
     test_strings_of_characters_above_the_basic_plane
 VERIFY_SHARD_2_TESTS := \
     test_wide_shrink_limits_spec_on_intermediate_inputs \
+    test_specs_that_take_too_many_steps_fail \
     test_function_hash_covers_the_models_of_its_types \
     test_ensures_labels \
     test_replaced_specs_in_any_import_order \
@@ -37,7 +38,8 @@ VERIFY_SHARD_2_TESTS := \
     test_refused_operations \
     test_operations \
     test_boundary_values \
-    test_large_numbers_of_fast_functions
+    test_large_numbers_of_fast_functions \
+    test_lean_spec_that_never_finishes
 VERIFY_SHARD = rm -rf test-out/tmp-verify-$(1) && mkdir -p test-out/tmp-verify-$(1) && \
     TMPDIR='$(abspath test-out/tmp-verify-$(1))' $(PYTEST)
 VERIFY_TESTS = \

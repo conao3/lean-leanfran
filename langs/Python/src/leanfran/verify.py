@@ -548,7 +548,7 @@ def check_model(fn, max_examples=None, seed=None):
 
     # Hypothesis also ends when it discards too many inputs; the next round draws the inputs that remain.
     rounds = 0
-    while accepted < max_examples and rejected <= 100 * max_examples:
+    while accepted < max_examples and rejected + skipped <= 100 * max_examples:
         before = accepted, rejected, skipped
         run = hypothesis.settings(
             max_examples=max_examples - accepted,
@@ -574,8 +574,11 @@ def check_model(fn, max_examples=None, seed=None):
                 raise
         rounds += 1
     if accepted < max_examples:
+        conditions = ["satisfied requires"] if rejected or not skipped else []
+        if skipped:
+            conditions.append(f"finished within {STEPS} specification steps")
         raise PropertyFailure(
-            f"{spec.qualname}: only {accepted} of {max_examples} inputs satisfied requires (seed {seed})"
+            f"{spec.qualname}: only {accepted} of {max_examples} inputs {' and '.join(conditions)} (seed {seed})"
         )
 
 

@@ -593,7 +593,8 @@ fails, the report says `the spec failed` and shows `error: <reason>`.
   An `ensures` specification shows `<name in the block> does not hold` in place of `mismatch` and `result: <value>`
   in place of the last line. A function that raises shows `failed: <exception>` as its value, and a specification
   that raises shows `the spec failed` and `error: <exception>`. Arguments can repeat, so a function of one `bool` also runs 200 times.
-  `check_model` fails when it discards more than 100 arguments per run because they do not satisfy `requires`.
+  `check_model` fails when it discards more than 100 arguments per run because they do not satisfy `requires` or the
+  specification takes more than 100,000 steps.
 
 ## Limits
 
