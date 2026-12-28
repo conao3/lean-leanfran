@@ -211,9 +211,11 @@ modules = [{ name = "Shop.LineItem", as = "cart_item" }]
 
 Link the generated `.cpp` files against `leanfran::cpp` (`libleanfran_cpp.a`). See [C++ configuration](cpp-guide.md#configuration).
 
-Emacs Lisp, SQL, and Verilog reject `path`, `bind` (including module bindings), and `tag-key`. Set `as` to change the filename stem. SQL and Verilog accept ASCII letters, digits, underscores, and hyphens. Emacs Lisp also accepts `+` and requires a letter first. Each module needs a distinct destination. Emacs Lisp uses the Lean module name for the function prefix and the feature provided by the file.
+Emacs Lisp, SQL, and Verilog reject `path`, `bind` (including module bindings), and `tag-key`. Set `as` to change the filename stem: SQL and Verilog accept ASCII letters, digits, underscores, and hyphens, while Emacs Lisp also accepts `+` and requires a letter first.
 
-SQL generates PostgreSQL functions by default for `postgresql`. For `sqlite`, select one definition per module for an expression or a Boolean definition for a `CHECK` constraint. Without explicit roots, SQL uses the module's public definitions.
+Each module needs a distinct destination. Emacs Lisp uses the Lean module name for the function prefix and the feature provided by the file.
+
+For `postgresql`, SQL generates PostgreSQL functions (`mode = "function"`). For `sqlite`, select one definition per module for an expression or a Boolean definition for a `CHECK` constraint. Without explicit roots, SQL uses the module's public definitions.
 
 Verilog generates combinational modules for `roots` and clocked modules for `sequential`. When both arrays are empty, it uses all public definitions as combinational roots.
 

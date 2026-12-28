@@ -35,9 +35,11 @@ Raise `generatorVersion` in `Cli.lean` once between two releases when the genera
 
 `generateModule` checks each root and both the step and initial state of a clocked module. After evaluation succeeds, `Audit.check` walks the reachable definitions and every runtime argument, including unused ones. It rejects eliminators that would read erased proof data. A library module must have an `Init`, `Std` or `Lean` root and its resolved `.olean` must be in the toolchain.
 
-User definitions with `@[extern]` or `@[implemented_by]` fail the check. The generated `ctorIdx` implementation is recognized by its call to `getObjTagNat`. A recursion twin must be a partial definition in the same module, without a source range, external symbol or replacement implementation.
+User definitions with `@[extern]` or `@[implemented_by]` fail the check. The audit recognizes the generated `ctorIdx` implementation by its call to `getObjTagNat`. A recursion twin must be a partial definition in the same module, without a source range, external symbol or replacement implementation.
 
-Global and scoped `csimp` entries identify the replaced constants. Lean does not retain local entries, so the audit checks equations between constants for untrusted implementations and proof dependencies. It also follows calls in the compiler's base LCNF declarations, including compiler-generated helpers. A call to a user function outside the kernel definition's dependencies indicates a replacement. LCNF is used only for this check.
+Global and scoped `csimp` entries identify the replaced constants. Lean does not retain local entries, so the audit checks equations between constants for untrusted implementations and proof dependencies.
+
+The audit also follows calls in the compiler's base LCNF declarations, including compiler-generated helpers. A call to a user function outside the kernel definition's dependencies indicates a replacement. Only this check reads LCNF.
 
 ## Testing
 

@@ -36,12 +36,14 @@ Paths in this guide are relative to `langs/Clojure/`.
 - `test/`: Clojure tests, a project of its own whose generated code is committed. `make sync` regenerates it with the lock.
   `test-out/` holds the projects of the tests (ignored by git).
 
-The JVM macro entry points in `core.clj` and `typed.clj` expand into the shared runtime.
-The corresponding `.cljc` files expose the ClojureScript APIs. The emitter records descriptors
+The JVM macro entry points in `core.clj` and `typed.clj` expand into the shared runtime,
+and the corresponding `.cljc` files expose the ClojureScript APIs. The emitter records descriptors
 with function values after definitions, so schema lookup and property tests work after Closure
-renaming. `numeric.clj` generates fixed-width arithmetic. `check-symbols!` resolves each extern
-during ClojureScript analysis and emits no lookup table. Portable bridges resolve host functions
-with the analyzer. JVM bridges look up Vars at call time.
+renaming.
+
+`numeric.clj` generates fixed-width arithmetic, and `check-symbols!` resolves each extern
+during ClojureScript analysis without emitting a lookup table. Portable bridges resolve host
+functions with the analyzer, while JVM bridges look up Vars at call time.
 
 ## Conventions
 

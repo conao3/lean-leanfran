@@ -67,9 +67,10 @@ node demo.js
 
 The compiler expands `deflean` from the generated forms at compile time. Require the namespaces
 of host functions in the source namespace so ClojureScript can resolve them statically.
+
 Keep the bodies of `typed/defn` and functions marked by `typed/verify` common to both platforms.
-A reader conditional inside a verified function gives a source diagnostic and exit status 254.
-Use conditionals outside those definitions for platform entry points and dependencies.
+A reader conditional inside a verified function gives a source diagnostic and exit status 254;
+use conditionals outside those definitions for platform entry points and dependencies.
 The [portable sample](../langs/Clojure/samples/portable) runs the same seeded checks on both platforms.
 
 ### Samples
@@ -201,10 +202,12 @@ persistent vector.
 
 In JavaScript, `Nat`, `Int`, `UInt64`, `Int64`, `USize` and `ISize` use `BigInt` internally.
 Pass a safe integer or a JavaScript `BigInt` for integer arguments. Results in the safe range
-are numbers. Larger magnitudes are `BigInt`. Construct them from decimal strings, for example
-`(js/BigInt "9007199254740993")`. Narrow integers, code points, booleans and floats use numbers
-internally. Public characters are strings. The UTF-8 byte length of `"😀"` is four.
-Node streams supply standard IO and tasks run as delays.
+return as numbers, and larger magnitudes return as `BigInt` (construct them from decimal strings,
+for example `(js/BigInt "9007199254740993")`).
+
+Narrow integers, code points, booleans and floats use numbers internally.
+Public characters are strings, and the UTF-8 byte length of `"😀"` is 4.
+Node.js streams supply standard IO and tasks run as delays.
 
 Lean runs in `leanfran --lang clojure sync` and
 when the CLI compiles a module, and `leanfran.runtime` replaces Lean's C
@@ -218,8 +221,9 @@ redirects them.
 ### JSON and JSON Schema
 
 With Malli on the classpath, `leanfran.json/write-str` and `read-str` encode and decode JSON
-with keyword object keys. Integer tokens retain their precision on Node.js 22 and later
+with keyword object keys. Integer tokens retain their precision on Node.js 22 or later
 through `JSON.rawJSON` and the parser's original token text.
+
 `(leanfran.json/json-schema '(Array Nat))` derives a JSON Schema from the Malli schema.
 Use `(leanfran.types/fn-schema #'f)` for the argument and result schemas of a generated function.
 

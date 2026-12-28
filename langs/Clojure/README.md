@@ -49,11 +49,11 @@ leanfran --lang clojure sync
 
 ### Running the same block in ClojureScript
 
-Use `src/demo/core.cljc` and set `target = "cljc"` under `[embed.clojure]` in `leanfran.toml`.
+Use `src/demo/core.cljc` and set `target = "cljc"` under `[embed.clojure]` in `leanfran.toml` (the default target `clj` produces JVM `.clj` files).
 Run `leanfran --lang clojure sync` and commit the generated `_lean/*.cljc` files.
+
 The [portable sample](https://github.com/conao3/lean-leanfran/tree/master/langs/Clojure/samples/portable) includes the ClojureScript dependency and Node.js
 commands. Run `make test` there to check one proof-backed function on both platforms.
-The default target `clj` produces JVM `.clj` files.
 
 ### Verifying Clojure functions
 
