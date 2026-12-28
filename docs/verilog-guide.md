@@ -397,6 +397,16 @@ with their theorems, testbenches and generated modules:
 
 ## Limits
 
+- The generator checks each combinational root, clocked step and initial state,
+  including calls in arguments that the function ignores. A rejected definition
+  stops generation with exit code 254.
+- Use the same definition for synthesis and compiled Lean. User code with
+  `@[implemented_by]`, `@[extern]`, a hand-written `_unsafe_rec` or a global or
+  scoped `@[csimp]` replacement is rejected. A local `csimp` lemma can also cause
+  rejection if the replacement is untrusted or changes the calls in compiled
+  code. Lean's generated recursion helpers and `ctorIdx` are supported.
+- Do not extract data from proofs. Lean erases proofs at run time, so matching
+  on a proposition with data fields cannot supply those fields to the circuit.
 - One step takes one clock cycle, and the module does not insert pipeline
   registers. The logic of the whole step has to fit in the clock period. Split
   a longer computation into steps of a state machine in Lean.
