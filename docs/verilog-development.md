@@ -27,7 +27,7 @@ The output binds one operation to each wire. Pass operands of the documented wid
 
 The output has only `assign` and wire initializers outside the registers of a clocked module, so it has no latch. The registers have a synchronous reset to constants. The initial state is evaluated when the module is generated, because an initial state as an input would need registers with an asynchronous load for an asynchronous reset.
 
-Verilog is a hardware synthesis target like Wasm, not a host language: it is not one of the `BACKENDS` of the root Makefile, and it has no embedded blocks, `sync`, `check` and `status`, and `leanfran.toml` has no table for it.
+Verilog is a hardware synthesis target like Wasm, not a host language: it is not one of the `BACKENDS` of the root Makefile, it has no embedded blocks, `sync`, `check` and `status`, and it has no `[embed]` table in `leanfran.toml`; `[[generate]]` generates Verilog modules from a Lake package.
 
 Raise `generatorVersion` in `Cli.lean` once between two releases when the generated code changes.
 

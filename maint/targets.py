@@ -244,7 +244,9 @@ class Checker:
         libraries = {t["lean_lib"] for t in self.targets}
         self.same(file, "imports", imports - {"Leanfran"}, libraries)
 
-        block = re.search(r"^def generateBackends\b[^[]*\[(.*?)\]", text, re.M | re.S)
+        block = re.search(
+            r"^def generateBackends\b[^[]*\[(.*?)\]", text, re.MULTILINE | re.DOTALL
+        )
         if not block:
             self.fail(file, "missing generateBackends")
             return
@@ -255,12 +257,12 @@ class Checker:
         }
         guide = "docs/generate-guide.md"
         doc = self.text(guide)
-        row = re.search(r"^\| `lang` \|[^|]*\|([^|]*)\|", doc, re.M)
+        row = re.search(r"^\| `lang` \|[^|]*\|([^|]*)\|", doc, re.MULTILINE)
         langs = set(re.findall(r"`([^`]+)`", row[1])) if row else set()
         self.same(guide, "lang row", langs, backends)
         names = doc.partition("## Names and files\n")[2].partition("\n\n")
         labels = {"c#": "csharp", "c++": "cpp", "emacs lisp": "elisp"}
-        rows = re.findall(r"^\| ([^|]+) \|", names[0].lower(), re.M)
+        rows = re.findall(r"^\| ([^|]+) \|", names[0].lower(), re.MULTILINE)
         self.same(
             guide, "Names and files", {labels.get(r, r) for r in rows[1:]}, backends
         )

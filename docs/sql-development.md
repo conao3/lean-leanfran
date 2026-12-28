@@ -8,10 +8,10 @@ The [SQL guide](sql-guide.md) describes the types, the supported definitions, th
 - `langs/SQL/LeanSql/Ir.lean` is the graph: typed, total operations without `NULL`. It shares equal nodes, folds constants and keeps an interval for each integer. `Ir.eval` is its meaning.
 - `langs/SQL/LeanSql/Sql.lean` is the syntax of SQL expressions, their size and their printer.
 - `langs/SQL/LeanSql/Lower.lean` turns a graph into an expression of a dialect.
-- `langs/SQL/LeanSql/Machine.lean` evaluates the kernel expressions of definitions to a graph. It takes the knowledge about Lean's library as a `Library` value.
-- `langs/SQL/LeanSql/Domain.lean` is that knowledge: the table of primitives, the reasons for rejected functions and the opaque types.
-- `langs/SQL/LeanSql/Analyze.lean` maps the parameters and the result of a definition to SQL parameters, calls the machine and then the audit.
-- `langs/SQL/LeanSql/Audit.lean` checks every definition that a function can reach, and its compiled code, without evaluating them.
+- `Leanfran/Synth/` holds the shared kernel-expression evaluation machine (`Machine.lean`), primitive checker (`Library.lean`), closed interval arithmetic (`Interval.lean`), and compiled-code replacement audit (`Audit.lean`).
+- `langs/SQL/LeanSql/Machine.lean` connects `Leanfran/Synth/Machine.lean` to SQL graph operations, conditions, and erased-value rules.
+- `langs/SQL/LeanSql/Domain.lean` holds the table of SQL primitives, the reasons for rejected functions, and the opaque types.
+- `langs/SQL/LeanSql/Analyze.lean` maps the parameters and the result of a definition to SQL parameters, calls the machine, and runs `LeanSql/Audit.lean` (`Leanfran/Synth/Audit.lean`).
 - `langs/SQL/LeanSql/Emit.lean` writes the file and the data of the summary, and `langs/SQL/LeanSql/Cli.lean` holds the command line.
 - `langs/SQL/LeanSqlDevMain.lean` is `leanfran-sql-dev`, the command line of this target alone. The tests and the samples use it, so they do not build the other backends.
 - `langs/SQL/LeanSqlTest/` has the tests of the lowering (`CoreTest.lean`, `Model.lean`, `L3Gen.lean`), the test definitions with their vectors (`Operations.lean`, `Vectors.lean`), the rejected definitions (`Rejected.lean`), the end-to-end test (`EndToEndTest.lean`), and the oracles (`Oracle.lean`, `OracleMain.lean`, `SamplesMain.lean`).
@@ -22,7 +22,7 @@ The [SQL guide](sql-guide.md) describes the types, the supported definitions, th
 
 The scope is scalar expressions and the DDL of functions. The generator writes no `SELECT`, `FROM`, `JOIN` or other query, and no DDL of tables, triggers, views or types. The schemas of the sample are written by hand.
 
-SQL is a synthesis target like Verilog, not a host language: it is not one of the `BACKENDS` of the root Makefile, it has no runtime, embedded blocks, `sync`, `check` and `status`, and `leanfran.toml` has no table for it.
+SQL is a synthesis target like Verilog, not a host language: it is not one of the `BACKENDS` of the root Makefile, it has no runtime, embedded blocks, `sync`, `check` and `status`, and it has no `[embed]` table in `leanfran.toml`; `[[generate]]` generates SQL files from a Lake package.
 
 ### Evaluation
 
