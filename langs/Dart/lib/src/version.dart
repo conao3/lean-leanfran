@@ -1,5 +1,5 @@
 /// The release of leanfran that this package belongs to.
-const String leanfranVersion = '0.30.0';
+const String leanfranVersion = '0.31.0';
 
 /// The version of the generated code. It equals the version of the emitter.
 const String generatorVersion = '1';

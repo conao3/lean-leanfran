@@ -10,7 +10,7 @@ use Attribute;
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class Lean
 {
-    public const VERSION = '0.30.0';
+    public const VERSION = '0.31.0';
     public const GENERATOR_VERSION = '9';
     public const LEAN_VERSION = '4.37.1';
 
