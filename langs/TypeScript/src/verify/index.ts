@@ -475,12 +475,15 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
       detail: `expected: ${want}, got: ${got}`,
     })
   const reached = new Set<string>()
+  let shrinkCalls = 0
   const run = (
     args: readonly unknown[],
+    shrinking = false,
   ): Counterexample | "discarded" | "unsafe" | { result: unknown } => {
     try {
       if (requires !== undefined && callSpec("requires", requires, [...args]) !== true)
         return "discarded"
+      if (shrinking) shrinkCalls++
       let result: unknown
       try {
         result = Reflect.apply(fn, undefined, structuredClone(args))
@@ -557,12 +560,10 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   }
   if (first === undefined) throw details.errorInstance
   let { mismatch: failure } = first
-  let calls = 0
   const keepsFailure = (args: readonly unknown[]): boolean => {
-    if (calls >= MAX_SHRINK_CALLS) return false
+    if (shrinkCalls >= MAX_SHRINK_CALLS) return false
     if (!sig.params.every((p, i) => fits(p.type, p.nat, tables, options, args[i]))) return false
-    calls++
-    const r = run(args)
+    const r = run(args, true)
     if (!(r instanceof Counterexample)) return false
     if (r.mismatch.label !== failure.label || r.mismatch.what !== failure.what) return false
     failure = r.mismatch
