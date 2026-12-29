@@ -9,9 +9,10 @@ def internal (n : Name) := "leanfran--" ++ n.mangle
 def call (fn : String) (args : List String) :=
   "(" ++ " ".intercalate (fn :: args) ++ ")"
 
-def defun (fn : String) (args : List String) (body : String) : String :=
+def defun (fn : String) (args : List String) (body : String) (doc : Option String := none) : String :=
+  let help := doc.map (fun s => (toJson s.trimAscii.toString).compress ++ "\n  ") |>.getD ""
   let used := if args.isEmpty then "" else call "ignore" args ++ "\n  "
-  s!"(defun {fn} ({String.intercalate " " args})\n  {used}{body})\n"
+  s!"(defun {fn} ({String.intercalate " " args})\n  {help}{used}{body})\n"
 
 def variableName (x : VarId) := s!"lf-x{x.idx}"
 
@@ -29,9 +30,90 @@ def construct (idx size usize ssize : Nat) (xs : List String) : String :=
 
 def tag (x : String) := s!"(if (vectorp {x}) (aref {x} 0) {x})"
 
+def wordTypes : List (Name × Nat × Bool) :=
+  [(`UInt8, 8, false), (`UInt16, 16, false), (`UInt32, 32, false), (`UInt64, 64, false),
+   (`USize, 64, false), (`Int8, 8, true), (`Int16, 16, true), (`Int32, 32, true),
+   (`Int64, 64, true), (`ISize, 64, true)]
+
+def wordWidth? (kind : String) : Option (Nat × Bool) :=
+  wordTypes.findSome? fun (name, info) => if name.toString.toLower == kind then some info else none
+
+/-- IR values store the bit pattern. Interpret the sign only for signed operations. -/
+def mask (w : Nat) (x : String) := s!"(logand {2 ^ w - 1} {x})"
+
+def signedWord (w : Nat) (x : String) :=
+  let sign := 2 ^ (w - 1)
+  s!"(- (logxor {sign} {x}) {sign})"
+
+def wordPrimitive? (sym : String) (xs : List String) : Option String := do
+  let "lean" :: kind :: parts := sym.splitOn "_" | none
+  let (w, signed) ← wordWidth? kind
+  let interpret := if signed then signedWord w else id
+  let wrap := mask w
+  let op := "_".intercalate parts
+  match xs with
+  | [a] =>
+    let x := interpret a
+    match op with
+    | "of_nat" | "of_nat_mk" | "of_int" => return wrap a
+    | "to_nat" | "to_int" | "to_int_sint" => return x
+    | "to_float" => return s!"(float {x})"
+    | "neg" => return wrap s!"(- {a})"
+    | "abs" => return wrap s!"(abs {x})"
+    | "complement" => return wrap s!"(lognot {a})"
+    | _ =>
+      let some dst := op.dropPrefix? "to_" | none
+      let (bits, _) ← wordWidth? dst.toString
+      return mask bits x
+  | [a,b] =>
+    let x := interpret a
+    let y := interpret b
+    match op with
+    | "dec_eq" => return s!"(if (= {a} {b}) 1 0)"
+    | "dec_lt" => return s!"(if (< {x} {y}) 1 0)"
+    | "dec_le" => return s!"(if (<= {x} {y}) 1 0)"
+    | "add" => return wrap (call "+" xs)
+    | "sub" => return wrap (call "-" xs)
+    | "mul" => return wrap (call "*" xs)
+    | "div" => return wrap s!"(if (zerop {b}) 0 (/ {x} {y}))"
+    | "mod" => return wrap s!"(if (zerop {b}) {a} (% {x} {y}))"
+    | "land" => return call "logand" xs
+    | "lor" => return call "logior" xs
+    | "xor" => return call "logxor" xs
+    | "shift_left" => return wrap s!"(ash {a} (% {b} {w}))"
+    | "shift_right" => return wrap s!"(ash {x} (- (% {b} {w})))"
+    | _ => none
+  | _ => none
+
 def primitive (sym : String) (xs : List String) : Except String String := do
   let pred (test : String) := s!"(if {test} 1 0)"
+  if let some code := wordPrimitive? sym xs then return code
   match sym, xs with
+  | "lean_float_add", _ => return call "+" xs
+  | "lean_float_sub", _ | "lean_float_negate", _ => return call "-" xs
+  | "lean_float_mul", _ => return call "*" xs
+  | "lean_float_div", _ => return call "/" xs
+  | "lean_float_beq", _ => return pred (call "=" xs)
+  | "lean_float_decLt", _ => return pred (call "<" xs)
+  | "lean_float_decLe", _ => return pred (call "<=" xs)
+  | "lean_mk_empty_array", _ | "lean_mk_empty_array_with_capacity", _ | "lean_mk_empty_byte_array", _ =>
+    return "[]"
+  | "lean_array_size", _ | "lean_array_sz", _ | "lean_array_get_size", _ | "lean_byte_array_size", _ =>
+    return call "length" xs
+  | "lean_array_get", [_,a,i] => return s!"(aref {a} {i})"
+  | "lean_byte_array_get", [a,i] => return s!"(if (< {i} (length {a})) (aref {a} {i}) 0)"
+  | "lean_array_pop", [a] => return s!"(if (zerop (length {a})) [] (substring {a} 0 -1))"
+  | "lean_array_fget", _ | "lean_array_fget_borrowed", _ | "lean_array_uget", _
+  | "lean_array_uget_borrowed", _ | "lean_byte_array_fget", _ | "lean_byte_array_uget", _ =>
+    return call "aref" xs
+  | "lean_array_push", [a,x] | "lean_byte_array_push", [a,x] => return s!"(vconcat {a} (vector {x}))"
+  | "lean_byte_array_set", [a,i,x] =>
+    return s!"(let ((v (copy-sequence {a}))) (when (< {i} (length v)) (aset v {i} {x})) v)"
+  | "lean_array_set", [a,i,x] | "lean_array_fset", [a,i,x] | "lean_array_uset", [a,i,x]
+  | "lean_byte_array_fset", [a,i,x] | "lean_byte_array_uset", [a,i,x] =>
+    return s!"(let ((v (copy-sequence {a}))) (aset v {i} {x}) v)"
+  | "lean_array_mk", [a] =>
+    return s!"(let ((xs {a}) out) (while (vectorp xs) (push (aref xs 2) out) (setq xs (aref xs 3))) (vconcat (nreverse out)))"
   | "lean_obj_tag_nat", [a] => return tag a
   | "lean_nat_add", _ | "lean_int_add", _ => return call "+" xs
   | "lean_nat_mul", _ | "lean_int_mul", _ => return call "*" xs
@@ -57,7 +139,7 @@ def primitive (sym : String) (xs : List String) : Except String String := do
   | "lean_nat_abs", _ => return call "abs" xs
   | "lean_int_neg_succ_of_nat", [a] => return s!"(1- (- {a}))"
   | "lean_int_dec_nonneg", [a] => return pred s!"(>= {a} 0)"
-  | "lean_nat_dec_eq", _ | "lean_int_dec_eq", _ | "lean_uint8_dec_eq", _ => return pred (call "=" xs)
+  | "lean_nat_dec_eq", _ | "lean_int_dec_eq", _ => return pred (call "=" xs)
   | "lean_nat_dec_lt", _ | "lean_int_dec_lt", _ => return pred (call "<" xs)
   | "lean_nat_dec_le", _ | "lean_int_dec_le", _ => return pred (call "<=" xs)
   | "lean_string_append", _ => return call "concat" xs
@@ -75,6 +157,7 @@ def builtin? : Name → Option String
   | _ => none
 
 structure Context where
+  targets : Std.HashSet Name
   self : Name
   arities : Std.HashMap Name Nat
   inputs : List String
@@ -107,18 +190,29 @@ partial def skipRc : FnBody → FnBody
   | .inc _ _ _ _ b | .dec _ _ _ _ b | .del _ b => skipRc b
   | b => b
 
+def tailTarget (targets : Std.HashSet Name) (b : FnBody) : Option (Name × Array Arg) := do
+  let .vdecl x _ (.fap f ys) k := b | none
+  guard (targets.contains f)
+  let .ret (.var r) := skipRc k | none
+  guard (x == r)
+  return (f, ys)
+
+def coreName (f : Name) := internal f ++ "-core"
+
 partial def body (b : FnBody) : EmitM String := do
   let ctx ← read
   if let some ys := isSelfTailCall ctx.self b skipRc then
     let sets := (ctx.inputs.zipIdx.map fun (x,i) => s!"{x} (aref lf-next {i})")
     return s!"(let ((lf-next {call "vector" (ys.toList.map arg)})) (setq {String.intercalate " " sets} lf-again t))"
+  if let some (f, ys) := tailTarget ctx.targets b then
+    return call "list" ("'lf-tail" :: ("#'" ++ coreName f) :: ys.toList.map arg)
   match b with
   | .vdecl .. =>
     let mut cur := b
     let mut bindings := #[]
     repeat
       cur := skipRc cur
-      if (isSelfTailCall ctx.self cur skipRc).isSome then break
+      if (isSelfTailCall ctx.self cur skipRc).isSome || (tailTarget ctx.targets cur).isSome then break
       let .vdecl x _ e k := cur | break
       bindings := bindings.push s!"({variableName x} {← expression e})"
       cur := k
@@ -146,13 +240,29 @@ partial def body (b : FnBody) : EmitM String := do
   | .ret y => return arg y
   | .unreachable => return "(error \"Unreachable Lean branch\")"
 
-def function (arities : Std.HashMap Name Nat) (f : Name) (ps : Array Param) (b : FnBody) :
+def trampolinePlan (decls : Array Decl) := Id.run do
+  let mut edges := {}
+  for d in decls do
+    if let .fdecl f _ _ b _ := d then
+      let eligible := fun (_ : IRType) x k => match skipRc k with
+        | .ret (.var r) => x == r
+        | _ => false
+      edges := Std.HashMap.insert edges f (tailEdges eligible b {})
+  return tailPlan edges true
+
+def function (targets cores : Std.HashSet Name) (arities : Std.HashMap Name Nat) (f : Name) (ps : Array Param) (b : FnBody) :
     Except String String := do
   let inputs := params ps
-  let code ← (body b).run {self := f, arities, inputs}
+  let code ← (body b).run {self := f, arities, inputs, targets}
   let loop := (analyzeBody b f skipRc).selfTail
-  return defun (internal f) inputs <| if loop then
+  let result := if loop then
     s!"(let ((lf-again t) lf-result)\n    (while lf-again (setq lf-again nil lf-result {code}))\n    lf-result)"
     else code
+  unless cores.contains f do return defun (internal f) inputs result
+  let driver := s!"(let ((lf-result {call (coreName f) inputs}))
+    (while (eq (car-safe lf-result) 'lf-tail)
+      (setq lf-result (apply (cadr lf-result) (cddr lf-result))))
+    lf-result)"
+  return defun (coreName f) inputs result ++ defun (internal f) inputs driver
 
 end LeanElisp

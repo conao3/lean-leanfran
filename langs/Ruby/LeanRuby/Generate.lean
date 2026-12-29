@@ -8,7 +8,7 @@ open Leanfran.Module
 
 namespace LeanRuby
 
-def generatorVersion := "1"
+def generatorVersion := "2"
 
 def validPath (path : String) : Bool :=
   (path.splitOn "::").all fun s => !s.isEmpty && s.front.isUpper && s.toList.all (fun c => c.isAlphanum || c == '_')
@@ -71,7 +71,7 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
       source := source ++ s!"require_relative {quoteRuby file}\n"
   let parts := pkg.splitOn "::"
   for part in parts do source := source ++ s!"module {part}\n"
-  source := source ++ publicSource env m ir hosts ++ String.join (parts.map fun _ => "end\n")
+  source := source ++ (← publicSource env m ir hosts) ++ String.join (parts.map fun _ => "end\n")
   let files ← match job.output? with
     | some output => do
       let file := match output with

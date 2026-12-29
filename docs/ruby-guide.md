@@ -95,6 +95,8 @@ JSON uses Base64 for bytes, `null` for unit, `{}` for none and `{"value":null}` 
 
 ## Generated code
 
+Lean docstrings appear as Ruby comments immediately above the public class and method registrations. Each line starts with `#`.
+
 Each module produces one Ruby file. The runtime uses loops for self tail calls and a trampoline for mutual tail calls. It can reuse exclusive buffers internally. Non-tail calls still consume stack space.
 
 Keep `_lean/` out of Rails autoloading. For example, put `Rails.autoloaders.main.ignore(Rails.root.join("app/models/_lean"))` in an initializer for blocks in `app/models`. Exclude each generated directory from its Zeitwerk loader before setup. Let `Leanfran.lean` load these files because their constants depend on the block ID.

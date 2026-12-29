@@ -10,7 +10,7 @@ generate() {
 }
 
 generate --module-name Example --output-file "$work/example.el"
-generate --module-name Bridge --roots Bridge.run --output-file "$work/bridge.el"
+generate --module-name Bridge --roots Bridge.run Bridge.validate --output-file "$work/bridge.el"
 "$compiler" generate
 cmp "$work/example.el" .lake/generated/example.el
 
