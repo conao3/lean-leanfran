@@ -13,7 +13,7 @@
         {
           "name": "sorted_search::spec::search",
           "source": "src/spec.rs",
-          "hash": "f776bb167fd2dedf079999883af9ef28a817df25d193a55bbeb397273fd8a0a1"
+          "hash": "78be67165008c321dc8833e558c493078cf95a95a03f932e47a8345ba8d817eb"
         }
       ],
       "theorems": [],
