@@ -12,4 +12,5 @@ def main (args : List String) : IO Unit := do
     IO.println (total [5, 3] .none)
     IO.println (rangeWidth ⟨1, 3, by decide⟩)
     IO.println (small ⟨9, by decide⟩)
+    IO.println (← appendZero (ByteArray.mk #[0, 128, 255])).data
     IO.println (← ioEcho "hello")

@@ -7,6 +7,7 @@ namespace Conao3\Leanfran;
 use Conao3\Leanfran\Runtime as L;
 use Conao3\Leanfran\Runtime\Ctor;
 use Conao3\Leanfran\Runtime\LArray;
+use Conao3\Leanfran\Runtime\LByteArray;
 use Conao3\Leanfran\Runtime\LString;
 use Conao3\Leanfran\Schema\Desc;
 use Conao3\Leanfran\Schema\JsonFloat;
@@ -139,6 +140,8 @@ final class Marshal
                     $f === -INF => '-Infinity',
                     default => new JsonFloat($f),
                 };
+            case 'bytes':
+                return array_map(ord(...), str_split(self::bytes($value)));
             case 'unit':
                 return new \stdClass();
             case 'option':
@@ -220,6 +223,7 @@ final class Marshal
             'float', 'float32' => L\requireRuntimeFloat($value),
             'bool' => L\requireRuntimeInt($value) !== 0,
             'char' => L\utf8Scalar(L\requireRuntimeInt($value)),
+            'bytes' => L\requireRuntimeObject($value, LByteArray::class)->b,
             'string' => L\requireRuntimeObject($value, LString::class)->s,
             'unit' => null,
             'array' => array_map(fn(mixed $x): mixed => self::fromLean(
@@ -317,6 +321,26 @@ final class Marshal
         return $d->kind === 'float32' ? L\lean_float_to_float32($value) : (float) $value;
     }
 
+    private static function bytes(mixed $value): string
+    {
+        return is_string($value) ? $value : self::fail('Expected a binary string.');
+    }
+
+    private static function bytesFromData(mixed $value): string
+    {
+        $bytes = '';
+        $issues = [];
+        foreach (self::list($value) as $i => $byte) {
+            if (!is_int($byte) || $byte < 0 || $byte > 255) {
+                $issues[] = ['message' => 'Expected an integer from 0 to 255.', 'path' => [$i]];
+            } else {
+                $bytes .= chr($byte);
+            }
+        }
+        self::finish($issues);
+        return $bytes;
+    }
+
     private static function string(mixed $value, bool $char): string
     {
         if (!is_string($value) || preg_match($char ? '/^.$/usD' : '//u', $value) !== 1) {
@@ -387,6 +411,7 @@ final class Marshal
             'nat', 'int', 'fin', 'uint', 'sint', 'usize', 'isize' => self::integer($d, $value),
             'float', 'float32' => self::float($d, $value, $data),
             'bool' => is_bool($value) ? $value : self::fail('Expected a boolean.'),
+            'bytes' => $data ? self::bytesFromData($value) : self::bytes($value),
             'string', 'char' => self::string($value, $d->kind === 'char'),
             'unit' => $value === null
                 || $data && ($value === [] || $value instanceof \stdClass && get_object_vars($value) === [])
@@ -647,6 +672,7 @@ final class Marshal
             'uint', 'sint', 'usize', 'isize' => L\numericLowBits(self::integer($d, $value), $d->bits),
             'bool' => (int) ($value === true),
             'char' => L\utf8Decode(self::string($value, true), 0),
+            'bytes' => new LByteArray(self::bytes($value)),
             'string' => new LString(self::string($value, false)),
             'float', 'float32' => L\requireRuntimeFloat($value),
             'unit' => 0,

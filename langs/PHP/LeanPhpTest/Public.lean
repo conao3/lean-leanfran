@@ -83,6 +83,16 @@ def finEcho (n : Fin (2 ^ 63)) : Fin (2 ^ 63) := n
 
 def bigFinEcho (n : Fin (2 ^ 80)) : Fin (2 ^ 80) := n
 
+/-- Binary payload with a literal */ marker. -/
+structure Packet where
+  payload : ByteArray
+
+/-- Append a zero byte.
+Preserve */ in documentation. -/
+def appendZero (b : ByteArray) : BaseIO ByteArray := pure (b.push 0)
+
+def packetEcho (p : Packet) := p
+
 def ioEcho (s : String) : IO String := pure (s ++ "!")
 
 def ioFail (_ : Unit) : IO Nat := throw (IO.userError "nope")

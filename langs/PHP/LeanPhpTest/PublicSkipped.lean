@@ -35,8 +35,6 @@ structure Undecidable where
   n : Nat
   ok : untested n
 
-def bytes (b : ByteArray) := b
-
 def thunk (t : Thunk Nat) := t
 
 def task (t : Task Nat) := t

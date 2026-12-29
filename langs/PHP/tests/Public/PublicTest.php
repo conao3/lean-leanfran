@@ -10,6 +10,7 @@ use App\Lean\Pricing\DiscountLimited;
 use App\Lean\Pricing\DiscountNone;
 use App\Lean\Pricing\DiscountPercent;
 use App\Lean\Pricing\Packed;
+use App\Lean\Pricing\Packet;
 use App\Lean\Pricing\PairNatBool;
 use App\Lean\Pricing\Pricing;
 use App\Lean\Pricing\Range;
@@ -24,6 +25,44 @@ use PHPUnit\Framework\TestCase;
 
 final class PublicTest extends TestCase
 {
+    public function testBytesAndBaseIO(): void
+    {
+        $bytes = "\0\x80\xff";
+        self::assertSame($bytes . "\0", Pricing::appendZero($bytes));
+        self::assertSame($bytes, Pricing::packetEcho(new Packet($bytes))->payload);
+        self::assertSame('', Packet::fromJson('{"payload":[]}')->payload);
+        $packet = Packet::fromJson('{"payload":[0,128,255]}');
+        self::assertSame($bytes, $packet->payload);
+        self::assertSame('{"payload":[0,128,255]}', $packet->toJson());
+        self::assertSame(['payload' => [0, 128, 255]], $packet->toArray());
+        foreach (['draft-2020-12', 'draft-07', 'openapi-3.0'] as $target) {
+            $properties = Packet::jsonSchema($target)['properties'];
+            self::assertIsArray($properties);
+            self::assertSame(
+                ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 255]],
+                $properties['payload'],
+            );
+        }
+        foreach ([-1, 256, 1.5, '1', true] as $invalid) {
+            self::assertIssues(
+                static fn() => Packet::fromArray(['payload' => [0, $invalid]]),
+                'payload.1: Expected an integer from 0 to 255.',
+                [['message' => 'Expected an integer from 0 to 255.', 'path' => ['payload', 1]]],
+            );
+        }
+    }
+
+    public function testLeanDocstrings(): void
+    {
+        $method = new ReflectionMethod(Pricing::class, 'appendZero');
+        self::assertStringContainsString('Append a zero byte.', (string) $method->getDocComment());
+        self::assertStringContainsString('Preserve * / in documentation.', (string) $method->getDocComment());
+        $plain = new ReflectionMethod(Pricing::class, 'ioEcho');
+        self::assertSame('/** Lean `LeanPhpTest.Public.ioEcho : String → IO String`. */', $plain->getDocComment());
+        $packet = new ReflectionClass(Packet::class);
+        self::assertStringContainsString('Binary payload with a literal * / marker.', (string) $packet->getDocComment());
+    }
+
     public function testPricing(): void
     {
         self::assertSame(1800, Pricing::total([1200, 800], new DiscountPercent(10)));

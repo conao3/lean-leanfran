@@ -74,6 +74,7 @@ final class JsonSchema
             'string' => ['type' => 'string'],
             'float', 'float32' => ['type' => 'number'],
             'unit' => ['type' => 'object', 'additionalProperties' => false],
+            'bytes' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 255]],
             'list', 'array' => ['type' => 'array', 'items' => $this->generate($d->first())],
             'option' => $this->option($this->generate($d->first())),
             'prod' => $this->tuple([$this->generate($d->first()), $this->generate($d->second())]),

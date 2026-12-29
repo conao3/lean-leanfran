@@ -32,4 +32,5 @@ echo Pricing::total([42], new DiscountFixed(19)), PHP_EOL;
 echo Pricing::total([5, 3], new DiscountNone()), PHP_EOL;
 echo Pricing::rangeWidth(new Range(1, 3)), PHP_EOL;
 echo Pricing::small(9), PHP_EOL;
+echo '#[', implode(', ', array_map(ord(...), str_split(Pricing::appendZero("\0\x80\xff")))), ']', PHP_EOL;
 echo Pricing::ioEcho('hello'), PHP_EOL;
