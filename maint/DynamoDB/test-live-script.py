@@ -23,16 +23,8 @@ live = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(live)
 
 
-def ascii_vectors(oracle, conditions):
-    """moto counts the characters of a string in `size`, and DynamoDB its bytes."""
-    for vector in vectors.vectors(oracle, conditions):
-        if all(value["S"].isascii() for value in vector.item.values() if "S" in value):
-            yield vector
-
-
 def main() -> int:
     os.environ |= {"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test"}
-    live.vectors = ascii_vectors
     options = [*sys.argv[1:], "--region", "us-east-1", "--vectors", "300"]
     with moto.mock_aws():
         service = boto3.client("dynamodb", region_name="us-east-1")

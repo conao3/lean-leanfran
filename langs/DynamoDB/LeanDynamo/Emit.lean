@@ -184,16 +184,13 @@ private def test (s : String) (operators : Nat := 1) : TextM Text := do
   modify fun s => {s with operators := s.operators + operators}
   return .test s
 
-private def path (p : Path) : TextM String := do
-  let name ← nameOf p.idx
-  unless p.size do return name
-  modify fun s => {s with operators := s.operators + 1}
-  return s!"size({name})"
+private def path (p : Path) : TextM String :=
+  nameOf p.idx
 
 /-- Whether a test of the same conjunction is false for the values outside the range or the names of the type. -/
 private def bounds (graph : Graph) (idx : Nat) (scalar : Scalar) : Cond → Bool
   | .atom (.oneOf other _) => other == idx
-  | .atom (.cmp op {idx := other, size := false} (.value node nonneg)) =>
+  | .atom (.cmp op {idx := other} (.value node nonneg)) =>
     other == idx && match scalar with
       | .nat => nonneg && (op matches .eq | .ge | .gt)
       | .fixed .. => op == .eq && graph.nodes[node]!.range.within scalar.range
@@ -234,7 +231,7 @@ private def atom (a : Atom) : TextM Text := do
       | .path b => path b
       | .value node _ =>
         let {scalar, ..} := (← read)[a.idx]!
-        slot (if a.size then "N" else scalar.ddbType) (← request node)
+        slot scalar.ddbType (← request node)
     test s!"{left} {op.text} {right}"
   | .oneOf idx list => names idx list
   | .startsWith idx value holds =>
@@ -263,7 +260,7 @@ where
 /-- The request nodes whose values become numbers of DynamoDB, with whether they are known to be natural numbers. -/
 private partial def numbers (params : Array Param) : Cond → Array (NodeId × Bool)
   | .atom (.cmp _ a (.value node nonneg)) =>
-    if a.size || params[a.idx]!.scalar.sort == .int then #[(node, nonneg)] else #[]
+    if params[a.idx]!.scalar.sort == .int then #[(node, nonneg)] else #[]
   | .and cs | .or cs => cs.flatMap (numbers params)
   | _ => #[]
 

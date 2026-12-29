@@ -129,7 +129,7 @@ lake env leanfran --lang dynamodb module generate --module-name <Name> --attrs <
 | `--module-name <Name>` | The Lean module. |
 | `--attrs <name>,<name>` | The parameters that are attributes of the stored item. Required without `--batch`. |
 | `--roots <Name> ...` | The definitions. The default is every public definition of the module with a `Bool` result. |
-| `--namespace <Name>` | The namespace that is removed from the names of the conditions. The default is the module name. |
+| `--namespace <Name>` | Namespace prefix stripped from condition names. The default is the module name. |
 | `--output-file <path>` | The output file. The default is the standard output. |
 | `--batch <file>` | Run the jobs of a JSON array. |
 | `--import <Name> ...`, `--search-path <dir> ...` | More modules and directories of `.olean` files. Write several values after one flag. |
@@ -154,8 +154,8 @@ A job accepts the keys `module`, `roots`, `namespace`, `output_file` and `attrs`
 | --- | --- |
 | 0 | The output is complete. |
 | 252 | The arguments or the batch file are invalid, for example without `--attrs`. |
-| 254 | A definition cannot be converted, a name in `attrs` is invalid, or the module does not exist. |
-| 255 | Another error, for example a file that cannot be written. |
+| 254 | The generator rejects a definition, a name in `attrs` is invalid, or the module does not exist. |
+| 255 | Another error, for example when the generator cannot write the output file. |
 
 With exit code 254 the job writes nothing and keeps an existing output file. The message names each rejected definition with the reason.
 
@@ -181,7 +181,7 @@ DynamoDB has no test for whole numbers. Store only integers in attributes with a
 
 ## Conditions of a request
 
-DynamoDB cannot add, subtract or call a function in a condition, except for `size`. The generator divides the work:
+DynamoDB cannot add, subtract or call a function in a condition. The generator divides the work:
 
 - An expression on request parameters alone runs in the client. It becomes the `when` of a branch or the `expr` of a value.
 - A comparison of an attribute with the request keeps the attribute on the left and moves the other terms to the client. `reserved + qty ≤ limit` becomes `#reserved <= :v`, where the client computes `limit - qty`.
@@ -241,7 +241,7 @@ Check first that each value of the request belongs to the `leanType` of its para
 4. If `conditionExpression` is `null`, write without a condition. This happens only for a definition without item attributes.
 5. Otherwise evaluate each `expr`, wrap the value in its `ddbType`, and send the expression with both maps. Numbers are strings in `{"N": "2"}`.
 
-Every placeholder of the maps occurs in the expression. You can add your own names and values for an `UpdateExpression`, except for names of the form `:v0`.
+Every placeholder of the maps occurs in the expression. You can add your own names and values for an `UpdateExpression`, except for value placeholders of the form `:v0`.
 
 ### Expressions on the request
 
@@ -284,11 +284,11 @@ An item attribute can occur in these places:
 
 - `Bool`: every Boolean operation, `if` and `match`.
 - Numbers: `==`, `!=`, `<`, `≤`, `>`, `≥`, `min` and `max`, after adding or subtracting an expression on the request. A comparison of 2 attributes with each other has no other terms.
-- `String`: comparisons with the request or another attribute, `isEmpty`, `utf8ByteSize` as a number, and `startsWith` or `isPrefixOf` with a prefix of the request.
+- `String`: comparisons with the request or another attribute, `isEmpty`, and `startsWith` or `isPrefixOf` with a prefix of the request.
 - Enumerations: `==`, `!=` and `match`.
 - `Option`: `isNone`, `isSome`, `getD`, `all`, `any`, `map`, `==` and `match`.
 
-A fixed-width operation on an attribute must not wrap. `reserved.toNat + qty.toNat ≤ limit.toNat` on `UInt32` is exact, and `reserved + qty ≤ limit` on `UInt32` is rejected.
+A fixed-width operation on an attribute must not wrap. `reserved.toNat + qty.toNat ≤ limit.toNat` on `UInt32` is exact, while the generator rejects `reserved + qty ≤ limit` on `UInt32`.
 
 An expression on the request alone can use all operations of the table above, also `*`, `/`, `%` and fixed-width arithmetic that wraps. Loops and recursion need a constant bound, such as `(List.range 4).any`.
 
@@ -304,7 +304,7 @@ leanfran: Even: Even.isEven: uses a remainder of an item attribute, which a cond
 | --- | --- |
 | `a + b ≤ limit` with 2 attributes, `a * 2 == r`, `a / 2`, `a % 2` | A stored attribute with the computed value |
 | Fixed-width arithmetic on an attribute that may wrap | `Nat` or `Int`, or `toNat` and `toInt` before the operation |
-| `++` and `length` on an attribute | `startsWith` and `utf8ByteSize` |
+| `++`, `length` and `utf8ByteSize` on an attribute | `startsWith`, `isEmpty` or a stored numeric attribute |
 | `endsWith`, characters and positions of strings, `toString` of a number | Comparisons and `startsWith` |
 | `Float`, `USize`, `ISize`, `Char`, `BitVec` | `Int`, `Nat` or `String` |
 | Structures, arrays, lists, functions, proofs and type parameters as parameters | One parameter for each attribute |
@@ -314,7 +314,7 @@ leanfran: Even: Even.isEven: uses a remainder of an item attribute, which a cond
 | `panic!`, `Option.get!`, `sorry`, `unsafe`, `opaque`, and axioms other than `propext`, `Quot.sound` and `Classical.choice` | A total definition |
 | `extern`, `implemented_by` and `csimp` replacements of your own functions, also with `@[local csimp]` | The plain definition |
 
-The check includes a value that the result does not use, because Lean evaluates an argument before a call. A definition with an unused `panic!` or `partial` call is rejected.
+The check includes a value that the result does not use, because Lean evaluates an argument before a call. The generator rejects a definition with an unused `panic!` or `partial` call.
 
 ## Sample
 
@@ -330,10 +330,10 @@ In a checkout, `nix develop .#dynamodb -c make -C langs/DynamoDB check-samples c
 ## Limits
 
 - The generator has no proof of its own. Its tests compare each branch with Lean's C backend, in an evaluator for typed attribute values and in conditional writes to moto. `maint/DynamoDB/test-aws-live.py` runs the same comparison in a table of your AWS account.
-- DynamoDB stores numbers with 38 digits. A branch needs every number that it compares to be less than 10^38 in absolute value, and a request beyond that is denied even if Lean allows it.
+- DynamoDB stores numbers with 38 digits. A branch needs every number that it compares to be less than 10^38 in absolute value, and the client denies a request beyond that even if Lean allows it.
 - An expression has at most 4096 bytes and 300 operators and functions, which are limits of DynamoDB. `IN` takes 100 values, so an enumeration has at most 100 constructors. The name of an attribute has at most 255 bytes.
-- A definition has at most 256 cases of the request before equal ones are joined, 4096 tests of the item, and 8192 nodes in its request expressions.
-- `utf8ByteSize` of an attribute becomes `size`. DynamoDB [measures a string by its UTF-8 bytes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html); moto counts characters.
-- Recursion is unrolled up to 1024 nested calls, and an exponent is at most 1024.
+- A definition has at most 256 cases of the request before the generator merges equal ones, 4096 tests of the item, and 8192 nodes in its request expressions.
+- DynamoDB's `size` function counts UTF-16 code units on a string, so neither `String.length` nor `String.utf8ByteSize` on an item attribute has a translation. Both operations work on request parameters.
+- The generator unrolls recursion up to 1024 nested calls and caps exponents at 1024.
 - Attributes are at the top level of the item. A path into a map or a list has no translation.
 - The output has conditions only. It has no key conditions, filters, updates or transactions.

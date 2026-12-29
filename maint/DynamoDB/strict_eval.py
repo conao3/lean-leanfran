@@ -245,9 +245,11 @@ class Condition:
 
 
 def size(value: Value | None) -> Value | None:
-    """The bytes of a string or a binary, or the elements of a collection. Other types have no size."""
+    """The UTF-16 code units of a string, the bytes of a binary, or the elements of a collection."""
     if value is None or value[0] in ("N", "BOOL", "NULL"):
         return None
+    if value[0] == "S":
+        return "N", Decimal(len(value[1].decode().encode("utf-16-le")) // 2)
     return "N", Decimal(len(value[1]))
 
 

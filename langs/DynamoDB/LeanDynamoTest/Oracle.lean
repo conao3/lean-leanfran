@@ -39,8 +39,8 @@ instance : Sample Int32 := ⟨(edges (-(2 ^ 31)) (2 ^ 31 - 1)).map Int32.ofInt, 
 instance : Sample Int64 := ⟨(edges (-(2 ^ 63)) (2 ^ 63 - 1)).map Int64.ofInt, fun n => number n.toInt, #[0, 1, 2, 3]⟩
 instance : Sample Bool := ⟨#[false, true], fun b => .mkObj [("BOOL", b)], #[false, true]⟩
 instance : Sample String :=
-  ⟨#["", "a", "a", "ab", "ab", "abc", "b", "tenant#", "tenant#1", "tenant#a", "é", "éa", "日本", "日本語", "z", "\"\\\n"],
-    fun s => .mkObj [("S", s)], #["a", "ab", "b", ""]⟩
+  ⟨#["", "a", "a", "ab", "ab", "abc", "b", "tenant#", "tenant#1", "tenant#a", "é", "éa", "日本", "日本語", "😀", "😀a", "\ufffd", "z", "\"\\\n"],
+    fun s => .mkObj [("S", s)], #["a", "ab", "😀", ""]⟩
 instance : Sample Operations.Status := ⟨#[.draft, .active, .closed], fun
   | .draft => .mkObj [("S", "draft")]
   | .active => .mkObj [("S", "active")]
@@ -177,10 +177,7 @@ def entries : List Entry := [
   entry "textNoPrefix" Operations.textNoPrefix ["data", "want"],
   entry "textIsPrefix" Operations.textIsPrefix ["data", "want"],
   entry "textConcat" Operations.textConcat ["data", "want", "r"],
-  entry "textSize" Operations.textSize ["data", "r"],
-  entry "textSizeAdd" Operations.textSizeAdd ["data", "r", "q"],
-  entry "textSizeNe" Operations.textSizeNe ["data", "r"],
-  entry "textSizeRequest" Operations.textSizeRequest ["data", "want"],
+  entry "textRequestSizes" Operations.textRequestSizes ["data", "want", "r"],
   entry "textEmpty" Operations.textEmpty ["data"],
   entry "textMatch" Operations.textMatch ["data", "r"],
   entry "textCompare" Operations.textCompare ["data", "want"],
@@ -210,7 +207,6 @@ def entries : List Entry := [
   entry "optionByte" Operations.optionByte ["tiny", "v8"],
   entry "optionPrefix" Operations.optionPrefix ["name", "want"],
   entry "optionPrefixDefault" Operations.optionPrefixDefault ["name", "want"],
-  entry "optionSize" Operations.optionSize ["name", "r"],
   entry "optionTwo" Operations.optionTwo ["count", "name", "r", "want"],
   entry "optionItems" Operations.optionItems ["count", "balance"],
   entry "optionRequestOnly" Operations.optionRequestOnly ["a", "limit"],

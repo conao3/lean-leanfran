@@ -14,7 +14,6 @@ import tempfile
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
 
 import boto3
 import moto
@@ -65,13 +64,6 @@ def strict(vector: Vector) -> tuple[str, str | None]:
     return "allowed" if allowed else "denied", None
 
 
-def is_character_count(vector: Vector, condition: dict[str, Any]) -> bool:
-    """moto counts the characters in `size`, and DynamoDB the bytes of UTF-8."""
-    return "size(" in condition["ConditionExpression"] and any(
-        not value["S"].isascii() for value in vector.item.values() if "S" in value
-    )
-
-
 def write(batch: list[Vector]) -> list[str]:
     """Runs conditional writes in a table of moto and returns the failures."""
     with moto.mock_aws():
@@ -103,12 +95,7 @@ def main() -> int:
     with ProcessPoolExecutor(jobs) as pool:
         results = list(pool.map(strict, everything, chunksize=200))
         failures = [failure for _, failure in results if failure]
-        writable = [
-            vector
-            for vector in everything
-            if (condition := arguments(vector))
-            and not is_character_count(vector, condition)
-        ]
+        writable = [vector for vector in everything if arguments(vector)]
         written = spread(writable, WRITES)
         batches = [written[i::jobs] for i in range(jobs)]
         for found in pool.map(write, batches):

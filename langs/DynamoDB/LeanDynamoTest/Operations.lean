@@ -109,10 +109,7 @@ def textPrefixConstant (data : String) : Bool := data.startsWith "tenant#"
 def textNoPrefix (data want : String) : Bool := !data.startsWith want
 def textIsPrefix (data want : String) : Bool := want.isPrefixOf data
 def textConcat (data want : String) (r : Nat) : Bool := data == "tenant#" ++ want && r ≤ want.length
-def textSize (data : String) (r : Nat) : Bool := data.utf8ByteSize ≤ r
-def textSizeAdd (data : String) (r q : Nat) : Bool := data.utf8ByteSize + r > q
-def textSizeNe (data : String) (r : Nat) : Bool := data.utf8ByteSize != r
-def textSizeRequest (data want : String) : Bool := data.utf8ByteSize == want.utf8ByteSize
+def textRequestSizes (data want : String) (r : Nat) : Bool := (want.utf8ByteSize ≤ r && want.length ≤ r) && data == want
 def textEmpty (data : String) : Bool := data.isEmpty
 def textMatch (data : String) (r : Nat) : Bool := match data with
   | "a" => r > 1
@@ -157,7 +154,6 @@ def optionInt (balance : Option Int) (x : Int) : Bool := balance.getD (-1) - x �
 def optionByte (tiny : Option UInt8) (v8 : UInt8) : Bool := tiny.any fun n => n > v8
 def optionPrefix (name : Option String) (want : String) : Bool := name.any fun s => s.startsWith want
 def optionPrefixDefault (name : Option String) (want : String) : Bool := !(name.getD "abc").startsWith want
-def optionSize (name : Option String) (r : Nat) : Bool := (name.map String.utf8ByteSize).getD 2 < r
 def optionTwo (count : Option Nat) (name : Option String) (r : Nat) (want : String) : Bool :=
   match count, name with
   | none, none => true

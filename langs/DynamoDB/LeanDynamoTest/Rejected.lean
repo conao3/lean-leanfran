@@ -40,6 +40,7 @@ def wrappingSigned (a r : Int32) : Bool := a - r < 5
 def narrowed (a : UInt32) : Bool := a.toUInt8 == 3
 def append (a r : String) : Bool := a ++ r == "xy"
 def characters (a : String) : Bool := a.length ≤ 3
+def byteSize (a : String) : Bool := a.utf8ByteSize ≤ 3
 def prefixItem (a r : String) : Bool := r.startsWith a
 def prefixChar (a : String) : Bool := a.startsWith 'x'
 def suffix (a r : String) : Bool := a.endsWith r

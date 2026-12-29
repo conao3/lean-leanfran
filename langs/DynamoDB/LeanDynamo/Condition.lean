@@ -88,10 +88,9 @@ def node (op : CmpOp) (sort : IrSort) (a b : NodeId) : Build NodeId :=
 
 end CmpOp
 
-/-- An attribute, or the size of its text in bytes. -/
+/-- An attribute of the stored item. -/
 structure Path where
   idx : Nat
-  size : Bool := false
   deriving BEq, Hashable, Inhabited, Repr
 
 inductive Operand where
@@ -158,7 +157,7 @@ def ofAtom (a : Atom) : LowerM Cond := do
 
 mutual
 /-- Joins conditions. The request nodes become one node in the first place, then come the tests of types, because
-DynamoDB evaluates the size of an attribute only if it exists. -/
+DynamoDB compares an attribute only with its own type. -/
 private partial def join (conjunction : Bool) (cs : Array Cond) : LowerM Cond := do
   let flat := cs.flatMap fun c => match conjunction, c with
     | true, .and cs | false, .or cs => cs
@@ -250,9 +249,6 @@ private partial def conditional? (node : NodeId) : Build (Option (NodeId × Node
 private def attribute? (node : NodeId) : Build (Option Path) := do
   match ← Build.op node with
   | .param idx _ true => return some {idx}
-  | .strByteSize a =>
-    let .param idx _ true := ← Build.op a | return none
-    return some {idx, size := true}
   | _ => return none
 
 private def description (op : Op) : String :=
@@ -263,13 +259,13 @@ private def description (op : Op) : String :=
   | .tmod .. | .emod .. => "a remainder of an item attribute"
   | .wrap w signed _ => s!"arithmetic on an item attribute that may wrap around in {if signed then "Int" else "UInt"}{w}"
   | .strAppend .. => "a text that contains an item attribute"
-  | .strLength _ => "the number of characters of an item attribute"
+  | .strLength _ => "the number of characters of an item attribute (`size` in DynamoDB counts UTF-16 code units)"
+  | .strByteSize _ => "the UTF-8 byte length of an item attribute (`size` in DynamoDB counts UTF-16 code units)"
   | _ => "a value computed from item attributes"
 
 private def noTranslation (node : NodeId) : LowerM α := do
   let op ← build (Build.op node)
-  let hint := if op matches .strLength _ then "; use `utf8ByteSize`" else ""
-  throw s!"uses {description op}, which a condition of DynamoDB cannot compute{hint}"
+  throw s!"uses {description op}, which a condition of DynamoDB cannot compute"
 
 mutual
   /-- The condition of a Boolean node, or its opposite if `holds` is false. -/
@@ -361,7 +357,7 @@ mutual
   comparison with a negative number, whose result the client knows. -/
   partial def number (op : CmpOp) (path : Path) (b : NodeId) : LowerM Cond := do
     let p ← param path.idx
-    let domain := if path.size then Range.natural else p.scalar.range
+    let domain := p.scalar.range
     let atom (nonneg : Bool) := ofAtom (.cmp op path (.value b nonneg))
     if (← build (Build.info b)).range.nonneg then return ← atom true
     unless domain.nonneg do return ← atom false

@@ -41,7 +41,7 @@ For an attribute without negative values, `Cond.number` adds a comparison of the
 
 Keep these rules when you change a formula:
 
-- `attribute_type` stays in front of every other test of the attribute, except in a case for a missing one. DynamoDB has no size for a number, and moto raises an error for the size of a missing attribute.
+- `attribute_type` stays in front of every other test of the attribute, except in a case for a missing one. DynamoDB compares an attribute only with its own type.
 - The range of the type disappears only next to a test that implies it, such as `=` with a natural number. `Emit.bounds` decides this.
 - The payload of an absent parameter is 0, `""`, `false` or the first constructor. A formula must not depend on it.
 
@@ -49,7 +49,7 @@ Keep these rules when you change a formula:
 
 `Cond.cases` takes the first request node of a formula, and rewrites the rest with the value true and with the value false. It repeats this until each formula depends on the item only, then joins the cases with equal formulas. The `when` nodes exclude each other.
 
-`Emit.bounded` adds the bound of 38 digits to a `when` for each value whose range is not known to be within it. A request that no `when` accepts is denied, so the bound can only deny a write.
+`Emit.bounded` adds the bound of 38 digits to a `when` for each value whose range is not known to be within it. The client denies any request that no `when` accepts, so the bound can only deny a write.
 
 ### Limits
 
@@ -59,7 +59,7 @@ Keep these rules when you change a formula:
 | Operators and functions of an expression | 300 | `Emit.maxOperators` |
 | Nodes of the request expressions of a definition | 8192 | `Emit.maxRequestNodes` |
 | Cases of the request | 256 | `Cond.maxCases` |
-| Tests while a formula is built | 4096 | `maxTests` |
+| Tests while building a formula | 4096 | `maxTests` |
 | Constructors of an enumeration | 100 | `maxConstructors` |
 | Bytes of the name of an attribute | 255 | `maxAttributeBytes` |
 
@@ -78,7 +78,7 @@ Keep these rules when you change a formula:
 
 `dynamodb-oracle` computes the expected results in compiled Lean code, for combinations of small values and for random ones. `maint/DynamoDB/vectors.py` adds items with missing attributes, other DynamoDB types and numbers outside the range, for which the condition must be false. `run-diff.py` compares every vector in `strict_eval.py`, and about 4000 of them in conditional writes to moto.
 
-`strict_eval.py` shares no code with the generator. It keeps the types of attribute values apart and reports the errors of DynamoDB for unused placeholders, redundant parentheses and operands of a wrong type. moto compares some values without their type and counts characters in `size`, so its vectors for `size` have ASCII text.
+`strict_eval.py` shares no code with the generator. It keeps the types of attribute values apart and reports the errors of DynamoDB for unused placeholders, redundant parentheses and operands of a wrong type. DynamoDB's `size` function counts UTF-16 code units on a string, matching neither `String.length` nor `String.utf8ByteSize`, so the generator rejects both on item attributes.
 
 Add a definition to `Operations.lean` and `Oracle.lean` for each new operation, and one to `Rejected.lean` with its reason in `test-reject.sh` for each new limit.
 
@@ -97,4 +97,4 @@ nix develop .#dynamodb -c maint/DynamoDB/test-aws-live.py --create-ephemeral-tab
 
 ## Publishing
 
-The target is part of the `leanfran` compiler and has no package of its own. `Release` runs `make test-dynamodb` on the tag. Raise `generatorVersion` in `LeanDynamo/Cli.lean` once between two releases when the generated file of an unchanged definition changes, and commit the new `generated/quota.json` of the sample.
+The target is part of the `leanfran` compiler and has no package of its own. `Release` runs `make test-dynamodb` on the tag. Raise `generatorVersion` in `LeanDynamo/Cli.lean` once between 2 releases when the generated file of an unchanged definition changes, and commit the new `generated/quota.json` of the sample.
