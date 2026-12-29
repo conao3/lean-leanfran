@@ -28,6 +28,10 @@ def add (a b : Nat) : Nat := a + b
 
 def append (data : ByteArray) (byte : UInt8) : ByteArray := data.push byte
 
+def discardText (_ : String) : Unit := ()
+
+def finish : IO Unit := pure ()
+
 end Example
 ```
 
@@ -36,7 +40,8 @@ Run this from the project root. No `@[export]` annotation or separate
 
 ```sh
 nix run github:conao3/lean-leanfran#wasm -- build --module-name Foo.Bar \
-  --roots Example.render Example.mirror Example.add Example.append --output-dir dist
+  --roots Example.render Example.mirror Example.add Example.append \
+    Example.discardText Example.finish --output-dir dist
 ```
 
 To use a local checkout, replace `github:conao3/lean-leanfran` with
@@ -45,12 +50,19 @@ already on PATH, the equivalent command is
 
 ```sh
 lake env leanfran --lang wasm build --module-name Foo.Bar \
-  --roots Example.render Example.mirror Example.add Example.append --output-dir dist
+  --roots Example.render Example.mirror Example.add Example.append \
+    Example.discardText Example.finish --output-dir dist
 ```
 
-The parent of the output directory must exist. The output directory itself
-must be new. Pick a new directory for a rebuild. A failed build does not
-publish a partial directory or overwrite existing outputs. Keep the runtime files
+The parent of the output directory must exist. Use a new directory or
+reuse an intact output from generator 3 or later. The builder checks the
+four filenames and a checksum in `engine.d.mts` covering all four files.
+Extra files, edits, symbolic links and older unsigned outputs prevent
+replacement. Choose a new path in those cases. After linking succeeds,
+the builder atomically exchanges directories on Linux or macOS when the
+filesystem supports it. If the exchange fails, the old build stays in place.
+
+Keep the runtime files
 `engine.mjs`, `runtime.mjs` and `runtime.wasm` together. TypeScript also
 uses the generated `engine.d.mts` alongside `engine.mjs`. Import only
 `engine.mjs`. The runtime files and the in-memory ABI are private.
@@ -86,6 +98,8 @@ console.log(engine.run("青葉\u0000🦋"));
 console.log(engine.exports["Example.mirror"]("abc")); // cba
 console.log(engine.exports["Example.add"](9007199254740993n, 1n)); // 9007199254740994n
 console.log(engine.exports["Example.append"](Uint8Array.of(0, 42), 255));
+engine.exports["Example.discardText"]("text"); // undefined
+engine.exports["Example.finish"](); // undefined
 ```
 
 The first name in `--roots` selects `engine.run`. The read-only
@@ -103,6 +117,7 @@ signature, or call `engine.run()` for a constant. Calls are synchronous.
 | `UInt8`, `UInt16`, `UInt32`, `USize`, `Int8`, `Int16`, `Int32` | `number` | Integer in range, `USize` is unsigned 32-bit |
 | `Float`, `Float32` | `number` | IEEE 754 double or single precision |
 | `ByteArray`, `FloatArray` | `Uint8Array`, `Float64Array` | Copied on input and output |
+| `Unit`, `IO Unit` (results only) | `void` | Returns `undefined` synchronously on success |
 
 Pass the exact argument count. Wrong types, unpaired UTF-16 surrogates,
 and wrong arity throw `TypeError`. Out-of-range integers throw `RangeError`.
@@ -149,7 +164,7 @@ rejects further calls. Create a new instance to continue.
 ## Supported builds
 
 - Pass unique, space-separated public names to `--roots`. Each must be a
-  safe, pure definition with explicit parameters and a result from the
+  safe definition with explicit parameters and a result from the
   table above. A single unsupported root fails the entire build. For data
   structures outside the table, expose a Lean function that accepts and
   returns strings or byte arrays.
@@ -160,18 +175,25 @@ rejects further calls. Create a new instance to continue.
   elaborator stays outside Wasm. Pure code from Init, Std, Lean.Data
   and Lake-built project dependencies can be linked when all its runtime
   functions are available.
-- General IO, tasks, custom FFI, and effectful initializers for reachable
+- `IO Unit` allows actions such as `pure ()` that need no unsupported
+  runtime functions. An IO error throws a JavaScript error.
+  General IO, tasks, custom FFI, and effectful initializers for reachable
   runtime values are not supported. Unrelated module initializers are not
   run in Wasm. Treat Lake projects as trusted: their build-time Lean
   code can run natively even though the generated Wasm only invokes the
-  selected pure exports.
+  selected exports.
 - The linker recognizes the output layout and ABI of Lean 4.37.1 only.
   It uses the matching runtime and stage0 C, patches the wasm32 List.nil
   representation and two erased-world IO declarations in the private
   runtime copy, and uses Emscripten without a task manager. Reverify the
   source digest, C layout and differential tests when upgrading Lean.
 - This target has 32-bit pointers and a 256 MiB memory ceiling. It does
-  not promise native 64-bit `USize` semantics or identical memory limits.
+  not encode later arguments once the call frame exceeds this limit.
+  The check counts the header, slots, terminators and 8-byte padding.
+  Strings are checked by UTF-16 length before encoding and by actual UTF-8
+  size afterwards. A frame within the limit still needs space for the
+  runtime and intermediate values. This target does not promise
+  native 64-bit `USize` semantics or identical memory limits.
 
 ## How it links
 

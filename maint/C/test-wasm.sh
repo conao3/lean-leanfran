@@ -8,6 +8,7 @@ bin="$root/.lake/build/bin/leanfran"
 cp -R -- "$root/maint/C/wasm-fixture/." "$work/"
 cp -- "$root/lean-toolchain" "$work/lean-toolchain"
 PYTHONPATH="$root/langs/C/support/wasm" python3 -B "$root/maint/C/test-wasm-link.py"
+bash "$root/maint/C/test-wasm-engine.sh"
 cd -- "$work"
 echo "Wasm test workspace: $work"
 # Emscripten locks its cache and adds missing libraries, so it needs a writable copy.
@@ -73,7 +74,15 @@ fails 'SHA-256' env LEANFRAN_WASM_LEAN_TARBALL="$work/bad.tar.gz" \
 test ! -e rejected
 test -z "$(find . -maxdepth 1 -name '.leanfran-*' -print -quit)"
 cp first/runtime.wasm before.wasm
+printf 'handwritten\n' >first/notes
 fails 'already exists' fixture --roots Fixture.Entry.listRoundtrip --output-dir first
+grep -Fx handwritten first/notes
+mv first/notes notes
+cp -R first edited
+printf 'handwritten\n' >>edited/runtime.mjs
+fails 'already exists' fixture --roots Fixture.Entry.listRoundtrip --output-dir edited
+grep -Fx handwritten edited/runtime.mjs
+fails 'reachable IO initializer' fixture --roots Fixture.Entry.withInitializer --output-dir first
 cmp before.wasm first/runtime.wasm
 ln -s "$work/no-such-dir" broken_link
 fails 'already exists' fixture --roots Fixture.Entry.listRoundtrip --output-dir broken_link
@@ -81,10 +90,30 @@ test -L broken_link
 rm broken_link
 fixture --roots Fixture.Entry.listRoundtrip --output-dir trailing/
 test -f trailing/engine.mjs && test -f trailing/runtime.wasm
-rm -rf trailing
+cat >Fixture/Units.lean <<'LEAN'
+def discardText (_ : String) : Unit := ()
+def finish : IO Unit := pure ()
+def unitArg (_ : Unit) : Unit := ()
+LEAN
+units() { command_wasm --module-name Fixture.Units "$@"; }
+fails 'unsupported Wasm type' units --roots unitArg --output-dir trailing
+units --roots discardText finish --output-dir trailing
+node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import create from "./trailing/engine.mjs";
+const engine = await create();
+assert.equal(engine.run("hello"), undefined);
+assert.equal(engine.exports.finish(), undefined);
+assert.throws(() => engine.run(42), TypeError);
+assert.equal(engine.run("again"), undefined);
+JS
 
 cat >consumer.mts <<'TS'
 import create from "./first/engine.mjs";
+import createUnits from "./trailing/engine.mjs";
+const units = await createUnits();
+const discarded: void = units.run("test");
+const finished: void = units.exports.finish();
 const engine = await create();
 const text: string = engine.run("test");
 const n: bigint = engine.exports["Fixture.Entry.add"](1n, 2n);
