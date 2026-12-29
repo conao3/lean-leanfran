@@ -21,6 +21,7 @@ const config: ViteUserConfig = defineConfig({
     rules: { "no-underscore-dangle": ["warn", { allow: ["__blk"] }] },
     options: { typeAware: true, typeCheck: true },
   },
+  resolve: { tsconfigPaths: true },
   test: {
     include: ["test/**/*.test.ts"],
     exclude: ["test/embed/**", "test/verify/app/**", "node_modules/**"],

@@ -1075,8 +1075,9 @@ class Tests {
     void run(const char *id, ::std::uint64_t index,
              ::std::array<const char *, sizeof...(A)> names, Types types,
              R (*host)(A...), Requires requires_, Checks... checks) {
-        static_assert(sizeof...(Checks) > 0,
-                      "Tests::run requires at least one refines or ensures check");
+        static_assert(
+            sizeof...(Checks) > 0,
+            "Tests::run requires at least one refines or ensures check");
         using namespace internal;
         using T = Test<R, Requires, ::std::tuple<Checks...>, A...>;
         const T test{id,
