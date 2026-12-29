@@ -581,7 +581,12 @@ fails, the report says `the spec failed` and shows `error: <reason>`.
   A result is the value of `refines` when its type
   is the same too: `True` is not `1`, `0.0` is not `-0.0`, and a NaN is a NaN. `LEANFRAN_RUNS` (1 to 2147483647) sets the number of
   arguments that satisfy `requires` (200 by default) and `LEANFRAN_SEED` (0 to 9223372036854775807) the seed (1 by default); `check_model(f, max_examples=, seed=)` overrides them.
-  A failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of
+
+  `check_model(f, sometimes={"zero": lambda x, result: result == 0})` requires at least one zero result.
+  Each named predicate receives the arguments and result of every passing input.
+  A predicate that throws or never holds raises `PropertyFailure` with its label and the seed.
+
+  A specification failure raises `PropertyFailure` with the input that Hypothesis shrank, the seed, and the number (from 0, of
   the arguments that satisfy `requires`) of the run that failed first:
 
   ```
