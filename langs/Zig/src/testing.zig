@@ -27,7 +27,7 @@ pub const Config = struct {
     /// Number of inputs of each function for which `requires` holds.
     runs: u32 = 200,
     seed: u64 = 1,
-    /// A check ends after `runs * max_discards_factor` inputs for which `requires` is false.
+    /// A check fails after discarding more than `runs * max_discards_factor` inputs for which `requires` is false.
     max_discards_factor: u32 = 100,
     /// A process that takes longer for one step of a check is killed. What the function prints is
     /// not a sign of life.
@@ -1175,6 +1175,12 @@ fn Model(
                     break :blk .{ .record = record, .text = text };
                 }
             }
+            if (!has_refines and ensures.len == 0) {
+                break :blk .{
+                    .record = .{ .kind = .failed, .reason = .spec_failed, .subject = .model },
+                    .text = "the contract has neither refines nor ensures",
+                };
+            }
             break :blk null;
         };
 
@@ -1339,7 +1345,7 @@ fn Model(
                         .passed => r.run += 1,
                         .discarded => {
                             discards += 1;
-                            if (discards >= most) return r.send(.{ .kind = .exhausted }, "");
+                            if (discards > most) return r.send(.{ .kind = .exhausted }, "");
                         },
                         else => return r.send(record, detail),
                     }
@@ -1403,6 +1409,10 @@ fn Model(
         }
 
         fn checkInputs(gpa: Allocator, config: Config, w: *Writer) (Allocator.Error || Writer.Error || error{ForkFailed})!bool {
+            if (config.runs == 0) {
+                try w.print("{s} [model]: runs must be positive\n", .{id});
+                return false;
+            }
             var arena_state: std.heap.ArenaAllocator = .init(gpa);
             defer arena_state.deinit();
             const arena = arena_state.allocator();

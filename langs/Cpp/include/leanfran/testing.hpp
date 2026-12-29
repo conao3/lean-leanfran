@@ -769,6 +769,12 @@ template <class R, class Requires, class Checks, class... A> struct Test {
     }
 
     Outcome search(const Options &options, State &state) const {
+        if (options.runs == 0) {
+            put(state.label, "model");
+            put(state.reason, "runs must be positive");
+            state.spec_failed = true;
+            return Outcome::failed;
+        }
         const ::std::uint64_t limit =
             options.runs > UINT64_MAX / 100 ? UINT64_MAX : options.runs * 100;
         for (state.attempt = 0; state.accepted < options.runs;
@@ -778,7 +784,7 @@ template <class R, class Requires, class Checks, class... A> struct Test {
                 ++state.accepted;
                 break;
             case Outcome::rejected:
-                if (++state.rejected >= limit) {
+                if (++state.rejected > limit) {
                     return Outcome::rejected;
                 }
                 break;
@@ -1069,6 +1075,8 @@ class Tests {
     void run(const char *id, ::std::uint64_t index,
              ::std::array<const char *, sizeof...(A)> names, Types types,
              R (*host)(A...), Requires requires_, Checks... checks) {
+        static_assert(sizeof...(Checks) > 0,
+                      "Tests::run requires at least one refines or ensures check");
         using namespace internal;
         using T = Test<R, Requires, ::std::tuple<Checks...>, A...>;
         const T test{id,

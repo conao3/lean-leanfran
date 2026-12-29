@@ -352,6 +352,15 @@ test "a precondition that never holds" {
         \\f [requires]: too many discarded inputs (seed 1, run 0)
         \\
     );
+    try expectReport(.{ .runs = 0 }, &.{"x"}, same, .{ .refines = sameByte },
+        \\f [model]: runs must be positive
+        \\
+    );
+    try expectReport(.{}, &.{"x"}, same, .{},
+        \\f [model]: the spec failed (seed 1, run 0)
+        \\  error: the contract has neither refines nor ensures
+        \\
+    );
 }
 
 fn sum(_: Call, x: i64, y: i64) Error!i64 {
